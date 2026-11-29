@@ -53,6 +53,7 @@ export type RootStackParamList = {
   ProjectChats: { projectId: string };
   ProjectPlan: { projectId: string };
   ReviewerLab: undefined;
+  AITools: undefined;
   KnowledgeBase: { projectId: string };
   ProjectDocument: { projectId: string; docId?: number; name?: string };
   Recorder: undefined;

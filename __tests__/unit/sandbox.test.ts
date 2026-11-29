@@ -185,7 +185,7 @@ describe('it cannot hang the app or use up its memory', () => {
   });
 
   it('survives absurdly nested or long code without crashing', () => {
-    for (const code of ['1' + '+1'.repeat(15000), '('.repeat(5000) + '1' + ')'.repeat(5000), '[' .repeat(4000) + ']'.repeat(4000), 'x'.repeat(40000)]) {
+    for (const code of [`1${'+1'.repeat(15000)}`, `${'('.repeat(5000)}1${')'.repeat(5000)}`, `${'['.repeat(4000)}${']'.repeat(4000)}`, 'x'.repeat(40000)]) {
       const r = runCode(code);
       expect(r.ok === true || ['syntax', 'limit', 'runtime'].includes((r as { kind: string }).kind)).toBe(true);
     }

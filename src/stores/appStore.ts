@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { COMPUTE_TOOL_IDS } from '../aitools/definitions';
 import { DeviceInfo, DownloadedModel, ModelRecommendation, ONNXImageModel, ImageGenerationMode, AutoDetectMethod, CacheType, InferenceBackend, INFERENCE_BACKENDS, LiteRTBackend, GeneratedImage } from '../types';
 
 function isUnknownLike(value: string): boolean {
@@ -76,7 +77,7 @@ type AppSettings = {
    *  'conservative' = one model at a time; 'balanced' = co-reside within budget;
    *  'aggressive' = co-reside with a larger RAM commitment. */
   modelLoadingMode?: 'conservative' | 'balanced' | 'aggressive';
-  cacheType: CacheType; showGenerationDetails: boolean; enabledTools: string[]; studyToolsAdded?: boolean; stepsToolAdded?: boolean;
+  cacheType: CacheType; showGenerationDetails: boolean; enabledTools: string[]; studyToolsAdded?: boolean; stepsToolAdded?: boolean; computeToolsAdded?: boolean;
   thinkingEnabled: boolean;
   /** Chat "Work through steps": a short plan is made and run step by step (see services/stepRunner.ts). Off by default. */
   workThroughSteps?: boolean;
@@ -282,7 +283,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   modelLoadingMode: 'balanced',
   cacheType: 'q4_0' as CacheType,
   showGenerationDetails: false,
-  enabledTools: ['web_search', 'read_url', 'search_knowledge_base', ...STUDY_TOOL_IDS, 'work_in_steps'],
+  enabledTools: ['web_search', 'read_url', 'search_knowledge_base', ...STUDY_TOOL_IDS, 'work_in_steps', ...COMPUTE_TOOL_IDS],
   thinkingEnabled: false,
   workThroughSteps: false,
   liteRTBackend: 'gpu',
@@ -301,6 +302,11 @@ function migrateEnabledTools(merged: any): void {
   if (merged.settings?.enabledTools && !merged.settings.stepsToolAdded) {
     const have: string[] = merged.settings.enabledTools;
     merged.settings = { ...merged.settings, enabledTools: have.includes('work_in_steps') ? have : [...have, 'work_in_steps'], stepsToolAdded: true };
+  }
+  // Once: older installs get the tools for exact calculations and for making tools (only offered for messages that look like they need them).
+  if (merged.settings?.enabledTools && !merged.settings.computeToolsAdded) {
+    const have: string[] = merged.settings.enabledTools;
+    merged.settings = { ...merged.settings, enabledTools: [...have, ...COMPUTE_TOOL_IDS.filter((t) => !have.includes(t))], computeToolsAdded: true };
   }
   if (merged.settings?.enabledTools && !merged.settings.enabledTools.includes('search_knowledge_base')) {
     merged.settings = { ...merged.settings, enabledTools: [...merged.settings.enabledTools, 'search_knowledge_base'] };

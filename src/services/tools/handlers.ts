@@ -19,6 +19,7 @@ export { braveSearch };
 import { forceHttps, isBlockedUrl } from './urlSafety';
 import { evaluateExpression } from '../../utils/arithmetic';
 import { runPlanTool } from '../../planning/planService';
+import { COMPUTE_TOOL_IDS } from '../../aitools/definitions';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
   const durationMs = Date.now() - start;
@@ -46,6 +47,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   }
   if (call.name === 'ask_specialist') return require('../agentConsult').consultSpecialist(call.arguments ?? {}, call.signal);
   if (call.name === 'project_plan') return runPlanTool(call.context?.projectId, call.arguments ?? {});
+  if (COMPUTE_TOOL_IDS.includes(call.name)) return require('../../aitools/gateway').runGatewayTool(call);
   if (call.name === 'learn_task') return require('../../learning/chatStart').learnTask(call.arguments ?? {}, call.context ?? {});
   switch (call.name) {
     case 'web_search': {

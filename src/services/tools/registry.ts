@@ -1,6 +1,8 @@
+import { GATEWAY_DEFINITIONS } from '../../aitools/definitions';
 import { ToolDefinition } from './types';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
+  ...GATEWAY_DEFINITIONS,
   {
     id: 'web_search',
     name: 'web_search',

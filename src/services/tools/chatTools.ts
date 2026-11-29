@@ -3,6 +3,7 @@
  * sends: the chat's own choice if it has one, else its agent's default tools, else the app-wide
  * defaults from Settings -> Tools. Turning a tool on or off inside a chat changes only that chat.
  */
+import { COMPUTE_TOOL_IDS } from '../../aitools/definitions';
 import { useAppStore, STUDY_TOOL_IDS } from '../../stores/appStore';
 import { useAgentStore } from '../../stores/agentStore';
 import { useChatStore } from '../../stores/chatStore';
@@ -27,6 +28,7 @@ export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools
   { id: 'music', label: 'Make music', hint: 'Ask for a tune and a hidden composer with dozens of instruments writes and plays it (instrumental only)', tools: ['make_music'] },
   { id: 'steps', label: 'Big jobs in steps', hint: 'A request with several parts, or a long text, is split into small steps and done one at a time, so a small model is not overwhelmed. A big subject can be handed to Atlas to learn on its own (it asks you first)', tools: ['work_in_steps', 'learn_task'] },
   { id: 'agents', label: 'Ask other agents', hint: 'The assistant can ask a specialist (chef, accountant, repair helper) and pass their answer on. It asks you first, every time', tools: ['ask_specialist'] },
+  { id: 'compute', label: 'Calculate and make tools', hint: 'Exact maths by code instead of by guessing: loans, statistics, ratios, dates, units, tables and charts. The AI can also write a small tool for a job, test it, and keep it for next time. Code runs in a sandbox with no network or file access', tools: COMPUTE_TOOL_IDS },
   { id: 'memory', label: 'Memory', hint: 'Remember things about you', tools: ['remember'] },
   { id: 'phone', label: 'Phone', hint: 'Location, places on your offline maps, battery and storage, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'draft_message', 'schedule_task', 'make_helper'] },
 ];

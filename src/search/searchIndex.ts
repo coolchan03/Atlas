@@ -13,6 +13,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Learn a language', route: 'Language', icon: 'book', keywords: 'lessons spanish french german course board words vocabulary' },
   { title: 'Practice call (language)', route: 'Call', icon: 'phone', keywords: 'speak talk conversation language practice call' },
   { title: 'Word book', route: 'WordBook', icon: 'bookmark', keywords: 'saved words vocabulary language' },
+  { title: 'AI tools', route: 'AITools', icon: 'tool', keywords: 'tools calculator calculate code sandbox custom tool made by the ai exact maths' },
   { title: 'Skills', route: 'Skills', icon: 'zap', keywords: 'skill skill.md claude openclaw agent instructions slash command import' },
   { title: 'Daily briefing', route: 'DailyBrief', icon: 'sun', keywords: 'news podcast headlines topics avoid sports' },
   { title: 'Recorder', route: 'Recorder', icon: 'mic', keywords: 'record meeting transcript speakers audio' },
