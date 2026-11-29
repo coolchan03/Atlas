@@ -8,16 +8,18 @@
 import { useArtifacts, type Artifact } from '../artifacts/store';
 import { runCode } from '../sandbox/run';
 import { BUILTIN_TOOLS } from './builtin';
+import { normalizeInputs, type ToolTest } from './inputs';
 import type { Schema, ToolSpec } from './types';
+
+export { normalizeInputs };
+export type { ToolTest };
 
 /** Names the AI cannot give a tool: the four it uses to find and make tools. */
 const RESERVED = new Set(['find_tools', 'use_tool', 'run_code', 'create_tool']);
 const NAME = /^[a-z][a-z0-9_]{2,39}$/;
-const TYPES = new Set<Schema['type']>(['number', 'integer', 'string', 'boolean', 'array', 'object', 'any']);
 const MAX_CODE = 20_000;
 const MAX_TESTS = 10;
 
-export interface ToolTest { input: Record<string, unknown>; expected: unknown }
 export interface UserToolDef { name: string; description: string; code: string; input: Record<string, Schema>; tests: ToolTest[]; version: number; tested: boolean }
 interface UserTool { artifact: Artifact; def: UserToolDef }
 
@@ -63,25 +65,6 @@ function failedTests(def: Pick<UserToolDef, 'code' | 'tests'>): string[] {
     } catch (e) { out.push(`Test ${i + 1}: with ${JSON.stringify(t.input)} it failed: ${(e as Error).message}`); }
   });
   return out;
-}
-
-/** The inputs as the AI wrote them (a map of name to type or to a full description, or a list of such), as the schemas the validator uses. */
-export function normalizeInputs(raw: unknown): { input: Record<string, Schema> } | { error: string } {
-  let value = raw;
-  if (typeof value === 'string') { try { value = JSON.parse(value); } catch { return { error: 'inputs must be a JSON object such as {"principal": "number", "years": "number"}.' }; } }
-  if (value === undefined || value === null) return { input: {} };
-  const entries: Array<[string, unknown]> = Array.isArray(value)
-    ? value.map((v) => [String((v as { name?: unknown })?.name ?? ''), v])
-    : typeof value === 'object' ? Object.entries(value as object) : [];
-  if (entries.length > 12) return { error: 'A tool can take at most 12 inputs.' };
-  const input: Record<string, Schema> = {};
-  for (const [name, spec] of entries) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return { error: `"${name}" is not a usable input name (letters, digits and underscores).` };
-    const full = typeof spec === 'string' ? { type: spec.replace('?', '') as Schema['type'], required: !spec.endsWith('?') } : { required: false, ...(spec as object) } as Schema;
-    if (!TYPES.has(full.type)) return { error: `Input "${name}" has an unknown type "${String(full.type)}". Use number, integer, string, boolean, array, object or any.` };
-    input[name] = { type: full.type, description: full.description, required: full.required };
-  }
-  return { input };
 }
 
 export type SaveResult = { ok: true; artifact: Artifact; version: number; created: boolean; tested: boolean } | { ok: false; errors: string[] };
