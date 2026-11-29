@@ -13,7 +13,7 @@ import type { AgentProfile, Finding, SourceDocument } from './schema';
 import type { ImportReport, TransferEntry } from './exchange';
 import type { Backup } from './backups';
 import {
-  addPdfs, allReportsMarkdown, autoBackup, listBackups, restoreBackup, decide, deleteDocument, evaluateAgent, exportKnowledge, importPackage, listDocuments, listProfiles, pauseStudy, reviewBacklog,
+  addPdfs, allReportsMarkdown, autoBackup, listBackups, restoreBackup, decide, deleteDocument, evaluateAgent, exportKnowledge, importPackage, listDocuments, listProfiles, pauseStudy, reviewBacklog, testReviewer,
   previewPackage, snapshotFor, startStudy, transferHistory, useKnowledgeStatus,
 } from './controller';
 const literalStyles = StyleSheet.create({
@@ -139,6 +139,17 @@ export const KnowledgeScreen: React.FC = () => {
               </View>
             )}
             <Text style={s.meta}>This is retrieval knowledge: the model's weights are never trained or changed.</Text>
+          </View>
+        )}
+
+        {tab === 'experts' && (
+          <View style={s.card} testID="reviewer-test">
+            <Text style={s.text}>How good is the reviewer?</Text>
+            <Text style={s.meta}>Scores the judge and manager on ten cases whose right answers are known, such as a changed number or a dropped exception. It asks the model about 24 questions, so it takes a few minutes. Run it again after changing a model to compare.</Text>
+            <Button title={status.testingReviewer ? 'Scoring...' : 'Test the reviewer'} variant="outline" disabled={!!status.testingReviewer || !!status.auditing || !!status.running} onPress={() => testReviewer()} testID="review-test" />
+            {!!status.lastReviewerTest && (
+              <Text style={s.meta} testID="reviewer-test-result">Right on {Math.round(status.lastReviewerTest.accuracy * 10)} of 10 cases. Approved {Math.round(status.lastReviewerTest.falseApprove * 10)} that it should not have, and turned down {Math.round(status.lastReviewerTest.falseReject * 10)} that it should have approved. {Math.round(status.lastReviewerTest.asks)} questions to the model.</Text>
+            )}
           </View>
         )}
 

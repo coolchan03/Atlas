@@ -90,6 +90,10 @@ it('adds a PDF, studies it into a cited provisional finding, lets the person app
   rtl.fireEvent.press(view.getByTestId('review-accounting-expert'));
   const result = await rtl.waitFor(() => view.getByTestId('audit-result-accounting-expert'), { timeout: 20000 });
   expect(rtl.within(result).queryByText(/Last review: \d+ re-read .*[1-9]\d* approved/)).toBeTruthy();
+  // Experts: the reviewer is scored on cases with known answers. This model approves everything, so the score shows it.
+  rtl.fireEvent.press(view.getByTestId('review-test'));
+  const score = await rtl.waitFor(() => view.getByTestId('reviewer-test-result'), { timeout: 30000 });
+  expect(rtl.within(score).queryByText(/Right on 5 of 10 cases\. Approved 5 that it should not have/)).toBeTruthy();
   reviewerAnswers = false;
 
   // Transfer: exporting asks where to save (nothing leaves until then).

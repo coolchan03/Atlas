@@ -57,9 +57,9 @@ export function decidePanel(reviews: PanelReview[], expected: number): PanelDeci
 }
 
 /** Asks the reviewers (one question each, in turn: a phone runs one model call at a time) and returns their answers. A reviewer that gives no verdict is left out. */
-export async function runPanel(user: string, o: { ask: Ask; reviewers?: ReviewerId[] }): Promise<{ reviews: PanelReview[]; expected: number }> {
+export async function runPanel(user: string, o: { ask: Ask; reviewers?: ReviewerId[]; /** Replacement instructions for a reviewer: how a changed prompt is tried out (see goldSet.ts). */ systems?: Partial<Record<ReviewerId, string>> }): Promise<{ reviews: PanelReview[]; expected: number }> {
   const chosen = REVIEWERS.filter((r) => !o.reviewers || o.reviewers.includes(r.id));
   const reviews: PanelReview[] = [];
-  for (const r of chosen) { const parsed = parseReview(r.id, await o.ask(r.system, user)); if (parsed) reviews.push(parsed); }
+  for (const r of chosen) { const parsed = parseReview(r.id, await o.ask(o.systems?.[r.id] ?? r.system, user)); if (parsed) reviews.push(parsed); }
   return { reviews, expected: chosen.length };
 }

@@ -16,7 +16,7 @@
  */
 import { addReview, getFinding, latestReview, searchFindings } from './cycles';
 import type { Ask } from './model';
-import { MIN_CONFIDENCE, decidePanel, runPanel, type Verdict } from './panel';
+import { MIN_CONFIDENCE, decidePanel, runPanel, type ReviewerId, type Verdict } from './panel';
 import { numbersMissingFrom, quoteIsOnThePage } from './quote';
 import { rawPassagesFor } from './caseSummary';
 import type { Finding, ReviewDecision } from './schema';
@@ -48,10 +48,14 @@ export function pickedForDeepReview(f: Pick<Finding, 'recordId' | 'basis' | 'con
 export interface DeepReviewResult { recordId: string; decision: ReviewDecision; verdict: Verdict | 'no-original' | 'mechanical' | 'no-answer'; reason: string }
 export interface DeepReviewOptions { ask: Ask; /** Strict (default): mechanical checks plus the whole review panel, which must agree. */ strict?: boolean }
 
-interface Outcome { decision: ReviewDecision; verdict: DeepReviewResult['verdict']; reason: string; /** The judge's own decision when it differs (the mechanical checks are the judge's). */ judge?: ReviewDecision }
+/** What can be judged: a finding's text and the quotes it rests on (a stored Finding fits, and so does a case in the gold set). */
+export interface Reviewable { finding: string; uncertainty: string; evidence: Array<{ quote?: string }> }
+export interface JudgeOptions { ask: Ask; strict: boolean; /** Replacement reviewer instructions, to try a changed prompt (see goldSet.ts). */ systems?: Partial<Record<ReviewerId, string>> }
+
+export interface Outcome { decision: ReviewDecision; verdict: DeepReviewResult['verdict']; reason: string; /** The judge's own decision when it differs (the mechanical checks are the judge's). */ judge?: ReviewDecision }
 
 /** The checks code can make without a model: the quote and every number must be in the original, and strict mode needs a quote at all. */
-function mechanicalProblem(f: Finding, plain: string, strict: boolean): string | null {
+function mechanicalProblem(f: Reviewable, plain: string, strict: boolean): string | null {
   const quotes = f.evidence.map((e) => e.quote).filter((q): q is string => !!q);
   const badQuote = quotes.find((q) => !quoteIsOnThePage(q, plain));
   if (badQuote) return `The quote "${badQuote.slice(0, 80)}" is not in the original text.`;
@@ -61,9 +65,9 @@ function mechanicalProblem(f: Finding, plain: string, strict: boolean): string |
 }
 
 /** What the model's reads say. Strict: the whole review panel (claims, scope, skeptic), decided by the manager's rules. Not strict: the claims reviewer alone. */
-async function judgeByReading(f: Finding, original: string, o: { ask: Ask; strict: boolean }): Promise<Outcome> {
+async function judgeByReading(f: Reviewable, original: string, o: JudgeOptions): Promise<Outcome> {
   const user = `FINDING: ${f.finding}\nUncertainty noted: ${f.uncertainty || 'none'}\n\nORIGINAL:\n"""\n${original.slice(0, 9000)}\n"""`;
-  const { reviews, expected } = await runPanel(user, { ask: o.ask, reviewers: o.strict ? undefined : ['claims'] });
+  const { reviews, expected } = await runPanel(user, { ask: o.ask, systems: o.systems, reviewers: o.strict ? undefined : ['claims'] });
   if (!reviews.length) return { decision: 'deferred', verdict: 'no-answer', reason: 'The reviewers gave no usable verdict.' };
   if (!o.strict) {
     const r = reviews[0];
@@ -87,11 +91,19 @@ export async function deepReview(recordId: string, o: DeepReviewOptions): Promis
   };
 
   const passages = (await Promise.all(f.evidence.map((e) => rawPassagesFor(e)))).flat();
-  if (!passages.length) return record({ decision: 'deferred', verdict: 'no-original', reason: 'The original text is not stored on this phone, so the finding cannot be checked against it.' });
-  const problem = mechanicalProblem(f, passages.map((p) => p.text).join('\n\n'), strict);
-  if (problem) return record({ decision: 'needs-review', verdict: 'mechanical', reason: problem });
+  return record(await judgeFinding(f, passages, { ask: o.ask, strict }));
+}
+
+/**
+ * The whole judgement of one finding against its original passages, with no storage: the checks code can make (the quote and the numbers
+ * are in the original), then the model's panel. The audit records the result; the gold set (goldSet.ts) scores it.
+ */
+export async function judgeFinding(f: Reviewable, passages: Array<{ text: string; page: number; pageEnd: number }>, o: JudgeOptions): Promise<Outcome> {
+  if (!passages.length) return { decision: 'deferred', verdict: 'no-original', reason: 'The original text is not stored on this phone, so the finding cannot be checked against it.' };
+  const problem = mechanicalProblem(f, passages.map((p) => p.text).join('\n\n'), o.strict);
+  if (problem) return { decision: 'needs-review', verdict: 'mechanical', reason: problem };
   const original = passages.map((p) => `[page ${p.page}${p.pageEnd > p.page ? `-${p.pageEnd}` : ''}] ${p.text}`).join('\n\n');
-  return record(await judgeByReading(f, original, { ask: o.ask, strict }));
+  return judgeByReading(f, original, o);
 }
 
 /** True when a deep review has already looked at this version of the finding. */

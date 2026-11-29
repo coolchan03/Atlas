@@ -11,6 +11,7 @@ import { studyDocument, type StudyProgress } from './study';
 import { createExport, applyImport, previewImport, transferHistory, type ExportOptions, type ImportReport } from './exchange';
 import { evaluateAgent, listProfiles } from './agents';
 import { AUDIT_LIMIT, backlogSize, runAudit, type AuditResult } from './audit';
+import { measureReviewer, type HistoryRecord } from './goldSet';
 import { modelAsker } from './model';
 import type { CycleReport } from './schema';
 
@@ -22,10 +23,13 @@ export interface KnowledgeStatus {
   /** The expert whose findings are being re-read against the original text, and what the last such review found. */
   auditing: string | null;
   lastAudit: (AuditResult & { agentId: string; left: number }) | null;
+  /** True while the reviewer is being scored on the cases with known answers, and the last score. */
+  testingReviewer: boolean;
+  lastReviewerTest: HistoryRecord | null;
   /** Bumped whenever stored knowledge changes, so open screens reload. */
   version: number;
 }
-export const useKnowledgeStatus = create<KnowledgeStatus>(() => ({ running: null, progress: null, lastReport: null, lastError: null, auditing: null, lastAudit: null, version: 0 }));
+export const useKnowledgeStatus = create<KnowledgeStatus>(() => ({ running: null, progress: null, lastReport: null, lastError: null, auditing: null, lastAudit: null, testingReviewer: false, lastReviewerTest: null, version: 0 }));
 const patch = (p: Partial<KnowledgeStatus>) => useKnowledgeStatus.setState(p);
 const bump = () => useKnowledgeStatus.setState((s) => ({ version: s.version + 1 }));
 
@@ -74,6 +78,25 @@ export const pauseStudy = (): void => { stopRequested = true; };
  * ones) and the oldest unreviewed ones. Approves what two independent reads support, sends the rest to review, and rejects only what
  * two reads both find unsupported. Run again to work through more of the pile.
  */
+/**
+ * Scores the judge and manager on ten cases whose right answers are known (about 24 questions to the model), and keeps the score in the
+ * history, so a change to how they review can be compared with before. One run: the score is a measurement, not a verdict.
+ */
+export async function testReviewer(): Promise<void> {
+  const s = useKnowledgeStatus.getState();
+  if (s.running || s.auditing || s.testingReviewer) throw new Error('Something else is being reviewed. Wait for it to finish.');
+  stopRequested = false;
+  patch({ testingReviewer: true, lastError: null });
+  try {
+    const { record } = await measureReviewer({ ask: modelAsker(() => stopRequested), label: 'current', runs: 1 });
+    patch({ lastReviewerTest: record });
+  } catch (e: any) {
+    patch({ lastError: String(e?.message || e) });
+  } finally {
+    patch({ testingReviewer: false });
+  }
+}
+
 export async function reviewBacklog(agentId: string): Promise<void> {
   if (useKnowledgeStatus.getState().running || useKnowledgeStatus.getState().auditing) throw new Error('Something else is being reviewed. Wait for it to finish.');
   stopRequested = false;
