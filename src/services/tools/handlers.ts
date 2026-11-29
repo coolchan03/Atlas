@@ -1,5 +1,6 @@
 import { randomNumber, rollDice } from './randomTool';
 import { setResearchNet } from '../../research/net';
+import { familyOfChatTool, isOff, refusal as privacyRefusal, startRecord } from '../../privacy/audit';
 import { setTranslator } from '../../translator/net';
 import { Platform } from 'react-native';
 import { runStudyTool } from '../../study/studyTools';
@@ -31,11 +32,18 @@ function makeResult(call: ToolCall, start: number, opts: { content: string; erro
 
 export async function executeToolCall(call: ToolCall): Promise<ToolResult> {
   const start = Date.now();
+  // The gateway's own tools are recorded by the tool layer under the real tool's name, so only the chat's direct tools are recorded here.
+  const direct = !COMPUTE_TOOL_IDS.includes(call.name);
+  const family = familyOfChatTool(call.name);
+  const note = startRecord(call.name, family);
+  if (direct && isOff(family)) { note('blocked'); return makeResult(call, start, { content: '', error: privacyRefusal(family) }); }
   try {
     const content = await dispatchTool(call);
+    if (direct) note('ok');
     return makeResult(call, start, { content });
   } catch (error: any) {
     logger.error(`[Tools] Error executing ${call.name}:`, error);
+    if (direct) note('failed');
     return makeResult(call, start, { content: '', error: error.message || 'Tool execution failed' });
   }
 }

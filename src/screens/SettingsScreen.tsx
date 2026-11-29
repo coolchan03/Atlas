@@ -132,6 +132,7 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'sliders', title: 'Model Settings', desc: 'System prompt, generation, and performance', screen: 'ModelSettings' as const },
                 { icon: 'wifi', title: 'Remote Servers', desc: 'Use models running on a computer on your Wi-Fi (Ollama, LM Studio...)', screen: 'RemoteServers' as const },
                 { icon: 'zap', title: 'Skills', desc: 'Reusable instructions in the SKILL.md format (Claude, OpenClaw): import, switch on or off, call with /name', screen: 'Skills' as const },
+                { icon: 'shield', title: 'Privacy', desc: 'What the AI\'s tools did, and switch whole kinds off', screen: 'Privacy' as const },
                 { icon: 'list', title: 'Agent', desc: 'Give Atlas a goal: it shows every step, you approve, then it runs', screen: 'Agent' as const },
                 { icon: 'folder', title: 'My items', desc: 'Documents, sheets, slides and apps the AI made: open, edit, copy or delete', screen: 'MyItems' as const },
                 { icon: 'tool', title: 'AI tools', desc: 'Calculators and tools the AI made for you: switch off, rename, edit or delete', screen: 'AITools' as const },

@@ -25,7 +25,7 @@ const SYSTEM = 'You carry out ONE step of a plan for the person. Be exact and br
 const clip = (s: string, n = MAX_RESULT): string => (s.length > n ? `${s.slice(0, n)}...` : s);
 
 /** A tool call in the model's reply, or null when the reply is the step's result. */
-export function toolCallIn(reply: string): { name: string; args: unknown } | null {
+function toolCallIn(reply: string): { name: string; args: unknown } | null {
   const d = parseJsonLoose<any>(reply.trim());
   return d && typeof d === 'object' && typeof d.tool === 'string' ? { name: d.tool, args: d.args ?? {} } : null;
 }

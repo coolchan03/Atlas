@@ -8,6 +8,7 @@ import { BUILTIN_TOOLS } from './builtin';
 import { validateArgs } from './validate';
 import type { ToolContext, ToolOutcome, ToolSpec } from './types';
 import { userToolSpecs } from './userTools';
+import { familyOfPermissions, isOff, refusal as privacyRefusal, startRecord } from '../privacy/audit';
 
 const TIME_LIMIT_MS = 10_000;
 const RESULT_CHARS = 6000;
@@ -34,7 +35,7 @@ function score(spec: ToolSpec, query: Set<string>): number {
 /** The tools that best fit a request (at most `limit`), best first. Nothing is returned for a request that matches nothing. */
 export function findTools(request: string, limit = 5): ToolSpec[] {
   const query = new Set(words(request));
-  return allSpecs().filter((spec) => !spec.available?.()).map((spec) => ({ spec, s: score(spec, query) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, limit).map((x) => x.spec);
+  return allSpecs().filter((spec) => !spec.available?.() && !isOff(familyOfPermissions(spec.permissions))).map((spec) => ({ spec, s: score(spec, query) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, limit).map((x) => x.spec);
 }
 
 /** One line a model can read: the name, what it does, and the inputs with their types. */
@@ -91,19 +92,24 @@ export async function callTool(name: string, rawArgs: unknown, ctx: ToolContext 
   }
   const unavailable = spec.available?.();
   if (unavailable) return fail(`"${name}" is not available: ${unavailable}`);
+  const family = familyOfPermissions(spec.permissions);
+  const note = startRecord(name, family);
+  if (isOff(family)) { note('blocked'); return fail(privacyRefusal(family)); }
   const checked = validateArgs(spec.input, rawArgs);
   if (!checked.ok) return fail(`The arguments for "${name}" are not right: ${checked.errors.join('; ')}. It takes: ${describeTool(spec)}`);
   const key = `${name}:${JSON.stringify(checked.value)}`;
   const stop = loopGuard(key, Date.now());
   if (stop) return fail(stop);
   const refusal = await permitted(spec, ctx);
-  if (refusal) return fail(refusal);
+  if (refusal) { note('blocked'); return fail(refusal); }
   try {
     const result = await withTimeout(Promise.resolve(spec.run(checked.value, ctx)), spec.timeoutMs === undefined ? TIME_LIMIT_MS : spec.timeoutMs);
     failures.delete(key);
+    note('ok');
     return { ok: true, result: compact(result) };
   } catch (e) {
     // Running out of time says nothing about the call being wrong (the work may even finish), so it does not count toward "failed the same way twice".
+    note('failed');
     if (e instanceof TimeoutError) return fail(e.message);
     const seen = failures.get(key);
     failures.set(key, { count: (seen?.count ?? 0) + 1, at: Date.now() });

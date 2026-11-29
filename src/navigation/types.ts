@@ -56,6 +56,7 @@ export type RootStackParamList = {
   AITools: undefined;
   MyItems: undefined;
   Agent: undefined;
+  Privacy: undefined;
   Situation: undefined;
   CasualTalk: undefined;
   WordCam: undefined;

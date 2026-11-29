@@ -3,7 +3,7 @@
  * can change, and a status as it runs (waiting, running, done, skipped, failed). The plan is plain data so a stopped or failed run can be
  * saved and resumed from the next step that is not done. All of the bookkeeping here is code; the model only writes the steps and does them.
  */
-export type StepStatus = 'waiting' | 'running' | 'done' | 'skipped' | 'failed';
+type StepStatus = 'waiting' | 'running' | 'done' | 'skipped' | 'failed';
 export interface AgentStep { id: number; text: string; include: boolean; status: StepStatus; result?: string; error?: string; /** Tools the step called, as one line each. */ used?: string[] }
 export interface AgentPlan { goal: string; steps: AgentStep[]; state: 'draft' | 'running' | 'stopped' | 'done'; createdAt: number }
 
