@@ -17,7 +17,7 @@ export interface MeetingPack { documentId: string; actionItems: number; cardsAdd
 const day = (t: number): string => new Date(t).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
 /** The follow-up email: what was decided, who does what by when, and the open questions. Plain and short, ready for the person to edit. */
-export function emailDraft(title: string, minutes: Minutes, items: ActionItem[]): { subject: string; body: string } {
+function emailDraft(title: string, minutes: Minutes, items: ActionItem[]): { subject: string; body: string } {
   const lines = [`Hi all,`, '', `Thanks for joining ${title}. A short summary:`];
   if (minutes.decisions.length) lines.push('', 'Decisions', ...minutes.decisions.slice(0, 8).map((d) => `- ${d}`));
   if (items.length) lines.push('', 'Who does what', ...items.slice(0, 12).map((a) => `- ${a.owner}: ${a.text}${a.due && !/\b(by|before|on)\b/i.test(a.text) ? ` (by ${day(a.due)})` : a.due ? ` (${day(a.due)})` : ''}`));
