@@ -336,3 +336,11 @@ describe('artifacts: the store the tools live in', () => {
     expect(require('../../src/atlasTools/storeRegistry').persistedStoreKeys()).toContain('atlas-artifacts');
   });
 });
+
+it('judges a tool that prints while it works on what it returns', () => {
+  jest.resetModules();
+  require('../harness/nativeBoundary').installNativeBoundary({ fs: true });
+  const user = require('../../src/aitools/userTools');
+  const r = user.saveUserTool({ name: 'noisy_double', description: 'Doubles a number and says so.', code: 'console.log("doubling"); return input.n * 2;', input: { n: { type: 'number', required: true } }, tests: [{ input: { n: 4 }, expected: 8 }] });
+  expect(r.ok).toBe(true);
+});

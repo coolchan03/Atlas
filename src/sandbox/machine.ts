@@ -3,7 +3,7 @@
  * syntax, added by statements.ts and expressions.ts), and the only two ways code can read or write a property. Everything the
  * code does passes through `evaluate`, which counts a step each time, so no loop can run unnoticed.
  */
-import { BLOCKED_KEYS, checkSize, guardCall, type Limits } from './safety';
+import { BLOCKED_KEYS, checkSize, guardCall, hidesStack, type Limits } from './safety';
 import { SandboxError, type Scope } from './scope';
 
 export type Node = any; // acorn's tree: nodes are plain objects with a `type`
@@ -56,7 +56,9 @@ function safeKey(key: unknown): string | number {
 
 export function getMember(obj: unknown, key: unknown): unknown {
   if (obj === null || obj === undefined) throw new SandboxError('runtime', `Cannot read properties of ${obj} (reading '${String(key)}')`);
-  return (obj as Record<string | number, unknown>)[safeKey(key)];
+  const k = safeKey(key);
+  if (hidesStack(obj, k)) throw blocked('stack');
+  return (obj as Record<string | number, unknown>)[k];
 }
 
 /** A property of a value: where code reads, writes or calls something. */

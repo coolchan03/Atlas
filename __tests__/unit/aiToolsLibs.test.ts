@@ -182,6 +182,38 @@ describe('text and charts', () => {
     expect(() => chartSpec({ type: 'bar', labels: [], series: [] })).toThrow(/at least one series/);
   });
   it('removes floating-point noise before a result reaches the model', () => {
-    expect(tidy({ a: 0.1 + 0.2, b: [1 / 3], c: NaN, d: 'x' })).toEqual({ a: 0.3, b: [0.333333], c: 'NaN', d: 'x' });
+    expect(tidy({ a: 0.1 + 0.2, b: [1 / 3], c: NaN, d: 'x' })).toEqual({ a: 0.3, b: [0.333333333333], c: 'NaN', d: 'x' });
+  });
+});
+
+describe('review fixes', () => {
+
+  it('reads numbers written with decimal commas as well as thousands commas', () => {
+    expect(toNumber('1,5')).toBe(1.5);
+    expect(toNumber('1,234')).toBe(1234);
+    expect(toNumber('$1,234.50')).toBe(1234.5);
+    expect(toNumber('1.234,50')).toBe(1234.5);
+    expect(toNumber('(500)')).toBe(-500);
+    expect(toNumber('abc')).toBeNull();
+  });
+  it('groups a large table and counts a long text without slowing down', () => {
+    const rows = Array.from({ length: 200_000 }, (_, i) => [i % 2 ? 'a' : 'b', '1']);
+    const t0 = Date.now();
+    expect(groupBy({ header: ['k', 'v'], rows }, { group: 'k', value: 'v', how: 'max' })).toHaveLength(2);
+    expect(countText('word '.repeat(60_000)).sentences).toBe(0);
+    expect(Date.now() - t0).toBeLessThan(3000);
+  });
+  it('refuses unequal or empty lists', () => {
+    expect(() => correlation([1, 2, 3], [1, 2])).toThrow(/same length/);
+    expect(() => regression([1], [1])).toThrow(/two points/);
+    expect(() => describeNumbers([])).toThrow(/at least one/);
+  });
+  it('refuses a date that only looks real', () => {
+    expect(() => parseDate('0024-02-30')).toThrow();
+    expect(() => parseDate('0050-05-05')).not.toThrow();
+  });
+  it('keeps small values when tidying', () => {
+    expect(tidy(0.1 + 0.2)).toBe(0.3);
+    expect(tidy(0.0000000123)).toBe(0.0000000123);
   });
 });

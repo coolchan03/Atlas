@@ -3,7 +3,7 @@ import { DEFAULT_LIMITS, makeRegExp } from '../../sandbox/safety';
 
 export function countText(text: string): { characters: number; words: number; lines: number; sentences: number } {
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-  return { characters: text.length, words, lines: text ? text.split(/\r?\n/).length : 0, sentences: (text.match(/[^.!?]+[.!?]+(\s|$)/g) ?? []).length };
+  return { characters: text.length, words, lines: text ? text.split(/\r?\n/).length : 0, sentences: (text.match(/[^\s.!?][.!?]+(?=\s|$)/g) ?? []).length };
 }
 
 /** Every match of a pattern in a text (up to 1,000), or its first capture group when it has one. */

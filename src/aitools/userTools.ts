@@ -29,11 +29,17 @@ function userTools(includeDisabled = false): UserTool[] {
   return useArtifacts.getState().find({ kind: 'tool', includeDisabled }).flatMap((artifact) => { const def = readDef(artifact); return def ? [{ artifact, def }] : []; });
 }
 
-/** Runs a tool's code on some input and returns its value, or throws a message that says what went wrong. */
-export function executeDef(def: Pick<UserToolDef, 'code'>, input: unknown, files?: Record<string, string>): unknown {
+/** Runs a tool's code and returns its value and what it printed, or throws a message that says what went wrong. */
+function runDef(def: Pick<UserToolDef, 'code'>, input: unknown, files?: Record<string, string>): { value: unknown; logs: string[] } {
   const r = runCode(def.code, { input, files });
   if (!r.ok) throw new Error(`${r.kind === 'syntax' ? 'The tool\'s code has a mistake' : r.kind === 'limit' ? 'The tool ran too long or used too much' : 'The tool\'s code failed'}: ${r.error}`);
-  return r.logs.length ? { result: r.value, printed: r.logs.slice(0, 20) } : r.value;
+  return { value: r.value, logs: r.logs };
+}
+
+/** What a caller gets: the value, with anything the tool printed alongside it. */
+export function executeDef(def: Pick<UserToolDef, 'code'>, input: unknown, files?: Record<string, string>): unknown {
+  const { value, logs } = runDef(def, input, files);
+  return logs.length ? { result: value, printed: logs.slice(0, 20) } : value;
 }
 
 /** Two results are the same when they match exactly, allowing the tiny differences that decimal arithmetic leaves. */
@@ -52,7 +58,7 @@ function failedTests(def: Pick<UserToolDef, 'code' | 'tests'>): string[] {
   const out: string[] = [];
   def.tests.forEach((t, i) => {
     try {
-      const got = executeDef(def, t.input);
+      const got = runDef(def, t.input).value; // a tool that prints while it works is still judged on what it returns
       if (!sameResult(JSON.parse(JSON.stringify(got ?? null)), t.expected)) out.push(`Test ${i + 1}: with ${JSON.stringify(t.input)} it should give ${JSON.stringify(t.expected)} but gave ${JSON.stringify(got)}.`);
     } catch (e) { out.push(`Test ${i + 1}: with ${JSON.stringify(t.input)} it failed: ${(e as Error).message}`); }
   });

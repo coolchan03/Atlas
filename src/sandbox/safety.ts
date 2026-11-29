@@ -26,7 +26,9 @@ export interface Limits {
 export const DEFAULT_LIMITS: Limits = { maxSteps: 1_000_000, maxMs: 2000, maxDepth: 120, maxString: 1_000_000, maxArray: 1_000_000, maxOutput: 20_000, maxRegexInput: 100_000 };
 
 /** Property names that lead out of the sandbox (to `Function`, to the prototype chain, to the caller). Reading or writing them is refused. */
-export const BLOCKED_KEYS: ReadonlySet<string> = new Set(['constructor', '__proto__', 'prototype', '__defineGetter__', '__defineSetter__', '__lookupGetter__', '__lookupSetter__', 'caller', 'callee', 'arguments', 'stack']);
+export const BLOCKED_KEYS: ReadonlySet<string> = new Set(['constructor', '__proto__', 'prototype', '__defineGetter__', '__defineSetter__', '__lookupGetter__', '__lookupSetter__', 'caller', 'callee']);
+/** `stack` is an ordinary word in data (a parser's stack), so it is only refused on a real error object, whose stack names the phone's files. */
+export const hidesStack = (obj: unknown, key: unknown): boolean => key === 'stack' && obj instanceof Error;
 
 const limit = (message: string) => new SandboxError('limit', message);
 
@@ -37,14 +39,41 @@ export function checkSize<T>(value: T, limits: Limits): T {
   return value;
 }
 
-/** Patterns whose matching time can explode on some input (a quantifier inside a group that is itself repeated). The engine cannot interrupt a regular expression, so these are refused. */
-const RISKY_PATTERN = /\([^)]*[+*][^)]*\)\s*[+*{]|\(\?:[^)]*[+*][^)]*\)\s*[+*{]/;
 const REGEX_METHODS = new Set(['match', 'matchAll', 'replace', 'replaceAll', 'search', 'split', 'test', 'exec']);
+/** Methods that turn a text argument into a regular expression themselves. */
+const TEXT_IS_PATTERN = new Set(['match', 'matchAll', 'search']);
+
+/**
+ * True when a pattern can take exponentially long on some input: a group that is repeated (+, *, or {n,}) and that itself contains a
+ * repeat or a choice (|), at any depth. `(a+)+`, `((a+))+`, `(a|aa)+` and `(\d+\s*)*` are refused; `(abc)+`, `(\d{3})+` and `a+b*` are fine.
+ * The engine cannot interrupt a regular expression that has started, so the pattern is judged before it is built. It is deliberately
+ * strict: a pattern refused here is rewritten more simply.
+ */
+function canRunForEver(source: string): boolean {
+  const open: Array<{ repeats: boolean }> = [];
+  const mark = (): void => { if (open.length) open[open.length - 1].repeats = true; };
+  const repeatFollows = (i: number): boolean => /^(?:[+*]|\{\d+,\d*\})/.test(source.slice(i + 1));
+  let inClass = false;
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i];
+    if (c === '\\') i++;
+    else if (inClass) inClass = c !== ']';
+    else if (c === '[') inClass = true;
+    else if (c === '(') open.push({ repeats: false });
+    else if (c === '|' || c === '+' || c === '*' || (c === '{' && /^\{\d+,\d*\}/.test(source.slice(i)))) mark(); // a choice counts like a repeat
+    else if (c === ')') {
+      const group = open.pop();
+      if (group?.repeats && repeatFollows(i)) return true;
+      if (group?.repeats || repeatFollows(i)) mark();
+    }
+  }
+  return false;
+}
 
 export function makeRegExp(pattern: unknown, flags: unknown): RegExp {
   const source = pattern instanceof RegExp ? pattern.source : String(pattern ?? '');
   if (source.length > 300) throw limit('A regular expression longer than 300 characters is not allowed.');
-  if (RISKY_PATTERN.test(source)) throw new SandboxError('blocked', 'This regular expression could take far too long to run (a repeated group that itself repeats). Write it more simply.');
+  if (canRunForEver(source)) throw new SandboxError('blocked', 'This regular expression could take far too long to run (a repeated group that itself repeats or chooses). Write it more simply.');
   try { return new RegExp(source, String(flags ?? (pattern instanceof RegExp ? pattern.flags : ''))); } catch (e) { throw new SandboxError('runtime', `Invalid regular expression: ${String((e as Error).message).slice(0, 80)}`); }
 }
 
@@ -59,9 +88,11 @@ export function guardCall(call: { name: string; receiver: unknown; args: unknown
     if (Number.isNaN(n) || n < 0 || n * receiver.length > limits.maxString) throw limit(`Repeating a text that many times would pass ${limits.maxString} characters.`);
   }
   if ((name === 'padStart' || name === 'padEnd') && Number(args[0]) > limits.maxString) throw limit('Padding a text that far would pass the size limit.');
+  if (TEXT_IS_PATTERN.has(name) && typeof args[0] === 'string') makeRegExp(args[0], undefined); // `text.match("(a+)+$")` builds a regular expression too: it gets the same check
   if (REGEX_METHODS.has(name)) {
     const text = typeof receiver === 'string' ? receiver : typeof args[0] === 'string' ? args[0] : '';
-    if (text.length > limits.maxRegexInput && (args.some((a) => a instanceof RegExp) || receiver instanceof RegExp)) throw limit(`A regular expression is not run on more than ${limits.maxRegexInput} characters.`);
+    const regex = args.some((a) => a instanceof RegExp) || receiver instanceof RegExp || (TEXT_IS_PATTERN.has(name) && typeof args[0] === 'string');
+    if (text.length > limits.maxRegexInput && regex) throw limit(`A regular expression is not run on more than ${limits.maxRegexInput} characters.`);
   }
 }
 

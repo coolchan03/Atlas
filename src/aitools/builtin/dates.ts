@@ -5,8 +5,9 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 
 export function parseDate(text: string): Date {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text).trim());
-  const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
-  if (!d || d.getUTCMonth() !== +m![2] - 1) throw new Error(`"${text}" is not a date written as YYYY-MM-DD.`);
+  const d = m ? new Date(0) : null;
+  if (m && d) d.setUTCFullYear(+m[1], +m[2] - 1, +m[3]); // not Date.UTC, which reads the years 0 to 99 as 1900 to 1999
+  if (!d || d.getUTCFullYear() !== +m![1] || d.getUTCMonth() !== +m![2] - 1 || d.getUTCDate() !== +m![3]) throw new Error(`"${text}" is not a date written as YYYY-MM-DD.`);
   return d;
 }
 export const formatDate = (d: Date): string => d.toISOString().slice(0, 10);

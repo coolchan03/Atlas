@@ -208,3 +208,19 @@ describe('plain data out', () => {
     expect(JSON.stringify(toPlain(deep))).toContain('[too deep]');
   });
 });
+
+describe('review fixes', () => {
+  it('refuses nested-repeat patterns however they reach the engine', () => {
+    for (const code of ['return /(a+)+$/.test("aaaa")', 'return "aaaa".match("(a+)+$")', 'return new RegExp("((a+))+").test("a")', 'return /(a|aa)+$/.test("a")', 'return /(\\d+\\s*)*$/.test("1")']) expect((runCode(code) as { kind?: string }).kind).toBe('blocked');
+    expect(runCode('return /(abc)+/.test("abcabc")').ok).toBe(true);
+    expect(runCode('return "a1b22".match(/\\d+/g)').ok).toBe(true);
+  });
+  it('returns the same object twice, but marks a real cycle', () => {
+    expect((runCode('const r = {a: 1}; return [r, r];') as { value?: unknown }).value).toEqual([{ a: 1 }, { a: 1 }]);
+    expect((runCode('const r = {}; r.me = r; return r;') as { value?: unknown }).value).toEqual({ me: '[circular]' });
+  });
+  it('allows a field called stack, but hides an error stack', () => {
+    expect((runCode('return {stack: [1]}.stack;') as { value?: unknown }).value).toEqual([1]);
+    expect(runCode('try { null.x } catch (e) { return e.stack }').ok).toBe(false);
+  });
+});

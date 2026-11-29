@@ -26,13 +26,24 @@ export function parseCsv(text: string): { header: string[]; rows: string[][] } {
 const needsQuote = /[",\n\r]/;
 export const toCsv = (header: string[], rows: unknown[][]): string => [header, ...rows].map((r) => r.map((f) => { const s = f === null || f === undefined ? '' : String(f); return needsQuote.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\n');
 
+/** Puts a number written with commas into the form JavaScript reads: 1,234.50 and 1.234,50 both mean one thousand two hundred thirty-four and a half; 1,5 is one and a half; 1,234 is a thousand. */
+function decimalPoint(s: string): string {
+  const [lastComma, lastDot] = [s.lastIndexOf(','), s.lastIndexOf('.')];
+  if (lastComma < 0) return s;
+  if (lastDot > lastComma) return s.replace(/,/g, '');
+  if (lastDot >= 0) return s.replace(/\./g, '').replace(',', '.'); // 1.234,50
+  if (/^-?\d{1,3}(,\d{3})+$/.test(s)) return s.replace(/,/g, '');
+  return /^-?\d+,\d+$/.test(s) ? s.replace(',', '.') : s.replace(/,/g, '');
+}
+
 /** A number as written in a spreadsheet: a currency sign, thousands commas and a trailing percent sign are fine; (500) means minus 500. */
 export function toNumber(text: string): number | null {
   const t = text.trim();
   if (!t) return null;
   const negative = /^\(.*\)$/.test(t);
-  const n = Number(t.replace(/^\(|\)$/g, '').replace(/[$€£,\s]/g, '').replace(/%$/, ''));
-  return Number.isFinite(n) ? (negative ? -n : n) : null;
+  const plain = t.replace(/^\(|\)$/g, '').replace(/[$€£\s]/g, '').replace(/%$/, '');
+  const n = Number(decimalPoint(plain));
+  return plain && Number.isFinite(n) ? (negative ? -n : n) : null;
 }
 
 type ColumnType = 'number' | 'date' | 'boolean' | 'text' | 'empty';
@@ -88,8 +99,10 @@ export function groupBy(table: { header: string[]; rows: string[][] }, by: { gro
     const g = r[gi] ?? '';
     rowsIn.set(g, (rowsIn.get(g) ?? 0) + 1);
     const n = toNumber(r[vi] ?? '');
-    groups.set(g, n === null ? groups.get(g) ?? [] : [...(groups.get(g) ?? []), n]);
+    const list = groups.get(g) ?? [];
+    if (n !== null) list.push(n);
+    groups.set(g, list);
   }
-  const apply = (xs: number[], rows: number): number => (by.how === 'count' ? rows : !xs.length ? 0 : by.how === 'sum' ? xs.reduce((a, b) => a + b, 0) : by.how === 'average' ? xs.reduce((a, b) => a + b, 0) / xs.length : by.how === 'min' ? Math.min(...xs) : Math.max(...xs));
+  const apply = (xs: number[], rows: number): number => (by.how === 'count' ? rows : !xs.length ? 0 : by.how === 'sum' ? xs.reduce((a, b) => a + b, 0) : by.how === 'average' ? xs.reduce((a, b) => a + b, 0) / xs.length : by.how === 'min' ? xs.reduce((a, b) => Math.min(a, b)) : xs.reduce((a, b) => Math.max(a, b)));
   return [...groups].map(([group, xs]) => ({ group, result: apply(xs, rowsIn.get(group) ?? 0), rows: rowsIn.get(group) ?? 0 })).sort((a, b) => b.result - a.result);
 }

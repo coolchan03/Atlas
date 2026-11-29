@@ -35,7 +35,7 @@ const MAX_LOG_LINES = 200;
 
 /** Turns a result into plain data a model or a screen can show: no functions, no cycles, dates as text, collections as lists. */
 export function toPlain(value: unknown, limits: Limits = DEFAULT_LIMITS): unknown {
-  const seen = new WeakSet<object>();
+  const path = new Set<object>(); // the objects being walked right now, from the top down to here
   let budget = limits.maxArray;
   const walk = (v: unknown, depth: number): unknown => {
     if (--budget < 0) throw new SandboxError('limit', 'The result is too large to return.');
@@ -45,14 +45,17 @@ export function toPlain(value: unknown, limits: Limits = DEFAULT_LIMITS): unknow
     if (typeof v === 'function') return '[function]';
     if (typeof v !== 'object') return String(v);
     if (depth > 12) return '[too deep]';
-    if (seen.has(v)) return '[circular]';
-    seen.add(v);
     if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.toISOString();
-    if (v instanceof Set) return [...v].map((x) => walk(x, depth + 1));
-    if (v instanceof Map) return [...v].every(([k]) => typeof k === 'string') ? Object.fromEntries([...v].map(([k, x]) => [k, walk(x, depth + 1)])) : [...v].map(([k, x]) => [walk(k, depth + 1), walk(x, depth + 1)]);
     if (v instanceof Error) return { error: v.message };
-    if (Array.isArray(v)) return v.map((x) => walk(x, depth + 1));
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, depth + 1)]));
+    // Only an object that contains itself is circular: the same object appearing twice (the same row listed twice) is not.
+    if (path.has(v)) return '[circular]';
+    path.add(v);
+    try {
+      if (v instanceof Set) return [...v].map((x) => walk(x, depth + 1));
+      if (v instanceof Map) return [...v].every(([k]) => typeof k === 'string') ? Object.fromEntries([...v].map(([k, x]) => [k, walk(x, depth + 1)])) : [...v].map(([k, x]) => [walk(k, depth + 1), walk(x, depth + 1)]);
+      if (Array.isArray(v)) return v.map((x) => walk(x, depth + 1));
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, depth + 1)]));
+    } finally { path.delete(v); }
   };
   return walk(value, 0);
 }

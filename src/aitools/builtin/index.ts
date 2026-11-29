@@ -13,10 +13,12 @@ import { countText, dedupeLines, extractMatches, slugify, sortLines, titleCase }
 import { convert } from './units';
 
 const round = (x: number, places = 6): number => (Number.isFinite(x) ? Number(x.toFixed(places)) : x);
+/** Twelve significant figures: clears floating-point noise without flattening very small or very large values the way fixed decimals would. */
+const significant = (x: number): number => Number(x.toPrecision(12));
 const money = (x: number): number => round(x, 2);
 /** Rounds every number in a result, so floating-point noise (0.30000000000000004) never reaches the model. */
 export function tidy(v: unknown): unknown {
-  if (typeof v === 'number') return Number.isFinite(v) ? round(v, 6) : String(v);
+  if (typeof v === 'number') return Number.isFinite(v) ? significant(v) : String(v);
   if (Array.isArray(v)) return v.map(tidy);
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x)]));
   return v;
@@ -107,7 +109,7 @@ export const BUILTIN_TOOLS: ToolSpec[] = [
     input: { value: { ...num('The amount'), required: true }, from: { type: 'string', description: 'Unit to convert from', required: true }, to: { type: 'string', description: 'Unit to convert to', required: true } },
     output: 'value, from, to, result.', permissions: ['compute'], run: (a) => tidy({ value: a.value, from: a.from, to: a.to, result: convert({ value: a.value, from: a.from, to: a.to }) }) },
   { name: 'date_math', description: 'Calendar arithmetic: add days, months or business days to a date, the days or business days between two dates, or the weekday of a date. Dates are YYYY-MM-DD.', tags: ['date', 'deadline', 'days between', 'business days', 'weekday', 'due date', 'calendar', 'add days', 'add months', 'how many days'],
-    input: { operation: op(Object.keys(DATES), 'What to compute'), date: { type: 'string', description: 'The date, YYYY-MM-DD', required: true }, other: { type: 'string', description: 'A second date (days_between, business_days_between)' }, amount: num('How many days or months to add (negative goes back)'), holidays: { type: 'array', description: 'Holiday dates to skip as business days', items: { type: 'string' } } },
+    input: { operation: op(Object.keys(DATES), 'What to compute'), date: { type: 'string', description: 'The date, YYYY-MM-DD', required: true }, other: { type: 'string', description: 'A second date (days_between, business_days_between)' }, amount: num('How many days or months to add (negative goes back)', { min: -100_000, max: 100_000 }), holidays: { type: 'array', description: 'Holiday dates to skip as business days', items: { type: 'string' } } },
     output: 'A date and its weekday, or a count of days.', permissions: ['compute'], run: (a) => tidy(pick(DATES, a.operation)(a)) },
   { name: 'table_tools', description: 'Read CSV data: describe every column (type, gaps, repeated rows, ranges), group and total a column, convert to JSON, or sort. For a large file, name the file instead of pasting it.', tags: ['csv', 'table', 'spreadsheet', 'column', 'rows', 'group by', 'pivot', 'summarize data', 'missing values', 'duplicates', 'dataset'],
     input: { operation: op(Object.keys(TABLES), 'What to do'), csv: { type: 'string', description: 'The CSV text (small tables)', maxLength: 200_000 }, file: { type: 'string', description: 'Name of a file provided for this call' }, groupColumn: { type: 'string', description: 'Column to group or sort by' }, valueColumn: { type: 'string', description: 'Column to total (group)' }, how: { type: 'string', description: 'How to combine (group)', enum: ['sum', 'average', 'count', 'min', 'max'] } },
