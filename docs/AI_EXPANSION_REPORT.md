@@ -67,6 +67,23 @@ Tiny lesson for a moment (describe a situation, get phrases, key words, a short 
 
 Tested with the real services and screens over scripted models and synthetic audio (noise, hum, pauses, a bad recording turned into one that meets its target). Not tested on a phone, with a real model, with real speech, or with real receipts photos.
 
+## Second batch: PC special access and six more tools
+
+**Windows app (needs "Let the AI control this PC" switched on; every action is checked and asked about by the app's main process):**
+- **Organize files (Settings, Windows only; AI tool `pc_organize`):** look at a folder (kinds, sizes, biggest and oldest files), find files by name, type, size or age, find duplicate copies (same size, then same SHA-256), then make a plan: sort by type, by month, by both, move duplicates to `_Duplicates`, or rename in bulk (spaces to dashes, lower case, add the date, number them). The plan is held in the app, so what the person approves is exactly what runs: the question lists every count and the first moves in full. Only the top level of the chosen folder is touched unless asked; nothing is deleted or overwritten (a taken name gets "(2)"); files changed in the last two minutes are skipped; drive roots, Windows and program folders are refused. Every apply is journalled and can be undone.
+- **Macros (Settings, Windows only):** a list of steps recorded from what Atlas did (for you or the AI) or built by hand, edited, and played. Only repeatable actions can be in one (no deleting, writing files, stopping programs, sleeping). Each step still asks when it runs, and a refusal stops the rest. It does not watch your own mouse or keyboard.
+- **More actions:** zip and unzip (`pc_archive`), arrange a window left, right, top, bottom, maximize, minimize (`pc_windows`), network adapters, startup programs, installed programs, scheduled tasks, sleep (`pc_inspect`).
+- Not built: a background watcher that tidies a folder by itself. It would act without asking, which the policy forbids.
+
+**On the phone and in the web app:**
+- **Scan to PDF:** photos are put into the PDF as they are (no re-encoding), the model reads each page, the text can be corrected, and the PDF carries the text invisibly so it can be searched. The text layer is spread line by line, not placed under each word, and only Latin letters go in it. No straightening or cleaning of the photos: there is no pixel-level image code in the app, so say that plainly. A photo with a camera rotation flag may show sideways in some viewers (it is reported).
+- **Budgets and bills:** a monthly limit per category with what is left, recurring bills added once on their day (deleting an entry does not bring it back), biggest places, and a month-end estimate that is only a straight-line guess and says so.
+- **Habits and health log:** yes-or-no and number habits (water, sleep, steps, mood, medication, screen time as a ceiling), streaks, a weekly summary and trend counted from what was logged, daily reminders, AI tools `habit_log` and `habit_summary`. A log, not medical advice.
+- **Plan the days (Trip kit):** places put in a nearest-next order and cut into days by the hours available, with times and what did not fit; offline city lookup; positions from an offline map file when one covers the destination; AI place ideas (names only; it never decides the route); packing items from days, month and activities, added to the existing list without repeats. Distances are straight-line plus 30%, not routes.
+- **Code helper:** the AI writes a JavaScript program, the safe sandbox runs it on your sample data, a failure is shown to the AI and fixed up to twice, and you see the code, the real result and any error.
+
+Tested with node tests for the organizer and policy (temporary folders, a stand-in Electron) and with jest for the screens over scripted models and synthetic data. **Not run on a real Windows PC:** the PowerShell scripts (zip, arrange, network, startup, installed, tasks, sleep) and the real approval dialogs. Nothing here was tried on a phone.
+
 ## Reviews
 
 Two automated code reviews were run over the whole change set. The first found ten problems (the approval question showing only part of a command, a stale question still running after the stop shortcut, a 10 second limit on tools that wait for a person, the agent browser having no permission handler, tools claiming to ask when they did not, sandbox constructors, sandbox growth limits, non-Latin names in the graph, unchecked tool edits, a stale editor). The second found nine smaller ones (notifications remembered for the session, wildcard process names, relative file paths, long lists in translation, and others). A third, final pass found thirteen more (translation cutting "3.14" and "example.com" apart and flattening tables and nested lists, phone status passing "cannot read it" numbers to the model, a flashlight that reported success when it did not light, replacement texts that expand to the whole text, and others). All were fixed with tests.
@@ -97,6 +114,8 @@ Full Jest suite on the last commit: all suites passing. `tsc`, `eslint` (no erro
 - Real-model behaviour of the four gateway tools on 4B to 12B models.
 - Audio editor on a phone: speed on a long recording (noise reduction is the slowest step), how it sounds, whether the speech model returns single words, and playback.
 - Receipt reading with a real vision model and real receipts.
+- Windows: organizer on a real folder (long paths, OneDrive placeholders, files in use), zip and unzip, window arrangement, macros with real clicks.
+- Scan to PDF on a phone: how the PDF opens in common viewers, and how well the vision model reads real pages.
 
 ## Blockers
 
