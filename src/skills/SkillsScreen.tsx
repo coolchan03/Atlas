@@ -77,6 +77,7 @@ function CategoryCard({ category, skills, colors, onAdd, onRemove }: { category:
 export const SkillsScreen: React.FC = () => {
   const { colors } = useTheme();
   const { skills, add, remove } = useSkills();
+  const navigation = useNavigation<any>();
   const [pending, setPending] = useState<ParsedSkill | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pasted, setPasted] = useState('');
@@ -121,6 +122,7 @@ export const SkillsScreen: React.FC = () => {
           return <CategoryCard key={category.id} category={category} skills={mine} colors={colors} onAdd={add} onRemove={confirmRemove} />;
         })}
 
+        <Button title="Build a skill with the AI" variant="outline" onPress={() => navigation.navigate('SkillBuilder')} testID="skill-build" />
         <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
           <TouchableOpacity style={styles.row} onPress={() => setAdding((v) => !v)} accessibilityRole="button" testID="skill-add-own">
             <View style={styles.grow}>

@@ -11,7 +11,7 @@ export type Progress = ReturnType<typeof progress>;
 // A step stops starting new pieces after this long. One piece on a phone can take many seconds, so the step may run a little over.
 const STEP_BUDGET_MS = 20_000;
 
-export function findJob(id: unknown): { art: Artifact; job: DocJob } {
+function findJob(id: unknown): { art: Artifact; job: DocJob } {
   const art = useArtifacts.getState().get(String(id ?? ''));
   if (!art || art.kind !== 'other' || !art.title.startsWith('Translation: ')) throw new Error(`There is no translation job with the id "${String(id)}".`);
   return { art, job: JSON.parse(art.data) as DocJob };
