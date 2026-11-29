@@ -13,6 +13,7 @@ import { countText, dedupeLines, extractMatches, slugify, sortLines, titleCase }
 import { convert } from './units';
 import { OFFICE_TOOLS } from '../../office/tools';
 import { GRAPH_TOOLS } from '../../graph/tools';
+import { ANALYST_TOOLS } from '../../analyst/tools';
 
 const round = (x: number, places = 6): number => (Number.isFinite(x) ? Number(x.toFixed(places)) : x);
 /** Twelve significant figures: clears floating-point noise without flattening very small or very large values the way fixed decimals would. */
@@ -124,4 +125,5 @@ export const BUILTIN_TOOLS: ToolSpec[] = [
     output: 'The chart spec with a summary of each series.', permissions: ['compute'], run: (a) => tidy(chartSpec({ type: a.type, title: a.title, labels: a.labels, series: a.series })) },
   ...OFFICE_TOOLS,
   ...GRAPH_TOOLS,
+  ...ANALYST_TOOLS,
 ];
