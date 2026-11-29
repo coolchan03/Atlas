@@ -1,3 +1,4 @@
+import { PlanScreen } from '../planning/PlanScreen';
 import React, { useEffect, useMemo } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -330,6 +331,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Chat" component={ChatScreen} />
         <RootStack.Screen name="ProjectDetail" component={ProjectDetailScreen} />
         <RootStack.Screen name="ProjectChats" component={ProjectChatsScreen} />
+        <RootStack.Screen name="ProjectPlan" component={PlanScreen} />
         <RootStack.Screen
           name="ProjectEdit"
           component={ProjectEditScreen}

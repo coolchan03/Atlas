@@ -1,3 +1,4 @@
+import { PlanRow } from '../planning/PlanRow';
 import React, { useState } from 'react';
 import {
   StyleSheet, View,
@@ -191,6 +192,8 @@ export const ProjectDetailScreen: React.FC = () => {
           </ScrollView>
         </View>
       )}
+
+      <PlanRow projectId={projectId} />
 
       {/* Atlas: NotebookLM-style study tools for this project's documents */}
       <TouchableOpacity

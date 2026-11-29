@@ -26,7 +26,7 @@ export interface Plan {
 
 const MAX_PHASES = 12;
 /** The same error this many times: stop and ask. */
-const STOP_AFTER = 3;
+export const STOP_AFTER = 3;
 const KEEP = 60;
 const clip = (s: string, n = 400): string => s.replace(/\s+/g, ' ').trim().slice(0, n);
 

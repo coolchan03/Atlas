@@ -51,6 +51,7 @@ export type RootStackParamList = {
   MyModels: undefined;
   ModelTest: { modelId: string };
   ProjectChats: { projectId: string };
+  ProjectPlan: { projectId: string };
   KnowledgeBase: { projectId: string };
   ProjectDocument: { projectId: string; docId?: number; name?: string };
   Recorder: undefined;
