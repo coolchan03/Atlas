@@ -12,6 +12,7 @@ import { groupBy, parseCsv, profileTable, toCsv } from './tables';
 import { countText, dedupeLines, extractMatches, slugify, sortLines, titleCase } from './text';
 import { convert } from './units';
 import { OFFICE_TOOLS } from '../../office/tools';
+import { PC_TOOLS } from '../../pc/tools';
 import { GRAPH_TOOLS } from '../../graph/tools';
 import { ANALYST_TOOLS } from '../../analyst/tools';
 import { APP_TOOLS } from '../../miniapps/tools';
@@ -125,6 +126,7 @@ export const BUILTIN_TOOLS: ToolSpec[] = [
     input: { type: { type: 'string', description: 'Chart type', required: true, enum: ['line', 'bar', 'pie', 'scatter'] }, title: { type: 'string', description: 'Chart title' }, labels: { type: 'array', description: 'One label per point', required: true, items: { type: 'string' } }, series: { type: 'array', description: 'Lists of {name, values}', required: true, items: { type: 'object', properties: { name: { type: 'string', required: true }, values: { type: 'array', required: true, items: { type: 'number' } } } } } },
     output: 'The chart spec with a summary of each series.', permissions: ['compute'], run: (a) => tidy(chartSpec({ type: a.type, title: a.title, labels: a.labels, series: a.series })) },
   ...OFFICE_TOOLS,
+  ...PC_TOOLS,
   ...GRAPH_TOOLS,
   ...ANALYST_TOOLS,
   ...APP_TOOLS,

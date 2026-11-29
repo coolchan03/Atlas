@@ -1,0 +1,108 @@
+'use strict';
+// The rules for letting the AI act on this PC. They live in the main process, not in the page, so text the AI read on a web page
+// cannot talk its way past them. Control is OFF until the person switches it on from the Control menu (every launch starts off).
+// Looking (a screenshot, the window list, the clipboard, reading a page) can be allowed for the rest of the session after one yes.
+// Doing (running a command, typing, clicking, opening, writing the clipboard) asks every single time and shows exactly what will happen.
+// One shortcut (Ctrl+Alt+Shift+X) stops everything running and switches control off. Every request, allowed or refused, is logged.
+
+const LOOKING = new Set(['screen.capture', 'windows.list', 'mouse.position', 'clipboard.read', 'browser.read', 'browser.screenshot']);
+const KNOWN = new Set([
+  ...LOOKING, 'shell.run', 'windows.focus', 'mouse.move', 'mouse.click', 'mouse.scroll', 'keys.type', 'keys.press', 'clipboard.write',
+  'open.target', 'browser.open', 'browser.click', 'browser.type', 'browser.close',
+]);
+const MAX_LOG = 500;
+
+/** One line saying what an action will do, written for the person to read before they agree. */
+function describe(action, args = {}) {
+  const q = (v, n = 300) => JSON.stringify(String(v ?? '').slice(0, n));
+  switch (action) {
+    case 'shell.run': return `Run this command${args.shell === 'cmd' ? ' (cmd)' : ' (PowerShell)'}${args.cwd ? ` in ${q(args.cwd, 120)}` : ''}:\n${String(args.command ?? '').slice(0, 800)}`;
+    case 'screen.capture': return 'Take a picture of your screen.';
+    case 'windows.list': return 'List the windows that are open.';
+    case 'windows.focus': return `Bring the window titled ${q(args.title, 120)} to the front.`;
+    case 'mouse.position': return 'Read where the mouse pointer is.';
+    case 'mouse.move': return `Move the mouse pointer to ${Number(args.x)}, ${Number(args.y)}.`;
+    case 'mouse.click': return `${args.double ? 'Double-click' : 'Click'} the ${args.button === 'right' ? 'right' : 'left'} mouse button${args.x === undefined ? ' where the pointer is' : ` at ${Number(args.x)}, ${Number(args.y)}`}.`;
+    case 'mouse.scroll': return `Scroll the mouse wheel by ${Number(args.amount)}.`;
+    case 'keys.type': return `Type this text into whatever has focus:\n${q(args.text, 500)}`;
+    case 'keys.press': return `Press the keys ${q(args.keys, 60)}.`;
+    case 'clipboard.read': return 'Read what is on the clipboard.';
+    case 'clipboard.write': return `Put this on the clipboard:\n${q(args.text, 300)}`;
+    case 'open.target': return `Open ${q(args.target, 300)} with its usual app.`;
+    case 'browser.open': return `Open this page in the Atlas browser window: ${q(args.url, 300)}`;
+    case 'browser.read': return 'Read the text of the page in the Atlas browser window.';
+    case 'browser.screenshot': return 'Take a picture of the Atlas browser window.';
+    case 'browser.click': return `Click ${q(args.selector || args.text, 200)} on the page.`;
+    case 'browser.type': return `Type ${q(args.text, 300)} into ${q(args.selector, 200)} on the page.`;
+    case 'browser.close': return 'Close the Atlas browser window.';
+    default: return `Do ${action}.`;
+  }
+}
+
+/** Keeps a long output to its start and end, saying how much was left out (a small model should not be flooded). */
+function capOutput(text, max = 8000) {
+  const s = String(text ?? '');
+  return s.length <= max ? s : `${s.slice(0, Math.floor(max * 0.6))}\n[... ${s.length - max} characters left out ...]\n${s.slice(-Math.floor(max * 0.4))}`;
+}
+
+/**
+ * ask(title, detail, { canRemember }) shows the person a native question and resolves 'no', 'yes' or 'session' (yes and do not ask again
+ * for looking actions). log(line) records every request. The returned object is the only way an action gets permission.
+ */
+function createPolicy({ ask, log = () => {}, now = Date.now }) {
+  let enabled = false;
+  const remembered = new Set();
+  const entries = [];
+  const note = (action, outcome, detail) => {
+    const line = { at: new Date(now()).toISOString(), action, outcome, detail: String(detail ?? '').slice(0, 400) };
+    entries.push(line);
+    if (entries.length > MAX_LOG) entries.shift();
+    try { log(JSON.stringify(line)); } catch { /* a full disk must not stop the check */ }
+  };
+  const halts = new Set();
+
+  return {
+    isEnabled: () => enabled,
+    setEnabled(on) { enabled = !!on; if (!enabled) remembered.clear(); },
+    /** Stops everything in flight (the caller registers a stopper per running action) and switches control off. */
+    halt() { enabled = false; remembered.clear(); for (const stop of [...halts]) { try { stop(); } catch { /* already gone */ } } halts.clear(); note('halt', 'stopped', 'everything stopped and control switched off'); },
+    onHalt(stop) { halts.add(stop); return () => halts.delete(stop); },
+    log: () => entries.slice(),
+    /** Returns null when the action may run, or a sentence saying why not. */
+    async authorize(action, args) {
+      if (!KNOWN.has(action)) { note(action, 'unknown', ''); return `There is no such action as "${action}".`; }
+      const detail = describe(action, args);
+      if (!enabled) { note(action, 'refused: control is off', detail); return 'Control of this PC is switched off. The person can turn it on from the Control menu in Atlas.'; }
+      const looking = LOOKING.has(action);
+      if (looking && remembered.has(action)) { note(action, 'allowed (earlier yes)', detail); return null; }
+      const answer = await ask(looking ? 'Atlas wants to look' : 'Atlas wants to act on this PC', detail, { canRemember: looking });
+      if (answer === 'no') { note(action, 'refused by the person', detail); return 'The person said no.'; }
+      if (answer === 'session' && looking) remembered.add(action);
+      note(action, 'allowed', detail);
+      return null;
+    },
+  };
+}
+
+/** Checks an action's arguments before anything runs. Returns an error sentence or null. */
+function checkArgs(action, a = {}) {
+  const text = (v, name, max) => (typeof v !== 'string' || !v.trim() ? `${name} is required.` : v.length > max ? `${name} is longer than ${max} characters.` : null);
+  const num = (v, name, lo, hi) => (!Number.isFinite(Number(v)) || v === null || v === '' ? `${name} must be a number.` : Number(v) < lo || Number(v) > hi ? `${name} must be between ${lo} and ${hi}.` : null);
+  switch (action) {
+    case 'shell.run': return text(a.command, 'command', 4000) || (a.shell && !['powershell', 'cmd'].includes(a.shell) ? 'shell must be powershell or cmd.' : null) || (a.timeoutMs !== undefined ? num(a.timeoutMs, 'timeoutMs', 1000, 120000) : null);
+    case 'windows.focus': return text(a.title, 'title', 200);
+    case 'mouse.move': return num(a.x, 'x', 0, 20000) || num(a.y, 'y', 0, 20000);
+    case 'mouse.click': return (a.x !== undefined || a.y !== undefined ? num(a.x, 'x', 0, 20000) || num(a.y, 'y', 0, 20000) : null) || (a.button && !['left', 'right', 'middle'].includes(a.button) ? 'button must be left, right or middle.' : null);
+    case 'mouse.scroll': return num(a.amount, 'amount', -100, 100);
+    case 'keys.type': return text(a.text, 'text', 2000);
+    case 'keys.press': return text(a.keys, 'keys', 60) || (/^(?:(?:ctrl|alt|shift|win)\+)*[a-z0-9]$|^(?:(?:ctrl|alt|shift|win)\+)*(?:enter|tab|esc|escape|space|backspace|delete|home|end|pageup|pagedown|up|down|left|right|f[1-9]|f1[0-2])$/i.test(a.keys.trim()) ? null : 'keys must look like ctrl+c, alt+tab, enter or f5.');
+    case 'clipboard.write': return text(a.text, 'text', 100000);
+    case 'open.target': return text(a.target, 'target', 1000);
+    case 'browser.open': return text(a.url, 'url', 2000) || (/^https?:\/\//i.test(a.url) ? null : 'url must start with http:// or https://.');
+    case 'browser.click': return a.selector || a.text ? null : 'Give a selector or the text of what to click.';
+    case 'browser.type': return text(a.selector, 'selector', 300) || text(a.text, 'text', 5000);
+    default: return null;
+  }
+}
+
+module.exports = { createPolicy, describe, capOutput, checkArgs, KNOWN, LOOKING };

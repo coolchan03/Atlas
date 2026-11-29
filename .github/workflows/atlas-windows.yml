@@ -52,6 +52,12 @@ jobs:
         working-directory: web
       - run: npm ci --no-audit --no-fund
         working-directory: desktop
+      - name: Models folder and PC control tests
+        working-directory: desktop
+        run: |
+          node test/mounts-test.cjs
+          node test/control-policy-test.cjs
+          node test/control-actions-test.cjs
       - name: Shell self-test with a real small model (WASM engine)
         working-directory: desktop
         run: |

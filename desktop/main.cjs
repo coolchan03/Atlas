@@ -1,9 +1,11 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, Notification, powerSaveBlocker, nativeTheme, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, Notification, powerSaveBlocker, nativeTheme, Tray, nativeImage, globalShortcut, desktopCapturer, screen, clipboard } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const diskfs = require('./lib/diskfs.cjs');
 const mounts = require('./lib/mounts.cjs');
+const controlPolicy = require('./lib/control/policy.cjs');
+const controlActions = require('./lib/control/actions.cjs');
 const llama = require('./lib/llama.cjs');
 const sd = require('./lib/sd.cjs');
 const nearbyLib = require('./lib/nearby.cjs');
@@ -217,8 +219,6 @@ function registerIpc() {
   ipcMain.handle('models:useDrive', () => chooseDrive());
   ipcMain.handle('models:reset', () => applyModelsFolder(null));
   ipcMain.handle('drives:list', () => mounts.listDrives());
-  ipcMain.handle('login:get', () => app.getLoginItemSettings().openAtLogin);
-  ipcMain.handle('login:set', (_e, on) => { app.setLoginItemSettings({ openAtLogin: !!on }); return app.getLoginItemSettings().openAtLogin; });
   // Image generation (stable-diffusion.cpp). `available` is read synchronously at startup: it decides whether the app offers image models at all.
   ipcMain.on('image:available', (e) => { e.returnValue = sd.available(); });
   ipcMain.handle('image:probe', (_e, api) => sd.probe(api));
@@ -270,6 +270,46 @@ async function checkForUpdates() {
   } catch (e) { return { available: false, error: String(e.message || e) }; }
 }
 
+// ---- Control of this PC (the AI acts on the person's behalf). Off until switched on here; the rules are in lib/control/policy.cjs. ----
+let policy = null;
+let control = null;
+const STOP_KEYS = 'Control+Alt+Shift+X';
+
+/** A native question: it shows exactly what will happen and cannot be answered by the page. */
+async function askPerson(title, detail, { canRemember }) {
+  const r = await dialog.showMessageBox(win, {
+    type: 'warning', title: 'Atlas', message: title, detail: `${detail}\n\nStop everything at any time with ${STOP_KEYS}.`, noLink: true,
+    buttons: canRemember ? ['Allow', 'Allow until I quit Atlas', 'Do not allow'] : ['Allow', 'Do not allow'], defaultId: canRemember ? 2 : 1, cancelId: canRemember ? 2 : 1,
+  });
+  if (canRemember) return ['yes', 'session', 'no'][r.response];
+  return r.response === 0 ? 'yes' : 'no';
+}
+
+function setupControl() {
+  const logFile = path.join(app.getPath('userData'), 'control-log.txt');
+  policy = controlPolicy.createPolicy({ ask: askPerson, log: (line) => { try { fs.appendFileSync(logFile, `${line}\n`); } catch { /* ignore */ } } });
+  control = controlActions.create({ electron: { clipboard, shell, screen, desktopCapturer, BrowserWindow }, policy, dataDir: path.join(diskfs.getRoot(), 'atlas', 'files'), virtualFor: diskfs.virtualFor });
+  const stop = () => { policy.halt(); control.closeAll(); refreshControlUi(); new Notification({ title: 'Atlas', body: 'Everything the AI was doing on this PC has been stopped, and control is switched off.' }).show(); };
+  try { globalShortcut.register(STOP_KEYS, stop); } catch { /* another app owns the shortcut: the menu switch still works */ }
+  ipcMain.handle('control:call', (_e, action, args) => control.call(action, args));
+  ipcMain.handle('control:status', () => ({ enabled: policy.isEnabled(), stopKeys: STOP_KEYS }));
+  ipcMain.handle('control:log', () => policy.log().slice(-50));
+}
+
+function refreshControlUi() { buildMenu(); win?.webContents.send('control:status', { enabled: policy?.isEnabled() ?? false, stopKeys: STOP_KEYS }); }
+
+async function toggleControl(on) {
+  if (on) {
+    const r = await dialog.showMessageBox(win, {
+      type: 'warning', title: 'Atlas', message: 'Let the AI control this PC?', noLink: true, buttons: ['Switch on', 'Cancel'], defaultId: 1, cancelId: 1,
+      detail: `The AI will be able to ask to run commands, move the mouse, type, open files and use a browser window. Each action that changes something asks you first and shows exactly what it will do. Looking at the screen or the clipboard can be allowed once for the session.\n\nControl switches off whenever you quit Atlas, and ${STOP_KEYS} stops everything at once.`,
+    });
+    if (r.response !== 0) return refreshControlUi();
+  }
+  policy.setEnabled(on);
+  refreshControlUi();
+}
+
 /** Where models are read from now, whether that place can be read, and what is in it. */
 function modelsFolderInfo() {
   const dir = mounts.modelsFolder() || path.join(diskfs.getRoot(), 'atlas', 'files', 'models');
@@ -310,6 +350,12 @@ function buildMenu() {
       { label: 'Open the models folder', click: () => shell.openPath(modelsFolderInfo().folder) },
       { label: 'Use the default folder', click: () => applyModelsFolder(null) },
     ] },
+    { label: 'Control', submenu: [
+      { label: 'Let the AI control this PC', type: 'checkbox', checked: policy?.isEnabled() ?? false, click: (item) => void toggleControl(item.checked) },
+      { label: `Stop everything (${STOP_KEYS})`, click: () => { policy?.halt(); control?.closeAll(); refreshControlUi(); } },
+      { type: 'separator' },
+      { label: 'Show what the AI has done', click: () => shell.openPath(path.join(app.getPath('userData'), 'control-log.txt')) },
+    ] },
     { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }] },
     { label: 'Help', submenu: [{ label: 'Open the data folder', click: () => shell.openPath(diskfs.getRoot()) }, { label: 'Atlas on GitHub', click: () => shell.openExternal('https://github.com/coolchan03/Atlas') }] },
@@ -337,10 +383,12 @@ app.whenReady().then(async () => {
   proto.registerHandlers(webDir());
   setupSession();
   registerIpc();
+  setupControl();
   buildMenu();
   createWindow();
   if (!isDev) setTimeout(() => void checkForUpdates(), 15000);
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
 app.on('window-all-closed', () => { llama.stopAll(); sd.stopAll(); void nearby?.stop(); if (process.platform !== 'darwin') app.quit(); });
-app.on('before-quit', () => { quitting = true; llama.stopAll(); sd.stopAll(); });
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch { /* ignore */ } });
+app.on('before-quit', () => { quitting = true; policy?.halt(); llama.stopAll(); sd.stopAll(); });

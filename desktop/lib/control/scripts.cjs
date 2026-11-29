@@ -1,0 +1,67 @@
+'use strict';
+// PowerShell used for the things Windows only lets you do through its own APIs (mouse, keys, windows). A script never has the
+// person's or the AI's text pasted into it: values travel in the ATLAS_ARGS environment variable as JSON and are read inside, so a
+// quote or a semicolon in a window title cannot change what the script does.
+
+const USER32 = `Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class A {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, int data, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
+}
+'@
+Add-Type -AssemblyName System.Windows.Forms
+$a = $env:ATLAS_ARGS | ConvertFrom-Json
+`;
+
+const SCRIPTS = {
+  'windows.list': `Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object @{n='pid';e={$_.Id}}, @{n='process';e={$_.ProcessName}}, @{n='title';e={$_.MainWindowTitle}} | ConvertTo-Json -Compress`,
+  'windows.focus': `${USER32}
+$p = Get-Process | Where-Object { $_.MainWindowTitle -and $_.MainWindowTitle -like ('*' + $a.title + '*') } | Select-Object -First 1
+if (-not $p) { Write-Output (@{ found = $false } | ConvertTo-Json -Compress); exit 0 }
+[void][A]::ShowWindow($p.MainWindowHandle, 9); [void][A]::SetForegroundWindow($p.MainWindowHandle)
+Write-Output (@{ found = $true; title = $p.MainWindowTitle } | ConvertTo-Json -Compress)`,
+  'mouse.position': `${USER32}
+$p = New-Object A+POINT; [void][A]::GetCursorPos([ref]$p)
+Write-Output (@{ x = $p.X; y = $p.Y } | ConvertTo-Json -Compress)`,
+  'mouse.move': `${USER32}
+[void][A]::SetCursorPos([int]$a.x, [int]$a.y)
+Write-Output (@{ x = [int]$a.x; y = [int]$a.y } | ConvertTo-Json -Compress)`,
+  'mouse.click': `${USER32}
+if ($null -ne $a.x) { [void][A]::SetCursorPos([int]$a.x, [int]$a.y); Start-Sleep -Milliseconds 40 }
+$down = 0x2; $up = 0x4
+if ($a.button -eq 'right') { $down = 0x8; $up = 0x10 } elseif ($a.button -eq 'middle') { $down = 0x20; $up = 0x40 }
+$times = 1; if ($a.double) { $times = 2 }
+for ($i = 0; $i -lt $times; $i++) { [A]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero); [A]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60 }
+$p = New-Object A+POINT; [void][A]::GetCursorPos([ref]$p)
+Write-Output (@{ clicked = $true; x = $p.X; y = $p.Y } | ConvertTo-Json -Compress)`,
+  'mouse.scroll': `${USER32}
+[A]::mouse_event(0x800, 0, 0, [int]($a.amount * 120), [UIntPtr]::Zero)
+Write-Output (@{ scrolled = [int]$a.amount } | ConvertTo-Json -Compress)`,
+  'keys.send': `${USER32}
+[System.Windows.Forms.SendKeys]::SendWait([string]$a.sequence)
+Write-Output (@{ sent = $true } | ConvertTo-Json -Compress)`,
+};
+
+/** Text typed as keystrokes: SendKeys treats + ^ % ~ ( ) { } [ ] as commands, so each is wrapped in braces to mean itself. */
+function escapeForSendKeys(text) {
+  return String(text).replace(/\r\n|\r|\n/g, '\n').replace(/[+^%~(){}[\]]/g, (c) => `{${c}}`).replace(/\n/g, '{ENTER}');
+}
+
+const NAMED = { enter: '{ENTER}', tab: '{TAB}', esc: '{ESC}', escape: '{ESC}', space: ' ', backspace: '{BACKSPACE}', delete: '{DELETE}', home: '{HOME}', end: '{END}', pageup: '{PGUP}', pagedown: '{PGDN}', up: '{UP}', down: '{DOWN}', left: '{LEFT}', right: '{RIGHT}' };
+
+/** "ctrl+shift+t" to SendKeys form ("^+t"). The Windows key cannot be sent this way and is refused with a sentence. */
+function keysToSequence(combo) {
+  const parts = String(combo).toLowerCase().split('+').map((s) => s.trim()).filter(Boolean);
+  if (parts.includes('win')) return { error: 'The Windows key cannot be pressed. Use the open action or a command instead.' };
+  const key = parts.pop();
+  const mods = parts.map((m) => ({ ctrl: '^', alt: '%', shift: '+' }[m] ?? '')).join('');
+  const named = NAMED[key] ?? (/^f(?:[1-9]|1[0-2])$/.test(key) ? `{${key.toUpperCase()}}` : key);
+  return { sequence: `${mods}${mods && named.length > 1 && !named.startsWith('{') ? `(${named})` : named}` };
+}
+
+module.exports = { SCRIPTS, escapeForSendKeys, keysToSequence };

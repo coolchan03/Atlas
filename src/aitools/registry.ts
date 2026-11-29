@@ -34,7 +34,7 @@ function score(spec: ToolSpec, query: Set<string>): number {
 /** The tools that best fit a request (at most `limit`), best first. Nothing is returned for a request that matches nothing. */
 export function findTools(request: string, limit = 5): ToolSpec[] {
   const query = new Set(words(request));
-  return allSpecs().map((spec) => ({ spec, s: score(spec, query) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, limit).map((x) => x.spec);
+  return allSpecs().filter((spec) => !spec.available?.()).map((spec) => ({ spec, s: score(spec, query) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, limit).map((x) => x.spec);
 }
 
 /** One line a model can read: the name, what it does, and the inputs with their types. */
@@ -70,6 +70,7 @@ async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 
 /** Asks the person when the call needs a yes, or a permission beyond computing. Returns a reason to refuse, or null. */
 async function permitted(spec: ToolSpec, ctx: ToolContext): Promise<string | null> {
+  if (spec.ownConfirm) return null;
   const beyond = spec.permissions.filter((p) => p !== 'compute');
   if (!beyond.length && !spec.confirm) return null;
   if (!ctx.confirm) return `"${spec.name}" needs the person's permission${beyond.length ? ` (${beyond.join(', ')})` : ''} and there is no way to ask here.`;

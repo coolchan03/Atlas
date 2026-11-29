@@ -39,6 +39,8 @@ export interface ToolSpec {
   permissions: Permission[];
   /** The person must say yes before it runs (for anything destructive, financial or visible to others). */
   confirm?: boolean;
+  /** The tool asks the person itself (a native question that shows the exact action), so the registry does not ask a second time. */
+  ownConfirm?: boolean;
   /** A reason the tool cannot run right now (no model, no device), or null. */
   available?: () => string | null;
   run: (args: Record<string, any>, ctx: ToolContext) => unknown | Promise<unknown>;
