@@ -38,6 +38,7 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "promptPreload.cjs",
       "lib/**",
       "build/icon.png",
       "package.json"
@@ -55,6 +56,13 @@
         "to": "llama",
         "filter": [
           "**/*"
+        ]
+      },
+      {
+        "from": "airllm",
+        "to": "airllm",
+        "filter": [
+          "airllm_server.py"
         ]
       },
       {

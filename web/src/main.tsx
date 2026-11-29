@@ -36,6 +36,7 @@ async function start() {
   void registerServiceWorker();
   startBanner();
   listenForOpenedFiles();
+  void import('./airllmBridge').then((m) => m.watchAirllm()); // AirLLM (Windows app, optional) shows up as a model server when it is running
 }
 watchStartup();
 start().catch(showFatal);

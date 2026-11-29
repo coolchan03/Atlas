@@ -12,6 +12,7 @@ const listeners = new Map();
 ipcRenderer.on('image:progress', (_e, ev) => { for (const cb of listeners.get('image:progress') || []) cb(ev); });
 ipcRenderer.on('nearby:message', (_e, m) => { for (const cb of listeners.get('nearby:message') || []) cb(m); });
 ipcRenderer.on('control:status', (_e, s) => { for (const cb of listeners.get('control:status') || []) cb(s); });
+ipcRenderer.on('airllm:state', (_e, s) => { for (const cb of listeners.get('airllm:state') || []) cb(s); });
 ipcRenderer.on('llama:progress', (_e, id, pct) => { for (const cb of listeners.get('llama:progress') || []) cb(id, pct); });
 // Files opened before the page has registered a listener (a double click that launched the app) are kept and delivered later.
 const waitingOpen = [];
@@ -64,6 +65,7 @@ contextBridge.exposeInMainWorld('atlasHost', {
     onMessage: (cb) => on('nearby:message', cb),
   },
   system: () => inv('system:info'),
+  airllm: { status: () => inv('airllm:status'), stop: () => inv('airllm:stop'), onState: (cb) => on('airllm:state', cb) },
   control: { call: (action, args) => inv('control:call', action, args), status: () => inv('control:status'), log: () => inv('control:log'), onStatus: (cb) => on('control:status', cb) },
   models: { folder: () => inv('models:folder'), choose: () => inv('models:choose'), useDrive: () => inv('models:useDrive'), reset: () => inv('models:reset'), drives: () => inv('drives:list') },
   powerSaveBlocker: (on_) => inv('power:block', on_),

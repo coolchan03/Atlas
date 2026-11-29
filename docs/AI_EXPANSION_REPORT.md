@@ -38,6 +38,7 @@ Branch `ccr-624b2d1c-xts0yk`. Everything below was tested with automated tests (
 - Desktop-sized windows get a wide labelled sidebar and a wider content column.
 - PC control (commands, screen, mouse, keys, clipboard, open, browser window) behind a main-process safety gate: off by default, native question with the exact action, one stop shortcut, a log. See `docs/WEB_WINDOWS_PARITY.md`.
 - No launch at login.
+- Optional AirLLM engine for models too big for memory (user-installed Python, bridge of Atlas's own; see `docs/WEB_WINDOWS_PARITY.md`). Slow by design; verified only with a stand-in model.
 
 ## Reviews
 

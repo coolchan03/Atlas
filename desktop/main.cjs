@@ -4,6 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const diskfs = require('./lib/diskfs.cjs');
 const mounts = require('./lib/mounts.cjs');
+const airllmLib = require('./lib/airllm.cjs');
 const controlPolicy = require('./lib/control/policy.cjs');
 const controlActions = require('./lib/control/actions.cjs');
 const llama = require('./lib/llama.cjs');
@@ -319,6 +320,68 @@ async function toggleControl(on) {
   refreshControlUi();
 }
 
+// ---- AirLLM: models too big for memory, one layer at a time from disk. Optional and experimental; see lib/airllm.cjs. ----
+let air = null;
+const airllmScript = () => { const packaged = path.join(process.resourcesPath || '', 'airllm', 'airllm_server.py'); return fs.existsSync(packaged) ? packaged : path.join(__dirname, 'airllm', 'airllm_server.py'); };
+
+function setupAirllm() {
+  air = airllmLib.create({ scriptPath: airllmScript(), onState: (s) => { win?.webContents.send('airllm:state', s); if (['ready', 'stopped'].includes(s.phase)) buildMenu(); } });
+  ipcMain.handle('airllm:status', () => air.status());
+  ipcMain.handle('airllm:stop', () => air.stop());
+}
+
+const AIRLLM_NOTE = 'AirLLM runs a model that is too big for this PC by loading one layer at a time from disk. It is much slower than the normal engine: expect seconds to minutes for each word of a big model, so use it only when a model will not fit any other way. It needs Python 3.10 or newer with PyTorch (for an NVIDIA graphics card, install the CUDA build of PyTorch first), a model in Hugging Face format (not GGUF), and free disk space about the size of the model for its layer files (a flash drive works). It is not officially tested on Windows by its authors.';
+
+/** Makes sure Python and AirLLM are there; offers to install AirLLM (showing the exact command). Returns the status, or null when the person stops. */
+async function ensureAirllm() {
+  let st = await air.status();
+  if (!st.python) { await dialog.showMessageBox(win, { type: 'info', message: 'Python 3.10 or newer was not found.', detail: `${AIRLLM_NOTE}\n\nInstall Python from python.org (tick "Add to PATH"), then try again.` }); return null; }
+  if (st.airllm) return st;
+  const cmd = air.installCommand(st.python);
+  const r = await dialog.showMessageBox(win, { type: 'question', message: 'Install AirLLM?', detail: `It is not installed in your Python (${st.version}).\n\nAtlas would run this command for you:\n${cmd}\n\nIt downloads AirLLM and its requirements (PyTorch is large if you do not have it yet). Nothing is installed without your yes.`, buttons: ['Install', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true });
+  if (r.response !== 0) return null;
+  try { await air.install(st.python); } catch (e) { dialog.showErrorBox('Atlas', `Installing AirLLM failed: ${e.message}`); return null; }
+  st = await air.status();
+  return st.airllm ? st : null;
+}
+
+/** Asks for the settings, then starts AirLLM; the app lists it under Models when it is ready (loading a big model the first time splits it into layer files, which can take a long while). */
+async function startAirllm(model) {
+  if (!model) return;
+  const st = await ensureAirllm();
+  if (!st) return;
+  const c = await dialog.showMessageBox(win, { type: 'question', message: 'Compress the layers?', detail: 'Compression makes each word up to about 3 times faster with a small loss of accuracy. It needs the bitsandbytes package (pip install -U bitsandbytes).', buttons: ['No compression', '4-bit', '8-bit', 'Cancel'], defaultId: 0, cancelId: 3, noLink: true });
+  if (c.response === 3) return;
+  const w = await dialog.showMessageBox(win, { type: 'question', message: 'Where should the layer files go?', detail: 'AirLLM saves the model again, split by layer. That needs about the size of the model in free space. A flash drive or an external disk works.', buttons: ['The usual place', 'Choose a folder...', 'Cancel'], defaultId: 0, cancelId: 2, noLink: true });
+  if (w.response === 2) return;
+  let shards;
+  if (w.response === 1) { const f = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); if (f.canceled || !f.filePaths.length) return; shards = f.filePaths[0]; }
+  new Notification({ title: 'Atlas', body: 'Loading the big model. The first time can take a long while.' }).show();
+  air.start({ python: st.python, model, compression: [undefined, '4bit', '8bit'][c.response], shards })
+    .then(() => new Notification({ title: 'Atlas', body: 'AirLLM is ready. Choose it under Models.' }).show())
+    .catch((e) => dialog.showErrorBox('Atlas', `AirLLM could not start: ${e.message}`));
+}
+
+/** A small window with one text box (Electron has no built-in text prompt). Resolves with the text, or null. */
+function askText(title, label) {
+  return new Promise((resolve) => {
+    const w = new BrowserWindow({ parent: win, modal: true, width: 520, height: 190, resizable: false, minimizable: false, title, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'promptPreload.cjs'), contextIsolation: true, sandbox: false } });
+    const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const html = `<body style="font:14px sans-serif;padding:16px"><p>${esc(label)}</p><input id=t style="width:100%;padding:6px" autofocus><p style="text-align:right"><button id=ok>OK</button> <button id=no>Cancel</button></p><script>const t=document.getElementById('t');ok.onclick=()=>promptDone(t.value);no.onclick=()=>promptDone(null);t.onkeydown=e=>{if(e.key==='Enter')promptDone(t.value)}</script></body>`;
+    let answered = false;
+    const done = (_e, v) => { if (answered) return; answered = true; ipcMain.removeListener('prompt:done', done); resolve(typeof v === 'string' && v.trim() ? v.trim() : null); w.destroy(); };
+    ipcMain.on('prompt:done', done);
+    w.on('closed', () => done(null, null));
+    void w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+  });
+}
+
+async function airllmAbout() {
+  const st = await air.status();
+  const lines = [st.python ? `Python ${st.version} found.` : 'Python 3.10 or newer was not found.', st.airllm ? 'AirLLM is installed.' : 'AirLLM is not installed.', st.torch ? `PyTorch is installed${st.cuda ? ' with CUDA (NVIDIA graphics card)' : ' (no CUDA: it will use the processor)'}.` : 'PyTorch is not installed.', st.running ? `Running now with ${st.model}.` : 'Not running.'];
+  await dialog.showMessageBox(win, { type: 'info', message: 'Big models with AirLLM (experimental)', detail: `${lines.join('\n')}\n\n${AIRLLM_NOTE}` });
+}
+
 /** Where models are read from now, whether that place can be read, and what is in it. */
 function modelsFolderInfo() {
   const dir = mounts.modelsFolder() || path.join(diskfs.getRoot(), 'atlas', 'files', 'models');
@@ -354,6 +417,13 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Atlas', submenu: [{ role: 'reload' }, { role: 'forceReload' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools', accelerator: 'F12' }, { type: 'separator' }, { role: 'quit' }] },
     { label: 'Models', submenu: [
+      { label: 'Big models with AirLLM (experimental)', submenu: [
+        { label: 'About, and what is installed...', click: () => void airllmAbout() },
+        { label: 'Start with a model folder...', click: async () => { const r = await dialog.showOpenDialog(win, { title: 'Choose the folder of a Hugging Face model', properties: ['openDirectory'] }); if (!r.canceled && r.filePaths.length) void startAirllm(r.filePaths[0]); } },
+        { label: 'Start with a Hugging Face name...', click: async () => void startAirllm(await askText('AirLLM', 'Model name on Hugging Face, such as Qwen/Qwen3-32B')) },
+        { label: 'Stop AirLLM', enabled: !!air?.isRunning(), click: () => void air.stop() },
+      ] },
+      { type: 'separator' },
       { label: 'Use a flash drive or disk...', click: () => void chooseDrive() },
       { label: 'Choose a models folder...', click: () => void chooseModelsFolder() },
       { label: 'Open the models folder', click: () => shell.openPath(modelsFolderInfo().folder) },
@@ -398,6 +468,7 @@ app.whenReady().then(async () => {
   setupSession();
   registerIpc();
   setupControl();
+  setupAirllm();
   buildMenu();
   createWindow();
   if (!isDev) setTimeout(() => void checkForUpdates(), 15000);
@@ -405,4 +476,4 @@ app.whenReady().then(async () => {
 });
 app.on('window-all-closed', () => { llama.stopAll(); sd.stopAll(); void nearby?.stop(); if (process.platform !== 'darwin') app.quit(); });
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch { /* ignore */ } });
-app.on('before-quit', () => { quitting = true; policy?.halt(); llama.stopAll(); sd.stopAll(); });
+app.on('before-quit', () => { quitting = true; void air?.stop(); policy?.halt(); llama.stopAll(); sd.stopAll(); });

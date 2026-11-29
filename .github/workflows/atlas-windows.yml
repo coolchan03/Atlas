@@ -58,6 +58,7 @@ jobs:
           node test/mounts-test.cjs
           node test/control-policy-test.cjs
           node test/control-actions-test.cjs
+          node test/airllm-test.cjs
       - name: Shell self-test with a real small model (WASM engine)
         working-directory: desktop
         run: |
