@@ -2,7 +2,7 @@ import { safeUnzip } from '../utils/safeExtract';
 import RNFS from 'react-native-fs';
 import { pick, types } from '@react-native-documents/picker';
 import { resolvePickedFileUri } from '../utils/resolvePickedFileUri';
-import { limitResources, parseSkill, SkillFormatError, type ParsedSkill, type SkillResource } from './parseSkill';
+import { limitResources, limitScripts, parseSkill, SkillFormatError, type ParsedSkill, type SkillResource } from './parseSkill';
 
 /** A skill is instructions: anything bigger than this is not one. */
 const MAX_BYTES = 200 * 1024;
@@ -39,7 +39,7 @@ async function readResources(dir: string, root = dir, depth = 0): Promise<SkillR
   return out;
 }
 
-/** The skill in a picked SKILL.md (or any .md / .txt) file, or in a zipped skill folder with the text files that sit with it. Scripts are not run. */
+/** The skill in a picked SKILL.md (or any .md / .txt) file, or in a zipped skill folder with the text files that sit with it. Scripts that come with it are kept; only the Windows app can run them, and asks first. */
 async function readSkillFile(uri: string, name: string): Promise<ParsedSkill> {
   const local = (await resolvePickedFileUri(uri, name || 'skill.md')).replace(/^file:\/\//, '');
   if (!/\.zip$/i.test(name)) return parseSkill(await readText(local));
@@ -49,8 +49,10 @@ async function readSkillFile(uri: string, name: string): Promise<ParsedSkill> {
     const found = await findSkillFile(dir);
     if (!found) throw new SkillFormatError('There is no SKILL.md in that zip.');
     const skill = parseSkill(await readText(found));
-    const { kept } = limitResources(await readResources(found.slice(0, found.lastIndexOf('/'))));
-    return kept.length ? { ...skill, resources: kept } : skill;
+    const files = await readResources(found.slice(0, found.lastIndexOf('/')));
+    const { kept } = limitResources(files);
+    const scripts = limitScripts(files);
+    return { ...skill, ...(kept.length ? { resources: kept } : {}), ...(scripts.length ? { scripts } : {}) };
   } finally {
     RNFS.unlink(dir).catch(() => undefined);
   }
@@ -71,7 +73,9 @@ export async function pickSkill(): Promise<ParsedSkill | null> {
   }));
   const main = read.find((f) => /^skill\.md$/i.test(f.name)) ?? read.find((f) => /^---\n/.test(f.text.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n')));
   if (!main) throw new SkillFormatError('None of those files is a SKILL.md (a file that starts with a header between two --- lines).');
-  const { kept } = limitResources(read.filter((f) => f !== main));
+  const others = read.filter((f) => f !== main);
+  const { kept } = limitResources(others);
+  const scripts = limitScripts(others);
   const skill = parseSkill(main.text);
-  return kept.length ? { ...skill, resources: kept } : skill;
+  return { ...skill, ...(kept.length ? { resources: kept } : {}), ...(scripts.length ? { scripts } : {}) };
 }

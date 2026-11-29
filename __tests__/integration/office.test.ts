@@ -84,3 +84,37 @@ it('is found when the model looks for a way to write a document', async () => {
   const { tools } = setup();
   expect(tools.findTools('write a budget spreadsheet').map((s: any) => s.name)).toContain('office_create');
 });
+
+describe('export', () => {
+  async function withFiles() {
+    jest.resetModules();
+    installNativeBoundary({ fs: true });
+    const RNFS = require('react-native-fs');
+    RNFS.ExternalDirectoryPath = '/ext';
+    const tools = require('../../src/aitools/registry');
+    tools.resetToolGuards();
+    return { RNFS, call: (name: string, args: object): Promise<any> => tools.callTool(name, args, { confirm: async () => true }) };
+  }
+  it('saves a sheet as CSV and a document as Markdown, HTML and Word, in the workspace', async () => {
+    const { RNFS, call } = await withFiles();
+    const sheet = await call('office_create', { kind: 'sheet', title: 'Budget', content: 'a,b\n1,=A2+1' });
+    expect((await call('office_export', { id: sheet.result.id, format: 'csv' })).result.saved).toBe('Budget.csv');
+    expect(await RNFS.readFile('/ext/Workspace/Budget.csv', 'utf8')).toBe('a,b\n1,2\n');
+    const doc = await call('office_create', { kind: 'document', title: 'Plan', content: '# Plan\n\nText & more' });
+    await call('office_export', { id: doc.result.id, format: 'md' });
+    expect(await RNFS.readFile('/ext/Workspace/Plan.md', 'utf8')).toBe('# Plan\n\nText & more');
+    await call('office_export', { id: doc.result.id, format: 'html' });
+    expect(await RNFS.readFile('/ext/Workspace/Plan.html', 'utf8')).toContain('Text &amp; more');
+    const word = await call('office_export', { id: doc.result.id, format: 'docx' });
+    expect(word.result.saved).toBe('Plan.docx');
+    expect(await RNFS.exists('/ext/Workspace/Plan.docx')).toBe(true);
+  });
+  it('refuses a format the kind cannot be saved as, and asks first', async () => {
+    const { call } = await withFiles();
+    const sheet = await call('office_create', { kind: 'sheet', title: 'S', content: 'a' });
+    expect((await call('office_export', { id: sheet.result.id, format: 'docx' })).error).toMatch(/A sheet can be saved as: csv/);
+    expect((await call('office_export', { id: 'nope', format: 'csv' })).error).toMatch(/no document, sheet or deck/);
+    const tools = require('../../src/aitools/registry');
+    expect((await tools.callTool('office_export', { id: sheet.result.id, format: 'csv' })).error).toMatch(/needs the person's permission/);
+  });
+});

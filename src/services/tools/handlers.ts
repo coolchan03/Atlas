@@ -1,5 +1,6 @@
 import { randomNumber, rollDice } from './randomTool';
 import { setResearchNet } from '../../research/net';
+import { setTranslator } from '../../translator/net';
 import { Platform } from 'react-native';
 import { runStudyTool } from '../../study/studyTools';
 import { noteStage } from '../../atlasTools/stageTimes';
@@ -40,6 +41,7 @@ export async function executeToolCall(call: ToolCall): Promise<ToolResult> {
 }
 
 // Research jobs search and read pages through the same functions as the chat tools.
+setTranslator((text, from, to) => import('../../translator/translateService').then(async (m) => { const { TRANSLATOR_LANGUAGES } = await import('../../translator/languages'); const lang = (name: string | null) => (name ? TRANSLATOR_LANGUAGES.find((l) => l.name === name) ?? null : null); return m.translateText(text, lang(from), lang(to)!); }));
 setResearchNet({ search: (q) => braveSearch(q) as never, read: (url, max) => handleReadUrl(url, max) });
 
 async function dispatchTool(call: ToolCall): Promise<string> {

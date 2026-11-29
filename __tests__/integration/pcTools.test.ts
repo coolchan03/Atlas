@@ -53,3 +53,31 @@ it('returns the host\'s answer, its refusals and a wrong operation as sentences'
   expect((await call('pc_mouse', { operation: 'teleport' })).error).toMatch(/not right|operation/);
   expect((await call('pc_shell', {})).error).toMatch(/command/);
 });
+
+it('routes the system, process, file, app and notification tools, and runs a skill\'s own script after reading it', async () => {
+  const { calls, tools, call } = setup((action) => ({ ok: true, result: { action } }));
+  const { useSkills } = require('../../src/skills/skillsStore');
+  useSkills.setState({ skills: [{ name: 'disk-report', description: 'Reports disk use', body: 'Run the script.', userInvocable: true, needs: [], enabled: true, addedAt: 1, scripts: [{ name: 'scripts/report.ps1', text: 'Get-PSDrive' }] }] });
+  expect(tools.findTools('check disk space and battery').map((s: any) => s.name)).toContain('pc_system');
+  await call('pc_system', { operation: 'which', program: 'git' });
+  await call('pc_system', { operation: 'volume_up', steps: 3 });
+  await call('pc_processes', { operation: 'stop', name: 'notepad' });
+  await call('pc_apps', { name: 'calc' });
+  await call('pc_files', { operation: 'write', path: 'C:\\Temp\\a.txt', text: 'hi', append: true });
+  await call('pc_notify', { title: 'Done' });
+  await call('pc_screen', { x: 1, y: 2, width: 30, height: 40 });
+  await call('skill_run', { skill: 'disk-report', script: 'report.ps1', args: '-Full' });
+  expect(calls.map((c) => c[0])).toEqual(['system.which', 'audio.volume', 'processes.stop', 'apps.launch', 'files.write', 'notify', 'screen.capture', 'skill.run']);
+  expect(calls[7][1]).toEqual({ skill: 'disk-report', name: 'report.ps1', content: 'Get-PSDrive', args: '-Full' });
+  expect((await call('skill_run', { skill: 'disk-report', script: 'other.ps1' })).error).toMatch(/has no script "other.ps1". Its scripts: scripts\/report.ps1/);
+  expect((await call('skill_run', { skill: 'nope', script: 'x.ps1' })).error).toMatch(/no enabled skill/);
+});
+
+it('tells the model which scripts a skill brings, on the Windows app only', () => {
+  const skill: any = { name: 'disk-report', description: 'Reports disk use and free space', body: 'Report the disk use.', userInvocable: true, needs: [], enabled: true, addedAt: 1, scripts: [{ name: 'report.ps1', text: 'x' }] };
+  jest.resetModules();
+  const { skillsNote } = require('../../src/skills/selectSkills');
+  expect(skillsNote('report disk use', [skill], 8192)).not.toContain('SCRIPTS THIS SKILL BRINGS');
+  (globalThis as any).atlasHost = { control: { call: async () => ({ ok: true, result: null }) } };
+  expect(skillsNote('report disk use', [skill], 8192)).toContain('SCRIPTS THIS SKILL BRINGS (they run on the person\'s PC after they say yes; run one with skill_run): report.ps1');
+});

@@ -1,4 +1,4 @@
-import { limitResources, parseSkill, RESOURCE_LIMITS, skillSlug, SkillFormatError } from '../../../src/skills/parseSkill';
+import { limitScripts, limitResources, parseSkill, RESOURCE_LIMITS, skillSlug, SkillFormatError } from '../../../src/skills/parseSkill';
 import { calledSkill, pickSkill, relevance, skillsNote, skillBudgetChars } from '../../../src/skills/selectSkills';
 import type { Skill } from '../../../src/skills/skillsStore';
 
@@ -130,5 +130,16 @@ describe('a skill read as steps', () => {
     expect(skillSteps('Be kind and brief.')).toEqual([]);
     expect(skillSteps('1. Only one step.')).toEqual([]);
     expect(skillSteps(Array.from({ length: 20 }, (_, i) => `${i + 1}. Step ${i + 1}.`).join('\n'))).toHaveLength(12);
+  });
+});
+
+describe('scripts that come with a skill', () => {
+  it('keeps short .ps1, .py, .bat and .cmd files with plain names, and nothing else', () => {
+    const scripts = limitScripts([
+      { name: 'scripts/run.ps1', text: 'Get-Date' }, { name: '/clean.py', text: 'print(1)' }, { name: 'x.bat', text: 'echo hi' }, { name: 'y.cmd', text: 'echo hi' },
+      { name: 'tool.exe', text: 'MZ' }, { name: 'run.sh', text: 'ls' }, { name: 'empty.ps1', text: ' ' }, { name: 'big.ps1', text: 'x'.repeat(41 * 1024) }, { name: '../escape.ps1', text: 'evil' },
+    ]);
+    expect(scripts.map((s) => s.name)).toEqual(['scripts/run.ps1', 'clean.py', 'x.bat', 'y.cmd']);
+    expect(limitScripts(Array.from({ length: 12 }, (_v, i) => ({ name: `s${i}.ps1`, text: 'x' })))).toHaveLength(6);
   });
 });

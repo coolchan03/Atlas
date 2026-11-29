@@ -14,6 +14,8 @@ export interface ParsedSkill {
   needs: string[];
   /** Text files that came with it (references, examples). */
   resources?: SkillResource[];
+  /** Scripts that came with it (.ps1, .py, .bat, .cmd). Only the Atlas app for Windows can run them, and only after the person says yes each time. */
+  scripts?: SkillResource[];
 }
 
 /** A text file that comes with a skill (references/api.md, examples.txt): read when the request is about what it holds. */
@@ -33,6 +35,20 @@ export function limitResources(files: SkillResource[]): { kept: SkillResource[];
     if (fits) { kept.push({ name, text: f.text }); total += f.text.length; }
   }
   return { kept, skipped: files.length - kept.length };
+}
+
+/** What a skill may bring to run on a Windows PC: a few short scripts. */
+export const SCRIPT_LIMITS = { files: 6, bytesEach: 40 * 1024 };
+const SCRIPT_TYPE = /\.(ps1|py|bat|cmd)$/i;
+
+/** The scripts among a skill's files, with plain relative names, within the limits. Pure. */
+export function limitScripts(files: SkillResource[]): SkillResource[] {
+  const out: SkillResource[] = [];
+  for (const f of files) {
+    const name = f.name.replace(/\\/g, '/').replace(/^\/+/, '');
+    if (SCRIPT_TYPE.test(name) && f.text.trim() && f.text.length <= SCRIPT_LIMITS.bytesEach && out.length < SCRIPT_LIMITS.files && !/(^|\/)\.\./.test(name)) out.push({ name, text: f.text });
+  }
+  return out;
 }
 
 export class SkillFormatError extends Error {}

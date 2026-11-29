@@ -42,6 +42,29 @@ Write-Output (@{ clicked = $true; x = $p.X; y = $p.Y } | ConvertTo-Json -Compres
   'mouse.scroll': `${USER32}
 [A]::mouse_event(0x800, 0, 0, [int]($a.amount * 120), [UIntPtr]::Zero)
 Write-Output (@{ scrolled = [int]$a.amount } | ConvertTo-Json -Compress)`,
+  'system.info': `$os = Get-CimInstance Win32_OperatingSystem; $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+$gpu = @(Get-CimInstance Win32_VideoController | ForEach-Object { @{ name = $_.Name; memoryMB = [math]::Round($_.AdapterRAM / 1MB) } })
+$disks = @(Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -in 2,3 } | ForEach-Object { @{ drive = $_.DeviceID; label = $_.VolumeName; sizeGB = [math]::Round($_.Size / 1GB, 1); freeGB = [math]::Round($_.FreeSpace / 1GB, 1) } })
+$bat = Get-CimInstance Win32_Battery | Select-Object -First 1
+Write-Output (@{ os = $os.Caption; version = $os.Version; cpu = $cpu.Name; cores = $cpu.NumberOfCores; threads = $cpu.NumberOfLogicalProcessors; memoryGB = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1); freeMemoryGB = [math]::Round($os.FreePhysicalMemory / 1MB, 1); gpu = $gpu; disks = $disks; battery = $(if ($bat) { @{ percent = $bat.EstimatedChargeRemaining; charging = ($bat.BatteryStatus -eq 2) } } else { $null }); lastBoot = $os.LastBootUpTime.ToString('s') } | ConvertTo-Json -Compress -Depth 5)`,
+  'processes.list': `Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 40 @{n='pid';e={$_.Id}}, @{n='name';e={$_.ProcessName}}, @{n='memoryMB';e={[math]::Round($_.WorkingSet64 / 1MB)}}, @{n='title';e={$_.MainWindowTitle}} | ConvertTo-Json -Compress`,
+  'processes.stop': `$a = $env:ATLAS_ARGS | ConvertFrom-Json
+if ($a.pid) { $p = Get-Process -Id ([int]$a.pid) -ErrorAction SilentlyContinue } else { $p = @(Get-Process -Name ([string]$a.name) -ErrorAction SilentlyContinue) }
+if (-not $p) { Write-Output (@{ stopped = 0 } | ConvertTo-Json -Compress); exit 0 }
+$n = @($p).Count; $p | Stop-Process -Force
+Write-Output (@{ stopped = $n } | ConvertTo-Json -Compress)`,
+  'apps.launch': `$a = $env:ATLAS_ARGS | ConvertFrom-Json
+if ($a.args) { Start-Process -FilePath ([string]$a.name) -ArgumentList ([string]$a.args) } else { Start-Process -FilePath ([string]$a.name) }
+Write-Output (@{ started = [string]$a.name } | ConvertTo-Json -Compress)`,
+  'system.which': `$a = $env:ATLAS_ARGS | ConvertFrom-Json
+$c = Get-Command ([string]$a.program) -ErrorAction SilentlyContinue | Select-Object -First 1
+Write-Output (@{ installed = [bool]$c; path = $(if ($c) { $c.Source } else { $null }) } | ConvertTo-Json -Compress)`,
+  'power.lock': `rundll32.exe user32.dll,LockWorkStation
+Write-Output (@{ locked = $true } | ConvertTo-Json -Compress)`,
+  'audio.volume': `$a = $env:ATLAS_ARGS | ConvertFrom-Json
+$sh = New-Object -ComObject WScript.Shell
+if ($a.action -eq 'mute') { $sh.SendKeys([char]173) } else { $k = 175; if ($a.action -eq 'down') { $k = 174 }; $n = 5; if ($a.steps) { $n = [int]$a.steps }; for ($i = 0; $i -lt $n; $i++) { $sh.SendKeys([char]$k) } }
+Write-Output (@{ done = [string]$a.action } | ConvertTo-Json -Compress)`,
   'keys.send': `${USER32}
 [System.Windows.Forms.SendKeys]::SendWait([string]$a.sequence)
 Write-Output (@{ sent = $true } | ConvertTo-Json -Compress)`,

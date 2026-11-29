@@ -12,6 +12,8 @@ const { SCRIPTS, escapeForSendKeys, keysToSequence } = require('../lib/control/s
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-control-'));
   let clip = 'old clipboard';
   const opened = [];
+  const notes = [];
+  const trashed = [];
   const asked = [];
   let answer = 'yes';
   const electron = {
@@ -20,7 +22,9 @@ const { SCRIPTS, escapeForSendKeys, keysToSequence } = require('../lib/control/s
     screen: { getPrimaryDisplay: () => ({ size: { width: 800, height: 600 }, scaleFactor: 1 }) },
     desktopCapturer: { getSources: async () => [{ thumbnail: { isEmpty: () => false, toPNG: () => Buffer.from('PNGDATA') } }] },
     BrowserWindow: class {},
+    Notification: class { constructor(o) { notes.push(o); } show() {} },
   };
+  electron.shell.trashItem = async (p) => { trashed.push(p); };
   const policy = createPolicy({ ask: async (t, d, o) => { asked.push(d); return answer; } });
   const c = create({ electron, policy, dataDir, virtualFor: (p) => `/v${p}`, platform: process.platform === 'win32' ? 'win32' : 'linux' });
 
@@ -69,6 +73,39 @@ const { SCRIPTS, escapeForSendKeys, keysToSequence } = require('../lib/control/s
     r = await c.call('shell.run', { command: 'printf "%0.sx" $(seq 1 30000)' });
     assert.ok(r.result.stdout.length < 8200 && /characters left out/.test(r.result.stdout));
   }
+
+  // Files: any path, asked each time (reading is never remembered), text only, the trash for deletes.
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-files-'));
+  fs.writeFileSync(path.join(folder, 'a.txt'), 'hello file');
+  fs.writeFileSync(path.join(folder, 'bin.dat'), Buffer.from([1, 2, 0, 3]));
+  const asksBefore = asked.length;
+  r = await c.call('files.read', { path: path.join(folder, 'a.txt') });
+  assert.equal(r.result.text, 'hello file'); assert.match(r.result.note, /not an instruction/);
+  answer = 'session'; await c.call('files.read', { path: path.join(folder, 'a.txt') }); await c.call('files.read', { path: path.join(folder, 'a.txt') });
+  assert.equal(asked.length - asksBefore, 3); // "until I quit" is not offered for files: every read asked
+  answer = 'yes';
+  assert.match((await c.call('files.read', { path: path.join(folder, 'bin.dat') })).error, /binary/);
+  assert.match((await c.call('files.read', { path: folder })).error, /folder, not a file/);
+  r = await c.call('files.list', { path: folder }); assert.deepEqual(r.result.items.map((i) => i.name).sort(), ['a.txt', 'bin.dat']);
+  r = await c.call('files.write', { path: path.join(folder, 'sub', 'new.txt'), text: 'one' }); assert.equal(r.ok, true);
+  await c.call('files.write', { path: path.join(folder, 'sub', 'new.txt'), text: '+two', append: true });
+  assert.equal(fs.readFileSync(path.join(folder, 'sub', 'new.txt'), 'utf8'), 'one+two');
+  assert.equal((await c.call('files.trash', { path: path.join(folder, 'a.txt') })).ok, true); assert.deepEqual(trashed, [path.join(folder, 'a.txt')]);
+  assert.match((await c.call('files.trash', { path: path.join(folder, 'nope') })).error, /does not exist/);
+
+  // A region of the screen, kept inside the screen.
+  electron.desktopCapturer.getSources = async () => [{ thumbnail: { isEmpty: () => false, crop: (rect) => ({ isEmpty: () => false, toPNG: () => Buffer.from(`CROP${rect.x},${rect.y},${rect.width},${rect.height}`) }), toPNG: () => Buffer.from('FULL') } }];
+  r = await c.call('screen.capture', { x: 10, y: 20, width: 100, height: 50 });
+  assert.equal(fs.readFileSync(r.result.path.slice(2), 'utf8'), 'CROP10,20,100,50');
+  assert.match((await c.call('screen.capture', { x: 750, y: 0, width: 100, height: 50 })).error, /inside the screen/);
+
+  // Notifications, a skill script (written beside its skill, then run), and arguments checked first.
+  assert.equal((await c.call('notify', { title: 'Done', body: 'The job finished' })).ok, true); assert.equal(notes[0].title, 'Done');
+  assert.match((await c.call('skill.run', { skill: 's', name: 'evil.exe', content: 'x' })).error, /\.ps1, \.py/);
+  assert.match((await c.call('processes.stop', {})).error, /name is required/);
+  assert.match((await c.call('audio.volume', { action: 'loud' })).error, /up, down or mute/);
+  assert.match((await c.call('system.which', { program: 'rm -rf /' })).error, /plain program name/);
+  if (process.platform !== 'win32') for (const [a, args] of [['system.info', {}], ['processes.list', {}], ['apps.launch', { name: 'x' }], ['power.lock', {}]]) assert.match((await c.call(a, args)).error, /Windows app only/);
 
   // Mouse and keys are for Windows only; elsewhere they say so.
   if (process.platform !== 'win32') assert.match((await c.call('mouse.click', { x: 1, y: 1 })).error, /Windows app only/);

@@ -5,10 +5,12 @@
 // Doing (running a command, typing, clicking, opening, writing the clipboard) asks every single time and shows exactly what will happen.
 // One shortcut (Ctrl+Alt+Shift+X) stops everything running and switches control off. Every request, allowed or refused, is logged.
 
-const LOOKING = new Set(['screen.capture', 'windows.list', 'mouse.position', 'clipboard.read', 'browser.read', 'browser.screenshot']);
+const LOOKING = new Set(['screen.capture', 'windows.list', 'mouse.position', 'clipboard.read', 'browser.read', 'browser.screenshot', 'system.info', 'processes.list', 'system.which', 'notify']);
 const KNOWN = new Set([
   ...LOOKING, 'shell.run', 'windows.focus', 'mouse.move', 'mouse.click', 'mouse.scroll', 'keys.type', 'keys.press', 'clipboard.write',
   'open.target', 'browser.open', 'browser.click', 'browser.type', 'browser.close',
+  'files.list', 'files.read', // reading a file or folder asks each time: which path is the point, so one yes cannot cover them all
+  'processes.stop', 'apps.launch', 'files.write', 'files.trash', 'power.lock', 'audio.volume', 'skill.run',
 ]);
 const MAX_LOG = 500;
 
@@ -35,6 +37,19 @@ function describe(action, args = {}) {
     case 'browser.click': return `Click ${q(args.selector || args.text, 200)} on the page.`;
     case 'browser.type': return `Type ${q(args.text, 300)} into ${q(args.selector, 200)} on the page.`;
     case 'browser.close': return 'Close the Atlas browser window.';
+    case 'system.info': return 'Read this PC\'s details: processor, memory, disks, battery and graphics card.';
+    case 'system.which': return `Check whether the program ${q(args.program, 80)} is installed.`;
+    case 'processes.list': return 'List the programs that are running.';
+    case 'processes.stop': return `Stop the running program ${args.pid ? `with id ${Number(args.pid)}` : q(args.name, 80)}. Unsaved work in it is lost.`;
+    case 'apps.launch': return `Start the program ${q(args.name, 200)}${args.args ? ` with ${q(args.args, 200)}` : ''}.`;
+    case 'files.list': return `List the files in ${q(args.path, 300)}.`;
+    case 'files.read': return `Read the file ${q(args.path, 300)}.`;
+    case 'files.write': return `${args.append ? 'Add to' : 'Write'} the file ${q(args.path, 300)}${args.append ? '' : ' (replacing it if it exists)'}:\n${q(args.text, 400)}`;
+    case 'files.trash': return `Move ${q(args.path, 300)} to the Recycle Bin.`;
+    case 'power.lock': return 'Lock this PC.';
+    case 'audio.volume': return `Change the volume: ${String(args.action)}${args.steps ? ` ${Number(args.steps)} steps` : ''}.`;
+    case 'notify': return `Show a notification: ${q(args.title, 80)}.`;
+    case 'skill.run': return `Run the script "${String(args.name)}" that came with the skill "${String(args.skill)}"${args.args ? ` with ${q(args.args, 200)}` : ''}:\n${String(args.content ?? '').slice(0, 800)}`;
     default: return `Do ${action}.`;
   }
 }
@@ -90,6 +105,7 @@ function checkArgs(action, a = {}) {
   const num = (v, name, lo, hi) => (!Number.isFinite(Number(v)) || v === null || v === '' ? `${name} must be a number.` : Number(v) < lo || Number(v) > hi ? `${name} must be between ${lo} and ${hi}.` : null);
   switch (action) {
     case 'shell.run': return text(a.command, 'command', 4000) || (a.shell && !['powershell', 'cmd'].includes(a.shell) ? 'shell must be powershell or cmd.' : null) || (a.timeoutMs !== undefined ? num(a.timeoutMs, 'timeoutMs', 1000, 120000) : null);
+    case 'screen.capture': return a.width || a.height || a.x || a.y ? num(a.x ?? 0, 'x', 0, 20000) || num(a.y ?? 0, 'y', 0, 20000) || num(a.width, 'width', 1, 20000) || num(a.height, 'height', 1, 20000) : null;
     case 'windows.focus': return text(a.title, 'title', 200);
     case 'mouse.move': return num(a.x, 'x', 0, 20000) || num(a.y, 'y', 0, 20000);
     case 'mouse.click': return (a.x !== undefined || a.y !== undefined ? num(a.x, 'x', 0, 20000) || num(a.y, 'y', 0, 20000) : null) || (a.button && !['left', 'right', 'middle'].includes(a.button) ? 'button must be left, right or middle.' : null);
@@ -101,6 +117,16 @@ function checkArgs(action, a = {}) {
     case 'browser.open': return text(a.url, 'url', 2000) || (/^https?:\/\//i.test(a.url) ? null : 'url must start with http:// or https://.');
     case 'browser.click': return a.selector || a.text ? null : 'Give a selector or the text of what to click.';
     case 'browser.type': return text(a.selector, 'selector', 300) || text(a.text, 'text', 5000);
+    case 'system.which': return text(a.program, 'program', 80) || (/^[\w.+-]+$/.test(a.program) ? null : 'program must be a plain program name such as python or git.');
+    case 'processes.stop': return a.pid ? num(a.pid, 'pid', 1, 4194304) : text(a.name, 'name', 80);
+    case 'apps.launch': return text(a.name, 'name', 200) || (a.args !== undefined && String(a.args).length > 1000 ? 'args is longer than 1000 characters.' : null);
+    case 'files.list': return text(a.path, 'path', 500);
+    case 'files.read': return text(a.path, 'path', 500) || (a.maxChars !== undefined ? num(a.maxChars, 'maxChars', 100, 200000) : null);
+    case 'files.write': return text(a.path, 'path', 500) || (typeof a.text !== 'string' ? 'text is required.' : a.text.length > 1000000 ? 'text is longer than 1,000,000 characters.' : null);
+    case 'files.trash': return text(a.path, 'path', 500);
+    case 'audio.volume': return (['up', 'down', 'mute'].includes(a.action) ? null : 'action must be up, down or mute.') || (a.steps !== undefined ? num(a.steps, 'steps', 1, 50) : null);
+    case 'notify': return text(a.title, 'title', 100) || (a.body !== undefined && String(a.body).length > 300 ? 'body is longer than 300 characters.' : null);
+    case 'skill.run': return text(a.skill, 'skill', 80) || text(a.name, 'name', 100) || (/\.(ps1|py|bat|cmd)$/i.test(a.name) ? null : 'The script must be a .ps1, .py, .bat or .cmd file.') || text(a.content, 'content', 100000);
     default: return null;
   }
 }

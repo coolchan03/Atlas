@@ -70,16 +70,23 @@ function showWindow() {
   win.focus();
 }
 
+function trayMenu() {
+  return Menu.buildFromTemplate([
+    { label: 'Open Atlas', click: showWindow },
+    { label: 'Let the AI control this PC', type: 'checkbox', checked: policy?.isEnabled() ?? false, click: (item) => void toggleControl(item.checked) },
+    { label: 'Stop everything the AI is doing', click: () => { policy?.halt(); control?.closeAll(); refreshControlUi(); } },
+    { type: 'separator' },
+    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
+ ]);
+}
+
 function createTray() {
   if (tray) return;
   const icon = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 16, height: 16 });
   tray = new Tray(icon);
   tray.setToolTip('Atlas');
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open Atlas', click: showWindow },
-    { type: 'separator' },
-    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
-  ]));
+  tray.setContextMenu(trayMenu());
+
   tray.on('click', showWindow);
 }
 
@@ -274,6 +281,7 @@ async function checkForUpdates() {
 let policy = null;
 let control = null;
 const STOP_KEYS = 'Control+Alt+Shift+X';
+const SUMMON_KEYS = 'Control+Alt+Space'; // show or hide Atlas from anywhere
 
 /** A native question: it shows exactly what will happen and cannot be answered by the page. */
 async function askPerson(title, detail, { canRemember }) {
@@ -288,15 +296,16 @@ async function askPerson(title, detail, { canRemember }) {
 function setupControl() {
   const logFile = path.join(app.getPath('userData'), 'control-log.txt');
   policy = controlPolicy.createPolicy({ ask: askPerson, log: (line) => { try { fs.appendFileSync(logFile, `${line}\n`); } catch { /* ignore */ } } });
-  control = controlActions.create({ electron: { clipboard, shell, screen, desktopCapturer, BrowserWindow }, policy, dataDir: path.join(diskfs.getRoot(), 'atlas', 'files'), virtualFor: diskfs.virtualFor });
+  control = controlActions.create({ electron: { clipboard, shell, screen, desktopCapturer, BrowserWindow, Notification }, policy, dataDir: path.join(diskfs.getRoot(), 'atlas', 'files'), virtualFor: diskfs.virtualFor });
   const stop = () => { policy.halt(); control.closeAll(); refreshControlUi(); new Notification({ title: 'Atlas', body: 'Everything the AI was doing on this PC has been stopped, and control is switched off.' }).show(); };
   try { globalShortcut.register(STOP_KEYS, stop); } catch { /* another app owns the shortcut: the menu switch still works */ }
+  try { globalShortcut.register(SUMMON_KEYS, () => { if (win?.isVisible() && win.isFocused()) win.hide(); else showWindow(); }); } catch { /* taken by another app */ }
   ipcMain.handle('control:call', (_e, action, args) => control.call(action, args));
   ipcMain.handle('control:status', () => ({ enabled: policy.isEnabled(), stopKeys: STOP_KEYS }));
   ipcMain.handle('control:log', () => policy.log().slice(-50));
 }
 
-function refreshControlUi() { buildMenu(); win?.webContents.send('control:status', { enabled: policy?.isEnabled() ?? false, stopKeys: STOP_KEYS }); }
+function refreshControlUi() { buildMenu(); tray?.setContextMenu(trayMenu()); win?.webContents.send('control:status', { enabled: policy?.isEnabled() ?? false, stopKeys: STOP_KEYS }); }
 
 async function toggleControl(on) {
   if (on) {
@@ -355,6 +364,11 @@ function buildMenu() {
       { label: `Stop everything (${STOP_KEYS})`, click: () => { policy?.halt(); control?.closeAll(); refreshControlUi(); } },
       { type: 'separator' },
       { label: 'Show what the AI has done', click: () => shell.openPath(path.join(app.getPath('userData'), 'control-log.txt')) },
+    ] },
+    { label: 'Window', submenu: [
+      { label: 'Keep Atlas on top', type: 'checkbox', checked: !!win?.isAlwaysOnTop(), click: (item) => win?.setAlwaysOnTop(item.checked) },
+      { label: 'Show or hide Atlas (Ctrl+Alt+Space)', click: () => { if (win?.isVisible()) win.hide(); else showWindow(); } },
+      { label: 'Minimize to the tray', click: () => win?.hide() },
     ] },
     { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }] },
