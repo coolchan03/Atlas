@@ -51,7 +51,8 @@ export async function workInSteps(job: string, text: string, skill?: { summary: 
     if (reads) progress.mark(0, 'done');
     const results: string[] = [];
     for (let i = 0; i < steps.length; i += 1) {
-      const label = `Step ${i + 1} of ${steps.length}`;
+      // The step is named, not just counted: "Step 2 of 4: List who must do what" says what the AI is doing now.
+      const label = `Step ${i + 1} of ${steps.length}: ${steps[i].replace(/\s+/g, ' ').slice(0, 80)}`;
       check();
       progress.mark(i + offset, 'running', label);
       const references = skill?.resources?.length ? relevantReferences(`${steps[i]} ${job} ${skill.summary}`, skill.resources, Math.round(budget * 0.25)) : [];
