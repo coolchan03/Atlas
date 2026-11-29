@@ -5,11 +5,11 @@
  * the panel result is a map of agreement for the person to weigh.
  */
 export interface Expert { id: string; name: string; angle: string; topics: string[] }
-export type Stance = 'for' | 'against' | 'mixed';
+type Stance = 'for' | 'against' | 'mixed';
 export interface Position { expert: string; stance: Stance; summary: string; confidence: number; concerns: string[] }
 export interface Panel { question: string; experts: Expert[]; positions: Position[] }
 
-export const CATALOG: Expert[] = [
+const CATALOG: Expert[] = [
   { id: 'finance', name: 'Financial analyst', angle: 'cost, return, cash flow, risk of losing money', topics: ['money', 'cost', 'price', 'budget', 'invest', 'loan', 'salary', 'profit', 'business', 'tax', 'buy', 'afford'] },
   { id: 'legal', name: 'Lawyer', angle: 'legal duties, contracts, liability, what could be disputed', topics: ['law', 'legal', 'contract', 'lease', 'sue', 'rights', 'liability', 'court', 'license', 'agreement', 'privacy'] },
   { id: 'medical', name: 'Physician', angle: 'health effects, evidence, safety, when to see a professional', topics: ['health', 'doctor', 'medicine', 'symptom', 'diet', 'sleep', 'exercise', 'pain', 'drug', 'injury', 'mental'] },

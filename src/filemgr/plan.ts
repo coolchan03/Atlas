@@ -12,7 +12,7 @@ const CATEGORIES: Array<[string, RegExp]> = [
   ['Images', /\.(jpe?g|png|gif|webp|heic|bmp|svg|tiff?)$/i], ['Audio', /\.(mp3|wav|m4a|ogg|flac|aac|opus)$/i], ['Video', /\.(mp4|mov|mkv|webm|avi|m4v)$/i],
   ['Archives', /\.(zip|rar|7z|tar|gz|bz2)$/i], ['Code and data', /\.(json|xml|ya?ml|js|ts|py|java|kt|swift|html|css|sql|log)$/i],
 ];
-export const categoryOf = (name: string): string => CATEGORIES.find(([, re]) => re.test(name))?.[0] ?? 'Other';
+const categoryOf = (name: string): string => CATEGORIES.find(([, re]) => re.test(name))?.[0] ?? 'Other';
 
 const month = (t: number): string => new Date(t).toISOString().slice(0, 7);
 

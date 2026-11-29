@@ -4,8 +4,8 @@
  * citations, so a small model only has to ask good questions and write short notes; it cannot lose a source or invent a reference.
  * A note that names a source that does not exist is refused, and a report says plainly which sub-questions have no cited notes yet.
  */
-export interface Source { n: number; title: string; url: string; excerpt: string }
-export interface Note { id: number; question: number; text: string; sources: number[] }
+interface Source { n: number; title: string; url: string; excerpt: string }
+interface Note { id: number; question: number; text: string; sources: number[] }
 export interface Job { question: string; questions: string[]; sources: Source[]; notes: Note[]; status: 'open' | 'done'; stopped?: boolean }
 
 export const newJob = (question: string, questions: string[]): Job => ({ question: question.trim(), questions: questions.map((q) => q.trim()).filter(Boolean).slice(0, 12), sources: [], notes: [], status: 'open' });
