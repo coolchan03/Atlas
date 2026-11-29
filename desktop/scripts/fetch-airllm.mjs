@@ -59,8 +59,8 @@ async function main() {
   run(python, ['-m', 'pip', 'install', '--no-warn-script-location', '--no-cache-dir', '--no-compile', 'bitsandbytes'], 'install bitsandbytes (optional)', { optional: true });
 
   run(python, ['-c', 'import airllm, torch, transformers; print("AirLLM ok; PyTorch", torch.__version__, "CUDA", torch.cuda.is_available())'], 'check the install');
-  // Pip and its caches are only needed to build this folder.
-  for (const junk of ['Scripts', path.join('Lib', 'site-packages', 'pip'), path.join('Lib', 'site-packages', 'setuptools'), path.join('Lib', 'site-packages', 'wheel')]) fs.rmSync(path.join(out, junk), { recursive: true, force: true });
+  // pip stays (about 15 MB): the app uses it, only when the person agrees, to fetch the CUDA build of PyTorch for an NVIDIA card. Its launcher folder is not needed.
+  fs.rmSync(path.join(out, 'Scripts'), { recursive: true, force: true });
   console.log('AirLLM Python ready in', out);
 }
 

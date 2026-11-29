@@ -2,7 +2,9 @@
 // node desktop/test/airllm-test.cjs : the bridge server and the manager, with the stand-in model (no AirLLM, PyTorch or GPU needed).
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { create } = require('../lib/airllm.cjs');
+const { create, parseGpu } = require('../lib/airllm.cjs');
+const fs = require('node:fs');
+const os = require('node:os');
 
 const script = path.join(__dirname, '..', 'airllm', 'airllm_server.py');
 const post = (url, body) => fetch(`${url}/v1/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -93,6 +95,46 @@ const post = (url, body) => fetch(`${url}/v1/chat/completions`, { method: 'POST'
   await m2.start({ python: s2.python, model: 'Fake', fake: true });
   await m2.stop();
   assert.ok(seen.includes('1'));
+
+  // The graphics card, from nvidia-smi's line; the CUDA 12.1 build needs driver 525 or newer.
+  assert.deepEqual(parseGpu('NVIDIA GeForce RTX 3060, 552.44\n'), { name: 'NVIDIA GeForce RTX 3060', driver: '552.44', cudaReady: true });
+  assert.equal(parseGpu('NVIDIA GeForce GTX 960, 472.12').cudaReady, false);
+  assert.equal(parseGpu(''), null);
+  assert.equal(await create({ scriptPath: script, spawn: () => { throw new Error('no nvidia-smi'); } }).detectGpu(), null);
+
+  // The CUDA folder: a fake PyTorch in it takes precedence over any other, and only for the Python inside Atlas.
+  const overlay = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-overlay-'));
+  fs.rmSync(overlay, { recursive: true });
+  const cu = create({ scriptPath: script, overlayDir: overlay, bundledPython: real, env: {} });
+  assert.equal((await cu.status()).cudaDownloaded, false);
+  fs.mkdirSync(path.join(overlay, 'torch'), { recursive: true });
+  fs.writeFileSync(path.join(overlay, 'torch', '__init__.py'), '__version__ = "fake+cu121"\nclass cuda:\n    is_available = staticmethod(lambda: True)\n');
+  const withCuda = await cu.status();
+  assert.deepEqual([withCuda.cudaDownloaded, withCuda.cuda, withCuda.torch], [true, true, true]);
+  const own = await create({ scriptPath: script, overlayDir: overlay, bundledPython: real, getOverride: () => 'python3', env: {} }).status();
+  assert.equal(own.cudaDownloaded, false); // a Python the person chose is left alone
+  assert.equal(cu.cudaCommand().includes('--index-url https://download.pytorch.org/whl/cu121'), true);
+  assert.ok(cu.cudaCommand().includes('torch==2.5.1+cu121'));
+  assert.deepEqual(cu.removeCuda(), { removed: true });
+  assert.equal(fs.existsSync(overlay), false);
+
+  // The download: right pip command, only for the Python inside Atlas, cleaned up when it fails or the card cannot use it.
+  const ran = [];
+  const pip = (code) => (cmd, args, opts) => { ran.push({ cmd, args, env: opts.env }); const { spawn: sp } = require('node:child_process'); return sp(process.execPath, ['-e', `process.exit(${code})`], { stdio: ['ignore', 'pipe', 'pipe'] }); };
+  const failing = create({ scriptPath: script, overlayDir: overlay, bundledPython: real, spawn: pip(1), env: {} });
+  await assert.rejects(failing.installCuda([real]), /The download failed/);
+  assert.equal(fs.existsSync(overlay), false);
+  const a = ran[0].args;
+  assert.deepEqual(a.slice(0, 3), ['-m', 'pip', 'install']);
+  assert.equal(a[a.indexOf('--target') + 1], overlay);
+  assert.ok(a.includes('torch==2.5.1+cu121') && a.includes('https://download.pytorch.org/whl/cu121'));
+  assert.equal(ran[0].env.PYTHONNOUSERSITE, '1');
+  await assert.rejects(create({ scriptPath: script, overlayDir: overlay, bundledPython: real, env: {} }).installCuda(['python3']), /Python inside Atlas/);
+  await assert.rejects(create({ scriptPath: script, env: {} }).installCuda([real]), /no place/);
+  // Downloaded but the card cannot use it (status says no CUDA): removed, with a reason.
+  const useless = create({ scriptPath: script, overlayDir: overlay, bundledPython: real, env: {}, spawn: (cmd, args, opts) => { if (args.includes('install')) { fs.mkdirSync(path.join(overlay, 'torch'), { recursive: true }); fs.writeFileSync(path.join(overlay, 'torch', '__init__.py'), 'class cuda:\n    is_available = staticmethod(lambda: False)\n'); return require('node:child_process').spawn(process.execPath, ['-e', 'process.exit(0)'], { stdio: ['ignore', 'pipe', 'pipe'] }); } return require('node:child_process').spawn(cmd, args, opts); } });
+  await assert.rejects(useless.installCuda([real]), /cannot use the graphics card/);
+  assert.equal(fs.existsSync(overlay), false);
 
   console.log('AIRLLM TEST PASSED');
 })().catch((e) => { console.error(e); process.exit(1); });

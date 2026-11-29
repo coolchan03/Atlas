@@ -10,6 +10,7 @@ and implements just what the app uses: GET /health, GET /v1/models, POST /v1/cha
 """
 import argparse
 import json
+import os
 import queue
 import sys
 import threading
@@ -17,6 +18,12 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_BODY = 4 * 1024 * 1024
+
+# A folder of extra packages that comes first (the CUDA build of PyTorch, downloaded when the person asked for it). The Python inside
+# Atlas ignores PYTHONPATH, so the folder is put on the path here, before anything imports torch.
+_overlay = os.environ.get("ATLAS_AIRLLM_OVERLAY")
+if _overlay and os.path.isdir(_overlay):
+    sys.path.insert(0, _overlay)
 
 
 def build_prompt(tokenizer, messages):

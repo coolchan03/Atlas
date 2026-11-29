@@ -332,12 +332,35 @@ const airllmEnabled = () => readSettings().airllmEnabled === true;
 const bundledPython = () => process.env.ATLAS_AIRLLM_PYTHON || path.join(process.resourcesPath || '', 'airllm-python', 'python.exe');
 
 function setupAirllm() {
-  air = airllmLib.create({ scriptPath: airllmScript(), bundledPython: bundledPython(), getOverride: () => readSettings().airllmPython || null, onState: (s) => { win?.webContents.send('airllm:state', s); if (['ready', 'stopped'].includes(s.phase)) buildMenu(); } });
+  air = airllmLib.create({ scriptPath: airllmScript(), overlayDir: path.join(app.getPath('userData'), 'airllm-cuda'), bundledPython: bundledPython(), getOverride: () => readSettings().airllmPython || null, onState: (s) => { win?.webContents.send('airllm:state', s); if (['ready', 'stopped'].includes(s.phase)) buildMenu(); } });
   ipcMain.handle('airllm:status', () => air.status());
   ipcMain.handle('airllm:stop', () => air.stop());
 }
 
-const AIRLLM_NOTE = 'AirLLM runs a model that is too big for this PC by loading one layer at a time from disk. It is much slower than the normal engine: expect seconds to minutes for each word of a big model, so use it only when a model will not fit any other way. It needs a model in Hugging Face format (not GGUF) and free disk space about the size of the model for its layer files (a flash drive works). The Python and PyTorch it needs come with Atlas; that PyTorch uses the processor, so for an NVIDIA graphics card choose your own Python that has the CUDA build of PyTorch. Its authors do not list Windows as a supported system.';
+const AIRLLM_NOTE = 'AirLLM runs a model that is too big for this PC by loading one layer at a time from disk. It is much slower than the normal engine: expect seconds to minutes for each word of a big model, so use it only when a model will not fit any other way. It needs a model in Hugging Face format (not GGUF) and free disk space about the size of the model for its layer files (a flash drive works). The Python and PyTorch it needs come with Atlas. That PyTorch uses the processor; for an NVIDIA graphics card Atlas offers to download the CUDA version (about 2.5 GB) when you enable AirLLM. Its authors do not list Windows as a supported system.';
+
+/** Downloads the CUDA build of PyTorch for an NVIDIA card (about 2.5 GB, about 5 GB on disk) after the person agrees, and says how it went. */
+async function downloadCuda(gpu) {
+  const st = await air.status();
+  if (!st.bundled) { dialog.showMessageBox(win, { type: 'info', message: 'This is for the Python inside Atlas.', detail: 'You chose your own Python. Install the CUDA build of PyTorch into it yourself.' }); return; }
+  const r = await dialog.showMessageBox(win, { type: 'question', message: 'Download the CUDA version of PyTorch?', detail: `${gpu ? `Your graphics card: ${gpu.name} (driver ${gpu.driver}).\n\n` : ''}It lets AirLLM use the graphics card, which is much faster than the processor. The download is about 2.5 GB and takes about 5 GB of disk. It is saved in Atlas's data folder and kept until you remove it from the menu.\n\nAtlas would run:\n${air.cudaCommand()}\n\nNothing is downloaded without your yes.`, buttons: ['Download', 'Not now'], defaultId: 1, cancelId: 1, noLink: true });
+  if (r.response !== 0) return;
+  new Notification({ title: 'Atlas', body: 'Downloading the CUDA version of PyTorch. This can take a while.' }).show();
+  win?.setProgressBar(2, { mode: 'indeterminate' });
+  try { await air.installCuda(st.python); dialog.showMessageBox(win, { type: 'info', message: 'AirLLM can now use your graphics card.' }); }
+  catch (e) { dialog.showErrorBox('Atlas', `The CUDA download did not work: ${e.message}\n\nAirLLM still works on the processor.`); }
+  finally { win?.setProgressBar(-1); }
+}
+
+/** When AirLLM is switched on and there is an NVIDIA card whose driver is new enough, offers the CUDA download once. */
+async function offerCuda() {
+  const st = await air.status();
+  if (!st.bundled || st.cudaDownloaded || st.cuda) return;
+  const gpu = await air.detectGpu();
+  if (!gpu) return;
+  if (!gpu.cudaReady) { dialog.showMessageBox(win, { type: 'info', message: 'Your NVIDIA driver is too old for the CUDA version of PyTorch.', detail: `${gpu.name}, driver ${gpu.driver}. Update the graphics driver (version 525 or newer), then use Models > Big models with AirLLM > Download CUDA PyTorch. Until then AirLLM uses the processor.` }); return; }
+  await downloadCuda(gpu);
+}
 
 /** Makes sure Python and AirLLM are there; offers to install AirLLM (showing the exact command). Returns the status, or null when the person stops. */
 async function ensureAirllm() {
@@ -385,7 +408,7 @@ function askText(title, label) {
 
 async function airllmAbout() {
   const st = await air.status();
-  const lines = [airllmEnabled() ? 'AirLLM is switched on.' : 'AirLLM is switched off (Models > Big models with AirLLM > Enable AirLLM).', st.python ? `Python ${st.version} (${st.bundled ? 'inside Atlas' : readSettings().airllmPython ? 'the one you chose' : 'found on this PC'}).` : 'No Python was found.', st.airllm ? 'AirLLM is installed.' : 'AirLLM is not installed.', st.torch ? `PyTorch is installed${st.cuda ? ' with CUDA (NVIDIA graphics card)' : ' (no CUDA: it will use the processor)'}.` : 'PyTorch is not installed.', st.running ? `Running now with ${st.model}.` : 'Not running.'];
+  const lines = [airllmEnabled() ? 'AirLLM is switched on.' : 'AirLLM is switched off (Models > Big models with AirLLM > Enable AirLLM).', st.python ? `Python ${st.version} (${st.bundled ? 'inside Atlas' : readSettings().airllmPython ? 'the one you chose' : 'found on this PC'}).` : 'No Python was found.', st.airllm ? 'AirLLM is installed.' : 'AirLLM is not installed.', st.torch ? `PyTorch is installed${st.cuda ? ` with CUDA${st.cudaDownloaded ? ' (the downloaded version)' : ''}: AirLLM uses the graphics card` : ': AirLLM uses the processor'}.` : 'PyTorch is not installed.', st.running ? `Running now with ${st.model}.` : 'Not running.'];
   await dialog.showMessageBox(win, { type: 'info', message: 'Big models with AirLLM (experimental)', detail: `${lines.join('\n')}\n\n${AIRLLM_NOTE}` });
 }
 
@@ -425,14 +448,16 @@ function buildMenu() {
     { label: 'Atlas', submenu: [{ role: 'reload' }, { role: 'forceReload' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools', accelerator: 'F12' }, { type: 'separator' }, { role: 'quit' }] },
     { label: 'Models', submenu: [
       { label: 'Big models with AirLLM (experimental)', submenu: [
-        { label: 'Enable AirLLM', type: 'checkbox', checked: airllmEnabled(), click: (item) => { writeSetting('airllmEnabled', item.checked); if (!item.checked) void air.stop(); buildMenu(); } },
+        { label: 'Enable AirLLM', type: 'checkbox', checked: airllmEnabled(), click: (item) => { writeSetting('airllmEnabled', item.checked); if (!item.checked) void air.stop(); buildMenu(); if (item.checked) void offerCuda(); } },
         { type: 'separator' },
         { label: 'About, and what is installed...', click: () => void airllmAbout() },
         { label: 'Start with a model folder...', enabled: airllmEnabled(), click: async () => { const r = await dialog.showOpenDialog(win, { title: 'Choose the folder of a Hugging Face model', properties: ['openDirectory'] }); if (!r.canceled && r.filePaths.length) void startAirllm(r.filePaths[0]); } },
         { label: 'Start with a Hugging Face name...', enabled: airllmEnabled(), click: async () => void startAirllm(await askText('AirLLM', 'Model name on Hugging Face, such as Qwen/Qwen3-32B')) },
         { label: 'Stop AirLLM', enabled: !!air?.isRunning(), click: () => void air.stop() },
         { type: 'separator' },
-        { label: 'Use my own Python (for an NVIDIA card)...', click: async () => { const r = await dialog.showOpenDialog(win, { title: 'Choose python.exe (with PyTorch and AirLLM installed)', properties: ['openFile'], filters: [{ name: 'Python', extensions: ['exe'] }] }); if (!r.canceled && r.filePaths.length) writeSetting('airllmPython', r.filePaths[0]); } },
+        { label: 'Download CUDA PyTorch for my NVIDIA card...', enabled: airllmEnabled(), click: async () => void downloadCuda(await air.detectGpu()) },
+        { label: 'Remove the downloaded CUDA PyTorch', click: () => { try { air.removeCuda(); } catch (e) { dialog.showErrorBox('Atlas', e.message); } } },
+        { label: 'Use my own Python...', click: async () => { const r = await dialog.showOpenDialog(win, { title: 'Choose python.exe (with PyTorch and AirLLM installed)', properties: ['openFile'], filters: [{ name: 'Python', extensions: ['exe'] }] }); if (!r.canceled && r.filePaths.length) writeSetting('airllmPython', r.filePaths[0]); } },
         { label: 'Use the Python inside Atlas', click: () => writeSetting('airllmPython', null) },
       ] },
       { type: 'separator' },
