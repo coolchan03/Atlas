@@ -44,6 +44,17 @@ Branch `ccr-624b2d1c-xts0yk`. Everything below was tested with automated tests (
 
 Tiny lesson for a moment (describe a situation, get phrases, key words, a short exchange and notes), Casual talk (a friends' chat with notes on informal expressions; code drops any listed expression that is not in the chat), and Word Cam (a photo becomes a few words with sentences, needs a vision model). Ideas only from Google's Little Language Lessons (whose page could not be read from here); all code and text are Atlas's own. Each answer is checked by code (translated, no repeats, sentence length for the level, a Word Cam sentence must contain its word) and retried once; every screen says the AI can be wrong. Tested with the real service and screens over a scripted model; the picture reader is faked because the test harness has no vision engine. Not tried with a real model, a real camera, or in any language but Spanish.
 
+## Later additions
+
+- **Skills menu:** typing `/` in the chat lists every skill that can be called (narrowing as letters are typed) and fills the chosen one in.
+- **Steps:** a job done in steps names each step in its label and lists every step with its mark in the Task center.
+- **Agent mode (Settings > Agent):** a plan with every step listed; each step can be switched off, reworded or moved; approved steps run one at a time, may use the tool layer (registry rules apply), and a stopped or failed run resumes from the step that was not done. Plans are saved.
+- **Ask my notes** also reads saved documents, sheets, slides, research reports and graphs.
+- **Review cards (Settings > Review cards):** cards made by code from documents, meeting action items and graphs, scheduled with the language course's boxes; the AI can add cards (`cards_add`).
+- **Privacy (Settings > Privacy):** a log of tool calls by kind (names and outcomes only) and a switch per kind, enforced before tools run in the tool layer and in chat.
+- **Model advisor (Settings > Model advisor):** which of the models on the phone suits a job and whether it fits in the memory that can be spared, using the app's own load estimate.
+- **Voice-first:** the app already has a hands-free voice mode and practice calls (barge-in, end-of-speech detection, streaming speech); nothing new was added for it.
+
 ## Reviews
 
 Two automated code reviews were run over the whole change set. The first found ten problems (the approval question showing only part of a command, a stale question still running after the stop shortcut, a 10 second limit on tools that wait for a person, the agent browser having no permission handler, tools claiming to ask when they did not, sandbox constructors, sandbox growth limits, non-Latin names in the graph, unchecked tool edits, a stale editor). The second found nine smaller ones (notifications remembered for the session, wildcard process names, relative file paths, long lists in translation, and others). A third, final pass found thirteen more (translation cutting "3.14" and "example.com" apart and flattening tables and nested lists, phone status passing "cannot read it" numbers to the model, a flashlight that reported success when it did not light, replacement texts that expand to the whole text, and others). All were fixed with tests.
