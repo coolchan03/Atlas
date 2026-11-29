@@ -16,6 +16,7 @@ import { PC_TOOLS } from '../../pc/tools';
 import { CARD_TOOLS } from '../../cards/tools';
 import { EXPENSE_TOOLS } from '../../expenses/tools';
 import { HABIT_TOOLS } from '../../habits/tools';
+import { TRIP_TOOLS } from '../../trip/tools';
 import { PHONE_TOOLS } from '../../phone/tools';
 import { TRANSLATE_TOOLS } from '../../translator/tools';
 import { EXPORT_TOOLS } from '../../office/exportTool';
@@ -144,6 +145,7 @@ export const BUILTIN_TOOLS: ToolSpec[] = [
   ...CARD_TOOLS,
   ...EXPENSE_TOOLS,
   ...HABIT_TOOLS,
+  ...TRIP_TOOLS,
   ...PHONE_TOOLS,
   ...RESEARCH_TOOLS,
   ...PANEL_TOOLS,

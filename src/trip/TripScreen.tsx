@@ -21,7 +21,7 @@ const LANGUAGES: SelectOption[] = TRANSLATOR_LANGUAGES.map((l) => ({ id: l.code,
 const MONEY: SelectOption[] = CURRENCIES.map((c) => ({ id: c.code, label: `${c.code}  ${c.name}` }));
 const LINKS: Array<{ label: string; icon: string; route: string }> = [
   { label: 'Maps', icon: 'map', route: 'Maps' }, { label: 'Phrases', icon: 'message-square', route: 'Phrases' },
-  { label: 'Emergency', icon: 'alert-triangle', route: 'Emergency' }, { label: 'Helpers', icon: 'list', route: 'Workflows' },
+  { label: 'Emergency', icon: 'alert-triangle', route: 'Emergency' }, { label: 'Helpers', icon: 'list', route: 'Workflows' }, { label: 'Plan the days', icon: 'calendar', route: 'Itinerary' },
 ];
 
 /** One place for a trip: the language and money, the phrases translated for it, a packing list, and the screens a trip needs. */
