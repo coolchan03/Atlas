@@ -10,6 +10,8 @@ import { RecordingHint } from './RecordingHint';
 import { ComposerIconsRow } from './ComposerIconsRow';
 import { AttachStep } from 'react-native-spotlight-tour';
 import { triggerHaptic } from '../../services/haptics';
+import { buildNoVisionAlert } from './visionAlerts';
+import { ARCHIVED_VISION_MESSAGE, ARCHIVED_VISION_TITLE } from '../../services/visionProjector';
 import logger from '../../utils/logger';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../CustomAlert';
 import { createStyles, PILL_ICON_SIZE } from './styles';
@@ -32,6 +34,9 @@ interface ChatInputProps {
   isGenerating?: boolean;
   placeholder?: string;
   supportsVision?: boolean;
+  /** The model's vision file is archived: attaching a picture offers to restore it (and reload the model) instead of refusing. */
+  visionArchived?: boolean;
+  onRestoreVision?: () => Promise<void>;
   conversationId?: string | null;
   imageModelLoaded?: boolean;
   onImageModeChange?: (mode: ImageModeState) => void;
@@ -68,46 +73,6 @@ const IMAGE_MODE_CYCLE: ImageModeState[] = ['auto', 'force', 'disabled'];
 // (collapsing) row — it's rendered persistently above the input instead.
 const computePillIconsWidth = (): number => PILL_ICON_SIZE * 2;
 
-/**
- * Alert shown when the user attaches an image to a model without vision support.
- * Remote (server) models have no local vision-projector file to repair, so the
- * Download Manager / eye-icon advice is omitted for them — it can't be acted on.
- */
-const buildNoVisionAlert = (opts: {
-  isRemote: boolean;
-  /** The active model IS a vision model but its projector (mmproj) isn't installed — repairable. */
-  needsRepair?: boolean;
-  onRepairVision?: () => void;
-  dismiss: () => void;
-}): AlertState => {
-  if (opts.isRemote) {
-    return showAlert(
-      'Vision Not Supported',
-      'This remote model does not support image input.\n\nSelect a vision-capable model on the server, or switch to a local vision model to send images.',
-      [{ text: 'OK', onPress: opts.dismiss }],
-    );
-  }
-  // Distinguish the two states the system can tell apart: a vision model MISSING its projector (repairable)
-  // vs a model that simply has no vision. Only offer repair when it can actually be repaired.
-  if (opts.needsRepair) {
-    return showAlert(
-      'Vision File Missing',
-      'This model supports vision, but its vision file has not been installed.\n\nOpen Download Manager and tap the wrench next to the model to download it.',
-      [
-        { text: 'Cancel', onPress: opts.dismiss },
-        ...(opts.onRepairVision
-          ? [{ text: 'Go to Download Manager', onPress: () => { opts.dismiss(); opts.onRepairVision!(); } }]
-          : [{ text: 'OK' }]),
-      ],
-    );
-  }
-  return showAlert(
-    'Vision Not Supported',
-    'This model does not support image input.\n\nSwitch to a vision-capable model to send images.',
-    [{ text: 'OK', onPress: opts.dismiss }],
-  );
-};
-
 // ─── Main Component ─────────────────────────────────────────────────────────
 
 export const ChatInput: React.FC<ChatInputProps> = ({
@@ -119,6 +84,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   placeholder = 'Message',
   supportsVision = false,
   visionNeedsRepair = false,
+  visionArchived = false,
+  onRestoreVision,
   conversationId,
   imageModelLoaded = false,
   onImageModeChange,
@@ -228,7 +195,27 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     onImageModeChange?.(newMode);
   };
 
+  const canOfferPhoto = supportsVision || (visionArchived && !!onRestoreVision);
+
+  // The vision file is archived: say that the model must be unloaded and loaded again, and only then bring it back and open the picker.
+  const offerRestoreVision = () => {
+    const dismiss = () => setAlertState(hideAlert());
+    setAlertState(showAlert(ARCHIVED_VISION_TITLE, ARCHIVED_VISION_MESSAGE, [
+      { text: 'Cancel', onPress: dismiss },
+      { text: 'Restore and reload', onPress: () => { dismiss(); restoreThenPick(); } },
+    ]));
+  };
+  const restoreThenPick = async () => {
+    try {
+      await onRestoreVision?.();
+      handlePickImage();
+    } catch (e: any) {
+      setAlertState(showAlert('Could not restore the vision file', String(e?.message || e), [{ text: 'OK', onPress: () => setAlertState(hideAlert()) }]));
+    }
+  };
+
   const handleVisionPress = () => {
+    if (!supportsVision && visionArchived && onRestoreVision && !isRemote) { offerRestoreVision(); return; }
     if (!supportsVision) {
       setAlertState(buildNoVisionAlert({ isRemote, needsRepair: visionNeedsRepair, onRepairVision, dismiss: () => setAlertState(hideAlert()) }));
       return;
@@ -248,13 +235,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const handleAttachPress = () => {
     logger.log(`[COMPOSER-SM] attach pressed platform=${Platform.OS} supportsVision=${supportsVision}`);
     if (Platform.OS === 'ios') {
-      const options = supportsVision
+      const options = canOfferPhoto
         ? ['Photo', 'Document', 'Cancel']
         : ['Document', 'Cancel'];
       ActionSheetIOS.showActionSheetWithOptions(
         { options, cancelButtonIndex: options.length - 1 },
         (index) => {
-          if (supportsVision) {
+          if (canOfferPhoto) {
             if (index === 0) handleVisionPress();
             else if (index === 1) handlePickDocument();
           } else {
@@ -404,7 +391,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           anchorY={attachPicker.anchor.y}
           anchorX={attachPicker.anchor.x}
           anchorTop={attachPicker.anchor.top}
-          supportsVision={supportsVision}
+          supportsVision={canOfferPhoto}
           onPhoto={handleVisionPress}
           onDocument={handlePickDocument}
         />

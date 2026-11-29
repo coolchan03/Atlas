@@ -17,6 +17,7 @@ import { generationSession } from '../../services/generationSession';
 import { useGeneratingConversationId } from '../../hooks/useGenerationSession';
 import { Message, MediaAttachment, Project, DownloadedModel, DebugInfo, RemoteModel } from '../../types';
 import { RootStackParamList } from '../../navigation/types';
+import { useRestoreVision } from './useRestoreVision';
 import { ensureModelLoadedFn, ensureTextModelForChatFn, handleModelSelectFn, handleUnloadModelFn, initiateModelLoad, useChatImageModelEffects, useChatModelStateSync } from './useChatModelActions';
 import { startGenerationFn, handleSendFn, handleStopFn, handleSelectProjectFn, dispatchGenerationFn } from './useChatGenerationActions';
 import { handleRetryMessageFn, handleEditMessageFn, handleDeleteConversationFn, handleGenerateImageFromMsgFn } from './useChatMessageHandlers';
@@ -364,16 +365,9 @@ export const useChatScreen = () => {
 
   const handleReloadTextModel = useCallback(async () => {
     if (!activeModelInfo.modelId || activeModelInfo.isRemote) return;
-    // Reload in place. Opening the model picker here hides the composer mid-reload
-    // and prevents sending even when the same model loaded successfully.
-    // Unload with keepSelection=true so a failed reload never clears activeModelId
-    // (the default unload cleared it, so an OOM stranded the chat: stuck banner +
-    // wedged send). The unload still nulls loadedTextModelId, so loadTextModel
-    // won't fast-path-skip. The memory gate — including the "Load Anyway" override
-    // — is owned by initiateModelLoad, so reload matches normal load exactly (no
-    // duplicated/stricter check in the view).
-    // activeModelService.unloadTextModel now unloads whichever engine is active (LiteRT or llama)
-    // and no-ops when nothing is loaded — so no engine branch here.
+    // Reload in place (a picker here would hide the composer mid-reload). keepSelection=true so a failed reload (OOM) never clears
+    // activeModelId and strands the chat; the unload still nulls loadedTextModelId, so loadTextModel won't fast-path-skip. The memory
+    // gate (including "Load Anyway") is owned by initiateModelLoad, so reload matches a normal load. unloadTextModel is engine-agnostic.
     await activeModelService.unloadTextModel(true);
     const outcome = await initiateModelLoad(modelDeps, false);
     // A failed explicitly selected accelerator must remain visible in the conversation
@@ -388,6 +382,8 @@ export const useChatScreen = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeModelInfo.modelId, activeModelInfo.isRemote, settings, activeModel?.engine]);
+
+  const vision = useRestoreVision({ id: activeModelInfo.modelId, isRemote: activeModelInfo.isRemote, local: activeModel }, handleReloadTextModel, setSupportsVision);
 
   const handleSend = (text: string, attachments?: MediaAttachment[], imageMode?: 'auto' | 'force' | 'disabled') =>
     handleSendFn(genDeps, { text, attachments, imageMode: researchMode ? 'disabled' : imageMode, startGeneration, setDebugInfo });
@@ -434,6 +430,7 @@ export const useChatScreen = () => {
     isStreaming, isThinking, isCompacting, isGeneratingForThisConversation, hasPendingSettings, handleReloadTextModel, textModelEvicted, displayMessages, downloadedModels, hasAvailableModels, projects, settings,
     // The chat knows the active model IS a vision model but is missing its projector — surface repair, not a crash.
     visionNeedsRepair: !activeModelInfo.isRemote && needsVisionRepair(activeModel),
+    ...vision,
     navigation, hardwareService,
     handleSend,
     handleCheckAnswer,

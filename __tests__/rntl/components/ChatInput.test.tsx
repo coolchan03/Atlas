@@ -578,6 +578,42 @@ describe('ChatInput', () => {
       expect(result.getByText('Add Image')).toBeTruthy();
     });
 
+    it('warns that the model must reload, then restores an archived vision file and opens the picker', async () => {
+      const restore = jest.fn(() => Promise.resolve());
+      const result = render(<ChatInput {...defaultProps} supportsVision={false} visionArchived onRestoreVision={restore} />);
+
+      pressAttachPhoto(result);
+
+      expect(result.getByText('Restore the vision file?')).toBeTruthy();
+      expect(result.getByText(/unloaded and loaded again/)).toBeTruthy();
+      expect(restore).not.toHaveBeenCalled(); // nothing happens until the person agrees
+      fireEvent.press(result.getByText('Restore and reload'));
+      await waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
+      expect(await result.findByText('Add Image')).toBeTruthy();
+    });
+
+    it('does nothing when the person cancels the restore', () => {
+      const restore = jest.fn(() => Promise.resolve());
+      const result = render(<ChatInput {...defaultProps} supportsVision={false} visionArchived onRestoreVision={restore} />);
+
+      pressAttachPhoto(result);
+      fireEvent.press(result.getByText('Cancel'));
+
+      expect(restore).not.toHaveBeenCalled();
+      expect(result.queryByText('Add Image')).toBeNull();
+    });
+
+    it('says why when the archived file cannot be restored and does not open the picker', async () => {
+      const restore = jest.fn(() => Promise.reject(new Error('mmproj.gguf is no longer on this phone, so it cannot be restored.')));
+      const result = render(<ChatInput {...defaultProps} supportsVision={false} visionArchived onRestoreVision={restore} />);
+
+      pressAttachPhoto(result);
+      fireEvent.press(result.getByText('Restore and reload'));
+
+      expect(await result.findByText(/no longer on this phone/)).toBeTruthy();
+      expect(result.queryByText('Add Image')).toBeNull();
+    });
+
     it('attach button is present when vision is supported', () => {
       const { getByTestId } = render(
         <ChatInput {...defaultProps} supportsVision={true} />
