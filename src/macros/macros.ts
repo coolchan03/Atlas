@@ -9,10 +9,10 @@ export interface Macro { id: string; name: string; steps: MacroStep[]; createdAt
 
 export const WAIT = 'wait';
 export const MAX_STEPS = 60;
-export const MAX_WAIT_SECONDS = 120;
+const MAX_WAIT_SECONDS = 120;
 
 /** What may be in a macro. */
-export const MACRO_ACTIONS = new Set([
+const MACRO_ACTIONS = new Set([
   WAIT, 'windows.focus', 'mouse.move', 'mouse.click', 'mouse.scroll', 'keys.type', 'keys.press', 'clipboard.write', 'open.target', 'apps.launch',
   'notify', 'shell.run', 'browser.open', 'browser.click', 'browser.type', 'browser.close', 'audio.volume', 'power.lock',
 ]);

@@ -58,6 +58,7 @@ export type RootStackParamList = {
   Agent: undefined;
   Privacy: undefined;
   Advisor: undefined;
+  CodeHelper: undefined;
   OrganizeFiles: undefined;
   Macros: undefined;
   SkillBuilder: undefined;

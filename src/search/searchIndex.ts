@@ -22,6 +22,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Build a skill', route: 'SkillBuilder', icon: 'tool', keywords: 'skill builder write create make skill with ai describe instructions custom skill' },
   { title: 'Organize files (PC)', route: 'OrganizeFiles', icon: 'folder', keywords: 'organize files tidy folder downloads sort duplicates clean up pc windows undo' },
   { title: 'Macros (PC)', route: 'Macros', icon: 'play-circle', keywords: 'macro record replay automation steps pc windows repeat' },
+  { title: 'Code helper', route: 'CodeHelper', icon: 'code', keywords: 'code helper write program javascript script run test fix explain code sandbox' },
   { title: 'Model advisor', route: 'Advisor', icon: 'cpu', keywords: 'which model best fit memory ram recommend choose model slow fast too big' },
   { title: 'Privacy', route: 'Privacy', icon: 'shield', keywords: 'privacy log what did the ai do tools internet files audit switch off permissions' },
   { title: 'Agent', route: 'Agent', icon: 'list', keywords: 'agent plan steps goal automate approve run tasks do it for me' },

@@ -140,6 +140,7 @@ export const SettingsScreen: React.FC = () => {
                   { icon: 'folder', title: 'Organize files (PC)', desc: 'Tidy a folder on this PC: plan, approve every move, undo', screen: 'OrganizeFiles' as const },
                   { icon: 'play-circle', title: 'Macros (PC)', desc: 'Record or build steps to repeat on this PC', screen: 'Macros' as const },
                 ] : []),
+                { icon: 'code', title: 'Code helper', desc: 'The AI writes a small program, runs it safely on your data and fixes it', screen: 'CodeHelper' as const },
                 { icon: 'cpu', title: 'Model advisor', desc: 'Which of your models suits a job, and whether it will fit in memory', screen: 'Advisor' as const },
                 { icon: 'shield', title: 'Privacy', desc: 'What the AI\'s tools did, and switch whole kinds off', screen: 'Privacy' as const },
                 { icon: 'list', title: 'Agent', desc: 'Give Atlas a goal: it shows every step, you approve, then it runs', screen: 'Agent' as const },
