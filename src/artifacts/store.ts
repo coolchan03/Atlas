@@ -8,7 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-type ArtifactKind = 'tool' | 'document' | 'sheet' | 'slides' | 'app' | 'report' | 'dataset' | 'transcript' | 'other';
+type ArtifactKind = 'tool' | 'document' | 'sheet' | 'slides' | 'app' | 'report' | 'dataset' | 'graph' | 'transcript' | 'other';
 interface ArtifactVersion { at: number; data: string; note?: string }
 export interface Artifact {
   id: string; kind: ArtifactKind; title: string; data: string; projectId?: string;
