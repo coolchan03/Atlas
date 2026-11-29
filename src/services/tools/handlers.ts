@@ -49,6 +49,8 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'project_plan') return runPlanTool(call.context?.projectId, call.arguments ?? {});
   if (COMPUTE_TOOL_IDS.includes(call.name)) return require('../../aitools/gateway').runGatewayTool(call);
   if (call.name === 'learn_task') return require('../../learning/chatStart').learnTask(call.arguments ?? {}, call.context ?? {});
+  // Research-library tools (library_search, library_read ...) live in their own module.
+  if (call.name.startsWith('library_')) return (await import('../researchLibrary/tools')).runLibraryTool(call.name, call.arguments, call.context?.projectId);
   switch (call.name) {
     case 'web_search': {
       const q = requireString(call, 'query');
