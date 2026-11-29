@@ -86,3 +86,25 @@ describe('the editing plan', () => {
     expect(() => runSteps({ rate: RATE, samples: bad(), mixedDown: false }, { steps: ['rumble', 'noise'], spec, cancelled: () => true })).toThrow('cancelled');
   });
 });
+
+import { findFillers, fillerRanges, looksWordLevel } from '../../src/audio/fillers';
+describe('filler words', () => {
+  const w = (text: string, start: number): { text: string; start: number; end: number } => ({ text, start, end: start + 0.3 });
+  const words = [w('So', 0), w('um,', 0.5), w('I', 1), w('I', 1.35), w('think', 1.7), w('you', 2.1), w('know', 2.4), w('it', 2.8), w('works.', 3.1), w('Uhhh', 3.6)];
+  it('finds hesitations, stretched ones, repeats and filler phrases', () => {
+    const found = findFillers(words, { language: 'en', phrases: true, repeats: true });
+    expect(found.map((f) => `${f.kind}:${f.text}`)).toEqual(['hesitation:um,', 'repeat:I', 'phrase:you know', 'hesitation:Uhhh']);
+    expect(findFillers(words, { language: 'en', phrases: false, repeats: false }).map((f) => f.text)).toEqual(['um,', 'Uhhh']);
+    expect(findFillers([w('Euh', 0), w('bonjour', 1)], { language: 'fr', phrases: false, repeats: false })).toHaveLength(1);
+  });
+  it('never cuts into a neighbouring word', () => {
+    const found = findFillers(words, { language: 'en', phrases: true, repeats: true });
+    for (const r of fillerRanges(words, found)) {
+      for (const keep of words.filter((x) => !found.some((f) => x.start >= f.start - 1e-6 && x.end <= f.end + 1e-6))) expect(r.end <= keep.start + 1e-6 || r.start >= keep.end - 1e-6).toBe(true);
+    }
+  });
+  it('can tell word-by-word timing from whole sentences', () => {
+    expect(looksWordLevel(words)).toBe(true);
+    expect(looksWordLevel([{ text: 'This is a whole sentence here.', start: 0, end: 3 }, { text: 'And another long one follows it.', start: 3, end: 6 }, { text: 'Then a third sentence.', start: 6, end: 8 }])).toBe(false);
+  });
+});
