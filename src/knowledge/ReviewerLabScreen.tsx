@@ -6,7 +6,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { keepReviewerPrompts, resetReviewerPrompts, tryReviewerChange, useKnowledgeStatus } from './controller';
+import { keepReviewerPrompts, pauseStudy, resetReviewerPrompts, tryReviewerChange, useKnowledgeStatus } from './controller';
 import { REVIEWERS, type ReviewerId } from './panel';
 import { activeSystems, hasFormat, useReviewerPrompts } from './reviewerPrompts';
 
@@ -52,6 +52,7 @@ export const ReviewerLabScreen: React.FC = () => {
           <Text style={meta}>Score each twice, for a fairer comparison</Text>
         </View>
         <Button title={status.testingReviewer ? 'Scoring...' : 'Try this change'} disabled={busy || !changed || broken.length > 0} onPress={() => tryReviewerChange(drafts, twice ? 2 : 1)} testID="lab-try" />
+        {status.testingReviewer && <Button title="Stop" variant="outline" onPress={pauseStudy} testID="lab-stop" />}
         {result && (
           <Card style={styles.card} testID="lab-result">
             <Text style={text}>{result.accept ? 'Better: keep it?' : 'Not better, so not kept.'}</Text>

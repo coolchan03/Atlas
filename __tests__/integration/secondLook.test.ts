@@ -73,3 +73,9 @@ describe('the second look at a Therapist reply', () => {
     expect(parseCheck('Looks fine to me, maybe')).toEqual([]);
   });
 });
+
+it('keeps the "revised" note out of what is sent back to the model on later turns', () => {
+  const { stripRevisedNote } = require('../../src/services/otherSideCheck');
+  expect(stripRevisedNote(`${FIXED}\n\n${REVISED_NOTE}`)).toBe(FIXED);
+  expect(stripRevisedNote(REPLY)).toBe(REPLY);
+});

@@ -40,6 +40,9 @@ export interface EvidenceRef {
   /** The finding was filed from a summary of the source: these are the original chunks it summarises (read them for a deeper check). */
   rawChunkIds?: string[];
   fromSummary?: boolean;
+  /** Position of the first original chunk and how many chunks the evidence spans (1, or the size of a summarised group): the original is read from its own file. */
+  chunkOrdinal?: number;
+  chunkSpan?: number;
 }
 
 export interface Finding {

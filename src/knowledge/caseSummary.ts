@@ -11,7 +11,7 @@
  * Summaries are stored beside the chunks, 25 to a file, and the work is resumable (a checkpoint after each group).
  */
 import RNFS from 'react-native-fs';
-import { getDocument, readChunks } from './documents';
+import { CHUNKS_PER_FILE, getDocument, readChunks } from './documents';
 import type { Ask } from './model';
 import { numbersMissingFrom, quoteIsOnThePage } from './quote';
 import type { ChunkRecord } from './schema';
@@ -133,15 +133,26 @@ export async function studyUnit(hash: string, from: number): Promise<{ chunks: C
   return { chunks: [{ ...first, page: summary.page, pageEnd: summary.pageEnd, text: summary.text, tokens: Math.ceil(summary.text.length / 4), table: false }], raw, summary };
 }
 
-/** The original passages a stored evidence reference rests on, for a deep read or an audit. Empty when the document is gone. */
-export async function rawPassagesFor(evidence: { sourceHash: string; chunkId: string; rawChunkIds?: string[] }): Promise<ChunkRecord[]> {
+/** The chunk file `n` (1-based) of a document: the same names documents.ts writes. */
+const chunkPath = (hash: string, n: number) => `${P.chunksDir(hash)}/part-${String(n).padStart(4, '0')}.jsonl`;
+
+/** True when the original text of this evidence is stored on the phone (a removed document, or an import without the originals, has none). */
+export async function originalStored(evidence: { sourceHash: string }): Promise<boolean> { return RNFS.exists(chunkPath(evidence.sourceHash, 1)); }
+
+/**
+ * The original passages a stored evidence reference rests on, for a deep read or an audit. Empty when the document is gone. Evidence that
+ * knows where its chunks are (every finding filed since this was added) reads only the file or two that hold them; older evidence is found
+ * by looking through the chunk files.
+ */
+export async function rawPassagesFor(evidence: { sourceHash: string; chunkId: string; rawChunkIds?: string[]; chunkOrdinal?: number; chunkSpan?: number }): Promise<ChunkRecord[]> {
   const want = new Set([evidence.chunkId, ...(evidence.rawChunkIds ?? [])]);
-  const out: ChunkRecord[] = [];
-  for (let n = 1; n < 400; n++) {
-    const path = `${P.chunksDir(evidence.sourceHash)}/part-${String(n).padStart(4, '0')}.jsonl`;
-    if (!(await RNFS.exists(path))) break;
-    for (const c of await readJsonl<ChunkRecord>(path)) if (want.has(c.chunkId)) out.push(c);
-    if (out.length >= want.size) break;
+  const found: ChunkRecord[] = [];
+  const read = async (n: number) => { const path = chunkPath(evidence.sourceHash, n); if (await RNFS.exists(path)) for (const c of await readJsonl<ChunkRecord>(path)) if (want.has(c.chunkId) && !found.some((f) => f.chunkId === c.chunkId)) found.push(c); };
+  if (evidence.chunkOrdinal !== undefined) {
+    const from = Math.floor(evidence.chunkOrdinal / CHUNKS_PER_FILE) + 1;
+    const to = Math.floor((evidence.chunkOrdinal + Math.max(1, evidence.chunkSpan ?? 1) - 1) / CHUNKS_PER_FILE) + 1;
+    for (let n = from; n <= to; n++) await read(n);
   }
-  return out.sort((a, b) => a.ordinal - b.ordinal);
+  for (let n = 1; !found.length && n < 400 && await RNFS.exists(chunkPath(evidence.sourceHash, n)); n++) await read(n);
+  return found.sort((a, b) => a.ordinal - b.ordinal);
 }

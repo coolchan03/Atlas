@@ -75,3 +75,14 @@ it('will not try instructions that drop the reply lines the panel reads', () => 
   expect(rtl.within(view.getByTestId('lab-format-warning')).queryByText(/Scope reviewer must keep the reply lines/)).toBeTruthy();
   expect(view.getByTestId('lab-try').props.accessibilityState?.disabled).toBe(true);
 });
+
+it('offers Stop while the reviewers are being scored, and not otherwise', () => {
+  const { rtl, view } = open();
+  expect(view.queryByTestId('lab-stop')).toBeNull();
+  const status = require('../../src/knowledge/controller').useKnowledgeStatus;
+  rtl.act(() => { status.setState({ testingReviewer: true }); });
+  expect(view.getByTestId('lab-stop')).toBeTruthy();
+  rtl.act(() => { status.setState({ testingReviewer: false }); });
+  expect(view.queryByTestId('lab-stop')).toBeNull();
+});
+

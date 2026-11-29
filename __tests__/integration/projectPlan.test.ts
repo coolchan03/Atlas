@@ -77,3 +77,15 @@ describe('the project plan', () => {
     expect(relevantTools('What is the capital of France?', ['project_plan'], { projectHasDocs: true })).not.toContain('project_plan');
   });
 });
+
+it('drops a phase\'s old result when it is reopened, so the plan does not show "in progress" beside a finished result', async () => {
+  await ok({ action: 'create', goal: 'Ship it', phases: 'Research; Draft' });
+  await ok({ action: 'phase', phase: '1', status: 'complete', result: 'Read the three rulings' });
+  expect(usePlans.getState().plans['proj-1'].phases[0].result).toBe('Read the three rulings');
+  await ok({ action: 'phase', phase: '2', status: 'pending' }); // make room: only one phase may be in progress
+  await ok({ action: 'phase', phase: '1', status: 'in_progress' });
+  const first = usePlans.getState().plans['proj-1'].phases[0];
+  expect(first.status).toBe('in_progress');
+  expect(first.result).toBeUndefined();
+  expect(await ok({ action: 'show' })).not.toMatch(/Read the three rulings.*in progress|\[>\] 1\. Research - Read/);
+});

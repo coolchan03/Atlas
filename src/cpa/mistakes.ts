@@ -36,6 +36,10 @@ export function mistakesNote(projectId: string | null | undefined): string {
   const codes = examCodesForProject(projectId);
   if (!codes.length || !projectId) return '';
   const { exercises, progress } = useExerciseStore.getState();
-  const lines = codes.flatMap((code) => examMistakes({ code, projectId: useCpa.getState().exams[code]?.projectId ?? projectId, exercises: Object.values(exercises), progress }).map((m) => `- ${code}, ${m.topic}: ${m.wrongLast} of ${m.tried} wrong the last time, ${m.timesWrong} wrong answers in all. Most missed: "${m.sample}"`));
+  // Questions with no exam tag match every exam in a shared project: a topic and question already listed is not listed again for the next exam.
+  const seen = new Set<string>();
+  const lines = codes.flatMap((code) => examMistakes({ code, projectId: useCpa.getState().exams[code]?.projectId ?? projectId, exercises: Object.values(exercises), progress })
+    .filter((m) => { const key = `${m.topic}|${m.sample}`; return !seen.has(key) && !!seen.add(key); })
+    .map((m) => `- ${code}, ${m.topic}: ${m.wrongLast} of ${m.tried} wrong the last time, ${m.timesWrong} wrong answers in all. Most missed: "${m.sample}"`));
   return lines.length ? `\n\nTHE PERSON'S PRACTICE MISTAKES SO FAR (from their own practice questions; use them when they ask what to work on or review their errors):\n${lines.slice(0, MAX_TOPICS).join('\n')}` : '';
 }

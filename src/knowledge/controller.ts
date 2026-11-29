@@ -62,14 +62,16 @@ export async function addPdfs(files: Array<{ uri: string; name: string }>, agent
 
 /** Starts (or resumes) studying a document. One job at a time; a second request is refused with a clear message. */
 export async function startStudy(sourceId: string, agentId?: string): Promise<void> {
-  if (useKnowledgeStatus.getState().running) throw new Error('Another document is being studied. Pause it first.');
+  const busy = useKnowledgeStatus.getState();
+  if (busy.running) throw new Error('Another document is being studied. Pause it first.');
+  if (busy.auditing || busy.testingReviewer) throw new Error('The reviewers are working. Stop them or wait, then study.');
   stopRequested = false;
   patch({ running: sourceId, lastError: null, progress: null });
   try {
     const out = await studyDocument(sourceId, { agentId, shouldStop: () => stopRequested, onProgress: (p) => { patch({ progress: p }); } });
     patch({ lastReport: out.report });
   } catch (e: any) {
-    patch({ lastError: String(e?.message || e) });
+    if (String(e?.message) !== 'stopped') patch({ lastError: String(e?.message || e) }); // Stop is not a failure
   } finally {
     patch({ running: null });
     bump();
@@ -104,7 +106,7 @@ export async function tryReviewerChange(systems: Record<ReviewerId, string>, run
     const verdict = await tryChange({ ask: modelAsker(() => stopRequested), label: 'changed instructions', systems, runs });
     patch({ lastChange: { ...verdict, systems }, reviewerRuns: await reviewerHistory() });
   } catch (e: any) {
-    patch({ lastError: String(e?.message || e) });
+    if (String(e?.message) !== 'stopped') patch({ lastError: String(e?.message || e) }); // Stop is not a failure
   } finally {
     patch({ testingReviewer: false });
   }
@@ -124,7 +126,7 @@ export async function testReviewer(): Promise<void> {
     const { record } = await measureReviewer({ ask: modelAsker(() => stopRequested), label: 'current', runs: 1 });
     patch({ lastReviewerTest: record, reviewerRuns: await reviewerHistory() });
   } catch (e: any) {
-    patch({ lastError: String(e?.message || e) });
+    if (String(e?.message) !== 'stopped') patch({ lastError: String(e?.message || e) }); // Stop is not a failure
   } finally {
     patch({ testingReviewer: false });
   }
@@ -138,7 +140,7 @@ export async function reviewBacklog(agentId: string): Promise<void> {
     const result = await runAudit(agentId, { ask: modelAsker(() => stopRequested), limit: AUDIT_LIMIT, strict: true });
     patch({ lastAudit: { ...result, agentId, left: await backlogSize(agentId) } });
   } catch (e: any) {
-    patch({ lastError: String(e?.message || e) });
+    if (String(e?.message) !== 'stopped') patch({ lastError: String(e?.message || e) }); // Stop is not a failure
   } finally {
     patch({ auditing: null });
     bump();

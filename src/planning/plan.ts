@@ -60,7 +60,8 @@ export function setPhase(plan: Plan, change: { phase: string | number; status: P
   const active = plan.phases.find((p) => p.status === 'in_progress' && p.id !== phase.id);
   if (status === 'complete' && clip(result ?? '').length < 5) throw new Error(`"${phase.title}" cannot be marked complete without its result: say what was produced or decided.`);
   if (status === 'in_progress' && active) throw new Error(`Finish "${active.title}" first (mark it complete with its result, or set it back to pending).`);
-  let phases = plan.phases.map((p) => (p.id === phase.id ? { ...p, status, ...(status === 'complete' ? { result: clip(result ?? '') } : {}) } : p));
+  // A phase that is not complete has no result: reopening one drops the old result instead of showing it beside "in progress".
+  let phases = plan.phases.map((p) => { if (p.id !== phase.id) return p; const { result: _old, ...rest } = p; return { ...rest, status, ...(status === 'complete' ? { result: clip(result ?? '') } : {}) }; });
   let nextStep = plan.nextStep;
   if (status === 'complete' && !phases.some((p) => p.status === 'in_progress')) {
     const next = phases.find((p) => p.status === 'pending');

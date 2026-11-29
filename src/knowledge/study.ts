@@ -113,6 +113,7 @@ async function fileFinding(ctx: { handle: CycleHandle; chunk: ChunkRecord; title
     evidence: [{
       sourceId: chunk.sourceId, sourceHash: chunk.sourceHash, page: chunk.page, chunkId: chunk.chunkId,
       locator: `${original ? 'summary of ' : ''}page${chunk.pageEnd > chunk.page ? `s ${chunk.page}-${chunk.pageEnd}` : ` ${chunk.page}`}${chunk.section ? `, ${chunk.section}` : ''}`, ...(found || (original && onSummary) ? { quote } : {}),
+      chunkOrdinal: original ? original.chunks[0]?.ordinal ?? chunk.ordinal : chunk.ordinal, chunkSpan: original ? original.chunks.length : 1,
       ...(original ? { fromSummary: true, rawChunkIds: original.chunks.map((c) => c.chunkId) } : {}),
     }],
   };

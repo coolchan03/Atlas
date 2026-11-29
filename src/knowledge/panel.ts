@@ -56,10 +56,15 @@ export function decidePanel(reviews: PanelReview[], expected: number): PanelDeci
   return { decision: 'needs-review', verdict: dissent.find((r) => r.verdict !== 'SUPPORTED')?.verdict ?? 'PARTIAL', reason: `The panel did not agree. ${dissent.map(say).join('; ')}` };
 }
 
-/** Asks the reviewers (one question each, in turn: a phone runs one model call at a time) and returns their answers. A reviewer that gives no verdict is left out. */
+/** Asks the reviewers (one question each, in turn: a phone runs one model call at a time) and returns their answers. A reviewer that gives no verdict even on a second ask is left out. */
 export async function runPanel(user: string, o: { ask: Ask; reviewers?: ReviewerId[]; /** Replacement instructions for a reviewer: how a changed prompt is tried out (see goldSet.ts). */ systems?: Partial<Record<ReviewerId, string>> }): Promise<{ reviews: PanelReview[]; expected: number }> {
   const chosen = REVIEWERS.filter((r) => !o.reviewers || o.reviewers.includes(r.id));
   const reviews: PanelReview[] = [];
-  for (const r of chosen) { const parsed = parseReview(r.id, await o.ask(o.systems?.[r.id] ?? r.system, user)); if (parsed) reviews.push(parsed); }
+  for (const r of chosen) {
+    const system = o.systems?.[r.id] ?? r.system;
+    // A small model sometimes drops the format: it is asked once more, and only then counted as not having answered.
+    const parsed = parseReview(r.id, await o.ask(system, user)) ?? parseReview(r.id, await o.ask(system, `${user}\n\nYour last reply could not be read. Reply ONLY with the lines VERDICT, REASON, MISSING and CONFIDENCE.`));
+    if (parsed) reviews.push(parsed);
+  }
   return { reviews, expected: chosen.length };
 }

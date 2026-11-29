@@ -12,7 +12,7 @@ import { chartNote } from '../../study/chart';
 import { skillsNote } from '../../skills/selectSkills';
 import { planNote } from '../../planning/planService';
 import { mistakesNote } from '../../cpa/mistakes';
-import { applySecondLook } from '../../services/otherSideCheck';
+import { applySecondLook, stripRevisedNote } from '../../services/otherSideCheck';
 import { learnedNote } from '../../learning/learnedNote';
 import { setTurnSources, sourcesFromChunks } from '../../services/rag/turnSources';
 import { needsReadingInParts, readInParts } from '../../services/readInParts';
@@ -144,7 +144,7 @@ function buildMessagesForContext(conversationId: string, messageText: string, sy
   const { prefix, filtered } = applyCompactionPrefix(conversation, systemPrompt, allMessages);
   const lastMsg = filtered.at(-1);
   const userMessageForContext = (lastMsg?.role === 'user' ? { ...lastMsg, content: messageText } : lastMsg) as Message;
-  return [...prefix, ...filtered.slice(0, -1), userMessageForContext];
+  return [...prefix, ...filtered.slice(0, -1).map((m) => (m.role === 'assistant' ? { ...m, content: stripRevisedNote(m.content) } : m)), userMessageForContext];
 }
 /** The modality of a turn. Resolved ONCE from user intent when the turn is created, recorded on
  *  the turn's record, and READ on resend/edit so the same pipeline runs again (deterministic) —
@@ -633,8 +633,8 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     });
   }
   generationSession.end();
-  // The Therapist's reply gets a second look in the background (it waits for the chat to be idle, and drops its result if a newer message arrived).
-  void applySecondLook(targetConversationId);
+  // The Therapist's finished reply gets a second look in the background (it waits for the chat to be idle, and drops its result if a newer message arrived). A reply the person stopped is left exactly as they saw it.
+  if (!turnStopped && !generationService.wasAborted()) void applySecondLook(targetConversationId);
 }
 let _msgIdSeq = 0; const nextMsgId = () => `${Date.now()}-${(++_msgIdSeq).toString(36)}`;
 
@@ -858,6 +858,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
     }
   }
   generationSession.end();
+  if (!generationService.wasAborted()) void applySecondLook(targetConversationId); // a regenerated reply gets the same second look
 }
 export type SelectProjectDeps = { activeConversationId: string | null | undefined; setConversationProject: (convId: string, projectId: string | null) => void; setShowProjectSelector: SetState<boolean> };
 export function handleSelectProjectFn(deps: SelectProjectDeps, project: Project | null): void {

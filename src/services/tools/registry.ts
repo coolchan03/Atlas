@@ -359,7 +359,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     description: "Make an original instrumental tune and play it. A specialist composer with dozens of instruments writes it, not you: just describe what the user wants. Use when they ask for music, a song, a tune, background music, a lullaby, a soundtrack or a beat. Instrumental only, no singing.",
     parameters: {
       description: { type: 'string', description: 'What the music should be like: mood, style, scene, instruments the user named', required: true },
-      seconds: { type: 'string', description: 'Length in seconds, 20 to 120 (default 60)' },
+      seconds: { type: 'string', description: 'Length in seconds, 30 to 600 (default 60). Tracks over 90 seconds repeat the composed theme, with a quieter breakdown every fourth time through.' },
       style: { type: 'string', description: 'A style word if the user gave one, for example jazz, lo-fi, classical, rock, film' },
     },
   },

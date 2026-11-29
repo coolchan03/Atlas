@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
-import { loadReviewerRuns, testReviewer, useKnowledgeStatus } from './controller';
+import { loadReviewerRuns, pauseStudy, testReviewer, useKnowledgeStatus } from './controller';
 import type { HistoryRecord } from './goldSet';
 
 const MAX_SHOWN = 6;
@@ -28,6 +28,7 @@ export function ReviewerTestCard() {
       <Text style={text}>How good is the reviewer?</Text>
       <Text style={meta}>Scores the judge and manager on ten cases whose right answers are known, such as a changed number or a dropped exception. It asks the model about 24 questions, so it takes a few minutes. Run it again after changing a model to compare.</Text>
       <Button title={status.testingReviewer ? 'Scoring...' : 'Test the reviewer'} variant="outline" disabled={!!status.testingReviewer || !!status.auditing || !!status.running} onPress={() => testReviewer()} testID="review-test" />
+      {(status.testingReviewer || !!status.auditing) && <Button title="Stop" variant="outline" onPress={pauseStudy} testID="reviewers-stop" />}
       <Button title="Try changed instructions" variant="outline" onPress={() => navigation.navigate('ReviewerLab')} testID="open-reviewer-lab" />
       {!!last && (
         <Text style={meta} testID="reviewer-test-result">Right on {Math.round(last.accuracy * 10)} of 10 cases. Approved {Math.round(last.falseApprove * 10)} that it should not have, and turned down {Math.round(last.falseReject * 10)} that it should have approved. {Math.round(last.asks)} questions to the model.</Text>

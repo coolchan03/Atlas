@@ -44,3 +44,17 @@ it('says nothing outside the exam project, and nothing when there are no mistake
   store.setState({ progress: {} });
   expect(mistakes.mistakesNote(projectId)).toBe('');
 });
+
+it('lists a topic once in the shared CPA project, even with two exams set up and questions that carry no exam tag', () => {
+  const setup = require('../../src/cpa/setup');
+  setup.setupCpaExam('FAR'); setup.setupCpaExam('AUD');
+  const cpa = require('../../src/cpa/store').useCpa;
+  const store = require('../../src/study/exercises').useExerciseStore;
+  const group = cpa.getState().groupProjectId;
+  store.setState({
+    exercises: { u: { id: 'u', topic: 'Leases', projectId: group, kind: 'truefalse', prompt: 'A lessee records a right-of-use asset.', answer: true } },
+    progress: { u: { box: 1, due: 0, attempts: 2, correct: 0, last: false } },
+  });
+  const note = require('../../src/cpa/mistakes').mistakesNote(group);
+  expect(note.match(/Leases/g)).toHaveLength(1);
+});
