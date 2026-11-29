@@ -97,6 +97,8 @@ it('adds a PDF, studies it into a cited provisional finding, lets the person app
   // The score is kept: the card lists it with the date, so a later run can be compared with it.
   const runs = await rtl.waitFor(() => view.getByTestId('reviewer-runs'));
   expect(rtl.within(runs).queryByText(/\d{4}-\d{2}-\d{2} · current · right on 5 of 10 · 5 wrongly approved/)).toBeTruthy();
+  rtl.fireEvent.press(view.getByTestId('open-reviewer-lab'));
+  expect(mockNav.navigate).toHaveBeenCalledWith('ReviewerLab');
   reviewerAnswers = false;
 
   // Transfer: exporting asks where to save (nothing leaves until then).

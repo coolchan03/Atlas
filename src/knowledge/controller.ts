@@ -11,7 +11,9 @@ import { studyDocument, type StudyProgress } from './study';
 import { createExport, applyImport, previewImport, transferHistory, type ExportOptions, type ImportReport } from './exchange';
 import { evaluateAgent, listProfiles } from './agents';
 import { AUDIT_LIMIT, backlogSize, runAudit, type AuditResult } from './audit';
-import { measureReviewer, reviewerHistory, type HistoryRecord } from './goldSet';
+import { measureReviewer, reviewerHistory, tryChange, type ChangeVerdict, type HistoryRecord } from './goldSet';
+import type { ReviewerId } from './panel';
+import { useReviewerPrompts } from './reviewerPrompts';
 import { modelAsker } from './model';
 import type { CycleReport } from './schema';
 
@@ -28,10 +30,12 @@ export interface KnowledgeStatus {
   lastReviewerTest: HistoryRecord | null;
   /** Every scoring so far, oldest first, so a change to a model or a prompt can be compared with before. */
   reviewerRuns: HistoryRecord[];
+  /** The last changed set of reviewer instructions that was tried, with whether it beat the current ones. */
+  lastChange: (ChangeVerdict & { systems: Record<ReviewerId, string> }) | null;
   /** Bumped whenever stored knowledge changes, so open screens reload. */
   version: number;
 }
-export const useKnowledgeStatus = create<KnowledgeStatus>(() => ({ running: null, progress: null, lastReport: null, lastError: null, auditing: null, lastAudit: null, testingReviewer: false, lastReviewerTest: null, reviewerRuns: [], version: 0 }));
+export const useKnowledgeStatus = create<KnowledgeStatus>(() => ({ running: null, progress: null, lastReport: null, lastError: null, auditing: null, lastAudit: null, testingReviewer: false, lastReviewerTest: null, reviewerRuns: [], lastChange: null, version: 0 }));
 const patch = (p: Partial<KnowledgeStatus>) => useKnowledgeStatus.setState(p);
 const bump = () => useKnowledgeStatus.setState((s) => ({ version: s.version + 1 }));
 
@@ -86,6 +90,30 @@ export const pauseStudy = (): void => { stopRequested = true; };
  */
 /** Loads the past scorings (the card calls this when it opens). */
 export async function loadReviewerRuns(): Promise<void> { patch({ reviewerRuns: await reviewerHistory() }); }
+
+/**
+ * Tries a changed set of reviewer instructions against the current ones on the ten known cases (the current ones are scored again each time,
+ * so both are measured on the same model today). Nothing is kept: the person decides after seeing whether it was really better.
+ */
+export async function tryReviewerChange(systems: Record<ReviewerId, string>, runs: 1 | 2): Promise<void> {
+  const s = useKnowledgeStatus.getState();
+  if (s.running || s.auditing || s.testingReviewer) throw new Error('Something else is being reviewed. Wait for it to finish.');
+  stopRequested = false;
+  patch({ testingReviewer: true, lastError: null, lastChange: null });
+  try {
+    const verdict = await tryChange({ ask: modelAsker(() => stopRequested), label: 'changed instructions', systems, runs });
+    patch({ lastChange: { ...verdict, systems }, reviewerRuns: await reviewerHistory() });
+  } catch (e: any) {
+    patch({ lastError: String(e?.message || e) });
+  } finally {
+    patch({ testingReviewer: false });
+  }
+}
+
+/** Keeps a tried set of instructions: every audit uses it from now on. */
+export const keepReviewerPrompts = (systems: Record<ReviewerId, string>): void => { useReviewerPrompts.getState().keep(systems); patch({ lastChange: null }); };
+/** Puts the built-in instructions back. */
+export const resetReviewerPrompts = (): void => { useReviewerPrompts.getState().reset(); patch({ lastChange: null }); };
 
 export async function testReviewer(): Promise<void> {
   const s = useKnowledgeStatus.getState();

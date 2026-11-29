@@ -17,6 +17,7 @@
 import { addReview, getFinding, latestReview, searchFindings } from './cycles';
 import type { Ask } from './model';
 import { MIN_CONFIDENCE, decidePanel, runPanel, type ReviewerId, type Verdict } from './panel';
+import { activeSystems } from './reviewerPrompts';
 import { numbersMissingFrom, quoteIsOnThePage } from './quote';
 import { rawPassagesFor } from './caseSummary';
 import type { Finding, ReviewDecision } from './schema';
@@ -67,7 +68,7 @@ function mechanicalProblem(f: Reviewable, plain: string, strict: boolean): strin
 /** What the model's reads say. Strict: the whole review panel (claims, scope, skeptic), decided by the manager's rules. Not strict: the claims reviewer alone. */
 async function judgeByReading(f: Reviewable, original: string, o: JudgeOptions): Promise<Outcome> {
   const user = `FINDING: ${f.finding}\nUncertainty noted: ${f.uncertainty || 'none'}\n\nORIGINAL:\n"""\n${original.slice(0, 9000)}\n"""`;
-  const { reviews, expected } = await runPanel(user, { ask: o.ask, systems: o.systems, reviewers: o.strict ? undefined : ['claims'] });
+  const { reviews, expected } = await runPanel(user, { ask: o.ask, systems: { ...activeSystems(), ...o.systems }, reviewers: o.strict ? undefined : ['claims'] });
   if (!reviews.length) return { decision: 'deferred', verdict: 'no-answer', reason: 'The reviewers gave no usable verdict.' };
   if (!o.strict) {
     const r = reviews[0];

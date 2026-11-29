@@ -66,7 +66,7 @@ const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / (xs.lengt
 /** A gain smaller than this is treated as noise even when the runs happened to agree: ten cases move in steps of 0.1. */
 const MIN_NOISE = 0.05;
 
-interface ChangeVerdict { accept: boolean; gain: number; noise: number; falseApproveBefore: number; falseApproveAfter: number; reason: string }
+export interface ChangeVerdict { accept: boolean; gain: number; noise: number; falseApproveBefore: number; falseApproveAfter: number; reason: string }
 
 /**
  * Keep a change only if it is really better: the gain in accuracy must beat the noise (the spread of the old prompt's own repeated runs),
