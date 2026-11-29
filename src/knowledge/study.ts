@@ -18,6 +18,7 @@ import { getProfile, promoteIfReady, refreshStats, routeSubject, setDocumentCoun
 import { assignDocument, chunkDocument, extractDocument, getDocument, listDocuments, markStudied, readChunks, setDocumentStatus } from './documents';
 import { withJobLock } from './jobs';
 import { currentModelName, modelAsker, type Ask } from './model';
+import { AUDIT_LIMIT, runAudit } from './audit';
 import { LONG_SOURCE_CHUNKS, SUMMARY_GROUP, studyUnit, summariseDocument } from './caseSummary';
 import { quoteIsOnThePage } from './quote';
 import { P, readJson, readJsonl, stateIndex, writeJson } from './storage';
@@ -32,6 +33,8 @@ export interface StudyOptions {
   batchChunks?: number;
   /** 'auto' (default): a long source is studied from its checked summary; 'always' / 'never' force it. */
   summaries?: 'auto' | 'always' | 'never';
+  /** Deep-review a sample of the findings, and part of the unreviewed backlog, against the original text once the document is studied (default true). */
+  audit?: boolean;
   shouldStop?: () => boolean;
   onProgress?: (p: StudyProgress) => void;
   ask?: Ask;
@@ -230,6 +233,8 @@ export async function studyDocument(sourceId: string, opts: StudyOptions = {}): 
     progress('finishing', agentId, { findings: filed, d: doc, studied: next });
     const done = !stopped && next >= doc.progress.chunksTotal;
     if (done) await managerPass(agentId);
+    // The audit is a check, not part of the study: an error in it never fails or loses the study that just finished.
+    if (done && opts.audit !== false) await runAudit(agentId, { ask, limit: AUDIT_LIMIT }).catch((e: any) => noteError(handle, `Audit: ${String(e?.message || e)}`));
     const mine = (await searchFindings({ agentId, limit: 200 })).filter((f) => f.cycleId === handle.cycleId);
     const report = await finalizeCycle(handle, {
       status: done ? 'completed' : 'interrupted',

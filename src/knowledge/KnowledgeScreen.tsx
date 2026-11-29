@@ -13,7 +13,7 @@ import type { AgentProfile, Finding, SourceDocument } from './schema';
 import type { ImportReport, TransferEntry } from './exchange';
 import type { Backup } from './backups';
 import {
-  addPdfs, allReportsMarkdown, autoBackup, listBackups, restoreBackup, decide, deleteDocument, evaluateAgent, exportKnowledge, importPackage, listDocuments, listProfiles, pauseStudy,
+  addPdfs, allReportsMarkdown, autoBackup, listBackups, restoreBackup, decide, deleteDocument, evaluateAgent, exportKnowledge, importPackage, listDocuments, listProfiles, pauseStudy, reviewBacklog,
   previewPackage, snapshotFor, startStudy, transferHistory, useKnowledgeStatus,
 } from './controller';
 const literalStyles = StyleSheet.create({
@@ -126,7 +126,7 @@ export const KnowledgeScreen: React.FC = () => {
             {status.running && p ? (
               <View style={s.card}>
                 <Text style={s.text}>Studying: {docs.find((d) => d.sourceId === status.running)?.title ?? 'a document'}</Text>
-                <Text style={s.meta}>{p.phase === 'studying' ? `${p.chunksStudied} of ${p.chunksTotal} sections` : p.phase}{p.pages ? ` · ${p.pages} pages` : ''} · {p.findings} findings so far</Text>
+                <Text style={s.meta}>{p.phase === 'studying' ? `${p.chunksStudied} of ${p.chunksTotal} sections` : p.phase === 'summarising' ? 'summarising a long source, checking each summary against the original' : p.phase}{p.pages ? ` · ${p.pages} pages` : ''} · {p.findings} findings so far</Text>
                 <Button title="Pause" variant="outline" onPress={pauseStudy} testID="knowledge-pause" />
               </View>
             ) : <Text style={s.meta}>Nothing is being studied. Add a PDF, EPUB or text file under Documents.</Text>}
@@ -150,7 +150,11 @@ export const KnowledgeScreen: React.FC = () => {
             <View style={rowGap}>
               <Button title="Measure" variant="outline" onPress={async () => { await evaluateAgent(a.agentId); await reload(); }} />
               <Button title="Export this expert" variant="outline" onPress={() => doExport({ kind: 'agents', agentIds: [a.agentId] })} />
+              <Button title={status.auditing === a.agentId ? 'Re-reading the originals...' : 'Review against the originals'} variant="outline" disabled={!!status.auditing || !!status.running} onPress={() => reviewBacklog(a.agentId)} testID={`review-${a.agentId}`} />
             </View>
+            {status.lastAudit?.agentId === a.agentId && (
+              <Text style={s.meta} testID={`audit-result-${a.agentId}`}>Last review: {status.lastAudit.checked} re-read ({status.lastAudit.sampled} sampled, {status.lastAudit.backlog} from the unreviewed pile): {status.lastAudit.approved} approved, {status.lastAudit.needsReview} need a person, {status.lastAudit.rejected} rejected{status.lastAudit.deferred ? `, ${status.lastAudit.deferred} could not be checked` : ''}. {status.lastAudit.left} still unreviewed.</Text>
+            )}
           </View>
         )) : <Text style={s.meta}>No experts yet. Study a document and the matching expert is created.</Text>)}
 

@@ -10,6 +10,8 @@ import { importPdf, listDocuments, removeDocument } from './documents';
 import { studyDocument, type StudyProgress } from './study';
 import { createExport, applyImport, previewImport, transferHistory, type ExportOptions, type ImportReport } from './exchange';
 import { evaluateAgent, listProfiles } from './agents';
+import { AUDIT_LIMIT, backlogSize, runAudit, type AuditResult } from './audit';
+import { modelAsker } from './model';
 import type { CycleReport } from './schema';
 
 export interface KnowledgeStatus {
@@ -17,10 +19,13 @@ export interface KnowledgeStatus {
   progress: StudyProgress | null;
   lastReport: CycleReport | null;
   lastError: string | null;
+  /** The expert whose findings are being re-read against the original text, and what the last such review found. */
+  auditing: string | null;
+  lastAudit: (AuditResult & { agentId: string; left: number }) | null;
   /** Bumped whenever stored knowledge changes, so open screens reload. */
   version: number;
 }
-export const useKnowledgeStatus = create<KnowledgeStatus>(() => ({ running: null, progress: null, lastReport: null, lastError: null, version: 0 }));
+export const useKnowledgeStatus = create<KnowledgeStatus>(() => ({ running: null, progress: null, lastReport: null, lastError: null, auditing: null, lastAudit: null, version: 0 }));
 const patch = (p: Partial<KnowledgeStatus>) => useKnowledgeStatus.setState(p);
 const bump = () => useKnowledgeStatus.setState((s) => ({ version: s.version + 1 }));
 
@@ -63,6 +68,26 @@ export async function startStudy(sourceId: string, agentId?: string): Promise<vo
 }
 
 export const pauseStudy = (): void => { stopRequested = true; };
+
+/**
+ * Re-reads a batch of an expert's findings against the ORIGINAL text, strictly: the ones picked by the 1-in-50 sample (more of the risky
+ * ones) and the oldest unreviewed ones. Approves what two independent reads support, sends the rest to review, and rejects only what
+ * two reads both find unsupported. Run again to work through more of the pile.
+ */
+export async function reviewBacklog(agentId: string): Promise<void> {
+  if (useKnowledgeStatus.getState().running || useKnowledgeStatus.getState().auditing) throw new Error('Something else is being reviewed. Wait for it to finish.');
+  stopRequested = false;
+  patch({ auditing: agentId, lastError: null });
+  try {
+    const result = await runAudit(agentId, { ask: modelAsker(() => stopRequested), limit: AUDIT_LIMIT, strict: true });
+    patch({ lastAudit: { ...result, agentId, left: await backlogSize(agentId) } });
+  } catch (e: any) {
+    patch({ lastError: String(e?.message || e) });
+  } finally {
+    patch({ auditing: null });
+    bump();
+  }
+}
 
 export async function deleteDocument(sourceId: string): Promise<number> {
   const { erasedFindings } = await removeDocument(sourceId);

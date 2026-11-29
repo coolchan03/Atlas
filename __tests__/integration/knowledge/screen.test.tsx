@@ -17,6 +17,8 @@ beforeEach(() => jest.resetModules());
 const sentence = (n: number) => `The ledger concept ${n} is explained here with a worked example and a short definition.`;
 const pages = Array.from({ length: 8 }, (_, p) => `${p === 0 ? 'Chapter 1 Accounting Basics\n\n' : ''}${Array.from({ length: 12 }, (__, i) => sentence(p * 12 + i)).join(' ')}`);
 
+let reviewerAnswers = false;
+
 it('adds a PDF, studies it into a cited provisional finding, lets the person approve it, exports it, and routes a chat question to the expert', async () => {
   const boundary = installNativeBoundary({ llama: true, fs: true, ram: { platform: 'android', totalBytes: 12 * GB, availBytes: 8 * GB } });
   const rtl = requireRTL();
@@ -41,6 +43,8 @@ it('adds a PDF, studies it into a cited provisional finding, lets the person app
       const original = context.completion;
       context.completion = async (p: any, tokenCb: any) => {
         const user: string = p.messages.find((m: any) => m.role === 'user')?.content ?? '';
+        const system: string = p.messages.find((m: any) => m.role === 'system')?.content ?? '';
+        if (reviewerAnswers && /strict reviewer/.test(system)) { boundary.llama!.scriptCompletion({ text: 'VERDICT: SUPPORTED\nREASON: The original says this.' }); return original.call(context, p, tokenCb); }
         const first = ((user.match(/"""\n([\s\S]*?)\n"""/) ?? [])[1] ?? '').match(/The ledger concept \d+ is[^.]*\./)?.[0];
         boundary.llama!.scriptCompletion({ text: first ? JSON.stringify([{ question: 'What is said about the ledger?', finding: first, quote: first.slice(0, 50), uncertainty: '', confidence: 0.8, basis: 'observed' }]) : '[]' });
         return original.call(context, p, tokenCb);
@@ -79,6 +83,14 @@ it('adds a PDF, studies it into a cited provisional finding, lets the person app
   rtl.fireEvent.press(view.getAllByText('Approve')[0]);
   await rtl.waitFor(() => expect(view.queryAllByText('Reviewed').length).toBe(1));
   expect(view.queryAllByText('Approve').length).toBe(before - 1);
+
+  // Experts: re-read the findings against the original text, strictly; two agreeing reads approve them.
+  rtl.fireEvent.press(view.getByTestId('knowledge-tab-experts'));
+  reviewerAnswers = true;
+  rtl.fireEvent.press(view.getByTestId('review-accounting-expert'));
+  const result = await rtl.waitFor(() => view.getByTestId('audit-result-accounting-expert'), { timeout: 20000 });
+  expect(rtl.within(result).queryByText(/Last review: \d+ re-read .*[1-9]\d* approved/)).toBeTruthy();
+  reviewerAnswers = false;
 
   // Transfer: exporting asks where to save (nothing leaves until then).
   rtl.fireEvent.press(view.getByTestId('knowledge-tab-transfer'));
