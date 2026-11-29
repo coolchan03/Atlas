@@ -44,7 +44,7 @@ it('adds a PDF, studies it into a cited provisional finding, lets the person app
       context.completion = async (p: any, tokenCb: any) => {
         const user: string = p.messages.find((m: any) => m.role === 'user')?.content ?? '';
         const system: string = p.messages.find((m: any) => m.role === 'system')?.content ?? '';
-        if (reviewerAnswers && /strict reviewer/.test(system)) { boundary.llama!.scriptCompletion({ text: 'VERDICT: SUPPORTED\nREASON: The original says this.' }); return original.call(context, p, tokenCb); }
+        if (reviewerAnswers && /reviewer/.test(system)) { boundary.llama!.scriptCompletion({ text: 'VERDICT: SUPPORTED\nREASON: The original says this.' }); return original.call(context, p, tokenCb); }
         const first = ((user.match(/"""\n([\s\S]*?)\n"""/) ?? [])[1] ?? '').match(/The ledger concept \d+ is[^.]*\./)?.[0];
         boundary.llama!.scriptCompletion({ text: first ? JSON.stringify([{ question: 'What is said about the ledger?', finding: first, quote: first.slice(0, 50), uncertainty: '', confidence: 0.8, basis: 'observed' }]) : '[]' });
         return original.call(context, p, tokenCb);

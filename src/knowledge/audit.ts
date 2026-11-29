@@ -2,9 +2,9 @@
  * The audit: the manager and judge checking the learned knowledge against the ORIGINAL text, not against a summary or each other.
  *
  *  - Deep review: a finding is re-read against the original passages it came from. In strict mode (the default while this is being
- *    tested) the quote must be in the original, every number in the finding must be in the original, and two independent questions
- *    to the model must BOTH say "supported" before the finding is approved. Anything less goes to needs-review; only two agreeing
- *    "unsupported" answers reject it.
+ *    tested) the quote must be in the original, every number in the finding must be in the original, and the review panel (claims, scope and
+ *    skeptic reviewers, see panel.ts) must ALL support it with enough confidence before it is approved. Anything less goes to needs-review
+ *    with each reviewer's objection attached; only most reviewers finding it unsupported rejects it.
  *  - Sampling: about 1 finding in 50 is picked for a deep review each audit, chosen by a hash of its id (so the choice is repeatable
  *    and testable). Findings written from a summary, inferred ones and low-confidence ones are picked 1 in 10, and every finding of a
  *    document that has already failed a sampled review is picked 1 in 5.
@@ -16,6 +16,7 @@
  */
 import { addReview, getFinding, latestReview, searchFindings } from './cycles';
 import type { Ask } from './model';
+import { MIN_CONFIDENCE, decidePanel, runPanel, type Verdict } from './panel';
 import { numbersMissingFrom, quoteIsOnThePage } from './quote';
 import { rawPassagesFor } from './caseSummary';
 import type { Finding, ReviewDecision } from './schema';
@@ -28,7 +29,6 @@ const FAILED_DOC_ONE_IN = 5;
 export const AUDIT_LIMIT = 12;
 const BY = 'deep-review';
 
-export type Verdict = 'SUPPORTED' | 'PARTIAL' | 'UNSUPPORTED' | 'CONTRADICTED';
 
 export interface AuditStats { docs: Record<string, { sampled: number; failed: number }>; reviewed: number; approved: number; needsReview: number; rejected: number; deferred: number; lastRunAt?: string }
 const statsPath = (agentId: string) => P.checkpoint(`audit-${agentId}`);
@@ -45,25 +45,8 @@ export function pickedForDeepReview(f: Pick<Finding, 'recordId' | 'basis' | 'con
   return bucket(f.recordId, 'deep-review') % n === 0;
 }
 
-const SYSTEM = [
-  'You are a strict reviewer. You are given a FINDING and the ORIGINAL passages it says it came from. Decide whether the original, read alone, supports the finding.',
-  'SUPPORTED: every claim, name, number, condition and exception in the finding is stated in the original or follows directly from it.',
-  'PARTIAL: part is supported, but the finding adds something, drops a condition or exception, or states it more strongly than the original.',
-  'UNSUPPORTED: the original does not say this. CONTRADICTED: the original says something different.',
-  'When in doubt choose PARTIAL. Reply with exactly two lines:\nVERDICT: <SUPPORTED, PARTIAL, UNSUPPORTED or CONTRADICTED>\nREASON: one sentence naming the exact part.',
-].join('\n');
-const SECOND_LOOK = 'First list, in one line, anything in the FINDING that the ORIGINAL does not say. Then give the verdict. Reply with exactly three lines:\nMISSING: <list, or none>\nVERDICT: <SUPPORTED, PARTIAL, UNSUPPORTED or CONTRADICTED>\nREASON: one sentence.';
-
-/** The verdict in a reply, or null when it has none. @public */
-export function parseVerdict(reply: string): { verdict: Verdict; reason: string } | null {
-  const m = /VERDICT\s*:\s*\**\s*(SUPPORTED|PARTIAL|UNSUPPORTED|CONTRADICTED)/i.exec(reply);
-  if (!m) return null;
-  const reason = /REASON\s*:\s*(.+)/i.exec(reply)?.[1]?.trim() ?? '';
-  return { verdict: m[1].toUpperCase() as Verdict, reason: reason.slice(0, 300) };
-}
-
 export interface DeepReviewResult { recordId: string; decision: ReviewDecision; verdict: Verdict | 'no-original' | 'mechanical' | 'no-answer'; reason: string }
-export interface DeepReviewOptions { ask: Ask; /** Strict (default): mechanical checks plus two agreeing "supported" answers. */ strict?: boolean }
+export interface DeepReviewOptions { ask: Ask; /** Strict (default): mechanical checks plus the whole review panel, which must agree. */ strict?: boolean }
 
 interface Outcome { decision: ReviewDecision; verdict: DeepReviewResult['verdict']; reason: string; /** The judge's own decision when it differs (the mechanical checks are the judge's). */ judge?: ReviewDecision }
 
@@ -77,17 +60,16 @@ function mechanicalProblem(f: Finding, plain: string, strict: boolean): string |
   return strict && !quotes.length ? 'The finding has no verbatim quote from the original to check it against.' : null;
 }
 
-/** What the model's reads say. Strict: two reads must both support it to approve, and both must find it unsupported to reject. */
+/** What the model's reads say. Strict: the whole review panel (claims, scope, skeptic), decided by the manager's rules. Not strict: the claims reviewer alone. */
 async function judgeByReading(f: Finding, original: string, o: { ask: Ask; strict: boolean }): Promise<Outcome> {
   const user = `FINDING: ${f.finding}\nUncertainty noted: ${f.uncertainty || 'none'}\n\nORIGINAL:\n"""\n${original.slice(0, 9000)}\n"""`;
-  const first = parseVerdict(await o.ask(SYSTEM, user));
-  if (!first) return { decision: 'deferred', verdict: 'no-answer', reason: 'The reviewer gave no usable verdict.' };
-  if (!o.strict) return first.verdict === 'SUPPORTED' ? { decision: 'approved', verdict: 'SUPPORTED', reason: first.reason || 'Supported by the original.' } : { decision: 'needs-review', verdict: first.verdict, reason: first.reason };
-  const second = parseVerdict(await o.ask(`${SYSTEM}\n${SECOND_LOOK}`, user));
-  if (first.verdict === 'SUPPORTED' && second?.verdict === 'SUPPORTED') return { decision: 'approved', verdict: 'SUPPORTED', reason: `Two independent reads agree: ${first.reason}` };
-  const bad = (v?: Verdict) => v === 'UNSUPPORTED' || v === 'CONTRADICTED';
-  if (bad(first.verdict) && bad(second?.verdict)) return { decision: 'rejected', verdict: first.verdict, reason: `Two independent reads found it ${first.verdict.toLowerCase()}: ${first.reason}` };
-  return { decision: 'needs-review', verdict: first.verdict !== 'SUPPORTED' ? first.verdict : second?.verdict ?? 'PARTIAL', reason: `The two reads did not both support it: ${first.reason || second?.reason || ''}`.trim() };
+  const { reviews, expected } = await runPanel(user, { ask: o.ask, reviewers: o.strict ? undefined : ['claims'] });
+  if (!reviews.length) return { decision: 'deferred', verdict: 'no-answer', reason: 'The reviewers gave no usable verdict.' };
+  if (!o.strict) {
+    const r = reviews[0];
+    return r.verdict === 'SUPPORTED' && r.confidence >= MIN_CONFIDENCE ? { decision: 'approved', verdict: 'SUPPORTED', reason: r.reason || 'Supported by the original.' } : { decision: 'needs-review', verdict: r.verdict, reason: r.reason };
+  }
+  return decidePanel(reviews, expected);
 }
 
 /** Re-reads one finding against the original passages and records a judge and a manager review. Null when there is no such finding. */
