@@ -1,4 +1,5 @@
 import { randomNumber, rollDice } from './randomTool';
+import { setResearchNet } from '../../research/net';
 import { Platform } from 'react-native';
 import { runStudyTool } from '../../study/studyTools';
 import { noteStage } from '../../atlasTools/stageTimes';
@@ -37,6 +38,9 @@ export async function executeToolCall(call: ToolCall): Promise<ToolResult> {
     return makeResult(call, start, { content: '', error: error.message || 'Tool execution failed' });
   }
 }
+
+// Research jobs search and read pages through the same functions as the chat tools.
+setResearchNet({ search: (q) => braveSearch(q) as never, read: (url, max) => handleReadUrl(url, max) });
 
 async function dispatchTool(call: ToolCall): Promise<string> {
   // Off-grid mode is enforced here, where tools actually run, not only when a

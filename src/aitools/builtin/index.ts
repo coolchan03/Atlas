@@ -13,6 +13,9 @@ import { countText, dedupeLines, extractMatches, slugify, sortLines, titleCase }
 import { convert } from './units';
 import { OFFICE_TOOLS } from '../../office/tools';
 import { PC_TOOLS } from '../../pc/tools';
+import { RESEARCH_TOOLS } from '../../research/tools';
+import { PANEL_TOOLS } from '../../panel/tools';
+import { MEETING_TOOLS } from '../../meetings/tools';
 import { GRAPH_TOOLS } from '../../graph/tools';
 import { ANALYST_TOOLS } from '../../analyst/tools';
 import { APP_TOOLS } from '../../miniapps/tools';
@@ -127,6 +130,9 @@ export const BUILTIN_TOOLS: ToolSpec[] = [
     output: 'The chart spec with a summary of each series.', permissions: ['compute'], run: (a) => tidy(chartSpec({ type: a.type, title: a.title, labels: a.labels, series: a.series })) },
   ...OFFICE_TOOLS,
   ...PC_TOOLS,
+  ...RESEARCH_TOOLS,
+  ...PANEL_TOOLS,
+  ...MEETING_TOOLS,
   ...GRAPH_TOOLS,
   ...ANALYST_TOOLS,
   ...APP_TOOLS,
