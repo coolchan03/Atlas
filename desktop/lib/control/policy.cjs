@@ -5,17 +5,22 @@
 // Doing (running a command, typing, clicking, opening, writing the clipboard) asks every single time and shows exactly what will happen.
 // One shortcut (Ctrl+Alt+Shift+X) stops everything running and switches control off. Every request, allowed or refused, is logged.
 
-const LOOKING = new Set(['screen.capture', 'windows.list', 'mouse.position', 'clipboard.read', 'browser.read', 'browser.screenshot', 'system.info', 'processes.list', 'system.which', 'notify']);
+const path = require('node:path');
+const ABSOLUTE = /^(?:[a-zA-Z]:[\\/]|\\\\|\/)/; // C:\\..., \\\\server\\..., or / (the last for tests and other systems)
+const LOOKING = new Set(['screen.capture', 'windows.list', 'mouse.position', 'clipboard.read', 'browser.read', 'browser.screenshot', 'system.info', 'processes.list', 'system.which']);
 const KNOWN = new Set([
   ...LOOKING, 'shell.run', 'windows.focus', 'mouse.move', 'mouse.click', 'mouse.scroll', 'keys.type', 'keys.press', 'clipboard.write',
   'open.target', 'browser.open', 'browser.click', 'browser.type', 'browser.close',
-  'files.list', 'files.read', // reading a file or folder asks each time: which path is the point, so one yes cannot cover them all
+  'notify', 'files.list', 'files.read', // reading a file or folder asks each time: which path is the point, so one yes cannot cover them all
   'processes.stop', 'apps.launch', 'files.write', 'files.trash', 'power.lock', 'audio.volume', 'skill.run',
 ]);
 const MAX_LOG = 500;
 // What the person is shown is exactly what runs: these are the longest values an action may carry, and the question shows each IN FULL
 // (a request longer than this is refused, never shown cut off).
 const MAX = { command: 2000, typed: 2000, clipboard: 5000, fileText: 5000, browserText: 1000, args: 1000, target: 1000, script: 8000, path: 500 };
+
+/** A path as it will really be used (dots and doubled separators resolved), so the question and the action name the same place. */
+const shown = (p) => path.resolve(String(p ?? ''));
 
 /** One line saying what an action will do, written for the person to read before they agree. */
 function describe(action, args = {}) {
@@ -45,13 +50,13 @@ function describe(action, args = {}) {
     case 'processes.list': return 'List the programs that are running.';
     case 'processes.stop': return `Stop the running program ${args.pid ? `with id ${Number(args.pid)}` : q(args.name)}. Unsaved work in it is lost.`;
     case 'apps.launch': return `Start the program ${q(args.name)}${args.args ? ` with ${q(args.args)}` : ''}.`;
-    case 'files.list': return `List the files in ${q(args.path)}.`;
-    case 'files.read': return `Read the file ${q(args.path)}.`;
-    case 'files.write': return `${args.append ? 'Add to' : 'Write'} the file ${q(args.path)}${args.append ? '' : ' (replacing it if it exists)'}:\n${q(args.text)}`;
-    case 'files.trash': return `Move ${q(args.path)} to the Recycle Bin.`;
+    case 'files.list': return `List the files in ${q(shown(args.path))}.`;
+    case 'files.read': return `Read the file ${q(shown(args.path))}.`;
+    case 'files.write': return `${args.append ? 'Add to' : 'Write'} the file ${q(shown(args.path))}${args.append ? '' : ' (replacing it if it exists)'}:\n${q(args.text)}`;
+    case 'files.trash': return `Move ${q(shown(args.path))} to the Recycle Bin.`;
     case 'power.lock': return 'Lock this PC.';
     case 'audio.volume': return `Change the volume: ${String(args.action)}${args.steps ? ` ${Number(args.steps)} steps` : ''}.`;
-    case 'notify': return `Show a notification: ${q(args.title)}.`;
+    case 'notify': return `Show a Windows notification.\nTitle: ${q(args.title)}\nMessage: ${q(args.body)}`;
     case 'skill.run': return `Run the script "${String(args.name)}" that came with the skill "${String(args.skill)}"${args.args ? ` with ${q(args.args)}` : ''}:\n${String(args.content ?? '')}`;
     default: return `Do ${action}.`;
   }
@@ -108,6 +113,7 @@ function createPolicy({ ask, log = () => {}, now = Date.now }) {
 function checkArgs(action, a = {}) {
   const text = (v, name, max) => (typeof v !== 'string' || !v.trim() ? `${name} is required.` : v.length > max ? `${name} is longer than ${max} characters.` : null);
   const num = (v, name, lo, hi) => (!Number.isFinite(Number(v)) || v === null || v === '' ? `${name} must be a number.` : Number(v) < lo || Number(v) > hi ? `${name} must be between ${lo} and ${hi}.` : null);
+  const abs = (v) => text(v, 'path', MAX.path) || (ABSOLUTE.test(v.trim()) ? null : 'path must be a full path such as C:\\Users\\me\\Documents.');
   switch (action) {
     case 'shell.run': return text(a.command, 'command', MAX.command) || (a.shell && !['powershell', 'cmd'].includes(a.shell) ? 'shell must be powershell or cmd.' : null) || (a.timeoutMs !== undefined ? num(a.timeoutMs, 'timeoutMs', 1000, 120000) : null);
     case 'screen.capture': return a.width || a.height || a.x || a.y ? num(a.x ?? 0, 'x', 0, 20000) || num(a.y ?? 0, 'y', 0, 20000) || num(a.width, 'width', 1, 20000) || num(a.height, 'height', 1, 20000) : null;
@@ -123,12 +129,12 @@ function checkArgs(action, a = {}) {
     case 'browser.click': return a.selector || a.text ? null : 'Give a selector or the text of what to click.';
     case 'browser.type': return text(a.selector, 'selector', 300) || text(a.text, 'text', MAX.browserText);
     case 'system.which': return text(a.program, 'program', 80) || (/^[\w.+-]+$/.test(a.program) ? null : 'program must be a plain program name such as python or git.');
-    case 'processes.stop': return a.pid ? num(a.pid, 'pid', 1, 4194304) : text(a.name, 'name', 80);
+    case 'processes.stop': return a.pid ? num(a.pid, 'pid', 1, 4194304) : text(a.name, 'name', 80) || (/^[\w.-]+$/.test(a.name) ? null : 'name must be a plain program name (no wildcards such as *).');
     case 'apps.launch': return text(a.name, 'name', 200) || (a.args !== undefined && String(a.args).length > MAX.args ? `args is longer than ${MAX.args} characters.` : null);
-    case 'files.list': return text(a.path, 'path', 500);
-    case 'files.read': return text(a.path, 'path', 500) || (a.maxChars !== undefined ? num(a.maxChars, 'maxChars', 100, 200000) : null);
-    case 'files.write': return text(a.path, 'path', 500) || (typeof a.text !== 'string' ? 'text is required.' : a.text.length > MAX.fileText ? `text is longer than ${MAX.fileText} characters. Write the file in parts with append.` : null);
-    case 'files.trash': return text(a.path, 'path', 500);
+    case 'files.list': return abs(a.path);
+    case 'files.read': return abs(a.path) || (a.maxChars !== undefined ? num(a.maxChars, 'maxChars', 100, 200000) : null);
+    case 'files.write': return abs(a.path) || (typeof a.text !== 'string' ? 'text is required.' : a.text.length > MAX.fileText ? `text is longer than ${MAX.fileText} characters. Write the file in parts with append.` : null);
+    case 'files.trash': return abs(a.path);
     case 'audio.volume': return (['up', 'down', 'mute'].includes(a.action) ? null : 'action must be up, down or mute.') || (a.steps !== undefined ? num(a.steps, 'steps', 1, 50) : null);
     case 'notify': return text(a.title, 'title', 100) || (a.body !== undefined && String(a.body).length > 300 ? 'body is longer than 300 characters.' : null);
     case 'skill.run': return text(a.skill, 'skill', 80) || text(a.name, 'name', 100) || (/\.(ps1|py|bat|cmd)$/i.test(a.name) ? null : 'The script must be a .ps1, .py, .bat or .cmd file.') || text(a.content, 'content', MAX.script) || (a.args !== undefined && String(a.args).length > MAX.args ? `args is longer than ${MAX.args} characters.` : null);

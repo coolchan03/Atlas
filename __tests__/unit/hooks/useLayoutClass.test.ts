@@ -35,7 +35,7 @@ describe('layout classes', () => {
 describe('desktop window', () => {
   it('is only for the web build at 1100 wide or more, never for a phone or tablet app', () => {
     const { Platform } = require('react-native');
-    const { isDesktopWindow, layoutInfoFor } = require('../../../src/hooks/useLayoutClass');
+    const { isDesktopWindow } = require('../../../src/hooks/useLayoutClass');
     const [os, constants] = [Platform.OS, Platform.constants];
     try {
       Platform.OS = 'android';

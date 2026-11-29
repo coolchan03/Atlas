@@ -97,14 +97,27 @@ export function guardCall(call: { name: string; receiver: unknown; args: unknown
   }
 }
 
+/** A replace that could build a text far beyond the limit. */
+function guardReplace(call: { name: string; receiver: unknown; args: unknown[] }, limits: Limits): void {
+  const { name, receiver, args } = call;
+  if (!(name === 'replace' || name === 'replaceAll') || typeof receiver !== 'string' || typeof args[1] !== 'string') return;
+  // One replacement adds the replacement text once; every occurrence of a global replace adds it once each (never more than one per character).
+  const many = name === 'replaceAll' || (args[0] instanceof RegExp && args[0].global);
+  const copies = !many ? 1 : typeof args[0] === 'string' ? receiver.split(args[0]).length - 1 : receiver.length + 1;
+  if (receiver.length + copies * args[1].length > limits.maxString * 4) throw limit('That replacement could make the text pass the size limit.');
+}
+
 /** Refuses a call whose RESULT would be far beyond the size limits, before it is built: growing a list, joining with a long separator, replacing with a long text. */
 function guardGrowth(call: { name: string; receiver: unknown; args: unknown[] }, limits: Limits): void {
   const { name, receiver, args } = call;
-  if ((name === 'push' || name === 'unshift') && Array.isArray(receiver) && receiver.length + args.length > limits.maxArray) throw limit(`A list longer than ${limits.maxArray} items is not allowed.`);
-  if (name === 'splice' && Array.isArray(receiver) && receiver.length + Math.max(0, args.length - 2) > limits.maxArray) throw limit(`A list longer than ${limits.maxArray} items is not allowed.`);
-  if (name === 'join' && Array.isArray(receiver) && typeof args[0] === 'string' && receiver.length * args[0].length > limits.maxString) throw limit(`Joining with that separator would pass ${limits.maxString} characters.`);
-  if ((name === 'replace' || name === 'replaceAll') && typeof receiver === 'string' && typeof args[1] === 'string' && (receiver.length + 1) * Math.max(1, args[1].length) > limits.maxString * 4) throw limit('That replacement could make the text pass the size limit.');
-  if (name === 'concat' && Array.isArray(receiver) && receiver.length + args.reduce<number>((n, a) => n + (Array.isArray(a) ? a.length : 1), 0) > limits.maxArray) throw limit(`A list longer than ${limits.maxArray} items is not allowed.`);
+  const tooLong = (): never => { throw limit(`A list longer than ${limits.maxArray} items is not allowed.`); };
+  if (Array.isArray(receiver)) {
+    if ((name === 'push' || name === 'unshift') && receiver.length + args.length > limits.maxArray) tooLong();
+    if (name === 'splice' && receiver.length + Math.max(0, args.length - 2) > limits.maxArray) tooLong();
+    if (name === 'concat' && receiver.length + args.reduce<number>((n, a) => n + (Array.isArray(a) ? a.length : 1), 0) > limits.maxArray) tooLong();
+    if (name === 'join' && receiver.length * (typeof args[0] === 'string' ? args[0].length : 1) + receiver.reduce<number>((n, x) => n + (typeof x === 'string' ? x.length : 8), 0) > limits.maxString) throw limit(`Joining that would pass ${limits.maxString} characters.`);
+  }
+  guardReplace(call, limits);
 }
 
 /** Builds a list of the given length, refusing sizes beyond the limit. */

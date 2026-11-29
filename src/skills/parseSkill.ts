@@ -10,7 +10,7 @@ export interface ParsedSkill {
   body: string;
   /** Anything but an explicit "false": can be called by name with /name. */
   userInvocable: boolean;
-  /** Programs the skill expects (curl, python...): Atlas cannot run them. */
+  /** Programs the skill expects (curl, python...): a phone cannot run them. */
   needs: string[];
   /** Text files that came with it (references, examples). */
   resources?: SkillResource[];

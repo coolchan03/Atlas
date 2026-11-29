@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -12,7 +12,11 @@ import { deckToMarkdown, type Deck } from './slides';
 /** What each kind shows when opened and how it is changed by hand. The AI changes the same data through the office tools. */
 function Body({ artifact, say }: { artifact: Artifact; say: (m: string) => void }) {
   const { colors } = useTheme();
-  const [draft, setDraft] = useState(artifact.kind === 'document' ? (JSON.parse(artifact.data).text as string) : '');
+  const stored = artifact.kind === 'document' ? (JSON.parse(artifact.data).text as string) : '';
+  const [draft, setDraft] = useState(stored);
+  // When the stored text changes from outside (the AI edited it, or an earlier version was restored) the box shows it. A save made here is not "outside".
+  const lastSeen = useRef(stored);
+  useEffect(() => { if (stored !== lastSeen.current) { lastSeen.current = stored; setDraft(stored); } }, [stored]);
   const [cell, setCell] = useState({ address: '', value: '' });
   const [form, setForm] = useState<Record<string, string>>({});
   const [result, setResult] = useState('');
@@ -24,7 +28,7 @@ function Body({ artifact, say }: { artifact: Artifact; say: (m: string) => void 
   if (artifact.kind === 'document') {
     return (<>
       <TextInput value={draft} onChangeText={setDraft} multiline style={[...field, styles.big]} testID="item-document-text" />
-      <Button title="Save" onPress={() => { update(artifact.id, { data: JSON.stringify({ text: draft }), note: 'edited by hand' }); say('Saved.'); }} testID="item-save" />
+      <Button title="Save" onPress={() => { lastSeen.current = draft; update(artifact.id, { data: JSON.stringify({ text: draft }), note: 'edited by hand' }); say('Saved.'); }} testID="item-save" />
     </>);
   }
   if (artifact.kind === 'sheet') {
@@ -73,7 +77,7 @@ export function ItemCard({ artifact }: { artifact: Artifact }) {
       <Button title={open ? 'Close' : 'Open'} variant="outline" onPress={() => { setOpen(!open); if (!open) store.open(artifact.id); }} testID={`item-open-${artifact.id}`} />
       {open && (
         <View style={styles.body}>
-          <Body key={artifact.updatedAt} artifact={artifact} say={setMessage} />
+          <Body artifact={artifact} say={setMessage} />
           {!!message && <Text style={meta} testID="item-message">{message}</Text>}
           <View style={styles.row}>
             <Button title={artifact.favorite ? 'Unfavourite' : 'Favourite'} variant="outline" onPress={() => store.setFavorite(artifact.id, !artifact.favorite)} testID="item-favorite" />

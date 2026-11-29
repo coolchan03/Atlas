@@ -15,14 +15,14 @@ Branch `ccr-624b2d1c-xts0yk`. Everything below was tested with automated tests (
 |---|---|---|
 | Shared sandboxed execution + AI-created reusable tools | Done | `src/sandbox`, `src/aitools` |
 | AI mini-app creator | Done (form + result template, tests required) | `src/miniapps`, My items screen |
-| AI office suite | Documents, spreadsheets (formulas, chains, circle detection), slides: done. `.docx`/`.pptx`/PDF export of the new items is not connected (the old exporters exist) | `src/office` |
+| AI office suite | Documents, spreadsheets (formulas, chains, circle detection), slides: done. Export to Word, HTML, Markdown, CSV, PowerPoint and PDF through `office_export` (the PowerPoint and PDF paths use the existing exporter, which needs the phone's native module and was not run here) | `src/office` |
 | Android device assistant | Reused: files, calendar, reminders, message drafts, location, memory already exist as chat tools (`src/atlasTools/deviceTools.ts`). No new device powers added | existing |
 | AI data analyst | Done: load, clean step by step, computed report, group, chart data, export | `src/analyst` |
 | Deep research | Done as a resumable job with numbered sources and cited notes; uses the existing web search and page reader | `src/research` |
 | Advanced visual assistant | Partial: receipt and table extraction with arithmetic checks from text read off a picture. Reading the picture itself is the app's existing vision model; no new vision pipeline | `src/visual`, existing `src/photo` |
 | AI expert panel | Done as one-expert-at-a-time recording with measured agreement and visible dissent; the existing Roundtable still runs multi-voice sessions | `src/panel` |
 | Meeting and lecture assistant | Done for transcripts and saved recordings (minutes, decisions, action items, questions, topics). Recording and transcription are the existing recorder | `src/meetings` |
-| Universal translator | Not extended; the existing translator is unchanged | existing `src/translator` |
+| Universal translator | Document translation as a resumable job (headings, lists and code kept by code); the existing translator screen is unchanged | `src/translator/docJob.ts`, `tools.ts` |
 | Personal knowledge graph | Done | `src/graph` |
 | Intelligent file manager | Done inside the Atlas workspace folder: plan, apply, undo; no delete, no overwrite | `src/filemgr` |
 | Story and game engine | Done: state, seeded dice, checked changes | `src/story` |
@@ -38,6 +38,10 @@ Branch `ccr-624b2d1c-xts0yk`. Everything below was tested with automated tests (
 - Desktop-sized windows get a wide labelled sidebar and a wider content column.
 - PC control (commands, screen, mouse, keys, clipboard, open, browser window) behind a main-process safety gate: off by default, native question with the exact action, one stop shortcut, a log. See `docs/WEB_WINDOWS_PARITY.md`.
 - No launch at login.
+
+## Reviews
+
+Two automated code reviews were run over the whole change set. The first found ten problems (the approval question showing only part of a command, a stale question still running after the stop shortcut, a 10 second limit on tools that wait for a person, the agent browser having no permission handler, tools claiming to ask when they did not, sandbox constructors, sandbox growth limits, non-Latin names in the graph, unchecked tool edits, a stale editor). The second found nine smaller ones (notifications remembered for the session, wildcard process names, relative file paths, long lists in translation, and others). All were fixed with tests.
 
 ## Other changes made along the way
 
@@ -59,6 +63,7 @@ Full Jest suite on the last commit: all suites passing. `tsc`, `eslint` (no erro
 
 ## Needs device verification
 
+- Windows scripts, dialogs and the new actions (system info, processes, files, volume, lock, notifications, skill scripts)
 - Everything on a physical Android phone (nothing here was run on one), including the vision-file restore and reload flow.
 - Windows: the mouse, keyboard and window scripts, the native dialogs, the browser window, the Models menu with a real flash drive, loading a large model from USB.
 - Real-model behaviour of the four gateway tools on 4B to 12B models.

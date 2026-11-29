@@ -240,3 +240,13 @@ describe('second review fixes', () => {
     expect((runCode('const a = [1, 2]; a.push(3); return a.join("-") + "abc".replace("b", "xx");') as { value?: unknown }).value).toBe('1-2-3axxc');
   });
 });
+
+describe('third review fixes', () => {
+  it('does not refuse an ordinary replace or join on a large text', () => {
+    expect((runCode('const t = "a".repeat(200000); return t.replace("a", "x".repeat(30)).length;') as { value?: unknown }).value).toBe(200029);
+    expect((runCode('return Array(50000).fill("ab").join(",").length;') as { value?: unknown }).value).toBe(149999);
+  });
+  it('still refuses a replace that would build a huge text', () => {
+    expect((runCode('return "a".repeat(100000).replaceAll("a", "b".repeat(100000));') as { kind?: string }).kind).toBe('limit');
+  });
+});

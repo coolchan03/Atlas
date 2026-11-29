@@ -32,7 +32,7 @@ export const TRANSLATE_TOOLS: ToolSpec[] = [
       if (!source.trim()) throw new Error('Give a documentId or some text to translate.');
       const pieces = splitForTranslation(source);
       if ('error' in pieces) throw new Error(pieces.error);
-      const job: DocJob = { title, from: a.from ? language(a.from) : null, to: language(a.to), pieces: pieces.map((p) => ({ source: p })) };
+      const job: DocJob = { title, from: a.from ? language(a.from) : null, to: language(a.to), pieces };
       const art = useArtifacts.getState().create({ kind: 'other', title: `Translation: ${title.slice(0, 50)} (${job.to})`, data: JSON.stringify(job) });
       return { id: art.id, pieces: pieces.length, to: job.to };
     } },
@@ -44,7 +44,7 @@ export const TRANSLATE_TOOLS: ToolSpec[] = [
       const translate = translator();
       const pieces = job.pieces.map((p) => ({ ...p }));
       for (const p of pieces) {
-        if (p.done !== undefined) continue;
+        if (p.done !== undefined || p.keep) continue;
         if (Date.now() - t0 > STEP_BUDGET_MS) break;
         const { marker, text } = splitMarker(p.source);
         const out = (await translate(text, job.from, job.to)).trim();

@@ -71,3 +71,13 @@ it('shows the restored or AI-edited text in the editor, so Save cannot undo it',
   rtl.fireEvent.press(v.getByTestId('item-save'));
   expect(JSON.parse(store.getState().get(doc.result.id).data).text).toBe('first');
 });
+
+it('keeps what was typed while the item is unchanged from outside', async () => {
+  const { rtl, call, view } = open();
+  const doc: any = await call('office_create', { kind: 'document', title: 'Typing', content: 'start' });
+  const v = view();
+  rtl.fireEvent.press(v.getByTestId(`item-open-${doc.result.id}`));
+  rtl.fireEvent.changeText(v.getByTestId('item-document-text'), 'a long unsaved edit');
+  rtl.fireEvent.press(v.getByTestId('item-favorite')); // a store update that does not change the text
+  expect(v.getByTestId('item-document-text').props.value).toBe('a long unsaved edit');
+});

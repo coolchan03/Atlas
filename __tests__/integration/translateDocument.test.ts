@@ -16,14 +16,12 @@ it('translates a document piece by piece, keeps headings and list markers, and s
   const { call, store } = setup();
   const doc = await call('office_create', { kind: 'document', title: 'Plan', content: DOC });
   const job = await call('translate_start', { to: 'spanish', documentId: doc.result.id });
-  expect(job.result).toMatchObject({ pieces: 4, to: 'Spanish' });
+  expect(job.result).toMatchObject({ pieces: 5, to: 'Spanish' }); // heading, paragraph, two list items, paragraph
   const step = await call('translate_step', { id: job.result.id });
-  expect(step.result).toEqual({ done: 4, total: 4, finished: true });
+  expect(step.result).toEqual({ done: 5, total: 5, finished: true });
   const out = await call('translate_finish', { id: job.result.id });
   const text = JSON.parse(store.getState().get(out.result.documentId).data).text;
-  expect(text).toContain('# [Spanish] Plan');
-  expect(text).toContain('[Spanish] First paragraph here.');
-  expect(text).toContain('Last paragraph.');
+  expect(text).toBe('# [Spanish] Plan\n\n[Spanish] First paragraph here.\n\n- [Spanish] Item one\n- [Spanish] Item two\n\n[Spanish] Last paragraph.\n'); // structure kept exactly
 });
 
 it('keeps what is done when a step fails and carries on from there', async () => {
@@ -42,9 +40,20 @@ it('splits long paragraphs at sentence ends, refuses unknown languages and empty
   const long = Array.from({ length: 40 }, (_v, i) => `This is sentence number ${i} of a very long paragraph.`).join(' ');
   const pieces = splitForTranslation(long);
   expect(pieces.length).toBeGreaterThan(1);
-  expect(pieces.every((p: string) => p.length <= 1200)).toBe(true);
-  expect(pieces.join(' ')).toBe(long);
+  expect(pieces.every((p: any) => p.source.length <= 1200)).toBe(true);
+  expect(pieces.map((p: any) => p.source).join(' ')).toBe(long);
+  const cjk = splitForTranslation(`${'这是一个很长的句子，用来测试。'.repeat(150)}`)[0].source;
+  expect(cjk.endsWith('。')).toBe(true); // cut at a sentence end, not in the middle of one
   const { call } = setup();
   expect((await call('translate_start', { to: 'Klingonish', text: 'x' })).error).toMatch(/do not know the language/);
   expect((await call('translate_start', { to: 'Spanish' })).error).toMatch(/documentId or some text/);
+});
+
+it('copies code blocks untouched and keeps a list with no blank lines as separate lines', async () => {
+  const { call, store } = setup();
+  const text = 'Intro text.\n\n```js\nconst a = 1;\n\nconst b = 2;\n```\n\n- one\n- two\n- three';
+  const job = await call('translate_start', { to: 'German', text });
+  await call('translate_step', { id: job.result.id });
+  const out = await call('translate_finish', { id: job.result.id });
+  expect(JSON.parse(store.getState().get(out.result.documentId).data).text).toBe('[German] Intro text.\n\n```js\nconst a = 1;\n\nconst b = 2;\n```\n\n- [German] one\n- [German] two\n- [German] three\n');
 });

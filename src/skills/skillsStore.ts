@@ -13,7 +13,7 @@ interface SkillsState {
   setEnabled: (name: string, on: boolean) => void;
 }
 
-/** Skills the person added. Text only: the text files that came with a skill (references, examples) are kept for it; scripts are not run. */
+/** Skills the person added. Text only: the text files that came with a skill (references, examples) are kept for it; scripts are kept and can be run only by the Windows app, after the person says yes. */
 export const useSkills = create<SkillsState>()(persist((set) => ({
   skills: [],
   add: (skill) => set((s) => {

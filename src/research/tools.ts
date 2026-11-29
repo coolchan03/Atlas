@@ -39,7 +39,7 @@ export const RESEARCH_TOOLS: ToolSpec[] = [
     } },
   { name: 'research_find', description: 'Search for sources for a research job (the web, or the offline library when off-grid) and add the results as numbered sources. Read one with research_read before taking notes from it.', tags: ['research', 'search', 'find sources', 'web search', 'sources'],
     input: { id: { type: 'string', description: 'The job id', required: true }, query: { type: 'string', description: 'What to search for', required: true, maxLength: 200 } }, output: 'The sources found, each with its number.', permissions: ['network'], ownConfirm: true,
-    timeoutMs: 30_000,
+    timeoutMs: null, // the person may take a while to answer the first question; the page reader has its own time limit
     run: async (a, ctx) => {
       const { art, job: stored } = find(a.id);
       if (offGridOn()) throw new Error('Off-grid mode is on, so the web is off. Use search_offline_library or library_search, then add what you find with research_note.');
@@ -57,7 +57,7 @@ export const RESEARCH_TOOLS: ToolSpec[] = [
     } },
   { name: 'research_read', description: 'Read the text of a source page of a job (by its number) so a note can be taken from it.', tags: ['research', 'read page', 'read source'],
     input: { id: { type: 'string', description: 'The job id', required: true }, source: { type: 'integer', description: 'The source number', required: true, min: 1 } }, output: 'The first part of the page text.', permissions: ['network'], ownConfirm: true,
-    timeoutMs: 30_000,
+    timeoutMs: null, // the person may take a while to answer the first question; the page reader has its own time limit
     run: async (a, ctx) => {
       const { art, job } = find(a.id);
       const s = job.sources.find((x) => x.n === a.source) ?? fail(`There is no source ${a.source}.`);

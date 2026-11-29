@@ -95,6 +95,22 @@ const { createPolicy, describe, capOutput, checkArgs } = require('../lib/control
     assert.equal(q, 2); // asked again: the stale "session" answer was not remembered
   }
 
+  // Wildcards cannot stop many programs; file paths must be full paths and are shown as they will really be used; notify asks every time with its text.
+  assert.match(checkArgs('processes.stop', { name: '*' }), /no wildcards/);
+  assert.equal(checkArgs('processes.stop', { name: 'notepad' }), null);
+  assert.match(checkArgs('files.trash', { path: 'Documents' }), /full path/);
+  assert.match(checkArgs('files.read', { path: '..\\x' }), /full path/);
+  assert.equal(checkArgs('files.read', { path: 'C:\\Users\\me\\a.txt' }), null);
+  assert.ok(describe('files.trash', { path: '/tmp/a/../b' }).includes('/tmp/b'));
+  assert.match(describe('notify', { title: 'Alert', body: 'Your account is locked' }), /Message: "Your account is locked"/);
+  {
+    const asks = [];
+    const p3 = createPolicy({ ask: async (t, d, o) => { asks.push(o.canRemember); return 'session'; } });
+    p3.setEnabled(true);
+    await p3.authorize('notify', { title: 'a' }); await p3.authorize('notify', { title: 'b' });
+    assert.deepEqual(asks, [false, false]); // asked each time, never "until I quit"
+  }
+
   // Long output is cut with a note.
   const big = 'a'.repeat(20000);
   const cut = capOutput(big, 1000);

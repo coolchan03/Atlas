@@ -14,7 +14,8 @@ const INTERPRETERS = {
   bat: (file) => ['cmd.exe', ['/d', '/c', file]],
   cmd: (file) => ['cmd.exe', ['/d', '/c', file]],
 };
-const safeName = (s) => String(s).replace(/[^\w.-]+/g, '_').slice(0, 80) || 'x';
+/** A folder or file name that cannot collide: the readable part plus a short hash of the exact original ("a b" and "a_b" stay apart). */
+const safeName = (s) => `${String(s).replace(/[^\w.-]+/g, '_').slice(0, 60) || 'x'}-${[...String(s)].reduce((h, c) => ((h * 31 + c.charCodeAt(0)) >>> 0), 7).toString(36)}`;
 
 function create({ electron, policy, dataDir, virtualFor = (p) => p, spawn = nodeSpawn, platform = process.platform }) {
   const win = platform === 'win32';
@@ -114,7 +115,7 @@ function create({ electron, policy, dataDir, virtualFor = (p) => p, spawn = node
       if (!make) throw new Error('Unsupported script type.');
       const dir = path.join(dataDir, 'skill-scripts', safeName(a.skill));
       fs.mkdirSync(dir, { recursive: true });
-      const file = path.join(dir, safeName(a.name));
+      const file = path.join(dir, `${safeName(a.name)}.${ext}`);
       fs.writeFileSync(file, a.content);
       const [exe, base] = make(file);
       return run(exe, [...base, ...(a.args ? String(a.args).split(/\s+/).filter(Boolean) : [])], { cwd: dir, timeoutMs: a.timeoutMs ?? 60000 });
