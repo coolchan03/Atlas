@@ -27,6 +27,7 @@ export function DocumentPanel(): React.ReactElement {
   const [working, setWorking] = React.useState<Progress | null>(null);
   const [result, setResult] = React.useState<{ documentId: string; title: string; text: string; note: string } | null>(null);
   const stop = React.useRef(false);
+  React.useEffect(() => () => { stop.current = true; }, []); // leaving the screen stops the job (what is done stays saved and it can be run again)
   const text = { color: colors.text, ...TYPOGRAPHY.body };
   const meta = { color: colors.textMuted, ...TYPOGRAPHY.meta };
   const target = languageFor(to).name;

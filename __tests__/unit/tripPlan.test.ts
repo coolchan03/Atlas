@@ -52,3 +52,11 @@ describe('trip planning', () => {
     expect(findCities('p')).toEqual([]);
   });
 });
+
+describe('review regressions', () => {
+  it('a visit longer than a whole day is left out on its own and does not empty the plan', () => {
+    const it = planTrip({ days: 3, mode: 'walk', startHour: 9, endHour: 12, places: [{ id: 'm', name: 'Museum', minutes: 240 }, { id: 'a', name: 'Cafe', minutes: 60 }, { id: 'b', name: 'Park', minutes: 60 }] });
+    expect(it.leftOut.map((x) => x.name)).toEqual(['Museum']);
+    expect(it.days.flatMap((d) => d.stops.map((s) => s.place.name))).toEqual(['Cafe', 'Park']);
+  });
+});

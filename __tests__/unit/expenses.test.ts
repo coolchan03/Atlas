@@ -35,3 +35,11 @@ describe('expenses', () => {
     expect(csv.split('\n')).toEqual(['date,merchant,category,amount,note', '2026-01-01,A,Fun,1.50,', '2026-02-01,"B, Inc",Home,2.00,']);
   });
 });
+
+import { localDay } from '../../src/expenses/ledger';
+describe('review regressions', () => {
+  it('uses the local calendar day, not UTC', () => {
+    expect(localDay(new Date(2026, 5, 30, 23, 30).getTime())).toBe('2026-06-30'); // 23:30 local on 30 June stays 30 June wherever the clock is
+    expect(localDay(new Date(2026, 0, 1, 0, 5).getTime())).toBe('2026-01-01');
+  });
+});

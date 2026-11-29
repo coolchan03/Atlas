@@ -480,10 +480,10 @@ class WhisperService {
 
   /** One entry per word, timed in seconds (to cut "um"); the prompt keeps hesitations. Word splitting is not guaranteed on every phone, so the caller checks. */
   transcribeWords(filePath: string, options?: { language?: string; onProgress?: (progress: number) => void }) {
-    return this.timed(filePath, options, { maxLen: 1, prompt: 'Um, uh, so, like, you know, I mean, er, hmm.' });
+    return this.timed(filePath, options, { maxLen: 1, tokenTimestamps: true, prompt: 'Um, uh, so, like, you know, I mean, er, hmm.' });
   }
 
-  private timed(filePath: string, options: { language?: string; onProgress?: (progress: number) => void } | undefined, extra: { maxLen?: number; prompt?: string }) {
+  private timed(filePath: string, options: { language?: string; onProgress?: (progress: number) => void } | undefined, extra: { maxLen?: number; tokenTimestamps?: boolean; prompt?: string }) {
     if (!this.context) throw new Error('No Whisper model loaded');
     const { stop, promise } = this.context.transcribe(filePath, { language: options?.language || this.defaultLanguage(), onProgress: options?.onProgress, ...extra });
     return {

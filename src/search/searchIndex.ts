@@ -3,10 +3,12 @@
  * pages (found by their name or by what people call them: "dark mode", "delete files", "PIN"). Pure, so ranking is tested
  * without a device. Locked chats and the hidden course project are never searched.
  */
+import { hasPcControl } from '../pc/host';
+
 export type SearchKind = 'screen' | 'chat' | 'project' | 'model';
 export interface SearchHit { kind: SearchKind; id: string; title: string; detail?: string; route: string; params?: object; icon: string; score: number }
 
-interface Destination { title: string; route: string; params?: object; icon: string; keywords: string }
+interface Destination { title: string; route: string; params?: object; icon: string; keywords: string; /** Only in the Windows app. */ pcOnly?: boolean }
 
 /** Screens and settings pages, with the words people use for them. */
 const DESTINATIONS: Destination[] = [
@@ -20,8 +22,8 @@ const DESTINATIONS: Destination[] = [
   { title: 'Audio editor', route: 'AudioEditor', icon: 'sliders', keywords: 'audio editor clean recording remove background noise hum normalize loudness voice isolation filler um uh podcast enhance speech' },
   { title: 'Expenses', route: 'Expenses', icon: 'dollar-sign', keywords: 'expenses receipts spending money budget monthly total category scan receipt track' },
   { title: 'Build a skill', route: 'SkillBuilder', icon: 'tool', keywords: 'skill builder write create make skill with ai describe instructions custom skill' },
-  { title: 'Organize files (PC)', route: 'OrganizeFiles', icon: 'folder', keywords: 'organize files tidy folder downloads sort duplicates clean up pc windows undo' },
-  { title: 'Macros (PC)', route: 'Macros', icon: 'play-circle', keywords: 'macro record replay automation steps pc windows repeat' },
+  { title: 'Organize files (PC)', route: 'OrganizeFiles', icon: 'folder', keywords: 'organize files tidy folder downloads sort duplicates clean up pc windows undo', pcOnly: true },
+  { title: 'Macros (PC)', route: 'Macros', icon: 'play-circle', keywords: 'macro record replay automation steps pc windows repeat', pcOnly: true },
   { title: 'Code helper', route: 'CodeHelper', icon: 'code', keywords: 'code helper write program javascript script run test fix explain code sandbox' },
   { title: 'Habits and health log', route: 'Habits', icon: 'check-circle', keywords: 'habits health log streak water sleep steps mood medication tracker daily weekly summary' },
   { title: 'Budgets and bills', route: 'Finance', icon: 'pie-chart', keywords: 'budget bills recurring monthly limit finance dashboard spending left over estimate rent subscription' },
@@ -119,6 +121,7 @@ export function searchEverything(query: string, data: SearchData, limit = 6): Se
   const hits: SearchHit[] = [];
 
   for (const d of DESTINATIONS) {
+    if (d.pcOnly && !hasPcControl()) continue;
     const score = Math.max(rank(d.title, q, words) * 3, rank(d.keywords, q, words) * 2, words.length > 1 ? 0 : (norm(d.keywords).split(/\s+/).some((k) => k.startsWith(q)) ? 4 : 0));
     if (score) hits.push({ kind: 'screen', id: d.route, title: d.title, route: d.route, params: d.params, icon: d.icon, score });
   }

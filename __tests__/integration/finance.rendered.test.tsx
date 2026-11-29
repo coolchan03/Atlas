@@ -18,16 +18,18 @@ it('adds due bills once, shows budgets against spending, and refuses a bad bill'
   expect(view.getByText(/Groceries: 90\.00 of 100\.00 \(90%\)/)).toBeTruthy();
   expect(view.getByText('10.00 left')).toBeTruthy();
 
-  // A bill due on the 15th is added for this month and last month (it was not added before), once.
+  // A bill added today is not back-filled (last month's phone bill may already be entered by hand).
   rtl.fireEvent.changeText(view.getByTestId('fin-bill-name'), 'Phone');
   rtl.fireEvent.changeText(view.getByTestId('fin-bill-amount'), '30');
   rtl.fireEvent.changeText(view.getByTestId('fin-bill-day'), '15');
   rtl.fireEvent.press(view.getByTestId('fin-bill-add'));
   const phone = () => useExpenses.getState().expenses.filter((e: { merchant: string }) => e.merchant === 'Phone');
+  expect(phone()).toHaveLength(0);
+  // A bill that has existed since May comes due for May and June, once each; a deleted entry does not come back.
+  useExpenses.setState((st: any) => ({ bills: st.bills.map((x: any) => ({ ...x, startsOn: '2026-05-01' })) }));
+  expect(useExpenses.getState().applyBills()).toBe(2);
   expect(phone().map((e: { date: string }) => e.date).sort()).toEqual(['2026-05-15', '2026-06-15']);
-  expect(view.getByTestId('fin-added').props.children.join('')).toMatch(/2 recurring bills were added/);
-  expect(view.getByTestId('fin-spent').props.children.join('')).toMatch(/Spent 140\.00/);
-  useExpenses.getState().remove(phone()[0].id); // the person deletes one: it must not come back
+  useExpenses.getState().remove(phone()[0].id);
   expect(useExpenses.getState().applyBills()).toBe(0);
   expect(phone()).toHaveLength(1);
 

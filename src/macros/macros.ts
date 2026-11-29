@@ -14,7 +14,7 @@ const MAX_WAIT_SECONDS = 120;
 /** What may be in a macro. */
 const MACRO_ACTIONS = new Set([
   WAIT, 'windows.focus', 'mouse.move', 'mouse.click', 'mouse.scroll', 'keys.type', 'keys.press', 'clipboard.write', 'open.target', 'apps.launch',
-  'notify', 'shell.run', 'browser.open', 'browser.click', 'browser.type', 'browser.close', 'audio.volume', 'power.lock',
+  'notify', 'browser.open', 'browser.click', 'browser.type', 'browser.close', 'audio.volume', 'power.lock',
 ]);
 
 const q = (v: unknown): string => JSON.stringify(String(v ?? ''));

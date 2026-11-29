@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../../theme';
+import { SPACING, TYPOGRAPHY } from '../../../constants';
 import { useCards } from '../../../cards/store';
 import { useSchedule } from '../../../schedule/store';
 import { useTasks } from '../../../tasks/taskRegistry';
@@ -23,4 +24,4 @@ export const TodayCard: React.FC<{ navigation: any }> = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({ wrap: { gap: 8, marginBottom: 8 }, heading: { fontSize: 12 } });
+const styles = StyleSheet.create({ wrap: { gap: SPACING.sm, marginBottom: SPACING.sm }, heading: { ...TYPOGRAPHY.meta } });

@@ -108,3 +108,11 @@ describe('filler words', () => {
     expect(looksWordLevel([{ text: 'This is a whole sentence here.', start: 0, end: 3 }, { text: 'And another long one follows it.', start: 3, end: 6 }, { text: 'Then a third sentence.', start: 6, end: 8 }])).toBe(false);
   });
 });
+
+describe('review regressions: filler lists', () => {
+  it('never treat ordinary Portuguese or Spanish words as fillers', () => {
+    const w = (text: string, i: number) => ({ text, start: i, end: i + 0.3 });
+    expect(findFillers([w('Isso', 0), w('é', 1), w('este', 2), w('livro', 3)], { language: 'pt', phrases: false, repeats: false })).toEqual([]);
+    expect(findFillers([w('Quiero', 0), w('este', 1), w('libro', 2)], { language: 'es', phrases: false, repeats: false })).toEqual([]);
+  });
+});

@@ -3,7 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { localUniqueId } from '../utils/uniqueId';
 import { CATEGORIES, validate, type Expense } from './ledger';
-import { billsDue, toExpense, type Bill } from './finance';
+import { billsDue, dayKey, toExpense, type Bill } from './finance';
 
 interface State {
   expenses: Expense[];
@@ -47,14 +47,15 @@ export const useExpenses = create<State>()(persist((set, get) => ({
     if (!Number.isFinite(b.amount) || b.amount <= 0 || b.amount > 1e7) return { error: 'The amount must be a number above zero.' };
     if (!Number.isInteger(b.day) || b.day < 1 || b.day > 28) return { error: 'The day must be from 1 to 28.' };
     if (get().bills.length >= 40) return { error: 'You can keep up to 40 bills.' };
-    set((s) => ({ bills: [...s.bills, { id: localUniqueId('bill'), name, amount: Math.round(b.amount * 100) / 100, day: b.day, category: (CATEGORIES as readonly string[]).includes(b.category) ? b.category : 'Bills' }] }));
+    set((s) => ({ bills: [...s.bills, { id: localUniqueId('bill'), name, amount: Math.round(b.amount * 100) / 100, day: b.day, startsOn: dayKey(Date.now()), category: (CATEGORIES as readonly string[]).includes(b.category) ? b.category : 'Bills' }] }));
     return null;
   },
   removeBill: (id) => set((s) => ({ bills: s.bills.filter((b) => b.id !== id) })),
   applyBills: (now = Date.now()) => {
     const due = billsDue(get().bills, get().appliedBills, now);
-    for (const x of due) get().add(toExpense(x));
-    if (due.length) set((s) => ({ appliedBills: [...s.appliedBills, ...due.map((x) => `${x.bill.id}:${x.month}`)].slice(-600) }));
-    return due.length;
+    // Only a bill that really went onto the list is marked as added, so one that could not be saved (the list is full) is tried again later.
+    const added = due.filter((x) => 'id' in get().add(toExpense(x)));
+    if (added.length) set((s) => ({ appliedBills: [...s.appliedBills, ...added.map((x) => `${x.bill.id}:${x.month}`)].slice(-600) }));
+    return added.length;
   },
 }), { name: 'atlas-expenses', storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ expenses: s.expenses, budgets: s.budgets, bills: s.bills, appliedBills: s.appliedBills }) }));

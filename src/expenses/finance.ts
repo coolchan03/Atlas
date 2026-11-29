@@ -5,7 +5,7 @@
  */
 import { monthOf, summarize, type Expense } from './ledger';
 
-export interface Bill { id: string; name: string; amount: number; /** Day of the month, 1 to 28 (so every month has it). */ day: number; category: string }
+export interface Bill { id: string; name: string; amount: number; /** Day of the month, 1 to 28 (so every month has it). */ day: number; category: string; /** The day it was added (YYYY-MM-DD): earlier instances are not filled in, so rent already entered by hand is not counted twice. */ startsOn?: string }
 
 export const dayKey = (now: number): string => { const d = new Date(now); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const monthKey = (now: number): string => dayKey(now).slice(0, 7);
@@ -17,7 +17,7 @@ export function billsDue(bills: Bill[], applied: string[], now: number): Array<{
   const months = [new Date(d.getFullYear(), d.getMonth() - 1, 1), new Date(d.getFullYear(), d.getMonth(), 1)].map((x) => `${x.getFullYear()}-${pad(x.getMonth() + 1)}`);
   const today = dayKey(now);
   const seen = new Set(applied);
-  return months.flatMap((month) => bills.map((bill) => ({ bill, month, date: `${month}-${pad(bill.day)}` }))).filter((x) => x.date <= today && !seen.has(`${x.bill.id}:${x.month}`));
+  return months.flatMap((month) => bills.map((bill) => ({ bill, month, date: `${month}-${pad(bill.day)}` }))).filter((x) => x.date <= today && x.date >= (x.bill.startsOn ?? '') && !seen.has(`${x.bill.id}:${x.month}`));
 }
 
 export const toExpense = (x: { bill: Bill; date: string }): Omit<Expense, 'id'> => ({ date: x.date, merchant: x.bill.name, category: x.bill.category, amount: x.bill.amount, note: 'recurring bill' });

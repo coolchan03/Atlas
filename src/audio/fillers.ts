@@ -9,10 +9,10 @@ export interface Filler { start: number; end: number; text: string; kind: 'hesit
 
 const HESITATIONS: Record<string, string[]> = {
   en: ['um', 'uh', 'er', 'erm', 'ah', 'hmm', 'mm', 'umm', 'uhh', 'uhm', 'eh'],
-  es: ['eh', 'em', 'mm', 'este', 'ehh', 'umm'],
+  es: ['eh', 'em', 'mm', 'ehh', 'umm'], // not 'este': it is also a real word ("this")
   fr: ['euh', 'heu', 'hum', 'bah', 'ben'],
   de: ['äh', 'ähm', 'öh', 'hm', 'ehm'],
-  pt: ['hum', 'é', 'ahn', 'hã', 'né'],
+  pt: ['hum', 'ahn', 'hã', 'né'], // not 'é': it is also a real word ("is")
   it: ['ehm', 'eh', 'mmm', 'ehh'],
 };
 const PHRASES: Record<string, string[]> = { en: ['you know', 'i mean', 'sort of', 'kind of'], es: ['o sea', '¿sabes?'], fr: ['tu vois', 'en fait'], de: ['sozusagen', 'quasi'] };

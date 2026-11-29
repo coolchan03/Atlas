@@ -161,7 +161,7 @@ export function fade(s: Float32Array, rate: number, ms: { in: number; out: numbe
 
 export interface Range { start: number; end: number }
 
-/** Cuts out time ranges (seconds) and joins what is left with a short equal-power cross-fade, so there is no click. Returns the new audio and how many seconds were removed. */
+/** Cuts out time ranges (seconds) and joins what is left with a short fade out before each cut and fade in after it (about 8 ms), so there is no click. The sound dips for those few milliseconds; it is not an overlapping cross-fade. Returns the new audio and how many seconds were removed. */
 export function cutRanges(s: Float32Array, rate: number, o: { ranges: Range[]; fadeMs?: number }): { samples: Float32Array; removedSec: number } {
   const fadeMs = o.fadeMs ?? 8;
   const sorted = o.ranges.map((r) => ({ start: Math.max(0, Math.round(r.start * rate)), end: Math.min(s.length, Math.round(r.end * rate)) })).filter((r) => r.end > r.start).sort((a, b) => a.start - b.start);

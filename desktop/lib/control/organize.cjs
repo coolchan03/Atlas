@@ -122,7 +122,7 @@ function planRenames(root, { by, deep = false, now = Date.now() } = {}) {
   ordered.forEach((f, i) => {
     if (now - f.mtimeMs < RECENT_MS) return;
     const { name, ext } = path.parse(f.name);
-    const newName = by === 'number' ? `${String(i + 1).padStart(width, '0')}-${name.replace(/^\d+-/, '')}${ext}` : RENAMERS[by](f.name, f);
+    const newName = by === 'number' ? `${String(i + 1).padStart(width, '0')}-${name.replace(/^\d{3,}-/, '')}${ext}` : RENAMERS[by](f.name, f);
     const dir = path.dirname(f.path);
     let target = path.join(dir, newName);
     if (target === f.path) return;
@@ -207,7 +207,9 @@ function createOrganizer({ dir, now = Date.now, random = () => crypto.randomByte
         try {
           if (!fs.existsSync(m.from)) { skipped.push(`${path.basename(m.from)} is gone`); continue; }
           let to = m.to;
-          if (fs.existsSync(to)) { const { dir: d, name, ext } = path.parse(to); for (let i = 2; fs.existsSync(to); i++) to = path.join(d, `${name} (${i})${ext}`); }
+          // A rename that only changes capitals (A.TXT -> a.txt) names the same file on a case-insensitive disk: that is not a clash.
+          const sameFile = m.to.toLowerCase() === m.from.toLowerCase();
+          if (!sameFile && fs.existsSync(to)) { const { dir: d, name, ext } = path.parse(to); for (let i = 2; fs.existsSync(to); i++) to = path.join(d, `${name} (${i})${ext}`); }
           fs.mkdirSync(path.dirname(to), { recursive: true });
           fs.renameSync(m.from, to);
           done.push({ from: m.from, to });
@@ -225,7 +227,7 @@ function createOrganizer({ dir, now = Date.now, random = () => crypto.randomByte
       for (const m of [...last.moves].reverse()) {
         try {
           if (!fs.existsSync(m.to)) { stuck.push(`${path.basename(m.to)} is no longer there`); continue; }
-          if (fs.existsSync(m.from)) { stuck.push(`${path.basename(m.from)}: the original spot is taken`); continue; }
+          if (m.from.toLowerCase() !== m.to.toLowerCase() && fs.existsSync(m.from)) { stuck.push(`${path.basename(m.from)}: the original spot is taken`); continue; }
           fs.mkdirSync(path.dirname(m.from), { recursive: true });
           fs.renameSync(m.to, m.from);
           back++;

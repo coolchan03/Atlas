@@ -49,6 +49,8 @@ export function planTrip(trip: PlanInput): Itinerary {
   let d = 0;
   let prev: (Place & { lat: number; lon: number }) | null = null;
   for (const place of order) {
+    // A visit longer than a whole day can never fit: leave it out without using up the days the next places need.
+    if (place.minutes > budget) { leftOut.push(place); continue; }
     let travel = prev && has(place) ? travelMinutes(prev, place, trip.mode) : 0;
     while (d < days.length && (days[d].usedMinutes + travel + place.minutes > budget || (days[d].stops.length >= perDay && d < days.length - 1))) { d++; prev = null; travel = 0; }
     if (d >= days.length) { leftOut.push(place); continue; }

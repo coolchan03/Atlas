@@ -25,7 +25,9 @@ export const guessCategory = (merchant: string, itemNames: string[] = []): strin
 };
 
 const round = (n: number): number => Math.round(n * 100) / 100;
-const today = (now: number): string => new Date(now).toISOString().slice(0, 10);
+/** The person's own calendar day (not UTC, which is already tomorrow for part of every evening in the Americas). */
+export const localDay = (now: number): string => { const d = new Date(now); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const today = localDay;
 export const monthOf = (date: string): string => date.slice(0, 7);
 
 /** A receipt as an entry (not saved): the date falls back to today, the amount to the total, else the sum of the items. */
