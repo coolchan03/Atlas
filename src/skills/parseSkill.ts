@@ -38,7 +38,7 @@ export function limitResources(files: SkillResource[]): { kept: SkillResource[];
 }
 
 /** What a skill may bring to run on a Windows PC: a few short scripts. */
-export const SCRIPT_LIMITS = { files: 6, bytesEach: 40 * 1024 };
+const SCRIPT_LIMITS = { files: 6, bytesEach: 40 * 1024 };
 const SCRIPT_TYPE = /\.(ps1|py|bat|cmd)$/i;
 
 /** The scripts among a skill's files, with plain relative names, within the limits. Pure. */
