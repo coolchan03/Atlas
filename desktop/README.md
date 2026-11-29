@@ -21,3 +21,8 @@ ATLAS_SELFTEST=1 electron .    # start-up test; ATLAS_SELFTEST_LLM=1 also runs a
 - `lib/llama.cjs` runs `llama-server` per loaded model, tries CUDA, then Vulkan, then CPU, and talks to it over loopback.
 - `lib/protocol.cjs` `app://` (the bundled web app, with COOP/COEP) and `atlas-file://` (streams files with Range support).
 - Data lives in `%APPDATA%\Atlas\data` (Help > Open the data folder).
+
+## Models on a flash drive
+
+Models > Use a flash drive or disk... (or Choose a models folder...). Atlas reads the `.gguf` files in place, so the drive can be moved between PCs. The setting is saved in `%APPDATA%\Atlas\folders.json`. `node test/mounts-test.cjs` checks the path mapping, remembering the choice and an unplugged drive.
+

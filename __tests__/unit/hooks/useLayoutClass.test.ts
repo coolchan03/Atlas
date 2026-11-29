@@ -31,3 +31,20 @@ describe('layout classes', () => {
     expect(layoutClassFor(840)).toBe('expanded');
   });
 });
+
+describe('desktop window', () => {
+  it('is only for the web build at 1100 wide or more, never for a phone or tablet app', () => {
+    const { Platform } = require('react-native');
+    const { isDesktopWindow, layoutInfoFor } = require('../../../src/hooks/useLayoutClass');
+    const [os, constants] = [Platform.OS, Platform.constants];
+    try {
+      Platform.OS = 'android';
+      expect(isDesktopWindow(1600)).toBe(false);
+      expect(layoutInfoFor(1600, 900).desktop).toBe(false);
+      Object.defineProperty(Platform, 'constants', { value: { ...constants, Brand: 'web' }, configurable: true }); // how the web build marks itself (it reports OS android)
+      expect(isDesktopWindow(1099)).toBe(false);
+      expect(isDesktopWindow(1100)).toBe(true);
+      expect(layoutInfoFor(1440, 900)).toMatchObject({ desktop: true, navigationRail: true });
+    } finally { Platform.OS = os; Object.defineProperty(Platform, 'constants', { value: constants, configurable: true }); }
+  });
+});

@@ -208,7 +208,7 @@ const MainTabs: React.FC = () => {
   const bar = density === 'compact' ? (labels ? 48 : 43) : density === 'spacious' ? (labels ? 70 : 57) : (labels ? 60 : 48);
   const tabBarHeight = bar + bottomInset;
   // Tablets, unfolded foldables and landscape phones get a side rail; compact phones keep the bar.
-  const { navigationRail } = useLayoutClass();
+  const { navigationRail, desktop } = useLayoutClass();
   const barStyle = navigationRail
     ? {
       backgroundColor: colors.surface,
@@ -218,7 +218,7 @@ const MainTabs: React.FC = () => {
       paddingTop: insets.top + 12,
       paddingBottom: insets.bottom,
       paddingLeft: insets.left,
-      minWidth: 88 + insets.left,
+      minWidth: (desktop ? 232 : 88) + insets.left,
     }
     : {
       backgroundColor: colors.surface,
@@ -240,9 +240,11 @@ const MainTabs: React.FC = () => {
           headerShown: false,
           animation: 'fade',
           lazy: true,
-          tabBarShowLabel: labels,
+          tabBarShowLabel: labels || desktop,
+          // The labelled desktop sidebar: the current page gets a soft tint (the default fills it solid in the same colour as its text).
+          ...(desktop ? { tabBarLabelPosition: 'beside-icon' as const, tabBarActiveBackgroundColor: /^#[0-9a-f]{6}$/i.test(colors.primary) ? `${colors.primary}22` : colors.surfaceLight } : {}),
           tabBarPosition: navigationRail ? 'left' : 'bottom',
-          tabBarVariant: navigationRail ? 'material' : 'uikit',
+          tabBarVariant: navigationRail && !desktop ? 'material' : 'uikit',
           tabBarStyle: barStyle,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textMuted,
@@ -250,7 +252,7 @@ const MainTabs: React.FC = () => {
             <TabBarIcon name={route.name} focused={focused} />
           ),
           tabBarLabelStyle: {
-            fontSize: 11,
+            fontSize: desktop ? 14 : 11,
             fontWeight: '500' as const,
           },
         })}
