@@ -20,7 +20,7 @@ export const PHONE_TOOLS: ToolSpec[] = [
       const [battery, thermal, volumes] = await Promise.all([d.getBatteryTemperature?.().catch(() => null), d.getThermalStatus?.().catch(() => null), d.storageVolumes?.().catch(() => null)]);
       return { battery, thermal, storage: Array.isArray(volumes) ? (volumes as Array<Record<string, unknown>>).map((v) => ({ name: v.name ?? v.path, totalGB: gb(v.total ?? v.totalBytes), freeGB: gb(v.free ?? v.freeBytes) })) : volumes };
     } },
-  { name: 'device_torch', description: 'Turn the flashlight on or off.', tags: ['flashlight', 'torch', 'light', 'turn on light'],
+  { name: 'device_torch', description: 'Turn the phone flashlight (torch) on or off. The person is asked first.', tags: ['flashlight', 'torch', 'light', 'turn on light'],
     input: { on: { type: 'boolean', description: 'true for on, false for off', required: true } }, output: 'Whether the torch is now on.', permissions: ['device'], confirm: true, available: need('setTorch'),
     run: async (a) => { await device()!.setTorch!(!!a.on); return { torch: !!a.on }; } },
   { name: 'device_share', description: 'Share a file from the Atlas workspace with another app (messages, mail, cloud). The person picks where it goes.', tags: ['share', 'send file', 'attach', 'export to app', 'share file'],
