@@ -6,6 +6,9 @@ import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { useArtifacts, type Artifact } from '../artifacts/store';
 import { readApp, runApp } from '../miniapps/apps';
+import { cardsFromDocument, cardsFromGraph } from '../cards/cards';
+import { useCards } from '../cards/store';
+import type { Graph } from '../graph/graph';
 import { computeSheet, setCells, type Sheet } from './sheet';
 import { deckToMarkdown, type Deck } from './slides';
 
@@ -62,6 +65,15 @@ function Body({ artifact, say }: { artifact: Artifact; say: (m: string) => void 
   return <Text style={text} testID="item-raw">{artifact.data.length > 1500 ? `${artifact.data.slice(0, 1500)}…` : artifact.data}</Text>;
 }
 
+/** Review cards from a document or graph, saved to the Review cards deck. Says what happened. */
+function makeCards(a: Artifact): string {
+  const deck = `${a.kind === 'graph' ? 'Knowledge graph' : 'Document'} "${a.title.slice(0, 40)}"`;
+  const made = a.kind === 'graph' ? cardsFromGraph(JSON.parse(a.data) as Graph) : cardsFromDocument((JSON.parse(a.data) as { text: string }).text, a.title);
+  if (!made.length) return 'No cards could be made: the text has no headed sections or "term: meaning" lines.';
+  const added = useCards.getState().add(deck, a.kind === 'graph' ? 'graph' : 'document', made);
+  return added ? `${added} card${added === 1 ? '' : 's'} added. Review them under Settings, Review cards.` : 'Those cards are already in Review cards.';
+}
+
 /** One saved item: open it, change it, mark it a favourite, copy it, go back to an earlier version, or delete it (after asking). */
 export function ItemCard({ artifact }: { artifact: Artifact }) {
   const { colors } = useTheme();
@@ -82,6 +94,7 @@ export function ItemCard({ artifact }: { artifact: Artifact }) {
           <View style={styles.row}>
             <Button title={artifact.favorite ? 'Unfavourite' : 'Favourite'} variant="outline" onPress={() => store.setFavorite(artifact.id, !artifact.favorite)} testID="item-favorite" />
             <Button title="Copy" variant="outline" onPress={() => { store.duplicate(artifact.id); setMessage('Copied.'); }} testID="item-copy" />
+            {(artifact.kind === 'document' || artifact.kind === 'graph') && <Button title="Make review cards" variant="outline" onPress={() => setMessage(makeCards(artifact))} testID="item-cards" />}
             <Button title="Delete" variant="outline" onPress={confirmDelete} testID="item-delete" />
           </View>
           {artifact.versions.length > 0 && <Text style={meta}>Earlier versions</Text>}
