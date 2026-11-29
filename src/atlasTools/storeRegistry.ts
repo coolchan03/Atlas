@@ -47,6 +47,7 @@ const STORES: Record<string, () => any> = {
   'atlas-custom-gold': () => require('../knowledge/customGold').useCustomGold,
   'atlas-artifacts': () => require('../artifacts/store').useArtifacts,
   'atlas-cards': () => require('../cards/store').useCards,
+  'atlas-habits': () => require('../habits/store').useHabits,
   'atlas-macros': () => require('../macros/store').useMacros,
   'atlas-expenses': () => require('../expenses/store').useExpenses,
   'atlas-privacy': () => require('../privacy/audit').useAudit,
