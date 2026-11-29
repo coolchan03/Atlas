@@ -24,6 +24,6 @@ describe('habits', () => {
     expect(w.days).toHaveLength(7); expect(w.days[6]).toMatchObject({ date: '2026-04-01', value: 8, done: true });
     expect(w.doneDays).toBe(2); expect(w.average).toBe(7); expect(w.previousAverage).toBe(4); expect(w.trend).toBe('up');
     expect(week(walk, {}, '2026-04-01').trend).toBeNull();
-    expect(summaryLines([water], log, '2026-04-01')[0]).toBe('Water: 2 of 7 days done, average 7 glasses (higher than the week before), streak 3 days.');
+    expect(summaryLines([water], log, '2026-04-01')[0]).toBe('Water: 2 of 7 days done, average 7 glasses (higher than the week before), streak 2 days.');
   });
 });
