@@ -12,7 +12,7 @@ export const RESTORABLE_STORE_KEYS = new Set([
   // Language course: levels, stars, streak, written lessons, saved words and review schedule.
   'atlas-language',
   // Practice questions and review dates (textbook question banks), exam prep, study plan, About me, Home widgets, call choices.
-  'atlas-exercises', 'atlas-cpa-prep', 'atlas-project-plans', 'atlas-reviewer-prompts', 'atlas-custom-gold', 'atlas-artifacts', 'atlas-cards', 'atlas-expenses', 'atlas-privacy', 'atlas-study-plan', 'atlas-about-me', 'atlas-custom-home-shortcuts-v1', 'atlas-call-prefs',
+  'atlas-exercises', 'atlas-cpa-prep', 'atlas-project-plans', 'atlas-reviewer-prompts', 'atlas-custom-gold', 'atlas-artifacts', 'atlas-cards', 'atlas-macros', 'atlas-expenses', 'atlas-privacy', 'atlas-study-plan', 'atlas-about-me', 'atlas-custom-home-shortcuts-v1', 'atlas-call-prefs',
   'atlas-pressure-log', 'atlas-journal', 'atlas-trips', 'atlas-capsules', 'atlas-trails', 'atlas-memory-choice-v1', 'atlas-ask-later', 'atlas-roundtable',
   // Which documents are the official standard, what each is for (teach or reference) and what the first pages of each showed (tax kind and year): the documents come back in an encrypted backup, so these must too.
   'atlas-official-docs',

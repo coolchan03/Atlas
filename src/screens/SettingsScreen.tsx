@@ -1,3 +1,4 @@
+import { hasPcControl } from '../pc/host';
 import React, { useEffect, useState } from 'react';
 import { LowPowerCard } from '../components/LowPowerCard';
 import { useWideLayout } from '../hooks/useWideLayout';
@@ -135,6 +136,10 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'repeat', title: 'Review cards', desc: 'Spaced review of your documents, meetings and graphs', screen: 'ReviewCards' as const },
                 { icon: 'sliders', title: 'Audio editor', desc: 'Clean up a recording: noise, hum, loudness, filler words', screen: 'AudioEditor' as const },
                 { icon: 'dollar-sign', title: 'Expenses', desc: 'Scan receipts, see monthly totals by category', screen: 'Expenses' as const },
+                ...(hasPcControl() ? [
+                  { icon: 'folder', title: 'Organize files (PC)', desc: 'Tidy a folder on this PC: plan, approve every move, undo', screen: 'OrganizeFiles' as const },
+                  { icon: 'play-circle', title: 'Macros (PC)', desc: 'Record or build steps to repeat on this PC', screen: 'Macros' as const },
+                ] : []),
                 { icon: 'cpu', title: 'Model advisor', desc: 'Which of your models suits a job, and whether it will fit in memory', screen: 'Advisor' as const },
                 { icon: 'shield', title: 'Privacy', desc: 'What the AI\'s tools did, and switch whole kinds off', screen: 'Privacy' as const },
                 { icon: 'list', title: 'Agent', desc: 'Give Atlas a goal: it shows every step, you approve, then it runs', screen: 'Agent' as const },

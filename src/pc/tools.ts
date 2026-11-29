@@ -6,18 +6,13 @@
  * one keyboard shortcut. See desktop/lib/control/policy.cjs.
  */
 import type { Schema, ToolSpec } from '../aitools/types';
-import { controlHost, hasPcControl } from './host';
+import { hasPcControl } from './host';
+import { pcCall } from './client';
 import { useSkills } from '../skills/skillsStore';
 
 const available = (): string | null => (hasPcControl() ? null : 'This is only available in the Atlas app for Windows.');
 
-async function send(action: string, args: Record<string, unknown>): Promise<unknown> {
-  const host = controlHost();
-  if (!host) throw new Error('This is only available in the Atlas app for Windows.');
-  const r = await host.call(action, args);
-  if (!r.ok) throw new Error(r.error);
-  return r.result;
-}
+const send = pcCall;
 
 const str = (description: string, extra: Partial<Schema> = {}): Schema => ({ type: 'string', description, ...extra });
 const op = (values: string[], description: string): Schema => ({ type: 'string', description, required: true, enum: values });
