@@ -8,7 +8,7 @@ import { parseJsonLoose, str } from '../study/games/json';
 import { needsRomanization } from './coursePrompts';
 import { methodFor, type LevelGuide } from './teaching';
 
-export interface Sentence { t: string; en: string; r?: string }
+interface Sentence { t: string; en: string; r?: string }
 export interface Found { en: string; t: string; r?: string; sentence?: Sentence }
 
 export function wordCamPrompt(o: { language: string; code: string; level: LevelGuide }): string {

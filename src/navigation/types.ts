@@ -55,6 +55,9 @@ export type RootStackParamList = {
   ReviewerLab: undefined;
   AITools: undefined;
   MyItems: undefined;
+  Situation: undefined;
+  CasualTalk: undefined;
+  WordCam: undefined;
   KnowledgeBase: { projectId: string };
   ProjectDocument: { projectId: string; docId?: number; name?: string };
   Recorder: undefined;

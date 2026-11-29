@@ -32,7 +32,7 @@ it('finds a screen from a request in plain words, by closeness, and opens it; sa
   expect(mockNavigate).toHaveBeenCalledWith('Currency', undefined);
 
   // Nothing alike: no screen is offered.
-  rtl.fireEvent.changeText(view.getByTestId('search-input'), 'zzzz qqqq xxxx');
+  rtl.fireEvent.changeText(view.getByTestId('search-input'), 'qxjv wkzq vjxk');
   await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('search-ask-ai')); });
   expect(view.getByTestId('search-ask-none')).toBeTruthy();
 

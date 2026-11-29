@@ -12,8 +12,8 @@ import { methodFor, type LevelGuide } from './teaching';
 type Msg = { id: string; role: 'system' | 'user'; content: string; timestamp: number };
 const msgs = (system: string, user: string): Msg[] => [{ id: 's', role: 'system', content: system, timestamp: 0 }, { id: 'u', role: 'user', content: user, timestamp: 0 }];
 
-export interface Phrase extends Item { /** When to say it, in English. */ when?: string }
-export interface Turn { who: string; t: string; en: string; r?: string }
+interface Phrase extends Item { /** When to say it, in English. */ when?: string }
+interface Turn { who: string; t: string; en: string; r?: string }
 export interface SituationLesson { title: string; situation: string; phrases: Phrase[]; words: Item[]; exchange: Turn[]; tips: string[]; createdAt: number }
 
 /** What the learner typed, cleaned: one line, a sensible length. Returns null when there is nothing to work with. */

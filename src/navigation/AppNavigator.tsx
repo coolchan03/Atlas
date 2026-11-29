@@ -2,6 +2,9 @@ import { PlanScreen } from '../planning/PlanScreen';
 import { ReviewerLabScreen } from '../knowledge/ReviewerLabScreen';
 import { AIToolsScreen } from '../aitools/AIToolsScreen';
 import { ItemsScreen } from '../office/ItemsScreen';
+import { SituationScreen } from '../language/SituationScreen';
+import { CasualScreen } from '../language/CasualScreen';
+import { WordCamScreen } from '../language/WordCamScreen';
 import React, { useEffect, useMemo } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -340,6 +343,9 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="ReviewerLab" component={ReviewerLabScreen} />
         <RootStack.Screen name="AITools" component={AIToolsScreen} />
         <RootStack.Screen name="MyItems" component={ItemsScreen} />
+        <RootStack.Screen name="Situation" component={SituationScreen} />
+        <RootStack.Screen name="CasualTalk" component={CasualScreen} />
+        <RootStack.Screen name="WordCam" component={WordCamScreen} />
         <RootStack.Screen
           name="ProjectEdit"
           component={ProjectEditScreen}
