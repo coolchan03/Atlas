@@ -1,5 +1,6 @@
 import { ActionItemsCard } from './ActionItemsCard';
 import { FlashcardsCard } from './FlashcardsCard';
+import { MeetingPackCard } from './MeetingPackCard';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -143,6 +144,7 @@ export const RecordingDetailScreen: React.FC = () => {
             </View>
           </Card>
         )}
+        <MeetingPackCard rec={rec} />
         <ActionItemsCard rec={rec} />
         <FlashcardsCard rec={rec} />
         {rec.status === 'done' && !rec.utterances?.length && <Text style={styles.desc}>No speech was found in this recording.</Text>}
