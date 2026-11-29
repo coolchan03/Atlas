@@ -7,12 +7,14 @@
 
 const path = require('node:path');
 const ABSOLUTE = /^(?:[a-zA-Z]:[\\/]|\\\\|\/)/; // C:\\..., \\\\server\\..., or / (the last for tests and other systems)
-const LOOKING = new Set(['screen.capture', 'windows.list', 'mouse.position', 'clipboard.read', 'browser.read', 'browser.screenshot', 'system.info', 'processes.list', 'system.which']);
+const LOOKING = new Set(['system.network', 'system.startup', 'apps.installed', 'screen.capture', 'windows.list', 'mouse.position', 'clipboard.read', 'browser.read', 'browser.screenshot', 'system.info', 'processes.list', 'system.which']);
 const KNOWN = new Set([
   ...LOOKING, 'shell.run', 'windows.focus', 'mouse.move', 'mouse.click', 'mouse.scroll', 'keys.type', 'keys.press', 'clipboard.write',
   'open.target', 'browser.open', 'browser.click', 'browser.type', 'browser.close',
   'notify', 'files.list', 'files.read', // reading a file or folder asks each time: which path is the point, so one yes cannot cover them all
-  'processes.stop', 'apps.launch', 'files.write', 'files.trash', 'power.lock', 'audio.volume', 'skill.run',
+  'processes.stop', 'apps.launch', 'files.write', 'files.trash', 'power.lock', 'power.sleep', 'audio.volume', 'skill.run',
+  'files.scan', 'files.find', 'files.plan', 'files.organize', 'files.undo', // the organizer: looking at a folder asks each time (the path is the point); moving shows the whole plan
+
 ]);
 const MAX_LOG = 500;
 // What the person is shown is exactly what runs: these are the longest values an action may carry, and the question shows each IN FULL
@@ -55,6 +57,15 @@ function describe(action, args = {}) {
     case 'files.write': return `${args.append ? 'Add to' : 'Write'} the file ${q(shown(args.path))}${args.append ? '' : ' (replacing it if it exists)'}:\n${q(args.text)}`;
     case 'files.trash': return `Move ${q(shown(args.path))} to the Recycle Bin.`;
     case 'power.lock': return 'Lock this PC.';
+    case 'power.sleep': return 'Put this PC to sleep.';
+    case 'system.network': return 'Read this PC\'s network details (adapters, addresses, link speed).';
+    case 'system.startup': return 'List the programs that start with Windows.';
+    case 'apps.installed': return 'List the programs installed on this PC.';
+    case 'files.scan': return `Look through ${q(shown(args.path))} and everything in it: counts and sizes by kind, the biggest and oldest files. Nothing is changed.`;
+    case 'files.find': return `Search ${q(shown(args.path))} for files${args.name ? ` named like ${q(args.name)}` : ''}${args.extensions ? ` of type ${q([].concat(args.extensions).join(', '))}` : ''}${args.minMB ? ` over ${Number(args.minMB)} MB` : ''}${args.olderThanDays ? ` not changed for ${Number(args.olderThanDays)} days` : ''}. Nothing is changed.`;
+    case 'files.plan': return `Work out how the files ${args.deep ? 'in' : 'directly in'} ${q(shown(args.path))} would be sorted (${String(args.by || 'type')}). This only makes a plan; no file is moved.`;
+    case 'files.organize': return String(args.summary || 'Move the files of the plan.');
+    case 'files.undo': return 'Put back the files that the last organize moved, where they were before.';
     case 'audio.volume': return `Change the volume: ${String(args.action)}${args.steps ? ` ${Number(args.steps)} steps` : ''}.`;
     case 'notify': return `Show a Windows notification.\nTitle: ${q(args.title)}\nMessage: ${q(args.body)}`;
     case 'skill.run': return `Run the script "${String(args.name)}" that came with the skill "${String(args.skill)}"${args.args ? ` with ${q(args.args)}` : ''}:\n${String(args.content ?? '')}`;
@@ -135,6 +146,10 @@ function checkArgs(action, a = {}) {
     case 'files.read': return abs(a.path) || (a.maxChars !== undefined ? num(a.maxChars, 'maxChars', 100, 200000) : null);
     case 'files.write': return abs(a.path) || (typeof a.text !== 'string' ? 'text is required.' : a.text.length > MAX.fileText ? `text is longer than ${MAX.fileText} characters. Write the file in parts with append.` : null);
     case 'files.trash': return abs(a.path);
+    case 'files.scan': return abs(a.path);
+    case 'files.find': return abs(a.path) || (a.minMB !== undefined ? num(a.minMB, 'minMB', 0, 1000000) : null) || (a.olderThanDays !== undefined ? num(a.olderThanDays, 'olderThanDays', 0, 36500) : null) || (a.newerThanDays !== undefined ? num(a.newerThanDays, 'newerThanDays', 0, 36500) : null) || (a.name !== undefined && String(a.name).length > 100 ? 'name is longer than 100 characters.' : null);
+    case 'files.plan': return abs(a.path) || (a.by && !['type', 'date', 'type-date', 'duplicates'].includes(a.by) ? 'by must be type, date, type-date or duplicates.' : null);
+    case 'files.organize': return text(a.planId, 'planId', 40);
     case 'audio.volume': return (['up', 'down', 'mute'].includes(a.action) ? null : 'action must be up, down or mute.') || (a.steps !== undefined ? num(a.steps, 'steps', 1, 50) : null);
     case 'notify': return text(a.title, 'title', 100) || (a.body !== undefined && String(a.body).length > 300 ? 'body is longer than 300 characters.' : null);
     case 'skill.run': return text(a.skill, 'skill', 80) || text(a.name, 'name', 100) || (/\.(ps1|py|bat|cmd)$/i.test(a.name) ? null : 'The script must be a .ps1, .py, .bat or .cmd file.') || text(a.content, 'content', MAX.script) || (a.args !== undefined && String(a.args).length > MAX.args ? `args is longer than ${MAX.args} characters.` : null);

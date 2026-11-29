@@ -7,6 +7,7 @@ const path = require('node:path');
 const { capOutput, checkArgs } = require('./policy.cjs');
 const { SCRIPTS, escapeForSendKeys, keysToSequence } = require('./scripts.cjs');
 const { createBrowser } = require('./browser.cjs');
+const organize = require('./organize.cjs');
 
 const INTERPRETERS = {
   ps1: (file) => ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file]],
@@ -19,6 +20,7 @@ const safeName = (s) => `${String(s).replace(/[^\w.-]+/g, '_').slice(0, 60) || '
 
 function create({ electron, policy, dataDir, virtualFor = (p) => p, spawn = nodeSpawn, platform = process.platform }) {
   const win = platform === 'win32';
+  const organizer = organize.createOrganizer({ dir: path.join(dataDir, 'organizer') });
   const browser = createBrowser({ electron, policy, dataDir, virtualFor });
 
   /** Runs a child process with a time limit; kills the whole tree on timeout or when the stop shortcut is pressed. */
@@ -81,6 +83,15 @@ function create({ electron, policy, dataDir, virtualFor = (p) => p, spawn = node
     'processes.list': async () => { needWindows(); return parsed(await powershell(SCRIPTS['processes.list'])) ?? []; },
     'processes.stop': async (a) => { needWindows(); return parsed(await powershell(SCRIPTS['processes.stop'], a)); },
     'apps.launch': async (a) => { needWindows(); return parsed(await powershell(SCRIPTS['apps.launch'], a)); },
+    'system.network': async () => { needWindows(); return parsed(await powershell(SCRIPTS['system.network'], {}, 30000)); },
+    'system.startup': async () => { needWindows(); return parsed(await powershell(SCRIPTS['system.startup'], {}, 30000)) ?? []; },
+    'apps.installed': async () => { needWindows(); return parsed(await powershell(SCRIPTS['apps.installed'], {}, 40000)) ?? []; },
+    'power.sleep': async () => { needWindows(); return parsed(await powershell(SCRIPTS['power.sleep'])); },
+    'files.scan': async (a) => organize.scan(a.path),
+    'files.find': async (a) => organize.find(a.path, { name: a.name, extensions: a.extensions, minMB: a.minMB, olderThanDays: a.olderThanDays, newerThanDays: a.newerThanDays }),
+    'files.plan': async (a) => { const r = organizer.plan(a.path, { by: a.by, deep: !!a.deep }); if (r.error) throw new Error(r.error); return r; },
+    'files.organize': async (a) => organizer.apply(a.planId),
+    'files.undo': async () => organizer.undo(),
     'power.lock': async () => { needWindows(); return parsed(await powershell(SCRIPTS['power.lock'])); },
     'audio.volume': async (a) => { needWindows(); return parsed(await powershell(SCRIPTS['audio.volume'], a)); },
     'files.list': async (a) => {
@@ -137,7 +148,14 @@ function create({ electron, policy, dataDir, virtualFor = (p) => p, spawn = node
   async function call(action, args = {}) {
     const bad = checkArgs(action, args);
     if (bad) return { ok: false, error: bad };
-    const refusal = await policy.authorize(action, args);
+    // The question for an organize shows the whole plan (held here, so it cannot change after the person has agreed).
+    let shown = args;
+    if (action === 'files.organize') {
+      const summary = organizer.summary(args.planId);
+      if (!summary) return { ok: false, error: 'That plan has expired or does not exist. Make a new plan first.' };
+      shown = { ...args, summary };
+    }
+    const refusal = await policy.authorize(action, shown);
     if (refusal) return { ok: false, error: refusal };
     try { return { ok: true, result: await handlers[action](args) }; } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 600) }; }
   }

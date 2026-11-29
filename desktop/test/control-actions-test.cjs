@@ -105,7 +105,27 @@ const { SCRIPTS, escapeForSendKeys, keysToSequence } = require('../lib/control/s
   assert.match((await c.call('processes.stop', {})).error, /name is required/);
   assert.match((await c.call('audio.volume', { action: 'loud' })).error, /up, down or mute/);
   assert.match((await c.call('system.which', { program: 'rm -rf /' })).error, /plain program name/);
-  if (process.platform !== 'win32') for (const [a, args] of [['system.info', {}], ['processes.list', {}], ['apps.launch', { name: 'x' }], ['power.lock', {}]]) assert.match((await c.call(a, args)).error, /Windows app only/);
+  if (process.platform !== 'win32') for (const [a, args] of [['system.info', {}], ['processes.list', {}], ['apps.launch', { name: 'x' }], ['power.lock', {}], ['system.network', {}], ['apps.installed', {}], ['system.startup', {}], ['power.sleep', {}]]) assert.match((await c.call(a, args)).error, /Windows app only/);
+
+  // The organizer through the policy: the question shows the whole plan, saying no moves nothing, yes moves, undo puts it back.
+  const tidy = path.join(dataDir, 'tidy'); fs.mkdirSync(tidy);
+  for (const n of ['a.jpg', 'b.pdf', 'c.zip']) { fs.writeFileSync(path.join(tidy, n), n); fs.utimesSync(path.join(tidy, n), new Date('2024-01-01'), new Date('2024-01-01')); }
+  answer = 'yes';
+  const planned = await c.call('files.plan', { path: tidy, by: 'type' });
+  assert.equal(planned.ok, true); assert.equal(planned.result.moves, 3);
+  assert.match((await c.call('files.plan', { path: tidy, by: 'colour' })).error, /by must be/);
+  assert.match((await c.call('files.organize', { planId: 'nope' })).error, /expired or does not exist/);
+  asked.length = 0; answer = 'no';
+  assert.equal((await c.call('files.organize', { planId: planned.result.planId })).ok, false);
+  assert.match(asked[0], /Move 3 files inside/); assert.match(asked[0], /a\.jpg -> Images/); assert.match(asked[0], /can be undone/);
+  assert.ok(fs.existsSync(path.join(tidy, 'a.jpg')), 'a no moves nothing');
+  answer = 'yes';
+  const moved = await c.call('files.organize', { planId: planned.result.planId });
+  assert.equal(moved.result.moved, 3); assert.ok(fs.existsSync(path.join(tidy, 'Images', 'a.jpg')));
+  assert.equal((await c.call('files.undo')).result.restored, 3); assert.ok(fs.existsSync(path.join(tidy, 'a.jpg')));
+  assert.match((await c.call('files.plan', { path: path.parse(tidy).root })).error, /not a whole drive/);
+  assert.ok((await c.call('files.scan', { path: tidy })).result.files === 3);
+  assert.equal((await c.call('files.find', { path: tidy, extensions: ['pdf'] })).result.found, 1);
 
   // Mouse and keys are for Windows only; elsewhere they say so.
   if (process.platform !== 'win32') assert.match((await c.call('mouse.click', { x: 1, y: 1 })).error, /Windows app only/);

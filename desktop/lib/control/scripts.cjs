@@ -65,6 +65,13 @@ Write-Output (@{ locked = $true } | ConvertTo-Json -Compress)`,
 $sh = New-Object -ComObject WScript.Shell
 if ($a.action -eq 'mute') { $sh.SendKeys([char]173) } else { $k = 175; if ($a.action -eq 'down') { $k = 174 }; $n = 5; if ($a.steps) { $n = [int]$a.steps }; for ($i = 0; $i -lt $n; $i++) { $sh.SendKeys([char]$k) } }
 Write-Output (@{ done = [string]$a.action } | ConvertTo-Json -Compress)`,
+  'system.network': `$ad = @(Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { $ip = (Get-NetIPAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -First 1).IPAddress; @{ name = $_.Name; kind = $_.InterfaceDescription; speed = $_.LinkSpeed; ip = $ip } })
+Write-Output (@{ adapters = $ad } | ConvertTo-Json -Compress -Depth 4)`,
+  'system.startup': `Get-CimInstance Win32_StartupCommand | Select-Object -First 60 Name, Command, Location | ConvertTo-Json -Compress`,
+  'apps.installed': `$k = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'
+Get-ItemProperty $k -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName } | Sort-Object DisplayName -Unique | Select-Object -First 300 @{n='name';e={$_.DisplayName}}, @{n='version';e={$_.DisplayVersion}}, @{n='publisher';e={$_.Publisher}} | ConvertTo-Json -Compress`,
+  'power.sleep': `rundll32.exe powrprof.dll,SetSuspendState 0,1,0
+Write-Output (@{ sleeping = $true } | ConvertTo-Json -Compress)`,
   'keys.send': `${USER32}
 [System.Windows.Forms.SendKeys]::SendWait([string]$a.sequence)
 Write-Output (@{ sent = $true } | ConvertTo-Json -Compress)`,
