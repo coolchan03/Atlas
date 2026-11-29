@@ -323,6 +323,34 @@ describe('ChatInput', () => {
   // ============================================================================
   // Disabled State
   // ============================================================================
+  describe('skill suggestions', () => {
+    const { useSkills } = require('../../../src/skills/skillsStore');
+    const skill = (name: string, description: string) => ({ name, description, body: 'b', userInvocable: true, needs: [], enabled: true, addedAt: 1 });
+    beforeEach(() => { useSkills.setState({ skills: [skill('plan-trip', 'Plans a trip'), skill('summarize-notes', 'Summarizes notes'), skill('write-memo', 'Writes a memo')] }); });
+
+    it('lists every skill when the message is just a slash, narrows as letters are typed, and fills the chosen one in', () => {
+      const { getByTestId, queryByTestId } = render(<ChatInput {...defaultProps} />);
+      expect(queryByTestId('skill-suggestions')).toBeNull();
+      fireEvent.changeText(getByTestId('chat-input'), '/');
+      expect(getByTestId('skill-suggestion-plan-trip')).toBeTruthy();
+      expect(getByTestId('skill-suggestion-summarize-notes')).toBeTruthy();
+      expect(getByTestId('skill-suggestion-write-memo')).toBeTruthy();
+      fireEvent.changeText(getByTestId('chat-input'), '/su');
+      expect(queryByTestId('skill-suggestion-plan-trip')).toBeNull();
+      fireEvent.press(getByTestId('skill-suggestion-summarize-notes'));
+      expect(getByTestId('chat-input').props.value).toBe('/summarize-notes ');
+      expect(queryByTestId('skill-suggestions')).toBeNull(); // the name is complete: the list steps aside so the request can be typed
+    });
+
+    it('says so when nothing matches, and stays out of the way of an ordinary message', () => {
+      const { getByTestId, queryByTestId } = render(<ChatInput {...defaultProps} />);
+      fireEvent.changeText(getByTestId('chat-input'), '/zzz');
+      expect(getByTestId('skill-suggestions-none')).toBeTruthy();
+      fireEvent.changeText(getByTestId('chat-input'), 'plan a trip');
+      expect(queryByTestId('skill-suggestions')).toBeNull();
+    });
+  });
+
   describe('disabled state', () => {
     it('disables input when disabled prop is true', () => {
       const { getByTestId } = render(

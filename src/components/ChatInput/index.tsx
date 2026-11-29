@@ -11,6 +11,7 @@ import { ComposerIconsRow } from './ComposerIconsRow';
 import { AttachStep } from 'react-native-spotlight-tour';
 import { triggerHaptic } from '../../services/haptics';
 import { buildNoVisionAlert } from './visionAlerts';
+import { SkillSuggestions } from './SkillSuggestions';
 import { ARCHIVED_VISION_MESSAGE, ARCHIVED_VISION_TITLE } from '../../services/visionProjector';
 import logger from '../../utils/logger';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../CustomAlert';
@@ -345,6 +346,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         queuedTexts={queuedTexts}
         onClearQueue={onClearQueue}
       />
+      <SkillSuggestions message={message} conversationId={conversationId} onPick={(text) => { setMessage(text); inputRef.current?.focus(); }} />
       <View style={styles.mainRow}>
         <View style={styles.pill}>
           {isRecording ? (
