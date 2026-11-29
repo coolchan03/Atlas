@@ -4,13 +4,14 @@ import { profileFor, sourceContext } from '../../standards/profiles';
 import { followUpQuery } from '../../services/rag/followUp';
 import { officialDocumentNames } from '../../standards/authority';
 import { noteRouted, routeSpecialists } from '../../services/tools/specialistRouting';
-import { agentSkillNames, skillsFor } from '../../skills/agentSkills';
+import { skillsFor, specialistSkillNames } from '../../skills/agentSkills';
 import { relevantTools } from '../../services/tools/relevantTools';
 import { locationNote } from '../../atlasMaps/locationNote';
 import { expertKnowledgeNote } from '../../knowledge/chatHook';
 import { chartNote } from '../../study/chart';
 import { skillsNote } from '../../skills/selectSkills';
 import { planNote } from '../../planning/planService';
+import { mistakesNote } from '../../cpa/mistakes';
 import { learnedNote } from '../../learning/learnedNote';
 import { setTurnSources, sourcesFromChunks } from '../../services/rag/turnSources';
 import { needsReadingInParts, readInParts } from '../../services/readInParts';
@@ -443,7 +444,8 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageT
     + locationNote()
     + learnedNote(messageText)
     + planNote(conversation?.projectId)
-    + skillsNote(messageText, skillsFor(conversation?.agentId), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: agentSkillNames(conversation?.agentId) })
+    + mistakesNote(conversation?.projectId)
+    + skillsNote(messageText, skillsFor(conversation?.agentId, conversation?.projectId), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: specialistSkillNames(conversation?.agentId, conversation?.projectId) })
     + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
   return { enabledTools, rawPrompt, localToolSupport };
 }

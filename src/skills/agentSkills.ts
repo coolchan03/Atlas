@@ -4,16 +4,21 @@
  */
 import { useAgentStore } from '../stores/agentStore';
 import { SKILL_LIBRARY } from './library';
+import { projectSkillNames } from './projectSkills';
 import { useSkills, type Skill } from './skillsStore';
 
 /** Names of the skills this agent specialises in (none for an ordinary agent). */
 export const agentSkillNames = (agentId: string | null | undefined): string[] =>
   (agentId ? useAgentStore.getState().getAgent(agentId)?.skills : undefined) ?? [];
 
-/** The installed skills, plus the agent's own library skills that are not installed yet (those are always on). */
-export function skillsFor(agentId: string | null | undefined): Skill[] {
+/** The skills this agent specialises in, plus the ones the chat's project offers (an exam's project offers the exam's skills). */
+export const specialistSkillNames = (agentId: string | null | undefined, projectId?: string | null): string[] =>
+  [...new Set([...agentSkillNames(agentId), ...projectSkillNames(projectId)])];
+
+/** The installed skills, plus the agent's own and the project's library skills that are not installed yet (those are always on). */
+export function skillsFor(agentId: string | null | undefined, projectId?: string | null): Skill[] {
   const installed = useSkills.getState().skills;
-  const own = agentSkillNames(agentId)
+  const own = specialistSkillNames(agentId, projectId)
     .filter((name) => !installed.some((s) => s.name === name))
     .flatMap((name) => SKILL_LIBRARY.filter((l) => l.name === name))
     .map((l): Skill => ({ ...l, enabled: true, addedAt: 0 }));
