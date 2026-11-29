@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { generateId } from '../utils/generateId';
-import { COUNSELOR_PROMPT } from './counselorPrompt';
+import { COUNSELOR_PROMPT, OTHER_SIDE_SECTION } from './counselorPrompt';
 import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import { lowPowerActive, useLowPower } from '../atlasTools/lowPowerState';
 import { answerCapFor } from './projectDefaults';
@@ -380,6 +380,8 @@ export const useAgentStore = create<AgentState>()(
             a.systemPrompt = DEFAULT_AGENTS.find(d => d.id === 'jock-boyfriend')!.systemPrompt;
           }
           if (a.id === 'counselor' && a.systemPrompt.startsWith('You are a warm, skilled counselor having a private conversation')) { a.systemPrompt = COUNSELOR_PROMPT; if (!a.contextLength) a.contextLength = 8192; }
+          // A saved Therapist prompt from before "seeing the other side" gets that section added; anything the person edited is kept.
+          if (a.id === 'counselor' && a.systemPrompt.startsWith('You are a warm, skilled, active AI therapist') && !a.systemPrompt.includes('## SEEING THE OTHER SIDE')) a.systemPrompt = `${a.systemPrompt}\n\n${OTHER_SIDE_SECTION}`;
           // Agents saved before they had skills pick up the ones shipped for them (a person's own list is never changed).
           if (a.id === 'counselor' && !a.skills) a.skills = ['perspective-check', 'decision-helper'];
           if (a.id === 'writer' && !a.skills) a.skills = ['cut-ai-slop', 'humanize-writing', 'writing-coach'];

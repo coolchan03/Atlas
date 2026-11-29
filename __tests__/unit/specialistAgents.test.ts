@@ -36,14 +36,22 @@ describe('specialist agents and the skills they work with', () => {
 
 describe('the Therapist and the Writer', () => {
   const note = (message: string, id: string) => skillsNote(message, library(), { contextTokens: 8192, specialist: agent(id).skills });
-  it('the Therapist offers another perspective only when asked, and says nothing extra when the person just needs to talk', () => {
+  it('the Therapist offers another perspective when asked, and says nothing extra when the person just needs to talk', () => {
     expect(note('Can you give me another perspective on my plan to quit my job? I want you to push back a little', 'counselor')).toContain('SKILL "perspective-check"');
     expect(note('I had a rough day and I just need to vent about my family', 'counselor')).toBe('');
     expect(note('hello', 'counselor')).toBe(''); // nothing is forced
+  });
+  it('the Therapist is told, as its default, to understand, give the other side as a guess and end with one neutral step, and to use its own judgment about when not to', () => {
+    const prompt = agent('counselor').systemPrompt;
+    expect(prompt).toContain('## SEEING THE OTHER SIDE');
+    expect(prompt).toMatch(/Show that you understand how it felt/);
+    expect(prompt).toMatch(/as a guess/);
+    expect(prompt).toMatch(/one calm, neutral thing that could go better next time/);
+    expect(prompt).toMatch(/Use your own judgment/);
+    expect(prompt).toMatch(/abused, threatened, controlled or stalked/); // never the other person's view for abuse
     const body = SKILL_LIBRARY.find((s) => s.name === 'perspective-check')!.body;
-    expect(body).toMatch(/ask first/i); // consent before any challenge
-    expect(body).toMatch(/never use this on beliefs about their worth/i); // not about identity or trauma
-    expect(body).toMatch(/988/); // safety wins over challenge
+    expect(body).toMatch(/neutral thing that could go better next time/);
+    expect(body).toMatch(/abused, threatened or controlled/);
   });
   it('the Writer cuts the tells of machine-written text when asked to', () => {
     expect(note('Please remove the AI slop from this paragraph', 'writer')).toContain('SKILL "cut-ai-slop"');

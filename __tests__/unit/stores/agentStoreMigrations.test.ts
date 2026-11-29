@@ -49,6 +49,22 @@ describe('merging saved agents with the built-in ones', () => {
   });
 });
 
+describe('the Therapist\'s other-side behaviour on an existing install', () => {
+  it('adds the section to a saved Therapist prompt that lacks it, keeps what the person wrote, and gives it its skills', () => {
+    const { merge } = load();
+    const edited = 'You are a warm, skilled, active AI therapist and counselor. MY OWN RULE: always speak softly.';
+    const out = merge({ agents: [agent({ id: 'counselor', systemPrompt: edited })], seenDefaults: [] });
+    const prompt = out.agents.find((a: any) => a.id === 'counselor').systemPrompt;
+    expect(prompt.startsWith(edited)).toBe(true); // their own wording is untouched
+    expect(prompt).toContain('## SEEING THE OTHER SIDE');
+    expect(out.agents.find((a: any) => a.id === 'counselor').skills).toEqual(['perspective-check', 'decision-helper']);
+    // Run again: nothing is added twice.
+    const again = merge({ agents: [agent({ id: 'counselor', systemPrompt: prompt, skills: ['mine'] })], seenDefaults: [] }).agents.find((a: any) => a.id === 'counselor');
+    expect(again.systemPrompt.match(/## SEEING THE OTHER SIDE/g)).toHaveLength(1);
+    expect(again.skills).toEqual(['mine']); // a person's own list is never replaced
+  });
+});
+
 describe('using agents', () => {
   it('adds, updates, deletes and activates agents, bringing back a deleted built-in', () => {
     const { useAgentStore } = load();

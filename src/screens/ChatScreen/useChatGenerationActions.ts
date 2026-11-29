@@ -4,12 +4,12 @@ import { profileFor, sourceContext } from '../../standards/profiles';
 import { followUpQuery } from '../../services/rag/followUp';
 import { officialDocumentNames } from '../../standards/authority';
 import { noteRouted, routeSpecialists } from '../../services/tools/specialistRouting';
-import { agentSkillNames } from '../../skills/agentSkills';
+import { agentSkillNames, skillsFor } from '../../skills/agentSkills';
 import { relevantTools } from '../../services/tools/relevantTools';
 import { locationNote } from '../../atlasMaps/locationNote';
 import { expertKnowledgeNote } from '../../knowledge/chatHook';
 import { chartNote } from '../../study/chart';
-import { gatedSkillsNote } from '../../skills/safetyGate';
+import { skillsNote } from '../../skills/selectSkills';
 import { planNote } from '../../planning/planService';
 import { learnedNote } from '../../learning/learnedNote';
 import { setTurnSources, sourcesFromChunks } from '../../services/rag/turnSources';
@@ -443,7 +443,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageT
     + locationNote()
     + learnedNote(messageText)
     + planNote(conversation?.projectId)
-    + gatedSkillsNote(messageText, { recent: [...(conversation?.messages ?? []).filter((m: any) => m.role === 'user').slice(-3).map((m: any) => String(m.content ?? '')), messageText], agentId: conversation?.agentId }, { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: agentSkillNames(conversation?.agentId) })
+    + skillsNote(messageText, skillsFor(conversation?.agentId), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: agentSkillNames(conversation?.agentId) })
     + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
   return { enabledTools, rawPrompt, localToolSupport };
 }
