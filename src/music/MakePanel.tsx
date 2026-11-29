@@ -72,7 +72,7 @@ export function MakePanel({ choices, onChange, soundfontName, busy, onMake, onSu
           </View>
           <SliderSetting label="Length" value={choices.seconds / 60} min={MIN_TRACK_SECONDS / 60} max={MAX_TRACK_SECONDS / 60} step={0.5} decimals={1}
             formatValue={lengthLabel} onChange={(minutes) => onChange({ seconds: Math.round(minutes * 60) })} testID="music-length"
-            description={choices.seconds > 90 ? "Past 90 seconds the composer's theme repeats to fill the time." : undefined} />
+            description={choices.seconds > 90 ? "Past 90 seconds the theme repeats to fill the time, with a quieter breakdown without drums every fourth time through." : undefined} />
           {ai && <Select label="Instruments to use" options={INSTRUMENT_OPTIONS} multiple values={choices.instruments} onToggle={(id) => onChange({ instruments: choices.instruments.includes(id) ? choices.instruments.filter((x) => x !== id) : [...choices.instruments, id] })}
             summary={choices.instruments.length ? choices.instruments.map((id) => INSTRUMENTS.find((i) => i.id === id)?.label ?? id).join(', ') : 'Let the composer choose'} disabled={busy} testID="music-instruments" />}
           <Text style={[styles.hint, { color: colors.textMuted }]} testID="music-plays">{STYLES[mood].label} plays: {instrumentsOf(mood)}.</Text>
