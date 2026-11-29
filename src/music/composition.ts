@@ -9,6 +9,9 @@ import { noteWave } from './instruments';
 
 /** Sample rate of every rendered tune. 24 kHz keeps the top end that makes a piano or a cymbal sound like one. */
 export const MUSIC_RATE = 24000;
+/** The shortest and longest track the studio makes: 30 seconds to 10 minutes. */
+export const MIN_TRACK_SECONDS = 30;
+export const MAX_TRACK_SECONDS = 600;
 
 export type MusicMood = 'study' | 'ambient' | 'cinematic' | 'electronic' | StyleMood;
 export type { MusicScore, SoundPreset } from './types';
@@ -142,14 +145,14 @@ function echoAndSmooth(buffer: Float32Array, preset: SoundPreset, rate: number):
 }
 
 /**
- * Produces a mono PCM16 WAV-ready waveform, with steady instrumental loops up to 120s.
+ * Produces a mono PCM16 WAV-ready waveform, with steady instrumental loops up to 10 minutes.
  * Each note has a bounded attack/release, a soft echo and a final fade to prevent clicks.
  * Work and storage are capped; this does not run a generative audio diffusion model.
  */
 export function renderMusic(score: MusicScore, { preset = 'keys', rate = MUSIC_RATE, seconds }: RenderOptions = {}): Int16Array {
   const baseSeconds = loopSeconds(score, rate);
   const requestedSeconds = seconds === undefined ? baseSeconds + 0.5 : seconds;
-  if (!Number.isFinite(requestedSeconds) || requestedSeconds < 3 || requestedSeconds > 120) throw new Error('Instrumental duration must be 3–120 seconds');
+  if (!Number.isFinite(requestedSeconds) || requestedSeconds < 3 || requestedSeconds > MAX_TRACK_SECONDS) throw new Error(`Instrumental duration must be 3–${MAX_TRACK_SECONDS} seconds`);
   const frames = Math.ceil(requestedSeconds * rate);
   const buffer = new Float32Array(frames);
   const loopFrames = Math.max(1, Math.round(baseSeconds * rate));

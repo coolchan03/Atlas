@@ -10,6 +10,7 @@ import { parseAgentScore, type AgentScoreReport } from './agentScore';
 import { composeStyled, specFor, type StyleMood } from './styles';
 import { seedFor } from './arrange';
 import { randomTitle } from './titles';
+import { MAX_TRACK_SECONDS, MIN_TRACK_SECONDS } from './composition';
 import { THEORY_PRIMER, conformScore, harmonyPlan, inferPlan, planText, scoreToText, type HarmonyPlan } from './theory';
 import { REWRITE_BELOW, critiqueScore, finishScore, rewriteRequest } from './critic';
 import { instrumentsOf, styleFromText, styleLabel } from './simple';
@@ -91,7 +92,7 @@ export interface Composed { score: MusicScore; via: 'composer' | 'built-in'; ins
 type Ask = ((system: string, user: string) => Promise<string>) & { run?: ComposeRun };
 const runOf = (ask: Ask): ComposeRun | undefined => ask.run;
 
-const clampSeconds = (s: number | undefined) => Math.max(20, Math.min(120, Math.round(s ?? 60)));
+const clampSeconds = (s: number | undefined) => Math.max(MIN_TRACK_SECONDS, Math.min(MAX_TRACK_SECONDS, Math.round(s ?? 60)));
 
 /** The instruments sentence of the brief: the person's choice when there is one, else what suits the style. */
 function instrumentLine(style: StyleMood, chosen: string[]): string {
