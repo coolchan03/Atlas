@@ -8,6 +8,8 @@ const NEW = ['simplified-technical-english', 'basic-english', 'plain-legal-langu
   'first-principles', 'steelman-redteam', 'socratic-method', 'morphological-analysis', 'phenomenological-description',
   'pseudocode-to-prose', 'historical-era-voice', 'zero-adjective', 'grounded-answers'];
 
+const MORE = ['reconciliation-checker', 'audit-risk-assessment', 'irs-notice-triage', 'basis-tracker', 'redline-explainer', 'deadline-calculator', 'client-intake', 'drill-maker', 'learning-recap', 'pre-mortem', 'meeting-prep-brief'];
+
 describe('skill library', () => {
   it('has unique names that are valid commands', () => {
     const names = SKILL_LIBRARY.map((s) => s.name);
@@ -16,6 +18,10 @@ describe('skill library', () => {
   });
   it('includes all thirteen controlled-language, reasoning and style skills', () => {
     for (const n of NEW) expect(SKILL_LIBRARY.map((s) => s.name)).toContain(n);
+  });
+  it('includes the tax, law, study and planning skills, each saying it is a working aid where tax or law is involved', () => {
+    for (const n of MORE) expect(SKILL_LIBRARY.map((s) => s.name)).toContain(n);
+    for (const n of ['audit-risk-assessment', 'irs-notice-triage', 'basis-tracker', 'redline-explainer', 'deadline-calculator', 'client-intake']) expect(SKILL_LIBRARY.find((s) => s.name === n)!.body).toMatch(/not (tax or )?legal advice|not tax or legal advice/i);
   });
   it('round-trips through the SKILL.md parser', () => {
     for (const s of SKILL_LIBRARY) {
