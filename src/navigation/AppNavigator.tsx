@@ -2,6 +2,7 @@ import { PlanScreen } from '../planning/PlanScreen';
 import { ReviewerLabScreen } from '../knowledge/ReviewerLabScreen';
 import { AIToolsScreen } from '../aitools/AIToolsScreen';
 import { ItemsScreen } from '../office/ItemsScreen';
+import { AgentScreen } from '../agent/AgentScreen';
 import { SituationScreen } from '../language/SituationScreen';
 import { CasualScreen } from '../language/CasualScreen';
 import { WordCamScreen } from '../language/WordCamScreen';
@@ -343,6 +344,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="ReviewerLab" component={ReviewerLabScreen} />
         <RootStack.Screen name="AITools" component={AIToolsScreen} />
         <RootStack.Screen name="MyItems" component={ItemsScreen} />
+        <RootStack.Screen name="Agent" component={AgentScreen} />
         <RootStack.Screen name="Situation" component={SituationScreen} />
         <RootStack.Screen name="CasualTalk" component={CasualScreen} />
         <RootStack.Screen name="WordCam" component={WordCamScreen} />
