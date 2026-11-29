@@ -26,6 +26,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Habits and health log', route: 'Habits', icon: 'check-circle', keywords: 'habits health log streak water sleep steps mood medication tracker daily weekly summary' },
   { title: 'Budgets and bills', route: 'Finance', icon: 'pie-chart', keywords: 'budget bills recurring monthly limit finance dashboard spending left over estimate rent subscription' },
   { title: 'Plan the days (trip)', route: 'Itinerary', icon: 'calendar', keywords: 'trip itinerary plan days travel places sightseeing route schedule packing holiday vacation' },
+  { title: 'Scan to PDF', route: 'ScanPdf', icon: 'file-text', keywords: 'scan pdf document pages photo searchable text ocr camera paper' },
   { title: 'Model advisor', route: 'Advisor', icon: 'cpu', keywords: 'which model best fit memory ram recommend choose model slow fast too big' },
   { title: 'Privacy', route: 'Privacy', icon: 'shield', keywords: 'privacy log what did the ai do tools internet files audit switch off permissions' },
   { title: 'Agent', route: 'Agent', icon: 'list', keywords: 'agent plan steps goal automate approve run tasks do it for me' },

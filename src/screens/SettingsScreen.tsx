@@ -142,6 +142,7 @@ export const SettingsScreen: React.FC = () => {
                 ] : []),
                 { icon: 'code', title: 'Code helper', desc: 'The AI writes a small program, runs it safely on your data and fixes it', screen: 'CodeHelper' as const },
                 { icon: 'check-circle', title: 'Habits and health log', desc: 'Water, sleep, steps, mood, medication: streaks and a weekly summary', screen: 'Habits' as const },
+                { icon: 'file-text', title: 'Scan to PDF', desc: 'Photograph pages and make a PDF you can search', screen: 'ScanPdf' as const },
                 { icon: 'cpu', title: 'Model advisor', desc: 'Which of your models suits a job, and whether it will fit in memory', screen: 'Advisor' as const },
                 { icon: 'shield', title: 'Privacy', desc: 'What the AI\'s tools did, and switch whole kinds off', screen: 'Privacy' as const },
                 { icon: 'list', title: 'Agent', desc: 'Give Atlas a goal: it shows every step, you approve, then it runs', screen: 'Agent' as const },

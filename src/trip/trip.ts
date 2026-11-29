@@ -14,8 +14,8 @@ export interface PlanInput { destination?: { name: string; lat: number; lon: num
 const SPEED: Record<Mode, number> = { walk: 4.5, transit: 18, car: 35 };
 const DETOUR = 1.3;
 
-export interface Stop { place: Place; arrive: string; leave: string; travelMinutes: number; located: boolean }
-export interface DayPlan { day: number; stops: Stop[]; usedMinutes: number }
+interface Stop { place: Place; arrive: string; leave: string; travelMinutes: number; located: boolean }
+interface DayPlan { day: number; stops: Stop[]; usedMinutes: number }
 export interface Itinerary { days: DayPlan[]; leftOut: Place[]; warnings: string[] }
 
 const clock = (min: number): string => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(Math.round(min % 60)).padStart(2, '0')}`;
