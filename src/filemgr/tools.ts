@@ -48,7 +48,7 @@ async function doMoves(dir: string, moves: Move[]): Promise<{ done: Move[]; fail
 export const FILE_TOOLS: ToolSpec[] = [
   { name: 'files_plan', description: 'Plan a tidy of a workspace folder WITHOUT changing anything: files grouped into folders by type (Documents, Images...) or by month, plus files that look like copies of each other. Returns a plan id to apply or discard.', tags: ['organize files', 'tidy', 'clean up folder', 'sort files', 'duplicates', 'file manager', 'downloads', 'rename', 'declutter'],
     input: { folder: { type: 'string', description: 'Folder inside the workspace (blank for the workspace itself)' }, mode: { type: 'string', description: 'type (default) or month', enum: ['type', 'month'] } },
-    output: 'The plan id, the moves (first 40), likely copies and how many files are left alone.', permissions: ['files.read'], ownConfirm: true,
+    output: 'The plan id, the moves (first 40), likely copies and how many files are left alone.', permissions: ['files.read'],
     run: async (a) => {
       const dir = await folderIn(a.folder);
       const entries = await entriesOf(dir);

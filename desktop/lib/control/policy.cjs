@@ -13,43 +13,46 @@ const KNOWN = new Set([
   'processes.stop', 'apps.launch', 'files.write', 'files.trash', 'power.lock', 'audio.volume', 'skill.run',
 ]);
 const MAX_LOG = 500;
+// What the person is shown is exactly what runs: these are the longest values an action may carry, and the question shows each IN FULL
+// (a request longer than this is refused, never shown cut off).
+const MAX = { command: 2000, typed: 2000, clipboard: 5000, fileText: 5000, browserText: 1000, args: 1000, target: 1000, script: 8000, path: 500 };
 
 /** One line saying what an action will do, written for the person to read before they agree. */
 function describe(action, args = {}) {
-  const q = (v, n = 300) => JSON.stringify(String(v ?? '').slice(0, n));
+  const q = (v) => JSON.stringify(String(v ?? ''));
   switch (action) {
-    case 'shell.run': return `Run this command${args.shell === 'cmd' ? ' (cmd)' : ' (PowerShell)'}${args.cwd ? ` in ${q(args.cwd, 120)}` : ''}:\n${String(args.command ?? '').slice(0, 800)}`;
+    case 'shell.run': return `Run this command${args.shell === 'cmd' ? ' (cmd)' : ' (PowerShell)'}${args.cwd ? ` in ${q(args.cwd)}` : ''}:\n${String(args.command ?? '')}`;
     case 'screen.capture': return 'Take a picture of your screen.';
     case 'windows.list': return 'List the windows that are open.';
-    case 'windows.focus': return `Bring the window titled ${q(args.title, 120)} to the front.`;
+    case 'windows.focus': return `Bring the window titled ${q(args.title)} to the front.`;
     case 'mouse.position': return 'Read where the mouse pointer is.';
     case 'mouse.move': return `Move the mouse pointer to ${Number(args.x)}, ${Number(args.y)}.`;
     case 'mouse.click': return `${args.double ? 'Double-click' : 'Click'} the ${args.button === 'right' ? 'right' : 'left'} mouse button${args.x === undefined ? ' where the pointer is' : ` at ${Number(args.x)}, ${Number(args.y)}`}.`;
     case 'mouse.scroll': return `Scroll the mouse wheel by ${Number(args.amount)}.`;
-    case 'keys.type': return `Type this text into whatever has focus:\n${q(args.text, 500)}`;
-    case 'keys.press': return `Press the keys ${q(args.keys, 60)}.`;
+    case 'keys.type': return `Type this text into whatever has focus:\n${q(args.text)}`;
+    case 'keys.press': return `Press the keys ${q(args.keys)}.`;
     case 'clipboard.read': return 'Read what is on the clipboard.';
-    case 'clipboard.write': return `Put this on the clipboard:\n${q(args.text, 300)}`;
-    case 'open.target': return `Open ${q(args.target, 300)} with its usual app.`;
-    case 'browser.open': return `Open this page in the Atlas browser window: ${q(args.url, 300)}`;
+    case 'clipboard.write': return `Put this on the clipboard:\n${q(args.text)}`;
+    case 'open.target': return `Open ${q(args.target)} with its usual app.`;
+    case 'browser.open': return `Open this page in the Atlas browser window: ${q(args.url)}`;
     case 'browser.read': return 'Read the text of the page in the Atlas browser window.';
     case 'browser.screenshot': return 'Take a picture of the Atlas browser window.';
     case 'browser.click': return `Click ${q(args.selector || args.text, 200)} on the page.`;
-    case 'browser.type': return `Type ${q(args.text, 300)} into ${q(args.selector, 200)} on the page.`;
+    case 'browser.type': return `Type ${q(args.text)} into ${q(args.selector)} on the page.`;
     case 'browser.close': return 'Close the Atlas browser window.';
     case 'system.info': return 'Read this PC\'s details: processor, memory, disks, battery and graphics card.';
-    case 'system.which': return `Check whether the program ${q(args.program, 80)} is installed.`;
+    case 'system.which': return `Check whether the program ${q(args.program)} is installed.`;
     case 'processes.list': return 'List the programs that are running.';
-    case 'processes.stop': return `Stop the running program ${args.pid ? `with id ${Number(args.pid)}` : q(args.name, 80)}. Unsaved work in it is lost.`;
-    case 'apps.launch': return `Start the program ${q(args.name, 200)}${args.args ? ` with ${q(args.args, 200)}` : ''}.`;
-    case 'files.list': return `List the files in ${q(args.path, 300)}.`;
-    case 'files.read': return `Read the file ${q(args.path, 300)}.`;
-    case 'files.write': return `${args.append ? 'Add to' : 'Write'} the file ${q(args.path, 300)}${args.append ? '' : ' (replacing it if it exists)'}:\n${q(args.text, 400)}`;
-    case 'files.trash': return `Move ${q(args.path, 300)} to the Recycle Bin.`;
+    case 'processes.stop': return `Stop the running program ${args.pid ? `with id ${Number(args.pid)}` : q(args.name)}. Unsaved work in it is lost.`;
+    case 'apps.launch': return `Start the program ${q(args.name)}${args.args ? ` with ${q(args.args)}` : ''}.`;
+    case 'files.list': return `List the files in ${q(args.path)}.`;
+    case 'files.read': return `Read the file ${q(args.path)}.`;
+    case 'files.write': return `${args.append ? 'Add to' : 'Write'} the file ${q(args.path)}${args.append ? '' : ' (replacing it if it exists)'}:\n${q(args.text)}`;
+    case 'files.trash': return `Move ${q(args.path)} to the Recycle Bin.`;
     case 'power.lock': return 'Lock this PC.';
     case 'audio.volume': return `Change the volume: ${String(args.action)}${args.steps ? ` ${Number(args.steps)} steps` : ''}.`;
-    case 'notify': return `Show a notification: ${q(args.title, 80)}.`;
-    case 'skill.run': return `Run the script "${String(args.name)}" that came with the skill "${String(args.skill)}"${args.args ? ` with ${q(args.args, 200)}` : ''}:\n${String(args.content ?? '').slice(0, 800)}`;
+    case 'notify': return `Show a notification: ${q(args.title)}.`;
+    case 'skill.run': return `Run the script "${String(args.name)}" that came with the skill "${String(args.skill)}"${args.args ? ` with ${q(args.args)}` : ''}:\n${String(args.content ?? '')}`;
     default: return `Do ${action}.`;
   }
 }
@@ -69,7 +72,7 @@ function createPolicy({ ask, log = () => {}, now = Date.now }) {
   const remembered = new Set();
   const entries = [];
   const note = (action, outcome, detail) => {
-    const line = { at: new Date(now()).toISOString(), action, outcome, detail: String(detail ?? '').slice(0, 400) };
+    const line = { at: new Date(now()).toISOString(), action, outcome, detail: String(detail ?? '').slice(0, 12000) };
     entries.push(line);
     if (entries.length > MAX_LOG) entries.shift();
     try { log(JSON.stringify(line)); } catch { /* a full disk must not stop the check */ }
@@ -91,6 +94,8 @@ function createPolicy({ ask, log = () => {}, now = Date.now }) {
       const looking = LOOKING.has(action);
       if (looking && remembered.has(action)) { note(action, 'allowed (earlier yes)', detail); return null; }
       const answer = await ask(looking ? 'Atlas wants to look' : 'Atlas wants to act on this PC', detail, { canRemember: looking });
+      // The stop shortcut may have been pressed while the question was open: an answer to a stale question must not run anything.
+      if (!enabled) { note(action, 'refused: control was switched off while asking', detail); return 'Control of this PC was switched off while the person was being asked. Nothing was done.'; }
       if (answer === 'no') { note(action, 'refused by the person', detail); return 'The person said no.'; }
       if (answer === 'session' && looking) remembered.add(action);
       note(action, 'allowed', detail);
@@ -104,29 +109,29 @@ function checkArgs(action, a = {}) {
   const text = (v, name, max) => (typeof v !== 'string' || !v.trim() ? `${name} is required.` : v.length > max ? `${name} is longer than ${max} characters.` : null);
   const num = (v, name, lo, hi) => (!Number.isFinite(Number(v)) || v === null || v === '' ? `${name} must be a number.` : Number(v) < lo || Number(v) > hi ? `${name} must be between ${lo} and ${hi}.` : null);
   switch (action) {
-    case 'shell.run': return text(a.command, 'command', 4000) || (a.shell && !['powershell', 'cmd'].includes(a.shell) ? 'shell must be powershell or cmd.' : null) || (a.timeoutMs !== undefined ? num(a.timeoutMs, 'timeoutMs', 1000, 120000) : null);
+    case 'shell.run': return text(a.command, 'command', MAX.command) || (a.shell && !['powershell', 'cmd'].includes(a.shell) ? 'shell must be powershell or cmd.' : null) || (a.timeoutMs !== undefined ? num(a.timeoutMs, 'timeoutMs', 1000, 120000) : null);
     case 'screen.capture': return a.width || a.height || a.x || a.y ? num(a.x ?? 0, 'x', 0, 20000) || num(a.y ?? 0, 'y', 0, 20000) || num(a.width, 'width', 1, 20000) || num(a.height, 'height', 1, 20000) : null;
     case 'windows.focus': return text(a.title, 'title', 200);
     case 'mouse.move': return num(a.x, 'x', 0, 20000) || num(a.y, 'y', 0, 20000);
     case 'mouse.click': return (a.x !== undefined || a.y !== undefined ? num(a.x, 'x', 0, 20000) || num(a.y, 'y', 0, 20000) : null) || (a.button && !['left', 'right', 'middle'].includes(a.button) ? 'button must be left, right or middle.' : null);
     case 'mouse.scroll': return num(a.amount, 'amount', -100, 100);
-    case 'keys.type': return text(a.text, 'text', 2000);
+    case 'keys.type': return text(a.text, 'text', MAX.typed);
     case 'keys.press': return text(a.keys, 'keys', 60) || (/^(?:(?:ctrl|alt|shift|win)\+)*[a-z0-9]$|^(?:(?:ctrl|alt|shift|win)\+)*(?:enter|tab|esc|escape|space|backspace|delete|home|end|pageup|pagedown|up|down|left|right|f[1-9]|f1[0-2])$/i.test(a.keys.trim()) ? null : 'keys must look like ctrl+c, alt+tab, enter or f5.');
-    case 'clipboard.write': return text(a.text, 'text', 100000);
-    case 'open.target': return text(a.target, 'target', 1000);
+    case 'clipboard.write': return text(a.text, 'text', MAX.clipboard);
+    case 'open.target': return text(a.target, 'target', MAX.target);
     case 'browser.open': return text(a.url, 'url', 2000) || (/^https?:\/\//i.test(a.url) ? null : 'url must start with http:// or https://.');
     case 'browser.click': return a.selector || a.text ? null : 'Give a selector or the text of what to click.';
-    case 'browser.type': return text(a.selector, 'selector', 300) || text(a.text, 'text', 5000);
+    case 'browser.type': return text(a.selector, 'selector', 300) || text(a.text, 'text', MAX.browserText);
     case 'system.which': return text(a.program, 'program', 80) || (/^[\w.+-]+$/.test(a.program) ? null : 'program must be a plain program name such as python or git.');
     case 'processes.stop': return a.pid ? num(a.pid, 'pid', 1, 4194304) : text(a.name, 'name', 80);
-    case 'apps.launch': return text(a.name, 'name', 200) || (a.args !== undefined && String(a.args).length > 1000 ? 'args is longer than 1000 characters.' : null);
+    case 'apps.launch': return text(a.name, 'name', 200) || (a.args !== undefined && String(a.args).length > MAX.args ? `args is longer than ${MAX.args} characters.` : null);
     case 'files.list': return text(a.path, 'path', 500);
     case 'files.read': return text(a.path, 'path', 500) || (a.maxChars !== undefined ? num(a.maxChars, 'maxChars', 100, 200000) : null);
-    case 'files.write': return text(a.path, 'path', 500) || (typeof a.text !== 'string' ? 'text is required.' : a.text.length > 1000000 ? 'text is longer than 1,000,000 characters.' : null);
+    case 'files.write': return text(a.path, 'path', 500) || (typeof a.text !== 'string' ? 'text is required.' : a.text.length > MAX.fileText ? `text is longer than ${MAX.fileText} characters. Write the file in parts with append.` : null);
     case 'files.trash': return text(a.path, 'path', 500);
     case 'audio.volume': return (['up', 'down', 'mute'].includes(a.action) ? null : 'action must be up, down or mute.') || (a.steps !== undefined ? num(a.steps, 'steps', 1, 50) : null);
     case 'notify': return text(a.title, 'title', 100) || (a.body !== undefined && String(a.body).length > 300 ? 'body is longer than 300 characters.' : null);
-    case 'skill.run': return text(a.skill, 'skill', 80) || text(a.name, 'name', 100) || (/\.(ps1|py|bat|cmd)$/i.test(a.name) ? null : 'The script must be a .ps1, .py, .bat or .cmd file.') || text(a.content, 'content', 100000);
+    case 'skill.run': return text(a.skill, 'skill', 80) || text(a.name, 'name', 100) || (/\.(ps1|py|bat|cmd)$/i.test(a.name) ? null : 'The script must be a .ps1, .py, .bat or .cmd file.') || text(a.content, 'content', MAX.script) || (a.args !== undefined && String(a.args).length > MAX.args ? `args is longer than ${MAX.args} characters.` : null);
     default: return null;
   }
 }

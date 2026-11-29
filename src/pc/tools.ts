@@ -21,7 +21,8 @@ async function send(action: string, args: Record<string, unknown>): Promise<unkn
 
 const str = (description: string, extra: Partial<Schema> = {}): Schema => ({ type: 'string', description, ...extra });
 const op = (values: string[], description: string): Schema => ({ type: 'string', description, required: true, enum: values });
-const spec = (s: Omit<ToolSpec, 'permissions' | 'available' | 'ownConfirm'>): ToolSpec => ({ ...s, permissions: ['device'], available, ownConfirm: true });
+// No registry time limit: the person may take a while to answer the question, and the app's main process limits each action itself.
+const spec = (s: Omit<ToolSpec, 'permissions' | 'available' | 'ownConfirm' | 'timeoutMs'>): ToolSpec => ({ ...s, permissions: ['device'], available, ownConfirm: true, timeoutMs: null });
 
 /** Picks the host action for an operation, or says which operations there are. */
 const route = (table: Record<string, (a: Record<string, any>) => [string, Record<string, unknown>]>, a: Record<string, any>): Promise<unknown> => {

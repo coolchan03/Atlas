@@ -63,9 +63,10 @@ function compact(result: unknown, max = RESULT_CHARS): unknown {
   return { text: text.slice(0, max), note: 'The result was cut because it is long.' };
 }
 
-async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+async function withTimeout<T>(work: Promise<T>, ms: number | null): Promise<T> {
+  if (ms === null) return work;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  try { return await Promise.race([work, new Promise<never>((_r, reject) => { timer = setTimeout(() => reject(new Error(`The tool took longer than ${ms / 1000} seconds.`)), ms); })]); } finally { if (timer) clearTimeout(timer); }
+  try { return await Promise.race([work, new Promise<never>((_r, reject) => { timer = setTimeout(() => reject(new TimeoutError(`The tool took longer than ${ms / 1000} seconds.`)), ms); })]); } finally { if (timer) clearTimeout(timer); }
 }
 
 /** Asks the person when the call needs a yes, or a permission beyond computing. Returns a reason to refuse, or null. */
@@ -78,6 +79,7 @@ async function permitted(spec: ToolSpec, ctx: ToolContext): Promise<string | nul
   return ok ? null : 'The person said no.';
 }
 
+class TimeoutError extends Error {}
 const fail = (error: string): ToolOutcome => ({ ok: false, error });
 
 /** Calls a tool by name with arguments (an object, or a JSON string). Never throws. */
@@ -97,10 +99,12 @@ export async function callTool(name: string, rawArgs: unknown, ctx: ToolContext 
   const refusal = await permitted(spec, ctx);
   if (refusal) return fail(refusal);
   try {
-    const result = await withTimeout(Promise.resolve(spec.run(checked.value, ctx)), TIME_LIMIT_MS);
+    const result = await withTimeout(Promise.resolve(spec.run(checked.value, ctx)), spec.timeoutMs === undefined ? TIME_LIMIT_MS : spec.timeoutMs);
     failures.delete(key);
     return { ok: true, result: compact(result) };
   } catch (e) {
+    // Running out of time says nothing about the call being wrong (the work may even finish), so it does not count toward "failed the same way twice".
+    if (e instanceof TimeoutError) return fail(e.message);
     const seen = failures.get(key);
     failures.set(key, { count: (seen?.count ?? 0) + 1, at: Date.now() });
     return fail(String((e as Error)?.message || e).slice(0, 300));

@@ -14,7 +14,8 @@ const MAX_NAME = 80;
 export const emptyGraph = (): Graph => ({ nodes: [], edges: [] });
 
 /** What two spellings of a name share: lowercase, no accents, no punctuation, no "the". */
-const keyOf = (name: string): string => name.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/^(the|a|an) /, '').replace(/\s+/g, ' ').trim();
+// Letters and digits of every script are kept (Chinese, Cyrillic, Arabic...); only accents, punctuation and a leading "the" are dropped.
+const keyOf = (name: string): string => name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/^(the|a|an) /, '').replace(/\s+/g, ' ').trim();
 
 export const findNode = (g: Graph, name: string): GraphNode | undefined => {
   const k = keyOf(name);

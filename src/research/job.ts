@@ -6,7 +6,7 @@
  */
 interface Source { n: number; title: string; url: string; excerpt: string }
 interface Note { id: number; question: number; text: string; sources: number[] }
-export interface Job { question: string; questions: string[]; sources: Source[]; notes: Note[]; status: 'open' | 'done'; stopped?: boolean }
+export interface Job { question: string; questions: string[]; sources: Source[]; notes: Note[]; status: 'open' | 'done'; stopped?: boolean; /** The person has said the job may use the web. */ webAllowed?: boolean }
 
 export const newJob = (question: string, questions: string[]): Job => ({ question: question.trim(), questions: questions.map((q) => q.trim()).filter(Boolean).slice(0, 12), sources: [], notes: [], status: 'open' });
 

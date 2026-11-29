@@ -224,3 +224,19 @@ describe('review fixes', () => {
     expect(runCode('try { null.x } catch (e) { return e.stack }').ok).toBe(false);
   });
 });
+
+describe('second review fixes', () => {
+  it('builds Map, Set, Date, Error and RegExp with new', () => {
+    expect((runCode('const m = new Map(); m.set("a", 1); const s = new Set([1, 1, 2]); return [m.get("a"), s.size, new Date(0).getTime(), new RegExp("a+").test("caat"), new TypeError("x").name];') as { value?: unknown }).value).toEqual([1, 2, 0, true, 'TypeError']);
+    expect(runCode('throw new Error("bad");')).toMatchObject({ ok: false });
+  });
+  it('refuses growth beyond the limits before it is built', () => {
+    for (const code of [
+      'const a = Array(900000).fill(0); const b = []; for (let i = 0; i < 5; i++) b.push(...a); return b.length;',
+      'return "a".repeat(100000).replace(/a/g, "b".repeat(100000));',
+      'return Array(900000).fill("x").join("y".repeat(50));',
+      'const a = Array(900000).fill(0); return a.concat(a).length;',
+    ]) expect((runCode(code) as { kind?: string }).kind).toBe('limit');
+    expect((runCode('const a = [1, 2]; a.push(3); return a.join("-") + "abc".replace("b", "xx");') as { value?: unknown }).value).toBe('1-2-3axxc');
+  });
+});

@@ -88,12 +88,23 @@ export function guardCall(call: { name: string; receiver: unknown; args: unknown
     if (Number.isNaN(n) || n < 0 || n * receiver.length > limits.maxString) throw limit(`Repeating a text that many times would pass ${limits.maxString} characters.`);
   }
   if ((name === 'padStart' || name === 'padEnd') && Number(args[0]) > limits.maxString) throw limit('Padding a text that far would pass the size limit.');
+  guardGrowth({ name, receiver, args }, limits);
   if (TEXT_IS_PATTERN.has(name) && typeof args[0] === 'string') makeRegExp(args[0], undefined); // `text.match("(a+)+$")` builds a regular expression too: it gets the same check
   if (REGEX_METHODS.has(name)) {
     const text = typeof receiver === 'string' ? receiver : typeof args[0] === 'string' ? args[0] : '';
     const regex = args.some((a) => a instanceof RegExp) || receiver instanceof RegExp || (TEXT_IS_PATTERN.has(name) && typeof args[0] === 'string');
     if (text.length > limits.maxRegexInput && regex) throw limit(`A regular expression is not run on more than ${limits.maxRegexInput} characters.`);
   }
+}
+
+/** Refuses a call whose RESULT would be far beyond the size limits, before it is built: growing a list, joining with a long separator, replacing with a long text. */
+function guardGrowth(call: { name: string; receiver: unknown; args: unknown[] }, limits: Limits): void {
+  const { name, receiver, args } = call;
+  if ((name === 'push' || name === 'unshift') && Array.isArray(receiver) && receiver.length + args.length > limits.maxArray) throw limit(`A list longer than ${limits.maxArray} items is not allowed.`);
+  if (name === 'splice' && Array.isArray(receiver) && receiver.length + Math.max(0, args.length - 2) > limits.maxArray) throw limit(`A list longer than ${limits.maxArray} items is not allowed.`);
+  if (name === 'join' && Array.isArray(receiver) && typeof args[0] === 'string' && receiver.length * args[0].length > limits.maxString) throw limit(`Joining with that separator would pass ${limits.maxString} characters.`);
+  if ((name === 'replace' || name === 'replaceAll') && typeof receiver === 'string' && typeof args[1] === 'string' && (receiver.length + 1) * Math.max(1, args[1].length) > limits.maxString * 4) throw limit('That replacement could make the text pass the size limit.');
+  if (name === 'concat' && Array.isArray(receiver) && receiver.length + args.reduce<number>((n, a) => n + (Array.isArray(a) ? a.length : 1), 0) > limits.maxArray) throw limit(`A list longer than ${limits.maxArray} items is not allowed.`);
 }
 
 /** Builds a list of the given length, refusing sizes beyond the limit. */
@@ -121,7 +132,7 @@ export function makeGlobals(env: Env): Record<string, unknown> {
     keys: Object.keys, values: Object.values, entries: Object.entries, fromEntries: Object.fromEntries, freeze: Object.freeze, isFrozen: Object.isFrozen,
     assign: (target: object, ...sources: object[]) => { if (Object.isFrozen(target)) throw new SandboxError('blocked', 'That object cannot be changed.'); return Object.assign(target, ...sources); },
   });
-  const ArrayX = frozenFn((...a: unknown[]) => (a.length === 1 && typeof a[0] === 'number' ? sizedArray(a[0], limits) : a), {
+  const ArrayX = frozenFn(function SandboxArray(...a: unknown[]) { return a.length === 1 && typeof a[0] === 'number' ? sizedArray(a[0], limits) : a; }, {
     isArray: Array.isArray, of: (...a: unknown[]) => a,
     from: (src: unknown, fn?: (v: unknown, i: number) => unknown) => {
       const length = (src as { length?: unknown } | null)?.length;
@@ -129,16 +140,17 @@ export function makeGlobals(env: Env): Record<string, unknown> {
       return checkSize(fn ? Array.from(src as ArrayLike<unknown>, fn) : Array.from(src as ArrayLike<unknown>), limits);
     },
   });
-  const error = (name: string) => frozenFn((m?: unknown) => { const e = new Error(m === undefined ? '' : String(m)); e.name = name; return e; });
+  const error = (name: string) => frozenFn(function ErrorLike(m?: unknown) { const e = new Error(m === undefined ? '' : String(m)); e.name = name; return e; });
   return Object.freeze({
     Math: Mathx, JSON: jsonSafe, Object: ObjectX, Array: ArrayX,
     Number: frozenFn((v?: unknown) => Number(v), { isFinite: Number.isFinite, isInteger: Number.isInteger, isNaN: Number.isNaN, isSafeInteger: Number.isSafeInteger, parseFloat, parseInt, MAX_SAFE_INTEGER: Number.MAX_SAFE_INTEGER, MIN_SAFE_INTEGER: Number.MIN_SAFE_INTEGER, EPSILON: Number.EPSILON, MAX_VALUE: Number.MAX_VALUE, MIN_VALUE: Number.MIN_VALUE, POSITIVE_INFINITY: Infinity, NEGATIVE_INFINITY: -Infinity }),
     String: frozenFn((v?: unknown) => (v === undefined ? '' : String(v)), { fromCharCode: String.fromCharCode }),
     Boolean: frozenFn((v?: unknown) => Boolean(v)),
-    Date: frozenFn((...a: unknown[]) => (a.length ? new (Date as any)(...a) : new Date()), { now: Date.now, parse: Date.parse, UTC: Date.UTC }),
-    Map: frozenFn((init?: Iterable<readonly [unknown, unknown]>) => new Map(init)),
-    Set: frozenFn((init?: Iterable<unknown>) => new Set(init)),
-    RegExp: frozenFn((p: unknown, f?: unknown) => makeRegExp(p, f)),
+    // These are `function`s, not arrows, because the code calls them with `new` and an arrow is not a constructor (Hermes keeps arrows as they are).
+    Date: frozenFn(function SandboxDate(...a: unknown[]) { return a.length ? new (Date as any)(...a) : new Date(); }, { now: Date.now, parse: Date.parse, UTC: Date.UTC }),
+    Map: frozenFn(function SandboxMap(init?: Iterable<readonly [unknown, unknown]>) { return new Map(init); }),
+    Set: frozenFn(function SandboxSet(init?: Iterable<unknown>) { return new Set(init); }),
+    RegExp: frozenFn(function SandboxRegExp(p: unknown, f?: unknown) { return makeRegExp(p, f); }),
     Error: error('Error'), TypeError: error('TypeError'), RangeError: error('RangeError'),
     parseInt: Number.parseInt, parseFloat: Number.parseFloat, isNaN: (v: unknown) => Number.isNaN(Number(v)), isFinite: (v: unknown) => Number.isFinite(Number(v)),
     NaN, Infinity,

@@ -71,6 +71,30 @@ const { createPolicy, describe, capOutput, checkArgs } = require('../lib/control
   assert.match(checkArgs('browser.open', { url: 'file:///C:/secret' }), /http/);
   assert.match(checkArgs('browser.open', { url: 'javascript:alert(1)' }), /http/);
 
+  // What is shown is what runs: nothing longer than the dialog shows in full is accepted, and the question has the whole text.
+  const long = 'a'.repeat(2000);
+  assert.equal(checkArgs('shell.run', { command: long }), null);
+  assert.match(checkArgs('shell.run', { command: `${long}b` }), /longer than 2000/);
+  assert.match(checkArgs('skill.run', { skill: 's', name: 'x.ps1', content: 'x'.repeat(8001) }), /longer than 8000/);
+  assert.match(checkArgs('files.write', { path: 'C:\\a.txt', text: 'x'.repeat(5001) }), /longer than 5000/);
+  assert.ok(describe('shell.run', { command: `${long}TAIL` }).endsWith('TAIL'));
+  assert.ok(describe('skill.run', { skill: 's', name: 'x.ps1', content: `${'y'.repeat(7000)}END` }).includes('END'));
+
+  // A stale question: stop is pressed while the question is open, then Allow is clicked. Nothing runs, nothing is remembered.
+  {
+    let release; let q = 0;
+    const p2 = createPolicy({ ask: () => new Promise((r) => { release = () => r('session'); q++; }) });
+    p2.setEnabled(true);
+    const pending = p2.authorize('screen.capture', {});
+    p2.halt();
+    release();
+    assert.match(await pending, /switched off while/);
+    p2.setEnabled(true);
+    const again = p2.authorize('screen.capture', {});
+    release(); await again;
+    assert.equal(q, 2); // asked again: the stale "session" answer was not remembered
+  }
+
   // Long output is cut with a note.
   const big = 'a'.repeat(20000);
   const cut = capOutput(big, 1000);

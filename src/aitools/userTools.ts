@@ -55,6 +55,19 @@ function sameResult(a: unknown, b: unknown): boolean {
   return a === b;
 }
 
+/** What is wrong with a tool's code before it can be saved (too long, empty, or a mistake in it), or null. Used for new tools and for edits alike. */
+function codeProblem(code: string, tests: ToolTest[]): string | null {
+  if (!code.trim() || code.length > MAX_CODE) return `The code must be present and no longer than ${MAX_CODE} characters.`;
+  const failed = failedTests({ code, tests });
+  if (failed.length) return failed.join(' ');
+  if (!tests.length) {
+    // With no tests, at least make sure the code parses and runs on an empty input.
+    const probe = runCode(code, { input: {} });
+    if (!probe.ok && probe.kind === 'syntax') return `The code has a mistake: ${probe.error}`;
+  }
+  return null;
+}
+
 /** Runs every test case; returns what failed, each in a sentence the AI can act on. */
 function failedTests(def: Pick<UserToolDef, 'code' | 'tests'>): string[] {
   const out: string[] = [];
@@ -82,13 +95,8 @@ export function saveUserTool(draft: Draft): SaveResult {
   if ((draft.tests?.length ?? 0) > MAX_TESTS) errors.push(`Give at most ${MAX_TESTS} test cases.`);
   if (errors.length) return { ok: false, errors };
   const tests = draft.tests ?? [];
-  const failed = failedTests({ code: draft.code, tests });
-  if (failed.length) return { ok: false, errors: failed };
-  if (!tests.length) {
-    // With no tests, at least make sure the code parses and runs on an empty input.
-    const probe = runCode(draft.code, { input: {} });
-    if (!probe.ok && probe.kind === 'syntax') return { ok: false, errors: [`The code has a mistake: ${probe.error}`] };
-  }
+  const problem = codeProblem(draft.code, tests);
+  if (problem) return { ok: false, errors: [problem] };
   const def: UserToolDef = { name: draft.name, description: draft.description.trim(), code: draft.code, input: draft.input, tests, version: (existing?.def.version ?? 0) + 1, tested: tests.length > 0 };
   const store = useArtifacts.getState();
   const artifact = existing ? store.update(existing.artifact.id, { data: JSON.stringify(def), title: def.name, note: `version ${existing.def.version}` })! : store.create({ kind: 'tool', title: def.name, data: JSON.stringify(def) });
@@ -112,9 +120,9 @@ export function renameTool(id: string, name: string): string | null {
 export function editToolCode(id: string, code: string): string | null {
   const t = userTools(true).find((x) => x.artifact.id === id);
   if (!t) return 'That tool is gone.';
-  const failed = failedTests({ code, tests: t.def.tests });
-  if (failed.length) return failed.join(' ');
-  useArtifacts.getState().update(id, { data: JSON.stringify({ ...t.def, code, version: t.def.version + 1 }), note: `version ${t.def.version}` });
+  const problem = codeProblem(code, t.def.tests);
+  if (problem) return problem;
+  useArtifacts.getState().update(id, { data: JSON.stringify({ ...t.def, code, version: t.def.version + 1, tested: t.def.tests.length > 0 }), note: `version ${t.def.version}` });
   return null;
 }
 

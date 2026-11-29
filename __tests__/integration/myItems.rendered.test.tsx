@@ -57,3 +57,17 @@ it('deletes an item only after asking', async () => {
   expect(alert).toHaveBeenCalledWith('Delete Old?', expect.any(String), expect.any(Array));
   expect(store.getState().artifacts).toHaveLength(0);
 });
+
+it('shows the restored or AI-edited text in the editor, so Save cannot undo it', async () => {
+  const { rtl, call, view, store } = open();
+  const doc: any = await call('office_create', { kind: 'document', title: 'Live', content: 'first' });
+  const v = view();
+  rtl.fireEvent.press(v.getByTestId(`item-open-${doc.result.id}`));
+  expect(v.getByTestId('item-document-text').props.value).toBe('first');
+  await rtl.act(async () => { await call('office_edit', { id: doc.result.id, operation: 'append', text: 'second' }); });
+  expect(v.getByTestId('item-document-text').props.value).toBe('first\n\nsecond\n');
+  rtl.fireEvent.press(v.getByTestId('item-version-0'));
+  expect(v.getByTestId('item-document-text').props.value).toBe('first');
+  rtl.fireEvent.press(v.getByTestId('item-save'));
+  expect(JSON.parse(store.getState().get(doc.result.id).data).text).toBe('first');
+});

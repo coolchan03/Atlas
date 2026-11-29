@@ -11,7 +11,8 @@ function setup() {
   });
   const tools = require('../../src/aitools/registry');
   tools.resetToolGuards();
-  return { call: async (name: string, args: object): Promise<any> => tools.callTool(name, args), store: require('../../src/artifacts/store').useArtifacts, tools };
+  let asked = 0;
+  return { asked: () => asked, callWith: (name: string, args: object, ctx: object): Promise<any> => tools.callTool(name, args, ctx), call: async (name: string, args: object): Promise<any> => tools.callTool(name, args, { confirm: async () => { asked++; return true; } }), store: require('../../src/artifacts/store').useArtifacts, tools };
 }
 
 describe('research job', () => {
@@ -44,6 +45,19 @@ describe('research job', () => {
     expect((await call('research_report', { id })).result.report.match(/example\.com/g)).toHaveLength(1);
     require('../../src/atlasTools/offGrid').setOffGrid(true);
     expect((await call('research_find', { id, query: 'x' })).error).toMatch(/Off-grid mode is on/);
+  });
+});
+
+describe('research and the web', () => {
+  it('asks once for each job before using the web, and not at all when the person says no or cannot be asked', async () => {
+    const { call, callWith, asked } = setup();
+    const id = (await call('research_start', { question: 'Q', subQuestions: ['a'] })).result.id;
+    await call('research_find', { id, query: 'one' }); await call('research_find', { id, query: 'two' }); await call('research_read', { id, source: 1 });
+    expect(asked()).toBe(1);
+    const other = (await call('research_start', { question: 'Q2', subQuestions: ['a'] })).result.id;
+    expect((await callWith('research_find', { id: other, query: 'x' }, { confirm: async () => false })).error).toMatch(/said no/);
+    expect((await callWith('research_find', { id: other, query: 'x' }, {})).error).toMatch(/no way to ask/);
+    expect((await call('research_report', { id: other })).result.report).toContain('Nothing cited yet');
   });
 });
 

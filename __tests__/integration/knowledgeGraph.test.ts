@@ -47,3 +47,11 @@ it('refuses a fact with no relation and keeps nothing from the bad batch', async
   expect(r.error).toMatch(/needs a relation/);
   expect((await call('graph_query', { operation: 'stats' })).result.things).toBe(0);
 });
+
+it('remembers and finds names in any script', async () => {
+  const { call } = setup();
+  await call('graph_add', { facts: [{ subject: 'Мария', relation: 'works at', object: '東京商事' }, { subject: 'María', relation: 'knows', object: 'Мария' }] });
+  expect((await call('graph_query', { operation: 'about', name: '東京商事' })).result.facts).toEqual(['Мария works at 東京商事']);
+  expect((await call('graph_query', { operation: 'about', name: 'МАРИЯ' })).result.name).toBe('Мария');
+  expect((await call('graph_query', { operation: 'find', text: 'maria' })).result.map((n: any) => n.name)).toContain('María'); // accents ignored
+});

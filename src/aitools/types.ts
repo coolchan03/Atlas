@@ -39,6 +39,8 @@ export interface ToolSpec {
   permissions: Permission[];
   /** The person must say yes before it runs (for anything destructive, financial or visible to others). */
   confirm?: boolean;
+  /** How long the registry waits for the tool, in milliseconds (default 10 seconds). null means no limit: for a tool that waits for the person or has its own time limit. */
+  timeoutMs?: number | null;
   /** The tool asks the person itself (a native question that shows the exact action), so the registry does not ask a second time. */
   ownConfirm?: boolean;
   /** A reason the tool cannot run right now (no model, no device), or null. */

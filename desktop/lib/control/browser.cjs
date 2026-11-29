@@ -19,6 +19,9 @@ function createBrowser({ electron, policy, dataDir, virtualFor }) {
       width: 1100, height: 800, title: 'Atlas browser',
       webPreferences: { partition: 'persist:atlas-agent-browser', contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true },
     });
+    // A page the AI opens gets no camera, microphone, location, notifications or clipboard: every permission request is refused.
+    win.webContents.session.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+    win.webContents.session.setPermissionCheckHandler(() => false);
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('will-navigate', (e, url) => { if (!/^https?:\/\//i.test(url)) e.preventDefault(); });
     win.on('closed', () => { win = null; });

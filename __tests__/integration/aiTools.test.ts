@@ -344,3 +344,18 @@ it('judges a tool that prints while it works on what it returns', () => {
   const r = user.saveUserTool({ name: 'noisy_double', description: 'Doubles a number and says so.', code: 'console.log("doubling"); return input.n * 2;', input: { n: { type: 'number', required: true } }, tests: [{ input: { n: 4 }, expected: 8 }] });
   expect(r.ok).toBe(true);
 });
+
+it('checks an edit of a tool that has no tests as carefully as a new tool', () => {
+  jest.resetModules();
+  require('../harness/nativeBoundary').installNativeBoundary({ fs: true });
+  const user = require('../../src/aitools/userTools');
+  const store = require('../../src/artifacts/store').useArtifacts;
+  const saved = user.saveUserTool({ name: 'no_tests_tool', description: 'A tool saved without tests.', code: 'return 1;', input: {} });
+  expect(saved.ok).toBe(true);
+  const id = saved.artifact.id;
+  expect(user.editToolCode(id, 'retur x +')).toMatch(/The code has a mistake/);
+  expect(user.editToolCode(id, '   ')).toMatch(/must be present/);
+  expect(user.editToolCode(id, `return "${'x'.repeat(21000)}";`)).toMatch(/no longer than/);
+  expect(JSON.parse(store.getState().get(id).data).code).toBe('return 1;'); // nothing bad was saved
+  expect(user.editToolCode(id, 'return 2;')).toBeNull();
+});

@@ -18,7 +18,8 @@ const language = (q: unknown): string => {
   if (!hit) throw new Error(`I do not know the language "${String(q)}". Try its English name, such as Spanish or Japanese.`);
   return hit.name;
 };
-const STEP_BUDGET_MS = 7000;
+// A step stops starting new pieces after this long. One piece on a phone can take many seconds, so the step may run a little over.
+const STEP_BUDGET_MS = 20_000;
 
 export const TRANSLATE_TOOLS: ToolSpec[] = [
   { name: 'translate_start', description: 'Start translating a document or long text into another language. Then call translate_step until it says finished, and translate_finish. Works for texts too long for one reply, and resumes if stopped.', tags: ['translate', 'translation', 'translator', 'language', 'spanish', 'french', 'german', 'japanese', 'chinese', 'document translation', 'localize'],
@@ -35,7 +36,7 @@ export const TRANSLATE_TOOLS: ToolSpec[] = [
       const art = useArtifacts.getState().create({ kind: 'other', title: `Translation: ${title.slice(0, 50)} (${job.to})`, data: JSON.stringify(job) });
       return { id: art.id, pieces: pieces.length, to: job.to };
     } },
-  { name: 'translate_step', description: 'Translate the next few pieces of a translation job (about seven seconds of work). Call again until finished is true.', tags: ['translate', 'continue translation'],
+  { name: 'translate_step', description: 'Translate the next few pieces of a translation job (about twenty seconds of work). Call again until finished is true.', tags: ['translate', 'continue translation'], timeoutMs: 5 * 60_000,
     input: { id: { type: 'string', description: 'The job id', required: true } }, output: 'Progress: done, total, finished.', permissions: ['compute'],
     run: async (a) => {
       const { art, job } = find(a.id);
@@ -49,9 +50,13 @@ export const TRANSLATE_TOOLS: ToolSpec[] = [
         const out = (await translate(text, job.from, job.to)).trim();
         if (!out) throw new Error('The model gave an empty translation. Try again.');
         p.done = `${marker}${out}`;
-        useArtifacts.getState().update(art.id, { data: JSON.stringify({ ...job, pieces }) });
+        // Write into the CURRENT job (a repeated call may have finished other pieces meanwhile), never over it with this call's older copy.
+        const now = find(a.id).job;
+        const at = pieces.indexOf(p);
+        if (now.pieces[at] && now.pieces[at].done === undefined) now.pieces[at] = { ...now.pieces[at], done: p.done };
+        useArtifacts.getState().update(art.id, { data: JSON.stringify(now) });
       }
-      return progress({ ...job, pieces });
+      return progress(find(a.id).job);
     } },
   { name: 'translate_finish', description: 'Save the translated text of a finished (or partly finished) translation job as a document in My items. Untranslated pieces are marked.', tags: ['translate', 'translation', 'finish'],
     input: { id: { type: 'string', description: 'The job id', required: true } }, output: 'The document id and progress.', permissions: ['compute'],
