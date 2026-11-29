@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const mounts = require('./mounts.cjs');
 
 let root = '';
 const allowed = new Set();
@@ -28,6 +29,8 @@ const norm = (p) => {
 const DRIVE = /^\/([A-Za-z]):(\/.*)?$/;
 function real(virtual) {
   const p = norm(virtual);
+  const mounted = mounts.mapVirtual(p); // the models folder may be on a flash drive
+  if (mounted) return mounted;
   const m = DRIVE.exec(p);
   if (m) {
     const abs = path.win32.normalize(`${m[1]}:${m[2] || '\\'}`);

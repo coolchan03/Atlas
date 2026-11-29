@@ -63,6 +63,8 @@ contextBridge.exposeInMainWorld('atlasHost', {
     onMessage: (cb) => on('nearby:message', cb),
   },
   system: () => inv('system:info'),
+  models: { folder: () => inv('models:folder'), choose: () => inv('models:choose'), useDrive: () => inv('models:useDrive'), reset: () => inv('models:reset'), drives: () => inv('drives:list') },
+  launchAtLogin: { get: () => inv('login:get'), set: (on) => inv('login:set', on) },
   powerSaveBlocker: (on_) => inv('power:block', on_),
   notify: (title, body) => inv('notify', title, body),
   initialUrl: ipcRenderer.sendSync('app:initial-url'),

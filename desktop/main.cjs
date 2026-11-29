@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, Notification,
 const path = require('node:path');
 const fs = require('node:fs');
 const diskfs = require('./lib/diskfs.cjs');
+const mounts = require('./lib/mounts.cjs');
 const llama = require('./lib/llama.cjs');
 const sd = require('./lib/sd.cjs');
 const nearbyLib = require('./lib/nearby.cjs');
@@ -211,6 +212,13 @@ function registerIpc() {
   });
   ipcMain.handle('llama:stop', (_e, id) => llama.stop(id));
   ipcMain.handle('system:info', () => llama.systemInfo());
+  ipcMain.handle('models:folder', () => modelsFolderInfo());
+  ipcMain.handle('models:choose', () => chooseModelsFolder());
+  ipcMain.handle('models:useDrive', () => chooseDrive());
+  ipcMain.handle('models:reset', () => applyModelsFolder(null));
+  ipcMain.handle('drives:list', () => mounts.listDrives());
+  ipcMain.handle('login:get', () => app.getLoginItemSettings().openAtLogin);
+  ipcMain.handle('login:set', (_e, on) => { app.setLoginItemSettings({ openAtLogin: !!on }); return app.getLoginItemSettings().openAtLogin; });
   // Image generation (stable-diffusion.cpp). `available` is read synchronously at startup: it decides whether the app offers image models at all.
   ipcMain.on('image:available', (e) => { e.returnValue = sd.available(); });
   ipcMain.handle('image:probe', (_e, api) => sd.probe(api));
@@ -262,9 +270,46 @@ async function checkForUpdates() {
   } catch (e) { return { available: false, error: String(e.message || e) }; }
 }
 
+/** Where models are read from now, whether that place can be read, and what is in it. */
+function modelsFolderInfo() {
+  const dir = mounts.modelsFolder() || path.join(diskfs.getRoot(), 'atlas', 'files', 'models');
+  return { folder: dir, custom: !!mounts.modelsFolder(), ready: mounts.modelsFolder() ? mounts.modelsFolderReady() : true, models: mounts.scanModels(dir) };
+}
+
+/** Points the app at a models folder (or back at the default), then reloads the window so it looks at the new place. */
+function applyModelsFolder(dir) {
+  try { mounts.setModelsFolder(dir); } catch (e) { dialog.showErrorBox('Atlas', `Cannot use that folder: ${e.message}`); return modelsFolderInfo(); }
+  win?.webContents.reload();
+  return modelsFolderInfo();
+}
+
+async function chooseModelsFolder() {
+  const r = await dialog.showOpenDialog(win, { title: 'Choose the folder that holds your model files (.gguf)', properties: ['openDirectory', 'createDirectory'], defaultPath: mounts.modelsFolder() || undefined });
+  return r.canceled || !r.filePaths.length ? modelsFolderInfo() : applyModelsFolder(r.filePaths[0]);
+}
+
+/** Lists the drives that are plugged in and uses the one the person picks: models already on it are used where they are. */
+async function chooseDrive() {
+  const drives = mounts.listDrives().filter((d) => d.kind === 'removable' || d.kind === 'fixed');
+  if (!drives.length) { dialog.showMessageBox(win, { message: 'No drives were found.', detail: 'Plug in the flash drive and try again, or choose a folder instead.' }); return modelsFolderInfo(); }
+  const gb = (n) => (n ? `${(n / 1e9).toFixed(0)} GB` : '');
+  const r = await dialog.showMessageBox(win, {
+    type: 'question', title: 'Models on a drive', message: 'Which drive holds your models?',
+    detail: 'Atlas reads model files straight from the drive. Nothing is copied. If the drive has no model folder yet, a folder called "Atlas models" is made on it.',
+    buttons: [...drives.map((d) => `${d.letter} ${d.label || d.kind} ${gb(d.size)}`.trim()), 'Cancel'], cancelId: drives.length, defaultId: 0,
+  });
+  return r.response >= drives.length ? modelsFolderInfo() : applyModelsFolder(mounts.modelsFolderOn(drives[r.response].root));
+}
+
 function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Atlas', submenu: [{ role: 'reload' }, { role: 'forceReload' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools', accelerator: 'F12' }, { type: 'separator' }, { role: 'quit' }] },
+    { label: 'Models', submenu: [
+      { label: 'Use a flash drive or disk...', click: () => void chooseDrive() },
+      { label: 'Choose a models folder...', click: () => void chooseModelsFolder() },
+      { label: 'Open the models folder', click: () => shell.openPath(modelsFolderInfo().folder) },
+      { label: 'Use the default folder', click: () => applyModelsFolder(null) },
+    ] },
     { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }] },
     { label: 'Help', submenu: [{ label: 'Open the data folder', click: () => shell.openPath(diskfs.getRoot()) }, { label: 'Atlas on GitHub', click: () => shell.openExternal('https://github.com/coolchan03/Atlas') }] },
@@ -283,6 +328,7 @@ app.whenReady().then(async () => {
   nativeTheme.themeSource = 'dark';
   try { app.setAsDefaultProtocolClient('atlas'); } catch { /* not allowed (portable build, dev run) */ }
   const data = app.getPath('userData');
+  mounts.init(data);
   diskfs.init(path.join(data, 'data'));
   secrets.init(data);
   nearby = nearbyLib.create({ store: secrets, onMessage: (m) => win?.webContents.send('nearby:message', m) });
