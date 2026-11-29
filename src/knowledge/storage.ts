@@ -38,6 +38,7 @@ export const P = {
   docsIndex: () => `${knowledgeRoot()}/documents/index.json`,
   original: (hash: string) => `${knowledgeRoot()}/documents/originals/${hash}.pdf`,
   extractedDir: (hash: string) => `${knowledgeRoot()}/documents/extracted/${hash}`,
+  summariesDir: (hash: string) => `${knowledgeRoot()}/documents/summaries/${hash}`,
   chunksDir: (hash: string) => `${knowledgeRoot()}/documents/chunks/${hash}`,
   stateShard: (id: string) => `${knowledgeRoot()}/knowledge/index/state-${shardOf(id)}.json`,
   hashShard: (hash: string) => `${knowledgeRoot()}/knowledge/index/hash-${shardOf(hash)}.json`,

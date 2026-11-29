@@ -18,16 +18,20 @@ import { getProfile, promoteIfReady, refreshStats, routeSubject, setDocumentCoun
 import { assignDocument, chunkDocument, extractDocument, getDocument, listDocuments, markStudied, readChunks, setDocumentStatus } from './documents';
 import { withJobLock } from './jobs';
 import { currentModelName, modelAsker, type Ask } from './model';
+import { LONG_SOURCE_CHUNKS, SUMMARY_GROUP, studyUnit, summariseDocument } from './caseSummary';
+import { quoteIsOnThePage } from './quote';
 import { P, readJson, readJsonl, stateIndex, writeJson } from './storage';
 import type { Basis, ChunkRecord, CycleReport } from './schema';
 
 const BATCH_CHUNKS = 3;
 const MAX_FINDINGS_PER_CHUNK = 3;
 
-export interface StudyProgress { sourceId: string; agentId: string; phase: 'extracting' | 'chunking' | 'studying' | 'finishing'; chunksStudied: number; chunksTotal: number; findings: number; pages?: number }
+export interface StudyProgress { sourceId: string; agentId: string; phase: 'extracting' | 'chunking' | 'summarising' | 'studying' | 'finishing'; chunksStudied: number; chunksTotal: number; findings: number; pages?: number }
 export interface StudyOptions {
   agentId?: string;
   batchChunks?: number;
+  /** 'auto' (default): a long source is studied from its checked summary; 'always' / 'never' force it. */
+  summaries?: 'auto' | 'always' | 'never';
   shouldStop?: () => boolean;
   onProgress?: (p: StudyProgress) => void;
   ask?: Ask;
@@ -61,9 +65,7 @@ export function parseFindings(reply: string): RawFinding[] | null {
   } catch { return null; }
 }
 
-const flat = (t: string) => t.toLowerCase().replace(/[\s ]+/g, ' ').replace(/[^a-z0-9% .,'$-]/g, '').trim();
-/** True when the quote really is in the chunk (case, spacing and punctuation aside). @public */
-export const quoteIsOnThePage = (quote: string, chunkText: string): boolean => { const q = flat(quote); return q.length >= 10 && flat(chunkText).includes(q); };
+export { quoteIsOnThePage };
 
 interface Checkpoint { sourceId: string; next: number; findings: number; updatedAt: string }
 
@@ -88,23 +90,26 @@ async function findingsForChunk(chunk: ChunkRecord, ctx: { agentName: string; as
 }
 
 /** Files one raw finding with its evidence, runs the evidence check, and returns the status it ended with. */
-async function fileFinding(ctx: { handle: CycleHandle; chunk: ChunkRecord; title: string }, raw: RawFinding): Promise<boolean> {
-  const { handle, chunk, title } = ctx;
+async function fileFinding(ctx: { handle: CycleHandle; chunk: ChunkRecord; title: string; /** Set when `chunk` is a summary: the original passages it summarises. */ original?: { chunks: ChunkRecord[] } }, raw: RawFinding): Promise<boolean> {
+  const { handle, chunk, title, original } = ctx;
   const finding = typeof raw.finding === 'string' ? raw.finding.trim() : '';
   const question = typeof raw.question === 'string' ? raw.question.trim() : '';
   if (finding.length < 15 || !question) return false;
   const quote = typeof raw.quote === 'string' ? raw.quote.trim() : '';
-  const found = quoteIsOnThePage(quote, chunk.text);
+  const onSummary = quoteIsOnThePage(quote, chunk.text);
+  // A finding filed from a summary is only as good as the original: the quote must be in the raw passages, not just in the summary's wording.
+  const found = original ? onSummary && quoteIsOnThePage(quote, original.chunks.map((c) => c.text).join('\n\n')) : onSummary;
   const basis: Basis = found && raw.basis !== 'inferred' ? 'observed' : 'inferred';
   const confidence = Math.max(0, Math.min(1, Number(raw.confidence) || 0.5));
   const input: FindingInput = {
     question, finding, uncertainty: typeof raw.uncertainty === 'string' ? raw.uncertainty : '', basis,
-    confidence: found ? confidence : Math.min(confidence, 0.4),
-    confidenceExplanation: found ? 'The supporting quote was found on the cited page.' : 'The supporting quote was not found on the cited page, so confidence is capped.',
+    confidence: found ? confidence : Math.min(confidence, original && onSummary ? 0.6 : 0.4),
+    confidenceExplanation: found ? 'The supporting quote was found on the cited page.' : original && onSummary ? 'The finding rests on the wording of a summary: its quote is not in the original passages, so confidence is capped until the original is read.' : 'The supporting quote was not found on the cited page, so confidence is capped.',
     documentTitle: title,
     evidence: [{
       sourceId: chunk.sourceId, sourceHash: chunk.sourceHash, page: chunk.page, chunkId: chunk.chunkId,
-      locator: `page ${chunk.page}${chunk.section ? `, ${chunk.section}` : ''}`, ...(found ? { quote } : {}),
+      locator: `${original ? 'summary of ' : ''}page${chunk.pageEnd > chunk.page ? `s ${chunk.page}-${chunk.pageEnd}` : ` ${chunk.page}`}${chunk.section ? `, ${chunk.section}` : ''}`, ...(found || (original && onSummary) ? { quote } : {}),
+      ...(original ? { fromSummary: true, rawChunkIds: original.chunks.map((c) => c.chunkId) } : {}),
     }],
   };
   const { recordId, duplicate, corroborated } = await addFinding(handle, input);
@@ -122,7 +127,7 @@ async function fileFinding(ctx: { handle: CycleHandle; chunk: ChunkRecord; title
     await addReview({
       recordId, role: 'judge', by: 'evidence-check',
       decision: found ? 'approved' : 'needs-review',
-      reason: found ? 'The quote appears on the cited page.' : 'The quote could not be found on the cited page; review before relying on it.',
+      reason: found ? 'The quote appears on the cited page.' : original && onSummary ? 'The quote is in the summary but not in the original passages; read the original before relying on it.' : 'The quote could not be found on the cited page; review before relying on it.',
     });
   }
   return !duplicate;
@@ -183,19 +188,33 @@ export async function studyDocument(sourceId: string, opts: StudyOptions = {}): 
     await setDocumentStatus(sourceId, 'studying');
     const handle = await startCycle({ agentId, topicId, topic: doc.title ?? doc.name, model: currentModelName() });
     const batch = opts.batchChunks ?? BATCH_CHUNKS;
+    // A long source (a court case) is studied from a checked summary of each group of passages; the original stays for deep reads.
+    const mode = opts.summaries ?? 'auto';
+    const fromSummary = mode === 'always' || (mode === 'auto' && doc.progress.chunksTotal > LONG_SOURCE_CHUNKS);
+    if (fromSummary) {
+      next -= next % SUMMARY_GROUP; // groups start at multiples of the group size, even when an earlier run read the raw chunks
+      progress('summarising', agentId, { findings: filed, d: doc });
+      await summariseDocument(sourceId, { ask, shouldStop: opts.shouldStop }).catch(async (e: any) => {
+        if (String(e?.message) === 'stopped') return;
+        noteError(handle, `Summarising: ${String(e?.message || e)}`);
+        await finalizeCycle(handle, { status: 'failed', summary: `Stopped by an error: ${String(e?.message || e)}` }); await setDocumentStatus(sourceId, 'paused', String(e?.message || e)); throw e;
+      });
+    }
     const startedAt = next;
     let stopped = false;
     try {
       while (next < doc.progress.chunksTotal) {
         if (opts.shouldStop?.()) { stopped = true; break; }
-        const chunks = await readChunks(doc.hash, next, batch);
+        const unit = fromSummary ? await studyUnit(doc.hash, next) : null;
+        const chunks = unit ? unit.chunks : await readChunks(doc.hash, next, batch);
         if (!chunks.length) break;
         for (const chunk of chunks) {
           const raws = await findingsForChunk(chunk, { agentName, ask, handle });
-          for (const raw of raws) if (await fileFinding({ handle, chunk, title: doc.title ?? doc.name }, raw)) filed++;
+          const original = unit?.summary ? { chunks: unit.raw } : undefined;
+          for (const raw of raws) if (await fileFinding({ handle, chunk, title: doc.title ?? doc.name, original }, raw)) filed++;
           handle.report.attempted.chunksExamined += 1;
         }
-        next += chunks.length;
+        next += unit ? unit.raw.length : chunks.length;
         handle.report.attempted.documentsProcessed = 1;
         await checkpointCycle(handle);
         await writeJson(P.checkpoint(`study-${doc.hash}`), { sourceId, next, findings: filed, updatedAt: new Date().toISOString() } satisfies Checkpoint);

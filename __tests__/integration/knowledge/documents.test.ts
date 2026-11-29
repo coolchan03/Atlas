@@ -276,7 +276,7 @@ describe('PDF learning', () => {
     expect(done.progress.chunksTotal).toBeGreaterThan(200);
     expect(done.progress.chunksStudied).toBe(done.progress.chunksTotal);
     expect(Math.max(...calls)).toBeLessThanOrEqual(20);
-    expect(Math.max(...seen)).toBeLessThan(5000); // one chunk at a time goes to the model, never the book
+    expect(Math.max(...seen)).toBeLessThan(15000); // a group of four chunks (summarised together) at most goes to the model, never the book
     const bookChars = bookPages(300).reduce((n, p) => n + p.length, 0);
     expect(bookChars).toBeGreaterThan(400_000);
     expect(Math.max(...sizes)).toBeLessThan(bookChars / 4); // no read ever pulled in more than a fraction of the book (a chunk file is ~25 chunks)
