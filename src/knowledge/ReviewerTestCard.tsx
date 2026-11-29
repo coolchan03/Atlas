@@ -1,15 +1,24 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
-import { testReviewer, useKnowledgeStatus } from './controller';
+import { loadReviewerRuns, testReviewer, useKnowledgeStatus } from './controller';
+import type { HistoryRecord } from './goldSet';
+
+const MAX_SHOWN = 6;
+/** One past scoring in a line: the date, what was scored, how right it was, and (for a changed prompt) whether it was kept. */
+function runLine(r: HistoryRecord): string {
+  const base = `${r.at.slice(0, 10)} · ${r.label} · right on ${Math.round(r.accuracy * 10)} of 10 · ${Math.round(r.falseApprove * 10)} wrongly approved`;
+  return r.verdict ? `${base} · ${r.verdict.accept ? 'kept' : 'not kept'}: ${r.verdict.reason}` : base;
+}
 
 /** Scores the judge and manager on cases with known answers, so a change to how they review can be compared with before. */
 export function ReviewerTestCard() {
   const { colors } = useTheme();
   const status = useKnowledgeStatus();
   const last = status.lastReviewerTest;
+  useEffect(() => { loadReviewerRuns().catch(() => undefined); }, []);
   const text = { color: colors.text, ...TYPOGRAPHY.body };
   const meta = { color: colors.textMuted, ...TYPOGRAPHY.meta };
   return (
@@ -19,6 +28,12 @@ export function ReviewerTestCard() {
       <Button title={status.testingReviewer ? 'Scoring...' : 'Test the reviewer'} variant="outline" disabled={!!status.testingReviewer || !!status.auditing || !!status.running} onPress={() => testReviewer()} testID="review-test" />
       {!!last && (
         <Text style={meta} testID="reviewer-test-result">Right on {Math.round(last.accuracy * 10)} of 10 cases. Approved {Math.round(last.falseApprove * 10)} that it should not have, and turned down {Math.round(last.falseReject * 10)} that it should have approved. {Math.round(last.asks)} questions to the model.</Text>
+      )}
+      {status.reviewerRuns.length > 0 && (
+        <View testID="reviewer-runs">
+          <Text style={meta}>Past scorings, newest first</Text>
+          {status.reviewerRuns.slice(-MAX_SHOWN).reverse().map((r, i) => <Text key={`${r.at}-${i}`} style={meta}>{runLine(r)}</Text>)}
+        </View>
       )}
     </View>
   );

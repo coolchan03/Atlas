@@ -11,7 +11,7 @@ import { studyDocument, type StudyProgress } from './study';
 import { createExport, applyImport, previewImport, transferHistory, type ExportOptions, type ImportReport } from './exchange';
 import { evaluateAgent, listProfiles } from './agents';
 import { AUDIT_LIMIT, backlogSize, runAudit, type AuditResult } from './audit';
-import { measureReviewer, type HistoryRecord } from './goldSet';
+import { measureReviewer, reviewerHistory, type HistoryRecord } from './goldSet';
 import { modelAsker } from './model';
 import type { CycleReport } from './schema';
 
@@ -26,10 +26,12 @@ export interface KnowledgeStatus {
   /** True while the reviewer is being scored on the cases with known answers, and the last score. */
   testingReviewer: boolean;
   lastReviewerTest: HistoryRecord | null;
+  /** Every scoring so far, oldest first, so a change to a model or a prompt can be compared with before. */
+  reviewerRuns: HistoryRecord[];
   /** Bumped whenever stored knowledge changes, so open screens reload. */
   version: number;
 }
-export const useKnowledgeStatus = create<KnowledgeStatus>(() => ({ running: null, progress: null, lastReport: null, lastError: null, auditing: null, lastAudit: null, testingReviewer: false, lastReviewerTest: null, version: 0 }));
+export const useKnowledgeStatus = create<KnowledgeStatus>(() => ({ running: null, progress: null, lastReport: null, lastError: null, auditing: null, lastAudit: null, testingReviewer: false, lastReviewerTest: null, reviewerRuns: [], version: 0 }));
 const patch = (p: Partial<KnowledgeStatus>) => useKnowledgeStatus.setState(p);
 const bump = () => useKnowledgeStatus.setState((s) => ({ version: s.version + 1 }));
 
@@ -82,6 +84,9 @@ export const pauseStudy = (): void => { stopRequested = true; };
  * Scores the judge and manager on ten cases whose right answers are known (about 24 questions to the model), and keeps the score in the
  * history, so a change to how they review can be compared with before. One run: the score is a measurement, not a verdict.
  */
+/** Loads the past scorings (the card calls this when it opens). */
+export async function loadReviewerRuns(): Promise<void> { patch({ reviewerRuns: await reviewerHistory() }); }
+
 export async function testReviewer(): Promise<void> {
   const s = useKnowledgeStatus.getState();
   if (s.running || s.auditing || s.testingReviewer) throw new Error('Something else is being reviewed. Wait for it to finish.');
@@ -89,7 +94,7 @@ export async function testReviewer(): Promise<void> {
   patch({ testingReviewer: true, lastError: null });
   try {
     const { record } = await measureReviewer({ ask: modelAsker(() => stopRequested), label: 'current', runs: 1 });
-    patch({ lastReviewerTest: record });
+    patch({ lastReviewerTest: record, reviewerRuns: await reviewerHistory() });
   } catch (e: any) {
     patch({ lastError: String(e?.message || e) });
   } finally {

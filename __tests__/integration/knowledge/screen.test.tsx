@@ -94,6 +94,9 @@ it('adds a PDF, studies it into a cited provisional finding, lets the person app
   rtl.fireEvent.press(view.getByTestId('review-test'));
   const score = await rtl.waitFor(() => view.getByTestId('reviewer-test-result'), { timeout: 30000 });
   expect(rtl.within(score).queryByText(/Right on 5 of 10 cases\. Approved 5 that it should not have/)).toBeTruthy();
+  // The score is kept: the card lists it with the date, so a later run can be compared with it.
+  const runs = await rtl.waitFor(() => view.getByTestId('reviewer-runs'));
+  expect(rtl.within(runs).queryByText(/\d{4}-\d{2}-\d{2} · current · right on 5 of 10 · 5 wrongly approved/)).toBeTruthy();
   reviewerAnswers = false;
 
   // Transfer: exporting asks where to save (nothing leaves until then).
