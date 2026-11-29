@@ -18,6 +18,7 @@ import { profileFor } from '../../standards/profiles';
 export { braveSearch };
 import { forceHttps, isBlockedUrl } from './urlSafety';
 import { evaluateExpression } from '../../utils/arithmetic';
+import { runPlanTool } from '../../planning/planService';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
   const durationMs = Date.now() - start;
@@ -44,6 +45,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     return 'Off-grid mode is on, so internet tools are off. Answer from the offline library and what you know, and say the answer was not checked online.';
   }
   if (call.name === 'ask_specialist') return require('../agentConsult').consultSpecialist(call.arguments ?? {}, call.signal);
+  if (call.name === 'project_plan') return runPlanTool(call.context?.projectId, call.arguments ?? {});
   switch (call.name) {
     case 'web_search': {
       const q = requireString(call, 'query');

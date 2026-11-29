@@ -10,6 +10,7 @@ import { locationNote } from '../../atlasMaps/locationNote';
 import { expertKnowledgeNote } from '../../knowledge/chatHook';
 import { chartNote } from '../../study/chart';
 import { gatedSkillsNote } from '../../skills/safetyGate';
+import { planNote } from '../../planning/planService';
 import { learnedNote } from '../../learning/learnedNote';
 import { setTurnSources, sourcesFromChunks } from '../../services/rag/turnSources';
 import { needsReadingInParts, readInParts } from '../../services/readInParts';
@@ -441,6 +442,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageT
     + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
     + locationNote()
     + learnedNote(messageText)
+    + planNote(conversation?.projectId)
     + gatedSkillsNote(messageText, { recent: [...(conversation?.messages ?? []).filter((m: any) => m.role === 'user').slice(-3).map((m: any) => String(m.content ?? '')), messageText], agentId: conversation?.agentId }, { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: agentSkillNames(conversation?.agentId) })
     + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
   return { enabledTools, rawPrompt, localToolSupport };

@@ -175,6 +175,23 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    id: 'project_plan',
+    name: 'project_plan',
+    displayName: 'Project plan',
+    description: 'Keep a saved plan for this project so work can be picked up again later: create it (goal and phases), mark phases pending, in_progress or complete (complete needs its result), save the next step, and note decisions, findings, progress and errors. If the same error happens three times, stop and ask the user.',
+    icon: 'list',
+    parameters: {
+      action: { type: 'string', description: 'create, show, phase, next, decision, finding, progress or error', required: true, enum: ['create', 'show', 'phase', 'next', 'decision', 'finding', 'progress', 'error'] },
+      goal: { type: 'string', description: 'For create: the goal in one line' },
+      phases: { type: 'string', description: 'For create: the phases, separated by semicolons' },
+      phase: { type: 'string', description: 'For phase: the phase number or a word from its title' },
+      status: { type: 'string', description: 'For phase: pending, in_progress or complete', enum: ['pending', 'in_progress', 'complete'] },
+      result: { type: 'string', description: 'For phase complete: what was produced or decided' },
+      text: { type: 'string', description: 'For next, decision, finding, progress or error: the text to save' },
+      resolution: { type: 'string', description: 'For error: what was tried or how it was fixed' },
+    },
+  },
+  {
     id: 'search_offline_library',
     name: 'search_offline_library',
     displayName: 'Offline Library',

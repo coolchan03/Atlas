@@ -42,6 +42,7 @@ const STORES: Record<string, () => any> = {
   'atlas-ask-later': () => require('../topics/askLater').useAskLater,
   'atlas-roundtable': () => require('../roundtable/store').useRoundtables,
   'atlas-cpa-prep': () => require('../cpa/store').useCpa,
+  'atlas-project-plans': () => require('../planning/planService').usePlans,
   'atlas-study-plan': () => require('../study/planStore').usePlanStore,
   'atlas-custom-home-shortcuts-v1': () => require('../screens/HomeScreen/homeShortcutStore').useHomeShortcuts,
   'atlas-call-prefs': () => require('../screens/HomeScreen/callPrefs').useCallPrefs,
