@@ -16,7 +16,7 @@ Branch `ccr-624b2d1c-xts0yk`. Everything below was tested with automated tests (
 | Shared sandboxed execution + AI-created reusable tools | Done | `src/sandbox`, `src/aitools` |
 | AI mini-app creator | Done (form + result template, tests required) | `src/miniapps`, My items screen |
 | AI office suite | Documents, spreadsheets (formulas, chains, circle detection), slides: done. Export to Word, HTML, Markdown, CSV, PowerPoint and PDF through `office_export` (the PowerPoint and PDF paths use the existing exporter, which needs the phone's native module and was not run here) | `src/office` |
-| Android device assistant | Reused: files, calendar, reminders, message drafts, location, memory already exist as chat tools (`src/atlasTools/deviceTools.ts`). No new device powers added | existing |
+| Android device assistant | Existing chat tools reused (files, calendar, reminders, message drafts, location, memory). Added `device_status` (battery temperature, thermal status, storage), `device_torch`, `device_share` over the existing native module; no new native code | `src/phone`, `src/atlasTools/deviceTools.ts` |
 | AI data analyst | Done: load, clean step by step, computed report, group, chart data, export | `src/analyst` |
 | Deep research | Done as a resumable job with numbered sources and cited notes; uses the existing web search and page reader | `src/research` |
 | Advanced visual assistant | Partial: receipt and table extraction with arithmetic checks from text read off a picture. Reading the picture itself is the app's existing vision model; no new vision pipeline | `src/visual`, existing `src/photo` |

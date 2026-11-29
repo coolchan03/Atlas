@@ -13,6 +13,7 @@ import { countText, dedupeLines, extractMatches, slugify, sortLines, titleCase }
 import { convert } from './units';
 import { OFFICE_TOOLS } from '../../office/tools';
 import { PC_TOOLS } from '../../pc/tools';
+import { PHONE_TOOLS } from '../../phone/tools';
 import { TRANSLATE_TOOLS } from '../../translator/tools';
 import { EXPORT_TOOLS } from '../../office/exportTool';
 import { RESEARCH_TOOLS } from '../../research/tools';
@@ -137,6 +138,7 @@ export const BUILTIN_TOOLS: ToolSpec[] = [
   ...TRANSLATE_TOOLS,
   ...EXPORT_TOOLS,
   ...PC_TOOLS,
+  ...PHONE_TOOLS,
   ...RESEARCH_TOOLS,
   ...PANEL_TOOLS,
   ...MEETING_TOOLS,
