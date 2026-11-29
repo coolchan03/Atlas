@@ -74,5 +74,25 @@ const post = (url, body) => fetch(`${url}/v1/chat/completions`, { method: 'POST'
   // Without AirLLM installed the bridge says so instead of hanging (this machine has none).
   if (!st.airllm) await assert.rejects(mgr.start({ python: st.python, model: 'Qwen/Qwen3-32B' }), /not installed in that Python/);
 
+  // The Python inside the app is preferred, and the one the person chose beats it; a missing bundle falls back to the PC's Python.
+  const real = require('node:child_process').execSync('command -v python3', { encoding: 'utf8' }).trim();
+  const bundled = await create({ scriptPath: script, bundledPython: real, env: { ...process.env, ATLAS_PYTHON: undefined } }).status();
+  assert.equal(bundled.bundled, true);
+  assert.deepEqual(bundled.python, [real]);
+  const chosen = await create({ scriptPath: script, bundledPython: real, getOverride: () => 'python3', env: {} }).status();
+  assert.equal(chosen.bundled, false); // the person's own choice comes first and is not "inside Atlas"
+  assert.deepEqual(chosen.python, ['python3']);
+  const missing = await create({ scriptPath: script, bundledPython: '/no/such/python', env: { ...process.env, ATLAS_PYTHON: 'python3' } }).status();
+  assert.equal(missing.bundled, false);
+  assert.ok(missing.python);
+  // The bundled Python is started apart from the user's own packages.
+  const seen = [];
+  const spy = (cmd, args, opts) => { if (opts.env) seen.push(opts.env.PYTHONNOUSERSITE); return require('node:child_process').spawn(cmd, args, opts); };
+  const m2 = create({ scriptPath: script, bundledPython: real, spawn: spy, env: {} });
+  const s2 = await m2.status();
+  await m2.start({ python: s2.python, model: 'Fake', fake: true });
+  await m2.stop();
+  assert.ok(seen.includes('1'));
+
   console.log('AIRLLM TEST PASSED');
 })().catch((e) => { console.error(e); process.exit(1); });

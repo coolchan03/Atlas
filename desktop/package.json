@@ -12,6 +12,7 @@
     "start": "electron . --no-sandbox",
     "llama": "node scripts/fetch-llama.mjs",
     "sd": "node scripts/fetch-sd.mjs",
+    "airllm": "node scripts/fetch-airllm.mjs",
     "pack": "electron-builder --win --dir",
     "dist": "electron-builder --win nsis portable",
     "test": "node scripts/selftest.cjs"
@@ -54,6 +55,13 @@
       {
         "from": "resources/llama",
         "to": "llama",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "resources/airllm-python",
+        "to": "airllm-python",
         "filter": [
           "**/*"
         ]

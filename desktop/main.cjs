@@ -324,18 +324,25 @@ async function toggleControl(on) {
 let air = null;
 const airllmScript = () => { const packaged = path.join(process.resourcesPath || '', 'airllm', 'airllm_server.py'); return fs.existsSync(packaged) ? packaged : path.join(__dirname, 'airllm', 'airllm_server.py'); };
 
+/** Small settings kept between runs (userData/settings.json). AirLLM is off until the person switches it on. */
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+const readSettings = () => { try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; } };
+const writeSetting = (key, value) => { try { fs.writeFileSync(settingsFile(), JSON.stringify({ ...readSettings(), [key]: value })); } catch { /* read-only profile: lasts until quit */ } };
+const airllmEnabled = () => readSettings().airllmEnabled === true;
+const bundledPython = () => process.env.ATLAS_AIRLLM_PYTHON || path.join(process.resourcesPath || '', 'airllm-python', 'python.exe');
+
 function setupAirllm() {
-  air = airllmLib.create({ scriptPath: airllmScript(), onState: (s) => { win?.webContents.send('airllm:state', s); if (['ready', 'stopped'].includes(s.phase)) buildMenu(); } });
+  air = airllmLib.create({ scriptPath: airllmScript(), bundledPython: bundledPython(), getOverride: () => readSettings().airllmPython || null, onState: (s) => { win?.webContents.send('airllm:state', s); if (['ready', 'stopped'].includes(s.phase)) buildMenu(); } });
   ipcMain.handle('airllm:status', () => air.status());
   ipcMain.handle('airllm:stop', () => air.stop());
 }
 
-const AIRLLM_NOTE = 'AirLLM runs a model that is too big for this PC by loading one layer at a time from disk. It is much slower than the normal engine: expect seconds to minutes for each word of a big model, so use it only when a model will not fit any other way. It needs Python 3.10 or newer with PyTorch (for an NVIDIA graphics card, install the CUDA build of PyTorch first), a model in Hugging Face format (not GGUF), and free disk space about the size of the model for its layer files (a flash drive works). It is not officially tested on Windows by its authors.';
+const AIRLLM_NOTE = 'AirLLM runs a model that is too big for this PC by loading one layer at a time from disk. It is much slower than the normal engine: expect seconds to minutes for each word of a big model, so use it only when a model will not fit any other way. It needs a model in Hugging Face format (not GGUF) and free disk space about the size of the model for its layer files (a flash drive works). The Python and PyTorch it needs come with Atlas; that PyTorch uses the processor, so for an NVIDIA graphics card choose your own Python that has the CUDA build of PyTorch. Its authors do not list Windows as a supported system.';
 
 /** Makes sure Python and AirLLM are there; offers to install AirLLM (showing the exact command). Returns the status, or null when the person stops. */
 async function ensureAirllm() {
   let st = await air.status();
-  if (!st.python) { await dialog.showMessageBox(win, { type: 'info', message: 'Python 3.10 or newer was not found.', detail: `${AIRLLM_NOTE}\n\nInstall Python from python.org (tick "Add to PATH"), then try again.` }); return null; }
+  if (!st.python) { await dialog.showMessageBox(win, { type: 'info', message: 'No Python was found for AirLLM.', detail: `${AIRLLM_NOTE}\n\nThis build of Atlas has no Python inside it. Install Python 3.10 or newer from python.org (tick "Add to PATH"), or choose a Python from Models > Big models with AirLLM.` }); return null; }
   if (st.airllm) return st;
   const cmd = air.installCommand(st.python);
   const r = await dialog.showMessageBox(win, { type: 'question', message: 'Install AirLLM?', detail: `It is not installed in your Python (${st.version}).\n\nAtlas would run this command for you:\n${cmd}\n\nIt downloads AirLLM and its requirements (PyTorch is large if you do not have it yet). Nothing is installed without your yes.`, buttons: ['Install', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true });
@@ -347,7 +354,7 @@ async function ensureAirllm() {
 
 /** Asks for the settings, then starts AirLLM; the app lists it under Models when it is ready (loading a big model the first time splits it into layer files, which can take a long while). */
 async function startAirllm(model) {
-  if (!model) return;
+  if (!model || !airllmEnabled()) return;
   const st = await ensureAirllm();
   if (!st) return;
   const c = await dialog.showMessageBox(win, { type: 'question', message: 'Compress the layers?', detail: 'Compression makes each word up to about 3 times faster with a small loss of accuracy. It needs the bitsandbytes package (pip install -U bitsandbytes).', buttons: ['No compression', '4-bit', '8-bit', 'Cancel'], defaultId: 0, cancelId: 3, noLink: true });
@@ -378,7 +385,7 @@ function askText(title, label) {
 
 async function airllmAbout() {
   const st = await air.status();
-  const lines = [st.python ? `Python ${st.version} found.` : 'Python 3.10 or newer was not found.', st.airllm ? 'AirLLM is installed.' : 'AirLLM is not installed.', st.torch ? `PyTorch is installed${st.cuda ? ' with CUDA (NVIDIA graphics card)' : ' (no CUDA: it will use the processor)'}.` : 'PyTorch is not installed.', st.running ? `Running now with ${st.model}.` : 'Not running.'];
+  const lines = [airllmEnabled() ? 'AirLLM is switched on.' : 'AirLLM is switched off (Models > Big models with AirLLM > Enable AirLLM).', st.python ? `Python ${st.version} (${st.bundled ? 'inside Atlas' : readSettings().airllmPython ? 'the one you chose' : 'found on this PC'}).` : 'No Python was found.', st.airllm ? 'AirLLM is installed.' : 'AirLLM is not installed.', st.torch ? `PyTorch is installed${st.cuda ? ' with CUDA (NVIDIA graphics card)' : ' (no CUDA: it will use the processor)'}.` : 'PyTorch is not installed.', st.running ? `Running now with ${st.model}.` : 'Not running.'];
   await dialog.showMessageBox(win, { type: 'info', message: 'Big models with AirLLM (experimental)', detail: `${lines.join('\n')}\n\n${AIRLLM_NOTE}` });
 }
 
@@ -418,10 +425,15 @@ function buildMenu() {
     { label: 'Atlas', submenu: [{ role: 'reload' }, { role: 'forceReload' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools', accelerator: 'F12' }, { type: 'separator' }, { role: 'quit' }] },
     { label: 'Models', submenu: [
       { label: 'Big models with AirLLM (experimental)', submenu: [
+        { label: 'Enable AirLLM', type: 'checkbox', checked: airllmEnabled(), click: (item) => { writeSetting('airllmEnabled', item.checked); if (!item.checked) void air.stop(); buildMenu(); } },
+        { type: 'separator' },
         { label: 'About, and what is installed...', click: () => void airllmAbout() },
-        { label: 'Start with a model folder...', click: async () => { const r = await dialog.showOpenDialog(win, { title: 'Choose the folder of a Hugging Face model', properties: ['openDirectory'] }); if (!r.canceled && r.filePaths.length) void startAirllm(r.filePaths[0]); } },
-        { label: 'Start with a Hugging Face name...', click: async () => void startAirllm(await askText('AirLLM', 'Model name on Hugging Face, such as Qwen/Qwen3-32B')) },
+        { label: 'Start with a model folder...', enabled: airllmEnabled(), click: async () => { const r = await dialog.showOpenDialog(win, { title: 'Choose the folder of a Hugging Face model', properties: ['openDirectory'] }); if (!r.canceled && r.filePaths.length) void startAirllm(r.filePaths[0]); } },
+        { label: 'Start with a Hugging Face name...', enabled: airllmEnabled(), click: async () => void startAirllm(await askText('AirLLM', 'Model name on Hugging Face, such as Qwen/Qwen3-32B')) },
         { label: 'Stop AirLLM', enabled: !!air?.isRunning(), click: () => void air.stop() },
+        { type: 'separator' },
+        { label: 'Use my own Python (for an NVIDIA card)...', click: async () => { const r = await dialog.showOpenDialog(win, { title: 'Choose python.exe (with PyTorch and AirLLM installed)', properties: ['openFile'], filters: [{ name: 'Python', extensions: ['exe'] }] }); if (!r.canceled && r.filePaths.length) writeSetting('airllmPython', r.filePaths[0]); } },
+        { label: 'Use the Python inside Atlas', click: () => writeSetting('airllmPython', null) },
       ] },
       { type: 'separator' },
       { label: 'Use a flash drive or disk...', click: () => void chooseDrive() },

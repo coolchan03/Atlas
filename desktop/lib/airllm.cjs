@@ -1,7 +1,9 @@
 'use strict';
 // Runs AirLLM (https://github.com/lyogavin/airllm) for models too big for this PC's memory: it loads one layer at a time from disk. It is an
-// OPTIONAL, experimental engine. Atlas does not bundle Python or PyTorch: the person's own Python is used, AirLLM is installed into it only
-// after they say yes, and a small bridge (airllm/airllm_server.py) makes it look like any other OpenAI-style server on this PC only.
+// OPTIONAL, experimental engine that stays off until the person enables it. The Windows installer carries its own Python with AirLLM and PyTorch
+// (scripts/fetch-airllm.mjs builds it), so nothing is downloaded later; the person's own Python is used only when they pick one (for example a
+// CUDA build of PyTorch for an NVIDIA card) or when this build has no bundle. A small bridge (airllm/airllm_server.py) makes AirLLM look like any
+// other OpenAI-style server on this PC only.
 const nodeSpawn = require('node:child_process').spawn;
 const fs = require('node:fs');
 const net = require('node:net');
@@ -10,11 +12,16 @@ const path = require('node:path');
 const CHECK = "import json,sys,importlib.util as u\nr={'version':'%d.%d.%d'%sys.version_info[:3],'airllm':bool(u.find_spec('airllm')),'torch':bool(u.find_spec('torch')),'cuda':False}\ntry:\n import torch\n r['cuda']=bool(torch.cuda.is_available())\nexcept Exception:\n pass\nprint(json.dumps(r))";
 const MIN_PYTHON = [3, 10];
 
-function create({ scriptPath, spawn = nodeSpawn, env = process.env, onState = () => {} }) {
+function create({ scriptPath, bundledPython = null, getOverride = () => null, spawn = nodeSpawn, env = process.env, onState = () => {} }) {
   let server = null; // { child, port, model, log }
 
-  /** Python commands to try, best first. ATLAS_PYTHON lets the person (or a test) choose one. */
-  const candidates = () => (env.ATLAS_PYTHON ? [[env.ATLAS_PYTHON]] : process.platform === 'win32' ? [['py', '-3'], ['python'], ['python3']] : [['python3'], ['python']]);
+  /** Python commands to try, best first: the one the person chose, the one inside the app, ATLAS_PYTHON (tests), then whatever is on the PC. */
+  const candidates = () => [
+    ...(getOverride() ? [[getOverride()]] : []),
+    ...(bundledPython && fs.existsSync(bundledPython) ? [[bundledPython]] : []),
+    ...(env.ATLAS_PYTHON ? [[env.ATLAS_PYTHON]] : process.platform === 'win32' ? [['py', '-3'], ['python'], ['python3']] : [['python3'], ['python']]),
+  ];
+  const isBundled = (python) => !!bundledPython && python?.[0] === bundledPython;
 
   /** Runs a short Python program and gives back its output (a slow import of PyTorch must not freeze the app, so this is asynchronous). */
   function probe(cmd, pre) {
@@ -38,10 +45,10 @@ function create({ scriptPath, spawn = nodeSpawn, env = process.env, onState = ()
         const info = JSON.parse(out.trim().split('\n').pop());
         const [maj, min] = info.version.split('.').map(Number);
         if (maj < MIN_PYTHON[0] || (maj === MIN_PYTHON[0] && min < MIN_PYTHON[1])) continue;
-        return { python: [cmd, ...pre], ...info, running: !!server, model: server?.model ?? null, endpoint: server ? `http://127.0.0.1:${server.port}` : null };
+        return { python: [cmd, ...pre], bundled: isBundled([cmd]), ...info, running: !!server, model: server?.model ?? null, endpoint: server ? `http://127.0.0.1:${server.port}` : null };
       } catch { /* not this one */ }
     }
-    return { python: null, version: null, airllm: false, torch: false, cuda: false, running: !!server, model: server?.model ?? null, endpoint: server ? `http://127.0.0.1:${server.port}` : null };
+    return { python: null, bundled: false, version: null, airllm: false, torch: false, cuda: false, running: !!server, model: server?.model ?? null, endpoint: server ? `http://127.0.0.1:${server.port}` : null };
   }
 
   /** The pip command that would be run, so the person can read it before agreeing. */
@@ -80,7 +87,8 @@ function create({ scriptPath, spawn = nodeSpawn, env = process.env, onState = ()
     const port = await freePort();
     const [cmd, ...pre] = python;
     const args = [...pre, scriptPath, '--model', model, '--port', String(port), ...(compression ? ['--compression', compression] : []), ...(shards ? ['--shards', shards] : []), ...(fake ? ['--fake'] : [])];
-    const child = spawn(cmd, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    // The Python inside the app uses only its own packages, never ones left in the person's user folder.
+    const child = spawn(cmd, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...(isBundled(python) ? { PYTHONNOUSERSITE: '1' } : {}) } });
     const entry = { child, port, model, log: [] };
     server = entry;
     let marker = '';

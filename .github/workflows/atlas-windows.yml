@@ -22,6 +22,10 @@ on:
         description: 'Also bundle the NVIDIA CUDA build (adds about 400 MB; Vulkan already covers NVIDIA, AMD and Intel GPUs)'
         type: boolean
         default: false
+      airllm:
+        description: 'Bundle Python with AirLLM and PyTorch (about 1 GB more; the optional engine for models too big for memory)'
+        type: boolean
+        default: true
       publish:
         description: 'Attach the installer, portable exe and zip to a GitHub release'
         type: boolean
@@ -59,6 +63,7 @@ jobs:
           node test/control-policy-test.cjs
           node test/control-actions-test.cjs
           node test/airllm-test.cjs
+          node test/airllm-bundle-test.mjs
       - name: Shell self-test with a real small model (WASM engine)
         working-directory: desktop
         run: |
@@ -82,7 +87,7 @@ jobs:
   windows:
     needs: shell-test
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: write
     steps:
@@ -132,6 +137,16 @@ jobs:
           mkdir -p resources/sd
           node scripts/fetch-sd.mjs || echo "::warning title=No image engine bundled::The app will not offer image models."
           mkdir -p resources/sd
+      # AirLLM (optional engine for models too big for memory): Python with AirLLM and PyTorch (CPU) goes inside the installer, so nothing is downloaded later.
+      # If this step fails the app is still built, without the AirLLM bundle, and the log says so. Untick it to build smaller.
+      - name: Bundle Python with AirLLM and PyTorch
+        if: inputs.airllm != false
+        continue-on-error: true
+        working-directory: desktop
+        shell: bash
+        run: |
+          node scripts/fetch-airllm.mjs || echo "::warning title=No AirLLM bundle::The app is built without AirLLM."
+          mkdir -p resources/airllm-python
       - name: Start-up check of the packaged shell (unpacked app, runs the page test)
         working-directory: desktop
         shell: bash
