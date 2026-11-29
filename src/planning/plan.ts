@@ -10,8 +10,8 @@
  *    error), not the whole plan.
  */
 export type PhaseStatus = 'pending' | 'in_progress' | 'complete';
-export interface Phase { id: string; title: string; status: PhaseStatus; result?: string }
-export interface PlanError { error: string; attempts: number; resolution?: string }
+interface Phase { id: string; title: string; status: PhaseStatus; result?: string }
+interface PlanError { error: string; attempts: number; resolution?: string }
 export interface Plan {
   goal: string;
   phases: Phase[];
@@ -24,9 +24,9 @@ export interface Plan {
   updatedAt: string;
 }
 
-export const MAX_PHASES = 12;
+const MAX_PHASES = 12;
 /** The same error this many times: stop and ask. */
-export const STOP_AFTER = 3;
+const STOP_AFTER = 3;
 const KEEP = 60;
 const clip = (s: string, n = 400): string => s.replace(/\s+/g, ' ').trim().slice(0, n);
 

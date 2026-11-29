@@ -10,13 +10,13 @@ import { useLearningStore } from './store';
 
 const SKIP = new Set(['the', 'and', 'for', 'with', 'about', 'learn', 'study', 'how', 'to', 'of', 'in', 'on', 'a', 'an', 'my', 'me', 'become', 'expert', 'get', 'better', 'at']);
 /** A short subject name from the task: its first few meaningful words. */
-export function subjectName(task: string): string {
+function subjectName(task: string): string {
   const words = task.split(/[^A-Za-z0-9']+/).filter((w) => w.length > 1 && !SKIP.has(w.toLowerCase())).slice(0, 4);
   const name = words.join(' ');
   return (name ? name.charAt(0).toUpperCase() + name.slice(1) : 'New subject').slice(0, 40);
 }
 
-/** The learn_task tool. Throws a plain message the AI can act on; returns what happened for the AI to tell the person. */
+/** The learn_task tool. Throws a plain message the AI can act on; returns what happened for the AI to tell the person. @public Reached by name through require() in the tool handler. */
 export async function learnTask(args: Record<string, unknown>, ctx: { projectId?: string }): Promise<string> {
   const task = String(args.task ?? '').replace(/\s+/g, ' ').trim();
   if (task.length < 15) throw new Error('Describe the task in a sentence or two: what to become good at, and for what.');

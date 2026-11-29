@@ -8,7 +8,7 @@ const flat = (t: string) => t.toLowerCase().replace(/[\s ]+/g, ' ').replace(/[^a
 export const quoteIsOnThePage = (quote: string, text: string): boolean => { const q = flat(quote); return q.length >= 10 && flat(text).includes(q); };
 
 /** Amounts, percentages and years in `text` (two or more digits), with thousands separators and trailing punctuation dropped. */
-export function numbersIn(text: string): string[] {
+function numbersIn(text: string): string[] {
   return Array.from(new Set((text.match(/\$?\d[\d,]*(?:\.\d+)?%?/g) ?? []).map((n) => n.replace(/[,$]/g, '').replace(/\.$/, '')).filter((n) => n.replace(/\D/g, '').length >= 2)));
 }
 

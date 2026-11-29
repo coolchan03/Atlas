@@ -68,6 +68,7 @@ export function parseFindings(reply: string): RawFinding[] | null {
   } catch { return null; }
 }
 
+/** True when the quote really is in the chunk (case, spacing and punctuation aside). @public Reached by name through require() in tests. */
 export { quoteIsOnThePage };
 
 interface Checkpoint { sourceId: string; next: number; findings: number; updatedAt: string }

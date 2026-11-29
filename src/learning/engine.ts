@@ -161,7 +161,7 @@ async function research(cfg: LearnConfig, query: string): Promise<Research> {
         const { searchWeb } = require('../services/tools/webSearchProviders');
         const domains = (cfg.webDomains || '').split(',').map((d: string) => d.trim().toLowerCase()).filter(Boolean);
         const webQuery = domains.length ? `${query} site:${domains.join(' OR site:')}` : query;
-        const r = await searchWeb(webQuery, (q: string) => require('../services/tools/handlers').braveSearch(q));
+        const r = await searchWeb(webQuery, (q: string) => require('../services/tools/braveSearch').braveSearch(q));
         const results: any[] = domains.length
           ? r.results.filter((w: any) => domains.some((d: string) => (w.url || '').toLowerCase().includes(d)))
           : r.results;

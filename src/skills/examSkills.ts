@@ -72,8 +72,8 @@ export const EXAM_SKILL_LIBRARY: ParsedSkill[] = [...CPA, ...BAR, ...STUDY, ...W
 
 /** The names of the skills offered to a person who has an exam class: the exam's own, then the study-method ones. */
 const STUDY_NAMES = STUDY.map((s) => s.name);
-export const CPA_SKILL_NAMES = [...CPA.map((s) => s.name), ...STUDY_NAMES, 'cpa-tax-research'].filter((n, i, all) => all.indexOf(n) === i);
-export const BAR_SKILL_NAMES = [...BAR.map((s) => s.name), ...STUDY_NAMES, 'legal-research-plan', 'citation-checker'];
+const CPA_SKILL_NAMES = [...CPA.map((s) => s.name), ...STUDY_NAMES, 'cpa-tax-research'].filter((n, i, all) => all.indexOf(n) === i);
+const BAR_SKILL_NAMES = [...BAR.map((s) => s.name), ...STUDY_NAMES, 'legal-research-plan', 'citation-checker'];
 
 /** Which skills an exam is offered: the CPA set for FAR, AUD, REG and TCP; the bar set for the bar exam; none for the rest. */
 export function examSkillNames(code: ExamCode): string[] {

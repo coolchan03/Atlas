@@ -22,7 +22,7 @@ const MAKERS: SelectOption[] = [
 ];
 const ENERGIES: SelectOption[] = [{ id: 'calm', label: 'Calm' }, { id: 'medium', label: 'Medium' }, { id: 'lively', label: 'Lively' }];
 /** A track length the way a person says it: "30 seconds", "90 seconds", "1 minute", "2.5 minutes", "5 minutes". */
-export const lengthLabel = (minutes: number): string => {
+const lengthLabel = (minutes: number): string => {
   const seconds = Math.round(minutes * 60);
   if (seconds < 120 && seconds !== 60) return `${seconds} seconds`;
   const m = Math.round(minutes * 10) / 10;

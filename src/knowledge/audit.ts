@@ -22,7 +22,7 @@ import { rawPassagesFor } from './caseSummary';
 import type { Finding, ReviewDecision } from './schema';
 import { P, readJson, sha256Text, writeJson } from './storage';
 
-export const DEEP_REVIEW_ONE_IN = 50;
+const DEEP_REVIEW_ONE_IN = 50;
 const RISKY_ONE_IN = 10;
 const FAILED_DOC_ONE_IN = 5;
 /** Findings a single audit looks at (sampled and backlog together): each is one or two model calls on the phone. */
@@ -30,14 +30,14 @@ export const AUDIT_LIMIT = 12;
 const BY = 'deep-review';
 
 
-export interface AuditStats { docs: Record<string, { sampled: number; failed: number }>; reviewed: number; approved: number; needsReview: number; rejected: number; deferred: number; lastRunAt?: string }
+interface AuditStats { docs: Record<string, { sampled: number; failed: number }>; reviewed: number; approved: number; needsReview: number; rejected: number; deferred: number; lastRunAt?: string }
 const statsPath = (agentId: string) => P.checkpoint(`audit-${agentId}`);
 const EMPTY: AuditStats = { docs: {}, reviewed: 0, approved: 0, needsReview: 0, rejected: 0, deferred: 0 };
-export const auditStats = (agentId: string): Promise<AuditStats> => readJson<AuditStats>(statsPath(agentId), EMPTY);
+const auditStats = (agentId: string): Promise<AuditStats> => readJson<AuditStats>(statsPath(agentId), EMPTY);
 
 const bucket = (id: string, salt: string): number => parseInt(sha256Text(`${salt}:${id}`).slice(0, 8), 16);
 
-/** True when this finding is picked for a deep review. Repeatable: the same finding and stats always give the same answer. */
+/** True when this finding is picked for a deep review. Repeatable: the same finding and stats always give the same answer. @public Reached by name through require() in tests. */
 export function pickedForDeepReview(f: Pick<Finding, 'recordId' | 'basis' | 'confidence' | 'evidence'>, stats: AuditStats = EMPTY, oneIn = DEEP_REVIEW_ONE_IN): boolean {
   const risky = f.basis === 'inferred' || f.confidence < 0.6 || f.evidence.some((e) => e.fromSummary);
   const failedDoc = f.evidence.some((e) => (stats.docs[e.sourceHash]?.failed ?? 0) > 0);
@@ -45,8 +45,8 @@ export function pickedForDeepReview(f: Pick<Finding, 'recordId' | 'basis' | 'con
   return bucket(f.recordId, 'deep-review') % n === 0;
 }
 
-export interface DeepReviewResult { recordId: string; decision: ReviewDecision; verdict: Verdict | 'no-original' | 'mechanical' | 'no-answer'; reason: string }
-export interface DeepReviewOptions { ask: Ask; /** Strict (default): mechanical checks plus the whole review panel, which must agree. */ strict?: boolean }
+interface DeepReviewResult { recordId: string; decision: ReviewDecision; verdict: Verdict | 'no-original' | 'mechanical' | 'no-answer'; reason: string }
+interface DeepReviewOptions { ask: Ask; /** Strict (default): mechanical checks plus the whole review panel, which must agree. */ strict?: boolean }
 
 /** What can be judged: a finding's text and the quotes it rests on (a stored Finding fits, and so does a case in the gold set). */
 export interface Reviewable { finding: string; uncertainty: string; evidence: Array<{ quote?: string }> }
@@ -77,7 +77,7 @@ async function judgeByReading(f: Reviewable, original: string, o: JudgeOptions):
 }
 
 /** Re-reads one finding against the original passages and records a judge and a manager review. Null when there is no such finding. */
-export async function deepReview(recordId: string, o: DeepReviewOptions): Promise<DeepReviewResult | null> {
+async function deepReview(recordId: string, o: DeepReviewOptions): Promise<DeepReviewResult | null> {
   const f = await getFinding(recordId);
   if (!f) return null;
   const strict = o.strict ?? true;

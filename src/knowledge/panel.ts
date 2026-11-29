@@ -34,7 +34,7 @@ export const REVIEWERS: Array<{ id: ReviewerId; system: string }> = [
 ];
 
 /** One reviewer's reply as fields, or null when it gave no verdict. */
-export function parseReview(reviewer: ReviewerId, reply: string): PanelReview | null {
+function parseReview(reviewer: ReviewerId, reply: string): PanelReview | null {
   const m = /VERDICT\s*:\s*\**\s*(SUPPORTED|PARTIAL|UNSUPPORTED|CONTRADICTED)/i.exec(reply);
   if (!m) return null;
   const field = (name: string) => new RegExp(`${name}\\s*:\\s*(.+)`, 'i').exec(reply)?.[1]?.trim() ?? '';

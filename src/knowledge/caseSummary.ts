@@ -54,7 +54,7 @@ const SYSTEM = [
 ].join('\n');
 
 /** The quotes a summary lists (the lines after "QUOTES:"), and the summary without them. */
-export function splitQuotes(summary: string): { body: string; quotes: string[] } {
+function splitQuotes(summary: string): { body: string; quotes: string[] } {
   const at = summary.search(/^\s*QUOTES\s*:/im);
   if (at < 0) return { body: summary.trim(), quotes: [] };
   const quotes = summary.slice(at).replace(/^\s*QUOTES\s*:/i, '').split('\n').map((l) => l.replace(/^[\s\-*•\d.)]+/, '').replace(/^["“']+|["”']+$/g, '').trim()).filter(Boolean);
@@ -66,7 +66,7 @@ export function splitQuotes(summary: string): { body: string; quotes: string[] }
  * removed), whether it passed, and what was wrong. A summary passes when it keeps at least one verified quote, none of its
  * numbers are missing from the raw text, and it is not empty.
  */
-export function verifySummary(summary: string, rawText: string): { text: string; verified: boolean; problems: string[] } {
+function verifySummary(summary: string, rawText: string): { text: string; verified: boolean; problems: string[] } {
   const { body, quotes } = splitQuotes(summary);
   const problems: string[] = [];
   const kept = quotes.filter((q) => quoteIsOnThePage(q, rawText));
@@ -82,17 +82,11 @@ export function verifySummary(summary: string, rawText: string): { text: string;
 const summaryFile = (hash: string, n: number) => `${P.summariesDir(hash)}/part-${String(n).padStart(4, '0')}.jsonl`;
 const checkpointName = (hash: string) => `summary-${hash}`;
 
-/** The summary of group `ordinal`, or null when it has not been written yet. */
+/** The summary of group `ordinal`, or null when it has not been written yet. @public Reached by name through require() in tests. */
 export async function readSummary(hash: string, ordinal: number): Promise<SummaryRecord | null> {
   const rows = await readJsonl<SummaryRecord>(summaryFile(hash, Math.floor(ordinal / SUMMARIES_PER_FILE) + 1));
   // A group that was redone has a later row: the last one wins.
   return [...rows].reverse().find((r) => r.ordinal === ordinal) ?? null;
-}
-
-/** True once every group of the document has a summary. */
-export async function hasSummaries(hash: string, chunksTotal: number): Promise<boolean> {
-  const done = await readJson<{ next: number }>(P.checkpoint(checkpointName(hash)), { next: 0 });
-  return chunksTotal > 0 && done.next >= chunksTotal;
 }
 
 export interface SummariseOptions { ask: Ask; shouldStop?: () => boolean; onProgress?: (done: number, total: number) => void }

@@ -116,7 +116,7 @@ interface MixContext { bpm: number; preset: SoundPreset; rate: number; loopFrame
  * How loud a part is on a given pass of a long track. Every fourth pass (the third, the seventh...) is a breakdown: no drums, a softer melody
  * and a fuller pad, so five minutes is not one loop heard again and again. Every other pass is the tune as written.
  */
-export function passLevel(role: MusicNote['role'], pass: number): number {
+function passLevel(role: MusicNote['role'], pass: number): number {
   if (pass % 4 !== 2) return 1;
   return role === 'perc' ? 0 : role === 'pad' ? 1.15 : role === 'bass' ? 0.9 : 0.6;
 }
