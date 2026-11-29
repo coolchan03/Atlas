@@ -5,6 +5,7 @@
 import type { ParsedSkill } from './parseSkill';
 import { EXAM_SKILL_LIBRARY } from './examSkills';
 import { photoStyleGuide } from './photoStyles';
+import { THINKING_SKILLS } from './thinkingSkills';
 
 const skill = (name: string, description: string, body: string): ParsedSkill => ({ name, description, body, userInvocable: true, needs: [] });
 
@@ -107,4 +108,6 @@ export const SKILL_LIBRARY: ParsedSkill[] = [
 
   // --- Exam classes, study methods, and tax, law and project work (see examSkills.ts) ---
   ...EXAM_SKILL_LIBRARY,
+  // --- Sharper writing and thinking (see thinkingSkills.ts) ---
+  ...THINKING_SKILLS,
 ];

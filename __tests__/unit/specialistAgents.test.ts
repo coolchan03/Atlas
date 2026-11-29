@@ -33,3 +33,20 @@ describe('specialist agents and the skills they work with', () => {
     expect(skillsNote('hi there', library(), { contextTokens: 4096, specialist: [] })).toBe('');
   });
 });
+
+describe('the Therapist and the Writer', () => {
+  const note = (message: string, id: string) => skillsNote(message, library(), { contextTokens: 8192, specialist: agent(id).skills });
+  it('the Therapist offers another perspective only when asked, and says nothing extra when the person just needs to talk', () => {
+    expect(note('Can you give me another perspective on my plan to quit my job? I want you to push back a little', 'counselor')).toContain('SKILL "perspective-check"');
+    expect(note('I had a rough day and I just need to vent about my family', 'counselor')).toBe('');
+    expect(note('hello', 'counselor')).toBe(''); // nothing is forced
+    const body = SKILL_LIBRARY.find((s) => s.name === 'perspective-check')!.body;
+    expect(body).toMatch(/ask first/i); // consent before any challenge
+    expect(body).toMatch(/never use this on beliefs about their worth/i); // not about identity or trauma
+    expect(body).toMatch(/988/); // safety wins over challenge
+  });
+  it('the Writer cuts the tells of machine-written text when asked to', () => {
+    expect(note('Please remove the AI slop from this paragraph', 'writer')).toContain('SKILL "cut-ai-slop"');
+    expect(note('Can you humanize writing that sounds like ChatGPT wrote it?', 'writer')).toContain('SKILL "humanize-writing"');
+  });
+});
