@@ -16,6 +16,7 @@ import { PC_TOOLS } from '../../pc/tools';
 import { RESEARCH_TOOLS } from '../../research/tools';
 import { PANEL_TOOLS } from '../../panel/tools';
 import { MEETING_TOOLS } from '../../meetings/tools';
+import { FILE_TOOLS } from '../../filemgr/tools';
 import { GRAPH_TOOLS } from '../../graph/tools';
 import { ANALYST_TOOLS } from '../../analyst/tools';
 import { APP_TOOLS } from '../../miniapps/tools';
@@ -133,6 +134,7 @@ export const BUILTIN_TOOLS: ToolSpec[] = [
   ...RESEARCH_TOOLS,
   ...PANEL_TOOLS,
   ...MEETING_TOOLS,
+  ...FILE_TOOLS,
   ...GRAPH_TOOLS,
   ...ANALYST_TOOLS,
   ...APP_TOOLS,
