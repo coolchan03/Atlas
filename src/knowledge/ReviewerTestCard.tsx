@@ -28,6 +28,7 @@ export function ReviewerTestCard() {
       <Text style={text}>How good is the reviewer?</Text>
       <Text style={meta}>Scores the judge and manager on ten cases whose right answers are known, such as a changed number or a dropped exception. It asks the model about 24 questions, so it takes a few minutes. Run it again after changing a model to compare.</Text>
       <Button title={status.testingReviewer ? 'Scoring...' : 'Test the reviewer'} variant="outline" disabled={!!status.testingReviewer || !!status.auditing || !!status.running} onPress={() => testReviewer()} testID="review-test" />
+      {status.work && <Text style={meta} testID="reviewers-progress">{status.auditing ? 'Re-reading finding' : 'Scoring case'} {status.work.done} of {status.work.total}</Text>}
       {(status.testingReviewer || !!status.auditing) && <Button title="Stop" variant="outline" onPress={pauseStudy} testID="reviewers-stop" />}
       <Button title="Try changed instructions" variant="outline" onPress={() => navigation.navigate('ReviewerLab')} testID="open-reviewer-lab" />
       {!!last && (

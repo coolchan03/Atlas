@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Select, type SelectOption } from '../components/Select';
 import { SliderSetting } from '../components/SliderSetting';
-import { MAX_TRACK_SECONDS, MIN_TRACK_SECONDS } from './composition';
+import { hardwareService } from '../services/hardware';
+import { MAX_TRACK_SECONDS, MIN_TRACK_SECONDS, maxTrackSecondsFor } from './composition';
 import { STYLES, type Energy, type StyleMood } from './styles';
 import { INSTRUMENTS } from './catalog';
 import { AMBIENT, type AmbientKind } from './ambient';
@@ -49,6 +50,14 @@ export function MakePanel({ choices, onChange, soundfontName, busy, onMake, onSu
 }) {
   const { colors } = useTheme();
   const { maker, mood } = choices;
+  // A phone with little memory is offered shorter tracks: a long one needs well over 100 MB while it is made.
+  const [maxSeconds, setMaxSeconds] = useState(MAX_TRACK_SECONDS);
+  useEffect(() => {
+    let alive = true;
+    Promise.resolve(hardwareService.getDeviceInfo()).then((info) => { if (alive) setMaxSeconds(maxTrackSecondsFor(info?.totalMemory)); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => { if (choices.seconds > maxSeconds) onChange({ seconds: maxSeconds }); }, [maxSeconds]); // eslint-disable-line react-hooks/exhaustive-deps -- only when the limit changes
   const own = maker === 'own';
   const music = maker !== 'noise' && !own;
   const ai = maker === 'ai';
@@ -70,7 +79,7 @@ export function MakePanel({ choices, onChange, soundfontName, busy, onMake, onSu
             <View style={styles.half}><Select label="How lively" options={ENERGIES} value={choices.energy} onChange={(id) => onChange({ energy: id as Energy })} disabled={busy} testID="music-energy" /></View>
                         <View style={styles.half}><Select label="Sound" options={soundOptions} value={choices.sound} onChange={(id) => onChange({ sound: id as SoundChoice })} disabled={busy} testID="music-sound" /></View>
           </View>
-          <SliderSetting label="Length" value={choices.seconds / 60} min={MIN_TRACK_SECONDS / 60} max={MAX_TRACK_SECONDS / 60} step={0.5} decimals={1}
+          <SliderSetting label="Length" value={choices.seconds / 60} min={MIN_TRACK_SECONDS / 60} max={maxSeconds / 60} step={0.5} decimals={1}
             formatValue={lengthLabel} onChange={(minutes) => onChange({ seconds: Math.round(minutes * 60) })} testID="music-length"
             description={choices.seconds > 90 ? "Past 90 seconds the theme repeats to fill the time, with a quieter breakdown without drums every fourth time through." : undefined} />
           {ai && <Select label="Instruments to use" options={INSTRUMENT_OPTIONS} multiple values={choices.instruments} onToggle={(id) => onChange({ instruments: choices.instruments.includes(id) ? choices.instruments.filter((x) => x !== id) : [...choices.instruments, id] })}

@@ -38,7 +38,7 @@ export const ReviewerLabScreen: React.FC = () => {
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Reviewer lab" />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Text style={meta}>Change what each reviewer is told, then score the change against the current instructions on ten cases with known answers. Keep it only if it really is better. It asks the model about {twice ? 100 : 50} questions, so it takes a while.</Text>
+        <Text style={meta}>Change what each reviewer is told, then score the change against the current instructions on ten cases with known answers. Keep it only if it really is better. It asks the model about {twice ? 100 : 50} questions or more, so it takes a while.</Text>
         {REVIEWERS.map((r) => (
           <Card key={r.id} style={styles.card} testID={`lab-${r.id}`}>
             <Text style={text}>{TITLES[r.id].name}</Text>
@@ -52,6 +52,7 @@ export const ReviewerLabScreen: React.FC = () => {
           <Text style={meta}>Score each twice, for a fairer comparison</Text>
         </View>
         <Button title={status.testingReviewer ? 'Scoring...' : 'Try this change'} disabled={busy || !changed || broken.length > 0} onPress={() => tryReviewerChange(drafts, twice ? 2 : 1)} testID="lab-try" />
+        {status.work && <Text style={meta} testID="lab-progress">Scoring case {status.work.done} of {status.work.total}</Text>}
         {status.testingReviewer && <Button title="Stop" variant="outline" onPress={pauseStudy} testID="lab-stop" />}
         {result && (
           <Card style={styles.card} testID="lab-result">

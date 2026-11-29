@@ -25,6 +25,8 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
     names: ['tax-position-memo', 'legal-research-plan', 'citation-checker', 'project-plan-files', 'reconciliation-checker', 'audit-risk-assessment', 'irs-notice-triage', 'basis-tracker', 'redline-explainer', 'deadline-calculator', 'client-intake'] },
   { id: 'support', title: 'Talking things through', hint: 'A gentler way to look at another side of a personal decision, when you ask for it',
     names: ['perspective-check'] },
+  { id: 'founder', title: 'Founders and small business', hint: 'Test an idea, check the numbers, the offer and the price, then plan the launch',
+    names: ['founder-board-memo', 'unit-economics-check', 'offer-value-check', 'price-corridor-test', 'buyer-reality-check', 'founder-launch-steps'] },
   { id: 'life', title: 'Plan your life', hint: 'Trips, meals and your day',
     names: ['trip-planner', 'recipe-from-ingredients', 'daily-planner'] },
   { id: 'jobs', title: 'Multi-step jobs', hint: 'Work through a job step by step: statements, repairs, dinner, letters, contracts and more',

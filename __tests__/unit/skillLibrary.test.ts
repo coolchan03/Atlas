@@ -23,6 +23,10 @@ describe('skill library', () => {
     for (const n of MORE) expect(SKILL_LIBRARY.map((s) => s.name)).toContain(n);
     for (const n of ['audit-risk-assessment', 'irs-notice-triage', 'basis-tracker', 'redline-explainer', 'deadline-calculator', 'client-intake']) expect(SKILL_LIBRARY.find((s) => s.name === n)!.body).toMatch(/not (tax or )?legal advice|not tax or legal advice/i);
   });
+  it('includes the founder skills, each saying that estimates are labelled and nothing about the market is invented', () => {
+    const names = ['founder-board-memo', 'unit-economics-check', 'offer-value-check', 'price-corridor-test', 'buyer-reality-check', 'founder-launch-steps'];
+    for (const n of names) { expect(SKILL_LIBRARY.map((s) => s.name)).toContain(n); expect(SKILL_LIBRARY.find((s) => s.name === n)!.body).toMatch(/Never invent market sizes/); }
+  });
   it('round-trips through the SKILL.md parser', () => {
     for (const s of SKILL_LIBRARY) {
       const p = parseSkill(`---\nname: ${s.name}\ndescription: ${s.description}\n---\n${s.body}`);

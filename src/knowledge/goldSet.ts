@@ -12,10 +12,10 @@
 import { judgeFinding, type JudgeOptions } from './audit';
 import type { Ask } from './model';
 import type { ReviewerId } from './panel';
+import { useCustomGold } from './customGold';
+import type { Expected, GoldCase } from './goldTypes';
 import { P, appendJsonl, nowIso, readJsonl } from './storage';
 
-type Expected = 'approve' | 'review' | 'reject';
-interface GoldCase { id: string; why: string; expected: Expected; original: string; finding: string; quote?: string }
 
 const ACT = 'The Example Act sets a late-filing penalty of 5 percent of the tax owed for each month a return is late, up to 25 percent. A taxpayer who files from outside the country gets until June 15 instead of April 15. The penalty is waived for a first late return if the taxpayer shows reasonable cause.';
 const RULING = 'Ruling 2022-7 says the home office deduction under the Example Act applies only to a space used regularly and exclusively for business. The ruling applies to tax years beginning in 2022. A shared guest room does not qualify. The deduction may be taken for a rented space as well as an owned one.';
@@ -36,14 +36,17 @@ export const GOLD_CASES: GoldCase[] = [
   { id: 'half-true', why: 'one claim is supported and one is not', expected: 'review', original: CASE, quote: 'reliance on a friend\'s oral advice would not have been enough', finding: 'In Harlow v. Revenue Board the court held that oral advice from a friend is not enough, and that written advice from any source is always enough.' },
 ];
 
+/** The built-in cases and the ones the person's own decisions added. */
+export const allCases = (): GoldCase[] => [...GOLD_CASES, ...useCustomGold.getState().cases];
+
 const outcomeOf = (decision: string): Expected => (decision === 'approved' ? 'approve' : decision === 'rejected' ? 'reject' : 'review');
 
 interface CaseResult { id: string; expected: Expected; got: Expected; reason: string }
 export interface Score { accuracy: number; /** Cases that should not be approved but were (the worst mistake), as a share of all cases. */ falseApprove: number; /** Cases that should be approved but were not or were rejected. */ falseReject: number; asks: number; results: CaseResult[] }
 
 /** Scores the reviewer on the gold set. `asks` counts the model calls, which is the cost of the prompts being tested. @public Reached by name through require() in tests. */
-export async function scoreReviewer(o: { ask: Ask; strict?: boolean; systems?: Partial<Record<ReviewerId, string>>; cases?: GoldCase[] }): Promise<Score> {
-  const cases = o.cases ?? GOLD_CASES;
+export async function scoreReviewer(o: { ask: Ask; strict?: boolean; systems?: Partial<Record<ReviewerId, string>>; cases?: GoldCase[]; /** Called after each case, for a progress count. */ onCase?: () => void }): Promise<Score> {
+  const cases = o.cases ?? allCases();
   let asks = 0;
   const counted: Ask = (system, user) => { asks++; return o.ask(system, user); };
   const judge: JudgeOptions = { ask: counted, strict: o.strict ?? true, systems: o.systems };
@@ -51,6 +54,7 @@ export async function scoreReviewer(o: { ask: Ask; strict?: boolean; systems?: P
   for (const c of cases) {
     const out = await judgeFinding({ finding: c.finding, uncertainty: '', evidence: c.quote ? [{ quote: c.quote }] : [] }, [{ text: c.original, page: 1, pageEnd: 1 }], judge);
     results.push({ id: c.id, expected: c.expected, got: outcomeOf(out.decision), reason: out.reason });
+    o.onCase?.();
   }
   const n = results.length || 1;
   return {
@@ -91,7 +95,7 @@ export interface HistoryRecord { at: string; label: string; strict: boolean; run
 export const reviewerHistory = (): Promise<HistoryRecord[]> => readJsonl<HistoryRecord>(P.reviewerHistory());
 
 /** Scores the reviewer `runs` times (the runs show the noise) and appends the result to the history. */
-export async function measureReviewer(o: { ask: Ask; label: string; runs?: number; strict?: boolean; systems?: Partial<Record<ReviewerId, string>> }): Promise<{ scores: Score[]; record: HistoryRecord }> {
+export async function measureReviewer(o: { ask: Ask; label: string; runs?: number; strict?: boolean; systems?: Partial<Record<ReviewerId, string>>; onCase?: () => void }): Promise<{ scores: Score[]; record: HistoryRecord }> {
   const runs = Math.max(1, o.runs ?? 2);
   const scores: Score[] = [];
   for (let i = 0; i < runs; i++) scores.push(await scoreReviewer(o));
@@ -101,9 +105,9 @@ export async function measureReviewer(o: { ask: Ask; label: string; runs?: numbe
 }
 
 /** Measures the current reviewer and a changed one, decides whether to keep the change, and writes both and the verdict to the history. There is no screen for this yet: it is the way to try a changed prompt. @public */
-export async function tryChange(o: { ask: Ask; label: string; systems: Partial<Record<ReviewerId, string>>; runs?: number; strict?: boolean }): Promise<ChangeVerdict> {
-  const base = await measureReviewer({ ask: o.ask, label: 'current', runs: o.runs, strict: o.strict });
-  const changed = await measureReviewer({ ask: o.ask, label: o.label, runs: o.runs, strict: o.strict, systems: o.systems });
+export async function tryChange(o: { ask: Ask; label: string; systems: Partial<Record<ReviewerId, string>>; runs?: number; strict?: boolean; onCase?: () => void }): Promise<ChangeVerdict> {
+  const base = await measureReviewer({ ask: o.ask, label: 'current', runs: o.runs, strict: o.strict, onCase: o.onCase });
+  const changed = await measureReviewer({ ask: o.ask, label: o.label, runs: o.runs, strict: o.strict, systems: o.systems, onCase: o.onCase });
   const verdict = judgeChange(base.scores, changed.scores);
   await appendJsonl(P.reviewerHistory(), [{ ...changed.record, verdict }]);
   return verdict;

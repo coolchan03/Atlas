@@ -35,7 +35,7 @@ const BY = 'deep-review';
 interface AuditStats { docs: Record<string, { sampled: number; failed: number }>; reviewed: number; approved: number; needsReview: number; rejected: number; deferred: number; lastRunAt?: string }
 const statsPath = (agentId: string) => P.checkpoint(`audit-${agentId}`);
 const EMPTY: AuditStats = { docs: {}, reviewed: 0, approved: 0, needsReview: 0, rejected: 0, deferred: 0 };
-const auditStats = (agentId: string): Promise<AuditStats> => readJson<AuditStats>(statsPath(agentId), EMPTY);
+export const auditStats = (agentId: string): Promise<AuditStats> => readJson<AuditStats>(statsPath(agentId), EMPTY);
 
 const bucket = (id: string, salt: string): number => parseInt(sha256Text(`${salt}:${id}`).slice(0, 8), 16);
 
@@ -148,7 +148,7 @@ async function alreadyDeepReviewed(f: Finding): Promise<boolean> {
 }
 
 export interface AuditResult { checked: number; sampled: number; backlog: number; approved: number; needsReview: number; rejected: number; deferred: number; reopened: number }
-export interface AuditOptions extends DeepReviewOptions { limit?: number; oneIn?: number }
+export interface AuditOptions extends DeepReviewOptions { limit?: number; oneIn?: number; /** Called after each finding is re-read, for a progress count. */ onProgress?: (done: number, total: number) => void }
 
 /** The findings not yet deep-reviewed whose original is on this phone, and how many cannot be checked because it is not. */
 async function checkable(all: Finding[]): Promise<{ fresh: Finding[]; unchecked: number }> {
@@ -189,9 +189,11 @@ export async function runAudit(agentId: string, o: AuditOptions): Promise<AuditR
   const sample = fresh.filter((f) => pickedForDeepReview(f, stats, o.oneIn));
   const backlog = fresh.filter((f) => (f.status === 'provisional' || f.status === 'needs-review') && !sample.includes(f)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const result: AuditResult = { checked: 0, sampled: 0, backlog: 0, approved: 0, needsReview: 0, rejected: 0, deferred: unchecked, reopened: 0 };
-  for (const f of [...sample.slice(0, limit), ...backlog].slice(0, limit)) {
+  const queue = [...sample.slice(0, limit), ...backlog].slice(0, limit);
+  for (const [i, f] of queue.entries()) {
     const r = await deepReview(f.recordId, o);
     if (r) tally({ result, stats }, { f, r, wasSampled: sample.includes(f) });
+    o.onProgress?.(i + 1, queue.length);
   }
   await writeJson(statsPath(agentId), { ...stats, reviewed: stats.reviewed + result.checked, approved: stats.approved + result.approved, needsReview: stats.needsReview + result.needsReview, rejected: stats.rejected + result.rejected, deferred: stats.deferred + result.deferred, lastRunAt: new Date().toISOString() } satisfies AuditStats);
   return result;

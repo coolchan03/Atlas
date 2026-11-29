@@ -14,7 +14,7 @@ import type { ImportReport, TransferEntry } from './exchange';
 import type { Backup } from './backups';
 import { ReviewerTestCard } from './ReviewerTestCard';
 import {
-  addPdfs, allReportsMarkdown, autoBackup, listBackups, restoreBackup, decide, deleteDocument, evaluateAgent, exportKnowledge, importPackage, listDocuments, listProfiles, pauseStudy, reviewBacklog,
+  addPdfs, allReportsMarkdown, autoBackup, listBackups, restoreBackup, decide, deleteDocument, evaluateAgent, exportKnowledge, importPackage, listDocuments, listProfiles, pauseStudy, reviewBacklog, shareAuditReport,
   previewPackage, snapshotFor, startStudy, transferHistory, useKnowledgeStatus,
 } from './controller';
 const literalStyles = StyleSheet.create({
@@ -153,6 +153,7 @@ export const KnowledgeScreen: React.FC = () => {
             <View style={rowGap}>
               <Button title="Measure" variant="outline" onPress={async () => { await evaluateAgent(a.agentId); await reload(); }} />
               <Button title="Export this expert" variant="outline" onPress={() => doExport({ kind: 'agents', agentIds: [a.agentId] })} />
+              <Button title="Share audit report" variant="outline" onPress={() => shareAuditReport(a.agentId)} testID={`audit-report-${a.agentId}`} />
               <Button title={status.auditing === a.agentId ? 'Re-reading the originals...' : 'Review against the originals'} variant="outline" disabled={!!status.auditing || !!status.running} onPress={() => reviewBacklog(a.agentId)} testID={`review-${a.agentId}`} />
             </View>
             {status.lastAudit?.agentId === a.agentId && (

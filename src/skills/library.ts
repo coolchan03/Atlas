@@ -4,6 +4,7 @@
  */
 import type { ParsedSkill } from './parseSkill';
 import { EXAM_SKILL_LIBRARY } from './examSkills';
+import { FOUNDER_SKILLS } from './founderSkills';
 import { MORE_SKILLS } from './moreSkills';
 import { photoStyleGuide } from './photoStyles';
 import { THINKING_SKILLS } from './thinkingSkills';
@@ -113,4 +114,6 @@ export const SKILL_LIBRARY: ParsedSkill[] = [
   ...THINKING_SKILLS,
   // --- More tax, accounting, law, study and planning skills (see moreSkills.ts) ---
   ...MORE_SKILLS,
+  // --- Testing a business idea (see founderSkills.ts) ---
+  ...FOUNDER_SKILLS,
 ];

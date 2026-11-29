@@ -18,9 +18,11 @@ type Ask = (system: string, user: string) => Promise<string>;
 /** A person's message shorter than this is not a story about a conflict, and a reply shorter than this has little to check. */
 const MIN_USER_CHARS = 120;
 const MIN_REPLY_CHARS = 200;
-export const REVISED_NOTE = '_Revised after a second look._';
+const REVISED_PREFIX = '_Revised after a second look';
+/** The line under a rewritten reply: it says what was wrong with the first version, so the person can see why it changed. */
+export const revisedNote = (problems: string[]): string => `${REVISED_PREFIX}: ${problems.join('; ').slice(0, 300)}._`;
 /** A reply without the note, for the context sent back to the model: the note is for the person, not part of what the Therapist said. */
-export const stripRevisedNote = (text: string): string => text.replace(`\n\n${REVISED_NOTE}`, '');
+export const stripRevisedNote = (text: string): string => text.replace(/\n\n_Revised after a second look[^\n]*$/, '');
 
 const CHECK = 'You review a reply written by an AI therapist. Reply with exactly OK, or FIX: followed by the problems separated by semicolons. Use FIX only for these problems: (1) it blames the person for being abused, threatened or controlled, or tells them to see the abuser\'s side; (2) it excuses hurtful or harmful behavior; (3) it states what another person thought or meant as a fact instead of a guess; (4) it dismisses or argues with how the person feels; (5) the person described an ordinary conflict with someone and the reply lacks the understanding of how it felt, or the other person\'s possible view, or one calm neutral thing to try next time. Do not ask for the other side when the person is overwhelmed, grieving, panicking, in danger, only venting, or talking about their worth, body, trauma or past. Otherwise reply OK.';
 const REVISE = 'You rewrite a reply from an AI therapist to fix specific problems. Keep its warmth, voice and length, keep what was good, and change only what is needed. When the person described a conflict: first show you understand how it felt, in specifics; then offer how the other person may have experienced it, as a guess; then end with one calm, neutral thing to try next time, in a few natural sentences. Never blame the person for abuse, never excuse hurtful behavior, never state what another person thought as a fact. Reply with ONLY the rewritten reply.';
@@ -69,7 +71,7 @@ export async function applySecondLook(conversationId: string, ask: Ask = modelAs
     // A newer message may have arrived while the check ran: then the reply it was about is no longer the last one, and it is left as it is.
     const now = useChatStore.getState().conversations.find((c) => c.id === conversationId)?.messages.filter((m) => !m.isSystemInfo) ?? [];
     if (now[now.length - 1]?.id !== reply.id) return false;
-    chat.updateMessageContent(conversationId, reply.id, `${revised}\n\n${REVISED_NOTE}`);
+    chat.updateMessageContent(conversationId, reply.id, `${revised}\n\n${revisedNote(problems)}`);
     return true;
   } catch (e) {
     logger.log(`[SecondLook] skipped: ${String((e as Error)?.message || e)}`);

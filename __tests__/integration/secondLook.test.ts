@@ -2,7 +2,7 @@
  * A second look at the Therapist's reply: after a longer reply a second model call checks it, and a reply with a real problem is
  * rewritten once and says so. Real chat and agent stores; the model is the only fake (it answers each question from a script).
  */
-import { REVISED_NOTE, applySecondLook, parseCheck } from '../../src/services/otherSideCheck';
+import { applySecondLook, parseCheck, revisedNote } from '../../src/services/otherSideCheck';
 import { useAgentStore } from '../../src/stores/agentStore';
 import { useChatStore } from '../../src/stores/chatStore';
 
@@ -28,7 +28,7 @@ describe('the second look at a Therapist reply', () => {
     const { ask, calls } = scripted('FIX: states what the sister thought as a fact; tells the person to stop contact');
     expect(await applySecondLook(id, ask)).toBe(true);
     expect(calls).toEqual(['check', 'revise']);
-    expect(last(id).content).toBe(`${FIXED}\n\n${REVISED_NOTE}`);
+    expect(last(id).content).toBe(`${FIXED}\n\n_Revised after a second look: states what the sister thought as a fact; tells the person to stop contact._`);
   });
 
   it('leaves a reply alone when the check says OK, and when the rewrite is unusable', async () => {
@@ -64,7 +64,7 @@ describe('the second look at a Therapist reply', () => {
     const ask = async (system: string) => { if (system.startsWith('You review')) { checked = true; useChatStore.getState().addMessage(id, { role: 'user', content: 'Thanks. One more thing, she also texted me this morning.' }); return 'FIX: states a thought as a fact'; } return FIXED; };
     expect(await applySecondLook(id, ask)).toBe(false);
     expect(checked).toBe(true); // it did look, and then dropped the result
-    expect(useChatStore.getState().conversations.find((c) => c.id === id)!.messages.some((m) => m.content.includes(REVISED_NOTE))).toBe(false);
+    expect(useChatStore.getState().conversations.find((c) => c.id === id)!.messages.some((m) => m.content.includes('Revised after a second look'))).toBe(false);
   });
 
   it('reads the check reply: OK, a list of problems, or nothing usable', () => {
@@ -76,6 +76,6 @@ describe('the second look at a Therapist reply', () => {
 
 it('keeps the "revised" note out of what is sent back to the model on later turns', () => {
   const { stripRevisedNote } = require('../../src/services/otherSideCheck');
-  expect(stripRevisedNote(`${FIXED}\n\n${REVISED_NOTE}`)).toBe(FIXED);
+  expect(stripRevisedNote(`${FIXED}\n\n${revisedNote(['blames the person for the abuse'])}`)).toBe(FIXED);
   expect(stripRevisedNote(REPLY)).toBe(REPLY);
 });

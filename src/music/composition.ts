@@ -12,6 +12,15 @@ export const MUSIC_RATE = 24000;
 /** The shortest and longest track the studio makes: 30 seconds to 10 minutes. */
 export const MIN_TRACK_SECONDS = 30;
 export const MAX_TRACK_SECONDS = 600;
+/**
+ * The longest track a phone with this much memory is offered. Making a track mixes it in 32-bit floats and then keeps a 16-bit copy and a
+ * base64 copy to save it, which is well over 100 MB for ten minutes, so phones with little memory are offered less (never less than 2 minutes).
+ */
+export function maxTrackSecondsFor(totalMemoryBytes: number | undefined): number {
+  const gb = (totalMemoryBytes ?? 0) / 1024 ** 3;
+  if (!gb) return MAX_TRACK_SECONDS; // memory unknown: the normal limit
+  return gb < 3 ? 150 : gb < 5 ? 300 : gb < 7 ? 450 : MAX_TRACK_SECONDS;
+}
 
 export type MusicMood = 'study' | 'ambient' | 'cinematic' | 'electronic' | StyleMood;
 export type { MusicScore, SoundPreset } from './types';
