@@ -821,8 +821,9 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
     { isRemote },
   );
   const { prefix, filtered } = applyCompactionPrefix(conversation, systemPrompt, messagesUpToUser);
+  let turnStopped = false; // this turn's own outcome (the shared abort flag is reset by the next turn)
   try {
-    await generateWithCompactionRetry({ id: targetConversationId, prompt: systemPrompt, messages: [...prefix, ...filtered] }, activeTools, conversation?.projectId);
+    turnStopped = await generateWithCompactionRetry({ id: targetConversationId, prompt: systemPrompt, messages: [...prefix, ...filtered] }, activeTools, conversation?.projectId);
   } catch (error: any) {
     const msg = error?.message || 'Failed to generate response';
     const isContextOverflow = msg.includes('too long') || msg.includes('Exceeding the maximum number of tokens') || msg.includes('Input token ids');
@@ -858,7 +859,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
     }
   }
   generationSession.end();
-  if (!generationService.wasAborted()) void applySecondLook(targetConversationId); // a regenerated reply gets the same second look
+  if (!turnStopped) void applySecondLook(targetConversationId); // a regenerated reply gets the same second look
 }
 export type SelectProjectDeps = { activeConversationId: string | null | undefined; setConversationProject: (convId: string, projectId: string | null) => void; setShowProjectSelector: SetState<boolean> };
 export function handleSelectProjectFn(deps: SelectProjectDeps, project: Project | null): void {
