@@ -12,6 +12,7 @@ import { chartNote } from '../../study/chart';
 import { skillsNote } from '../../skills/selectSkills';
 import { planNote } from '../../planning/planService';
 import { mistakesNote } from '../../cpa/mistakes';
+import { applySecondLook } from '../../services/otherSideCheck';
 import { learnedNote } from '../../learning/learnedNote';
 import { setTurnSources, sourcesFromChunks } from '../../services/rag/turnSources';
 import { needsReadingInParts, readInParts } from '../../services/readInParts';
@@ -632,6 +633,8 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     });
   }
   generationSession.end();
+  // The Therapist's reply gets a second look in the background (it waits for the chat to be idle, and drops its result if a newer message arrived).
+  void applySecondLook(targetConversationId);
 }
 let _msgIdSeq = 0; const nextMsgId = () => `${Date.now()}-${(++_msgIdSeq).toString(36)}`;
 

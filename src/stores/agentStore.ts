@@ -38,6 +38,8 @@ export interface Agent {
   enabledTools?: string[];
   /** Whether other agents may ask this one (the Assistant asks, with the person's OK each time). Unset = yes for working agents, never for pals and the Therapist. */
   consultable?: boolean;
+  /** The Therapist only: a second model call checks each substantial reply (blaming the person, excusing harm, stating another person's thoughts as fact, a missing other side) and rewrites it once if it finds a problem. Unset = on; false = off (faster). */
+  secondLook?: boolean;
   /** A specialist: kept out of the chat and Home pickers, listed under Specialists on the Agents screen. Only agents whose prompt really changes the answers (safety facts, citing exact words) are shipped this way. */
   hidden?: boolean;
   /** 'pal' = a character to talk to or role-play with (Friend, Jake). Unset = a working agent, except the two pals Atlas ships. */
