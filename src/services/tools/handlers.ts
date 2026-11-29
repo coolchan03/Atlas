@@ -46,6 +46,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   }
   if (call.name === 'ask_specialist') return require('../agentConsult').consultSpecialist(call.arguments ?? {}, call.signal);
   if (call.name === 'project_plan') return runPlanTool(call.context?.projectId, call.arguments ?? {});
+  if (call.name === 'learn_task') return require('../../learning/chatStart').learnTask(call.arguments ?? {}, call.context ?? {});
   switch (call.name) {
     case 'web_search': {
       const q = requireString(call, 'query');

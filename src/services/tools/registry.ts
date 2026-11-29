@@ -192,6 +192,17 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    id: 'learn_task',
+    name: 'learn_task',
+    displayName: 'Learn a big task',
+    description: 'Start Atlas learning a big task or subject on its own: it researches, writes reports, has a judge and a manager check them, and keeps what passes as lessons that improve later answers. Use it when the user asks you to learn, study or get good at something large. The user is asked first.',
+    icon: 'book-open',
+    parameters: {
+      task: { type: 'string', description: 'What to become good at, and for what, in one or two sentences', required: true },
+      subject: { type: 'string', description: 'A short name for the subject (optional)' },
+    },
+  },
+  {
     id: 'search_offline_library',
     name: 'search_offline_library',
     displayName: 'Offline Library',

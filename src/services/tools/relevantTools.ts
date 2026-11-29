@@ -30,6 +30,7 @@ const TRIGGERS: Record<string, RegExp> = {
   get_current_datetime: /\b(time|date|day|today|tomorrow|yesterday|week|month|year|now|when|o'clock|am|pm|deadline|age|old)\b/i,
   get_device_info: /\b(battery|storage|memory|ram|device|phone|space|charging|free)\b/i,
   search_knowledge_base: /./, // handled below: kept whenever the project has documents
+  learn_task: /\b(learn|study|teach yourself|become an expert|get (really )?good at|get better at|master|self[- ]?improve|improve yourself|research .{0,40}(and|then) (learn|remember))\b/i,
   project_plan: /\b(plan|phase|phases|next step|milestone|roadmap|where (were|was) we|pick (this|it) (back )?up|resume|continue (the|this) project|what('s| is) left|steps? left)\b/i,
   update_project_document: /\b(update|add|note|log|progress|document|append|write down|record)\b/i,
   list_files: /\b(file|files|folder|directory|document|documents|download|downloads|list|show me what)\b/i,
