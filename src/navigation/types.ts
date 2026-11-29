@@ -58,6 +58,7 @@ export type RootStackParamList = {
   Agent: undefined;
   Privacy: undefined;
   Advisor: undefined;
+  Expenses: undefined;
   AudioEditor: { id?: string } | undefined;
   ReviewCards: undefined;
   Situation: undefined;
