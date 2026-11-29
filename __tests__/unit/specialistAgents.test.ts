@@ -53,6 +53,11 @@ describe('the Therapist and the Writer', () => {
     expect(body).toMatch(/neutral thing that could go better next time/);
     expect(body).toMatch(/abused, threatened or controlled/);
   });
+  it('the Writer plans and checks long fiction with the novel workflow and the continuity editor', () => {
+    expect(note('Help me plan my novel, chapter by chapter, from the premise to the outline', 'writer')).toContain('SKILL "novel-workflow"');
+    expect(note('Check this chapter with the continuity editor against my story bible', 'writer')).toContain('SKILL "continuity-editor"');
+    expect(note('What is the capital of France?', 'writer')).toBe('');
+  });
   it('the Writer cuts the tells of machine-written text when asked to', () => {
     expect(note('Please remove the AI slop from this paragraph', 'writer')).toContain('SKILL "cut-ai-slop"');
     expect(note('Can you humanize writing that sounds like ChatGPT wrote it?', 'writer')).toContain('SKILL "humanize-writing"');

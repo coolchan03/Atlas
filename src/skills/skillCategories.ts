@@ -9,7 +9,7 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
   { id: 'pictures', title: 'Pictures', hint: 'Describe image styles in detail and write image prompts',
     names: ['photo-styles'] },
   { id: 'rewrite', title: 'Rewrite and fix writing', hint: 'Proofread, change the tone, answer messages',
-    names: ['proofread', 'rewrite-tone', 'email-reply', 'cut-ai-slop', 'humanize-writing'] },
+    names: ['proofread', 'rewrite-tone', 'email-reply', 'cut-ai-slop', 'humanize-writing', 'novel-workflow', 'continuity-editor'] },
   { id: 'language', title: 'Change how it is written', hint: 'Plain, simple or controlled language and special styles',
     names: ['simplified-technical-english', 'basic-english', 'plain-legal-language', 'special-english-voa', 'procedure-controlled-language',
       'zero-adjective', 'phenomenological-description', 'historical-era-voice', 'pseudocode-to-prose'] },

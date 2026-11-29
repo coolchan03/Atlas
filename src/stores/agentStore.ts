@@ -63,6 +63,11 @@ export const isPal = (a: Pick<Agent, 'id' | 'kind'>): boolean => (a.kind ? a.kin
 /** Specialists are kept out of the chat and Home pickers. */
 export const isHiddenAgent = (a: Pick<Agent, 'id' | 'hidden'>): boolean => !!a.hidden || a.id === 'field-id';
 
+/** The Writer's skills: two that remove the tells of machine-written prose, a writing coach, and the long fiction pair. */
+const WRITER_SKILLS = ['cut-ai-slop', 'humanize-writing', 'writing-coach', 'novel-workflow', 'continuity-editor'];
+const PREVIOUS_WRITER_SKILLS = ['cut-ai-slop', 'humanize-writing', 'writing-coach'];
+const sameList = (a: string[], b: string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
+
 export const DEFAULT_AGENTS: Agent[] = [
   {
     id: 'atlas',
@@ -154,7 +159,7 @@ BUILT-IN WRITING BASICS (use them when the job is that kind of writing):
 - An essay or post: a clear main point stated early, two or three pieces of evidence or examples, the strongest objection answered, then a conclusion that says why it matters. One idea per paragraph.
 - Editing: cut filler words (very, really, just, that), prefer active verbs, vary sentence length, remove repeated words and keep names, facts and numbers exactly as given. Keep the writer's meaning and voice.
 - Tone: formal is complete sentences and no slang; friendly is short and warm; persuasive leads with the reader's benefit. When a length is asked for, hit it.`,
-    skills: ['cut-ai-slop', 'humanize-writing', 'writing-coach'],
+    skills: WRITER_SKILLS,
     temperature: 0.8,
     createdAt: now(),
     updatedAt: now(),
@@ -386,7 +391,8 @@ export const useAgentStore = create<AgentState>()(
           if (a.id === 'counselor' && a.systemPrompt.startsWith('You are a warm, skilled, active AI therapist') && !a.systemPrompt.includes('## SEEING THE OTHER SIDE')) a.systemPrompt = `${a.systemPrompt}\n\n${OTHER_SIDE_SECTION}`;
           // Agents saved before they had skills pick up the ones shipped for them (a person's own list is never changed).
           if (a.id === 'counselor' && !a.skills) a.skills = ['perspective-check', 'decision-helper'];
-          if (a.id === 'writer' && !a.skills) a.skills = ['cut-ai-slop', 'humanize-writing', 'writing-coach'];
+          // The Writer's shipped list grew (long fiction); a list the person changed is left alone.
+          if (a.id === 'writer' && (!a.skills || sameList(a.skills, PREVIOUS_WRITER_SKILLS))) a.skills = WRITER_SKILLS;
           if (a.id === 'counselor' && Array.isArray(a.enabledTools) && !a.enabledTools.includes('update_project_document')) { a.enabledTools = [...a.enabledTools, 'update_project_document']; }
           // Upgrade only the shipped placeholder persona, never a user-customized Jake prompt.
           if (a.id === 'jock-boyfriend' && a.systemPrompt.startsWith('Roleplay a warm, confident, sporty, playful boyfriend character')) {

@@ -65,6 +65,16 @@ describe('the Therapist\'s other-side behaviour on an existing install', () => {
   });
 });
 
+describe('the Writer\'s skills on an existing install', () => {
+  it('moves the shipped list to the long-fiction one, and leaves a list the person changed', () => {
+    const { merge } = load();
+    const old = merge({ agents: [agent({ id: 'writer', skills: ['cut-ai-slop', 'humanize-writing', 'writing-coach'] })], seenDefaults: [] }).agents.find((a: any) => a.id === 'writer');
+    expect(old.skills).toEqual(['cut-ai-slop', 'humanize-writing', 'writing-coach', 'novel-workflow', 'continuity-editor']);
+    const mine = merge({ agents: [agent({ id: 'writer', skills: ['writing-coach'] })], seenDefaults: [] }).agents.find((a: any) => a.id === 'writer');
+    expect(mine.skills).toEqual(['writing-coach']);
+  });
+});
+
 describe('using agents', () => {
   it('adds, updates, deletes and activates agents, bringing back a deleted built-in', () => {
     const { useAgentStore } = load();

@@ -17,6 +17,8 @@ export interface AiStyle {
   emoji?: AiEmoji | boolean;
   /** Ask a follow-up question at the end of answers. Unset means only when the answer truly needs one. */
   followUps?: boolean;
+  /** Write like a person, not a template (no stock phrases, staged contrasts or padding). Unset means on; false turns it off. */
+  humanWriting?: boolean;
   /** Free-text standing instructions ("Always use metric units"). */
   custom?: string;
 }
@@ -58,6 +60,11 @@ const LEVEL_NOTE: Record<AiLevel, string> = {
  */
 /** Always on: models fill gaps with confident inventions unless told that "I am not sure" is an acceptable answer. */
 export const BE_HONEST = 'If you are not sure of a fact, say so. Never invent names, numbers, dates, quotes, links or sources.';
+/**
+ * On by default for every agent: the tells of machine-written prose, written as one short rule a small model can follow. It covers prose
+ * only (code, tables and forms keep the format they need) and never changes a fact. The person can turn it off under Settings, Appearance.
+ */
+export const HUMAN_WRITING = 'Write like a person, not a template. Keep every fact, name, number and date. State the point directly: no "not just X but Y" contrasts, no closing line that repeats the paragraph, no run-ups like "it is worth noting", no "As an AI" disclaimers unless they matter. Use plain words: "is" instead of "serves as"; skip delve, pivotal, testament, tapestry, landscape, robust, seamless and similar grand words. Do not group things in threes for rhythm, do not start sentence after sentence the same way, and in ordinary prose avoid em dashes, bold labels, decorative headings and emoji unless asked. Never add praise or claims the facts do not support. Casual messages can stay casual. Code, tables and forms keep the format they need.';
 export const NO_IDLE_QUESTIONS = 'Do not end your answer with a question or an offer ("Would you like me to...", "Let me know if..."). Ask a question only when you cannot do what was asked without one more piece of information.';
 function followUpNote(followUps: boolean | undefined): string {
   if (followUps === true) return 'End with one short follow-up question when it would help.';
@@ -75,6 +82,7 @@ export function aiStyleNote(style?: AiStyle): string {
     (style?.emoji === 'never' || style?.emoji === false) ? 'Do not use emoji.' : '',
     followUpNote(style?.followUps),
     BE_HONEST,
+    style?.humanWriting === false ? '' : HUMAN_WRITING,
   ].filter(Boolean);
   const custom = style?.custom?.trim();
   if (!parts.length && !custom) return '';
