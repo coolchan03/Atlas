@@ -34,18 +34,19 @@ const stepKey = (id: StepId): string => ({ rumble: 'highPassHz', hum: 'hum', noi
 
 export interface Report { before: Analysis; after: Analysis; steps: string[]; notes: string[] }
 
-/** Runs the chosen steps in order. `progress` gets the step label and a 0 to 1 fraction; `cancelled` is checked during the slow steps. */
-export function runSteps(audio: Audio, o: { steps: StepId[]; spec: TargetSpec; progress?: (label: string, fraction: number) => void; cancelled?: () => boolean }): { audio: Audio; report: Report } {
+/** Runs the chosen steps in order (the screen is given a moment to update between steps; a single step cannot be interrupted). `progress` gets the step label and a 0 to 1 fraction; `cancelled` is checked during the slow steps. */
+export async function runSteps(audio: Audio, o: { steps: StepId[]; spec: TargetSpec; progress?: (label: string, fraction: number) => void; cancelled?: () => boolean }): Promise<{ audio: Audio; report: Report }> {
   const before = analyze(audio.samples, audio.rate);
   const notes: string[] = [];
   const ctx: Ctx = { rate: audio.rate, spec: o.spec, a: before, cancelled: o.cancelled, note: (t) => notes.push(t) };
   const chosen = ORDER.filter((id) => o.steps.includes(id));
   let x = audio.samples;
-  chosen.forEach((id, i) => {
+  for (const [i, id] of chosen.entries()) {
     if (o.cancelled?.()) throw new Error('cancelled');
     o.progress?.(DEFS[id].label, i / chosen.length);
+    await new Promise<void>((resolve) => setTimeout(resolve, 0)); // let the screen draw the progress before a long step blocks it
     x = DEFS[id].run(x, ctx);
-  });
+  }
   // Peak limiting and fades change the level a little, so check the loudness once more and nudge it if it missed by over half a dB.
   if (chosen.includes('loudness')) {
     const a = analyze(x, audio.rate);

@@ -146,6 +146,7 @@ export const RecordingDetailScreen: React.FC = () => {
         <ActionItemsCard rec={rec} />
         <FlashcardsCard rec={rec} />
         {rec.status === 'done' && !rec.utterances?.length && <Text style={styles.desc}>No speech was found in this recording.</Text>}
+        <Button title="Edit the audio" variant="outline" size="small" testID="recording-edit-audio" onPress={() => navigation.navigate('AudioEditor', { id })} />
         <Button title="Download the audio" variant="ghost" size="small" testID="recording-download-audio"
           onPress={() => { recorderService.saveAudio(id).then(saved).catch(fail('Could not save the audio')); }} />
         <Text style={styles.meta}>Recordings stay in Atlas's private storage and are not in backups. Download one to keep a copy.</Text>

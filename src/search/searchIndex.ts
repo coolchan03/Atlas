@@ -17,6 +17,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Casual talk', route: 'CasualTalk', icon: 'users', keywords: 'language slang casual conversation friends informal learn a language' },
   { title: 'Word Cam', route: 'WordCam', icon: 'camera', keywords: 'language camera photo words objects vocabulary learn a language' },
   { title: 'Review cards', route: 'ReviewCards', icon: 'repeat', keywords: 'review flashcards spaced repetition remember revise cards quiz documents meetings' },
+  { title: 'Audio editor', route: 'AudioEditor', icon: 'sliders', keywords: 'audio editor clean recording remove background noise hum normalize loudness voice isolation filler um uh podcast enhance speech' },
   { title: 'Model advisor', route: 'Advisor', icon: 'cpu', keywords: 'which model best fit memory ram recommend choose model slow fast too big' },
   { title: 'Privacy', route: 'Privacy', icon: 'shield', keywords: 'privacy log what did the ai do tools internet files audit switch off permissions' },
   { title: 'Agent', route: 'Agent', icon: 'list', keywords: 'agent plan steps goal automate approve run tasks do it for me' },

@@ -17,7 +17,7 @@ function tables(n: number): { cos: Float64Array; sin: Float64Array; rev: Uint32A
 }
 
 /** In-place forward FFT (or inverse when `inverse`, which also divides by n). */
-export function fft(re: Float64Array, im: Float64Array, inverse = false): void {
+function fft(re: Float64Array, im: Float64Array, inverse = false): void {
   const n = re.length;
   const { cos, sin, rev } = tables(n);
   for (let i = 0; i < n; i++) { const j = rev[i]; if (j > i) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
@@ -43,7 +43,7 @@ export function fft(re: Float64Array, im: Float64Array, inverse = false): void {
 /** The smallest power of two that holds about 32 milliseconds at this rate. */
 export const frameSizeFor = (rate: number): number => { let n = 256; while (n < rate * 0.032) n <<= 1; return n; };
 
-export const hann = (n: number): Float64Array => Float64Array.from({ length: n }, (_v, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n));
+const hann = (n: number): Float64Array => Float64Array.from({ length: n }, (_v, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n));
 
 /**
  * Runs `change` on every frame of the signal (75 percent overlap, Hann windows) and puts the result back together. `change` gets the

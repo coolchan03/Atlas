@@ -65,12 +65,12 @@ describe('the editing plan', () => {
     expect(clean.find((s) => s.id === 'hum')!.on).toBe(false);
     expect(clean.find((s) => s.id === 'noise')!.on).toBe(false);
   });
-  it('turns a bad recording into one that meets the target: less noise, no hum, no long pause, the right loudness, no peak over the ceiling', () => {
+  it('turns a bad recording into one that meets the target: less noise, no hum, no long pause, the right loudness, no peak over the ceiling', async () => {
     const audio = { rate: RATE, samples: bad(), mixedDown: false };
     const spec = presetFor('podcast');
     const before = analyze(audio.samples, RATE);
     const seen: string[] = [];
-    const { audio: out, report } = runSteps(audio, { steps: planSteps(before, spec).filter((s) => s.on).map((s) => s.id), spec, progress: (l) => seen.push(l) });
+    const { audio: out, report } = await runSteps(audio, { steps: planSteps(before, spec).filter((s) => s.on).map((s) => s.id), spec, progress: (l) => seen.push(l) });
     expect(report.after.humHz).toBeNull();
     expect(report.after.snrDb).toBeGreaterThan(report.before.snrDb + 6); // the voice stands further above the noise (the whole thing is also made louder, so the raw floor is not comparable)
     expect(report.after.longestPauseSec).toBeLessThan(report.before.longestPauseSec);
@@ -81,9 +81,9 @@ describe('the editing plan', () => {
     expect(analyze(audio.samples, RATE).humHz).toBe(50); // the original is untouched
     expect(report.steps.length).toBeGreaterThan(5);
   }, 60000);
-  it('can be cancelled between steps', () => {
+  it('can be cancelled between steps', async () => {
     const spec = presetFor('podcast');
-    expect(() => runSteps({ rate: RATE, samples: bad(), mixedDown: false }, { steps: ['rumble', 'noise'], spec, cancelled: () => true })).toThrow('cancelled');
+    await expect(runSteps({ rate: RATE, samples: bad(), mixedDown: false }, { steps: ['rumble', 'noise'], spec, cancelled: () => true })).rejects.toThrow('cancelled');
   });
 });
 
