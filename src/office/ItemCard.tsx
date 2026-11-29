@@ -77,7 +77,7 @@ export function ItemCard({ artifact }: { artifact: Artifact }) {
       <Button title={open ? 'Close' : 'Open'} variant="outline" onPress={() => { setOpen(!open); if (!open) store.open(artifact.id); }} testID={`item-open-${artifact.id}`} />
       {open && (
         <View style={styles.body}>
-          <Body artifact={artifact} say={setMessage} />
+          <Body key={artifact.kind === 'document' ? 'document' : artifact.updatedAt} artifact={artifact} say={setMessage} />
           {!!message && <Text style={meta} testID="item-message">{message}</Text>}
           <View style={styles.row}>
             <Button title={artifact.favorite ? 'Unfavourite' : 'Favourite'} variant="outline" onPress={() => store.setFavorite(artifact.id, !artifact.favorite)} testID="item-favorite" />

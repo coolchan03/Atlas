@@ -19,19 +19,29 @@ it('is absent where the device module lacks the methods', async () => {
   expect((await call('device_torch', { on: true })).error).toMatch(/does not have that/);
 });
 
-it('reports the phone status, switches the torch (after asking) and shares a workspace file by name', async () => {
-  const shared: unknown[][] = [];
-  const torch: boolean[] = [];
-  const { tools, call } = setup({
-    getThermalStatus: async () => 'moderate', getBatteryTemperature: async () => 38.5, storageVolumes: async () => [{ name: 'Internal', total: 128e9, free: 40.2e9 }],
-    setTorch: async (on: boolean) => { torch.push(on); }, shareFile: async (...a: unknown[]) => { shared.push(a); },
-  });
+it('reports the phone status without passing on "cannot read it" values', async () => {
+  const { tools, call } = setup({ getThermalStatus: async () => 2, getBatteryTemperature: async () => 38.5, storageVolumes: async () => [{ path: '/storage/emulated/0', removable: false, state: 'mounted', total: 128e9, free: 40.2e9 }] });
   expect(tools.findTools('is my phone overheating').map((s: any) => s.name)).toContain('device_status');
-  expect((await call('device_status', {})).result).toEqual({ battery: 38.5, thermal: 'moderate', storage: [{ name: 'Internal', totalGB: 128, freeGB: 40.2 }] });
-  expect((await call('device_torch', { on: true }, {})).error).toMatch(/needs the person's permission/);
-  expect(torch).toEqual([]);
-  expect((await call('device_torch', { on: true })).result).toEqual({ torch: true });
-  expect((await call('device_share', { name: '../secret.txt' })).error).toMatch(/just the file name/);
-  expect((await call('device_share', { name: 'Budget.csv', title: 'My budget' })).result).toEqual({ opened: true });
+  expect((await call('device_status', {})).result).toEqual({ batteryTemperatureC: 38.5, thermalStatus: 'moderate', storage: [{ where: '/storage/emulated/0', removable: false, totalGB: 128, freeGB: 40.2 }] });
+  const blind = setup({ getThermalStatus: async () => -1, getBatteryTemperature: async () => -999, storageVolumes: async () => [] });
+  expect((await blind.call('device_status', {})).result).toEqual({ batteryTemperatureC: null, thermalStatus: null, storage: [] });
+});
+
+it('asks with the actual action before the torch or a share, and reports a torch that did not light', async () => {
+  const shared: unknown[][] = [];
+  const asked: string[] = [];
+  let lit = true;
+  const { call, tools } = setup({ getThermalStatus: async () => 0, setTorch: async () => lit, shareFile: async (...a: unknown[]) => { shared.push(a); } });
+  const yes = { confirm: async (t: string, m: string) => { asked.push(`${t} | ${m}`); return true; } };
+  expect((await call('device_torch', { on: true }, {})).error).toMatch(/no way to ask/);
+  expect((await call('device_torch', { on: true }, { confirm: async () => false })).error).toMatch(/said no/);
+  tools.resetToolGuards(); // the same refused call twice is blocked on purpose: start fresh
+  expect((await call('device_torch', { on: true }, yes)).result).toEqual({ torch: true });
+  lit = false;
+  expect((await call('device_torch', { on: true }, yes)).error).toMatch(/no flashlight/);
+  expect(asked[0]).toBe('Allow the AI to use the flashlight? | Turn the flashlight on.');
+  expect((await call('device_share', { name: '../secret.txt' }, yes)).error).toMatch(/just the file name/);
+  expect((await call('device_share', { name: 'Budget.csv', title: 'My budget' }, yes)).result).toEqual({ opened: true });
+  expect(asked.at(-1)).toContain('"Budget.csv"');
   expect(shared[0][0]).toMatch(/\/Workspace\/Budget\.csv$/);
 });

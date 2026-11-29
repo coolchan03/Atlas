@@ -41,7 +41,7 @@ Branch `ccr-624b2d1c-xts0yk`. Everything below was tested with automated tests (
 
 ## Reviews
 
-Two automated code reviews were run over the whole change set. The first found ten problems (the approval question showing only part of a command, a stale question still running after the stop shortcut, a 10 second limit on tools that wait for a person, the agent browser having no permission handler, tools claiming to ask when they did not, sandbox constructors, sandbox growth limits, non-Latin names in the graph, unchecked tool edits, a stale editor). The second found nine smaller ones (notifications remembered for the session, wildcard process names, relative file paths, long lists in translation, and others). All were fixed with tests.
+Two automated code reviews were run over the whole change set. The first found ten problems (the approval question showing only part of a command, a stale question still running after the stop shortcut, a 10 second limit on tools that wait for a person, the agent browser having no permission handler, tools claiming to ask when they did not, sandbox constructors, sandbox growth limits, non-Latin names in the graph, unchecked tool edits, a stale editor). The second found nine smaller ones (notifications remembered for the session, wildcard process names, relative file paths, long lists in translation, and others). A third, final pass found thirteen more (translation cutting "3.14" and "example.com" apart and flattening tables and nested lists, phone status passing "cannot read it" numbers to the model, a flashlight that reported success when it did not light, replacement texts that expand to the whole text, and others). All were fixed with tests.
 
 ## Other changes made along the way
 

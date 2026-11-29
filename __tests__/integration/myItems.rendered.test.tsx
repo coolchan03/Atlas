@@ -81,3 +81,16 @@ it('keeps what was typed while the item is unchanged from outside', async () => 
   rtl.fireEvent.press(v.getByTestId('item-favorite')); // a store update that does not change the text
   expect(v.getByTestId('item-document-text').props.value).toBe('a long unsaved edit');
 });
+
+it('clears an old app result when the AI changes the app', async () => {
+  const { rtl, call, view } = open();
+  const make = (code: string, expected: number) => call('app_create', { title: 'Mult', description: 'Multiplies a number.', inputs: { n: 'number' }, code, template: 'Result {{r}}', tests: [{ input: { n: 2 }, expected: { r: expected } }] });
+  const app: any = await make('return { r: input.n * 2 };', 4);
+  const v = view();
+  rtl.fireEvent.press(v.getByTestId(`item-open-${app.result.id}`));
+  rtl.fireEvent.changeText(v.getByTestId('item-app-n'), '5');
+  rtl.fireEvent.press(v.getByTestId('item-app-run'));
+  expect(v.getByTestId('item-app-result').props.children).toBe('Result 10');
+  await rtl.act(async () => { await make('return { r: input.n * 3 };', 6); });
+  expect(v.queryByTestId('item-app-result')).toBeNull();
+});

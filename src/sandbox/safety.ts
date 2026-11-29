@@ -103,8 +103,11 @@ function guardReplace(call: { name: string; receiver: unknown; args: unknown[] }
   if (!(name === 'replace' || name === 'replaceAll') || typeof receiver !== 'string' || typeof args[1] !== 'string') return;
   // One replacement adds the replacement text once; every occurrence of a global replace adds it once each (never more than one per character).
   const many = name === 'replaceAll' || (args[0] instanceof RegExp && args[0].global);
-  const copies = !many ? 1 : typeof args[0] === 'string' ? receiver.split(args[0]).length - 1 : receiver.length + 1;
-  if (receiver.length + copies * args[1].length > limits.maxString * 4) throw limit('That replacement could make the text pass the size limit.');
+  const matches = typeof args[0] === 'string' ? Math.max(0, receiver.split(args[0]).length - 1) : (receiver.match(args[0] as RegExp)?.length ?? 0);
+  const copies = !many ? 1 : matches;
+  // $&, $` and $' paste the match, the text before it or the text after it: one replacement can then add a whole text's length.
+  const each = args[1].includes('$') ? args[1].length + receiver.length : args[1].length;
+  if (receiver.length + copies * each > limits.maxString * 4) throw limit('That replacement could make the text pass the size limit.');
 }
 
 /** Refuses a call whose RESULT would be far beyond the size limits, before it is built: growing a list, joining with a long separator, replacing with a long text. */
@@ -115,7 +118,7 @@ function guardGrowth(call: { name: string; receiver: unknown; args: unknown[] },
     if ((name === 'push' || name === 'unshift') && receiver.length + args.length > limits.maxArray) tooLong();
     if (name === 'splice' && receiver.length + Math.max(0, args.length - 2) > limits.maxArray) tooLong();
     if (name === 'concat' && receiver.length + args.reduce<number>((n, a) => n + (Array.isArray(a) ? a.length : 1), 0) > limits.maxArray) tooLong();
-    if (name === 'join' && receiver.length * (typeof args[0] === 'string' ? args[0].length : 1) + receiver.reduce<number>((n, x) => n + (typeof x === 'string' ? x.length : 8), 0) > limits.maxString) throw limit(`Joining that would pass ${limits.maxString} characters.`);
+    if (name === 'join' && receiver.length * (typeof args[0] === 'string' ? args[0].length : 1) + receiver.reduce<number>((n, x) => n + (typeof x === 'object' && x !== null ? 16 : String(x).length), 0) > limits.maxString) throw limit(`Joining that would pass ${limits.maxString} characters.`);
   }
   guardReplace(call, limits);
 }

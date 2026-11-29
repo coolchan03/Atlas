@@ -101,7 +101,8 @@ const { createPolicy, describe, capOutput, checkArgs } = require('../lib/control
   assert.match(checkArgs('files.trash', { path: 'Documents' }), /full path/);
   assert.match(checkArgs('files.read', { path: '..\\x' }), /full path/);
   assert.equal(checkArgs('files.read', { path: 'C:\\Users\\me\\a.txt' }), null);
-  assert.ok(describe('files.trash', { path: '/tmp/a/../b' }).includes('/tmp/b'));
+  assert.ok(describe('files.trash', { path: '/tmp/a/../b' }).includes(JSON.stringify(require('node:path').resolve('/tmp/a/../b'))));
+  assert.match(checkArgs('files.read', { path: ' /tmp/a' }), /no spaces before or after/);
   assert.match(describe('notify', { title: 'Alert', body: 'Your account is locked' }), /Message: "Your account is locked"/);
   {
     const asks = [];

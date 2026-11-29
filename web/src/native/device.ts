@@ -33,7 +33,10 @@ async function setTorch(on: boolean) {
     await track.applyConstraints({ advanced: [{ torch: true } as any] });
     return true;
   } catch {
-    return false; // desktop browsers have no torch
+    // Desktop browsers have no torch. The camera that was opened to look for one must not stay on.
+    torchStream?.getTracks().forEach((t) => t.stop());
+    torchStream = null;
+    return false;
   }
 }
 

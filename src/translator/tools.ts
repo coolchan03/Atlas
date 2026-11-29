@@ -47,6 +47,7 @@ export const TRANSLATE_TOOLS: ToolSpec[] = [
         if (p.done !== undefined || p.keep) continue;
         if (Date.now() - t0 > STEP_BUDGET_MS) break;
         const { marker, text } = splitMarker(p.source);
+        if (!text.trim()) { p.done = p.source; continue; } // nothing to translate (a bare marker)
         const out = (await translate(text, job.from, job.to)).trim();
         if (!out) throw new Error('The model gave an empty translation. Try again.');
         p.done = `${marker}${out}`;
@@ -64,6 +65,7 @@ export const TRANSLATE_TOOLS: ToolSpec[] = [
       const { job } = find(a.id);
       const text = assemble(job, true);
       const doc = useArtifacts.getState().create({ kind: 'document', title: `${job.title} (${job.to})`, data: JSON.stringify({ text }) });
-      return { documentId: doc.id, ...progress(job) };
+      const copied = job.pieces.filter((p) => p.keep).length;
+      return { documentId: doc.id, ...progress(job), ...(copied ? { note: `${copied} code or table line${copied === 1 ? ' was' : 's were'} copied as they are, not translated.` } : {}) };
     } },
 ];

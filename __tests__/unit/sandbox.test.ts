@@ -250,3 +250,14 @@ describe('third review fixes', () => {
     expect((runCode('return "a".repeat(100000).replaceAll("a", "b".repeat(100000));') as { kind?: string }).kind).toBe('limit');
   });
 });
+
+describe('fourth review fixes', () => {
+  it('refuses a replacement that pastes the surrounding text many times', () => {
+    expect((runCode('return "a".repeat(100000).replace(/a/g, "$\'").length;') as { kind?: string }).kind).toBe('limit');
+    expect((runCode('return "a".repeat(1000).replaceAll("a", "$&$&").length;') as { value?: unknown }).value).toBe(2000); // small and fine
+  });
+  it('does not refuse ordinary work that only looks big', () => {
+    expect((runCode('return Array.from({ length: 150000 }, (_v, i) => i % 10).join("").length;') as { value?: unknown }).value).toBe(150000);
+    expect((runCode('const t = ("x ".repeat(45000)) + "foo"; return t.replace(/\\bfoo\\b/g, "y".repeat(60)).length;') as { value?: unknown }).value).toBe(90000 + 60);
+  });
+});

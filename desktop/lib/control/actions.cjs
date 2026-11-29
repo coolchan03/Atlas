@@ -14,8 +14,8 @@ const INTERPRETERS = {
   bat: (file) => ['cmd.exe', ['/d', '/c', file]],
   cmd: (file) => ['cmd.exe', ['/d', '/c', file]],
 };
-/** A folder or file name that cannot collide: the readable part plus a short hash of the exact original ("a b" and "a_b" stay apart). */
-const safeName = (s) => `${String(s).replace(/[^\w.-]+/g, '_').slice(0, 60) || 'x'}-${[...String(s)].reduce((h, c) => ((h * 31 + c.charCodeAt(0)) >>> 0), 7).toString(36)}`;
+/** A folder or file name that keeps different originals apart: the readable part plus a SHA-1 of the exact original ("a b" and "a_b", or two names that differ only in an emoji, get different names). */
+const safeName = (s) => `${String(s).replace(/[^\w.-]+/g, '_').slice(0, 60) || 'x'}-${require('node:crypto').createHash('sha1').update(String(s)).digest('hex').slice(0, 12)}`;
 
 function create({ electron, policy, dataDir, virtualFor = (p) => p, spawn = nodeSpawn, platform = process.platform }) {
   const win = platform === 'win32';

@@ -113,7 +113,7 @@ function createPolicy({ ask, log = () => {}, now = Date.now }) {
 function checkArgs(action, a = {}) {
   const text = (v, name, max) => (typeof v !== 'string' || !v.trim() ? `${name} is required.` : v.length > max ? `${name} is longer than ${max} characters.` : null);
   const num = (v, name, lo, hi) => (!Number.isFinite(Number(v)) || v === null || v === '' ? `${name} must be a number.` : Number(v) < lo || Number(v) > hi ? `${name} must be between ${lo} and ${hi}.` : null);
-  const abs = (v) => text(v, 'path', MAX.path) || (ABSOLUTE.test(v.trim()) ? null : 'path must be a full path such as C:\\Users\\me\\Documents.');
+  const abs = (v) => text(v, 'path', MAX.path) || (v === v.trim() && ABSOLUTE.test(v) ? null : 'path must be a full path such as C:\\Users\\me\\Documents, with no spaces before or after it.');
   switch (action) {
     case 'shell.run': return text(a.command, 'command', MAX.command) || (a.shell && !['powershell', 'cmd'].includes(a.shell) ? 'shell must be powershell or cmd.' : null) || (a.timeoutMs !== undefined ? num(a.timeoutMs, 'timeoutMs', 1000, 120000) : null);
     case 'screen.capture': return a.width || a.height || a.x || a.y ? num(a.x ?? 0, 'x', 0, 20000) || num(a.y ?? 0, 'y', 0, 20000) || num(a.width, 'width', 1, 20000) || num(a.height, 'height', 1, 20000) : null;
