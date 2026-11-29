@@ -70,6 +70,33 @@ Write-Output (@{ adapters = $ad } | ConvertTo-Json -Compress -Depth 4)`,
   'system.startup': `Get-CimInstance Win32_StartupCommand | Select-Object -First 60 Name, Command, Location | ConvertTo-Json -Compress`,
   'apps.installed': `$k = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'
 Get-ItemProperty $k -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName } | Sort-Object DisplayName -Unique | Select-Object -First 300 @{n='name';e={$_.DisplayName}}, @{n='version';e={$_.DisplayVersion}}, @{n='publisher';e={$_.Publisher}} | ConvertTo-Json -Compress`,
+  'system.tasks': `Get-ScheduledTask | Where-Object { $_.State -ne 'Disabled' } | Select-Object -First 100 TaskName, TaskPath, @{n='state';e={[string]$_.State}} | ConvertTo-Json -Compress`,
+  'files.zip': `$a = $env:ATLAS_ARGS | ConvertFrom-Json
+if (Test-Path -LiteralPath $a.to) { Write-Error 'A file with that name already exists.'; exit 1 }
+Compress-Archive -LiteralPath $a.path -DestinationPath $a.to
+Write-Output (@{ zip = [string]$a.to; sizeMB = [math]::Round((Get-Item -LiteralPath $a.to).Length / 1MB, 2) } | ConvertTo-Json -Compress)`,
+  'files.unzip': `$a = $env:ATLAS_ARGS | ConvertFrom-Json
+Expand-Archive -LiteralPath $a.path -DestinationPath $a.to
+Write-Output (@{ folder = [string]$a.to; files = @(Get-ChildItem -LiteralPath $a.to -Recurse -File).Count } | ConvertTo-Json -Compress)`,
+  'windows.arrange': `${USER32}
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class W { [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int ht, bool repaint); }
+'@
+$p = Get-Process | Where-Object { $_.MainWindowTitle -and $_.MainWindowTitle -like ('*' + $a.title + '*') } | Select-Object -First 1
+if (-not $p) { Write-Output (@{ found = $false } | ConvertTo-Json -Compress); exit 0 }
+$wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$h = $p.MainWindowHandle
+switch ($a.position) {
+  'maximize' { [void][A]::ShowWindow($h, 3) }
+  'minimize' { [void][A]::ShowWindow($h, 6) }
+  'restore' { [void][A]::ShowWindow($h, 9) }
+  'left' { [void][A]::ShowWindow($h, 9); [void][W]::MoveWindow($h, $wa.X, $wa.Y, [int]($wa.Width / 2), $wa.Height, $true) }
+  'right' { [void][A]::ShowWindow($h, 9); [void][W]::MoveWindow($h, $wa.X + [int]($wa.Width / 2), $wa.Y, [int]($wa.Width / 2), $wa.Height, $true) }
+  'top' { [void][A]::ShowWindow($h, 9); [void][W]::MoveWindow($h, $wa.X, $wa.Y, $wa.Width, [int]($wa.Height / 2), $true) }
+  'bottom' { [void][A]::ShowWindow($h, 9); [void][W]::MoveWindow($h, $wa.X, $wa.Y + [int]($wa.Height / 2), $wa.Width, [int]($wa.Height / 2), $true) }
+}
+Write-Output (@{ found = $true; title = $p.MainWindowTitle; position = [string]$a.position } | ConvertTo-Json -Compress)`,
   'power.sleep': `rundll32.exe powrprof.dll,SetSuspendState 0,1,0
 Write-Output (@{ sleeping = $true } | ConvertTo-Json -Compress)`,
   'keys.send': `${USER32}

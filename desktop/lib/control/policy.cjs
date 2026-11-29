@@ -7,13 +7,13 @@
 
 const path = require('node:path');
 const ABSOLUTE = /^(?:[a-zA-Z]:[\\/]|\\\\|\/)/; // C:\\..., \\\\server\\..., or / (the last for tests and other systems)
-const LOOKING = new Set(['system.network', 'system.startup', 'apps.installed', 'screen.capture', 'windows.list', 'mouse.position', 'clipboard.read', 'browser.read', 'browser.screenshot', 'system.info', 'processes.list', 'system.which']);
+const LOOKING = new Set(['system.tasks', 'system.network', 'system.startup', 'apps.installed', 'screen.capture', 'windows.list', 'mouse.position', 'clipboard.read', 'browser.read', 'browser.screenshot', 'system.info', 'processes.list', 'system.which']);
 const KNOWN = new Set([
   ...LOOKING, 'shell.run', 'windows.focus', 'mouse.move', 'mouse.click', 'mouse.scroll', 'keys.type', 'keys.press', 'clipboard.write',
   'open.target', 'browser.open', 'browser.click', 'browser.type', 'browser.close',
   'notify', 'files.list', 'files.read', // reading a file or folder asks each time: which path is the point, so one yes cannot cover them all
   'processes.stop', 'apps.launch', 'files.write', 'files.trash', 'power.lock', 'power.sleep', 'audio.volume', 'skill.run',
-  'files.scan', 'files.find', 'files.plan', 'files.organize', 'files.undo', // the organizer: looking at a folder asks each time (the path is the point); moving shows the whole plan
+  'files.scan', 'files.find', 'files.plan', 'files.organize', 'files.undo', 'files.zip', 'files.unzip', 'windows.arrange', 'system.tasks', // the organizer: looking at a folder asks each time (the path is the point); moving shows the whole plan
 
 ]);
 const MAX_LOG = 500;
@@ -65,6 +65,10 @@ function describe(action, args = {}) {
     case 'files.find': return `Search ${q(shown(args.path))} for files${args.name ? ` named like ${q(args.name)}` : ''}${args.extensions ? ` of type ${q([].concat(args.extensions).join(', '))}` : ''}${args.minMB ? ` over ${Number(args.minMB)} MB` : ''}${args.olderThanDays ? ` not changed for ${Number(args.olderThanDays)} days` : ''}. Nothing is changed.`;
     case 'files.plan': return `Work out how the files ${args.deep ? 'in' : 'directly in'} ${q(shown(args.path))} would be sorted (${String(args.by || 'type')}). This only makes a plan; no file is moved.`;
     case 'files.organize': return String(args.summary || 'Move the files of the plan.');
+    case 'files.zip': return `Pack ${q(shown(args.path))} into the zip file ${q(shown(args.to || `${args.path}.zip`))}. Nothing is deleted; an existing zip with that name is not replaced.`;
+    case 'files.unzip': return `Unpack ${q(shown(args.path))} into the folder ${q(shown(args.to))}. Existing files are not replaced.`;
+    case 'windows.arrange': return `Move the window titled ${q(args.title)}: ${String(args.position)}.`;
+    case 'system.tasks': return 'List the tasks Windows runs on a schedule.';
     case 'files.undo': return 'Put back the files that the last organize moved, where they were before.';
     case 'audio.volume': return `Change the volume: ${String(args.action)}${args.steps ? ` ${Number(args.steps)} steps` : ''}.`;
     case 'notify': return `Show a Windows notification.\nTitle: ${q(args.title)}\nMessage: ${q(args.body)}`;
@@ -148,8 +152,11 @@ function checkArgs(action, a = {}) {
     case 'files.trash': return abs(a.path);
     case 'files.scan': return abs(a.path);
     case 'files.find': return abs(a.path) || (a.minMB !== undefined ? num(a.minMB, 'minMB', 0, 1000000) : null) || (a.olderThanDays !== undefined ? num(a.olderThanDays, 'olderThanDays', 0, 36500) : null) || (a.newerThanDays !== undefined ? num(a.newerThanDays, 'newerThanDays', 0, 36500) : null) || (a.name !== undefined && String(a.name).length > 100 ? 'name is longer than 100 characters.' : null);
-    case 'files.plan': return abs(a.path) || (a.by && !['type', 'date', 'type-date', 'duplicates'].includes(a.by) ? 'by must be type, date, type-date or duplicates.' : null);
+    case 'files.plan': return abs(a.path) || (a.by && !['type', 'date', 'type-date', 'duplicates', 'rename-lowercase', 'rename-dashes', 'rename-date-prefix', 'rename-number'].includes(a.by) ? 'by must be type, date, type-date, duplicates, rename-lowercase, rename-dashes, rename-date-prefix or rename-number.' : null);
     case 'files.organize': return text(a.planId, 'planId', 40);
+    case 'files.zip': return abs(a.path) || (a.to !== undefined ? abs(a.to) || (/\.zip$/i.test(a.to) ? null : 'to must end in .zip.') : null);
+    case 'files.unzip': return abs(a.path) || (/\.zip$/i.test(a.path) ? null : 'path must be a .zip file.') || abs(a.to);
+    case 'windows.arrange': return text(a.title, 'title', 200) || (['left', 'right', 'top', 'bottom', 'maximize', 'minimize', 'restore'].includes(a.position) ? null : 'position must be left, right, top, bottom, maximize, minimize or restore.');
     case 'audio.volume': return (['up', 'down', 'mute'].includes(a.action) ? null : 'action must be up, down or mute.') || (a.steps !== undefined ? num(a.steps, 'steps', 1, 50) : null);
     case 'notify': return text(a.title, 'title', 100) || (a.body !== undefined && String(a.body).length > 300 ? 'body is longer than 300 characters.' : null);
     case 'skill.run': return text(a.skill, 'skill', 80) || text(a.name, 'name', 100) || (/\.(ps1|py|bat|cmd)$/i.test(a.name) ? null : 'The script must be a .ps1, .py, .bat or .cmd file.') || text(a.content, 'content', MAX.script) || (a.args !== undefined && String(a.args).length > MAX.args ? `args is longer than ${MAX.args} characters.` : null);

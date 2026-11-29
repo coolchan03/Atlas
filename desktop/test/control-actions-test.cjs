@@ -127,6 +127,12 @@ const { SCRIPTS, escapeForSendKeys, keysToSequence } = require('../lib/control/s
   assert.ok((await c.call('files.scan', { path: tidy })).result.files === 3);
   assert.equal((await c.call('files.find', { path: tidy, extensions: ['pdf'] })).result.found, 1);
 
+  assert.match((await c.call('files.zip', { path: 'relative/path' })).error, /full path/);
+  assert.match((await c.call('files.zip', { path: tidy, to: path.join(tidy, 'x.txt') })).error, /must end in \.zip/);
+  assert.match((await c.call('files.unzip', { path: path.join(tidy, 'a.jpg'), to: path.join(dataDir, 'out') })).error, /must be a \.zip file/);
+  assert.match((await c.call('windows.arrange', { title: 'Notepad', position: 'diagonal' })).error, /position must be/);
+  if (process.platform !== 'win32') for (const [a, args] of [['files.zip', { path: tidy }], ['windows.arrange', { title: 'x', position: 'left' }], ['system.tasks', {}]]) assert.match((await c.call(a, args)).error, /Windows app only/);
+
   // Mouse and keys are for Windows only; elsewhere they say so.
   if (process.platform !== 'win32') assert.match((await c.call('mouse.click', { x: 1, y: 1 })).error, /Windows app only/);
 

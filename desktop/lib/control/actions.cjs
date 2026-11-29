@@ -92,6 +92,10 @@ function create({ electron, policy, dataDir, virtualFor = (p) => p, spawn = node
     'files.plan': async (a) => { const r = organizer.plan(a.path, { by: a.by, deep: !!a.deep }); if (r.error) throw new Error(r.error); return r; },
     'files.organize': async (a) => organizer.apply(a.planId),
     'files.undo': async () => organizer.undo(),
+    'system.tasks': async () => { needWindows(); return parsed(await powershell(SCRIPTS['system.tasks'], {}, 30000)) ?? []; },
+    'files.zip': async (a) => { needWindows(); const src = path.resolve(a.path); if (!fs.existsSync(src)) throw new Error('That path does not exist.'); return parsed(await powershell(SCRIPTS['files.zip'], { path: src, to: path.resolve(a.to || `${src}.zip`) }, 120000)); },
+    'files.unzip': async (a) => { needWindows(); const [zip, to] = [path.resolve(a.path), path.resolve(a.to)]; if (!fs.existsSync(zip)) throw new Error('That zip file does not exist.'); if (fs.existsSync(to) && fs.readdirSync(to).length) throw new Error('That folder is not empty, so nothing was unpacked into it.'); return parsed(await powershell(SCRIPTS['files.unzip'], { path: zip, to }, 120000)); },
+    'windows.arrange': async (a) => { needWindows(); return parsed(await powershell(SCRIPTS['windows.arrange'], a)); },
     'power.lock': async () => { needWindows(); return parsed(await powershell(SCRIPTS['power.lock'])); },
     'audio.volume': async (a) => { needWindows(); return parsed(await powershell(SCRIPTS['audio.volume'], a)); },
     'files.list': async (a) => {

@@ -69,3 +69,28 @@ assert.strictEqual(dup.moves, 1);
 org.apply(dup.planId);
 assert.ok(fs.readdirSync(path.join(root, '_Duplicates')).length === 1);
 console.log('organize-test: ok');
+
+// ---- Bulk rename: plan, apply, undo; nothing is overwritten, other folders are not touched.
+const r2 = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-ren-'));
+const put2 = (rel, text, date = OLD) => { const f = path.join(r2, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); fs.utimesSync(f, date, date); return f; };
+put2('My Holiday Photo.JPG', 'a', new Date('2024-05-01T10:00:00Z')); put2('Other_File Name.txt', 'b', new Date('2024-06-01T10:00:00Z')); put2('already-clean.txt', 'c', new Date('2024-07-01T10:00:00Z')); put2('sub/Keep Me.txt', 'd');
+const { planRenames } = require('../lib/control/organize.cjs');
+const lower = planRenames(r2, { by: 'lowercase' });
+assert.deepStrictEqual(lower.moves.map((m) => path.basename(m.to)).sort(), ['my holiday photo.jpg', 'other_file name.txt']);
+assert.deepStrictEqual(planRenames(r2, { by: 'dashes' }).moves.map((m) => path.basename(m.to)).sort(), ['My-Holiday-Photo.JPG', 'Other-File-Name.txt']);
+assert.deepStrictEqual(planRenames(r2, { by: 'date-prefix' }).moves.map((m) => path.basename(m.to)).sort(), ['2024-05-01 My Holiday Photo.JPG', '2024-06-01 Other_File Name.txt', '2024-07-01 already-clean.txt']);
+assert.deepStrictEqual(planRenames(r2, { by: 'number' }).moves.map((m) => path.basename(m.to)), ['001-My Holiday Photo.JPG', '002-Other_File Name.txt', '003-already-clean.txt']);
+assert.ok(planRenames(r2, { by: 'shout' }).error);
+assert.ok(planRenames(path.parse(r2).root, { by: 'lowercase' }).error);
+const org2 = createOrganizer({ dir: data });
+const rp = org2.plan(r2, { by: 'rename-dashes' });
+assert.match(rp.preview, /Rename 2 files inside/); assert.match(rp.preview, /My Holiday Photo\.JPG -> My-Holiday-Photo\.JPG/);
+fs.writeFileSync(path.join(r2, 'My-Holiday-Photo.JPG'), 'someone else'); // the new name is taken by the time it is applied: it gets (2), nothing is lost
+const ra = org2.apply(rp.planId);
+assert.strictEqual(ra.moved, 2);
+assert.strictEqual(fs.readFileSync(path.join(r2, 'My-Holiday-Photo.JPG'), 'utf8'), 'someone else');
+assert.strictEqual(fs.readFileSync(path.join(r2, 'My-Holiday-Photo (2).JPG'), 'utf8'), 'a');
+assert.ok(fs.existsSync(path.join(r2, 'sub', 'Keep Me.txt')), 'a sub-folder is left alone unless asked');
+assert.strictEqual(org2.undo().restored, 2);
+assert.ok(fs.existsSync(path.join(r2, 'My Holiday Photo.JPG')) && fs.existsSync(path.join(r2, 'Other_File Name.txt')));
+console.log('organize-test (rename): ok');

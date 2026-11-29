@@ -102,6 +102,39 @@ function duplicates(root) {
 
 const monthOf = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 
+const RENAMERS = {
+  lowercase: (name) => name.toLowerCase(),
+  dashes: (name) => name.replace(/[\s_]+/g, '-').replace(/-{2,}/g, '-'),
+  'date-prefix': (name, f) => (/^\d{4}-\d{2}-\d{2}/.test(name) ? name : `${new Date(f.mtimeMs).toISOString().slice(0, 10)} ${name}`),
+};
+
+/** New names for the files in a folder (never a different folder). `by`: lowercase, dashes, date-prefix or number (001, 002... in the order they were last changed). */
+function planRenames(root, { by, deep = false, now = Date.now() } = {}) {
+  const base = path.resolve(root);
+  const bad = refuseRoot(base);
+  if (bad) return { error: bad };
+  if (by !== 'number' && !RENAMERS[by]) return { error: 'by must be lowercase, dashes, date-prefix or number.' };
+  const { files } = listFiles(base, { deep });
+  const moves = [];
+  const taken = new Set(files.map((f) => f.path.toLowerCase()));
+  const ordered = by === 'number' ? [...files].sort((a, b) => a.mtimeMs - b.mtimeMs) : files;
+  const width = Math.max(3, String(ordered.length).length);
+  ordered.forEach((f, i) => {
+    if (now - f.mtimeMs < RECENT_MS) return;
+    const { name, ext } = path.parse(f.name);
+    const newName = by === 'number' ? `${String(i + 1).padStart(width, '0')}-${name.replace(/^\d+-/, '')}${ext}` : RENAMERS[by](f.name, f);
+    const dir = path.dirname(f.path);
+    let target = path.join(dir, newName);
+    if (target === f.path) return;
+    const parsed = path.parse(target);
+    for (let n = 2; taken.has(target.toLowerCase()) && target.toLowerCase() !== f.path.toLowerCase(); n++) target = path.join(dir, `${parsed.name} (${n})${parsed.ext}`);
+    taken.add(target.toLowerCase());
+    moves.push({ from: f.path, to: target });
+  });
+  if (moves.length > MAX_MOVES) return { error: `That would rename ${moves.length} files; the limit for one plan is ${MAX_MOVES}.` };
+  return { root: base, by, moves, rename: true };
+}
+
 /** Where each file would go. Never reads or changes anything. `by`: type, date, type-date or duplicates. Only files directly in the folder, unless `deep`. */
 function planMoves(root, { by = 'type', deep = false, now = Date.now() } = {}) {
   const base = path.resolve(root);
@@ -137,6 +170,7 @@ function planMoves(root, { by = 'type', deep = false, now = Date.now() } = {}) {
 function summarizePlan(plan, examples = 25) {
   const per = new Map();
   for (const m of plan.moves) { const d = path.relative(plan.root, path.dirname(m.to)); per.set(d, (per.get(d) ?? 0) + 1); }
+  if (plan.rename) return [`Rename ${plan.moves.length} file${plan.moves.length === 1 ? '' : 's'} inside ${plan.root} (${plan.by}). Nothing is deleted or overwritten, and it can be undone.`, 'First renames:', ...plan.moves.slice(0, examples).map((m) => `  ${path.relative(plan.root, m.from)} -> ${path.relative(plan.root, m.to)}`), ...(plan.moves.length > examples ? [`  ... and ${plan.moves.length - examples} more`] : [])].join('\n');
   const lines = [`Move ${plan.moves.length} file${plan.moves.length === 1 ? '' : 's'} inside ${plan.root} into sub-folders. Nothing is deleted or overwritten, and it can be undone.`, ...[...per].map(([d, n]) => `  ${d}: ${n}`), 'First moves:', ...plan.moves.slice(0, examples).map((m) => `  ${path.relative(plan.root, m.from)} -> ${path.relative(plan.root, m.to)}`)];
   if (plan.moves.length > examples) lines.push(`  ... and ${plan.moves.length - examples} more`);
   return lines.join('\n');
@@ -153,7 +187,7 @@ function createOrganizer({ dir, now = Date.now, random = () => crypto.randomByte
   return {
     plan(root, opts) {
       fresh();
-      const p = planMoves(root, { ...opts, now: now() });
+      const p = String(opts?.by ?? '').startsWith('rename-') ? planRenames(root, { ...opts, by: opts.by.slice(7), now: now() }) : planMoves(root, { ...opts, now: now() });
       if (p.error) return p;
       if (!p.moves.length) return { planId: null, moves: 0, note: 'Nothing needs to move: the files are already where this plan would put them.' };
       const id = random();
@@ -205,4 +239,4 @@ function createOrganizer({ dir, now = Date.now, random = () => crypto.randomByte
   };
 }
 
-module.exports = { createOrganizer, scan, find, duplicates, planMoves, summarizePlan, refuseRoot, categoryOf, listFiles };
+module.exports = { planRenames, createOrganizer, scan, find, duplicates, planMoves, summarizePlan, refuseRoot, categoryOf, listFiles };
