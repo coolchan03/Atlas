@@ -38,9 +38,9 @@ describe('the target spec', () => {
     expect(good.spec.loudnessLufs).toBe(-20);
     expect(good.spec.noiseReduction).toBe(0.9);
     expect(good.spec.reasons.noiseReduction).toBe('The room is noisy.');
-    const bad = parseTarget('meeting', 'I think it should be nicer.');
-    expect(bad.fromAi).toBe(false);
-    expect(bad.spec).toEqual(presetFor('meeting'));
+    const vague = parseTarget('meeting', 'I think it should be nicer.');
+    expect(vague.fromAi).toBe(false);
+    expect(vague.spec).toEqual(presetFor('meeting'));
     expect(parseTarget('meeting', 'TARGET: {broken').fromAi).toBe(false);
   });
   it('asks the AI for a description of a proper recording and for numbers, and tells it what was measured', () => {
