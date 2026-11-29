@@ -3,6 +3,7 @@
  * (nothing is run). Each description says when it fits, because that is what Atlas matches your message against.
  */
 import type { ParsedSkill } from './parseSkill';
+import { EXAM_SKILL_LIBRARY } from './examSkills';
 import { photoStyleGuide } from './photoStyles';
 
 const skill = (name: string, description: string, body: string): ParsedSkill => ({ name, description, body, userInvocable: true, needs: [] });
@@ -103,4 +104,7 @@ export const SKILL_LIBRARY: ParsedSkill[] = [
     'Write: Summary in 3 to 6 sentences; Decisions; Action items as a table with Owner, Task and Due (write "unassigned" or "no date" instead of inventing); Open questions. Use only what was said. Then list the action items that have a real date and offer to add each as a calendar event or reminder; do not add anything until the user says yes. Keep names exactly as written.'),
   skill('bill-and-warranty-reminders', 'Read a bill, invoice or warranty and set up a reminder before it is due or expires.',
     'Find and show: company, amount (for a bill), and the due date or warranty expiry date, each with the words from the text they came from. If any of these is missing, say which and ask; do not guess a date. Check the date is a real calendar date. Then offer a reminder a few days before (ask how many days) and, when the user agrees, add it with the calendar tool or tell them the exact reminder text and date to set. Keep a one-line record: company, amount, date.'),
+
+  // --- Exam classes, study methods, and tax, law and project work (see examSkills.ts) ---
+  ...EXAM_SKILL_LIBRARY,
 ];
