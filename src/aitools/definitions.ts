@@ -8,7 +8,7 @@ export const COMPUTE_TOOL_IDS = ['find_tools', 'use_tool', 'run_code', 'create_t
 
 export const GATEWAY_DEFINITIONS: ToolDefinition[] = [
   { id: 'find_tools', name: 'find_tools', displayName: 'Find a tool', icon: 'search',
-    description: 'Look up tools for a calculation or data job before writing code. Loans, statistics, financial ratios, unit and date maths, tables, text and charts are already there, and so are tools made earlier. Returns up to 5 matches with their inputs.',
+    description: 'Look up tools for a calculation or data job before writing code. Loans, statistics, financial ratios, unit and date maths, tables, text and charts are already there, and so are documents, spreadsheets and slide decks (office_create, office_edit), and tools made earlier. Returns up to 5 matches with their inputs.',
     parameters: { query: { type: 'string', description: 'What you need to do, in a few words', required: true } } },
   { id: 'use_tool', name: 'use_tool', displayName: 'Use a tool', icon: 'tool',
     description: 'Run a tool found with find_tools. The arguments are checked first and any mistake is explained. Exact results: use them instead of estimating.',
