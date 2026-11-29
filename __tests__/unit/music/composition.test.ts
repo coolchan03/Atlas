@@ -1,5 +1,5 @@
 import type { MusicMood, SoundPreset } from '../../../src/music/composition';
-import { composeInstrumental, parseMusicScore, renderMusic } from '../../../src/music/composition';
+import { MAX_TRACK_SECONDS, composeInstrumental, parseMusicScore, renderMusic } from '../../../src/music/composition';
 
 const source = 'TITLE: Morning study\nBPM: 110\nNOTE C4 0 1 0.8 pad\nNOTE E4 1 1 0.6\nNOTE G4 2 1 0.7\nNOTE C5 3 2 0.8\nLYRIC: should be ignored';
 
@@ -35,7 +35,8 @@ describe('Original instrumental music (no singing/lyrics)', () => {
     expect(peak).toBeLessThan(32767);
   });
   it('caps runtime output and refuses extreme duration', () => {
-    expect(() => renderMusic(parseMusicScore(source), { seconds: 200 })).toThrow(/duration/);
+    expect(() => renderMusic(parseMusicScore(source), { seconds: MAX_TRACK_SECONDS + 1 })).toThrow(/duration/); // the cap is ten minutes
+    expect(() => renderMusic(parseMusicScore(source), { seconds: 2 })).toThrow(/duration/); // and a track is at least a few seconds
   });
 });
 
