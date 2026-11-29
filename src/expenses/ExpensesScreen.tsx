@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
@@ -22,6 +23,7 @@ const blank = (): Draft => ({ merchant: '', date: new Date().toISOString().slice
 /** Money spent, by month and category. Scan a receipt (the totals are checked), or type one in. Everything stays on this phone. */
 export const ExpensesScreen: React.FC = () => {
   const { colors } = useTheme();
+  const navigation = useNavigation<any>();
   const expenses = useExpenses((s) => s.expenses);
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [draft, setDraft] = useState<Draft>(blank());
@@ -54,6 +56,7 @@ export const ExpensesScreen: React.FC = () => {
           <Text style={[text, styles.grow]} testID="exp-month">{month}</Text>
           <Button title="Later" size="small" variant="outline" onPress={() => setMonth(shift(month, 1))} testID="exp-next" />
         </View>
+        <Button title="Budgets and bills" variant="outline" size="small" onPress={() => navigation.navigate('Finance')} testID="exp-finance" />
         <Card testID="exp-summary">
           <Text style={text} testID="exp-total">Spent: {money(sum.total)} in {sum.count} {sum.count === 1 ? 'entry' : 'entries'}</Text>
           {sum.change !== null && <Text style={meta} testID="exp-change">{sum.change === 0 ? 'The same as' : `${Math.abs(sum.change)}% ${sum.change > 0 ? 'more than' : 'less than'}`} the month before ({money(sum.previousTotal)}).</Text>}

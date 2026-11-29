@@ -64,6 +64,7 @@ export type RootStackParamList = {
   Macros: undefined;
   SkillBuilder: undefined;
   Expenses: undefined;
+  Finance: undefined;
   AudioEditor: { id?: string } | undefined;
   ReviewCards: undefined;
   Situation: undefined;

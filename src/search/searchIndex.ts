@@ -24,6 +24,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Macros (PC)', route: 'Macros', icon: 'play-circle', keywords: 'macro record replay automation steps pc windows repeat' },
   { title: 'Code helper', route: 'CodeHelper', icon: 'code', keywords: 'code helper write program javascript script run test fix explain code sandbox' },
   { title: 'Habits and health log', route: 'Habits', icon: 'check-circle', keywords: 'habits health log streak water sleep steps mood medication tracker daily weekly summary' },
+  { title: 'Budgets and bills', route: 'Finance', icon: 'pie-chart', keywords: 'budget bills recurring monthly limit finance dashboard spending left over estimate rent subscription' },
   { title: 'Model advisor', route: 'Advisor', icon: 'cpu', keywords: 'which model best fit memory ram recommend choose model slow fast too big' },
   { title: 'Privacy', route: 'Privacy', icon: 'shield', keywords: 'privacy log what did the ai do tools internet files audit switch off permissions' },
   { title: 'Agent', route: 'Agent', icon: 'list', keywords: 'agent plan steps goal automate approve run tasks do it for me' },

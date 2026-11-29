@@ -11,6 +11,7 @@ import { OrganizerScreen } from '../pc/OrganizerScreen';
 import { MacrosScreen } from '../macros/MacrosScreen';
 import { SkillBuilderScreen } from '../skills/SkillBuilderScreen';
 import { ExpensesScreen } from '../expenses/ExpensesScreen';
+import { FinanceScreen } from '../expenses/FinanceScreen';
 import { AudioEditorScreen } from '../audio/AudioEditorScreen';
 import { ReviewScreen } from '../cards/ReviewScreen';
 import { SituationScreen } from '../language/SituationScreen';
@@ -363,6 +364,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Macros" component={MacrosScreen} />
         <RootStack.Screen name="SkillBuilder" component={SkillBuilderScreen} />
         <RootStack.Screen name="Expenses" component={ExpensesScreen} />
+        <RootStack.Screen name="Finance" component={FinanceScreen} />
         <RootStack.Screen name="AudioEditor" component={AudioEditorScreen} />
         <RootStack.Screen name="ReviewCards" component={ReviewScreen} />
         <RootStack.Screen name="Situation" component={SituationScreen} />
