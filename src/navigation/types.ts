@@ -54,6 +54,7 @@ export type RootStackParamList = {
   ProjectPlan: { projectId: string };
   ReviewerLab: undefined;
   AITools: undefined;
+  MyItems: undefined;
   KnowledgeBase: { projectId: string };
   ProjectDocument: { projectId: string; docId?: number; name?: string };
   Recorder: undefined;
