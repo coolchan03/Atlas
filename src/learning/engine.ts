@@ -68,6 +68,13 @@ const safely = <T,>(job: () => T, fallback: T): T => { try { return job(); } cat
 
 let running = false;
 let stopRequested = false;
+/** The subject being worked on and the step it is in. Saved before each risky stage, so after a crash the app can say where it stopped. */
+let crumbAgent = '';
+let crumbStep = '';
+const crumb = (stage: string): void => {
+  if (!crumbAgent) return;
+  try { L().patch(crumbAgent, { checkpoint: { step: `${crumbStep}: ${stage}`, at: Date.now() } }); } catch { /* a marker is never worth stopping for */ }
+};
 let statusListener: ((s: string) => void) | null = null;
 
 export const isLearning = (): boolean => running;
@@ -113,6 +120,7 @@ async function ask(system: string, user: string, role: Role): Promise<string> {
   if (llmService.isCurrentlyGenerating()) status('Waiting for the chat to finish...');
   return runBackgroundJob(async () => {
   if (stopRequested) throw new Error('stopped');
+  crumb(`waiting for the ${role} model`);
   if (new Set([roleModels.learner, roleModels.judge, roleModels.manager]).size > 1 || roleModels[role] !== baseModel) {
     await ensureTextModel(roleModels[role] || null, status);
   }
@@ -123,7 +131,9 @@ async function ask(system: string, user: string, role: Role): Promise<string> {
   // Keep both the start (task) and the end (instructions and reply format) when trimming;
   // cutting only the end used to drop the instructions, so the reply could not be parsed.
   const u = fitPrompt(user, Math.max(800, maxChars - system.length));
+  crumb(`the ${role} is writing (prompt ${system.length + u.length} characters, context ${ctx})`);
   const out = await llmService.generateResponse([msg('system', system), msg('user', u)], { disableThinking: true });
+  crumb(`the ${role} finished writing`);
   return clean(out);
   }, { maxWaitMs: 30 * 60_000, shouldStop: () => stopRequested, label: 'Teach the AI' });
 }
@@ -133,6 +143,7 @@ async function ask(system: string, user: string, role: Role): Promise<string> {
 interface Research { text: string; list: ReportSource[]; /** How the project's documents were searched: 'semantic', 'lexical' (keywords only), or 'none-indexed' / 'none-matching'. */ retrieval?: string }
 
 async function research(cfg: LearnConfig, query: string): Promise<Research> {
+  crumb('researching');
   const found: Array<{ title: string; kind: ReportSource['kind']; content: string; url?: string; sourceId?: string; locator?: string }> = [];
   let retrieval: string | undefined;
   if (cfg.projectId) {
@@ -680,7 +691,10 @@ export async function startLearning(agentId: string): Promise<void> {
     holdBackgroundWork('learning', true); // keeps learning going even if the screen does go off
     holdScreenOnly('learning', L().getConfig(agentId).keepAwake !== false);
   };
+  crumbAgent = agentId; crumbStep = 'starting';
+  crumb('keeping the phone awake');
   apply();
+  crumb('started');
   awakeTimer = setInterval(() => { apply(); refreshPower(); }, 15000);
   stopRequested = false;
   baseModel = useAppStore.getState().activeModelId || '';
@@ -716,6 +730,7 @@ export async function startLearning(agentId: string): Promise<void> {
           bank: st.bank, pendingItemIds: st.pendingReports.map((p) => p.itemId),
           unaskedConflicts: safely(() => learningKnowledgeDb.openContradictions(5, true), []), due: safely(() => mastery.due(agentId), []),
         });
+        crumbAgent = agentId; crumbStep = step.type;
         L().patch(agentId, { checkpoint: { step: step.type, at: Date.now() } });
         if (step.type === 'resolve') {
           // Two claims disagree: make a study question about it, ahead of everything else.

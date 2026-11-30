@@ -27,7 +27,7 @@ const TRIGGERS: Record<string, RegExp> = {
   science_data: /\b(element|periodic table|atomic (mass|number|weight)|molar|mole|moles|molecul\w*|formula|ph of|acid|chemistry|chemical|avogadro|speed of light|gravitational|planck|boltzmann)\b/i,
   study_helpers: /\b(study plan|exam|rubric|apa|mla|reference list|references|citation|cite|literature (review|matrix)|dissertation|syllabus|schedule my studying|readab\w*|reading level|grade level|word count|essay|paragraph|grammar|proofread)\b/i,
   find_image: /\b(picture|image|photo|diagram|map of|illustration|show me (a|an|the)|what does .* look like)\b/i,
-  get_current_datetime: /\b(what time|what(?:'s| is) the (?:time|date|day)|today's date|current (?:time|date)|what day|day of the week|days? (?:until|since|left|ago)|how (?:long|many days) (?:until|since|ago)|o'clock|deadline|tonight|tomorrow|yesterday|next (?:week|month|year)|this (?:week|month|year)|how old)\b/i,
+  get_current_datetime: /\b(what time|what(?:'s| is) the (?:time|date|day)|today's date|current (?:time|date)|what day|day of the week|days? (?:until|since|left|ago)|how (?:long|many days) (?:until|since|ago)|o'clock|deadline|today|tonight|tomorrow|yesterday|next (?:week|month|year)|this (?:week|month|year)|how old)\b/i,
   get_device_info: /\b(battery|storage|free space|disk|ram|memory (?:left|available|usage)|my (?:phone|device)|device info|charging)\b/i,
   search_knowledge_base: /./, // handled below: kept whenever the project has documents
   update_project_document: /\b(update|add|note|log|progress|document|append|write down|record)\b/i,
