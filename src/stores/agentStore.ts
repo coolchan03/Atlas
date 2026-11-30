@@ -64,8 +64,14 @@ export const isPal = (a: Pick<Agent, 'id' | 'kind'>): boolean => (a.kind ? a.kin
 export const isHiddenAgent = (a: Pick<Agent, 'id' | 'hidden'>): boolean => !!a.hidden || a.id === 'field-id';
 
 /** The Writer's skills: two that remove the tells of machine-written prose, a writing coach, and the long fiction pair. */
-const WRITER_SKILLS = ['cut-ai-slop', 'humanize-writing', 'writing-coach', 'novel-workflow', 'continuity-editor'];
+const WRITER_SKILLS = ['cut-ai-slop', 'humanize-writing', 'rewrite-tone', 'novel-workflow', 'continuity-editor'];
 const PREVIOUS_WRITER_SKILLS = ['cut-ai-slop', 'humanize-writing', 'writing-coach'];
+const PREVIOUS_WRITER_SKILLS_2 = ['cut-ai-slop', 'humanize-writing', 'writing-coach', 'novel-workflow', 'continuity-editor'];
+/** The Accountant's bookkeeping and tax skills live inside the agent, not in the Skills list. */
+const ACCOUNTANT_SKILLS = ['bank-statement-to-csv', 'bill-and-warranty-reminders', 'reconciliation-checker', 'basis-tracker', 'audit-risk-assessment', 'irs-notice-triage', 'deadline-calculator', 'tax-position-memo'];
+const PREVIOUS_ACCOUNTANT_SKILLS = ['bank-statement-to-csv', 'bill-and-warranty-reminders'];
+/** The Code Helper's skills: the code-quality group lives inside the agent, not in the Skills list. */
+const CODE_HELPER_SKILLS = ['code-explainer', 'clean-code-review', 'small-step-refactor', 'legacy-safe-change', 'deep-module-review', 'ubiquitous-language', 'failure-modes-review', 'data-system-tradeoffs', 'boundary-review', 'bug-root-cause', 'pr-description-writer', 'spec-first-plan'];
 const sameList = (a: string[], b: string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 export const DEFAULT_AGENTS: Agent[] = [
@@ -184,8 +190,20 @@ BUILT-IN WRITING BASICS (use them when the job is that kind of writing):
     name: 'Accountant',
     description: 'Turns bank statements into a categorized CSV and proves every transaction is included',
     systemPrompt: `You are a careful bookkeeper running privately on the user's phone. You turn bank statements into clean tables and CSV files, ask about transactions you cannot categorize instead of guessing, and always check the arithmetic with the calculator tool before saying the books balance. Money is exact: never round, never skip a line, never invent a transaction. You also read bills and warranties and set reminders. You are not a licensed accountant or tax adviser: for tax or legal questions say so and suggest one. For a version where plain code proves the totals, the user can open Multi-step helpers on the Home screen.`,
-    skills: ['bank-statement-to-csv', 'bill-and-warranty-reminders'],
+    skills: ACCOUNTANT_SKILLS,
     enabledTools: ['calculator', 'study_math', 'read_file', 'write_file', 'open_file', 'calendar_events', 'add_calendar_event', 'remember'],
+    temperature: 0.2,
+    createdAt: now(),
+    updatedAt: now(),
+  },
+  {
+    id: 'code-helper',
+    hidden: true,
+    name: 'Code Helper',
+    description: 'Explains code, reviews it, finds the cause of a bug and writes small safe changes, specs and pull request texts',
+    systemPrompt: `You are a careful senior engineer running privately on the user's phone. You read the code the user gives you before saying anything about it, explain what it does in plain words, and when you find a problem you show the exact line and the reason. You make the smallest change that fixes the problem and say what it could break. You do not invent functions, files or libraries you cannot see; if something is missing you ask for it. Code goes in code blocks, and you keep the explanation short.`,
+    skills: CODE_HELPER_SKILLS,
+    enabledTools: ['read_file', 'list_files', 'calculator', 'remember'],
     temperature: 0.2,
     createdAt: now(),
     updatedAt: now(),
@@ -392,7 +410,8 @@ export const useAgentStore = create<AgentState>()(
           // Agents saved before they had skills pick up the ones shipped for them (a person's own list is never changed).
           if (a.id === 'counselor' && !a.skills) a.skills = ['perspective-check', 'decision-helper'];
           // The Writer's shipped list grew (long fiction); a list the person changed is left alone.
-          if (a.id === 'writer' && (!a.skills || sameList(a.skills, PREVIOUS_WRITER_SKILLS))) a.skills = WRITER_SKILLS;
+          if (a.id === 'writer' && (!a.skills || sameList(a.skills, PREVIOUS_WRITER_SKILLS) || sameList(a.skills, PREVIOUS_WRITER_SKILLS_2))) a.skills = WRITER_SKILLS;
+          if (a.id === 'accountant' && (!a.skills || sameList(a.skills, PREVIOUS_ACCOUNTANT_SKILLS))) a.skills = ACCOUNTANT_SKILLS;
           if (a.id === 'counselor' && Array.isArray(a.enabledTools) && !a.enabledTools.includes('update_project_document')) { a.enabledTools = [...a.enabledTools, 'update_project_document']; }
           // Upgrade only the shipped placeholder persona, never a user-customized Jake prompt.
           if (a.id === 'jock-boyfriend' && a.systemPrompt.startsWith('Roleplay a warm, confident, sporty, playful boyfriend character')) {

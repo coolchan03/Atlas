@@ -2,7 +2,7 @@
  * The skills a specialist agent (Accountant, Repair Helper, Home Chef...) works with. They come from the skill library, so
  * they apply the moment the agent is chosen, without the person adding each one under Skills first.
  */
-import { useAgentStore } from '../stores/agentStore';
+import { DEFAULT_AGENTS, useAgentStore } from '../stores/agentStore';
 import { SKILL_LIBRARY } from './library';
 import { projectSkillNames } from './projectSkills';
 import { examSkillNames } from './examSkills';
@@ -26,3 +26,10 @@ export function skillsFor(agentId: string | null | undefined, projectId?: string
     .map((l): Skill => ({ ...l, enabled: true, addedAt: 0 }));
   return [...installed, ...own];
 }
+
+/**
+ * The skills that belong to a built-in agent (Accountant, Code Helper, Repair Helper, Home Chef, Paperwork Reader). They live inside the agent: choosing the agent
+ * switches them on, so the Skills list shows only the general ones and is not a pile of specialist names.
+ */
+const SPECIALIST_AGENTS = ['accountant', 'code-helper', 'repair-helper', 'home-chef', 'paperwork-reader'];
+export const agentOwnedSkillNames = (): Set<string> => new Set(DEFAULT_AGENTS.filter((a) => SPECIALIST_AGENTS.includes(a.id)).flatMap((a) => a.skills ?? []));

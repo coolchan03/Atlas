@@ -12,6 +12,7 @@ import { pickSkill } from './importSkill';
 import { skillJobId, skillSteps } from './skillSteps';
 import { useNavigation } from '@react-navigation/native';
 import { SKILL_LIBRARY } from './library';
+import { agentOwnedSkillNames } from './agentSkills';
 import { OWN_CATEGORY, SKILL_CATEGORIES, categoryOf, type SkillCategory } from './skillCategories';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
@@ -84,6 +85,7 @@ function CategoryCard({ category, skills, colors, onAdd, onRemove }: { category:
 export const SkillsScreen: React.FC = () => {
   const { colors } = useTheme();
   const { skills, add, remove } = useSkills();
+  const owned = agentOwnedSkillNames();
   const navigation = useNavigation<any>();
   const [pending, setPending] = useState<ParsedSkill | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -125,8 +127,10 @@ export const SkillsScreen: React.FC = () => {
 
         {[...SKILL_CATEGORIES, OWN_CATEGORY].map((category) => {
           const mine = skills.filter((s) => categoryOf(s.name).id === category.id);
-          if (category.id === OWN_CATEGORY.id && !mine.length) return null;
-          return <CategoryCard key={category.id} category={category} skills={mine} colors={colors} onAdd={add} onRemove={confirmRemove} />;
+          // A skill that belongs to a built-in agent is shown only if the person added it themselves.
+          const names = category.names.filter((n) => !owned.has(n));
+          if ((category.id === OWN_CATEGORY.id || !names.length) && !mine.length) return null;
+          return <CategoryCard key={category.id} category={{ ...category, names }} skills={mine} colors={colors} onAdd={add} onRemove={confirmRemove} />;
         })}
 
         <Button title="Build a skill with the AI" variant="outline" onPress={() => navigation.navigate('SkillBuilder')} testID="skill-build" />
