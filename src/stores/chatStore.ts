@@ -435,6 +435,14 @@ export const useChatStore = create<ChatState>()(
           isStreaming: false,
           isThinking: false,
         });
+        // A new chat is named by what it is about as soon as its first answer is in (a moment later, and only if the AI is free then).
+        // Leaving the chat and opening the chat list still name any chat this missed.
+        try {
+          const conv = get().conversations.find((c) => c.id === conversationId);
+          if (conv?.titleAuto && conv.messages.filter((m) => m.role === 'assistant').length === 1) {
+            setTimeout(() => { try { void require('../services/autoChatTitle').nameChatsInBackground({ only: conversationId, quietMs: 0 }); } catch { /* naming is optional */ } }, 2500);
+          }
+        } catch { /* naming is optional */ }
       },
 
       clearStreamingMessage: () => {
