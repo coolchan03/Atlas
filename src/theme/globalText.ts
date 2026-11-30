@@ -36,6 +36,16 @@ const FOLLOWS_FONT = new Set(['sans-serif', 'serif', ...FONT_CHOICES.filter(f =>
 /** Every family that is real text, so it scales; anything else (an icon font) does not. */
 const TEXT_FAMILIES = new Set(['sans-serif', 'serif', 'monospace', 'Menlo', ...FONT_CHOICES.flatMap(f => [f.heading, f.body])]);
 
+/** Larger text must wrap, not run on: a Text in a row never shrinks by default, so a longer line pushed over its neighbour. */
+function keepLayoutWhenLarger(out: Record<string, unknown>, flat: Record<string, unknown>, nested: boolean): void {
+  if (!nested && flat.flexShrink === undefined && flat.flex === undefined && flat.width === undefined && flat.position === undefined) out.flexShrink = 1;
+}
+
+/** A line height smaller than the text is what makes lines print over each other (a size set after a token, or a tuned line height). */
+function keepLineHeightAboveText(out: Record<string, unknown>): void {
+  if (typeof out.lineHeight === 'number' && typeof out.fontSize === 'number' && out.lineHeight < out.fontSize * 1.1) out.lineHeight = Math.round(out.fontSize * 1.25);
+}
+
 /** The style a text should render with under the given appearance. Returns the input untouched when nothing changes. */
 export function adjustTextStyle(style: unknown, a: TextAppearance, nested = false): unknown {
   if (a.key === NEUTRAL.key) return style;
@@ -52,11 +62,9 @@ export function adjustTextStyle(style: unknown, a: TextAppearance, nested = fals
     if (typeof size === 'number') out.fontSize = Math.round(size * a.scale);
     else if (!nested) out.fontSize = Math.round(14 * a.scale); // 14 is React Native's default
     if (typeof flat.lineHeight === 'number') out.lineHeight = Math.round(flat.lineHeight * a.scale);
-    // Larger text must wrap, not run on: a Text in a row never shrinks by default, so a longer line pushed over its neighbour.
-    if (!nested && flat.flexShrink === undefined && flat.flex === undefined && flat.width === undefined && flat.position === undefined) out.flexShrink = 1;
+    keepLayoutWhenLarger(out, flat, nested);
   }
-  // A line height smaller than the text is what makes lines print over each other (a size set after a token or a tuned line height).
-  if (typeof out.lineHeight === 'number' && typeof out.fontSize === 'number' && out.lineHeight < out.fontSize * 1.1) out.lineHeight = Math.round(out.fontSize * 1.25);
+  keepLineHeightAboveText(out);
   return out;
 }
 

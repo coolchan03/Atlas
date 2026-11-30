@@ -65,7 +65,6 @@ describe('the Therapist and the Writer', () => {
 });
 
 describe('agent skills stay in step with the library', () => {
-  const { DEFAULT_AGENTS } = require('../../src/stores/agentStore');
   const { agentOwnedSkillNames } = require('../../src/skills/agentSkills');
   it('every skill a built-in agent lists exists in the skill library', () => {
     const names = new Set(SKILL_LIBRARY.map((s) => s.name));
@@ -74,8 +73,8 @@ describe('agent skills stay in step with the library', () => {
   });
   it('the Accountant and the Code Helper hold their specialist skills, which the Skills list then leaves out', () => {
     const owned = agentOwnedSkillNames();
-    expect(DEFAULT_AGENTS.find((a: any) => a.id === 'code-helper').skills).toContain('bug-root-cause');
-    expect(DEFAULT_AGENTS.find((a: any) => a.id === 'accountant').skills).toContain('reconciliation-checker');
+    expect(DEFAULT_AGENTS.find((a) => a.id === 'code-helper')!.skills!).toContain('bug-root-cause');
+    expect(DEFAULT_AGENTS.find((a) => a.id === 'accountant')!.skills!).toContain('reconciliation-checker');
     for (const n of ['bug-root-cause', 'reconciliation-checker', 'dinner-from-what-i-have']) expect(owned.has(n)).toBe(true);
     expect(owned.has('summarize')).toBe(false);
     expect(owned.has('humanize-writing')).toBe(false); // the Writer's skills stay general

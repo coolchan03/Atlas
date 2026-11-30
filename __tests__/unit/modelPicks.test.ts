@@ -38,7 +38,7 @@ describe('the model picks its skills', () => {
     expect(menu.map((s) => s.name)).not.toContain('summarize');
     const chosen = await pickSkillNames(message, menu, { generate: reply('rewrite-tone') });
     expect(chosen).toEqual(['rewrite-tone']);
-    expect(pickSkills('rewrite my writing in a friendlier tone and fix the spelling', skills, [], 2, chosen).map((s) => s.name)).toEqual(['rewrite-tone']);
+    expect(pickSkills('rewrite my writing in a friendlier tone and fix the spelling', skills, { chosen }).map((s) => s.name)).toEqual(['rewrite-tone']);
   });
   it('asks nobody when there is nothing to choose between', async () => {
     const generate = jest.fn(reply('x'));

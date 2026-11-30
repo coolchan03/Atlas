@@ -30,6 +30,10 @@ export function _clearHooksForTesting(): void {
 
 /** Known hook names, centralised so core and features stay in sync. */
 export const HOOKS = {
+  /** () => boolean — a LiteRT model is loaded and the llama engine has none (background jobs must then use the loaded model, never load a second copy). */
+  liteRtOnly: 'models.liteRtOnly',
+  /** (conversationId: string) => void — an answer was just saved; a new chat is named by what it is about after its first one. */
+  chatReplied: 'chat.replied',
   /** () => string[] — the ids of PIN-protected projects (their study results and documents never reach plain storage). */
   protectedProjectIds: 'projects.protectedIds',
   /** () => boolean — whether a model is writing an answer right now (never re-lock chats mid-reply). */

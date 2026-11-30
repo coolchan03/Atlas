@@ -19,18 +19,20 @@ export interface PickDeps {
   generate: ToolSelectGenerate | undefined | null;
   /** Asks the person to allow more tools than the limit. */
   confirmMore?: (names: string[]) => Promise<boolean>;
+  /** The person already allowed more than the limit in this chat. */
+  allowMore?: boolean;
 }
 
 const asMenu = (items: Array<{ name: string; description: string }>) => items.map((i) => ({ function: { name: i.name, description: i.description } }));
 
 /** The tools to send: the candidates when they fit, else the model's choice (the first MAX when it cannot be read), more only if the person allows. */
-export async function pickTools(message: string, candidates: string[], deps: PickDeps, allowMore = false): Promise<string[]> {
+export async function pickTools(message: string, candidates: string[], deps: PickDeps): Promise<string[]> {
   if (candidates.length <= MAX_ACTIVE_TOOLS || deps.generate === null) return candidates;
   const menu = asMenu(candidates.map((id) => ({ name: id, description: AVAILABLE_TOOLS.find((t) => t.id === id)?.description ?? '' })));
   let chosen: string[] | null = null;
   try { chosen = await selectRelevantTools(message, menu, deps.generate); } catch (e) { logger.warn(`[PICK] choosing tools failed: ${String(e)}`); }
   if (!chosen || !chosen.length) return chosen ? [] : candidates.slice(0, MAX_ACTIVE_TOOLS); // "none" is an answer; an unreadable reply falls back to the first few
-  if (chosen.length <= MAX_ACTIVE_TOOLS || allowMore) return chosen;
+  if (chosen.length <= MAX_ACTIVE_TOOLS || deps.allowMore) return chosen;
   const extra = chosen.slice(MAX_ACTIVE_TOOLS);
   const ok = deps.confirmMore ? await deps.confirmMore(extra) : false;
   return ok ? chosen : chosen.slice(0, MAX_ACTIVE_TOOLS);

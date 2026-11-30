@@ -8,6 +8,7 @@
 import { asBackground } from './backgroundWork';
 import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 import { aiActivity } from './aiActivity';
+import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 
 let tail: Promise<unknown> = Promise.resolve();
 
@@ -95,6 +96,4 @@ export function fitPrompt(text: string, maxChars: number): string {
  * there, and the system killed the app with nothing in the log. Study, Roundtable and the consult tool already answer through it
  * (study/engine askModel).
  */
-export const liteRtOnly = (): boolean => {
-  try { return !require('./llm').llmService.isModelLoaded() && !!require('./litert').liteRTService.isModelLoaded(); } catch { return false; }
-};
+export const liteRtOnly = (): boolean => callHook<boolean>(HOOKS.liteRtOnly) === true;

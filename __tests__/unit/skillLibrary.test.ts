@@ -54,7 +54,7 @@ describe('skills together', () => {
     expect(skillsUsedThisTurn()).toEqual(['summarize']); // the standing skill is not listed under every reply
   });
   it('gives a small model one matched skill', () => {
-    const matched = pickSkills('proofread and summarize and explain this to me simply', asSkills(), [], 1).filter((s: Skill) => !s.alwaysOn);
+    const matched = pickSkills('proofread and summarize and explain this to me simply', asSkills(), { maxMatched: 1 }).filter((s: Skill) => !s.alwaysOn);
     expect(matched).toHaveLength(1);
   });
   it('has no near-duplicate skills left in the library', () => {

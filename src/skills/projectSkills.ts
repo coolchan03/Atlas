@@ -5,6 +5,7 @@
  */
 import type { ExamCode } from '../cpa/blueprints';
 import { useCpa } from '../cpa/store';
+import { chatStoreRef } from '../stores/storeRefs';
 import { examSkillNames } from './examSkills';
 
 /** The exams whose own project this is (the shared "CPA Study" project counts for every CPA exam that has been set up). */
@@ -30,4 +31,12 @@ export function examCodeOfCourse(courseId: string | null | undefined): ExamCode 
   if (!courseId) return undefined;
   const { exams } = useCpa.getState();
   return (Object.keys(exams) as ExamCode[]).find((code) => exams[code]?.courseId === courseId);
+}
+
+/** Marks a chat opened from an exam's course, so the exam's skills apply in it (and in no other chat). */
+export function markChatForExam(conversationId: string, courseId: string | null | undefined): void {
+  const examCode = examCodeOfCourse(courseId);
+  if (!examCode) return;
+  const chat = chatStoreRef();
+  chat.setState((s: any) => ({ conversations: s.conversations.map((c: any) => (c.id === conversationId ? { ...c, examCode } : c)) }));
 }
