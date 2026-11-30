@@ -43,6 +43,7 @@ const destinations: Destination[] = [
   { key: 'maps', label: 'Maps', hint: 'Offline maps and saved places, no internet needed', icon: 'map', screen: 'Maps', optional: true, ...TILE.blue },
   { key: 'pins', label: 'Pinned', hint: 'Answers you pinned from any chat, in one place', icon: 'bookmark', screen: 'Pins', ...TILE.amber },
   { key: 'schedule', label: 'Scheduled tasks', hint: 'Have the AI do something at a set time: a daily briefing, a plan, anything you can ask', icon: 'clock', screen: 'Schedule', ...TILE.sky },
+  { key: 'expenses', label: 'Expenses', hint: 'Track what you spend, kept on this phone', icon: 'credit-card', screen: 'Expenses', optional: true, ...TILE.green },
   { key: 'planner', label: 'Planner', hint: 'Exam dates, topics and a day-by-day study schedule', icon: 'calendar', screen: 'Planner', optional: true, ...TILE.amber },
   { key: 'workspace', label: 'Workspace', hint: 'Your files and Atlas documents', icon: 'folder', tab: 'ProjectsTab', optional: true, ...TILE.green },
   { key: 'askdoc', label: 'Ask a document', hint: 'Pick one long file and ask it questions; each answer says which passages it came from', icon: 'file-text', screen: 'AskDocument', optional: true, ...TILE.blue },

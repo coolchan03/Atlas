@@ -13,8 +13,6 @@ import type { Skill } from '../skills/skillsStore';
 import logger from '../utils/logger';
 
 export const MAX_ACTIVE_TOOLS = 5;
-/** How many skills the model is shown to choose from. */
-export const SKILL_MENU_SIZE = 8;
 
 export interface PickDeps {
   /** The routing call. `undefined` uses the LiteRT default; `null` means there is no local model to ask (remote or none), so nobody is asked. */
@@ -54,7 +52,7 @@ export function confirmMoreTools(conversationId: string): (names: string[]) => P
   return (names) => new Promise((resolve) => {
     const label = names.map((n) => AVAILABLE_TOOLS.find((t) => t.id === n)?.displayName ?? n).join(', ');
     Alert.alert('Allow more tools?', `The AI works best with ${MAX_ACTIVE_TOOLS} tools at a time, and wants ${names.length} more for this: ${label}. More tools can make a small model less accurate.`, [
-      { text: 'Keep to 5', style: 'cancel', onPress: () => resolve(false) },
+      { text: `Keep to ${MAX_ACTIVE_TOOLS}`, style: 'cancel', onPress: () => resolve(false) },
       { text: 'Allow', onPress: () => { allowedMore.add(conversationId); resolve(true); } },
     ], { cancelable: true, onDismiss: () => resolve(false) });
   });

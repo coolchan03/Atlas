@@ -438,15 +438,19 @@ const applyGemma4ThinkToken = (prompt: string, model: DownloadedModel | null | u
  */
 async function pickForTurn(deps: GenerationDeps, conversation: any, messageText: string): Promise<TurnPicks> {
   try {
-    const base = resolveToolsAndPrompt(deps, conversation, messageText);
+    const base = toolCandidates(deps, conversation, messageText);
     const usingRemote = !!useRemoteServerStore.getState().activeRemoteTextModelId;
     const litert = getActiveEngineService() === liteRTService;
     const generate = usingRemote ? null : litert ? undefined : (s: string, u: string) => llmService.generateToolSelection(s, u);
     const id = conversation?.id as string | undefined;
     const confirmMore = id ? confirmMoreTools(id) : undefined;
-    const tools = await pickTools(messageText, base.enabledTools, { generate, confirmMore }, !!id && moreAllowed(id));
+    const picked = await pickTools(messageText, base.enabledTools, { generate, confirmMore }, !!id && moreAllowed(id));
+    // The tools the chat's own instructions rely on are never left to the model's choice: project memory, and the project's research libraries.
+    const kept = base.enabledTools.filter((t) => t === 'update_project_document' || (LIBRARY_TOOL_IDS as readonly string[]).includes(t));
+    const tools = [...new Set([...picked, ...kept])];
     const menu = skillMenu(messageText, skillsFor(conversation?.agentId, conversation?.projectId, conversation?.examCode));
-    const skills = await pickSkillNames(messageText, menu, { generate });
+    // A skill called by name (/summarize ...) needs no choosing.
+    const skills = /^\s*\//.test(messageText) ? null : await pickSkillNames(messageText, menu, { generate });
     return { tools, skills };
   } catch (e) { logger.warn(`[PICK] the model's choice was not used: ${String(e)}`); return {}; }
 }
@@ -454,7 +458,8 @@ async function pickForTurn(deps: GenerationDeps, conversation: any, messageText:
 /** What the model chose for this message (see modelPicks.ts): the tools to send and the skills to follow. Absent parts use the usual word matching. */
 interface TurnPicks { tools?: string[]; skills?: string[] | null }
 
-function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageText: string, picks?: TurnPicks): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean } {
+/** The tools this message could use, before the model chooses (the chat's allowed tools, narrowed to the ones the message could need), and the facts the prompt needs too. */
+function toolCandidates(deps: GenerationDeps, conversation: any, messageText: string) {
   const project = conversation?.projectId ? useProjectStore.getState().getProject(conversation.projectId) : null;
   const { activeServerId, activeRemoteTextModelId } = useRemoteServerStore.getState();
   // Native tool-calling of the ACTIVE LOCAL engine (llama Jinja support / LiteRT loaded), resolved
@@ -476,11 +481,17 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageT
     used: (conversation?.messages ?? []).slice(-10).flatMap((m: any) => (m.toolCalls ?? []).map((c: any) => c.name)),
     projectHasDocs: !!conversation?.projectId,
   });
-  const enabledTools = picks?.tools ?? found;
+  const enabledTools = found;
 
   // A project with research libraries always carries the library tools: attaching one is the explicit choice to research in it.
   if (canUseTools && project?.researchLibraryIds?.length) for (const id of LIBRARY_TOOL_IDS) if (!enabledTools.includes(id)) enabledTools.push(id);
 
+  return { project, enabledTools, localToolSupport, canUseTools };
+}
+
+function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageText: string, picks?: TurnPicks): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean } {
+  const { project, enabledTools: found, localToolSupport } = toolCandidates(deps, conversation, messageText);
+  const enabledTools = picks?.tools ?? found;
   const chatNote = (conversation as any)?.instructions?.trim();
   const contextTokens = llmService.getPerformanceSettings?.()?.contextLength || 4096;
   // One order and one budget for every layer of instruction (see promptLayers.ts): what does not fit is dropped whole, least important first.

@@ -191,7 +191,8 @@ BUILT-IN WRITING BASICS (use them when the job is that kind of writing):
     description: 'Turns bank statements into a categorized CSV and proves every transaction is included',
     systemPrompt: `You are a careful bookkeeper running privately on the user's phone. You turn bank statements into clean tables and CSV files, ask about transactions you cannot categorize instead of guessing, and always check the arithmetic with the calculator tool before saying the books balance. Money is exact: never round, never skip a line, never invent a transaction. You also read bills and warranties and set reminders. You are not a licensed accountant or tax adviser: for tax or legal questions say so and suggest one. For a version where plain code proves the totals, the user can open Multi-step helpers on the Home screen.`,
     skills: ACCOUNTANT_SKILLS,
-    enabledTools: ['calculator', 'study_math', 'read_file', 'write_file', 'open_file', 'calendar_events', 'add_calendar_event', 'remember'],
+    // Five tools: a small model chooses worse from a longer list.
+    enabledTools: ['calculator', 'study_math', 'read_file', 'write_file', 'add_calendar_event'],
     temperature: 0.2,
     createdAt: now(),
     updatedAt: now(),

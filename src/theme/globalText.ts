@@ -52,7 +52,11 @@ export function adjustTextStyle(style: unknown, a: TextAppearance, nested = fals
     if (typeof size === 'number') out.fontSize = Math.round(size * a.scale);
     else if (!nested) out.fontSize = Math.round(14 * a.scale); // 14 is React Native's default
     if (typeof flat.lineHeight === 'number') out.lineHeight = Math.round(flat.lineHeight * a.scale);
+    // Larger text must wrap, not run on: a Text in a row never shrinks by default, so a longer line pushed over its neighbour.
+    if (!nested && flat.flexShrink === undefined && flat.flex === undefined && flat.width === undefined && flat.position === undefined) out.flexShrink = 1;
   }
+  // A line height smaller than the text is what makes lines print over each other (a size set after a token or a tuned line height).
+  if (typeof out.lineHeight === 'number' && typeof out.fontSize === 'number' && out.lineHeight < out.fontSize * 1.1) out.lineHeight = Math.round(out.fontSize * 1.25);
   return out;
 }
 

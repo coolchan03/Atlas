@@ -22,7 +22,9 @@ import { WordCamScreen } from '../language/WordCamScreen';
 import React, { useEffect, useMemo } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, PixelRatio } from 'react-native';
+import { tabBarGrowth } from './tabBarSize';
+import { textAppearanceFor } from '../theme/globalText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
@@ -223,7 +225,8 @@ const MainTabs: React.FC = () => {
   const bottomInset = Math.max(insets.bottom, 20);
   const density = appearance?.density ?? (appearance?.layoutMode === 'compact' ? 'compact' : appearance?.layoutMode === 'simple' ? 'spacious' : 'comfortable');
   const bar = density === 'compact' ? (labels ? 48 : 43) : density === 'spacious' ? (labels ? 70 : 57) : (labels ? 60 : 48);
-  const tabBarHeight = bar + bottomInset;
+  // The bar's height was fixed, so with a larger text size (Appearance, or the phone's own) the labels grew into the icons.
+  const tabBarHeight = bar + (labels ? tabBarGrowth(textAppearanceFor(appearance).scale * PixelRatio.getFontScale()) : 0) + bottomInset;
   // Tablets, unfolded foldables and landscape phones get a side rail; compact phones keep the bar.
   const { navigationRail, desktop } = useLayoutClass();
   const barStyle = navigationRail
