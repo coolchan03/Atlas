@@ -23,7 +23,7 @@ import { bookKind, type BookKind } from './textPages';
 import { resolvePickedFileUri } from '../utils/resolvePickedFileUri';
 
 const PAGES_PER_FILE = 20;
-const CHUNKS_PER_FILE = 25;
+export const CHUNKS_PER_FILE = 25;
 /** A page with fewer readable characters than this is treated as a scan or an image, not text. */
 const MIN_PAGE_CHARS = 20;
 

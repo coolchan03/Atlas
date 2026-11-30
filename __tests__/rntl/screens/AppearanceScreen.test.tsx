@@ -76,4 +76,15 @@ describe('AppearanceScreen', () => {
     expect(prompt).toMatch(/playful/i);
     expect(prompt).toMatch(/Use metric units\./);
   });
+
+  it('writes like a person by default, and the Writing style switch turns that off and on in the system prompt', () => {
+    const view = render(<AppearanceScreen />);
+    expect(resolveAgentPrompt(undefined, 'You are helpful.')).toMatch(/Write like a person, not a template/);
+    fireEvent.press(view.getByTestId('fold-ai'));
+    fireEvent.press(view.getByTestId('ai-human-false'));
+    expect(useAppStore.getState().settings.aiStyle?.humanWriting).toBe(false);
+    expect(resolveAgentPrompt(undefined, 'You are helpful.')).not.toMatch(/Write like a person, not a template/);
+    fireEvent.press(view.getByTestId('ai-human-undefined'));
+    expect(resolveAgentPrompt(undefined, 'You are helpful.')).toMatch(/Write like a person, not a template/);
+  });
 });

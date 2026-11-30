@@ -13,12 +13,14 @@ import { LivePanel } from './LivePanel';
 import { CameraPanel } from './CameraPanel';
 import { useTranslator, type TranslatorMode } from './store';
 import { useWideLayout } from '../hooks/useWideLayout';
+import { DocumentPanel } from './DocumentPanel';
 
 const MODES: Array<{ id: TranslatorMode; label: string; icon: string }> = [
   { id: 'text', label: 'Text', icon: 'type' },
   { id: 'interpreter', label: 'Interpreter', icon: 'mic' },
   { id: 'conversation', label: 'Conversation', icon: 'users' },
   { id: 'camera', label: 'Camera', icon: 'camera' },
+  { id: 'document', label: 'Document', icon: 'file-text' },
 ];
 
 /** Translate text, interpret speech live, hold a two-way conversation, or translate a picture, on the phone's own AI. */
@@ -40,7 +42,7 @@ export const TranslatorScreen: React.FC = () => {
         {MODES.map((m) => {
           const on = m.id === mode;
           return (
-            <TouchableOpacity key={m.id} style={styles.mode} onPress={() => set({ mode: m.id, ...(m.id !== 'text' && !from ? { from: to === 'en-US' ? 'es-ES' : 'en-US' } : {}) })} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={m.label} testID={`translator-mode-${m.id}`}>
+            <TouchableOpacity key={m.id} style={styles.mode} onPress={() => set({ mode: m.id, ...(m.id !== 'text' && m.id !== 'document' && !from ? { from: to === 'en-US' ? 'es-ES' : 'en-US' } : {}) })} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={m.label} testID={`translator-mode-${m.id}`}>
               <Icon name={m.icon} size={20} color={on ? colors.primary : colors.textSecondary} />
               <Text style={{ color: on ? colors.primary : colors.textSecondary, ...TYPOGRAPHY.meta }}>{m.label}</Text>
             </TouchableOpacity>
@@ -67,11 +69,12 @@ export const TranslatorScreen: React.FC = () => {
         {mode === 'interpreter' && <LivePanel bothWays={false} />}
         {mode === 'conversation' && <LivePanel bothWays />}
         {mode === 'camera' && <CameraPanel shared={shared} />}
+        {mode === 'document' && <DocumentPanel />}
       </ScrollView>
       <LanguagePicker
         visible={picking !== null}
         title={picking === 'from' ? 'Translate from' : 'Translate to'}
-        allowDetect={picking === 'from' && mode === 'text'}
+        allowDetect={picking === 'from' && (mode === 'text' || mode === 'document')}
         selected={picking === 'from' ? from : to}
         onPick={(code) => { if (picking === 'from') set({ from: code }); else if (code) set({ to: code }); setPicking(null); }}
         onClose={() => setPicking(null)}

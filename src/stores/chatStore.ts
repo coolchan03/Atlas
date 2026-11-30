@@ -137,6 +137,8 @@ interface ChatState {
   setConversationTone: (conversationId: string, tone: import('../services/chatTone').ChatTonePreset) => void;
   /** Tools for this chat only; null = back to the agent's or app's defaults. */
   setConversationTools: (conversationId: string, tools: string[] | null) => void;
+  /** Marks a chat as belonging to an exam's course, so the exam's skills apply in it. */
+  setConversationExam: (conversationId: string, examCode: string | undefined) => void;
   /** Unfile every conversation filed under a project (used when the project is deleted,
    *  so no chat is left pointing at a project that no longer exists). */
   unfileConversationsForProject: (projectId: string) => void;
@@ -236,6 +238,8 @@ export const useChatStore = create<ChatState>()(
         set((state) => ({ conversations: mapConversation(state.conversations, conversationId,
           (conv) => ({ ...conv, tonePreset, updatedAt: nextUpdatedAt(conv.updatedAt) })) }));
       },
+      setConversationExam: (conversationId, examCode) => set((state) => ({ conversations: mapConversation(state.conversations, conversationId, (conv) => ({ ...conv, examCode })) })),
+
       setConversationTools: (conversationId, tools) => {
         set((state) => ({ conversations: mapConversation(state.conversations, conversationId,
           (conv) => ({ ...conv, enabledTools: tools ?? undefined, updatedAt: nextUpdatedAt(conv.updatedAt) })) }));

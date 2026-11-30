@@ -10,6 +10,9 @@ import { localUniqueId } from '../utils/uniqueId';
 
 export type Ask = (system: string, user: string) => Promise<string>;
 
+/** How many characters a prompt can hold on the loaded model before the middle of it is cut: the same limit modelAsker applies. */
+export const promptRoom = (): number => Math.max(2500, ((llmService.getPerformanceSettings().contextLength || 2048) - 700) * 3);
+
 export const currentModelName = (): string => {
   const s = useAppStore.getState();
   return s.downloadedModels.find((m) => m.id === s.activeModelId)?.name ?? 'unknown';
@@ -24,8 +27,7 @@ export function modelAsker(shouldStop?: () => boolean): Ask {
       await activeModelService.loadTextModel(id);
       if (!llmService.isModelLoaded()) throw new Error('The model could not be loaded.');
     }
-    const ctx = llmService.getPerformanceSettings().contextLength || 2048;
-    const maxChars = Math.max(2500, (ctx - 700) * 3);
+    const maxChars = promptRoom();
     const u = fitPrompt(user, Math.max(800, maxChars - system.length));
     const msg = (role: 'system' | 'user', content: string) => ({ id: localUniqueId(role), role, content, timestamp: Date.now() });
     const out = await llmService.generateResponse([msg('system', system), msg('user', u)], { disableThinking: true });

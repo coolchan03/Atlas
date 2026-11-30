@@ -22,6 +22,8 @@ function open() {
 
 
 /** Opens a drop-down and picks one option. */
+/** The Length slider: tap its value, type minutes. */
+const setLength = (rtl: any, view: any, minutes: string) => { rtl.fireEvent.press(view.getByTestId('music-length-value-button')); rtl.fireEvent.changeText(view.getByTestId('music-length-input'), minutes); rtl.fireEvent(view.getByTestId('music-length-input'), 'submitEditing'); };
 const choose = (rtl: any, view: any, select: string, option: string) => { rtl.fireEvent.press(view.getByTestId(select)); rtl.fireEvent.press(view.getByTestId(`${select}-${option}`)); };
 
 it('has a Style drop-down with every style, and no instrument or AI clutter beside the panel', () => {
@@ -38,7 +40,7 @@ it('picks the style from your words, says jazz has a piano, and makes a track an
   rtl.fireEvent.changeText(view.getByTestId('music-prompt'), 'a rainy day jazz cafe');
   expect(view.getByTestId('music-plays').props.children.join('')).toMatch(/Jazz plays: piano, bass, saxophone, vibraphone, muted trumpet, swing drums/);
   choose(rtl, view, 'music-maker', 'quick');
-  choose(rtl, view, 'music-length', '30');
+  setLength(rtl, view, '0.5');
   await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('music-quick')); });
   await rtl.waitFor(() => expect(library.getState().tracks).toHaveLength(1), { timeout: 20000 });
   expect(library.getState().tracks[0]).toMatchObject({ mood: 'jazz', sound: 'band', seconds: 30 });

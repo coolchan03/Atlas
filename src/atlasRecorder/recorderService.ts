@@ -157,6 +157,24 @@ export const recorderService = {
     return id;
   },
 
+  /** The recording's words one by one with times in seconds, for the audio editor (empty when no speech model is available). */
+  async wordTimes(id: string, onProgress?: (fraction: number) => void): Promise<Array<{ start: number; end: number; text: string }>> {
+    const rec = find(id);
+    if (!rec) throw new Error('This recording is gone.');
+    if (!(await ensureWhisper())) throw new Error('Download a speech-to-text model first (Models -> Transcription).');
+    return whisperService.transcribeWords(rec.audioPath, { onProgress: (p) => onProgress?.(p / 100) }).promise;
+  },
+
+  /** Adds an audio file Atlas made (an edited copy) to the list of recordings, ready to play, share or transcribe. */
+  async addAudio(file: { title: string; bytes: string; durationSec: number }): Promise<string> {
+    const id = generateId();
+    await RNFS.mkdir(dir());
+    const audioPath = `${dir()}/${id}.wav`;
+    await RNFS.writeFile(audioPath, file.bytes, 'base64');
+    useRecordings.setState((s) => ({ recordings: [{ id, title: file.title, createdAt: new Date().toISOString(), durationSec: file.durationSec, audioPath, status: 'done' as const }, ...s.recordings] }));
+    return id;
+  },
+
   /** Throws the recording away without saving. */
   discard(): void {
     if (useRecorderLive.getState().phase !== 'recording') return;

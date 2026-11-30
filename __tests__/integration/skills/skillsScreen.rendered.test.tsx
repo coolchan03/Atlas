@@ -65,7 +65,7 @@ it('reads a SKILL.md the person picks, and warns about programs it expects', asy
   await waitFor(() => expect(screen.getByTestId('skill-preview')).toBeTruthy());
   expect(screen.getByText(/Expects curl, which Atlas cannot run/)).toBeTruthy();
   fireEvent.press(screen.getByTestId('skill-add'));
-  expect(useSkills.getState().skills.map((s: any) => s.name)).toEqual(['humanize', 'weather']); // humanize comes on by default
+  expect(useSkills.getState().skills.map((s: any) => s.name)).toEqual(['weather']);
   expect(useSkills.getState().skills.find((s: any) => s.name === 'weather').needs).toEqual(['curl']);
   mockPicked = null;
 });
@@ -104,11 +104,13 @@ it('groups the skills by what they are for, and only opens a group when asked', 
   expect(screen.queryByTestId('library-skill-summarize')).toBeNull();
 });
 
-it('puts every ready-made skill in exactly one group', () => {
+it('puts every ready-made skill in exactly one group, except the CPA and Bar exam skills, which belong to those exams\' courses', () => {
   const { SKILL_LIBRARY } = require('../../../src/skills/library');
+  const examOnly = new Set(['cpa-exam-tutor', 'cpa-mcq-coach', 'cpa-tbs-coach', 'cpa-tax-research', 'journal-entry-checker', 'financial-statement-reader',
+    'bar-exam-tutor', 'irac-essay-coach', 'mbe-question-coach', 'bar-issue-spotter', 'bar-rule-statements', 'mpt-coach', 'case-brief']);
   const { SKILL_CATEGORIES } = require('../../../src/skills/skillCategories');
   const grouped = SKILL_CATEGORIES.flatMap((c: any) => c.names);
-  expect([...grouped].sort()).toEqual(SKILL_LIBRARY.map((l: any) => l.name).sort());
+  expect([...grouped].sort()).toEqual(SKILL_LIBRARY.map((l: any) => l.name).filter((n: string) => !examOnly.has(n)).sort());
 });
 
 it('takes a skill together with its reference files, keeps them, and shows the model only the parts that match the request', async () => {

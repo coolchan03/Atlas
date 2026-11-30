@@ -151,7 +151,7 @@ export interface SoCInfo {
 }
 
 export interface ImageModelRecommendation {
-  recommendedBackend: 'qnn' | 'mnn' | 'coreml' | 'all';
+  recommendedBackend: 'qnn' | 'mnn' | 'coreml' | 'sdcpp' | 'all';
   qnnVariant?: '8gen2' | '8gen1' | 'min';
   /** Substrings matched against model name to identify recommended models */
   recommendedModels?: string[];
@@ -298,6 +298,8 @@ export interface Conversation {
   voiceProfileId?: string;
   /** Atlas: tools chosen for this chat only; unset = the agent's (or app's) default tools. */
   enabledTools?: string[];
+  /** The exam (CPA section, Bar...) of the course this chat was opened from: the exam's skills apply here and nowhere else. */
+  examCode?: string;
 }
 
 
@@ -419,6 +421,8 @@ export interface Project {
   profileId?: string;
   /** The person's own profile, written as lines (see standards/profiles.ts parseProfile), used when profileId is 'custom'. */
   customProfile?: string;
+  /** Research libraries (large read-only collections that arrive pre-indexed) this project searches; see services/researchLibrary. */
+  researchLibraryIds?: string[];
   isPinned?: boolean;
   /** Present only on explicitly protected projects; a salted PIN verifier. */
   pinVerifier?: string;

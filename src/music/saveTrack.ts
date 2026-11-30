@@ -20,7 +20,12 @@ export async function saveInstrumental(score: MusicScore, o: { mood: MusicMood; 
   await step('Getting the instruments ready...');
   const sound = await prepareInstruments();
   await step(`Playing all ${score.notes.length} notes into a recording on ${sound.note} (a few seconds)...`);
-  const pcm = renderMusic(score, { preset: 'band', seconds: o.seconds });
+  let pcm: Int16Array;
+  try { pcm = renderMusic(score, { preset: 'band', seconds: o.seconds }); } catch (e) {
+    // A ten-minute track needs well over 100 MB while it is made: a phone short of memory says so instead of closing the app.
+    if (e instanceof RangeError || /memory|allocation/i.test(String((e as Error)?.message))) throw new Error('This phone ran out of memory making a track this long. Try a shorter one.');
+    throw e;
+  }
   await step('Saving the recording to this phone...');
   const dir = `${RNFS.DocumentDirectoryPath}/atlas-compositions`;
   await RNFS.mkdir(dir);

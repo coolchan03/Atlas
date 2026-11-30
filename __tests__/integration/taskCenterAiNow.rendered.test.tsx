@@ -33,3 +33,20 @@ it('says which model is loaded, how it runs and what the AI is doing, and which 
   await rtl.act(async () => { finish(); await job; });
   await rtl.waitFor(() => expect(view.getByTestId('ai-now-doing').props.children.join('')).toMatch(/Idle/));
 });
+
+it('lists every step of a job done in steps, each with its mark, while it runs, and nothing when no job is running', async () => {
+  const rtl = requireRTL();
+  const React = require('react');
+  const { TaskCenterScreen } = require('../../src/tasks/TaskCenterScreen');
+  const { useStepProgress } = require('../../src/workflows/stepProgress');
+  const view = rtl.render(React.createElement(TaskCenterScreen));
+  expect(view.queryByTestId('ai-now-steps')).toBeNull();
+  rtl.act(() => { useStepProgress.getState().begin(['Plan the steps', 'List the decisions', 'Write the email']); });
+  expect(view.getByTestId('ai-now-steps')).toBeTruthy();
+  for (const text of ['Plan the steps', 'List the decisions', 'Write the email']) expect(view.getByText(text)).toBeTruthy(); // all of them, not just "step 1 of 3"
+  rtl.act(() => { useStepProgress.getState().mark(0, 'done'); useStepProgress.getState().mark(1, 'running', 'Working on it'); });
+  expect(view.getByTestId('ai-now-steps-0').props.accessibilityLabel).toMatch(/done/);
+  expect(view.getByTestId('ai-now-steps-1').props.accessibilityLabel).toMatch(/in progress/);
+  rtl.act(() => { useStepProgress.getState().end(); });
+  expect(view.queryByTestId('ai-now-steps')).toBeNull();
+});

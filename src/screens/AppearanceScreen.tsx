@@ -260,6 +260,10 @@ export const AppearanceScreen: React.FC = () => {
         <Text style={styles.label}>Follow-up questions</Text>
         <Chips testID="ai-followups" value={ai.followUps} onPick={followUps => setAi({ followUps })}
           options={[{ id: undefined, name: 'Only when needed' }, { id: false, name: 'Never' }, { id: true, name: 'When useful' }]} />
+        <Text style={styles.label}>Writing style</Text>
+        <Chips testID="ai-human" value={ai.humanWriting} onPick={humanWriting => setAi({ humanWriting })}
+          options={[{ id: undefined, name: 'Like a person' }, { id: false, name: 'As the model writes it' }]} />
+        <Text style={styles.note}>Every AI is asked to avoid stock phrases, padded endings and staged contrasts, and to say things plainly. Facts are never changed.</Text>
         <Text style={styles.label}>Where I am</Text>
         <Chips testID="share-location" value={settings.shareLocation !== false} onPick={on => updateSettings({ shareLocation: on })}
           options={[{ id: true, name: 'Tell the AI the city' }, { id: false, name: 'Never' }]} />

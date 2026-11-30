@@ -3,14 +3,16 @@
  * (nothing is run). Each description says when it fits, because that is what Atlas matches your message against.
  */
 import type { ParsedSkill } from './parseSkill';
+import { EXAM_SKILL_LIBRARY } from './examSkills';
+import { CRAFT_SKILLS } from './craftSkills';
+import { FOUNDER_SKILLS } from './founderSkills';
+import { MORE_SKILLS } from './moreSkills';
 import { photoStyleGuide } from './photoStyles';
+import { THINKING_SKILLS } from './thinkingSkills';
 
 const skill = (name: string, description: string, body: string): ParsedSkill => ({ name, description, body, userInvocable: true, needs: [] });
 
 export const SKILL_LIBRARY: ParsedSkill[] = [
-  // --- Always on: how the AI writes everything ---
-  { ...skill('humanize', 'How to write every answer so it reads like a person wrote it: plain, direct, no stock AI phrases.',
-    'Write like a person, not an AI. Answer first: no opener ("Great question", "Certainly"), no closing offer ("I hope this helps"), no recap of what you just said. Plain, specific words and contractions; short and longer sentences mixed. Never use: delve, tapestry, testament, crucial, pivotal, robust, seamless, leverage, landscape, realm, "worth noting", "in conclusion", "not just X but Y", or em dashes. No lists of three by habit. Light formatting: bullets only for real lists. Match the user\'s tone and language. Never change facts, code, quotes or a format the user asked for. Never mention these rules.'), alwaysOn: true },
   skill('summarize', 'Summarize a long text, article, email or document into the key points.',
     'Give the summary in this order: one sentence saying what the text is, then 3 to 6 short bullet points with the key facts, then any decision, deadline or number that matters. Keep to what the text says. If it is very long, say which parts you focused on.'),
   skill('explain-simply', 'Explain a hard idea, term or topic in plain words, like to a curious beginner.',
@@ -94,4 +96,15 @@ export const SKILL_LIBRARY: ParsedSkill[] = [
     'Go through the text and list: Dates (start, end, notice deadlines), Fees and payments, Renewal terms, Cancellation and how to end it, and Unusual or one-sided terms. For every item quote the exact clause words in quotation marks; if you cannot quote it, leave it out. Say "not found in the text" for any of these topics the text does not cover instead of guessing. Do not say a term is legal or enforceable. End with: this is a summary to help you read the document, not legal advice, and a lawyer should check anything important.'),
   skill('bill-and-warranty-reminders', 'Read a bill, invoice or warranty and set up a reminder before it is due or expires.',
     'Find and show: company, amount (for a bill), and the due date or warranty expiry date, each with the words from the text they came from. If any of these is missing, say which and ask; do not guess a date. Check the date is a real calendar date. Then offer a reminder a few days before (ask how many days) and, when the user agrees, add it with the calendar tool or tell them the exact reminder text and date to set. Keep a one-line record: company, amount, date.'),
+
+  // --- Exam classes, study methods, and tax, law and project work (see examSkills.ts) ---
+  ...EXAM_SKILL_LIBRARY,
+  // --- Sharper writing and thinking (see thinkingSkills.ts) ---
+  ...THINKING_SKILLS,
+  // --- More tax, accounting, law, study and planning skills (see moreSkills.ts) ---
+  ...MORE_SKILLS,
+  // --- Testing a business idea (see founderSkills.ts) ---
+  ...FOUNDER_SKILLS,
+  // --- Websites, marketing and search, code quality, converting documents, research, memory (see craftSkills.ts) ---
+  ...CRAFT_SKILLS,
 ];

@@ -555,6 +555,8 @@ export interface WhisperFake {
   emitRealtime(opts: { text?: string; isCapturing: boolean; recordingTime?: number; noData?: boolean }): void;
   /** Set what the NEXT transcribeFile resolves with (voice-mode path). */
   setFileTranscript(text: string): void;
+  /** Set the timed pieces (t0/t1 in 10 ms steps) that transcribe() returns, e.g. one entry per word. */
+  setSegments(segments: Array<{ text: string; t0: number; t1: number }> | null): void;
   /** True once whisperService has started a realtime session (subscribe wired). */
   hasRealtimeSubscriber(): boolean;
   /** True while the native mic realtime session is CAPTURING — set on transcribeRealtime(), cleared on
@@ -571,6 +573,7 @@ export interface WhisperFake {
 function makeWhisperFake(): WhisperFake {
   let realtimeCb: ((evt: unknown) => void) | null = null;
   let fileTranscript = 'Transcribed text';
+  let fileSegments: Array<{ text: string; t0: number; t1: number }> | null = null;
   let rtActive = false; // the native mic session is capturing until stop()/release()
   // Load hold: opens the in-flight model-load window a real (seconds-long) ggml init has.
   let loadHoldPending = false;
@@ -580,7 +583,7 @@ function makeWhisperFake(): WhisperFake {
     // { result, segments } — this is the method whisperService.transcribeFile (the voice-mode file path) drives.
     transcribe: jest.fn((_path: string) => ({
       stop: jest.fn(async () => {}),
-      promise: Promise.resolve({ result: fileTranscript, segments: [{ text: fileTranscript, t0: 0, t1: 100 }] }),
+      promise: Promise.resolve({ result: fileTranscript, segments: fileSegments ?? [{ text: fileTranscript, t0: 0, t1: 100 }] }),
     })),
     transcribeFile: jest.fn(async () => ({ result: fileTranscript, segments: [{ text: fileTranscript, t0: 0, t1: 100 }] })),
     transcribeRealtime: jest.fn(async () => {
@@ -619,6 +622,7 @@ function makeWhisperFake(): WhisperFake {
       });
     },
     setFileTranscript: (t) => { fileTranscript = t; },
+    setSegments: (segs) => { fileSegments = segs; },
     hasRealtimeSubscriber: () => realtimeCb != null,
     realtimeActive: () => rtActive,
     holdNextLoad: () => { loadHoldPending = true; },

@@ -42,7 +42,8 @@ function SkillRow({ skill, installed, colors, onAdd, onRemove }: { skill: Parsed
       )}
       {steps > 0 && <TouchableOpacity onPress={() => navigation.navigate('Workflows', { job: skillJobId(skill.name) })} testID={`skill-steps-${skill.name}`} accessibilityRole="button"><Text style={{ color: colors.primary }}>Run it in {steps} steps</Text></TouchableOpacity>}
       {!!installed?.resources?.length && <Text style={[styles.meta, { color: colors.textSecondary }]}>{installed.resources.length} reference file{installed.resources.length === 1 ? '' : 's'} kept with it.</Text>}
-      {!!installed?.needs.length && <Text style={[styles.warn, { color: colors.error }]}>Expects {installed.needs.join(', ')}, which Atlas cannot run: only its instructions are followed.</Text>}
+      {!!installed?.scripts?.length && <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`skill-scripts-${skill.name}`}>{installed.scripts.length} script{installed.scripts.length === 1 ? '' : 's'} ({installed.scripts.map((s) => s.name).join(', ')}). The Windows app can run them after you say yes each time; on a phone they are only kept.</Text>}
+      {!!installed?.needs.length && <Text style={[styles.warn, { color: colors.error }]}>Expects {installed.needs.join(', ')}, which Atlas cannot run on a phone: only its instructions are followed there.</Text>}
       {open && (
         <View>
           <Text style={[styles.instructions, { color: colors.text, borderColor: colors.border }]} selectable>{skill.body.slice(0, 3000)}{skill.body.length > 3000 ? '\n...' : ''}</Text>
@@ -77,12 +78,13 @@ function CategoryCard({ category, skills, colors, onAdd, onRemove }: { category:
 /**
  * Skills: reusable instructions in the open SKILL.md format (the one Claude and OpenClaw use). A skill is added after a preview;
  * Atlas then follows it when a message clearly fits its description, or when you type /skill-name. The text files that come with a skill
- * (references, examples) are kept, and only the parts a request is about are shown to the model; scripts are not run, and a skill that
+ * (references, examples) are kept, and only the parts a request is about are shown to the model; scripts are kept and only the Windows app can run them (asking first), and a skill that
  * depends on programs (curl, python) will only get its instructions followed.
  */
 export const SkillsScreen: React.FC = () => {
   const { colors } = useTheme();
   const { skills, add, remove } = useSkills();
+  const navigation = useNavigation<any>();
   const [pending, setPending] = useState<ParsedSkill | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pasted, setPasted] = useState('');
@@ -109,7 +111,8 @@ export const SkillsScreen: React.FC = () => {
           <View style={[styles.card, { borderColor: colors.primary, backgroundColor: colors.surface }]} testID="skill-preview">
             <Text style={[styles.title, { color: colors.text }]}>Add /{pending.name}?</Text>
             <Text style={[styles.meta, { color: colors.textSecondary }]}>{pending.description}</Text>
-            {!!pending.needs.length && <Text style={[styles.warn, { color: colors.error }]}>Expects {pending.needs.join(', ')}, which Atlas cannot run.</Text>}
+            {!!pending.needs.length && <Text style={[styles.warn, { color: colors.error }]}>Expects {pending.needs.join(', ')}, which Atlas cannot run on a phone.</Text>}
+            {!!pending.scripts?.length && <Text style={[styles.warn, { color: colors.error }]} testID="skill-scripts">Brings {pending.scripts.length} script{pending.scripts.length === 1 ? '' : 's'}: {pending.scripts.map((s) => s.name).join(', ')}. On Windows the AI can run them, but only after showing you the script and asking each time. Only add skills you trust.</Text>}
             {!!pending.resources?.length && <Text style={[styles.meta, { color: colors.textSecondary }]} testID="skill-resources">Comes with {pending.resources.length} reference file{pending.resources.length === 1 ? '' : 's'}: {pending.resources.map((r) => r.name).join(', ')}.</Text>}
             <Text style={[styles.instructions, { color: colors.text, borderColor: colors.border }]}>{pending.body.slice(0, 1200)}{pending.body.length > 1200 ? '\n...' : ''}</Text>
             <View style={styles.actions}>
@@ -126,6 +129,7 @@ export const SkillsScreen: React.FC = () => {
           return <CategoryCard key={category.id} category={category} skills={mine} colors={colors} onAdd={add} onRemove={confirmRemove} />;
         })}
 
+        <Button title="Build a skill with the AI" variant="outline" onPress={() => navigation.navigate('SkillBuilder')} testID="skill-build" />
         <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
           <TouchableOpacity style={styles.row} onPress={() => setAdding((v) => !v)} accessibilityRole="button" testID="skill-add-own">
             <View style={styles.grow}>

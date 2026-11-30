@@ -9,6 +9,8 @@ import type { Recording } from './store';
 import { saveReminder } from '../schedule/reminders';
 import { askForNotifications } from '../schedule/alarms';
 import { shareItem } from '../utils/shareItem';
+import { cardsFromActionItems } from '../cards/cards';
+import { useCards } from '../cards/store';
 
 const dayText = (t: number) => new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
@@ -54,6 +56,7 @@ export const ActionItemsCard: React.FC<{ rec: Recording }> = ({ rec }) => {
       {!!items?.length && (
         <View style={styles.actions}>
           <Button title="Set reminders" size="small" onPress={remind} testID="actions-remind" />
+          <Button title="Add to review cards" size="small" variant="outline" onPress={() => { const n = useCards.getState().add(`Meeting "${title.slice(0, 40)}"`, 'meeting', cardsFromActionItems(items, title)); setNote(n ? `${n} review card${n === 1 ? '' : 's'} added: who is responsible for each. Review them under Settings, Review cards.` : 'Those cards are already in Review cards.'); }} testID="actions-cards" />
           <Button title="Share the list" size="small" variant="outline" onPress={() => { void shareItem({ title: `Action items: ${title}`, text: actionItemsText(title, items) }); }} testID="actions-share" />
         </View>
       )}

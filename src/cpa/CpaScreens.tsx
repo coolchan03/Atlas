@@ -28,6 +28,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { CoverageCard } from './CoverageCard';
 import { WeakBoardCard } from './WeakBoardCard';
 import { UpdatesCard } from './UpdatesCard';
+import { ExamSkillsCard } from './ExamSkillsCard';
 
 /** How many of an exam's topics are understood, from the practice results. */
 function useExamStatus(code: ExamCode) {
@@ -178,6 +179,7 @@ export const CpaExamScreen: React.FC = () => {
           {!!message && <Text style={[styles.small, { color: colors.textSecondary }]}>{message}</Text>}
         </Card>
 
+        <ExamSkillsCard code={code} />
         {!!projectId && <CoverageCard code={code} />}
         <WeakBoardCard code={code} />
         {!!projectId && <UpdatesCard code={code} />}

@@ -4,13 +4,18 @@ import { profileFor, sourceContext } from '../../standards/profiles';
 import { followUpQuery } from '../../services/rag/followUp';
 import { officialDocumentNames } from '../../standards/authority';
 import { noteRouted, routeSpecialists } from '../../services/tools/specialistRouting';
-import { agentSkillNames, skillsFor } from '../../skills/agentSkills';
+import { skillsFor, specialistSkillNames } from '../../skills/agentSkills';
 import { relevantTools } from '../../services/tools/relevantTools';
 import { locationNote } from '../../atlasMaps/locationNote';
 import { expertKnowledgeNote } from '../../knowledge/chatHook';
+import { injectLibraryContext } from '../../services/researchLibrary/chatContext';
+import { LIBRARY_TOOL_IDS } from '../../services/researchLibrary/tools';
 import { chartNote } from '../../study/chart';
 import { skillsNote } from '../../skills/selectSkills';
 import { projectNotesContext, projectNotesInstruction, readProjectNotes } from '../../services/projectNotes';
+import { planNote } from '../../planning/planService';
+import { mistakesNote } from '../../cpa/mistakes';
+import { applySecondLook, stripRevisedNote } from '../../services/otherSideCheck';
 import { learnedNote } from '../../learning/learnedNote';
 import { setTurnSources, sourcesFromChunks } from '../../services/rag/turnSources';
 import { needsReadingInParts, readInParts } from '../../services/readInParts';
@@ -142,7 +147,7 @@ function buildMessagesForContext(conversationId: string, messageText: string, sy
   const { prefix, filtered } = applyCompactionPrefix(conversation, systemPrompt, allMessages);
   const lastMsg = filtered.at(-1);
   const userMessageForContext = (lastMsg?.role === 'user' ? { ...lastMsg, content: messageText } : lastMsg) as Message;
-  return [...prefix, ...filtered.slice(0, -1), userMessageForContext];
+  return [...prefix, ...filtered.slice(0, -1).map((m) => (m.role === 'assistant' ? { ...m, content: stripRevisedNote(m.content) } : m)), userMessageForContext];
 }
 /** The modality of a turn. Resolved ONCE from user intent when the turn is created, recorded on
  *  the turn's record, and READ on resend/edit so the same pipeline runs again (deterministic) —
@@ -363,6 +368,12 @@ async function generateWithCompactionRetry(
 }
 /** Exported for tests: project knowledge reaches every chat in the project through this prompt. */
 export async function injectRagContext(projectId: string | undefined, query: string, prompt: string, enabledTools: string[] = []): Promise<string> {
+  const withDocuments = await injectDocumentContext(projectId, query, prompt, enabledTools);
+  // Research libraries (pre-indexed collections) are searched before every answer, for any model, within the model's real context.
+  const contextTokens = llmService.getPerformanceSettings?.()?.contextLength || 4096;
+  return injectLibraryContext({ projectId, query, prompt: withDocuments, contextTokens });
+}
+async function injectDocumentContext(projectId: string | undefined, query: string, prompt: string, enabledTools: string[] = []): Promise<string> {
   setTurnSources([]);
   if (!projectId) return prompt;
   // The notes earlier chats saved come first, before the early return below: a new project has no documents but still has notes.
@@ -439,13 +450,18 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageT
     projectHasDocs: !!conversation?.projectId,
   });
 
+  // A project with research libraries always carries the library tools: attaching one is the explicit choice to research in it.
+  if (canUseTools && project?.researchLibraryIds?.length) for (const id of LIBRARY_TOOL_IDS) if (!enabledTools.includes(id)) enabledTools.push(id);
+
   const chatNote = (conversation as any)?.instructions?.trim();
   const rawPrompt = resolveAgentPrompt(project?.systemPrompt, deps.settings.systemPrompt || APP_CONFIG.defaultSystemPrompt)
     + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
     + projectNotesInstruction(!!conversation?.projectId, enabledTools)
     + locationNote()
     + learnedNote(messageText)
-    + skillsNote(messageText, skillsFor(conversation?.agentId), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: agentSkillNames(conversation?.agentId) })
+    + planNote(conversation?.projectId)
+    + mistakesNote(conversation?.projectId)
+    + skillsNote(messageText, skillsFor(conversation?.agentId, conversation?.projectId, conversation?.examCode), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: specialistSkillNames(conversation?.agentId, conversation?.projectId, conversation?.examCode) })
     + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
   return { enabledTools, rawPrompt, localToolSupport };
 }
@@ -491,7 +507,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
   }
   const conversation = useChatStore.getState().conversations.find(c => c.id === targetConversationId);
   const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, messageText);
-  const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText);
+  const rawPrompt = promptBase + await expertKnowledgeNote(messageText, { deep: !!deps.researchMode }) + chartNote(messageText);
   let researchMessage = messageText;
   let usedOfflineProjectEvidence = false;
   if (deps.researchMode) {
@@ -632,6 +648,8 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     });
   }
   generationSession.end();
+  // The Therapist's finished reply gets a second look in the background (it waits for the chat to be idle, and drops its result if a newer message arrived). A reply the person stopped is left exactly as they saw it.
+  if (!turnStopped && !generationService.wasAborted()) void applySecondLook(targetConversationId);
 }
 let _msgIdSeq = 0; const nextMsgId = () => `${Date.now()}-${(++_msgIdSeq).toString(36)}`;
 
@@ -803,7 +821,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const messagesUpToUser = messages.slice(0, messages.findIndex((m: Message) => m.id === userMessage.id) + 1)
     .map(m => m.id === userMessage.id ? { ...m, content: messageText } : m);
   const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, messageText);
-  const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText);
+  const rawPrompt = promptBase + await expertKnowledgeNote(messageText, { deep: !!deps.researchMode }) + chartNote(messageText);
   const isRemote = !!useRemoteServerStore.getState().activeRemoteTextModelId;
   const activeTools = enabledTools;
   const basePrompt = await injectRagContext(conversation?.projectId, followUpQuery(messageText, conversation?.messages), rawPrompt, enabledTools);
@@ -818,8 +836,9 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
     { isRemote },
   );
   const { prefix, filtered } = applyCompactionPrefix(conversation, systemPrompt, messagesUpToUser);
+  let turnStopped = false; // this turn's own outcome (the shared abort flag is reset by the next turn)
   try {
-    await generateWithCompactionRetry({ id: targetConversationId, prompt: systemPrompt, messages: [...prefix, ...filtered] }, activeTools, conversation?.projectId);
+    turnStopped = await generateWithCompactionRetry({ id: targetConversationId, prompt: systemPrompt, messages: [...prefix, ...filtered] }, activeTools, conversation?.projectId);
   } catch (error: any) {
     const msg = error?.message || 'Failed to generate response';
     const isContextOverflow = msg.includes('too long') || msg.includes('Exceeding the maximum number of tokens') || msg.includes('Input token ids');
@@ -855,6 +874,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
     }
   }
   generationSession.end();
+  if (!turnStopped) void applySecondLook(targetConversationId); // a regenerated reply gets the same second look
 }
 export type SelectProjectDeps = { activeConversationId: string | null | undefined; setConversationProject: (convId: string, projectId: string | null) => void; setShowProjectSelector: SetState<boolean> };
 export function handleSelectProjectFn(deps: SelectProjectDeps, project: Project | null): void {

@@ -29,6 +29,7 @@ import { WriteNowPanel } from './WriteNowPanel';
 import { CoursePodcastCard } from './CoursePodcastCard';
 import { matchExam, type ExamCode } from '../cpa/blueprints';
 import { setupCpaExam } from '../cpa/setup';
+import { examCodeOfCourse } from '../skills/projectSkills';
 import { ensureExamCourse } from '../cpa/course';
 import { AHEAD_CHOICES, aheadFor, prepareAhead, useBatch, usePrepare } from './prepare';
 import { keepMissed } from './review';
@@ -422,6 +423,7 @@ export const TopicSquareScreen: React.FC<{ courseId?: string; squareKey?: string
     if (!modelId) { Alert.alert('No model', 'Download or pick a text model first.'); return; }
     const chat = useChatStore.getState();
     const id = chat.createConversation(modelId, `${course.title}: ${square.title}`, course.projectId);
+    chat.setConversationExam(id, examCodeOfCourse(course.id));
     navigation.navigate('Chat', {
       conversationId: id, ...(course.projectId ? { projectId: course.projectId } : {}),
       starter: `I'm working through the course "${course.title}" (${course.topic}), on the square "${square.title}": ${square.focus}. `,

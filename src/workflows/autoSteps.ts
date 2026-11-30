@@ -7,7 +7,7 @@ import { askShaped } from '../study/engine';
 import { parseSteps } from './customHelpers';
 import { digestText, fitsWhole } from './longText';
 import { planJob } from './planner';
-import { stepLabel, useStepProgress } from './stepProgress';
+import { useStepProgress } from './stepProgress';
 import { relevantReferences } from '../skills/selectSkills';
 import type { SkillResource } from '../skills/parseSkill';
 import { currentStepBudget, STEP_SYSTEM, stepPrompt } from './stepPrompt';
@@ -51,9 +51,10 @@ export async function workInSteps(job: string, text: string, skill?: { summary: 
     if (reads) progress.mark(0, 'done');
     const results: string[] = [];
     for (let i = 0; i < steps.length; i += 1) {
-      const label = stepLabel(steps[i]);
+      // The step is named, not just counted: "Step 2 of 4: List who must do what" says what the AI is doing now.
+      const label = `Step ${i + 1} of ${steps.length}: ${steps[i].replace(/\s+/g, ' ').slice(0, 80)}`;
       check();
-      progress.mark(i + offset, 'running', 'Working on it'); // the list already names the step
+      progress.mark(i + offset, 'running', `Step ${i + 1} of ${steps.length}`); // the list already shows the step's words, so its note is just the count
       const references = skill?.resources?.length ? relevantReferences(`${steps[i]} ${job} ${skill.summary}`, skill.resources, Math.round(budget * 0.25)) : [];
       const prompt = stepPrompt({ instruction: steps[i], text: notes, known: '', results, budget, references });
       const reply = (await askShaped(STEP_SYSTEM, prompt, { label, maxTokens: STEP_TOKENS })).trim();

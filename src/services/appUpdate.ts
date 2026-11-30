@@ -5,6 +5,7 @@
  */
 import { NativeModules, Platform } from 'react-native';
 import { ATLAS_REPO } from '../constants';
+import { buildCapabilities } from './buildCapabilities';
 
 export interface UpdateInfo { build: number; tag: string; name: string; apkUrl: string; size: number; notes: string }
 
@@ -23,10 +24,23 @@ export const buildFromTag = (tag: string | undefined): number | null => {
 /** The release text without the install blurb, so "What is new" shows only what changed. */
 const whatIsNew = (body: unknown): string => String(body ?? '').replace(/^Install this APK[^\n]*\n?/i, '').trim();
 
-export function updateFromRelease(release: any, currentBuild: number | null): UpdateInfo | null {
+/** A release holds one APK per CPU type: Atlas-266.apk is 64-bit ARM (the usual phone) and the others end in the CPU name (Atlas-266-x86.apk). */
+const CPU_SUFFIX = /-(armeabi-v7a|arm64-v8a|x86_64|x86)\.apk$/i;
+
+/**
+ * The APK built for this phone's CPU type. `abi` is the CPU type of the installed build (an APK holds libraries for one type only, so an
+ * update must be the same type). When it is not known the 64-bit ARM file is chosen. A file for another CPU type is never returned, because
+ * Android would install it and the app would then fail to start.
+ */
+export function pickApk(assets: any[] | undefined, abi: string | undefined): any | null {
+  const want = !abi || abi === 'unknown' || abi === 'arm64' ? 'arm64-v8a' : abi.toLowerCase();
+  return (assets ?? []).find((a) => /\.apk$/i.test(a?.name ?? '') && a?.browser_download_url && (CPU_SUFFIX.exec(a.name)?.[1]?.toLowerCase() ?? 'arm64-v8a') === want) ?? null;
+}
+
+export function updateFromRelease(release: any, currentBuild: number | null, abi?: string): UpdateInfo | null {
   const build = buildFromTag(release?.tag_name);
   if (build === null || currentBuild === null || build <= currentBuild || release?.draft || release?.prerelease) return null;
-  const apk = (release.assets ?? []).find((a: any) => /\.apk$/i.test(a?.name ?? '') && a?.browser_download_url);
+  const apk = pickApk(release.assets, abi);
   if (!apk) return null;
   return { build, tag: release.tag_name, name: release.name || `Atlas build ${build}`, apkUrl: apk.browser_download_url, size: Number(apk.size) || 0, notes: whatIsNew(release.body) };
 }
@@ -37,13 +51,19 @@ export function installedBuild(): number | null {
 
 export interface UpdateCheck { current: number | null; update: UpdateInfo | null }
 
+/** The web and Windows builds set this: they update themselves (service worker / the Windows installer), never with an Android package. */
+interface PlatformUpdater { check(): Promise<UpdateCheck>; install(update: UpdateInfo, onProgress: (fraction: number) => void): Promise<'started' | 'needs-permission'> }
+const platformUpdater = (): PlatformUpdater | undefined => (globalThis as { __ATLAS_UPDATER__?: PlatformUpdater }).__ATLAS_UPDATER__;
+
 /** Asks GitHub for the latest published build. Throws with a readable message when it cannot be reached. */
 export async function checkForUpdate(): Promise<UpdateCheck> {
+  const own = platformUpdater();
+  if (own) return own.check();
   const current = installedBuild();
   const r = await fetch(`https://api.github.com/repos/${ATLAS_REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
   if (r.status === 404) return { current, update: null };
   if (!r.ok) throw new Error(`GitHub answered HTTP ${r.status}`);
-  return { current, update: updateFromRelease(await r.json(), current) };
+  return { current, update: updateFromRelease(await r.json(), current, buildCapabilities().abi) };
 }
 
 /** Downloads the APK into the cache and starts Android's installer. Resolves 'started', or 'needs-permission' when Android first needs the install setting turned on. */
@@ -51,6 +71,8 @@ export class UpdateCancelled extends Error { constructor() { super('Download can
 
 /** `onCancel` is given a function that stops the download (the promise then rejects with UpdateCancelled). */
 export async function downloadAndInstall(update: UpdateInfo, onProgress: (fraction: number) => void, onCancel?: (cancel: () => void) => void): Promise<'started' | 'needs-permission'> {
+  const own = platformUpdater();
+  if (own) return own.install(update, onProgress);
   if (Platform.OS !== 'android' || !NativeModules.AtlasDevice?.installApk) throw new Error('Updating from the app works on Android only.');
   const RNFS = require('react-native-fs');
   const dir = `${RNFS.CachesDirectoryPath}/updates`;

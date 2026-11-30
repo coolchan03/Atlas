@@ -14,7 +14,7 @@ const known = new Map<string, number[] | null>();
 
 interface Asked { question: string; answer?: Answer; error?: string }
 
-/** Ask your own notes: journal, chats, recordings and trips. Each answer says which of them it came from. */
+/** Ask your own notes: journal, chats, recordings, trips, and the documents, sheets, slides and research the AI made. Each answer says which of them it came from. */
 export const AskNotesScreen: React.FC = () => {
   const { colors } = useTheme();
   const wide = useWideLayout(760);
@@ -55,7 +55,7 @@ export const AskNotesScreen: React.FC = () => {
       <ScreenHeader title="Ask my notes" />
       <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled">
         <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>
-          Ask about what you have written and said: journal pages, chats, recordings and trips. Private chats are left out. Everything is read on this phone, and each answer names where it came from.
+          Ask about what you have written and said: journal pages, chats, recordings, trips, and your saved documents, sheets, slides and research. Private chats are left out. Everything is read on this phone, and each answer names where it came from.
         </Text>
         {!!progress && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="notes-progress">{progress}</Text>}
         {!!error && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="notes-error">{error}</Text>}

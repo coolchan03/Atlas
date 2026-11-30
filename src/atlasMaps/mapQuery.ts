@@ -87,3 +87,17 @@ export async function placesNear(search: PlaceSearch = {}): Promise<string> {
   if (!found?.length) return `Nothing found for ${scope}. The map only lists what OpenStreetMap volunteers named, so a missing place is not proof it does not exist.`;
   return `${found.length} result${found.length === 1 ? '' : 's'} for ${scope}, nearest first:\n${formatPlaces(found, at, state.imperial)}`;
 }
+
+/** The position of a named place from the offline map that covers `near`, or null (no map, not in the map, or reading is not available). Used by the trip planner. */
+export async function findPlaceCoords(name: string, near: { lat: number; lon: number }): Promise<{ name: string; lat: number; lon: number } | null> {
+  if (!nativeMapsAvailable()) return null;
+  for (const m of await mapsOnPhone()) {
+    const b = await boundsOf(m.path);
+    if (!b || !covers(b, near.lat, near.lon)) continue;
+    try {
+      const found: MapPlace[] = await native().mapPlaces(m.path, near.lat, near.lon, 30_000, name, 1);
+      if (found?.[0]) return { name: found[0].name, lat: found[0].lat, lon: found[0].lon };
+    } catch { /* this map cannot be searched */ }
+  }
+  return null;
+}

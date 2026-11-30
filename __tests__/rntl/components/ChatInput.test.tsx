@@ -323,6 +323,34 @@ describe('ChatInput', () => {
   // ============================================================================
   // Disabled State
   // ============================================================================
+  describe('skill suggestions', () => {
+    const { useSkills } = require('../../../src/skills/skillsStore');
+    const skill = (name: string, description: string) => ({ name, description, body: 'b', userInvocable: true, needs: [], enabled: true, addedAt: 1 });
+    beforeEach(() => { useSkills.setState({ skills: [skill('plan-trip', 'Plans a trip'), skill('summarize-notes', 'Summarizes notes'), skill('write-memo', 'Writes a memo')] }); });
+
+    it('lists every skill when the message is just a slash, narrows as letters are typed, and fills the chosen one in', () => {
+      const { getByTestId, queryByTestId } = render(<ChatInput {...defaultProps} />);
+      expect(queryByTestId('skill-suggestions')).toBeNull();
+      fireEvent.changeText(getByTestId('chat-input'), '/');
+      expect(getByTestId('skill-suggestion-plan-trip')).toBeTruthy();
+      expect(getByTestId('skill-suggestion-summarize-notes')).toBeTruthy();
+      expect(getByTestId('skill-suggestion-write-memo')).toBeTruthy();
+      fireEvent.changeText(getByTestId('chat-input'), '/su');
+      expect(queryByTestId('skill-suggestion-plan-trip')).toBeNull();
+      fireEvent.press(getByTestId('skill-suggestion-summarize-notes'));
+      expect(getByTestId('chat-input').props.value).toBe('/summarize-notes ');
+      expect(queryByTestId('skill-suggestions')).toBeNull(); // the name is complete: the list steps aside so the request can be typed
+    });
+
+    it('says so when nothing matches, and stays out of the way of an ordinary message', () => {
+      const { getByTestId, queryByTestId } = render(<ChatInput {...defaultProps} />);
+      fireEvent.changeText(getByTestId('chat-input'), '/zzz');
+      expect(getByTestId('skill-suggestions-none')).toBeTruthy();
+      fireEvent.changeText(getByTestId('chat-input'), 'plan a trip');
+      expect(queryByTestId('skill-suggestions')).toBeNull();
+    });
+  });
+
   describe('disabled state', () => {
     it('disables input when disabled prop is true', () => {
       const { getByTestId } = render(
@@ -576,6 +604,42 @@ describe('ChatInput', () => {
 
       // Should show the Add Image alert with camera/library options
       expect(result.getByText('Add Image')).toBeTruthy();
+    });
+
+    it('warns that the model must reload, then restores an archived vision file and opens the picker', async () => {
+      const restore = jest.fn(() => Promise.resolve());
+      const result = render(<ChatInput {...defaultProps} supportsVision={false} visionArchived onRestoreVision={restore} />);
+
+      pressAttachPhoto(result);
+
+      expect(result.getByText('Restore the vision file?')).toBeTruthy();
+      expect(result.getByText(/unloaded and loaded again/)).toBeTruthy();
+      expect(restore).not.toHaveBeenCalled(); // nothing happens until the person agrees
+      fireEvent.press(result.getByText('Restore and reload'));
+      await waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
+      expect(await result.findByText('Add Image')).toBeTruthy();
+    });
+
+    it('does nothing when the person cancels the restore', () => {
+      const restore = jest.fn(() => Promise.resolve());
+      const result = render(<ChatInput {...defaultProps} supportsVision={false} visionArchived onRestoreVision={restore} />);
+
+      pressAttachPhoto(result);
+      fireEvent.press(result.getByText('Cancel'));
+
+      expect(restore).not.toHaveBeenCalled();
+      expect(result.queryByText('Add Image')).toBeNull();
+    });
+
+    it('says why when the archived file cannot be restored and does not open the picker', async () => {
+      const restore = jest.fn(() => Promise.reject(new Error('mmproj.gguf is no longer on this phone, so it cannot be restored.')));
+      const result = render(<ChatInput {...defaultProps} supportsVision={false} visionArchived onRestoreVision={restore} />);
+
+      pressAttachPhoto(result);
+      fireEvent.press(result.getByText('Restore and reload'));
+
+      expect(await result.findByText(/no longer on this phone/)).toBeTruthy();
+      expect(result.queryByText('Add Image')).toBeNull();
     });
 
     it('attach button is present when vision is supported', () => {

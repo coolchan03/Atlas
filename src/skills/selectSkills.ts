@@ -4,6 +4,7 @@
  * Only the best match is used and it is cut to fit the model's context (a small model has little room), so a skill never
  * crowds out the chat. Pure, so it is tested without a device.
  */
+import { hasPcControl } from '../pc/host';
 import type { Skill } from './skillsStore';
 import { skillSteps } from './skillSteps';
 
@@ -115,7 +116,9 @@ function skillBlock(skill: Skill, message: string, room: number): string {
   const references = refs.length ? `\n\nFROM THE SKILL'S REFERENCE FILES (${files.map((f) => f.name).join(', ')}; only the parts that match the request):\n${refs.join('\n\n')}` : '';
   // A long skill written as steps is better done one step at a time than squeezed into the prompt: the model is pointed to the tool that does that.
   const hint = skill.body.length > bodyRoom && skillSteps(skill.body).length >= 2 ? `\n[This skill is long. To do the whole job, call work_in_steps with skill "${skill.name}" and the job in the user's words.]` : '';
-  return `SKILL "${skill.name}"${skill.alwaysOn ? ' (always applies)' : ''}:\n${body}${references}${hint}`;
+  // On the Windows app a skill can bring programs, not just words: say which, and how to run them.
+  const scripts = skill.scripts?.length && hasPcControl() ? `\n\nSCRIPTS THIS SKILL BRINGS (they run on the person's PC after they say yes; run one with skill_run): ${skill.scripts.map((s) => s.name).join(', ')}` : '';
+  return `SKILL "${skill.name}"${skill.alwaysOn ? ' (always applies)' : ''}:\n${body}${references}${scripts}${hint}`;
 }
 
 /** The note added under the chat's instructions, or '' when no skill applies. */

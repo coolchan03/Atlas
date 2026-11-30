@@ -1,3 +1,4 @@
+import { hasPcControl } from '../pc/host';
 import React, { useEffect, useState } from 'react';
 import { LowPowerCard } from '../components/LowPowerCard';
 import { useWideLayout } from '../hooks/useWideLayout';
@@ -134,6 +135,21 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'sliders', title: 'Model Settings', desc: 'System prompt, generation, and performance', screen: 'ModelSettings' as const },
                 { icon: 'wifi', title: 'Remote Servers', desc: 'Use models running on a computer on your Wi-Fi (Ollama, LM Studio...)', screen: 'RemoteServers' as const },
                 { icon: 'zap', title: 'Skills', desc: 'Reusable instructions in the SKILL.md format (Claude, OpenClaw): import, switch on or off, call with /name', screen: 'Skills' as const },
+                { icon: 'repeat', title: 'Review cards', desc: 'Spaced review of your documents, meetings and graphs', screen: 'ReviewCards' as const },
+                { icon: 'sliders', title: 'Audio editor', desc: 'Clean up a recording: noise, hum, loudness, filler words', screen: 'AudioEditor' as const },
+                { icon: 'dollar-sign', title: 'Expenses', desc: 'Scan receipts, see monthly totals by category', screen: 'Expenses' as const },
+                ...(hasPcControl() ? [
+                  { icon: 'folder', title: 'Organize files (PC)', desc: 'Tidy a folder on this PC: plan, approve every move, undo', screen: 'OrganizeFiles' as const },
+                  { icon: 'play-circle', title: 'Macros (PC)', desc: 'Record or build steps to repeat on this PC', screen: 'Macros' as const },
+                ] : []),
+                { icon: 'code', title: 'Code helper', desc: 'The AI writes a small program, runs it safely on your data and fixes it', screen: 'CodeHelper' as const },
+                { icon: 'check-circle', title: 'Habits and health log', desc: 'Water, sleep, steps, mood, medication: streaks and a weekly summary', screen: 'Habits' as const },
+                { icon: 'file-text', title: 'Scan to PDF', desc: 'Photograph pages and make a PDF you can search', screen: 'ScanPdf' as const },
+                { icon: 'cpu', title: 'Model advisor', desc: 'Which of your models suits a job, and whether it will fit in memory', screen: 'Advisor' as const },
+                { icon: 'shield', title: 'Privacy', desc: 'What the AI\'s tools did, and switch whole kinds off', screen: 'Privacy' as const },
+                { icon: 'list', title: 'Agent', desc: 'Give Atlas a goal: it shows every step, you approve, then it runs', screen: 'Agent' as const },
+                { icon: 'folder', title: 'My items', desc: 'Documents, sheets, slides and apps the AI made: open, edit, copy or delete', screen: 'MyItems' as const },
+                { icon: 'tool', title: 'AI tools', desc: 'Calculators and tools the AI made for you: switch off, rename, edit or delete', screen: 'AITools' as const },
                 { icon: 'search', title: 'Tools & Web Search', desc: 'Search provider (SearXNG, DuckDuckGo, Exa, Parallel, Tavily) and tools', screen: 'Tools' as const },
               ],
             },

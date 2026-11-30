@@ -62,7 +62,7 @@ module.exports = {
     //  - no-duplicate-string OFF: it fights RN styling — 'space-between'/'center'/'row' and color
     //    literals repeat by design across StyleSheet objects; a constant per style value is noise,
     //    not clarity. The one low-value SonarJS rule for this codebase.
-    //  - the rest are `warn` (already tripped on legacy core; burn-down in docs/GAPS_BACKLOG.md,
+    //  - the rest are `warn` (already tripped on legacy core; burn-down in docs/archive/GAPS_BACKLOG.md,
     //    ratchet each back to `error` as its count hits zero).
     'sonarjs/no-duplicate-string': 'off',
     // `void promise();` is the deliberate fire-and-forget marker the floating-promise rule expects.

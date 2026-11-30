@@ -8,6 +8,8 @@ const NEW = ['simplified-technical-english', 'basic-english', 'plain-legal-langu
   'first-principles', 'steelman-redteam', 'socratic-method', 'morphological-analysis', 'phenomenological-description',
   'pseudocode-to-prose', 'historical-era-voice', 'zero-adjective', 'grounded-answers'];
 
+const MORE = ['reconciliation-checker', 'audit-risk-assessment', 'irs-notice-triage', 'basis-tracker', 'redline-explainer', 'deadline-calculator', 'client-intake', 'drill-maker', 'learning-recap', 'pre-mortem', 'meeting-prep-brief'];
+
 describe('skill library', () => {
   it('has unique names that are valid commands', () => {
     const names = SKILL_LIBRARY.map((s) => s.name);
@@ -16,6 +18,14 @@ describe('skill library', () => {
   });
   it('includes the controlled-language, reasoning and style skills', () => {
     for (const n of NEW) expect(SKILL_LIBRARY.map((s) => s.name)).toContain(n);
+  });
+  it('includes the tax, law, study and planning skills, each saying it is a working aid where tax or law is involved', () => {
+    for (const n of MORE) expect(SKILL_LIBRARY.map((s) => s.name)).toContain(n);
+    for (const n of ['audit-risk-assessment', 'irs-notice-triage', 'basis-tracker', 'redline-explainer', 'deadline-calculator', 'client-intake']) expect(SKILL_LIBRARY.find((s) => s.name === n)!.body).toMatch(/not (tax or )?legal advice|not tax or legal advice/i);
+  });
+  it('includes the founder skills, each saying that estimates are labelled and nothing about the market is invented', () => {
+    const names = ['founder-board-memo', 'unit-economics-check', 'offer-value-check', 'price-corridor-test', 'buyer-reality-check', 'founder-launch-steps'];
+    for (const n of names) { expect(SKILL_LIBRARY.map((s) => s.name)).toContain(n); expect(SKILL_LIBRARY.find((s) => s.name === n)!.body).toMatch(/Never invent market sizes/); }
   });
   it('round-trips through the SKILL.md parser', () => {
     for (const s of SKILL_LIBRARY) {
@@ -35,20 +45,15 @@ describe('skill library', () => {
 
 describe('skills together', () => {
   const { pickSkills, skillsNote, skillsUsedThisTurn } = require('../../src/skills/selectSkills');
-  it('humanize applies to every message by default, alongside the skill the message is about', () => {
-    const skills = asSkills();
-    expect(SKILL_LIBRARY.find((s) => s.name === 'humanize')?.alwaysOn).toBe(true);
-    expect(pickSkills('hello there', skills).map((s: Skill) => s.name)).toEqual(['humanize']);
-    const names = pickSkills('summarize this long article for me', skills).map((s: Skill) => s.name);
-    expect(names).toEqual(expect.arrayContaining(['summarize', 'humanize']));
-    const note = skillsNote('summarize this long article for me', skills, 8192);
-    expect(note).toMatch(/SKILL "summarize"/);
-    expect(note).toMatch(/SKILL "humanize" \(always applies\)/);
+  const on = (name: string) => asSkills().map((s) => (s.name === name ? { ...s, alwaysOn: true } : s));
+  it('applies an always-on skill to every message, alongside the skill the message is about', () => {
+    expect(pickSkills('hello there', on('proofread')).map((s: Skill) => s.name)).toEqual(['proofread']);
+    const note = skillsNote('summarize this long article for me', on('proofread'), 8192);
+    expect(note).toMatch(/SKILL "summarize":/);
+    expect(note).toMatch(/SKILL "proofread" \(always applies\)/);
     expect(skillsUsedThisTurn()).toEqual(['summarize']); // the standing skill is not listed under every reply
   });
-  it('can be switched off, and a small model gets one matched skill plus the always-on one', () => {
-    const off = asSkills().map((s) => (s.name === 'humanize' ? { ...s, enabled: false } : s));
-    expect(pickSkills('hello there', off)).toEqual([]);
+  it('gives a small model one matched skill', () => {
     const matched = pickSkills('proofread and summarize and explain this to me simply', asSkills(), [], 1).filter((s: Skill) => !s.alwaysOn);
     expect(matched).toHaveLength(1);
   });

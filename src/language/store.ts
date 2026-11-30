@@ -3,6 +3,8 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Exercise, Item } from './lessons';
 import type { Listening } from './listening';
+import type { CasualChat } from './casual';
+import type { SituationLesson } from './situation';
 import type { Memory } from './review';
 import { fromFourLevels, type LevelId } from './teaching';
 import type { ExerciseKind, Pace } from './pace';
@@ -55,6 +57,9 @@ interface LanguageState {
   slowVoice?: boolean;
   /** Show what the caller says on a practice call (on by default; off = listen first, tap a line to read it). */
   captions?: boolean;
+  /** Tiny lessons for a situation the learner described, and casual conversations, per language (newest first). */
+  situations: Record<string, SituationLesson[]>;
+  casuals: Record<string, CasualChat[]>;
   /** Word translations looked up by tapping a word, per language (lower-case word -> English). */
   glossary: Record<string, Record<string, string>>;
 }
@@ -66,7 +71,7 @@ interface LanguageState {
  */
 export const useLanguage = create<LanguageState>()(persist((): LanguageState => ({
   language: 'es-ES', content: {}, progress: {}, xp: 0, streak: { day: '', count: 0 }, listening: {}, myWords: {},
-  level: 1, tips: {}, memory: {}, pace: {}, saved: {}, sounds: true, speaking: true, glossary: {}, goal: 100, today: { day: '', xp: 0 }, history: {},
+  level: 1, tips: {}, memory: {}, pace: {}, saved: {}, sounds: true, speaking: true, glossary: {}, situations: {}, casuals: {}, goal: 100, today: { day: '', xp: 0 }, history: {},
 }), {
   name: 'atlas-language', storage: createJSONStorage(() => AsyncStorage), version: 2,
   // Version 2: six CEFR levels instead of four.

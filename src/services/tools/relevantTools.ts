@@ -30,6 +30,12 @@ const TRIGGERS: Record<string, RegExp> = {
   get_current_datetime: /\b(what time|what(?:'s| is) the (?:time|date|day)|today's date|current (?:time|date)|what day|day of the week|days? (?:until|since|left|ago)|how (?:long|many days) (?:until|since|ago)|o'clock|deadline|today|tonight|tomorrow|yesterday|next (?:week|month|year)|this (?:week|month|year)|how old)\b/i,
   get_device_info: /\b(battery|storage|free space|disk|ram|memory (?:left|available|usage)|my (?:phone|device)|device info|charging)\b/i,
   search_knowledge_base: /./, // handled below: kept whenever the project has documents
+  find_tools: /\b(calculat\w*|comput\w*|statistic\w*|average|mean|median|standard deviation|correlat\w*|regression|loan|mortgage|payment|interest|amortiz\w*|depreciat\w*|npv|irr|roi|break[- ]?even|ratio|margin|convert\w*|csv|json|regex|regular expression|word count|business days?|deadline|due date|chart|graph|forecast|budget|how many (days|miles|km|kilometers|pounds|kg)|total of|sum of)\b/i,
+  use_tool: /\b(calculat\w*|comput\w*|statistic\w*|average|mean|median|standard deviation|correlat\w*|regression|loan|mortgage|payment|interest|amortiz\w*|depreciat\w*|npv|irr|roi|break[- ]?even|ratio|margin|convert\w*|csv|json|regex|regular expression|word count|business days?|deadline|due date|chart|graph|forecast|budget|how many (days|miles|km|kilometers|pounds|kg)|total of|sum of)\b/i,
+  run_code: /\b(calculat\w*|comput\w*|script|javascript|algorithm|parse|csv|json|regex|regular expression|sort|filter|group by|average|median|percent\w*|statistic\w*|loop|simulat\w*|sequence|prime|fibonacci|factorial)\b/i,
+  create_tool: /\b(make|create|build|save|write|add)\b.{0,40}\b(tool|calculator|converter|function)\b|\bremember how to (calculate|compute|convert)\b/i,
+  learn_task: /\b(learn|study|teach yourself|become an expert|get (really )?good at|get better at|master|self[- ]?improve|improve yourself|research .{0,40}(and|then) (learn|remember))\b/i,
+  project_plan: /\b(plan|phase|phases|next step|milestone|roadmap|where (were|was) we|pick (this|it) (back )?up|resume|continue (the|this) project|what('s| is) left|steps? left)\b/i,
   update_project_document: /\b(update|add|note|log|progress|document|append|write down|record)\b/i,
   list_files: /\b(list|show|what)\b.{0,20}\b(files|folders?|downloads|directory)\b|\bmy (?:files|downloads)\b/i,
   read_file: /\b(read|open|look at|contents? of|what(?:'s| is) in)\b.{0,40}\b(file|document|pdf|txt|csv|notes?)\b|\.(?:txt|csv|md|pdf|json)\b/i,

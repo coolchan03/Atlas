@@ -1,3 +1,5 @@
+import { useStepProgress } from '../workflows/stepProgress';
+import { StepProgressList } from '../workflows/StepProgressList';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +15,7 @@ const LABEL: Record<Task['status'], string> = { queued: 'Waiting', running: 'Run
 /** Which model is loaded, how it is running, and what the AI is doing right now (a background job, a chat reply, or nothing). Refreshed every couple of seconds while the screen is open. */
 function AiNowCard() {
   const { colors } = useTheme();
+  const steps = useStepProgress(); // every step of a job done in steps, with the one running marked
   useAiActivity(); // a job starting or ending shows at once; the timer below catches a chat reply, which the queue does not report
   const [, tick] = React.useReducer((n: number) => n + 1, 0);
   React.useEffect(() => { const id = setInterval(tick, 2000); return () => clearInterval(id); }, []);
@@ -26,6 +29,7 @@ function AiNowCard() {
       <Text style={{ color: colors.textSecondary }} testID="ai-now-model">Model: {status.model}</Text>
       {!!status.runningOn && <Text style={{ color: colors.textSecondary }} testID="ai-now-running-on">Running on: {status.runningOn}</Text>}
       <Text style={{ color: colors.textSecondary }} testID="ai-now-doing">Doing: {status.now}</Text>
+      {steps.active && steps.items.length > 0 && <StepProgressList items={steps.items} testID="ai-now-steps" />}
     </View>
   );
 }

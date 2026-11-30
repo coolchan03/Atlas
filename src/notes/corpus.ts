@@ -1,17 +1,19 @@
 /**
- * Everything you have written or said, as passages with a place to point back to: journal pages, your chats, recording transcripts and
- * trip notes. Private chats are left out. Newest first, at most MAX passages, so the search stays quick on a phone.
+ * Everything you have written or said or had the AI make, as passages with a place to point back to: journal pages, your chats, recording
+ * transcripts, trip notes, and saved documents, sheets, slides, research reports and graphs. Private chats are left out. Newest first, at most MAX passages, so the search stays quick on a phone.
  */
 import { useJournal } from '../journal/store';
 import { useChatStore } from '../stores/chatStore';
 import { useRecordings } from '../atlasRecorder/store';
 import { useTrips } from '../trip/store';
 import { splitIntoParts } from '../workflows/longText';
+import { collectArtifactNotes } from './artifactNotes';
+import type { NotePassage } from './types';
 
 const PIECE = 700;
-const MAX = 300;
+const MAX = 400;
 
-export interface NotePassage { text: string; /** Where it came from, e.g. "Journal 2026-11-20". */ source: string; at: number }
+export type { NotePassage };
 
 const pieces = (text: string): string[] => (text.trim() ? splitIntoParts(text.trim(), PIECE) : []);
 
@@ -36,5 +38,6 @@ export function collectNotes(): NotePassage[] {
     const notes = [`Trip ${t.name}: language ${t.language}, money ${t.currency}`, ...t.phrases.map((p) => `${p.text} = ${p.translation}`), `Packing: ${t.packing.map((x) => x.text).join(', ')}`].join('\n');
     for (const p of pieces(notes)) out.push({ text: p, source: `Trip "${t.name}"`, at: 0 });
   }
+  out.push(...collectArtifactNotes());
   return out.sort((a, b) => b.at - a.at).slice(0, MAX);
 }

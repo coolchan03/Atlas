@@ -3,6 +3,7 @@
  * sends: the chat's own choice if it has one, else its agent's default tools, else the app-wide
  * defaults from Settings -> Tools. Turning a tool on or off inside a chat changes only that chat.
  */
+import { COMPUTE_TOOL_IDS } from '../../aitools/definitions';
 import { useAppStore, STUDY_TOOL_IDS } from '../../stores/appStore';
 import { useAgentStore } from '../../stores/agentStore';
 import { useChatStore } from '../../stores/chatStore';
@@ -14,7 +15,7 @@ type ChatLike = { enabledTools?: string[]; agentId?: string | null; projectId?: 
  * update the project's own documents. A project chat always has them (nothing to switch on); a regular chat never
  * sends them, so it has fewer tools to read and one less thing to configure.
  */
-export const PROJECT_TOOL_IDS = [...STUDY_TOOL_IDS, 'search_knowledge_base', 'update_project_document', 'source_updates', 'add_source', 'case_status'];
+export const PROJECT_TOOL_IDS = [...STUDY_TOOL_IDS, 'search_knowledge_base', 'update_project_document', 'project_plan', 'source_updates', 'add_source', 'case_status'];
 
 /**
  * Permissions in a few switches instead of one per tool. Atlas only sends the model the tools a message could use
@@ -25,8 +26,9 @@ export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools
   { id: 'calendar', label: 'Calendar', hint: 'Read your events, and add one (asks first)', tools: ['calendar_events', 'add_calendar_event'] },
   { id: 'files', label: 'Files', hint: 'List, read, write and open files, build web pages (asks before writing)', tools: ['list_files', 'read_file', 'write_file', 'create_web_page', 'open_file'] },
   { id: 'music', label: 'Make music', hint: 'Ask for a tune and a hidden composer with dozens of instruments writes and plays it (instrumental only)', tools: ['make_music'] },
-  { id: 'steps', label: 'Big jobs in steps', hint: 'A request with several parts, or a long text, is split into small steps and done one at a time, so a small model is not overwhelmed', tools: ['work_in_steps'] },
+  { id: 'steps', label: 'Big jobs in steps', hint: 'A request with several parts, or a long text, is split into small steps and done one at a time, so a small model is not overwhelmed. A big subject can be handed to Atlas to learn on its own (it asks you first)', tools: ['work_in_steps', 'learn_task'] },
   { id: 'agents', label: 'Ask other agents', hint: 'The assistant can ask a specialist (chef, accountant, repair helper) and pass their answer on. It asks you first, every time', tools: ['ask_specialist'] },
+  { id: 'compute', label: 'Calculate and make tools', hint: 'Exact maths by code instead of by guessing: loans, statistics, ratios, dates, units, tables and charts. The AI can also write a small tool for a job, test it, and keep it for next time. Code runs in a sandbox with no network or file access', tools: COMPUTE_TOOL_IDS },
   { id: 'memory', label: 'Memory', hint: 'Remember things about you', tools: ['remember'] },
   { id: 'phone', label: 'Phone', hint: 'Location, places on your offline maps, battery and storage, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'draft_message', 'schedule_task', 'make_helper'] },
 ];
