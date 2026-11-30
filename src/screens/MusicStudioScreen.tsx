@@ -217,7 +217,7 @@ function MakeMusic() {
   return (
       <ScrollView contentContainerStyle={styles.body}>
         <MakePanel choices={choices} onChange={change} soundfontName={soundfont?.name} busy={busy} onMake={makeIt} onSurprise={surprise} onImport={() => { void importMidi(); }} onOwn={(id) => { const start = buildPreset(id); if (start) navigation.navigate('ScoreEditor', { score: start }); }} />
-        {!!status && <View style={styles.statusRow} testID="music-status"><ActivityIndicator color={colors.primary} /><Text style={[styles.statusText, { color: colors.text }]}>{status}{elapsed >= 5 ? ` (${elapsed} s)` : ''}</Text></View>}
+        {!!status && <View style={styles.statusRow} testID="music-status"><ActivityIndicator color={colors.primary} /><Text style={[styles.statusText, { color: colors.text }]}>{status}</Text>{elapsed >= 5 && <Text style={{ color: colors.textMuted }} testID="music-elapsed">{`${elapsed} s`}</Text>}</View>}
         {!!playback.error && <Text style={{ color: colors.error }} testID="music-playback-error">{playback.error}</Text>}
 
         <View style={[styles.result, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="music-persistent-player">
