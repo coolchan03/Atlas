@@ -33,3 +33,14 @@ export function runItems(titles: string[], run: { step: number; status: string }
     return { label, state: 'waiting' as const, note: run.status === 'failed' ? 'Stopped here' : 'Cancelled' };
   });
 }
+
+/** What a step is doing, in a few words for the status line ("Writing the summary"), instead of its number. Pure. */
+export function stepLabel(instruction: string, max = 56): string {
+  const text = instruction.replace(/\s+/g, ' ').trim().replace(/[.:;,\s]+$/, '');
+  if (!text) return 'Working on the next part';
+  const words = text.split(' ');
+  let out = '';
+  for (const w of words) { if ((out ? out.length + 1 : 0) + w.length > max) break; out = out ? `${out} ${w}` : w; }
+  const cut = out.length < text.length;
+  return `${out || text.slice(0, max)}${cut ? '...' : ''}`;
+}

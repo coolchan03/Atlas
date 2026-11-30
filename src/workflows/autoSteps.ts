@@ -7,7 +7,7 @@ import { askShaped } from '../study/engine';
 import { parseSteps } from './customHelpers';
 import { digestText, fitsWhole } from './longText';
 import { planJob } from './planner';
-import { useStepProgress } from './stepProgress';
+import { stepLabel, useStepProgress } from './stepProgress';
 import { relevantReferences } from '../skills/selectSkills';
 import type { SkillResource } from '../skills/parseSkill';
 import { currentStepBudget, STEP_SYSTEM, stepPrompt } from './stepPrompt';
@@ -51,7 +51,7 @@ export async function workInSteps(job: string, text: string, skill?: { summary: 
     if (reads) progress.mark(0, 'done');
     const results: string[] = [];
     for (let i = 0; i < steps.length; i += 1) {
-      const label = `Step ${i + 1} of ${steps.length}`;
+      const label = stepLabel(steps[i]);
       check();
       progress.mark(i + offset, 'running', label);
       const references = skill?.resources?.length ? relevantReferences(`${steps[i]} ${job} ${skill.summary}`, skill.resources, Math.round(budget * 0.25)) : [];
