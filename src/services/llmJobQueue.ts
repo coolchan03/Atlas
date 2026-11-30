@@ -88,3 +88,13 @@ export function fitPrompt(text: string, maxChars: number): string {
   const head = Math.floor(room * 0.3);
   return text.slice(0, head) + marker + text.slice(text.length - (room - head));
 }
+
+/**
+ * A LiteRT model (Gemma on the phone's NPU/GPU) is loaded and the llama engine has none. A background job must then use it as it is:
+ * asking the llama engine to load the "active" model put a second copy of a multi-gigabyte model in memory on top of the one already
+ * there, and the system killed the app with nothing in the log. Study, Roundtable and the consult tool already answer through it
+ * (study/engine askModel).
+ */
+export const liteRtOnly = (): boolean => {
+  try { return !require('./llm').llmService.isModelLoaded() && !!require('./litert').liteRTService.isModelLoaded(); } catch { return false; }
+};

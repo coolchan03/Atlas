@@ -19,7 +19,7 @@
 import { judgeMethodNote, learnerMethodNote, methodFor } from './skillMethods';
 import { supersededEditions } from '../standards/taxSources';
 import { profileFor, sourceContext } from '../standards/profiles';
-import { runBackgroundJob, fitPrompt } from '../services/llmJobQueue';
+import { runBackgroundJob, fitPrompt, liteRtOnly } from '../services/llmJobQueue';
 import RNFS from 'react-native-fs';
 import { localUniqueId } from '../utils/uniqueId';
 import { llmService } from '../services/llm';
@@ -109,7 +109,7 @@ export function learningLoad(): { contextTokens: number; knowledgeTokens: number
 }
 
 async function ensureModel(): Promise<void> {
-  if (llmService.isModelLoaded()) return;
+  if (llmService.isModelLoaded() || liteRtOnly()) return;
   const id = useAppStore.getState().activeModelId;
   if (!id) throw new Error('No model selected. Load a text model first (Models tab).');
   status('Loading the model...');
@@ -127,13 +127,15 @@ async function ask(system: string, user: string, role: Role): Promise<string> {
   }
   await ensureModel();
   // Keep the prompt inside the model's memory (about 3 characters per token).
-  const ctx = llmService.getPerformanceSettings().contextLength || 2048;
+  const ctx = (liteRtOnly() ? 0 : llmService.getPerformanceSettings().contextLength) || 2048;
   const maxChars = Math.max(2500, (ctx - 700) * 3);
   // Keep both the start (task) and the end (instructions and reply format) when trimming;
   // cutting only the end used to drop the instructions, so the reply could not be parsed.
   const u = fitPrompt(user, Math.max(800, maxChars - system.length));
   crumb(`the ${role} is writing (prompt ${system.length + u.length} characters, context ${ctx})`);
-  const out = await llmService.generateResponse([msg('system', system), msg('user', u)], { disableThinking: true });
+  const out = liteRtOnly()
+    ? await require('../study/engine').askModel(system, u)
+    : await llmService.generateResponse([msg('system', system), msg('user', u)], { disableThinking: true });
   crumb(`the ${role} finished writing`);
   return clean(out);
   }, { maxWaitMs: 30 * 60_000, shouldStop: () => stopRequested, label: 'Teach the AI' });
@@ -693,20 +695,19 @@ export async function startLearning(agentId: string): Promise<void> {
     holdBackgroundWork('learning', true); // keeps learning going even if the screen does go off
     holdScreenOnly('learning', L().getConfig(agentId).keepAwake !== false);
   };
-  crumbAgent = agentId; crumbStep = 'starting';
-  crumb('keeping the phone awake');
   apply();
-  crumb('started');
   awakeTimer = setInterval(() => { apply(); refreshPower(); }, 15000);
   stopRequested = false;
   baseModel = useAppStore.getState().activeModelId || '';
   const interrupted = L().get(agentId).checkpoint;
+  crumbAgent = agentId; crumbStep = 'starting'; // after the line above reads the last run's marker
   L().log({
     agentId, kind: 'info', title: interrupted ? 'Learning resumed after an interruption' : 'Learning started',
     body: interrupted ? `It stopped unexpectedly while doing: ${interrupted.step}. Reports, questions and knowledge saved so far are kept.` : '',
   });
   const method = methodFor(L().getConfig(agentId).topic, agentId);
   if (method) L().log({ agentId, kind: 'info', title: `Working by the method "${method.name}"`, body: 'The learner follows this skill when it researches and writes, and the judge checks the reports followed it. The sources still decide what is true.' });
+  crumb('started');
   // One-way, additive archive. Old judge-passed reports do NOT become verified.
   try { for (const r of L().get(agentId).reportLog ?? []) learningKnowledgeDb.archiveReport(agentId, r); }
   catch (e) { L().log({ agentId, kind: 'error', title: 'Report archive unavailable', body: String(e) }); }
@@ -786,6 +787,7 @@ export async function startLearning(agentId: string): Promise<void> {
     holdScreenOnly('learning', false);
     stopRequested = false;
     L().patch(agentId, { checkpoint: undefined });
+    crumbAgent = '';
     L().log({ agentId, kind: 'info', title: 'Learning stopped', body: '' });
     // Put back the user's model only if learning itself swapped to a role model.
     const loaded = useAppStore.getState().loadedTextModelId;
