@@ -42,6 +42,17 @@ describe('reading versions and releases', () => {
     expect(mod.updateFromRelease(release({ prerelease: true }), 100)).toBeNull();
     expect(mod.updateFromRelease(release({ tag_name: 'other' }), 100)).toBeNull();
     expect(mod.updateFromRelease(release({ assets: [] }), 100)).toBeNull();
+    // One APK per CPU type: the update is the one for the installed build's CPU, whatever order GitHub lists them in.
+    const files = ['Atlas-120-x86.apk', 'Atlas-120-armeabi-v7a.apk', 'Atlas-120.apk', 'Atlas-120-x86_64.apk'].map((name) => ({ name, size: 1, browser_download_url: `https://x/${name}` }));
+    const pick = (abi?: string) => mod.updateFromRelease(release({ assets: files }), 100, abi)?.apkUrl;
+    expect(pick('arm64-v8a')).toBe('https://x/Atlas-120.apk');
+    expect(pick(undefined)).toBe('https://x/Atlas-120.apk');
+    expect(pick('unknown')).toBe('https://x/Atlas-120.apk');
+    expect(pick('armeabi-v7a')).toBe('https://x/Atlas-120-armeabi-v7a.apk');
+    expect(pick('x86')).toBe('https://x/Atlas-120-x86.apk');
+    expect(pick('x86_64')).toBe('https://x/Atlas-120-x86_64.apk');
+    // Never a file for another CPU type: with only an x86 file, an ARM phone is offered nothing.
+    expect(mod.updateFromRelease(release({ assets: [files[0]] }), 100, 'arm64-v8a')).toBeNull();
     expect(mod.updateFromRelease(release({ assets: undefined }), 100)).toBeNull();
     expect(mod.updateFromRelease(release({ assets: [{ name: 'a.apk' }] }), 100)).toBeNull();
     expect(mod.updateFromRelease(null, 100)).toBeNull();
