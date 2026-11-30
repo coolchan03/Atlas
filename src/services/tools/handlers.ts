@@ -1,4 +1,7 @@
 import { randomNumber, rollDice } from './randomTool';
+import { setResearchNet } from '../../research/net';
+import { familyOfChatTool, isOff, refusal as privacyRefusal, startRecord } from '../../privacy/audit';
+import { setTranslator } from '../../translator/net';
 import { Platform } from 'react-native';
 import { runStudyTool } from '../../study/studyTools';
 import { noteStage } from '../../atlasTools/stageTimes';
@@ -18,6 +21,8 @@ import { profileFor } from '../../standards/profiles';
 export { braveSearch };
 import { forceHttps, isBlockedUrl } from './urlSafety';
 import { evaluateExpression } from '../../utils/arithmetic';
+import { runPlanTool } from '../../planning/planService';
+import { COMPUTE_TOOL_IDS } from '../../aitools/definitions';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
   const durationMs = Date.now() - start;
@@ -27,14 +32,25 @@ function makeResult(call: ToolCall, start: number, opts: { content: string; erro
 
 export async function executeToolCall(call: ToolCall): Promise<ToolResult> {
   const start = Date.now();
+  // The gateway's own tools are recorded by the tool layer under the real tool's name, so only the chat's direct tools are recorded here.
+  const direct = !COMPUTE_TOOL_IDS.includes(call.name);
+  const family = familyOfChatTool(call.name);
+  const note = startRecord(call.name, family);
+  if (direct && isOff(family)) { note('blocked'); return makeResult(call, start, { content: '', error: privacyRefusal(family) }); }
   try {
     const content = await dispatchTool(call);
+    if (direct) note('ok');
     return makeResult(call, start, { content });
   } catch (error: any) {
     logger.error(`[Tools] Error executing ${call.name}:`, error);
+    if (direct) note('failed');
     return makeResult(call, start, { content: '', error: error.message || 'Tool execution failed' });
   }
 }
+
+// Research jobs search and read pages through the same functions as the chat tools.
+setTranslator((text, from, to) => import('../../translator/translateService').then(async (m) => { const { TRANSLATOR_LANGUAGES } = await import('../../translator/languages'); const lang = (name: string | null) => (name ? TRANSLATOR_LANGUAGES.find((l) => l.name === name) ?? null : null); return m.translateText(text, lang(from), lang(to)!); }));
+setResearchNet({ search: (q) => braveSearch(q) as never, read: (url, max) => handleReadUrl(url, max) });
 
 async function dispatchTool(call: ToolCall): Promise<string> {
   // Off-grid mode is enforced here, where tools actually run, not only when a
@@ -44,6 +60,11 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     return 'Off-grid mode is on, so internet tools are off. Answer from the offline library and what you know, and say the answer was not checked online.';
   }
   if (call.name === 'ask_specialist') return require('../agentConsult').consultSpecialist(call.arguments ?? {}, call.signal);
+  if (call.name === 'project_plan') return runPlanTool(call.context?.projectId, call.arguments ?? {});
+  if (COMPUTE_TOOL_IDS.includes(call.name)) return require('../../aitools/gateway').runGatewayTool(call);
+  if (call.name === 'learn_task') return require('../../learning/chatStart').learnTask(call.arguments ?? {}, call.context ?? {});
+  // Research-library tools (library_search, library_read ...) live in their own module.
+  if (call.name.startsWith('library_')) return (await import('../researchLibrary/tools')).runLibraryTool(call.name, call.arguments, call.context?.projectId);
   switch (call.name) {
     case 'web_search': {
       const q = requireString(call, 'query');

@@ -85,3 +85,14 @@ export async function nameChatsInBackground(o: { only?: string; limit?: number; 
   }
   return named;
 }
+
+/**
+ * A new chat is named by what it is about as soon as its first answer is in (a moment later, and only if the AI is free then).
+ * Leaving the chat and opening the chat list still name any chat this missed. Does nothing after later answers.
+ */
+export function nameAfterFirstReply(conversationId: string): void {
+  const { useChatStore } = require('../stores/chatStore');
+  const conv: Conversation | undefined = useChatStore.getState().conversations.find((c: Conversation) => c.id === conversationId);
+  if (!conv?.titleAuto || conv.messages.filter((m) => m.role === 'assistant').length !== 1) return;
+  setTimeout(() => { nameChatsInBackground({ only: conversationId, quietMs: 0 }).catch(() => undefined); }, 2500);
+}

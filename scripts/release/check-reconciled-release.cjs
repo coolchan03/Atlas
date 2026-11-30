@@ -9,7 +9,7 @@ const required = [
   'src/screens/WorkspaceScreen.tsx', 'src/screens/chatListGrouping.ts',
   'src/stores/protectedProjectVault.ts', 'src/services/nearbySync/index.ts',
   'src/atlasTools/projectBackupFiles.ts', 'src/atlasTools/backup.ts',
-  'src/screens/ChatsListScreen.tsx', 'FUTURE_RELEASES.md',
+  'src/screens/ChatsListScreen.tsx', 'docs/FUTURE_RELEASES.md',
 ];
 for (const file of required) {
   if (!fs.existsSync(path.join(root, file))) throw new Error('Release is missing: ' + file);
@@ -23,7 +23,7 @@ if (!read('src/screens/ChatsListScreen.tsx').includes('buildChatListRows'))
 const iconPaths = ['android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png','android/app/src/main/res/drawable/splash_logo.png'];
 const hashes = iconPaths.map(p => crypto.createHash('sha256').update(fs.readFileSync(path.join(root,p))).digest('hex'));
 if (hashes[0] !== hashes[1]) throw new Error('Android launcher and splash artwork diverged.');
-const ids = [...read('FUTURE_RELEASES.md').matchAll(/^\s*- \[ \] \*\*FF-\d\d/gm)];
+const ids = [...read('docs/FUTURE_RELEASES.md').matchAll(/^\s*- \[ \] \*\*FF-\d\d/gm)];
 if (ids.length !== 9) throw new Error('User-authored nine-item future-feature list is missing or modified.');
 const releaseWorkflow = read('.github/workflows/atlas-apk.yml');
 // The 64-bit ARM APK carries the llama.kt Vulkan engine; the reduced builds (32-bit ARM, x86_64, x86) are built without it and the app marks it missing.

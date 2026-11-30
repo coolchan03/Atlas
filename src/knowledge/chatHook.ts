@@ -5,14 +5,14 @@
  */
 import { expertContext, listProfiles, routeSubject } from './agents';
 
-export async function expertKnowledgeNote(question: string): Promise<string> {
+export async function expertKnowledgeNote(question: string, opts: { deep?: boolean } = {}): Promise<string> {
   try {
     if (question.trim().length < 12 || !(await listProfiles()).length) return '';
     const route = await routeSubject(question, { createIfMissing: false });
     if (!route) return '';
-    const { text, findings } = await expertContext(route.agentId, question, 4);
+    const { text, findings } = await expertContext(route.agentId, question, { limit: 4, deep: opts.deep });
     if (!findings.length) return '';
-    return `\n\nWhat Atlas has learned that bears on this question (from its ${route.topicId.replace(/-/g, ' ')} expert). Use it when it helps, cite the document and page, say which parts are provisional, and do not claim it beyond what it says:\n${text}`;
+    return `\n\nWhat Atlas has learned that bears on this question (from its ${route.topicId.replace(/-/g, ' ')} expert).${opts.deep ? ' The findings come from summaries of long sources; the original text is given below them for a deeper read.' : ''} Use it when it helps, cite the document and page, say which parts are provisional, and do not claim it beyond what it says:\n${text}`;
   } catch {
     return '';
   }

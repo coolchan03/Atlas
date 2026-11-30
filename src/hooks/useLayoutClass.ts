@@ -1,4 +1,4 @@
-import { useWindowDimensions } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 
 /**
  * Atlas window size classes (Material breakpoints, in dp). They follow the WINDOW, not
@@ -24,7 +24,15 @@ export type LayoutInfo = {
   navigationRail: boolean;
   /** Room for two panes side by side (Projects | Agents, settings columns). */
   twoPane: boolean;
+  /** A desktop-sized window in the browser or Windows app. */
+  desktop: boolean;
 };
+
+/** The browser and Windows app on a big window: a wide, labelled sidebar and a wider content column, like a desktop website. Phones and tablets never get it. */
+const DESKTOP_MIN_WIDTH = 1100;
+// The web build reports Platform.OS as 'android' (the app is Android-first) and marks itself with the brand 'web'.
+const isWebBuild = (): boolean => Platform.OS === 'web' || (Platform.constants as { Brand?: string } | undefined)?.Brand === 'web';
+export const isDesktopWindow = (width: number): boolean => isWebBuild() && width >= DESKTOP_MIN_WIDTH;
 
 export function layoutInfoFor(width: number, height: number): LayoutInfo {
   const layoutClass = layoutClassFor(width);
@@ -32,6 +40,7 @@ export function layoutInfoFor(width: number, height: number): LayoutInfo {
     layoutClass, width, height,
     navigationRail: layoutClass !== 'compact',
     twoPane: layoutClass === 'expanded',
+    desktop: isDesktopWindow(width),
   };
 }
 

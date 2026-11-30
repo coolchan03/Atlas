@@ -435,6 +435,7 @@ export const useChatStore = create<ChatState>()(
           isStreaming: false,
           isThinking: false,
         });
+        try { callHook(HOOKS.chatReplied, conversationId); } catch { /* naming is optional */ }
       },
 
       clearStreamingMessage: () => {

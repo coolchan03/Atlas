@@ -8,6 +8,7 @@ import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { BackupReminderCard } from '../../components/BackupReminderCard';
 import { ReviewDueCard } from '../../components/ReviewDueCard';
 import { ContinueCard } from './components/ContinueCard';
+import { TodayCard } from './components/TodayCard';
 import { HomeShortcutsCard } from './HomeShortcutsCard';
 import { OnboardingSheet } from '../../components/onboarding/OnboardingSheet';
 import { PulsatingIcon } from '../../components/onboarding/PulsatingIcon';
@@ -223,6 +224,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               </AnimatedEntry>
             )
           }
+
+          <TodayCard navigation={navigation} />
 
           <ContinueCard navigation={navigation} />
 

@@ -26,7 +26,9 @@ export function newWords(vocab: Word[], known: Set<string>): Word[] {
   const seen = new Set<string>();
   return vocab.filter((v) => {
     const k = plain(v.t);
-    if (!k || !v.en || known.has(k) || seen.has(k)) return false;
+    // "la taza" is known when "la" and "taza" are: the set holds single words, so a phrase is checked word by word (else saving it twice adds it twice).
+    const parts = k.split(/\s+/).filter(Boolean);
+    if (!k || !v.en || known.has(k) || (parts.length > 1 && parts.every((w) => known.has(plain(w)))) || seen.has(k)) return false;
     seen.add(k);
     return true;
   });

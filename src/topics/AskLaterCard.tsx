@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { markChatForExam } from '../skills/projectSkills';
 import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
@@ -27,6 +28,7 @@ export function AskLaterCard({ course }: { course: Course }) {
     const modelId = app.activeModelId ?? app.downloadedModels[0]?.id;
     if (!modelId) { Alert.alert('No model', 'Download or pick a text model first.'); return; }
     const id = useChatStore.getState().createConversation(modelId, `${course.title}: a question`, course.projectId);
+    markChatForExam(id, course.id);
     navigation.navigate('Chat', { conversationId: id, ...(course.projectId ? { projectId: course.projectId } : {}), starter: `On the course "${course.title}": ${question}` });
   };
   return (

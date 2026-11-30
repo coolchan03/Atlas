@@ -41,10 +41,10 @@ it('pastes a skill, previews it, adds it, switches it off and removes it', async
   fireEvent.press(screen.getByTestId('skill-add'));
   fireEvent.press(screen.getByTestId('skill-category-life'));
   expect(screen.getByTestId('skill-trip-planner')).toBeTruthy();
-  expect(useSkills.getState().skills[0]).toMatchObject({ name: 'trip-planner', enabled: true });
+  expect(useSkills.getState().skills.find((x: any) => x.name === 'trip-planner')).toMatchObject({ name: 'trip-planner', enabled: true });
 
   fireEvent(screen.getByTestId('skill-switch-trip-planner'), 'valueChange', false);
-  expect(useSkills.getState().skills[0].enabled).toBe(false);
+  expect(useSkills.getState().skills.find((x: any) => x.name === 'trip-planner').enabled).toBe(false);
 });
 
 it('reads a SKILL.md the person picks, and warns about programs it expects', async () => {
@@ -66,7 +66,7 @@ it('reads a SKILL.md the person picks, and warns about programs it expects', asy
   expect(screen.getByText(/Expects curl, which Atlas cannot run/)).toBeTruthy();
   fireEvent.press(screen.getByTestId('skill-add'));
   expect(useSkills.getState().skills.map((s: any) => s.name)).toEqual(['weather']);
-  expect(useSkills.getState().skills[0].needs).toEqual(['curl']);
+  expect(useSkills.getState().skills.find((s: any) => s.name === 'weather').needs).toEqual(['curl']);
   mockPicked = null;
 });
 
@@ -104,11 +104,13 @@ it('groups the skills by what they are for, and only opens a group when asked', 
   expect(screen.queryByTestId('library-skill-summarize')).toBeNull();
 });
 
-it('puts every ready-made skill in exactly one group', () => {
+it('puts every ready-made skill in exactly one group, except the CPA and Bar exam skills, which belong to those exams\' courses', () => {
   const { SKILL_LIBRARY } = require('../../../src/skills/library');
+  const examOnly = new Set(['cpa-exam-tutor', 'cpa-mcq-coach', 'cpa-tbs-coach', 'cpa-tax-research', 'journal-entry-checker', 'financial-statement-reader',
+    'bar-exam-tutor', 'irac-essay-coach', 'mbe-question-coach', 'bar-issue-spotter', 'bar-rule-statements', 'mpt-coach', 'case-brief']);
   const { SKILL_CATEGORIES } = require('../../../src/skills/skillCategories');
   const grouped = SKILL_CATEGORIES.flatMap((c: any) => c.names);
-  expect([...grouped].sort()).toEqual(SKILL_LIBRARY.map((l: any) => l.name).sort());
+  expect([...grouped].sort()).toEqual(SKILL_LIBRARY.map((l: any) => l.name).filter((n: string) => !examOnly.has(n)).sort());
 });
 
 it('takes a skill together with its reference files, keeps them, and shows the model only the parts that match the request', async () => {
@@ -132,7 +134,7 @@ it('takes a skill together with its reference files, keeps them, and shows the m
   await waitFor(() => expect(screen.getByTestId('skill-preview')).toBeTruthy());
   expect(screen.getByTestId('skill-resources').props.children.join('')).toBe('Comes with 1 reference file: policy.md.'); // the script is not text for the model
   fireEvent.press(screen.getByTestId('skill-add'));
-  expect(useSkills.getState().skills[0].resources.map((r: { name: string }) => r.name)).toEqual(['policy.md']);
+  expect(useSkills.getState().skills.find((s: any) => s.name === 'refunds' || s.resources?.length).resources.map((r: { name: string }) => r.name)).toEqual(['policy.md']);
 
   const refund = skillsNote('refund for a damaged parcel after the parcel is returned, how many working days', useSkills.getState().skills, 4096);
   expect(refund).toMatch(/Answer using the policy/);

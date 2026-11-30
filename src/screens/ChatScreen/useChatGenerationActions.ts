@@ -4,12 +4,20 @@ import { profileFor, sourceContext } from '../../standards/profiles';
 import { followUpQuery } from '../../services/rag/followUp';
 import { officialDocumentNames } from '../../standards/authority';
 import { noteRouted, routeSpecialists } from '../../services/tools/specialistRouting';
-import { agentSkillNames, skillsFor } from '../../skills/agentSkills';
+import { skillsFor, specialistSkillNames } from '../../skills/agentSkills';
 import { relevantTools } from '../../services/tools/relevantTools';
 import { locationNote } from '../../atlasMaps/locationNote';
 import { expertKnowledgeNote } from '../../knowledge/chatHook';
+import { injectLibraryContext } from '../../services/researchLibrary/chatContext';
+import { LIBRARY_TOOL_IDS } from '../../services/researchLibrary/tools';
 import { chartNote } from '../../study/chart';
 import { skillsNote } from '../../skills/selectSkills';
+import { composeLayers } from '../../services/promptLayers';
+import { pickForTurn, type TurnPicks } from '../../services/pickForTurn';
+import { projectNotesContext, projectNotesInstruction, readProjectNotes } from '../../services/projectNotes';
+import { planNote } from '../../planning/planService';
+import { mistakesNote } from '../../cpa/mistakes';
+import { applySecondLook, stripRevisedNote } from '../../services/otherSideCheck';
 import { learnedNote } from '../../learning/learnedNote';
 import { setTurnSources, sourcesFromChunks } from '../../services/rag/turnSources';
 import { needsReadingInParts, readInParts } from '../../services/readInParts';
@@ -141,7 +149,7 @@ function buildMessagesForContext(conversationId: string, messageText: string, sy
   const { prefix, filtered } = applyCompactionPrefix(conversation, systemPrompt, allMessages);
   const lastMsg = filtered.at(-1);
   const userMessageForContext = (lastMsg?.role === 'user' ? { ...lastMsg, content: messageText } : lastMsg) as Message;
-  return [...prefix, ...filtered.slice(0, -1), userMessageForContext];
+  return [...prefix, ...filtered.slice(0, -1).map((m) => (m.role === 'assistant' ? { ...m, content: stripRevisedNote(m.content) } : m)), userMessageForContext];
 }
 /** The modality of a turn. Resolved ONCE from user intent when the turn is created, recorded on
  *  the turn's record, and READ on resend/edit so the same pipeline runs again (deterministic) —
@@ -362,8 +370,16 @@ async function generateWithCompactionRetry(
 }
 /** Exported for tests: project knowledge reaches every chat in the project through this prompt. */
 export async function injectRagContext(projectId: string | undefined, query: string, prompt: string, enabledTools: string[] = []): Promise<string> {
+  const withDocuments = await injectDocumentContext(projectId, query, prompt, enabledTools);
+  // Research libraries (pre-indexed collections) are searched before every answer, for any model, within the model's real context.
+  const contextTokens = llmService.getPerformanceSettings?.()?.contextLength || 4096;
+  return injectLibraryContext({ projectId, query, prompt: withDocuments, contextTokens });
+}
+async function injectDocumentContext(projectId: string | undefined, query: string, prompt: string, enabledTools: string[] = []): Promise<string> {
   setTurnSources([]);
   if (!projectId) return prompt;
+  // The notes earlier chats saved come first, before the early return below: a new project has no documents but still has notes.
+  prompt += projectNotesContext(await readProjectNotes(projectId));
   try {
     const docs = await ragService.getDocumentsInScope(projectId);
     const enabledDocs = docs.filter((d: import('../../services/rag').RagDocument) => d.enabled);
@@ -383,7 +399,7 @@ export async function injectRagContext(projectId: string | undefined, query: str
     }
     // Only point at tools this turn actually has: a missing tool makes small models stall or apologise.
     if (enabledTools.includes('search_knowledge_base')) kbPrompt += '\nUse the search_knowledge_base tool to look up anything else in these documents.';
-    if (enabledTools.includes('update_project_document')) kbPrompt += '\nWhen the user asks, or the project instructions say so, update a shared document with update_project_document.';
+    if (enabledTools.includes('update_project_document')) kbPrompt += '\nUpdate a shared document with update_project_document when the user asks or the project instructions say so.';
     // The project's source profile (tax, accounting, markets, law or its own): the order of authority, what is stale, and which older editions are left out.
     const docNames = enabledDocs.map((d: import('../../services/rag').RagDocument) => d.name);
     const proj = useProjectStore.getState().getProject(projectId);
@@ -413,7 +429,12 @@ const applyGemma4ThinkToken = (prompt: string, model: DownloadedModel | null | u
   return prepend ? `<|think|>\n${prompt}` : prompt;
 };
 
-function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageText: string): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean } {
+/** The model's choice of tools and skills for this message (pickForTurn.ts), from the tools the message could use. */
+const picksFor = (deps: GenerationDeps, conversation: any, messageText: string): Promise<TurnPicks> => pickForTurn(conversation, messageText, toolCandidates(deps, conversation, messageText).enabledTools);
+
+
+/** The tools this message could use, before the model chooses (the chat's allowed tools, narrowed to the ones the message could need), and the facts the prompt needs too. */
+function toolCandidates(deps: GenerationDeps, conversation: any, messageText: string) {
   const project = conversation?.projectId ? useProjectStore.getState().getProject(conversation.projectId) : null;
   const { activeServerId, activeRemoteTextModelId } = useRemoteServerStore.getState();
   // Native tool-calling of the ACTIVE LOCAL engine (llama Jinja support / LiteRT loaded), resolved
@@ -431,18 +452,36 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageT
   const allowed = (canUseTools ? toolsForConversation(conversation, deps.settings.enabledTools ?? []) : [])
     .filter((t: string) => !(offGridOn() && NETWORK_TOOLS.includes(t))); // off-grid mode: no internet tools
   // Fewer tools means a faster first reply: keep the ones this message could need (and ones already used in this chat).
-  const enabledTools = deps.settings.trimTools === false ? allowed : relevantTools(messageText, allowed, {
+  const found = deps.settings.trimTools === false ? allowed : relevantTools(messageText, allowed, {
     used: (conversation?.messages ?? []).slice(-10).flatMap((m: any) => (m.toolCalls ?? []).map((c: any) => c.name)),
     projectHasDocs: !!conversation?.projectId,
   });
+  const enabledTools = found;
 
+  // A project with research libraries always carries the library tools: attaching one is the explicit choice to research in it.
+  if (canUseTools && project?.researchLibraryIds?.length) for (const id of LIBRARY_TOOL_IDS) if (!enabledTools.includes(id)) enabledTools.push(id);
+
+  return { project, enabledTools, localToolSupport, canUseTools };
+}
+
+function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageText: string, picks?: TurnPicks): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean } {
+  const { project, enabledTools: found, localToolSupport } = toolCandidates(deps, conversation, messageText);
+  const enabledTools = picks?.tools ?? found;
   const chatNote = (conversation as any)?.instructions?.trim();
-  const rawPrompt = resolveAgentPrompt(project?.systemPrompt, deps.settings.systemPrompt || APP_CONFIG.defaultSystemPrompt)
-    + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
-    + locationNote()
-    + learnedNote(messageText)
-    + skillsNote(messageText, skillsFor(conversation?.agentId), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: agentSkillNames(conversation?.agentId) })
-    + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
+  const contextTokens = llmService.getPerformanceSettings?.()?.contextLength || 4096;
+  // One order and one budget for every layer of instruction (see promptLayers.ts): what does not fit is dropped whole, least important first.
+  const layered = composeLayers(resolveAgentPrompt(project?.systemPrompt, deps.settings.systemPrompt || APP_CONFIG.defaultSystemPrompt), [
+    { name: 'chat note', priority: 100, must: true, text: chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '' },
+    { name: 'project memory', priority: 90, text: projectNotesInstruction(!!conversation?.projectId, enabledTools) },
+    { name: 'skills', priority: 80, text: skillsNote(messageText, skillsFor(conversation?.agentId, conversation?.projectId, conversation?.examCode), { contextTokens, specialist: specialistSkillNames(conversation?.agentId, conversation?.projectId, conversation?.examCode), chosen: picks?.skills }) },
+    { name: 'thinking', priority: 70, text: llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '' },
+    { name: 'study plan', priority: 60, text: planNote(conversation?.projectId) },
+    { name: 'mistakes', priority: 50, text: mistakesNote(conversation?.projectId) },
+    { name: 'lessons', priority: 40, text: learnedNote(messageText) },
+    { name: 'location', priority: 30, text: locationNote() },
+  ], contextTokens);
+  if (layered.dropped.length) logger.log(`[PROMPT] left out to fit the model's memory: ${layered.dropped.join(', ')} (sizes ${JSON.stringify(layered.sizes)})`);
+  const rawPrompt = layered.text;
   return { enabledTools, rawPrompt, localToolSupport };
 }
 /** True while Deep Research is gathering sources (before generation starts). Sends made then are
@@ -486,8 +525,8 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     return;
   }
   const conversation = useChatStore.getState().conversations.find(c => c.id === targetConversationId);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, messageText);
-  const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText);
+  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, messageText, await picksFor(deps, conversation, messageText));
+  const rawPrompt = promptBase + await expertKnowledgeNote(messageText, { deep: !!deps.researchMode }) + chartNote(messageText);
   let researchMessage = messageText;
   let usedOfflineProjectEvidence = false;
   if (deps.researchMode) {
@@ -628,6 +667,8 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     });
   }
   generationSession.end();
+  // The Therapist's finished reply gets a second look in the background (it waits for the chat to be idle, and drops its result if a newer message arrived). A reply the person stopped is left exactly as they saw it.
+  if (!turnStopped && !generationService.wasAborted()) void applySecondLook(targetConversationId);
 }
 let _msgIdSeq = 0; const nextMsgId = () => `${Date.now()}-${(++_msgIdSeq).toString(36)}`;
 
@@ -798,8 +839,8 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const messages = (conversation?.messages || []).filter((m: Message) => !m.isSystemInfo);
   const messagesUpToUser = messages.slice(0, messages.findIndex((m: Message) => m.id === userMessage.id) + 1)
     .map(m => m.id === userMessage.id ? { ...m, content: messageText } : m);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, messageText);
-  const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText);
+  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, messageText, await picksFor(deps, conversation, messageText));
+  const rawPrompt = promptBase + await expertKnowledgeNote(messageText, { deep: !!deps.researchMode }) + chartNote(messageText);
   const isRemote = !!useRemoteServerStore.getState().activeRemoteTextModelId;
   const activeTools = enabledTools;
   const basePrompt = await injectRagContext(conversation?.projectId, followUpQuery(messageText, conversation?.messages), rawPrompt, enabledTools);
@@ -814,8 +855,9 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
     { isRemote },
   );
   const { prefix, filtered } = applyCompactionPrefix(conversation, systemPrompt, messagesUpToUser);
+  let turnStopped = false; // this turn's own outcome (the shared abort flag is reset by the next turn)
   try {
-    await generateWithCompactionRetry({ id: targetConversationId, prompt: systemPrompt, messages: [...prefix, ...filtered] }, activeTools, conversation?.projectId);
+    turnStopped = await generateWithCompactionRetry({ id: targetConversationId, prompt: systemPrompt, messages: [...prefix, ...filtered] }, activeTools, conversation?.projectId);
   } catch (error: any) {
     const msg = error?.message || 'Failed to generate response';
     const isContextOverflow = msg.includes('too long') || msg.includes('Exceeding the maximum number of tokens') || msg.includes('Input token ids');
@@ -851,6 +893,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
     }
   }
   generationSession.end();
+  if (!turnStopped) void applySecondLook(targetConversationId); // a regenerated reply gets the same second look
 }
 export type SelectProjectDeps = { activeConversationId: string | null | undefined; setConversationProject: (convId: string, projectId: string | null) => void; setShowProjectSelector: SetState<boolean> };
 export function handleSelectProjectFn(deps: SelectProjectDeps, project: Project | null): void {

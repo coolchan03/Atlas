@@ -9,11 +9,15 @@ const MIN_CHARS = 160;
 const LONG_SHARE = 0.35;
 const TASK_WORDS = /\b(summari[sz]e|list|write|make|compare|explain|translate|extract|rewrite|create|check|draft|plan|find|calculate)\b/gi;
 
-/** A message that asks for several things, or says it wants steps. */
+/** The distinct kinds of task a message names ("summarise ... list ... write" is three; "write" five times is one). */
+const distinctTasks = (message: string): number => new Set((message.match(TASK_WORDS) ?? []).map((w) => w.toLowerCase().replace(/e?s?$/, ''))).size;
+
+/** A message that asks for several different things in order, or says it wants steps. A single request with a few verbs in it is not one. */
 function asksSeveralThings(message: string): boolean {
   if (/\b(step by step|in steps|one at a time)\b/i.test(message)) return true;
-  const asks = message.match(TASK_WORDS) ?? [];
-  return asks.length >= 3 || (/\b(and then|after that|then|finally)\b[^.]*\b(summari[sz]e|list|write|make|compare|explain|translate|extract|rewrite|create|draft|plan)\b/i.test(message) && asks.length >= 2);
+  const kinds = distinctTasks(message);
+  const sequenced = /\b(and then|after that|then|finally|first)\b/i.test(message);
+  return kinds >= 4 || (sequenced && kinds >= 3);
 }
 
 /** Whether the steps tool is worth offering for a message: it asks for several things, or it is long (whatever the model's memory). */

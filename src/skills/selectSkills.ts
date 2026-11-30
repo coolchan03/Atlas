@@ -4,6 +4,7 @@
  * Only the best match is used and it is cut to fit the model's context (a small model has little room), so a skill never
  * crowds out the chat. Pure, so it is tested without a device.
  */
+import { hasPcControl } from '../pc/host';
 import type { Skill } from './skillsStore';
 import { skillSteps } from './skillSteps';
 
@@ -36,6 +37,11 @@ const MIN_SCORE = 3;
 
 /** Extra weight for the skills an agent specialises in, so its own job wins over a loosely matching general skill. */
 const SPECIALIST_BOOST = 4;
+
+/** How many skills that fit the message are used at once, beyond the always-on ones: a small model has no room for more than one, and gets a second only when it fits nearly as well as the first. */
+export const maxMatchedSkills = (contextTokens: number): number => (contextTokens <= 4096 ? 1 : 2);
+/** A second skill must score at least this share of the best one, so a loose word match never dilutes the skill the request is about. */
+const SECOND_SKILL_SHARE = 0.6;
 
 export function pickSkill(message: string, skills: Skill[], specialist: string[] = []): Skill | undefined {
   const on = skills.filter((s) => s.enabled);
@@ -79,13 +85,40 @@ export function relevantReferences(message: string, resources: Array<{ name: str
   return out;
 }
 
-/** The note added under the chat's instructions, or '' when no skill applies. */
-/** `limits` is the model's context size, or that and the skills the chosen agent specialises in. */
-export function skillsNote(message: string, skills: Skill[], limits: number | { contextTokens: number; specialist?: string[] }): string {
-  const { contextTokens, specialist = [] } = typeof limits === 'number' ? { contextTokens: limits } : limits;
-  const skill = pickSkill(message, skills, specialist);
-  if (!skill) return '';
-  const room = skillBudgetChars(contextTokens);
+let lastUsed: string[] = [];
+/** The skills the latest reply was written with because the message fit them, for the note under the reply. */
+export const skillsUsedThisTurn = (): string[] => lastUsed;
+
+/** The skills that apply to a message: the always-on ones, then the one called by name or the best matches. Several can apply at once. */
+/** The installed skills that share any words with the message, best first: the short menu the model chooses from. */
+export function skillMenu(message: string, skills: Skill[], size = 8): Skill[] {
+  return skills.filter((s) => s.enabled && !s.alwaysOn).map((s) => ({ s, score: relevance(message, s) })).filter((r) => r.score >= 2).sort((a, b) => b.score - a.score).slice(0, size).map((r) => r.s);
+}
+
+export function pickSkills(message: string, skills: Skill[], opts: { specialist?: string[]; maxMatched?: number; /** The skills the model chose from the menu. */ chosen?: string[] | null } = {}): Skill[] {
+  const { specialist = [], maxMatched = 2, chosen } = opts;
+  const on = skills.filter((s) => s.enabled);
+  const always = on.filter((s) => s.alwaysOn);
+  const named = calledSkill(message, on);
+  const matched: Skill[] = [];
+  if (named) matched.push(named);
+  // The model was shown the menu and picked: its choice replaces the word-count ranking (the skill named with /name still comes first).
+  if (chosen) {
+    for (const name of chosen) { const s = on.find((x) => x.name === name && !x.alwaysOn); if (s && !matched.includes(s) && matched.length < maxMatched) matched.push(s); }
+    return [...matched, ...always.filter((s) => !matched.includes(s))];
+  }
+  const ranked = on.filter((s) => !s.alwaysOn && s !== named)
+    .map((s) => { const rel = relevance(message, s); return { s, score: rel > 0 && specialist.includes(s.name) ? rel + SPECIALIST_BOOST : rel }; })
+    .filter((r) => r.score >= MIN_SCORE).sort((a, b) => b.score - a.score);
+  const top = ranked[0]?.score ?? 0;
+  for (const r of ranked) { if (matched.length >= maxMatched) break; if (matched.length && r.score < top * SECOND_SKILL_SHARE) break; matched.push(r.s); }
+  // An agent with exactly one specialty always works that way, even when the message is short ("here it is").
+  if (!matched.length && specialist.length === 1) { const own = on.find((s) => s.name === specialist[0] && !s.alwaysOn); if (own) matched.push(own); }
+  return [...matched, ...always.filter((s) => !matched.includes(s))];
+}
+
+/** One skill's block of the note, cut to `room` characters (its reference files get a share when it has some). */
+function skillBlock(skill: Skill, message: string, room: number): string {
   const files = skill.resources ?? [];
   // A skill with reference files keeps most of its room for its instructions and gives the rest to the parts of the files the request is about.
   const bodyRoom = files.length ? Math.round(room * 0.65) : room;
@@ -94,5 +127,27 @@ export function skillsNote(message: string, skills: Skill[], limits: number | { 
   const references = refs.length ? `\n\nFROM THE SKILL'S REFERENCE FILES (${files.map((f) => f.name).join(', ')}; only the parts that match the request):\n${refs.join('\n\n')}` : '';
   // A long skill written as steps is better done one step at a time than squeezed into the prompt: the model is pointed to the tool that does that.
   const hint = skill.body.length > bodyRoom && skillSteps(skill.body).length >= 2 ? `\n[This skill is long. To do the whole job, call work_in_steps with skill "${skill.name}" and the job in the user's words.]` : '';
-  return `\n\nSKILL "${skill.name}" (instructions the user installed; follow them for this request):\n${body}${references}${hint}`;
+  // On the Windows app a skill can bring programs, not just words: say which, and how to run them.
+  const scripts = skill.scripts?.length && hasPcControl() ? `\n\nSCRIPTS THIS SKILL BRINGS (they run on the person's PC after they say yes; run one with skill_run): ${skill.scripts.map((s) => s.name).join(', ')}` : '';
+  return `SKILL "${skill.name}"${skill.alwaysOn ? ' (always applies)' : ''}:\n${body}${references}${scripts}${hint}`;
+}
+
+/** The note added under the chat's instructions, or '' when no skill applies. */
+/** `limits` is the model's context size, or that and the skills the chosen agent specialises in. */
+export function skillsNote(message: string, skills: Skill[], limits: number | { contextTokens: number; specialist?: string[]; /** The skills the model chose from the menu, when it was asked. */ chosen?: string[] | null }): string {
+  const { contextTokens, specialist = [], chosen } = typeof limits === 'number' ? { contextTokens: limits, chosen: undefined } : limits;
+  const picked = pickSkills(message, skills, { specialist, maxMatched: maxMatchedSkills(contextTokens), chosen });
+  lastUsed = picked.filter((s) => !s.alwaysOn).map((s) => s.name); // standing skills apply to every reply: listing them under each one would be noise
+  if (!picked.length) return '';
+  // The standing skills (short rules about style) get a small room of their own on top, so they never take room from the skill the request needs.
+  const room = skillBudgetChars(contextTokens);
+  const standing = picked.filter((s) => s.alwaysOn);
+  const task = picked.filter((s) => !s.alwaysOn);
+  const standingRoom = standing.length ? Math.min(Math.round(room * 0.5), 700) : 0;
+  const taskRoom = room;
+  const blocks = [
+    ...task.map((s) => skillBlock(s, message, Math.floor(taskRoom / task.length))),
+    ...standing.map((s) => skillBlock(s, message, Math.floor(standingRoom / standing.length))),
+  ];
+  return `\n\nSKILLS (instructions the user installed; follow all of them for this request${task.length > 1 ? ', and where two disagree, the one the request is about wins' : ''}):\n${blocks.join('\n\n')}`;
 }

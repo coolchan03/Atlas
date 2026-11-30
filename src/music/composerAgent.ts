@@ -10,6 +10,7 @@ import { parseAgentScore, type AgentScoreReport } from './agentScore';
 import { composeStyled, specFor, type StyleMood } from './styles';
 import { seedFor } from './arrange';
 import { randomTitle } from './titles';
+import { MAX_TRACK_SECONDS, MIN_TRACK_SECONDS } from './composition';
 import { THEORY_PRIMER, conformScore, harmonyPlan, inferPlan, planText, scoreToText, type HarmonyPlan } from './theory';
 import { REWRITE_BELOW, critiqueScore, finishScore, rewriteRequest } from './critic';
 import { instrumentsOf, styleFromText, styleLabel } from './simple';
@@ -84,14 +85,14 @@ DRUM hat 0.5 0.3`;
 /** "D Dorian" for the note. */
 const harmonyLabel = (plan: HarmonyPlan): string => planText(plan).split('.')[0].replace('KEY: ', '');
 
-export interface ComposeOptions { seconds?: number; /** Instrument ids the person chose; the composer uses these (and drums only if the style needs them). */ instruments?: string[]; /** Replaces the model call (tests, and callers that already hold a model). */ ask?: (system: string, user: string) => Promise<string>; style?: StyleMood }
+export interface ComposeOptions { seconds?: number; /** Told what the composer is doing now ("Writing the melody..."), for the screen. */ onStatus?: (message: string) => void; /** Instrument ids the person chose; the composer uses these (and drums only if the style needs them). */ instruments?: string[]; /** Replaces the model call (tests, and callers that already hold a model). */ ask?: (system: string, user: string) => Promise<string>; style?: StyleMood }
 export interface Composed { score: MusicScore; via: 'composer' | 'built-in'; instruments: string; style: StyleMood; note: string; /** What happened while the AI tried: the model, each question and answer, and why a built-in result was used. */ diagnostics?: ComposeRun }
 
 /** A question to the model that also carries the record of this tune's attempt (see composeTrace.ts). */
 type Ask = ((system: string, user: string) => Promise<string>) & { run?: ComposeRun };
 const runOf = (ask: Ask): ComposeRun | undefined => ask.run;
 
-const clampSeconds = (s: number | undefined) => Math.max(20, Math.min(120, Math.round(s ?? 60)));
+const clampSeconds = (s: number | undefined) => Math.max(MIN_TRACK_SECONDS, Math.min(MAX_TRACK_SECONDS, Math.round(s ?? 60)));
 
 /** The instruments sentence of the brief: the person's choice when there is one, else what suits the style. */
 function instrumentLine(style: StyleMood, chosen: string[]): string {
@@ -243,13 +244,22 @@ async function withScreenOn<T>(work: () => Promise<T>): Promise<T> {
   try { return await work(); } finally { power?.releaseScreenAwake(reason); }
 }
 
+/** What the screen says while the AI answers each kind of question. */
+const STAGE_DOING: Record<ComposeStage, string> = {
+  score: 'The AI is writing the whole score: every instrument, bar by bar (the slow part)...',
+  melody: 'The AI is writing the melody. The app then adds the chords, bass and drums itself...',
+  title: 'The AI is naming the tune...',
+};
+
 /** Times each question to the model, so the log says where the minutes went. */
-function timed(ask: (system: string, user: string) => Promise<string>, run?: ComposeRun): Ask {
+function timed(ask: (system: string, user: string) => Promise<string>, run?: ComposeRun, onStatus?: (message: string) => void): Ask {
   const wrapped: Ask = async (system, user) => {
     const at = Date.now();
     const stage: ComposeStage = system === NAMER_SYSTEM ? 'title' : system === melodySystemPrompt() ? 'melody' : 'score';
+    onStatus?.(STAGE_DOING[stage]);
     try {
       const reply = await ask(system, user);
+      onStatus?.(`The AI answered in ${Math.max(1, Math.round((Date.now() - at) / 1000))} s. Reading what it wrote...`);
       logger.log(`[MUSIC] the model answered in ${((Date.now() - at) / 1000).toFixed(0)} s: ${reply.length} characters for a prompt of ${system.length + user.length}`);
       if (run) recordAttempt(run, { stage, prompt: system + user, reply, ms: Date.now() - at });
       return reply;
@@ -277,7 +287,7 @@ async function composeMusicNow(request: string, options: ComposeOptions, run?: C
   const seconds = clampSeconds(options.seconds);
   const style = options.style ?? styleFromText(request) ?? 'focus';
   const brief = composerBrief(request, style, { seconds, instruments: options.instruments });
-  const ask = timed(options.ask ?? askModelDefault, run);
+  const ask = timed(options.ask ?? askModelDefault, run, options.onStatus);
   // A slow writer (a big model on this phone) needs minutes for a whole score, and up to four questions: it is asked for the melody alone,
   // one short question, and the app builds the rest. The built-in composer takes over if that cannot be read.
   const speed = activeWritingSpeed();

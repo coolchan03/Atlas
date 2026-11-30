@@ -3,16 +3,37 @@
  * pages (found by their name or by what people call them: "dark mode", "delete files", "PIN"). Pure, so ranking is tested
  * without a device. Locked chats and the hidden course project are never searched.
  */
+import { hasPcControl } from '../pc/host';
+
 export type SearchKind = 'screen' | 'chat' | 'project' | 'model';
 export interface SearchHit { kind: SearchKind; id: string; title: string; detail?: string; route: string; params?: object; icon: string; score: number }
 
-interface Destination { title: string; route: string; params?: object; icon: string; keywords: string }
+interface Destination { title: string; route: string; params?: object; icon: string; keywords: string; /** Only in the Windows app. */ pcOnly?: boolean }
 
 /** Screens and settings pages, with the words people use for them. */
 const DESTINATIONS: Destination[] = [
   { title: 'Learn a language', route: 'Language', icon: 'book', keywords: 'lessons spanish french german course board words vocabulary' },
   { title: 'Practice call (language)', route: 'Call', icon: 'phone', keywords: 'speak talk conversation language practice call' },
   { title: 'Word book', route: 'WordBook', icon: 'bookmark', keywords: 'saved words vocabulary language' },
+  { title: 'Tiny lesson for a moment', route: 'Situation', icon: 'message-circle', keywords: 'language lesson situation phrases travel airport restaurant words learn a language' },
+  { title: 'Casual talk', route: 'CasualTalk', icon: 'users', keywords: 'language slang casual conversation friends informal learn a language' },
+  { title: 'Word Cam', route: 'WordCam', icon: 'camera', keywords: 'language camera photo words objects vocabulary learn a language' },
+  { title: 'Review cards', route: 'ReviewCards', icon: 'repeat', keywords: 'review flashcards spaced repetition remember revise cards quiz documents meetings' },
+  { title: 'Audio editor', route: 'AudioEditor', icon: 'sliders', keywords: 'audio editor clean recording remove background noise hum normalize loudness voice isolation filler um uh podcast enhance speech' },
+  { title: 'Expenses', route: 'Expenses', icon: 'dollar-sign', keywords: 'expenses receipts spending money budget monthly total category scan receipt track' },
+  { title: 'Build a skill', route: 'SkillBuilder', icon: 'tool', keywords: 'skill builder write create make skill with ai describe instructions custom skill' },
+  { title: 'Organize files (PC)', route: 'OrganizeFiles', icon: 'folder', keywords: 'organize files tidy folder downloads sort duplicates clean up pc windows undo', pcOnly: true },
+  { title: 'Macros (PC)', route: 'Macros', icon: 'play-circle', keywords: 'macro record replay automation steps pc windows repeat', pcOnly: true },
+  { title: 'Code helper', route: 'CodeHelper', icon: 'code', keywords: 'code helper write program javascript script run test fix explain code sandbox' },
+  { title: 'Habits and health log', route: 'Habits', icon: 'check-circle', keywords: 'habits health log streak water sleep steps mood medication tracker daily weekly summary' },
+  { title: 'Budgets and bills', route: 'Finance', icon: 'pie-chart', keywords: 'budget bills recurring monthly limit finance dashboard spending left over estimate rent subscription' },
+  { title: 'Plan the days (trip)', route: 'Itinerary', icon: 'calendar', keywords: 'trip itinerary plan days travel places sightseeing route schedule packing holiday vacation' },
+  { title: 'Scan to PDF', route: 'ScanPdf', icon: 'file-text', keywords: 'scan pdf document pages photo searchable text ocr camera paper' },
+  { title: 'Model advisor', route: 'Advisor', icon: 'cpu', keywords: 'which model best fit memory ram recommend choose model slow fast too big' },
+  { title: 'Privacy', route: 'Privacy', icon: 'shield', keywords: 'privacy log what did the ai do tools internet files audit switch off permissions' },
+  { title: 'Agent', route: 'Agent', icon: 'list', keywords: 'agent plan steps goal automate approve run tasks do it for me' },
+  { title: 'My items', route: 'MyItems', icon: 'folder', keywords: 'documents spreadsheets slides apps datasets made by the ai office files' },
+  { title: 'AI tools', route: 'AITools', icon: 'tool', keywords: 'tools calculator calculate code sandbox custom tool made by the ai exact maths' },
   { title: 'Skills', route: 'Skills', icon: 'zap', keywords: 'skill skill.md claude openclaw agent instructions slash command import' },
   { title: 'Daily briefing', route: 'DailyBrief', icon: 'sun', keywords: 'news podcast headlines topics avoid sports' },
   { title: 'Recorder', route: 'Recorder', icon: 'mic', keywords: 'record meeting transcript speakers audio' },
@@ -39,7 +60,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Storm watch', route: 'StormWatch', icon: 'cloud-lightning', keywords: 'storm weather barometer pressure falling rain wind forecast hiking camping' },
   { title: 'Time capsule', route: 'TimeCapsule', icon: 'archive', keywords: 'letter future self seal open year later memory message to myself' },
   { title: 'Formula helper', route: 'Formula', icon: 'percent', keywords: 'spreadsheet excel sheets formula sum sumif average vlookup cells columns' },
-  { title: 'Ask my notes', route: 'AskNotes', icon: 'search', keywords: 'my notes journal chats recordings remember what did i say decide search memory personal wiki' },
+  { title: 'Ask my notes', route: 'AskNotes', icon: 'search', keywords: 'my notes documents sheets slides research journal chats recordings remember what did i say decide search memory personal wiki' },
   { title: 'Photo studio', route: 'PhotoStudio', icon: 'camera', keywords: 'photo picture camera narrator describe time machine past future sketch drawing paint image vision look' },
   { title: 'Roundtable', route: 'Roundtable', icon: 'message-circle', keywords: 'debate panel red team critique game master story tutor quiz roles argue discuss roleplay agents talk to each other' },
   { title: 'Teach it back', route: 'TeachBack', icon: 'users', keywords: 'explain teach feynman study learn gaps missed points tutor revise exam' },
@@ -100,6 +121,7 @@ export function searchEverything(query: string, data: SearchData, limit = 6): Se
   const hits: SearchHit[] = [];
 
   for (const d of DESTINATIONS) {
+    if (d.pcOnly && !hasPcControl()) continue;
     const score = Math.max(rank(d.title, q, words) * 3, rank(d.keywords, q, words) * 2, words.length > 1 ? 0 : (norm(d.keywords).split(/\s+/).some((k) => k.startsWith(q)) ? 4 : 0));
     if (score) hits.push({ kind: 'screen', id: d.route, title: d.title, route: d.route, params: d.params, icon: d.icon, score });
   }

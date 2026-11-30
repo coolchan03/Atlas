@@ -25,5 +25,6 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   link: { ...TYPOGRAPHY.bodySmall, color: colors.primary, marginBottom: SPACING.md },
   question: { marginVertical: SPACING.md, gap: SPACING.xs },
   pieceText: { flex: 1 },
+  photo: { height: 200, borderRadius: 10, backgroundColor: colors.surface },
   word: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.md, paddingVertical: SPACING.sm, borderTopWidth: 1, borderTopColor: colors.border },
 });

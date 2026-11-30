@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export type TranslatorMode = 'text' | 'interpreter' | 'conversation' | 'camera';
+export type TranslatorMode = 'text' | 'interpreter' | 'conversation' | 'camera' | 'document';
 interface TranslationEntry { id: string; from: string | null; to: string; original: string; translation: string; at: number }
 
 const MAX_HISTORY = 30;

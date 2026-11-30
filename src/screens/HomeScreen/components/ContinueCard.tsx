@@ -1,8 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Icon from 'react-native-vector-icons/Feather';
+import { HomeRow } from './HomeRow';
 import { useTheme } from '../../../theme';
-import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { useLanguage } from '../../../language/store';
 import { continueInfo } from '../../../language/continueInfo';
 import { BRIEF_PROJECT, todayKey } from '../../../atlasTools/dailyBrief';
@@ -28,17 +27,9 @@ export const ContinueCard: React.FC<{ navigation: any }> = ({ navigation }) => {
   const hideLearning = () => useHomeHidden.getState().hide('continue-learning');
   const swipeAway = React.useMemo(() => swipeHandlers(() => hideLearning()), []);
   const askHide = () => Alert.alert('Hide “Continue learning”?', 'It goes away from Home. A small link where it was brings it back.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Hide', onPress: hideLearning }]);
-  const row = ({ icon, title, meta, onPress, testID, dismissible }: { icon: string; title: string; meta: string; onPress: () => void; testID: string; dismissible?: boolean }) => (
-    <View key={testID} {...(dismissible ? swipeAway : {})}>
-    <AnimatedPressable style={[styles.row, { borderColor: colors.border, backgroundColor: colors.surface }]} onPress={onPress} hapticType="selection" testID={testID}
-      onLongPress={dismissible ? askHide : undefined}>
-      <Icon name={icon} size={18} color={colors.primary} />
-      <View style={styles.text}>
-        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text>
-        <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>{meta}</Text>
-      </View>
-      <Icon name="chevron-right" size={16} color={colors.textMuted} />
-    </AnimatedPressable>
+  const row = ({ dismissible, ...r }: { icon: string; title: string; meta: string; onPress: () => void; testID: string; dismissible?: boolean }) => (
+    <View key={r.testID} {...(dismissible ? swipeAway : {})}>
+      <HomeRow {...r} onLongPress={dismissible ? askHide : undefined} />
     </View>
   );
   return (
@@ -62,8 +53,5 @@ export const ContinueCard: React.FC<{ navigation: any }> = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   wrap: { gap: 8, marginBottom: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, borderWidth: 1 },
-  text: { flex: 1 },
-  title: { fontSize: 15 },
   meta: { fontSize: 12, marginTop: 2 },
 });

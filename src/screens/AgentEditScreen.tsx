@@ -15,6 +15,7 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
 import { useTheme, useThemedStyles } from '../theme';
+import { SecondLookRow } from './SecondLookRow';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { isPal, useAgentStore } from '../stores/agentStore';
@@ -32,7 +33,7 @@ const PAL_PROFILE_FIELDS: Array<{ key: 'age' | 'occupation' | 'origin' | 'appear
   { key: 'appearance', label: 'Appearance / other notes', placeholder: 'e.g. tall, dark hair, athletic' },
 ];
 
-function buildAdvFields(adv: { consultable: boolean; custom: boolean; temperature: number; topP: number; maxTokens: number; repeatPenalty: number; contextLength: number; toolsCustom: boolean; tools: string[]; modelId: string; voiceProfileId: string; projectId: string }) {
+function buildAdvFields(adv: { consultable: boolean; custom: boolean; temperature: number; topP: number; maxTokens: number; repeatPenalty: number; contextLength: number; toolsCustom: boolean; tools: string[]; modelId: string; voiceProfileId: string; projectId: string; secondLook: boolean }) {
   return {
     temperature: adv.custom ? adv.temperature : undefined,
     topP: adv.custom ? adv.topP : undefined,
@@ -41,6 +42,7 @@ function buildAdvFields(adv: { consultable: boolean; custom: boolean; temperatur
     contextLength: adv.custom ? adv.contextLength : undefined,
     enabledTools: adv.toolsCustom ? adv.tools : undefined,
     consultable: adv.consultable ? undefined : false,
+    secondLook: adv.secondLook ? undefined : false,
     modelId: adv.modelId || undefined,
     voiceProfileId: adv.voiceProfileId || undefined,
     projectId: adv.projectId || undefined,
@@ -138,7 +140,7 @@ export const AgentEditScreen: React.FC = () => {
 
   const g = useAppStore.getState().settings as any;
   const [adv, setAdv] = useState({
-    consultable: true,
+    consultable: true, secondLook: true,
     custom: false,
     temperature: g?.temperature ?? 0.7,
     topP: g?.topP ?? 0.95,
@@ -166,6 +168,7 @@ export const AgentEditScreen: React.FC = () => {
         contextLength: a.contextLength ?? p.contextLength,
         toolsCustom: Array.isArray(a.enabledTools),
         consultable: a.consultable !== false,
+        secondLook: a.secondLook !== false,
         modelId: a.modelId ?? '',
         voiceProfileId: a.voiceProfileId ?? '',
         projectId: a.projectId ?? '',
@@ -350,6 +353,7 @@ export const AgentEditScreen: React.FC = () => {
             </View>
             <Switch value={adv.consultable} onValueChange={(v) => setAdv({ ...adv, consultable: v })} testID="agent-consultable" />
           </View>
+          <SecondLookRow agentId={agentId} value={adv.secondLook} onChange={(v) => setAdv({ ...adv, secondLook: v })} />
           <View style={styles.switchRow}>
             <View style={styles.switchText}>
               <Text style={styles.label}>Custom tools</Text>

@@ -285,6 +285,8 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             isGenerating={chat.isStreaming || chat.isThinking || !!chat.researchStatus}
             supportsVision={chat.supportsVision}
             visionNeedsRepair={chat.visionNeedsRepair}
+            visionArchived={chat.visionArchived}
+            onRestoreVision={chat.restoreVision}
             conversationId={chat.activeConversationId}
             imageModelLoaded={chat.imageModelLoaded}
             onOpenSettings={() => chat.setShowSettingsPanel(true)}

@@ -1,7 +1,30 @@
+import { PlanScreen } from '../planning/PlanScreen';
+import { ReviewerLabScreen } from '../knowledge/ReviewerLabScreen';
+import { AIToolsScreen } from '../aitools/AIToolsScreen';
+import { ItemsScreen } from '../office/ItemsScreen';
+import { AgentScreen } from '../agent/AgentScreen';
+import { PrivacyScreen } from '../privacy/PrivacyScreen';
+import { AdvisorScreen } from '../advisor/AdvisorScreen';
+import { ScanScreen } from '../scan/ScanScreen';
+import { ItineraryScreen } from '../trip/ItineraryScreen';
+import { HabitsScreen } from '../habits/HabitsScreen';
+import { CodeHelperScreen } from '../codehelper/CodeHelperScreen';
+import { OrganizerScreen } from '../pc/OrganizerScreen';
+import { MacrosScreen } from '../macros/MacrosScreen';
+import { SkillBuilderScreen } from '../skills/SkillBuilderScreen';
+import { ExpensesScreen } from '../expenses/ExpensesScreen';
+import { FinanceScreen } from '../expenses/FinanceScreen';
+import { AudioEditorScreen } from '../audio/AudioEditorScreen';
+import { ReviewScreen } from '../cards/ReviewScreen';
+import { SituationScreen } from '../language/SituationScreen';
+import { CasualScreen } from '../language/CasualScreen';
+import { WordCamScreen } from '../language/WordCamScreen';
 import React, { useEffect, useMemo } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, PixelRatio } from 'react-native';
+import { tabBarGrowth } from './tabBarSize';
+import { textAppearanceFor } from '../theme/globalText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
@@ -202,9 +225,10 @@ const MainTabs: React.FC = () => {
   const bottomInset = Math.max(insets.bottom, 20);
   const density = appearance?.density ?? (appearance?.layoutMode === 'compact' ? 'compact' : appearance?.layoutMode === 'simple' ? 'spacious' : 'comfortable');
   const bar = density === 'compact' ? (labels ? 48 : 43) : density === 'spacious' ? (labels ? 70 : 57) : (labels ? 60 : 48);
-  const tabBarHeight = bar + bottomInset;
+  // The bar's height was fixed, so with a larger text size (Appearance, or the phone's own) the labels grew into the icons.
+  const tabBarHeight = bar + (labels ? tabBarGrowth(textAppearanceFor(appearance).scale * PixelRatio.getFontScale()) : 0) + bottomInset;
   // Tablets, unfolded foldables and landscape phones get a side rail; compact phones keep the bar.
-  const { navigationRail } = useLayoutClass();
+  const { navigationRail, desktop } = useLayoutClass();
   const barStyle = navigationRail
     ? {
       backgroundColor: colors.surface,
@@ -214,7 +238,7 @@ const MainTabs: React.FC = () => {
       paddingTop: insets.top + 12,
       paddingBottom: insets.bottom,
       paddingLeft: insets.left,
-      minWidth: 88 + insets.left,
+      minWidth: (desktop ? 232 : 88) + insets.left,
     }
     : {
       backgroundColor: colors.surface,
@@ -236,9 +260,11 @@ const MainTabs: React.FC = () => {
           headerShown: false,
           animation: 'fade',
           lazy: true,
-          tabBarShowLabel: labels,
+          tabBarShowLabel: labels || desktop,
+          // The labelled desktop sidebar: the current page gets a soft tint (the default fills it solid in the same colour as its text).
+          ...(desktop ? { tabBarLabelPosition: 'beside-icon' as const, tabBarActiveBackgroundColor: /^#[0-9a-f]{6}$/i.test(colors.primary) ? `${colors.primary}22` : colors.surfaceLight } : {}),
           tabBarPosition: navigationRail ? 'left' : 'bottom',
-          tabBarVariant: navigationRail ? 'material' : 'uikit',
+          tabBarVariant: navigationRail && !desktop ? 'material' : 'uikit',
           tabBarStyle: barStyle,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textMuted,
@@ -246,7 +272,7 @@ const MainTabs: React.FC = () => {
             <TabBarIcon name={route.name} focused={focused} />
           ),
           tabBarLabelStyle: {
-            fontSize: 11,
+            fontSize: desktop ? 14 : 11,
             fontWeight: '500' as const,
           },
         })}
@@ -330,6 +356,27 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Chat" component={ChatScreen} />
         <RootStack.Screen name="ProjectDetail" component={ProjectDetailScreen} />
         <RootStack.Screen name="ProjectChats" component={ProjectChatsScreen} />
+        <RootStack.Screen name="ProjectPlan" component={PlanScreen} />
+        <RootStack.Screen name="ReviewerLab" component={ReviewerLabScreen} />
+        <RootStack.Screen name="AITools" component={AIToolsScreen} />
+        <RootStack.Screen name="MyItems" component={ItemsScreen} />
+        <RootStack.Screen name="Agent" component={AgentScreen} />
+        <RootStack.Screen name="Privacy" component={PrivacyScreen} />
+        <RootStack.Screen name="Advisor" component={AdvisorScreen} />
+        <RootStack.Screen name="ScanPdf" component={ScanScreen} />
+        <RootStack.Screen name="Itinerary" component={ItineraryScreen} />
+        <RootStack.Screen name="Habits" component={HabitsScreen} />
+        <RootStack.Screen name="CodeHelper" component={CodeHelperScreen} />
+        <RootStack.Screen name="OrganizeFiles" component={OrganizerScreen} />
+        <RootStack.Screen name="Macros" component={MacrosScreen} />
+        <RootStack.Screen name="SkillBuilder" component={SkillBuilderScreen} />
+        <RootStack.Screen name="Expenses" component={ExpensesScreen} />
+        <RootStack.Screen name="Finance" component={FinanceScreen} />
+        <RootStack.Screen name="AudioEditor" component={AudioEditorScreen} />
+        <RootStack.Screen name="ReviewCards" component={ReviewScreen} />
+        <RootStack.Screen name="Situation" component={SituationScreen} />
+        <RootStack.Screen name="CasualTalk" component={CasualScreen} />
+        <RootStack.Screen name="WordCam" component={WordCamScreen} />
         <RootStack.Screen
           name="ProjectEdit"
           component={ProjectEditScreen}

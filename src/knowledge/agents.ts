@@ -9,6 +9,8 @@
  *
  * Overlapping specialisations are merged, over-broad ones split; neither deletes a finding.
  */
+import { rawPassagesFor } from './caseSummary';
+import { quoteIsOnThePage } from './quote';
 import { SCHEMA_VERSION, validateAgentProfile, type AgentProfile, type Finding } from './schema';
 import {
   P, appendJsonl, hashIndex, nowIso, readJson, readJsonl, stateIndex, terms, withLock, writeJson, type RecordState,
@@ -239,7 +241,9 @@ export async function splitAgent(agentId: string, name: string, keywords: string
 
 // ------------------------------------------------------------------ answering
 /** Findings an expert would use to answer, expert's own first, each labelled with how far to trust it and where it came from. */
-export async function expertContext(agentId: string, question: string, limit = 5): Promise<{ text: string; findings: Finding[] }> {
+export async function expertContext(agentId: string, question: string, how: number | { limit?: number; /** Deep research: add the ORIGINAL passages behind the top findings, not only the (summary-based) findings. */ deep?: boolean } = 5): Promise<{ text: string; findings: Finding[] }> {
+  const limit = typeof how === 'number' ? how : how.limit ?? 5;
+  const opts = typeof how === 'number' ? {} : how;
   const findings = await searchFindings({ agentId, text: question, limit: limit * 2, status: ['approved', 'provisional', 'needs-review', 'conflicted'] });
   const order: Record<string, number> = { approved: 0, provisional: 1, 'needs-review': 2, conflicted: 3 };
   const top = findings.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9)).slice(0, limit);
@@ -248,5 +252,22 @@ export async function expertContext(agentId: string, question: string, limit = 5
     const label = f.status === 'approved' ? 'reviewed' : f.status === 'conflicted' ? 'CONFLICTS with other findings' : 'provisional, not yet reviewed';
     return `[${i + 1}] (${label}) ${f.finding} (source: ${cite})`;
   });
+  if (opts.deep) {
+    const originals = await originalPassages(top.slice(0, 3));
+    if (originals) lines.push(`ORIGINAL TEXT behind the top findings (read this over the findings where they differ):\n${originals}`);
+  }
   return { text: lines.join('\n'), findings: top };
+}
+
+/** The raw passage each finding was filed from (the one holding its quote, else the first), trimmed to about 1,500 characters. */
+async function originalPassages(findings: Finding[]): Promise<string> {
+  const out: string[] = [];
+  for (const f of findings) {
+    const e = f.evidence[0];
+    if (!e) continue;
+    const passages = await rawPassagesFor(e);
+    const best = passages.find((p) => e.quote && quoteIsOnThePage(e.quote, p.text)) ?? passages[0];
+    if (best) out.push(`(${f.documentTitle ?? e.sourceId}, page ${best.page}${best.pageEnd > best.page ? `-${best.pageEnd}` : ''}) ${best.text.slice(0, 1500)}`);
+  }
+  return out.join('\n\n');
 }

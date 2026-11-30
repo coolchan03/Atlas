@@ -12,7 +12,7 @@ export const RESTORABLE_STORE_KEYS = new Set([
   // Language course: levels, stars, streak, written lessons, saved words and review schedule.
   'atlas-language',
   // Practice questions and review dates (textbook question banks), exam prep, study plan, About me, Home widgets, call choices.
-  'atlas-exercises', 'atlas-cpa-prep', 'atlas-study-plan', 'atlas-about-me', 'atlas-custom-home-shortcuts-v1', 'atlas-call-prefs',
+  'atlas-exercises', 'atlas-cpa-prep', 'atlas-project-plans', 'atlas-reviewer-prompts', 'atlas-custom-gold', 'atlas-artifacts', 'atlas-cards', 'atlas-habits', 'atlas-macros', 'atlas-expenses', 'atlas-privacy', 'atlas-study-plan', 'atlas-about-me', 'atlas-custom-home-shortcuts-v1', 'atlas-call-prefs',
   'atlas-pressure-log', 'atlas-journal', 'atlas-trips', 'atlas-capsules', 'atlas-trails', 'atlas-memory-choice-v1', 'atlas-ask-later', 'atlas-roundtable',
   // Which documents are the official standard, what each is for (teach or reference) and what the first pages of each showed (tax kind and year): the documents come back in an encrypted backup, so these must too.
   'atlas-official-docs',
@@ -27,6 +27,7 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-case-file': 'the results of web checks on court decisions, which are a day\'s search and are run again when needed',
   'atlas-read-resume': 'how far recently read documents got on this phone',
   'atlas-drug-labels': 'FDA drug labels seen on this phone: public text that is looked up again when needed',
+  'atlas-research-libraries': 'which research libraries (large read-only collections) are installed on this phone: they are installed again from their own zip, and a project keeps the names of the ones it uses',
   'atlas-backup-reminder': 'when this phone last reminded about a backup',
   'atlas-pane-ratios': 'how this phone or tablet splits its screen',
   'atlas-table-fit': 'whether tables are fitted to this phone\'s screen width or scrolled sideways',

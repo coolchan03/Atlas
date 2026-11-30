@@ -1,3 +1,4 @@
+import { hasPcControl } from '../pc/host';
 import React, { useEffect, useState } from 'react';
 import { LowPowerCard } from '../components/LowPowerCard';
 import { useWideLayout } from '../hooks/useWideLayout';
@@ -53,6 +54,8 @@ export const SettingsScreen: React.FC = () => {
   const completeChecklistStep = useAppStore((s) => s.completeChecklistStep);
   const resetChecklist = useAppStore((s) => s.resetChecklist);
   const [showDebugLogs, setShowDebugLogs] = useState(false);
+  // Only the first group is open: the rest open on a tap, so the screen is a short list of headings instead of twenty rows.
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ 'Models & AI': true });
 
   useEffect(() => {
     completeChecklistStep('exploredSettings');
@@ -132,17 +135,30 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'sliders', title: 'Model Settings', desc: 'System prompt, generation, and performance', screen: 'ModelSettings' as const },
                 { icon: 'wifi', title: 'Remote Servers', desc: 'Use models running on a computer on your Wi-Fi (Ollama, LM Studio...)', screen: 'RemoteServers' as const },
                 { icon: 'zap', title: 'Skills', desc: 'Reusable instructions in the SKILL.md format (Claude, OpenClaw): import, switch on or off, call with /name', screen: 'Skills' as const },
+                { icon: 'repeat', title: 'Review cards', desc: 'Spaced review of your documents, meetings and graphs', screen: 'ReviewCards' as const },
+                { icon: 'sliders', title: 'Audio editor', desc: 'Clean up a recording: noise, hum, loudness, filler words', screen: 'AudioEditor' as const },
+                { icon: 'dollar-sign', title: 'Expenses', desc: 'Scan receipts, see monthly totals by category', screen: 'Expenses' as const },
+                ...(hasPcControl() ? [
+                  { icon: 'folder', title: 'Organize files (PC)', desc: 'Tidy a folder on this PC: plan, approve every move, undo', screen: 'OrganizeFiles' as const },
+                  { icon: 'play-circle', title: 'Macros (PC)', desc: 'Record or build steps to repeat on this PC', screen: 'Macros' as const },
+                ] : []),
+                { icon: 'code', title: 'Code helper', desc: 'The AI writes a small program, runs it safely on your data and fixes it', screen: 'CodeHelper' as const },
+                { icon: 'check-circle', title: 'Habits and health log', desc: 'Water, sleep, steps, mood, medication: streaks and a weekly summary', screen: 'Habits' as const },
+                { icon: 'file-text', title: 'Scan to PDF', desc: 'Photograph pages and make a PDF you can search', screen: 'ScanPdf' as const },
+                { icon: 'cpu', title: 'Model advisor', desc: 'Which of your models suits a job, and whether it will fit in memory', screen: 'Advisor' as const },
+                { icon: 'shield', title: 'Privacy', desc: 'What the AI\'s tools did, and switch whole kinds off', screen: 'Privacy' as const },
+                { icon: 'list', title: 'Agent', desc: 'Give Atlas a goal: it shows every step, you approve, then it runs', screen: 'Agent' as const },
+                { icon: 'folder', title: 'My items', desc: 'Documents, sheets, slides and apps the AI made: open, edit, copy or delete', screen: 'MyItems' as const },
+                { icon: 'tool', title: 'AI tools', desc: 'Calculators and tools the AI made for you: switch off, rename, edit or delete', screen: 'AITools' as const },
                 { icon: 'search', title: 'Tools & Web Search', desc: 'Search provider (SearXNG, DuckDuckGo, Exa, Parallel, Tavily) and tools', screen: 'Tools' as const },
               ],
             },
             {
-              label: 'Features',
+              label: 'Look and feel',
               items: [
                 { icon: 'droplet', title: 'Appearance & AI style', desc: 'Theme, colors, font, text size, bottom bar, and how talkative the AI is', screen: 'Appearance' as const },
-                { icon: 'image', title: 'Background images', desc: 'Set a background photo for any screen', screen: 'BackgroundSettings' as const },
                 { icon: 'monitor', title: 'Presentation Studio', desc: 'Create PowerPoint decks with templates and export PDF, offline', screen: 'Presentations' as const },
-                { icon: 'bookmark', title: 'Pinned', desc: 'Answers you pinned from any chat, in one place', screen: 'Pins' as const },
-                { icon: 'clock', title: 'Scheduled tasks', desc: 'Have the AI do something at a set time: a daily briefing, a plan, anything you can ask', screen: 'Schedule' as const },
+                { icon: 'image', title: 'Background images', desc: 'Set a background photo for any screen', screen: 'BackgroundSettings' as const },
               ],
             },
             {
@@ -166,8 +182,11 @@ export const SettingsScreen: React.FC = () => {
             },
           ] as Array<{ label: string; items: { icon: string; title: string; desc: string; screen: any }[] }>).map((group) => (
             <View key={group.label} style={styles.section}>
-              <Text style={styles.groupLabel}>{group.label}</Text>
-              <View style={styles.navSection}>
+              <TouchableOpacity onPress={() => setOpenGroups((o) => ({ ...o, [group.label]: !o[group.label] }))} style={styles.groupHead} accessibilityRole="button" accessibilityState={{ expanded: !!openGroups[group.label] }} testID={`settings-group-${group.label}`}>
+                <Text style={styles.groupLabel}>{group.label}</Text>
+                <Icon name={openGroups[group.label] ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
+              </TouchableOpacity>
+              {!!openGroups[group.label] && <View style={styles.navSection}>
                 {group.items.map((item, index, arr) => (
                   <AnimatedListItem
                     key={item.screen}
@@ -187,7 +206,7 @@ export const SettingsScreen: React.FC = () => {
                     <Icon name="chevron-right" size={16} color={colors.textMuted} />
                   </AnimatedListItem>
                 ))}
-              </View>
+              </View>}
             </View>
           ))}
           </View>
@@ -259,7 +278,8 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   themeSelector: { flexDirection: 'row' as const, backgroundColor: colors.surfaceLight, borderRadius: 8, padding: 3, gap: 2 },
   themeSelectorOption: { width: 34, height: 30, borderRadius: 6, alignItems: 'center' as const, justifyContent: 'center' as const },
   themeSelectorOptionActive: { backgroundColor: colors.primary },
-  groupLabel: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginBottom: SPACING.xs, marginLeft: 2 },
+  groupHead: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, paddingVertical: SPACING.sm, paddingRight: SPACING.xs },
+  groupLabel: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginLeft: 2 },
   navSection: {
     backgroundColor: colors.surface,
     borderRadius: 8,

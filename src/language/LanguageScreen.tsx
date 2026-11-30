@@ -126,6 +126,15 @@ export const LanguageScreen: React.FC = () => {
               <Text style={styles.extraOn}>My mistakes</Text>
             </TouchableOpacity>
           )}
+          <TouchableOpacity onPress={() => navigation.navigate('Situation')} testID="language-situation" accessibilityLabel="Tiny lesson for a moment">
+            <Text style={styles.extraOn}>Tiny lesson</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('CasualTalk')} testID="language-casual" accessibilityLabel="Casual talk">
+            <Text style={styles.extraOn}>Casual talk</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('WordCam')} testID="language-wordcam" accessibilityLabel="Word Cam">
+            <Text style={styles.extraOn}>Word Cam</Text>
+          </TouchableOpacity>
           <TouchableOpacity onPress={() => navigation.navigate('Call', {})} testID="language-call" accessibilityLabel="Practice call">
             <Text style={styles.extraOn}>Practice call</Text>
           </TouchableOpacity>

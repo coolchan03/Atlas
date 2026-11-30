@@ -9,6 +9,18 @@ import { noteWave } from './instruments';
 
 /** Sample rate of every rendered tune. 24 kHz keeps the top end that makes a piano or a cymbal sound like one. */
 export const MUSIC_RATE = 24000;
+/** The shortest and longest track the studio makes: 30 seconds to 10 minutes. */
+export const MIN_TRACK_SECONDS = 30;
+export const MAX_TRACK_SECONDS = 600;
+/**
+ * The longest track a phone with this much memory is offered. Making a track mixes it in 32-bit floats and then keeps a 16-bit copy and a
+ * base64 copy to save it, which is well over 100 MB for ten minutes, so phones with little memory are offered less (never less than 2 minutes).
+ */
+export function maxTrackSecondsFor(totalMemoryBytes: number | undefined): number {
+  const gb = (totalMemoryBytes ?? 0) / 1024 ** 3;
+  if (!gb) return MAX_TRACK_SECONDS; // memory unknown: the normal limit
+  return gb < 3 ? 150 : gb < 5 ? 300 : gb < 7 ? 450 : MAX_TRACK_SECONDS;
+}
 
 export type MusicMood = 'study' | 'ambient' | 'cinematic' | 'electronic' | StyleMood;
 export type { MusicScore, SoundPreset } from './types';
@@ -106,10 +118,19 @@ function loopSeconds(score: MusicScore, rate: number): number {
   return Math.max(...score.notes.map((note) => (note.beat + note.length) * 60 / score.bpm));
 }
 
-interface MixContext { bpm: number; preset: SoundPreset; rate: number; loopFrames: number; band?: MusicScore['band']; /** Notes already made, so a repeated chord or drum hit is built once. */ made: Map<string, Float32Array> }
+interface MixContext { bpm: number; preset: SoundPreset; rate: number; loopFrames: number; /** A long track (three or more passes): the passes are arranged, not repeated exactly. */ arrange: boolean; band?: MusicScore['band']; /** Notes already made, so a repeated chord or drum hit is built once. */ made: Map<string, Float32Array> }
 
 /** Adds one note to the mix, repeating it every loop until the buffer is full. The note is made once and copied. */
-function mixNote(buffer: Float32Array, note: MusicNote, { bpm, preset, rate, loopFrames, band, made }: MixContext): void {
+/**
+ * How loud a part is on a given pass of a long track. Every fourth pass (the third, the seventh...) is a breakdown: no drums, a softer melody
+ * and a fuller pad, so five minutes is not one loop heard again and again. Every other pass is the tune as written.
+ */
+function passLevel(role: MusicNote['role'], pass: number): number {
+  if (pass % 4 !== 2) return 1;
+  return role === 'perc' ? 0 : role === 'pad' ? 1.15 : role === 'bass' ? 0.9 : 0.6;
+}
+
+function mixNote(buffer: Float32Array, note: MusicNote, { bpm, preset, rate, loopFrames, arrange, band, made }: MixContext): void {
   if (!Number.isFinite(note.pitch) || !Number.isFinite(note.beat) || !Number.isFinite(note.length) || !Number.isFinite(note.gain)) throw new Error('Invalid score note');
   const frames = buffer.length;
   const startInLoop = Math.round(note.beat * 60 / bpm * rate);
@@ -118,9 +139,11 @@ function mixNote(buffer: Float32Array, note: MusicNote, { bpm, preset, rate, loo
   const key = `${note.pitch}|${samples}|${note.gain}|${note.role ?? 'melody'}|${note.voice ?? ''}`;
   let wave = made.get(key);
   if (!wave) { wave = noteWave(note, { samples, rate, preset, band }); made.set(key, wave); }
-  for (let start = startInLoop; start < frames; start += loopFrames) {
+  for (let start = startInLoop, pass = 0; start < frames; start += loopFrames, pass++) {
+    const level = arrange ? passLevel(note.role, pass) : 1;
+    if (level === 0) continue;
     const end = Math.min(wave.length, frames - start); // a recorded note rings on a little after its length
-    for (let i = 0; i < end; i++) buffer[start + i] += wave[i];
+    for (let i = 0; i < end; i++) buffer[start + i] += wave[i] * level;
   }
 }
 
@@ -142,19 +165,19 @@ function echoAndSmooth(buffer: Float32Array, preset: SoundPreset, rate: number):
 }
 
 /**
- * Produces a mono PCM16 WAV-ready waveform, with steady instrumental loops up to 120s.
+ * Produces a mono PCM16 WAV-ready waveform, with steady instrumental loops up to 10 minutes.
  * Each note has a bounded attack/release, a soft echo and a final fade to prevent clicks.
  * Work and storage are capped; this does not run a generative audio diffusion model.
  */
 export function renderMusic(score: MusicScore, { preset = 'keys', rate = MUSIC_RATE, seconds }: RenderOptions = {}): Int16Array {
   const baseSeconds = loopSeconds(score, rate);
   const requestedSeconds = seconds === undefined ? baseSeconds + 0.5 : seconds;
-  if (!Number.isFinite(requestedSeconds) || requestedSeconds < 3 || requestedSeconds > 120) throw new Error('Instrumental duration must be 3–120 seconds');
+  if (!Number.isFinite(requestedSeconds) || requestedSeconds < 3 || requestedSeconds > MAX_TRACK_SECONDS) throw new Error(`Instrumental duration must be 3–${MAX_TRACK_SECONDS} seconds`);
   const frames = Math.ceil(requestedSeconds * rate);
   const buffer = new Float32Array(frames);
   const loopFrames = Math.max(1, Math.round(baseSeconds * rate));
   // "Style band" plays each part on the instrument the style was written for.
-  const context = { bpm: score.bpm, preset, rate, loopFrames, band: preset === 'band' ? score.band : undefined, made: new Map() };
+  const context = { bpm: score.bpm, preset, rate, loopFrames, arrange: frames >= loopFrames * 2.5, band: preset === 'band' ? score.band : undefined, made: new Map() };
   for (const note of score.notes) mixNote(buffer, note, context);
   const peak = echoAndSmooth(buffer, preset, rate);
   const scale = peak > 0 ? 0.72 / peak : 0;

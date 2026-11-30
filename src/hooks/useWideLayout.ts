@@ -1,4 +1,5 @@
 import { useWindowDimensions } from 'react-native';
+import { isDesktopWindow } from './useLayoutClass';
 
 /**
  * Atlas: tablet / unfolded-phone layout. On wide screens content is kept in a centered,
@@ -6,10 +7,13 @@ import { useWindowDimensions } from 'react-native';
  */
 const WIDE_MIN_WIDTH = 720;
 const READABLE_MAX_WIDTH = 920;
+/** A desktop window has room for a wider column (screens that ask for their own width keep it). */
+const DESKTOP_MAX_WIDTH = 1180;
 
-export function useWideLayout(maxWidth: number = READABLE_MAX_WIDTH): { isWide: boolean; width: number; column: object } {
+export function useWideLayout(requested?: number): { isWide: boolean; width: number; column: object } {
   const { width } = useWindowDimensions();
   const isWide = width >= WIDE_MIN_WIDTH;
+  const maxWidth = requested ?? (isDesktopWindow(width) ? DESKTOP_MAX_WIDTH : READABLE_MAX_WIDTH);
   return {
     isWide,
     width,

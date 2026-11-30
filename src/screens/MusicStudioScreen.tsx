@@ -59,6 +59,14 @@ function MakeMusic() {
   const [selected, setSelected] = useState('');
   // What the system is doing right now, in words, from the first tap until the sound is playing.
   const [status, setStatus] = useState('');
+  // How long this job has run, so a long wait for the AI reads as work in progress, not a freeze.
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!status) { setElapsed(0); return undefined; }
+    const startedAt = Date.now() - elapsed * 1000;
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [!!status]); // eslint-disable-line react-hooks/exhaustive-deps
   const [position, setPosition] = useState(0);
   const tracks = useMusicLibrary((s) => s.tracks);
   const looping = useMusicLibrary((s) => s.loop);
@@ -97,10 +105,10 @@ function MakeMusic() {
   const askComposer = async () => {
     if (busy) return;
     setBusy(true);
-    setStatus('Asking the AI composer to write the score (this can take a minute or two)...');
+    setStatus('Giving the AI composer your request: style, length and instruments...');
     try {
-      const composed = await composeMusic(`${prompt} ${STYLES[mood].label}`.trim(), { seconds: duration, style: mood, instruments });
-      setStatus(composed.via === 'composer' ? 'The composer wrote the score. Checking it against the key and chords...' : 'The AI could not write a usable score; using the built-in composer...');
+      const composed = await composeMusic(`${prompt} ${STYLES[mood].label}`.trim(), { seconds: duration, style: mood, instruments, onStatus: setStatus });
+      setStatus(composed.via === 'composer' ? 'The composer wrote the score. Checking it against the key and chords, then building the sound...' : 'The AI could not write a usable score; using the built-in composer...');
       await saveScore(composed.score, composed.via === 'composer' ? 'Atlas composer' : 'built-in composer');
       if (composed.via === 'built-in') Alert.alert('Made with the built-in composer', `${composed.note}${composed.diagnostics?.fallbackReason ? `\n\nWhy: ${composed.diagnostics.fallbackReason}` : ''}`);
     } catch (error: any) { Alert.alert('Could not make the music', String(error?.message || error)); }
@@ -209,7 +217,7 @@ function MakeMusic() {
   return (
       <ScrollView contentContainerStyle={styles.body}>
         <MakePanel choices={choices} onChange={change} soundfontName={soundfont?.name} busy={busy} onMake={makeIt} onSurprise={surprise} onImport={() => { void importMidi(); }} onOwn={(id) => { const start = buildPreset(id); if (start) navigation.navigate('ScoreEditor', { score: start }); }} />
-        {!!status && <View style={styles.statusRow} testID="music-status"><ActivityIndicator color={colors.primary} /><Text style={[styles.statusText, { color: colors.text }]}>{status}</Text></View>}
+        {!!status && <View style={styles.statusRow} testID="music-status"><ActivityIndicator color={colors.primary} /><Text style={[styles.statusText, { color: colors.text }]}>{status}</Text>{elapsed >= 5 && <Text style={{ color: colors.textMuted }} testID="music-elapsed">{`${elapsed} s`}</Text>}</View>}
         {!!playback.error && <Text style={{ color: colors.error }} testID="music-playback-error">{playback.error}</Text>}
 
         <View style={[styles.result, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="music-persistent-player">

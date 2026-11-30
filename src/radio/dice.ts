@@ -91,7 +91,7 @@ export function rollShow(settings: RadioSettings, rng: Random, history: History 
   };
 }
 
-/** The sentence that describes a show to the models and to the listener: "a silly punk poem about revenge, about my ex-husband". */
+/** The sentence that describes a show to the models and to the listener: "a silly punk song about revenge, featuring my ex-husband". */
 export function describeShow(show: Show): string {
-  return `${show.tone} ${show.genre.label} song about ${show.topic.text}, about ${show.subject.text}`;
+  return `${show.tone} ${show.genre.label} song about ${show.topic.text}, featuring ${show.subject.text}`;
 }

@@ -216,3 +216,34 @@ it('lists the other exams and tests in sections (accounting, law and medicine, a
   rtl.fireEvent.press(view.getByTestId('cpa-card-CMA1'));
   expect(stores.cpa.getState().exams.CMA1).toBeTruthy();
 });
+
+it('offers the CPA skills on a CPA exam page and the bar skills on the bar exam page, adds them with one tap, and offers none for an exam with no skills', () => {
+  const { rtl, React, screens, stores } = open();
+  stores.cpa.setState({ exams: {} });
+  const skills = require('../../src/skills/skillsStore').useSkills;
+  skills.setState({ skills: [] });
+  const setup = require('../../src/cpa/setup');
+  setup.setupAllCpaExams();
+  mockParams = { code: 'FAR' };
+  let view = rtl.render(React.createElement(screens.CpaExamScreen));
+  expect(rtl.within(view.getByTestId('cpa-skills')).queryByText(/Skills for the CPA FAR exam/)).toBeTruthy();
+  expect(view.getByTestId('cpa-skills-count').props.children).toMatch(/^0 of \d+ skills added\.$/);
+  rtl.fireEvent.press(view.getByTestId('cpa-skills-add'));
+  const names = skills.getState().skills.map((s: { name: string }) => s.name);
+  expect(names).toEqual(expect.arrayContaining(['cpa-exam-tutor', 'cpa-mcq-coach', 'cpa-tbs-coach', 'spaced-review-plan']));
+  expect(names).not.toContain('bar-exam-tutor');
+  expect(view.getByTestId('cpa-skills-count').props.children).toMatch(/^All \d+ skills are added\.$/);
+  view.unmount();
+
+  setup.setupCpaExam('BAR');
+  mockParams = { code: 'BAR' };
+  view = rtl.render(React.createElement(screens.CpaExamScreen));
+  rtl.fireEvent.press(view.getByTestId('cpa-skills-add'));
+  expect(skills.getState().skills.map((s: { name: string }) => s.name)).toEqual(expect.arrayContaining(['bar-exam-tutor', 'irac-essay-coach', 'mbe-question-coach', 'case-brief']));
+  view.unmount();
+
+  setup.setupCpaExam('SAT');
+  mockParams = { code: 'SAT' };
+  view = rtl.render(React.createElement(screens.CpaExamScreen));
+  expect(view.queryByTestId('cpa-skills')).toBeNull();
+});

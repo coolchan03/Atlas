@@ -1,5 +1,6 @@
 import { ActionItemsCard } from './ActionItemsCard';
 import { FlashcardsCard } from './FlashcardsCard';
+import { MeetingPackCard } from './MeetingPackCard';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -143,9 +144,11 @@ export const RecordingDetailScreen: React.FC = () => {
             </View>
           </Card>
         )}
+        <MeetingPackCard rec={rec} />
         <ActionItemsCard rec={rec} />
         <FlashcardsCard rec={rec} />
         {rec.status === 'done' && !rec.utterances?.length && <Text style={styles.desc}>No speech was found in this recording.</Text>}
+        <Button title="Edit the audio" variant="outline" size="small" testID="recording-edit-audio" onPress={() => navigation.navigate('AudioEditor', { id })} />
         <Button title="Download the audio" variant="ghost" size="small" testID="recording-download-audio"
           onPress={() => { recorderService.saveAudio(id).then(saved).catch(fail('Could not save the audio')); }} />
         <Text style={styles.meta}>Recordings stay in Atlas's private storage and are not in backups. Download one to keep a copy.</Text>

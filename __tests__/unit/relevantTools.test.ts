@@ -35,3 +35,18 @@ describe('the draft text or email tool is only offered when the person means to 
     for (const m of ['tell me something interesting', 'tell me about volcanoes', 'can you tell me what a fund is', 'text me the steps here', 'message me back with the answer', 'what is the message of this poem', 'tell us a story', 'Tell Me something fun', 'Message me back', 'explain how to call a function in Python']) expect(offered(m)).toBe(false);
   });
 });
+
+describe('everyday words do not call up the file, calendar and device tools', () => {
+  const ALL2 = ['get_current_datetime', 'open_file', 'list_files', 'read_file', 'write_file', 'calendar_events', 'add_calendar_event', 'get_device_info', 'source_updates', 'create_web_page'];
+  it('sends none of them for an ordinary question', () => {
+    expect(relevantTools('now show me how to open a jar, then list three tips and write them down', ALL2)).toEqual([]);
+    expect(relevantTools('what is the current thinking on sleep and the plans people make for the week', ALL2)).toEqual([]);
+  });
+  it('still sends them when the message is about the thing', () => {
+    expect(relevantTools('what time is it', ALL2)).toContain('get_current_datetime');
+    expect(relevantTools('open the file report.pdf', ALL2)).toContain('open_file');
+    expect(relevantTools('save this as notes.txt', ALL2)).toContain('write_file');
+    expect(relevantTools('what is on my calendar', ALL2)).toContain('calendar_events');
+    expect(relevantTools('how much battery is left', ALL2)).toContain('get_device_info');
+  });
+});

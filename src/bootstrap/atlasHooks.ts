@@ -13,5 +13,7 @@ export function registerAtlasHooks(): void {
     try { return (projectStoreRef().getState().projects as Array<{ id: string; pinVerifier?: string }>).filter((p) => p.pinVerifier).map((p) => p.id); } catch { return []; }
   });
   registerHook(HOOKS.generationActive, () => { try { return !!require('../services/llm').llmService.isCurrentlyGenerating(); } catch { return false; } });
+  registerHook(HOOKS.chatReplied, (conversationId: string) => { require('../services/autoChatTitle').nameAfterFirstReply(conversationId); });
+  registerHook(HOOKS.liteRtOnly, () => { try { return !require('../services/llm').llmService.isModelLoaded() && !!require('../services/litert').liteRTService.isModelLoaded(); } catch { return false; } });
   registerHook(HOOKS.messageCut, (latest: number, budget: number) => { require('../services/longMessageNotice').postLongMessageNotice(latest, budget); });
 }

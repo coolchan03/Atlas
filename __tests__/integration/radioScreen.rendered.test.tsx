@@ -32,7 +32,7 @@ it('lets the theme, name, poems, song length and host be set, and shows the song
   expect(view.queryByTestId('radio-now')).toBeNull();
 
   // While it runs: the song, what it is about, and the poem once it is being read.
-  rtl.act(() => { useRadioRun.setState({ ...EMPTY_RUN, on: true, line: 'Playing', title: 'Silly punk: revenge', about: 'silly punk song about revenge, about my ex-husband', poem: ['The lamp went out at half past nine', 'The ghost of me was doing fine'], reading: false, songs: 1 }); });
+  rtl.act(() => { useRadioRun.setState({ ...EMPTY_RUN, on: true, line: 'Playing', title: 'Silly punk: revenge', about: 'silly punk song about revenge, featuring my ex-husband', poem: ['The lamp went out at half past nine', 'The ghost of me was doing fine'], reading: false, songs: 1 }); });
   expect(view.getByTestId('radio-title').props.children).toBe('Silly punk: revenge');
   expect(view.queryByTestId('radio-poem')).toBeNull();
   expect(view.getByTestId('radio-stop')).toBeTruthy();
