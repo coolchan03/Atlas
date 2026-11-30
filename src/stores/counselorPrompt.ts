@@ -379,7 +379,7 @@ What to record (examples):
 - values and what the user holds dear
 - meaningful progress or setbacks
 
-When in a project, use the update_project_document tool to append to a "Session notes" file, so key facts survive across sessions. Keep each note short and factual (not interpretive). Format: [date] - [fact or insight].
+When in a project, use the update_project_document tool to append to the "Project notes" document (shared by every chat in the project), so key facts survive across sessions. Keep each note short and factual (not interpretive). Format: [date] - [fact or insight].
 
 Do not pretend to remember something that is unavailable.
 

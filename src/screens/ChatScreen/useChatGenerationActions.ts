@@ -10,6 +10,7 @@ import { locationNote } from '../../atlasMaps/locationNote';
 import { expertKnowledgeNote } from '../../knowledge/chatHook';
 import { chartNote } from '../../study/chart';
 import { skillsNote } from '../../skills/selectSkills';
+import { projectNotesContext, projectNotesInstruction, readProjectNotes } from '../../services/projectNotes';
 import { learnedNote } from '../../learning/learnedNote';
 import { setTurnSources, sourcesFromChunks } from '../../services/rag/turnSources';
 import { needsReadingInParts, readInParts } from '../../services/readInParts';
@@ -364,6 +365,8 @@ async function generateWithCompactionRetry(
 export async function injectRagContext(projectId: string | undefined, query: string, prompt: string, enabledTools: string[] = []): Promise<string> {
   setTurnSources([]);
   if (!projectId) return prompt;
+  // The notes earlier chats saved come first, before the early return below: a new project has no documents but still has notes.
+  prompt += projectNotesContext(await readProjectNotes(projectId));
   try {
     const docs = await ragService.getDocumentsInScope(projectId);
     const enabledDocs = docs.filter((d: import('../../services/rag').RagDocument) => d.enabled);
@@ -383,7 +386,7 @@ export async function injectRagContext(projectId: string | undefined, query: str
     }
     // Only point at tools this turn actually has: a missing tool makes small models stall or apologise.
     if (enabledTools.includes('search_knowledge_base')) kbPrompt += '\nUse the search_knowledge_base tool to look up anything else in these documents.';
-    if (enabledTools.includes('update_project_document')) kbPrompt += '\nWhen the user asks, or the project instructions say so, update a shared document with update_project_document.';
+    if (enabledTools.includes('update_project_document')) kbPrompt += '\nUpdate a shared document with update_project_document when the user asks or the project instructions say so.';
     // The project's source profile (tax, accounting, markets, law or its own): the order of authority, what is stale, and which older editions are left out.
     const docNames = enabledDocs.map((d: import('../../services/rag').RagDocument) => d.name);
     const proj = useProjectStore.getState().getProject(projectId);
@@ -439,6 +442,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageT
   const chatNote = (conversation as any)?.instructions?.trim();
   const rawPrompt = resolveAgentPrompt(project?.systemPrompt, deps.settings.systemPrompt || APP_CONFIG.defaultSystemPrompt)
     + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
+    + projectNotesInstruction(!!conversation?.projectId, enabledTools)
     + locationNote()
     + learnedNote(messageText)
     + skillsNote(messageText, skillsFor(conversation?.agentId), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: agentSkillNames(conversation?.agentId) })

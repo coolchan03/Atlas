@@ -166,7 +166,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     id: 'update_project_document',
     name: 'update_project_document',
     displayName: 'Update project document',
-    description: 'Create or update a named text document in this chat\'s project, shared with every chat in the project (for example "Current Progress"). Use mode "append" to add a dated note, "replace" to rewrite it. Only when the user asks or the project instructions say so.',
+    description: 'Create or update a named text document in this chat\'s project, shared with every chat in the project (for example "Current Progress"). Use mode "append" to add a dated note, "replace" to rewrite it. Save lasting project facts (names, what the project is, goals, dates, decisions, symptoms or events the user describes) into the document "Project notes" as soon as the user shares them, without being asked.',
     icon: 'edit-3',
     parameters: {
       name: { type: 'string', description: 'Document name, e.g. Current Progress', required: true },
@@ -353,7 +353,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   },
   {
     id: 'remember', name: 'remember', displayName: 'Remember',
-    description: 'Save a lasting fact about the user that they want you to remember in future chats (preferences, people, health, plans). Only when the user shares it or asks you to remember.', icon: 'bookmark',
+    description: 'Save a lasting fact about the USER as a person across all their chats (how they like to be addressed, preferences, family, health, habits). Facts about a project or its subject belong in update_project_document instead. Only when the user shares it or asks you to remember.', icon: 'bookmark',
     parameters: { fact: { type: 'string', description: 'One short fact', required: true } },
   },
   {
