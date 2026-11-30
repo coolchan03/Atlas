@@ -97,8 +97,19 @@ describe('SettingsScreen', () => {
     expect(getByText(/Version 1\.0\.0/)).toBeTruthy();
   });
 
+  it('shows the first group open and the others as headings that open on a tap', () => {
+    const { getByText, queryByText, getByTestId } = render(<SettingsScreen />);
+    expect(getByText('Model Settings')).toBeTruthy();
+    expect(queryByText('Device Information')).toBeNull();
+    fireEvent.press(getByTestId('settings-group-System'));
+    expect(getByText('Device Information')).toBeTruthy();
+    fireEvent.press(getByTestId('settings-group-System'));
+    expect(queryByText('Device Information')).toBeNull();
+  });
+
   it('renders navigation items', () => {
-    const { getByText } = render(<SettingsScreen />);
+    const { getByText, getByTestId } = render(<SettingsScreen />);
+    fireEvent.press(getByTestId('settings-group-System'));
     expect(getByText('Model Settings')).toBeTruthy();
     expect(getByText('Remote Servers')).toBeTruthy();
     expect(getByText('Security')).toBeTruthy();
@@ -114,7 +125,8 @@ describe('SettingsScreen', () => {
   });
 
   it('renders navigation item descriptions', () => {
-    const { getByText } = render(<SettingsScreen />);
+    const { getByText, getByTestId } = render(<SettingsScreen />);
+    fireEvent.press(getByTestId('settings-group-System'));
     expect(getByText('System prompt, generation, and performance')).toBeTruthy();
     expect(getByText('Use models running on a computer on your Wi-Fi (Ollama, LM Studio...)')).toBeTruthy();
     expect(getByText('Passphrase and app lock')).toBeTruthy();
@@ -129,7 +141,8 @@ describe('SettingsScreen', () => {
   });
 
   it('navigates to each settings screen', () => {
-    const { getByText } = render(<SettingsScreen />);
+    const { getByText, getByTestId } = render(<SettingsScreen />);
+    fireEvent.press(getByTestId('settings-group-System'));
 
     fireEvent.press(getByText('Remote Servers'));
     expect(mockNavigate).toHaveBeenCalledWith('RemoteServers');
