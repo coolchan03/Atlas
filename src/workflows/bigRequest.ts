@@ -20,8 +20,8 @@ function asksSeveralThings(message: string): boolean {
   return kinds >= 4 || (sequenced && kinds >= 3);
 }
 
-/** Whether the steps tool is worth offering for a message: it asks for several things, or it is very long (whatever the model's memory). */
-export const severalParts = (message: string): boolean => message.length > 1800 || asksSeveralThings(message);
+/** Whether the steps tool is worth offering for a message: it asks for several things, or it is long (whatever the model's memory). */
+export const severalParts = (message: string): boolean => message.length > 900 || asksSeveralThings(message);
 
 /** Whether the chat should do this message in steps before answering it. */
 export function wantsSteps(message: string, contextTokens: number): boolean {

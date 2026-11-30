@@ -53,7 +53,7 @@ export async function workInSteps(job: string, text: string, skill?: { summary: 
     for (let i = 0; i < steps.length; i += 1) {
       const label = stepLabel(steps[i]);
       check();
-      progress.mark(i + offset, 'running', label);
+      progress.mark(i + offset, 'running', 'Working on it'); // the list already names the step
       const references = skill?.resources?.length ? relevantReferences(`${steps[i]} ${job} ${skill.summary}`, skill.resources, Math.round(budget * 0.25)) : [];
       const prompt = stepPrompt({ instruction: steps[i], text: notes, known: '', results, budget, references });
       const reply = (await askShaped(STEP_SYSTEM, prompt, { label, maxTokens: STEP_TOKENS })).trim();

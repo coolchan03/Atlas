@@ -25,7 +25,8 @@ it('shows each step of the job waiting, running and done under the tool call whi
   await act(async () => { release[0]('1. List the decisions made.\n2. Write a short email with them.'); });
   expect(view.getByTestId('chat-step-progress-0').props.accessibilityLabel).toBe('List the decisions made.: in progress');
   expect(view.getByTestId('chat-step-progress-1').props.accessibilityLabel).toBe('Write a short email with them.: waiting');
-  expect(view.getByText('Step 1 of 2')).toBeTruthy();
+  expect(view.getByText('Working on it')).toBeTruthy();
+  expect(view.queryByText('Step 1 of 2')).toBeNull();
 
   await act(async () => { release[1]('the decisions'); });
   expect(view.getByTestId('chat-step-progress-0').props.accessibilityLabel).toBe('List the decisions made.: done');

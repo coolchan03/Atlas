@@ -27,7 +27,7 @@ describe('work_in_steps', () => {
     const steps = calls.filter((c) => !/^Job:/.test(c.user));
     expect(parts.length).toBeGreaterThan(8); // about 100,000 characters read in parts of a few thousand
     expect(parts[0].label).toMatch(/^Reading part 1 of /);
-    expect(steps.map((c) => c.label)).toEqual(['Step 1 of 3', 'Step 2 of 3', 'Step 3 of 3']);
+    expect(steps.map((c) => c.label)).toEqual(['List the decisions', 'List who must do what', 'Write a short email with both lists']);
     parts.forEach((p) => expect(p.user.length).toBeLessThan(5000));
     steps.forEach((p, i) => { expect(p.user.length).toBeLessThan(5800); if (i > 0) expect(p.user).toContain(`Result of the step before:\nanswer ${i}`); });
     expect(steps[0].user).toMatch(/DECISION: ship on Friday/); // from the middle of the text: it was read, not cut away
