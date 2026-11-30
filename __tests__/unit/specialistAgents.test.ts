@@ -22,7 +22,7 @@ describe('specialist agents and the skills they work with', () => {
     const skills = agent('paperwork-reader').skills;
     expect(skillsNote('Can you read this lease agreement and list the cancellation terms?', library(), { contextTokens: 4096, specialist: skills })).toContain('SKILL "contract-reader"');
     expect(skillsNote('Explain this letter from the tax office', library(), { contextTokens: 4096, specialist: skills })).toContain('SKILL "explain-this-letter"');
-    expect(skillsNote('hello', library(), { contextTokens: 4096, specialist: skills })).toBe(''); // nothing forced when it is not clear
+    expect(skillsNote('hello', library(), { contextTokens: 4096, specialist: skills })).not.toMatch(/SKILL "(?!humanize)/); // no task skill forced when it is not clear
   });
   it('the accountant works from the bank statement skill, which insists on checking the arithmetic', () => {
     const note = skillsNote('Here is my bank statement for March, please turn it into a CSV', library(), { contextTokens: 4096, specialist: agent('accountant').skills });
@@ -30,6 +30,6 @@ describe('specialist agents and the skills they work with', () => {
     expect(note).toMatch(/opening balance \+ the sum of all amounts must equal the closing balance/);
   });
   it('an ordinary agent is not forced into any skill', () => {
-    expect(skillsNote('hi there', library(), { contextTokens: 4096, specialist: [] })).toBe('');
+    expect(skillsNote('hi there', library(), { contextTokens: 4096, specialist: [] })).not.toMatch(/SKILL "(?!humanize)/);
   });
 });

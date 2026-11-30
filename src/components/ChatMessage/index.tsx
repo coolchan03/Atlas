@@ -263,6 +263,7 @@ interface MessageBubbleProps {
   label?: string;
   /** Learned lessons the reply was written with, shown as a small note under it. */
   lessonsUsed?: string[];
+  skillsUsed?: string[];
   /** Numbered sources the reply cites, listed under it. */
   sources?: CheckedCitation[];
   /** The message's time, shown inside the bubble in a messaging-app look. */
@@ -282,7 +283,7 @@ function bubbleStyleFor(o: { styles: any; isUser: boolean; clean: boolean; isWid
 const MessageBubble: React.FC<MessageBubbleProps> = ({
   message, styles, colors, isUser, isStreaming, hasAttachments, bubbleStyle,
   parsedContent, showThinking, showActions, showGenerationDetails, metaExtra,
-  onImagePress, onToggleThinking, onLongPress, onMenuOpen, clean, label, lessonsUsed, sources, time, timeStyle,
+  onImagePress, onToggleThinking, onLongPress, onMenuOpen, clean, label, lessonsUsed, skillsUsed, sources, time, timeStyle,
 }) => (
   <TouchableOpacity
     testID={isUser ? 'user-message' : 'assistant-message'}
@@ -335,6 +336,13 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
       <View style={styles.toolStatusRow} testID="lessons-used">
         <Icon name="award" size={12} color={colors.textMuted} />
         <Text style={styles.toolStatusText}>Used: {lessonsUsed.join(' and ')} lessons</Text>
+      </View>
+    )}
+
+    {!!skillsUsed?.length && (
+      <View style={styles.toolStatusRow} testID="skills-used">
+        <Icon name="zap" size={12} color={colors.textMuted} />
+        <Text style={styles.toolStatusText}>Skills: {skillsUsed.map((n) => `/${n}`).join(', ')}</Text>
       </View>
     )}
 
@@ -530,6 +538,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
       clean={clean}
       label={look?.label ? `${look.label} · ${messageTime(message.timestamp)}` : undefined}
       lessonsUsed={!isUser && showLessons ? message.generationMeta?.lessonsUsed : undefined}
+      skillsUsed={!isUser ? message.generationMeta?.skillsUsed : undefined}
       sources={cited ? sources : undefined}
       time={look && !look.label ? messageTime(message.timestamp) : undefined}
       timeStyle={timeStyle}

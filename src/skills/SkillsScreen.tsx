@@ -18,7 +18,7 @@ type Colors = ReturnType<typeof useTheme>['colors'];
 
 /** One skill: on/off when it is added, an Add button when it is only offered. Tap the name to read it. */
 function SkillRow({ skill, installed, colors, onAdd, onRemove }: { skill: ParsedSkill; installed?: InstalledSkill; colors: Colors; onAdd: () => void; onRemove: () => void }) {
-  const { setEnabled } = useSkills();
+  const { setEnabled, setAlwaysOn } = useSkills();
   const navigation = useNavigation<any>();
   const [open, setOpen] = useState(false);
   const steps = installed ? skillSteps(installed.body).length : 0;
@@ -33,6 +33,13 @@ function SkillRow({ skill, installed, colors, onAdd, onRemove }: { skill: Parsed
           ? <Switch value={installed.enabled} onValueChange={(on) => setEnabled(skill.name, on)} testID={`skill-switch-${skill.name}`} />
           : <TouchableOpacity onPress={onAdd} testID={`library-skill-${skill.name}`} accessibilityLabel={`Add the ${skill.name} skill`}><Text style={{ color: colors.primary }}>Add</Text></TouchableOpacity>}
       </View>
+      {!!installed && installed.enabled && (
+        <TouchableOpacity onPress={() => setAlwaysOn(skill.name, !installed.alwaysOn)} testID={`skill-always-${skill.name}`} accessibilityRole="switch" accessibilityState={{ checked: !!installed.alwaysOn }}>
+          <Text style={{ color: installed.alwaysOn ? colors.primary : colors.textSecondary }}>
+            {installed.alwaysOn ? 'Used for every message. Tap to use it only when a message fits.' : 'Used when a message fits. Tap to use it for every message.'}
+          </Text>
+        </TouchableOpacity>
+      )}
       {steps > 0 && <TouchableOpacity onPress={() => navigation.navigate('Workflows', { job: skillJobId(skill.name) })} testID={`skill-steps-${skill.name}`} accessibilityRole="button"><Text style={{ color: colors.primary }}>Run it in {steps} steps</Text></TouchableOpacity>}
       {!!installed?.resources?.length && <Text style={[styles.meta, { color: colors.textSecondary }]}>{installed.resources.length} reference file{installed.resources.length === 1 ? '' : 's'} kept with it.</Text>}
       {!!installed?.needs.length && <Text style={[styles.warn, { color: colors.error }]}>Expects {installed.needs.join(', ')}, which Atlas cannot run: only its instructions are followed.</Text>}
@@ -94,7 +101,7 @@ export const SkillsScreen: React.FC = () => {
       <ScreenHeader title="Skills" />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          A skill tells Atlas how to do one kind of task. Open a group, add the ones you want and switch them on. Atlas uses a skill when your message fits it, or when you start a message with /skill-name.
+          A skill tells Atlas how to do one kind of task. Open a group, add the ones you want and switch them on. Atlas uses a skill when your message fits it, or when you start a message with /skill-name. Skills marked "used for every message" apply to every reply. A reply says which other skills it used. More than one skill can apply at once.
         </Text>
         {!skills.length && <Text style={[styles.meta, { color: colors.textMuted }]} testID="skills-empty">No skills added yet.</Text>}
 

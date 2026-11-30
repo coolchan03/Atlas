@@ -15,6 +15,7 @@ import type { GenerationOptions, CompletionResult } from './providers/types';
 import logger from '../utils/logger';
 import { reconcileStreamedAnswer } from './streamReconcile';
 import { lessonsUsedThisTurn } from '../learning/learnedNote';
+import { skillsUsedThisTurn } from '../skills/selectSkills';
 import { turnSources } from './rag/turnSources';
 
 // ~12 streamed UI updates/sec stays smooth while reducing redraw competition with inference.
@@ -92,6 +93,8 @@ export function buildGenerationMetaImpl(svc: any): GenerationMeta {
   if (Array.isArray(routed) && routed.length > 0) meta.routedToolNames = routed;
   const lessons = lessonsUsedThisTurn();
   if (lessons.length > 0) meta.lessonsUsed = lessons;
+  const skillNames = skillsUsedThisTurn();
+  if (skillNames.length > 0) meta.skillsUsed = skillNames;
   const excerpts = turnSources();
   if (excerpts.length > 0) meta.sources = excerpts;
   return meta;

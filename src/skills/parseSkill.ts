@@ -14,6 +14,8 @@ export interface ParsedSkill {
   needs: string[];
   /** Text files that came with it (references, examples). */
   resources?: SkillResource[];
+  /** Applied to every message while it is on, not only when a message fits it (a writing style, a standing rule). Set by the person, or by the skill library for the few that should always apply. */
+  alwaysOn?: boolean;
 }
 
 /** A text file that comes with a skill (references/api.md, examples.txt): read when the request is about what it holds. */
