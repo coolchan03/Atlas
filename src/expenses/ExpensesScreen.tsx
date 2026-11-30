@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -11,21 +11,22 @@ import { PhotoFill } from '../workflows/PhotoFill';
 import { askAboutPicture } from '../services/pictureAsk';
 import { parseReceipt } from '../visual/parse';
 import { shareItem } from '../utils/shareItem';
-import { CATEGORIES, fromReceipt, summarize, toCsv, monthOf } from './ledger';
+import { CATEGORIES, fromReceipt, localDay, summarize, toCsv, monthOf } from './ledger';
 import { useExpenses } from './store';
 
 const READ_PROMPT = 'Copy all the text on this receipt exactly as printed, one line per line, including every price, the subtotal, tax and total. Do not add, fix or explain anything.';
 const money = (n: number): string => n.toFixed(2);
 const shift = (month: string, by: number): string => { const [y, m] = month.split('-').map(Number); const d = new Date(y, m - 1 + by, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 interface Draft { merchant: string; date: string; amount: string; category: string }
-const blank = (): Draft => ({ merchant: '', date: new Date().toISOString().slice(0, 10), amount: '', category: 'Other' });
+const blank = (): Draft => ({ merchant: '', date: localDay(Date.now()), amount: '', category: 'Other' });
 
 /** Money spent, by month and category. Scan a receipt (the totals are checked), or type one in. Everything stays on this phone. */
 export const ExpensesScreen: React.FC = () => {
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
   const expenses = useExpenses((s) => s.expenses);
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(monthOf(localDay(Date.now())));
+  useEffect(() => { useExpenses.getState().applyBills(); }, []); // recurring bills that have come due are on the list before it is shown
   const [draft, setDraft] = useState<Draft>(blank());
   const [checks, setChecks] = useState<string[]>([]);
   const [error, setError] = useState('');

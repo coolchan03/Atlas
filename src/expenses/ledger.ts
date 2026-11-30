@@ -3,6 +3,7 @@
  * are totalled by category by code, so a figure is a sum of entries, never an estimate. The category is a keyword guess the person can change.
  */
 import type { Receipt } from '../visual/parse';
+import { localDay } from '../utils/localDay';
 
 export interface Expense { id: string; date: string; merchant: string; category: string; amount: number; note?: string }
 
@@ -25,8 +26,7 @@ export const guessCategory = (merchant: string, itemNames: string[] = []): strin
 };
 
 const round = (n: number): number => Math.round(n * 100) / 100;
-/** The person's own calendar day (not UTC, which is already tomorrow for part of every evening in the Americas). */
-export const localDay = (now: number): string => { const d = new Date(now); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export { localDay };
 const today = localDay;
 export const monthOf = (date: string): string => date.slice(0, 7);
 
@@ -55,7 +55,8 @@ export function summarize(expenses: Expense[], month: string): MonthSummary {
   };
 }
 
-const field = (v: string): string => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+/** One CSV cell. Text that starts with = + - or @ is made plain text by a leading apostrophe, so a spreadsheet never runs a receipt's shop name as a formula. */
+const field = (raw: string): string => { const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw; return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
 export const toCsv = (expenses: Expense[]): string => ['date,merchant,category,amount,note', ...[...expenses].sort((a, b) => a.date.localeCompare(b.date)).map((e) => [e.date, field(e.merchant), e.category, e.amount.toFixed(2), field(e.note ?? '')].join(','))].join('\n');
 
 /** Checks what a person typed before it is saved. */

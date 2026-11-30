@@ -51,13 +51,24 @@ function toneDb(samples: Float32Array, rate: number, f: number): number {
   return toDb(Math.sqrt(Math.max(0, power)) / n * 2);
 }
 
-/** Mains hum shows as a steady tone at 50 or 60 Hz (and its multiples) that stands clearly above the frequencies next to it and is loud enough to hear (louder than about -62 dB). */
+/**
+ * Mains hum shows as a steady tone at 50 or 60 Hz that stands clearly above the frequencies next to it and is loud enough to hear (louder
+ * than about -62 dB). It is measured at the 50 or 60 Hz tone itself, or at its second and third multiples together (buzz without much of the
+ * base tone), each against the frequencies next to that same tone. A single tone at 100 or 120 Hz is not enough: that is where a low
+ * voice's own pitch sits, and a voice must not be mistaken for hum and notched out.
+ */
 function findHum(samples: Float32Array, rate: number): { hz: 50 | 60 | null; db: number } {
   let best: { hz: 50 | 60 | null; db: number } = { hz: null, db: 0 };
   for (const hz of [50, 60] as const) {
-    const tone = Math.max(toneDb(samples, rate, hz), toneDb(samples, rate, hz * 2));
-    const near = (toneDb(samples, rate, hz * 0.8) + toneDb(samples, rate, hz * 1.25) + toneDb(samples, rate, hz * 1.6)) / 3;
-    if (tone > -62 && tone - near > 12 && tone - near > best.db) best = { hz, db: tone - near };
+    const stand = [1, 2, 3].map((m) => {
+      const f = hz * m;
+      const tone = toneDb(samples, rate, f);
+      const near = (toneDb(samples, rate, f * 0.8) + toneDb(samples, rate, f * 1.25) + toneDb(samples, rate, f * 1.6)) / 3;
+      return { ok: tone > -62 && tone - near > 12, lift: tone - near };
+    });
+    const found = stand[0].ok || (stand[1].ok && stand[2].ok);
+    const lift = Math.max(...stand.filter((x) => x.ok).map((x) => x.lift));
+    if (found && lift > best.db) best = { hz, db: lift };
   }
   return best;
 }

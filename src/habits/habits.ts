@@ -3,6 +3,8 @@
  * sleep, steps) with an optional daily goal. Streaks, weekly summaries and trends are counted by code from what was logged, so they are
  * exactly what was entered. Nothing here is medical advice, and a missed day is just a day with nothing logged.
  */
+import { localDay } from '../utils/localDay';
+
 export interface Habit { id: string; name: string; kind: 'check' | 'number'; unit?: string; /** A daily goal for a number habit. */ goal?: number; /** The goal is a ceiling (screen time), not a floor. */ atMost?: boolean }
 export type Log = Record<string, Record<string, number>>;
 
@@ -17,7 +19,7 @@ export const PRESETS: Array<Omit<Habit, 'id'>> = [
 ];
 
 const DAY = 864e5;
-export const dateKey = (ms: number): string => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const dateKey = localDay;
 const shift = (key: string, days: number): string => { const [y, m, d] = key.split('-').map(Number); return dateKey(new Date(y, m - 1, d + days, 12).getTime()); };
 
 /** Whether a value counts as done for the habit: a check needs 1; a number needs its goal (above it, or below it for a ceiling), or any entry when it has no goal. */

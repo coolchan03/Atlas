@@ -116,3 +116,12 @@ describe('review regressions: filler lists', () => {
     expect(findFillers([w('Quiero', 0), w('este', 1), w('libro', 2)], { language: 'es', phrases: false, repeats: false })).toEqual([]);
   });
 });
+
+import { joinWordPieces } from '../../src/services/wordPieces';
+describe('whisper word pieces', () => {
+  it('joins a piece without a leading space onto the word before it, and leaves already-trimmed output alone', () => {
+    expect(joinWordPieces([{ text: ' farm', t0: 0, t1: 10 }, { text: 'er', t0: 10, t1: 20 }, { text: ' um', t0: 30, t1: 40 }])).toEqual([{ text: ' farmer', t0: 0, t1: 20 }, { text: ' um', t0: 30, t1: 40 }]);
+    const trimmed = [{ text: 'farm', t0: 0, t1: 10 }, { text: 'er', t0: 10, t1: 20 }];
+    expect(joinWordPieces(trimmed)).toBe(trimmed);
+  });
+});

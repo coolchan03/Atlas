@@ -3,11 +3,12 @@
  * something that repeats on a day of the month and is added to the list once that day has come. The month-end figure is a straight-line
  * estimate (spent so far divided by days gone, times days in the month) and is labelled as an estimate everywhere it is shown.
  */
+import { localDay } from '../utils/localDay';
 import { monthOf, summarize, type Expense } from './ledger';
 
 export interface Bill { id: string; name: string; amount: number; /** Day of the month, 1 to 28 (so every month has it). */ day: number; category: string; /** The day it was added (YYYY-MM-DD): earlier instances are not filled in, so rent already entered by hand is not counted twice. */ startsOn?: string }
 
-export const dayKey = (now: number): string => { const d = new Date(now); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const dayKey = localDay;
 const monthKey = (now: number): string => dayKey(now).slice(0, 7);
 const pad = (n: number): string => String(n).padStart(2, '0');
 

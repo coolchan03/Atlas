@@ -8,6 +8,7 @@ import { backgroundDownloadService } from './backgroundDownloadService';
 import { useDownloadStore } from '../stores/downloadStore';
 import { makeModelKey } from '../utils/modelKey';
 import { WHISPER_MODELS, cleanTranscription } from './whisperModels';
+import { joinWordPieces } from './wordPieces';
 import * as whisperModelFiles from './whisperModelFiles';
 
 // Re-export the model catalog + transcription normalizer (moved to whisperModels.ts
@@ -480,20 +481,20 @@ class WhisperService {
 
   /** One entry per word, timed in seconds (to cut "um"); the prompt keeps hesitations. Word splitting is not guaranteed on every phone, so the caller checks. */
   transcribeWords(filePath: string, options?: { language?: string; onProgress?: (progress: number) => void }) {
-    return this.timed(filePath, options, { maxLen: 1, tokenTimestamps: true, prompt: 'Um, uh, so, like, you know, I mean, er, hmm.' });
+    return this.timed(filePath, options, { maxLen: 1, tokenTimestamps: true, prompt: 'Um, uh, so, like, you know, I mean, er, hmm.', words: true });
   }
 
-  private timed(filePath: string, options: { language?: string; onProgress?: (progress: number) => void } | undefined, extra: { maxLen?: number; tokenTimestamps?: boolean; prompt?: string }) {
+  private timed(filePath: string, options: { language?: string; onProgress?: (progress: number) => void } | undefined, extra: { maxLen?: number; tokenTimestamps?: boolean; prompt?: string; words?: boolean }) {
     if (!this.context) throw new Error('No Whisper model loaded');
-    const { stop, promise } = this.context.transcribe(filePath, { language: options?.language || this.defaultLanguage(), onProgress: options?.onProgress, ...extra });
+    const { words, ...native } = extra;
+    const { stop, promise } = this.context.transcribe(filePath, { language: options?.language || this.defaultLanguage(), onProgress: options?.onProgress, ...native });
     return {
       stop: async (): Promise<void> => { await stop(); },
       promise: promise.then((r) => {
         if (r.isAborted) throw new Error('cancelled');
-        return (r.segments ?? []).map((sg) => ({ start: sg.t0 / 100, end: sg.t1 / 100, text: cleanTranscription(sg.text) })).filter((sg) => sg.text);
+        return (words ? joinWordPieces(r.segments ?? []) : (r.segments ?? [])).map((sg) => ({ start: sg.t0 / 100, end: sg.t1 / 100, text: cleanTranscription(sg.text) })).filter((sg) => sg.text);
       }),
     };
   }
 }
-
 export const whisperService = new WhisperService();

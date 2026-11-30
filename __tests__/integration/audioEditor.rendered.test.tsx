@@ -47,7 +47,8 @@ it('cleans a recording to what the AI says it should sound like, cuts the um, sh
   await (boundary.fs!.module as any).writeFile('/docs/atlas-recordings/rec1.wav', recordingBytes(), 'base64');
   await useRecordings.persist.rehydrate(); // the saved list is read back asynchronously; do it first so it cannot overwrite the seeded one
   useRecordings.setState({ recordings: [{ id: 'rec1', title: 'Team talk', createdAt: new Date().toISOString(), durationSec: 14, audioPath: '/docs/atlas-recordings/rec1.wav', status: 'done' }] });
-  boundary.whisper!.setSegments([{ text: 'Hello', t0: 300, t1: 450 }, { text: 'um', t0: 600, t1: 650 }, { text: 'there', t0: 700, t1: 850 }]);
+  // whisper.cpp reports tokens: a word starts with a space, and " farmer" can arrive as " farm" + "er" (which must not be taken for the hesitation "er").
+  boundary.whisper!.setSegments([{ text: ' Hello', t0: 300, t1: 450 }, { text: ' um', t0: 600, t1: 650 }, { text: ' farm', t0: 700, t1: 780 }, { text: 'er', t0: 780, t1: 850 }, { text: ' there', t0: 900, t1: 1000 }]);
   boundary.llama!.scriptCompletion({ text: 'DESCRIPTION: A podcast voice is close, even and quiet in the gaps.\nTARGET: {"loudnessLufs": -16, "noiseReduction": 0.7, "maxPauseSec": 1, "reasons": {"noiseReduction": "The hiss sits close to the voice."}}' });
 
   const view = rtl.render(React.createElement(AudioEditorScreen));

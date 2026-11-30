@@ -76,6 +76,12 @@ describe('measuring', () => {
     expect(analyze(clipped, RATE).clippedSamples).toBeGreaterThan(1000);
     expect(describeAnalysis(analyze(clipped, RATE))[0]).toMatch(/distorted/);
   });
+  it('does not take a steady low voice (pitch at 100 or 120 Hz, with its own harmonics) for 50 or 60 Hz hum', () => {
+    for (const f0 of [100, 120]) {
+      const voice = Float32Array.from({ length: RATE * 5 }, (_v, i) => [1, 2, 3, 4].reduce((sum, h) => sum + (0.2 / h) * Math.sin((2 * Math.PI * f0 * h * i) / RATE), 0) + 0.002 * noise());
+      expect(analyze(voice, RATE).humHz).toBeNull();
+    }
+  });
 });
 
 describe('cleaning', () => {
