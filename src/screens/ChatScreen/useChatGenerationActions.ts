@@ -12,6 +12,7 @@ import { injectLibraryContext } from '../../services/researchLibrary/chatContext
 import { LIBRARY_TOOL_IDS } from '../../services/researchLibrary/tools';
 import { chartNote } from '../../study/chart';
 import { skillsNote } from '../../skills/selectSkills';
+import { composeLayers } from '../../services/promptLayers';
 import { projectNotesContext, projectNotesInstruction, readProjectNotes } from '../../services/projectNotes';
 import { planNote } from '../../planning/planService';
 import { mistakesNote } from '../../cpa/mistakes';
@@ -454,15 +455,20 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageT
   if (canUseTools && project?.researchLibraryIds?.length) for (const id of LIBRARY_TOOL_IDS) if (!enabledTools.includes(id)) enabledTools.push(id);
 
   const chatNote = (conversation as any)?.instructions?.trim();
-  const rawPrompt = resolveAgentPrompt(project?.systemPrompt, deps.settings.systemPrompt || APP_CONFIG.defaultSystemPrompt)
-    + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
-    + projectNotesInstruction(!!conversation?.projectId, enabledTools)
-    + locationNote()
-    + learnedNote(messageText)
-    + planNote(conversation?.projectId)
-    + mistakesNote(conversation?.projectId)
-    + skillsNote(messageText, skillsFor(conversation?.agentId, conversation?.projectId, conversation?.examCode), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: specialistSkillNames(conversation?.agentId, conversation?.projectId, conversation?.examCode) })
-    + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
+  const contextTokens = llmService.getPerformanceSettings?.()?.contextLength || 4096;
+  // One order and one budget for every layer of instruction (see promptLayers.ts): what does not fit is dropped whole, least important first.
+  const layered = composeLayers(resolveAgentPrompt(project?.systemPrompt, deps.settings.systemPrompt || APP_CONFIG.defaultSystemPrompt), [
+    { name: 'chat note', priority: 100, must: true, text: chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '' },
+    { name: 'project memory', priority: 90, text: projectNotesInstruction(!!conversation?.projectId, enabledTools) },
+    { name: 'skills', priority: 80, text: skillsNote(messageText, skillsFor(conversation?.agentId, conversation?.projectId, conversation?.examCode), { contextTokens, specialist: specialistSkillNames(conversation?.agentId, conversation?.projectId, conversation?.examCode) }) },
+    { name: 'thinking', priority: 70, text: llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '' },
+    { name: 'study plan', priority: 60, text: planNote(conversation?.projectId) },
+    { name: 'mistakes', priority: 50, text: mistakesNote(conversation?.projectId) },
+    { name: 'lessons', priority: 40, text: learnedNote(messageText) },
+    { name: 'location', priority: 30, text: locationNote() },
+  ], contextTokens);
+  if (layered.dropped.length) logger.log(`[PROMPT] left out to fit the model's memory: ${layered.dropped.join(', ')} (sizes ${JSON.stringify(layered.sizes)})`);
+  const rawPrompt = layered.text;
   return { enabledTools, rawPrompt, localToolSupport };
 }
 /** True while Deep Research is gathering sources (before generation starts). Sends made then are
