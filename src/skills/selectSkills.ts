@@ -90,12 +90,22 @@ let lastUsed: string[] = [];
 export const skillsUsedThisTurn = (): string[] => lastUsed;
 
 /** The skills that apply to a message: the always-on ones, then the one called by name or the best matches. Several can apply at once. */
-export function pickSkills(message: string, skills: Skill[], specialist: string[] = [], maxMatched = 2): Skill[] {
+/** The installed skills that share any words with the message, best first: the short menu the model chooses from. */
+export function skillMenu(message: string, skills: Skill[], size = 8): Skill[] {
+  return skills.filter((s) => s.enabled && !s.alwaysOn).map((s) => ({ s, score: relevance(message, s) })).filter((r) => r.score >= 2).sort((a, b) => b.score - a.score).slice(0, size).map((r) => r.s);
+}
+
+export function pickSkills(message: string, skills: Skill[], specialist: string[] = [], maxMatched = 2, chosen?: string[] | null): Skill[] {
   const on = skills.filter((s) => s.enabled);
   const always = on.filter((s) => s.alwaysOn);
   const named = calledSkill(message, on);
   const matched: Skill[] = [];
   if (named) matched.push(named);
+  // The model was shown the menu and picked: its choice replaces the word-count ranking (the skill named with /name still comes first).
+  if (chosen) {
+    for (const name of chosen) { const s = on.find((x) => x.name === name && !x.alwaysOn); if (s && !matched.includes(s) && matched.length < maxMatched) matched.push(s); }
+    return [...matched, ...always.filter((s) => !matched.includes(s))];
+  }
   const ranked = on.filter((s) => !s.alwaysOn && s !== named)
     .map((s) => { const rel = relevance(message, s); return { s, score: rel > 0 && specialist.includes(s.name) ? rel + SPECIALIST_BOOST : rel }; })
     .filter((r) => r.score >= MIN_SCORE).sort((a, b) => b.score - a.score);
@@ -123,9 +133,9 @@ function skillBlock(skill: Skill, message: string, room: number): string {
 
 /** The note added under the chat's instructions, or '' when no skill applies. */
 /** `limits` is the model's context size, or that and the skills the chosen agent specialises in. */
-export function skillsNote(message: string, skills: Skill[], limits: number | { contextTokens: number; specialist?: string[] }): string {
-  const { contextTokens, specialist = [] } = typeof limits === 'number' ? { contextTokens: limits } : limits;
-  const picked = pickSkills(message, skills, specialist, maxMatchedSkills(contextTokens));
+export function skillsNote(message: string, skills: Skill[], limits: number | { contextTokens: number; specialist?: string[]; /** The skills the model chose from the menu, when it was asked. */ chosen?: string[] | null }): string {
+  const { contextTokens, specialist = [], chosen } = typeof limits === 'number' ? { contextTokens: limits, chosen: undefined } : limits;
+  const picked = pickSkills(message, skills, specialist, maxMatchedSkills(contextTokens), chosen);
   lastUsed = picked.filter((s) => !s.alwaysOn).map((s) => s.name); // standing skills apply to every reply: listing them under each one would be noise
   if (!picked.length) return '';
   // The standing skills (short rules about style) get a small room of their own on top, so they never take room from the skill the request needs.

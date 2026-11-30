@@ -11,8 +11,11 @@ import { expertKnowledgeNote } from '../../knowledge/chatHook';
 import { injectLibraryContext } from '../../services/researchLibrary/chatContext';
 import { LIBRARY_TOOL_IDS } from '../../services/researchLibrary/tools';
 import { chartNote } from '../../study/chart';
-import { skillsNote } from '../../skills/selectSkills';
+import { skillMenu, skillsNote } from '../../skills/selectSkills';
 import { composeLayers } from '../../services/promptLayers';
+import { confirmMoreTools, moreAllowed, pickSkillNames, pickTools } from '../../services/modelPicks';
+import { getActiveEngineService } from '../../services/engines';
+import { liteRTService } from '../../services/litert';
 import { projectNotesContext, projectNotesInstruction, readProjectNotes } from '../../services/projectNotes';
 import { planNote } from '../../planning/planService';
 import { mistakesNote } from '../../cpa/mistakes';
@@ -428,7 +431,30 @@ const applyGemma4ThinkToken = (prompt: string, model: DownloadedModel | null | u
   return prepend ? `<|think|>\n${prompt}` : prompt;
 };
 
-function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageText: string): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean } {
+/**
+ * Lets the model choose its own tools and skills for this message (modelPicks.ts): nothing is switched on per chat. Only asks when there is
+ * a real choice (more tools than the limit, several skills that fit) and only a local model is asked. Never throws: on any trouble the
+ * usual word matching stands.
+ */
+async function pickForTurn(deps: GenerationDeps, conversation: any, messageText: string): Promise<TurnPicks> {
+  try {
+    const base = resolveToolsAndPrompt(deps, conversation, messageText);
+    const usingRemote = !!useRemoteServerStore.getState().activeRemoteTextModelId;
+    const litert = getActiveEngineService() === liteRTService;
+    const generate = usingRemote ? null : litert ? undefined : (s: string, u: string) => llmService.generateToolSelection(s, u);
+    const id = conversation?.id as string | undefined;
+    const confirmMore = id ? confirmMoreTools(id) : undefined;
+    const tools = await pickTools(messageText, base.enabledTools, { generate, confirmMore }, !!id && moreAllowed(id));
+    const menu = skillMenu(messageText, skillsFor(conversation?.agentId, conversation?.projectId, conversation?.examCode));
+    const skills = await pickSkillNames(messageText, menu, { generate });
+    return { tools, skills };
+  } catch (e) { logger.warn(`[PICK] the model's choice was not used: ${String(e)}`); return {}; }
+}
+
+/** What the model chose for this message (see modelPicks.ts): the tools to send and the skills to follow. Absent parts use the usual word matching. */
+interface TurnPicks { tools?: string[]; skills?: string[] | null }
+
+function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageText: string, picks?: TurnPicks): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean } {
   const project = conversation?.projectId ? useProjectStore.getState().getProject(conversation.projectId) : null;
   const { activeServerId, activeRemoteTextModelId } = useRemoteServerStore.getState();
   // Native tool-calling of the ACTIVE LOCAL engine (llama Jinja support / LiteRT loaded), resolved
@@ -446,10 +472,11 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageT
   const allowed = (canUseTools ? toolsForConversation(conversation, deps.settings.enabledTools ?? []) : [])
     .filter((t: string) => !(offGridOn() && NETWORK_TOOLS.includes(t))); // off-grid mode: no internet tools
   // Fewer tools means a faster first reply: keep the ones this message could need (and ones already used in this chat).
-  const enabledTools = deps.settings.trimTools === false ? allowed : relevantTools(messageText, allowed, {
+  const found = deps.settings.trimTools === false ? allowed : relevantTools(messageText, allowed, {
     used: (conversation?.messages ?? []).slice(-10).flatMap((m: any) => (m.toolCalls ?? []).map((c: any) => c.name)),
     projectHasDocs: !!conversation?.projectId,
   });
+  const enabledTools = picks?.tools ?? found;
 
   // A project with research libraries always carries the library tools: attaching one is the explicit choice to research in it.
   if (canUseTools && project?.researchLibraryIds?.length) for (const id of LIBRARY_TOOL_IDS) if (!enabledTools.includes(id)) enabledTools.push(id);
@@ -460,7 +487,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageT
   const layered = composeLayers(resolveAgentPrompt(project?.systemPrompt, deps.settings.systemPrompt || APP_CONFIG.defaultSystemPrompt), [
     { name: 'chat note', priority: 100, must: true, text: chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '' },
     { name: 'project memory', priority: 90, text: projectNotesInstruction(!!conversation?.projectId, enabledTools) },
-    { name: 'skills', priority: 80, text: skillsNote(messageText, skillsFor(conversation?.agentId, conversation?.projectId, conversation?.examCode), { contextTokens, specialist: specialistSkillNames(conversation?.agentId, conversation?.projectId, conversation?.examCode) }) },
+    { name: 'skills', priority: 80, text: skillsNote(messageText, skillsFor(conversation?.agentId, conversation?.projectId, conversation?.examCode), { contextTokens, specialist: specialistSkillNames(conversation?.agentId, conversation?.projectId, conversation?.examCode), chosen: picks?.skills }) },
     { name: 'thinking', priority: 70, text: llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '' },
     { name: 'study plan', priority: 60, text: planNote(conversation?.projectId) },
     { name: 'mistakes', priority: 50, text: mistakesNote(conversation?.projectId) },
@@ -512,7 +539,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     return;
   }
   const conversation = useChatStore.getState().conversations.find(c => c.id === targetConversationId);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, messageText);
+  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, messageText, await pickForTurn(deps, conversation, messageText));
   const rawPrompt = promptBase + await expertKnowledgeNote(messageText, { deep: !!deps.researchMode }) + chartNote(messageText);
   let researchMessage = messageText;
   let usedOfflineProjectEvidence = false;
@@ -826,7 +853,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const messages = (conversation?.messages || []).filter((m: Message) => !m.isSystemInfo);
   const messagesUpToUser = messages.slice(0, messages.findIndex((m: Message) => m.id === userMessage.id) + 1)
     .map(m => m.id === userMessage.id ? { ...m, content: messageText } : m);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, messageText);
+  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, messageText, await pickForTurn(deps, conversation, messageText));
   const rawPrompt = promptBase + await expertKnowledgeNote(messageText, { deep: !!deps.researchMode }) + chartNote(messageText);
   const isRemote = !!useRemoteServerStore.getState().activeRemoteTextModelId;
   const activeTools = enabledTools;
