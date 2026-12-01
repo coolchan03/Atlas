@@ -476,6 +476,20 @@ describe('OpenAICompatibleProvider', () => {
       await b;
     });
 
+    it('keeps an Ollama request cancellable until its stream has finished', async () => {
+      const ollama = new OpenAICompatibleProvider('ollama', { endpoint: 'http://localhost:11434', modelId: 'test-model' });
+      let signal: AbortSignal | undefined;
+      let finish: () => void = () => undefined;
+      (httpClient.createNDJSONStreamingRequest as jest.Mock).mockImplementation((_url, req) => new Promise<void>((resolve) => { signal = req.signal; finish = resolve; }));
+      const result = ollama.generate(msgs, {}, { onToken: jest.fn(), onComplete: jest.fn(), onError: jest.fn() });
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(signal?.aborted).toBe(false);
+      await ollama.stopGeneration();
+      expect(signal?.aborted).toBe(true);
+      finish();
+      await result;
+    });
+
     it('starting a new request cancels one that is still streaming', async () => {
       await provider.loadModel('test-model');
       const signals: AbortSignal[] = [];

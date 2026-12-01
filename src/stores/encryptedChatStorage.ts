@@ -101,6 +101,7 @@ export async function protectChat(id: string, pin: string): Promise<void> {
   await writes;
   const conv: Conversation | undefined = useChatStore.getState().conversations.find((c: Conversation) => c.id === id);
   if (!conv || conv.isPrivate || conv.pinVerifier) throw new Error('Select an unlocked, saved conversation.');
+  await require('../longrun/store').assertNoLongRunCopies(id, 'chat');
   const api = native();
   const verifier = await api.createChatPinVerifier(pin);
   const plain = JSON.stringify(publicBody(conv));

@@ -34,3 +34,6 @@ Existing stability branch: 62ccb21166207dcb11766951cc75cb68da9a3600. All fixes m
 
 ## Regression follow-up (2026-12-01)
 The full core run on fee1b6f5: TypeScript and lint passed; 10917/10931 tests passed, 14 failed in six suites. Follow-up corrects test archive detection and workspace fixtures, keeps actual archive preflight in bundle tests, makes load diagnostics non-blocking, rejects unsupported ZIP paths and links, prevents pack-picker deletion of original files, and uses unique attachment IDs. This revision requires fresh verification; do not publish before green checks and signed native build.
+
+## Additional safety follow-up
+Preserve the per-request Ollama cancellation controller until stream completion; route grammar-free shaped background tasks to resident LiteRT; avoid logging prompt excerpts; retain source-project provenance and prevent PIN protection from implying that separate unencrypted Long Run records and exports are protected. Old runs may lack source-project provenance. Exported files need independent protection. Native/device tests remain required.

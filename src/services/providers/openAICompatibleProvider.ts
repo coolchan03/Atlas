@@ -134,12 +134,12 @@ export class OpenAICompatibleProvider implements LLMProvider {
 
       // Route Ollama through its native /api/chat which supports think: true/false
       if (isOllamaEndpoint(this.config.endpoint)) {
-        return generateOllamaChatImpl(openaiMessages, {
+        return await generateOllamaChatImpl(openaiMessages, {
           options, callbacks, signal,
           endpoint: this.config.endpoint,
           modelId: this.config.modelId,
           apiKey: this.config.apiKey,
-          abort: () => this.abortController?.abort(),
+          abort: () => controller.abort(),
         });
       }
 
@@ -173,7 +173,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
           logger.error(`[Provider][DEBUG] Stream error: ${JSON.stringify(message.error)}`);
           state.streamErrorOccurred = true;
           callbacks.onError(new Error(message.error.message || 'API error'));
-          this.abortController?.abort();
+          controller.abort();
           return;
         }
         if (message.object === 'done') return;

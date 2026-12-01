@@ -61,7 +61,7 @@ export const LongRunScreen: React.FC = () => {
   const allProjects = useProjectStore((s) => s.projects);
   const projects = React.useMemo(() => allProjects.filter((p) => !p.pinVerifier), [allProjects]);
   const server = React.useMemo(() => { try { return !!require('../study/remoteAsk').remoteActive(); } catch { return false; } }, []);
-  const [docs, setDocs] = React.useState<Array<{ name: string; text: string }>>([]);
+  const [docs, setDocs] = React.useState<Array<{ name: string; text: string; sourceProjectId?: string }>>([]);
   const [folder, setFolder] = React.useState<FolderListing | null>(null);
   const [typedPath, setTypedPath] = React.useState('');
   const starter = (React.useContext(NavigationRouteContext)?.params as { starter?: string } | undefined)?.starter;
@@ -98,7 +98,7 @@ export const LongRunScreen: React.FC = () => {
     try {
       const found = await projectDocuments(projectId);
       if (!found.length) setError('There are no documents in that project (or it is locked).');
-      else setDocs((d) => [...d, ...found.map((f) => ({ name: f.name, text: f.text.slice(0, MAX_CHARS) }))]);
+      else setDocs((d) => [...d, ...found]);
     } catch (e: any) { setError(String(e?.message || e)); }
     setBusy(null);
   };

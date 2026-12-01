@@ -118,7 +118,7 @@ async function drive(id: string): Promise<void> {
 }
 
 /** A document of a run: its text (saved with the run), or the path of a file in a folder (opened when its turn comes). */
-export type LongDoc = { name: string; text: string } | { name: string; path: string; size: number };
+export type LongDoc = { name: string; text: string; sourceProjectId?: string } | { name: string; path: string; size: number };
 
 /** Starts a run over the given documents. Says where its progress is shown. Throws a plain sentence when it cannot start. */
 export async function startLongRun(instruction: string, docs: LongDoc[], folder?: string): Promise<{ jobId: string; conversationId: string }> {
@@ -130,6 +130,11 @@ export async function startLongRun(instruction: string, docs: LongDoc[], folder?
   const remoteId = require('../study/remoteAsk').remoteActive() ? useRemoteServerStore.getState().activeRemoteTextModelId : null;
   const modelId = remoteId || app.activeModelId || app.downloadedModels[0]?.id;
   if (!modelId) throw new Error('Set up an AI model first, then start a long run.');
+  const sourceProjectIds = [...new Set(docs.flatMap((doc) => 'sourceProjectId' in doc && doc.sourceProjectId ? [doc.sourceProjectId] : []))];
+  const checkSources = () => {
+    if (sourceProjectIds.some((id) => !useProjectStore.getState().projects.some((p) => p.id === id && !p.pinVerifier))) throw new Error('A source project is protected or no longer available. Choose unprotected documents again.');
+  };
+  checkSources();
   const jobId = localUniqueId('lr');
   starting = true;
   try {
@@ -139,12 +144,13 @@ export async function startLongRun(instruction: string, docs: LongDoc[], folder?
     const id = `u${i}`;
     units.push('path' in doc ? { id, name: doc.name, path: doc.path, chars: doc.size, origin: 'file' } : { id, name: doc.name, path: await writeUnitText(jobId, id, doc.text), chars: doc.text.length });
   }
+  checkSources();
   const chat = useChatStore.getState();
   const conversationId = chat.createConversation(modelId, `Long run: ${instruction.trim().slice(0, 40)}`);
   const where = folder ? ` from ${folder}` : '';
   chat.addMessage(conversationId, { role: 'user', content: `${instruction.trim()}\n\n${docs.length} documents${where}: ${docs.slice(0, 8).map((d) => d.name).join(', ')}${docs.length > 8 ? ', ...' : ''}` });
   const progress = chat.addMessage(conversationId, { role: 'assistant', content: 'Starting the long run...' });
-  const job: LongJob = { id: jobId, instruction: instruction.trim(), units, results: {}, posted: [], status: 'running', conversationId, progressMessageId: progress.id, startedAt: Date.now(), ...(folder ? { folder } : {}) };
+  const job: LongJob = { id: jobId, instruction: instruction.trim(), units, results: {}, posted: [], status: 'running', conversationId, progressMessageId: progress.id, startedAt: Date.now(), ...(sourceProjectIds.length ? { sourceProjectIds } : {}), ...(folder ? { folder } : {}) };
   put(job);
   driving.set(jobId, { stop: false, cancel: false });
   void drive(jobId);
@@ -197,15 +203,15 @@ export function removeLongRun(id: string): void {
 }
 
 /** Protected projects must not be copied into the unencrypted Long Run store. */
-export async function projectDocuments(projectId: string): Promise<Array<{ name: string; text: string }>> {
+export async function projectDocuments(projectId: string): Promise<Array<{ name: string; text: string; sourceProjectId: string }>> {
   const checkProtection = () => {
     if (useProjectStore.getState().projects.some((p) => p.id === projectId && p.pinVerifier)) throw new Error('Long Run does not yet support PIN-protected projects. Use the protected project itself to keep its documents private.');
   };
   checkProtection();
   const { ragService } = require('../services/rag');
   const docs = (await ragService.getDocumentsByProject(projectId)).filter((d: { enabled?: number }) => d.enabled !== 0);
-  const out: Array<{ name: string; text: string }> = [];
-  for (const d of docs) { checkProtection(); out.push({ name: d.name, text: await ragService.readDocumentText(projectId, d.id) }); }
+  const out: Array<{ name: string; text: string; sourceProjectId: string }> = [];
+  for (const d of docs) { checkProtection(); out.push({ name: d.name, text: (await ragService.readDocumentText(projectId, d.id)).slice(0, MAX_DOC_CHARS), sourceProjectId: projectId }); }
   checkProtection();
   return out;
 }

@@ -53,6 +53,8 @@ export interface LongJob {
   conflicts?: string;
   /** Hard terms from the summaries, in plain words. */
   glossary?: string;
+  /** Source projects whose documents were copied into this run. */
+  sourceProjectIds?: string[];
   conversationId: string;
   progressMessageId: string;
   startedAt: number;

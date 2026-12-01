@@ -120,17 +120,17 @@ async function ask(system: string, user: string, { progress, label = 'Writing a 
   }
   progress?.('reading', '');
   const asked = Date.now();
-  const purpose = system.replace(/\s+/g, ' ').slice(0, 60);
+  const purpose = 'background inference';
   let out: string;
   try {
   const messages = [{ id: 's', role: 'system', content: system, timestamp: 0 }, { id: 'u', role: 'user', content: user, timestamp: 0 }];
-  const lite = shape ? null : await liteRtOneShot(system, user, progress);
-  out = shape
+  const lite = shape?.grammar ? null : await liteRtOneShot(system, user, progress);
+  out = lite ?? (shape
     ? await llmService.generateWithMaxTokens(messages, shape.maxTokens, { grammar: shape.grammar, ...(progress ? { onToken: (token: string) => progress('writing', token) } : {}) })
-    : lite ?? await llmService.generateResponse(
+    : await llmService.generateResponse(
       messages,
       { disableThinking: true, onStream: progress ? (t: { content?: string; reasoningContent?: string }) => progress('writing', `${t?.reasoningContent ?? ''}${t?.content ?? ''}`) : undefined },
-    );
+    ));
   } catch (e) {
     logger.warn(`[AI] background call failed after ${((Date.now() - asked) / 1000).toFixed(1)} s (${purpose}): ${String((e as Error)?.message || e).slice(0, 200)}`);
     throw e;

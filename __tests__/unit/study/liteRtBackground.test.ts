@@ -15,7 +15,7 @@ jest.mock('../../../src/services/llm', () => ({
 jest.mock('../../../src/services/litert', () => ({ liteRTService: { isModelLoaded: () => mockLoadedLiteRT, generateToolSelection: (s: string, u: string) => mockOneShot(s, u) } }));
 jest.mock('../../../src/services/generationService', () => ({ generationService: { getState: () => ({ isGenerating: mockChatWriting }) } }));
 
-import { askModel } from '../../../src/study/engine';
+import { askModel, askShaped } from '../../../src/study/engine';
 
 describe('background jobs on a LiteRT model', () => {
   beforeEach(() => { mockLoadedLlama = false; mockLoadedLiteRT = true; mockChatWriting = false; mockOneShot.mockClear(); });
@@ -23,6 +23,11 @@ describe('background jobs on a LiteRT model', () => {
   it('are answered by the LiteRT one-shot session, with the system and user text as given', async () => {
     expect(await askModel('You are a tutor.', 'Explain tides.')).toBe('The LiteRT answer.');
     expect(mockOneShot).toHaveBeenCalledWith('You are a tutor.', 'Explain tides.');
+  });
+
+  it('routes a length-shaped task to the resident LiteRT model when no grammar is required', async () => {
+    expect(await askShaped('s', 'u', { label: 'Long run', maxTokens: 700 })).toBe('The LiteRT answer.');
+    expect(mockOneShot).toHaveBeenCalledWith('s', 'u');
   });
 
   it('never run in the middle of a chat reply, which the one-shot session would break', async () => {
