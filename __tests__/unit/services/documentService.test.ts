@@ -81,6 +81,25 @@ describe('DocumentService', () => {
   // ========================================================================
   // processDocumentFromPath
   // ========================================================================
+  describe('source ownership', () => {
+    it('does not unlink an original document when normalizing its file URI', async () => {
+      const path = `${RNFS.DocumentDirectoryPath}/my document.txt`;
+      mockedRNFS.stat.mockResolvedValue({ size: 40 } as any);
+      mockedRNFS.readFile.mockResolvedValue('Original file content');
+      await documentService.textFromPicked(`file://${RNFS.DocumentDirectoryPath}/my%20document.txt`, 'my document.txt', 1000);
+      expect(mockedRNFS.readFile).toHaveBeenCalledWith(path, 'utf8');
+      expect(mockedRNFS.unlink).not.toHaveBeenCalledWith(path);
+    });
+    it('bounds plain text reads before conversion', async () => {
+      mockedRNFS.stat.mockResolvedValue({ size: 50 * 1024 * 1024 } as any);
+      mockedRNFS.read.mockResolvedValue('A short prefix');
+      const text = await documentService.textFromPicked('/large.txt', 'large.txt', 1000);
+      expect(mockedRNFS.read).toHaveBeenCalledWith('/large.txt', 4096, 0, 'utf8');
+      expect(text).toContain('[Content truncated');
+      expect(mockedRNFS.readFile).not.toHaveBeenCalled();
+    });
+  });
+
   describe('processDocumentFromPath', () => {
     it('reads file and returns MediaAttachment', async () => {
       mockedRNFS.exists.mockResolvedValue(true);

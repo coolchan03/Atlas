@@ -75,6 +75,15 @@ describe('loadGuard', () => {
 
   describe('planLoad', () => {
     const opts = { explicitBackend: false, cpuBackend: 'cpu' };
+    it('does not retry quarantined Vulkan when optional files were requested', async () => {
+      const bare = { ...cfg, backend: 'vulkan', mtp: false, vision: false };
+      await enterStage({ ...bare, stage: 'vulkan' });
+      relaunch();
+      await recoverFromPreviousRun();
+      expect(planLoad({ ...bare, mtp: true, vision: true }, opts)).toMatchObject({ backend: 'cpu', blocked: false });
+      expect(planLoad({ ...bare, mtp: true, vision: true }, { ...opts, explicitBackend: true }).blocked).toBe(true);
+    });
+
     it('leaves a healthy configuration exactly as requested', async () => {
       await recoverFromPreviousRun();
       expect(planLoad(cfg, opts)).toMatchObject({ backend: 'opencl', mtp: true, vision: true, blocked: false, notes: [] });

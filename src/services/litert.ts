@@ -435,14 +435,14 @@ class LiteRTService {
   ): Promise<string> {
     const { imageUris, audioUris } = media ?? {};
     const { onToken, onToolCall, onReasoning } = handlers ?? {};
-    logger.log(TAG, `generateRaw — text=${text.length}ch, hasToolHandler=${!!onToolCall}, imageCount=${imageUris?.length ?? 0}, audioCount=${audioUris?.length ?? 0}, first100="${text.substring(0, 100)}"`);
+    logger.log(TAG, `generateRaw — text=${text.length}ch, hasToolHandler=${!!onToolCall}, imageCount=${imageUris?.length ?? 0}, audioCount=${audioUris?.length ?? 0}`);
     this.currentToolCallHandler = onToolCall ?? null;
     return new Promise((resolve, reject) => {
       this.sendMessage(text, {
         onToken: t => onToken?.(t),
         onReasoning: t => onReasoning?.(t),
         onComplete: (fullContent, _reasoning, stats) => {
-          logger.log(TAG, `generateRaw — complete, response=${fullContent.length}ch, first200="${fullContent.substring(0, 200)}"`);
+          logger.log(TAG, `generateRaw — complete, response=${fullContent.length}ch`);
           this._lastBenchmarkStats = stats;
           resolve(fullContent);
         },
@@ -462,7 +462,7 @@ class LiteRTService {
   // the real conversation. Deterministic (temperature 0).
   // ---------------------------------------------------------------------------
 
-  async generateToolSelection(systemPrompt: string, userText: string): Promise<string> {
+  async generateToolSelection(systemPrompt: string, userText: string, onToken?: (token: string) => void): Promise<string> {
     await this.prepareConversation('__tool_select__', systemPrompt, {
       samplerConfig: { temperature: 0, topK: 1, topP: 1 },
       tools: [],
@@ -470,7 +470,7 @@ class LiteRTService {
     });
     try {
       // No onToolCall handler -> pure text, the model cannot call tools here.
-      return await this.generateRaw(userText, undefined, {});
+      return await this.generateRaw(userText, undefined, onToken ? { onToken } : {});
     } finally {
       this.invalidateConversation();
     }

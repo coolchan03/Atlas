@@ -89,6 +89,7 @@ export async function protectProject(id: string, pin: string): Promise<void> {
   await pending;
   const project: Project | undefined = useProjectStore.getState().projects.find((p: Project) => p.id === id);
   if (!project || project.pinVerifier) throw new Error('Choose an existing unprotected project.');
+  await require('../longrun/store').assertNoLongRunCopies(id, 'project');
   // The project's chats are encrypted with the same PIN first (each write is verified), so
   // nothing in the project stays readable once it locks. A chat that already has its own PIN
   // stays sealed under it. If one fails, the project is not locked; protecting again resumes.

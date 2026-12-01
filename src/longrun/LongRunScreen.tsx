@@ -13,6 +13,7 @@ import { askLongRun, cancelLongRun, exportLongRun, MAX_DOC_CHARS, pauseLongRun, 
 import { atlasFolder, listFolder, pickFolder, type FolderListing } from './folder';
 import { useLongRuns } from './store';
 import type { LongJob } from './types';
+import { LongRunActivity } from './LongRunActivity';
 
 /** One finished run's own box: ask a question of its summaries. The answer is written into the run's chat. */
 const AskBox: React.FC<{ job: LongJob; onError: (m: string) => void }> = ({ job, onError }) => {
@@ -57,9 +58,10 @@ export const LongRunScreen: React.FC = () => {
   const wide = useWideLayout(760);
   const navigation = useNavigation<any>();
   const jobs = useLongRuns((s) => s.jobs);
-  const projects = useProjectStore((s) => s.projects);
+  const allProjects = useProjectStore((s) => s.projects);
+  const projects = React.useMemo(() => allProjects.filter((p) => !p.pinVerifier), [allProjects]);
   const server = React.useMemo(() => { try { return !!require('../study/remoteAsk').remoteActive(); } catch { return false; } }, []);
-  const [docs, setDocs] = React.useState<Array<{ name: string; text: string }>>([]);
+  const [docs, setDocs] = React.useState<Array<{ name: string; text: string; sourceProjectId?: string }>>([]);
   const [folder, setFolder] = React.useState<FolderListing | null>(null);
   const [typedPath, setTypedPath] = React.useState('');
   const starter = (React.useContext(NavigationRouteContext)?.params as { starter?: string } | undefined)?.starter;
@@ -96,7 +98,7 @@ export const LongRunScreen: React.FC = () => {
     try {
       const found = await projectDocuments(projectId);
       if (!found.length) setError('There are no documents in that project (or it is locked).');
-      else setDocs((d) => [...d, ...found.map((f) => ({ name: f.name, text: f.text.slice(0, MAX_CHARS) }))]);
+      else setDocs((d) => [...d, ...found]);
     } catch (e: any) { setError(String(e?.message || e)); }
     setBusy(null);
   };
@@ -106,13 +108,15 @@ export const LongRunScreen: React.FC = () => {
   };
 
   const start = async () => {
-    setError(null);
+    if (busy) return;
+    setError(null); setBusy('Preparing long run...');
     try {
       const all: LongDoc[] = [...docs, ...(folder?.files ?? []).map((f) => ({ name: f.name, path: f.path, size: f.size }))];
       const { conversationId } = await startLongRun(instruction, all, folder?.dir);
       setDocs([]); setFolder(null); setInstruction('');
       navigation.navigate('Chat', { conversationId });
     } catch (e: any) { setError(String(e?.message || e)); }
+    finally { setBusy(null); }
   };
 
   return (
@@ -171,6 +175,7 @@ export const LongRunScreen: React.FC = () => {
             {!!job.reportPath && <Text style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }} numberOfLines={2} testID="longrun-report-path">{`Report saved: ${job.reportPath}`}</Text>}
             {!!job.folder && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} numberOfLines={1}>{job.folder}</Text>}
             <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="longrun-status">{statusLine(job)}</Text>
+            <LongRunActivity job={job} />
             {!!job.note && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>{job.note}</Text>}
             <View style={styles.row}>
               <Button title="Open chat" size="small" variant="outline" onPress={() => navigation.navigate('Chat', { conversationId: job.conversationId })} testID="longrun-open" />
@@ -178,8 +183,8 @@ export const LongRunScreen: React.FC = () => {
               {job.status === 'paused' && <Button title="Resume" size="small" onPress={() => resumeLongRun(job.id)} testID="longrun-resume" />}
               {(job.status === 'running' || job.status === 'paused') && <Button title="Cancel" size="small" variant="danger" onPress={() => cancelLongRun(job.id)} testID="longrun-cancel" />}
               {job.status === 'done' && job.units.some((u) => job.results[u.id]?.error) && <Button title="Retry failed" size="small" variant="outline" onPress={() => retryFailedLongRun(job.id)} testID="longrun-retry" />}
-              {job.status === 'done' && <Button title={job.reportPath ? 'Share report' : 'Save as Word'} size="small" variant="outline" onPress={() => { void save(job.id); }} testID="longrun-export" />}
-              {(job.status === 'done' || job.status === 'cancelled') && <Button title="Remove" size="small" variant="ghost" onPress={() => removeLongRun(job.id)} testID="longrun-remove" />}
+              {job.status === 'done' && !job.activity && <Button title={job.reportPath ? 'Share report' : 'Save as Word'} size="small" variant="outline" onPress={() => { void save(job.id); }} testID="longrun-export" />}
+              {(job.status === 'done' || job.status === 'cancelled') && !job.activity && <Button title="Remove" size="small" variant="ghost" onPress={() => removeLongRun(job.id)} testID="longrun-remove" />}
             </View>
             {job.status === 'done' && <AskBox job={job} onError={setError} />}
           </View>

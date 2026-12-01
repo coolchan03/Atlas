@@ -20,7 +20,8 @@ const u32 = (b: Uint8Array, o: number) => (b[o] | (b[o + 1] << 8) | (b[o + 2] <<
 /** Where the central directory is, from the last bytes of the file. Throws for a file that is not a zip, or a zip64 one (refused: sizes cannot be bounded here). */
 export function parseEndRecord(tail: Uint8Array): { entries: number; size: number; offset: number } {
   for (let i = tail.length - 22; i >= 0; i -= 1) {
-    if (u32(tail, i) !== EOCD_SIG) continue;
+    if (u32(tail, i) !== EOCD_SIG || i + 22 + u16(tail, i + 20) !== tail.length) continue;
+    if (u16(tail, i + 4) !== 0 || u16(tail, i + 6) !== 0 || u16(tail, i + 8) !== u16(tail, i + 10)) throw new Error('Multi-part ZIP archives are not supported.');
     const entries = u16(tail, i + 10);
     const size = u32(tail, i + 12);
     const offset = u32(tail, i + 16);
@@ -41,7 +42,11 @@ export function parseCentralDirectory(cd: Uint8Array, count: number): ZipEntryIn
     const nameLength = u16(cd, at + 28);
     const extraLength = u16(cd, at + 30);
     const commentLength = u16(cd, at + 32);
-    if (at + 46 + nameLength > cd.length) throw new Error('This zip is damaged (its list of files is cut off).');
+    if (at + 46 + nameLength + extraLength + commentLength > cd.length) throw new Error('This zip is damaged (its list of files is cut off).');
+    const host = u16(cd, at + 4) >>> 8;
+    const unixType = (u32(cd, at + 38) >>> 16) & 0xf000;
+    if ((host === 3 || host === 19) && unixType === 0xa000) throw new Error('Unsafe path: symbolic links in ZIP archives are not supported.');
+    if (compressed === 0xffffffff || size === 0xffffffff) throw new Error('This zip contains zip64 entries, which Atlas does not open.');
     const name = new TextDecoder('utf-8').decode(cd.subarray(at + 46, at + 46 + nameLength));
     out.push({ name, compressed, size });
     at += 46 + nameLength + extraLength + commentLength;

@@ -175,8 +175,7 @@ export async function generateWithToolsImpl(
       tool_choice: 'auto',
       ...buildThinkingCompletionParams(deps.isThinkingEnabled, deps.isGemma4Model),
     };
-    logger.log('[LLM-Tools] === INPUT ===');
-    logger.log(JSON.stringify(completionParams, null, 2));
+    logger.log('[LLM-Tools] Starting completion');
     const completionResult: any = await safeCompletion(deps.context, () => deps.context.completion(completionParams as any, (data: any) => {
       if (!generating) return;
       if (data.tool_calls) {
@@ -204,16 +203,11 @@ export async function generateWithToolsImpl(
         if (visible) options.onStream?.({ content: visible });
       }
     }), 'generateWithTools');
-    logger.log('[LLM-Tools] === OUTPUT ===');
-    logger.log(JSON.stringify(completionResult, null, 2));
-    // [WIRE] full tool-generation input+output on ONE tagged line so the lossless wire file captures the
-    // whole payload (the pretty-printed dumps above are separate untagged lines the tee can't match).
-    logger.log(`[WIRE-LLAMA-TOOL] ${JSON.stringify({ input: completionParams, output: completionResult })}`);
+    // Diagnostics must never persist conversation text or tool arguments.
 
     const cr = completionResult;
-    logger.log(`[LLM-Tools] Completion done: streamed=${tokenCount} tokens, response="${fullResponse.substring(0, 100)}"`);
+    logger.log(`[LLM-Tools] Completion done: streamed=${tokenCount} tokens, responseChars=${fullResponse.length}`);
     logger.log(`[LLM-Tools] Result: predicted=${cr?.tokens_predicted}, evaluated=${cr?.tokens_evaluated}, context_full=${cr?.context_full}, stopped_eos=${cr?.stopped_eos}`);
-    logger.log(`[LLM-Tools] Result text="${(cr?.text || '').substring(0, 200)}", content="${(cr?.content || '').substring(0, 200)}"`);
 
     // If streaming didn't capture tokens, fall back to the CLEAN parsed content — NEVER cr.text, which
     // carries the raw <|channel>thought…<channel|> reasoning markers. reasoning falls back likewise.

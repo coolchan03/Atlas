@@ -1,0 +1,34 @@
+import React from 'react';
+import { View, Text, StyleSheet } from 'react-native';
+import { useTheme } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { longRunProgress } from './format';
+import type { LongJob } from './types';
+import { useLongRunDraft } from './liveDraft';
+
+/** Shows measured progress and current execution, never invented reasoning. */
+export function LongRunActivity({ job, compact = false }: { job: LongJob; compact?: boolean }) {
+  const { colors } = useTheme();
+  const draft = useLongRunDraft((s) => s.drafts[job.id]);
+  const { total, completed, failed, remaining, closingRemaining } = longRunProgress(job);
+  const percent = total ? Math.round(completed * 100 / total) : 0;
+  const status = job.activity ?? (job.status === 'paused' ? 'Paused' : job.status === 'running' ? 'Preparing next step' : job.status === 'done' ? 'Finished' : 'Cancelled');
+  return (
+    <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <Text style={{ ...TYPOGRAPHY.bodySmall, color: colors.textSecondary }}>{`Long run: ${completed}/${total} documents processed`}</Text>
+      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent }} style={[styles.track, { backgroundColor: colors.border }]}>
+        <View style={{ height: SPACING.xs, width: `${percent}%`, backgroundColor: colors.primary }} />
+      </View>
+      <Text testID="longrun-current-step" style={{ ...TYPOGRAPHY.bodySmall, color: colors.text }} numberOfLines={compact ? 1 : undefined}>{status}</Text>
+      <Text testID="longrun-remaining" style={{ ...TYPOGRAPHY.bodySmall, color: colors.textSecondary }}>{`${remaining} documents remaining · ${closingRemaining} closing checks · ${failed} failed`}</Text>
+      {!!draft && <Text style={{ ...TYPOGRAPHY.bodySmall, color: colors.textMuted }}>Live draft (not checked yet)</Text>}
+      {!!draft && <Text testID="longrun-live-draft" style={{ ...TYPOGRAPHY.bodySmall, color: colors.text }} numberOfLines={compact ? 2 : 5}>{draft}</Text>}
+      {!compact && (job.activityLog ?? []).slice(-4).map((step, i) => <Text key={i} style={{ ...TYPOGRAPHY.bodySmall, color: colors.textMuted }}>{step}</Text>)}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  panel: { padding: SPACING.sm, gap: SPACING.xs, borderWidth: 1 },
+  track: { height: SPACING.xs, overflow: 'hidden' },
+});

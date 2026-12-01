@@ -3,6 +3,14 @@ import type { LongJob, UnitResult } from './types';
 const finished = (job: LongJob) => job.units.filter((u) => job.results[u.id]).length;
 const failed = (job: LongJob) => job.units.filter((u) => job.results[u.id]?.error).length;
 
+export function longRunProgress(job: LongJob) {
+  const total = job.units.length;
+  const completed = finished(job);
+  const keys = ['overview', 'conflicts', 'glossary'] as const;
+  return { total, completed, failed: failed(job), remaining: total - completed,
+    closingRemaining: job.status === 'done' ? 0 : keys.filter((key) => job[key] === undefined && !job.closingPasses?.includes(key)).length };
+}
+
 /** The progress message kept at the top of the run in the chat. Plain text: the chat renders it like any reply. Pure. */
 export function progressText(job: LongJob): string {
   const n = job.units.length;
@@ -20,7 +28,10 @@ export function progressText(job: LongJob): string {
   const bad = failed(job);
   const saved = job.status === 'done' && job.reportPath ? `\nReport saved: ${job.reportPath}` : '';
   const failures = bad ? `\n${bad} could not be done (see the notes below each one).` : '';
-  return `${head}${failures}${saved}\nTask: ${job.instruction.slice(0, 200)}`;
+  const live = job.activity ? `\nCurrent step: ${job.activity}` : '';
+  const left = job.status === 'running' || job.status === 'paused'
+    ? `\nRemaining: ${n - done} documents; ${longRunProgress(job).closingRemaining} closing checks.` : '';
+  return `${head}${failures}${saved}${live}${left}\nTask: ${job.instruction.slice(0, 200)}`;
 }
 
 /** What the person should check in one summary: figures not in the document, quotes taken out, other documents it names. Pure. */

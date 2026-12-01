@@ -31,6 +31,13 @@ describe('reading a zip\'s list of files without unpacking', () => {
     expect(() => parseEndRecord(new Uint8Array(buildZip([{ name: 'a', size: 1 }], { zip64: true })))).toThrow(/zip64/);
     expect(() => parseCentralDirectory(new Uint8Array(4), 1)).toThrow(/damaged/);
   });
+  it('rejects symbolic links before extraction', () => {
+    const zip = buildZip([{ name: 'link', size: 1 }]);
+    zip.writeUInt16LE(3 << 8, 4);
+    zip.writeUInt32LE(0xa0000000, 38);
+    const end = parseEndRecord(new Uint8Array(zip));
+    expect(() => parseCentralDirectory(new Uint8Array(zip.subarray(0, end.size)), end.entries)).toThrow(/symbolic links/);
+  });
   it('decodes base64 including padding', () => {
     expect(Buffer.from(fromBase64('aGVsbG8=')).toString()).toBe('hello');
     expect(Buffer.from(fromBase64('aGk=')).toString()).toBe('hi');
@@ -45,6 +52,7 @@ describe('limits are applied before any file is unpacked', () => {
     expect(directoryProblems(1000, [{ name: 'big.bin', size: 4 * 1024 ** 3 }]).join(' ')).toMatch(/3 GB/);
     expect(directoryProblems(1000, [{ name: 'bomb.txt', size: 500_000 }]).join(' ')).toMatch(/compressed far more/);
     expect(directoryProblems(1000, [{ name: '../../evil.sh', size: 10 }]).join(' ')).toMatch(/leave the folder/);
+    expect(directoryProblems(1000, [{ name: 'C:/escape.txt', size: 10 }]).join(' ')).toMatch(/Unsafe path/);
     expect(directoryProblems(1000, [{ name: 'Book/', size: 0 }, { name: 'Book/a.pdf', size: 10 }])).toEqual([]);
   });
 

@@ -78,7 +78,9 @@ let recovered: CrashRecord | null = null;
 let writeChain: Promise<void> = Promise.resolve();
 
 export function loadSignature(c: LoadConfig): string {
-  return `${c.modelPath}|${c.backend}|mtp:${c.mtp ? 1 : 0}|vision:${c.vision ? 1 : 0}`;
+  // Vulkan is text-only, so crash keys must match the configuration used natively.
+  const textOnly = c.backend.toLowerCase() === 'vulkan';
+  return `${c.modelPath}|${c.backend}|mtp:${!textOnly && c.mtp ? 1 : 0}|vision:${!textOnly && c.vision ? 1 : 0}`;
 }
 
 function persist(): Promise<void> {

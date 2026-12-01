@@ -938,7 +938,7 @@ class LLMService {
    * Generate a completion with a hard token cap (used for summarization, not user-facing). `grammar` (GBNF) makes the engine write only text that
    * follows it; the Vulkan engine has no grammar support, so there the reply is unconstrained and the caller's own checks apply.
    */
-  async generateWithMaxTokens(messages: Message[], maxTokens: number, extra: { grammar?: string } = {}): Promise<string> {
+  async generateWithMaxTokens(messages: Message[], maxTokens: number, extra: { grammar?: string; onToken?: (token: string) => void } = {}): Promise<string> {
     if (this.vulkanLoaded) {
       if (this.isGenerating) throw new Error('Generation already in progress');
       this.isGenerating = true;
@@ -946,7 +946,7 @@ class LLMService {
       const task = (async () => {
         const managed = await this.manageContextWindow(messages, maxTokens);
         const prompt = await vulkanEngine.formatChat(managed.map(m => ({ role: m.role === 'tool' ? 'user' : m.role, content: m.content })));
-        await vulkanEngine.generate(prompt, { maxTokens: Math.max(1, Math.min(maxTokens, 4096)), onToken: token => { if (this.isGenerating) response += token; } });
+        await vulkanEngine.generate(prompt, { maxTokens: Math.max(1, Math.min(maxTokens, 4096)), onToken: token => { if (this.isGenerating) { response += token; extra.onToken?.(token); } } });
         return response.trim();
       })();
       this.activeCompletionPromise = task.then(() => {}, () => {});
@@ -955,19 +955,19 @@ class LLMService {
     if (!this.context) throw new Error('No model loaded');
     if (this.isGenerating) throw new Error('Generation already in progress');
     this.isGenerating = true;
-    const managed = await this.manageContextWindow(messages, maxTokens);
-    const oaiMessages = this.convertToOAIMessages(managed);
-    const { settings } = useAppStore.getState();
-    let fullResponse = '';
-    const ctx = this.context;
-    const maxParams = { messages: oaiMessages, ...buildCompletionParams(settings, { disableCtxShift: this.shouldDisableCtxShift(), modelPath: this.currentModelPath, contextLength: this.currentSettings.contextLength }), n_predict: maxTokens, ...(extra.grammar ? { grammar: extra.grammar } : {}) };
-    if (!extra.grammar && this.shouldPrime(oaiMessages)) await primeFirstWord(ctx, maxParams);
-    const completionWork = safeCompletion(ctx, () => ctx.completion(
-      maxParams,
-      (data) => { if (this.isGenerating && data.token) fullResponse += data.token; },
-    ), 'generateWithMaxTokens');
-    this.activeCompletionPromise = completionWork.then(() => { }, () => { });
     try {
+      const managed = await this.manageContextWindow(messages, maxTokens);
+      const oaiMessages = this.convertToOAIMessages(managed);
+      const { settings } = useAppStore.getState();
+      let fullResponse = '';
+      const ctx = this.context;
+      const maxParams = { messages: oaiMessages, ...buildCompletionParams(settings, { disableCtxShift: this.shouldDisableCtxShift(), modelPath: this.currentModelPath, contextLength: this.currentSettings.contextLength }), n_predict: maxTokens, ...(extra.grammar ? { grammar: extra.grammar } : {}) };
+      if (!extra.grammar && this.shouldPrime(oaiMessages)) await primeFirstWord(ctx, maxParams);
+      const completionWork = safeCompletion(ctx, () => ctx.completion(
+        maxParams,
+        (data) => { if (this.isGenerating && data.token) { fullResponse += data.token; extra.onToken?.(data.token); } },
+      ), 'generateWithMaxTokens');
+      this.activeCompletionPromise = completionWork.then(() => { }, () => { });
       const result = await completionWork;
       // Preserve the native prefill/decode timings for the existing model tester.
       // Wall-clock prompt time includes generation and must not be labeled prefill.

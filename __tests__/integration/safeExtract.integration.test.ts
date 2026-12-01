@@ -18,7 +18,9 @@ describe('safeUnzip', () => {
     // a name with encoded separators passes through the fake unzip as a plain name, which the check refuses
     await RNFS.writeFile('/in/bad.zip', JSON.stringify({ files: { 'x%2e%2e%2fy.txt': b64('data') } }), 'utf8');
     const { safeUnzip } = require('../../src/utils/safeExtract');
+    const { unzip } = require('react-native-zip-archive');
     await expect(safeUnzip('/in/bad.zip', '/out2')).rejects.toThrow(/was not used.*leave the folder/);
+    expect(unzip).not.toHaveBeenCalled();
     expect(await RNFS.exists('/out2')).toBe(false);
   });
 });

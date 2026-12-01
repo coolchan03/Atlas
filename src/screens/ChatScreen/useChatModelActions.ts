@@ -84,19 +84,31 @@ function addBackendFallbackMsg(deps: Pick<ModelActionDeps, 'activeModel' | 'acti
   });
 }
 
-async function doLoadTextModel(deps: ModelActionDeps, opts?: { override?: boolean }): Promise<void> {
-  const { activeModel, activeModelId } = deps;
-  if (!activeModel || !activeModelId) return;
+/** A failed optional diagnostic must not turn a successful model load into a lost message. */
+function reportLoadedModel(deps: ModelActionDeps, model: DownloadedModel, showDetails: boolean): void {
   try {
-    await activeModelService.loadTextModel(activeModelId, undefined, opts);
-    deps.setSupportsVision(loadedModelVision(activeModel));
+    deps.setSupportsVision(loadedModelVision(model));
+    if (!showDetails) return;
     if (deps.modelLoadStartTimeRef.current && deps.settings.showGenerationDetails) {
       const loadTime = ((Date.now() - deps.modelLoadStartTimeRef.current) / 1000).toFixed(1);
-      addSystemMsg(deps, `Model loaded: ${activeModel.name} (${loadTime}s)`);
+      addSystemMsg(deps, `Model loaded: ${model.name} (${loadTime}s)`);
     }
     addBackendFallbackMsg(deps);
+  } catch (error) {
+    logger.warn('[ModelLoad] Could not refresh load diagnostics:', error);
+  }
+}
+
+async function doLoadTextModel(deps: ModelActionDeps, opts?: { override?: boolean }): Promise<boolean> {
+  const { activeModel, activeModelId } = deps;
+  if (!activeModel || !activeModelId) return false;
+  try {
+    await activeModelService.loadTextModel(activeModelId, undefined, opts);
+    reportLoadedModel(deps, activeModel, true);
+    return true;
   } catch (error: any) {
     deps.setAlertState(showAlert('Error', `Failed to load model: ${error?.message || 'Unknown error'}`));
+    return false;
   } finally {
     deps.setIsModelLoading(false);
     deps.setLoadingModel(null);
@@ -129,12 +141,7 @@ export async function initiateModelLoad(
 
   try {
     await activeModelService.loadTextModel(activeModelId);
-    deps.setSupportsVision(loadedModelVision(activeModel));
-    if (!alreadyLoading && deps.modelLoadStartTimeRef.current && deps.settings.showGenerationDetails) {
-      const loadTime = ((Date.now() - deps.modelLoadStartTimeRef.current) / 1000).toFixed(1);
-      addSystemMsg(deps, `Model loaded: ${activeModel.name} (${loadTime}s)`);
-    }
-    if (!alreadyLoading) addBackendFallbackMsg(deps);
+    reportLoadedModel(deps, activeModel, !alreadyLoading);
     return { ok: true };
   } catch (error: any) {
     const detail = error?.message || 'Unknown error';
@@ -163,7 +170,7 @@ export async function initiateModelLoad(
                   .then(() => doLoadTextModel(deps, { override: true }))
                   // Resume once the load resolves — don't gate on isModelLoaded() (races
                   // false after a multimodal load, dropping the resume). See the sibling path.
-                  .then(() => onLoadedResume?.())
+                  .then((loaded) => { if (loaded) onLoadedResume?.(); })
                   .catch((e) => logger.error('[ModelLoad] Load Anyway resume failed:', e));
               },
             },
