@@ -462,7 +462,7 @@ class LiteRTService {
   // the real conversation. Deterministic (temperature 0).
   // ---------------------------------------------------------------------------
 
-  async generateToolSelection(systemPrompt: string, userText: string): Promise<string> {
+  async generateToolSelection(systemPrompt: string, userText: string, onToken?: (token: string) => void): Promise<string> {
     await this.prepareConversation('__tool_select__', systemPrompt, {
       samplerConfig: { temperature: 0, topK: 1, topP: 1 },
       tools: [],
@@ -470,7 +470,7 @@ class LiteRTService {
     });
     try {
       // No onToolCall handler -> pure text, the model cannot call tools here.
-      return await this.generateRaw(userText, undefined, {});
+      return await this.generateRaw(userText, undefined, onToken ? { onToken } : {});
     } finally {
       this.invalidateConversation();
     }

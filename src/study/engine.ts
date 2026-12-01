@@ -83,14 +83,14 @@ interface AskOptions { progress?: AskProgress; label?: string; shape?: { grammar
  * It replaces the chat's native conversation, so it is used only when no chat reply is being written; a grammar-shaped answer still
  * needs the llama engine. Returns null whenever the usual route should be taken.
  */
-async function liteRtOneShot(system: string, user: string): Promise<string | null> {
+async function liteRtOneShot(system: string, user: string, progress?: AskProgress): Promise<string | null> {
   try {
     const { llmService } = require('../services/llm');
     if (llmService.isModelLoaded?.()) return null;
     const { liteRTService } = require('../services/litert');
     if (!liteRTService.isModelLoaded()) return null;
     if (require('../services/generationService').generationService.getState().isGenerating) return null;
-    return await liteRTService.generateToolSelection(system, user);
+    return await (progress ? liteRTService.generateToolSelection(system, user, (token: string) => progress('writing', token)) : liteRTService.generateToolSelection(system, user));
   } catch (e) {
     logger.warn(`[AI] the LiteRT one-shot call failed: ${String((e as Error)?.message || e).slice(0, 160)}`);
     return null;
@@ -124,7 +124,7 @@ async function ask(system: string, user: string, { progress, label = 'Writing a 
   let out: string;
   try {
   const messages = [{ id: 's', role: 'system', content: system, timestamp: 0 }, { id: 'u', role: 'user', content: user, timestamp: 0 }];
-  const lite = shape ? null : await liteRtOneShot(system, user);
+  const lite = shape ? null : await liteRtOneShot(system, user, progress);
   out = shape
     ? await llmService.generateWithMaxTokens(messages, shape.maxTokens, { grammar: shape.grammar, ...(progress ? { onToken: (token: string) => progress('writing', token) } : {}) })
     : lite ?? await llmService.generateResponse(

@@ -13,6 +13,7 @@ import { REPORT_NAME } from './folder';
 import { readUnitText, removeRunFiles, writeUnitText } from './files';
 import { EXTRAS, progressText, reportMarkdown, unitMessage } from './format';
 import { useLongRuns } from './store';
+import { useLongRunDraft } from './liveDraft';
 import type { LongJob, RunDeps } from './types';
 
 /** Runs being driven right now (the engine is alive in this app session), with whether the person asked it to stop. */
@@ -69,11 +70,23 @@ async function drive(id: string): Promise<void> {
       if (flags.stop) throw new Error('stopped');
       updateActivity(`Waiting for AI: ${label}`);
       let active = true;
+      let draft = '';
+      let lastPaint = 0;
+      const live = useLongRunDraft.getState();
+      live.clearDraft(id);
       try {
-        return await model(system, user, label, (event) => {
-          if (active) updateActivity(`${event === 'reading' ? 'AI reading' : 'AI writing'}: ${label}`);
+        return await model(system, user, label, (event, chunk) => {
+          if (!active) return;
+          updateActivity(`${event === 'reading' ? 'AI reading' : 'AI writing'}: ${label}`);
+          if (event === 'reading') { draft = ''; lastPaint = 0; live.clearDraft(id); return; }
+          draft = (draft + chunk).slice(-1200);
+          const now = Date.now();
+          if (draft && (!lastPaint || now - lastPaint >= 350)) {
+            lastPaint = now;
+            live.setDraft(id, draft);
+          }
         });
-      } finally { active = false; }
+      } finally { active = false; live.clearDraft(id); }
     },
     readText: (u) => u.origin === 'file' ? documentService.textFromPicked(u.path, u.name.slice(u.name.lastIndexOf('/') + 1), MAX_DOC_CHARS) : readUnitText(u.path),
     shouldStop: () => flags.stop,

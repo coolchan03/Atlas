@@ -26,12 +26,13 @@ export async function askRemote(system: string, user: string, onToken?: (token: 
   try {
     const reply = await new Promise<string>((resolve, reject) => {
       let text = '';
-      const timer = setTimeout(() => reject(new Error('The server took too long')), MAX_WAIT_MS);
-      const done = <T,>(fn: (v: T) => void) => (v: T) => { clearTimeout(timer); fn(v); };
+      let settled = false;
+      const timer = setTimeout(() => { settled = true; reject(new Error('The server took too long')); }, MAX_WAIT_MS);
+      const done = <T,>(fn: (v: T) => void) => (v: T) => { if (settled) return; settled = true; clearTimeout(timer); fn(v); };
       Promise.resolve(provider.generate(
         [{ id: 's', role: 'system', content: system, timestamp: 0 }, { id: 'u', role: 'user', content: user, timestamp: 0 }],
         { temperature: Math.min(s.temperature ?? 0.4, 0.5), maxTokens: Math.max(s.maxTokens || 0, MIN_TOKENS), topP: s.topP, enableThinking: false },
-        { onToken: (t: string) => { text += t; onToken?.(t); }, onReasoning: () => undefined, onComplete: done((r: { content: string }) => resolve(r?.content || text)), onError: done(reject) },
+        { onToken: (t: string) => { if (!settled) { text += t; onToken?.(t); } }, onReasoning: () => undefined, onComplete: done((r: { content: string }) => resolve(r?.content || text)), onError: done(reject) },
       )).catch(done(reject));
     });
     // An empty answer is a failed one: the phone's model writes it instead.

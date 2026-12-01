@@ -27,7 +27,7 @@ const mockModel = jest.fn(async (system: string, user: string) => {
   if (/Case B/.test(user)) { await mockGate.wait; return 'The court said the landlord "kept the deposit for 40 days" and "acted in bad faith toward the tenant", with 1,200 dollars of interest.'; }
   return 'The landlord must give the deposit back within 21 days, or pay a 250 dollar penalty.';
 });
-jest.mock('../../src/study/engine', () => ({ askShaped: (...a: [string, string]) => mockModel(...a), askModel: jest.fn() }));
+jest.mock('../../src/study/engine', () => ({ askShaped: (system: string, user: string, opts?: { progress?: (event: 'reading' | 'writing', content: string) => void }) => { opts?.progress?.('reading', ''); opts?.progress?.('writing', 'Working draft'); return mockModel(system, user); }, askModel: jest.fn() }));
 
 const flush = async (rtl: ReturnType<typeof requireRTL>) => { await rtl.act(async () => { await new Promise((r) => setTimeout(r, 30)); }); };
 
@@ -56,11 +56,13 @@ it('works through many documents unattended: results land in the chat as they fi
   expect(view.getByTestId('longrun-current-step').props.children).toMatch(/Case B/);
   expect(view.getByTestId('longrun-remaining').props.children).toMatch(/2 documents remaining/);
 
+  expect(view.getByTestId('longrun-live-draft').props.children).toBe('Working draft');
   // Pause while the second document is being read: that one is finished, then it stops before the third.
   rtl.fireEvent.press(view.getByTestId('longrun-pause'));
   mockGate.release();
   await flush(rtl);
   expect(view.getByTestId('longrun-status').props.children).toBe('Paused: 2 of 3 documents');
+  expect(view.queryByTestId('longrun-live-draft')).toBeNull();
   const callsWhenPaused = mockModel.mock.calls.length;
 
   // Resume: the finished documents are not read again; the empty file fails with a plain reason and the run still finishes with an overview.
