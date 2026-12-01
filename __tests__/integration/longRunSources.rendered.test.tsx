@@ -12,7 +12,8 @@ jest.mock('../../src/services/rag', () => ({
   },
 }));
 const mockFiles = new Map<string, string>();
-jest.mock('react-native-fs', () => ({ DocumentDirectoryPath: '/docs', mkdir: async () => undefined, unlink: async () => undefined, writeFile: async (p: string, t: string) => { mockFiles.set(p, t); }, readFile: async (p: string) => mockFiles.get(p) ?? '' }));
+jest.mock('../../src/atlasTools/deviceTools', () => ({ workspaceDir: async () => '/atlas' }));
+jest.mock('react-native-fs', () => ({ DocumentDirectoryPath: '/docs', exists: async (p: string) => mockFiles.has(p), copyFile: async (_f: string, to: string) => { mockFiles.set(to, 'docx'); }, mkdir: async () => undefined, unlink: async () => undefined, writeFile: async (p: string, t: string) => { mockFiles.set(p, t); }, readFile: async (p: string) => mockFiles.get(p) ?? '' }));
 const mockWriteDocx = jest.fn(async () => '/cache/report.docx');
 jest.mock('../../src/services/docxExport', () => ({ writeDocx: (...a: unknown[]) => (mockWriteDocx as any)(...a) }));
 const mockShare = jest.fn(async () => true);
@@ -66,12 +67,15 @@ it('starts from a project, skipping documents that are switched off, then answer
 
   // One Word document: the task, overview, conflicts, contents (with what each names), every summary, the glossary.
   await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('longrun-export')); });
-  const [title, markdown] = mockWriteDocx.mock.calls[0] as unknown as [string, string];
+  const [title, markdown] = mockWriteDocx.mock.calls[mockWriteDocx.mock.calls.length - 1] as unknown as [string, string];
   expect(title).toBe('Long run report');
   expect(markdown).toMatch(/## Overview\nBoth documents are about notice/);
   expect(markdown).toMatch(/## Conflicts and overlaps\nThe ruling applies the Lease Act/);
   expect(markdown).toMatch(/- 2\. Tribunal ruling\.txt \(names Lease Act\.txt\)/);
   expect(markdown).toMatch(/### Lease Act\.txt\nA landlord must give 60 days written notice/);
   expect(markdown).toMatch(/## Plain-English glossary\nnotice: written warning/);
-  expect(mockShare).toHaveBeenCalledWith({ title: 'Long run report', file: '/cache/report.docx' });
+  // Not read from a folder: the report is written into the Atlas folder as soon as the run finishes, and Share sends that file.
+  const day = new Date().toISOString().slice(0, 10);
+  expect(mockFiles.has(`/atlas/Long run report ${day}.docx`)).toBe(true);
+  expect(mockShare).toHaveBeenCalledWith({ title: 'Long run report', file: `/atlas/Long run report ${day}.docx` });
 });
