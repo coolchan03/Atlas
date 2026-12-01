@@ -14,6 +14,7 @@ import { atlasFolder, listFolder, pickFolder, type FolderListing } from './folde
 import { useLongRuns } from './store';
 import type { LongJob } from './types';
 import { LongRunActivity } from './LongRunActivity';
+import { LongRunPlan } from './LongRunPlan';
 
 /** One finished run's own box: ask a question of its summaries. The answer is written into the run's chat. */
 const AskBox: React.FC<{ job: LongJob; onError: (m: string) => void }> = ({ job, onError }) => {
@@ -176,6 +177,7 @@ export const LongRunScreen: React.FC = () => {
             {!!job.folder && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} numberOfLines={1}>{job.folder}</Text>}
             <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="longrun-status">{statusLine(job)}</Text>
             <LongRunActivity job={job} />
+            <LongRunPlan job={job} />
             {!!job.note && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>{job.note}</Text>}
             <View style={styles.row}>
               <Button title="Open chat" size="small" variant="outline" onPress={() => navigation.navigate('Chat', { conversationId: job.conversationId })} testID="longrun-open" />

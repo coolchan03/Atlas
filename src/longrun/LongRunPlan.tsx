@@ -1,0 +1,45 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button } from '../components/Button';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { useTheme } from '../theme';
+import type { LongJob } from './types';
+import { movePendingLongRunUnit, retryFailedLongRun } from './service';
+
+export function LongRunPlan({ job }: { job: LongJob }) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const [limit, setLimit] = useState(12);
+  const pending = job.units.filter((u) => !job.results[u.id]);
+  return (
+    <View style={styles.list}>
+      <Button title={open ? 'Hide task plan' : 'View task plan'} size="small" variant="outline" onPress={() => setOpen(!open)} testID={`longrun-plan-${job.id}`} />
+      {open && <>
+        <Text style={{ ...TYPOGRAPHY.bodySmall, color: colors.textSecondary }}>Pause to change the order of remaining documents. Completed results are kept.</Text>
+        {job.units.slice(0, limit).map((unit, i) => {
+          const result = job.results[unit.id];
+          const p = pending.findIndex((u) => u.id === unit.id);
+          const duplicate = unit.duplicateOf ? job.units.find((u) => u.id === unit.duplicateOf)?.name : undefined;
+          return (
+            <View key={unit.id} style={[styles.item, { borderColor: colors.border }]}>
+              <Text style={{ ...TYPOGRAPHY.bodySmall, color: colors.text }}>{`${i + 1}. ${unit.name}`}</Text>
+              <Text style={{ ...TYPOGRAPHY.bodySmall, color: result?.error ? colors.error : colors.textMuted }}>{result?.error ? `Failed: ${result.error}` : result ? 'Processed' : 'Pending'}{duplicate ? ` · Same picked input as ${duplicate}` : ''}</Text>
+              {job.status === 'paused' && p >= 0 && <View style={styles.row}>
+                <Button title="Move up" size="small" variant="ghost" disabled={p === 0} onPress={() => movePendingLongRunUnit(job.id, unit.id, -1)} />
+                <Button title="Move down" size="small" variant="ghost" disabled={p === pending.length - 1} onPress={() => movePendingLongRunUnit(job.id, unit.id, 1)} />
+              </View>}
+              {job.status === 'done' && !job.activity && !!result?.error && <Button title="Retry this document" size="small" variant="outline" onPress={() => retryFailedLongRun(job.id, unit.id)} />}
+            </View>
+          );
+        })}
+        {limit < job.units.length && <Button title="Show more documents" size="small" variant="ghost" onPress={() => setLimit((n) => n + 24)} />}
+      </>}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { gap: SPACING.xs },
+  item: { borderBottomWidth: 1, paddingVertical: SPACING.xs, gap: SPACING.xs },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+});

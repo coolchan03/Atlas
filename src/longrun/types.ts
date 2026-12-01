@@ -9,12 +9,16 @@ export interface LongUnit {
   /** Where the text is kept on the phone. */
   path: string;
   chars: number;
+  /** Exact same picked text or file path as another item; never silently omitted. */
+  duplicateOf?: string;
   /** 'file': read from this path when its turn comes (a folder run), not copied up front. Otherwise the text was saved with the run. */
   origin?: 'file';
 }
 
 export interface UnitResult {
   summary?: string;
+  /** Observed processing time for this attempt, used only for rough estimates. */
+  elapsedMs?: number;
   /** Plain reason this document could not be done; the run carries on with the next one. */
   error?: string;
   /** Figures in the summary that are not in the document: the person is told to check them. */
@@ -65,6 +69,7 @@ export interface RunDeps {
   ask: (system: string, user: string, label: string) => Promise<string>;
   readText: (unit: LongUnit) => Promise<string>;
   activity?: (label: string) => void;
+  checkpoint?: (unitId: string) => import('../workflows/longText').DigestCheckpoint;
   /** Called with the new state after every document. */
   save: (job: LongJob) => void;
   /** True when the person paused or cancelled: the run stops before the next model call. */

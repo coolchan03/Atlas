@@ -9,6 +9,7 @@
  * no notes left contributes its most telling sentences (those with numbers, dates and words of decision or action), so no part is lost.
  */
 import { fitPrompt } from '../services/llmJobQueue';
+import { fingerprint } from '../learning/examCompare';
 
 /** The most parts one pass reads (about 30 pages at 5,000 characters a part). Beyond it the job should use the Knowledge base instead. */
 export const MAX_PARTS = 30;
@@ -21,6 +22,8 @@ export const fitsWhole = (text: string, budget: number): boolean => text.length 
 
 /** Parts of at most `size` characters, cut between paragraphs where possible, else between sentences, else anywhere. Nothing is lost or repeated. Pure. */
 export function splitIntoParts(text: string, size: number): string[] {
+  if (!Number.isFinite(size) || size < 1) throw new Error('The model context is too small for document processing.');
+  size = Math.floor(size);
   const pieces: string[] = [];
   for (const paragraph of text.split(/\n\s*\n/)) {
     if (paragraph.length <= size) { pieces.push(paragraph); continue; }
@@ -80,18 +83,36 @@ const SYSTEM = `You read one part of a longer text and write notes for a job. Ke
  * Notes on the whole text for the job, short enough for one prompt at `budget`. A text that already fits is returned as it is.
  * Throws a plain sentence when the text is longer than `MAX_PARTS` parts.
  */
-export async function digestText(job: string, text: string, opts: { ask: AskPart; budget: number }): Promise<string> {
-  const { ask, budget } = opts;
+export interface DigestCheckpoint {
+  read: (key: string) => Promise<string | undefined>;
+  write: (key: string, notes: string) => Promise<void>;
+  restored?: (label: string) => void;
+}
+
+export async function digestText(job: string, text: string, opts: { ask: AskPart; budget: number; checkpoint?: DigestCheckpoint; maxParts?: number }): Promise<string> {
+  const { ask, budget, checkpoint } = opts;
   const size = Math.round(budget * 0.55);
+  if (!Number.isFinite(size) || size < 1) throw new Error('The model context is too small for document processing.');
+  const maxParts = Math.max(1, Math.min(200, opts.maxParts ?? MAX_PARTS));
+  const scope = fingerprint(JSON.stringify([job, budget, text.length, fingerprint(text)]));
   let current = text;
   for (let round = 1; round <= MAX_ROUNDS && !fitsWhole(current, budget); round += 1) {
     const parts = splitIntoParts(current, size);
-    if (parts.length > MAX_PARTS) throw new Error(`This text is too long to read in one go (${parts.length} parts, the limit is ${MAX_PARTS}). Put it in a Knowledge base project and ask from there.`);
+    if (parts.length > maxParts) throw new Error(`This text is too long to read in one go (${parts.length} parts, the limit is ${maxParts}). Split the document or use a Knowledge base project.`);
     const notes: string[] = [];
     for (let i = 0; i < parts.length; i += 1) {
+      const key = `${scope}-${round}-${i}-${parts[i].length}-${fingerprint(parts[i])}`;
+      const saved = checkpoint ? await checkpoint.read(key) : undefined;
+      if (saved !== undefined) {
+        notes.push(saved);
+        checkpoint?.restored?.(`Restored part ${i + 1} of ${parts.length}`);
+        continue;
+      }
       const reply = (await ask(SYSTEM, `Job: ${job.slice(0, 400)}\n\nPart ${i + 1} of ${parts.length}:\n${parts[i]}\n\nNotes:`, `Reading part ${i + 1} of ${parts.length}`)).trim();
       const grounded = /^nothing here\.?$/i.test(reply) ? [] : groundNotes(reply, parts[i]);
-      notes.push(`Part ${i + 1}:\n${(grounded.length ? grounded : salientSentences(parts[i])).join('\n')}`);
+      const note = `Part ${i + 1}:\n${(grounded.length ? grounded : salientSentences(parts[i])).join('\n')}`;
+      if (checkpoint) await checkpoint.write(key, note);
+      notes.push(note);
     }
     current = notes.join('\n\n');
   }

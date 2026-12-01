@@ -54,8 +54,8 @@ export function citedDocuments(self: LongUnit, source: string, units: LongUnit[]
 /** Figures a summary states that the document does not contain, ignoring thousands separators. Pure. */
 export function unverifiedFigures(summary: string, source: string): string[] {
   const flat = (s: string) => s.replace(/(?<=\d),(?=\d{3}\b)/g, '');
-  const where = flat(source);
-  return [...new Set(figuresOf(summary))].filter((n) => !where.includes(flat(n)));
+  const known = new Set(figuresOf(flat(source)));
+  return [...new Set(figuresOf(summary))].filter((n) => !known.has(flat(n)));
 }
 
 async function summariseUnit(job: LongJob, at: { unit: LongUnit; index: number }, deps: RunDeps): Promise<UnitResult> {
@@ -65,7 +65,7 @@ async function summariseUnit(job: LongJob, at: { unit: LongUnit; index: number }
   try { source = (await deps.readText(unit)).trim(); } catch (e) { return { error: `Could not open this file: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}`, unreadable: true }; }
   if (source.length < 40) return { error: 'There is hardly any text in this document.' };
   const where = `${index + 1} of ${job.units.length}`;
-  const material = await digestText(job.instruction, source, { budget: deps.budget, ask: (s, u, label) => deps.ask(s, u, `${unit.name}: ${label}`) });
+  const material = await digestText(job.instruction, source, { budget: deps.budget, maxParts: 200, checkpoint: deps.checkpoint?.(unit.id), ask: (s, u, label) => deps.ask(s, u, `${unit.name}: ${label}`) });
   const user = `Instruction: ${job.instruction.slice(0, 600)}\n\nDocument: ${unit.name}\n\n${material.length < source.length ? 'Notes taken from the whole document:\n' : 'Text:\n'}${fitPrompt(material, Math.round(deps.budget * 0.8))}\n\nWrite the result now.`;
   let last = 'The AI gave no answer.';
   for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
@@ -93,7 +93,9 @@ async function finalPass(job: LongJob, deps: RunDeps, pass: typeof PASSES[number
   if (done.length < 2) return undefined;
   const all = done.map((u) => `${u.name}:\n${job.results[u.id].summary}`).join('\n\n');
   let material = all;
-  try { material = await digestText(pass.task, all, { budget: deps.budget, ask: (s, u, l) => deps.ask(s, u, `${pass.label}: ${l}`) }); } catch { material = fitPrompt(all, Math.round(deps.budget * 0.8)); }
+  try { material = await digestText(pass.task, all, { budget: deps.budget, maxParts: 200, ask: (s, u, l) => deps.ask(s, u, `${pass.label}: ${l}`) }); } catch {
+    return 'This closing check could not process all document summaries. Review the individual results rather than treating a partial check as complete.';
+  }
   try {
     const reply = (await deps.ask(PASS_SYSTEM, `Instruction: ${job.instruction.slice(0, 400)}\n\nSummaries:\n${fitPrompt(material, Math.round(deps.budget * 0.8))}\n\n${pass.task}`, pass.label)).trim();
     return reply.length >= MIN_SUMMARY ? reply : undefined;
@@ -111,12 +113,13 @@ export async function runLongJob(start: LongJob, deps: RunDeps): Promise<LongJob
     const unit = job.units[i];
     if (job.results[unit.id]) continue;
     if (deps.shouldStop()) return finish(job, deps, 'paused');
+    const started = Date.now();
     let result: UnitResult;
     try { result = await summariseUnit(job, { unit, index: i }, deps); } catch (e) {
       if (deps.shouldStop()) return finish(job, deps, 'paused');
       result = { error: (e instanceof Error ? e.message : String(e)).slice(0, 200) };
     }
-    job = { ...job, results: { ...job.results, [unit.id]: result } };
+    job = { ...job, results: { ...job.results, [unit.id]: { ...result, elapsedMs: Math.max(0, Date.now() - started) } } };
     deps.save(job);
   }
   if (deps.shouldStop()) return finish(job, deps, 'paused');

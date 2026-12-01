@@ -47,3 +47,6 @@ Preserve the per-request Ollama cancellation controller until stream completion;
 
 ## Model readiness and native recovery follow-up
 A shared native load gate now waits for timed-out text/image initialization to settle before cleaning up and refuses new resident allocations during recovery. Failed cleanup blocks new loads. LiteRT warmup is opt-in and memory-checked; GGUF warmup is inside the load completion boundary. LiteRT initialization and warmup are recorded in the existing crash guard. Android unload reports native release failures instead of reporting success. Real device logs and signed APK tests remain required.
+
+## Long Run refinement
+Added per-part disk checkpoints with instruction and source fingerprints, bounded larger-document reads, observed-duration estimates, task reordering while paused, per-document retry, duplicate-input annotations and stricter number matching. Incomplete closing passes are labeled explicitly. Protected runs remain restricted; encryption is not implemented by these changes. Corrected two TypeScript errors in the native load gate integration.

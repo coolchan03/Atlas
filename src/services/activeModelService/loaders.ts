@@ -218,7 +218,8 @@ export async function doLoadTextModel(ctx: TextLoadContext): Promise<void> {
 }
 
 async function doLoadTextModelOnce(ctx: TextLoadContext): Promise<void> {
-  if (ctx.model.engine === 'litert') return doLoadLiteRTModel(ctx); // (narrows the type below)
+  const model = ctx.model;
+  if (model.engine === 'litert') return doLoadLiteRTModel(ctx);
 
   try {
     if (ctx.loadedTextModelId && ctx.loadedTextModelId !== ctx.modelId) {
@@ -230,7 +231,7 @@ async function doLoadTextModelOnce(ctx: TextLoadContext): Promise<void> {
     await beginLoad('llama', ctx.modelId);
 
     await nativeLoadGate.run(async () => {
-      await llmService.loadModel(ctx.model.filePath, mmProjPath, { override: ctx.override, ...mtpOptions(ctx.model), ...switchedOffOption(ctx.model), ...(useAppStore.getState().settings.visionOnDemand ? { deferVision: true } : {}) });
+      await llmService.loadModel(ctx.model.filePath, mmProjPath, { override: ctx.override, ...mtpOptions(ctx.model), ...switchedOffOption(model), ...(useAppStore.getState().settings.visionOnDemand ? { deferVision: true } : {}) });
       // Do not publish readiness until optional accelerator initialization has finished.
       if (ctx.store.settings.warmUpAfterLoad && !ctx.store.settings.safeModelLoading) await warmUpTextModel();
     }, {
@@ -325,7 +326,9 @@ export async function doLoadImageModel(ctx: ImageLoadContext): Promise<void> {
     ); }, {
       timeoutMs: ctx.timeoutMs,
       message: 'Image model loading timed out',
-      cleanup: () => onnxImageGeneratorService.unloadModel(),
+      cleanup: async () => {
+        if (!await onnxImageGeneratorService.unloadModel()) throw new Error('Image model release failed.');
+      },
     });
 
     ctx.onLoaded(ctx.modelId, ctx.imageThreads);

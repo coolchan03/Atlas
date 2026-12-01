@@ -11,7 +11,7 @@ import { localUniqueId } from '../utils/uniqueId';
 import { runLongJob } from './engine';
 import RNFS from 'react-native-fs';
 import { REPORT_NAME } from './folder';
-import { readUnitText, removeRunFiles, writeUnitText } from './files';
+import { digestCheckpoint, readUnitText, removeRunFiles, writeUnitText } from './files';
 import { EXTRAS, progressText, reportMarkdown, unitMessage } from './format';
 import { MAX_LONG_RUNS, useLongRuns } from './store';
 import { useLongRunDraft } from './liveDraft';
@@ -65,11 +65,12 @@ async function drive(id: string): Promise<void> {
   let latest = start;
   const updateActivity = (label: string) => {
     if (latest.activity === label) return;
-    latest = syncChat({ ...latest, activity: label, activityLog: [...(latest.activityLog ?? []), label].slice(-6) });
+    latest = syncChat({ ...latest, activity: label, activityLog: [...(latest.activityLog ?? []), label].slice(-40) });
     put(latest);
   };
   const deps: RunDeps = {
     activity: updateActivity,
+    checkpoint: (unitId) => ({ ...digestCheckpoint(id, unitId), restored: (label) => updateActivity(label) }),
     ask: async (system, user, label) => {
       if (flags.stop) throw new Error('stopped');
       updateActivity(`Waiting for AI: ${label}`);
@@ -139,10 +140,17 @@ export async function startLongRun(instruction: string, docs: LongDoc[], folder?
   starting = true;
   try {
   const units = [] as LongJob['units'];
+  const seenText = new Map<string, string>();
+  const seenPath = new Map<string, string>();
   for (let i = 0; i < docs.length; i += 1) {
     const doc = docs[i];
     const id = `u${i}`;
-    units.push('path' in doc ? { id, name: doc.name, path: doc.path, chars: doc.size, origin: 'file' } : { id, name: doc.name, path: await writeUnitText(jobId, id, doc.text), chars: doc.text.length });
+    const seen = 'path' in doc ? seenPath : seenText;
+    const input = 'path' in doc ? doc.path : doc.text;
+    const duplicateOf = seen.get(input);
+    if (!duplicateOf) seen.set(input, id);
+    const duplicate = duplicateOf ? { duplicateOf } : {};
+    units.push('path' in doc ? { id, name: doc.name, path: doc.path, chars: doc.size, origin: 'file', ...duplicate } : { id, name: doc.name, path: await writeUnitText(jobId, id, doc.text), chars: doc.text.length, ...duplicate });
   }
   checkSources();
   const chat = useChatStore.getState();
@@ -175,13 +183,26 @@ export function resumeLongRun(id: string): void {
  * Tries again every document that failed (a file that could not be opened, an AI that gave no answer), then rewrites the overview, conflicts
  * and glossary. Works on a finished run, so a folder of hundreds of files does not need starting over for a few bad ones.
  */
-export function retryFailedLongRun(id: string): void {
+export function retryFailedLongRun(id: string, onlyUnitId?: string): void {
   const job = useLongRuns.getState().jobs.find((j) => j.id === id);
   if (!job || job.status !== 'done' || driving.has(id)) return;
-  const bad = new Set(job.units.filter((u) => job.results[u.id]?.error).map((u) => u.id));
+  const bad = new Set(job.units.filter((u) => job.results[u.id]?.error && (!onlyUnitId || u.id === onlyUnitId)).map((u) => u.id));
   if (!bad.size) return;
   put({ ...job, status: 'paused', activity: undefined, closingPasses: undefined, reportPath: undefined, results: Object.fromEntries(Object.entries(job.results).filter(([k]) => !bad.has(k))), posted: job.posted.filter((k) => !bad.has(k) && !['overview', 'conflicts', 'glossary'].includes(k)), overview: undefined, conflicts: undefined, glossary: undefined });
   resumeLongRun(id);
+}
+
+/** Reorder only pending items of a paused run. Completed results retain their identity. */
+export function movePendingLongRunUnit(id: string, unitId: string, direction: -1 | 1): void {
+  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
+  if (!job || job.status !== 'paused' || driving.has(id) || job.results[unitId]) return;
+  const pending = job.units.filter((u) => !job.results[u.id]);
+  const i = pending.findIndex((u) => u.id === unitId);
+  const next = i + direction;
+  if (i < 0 || next < 0 || next >= pending.length) return;
+  [pending[i], pending[next]] = [pending[next], pending[i]];
+  let p = 0;
+  put({ ...job, units: job.units.map((u) => job.results[u.id] ? u : pending[p++]) });
 }
 
 /** Stops after the document being read; everything done so far is kept. */

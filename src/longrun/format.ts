@@ -11,6 +11,16 @@ export function longRunProgress(job: LongJob) {
     closingRemaining: job.status === 'done' ? 0 : keys.filter((key) => job[key] === undefined && !job.closingPasses?.includes(key)).length };
 }
 
+/** A rough document-only estimate from completed successful attempts. No ETA until two real samples. */
+export function remainingDocumentMinutes(job: LongJob): number | null {
+  const durations = Object.values(job.results).filter((r) => !r.error && typeof r.elapsedMs === 'number' && Number.isFinite(r.elapsedMs) && r.elapsedMs > 0).map((r) => r.elapsedMs!).sort((a, b) => a - b);
+  const remaining = job.units.filter((u) => !job.results[u.id]).length;
+  if (durations.length < 2 || remaining === 0 || job.status !== 'running') return null;
+  const mid = Math.floor(durations.length / 2);
+  const median = durations.length % 2 ? durations[mid] : (durations[mid - 1] + durations[mid]) / 2;
+  return Math.max(1, Math.ceil(median * remaining / 60000));
+}
+
 /** The progress message kept at the top of the run in the chat. Plain text: the chat renders it like any reply. Pure. */
 export function progressText(job: LongJob): string {
   const n = job.units.length;
@@ -61,7 +71,8 @@ export function reportMarkdown(job: LongJob): string {
   const contents = job.units.map((u, i) => {
     const r = job.results[u.id];
     const names = r?.cites?.length ? ` (names ${r.cites.join(', ')})` : '';
-    return `- ${i + 1}. ${u.name}${r?.error ? ' (could not be done)' : ''}${names}`;
+    const duplicate = u.duplicateOf ? ` (same picked input as ${job.units.find((x) => x.id === u.duplicateOf)?.name ?? 'another document'})` : '';
+    return `- ${i + 1}. ${u.name}${duplicate}${r?.error ? ' (could not be done)' : ''}${names}`;
   }).join('\n');
   const docs = job.units.flatMap((u) => {
     const r = job.results[u.id];
