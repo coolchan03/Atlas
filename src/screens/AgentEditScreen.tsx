@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useWideLayout } from '../hooks/useWideLayout';
 import {
-  StyleSheet, View,
+  View,
   Text,
   ScrollView,
   TouchableOpacity,
