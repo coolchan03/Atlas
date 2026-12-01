@@ -44,6 +44,7 @@ const destinations: Destination[] = [
   { key: 'planner', label: 'Planner', hint: 'Exam dates, topics and a day-by-day study schedule', icon: 'calendar', screen: 'Planner', optional: true, ...TILE.amber },
   { key: 'workspace', label: 'Workspace', hint: 'Your files and Atlas documents', icon: 'folder', tab: 'ProjectsTab', optional: true, ...TILE.green },
   { key: 'askdoc', label: 'Ask a document', hint: 'Pick one long file and ask it questions; each answer says which passages it came from', icon: 'file-text', screen: 'AskDocument', optional: true, ...TILE.blue },
+  { key: 'longrun', label: 'Long run', hint: 'Pick a folder of documents and one job; the AI works through them while you are away and saves one report file', icon: 'layers', screen: 'LongRun', optional: true, ...TILE.blue },
   { key: 'trip', label: 'Trip kit', hint: 'The language and money of a trip, phrases translated for it, and a packing list', icon: 'briefcase', screen: 'Trip', optional: true, ...TILE.teal },
   { key: 'journal', label: 'Journal', hint: 'A private page for each day, with a question to start from and a look back at the week', icon: 'edit-3', screen: 'Journal', optional: true, ...TILE.amber },
   { key: 'capsule', label: 'Time capsule', hint: 'A letter to your future self that stays shut until a date you pick, with a look back at your journal', icon: 'archive', screen: 'TimeCapsule', optional: true, ...TILE.amber },

@@ -44,6 +44,7 @@ import { buildDeepResearchBrief, cancelDeepResearch, ResearchCancelledError } fr
 import { answerInSteps } from '../../workflows/answerInSteps';
 import { cancelWorkInSteps, StepsCancelledError } from '../../workflows/autoSteps';
 import { wantsSteps } from '../../workflows/bigRequest';
+import { wantsLongRun } from '../../longrun/intent';
 import { ModelReadyOutcome, ensureReadyOrAlert } from './modelReadiness';
 type SetState<T> = Dispatch<SetStateAction<T>>;
 const FALLBACK_RECENT_MESSAGE_COUNT = 2;
@@ -129,6 +130,18 @@ function blockedImageForNonVisionModel(deps: GenerationDeps, attachments?: Media
       : 'This model does not support image input.\n\nSwitch to a vision-capable model to send images.',
   ));
   return true;
+}
+/** Conversations already told about Long run, so the offer is made once. */
+const longRunOffered = new Set<string>();
+/** A message about a folder or a great many documents gets one offer to open Long run, which works through them unattended. The chat carries on either way. */
+function offerLongRun(deps: GenerationDeps, conversationId: string, messageText: string): void {
+  if (longRunOffered.has(conversationId) || !wantsLongRun(messageText)) return;
+  longRunOffered.add(conversationId);
+  deps.setAlertState(showAlert(
+    'This looks like a job for Long run',
+    'A chat answers one message. Long run works through a whole folder of documents one at a time, writes each result here as it finishes, and saves one report file in the folder. Open it now?',
+    [{ text: 'Open Long run', onPress: () => deps.navigation?.navigate?.('LongRun', { starter: messageText.slice(0, 300) }) }, { text: 'Keep chatting', style: 'cancel' }],
+  ));
 }
 function appendAttachmentText(text: string, attachments?: MediaAttachment[]): string {
   if (!attachments) return text;
@@ -515,6 +528,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     }
     researchInFlight = false;
   }
+  offerLongRun(deps, targetConversationId, messageText);
   // A message that asks for several things, or is long next to the model's memory, is done in small steps first and the model writes its
   // answer from that work (the saved message is unchanged). Otherwise a message longer than the model can hold is read in parts as notes.
   const localReady = !deps.activeModelInfo?.isRemote && llmService.isModelLoaded();
