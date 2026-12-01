@@ -29,6 +29,14 @@ const mockModel = jest.fn(async (system: string, user: string) => {
 });
 jest.mock('../../src/study/engine', () => ({ askShaped: (...a: [string, string]) => mockModel(...a), askModel: jest.fn() }));
 
+
+/** The watch screen for the run that was just started (the setup screen opens it with the run's id). */
+const watch = (rtl: ReturnType<typeof requireRTL>, React: any, jobId: string) => {
+  const { LongRunRunScreen } = require('../../src/longrun/LongRunRunScreen');
+  const { NavigationRouteContext } = require('@react-navigation/native');
+  return rtl.render(React.createElement(NavigationRouteContext.Provider, { value: { key: 'r', name: 'LongRunRun', params: { jobId } } }, React.createElement(LongRunRunScreen)));
+};
+
 const flush = async (rtl: ReturnType<typeof requireRTL>) => { await rtl.act(async () => { await new Promise((r) => setTimeout(r, 30)); }); };
 
 it('works through many documents unattended: results land in the chat as they finish, it pauses and resumes, flags a figure the document lacks, survives a bad file, and a closed app comes back paused', async () => {
@@ -48,7 +56,8 @@ it('works through many documents unattended: results land in the chat as they fi
   await flush(rtl);
 
   // The first document is done and already in the chat; the second is being read (held by the gate), and the person opens the chat.
-  const conversationId = mockNavigate.mock.calls[0][1].conversationId;
+  expect(mockNavigate.mock.calls[0][0]).toBe('LongRunRun'); // the start opens the watch screen
+  const conversationId = useLongRuns.getState().jobs[0].conversationId;
   const chat = () => useChatStore.getState().conversations.find((c: any) => c.id === conversationId).messages.map((m: any) => m.content as string);
   expect(chat().some((m: string) => /^Statute A\.pdf\nThe landlord must give the deposit back within 21 days/.test(m))).toBe(true);
   expect(chat().some((m: string) => /Long run: 1 of 3 documents done\. Now reading: Case B\.pdf/.test(m))).toBe(true);

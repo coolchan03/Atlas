@@ -77,6 +77,7 @@ import { JournalScreen } from '../journal/JournalScreen';
 import { TripScreen } from '../trip/TripScreen';
 import { DocumentQAScreen } from '../docqa/DocumentQAScreen';
 import { LongRunScreen } from '../longrun/LongRunScreen';
+import { LongRunRunScreen } from '../longrun/LongRunRunScreen';
 import { BriefingPaperScreen } from '../screens/BriefingPaperScreen';
 import { useLayoutClass } from '../hooks/useLayoutClass';
 import {
@@ -368,6 +369,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Trip" component={TripScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="AskDocument" component={DocumentQAScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="LongRun" component={LongRunScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="LongRunRun" component={LongRunRunScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Study" component={StudyScreen} />
         <RootStack.Screen name="Practice" component={PracticeScreen} />
         <RootStack.Screen name="Planner" component={PlannerScreen} />

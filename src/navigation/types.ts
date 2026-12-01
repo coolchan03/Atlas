@@ -40,6 +40,7 @@ export type RootStackParamList = {
   Journal: undefined;
   Trip: undefined;
   AskDocument: { file?: SharedFile } | undefined;
+  LongRunRun: { jobId: string };
   LongRun: { /** Text put in the job box when the screen opens (offered from a chat message). */ starter?: string } | undefined;
   Study: { projectId: string; openAt?: number };
   Practice: { projectId: string; topic?: string };

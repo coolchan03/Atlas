@@ -27,6 +27,14 @@ const mockModel = jest.fn(async (system: string, user: string) => {
 });
 jest.mock('../../src/study/engine', () => ({ askShaped: (...a: [string, string]) => mockModel(...a), askModel: (...a: [string, string]) => mockModel(...a) }));
 
+
+/** The watch screen for the run that was just started (the setup screen opens it with the run's id). */
+const watch = (rtl: ReturnType<typeof requireRTL>, React: any, jobId: string) => {
+  const { LongRunRunScreen } = require('../../src/longrun/LongRunRunScreen');
+  const { NavigationRouteContext } = require('@react-navigation/native');
+  return rtl.render(React.createElement(NavigationRouteContext.Provider, { value: { key: 'r', name: 'LongRunRun', params: { jobId } } }, React.createElement(LongRunRunScreen)));
+};
+
 const flush = async (rtl: ReturnType<typeof requireRTL>) => { await rtl.act(async () => { await new Promise((r) => setTimeout(r, 30)); }); };
 
 it('starts from a project, skipping documents that are switched off, then answers a question from the results, and saves the run as one Word document', async () => {
@@ -47,26 +55,29 @@ it('starts from a project, skipping documents that are switched off, then answer
   await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('longrun-start')); });
   await flush(rtl);
   expect(view.getByTestId('longrun-status').props.children).toBe('Finished: 2 of 2 documents');
+  const { useLongRuns } = require('../../src/longrun/store');
+  view.unmount();
+  const run = watch(rtl, React, useLongRuns.getState().jobs[0].id);
 
   // Ask afterwards: answered from the closest summary, in the run's chat.
-  rtl.fireEvent.changeText(view.getByTestId('longrun-ask-input'), 'How many days notice must a landlord give?');
-  await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('longrun-ask')); });
+  rtl.fireEvent.changeText(run.getByTestId('longrun-ask-input'), 'How many days notice must a landlord give?');
+  await rtl.act(async () => { rtl.fireEvent.press(run.getByTestId('longrun-ask')); });
   await flush(rtl);
-  expect(view.getByTestId('longrun-answer').props.children).toMatch(/60 days notice/);
-  const conversationId = mockNavigate.mock.calls[0][1].conversationId;
+  expect(run.getByTestId('longrun-answer').props.children).toMatch(/60 days notice/);
+  const conversationId = useLongRuns.getState().jobs[0].conversationId;
   const chat = useChatStore.getState().conversations.find((c: any) => c.id === conversationId).messages.map((m: any) => m.content as string);
   expect(chat).toContain('How many days notice must a landlord give?');
   expect(chat.some((m: string) => /^The landlord must give 60 days notice/.test(m))).toBe(true);
   // Nothing in the summaries is close: it says so without asking the AI.
   const before = mockModel.mock.calls.length;
-  rtl.fireEvent.changeText(view.getByTestId('longrun-ask-input'), 'zzzz qqqq xxxx');
-  await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('longrun-ask')); });
+  rtl.fireEvent.changeText(run.getByTestId('longrun-ask-input'), 'zzzz qqqq xxxx');
+  await rtl.act(async () => { rtl.fireEvent.press(run.getByTestId('longrun-ask')); });
   await flush(rtl);
-  expect(view.getByTestId('longrun-answer').props.children).toMatch(/could not find anything/);
+  expect(run.getByTestId('longrun-answer').props.children).toMatch(/could not find anything/);
   expect(mockModel.mock.calls.length).toBe(before);
 
   // One Word document: the task, overview, conflicts, contents (with what each names), every summary, the glossary.
-  await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('longrun-export')); });
+  await rtl.act(async () => { rtl.fireEvent.press(run.getByTestId('longrun-export')); });
   const [title, markdown] = mockWriteDocx.mock.calls[mockWriteDocx.mock.calls.length - 1] as unknown as [string, string];
   expect(title).toBe('Long run report');
   expect(markdown).toMatch(/## Overview\nBoth documents are about notice/);

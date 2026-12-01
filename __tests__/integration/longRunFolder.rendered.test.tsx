@@ -33,6 +33,14 @@ const mockModel = jest.fn(async (_s: string, user: string) => {
 });
 jest.mock('../../src/study/engine', () => ({ askShaped: (...a: [string, string]) => mockModel(...a), askModel: (...a: [string, string]) => mockModel(...a) }));
 
+
+/** The watch screen for the run that was just started (the setup screen opens it with the run's id). */
+const watch = (rtl: ReturnType<typeof requireRTL>, React: any, jobId: string) => {
+  const { LongRunRunScreen } = require('../../src/longrun/LongRunRunScreen');
+  const { NavigationRouteContext } = require('@react-navigation/native');
+  return rtl.render(React.createElement(NavigationRouteContext.Provider, { value: { key: 'r', name: 'LongRunRun', params: { jobId } } }, React.createElement(LongRunRunScreen)));
+};
+
 const flush = async (rtl: ReturnType<typeof requireRTL>) => { await rtl.act(async () => { await new Promise((r) => setTimeout(r, 30)); }); };
 
 it('runs over a whole folder: lists what it can read (sub-folders too), opens each file only when its turn comes, and retries a file that could not be opened', async () => {
@@ -56,33 +64,40 @@ it('runs over a whole folder: lists what it can read (sub-folders too), opens ea
   expect(mockOpened).toEqual(['/phone/Cases/Brown v Board.pdf', '/phone/Cases/Older/Smith v Jones.txt']);
   // The file that could not be opened is a failed document, the run still finishes.
   expect(view.getByTestId('longrun-status').props.children).toBe('Finished: 2 of 2 documents');
-  expect(view.getByTestId('longrun-retry')).toBeTruthy();
+  const { useLongRuns } = require('../../src/longrun/store');
+  const run = watch(rtl, React, useLongRuns.getState().jobs[0].id);
+  expect(run.getByTestId('longrun-retry')).toBeTruthy();
   // The report is a new file beside the documents, in Word and Markdown, and the run says where.
   const day = new Date().toISOString().slice(0, 10);
   expect(mockSaved.has(`/phone/Cases/Long run report ${day}.docx`)).toBe(true);
   expect(mockSaved.get(`/phone/Cases/Long run report ${day}.md`)).toMatch(/^# Long run report\nTask: Summarize in plain English/);
-  expect(view.getByTestId('longrun-report-path').props.children).toBe(`Report saved: /phone/Cases/Long run report ${day}.docx`);
+  expect(run.getByTestId('longrun-report-path').props.children).toBe(`Report saved: /phone/Cases/Long run report ${day}.docx`);
   expect(view.getByText('How it works')).toBeTruthy();
+  expect(run.getByTestId('longrun-chip-u1').props.children).toBe('Failed'); // the file that could not be opened is shown as failed
 
   // Access comes back: retry does only the failed one and rewrites the closing sections.
   mockSmithBroken = false;
   mockOpened.length = 0;
-  await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('longrun-retry')); });
+  await rtl.act(async () => { rtl.fireEvent.press(run.getByTestId('longrun-retry')); });
   await flush(rtl);
   expect(mockOpened).toEqual(['/phone/Cases/Older/Smith v Jones.txt']);
-  expect(view.queryByTestId('longrun-retry')).toBeNull();
+  expect(run.queryByTestId('longrun-retry')).toBeNull();
+  expect(run.getByTestId('longrun-chip-u1').props.children).toBe('Done');
   expect(view.getByTestId('longrun-status').props.children).toBe('Finished: 2 of 2 documents');
 
   // The retried run writes its report under a free name, and the old report is not read as a document next time.
   expect(mockSaved.has(`/phone/Cases/Long run report ${day} (2).docx`)).toBe(true);
   mockTree['/phone/Cases'].push({ name: `Long run report ${day}.docx`, size: 9000 });
-  await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('longrun-folder')); });
+  // (a second screen in one test detaches the first, so the setup screen is opened again)
+  run.unmount();
+  const again = rtl.render(React.createElement(LongRunScreen));
+  await rtl.act(async () => { rtl.fireEvent.press(again.getByTestId('longrun-folder')); });
   await flush(rtl);
-  expect(view.getByTestId('longrun-folder-count').props.children).toMatch(/^2 documents/);
+  expect(again.getByTestId('longrun-folder-count').props.children).toMatch(/^2 documents/);
 
   // A path that is not there says so in plain words.
-  rtl.fireEvent.changeText(view.getByTestId('longrun-path'), '/nowhere');
-  await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('longrun-use-path')); });
+  rtl.fireEvent.changeText(again.getByTestId('longrun-path'), '/nowhere');
+  await rtl.act(async () => { rtl.fireEvent.press(again.getByTestId('longrun-use-path')); });
   await flush(rtl);
-  expect(view.getByTestId('longrun-error').props.children).toBe('That folder was not found on this phone.');
+  expect(again.getByTestId('longrun-error').props.children).toBe('That folder was not found on this phone.');
 });
