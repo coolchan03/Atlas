@@ -30,6 +30,7 @@ import {
 } from './download';
 import { syncCompletedImageDownloads as syncCompletedImageDownloadsHelper } from './imageSync';
 import { copyFileWithProgress } from './copyFile';
+import { validateGgufFile } from './ggufPreflight';
 import {
   type AttachmentKind, setAttachmentEnabled as applyEnabled, detachAttachment as applyDetach, archiveAttachment as applyArchive,
   restoreAttachment as applyRestore, dropAttachment, isFileShared, attachmentPath,
@@ -375,19 +376,20 @@ class ModelManager {
     const stem = target.fileName.replace(/\.gguf$/i, '');
     const dest = `${dir}/${stem}.mmproj-${fileName.replace(/[^\w.-]+/g, '_')}`;
     const src = sourceUri.startsWith('file://') ? decodeURIComponent(sourceUri.replace('file://', '')) : sourceUri;
-    if (src === dest) { await this.saveModelWithMmproj(modelId, dest, true); return; }
+    if (src === dest) { await validateGgufFile(src, 'vision'); await this.saveModelWithMmproj(modelId, dest, true); return; }
     // Copy to a temporary name first, so a failed copy never breaks the existing link.
     const tmp = `${dest}.tmp`;
     await RNFS.unlink(tmp).catch(() => {});
     try {
       await copyFileWithProgress(src, tmp, { knownTotalBytes: size ?? null, onProgress });
-      if (size && Number((await RNFS.stat(tmp)).size) < size) throw new Error('The copy was incomplete (is there enough space?)');
+      if (size && Number((await RNFS.stat(tmp)).size) !== size) throw new Error('The copy was incomplete or the source changed.');
+      await validateGgufFile(tmp, 'vision');
       if (await RNFS.exists(dest)) await RNFS.unlink(dest);
       await RNFS.moveFile(tmp, dest);
     } catch (e) { await RNFS.unlink(tmp).catch(() => {}); throw e; }
     const old = target.mmProjPath;
     await this.saveModelWithMmproj(modelId, dest, true);
-    if (old && old !== dest && !models.some(m => m.id !== modelId && m.engine === 'llama' && m.mmProjPath === old)) await RNFS.unlink(old).catch(() => {});
+    if (old && old !== dest && old !== target.filePath && old !== target.draftPath && !isFileShared(models, old, modelId)) await RNFS.unlink(old).catch(() => {});
   }
 
   /**
@@ -410,18 +412,20 @@ class ModelManager {
       await RNFS.unlink(tmp).catch(() => {});
       try {
         await copyFileWithProgress(src, tmp, { knownTotalBytes: size ?? null, onProgress });
-        if (size && Number((await RNFS.stat(tmp)).size) < size) throw new Error('The copy was incomplete (is there enough space?)');
+        if (size && Number((await RNFS.stat(tmp)).size) !== size) throw new Error('The copy was incomplete or the source changed.');
+        await validateGgufFile(tmp, 'draft');
         if (await RNFS.exists(dest)) await RNFS.unlink(dest);
         await RNFS.moveFile(tmp, dest);
       } catch (e) { await RNFS.unlink(tmp).catch(() => {}); throw e; }
     }
+    if (src === dest) await validateGgufFile(dest, 'draft');
     const stat = await RNFS.stat(dest);
     const old = target.draftPath;
     const updated = models.map(m => (m.id === modelId && m.engine === 'llama'
       ? { ...m, draftPath: dest, draftFileName: fileName, draftFileSize: Number(stat.size), draftDetached: undefined, draftDisabled: undefined } : m));
     await saveModelsList(updated);
     useAppStore.getState().setDownloadedModels(updated);
-    if (old && old !== dest) await RNFS.unlink(old).catch(() => {});
+    if (old && old !== dest && old !== target.filePath && old !== target.mmProjPath && !isFileShared(updated, old, modelId)) await RNFS.unlink(old).catch(() => {});
   }
 
   /** Atlas: mark a model as having MTP layers built in (or not), so it drafts with them without a second file. */

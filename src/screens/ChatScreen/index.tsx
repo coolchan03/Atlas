@@ -31,6 +31,7 @@ import { NoModelScreen, ChatHeader } from './ChatScreenComponents';
 import { ChatModalSection } from './ChatModalSection';
 import { ChatPinGate } from '../../components/ChatPinGate';
 import { ChatMessageArea } from './ChatMessageArea';
+import { TabletDocumentPane } from '../../components/TabletDocumentPane';
 import { ModelsManagerSheet, ModelRowType } from '../../components/models/ModelsManagerSheet';
 import { WhisperPickerSheet } from '../../components/models/WhisperPickerSheet';
 import { VoiceModelsSheet } from '../../components/models/VoiceModelsSheet';
@@ -347,6 +348,7 @@ export const ChatScreen: React.FC = () => {
         />
         <WhisperPickerSheet visible={whisperOpen} onClose={() => setWhisperOpen(false)} />
         <VoiceModelsSheet visible={voiceOpen} onClose={() => setVoiceOpen(false)} />
+        <TabletDocumentPane projectId={chat.activeConversation?.isPrivate || chat.activeConversation?.pinVerifier ? undefined : chat.activeProject?.id}>
         <View style={[flexOne.fill, wide.column]}>
         <ChatMessageArea
           flatListRef={flatListRef}
@@ -359,6 +361,7 @@ export const ChatScreen: React.FC = () => {
           chatSpotlight={chatSpotlight}
         />
         </View>
+        </TabletDocumentPane>
         <ChatModalSection
           styles={styles} colors={colors}
           onOpenModels={() => { chat.setShowSettingsPanel(false); setTimeout(() => setModelsManagerOpen(true), 250); }}

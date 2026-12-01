@@ -12,6 +12,7 @@ import type { ThemeColors } from '../../theme';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { modelManager, llmService } from '../../services';
 import { describeSpec } from '../../atlasTools/specBenefit';
+import { checkModelCompatibility } from '../../services/modelManager/ggufPreflight';
 import { attachmentStatus, attachmentMemoryMB, type AttachmentKind } from '../../services/modelManager/attachments';
 import type { LlamaDownloadedModel } from '../../types';
 import type { LoadReport } from '../../services/llmTypes';
@@ -53,6 +54,15 @@ export function runtimeLine(kind: AttachmentKind, report: LoadReport | null, spe
 export const ModelAttachments: React.FC<Props> = ({ model, loaded, busy, onAdd, onError }) => {
   const styles = useThemedStyles(createStyles);
   const report = loaded ? llmService.getLoadReport() : null;
+  const [checking, setChecking] = React.useState(false);
+  const [compatibility, setCompatibility] = React.useState('');
+  React.useEffect(() => setCompatibility(''), [model.filePath, model.mmProjPath, model.draftPath]);
+  const check = async () => {
+    setChecking(true);
+    try { setCompatibility(await checkModelCompatibility(model)); }
+    catch (e) { setCompatibility(String((e as Error).message || e)); }
+    finally { setChecking(false); }
+  };
   const run = (fn: () => Promise<unknown>) => { fn().catch((e: unknown) => onError(e instanceof Error ? e.message : String(e))); };
 
   const confirmDelete = async (kind: AttachmentKind) => {
@@ -105,6 +115,8 @@ export const ModelAttachments: React.FC<Props> = ({ model, loaded, busy, onAdd, 
   const mtpReport = report?.mtp;
   return (
     <View testID={`attachments-${model.id}`}>
+      <TouchableOpacity style={styles.button} disabled={busy || checking} onPress={() => void check()} testID={`compatibility-${model.id}`}><Text style={styles.buttonText}>{checking ? 'Checking files...' : 'Check model and attachment compatibility'}</Text></TouchableOpacity>
+      {!!compatibility && <Text selectable style={styles.note}>{compatibility}</Text>}
       {row('vision')}
       {row('draft')}
       {!model.draftPath && (
