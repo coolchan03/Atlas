@@ -96,6 +96,36 @@ export interface TextLoadContext {
   onFinally: () => void;
 }
 
+// Do not overlap heavy loads while timed-out native work is still running.
+let liteRTCleanup: Promise<void> | null = null;
+function assertLiteRTIdle(): void {
+  if (liteRTCleanup) throw new Error('Previous LiteRT load timed out and is recovering. Restart Atlas if it remains stuck.');
+}
+async function runLiteRTLoad(work: () => Promise<void>, timeoutMs: number): Promise<void> {
+  assertLiteRTIdle();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  const nativeWork = work();
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      reject(new Error('LiteRT model load timed out.'));
+    }, timeoutMs);
+  });
+  try {
+    await Promise.race([nativeWork, deadline]);
+  } catch (error) {
+    if (timedOut) {
+      liteRTCleanup = nativeWork.catch(() => undefined)
+        .then(() => liteRTService.unloadModel())
+        .then(() => { liteRTCleanup = null; }, (e) => logger.error('LiteRT recovery failed', e));
+    }
+    throw error;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 async function doLoadLiteRTModel(ctx: TextLoadContext): Promise<void> {
   if (ctx.model.engine !== 'litert') {
     throw new Error('doLoadLiteRTModel called with non-LiteRT model');
@@ -115,22 +145,11 @@ async function doLoadLiteRTModel(ctx: TextLoadContext): Promise<void> {
     const baseTimeoutMs = 90_000;
     const timeoutMs = Math.min(Math.ceil(baseTimeoutMs * contextScalar), 180_000);
 
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timeoutId = setTimeout(
-        () => reject(new Error(`LiteRT model load timed out after ${timeoutMs / 1000}s.`)),
-        timeoutMs,
-      );
-    });
-
-    try {
-      await Promise.race([
-        liteRTService.loadModel(ctx.model.filePath, preferredBackend, { supportsVision: liteRTModel.liteRTVision ?? false, supportsAudio: liteRTModel.liteRTAudio ?? false, maxNumTokens: maxTokens }),
-        timeoutPromise,
-      ]);
-    } finally {
-      if (timeoutId !== null) clearTimeout(timeoutId);
-    }
+    await runLiteRTLoad(async () => {
+      await liteRTService.loadModel(ctx.model.filePath, preferredBackend, { supportsVision: liteRTModel.liteRTVision ?? false, supportsAudio: liteRTModel.liteRTAudio ?? false, maxNumTokens: maxTokens });
+      const backend = liteRTService.getActiveBackend();
+      if (backend === 'gpu' || backend === 'npu') await liteRTService.warmup();
+    }, timeoutMs);
 
     const actualBackend = liteRTService.getActiveBackend();
     if (preferredBackend === 'gpu' && actualBackend === 'cpu' && maxTokens > 8192 && Platform.OS === 'android') {
@@ -139,11 +158,6 @@ async function doLoadLiteRTModel(ctx: TextLoadContext): Promise<void> {
         ToastAndroid.LONG,
         ToastAndroid.BOTTOM,
       );
-    }
-
-    // Warmup on GPU/NPU only — primes shader/kernel caches so first real prompt runs at full speed
-    if (actualBackend === 'gpu' || actualBackend === 'npu') {
-      await liteRTService.warmup();
     }
 
     // Snapshot the settings that require a full engine reload so the pending-settings
@@ -199,6 +213,7 @@ function switchedOffOption(model: LlamaDownloadedModel): { switchedOff?: { visio
 export async function doLoadTextModel(ctx: TextLoadContext): Promise<void> {
   const engine = ctx.model.engine === 'litert' ? 'litert' : 'llama';
   try {
+    assertLiteRTIdle();
     return await (engine === 'litert' ? doLoadLiteRTModel(ctx) : doLoadTextModelOnce(ctx));
   } catch (error) {
     const back = await loadFailed(engine, ctx.modelId);
@@ -313,6 +328,7 @@ export interface ImageLoadContext {
 
 export async function doLoadImageModel(ctx: ImageLoadContext): Promise<void> {
   try {
+    assertLiteRTIdle();
     if (
       ctx.loadedImageModelId &&
       (ctx.loadedImageModelId !== ctx.modelId || ctx.needsThreadReload)

@@ -674,8 +674,30 @@ function makeFsFake(): FsFake {
 
   const norm = (p: string) => p.replace(/^file:\/\//, '').replace(/\/+$/, '') || '/';
   const base = (p: string) => norm(p).slice(norm(p).lastIndexOf('/') + 1);
+  const zipBytes = (p: string): Buffer | undefined => {
+    try {
+      const raw = Buffer.from(vol.readFileSync(norm(p)));
+      const archive = JSON.parse(raw.toString('utf8')) as { files?: Record<string, string> };
+      if (!archive.files || typeof archive.files !== 'object') return undefined;
+      const entries = Object.entries(archive.files).map(([name, data]) => {
+        const encoded = Buffer.from(name, 'utf8');
+        const size = Buffer.from(data, 'base64').length;
+        const header = Buffer.alloc(46);
+        header.writeUInt32LE(0x02014b50, 0);
+        header.writeUInt32LE(size, 20); header.writeUInt32LE(size, 24);
+        header.writeUInt16LE(encoded.length, 28);
+        return Buffer.concat([header, encoded]);
+      });
+      const cd = Buffer.concat(entries);
+      const end = Buffer.alloc(22);
+      end.writeUInt32LE(0x06054b50, 0);
+      end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10);
+      end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(raw.length, 16);
+      return Buffer.concat([raw, cd, end]);
+    } catch { return undefined; }
+  };
   const mkStat = (p: string, st: { size: number; isFile(): boolean; isDirectory(): boolean; mtime: Date }) => ({
-    path: norm(p), name: base(p), size: virtualFileSizes.get(norm(p)) ?? Number(st.size),
+    path: norm(p), name: base(p), size: virtualFileSizes.get(norm(p)) ?? (st.isFile() ? zipBytes(p)?.length : undefined) ?? Number(st.size),
     isFile: () => st.isFile(), isDirectory: () => st.isDirectory(), mtime: st.mtime,
   });
 
@@ -712,7 +734,10 @@ function makeFsFake(): FsFake {
       vol.mkdirSync(np.slice(0, np.lastIndexOf('/')) || '/', { recursive: true });
       vol.appendFileSync(np, enc === 'base64' ? Buffer.from(String(contents), 'base64') : String(contents ?? ''));
     }),
-    read: jest.fn(async () => 'GGUF'),
+    read: jest.fn(async (p: string, length: number, position: number, encoding: string) => {
+      const zip = encoding === 'base64' ? zipBytes(p) : undefined;
+      return zip ? zip.subarray(position, position + length).toString('base64') : 'GGUF';
+    }),
     unlink: jest.fn(async (p: string) => { virtualFileSizes.delete(norm(p)); vol.rmSync(norm(p), { recursive: true, force: true }); }),
     moveFile: jest.fn(async (from: string, to: string) => {
       const size = virtualFileSizes.get(norm(from));

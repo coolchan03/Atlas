@@ -4,7 +4,8 @@
  */
 import RNFS from 'react-native-fs';
 import { unzip } from 'react-native-zip-archive';
-import { boundsProblems, classifyEntry, MAX_ENTRIES } from '../learning/zipStaging';
+import { boundsProblems, classifyEntry, directoryProblems, MAX_ENTRIES } from '../learning/zipStaging';
+import { readZipDirectory } from '../learning/zipDirectory';
 
 async function listAll(dir: string, prefix: string, out: Array<{ name: string; size: number }>): Promise<void> {
   for (const it of await RNFS.readDir(dir)) {
@@ -27,10 +28,16 @@ async function extractedProblems(zipPath: string, dir: string): Promise<string[]
 
 /** Unpacks `zipPath` into `dir`. Throws, and removes `dir`, when the result is unsafe. */
 export async function safeUnzip(zipPath: string, dir: string): Promise<void> {
-  await unzip(zipPath, dir);
-  const problems = await extractedProblems(zipPath, dir);
-  if (problems.length) {
+  const size = Number((await RNFS.stat(zipPath)).size);
+  if (!Number.isFinite(size) || size <= 0 || size > 1024 * 1024 * 1024) throw new Error('That zip was not used. Invalid archive size or larger than 1 GB.');
+  const early = directoryProblems(size, await readZipDirectory(zipPath, size, MAX_ENTRIES));
+  if (early.length) throw new Error(`That zip was not used. ${early.join(' ')}`);
+  try {
+    await unzip(zipPath, dir);
+    const problems = await extractedProblems(zipPath, dir);
+    if (problems.length) throw new Error(`That zip was not used. ${problems.join(' ')}`);
+  } catch (error) {
     await RNFS.unlink(dir).catch(() => undefined);
-    throw new Error(`That zip was not used. ${problems.join(' ')}`);
+    throw error;
   }
 }
