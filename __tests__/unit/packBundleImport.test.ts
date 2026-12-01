@@ -7,6 +7,28 @@ const entry = (dir: string, name: string, size = 100) => ({ name, path: `${dir}/
 const indexed: string[] = [];
 const files: Record<string, string> = {};
 
+// Represent each fixture as a central directory, so the real preflight executes before fake extraction.
+function zipDirectory(path: string): Buffer {
+  const base = path.split('/').pop()!.replace(/\.zip$/i, '');
+  const entries = tree[`/docs/atlas_packs/${base === 'b' ? 'Atlas-Emergency-small' : base}`] ?? [];
+  const headers = entries.map((file) => {
+    const name = Buffer.from(file.name);
+    const h = Buffer.alloc(46);
+    h.writeUInt32LE(0x02014b50, 0);
+    h.writeUInt32LE(Number(file.size), 20);
+    h.writeUInt32LE(Number(file.size), 24);
+    h.writeUInt16LE(name.length, 28);
+    return Buffer.concat([h, name]);
+  });
+  const cd = Buffer.concat(headers);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(cd.length, 12);
+  return Buffer.concat([cd, end]);
+}
+
 jest.mock('react-native-fs', () => ({
   __esModule: true,
   default: {
@@ -16,6 +38,8 @@ jest.mock('react-native-fs', () => ({
     readDir: jest.fn(async (dir: string) => tree[dir] ?? []),
     exists: jest.fn(async (p: string) => p in files),
     readFile: jest.fn(async (p: string) => files[p]),
+    stat: jest.fn(async (p: string) => ({ size: zipDirectory(p).length })),
+    read: jest.fn(async (p: string, length: number, offset: number) => zipDirectory(p).subarray(offset, offset + length).toString('base64')),
   },
 }));
 jest.mock('react-native-zip-archive', () => ({

@@ -675,6 +675,9 @@ function makeFsFake(): FsFake {
   const norm = (p: string) => p.replace(/^file:\/\//, '').replace(/\/+$/, '') || '/';
   const base = (p: string) => norm(p).slice(norm(p).lastIndexOf('/') + 1);
   const zipBytes = (p: string): Buffer | undefined => {
+    // Only archive paths have a synthetic ZIP directory. A checksums.json file also has a
+    // files object, but its real bytes must match its manifest.
+    if (!/\.(zip|docx|pptx|xlsx|odt|ods|odp|epub)$/i.test(p)) return undefined;
     try {
       const raw = Buffer.from(vol.readFileSync(norm(p)));
       const archive = JSON.parse(raw.toString('utf8')) as { files?: Record<string, string> };

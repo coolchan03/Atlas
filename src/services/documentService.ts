@@ -177,7 +177,7 @@ class DocumentService {
 
   private async savePersistentCopy(resolvedPath: string, name: string): Promise<{ id: string; uri: string }> {
     await this.ensureAttachmentsDir();
-    const id = Date.now().toString();
+    const id = localUniqueId('doc');
     const persistentPath = `${ATTACHMENTS_DIR}/${id}_${name}`;
     let ok = false;
     try {
@@ -254,7 +254,8 @@ class DocumentService {
       textContent = `${textContent.substring(0, maxChars)  }\n\n... [Content truncated due to length]`;
     }
 
-    const id = Date.now().toString();
+    const id = localUniqueId('doc');
+    fileName = fileName.replaceAll(/[\\/]/g, '_');
 
     // Write to persistent file so it can be opened from chat
     let uri = '';

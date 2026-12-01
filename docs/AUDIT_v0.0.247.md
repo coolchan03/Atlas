@@ -31,3 +31,6 @@ Existing stability branch: 62ccb21166207dcb11766951cc75cb68da9a3600. All fixes m
 - Run existing TypeScript, ESLint, all Jest, version, dependency and signed APK build gates. Review exact commit; no disabling checks.
 - Preserve existing chats, settings, model selections, encryption and source files. No edits to dirty checkout or C drive.
 - Publish only a successfully built signed artifact; record link, actual build/tag and known device limitations.
+
+## Regression follow-up (2026-12-01)
+The full core run on fee1b6f5: TypeScript and lint passed; 10917/10931 tests passed, 14 failed in six suites. Follow-up corrects test archive detection and workspace fixtures, keeps actual archive preflight in bundle tests, makes load diagnostics non-blocking, rejects unsupported ZIP paths and links, prevents pack-picker deletion of original files, and uses unique attachment IDs. This revision requires fresh verification; do not publish before green checks and signed native build.

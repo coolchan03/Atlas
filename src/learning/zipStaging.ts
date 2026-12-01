@@ -24,7 +24,7 @@ const QUESTION_NAME = /question|quiz|exam|mcq|test.?bank|practice|answer/i;
 /** What to do with one unpacked file. Pure. */
 export function classifyEntry(name: string, size: number): { kind: EntryKind; reason: string } {
   const parts = name.replace(/\\/g, '/').split('/');
-  if (parts.some((p) => p === '..' || p === '') || name.startsWith('/') || /%2e|%2f|%5c/i.test(name) || /[\u0000-\u001f]/.test(name)) return { kind: 'unsafe', reason: 'Its path tries to leave the folder, so it was not used.' };
+  if (parts.some((p) => p === '..' || p === '.' || p === '') || /^[A-Za-z]:/.test(name) || name.startsWith('/') || /%2e|%2f|%5c/i.test(name) || /[\u0000-\u001f]/.test(name)) return { kind: 'unsafe', reason: 'Its path tries to leave the folder, so it was not used.' };
   if (size <= 0) return { kind: 'unsupported', reason: 'The file is empty.' };
   if (/\.(zip|rar|7z|tar|gz)$/i.test(name)) return { kind: 'archive', reason: 'A zip inside the zip is not opened automatically. Add it on its own if you want it.' };
   if (QUESTION_FILE.test(name) && QUESTION_NAME.test(name)) return { kind: 'questions', reason: 'Looks like a question bank. You will review the questions before they are saved.' };
@@ -55,7 +55,7 @@ export function boundsProblems(zipBytes: number, files: Array<{ size: number }>)
 /** Refusal reasons for a zip, from its list of files alone (nothing unpacked yet). Pure. */
 export function directoryProblems(zipBytes: number, entries: Array<{ name: string; size: number }>): string[] {
   const problems = boundsProblems(zipBytes, entries);
-  if (entries.some((e) => classifyEntry(e.name.replace(/\/$/, '') || '.', Math.max(1, e.size)).kind === 'unsafe')) problems.push('Some files have paths that try to leave the folder.');
+  if (entries.some((e) => classifyEntry(e.name.replace(/\/$/, '') || '.', Math.max(1, e.size)).kind === 'unsafe')) problems.push('Unsafe path: some files have paths that try to leave the folder.');
   return problems;
 }
 

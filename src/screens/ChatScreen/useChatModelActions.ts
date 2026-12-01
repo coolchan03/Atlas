@@ -84,17 +84,27 @@ function addBackendFallbackMsg(deps: Pick<ModelActionDeps, 'activeModel' | 'acti
   });
 }
 
+/** A failed optional diagnostic must not turn a successful model load into a lost message. */
+function reportLoadedModel(deps: ModelActionDeps, model: DownloadedModel, showDetails: boolean): void {
+  try {
+    deps.setSupportsVision(loadedModelVision(model));
+    if (!showDetails) return;
+    if (deps.modelLoadStartTimeRef.current && deps.settings.showGenerationDetails) {
+      const loadTime = ((Date.now() - deps.modelLoadStartTimeRef.current) / 1000).toFixed(1);
+      addSystemMsg(deps, `Model loaded: ${model.name} (${loadTime}s)`);
+    }
+    addBackendFallbackMsg(deps);
+  } catch (error) {
+    logger.warn('[ModelLoad] Could not refresh load diagnostics:', error);
+  }
+}
+
 async function doLoadTextModel(deps: ModelActionDeps, opts?: { override?: boolean }): Promise<boolean> {
   const { activeModel, activeModelId } = deps;
   if (!activeModel || !activeModelId) return false;
   try {
     await activeModelService.loadTextModel(activeModelId, undefined, opts);
-    deps.setSupportsVision(loadedModelVision(activeModel));
-    if (deps.modelLoadStartTimeRef.current && deps.settings.showGenerationDetails) {
-      const loadTime = ((Date.now() - deps.modelLoadStartTimeRef.current) / 1000).toFixed(1);
-      addSystemMsg(deps, `Model loaded: ${activeModel.name} (${loadTime}s)`);
-    }
-    addBackendFallbackMsg(deps);
+    reportLoadedModel(deps, activeModel, true);
     return true;
   } catch (error: any) {
     deps.setAlertState(showAlert('Error', `Failed to load model: ${error?.message || 'Unknown error'}`));
@@ -131,12 +141,7 @@ export async function initiateModelLoad(
 
   try {
     await activeModelService.loadTextModel(activeModelId);
-    deps.setSupportsVision(loadedModelVision(activeModel));
-    if (!alreadyLoading && deps.modelLoadStartTimeRef.current && deps.settings.showGenerationDetails) {
-      const loadTime = ((Date.now() - deps.modelLoadStartTimeRef.current) / 1000).toFixed(1);
-      addSystemMsg(deps, `Model loaded: ${activeModel.name} (${loadTime}s)`);
-    }
-    if (!alreadyLoading) addBackendFallbackMsg(deps);
+    reportLoadedModel(deps, activeModel, !alreadyLoading);
     return { ok: true };
   } catch (error: any) {
     const detail = error?.message || 'Unknown error';

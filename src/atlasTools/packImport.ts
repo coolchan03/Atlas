@@ -1,5 +1,6 @@
 import { safeUnzip } from '../utils/safeExtract';
 import RNFS from 'react-native-fs';
+import { Platform } from 'react-native';
 import { pick, types } from '@react-native-documents/picker';
 import { resolvePickedFileUri } from '../utils/resolvePickedFileUri';
 import { ragService } from '../services/rag';
@@ -51,9 +52,11 @@ export async function importZipPack(projectId: string, onProgress: (msg: string)
   if (!/\.zip$/i.test(f.name || '')) throw new Error(`"${f.name || 'That file'}" does not end in .zip. Pick a .zip file.`);
   onProgress('Copying the pack...');
   const local = await resolvePickedFileUri(f.uri, f.name || 'atlas-pack.zip');
-  const res = await importZipFromPath(projectId, { path: local, name: f.name || 'pack.zip' }, { onProgress, shouldStop });
-  try { await RNFS.unlink(local.replace(/^file:\/\//, '')); } catch { /* copy may be the original */ }
-  return res;
+  const localPath = local.replace(/^file:\/\//, '');
+  // On iOS the picker may return the original file. Only clean up our Android content-URI copy.
+  const ownedCopy = Platform.OS === 'android' && f.uri.startsWith('content://') && localPath.startsWith(`${RNFS.DocumentDirectoryPath.replace(/\/+$/, '')}/`);
+  try { return await importZipFromPath(projectId, { path: localPath, name: f.name || 'pack.zip' }, { onProgress, shouldStop }); }
+  finally { if (ownedCopy) await RNFS.unlink(localPath).catch(() => undefined); }
 }
 
 /** Unpack a .zip that is already on the phone and add its text files, books and office files to the project's knowledge base. */

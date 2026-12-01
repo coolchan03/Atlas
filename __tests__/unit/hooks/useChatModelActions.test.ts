@@ -28,6 +28,7 @@ jest.mock('../../../src/services/activeModelService', () => ({
 jest.mock('../../../src/services/llm', () => ({
   llmService: {
     getMultimodalSupport: jest.fn(),
+    getBackendFallbackNotice: jest.fn(() => null),
     supportsVision: jest.fn(function (this: any) { return !!this.getMultimodalSupport?.()?.vision; }),
     getLoadedModelPath: jest.fn(),
     stopGeneration: jest.fn(),
@@ -224,6 +225,17 @@ describe('initiateModelLoad', () => {
     // re-hits the budget and fails — the exact "Load Anyway did nothing" bug.
     expect(mockLoadTextModel).toHaveBeenLastCalledWith('model-1', undefined, { override: true });
     expect(onResume).toHaveBeenCalledTimes(1); // the message is NOT dropped
+  });
+
+  it('resumes a successful forced load even if a diagnostic throws', async () => {
+    mockLoadTextModel.mockRejectedValueOnce(new OverridableMemoryError('Not enough RAM'));
+    const deps = makeDeps({ setSupportsVision: jest.fn(() => { throw new Error('diagnostic unavailable'); }) });
+    const onResume = jest.fn();
+    await initiateModelLoad(deps, false, onResume);
+    const alert = deps.setAlertState.mock.calls.find((c: any) => c[0].title === 'Insufficient Memory')[0];
+    alert.buttons.find((b: any) => b.text === 'Load Anyway').onPress();
+    await flushRenderFrameChain();
+    expect(onResume).toHaveBeenCalledTimes(1);
   });
 
   it('does NOT resume a turn for "Load Anyway" when no resume was requested (model-select/reload)', async () => {

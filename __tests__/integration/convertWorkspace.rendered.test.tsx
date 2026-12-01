@@ -12,10 +12,8 @@ it('converts the workspace and tells the person where the .md files are', async 
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   const { useChatStore } = require('../../src/stores');
   useChatStore.getState().createConversation('model-1');
-  RNFS.readDir.mockImplementation(async () => [{ name: 'page.html', path: '/ws/page.html', isDirectory: () => false }]);
-  RNFS.readFile.mockImplementation(async () => '<h1>Top</h1>');
-  RNFS.writeFile.mockResolvedValue(undefined);
-  RNFS.mkdir.mockResolvedValue(undefined);
+  await RNFS.mkdir('/ws');
+  await RNFS.writeFile('/ws/page.html', '<h1>Top</h1>', 'utf8');
   const { ChatContextSection } = require('../../src/components/GenerationSettingsModal/ChatContextSection');
   const view = rtl.render(React.createElement(ChatContextSection));
   await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('convert-workspace')); });
