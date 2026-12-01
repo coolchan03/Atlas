@@ -21,7 +21,7 @@ export function projectForSubject(subject: string): string {
 }
 
 /** Every file under `dir` that Atlas can read, one level of folders at a time (the Converted folder is skipped: it only holds copies). */
-async function listReadableFiles(dir: string): Promise<Array<{ path: string; name: string; size: number }>> {
+export async function listReadableFiles(dir: string): Promise<Array<{ path: string; name: string; size: number }>> {
   const out: Array<{ path: string; name: string; size: number }> = [];
   for (const e of await RNFS.readDir(dir)) {
     if (e.isDirectory()) { if (e.name !== FOLDER_SKIP) out.push(...(await listReadableFiles(e.path))); }
@@ -118,7 +118,7 @@ export async function addWorkspaceFolder(projectId: string, onProgress?: (m: str
 }
 
 /** Converts a SAF tree URI (Android) or file:// URI (iOS) to a real filesystem path RNFS can use. */
-function uriToPath(uri: string): string | null {
+export function uriToPath(uri: string): string | null {
   try {
     const decoded = decodeURIComponent(uri);
     // Android SAF primary internal storage: .../tree/primary:Path/Subdir

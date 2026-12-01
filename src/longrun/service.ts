@@ -4,20 +4,30 @@
  * chat reply the person asks for in the middle goes first and the run carries on after it.
  */
 import { useChatStore, useAppStore } from '../stores';
-import { runBackgroundJob } from '../services/llmJobQueue';
 import { currentStepBudget } from '../workflows/stepPrompt';
+import { documentService } from '../services/documentService';
 import { localUniqueId } from '../utils/uniqueId';
 import { runLongJob } from './engine';
 import { readUnitText, removeRunFiles, writeUnitText } from './files';
-import { progressText, unitMessage } from './format';
+import { EXTRAS, progressText, reportMarkdown, unitMessage } from './format';
 import { useLongRuns } from './store';
 import type { LongJob, RunDeps } from './types';
 
 /** Runs being driven right now (the engine is alive in this app session), with whether the person asked it to stop. */
+/** The most characters read from one document (about 140 pages). A longer one is cut at this point. */
+export const MAX_DOC_CHARS = 280000;
+
 const driving = new Map<string, { stop: boolean; cancel: boolean }>();
 
-const model = (system: string, user: string, label: string): Promise<string> =>
-  runBackgroundJob(() => require('../study/engine').askShaped(system, user, { label, maxTokens: 700 }), { label, maxWaitMs: 10 * 60_000 });
+/**
+ * One model call. A server model chosen for chat writes the run when there is one (askModel tries it first and falls back to the phone);
+ * otherwise the phone's model writes it with a length cap. Both already go through the background job queue, so a chat reply the person
+ * asks for in the middle goes first: this must not queue again (a job waiting on its own queue never starts).
+ */
+const model = (system: string, user: string, label: string): Promise<string> => {
+  const engine = require('../study/engine');
+  return require('../study/remoteAsk').remoteActive() ? engine.askModel(system, user) : engine.askShaped(system, user, { label, maxTokens: 700 });
+};
 
 /** Writes the progress message and any finished documents not yet in the chat. */
 function syncChat(job: LongJob): LongJob {
@@ -26,9 +36,11 @@ function syncChat(job: LongJob): LongJob {
   const fresh = job.units.filter((u) => job.results[u.id] && !job.posted.includes(u.id));
   for (const u of fresh) chat.addMessage(job.conversationId, { role: 'assistant', content: unitMessage(job, u.id) });
   let next = fresh.length ? { ...job, posted: [...job.posted, ...fresh.map((u) => u.id)] } : job;
-  if (next.status === 'done' && next.overview && !next.posted.includes('overview')) {
-    chat.addMessage(next.conversationId, { role: 'assistant', content: `Overview\n${next.overview}` });
-    next = { ...next, posted: [...next.posted, 'overview'] };
+  if (next.status !== 'done') return next;
+  for (const [key, title] of EXTRAS) {
+    if (!next[key] || next.posted.includes(key)) continue;
+    chat.addMessage(next.conversationId, { role: 'assistant', content: `${title}\n${next[key]}` });
+    next = { ...next, posted: [...next.posted, key] };
   }
   return next;
 }
@@ -42,7 +54,7 @@ async function drive(id: string): Promise<void> {
   let latest = start;
   const deps: RunDeps = {
     ask: model,
-    readText: (u) => readUnitText(u.path),
+    readText: (u) => u.origin === 'file' ? documentService.textFromPicked(u.path, u.name.slice(u.name.lastIndexOf('/') + 1), MAX_DOC_CHARS) : readUnitText(u.path),
     shouldStop: () => flags.stop,
     budget: currentStepBudget(),
     // The engine knows nothing of the chat: `posted` is owned here, so a copy the engine carries is replaced by the real one.
@@ -60,8 +72,11 @@ async function drive(id: string): Promise<void> {
   } finally { driving.delete(id); }
 }
 
-/** Starts a run over the given documents (name and text each). Says where its progress is shown. Throws a plain sentence when it cannot start. */
-export async function startLongRun(instruction: string, docs: Array<{ name: string; text: string }>): Promise<{ jobId: string; conversationId: string }> {
+/** A document of a run: its text (saved with the run), or the path of a file in a folder (opened when its turn comes). */
+export type LongDoc = { name: string; text: string } | { name: string; path: string; size: number };
+
+/** Starts a run over the given documents. Says where its progress is shown. Throws a plain sentence when it cannot start. */
+export async function startLongRun(instruction: string, docs: LongDoc[], folder?: string): Promise<{ jobId: string; conversationId: string }> {
   if (!instruction.trim()) throw new Error('Say what to do with the documents.');
   if (!docs.length) throw new Error('Choose at least one document.');
   const app = useAppStore.getState();
@@ -70,14 +85,16 @@ export async function startLongRun(instruction: string, docs: Array<{ name: stri
   const jobId = localUniqueId('lr');
   const units = [] as LongJob['units'];
   for (let i = 0; i < docs.length; i += 1) {
+    const doc = docs[i];
     const id = `u${i}`;
-    units.push({ id, name: docs[i].name, path: await writeUnitText(jobId, id, docs[i].text), chars: docs[i].text.length });
+    units.push('path' in doc ? { id, name: doc.name, path: doc.path, chars: doc.size, origin: 'file' } : { id, name: doc.name, path: await writeUnitText(jobId, id, doc.text), chars: doc.text.length });
   }
   const chat = useChatStore.getState();
   const conversationId = chat.createConversation(modelId, `Long run: ${instruction.trim().slice(0, 40)}`);
-  chat.addMessage(conversationId, { role: 'user', content: `${instruction.trim()}\n\n${docs.length} documents: ${docs.map((d) => d.name).join(', ').slice(0, 300)}` });
+  const where = folder ? ` from ${folder}` : '';
+  chat.addMessage(conversationId, { role: 'user', content: `${instruction.trim()}\n\n${docs.length} documents${where}: ${docs.slice(0, 8).map((d) => d.name).join(', ')}${docs.length > 8 ? ', ...' : ''}` });
   const progress = chat.addMessage(conversationId, { role: 'assistant', content: 'Starting the long run...' });
-  const job: LongJob = { id: jobId, instruction: instruction.trim(), units, results: {}, posted: [], status: 'running', conversationId, progressMessageId: progress.id, startedAt: Date.now() };
+  const job: LongJob = { id: jobId, instruction: instruction.trim(), units, results: {}, posted: [], status: 'running', conversationId, progressMessageId: progress.id, startedAt: Date.now(), ...(folder ? { folder } : {}) };
   put(job);
   driving.set(jobId, { stop: false, cancel: false });
   void drive(jobId);
@@ -88,9 +105,23 @@ export async function startLongRun(instruction: string, docs: Array<{ name: stri
 export function resumeLongRun(id: string): void {
   const job = useLongRuns.getState().jobs.find((j) => j.id === id);
   if (!job || job.status !== 'paused' || driving.has(id)) return;
-  put({ ...job, status: 'running', note: undefined });
+  const unreadable = new Set(job.units.filter((u) => job.results[u.id]?.unreadable).map((u) => u.id));
+  put({ ...job, status: 'running', note: undefined, results: Object.fromEntries(Object.entries(job.results).filter(([k]) => !unreadable.has(k))), posted: job.posted.filter((k) => !unreadable.has(k)) });
   driving.set(id, { stop: false, cancel: false });
   void drive(id);
+}
+
+/**
+ * Tries again every document that failed (a file that could not be opened, an AI that gave no answer), then rewrites the overview, conflicts
+ * and glossary. Works on a finished run, so a folder of hundreds of files does not need starting over for a few bad ones.
+ */
+export function retryFailedLongRun(id: string): void {
+  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
+  if (!job || job.status !== 'done' || driving.has(id)) return;
+  const bad = new Set(job.units.filter((u) => job.results[u.id]?.error).map((u) => u.id));
+  if (!bad.size) return;
+  put({ ...job, status: 'paused', results: Object.fromEntries(Object.entries(job.results).filter(([k]) => !bad.has(k))), posted: job.posted.filter((k) => !bad.has(k) && !['overview', 'conflicts', 'glossary'].includes(k)), overview: undefined, conflicts: undefined, glossary: undefined });
+  resumeLongRun(id);
 }
 
 /** Stops after the document being read; everything done so far is kept. */
@@ -107,3 +138,47 @@ export function cancelLongRun(id: string): void {
 }
 
 export function removeLongRun(id: string): void { cancelLongRun(id); useLongRuns.getState().remove(id); void removeRunFiles(id); }
+
+/** The documents of a Knowledge base project (name and text each), so a run can start from what is already stored. Empty while a protected project is locked. */
+export async function projectDocuments(projectId: string): Promise<Array<{ name: string; text: string }>> {
+  const { ragService } = require('../services/rag');
+  const docs = (await ragService.getDocumentsByProject(projectId)).filter((d: { enabled?: number }) => d.enabled !== 0);
+  const out: Array<{ name: string; text: string }> = [];
+  for (const d of docs) out.push({ name: d.name, text: await ragService.readDocumentText(projectId, d.id) });
+  return out;
+}
+
+/** Saves a finished (or paused) run as one Word document and opens the share sheet. Returns the file. */
+export async function exportLongRun(id: string): Promise<string> {
+  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
+  if (!job) throw new Error('This run is not available any more.');
+  const file = await require('../services/docxExport').writeDocx('Long run report', reportMarkdown(job));
+  await require('../utils/shareItem').shareItem({ title: 'Long run report', file });
+  return file;
+}
+
+const SUMMARIES_PER_QUESTION = 4;
+
+/**
+ * A question about a run's results, answered from the summaries closest to it (by shared words) and nothing else, with the documents named.
+ * The question and the answer are written into the run's chat, so the conversation stays in one place. Returns the answer.
+ */
+export async function askLongRun(id: string, question: string): Promise<string> {
+  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
+  const q = question.trim();
+  if (!job || !q) return '';
+  const chunks = job.units.flatMap((u, position) => job.results[u.id]?.summary ? [{ doc_id: position, name: u.name, content: job.results[u.id].summary as string, position, score: 0 }] : []);
+  const chat = useChatStore.getState();
+  chat.addMessage(job.conversationId, { role: 'user', content: q });
+  const near = require('../services/rag/lexicalRank').lexicalRank(q, chunks, SUMMARIES_PER_QUESTION) as typeof chunks;
+  let answer: string;
+  if (!near.length) answer = 'I could not find anything about that in the summaries of this run.';
+  else {
+    const evidence = near.map((c) => `${c.name}:\n${c.content}`).join('\n\n');
+    try {
+      answer = (await model('Answer using ONLY the summaries given. Name the document each fact comes from. If they do not cover the question, say so. Never invent facts.', `${evidence}\n\nQuestion: ${q}`, 'Answering from the run')).trim();
+    } catch (e) { answer = `The AI could not answer: ${String((e as Error)?.message ?? e).slice(0, 160)}`; }
+  }
+  chat.addMessage(job.conversationId, { role: 'assistant', content: answer });
+  return answer;
+}
