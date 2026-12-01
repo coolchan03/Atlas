@@ -23,9 +23,7 @@ import { SliderSetting } from '../components/SliderSetting';
 import { ModelChips } from '../components/ModelChips';
 import { ProjectChips } from '../components/ProjectChips';
 import { VoiceProfileChips } from '../components/VoiceProfileChips';
-import { AgentLabPanel } from '../components/AgentLabPanel';
-import { ConfigurationCheckpoints } from '../components/ConfigurationCheckpoints';
-import { agentSettings, uniqueMemories } from '../configuration/checkpoints';
+import { AgentWorkbench } from '../components/AgentWorkbench';
 import { Switch } from 'react-native';
 
 const PAL_PROFILE_FIELDS: Array<{ key: 'age' | 'occupation' | 'origin' | 'appearance'; label: string; placeholder: string }> = [
@@ -109,13 +107,6 @@ const TOOL_CHOICES: { id: string; label: string }[] = [
 ];
 const fmtK = (v: number) => (v >= 1024 ? `${(v / 1024).toFixed(v % 1024 ? 1 : 0)}K` : String(v));
 import { RootStackParamList } from '../navigation/types';
-const literalStyles = StyleSheet.create({
-  s1: { flex: 1 },
-  s2: { padding: 6 },
-  s3: { fontSize: 16 },
-});
-
-
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'AgentEdit'>;
 type RouteProps = RouteProp<RootStackParamList, 'AgentEdit'>;
 
@@ -370,31 +361,7 @@ export const AgentEditScreen: React.FC = () => {
             );
           })}
 
-          {existingProject && <>
-            <ConfigurationCheckpoints history={existingProject.configurationHistory} readSaved={() => agentSettings(existingProject)} save={configurationHistory => updateAgent(existingProject.id, { configurationHistory })} restore={saved => { updateAgent(existingProject.id, agentSettings({ ...existingProject, ...saved, ...Object.fromEntries(Object.keys(agentSettings(existingProject)).filter(k => !(k in saved)).map(k => [k, undefined])) })); navigation.goBack(); }} />
-            <AgentLabPanel agentId={existingProject.id} />
-          </>}
-          {existingProject && (existingProject as any).memories?.length > 0 && (
-            <View>
-              <Text style={styles.label}>Remembered about you</Text>
-              <Text style={styles.hint}>Stored on this phone. Edit a memory directly, delete it, or remove duplicate memories.</Text>
-              <TouchableOpacity onPress={() => updateAgent(existingProject.id, { memories: uniqueMemories(existingProject.memories ?? []) })}><Text style={{ color: colors.primary }}>Consolidate duplicates</Text></TouchableOpacity>
-              {((existingProject as any).memories as string[]).map((m: string, i: number) => (
-                <View key={`${i}-${m}`} style={styles.toolRow}>
-                  <TextInput defaultValue={m} multiline style={[styles.toolLabel, literalStyles.s1, { color: colors.text }]} onEndEditing={e => {
-                    const latest = useAgentStore.getState().getAgent(existingProject.id)?.memories ?? [];
-                    if (latest[i] !== m) return;
-                    const next = latest.slice();
-                    next[i] = e.nativeEvent.text.trim().slice(0, 2000);
-                    updateAgent(existingProject.id, { memories: next.filter(Boolean) });
-                  }} accessibilityLabel={`Edit memory ${i + 1}`} />
-                  <TouchableOpacity onPress={() => updateAgent(existingProject.id, { memories: ((existingProject as any).memories as string[]).filter((_: string, j: number) => j !== i) })} style={literalStyles.s2}>
-                    <Text style={[{ color: colors.error }, literalStyles.s3]}>✕</Text>
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </View>
-          )}
+          {existingProject && <AgentWorkbench agentId={existingProject.id} onRestore={() => navigation.goBack()} />}
 
           {existingProject && (
             <TouchableOpacity
