@@ -8,7 +8,7 @@ jest.mock('@react-native-documents/picker', () => ({
 }));
 const TEXT: Record<string, string> = {
   'Statute A.pdf': 'Section 4. A landlord must return the deposit within 21 days after the tenant leaves. A late return costs the landlord a penalty of 250 dollars.',
-  'Case B.pdf': 'The court held that the landlord had kept the deposit for 40 days and ordered the landlord to pay the deposit back with interest.',
+  'Case B.pdf': 'Applying Statute A, the court held that the landlord had kept the deposit for 40 days and ordered the landlord to pay the deposit back with interest.',
   'Empty C.pdf': 'n/a',
 };
 jest.mock('../../src/services/documentService', () => ({ documentService: { textFromPicked: async (_u: string, name: string) => TEXT[name] } }));
@@ -21,8 +21,10 @@ jest.mock('react-native-fs', () => ({
 // The AI: a scripted model. The case's summary invents a figure, and a gate holds it so the run can be paused while it is being read.
 const mockGate = { release: () => undefined as void, wait: null as Promise<void> | null };
 const mockModel = jest.fn(async (system: string, user: string) => {
-  if (/brief overview/.test(system)) return 'Both documents are about deposits: the statute sets the 21 day limit and the case applies it.';
-  if (/Case B/.test(user)) { await mockGate.wait; return 'The court ordered the deposit back after 40 days, with 1,200 dollars of interest.'; }
+  if (/brief overview/.test(user)) return 'Both documents are about deposits: the statute sets the 21 day limit and the case applies it.';
+  if (/disagree, repeat/.test(user)) return 'The case applies the statute; nothing conflicts between Statute A.pdf and Case B.pdf.';
+  if (/hard terms/.test(user)) return 'deposit: money a tenant pays up front and gets back at the end.';
+  if (/Case B/.test(user)) { await mockGate.wait; return 'The court said the landlord "kept the deposit for 40 days" and "acted in bad faith toward the tenant", with 1,200 dollars of interest.'; }
   return 'The landlord must give the deposit back within 21 days, or pay a 250 dollar penalty.';
 });
 jest.mock('../../src/study/engine', () => ({ askShaped: (...a: [string, string]) => mockModel(...a), askModel: jest.fn() }));
@@ -66,7 +68,14 @@ it('works through many documents unattended: results land in the chat as they fi
   expect(mockModel.mock.calls.slice(callsWhenPaused).some(([, u]) => /Statute A|Case B/.test(u as string) && !/Summaries:/.test(u as string))).toBe(false);
   const messages = chat();
   expect(messages.filter((m: string) => m.startsWith('Statute A.pdf')).length).toBe(1); // never posted twice
-  expect(messages.some((m: string) => /^Case B\.pdf\n.*\nCheck against the document: these figures are not in it: 1,200\./.test(m))).toBe(true);
+  const caseMessage = messages.find((m: string) => m.startsWith('Case B.pdf')) as string;
+  expect(caseMessage).toMatch(/Check against the document: these figures are not in it: 1,200\./);
+  expect(caseMessage).toMatch(/"kept the deposit for 40 days"/); // a real quote stays
+  expect(caseMessage).toMatch(/\[quote removed: not found in the document\]/); // an invented one is taken out
+  expect(caseMessage).not.toMatch(/bad faith/);
+  expect(caseMessage).toMatch(/Names: Statute A\.pdf\./); // found by code, not by the AI
+  expect(messages.some((m: string) => /^Conflicts and overlaps\nThe case applies the statute/.test(m))).toBe(true);
+  expect(messages.some((m: string) => /^Plain-English glossary\ndeposit: money a tenant/.test(m))).toBe(true);
   expect(messages.some((m: string) => /^Empty C\.pdf\nCould not be done: There is hardly any text/.test(m))).toBe(true);
   expect(messages.some((m: string) => /^Overview\nBoth documents are about deposits/.test(m))).toBe(true);
   expect(messages.some((m: string) => /Long run finished: 3 of 3 documents\.\n1 could not be done/.test(m))).toBe(true);
