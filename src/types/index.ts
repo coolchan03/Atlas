@@ -412,6 +412,7 @@ export interface Project {
   citeBooks?: boolean;
   /** Ask for source-only answers and report citation coverage, not a proof of accuracy. */
   verifiedAnswers?: boolean;
+  configurationHistory?: import('../configuration/checkpoints').ProjectCheckpoint[];
   /** The person's own rules for reading this project's documents (which source wins, what binds), replacing the built-in order of authority. */
   sourceRules?: string;
   /** How to use each document, in the person's own words (take only the general rules of one, all of another, one is the newest). Code reads which document each sentence names; see standards/guide.ts. */

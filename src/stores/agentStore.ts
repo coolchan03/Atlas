@@ -30,6 +30,9 @@ export interface Agent {
   contextLength?: number;
   /** Facts the user asked this agent to remember (on this phone only). */
   memories?: string[];
+  configurationHistory?: import('../configuration/checkpoints').AgentCheckpoint[];
+  labCase?: import('../learning/agentLab').LabCase;
+  labRuns?: import('../learning/agentLab').LabRun[];
   /** Preferred text model: chosen automatically when this agent is picked. Unset = keep the current model. */
   modelId?: string;
   /** Voice profile used to read this agent's replies aloud. Unset = the saved voice. */
