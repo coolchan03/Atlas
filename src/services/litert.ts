@@ -498,7 +498,7 @@ class LiteRTService {
   // unloadModel — expensive: closes Conversation + Engine
   // ---------------------------------------------------------------------------
 
-  async unloadModel(): Promise<void> {
+  async unloadModel(requireSuccess = false): Promise<void> {
     if (!this.isAvailable()) return;
     logger.log(TAG, 'unloadModel');
     this.clearSubscriptions();
@@ -512,7 +512,8 @@ class LiteRTService {
     try {
       await LiteRTModule.unloadModel();
     } catch (e) {
-      logger.log(TAG, `unloadModel — error (ignored): ${String(e)}`);
+      logger.log(TAG, `unloadModel — error: ${String(e)}`);
+      if (requireSuccess) throw e;
     } finally {
       this.loaded = false;
       this.loadedModelPath = null;

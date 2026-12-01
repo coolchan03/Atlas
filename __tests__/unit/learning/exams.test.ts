@@ -72,7 +72,7 @@ describe('failure reasons', () => {
   });
 
   it('repeated attempts keep separate history and scoring versions', () => {
-    expect(BENCHMARK_VERSION).toBe('3');
+    expect(BENCHMARK_VERSION).toBe('4');
   });
 });
 

@@ -37,3 +37,10 @@ The full core run on fee1b6f5: TypeScript and lint passed; 10917/10931 tests pas
 
 ## Additional safety follow-up
 Preserve the per-request Ollama cancellation controller until stream completion; route grammar-free shaped background tasks to resident LiteRT; avoid logging prompt excerpts; retain source-project provenance and prevent PIN protection from implying that separate unencrypted Long Run records and exports are protected. Old runs may lack source-project provenance. Exported files need independent protection. Native/device tests remain required.
+
+## Preventive follow-up (0.0.248 candidate)
+- Voice: calibration missed very short utterances, invalid meter samples contaminated the floor, late speech callbacks could append to another stream, the default stream began before restoring the selected voice, and barge-in scheduled an untracked microphone restart. Serialize microphone startup and invalidate pending starts on cancel; restore recorder state on native errors. Tests cover cancellation, calibration and voice selection sequencing.
+- Learning: judge-promoted and partial-credit answers could count as supported despite missing evidence. Recompute evidence from the original response, reject empty cited passages, version the scoring contract to preserve historical comparisons.
+- Native loading: start llama timeout after the persistent crash breadcrumb is ready; keep LiteRT recovery blocked when native unload actually fails.
+- Acceleration: respect user choices made during asynchronous hardware probing; attribute speed samples to the resident model, and exclude one-token warmup/tiny outputs. Real CPU/GPU/NPU benchmarks and cloned-voice audio verification remain device-dependent.
+- Existing PIN guard prevents many new plaintext copies; complete encrypted Long Run storage and legacy provenance migration are separate work, not represented as finished here.

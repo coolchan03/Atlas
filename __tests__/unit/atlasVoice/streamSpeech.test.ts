@@ -76,6 +76,28 @@ it('goes quiet when the person talks over it, and does not speak the rest of tha
   expect(native.speakStreamEnd).not.toHaveBeenCalled();
 });
 
+it('never appends queued sentences after speech has been stopped', async () => {
+  const { stream } = setup();
+  stream.onStreamToken('First sentence. Second sentence. ');
+  require('../../../src/atlasVoice/tts').stop();
+  const whole = jest.fn();
+  stream.finishStreamSpeech('c1', whole);
+  await flush(); await flush();
+  expect(native.speakStreamAppend).not.toHaveBeenCalled();
+  expect(whole).not.toHaveBeenCalled();
+});
+
+it('restores the normal voice before starting the native stream', async () => {
+  let release!: () => void;
+  jest.doMock('../../../src/atlasVoice/neural', () => ({ restoreSavedVoice: () => new Promise<void>((r) => { release = r; }), loadVoiceForSpeech: jest.fn() }));
+  const { stream } = setup();
+  stream.onStreamToken('A sentence. ');
+  expect(native.speakStreamStart).not.toHaveBeenCalled();
+  release(); await flush();
+  expect(native.speakStreamStart).toHaveBeenCalledTimes(1);
+  jest.dontMock('../../../src/atlasVoice/neural');
+});
+
 it('finds where complete sentences end, and starts a long first sentence at a comma', () => {
   const { sentenceEnd } = require('../../../src/atlasVoice/streamSpeech');
   expect(sentenceEnd('One. Two. Thr', 0)).toBe('One. Two. '.length);

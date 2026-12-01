@@ -155,7 +155,8 @@ export const currentBackend = (): string | undefined => { try { return backendPr
 /** Record a finished generation for the model that's in use now. Never throws. */
 export function recordSpeed(s: { decode?: number; prefill?: number; promptTokens?: number; outLen?: number }): void {
   try {
-    const id = useAppStore.getState().activeModelId;
+    const app = useAppStore.getState();
+    const id = app.loadedTextModelId ?? app.activeModelId;
     if (!id) return;
     // Reading speed from a tiny prompt is mostly overhead - only trust real-sized ones.
     const prefill = (s.promptTokens ?? 0) >= 64 ? s.prefill : undefined;
@@ -163,6 +164,7 @@ export function recordSpeed(s: { decode?: number; prefill?: number; promptTokens
     const st = useAppStore.getState().settings as any;
     const mult = st?.thinkingEnabled ? THINK_MULT[st.thinkingLevel || 'medium'] ?? 1 : 1;
     const outLen = s.outLen ? s.outLen / mult : undefined;
+    if (s.outLen !== undefined && s.outLen < 16) return; // warmup and tiny answers are not a sustained speed measurement
     const backend = currentBackend();
     useSpeedStats.getState().record(id, { decode: s.decode, prefill, outLen, backend });
   } catch { /* stats are best-effort */ }

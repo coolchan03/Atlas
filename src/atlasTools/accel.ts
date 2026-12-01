@@ -23,10 +23,11 @@ export function autoPickAcceleration(): void {
   const run = async () => {
     try {
       const st = useAppStore.getState();
-      const settings = st.settings;
-      if (settings.backendUserChosen || settings.inferenceBackend === INFERENCE_BACKENDS.AUTO) return;
+      if (st.settings.backendUserChosen || st.settings.inferenceBackend === INFERENCE_BACKENDS.AUTO) return;
 
       const capability = await hardwareService.getAccelerationCapability();
+      const settings = useAppStore.getState().settings;
+      if (settings.backendUserChosen || settings.inferenceBackend === INFERENCE_BACKENDS.AUTO) return;
       const patch: Partial<typeof settings> = { atlasAccelChecked: true };
 
       if (capability.hasGpu && settings.inferenceBackend === INFERENCE_BACKENDS.CPU) {
@@ -65,17 +66,19 @@ export async function autoPickAccelerationForModel(model: DownloadedModel): Prom
 
   try {
     const capability = await hardwareService.getAccelerationCapability();
+    const current = useAppStore.getState();
+    if (current.settings.backendUserChosen || current.settings.inferenceBackend === INFERENCE_BACKENDS.AUTO || useTuned.getState().memory[model.id]?.inferenceBackend) return;
     const suggested = automaticBackendForModel(capability, model.name, model.quantization);
     // The hardware rules suggest; what this model has actually done on this phone corrects it (an accelerator that keeps failing, or a slower one).
     const available = [INFERENCE_BACKENDS.CPU, ...(capability.hasGpu ? [INFERENCE_BACKENDS.OPENCL] : []), ...(capability.hasNpu ? [INFERENCE_BACKENDS.HTP] : [])] as string[];
     const choice = chooseBackend({ file: model.filePath, suggested, candidates: available, records: useAccelRecord.getState().byKey });
     const target = choice.backend as typeof suggested;
     if (choice.why) logger.log(`[Atlas] Automatic acceleration for ${model.name} adjusted from what this phone has measured: ${choice.why}`);
-    if (target === st.settings.inferenceBackend) return;
+    if (target === current.settings.inferenceBackend) return;
 
     st.updateSettings({
       inferenceBackend: target,
-      gpuLayers: target === INFERENCE_BACKENDS.CPU ? st.settings.gpuLayers : 99,
+      gpuLayers: target === INFERENCE_BACKENDS.CPU ? current.settings.gpuLayers : 99,
       atlasAccelChecked: true,
     });
 

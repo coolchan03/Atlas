@@ -115,6 +115,14 @@ describe('requestPermissions', () => {
 });
 
 describe('startRecording', () => {
+  it('cannot reopen the microphone after a pending start is cancelled', async () => {
+    const pending = audioRecorderService.startRecording();
+    const result = expect(pending).rejects.toThrow(/cancelled/);
+    audioRecorderService.cancelRecording();
+    await result;
+    expect(audioRecorderService.isCurrentlyRecording()).toBe(false);
+  });
+
   it('throws when permission is denied and does not arm the recorder', async () => {
     Platform.OS = 'android';
     jest
@@ -231,6 +239,14 @@ describe('stopRecording', () => {
     await expect(audioRecorderService.stopRecording()).rejects.toThrow(
       'No active recording',
     );
+  });
+
+  it('clears the recording state even when the native stop throws', async () => {
+    Platform.OS = 'ios';
+    await audioRecorderService.startRecording();
+    mockStop.mockImplementationOnce(() => { throw new Error('native stop failed'); });
+    await expect(audioRecorderService.stopRecording()).rejects.toThrow('native stop failed');
+    expect(audioRecorderService.isCurrentlyRecording()).toBe(false);
   });
 
   it('returns path and duration on success', async () => {

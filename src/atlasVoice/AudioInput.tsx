@@ -121,7 +121,7 @@ export function AtlasAudioInput(props: any) {
         if (watch.push(rms)) interrupt();
         return;
       }
-      if (!latest.current.isRecording) return;
+      if (!latest.current.isRecording || mutedRef.current) return;
       const verdict = vad.current?.push(rms, Date.now());
       if (verdict === 'end') { quietTurns.current = 0; latest.current.onStopRecording?.(); }
       else if (verdict === 'nothing') {
@@ -146,7 +146,9 @@ export function AtlasAudioInput(props: any) {
   const interrupt = () => {
     endBargeIn();
     stopSpeech();
-    setTimeout(() => latest.current.onStartRecording?.(), 150);
+    if (latest.current.isGenerating) latest.current.onStop?.();
+    // The idle-state effect reopens the microphone only when the call is still
+    // active, unmuted and ready. An untracked timer could start after End call.
   };
   useEffect(() => {
     const p = latest.current;
@@ -154,7 +156,8 @@ export function AtlasAudioInput(props: any) {
     const detector = new BargeInDetector();
     bargeIn.current = detector;
     audioRecorderService.startRecording()
-      .then(() => { if (bargeIn.current !== detector) audioRecorderService.cancelRecording(); }) // answer already over
+      // The recorder invalidates pending starts when cancelled. A late start must
+      // not cancel the new microphone session that belongs to the next turn.
       .catch(() => { if (bargeIn.current === detector) bargeIn.current = null; });
     return endBargeIn;
   }, [speakingKey, handsFree, muted]);
@@ -263,13 +266,15 @@ export function AtlasAudioInput(props: any) {
     setPaused(false);
     setFailedStarts(0);
     setRecoveryCycles(0);
-    if (next && isRecording) onCancelRecording?.();
+    if (next) { endBargeIn(); if (isRecording) onCancelRecording?.(); else audioRecorderService.cancelRecording(); }
     setNote(next ? 'Muted - Atlas is not listening.' : null);
   };
 
   const endCall = () => {
+    endBargeIn();
     stopSpeech();
     if (isRecording) onCancelRecording?.();
+    else audioRecorderService.cancelRecording();
     setMode('chat');
   };
 

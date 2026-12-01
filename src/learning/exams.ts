@@ -10,7 +10,7 @@ export const EXAM_MODES: ExamMode[] = ['baseline', 'sources', 'memory'];
 export const EXAM_MODE_LABEL: Record<ExamMode, string> = { baseline: 'The model alone', sources: 'With sources', memory: 'With sources and stored memory' };
 
 /** Bump when scoring changes, so results from different rules are never compared. */
-export const BENCHMARK_VERSION = '3'; // 3: partial credit (an answer with most of the facts is mostly right and is not retested); 2: wording-tolerant matching (reordered words, equivalent numbers and units), per-answer reasons, ungraded items
+export const BENCHMARK_VERSION = '4'; // 4: correct evidence attribution for partial and judge-promoted answers; 3: partial credit
 
 /** An answer holding at least this share of the facts, and nothing the key forbids, is accepted as mostly right: it earns that share as credit and is not retested. */
 const ACCEPT_SHARE = 0.6;
@@ -218,7 +218,7 @@ function evidenceOf(mode: ExamMode, answered: Answered & { text: string }, accep
   if (answered.passages?.length) {
     const cited = valid.map((n) => answered.passages?.[n - 1] ?? '').filter(Boolean);
     // The text of the cited sources is known: it must contain what the answer states (its figures and enough of its words).
-    if (cited.length && checkSupport(text.replace(/\[\d+\]/g, ' '), cited).supported === false) return 'unsupported';
+    if (!cited.length || checkSupport(text.replace(/\[\d+\]/g, ' '), cited).supported !== true) return 'unsupported';
   }
   return 'supported';
 }
@@ -237,7 +237,7 @@ function gradeItem(item: ExamItem, mode: ExamMode, answered: Answered & { second
   return {
     id: item.id, correct: scored.correct, score: scored.score, credit, outdated: scored.outdated, seconds, reason, missing: scored.missing,
     answer: clip(text), sourceCount: answered.sourceCount, memoryCount: answered.memoryCount,
-    evidence: evidenceOf(mode, { ...answered, text }, credit >= ACCEPT_SHARE && !scored.outdated),
+    evidence: evidenceOf(mode, { ...answered, text }, credit > 0 && !scored.outdated),
   };
 }
 
@@ -286,6 +286,8 @@ export async function runExam(input: { items: ExamItem[]; mode: ExamMode; answer
       continue;
     }
     const graded = await withSecondOpinion({ item, fullAnswer: String(answered.text ?? ''), judge: input.judge }, gradeItem(item, input.mode, { ...answered, seconds: (now() - started) / 1000 }));
+    // The judge can change correctness, but never create evidence the answer did not cite.
+    graded.evidence = evidenceOf(input.mode, { ...answered, text: String(answered.text ?? '') }, (graded.credit ?? 0) > 0 && !graded.outdated);
     results.push(graded);
     missesInARow = (graded.credit ?? 0) > 0 ? 0 : missesInARow + 1;
     unsupported += citedNumbers(String(answered.text ?? '')).filter((n) => n < 1 || n > answered.sourceCount).length;
@@ -296,7 +298,7 @@ export async function runExam(input: { items: ExamItem[]; mode: ExamMode; answer
   const earned = results.filter((r) => !(r.reason && NOT_GRADED.includes(r.reason))).reduce((a, r) => a + (r.credit ?? (r.correct ? 1 : 0)), 0);
   const failed = new Set(input.previousFailures ?? []);
   const sourced = input.mode !== 'baseline';
-  const supportedCredit = results.filter((r) => !(r.reason && NOT_GRADED.includes(r.reason))).reduce((a, r) => a + (sourced && r.evidence === 'unsupported' ? 0 : (r.credit ?? (r.correct ? 1 : 0))), 0);
+  const supportedCredit = results.filter((r) => !(r.reason && NOT_GRADED.includes(r.reason))).reduce((a, r) => a + (sourced && r.evidence !== 'supported' ? 0 : (r.credit ?? (r.correct ? 1 : 0))), 0);
   return {
     total: results.length, ungraded, secondOpinion: !!input.judge, correct, mostlyRight: results.filter((r) => !r.correct && isAccepted(r)).length, accuracy: graded ? earned / graded : 0,
     supportedAccuracy: graded ? supportedCredit / graded : 0,

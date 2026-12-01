@@ -117,7 +117,7 @@ async function runLiteRTLoad(work: () => Promise<void>, timeoutMs: number): Prom
   } catch (error) {
     if (timedOut) {
       liteRTCleanup = nativeWork.catch(() => undefined)
-        .then(() => liteRTService.unloadModel())
+        .then(() => liteRTService.unloadModel(true))
         .then(() => { liteRTCleanup = null; }, (e) => logger.error('LiteRT recovery failed', e));
     }
     throw error;
@@ -235,6 +235,7 @@ async function doLoadTextModelOnce(ctx: TextLoadContext): Promise<void> {
     }
 
     const mmProjPath = await resolveMmProjPath(ctx.model, ctx.modelId);
+    await beginLoad('llama', ctx.modelId);
 
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
     const timeoutPromise = new Promise<never>((_, reject) => {
@@ -254,7 +255,6 @@ async function doLoadTextModelOnce(ctx: TextLoadContext): Promise<void> {
       );
     });
 
-    await beginLoad('llama', ctx.modelId);
     try {
       await Promise.race([
         llmService.loadModel(ctx.model.filePath, mmProjPath, { override: ctx.override, ...mtpOptions(ctx.model), ...switchedOffOption(ctx.model), ...(useAppStore.getState().settings.visionOnDemand ? { deferVision: true } : {}) }),

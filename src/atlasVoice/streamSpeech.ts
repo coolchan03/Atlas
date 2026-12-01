@@ -1,7 +1,7 @@
 import { useChatStore } from '../stores/chatStore';
 import { useUiModeStore } from '../stores/uiModeStore';
 import { prepareMessageForSpeech } from '../utils/messageContent';
-import { appendSpeechStream, beginSpeechStream, endSpeechStream, stopsSoFar, ttsAvailable } from './tts';
+import { appendSpeechStream, beginSpeechStream, canStreamSpeech, endSpeechStream, stopsSoFar, ttsAvailable } from './tts';
 import { loadVoiceForSpeech, restoreSavedVoice } from './neural';
 import { profileForConversation, type VoiceProfile } from './profiles';
 import { useAtlasVoiceStore } from './store';
@@ -15,9 +15,12 @@ import { useAtlasVoiceStore } from './store';
  * starts, and the sentences written meanwhile are spoken as soon as it is ready. If that voice cannot be loaded or cannot
  * take streamed text, or the reply is stopped or interrupted, the reply is spoken the old way.
  */
-interface Session { /** Empty until the stream has begun (an agent's own voice is loaded before it can begin). */ key: string; replyId: string; sent: number; lastAnswer: string; chain: Promise<unknown>; usable: boolean; /** The person stopped the voice while an agent's voice was still loading: the reply stays unspoken. */ silenced?: boolean }
+interface Session { /** Empty until the stream has begun (an agent's own voice is loaded before it can begin). */ key: string; replyId: string; sent: number; lastAnswer: string; chain: Promise<unknown>; usable: boolean; /** The person stopped the voice while an agent's voice was still loading: the reply stays unspoken. */ silenced?: boolean; epoch: number; stopVersion: number }
 
 let session: Session | null = null;
+let epoch = 0;
+const ownsSpeech = (s: Session): boolean => s.epoch === epoch && s.stopVersion === stopsSoFar() && useUiModeStore.getState().interfaceMode === 'audio';
+const mayAppend = (s: Session): boolean => ownsSpeech(s) && s.usable && !!s.key && useAtlasVoiceStore.getState().speakingKey === s.key;
 /** The reply that must not be spoken any more (it was interrupted, or cannot be streamed). */
 let dropped: string | null = null;
 
@@ -41,26 +44,20 @@ const replyIdFor = (conversationId: string, offset = 0) => {
 };
 
 function startSession(replyId: string, profile: VoiceProfile | null): Session | null {
-  if (!profile) {
-    const begun = beginSpeechStream('stream');
-    if (!begun) return null;
-    const s: Session = { key: begun.key, replyId, sent: 0, lastAnswer: '', chain: Promise.resolve(), usable: true };
-    // The saved voice first (an agent's voice may have been loaded before), then the stream starts.
-    s.chain = restoreSavedVoice().catch(() => undefined).then(() => begun.started).then((ok) => { s.usable = ok; });
-    return s;
-  }
-  // The agent's own voice must be ready before anything is spoken, so the stream begins only after it loads.
-  const s: Session = { key: '', replyId, sent: 0, lastAnswer: '', chain: Promise.resolve(), usable: true };
-  const stopsBefore = stopsSoFar();
-  s.chain = loadVoiceForSpeech(profile.voiceId, profile.sid, { referenceId: profile.referenceId, steps: profile.steps })
-    .then(() => {
-      if (stopsSoFar() !== stopsBefore) { s.silenced = true; s.usable = false; return undefined; } // stopped (barge-in) while the voice loaded
-      const begun = beginSpeechStream('stream', profile.rate);
-      if (!begun) { s.usable = false; return undefined; }
-      s.key = begun.key;
-      return begun.started.then((ok) => { s.usable = ok; });
-    })
-    .catch(() => { s.usable = false; }); // the voice could not be loaded: the whole reply is spoken the old way
+  if (!canStreamSpeech()) return null;
+  const s: Session = { key: '', replyId, sent: 0, lastAnswer: '', chain: Promise.resolve(), usable: true, epoch: ++epoch, stopVersion: stopsSoFar() };
+  // Restore the right voice before starting native speech. Both voice-loading
+  // paths use the same serialized native voice queue.
+  const ready = profile
+    ? loadVoiceForSpeech(profile.voiceId, profile.sid, { referenceId: profile.referenceId, steps: profile.steps })
+    : restoreSavedVoice();
+  s.chain = ready.then(async () => {
+    if (!ownsSpeech(s)) { s.silenced = true; s.usable = false; return; }
+    const begun = beginSpeechStream('stream', profile?.rate);
+    if (!begun) { s.usable = false; return; }
+    s.key = begun.key;
+    s.usable = await begun.started;
+  }).catch(() => { s.usable = false; });
   return s;
 }
 
@@ -71,22 +68,22 @@ export function onStreamToken(answer: string): void {
   if (!conversationId) return;
   const replyId = replyIdFor(conversationId);
   if (replyId === dropped) return;
-  if (session && session.replyId !== replyId) session = null; // an earlier reply that never reported its end
+  if (session && session.replyId !== replyId) { session = null; epoch++; } // invalidate queued work from the previous reply
   if (!session) {
     if (!answer.trim()) return;
     session = startSession(replyId, profileForConversation(conversationId));
-    if (!session) { dropped = replyId; return; }
+    if (!session) return; // no native streaming: let the normal whole-reply path speak
   }
   const s = session;
   // Someone stopped the voice (a tap, talking over it, other speech): this reply is not spoken any more.
-  if (s.key && useAtlasVoiceStore.getState().speakingKey !== s.key) { dropped = replyId; session = null; return; }
+  if (!ownsSpeech(s) || (s.usable && s.key && useAtlasVoiceStore.getState().speakingKey !== s.key)) { dropped = replyId; session = null; epoch++; return; }
   s.lastAnswer = answer;
   if (answer.length < s.sent) s.sent = 0; // a new round of the reply started after a tool call
   const cut = sentenceEnd(answer, s.sent);
   if (cut <= s.sent) return;
   const text = prepareMessageForSpeech(answer.slice(s.sent, cut));
   s.sent = cut;
-  if (text.trim()) s.chain = s.chain.then(() => { if (s.usable) appendSpeechStream(text); });
+  if (text.trim()) s.chain = s.chain.then(() => { if (mayAppend(s)) appendSpeechStream(text); });
 }
 
 /**
@@ -96,13 +93,14 @@ export function onStreamToken(answer: string): void {
 export function finishStreamSpeech(conversationId: string, speakWhole: () => void): boolean {
   if (dropped !== null && dropped === replyIdFor(conversationId, -1)) { dropped = null; return true; }
   const s = session;
+  if (!s || !s.replyId.startsWith(`${conversationId}:`)) return false;
   session = null;
-  if (!s) return false;
-  if (s.key && useAtlasVoiceStore.getState().speakingKey !== s.key) return true; // interrupted at the very end
+  if (!ownsSpeech(s) || (s.usable && s.key && useAtlasVoiceStore.getState().speakingKey !== s.key)) return true; // interrupted at the very end
   const tail = prepareMessageForSpeech(s.lastAnswer.slice(s.sent));
   s.chain = s.chain.then(() => {
-    if (s.silenced) return;
+    if (s.silenced || !ownsSpeech(s)) return;
     if (!s.usable) { speakWhole(); return; } // the voice could not take streamed text
+    if (!mayAppend(s)) return;
     if (tail.trim()) appendSpeechStream(tail);
     endSpeechStream();
   });
@@ -110,4 +108,4 @@ export function finishStreamSpeech(conversationId: string, speakWhole: () => voi
 }
 
 /** For tests: forget any reply in progress. @public */
-export function resetStreamSpeech(): void { session = null; dropped = null; }
+export function resetStreamSpeech(): void { session = null; dropped = null; epoch++; }

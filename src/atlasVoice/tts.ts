@@ -100,8 +100,10 @@ export function speak(raw: string, messageId?: string, rate?: number): void {
  * key, or null when this phone cannot (its own voice engine): the whole reply is spoken at the end then.
  * `started` settles false if the voice refuses, and the speaking state is cleared.
  */
+export const canStreamSpeech = (): boolean => ttsAvailable() && typeof Native.speakStreamStart === 'function' && typeof Native.speakStreamAppend === 'function' && typeof Native.speakStreamEnd === 'function';
+
 export function beginSpeechStream(messageId: string, rate?: number): { key: string; started: Promise<boolean> } | null {
-  if (!ttsAvailable() || !Native.speakStreamStart) return null;
+  if (!canStreamSpeech()) return null;
   ensureListeners();
   const key = `${messageId}~${++counter}`;
   const s = useAtlasVoiceStore.getState();
