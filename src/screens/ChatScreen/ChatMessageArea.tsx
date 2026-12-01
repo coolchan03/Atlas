@@ -164,7 +164,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
       ) : (
         <FlatList
           ref={flatListRef}
-          style={isListReady ? undefined : hiddenStyle.hidden}
+          style={[{ flex: 1, minHeight: 0 }, !isListReady && hiddenStyle.hidden]}
           data={chat.displayMessages}
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
@@ -272,7 +272,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
          Steps 12/16 are handled inside ChatInput via activeSpotlight prop. */}
       <View
         onLayout={(e) => setInputHeight(e.nativeEvent.layout.height)}
-        style={{ backgroundColor: colors.background, paddingBottom: footerPaddingBottom }}
+        style={{ backgroundColor: colors.background, flexShrink: 0, paddingBottom: footerPaddingBottom }}
       >
         <ReplyEta remote={!!chat.activeModelInfo?.isRemote} />
         {!chat.activeModelInfo?.isRemote && <SlowReplyHint />}

@@ -24,6 +24,8 @@ import { useTheme, useThemedStyles } from '../../theme';
 import { isMessageLook, lookBackground } from '../../theme/messageLooks';
 import { createStyles } from './styles';
 import { useChatScreen } from './useChatScreen';
+import { LongRunActivity } from '../../longrun/LongRunActivity';
+import { useLongRuns } from '../../longrun/store';
 import { MessageRenderer } from './MessageRenderer';
 import { NoModelScreen, ChatHeader } from './ChatScreenComponents';
 import { ChatModalSection } from './ChatModalSection';
@@ -50,6 +52,7 @@ export const ChatScreen: React.FC = () => {
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const chat = useChatScreen();
+  const longRun = useLongRuns((s) => s.jobs.find((j) => j.conversationId === chat.activeConversationId && (j.status === 'running' || j.status === 'paused' || !!j.activity)));
   // Deleting the open chat from its header menu leaves the screen instead of showing a deleted chat.
   const chatOptions = useChatOptions({ onDeleted: () => { if (rootNavigation.canGoBack()) rootNavigation.goBack(); } });
   const { goTo, current } = useSpotlightTour();
@@ -306,7 +309,7 @@ export const ChatScreen: React.FC = () => {
   // gap below the bar.
   return (
     <SafeAreaView style={[styles.container, lookBackgroundStyle]} edges={['top']}>
-      <KeyboardAvoidingView testID="chat-screen" style={styles.keyboardView} behavior="padding" keyboardVerticalOffset={0}>
+      <KeyboardAvoidingView testID="chat-screen" style={styles.keyboardView} behavior={Platform.OS === 'android' ? 'height' : 'padding'} keyboardVerticalOffset={0}>
         <View style={wide.column}>
         <ChatHeader
           styles={styles} colors={colors}
@@ -322,6 +325,7 @@ export const ChatScreen: React.FC = () => {
           modelRuntimeLabel={textRuntime.compact}
           modelRuntimeState={textRuntime.state}
         />
+        {longRun && <LongRunActivity job={longRun} compact />}
         </View>
         <ModelsManagerSheet
           visible={modelsManagerOpen}

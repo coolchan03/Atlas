@@ -174,8 +174,6 @@ async function doLoadLiteRTModel(ctx: TextLoadContext): Promise<void> {
     // Preserve selection on failed load; a retry after correcting backend settings
     // must not require re-selecting the model or hide the chat composer.
     throw error;
-  } finally {
-    ctx.onFinally();
   }
 }
 
@@ -204,8 +202,11 @@ export async function doLoadTextModel(ctx: TextLoadContext): Promise<void> {
     return await (engine === 'litert' ? doLoadLiteRTModel(ctx) : doLoadTextModelOnce(ctx));
   } catch (error) {
     const back = await loadFailed(engine, ctx.modelId);
-    if (back === null) throw error;
-    return engine === 'litert' ? doLoadLiteRTModel(ctx) : doLoadTextModelOnce(ctx);
+    // A timeout does not mean native code has stopped. Never immediately retry it.
+    if (back === null || /timed out/i.test(String(error))) throw error;
+    return await (engine === 'litert' ? doLoadLiteRTModel(ctx) : doLoadTextModelOnce(ctx));
+  } finally {
+    ctx.onFinally();
   }
 }
 
@@ -287,8 +288,6 @@ async function doLoadTextModelOnce(ctx: TextLoadContext): Promise<void> {
     // Preserve selection on failed load; a retry after correcting backend settings
     // must not require re-selecting the model or hide the chat composer.
     throw error;
-  } finally {
-    ctx.onFinally();
   }
 }
 

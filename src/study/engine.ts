@@ -74,7 +74,7 @@ const refs = (t: string) => [...new Set([...t.matchAll(/\[(\d{1,2})\]/g)].map((m
 export type AskProgress = (event: 'reading' | 'writing', content: string) => void;
 export async function askModel(system: string, user: string, progress?: AskProgress): Promise<string> { return ask(system, user, { progress }); }
 /** Holds the answer to a grammar and a length (short, strictly shaped answers from a small model); `label` is what the Task center says while it runs. */
-export async function askShaped(system: string, user: string, shape: { label: string; maxTokens: number; grammar?: string }): Promise<string> { return ask(system, user, { label: shape.label, shape }); }
+export async function askShaped(system: string, user: string, shape: { label: string; maxTokens: number; grammar?: string; progress?: AskProgress }): Promise<string> { return ask(system, user, { label: shape.label, shape, progress: shape.progress }); }
 interface AskOptions { progress?: AskProgress; label?: string; shape?: { grammar?: string; maxTokens: number } }
 
 /**
@@ -100,7 +100,7 @@ async function liteRtOneShot(system: string, user: string): Promise<string | nul
 async function ask(system: string, user: string, { progress, label = 'Writing a script or lesson', shape }: AskOptions = {}): Promise<string> {
   // A bigger model on a server, when one is chosen for chat, writes lessons and reports; otherwise the phone's model does.
   // A shaped answer (a grammar, a length) and private text are always written by the phone's own engine: a server cannot be held to a grammar.
-  const remote = shape ? null : await askRemote(system, user);
+  const remote = shape ? null : await (progress ? askRemote(system, user, (token) => progress('writing', token)) : askRemote(system, user));
   if (remote !== null) return remote.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
   const onBackground = !!backgroundModelId();
   if (!onBackground) try { await callHook(HOOKS.ensureTextModel, null); } catch (error) {
@@ -126,7 +126,7 @@ async function ask(system: string, user: string, { progress, label = 'Writing a 
   const messages = [{ id: 's', role: 'system', content: system, timestamp: 0 }, { id: 'u', role: 'user', content: user, timestamp: 0 }];
   const lite = shape ? null : await liteRtOneShot(system, user);
   out = shape
-    ? await llmService.generateWithMaxTokens(messages, shape.maxTokens, { grammar: shape.grammar })
+    ? await llmService.generateWithMaxTokens(messages, shape.maxTokens, { grammar: shape.grammar, ...(progress ? { onToken: (token: string) => progress('writing', token) } : {}) })
     : lite ?? await llmService.generateResponse(
       messages,
       { disableThinking: true, onStream: progress ? (t: { content?: string; reasoningContent?: string }) => progress('writing', `${t?.reasoningContent ?? ''}${t?.content ?? ''}`) : undefined },

@@ -37,6 +37,11 @@ export interface LongJob {
   /** Units already written into the chat, so a resumed run never posts one twice. */
   posted: string[];
   status: LongStatus;
+  /** Actual driver activity and the most recent completed or active steps. */
+  activity?: string;
+  activityLog?: string[];
+  /** Closing passes attempted, including those skipped for lack of usable summaries. */
+  closingPasses?: Array<'overview' | 'conflicts' | 'glossary'>;
   /** Why it is not running, when that needs saying ("Paused when the app was closed"). */
   note?: string;
   /** The folder this run reads from, when it is a folder run. */
@@ -57,6 +62,7 @@ export interface LongJob {
 export interface RunDeps {
   ask: (system: string, user: string, label: string) => Promise<string>;
   readText: (unit: LongUnit) => Promise<string>;
+  activity?: (label: string) => void;
   /** Called with the new state after every document. */
   save: (job: LongJob) => void;
   /** True when the person paused or cancelled: the run stops before the next model call. */

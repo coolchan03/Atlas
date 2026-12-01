@@ -1,0 +1,25 @@
+import React from 'react';
+import { View, Text } from 'react-native';
+import { useTheme } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { longRunProgress } from './format';
+import type { LongJob } from './types';
+
+/** Shows measured progress and current execution, never invented reasoning. */
+export function LongRunActivity({ job, compact = false }: { job: LongJob; compact?: boolean }) {
+  const { colors } = useTheme();
+  const { total, completed, failed, remaining, closingRemaining } = longRunProgress(job);
+  const percent = total ? Math.round(completed * 100 / total) : 0;
+  const status = job.activity ?? (job.status === 'paused' ? 'Paused' : job.status === 'running' ? 'Preparing next step' : job.status === 'done' ? 'Finished' : 'Cancelled');
+  return (
+    <View style={{ padding: SPACING.sm, gap: SPACING.xs, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }}>
+      <Text style={{ ...TYPOGRAPHY.bodySmall, color: colors.textSecondary }}>{`Long run: ${completed}/${total} documents processed`}</Text>
+      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent }} style={{ height: SPACING.xs, backgroundColor: colors.border, overflow: 'hidden' }}>
+        <View style={{ height: SPACING.xs, width: `${percent}%`, backgroundColor: colors.primary }} />
+      </View>
+      <Text testID="longrun-current-step" style={{ ...TYPOGRAPHY.bodySmall, color: colors.text }} numberOfLines={compact ? 1 : undefined}>{status}</Text>
+      <Text testID="longrun-remaining" style={{ ...TYPOGRAPHY.bodySmall, color: colors.textSecondary }}>{`${remaining} documents remaining · ${closingRemaining} closing checks · ${failed} failed`}</Text>
+      {!compact && (job.activityLog ?? []).slice(-4).map((step, i) => <Text key={i} style={{ ...TYPOGRAPHY.bodySmall, color: colors.textMuted }}>{step}</Text>)}
+    </View>
+  );
+}

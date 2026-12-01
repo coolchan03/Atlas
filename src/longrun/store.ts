@@ -7,7 +7,7 @@ import type { LongJob } from './types';
 interface LongRunsState { jobs: LongJob[]; put: (job: LongJob) => void; remove: (id: string) => void }
 
 /** A job left `running` when the app died has no driver any more: it is shown paused, and the person taps Resume. */
-const asPaused = (job: LongJob): LongJob => job.status === 'running' ? { ...job, status: 'paused', note: 'Paused when the app was closed. Tap Resume to carry on.' } : job;
+const asPaused = (job: LongJob): LongJob => job.status === 'running' ? { ...job, status: 'paused', activity: undefined, note: 'Paused when the app was closed. Tap Resume to carry on.' } : { ...job, activity: undefined };
 
 export const useLongRuns = create<LongRunsState>()(persist((set) => ({
   jobs: [],

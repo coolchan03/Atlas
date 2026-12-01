@@ -18,7 +18,7 @@ export function remoteActive(): boolean {
   return !!activeServerId && !!activeRemoteTextModelId && providerRegistry.hasProvider(activeServerId);
 }
 
-export async function askRemote(system: string, user: string): Promise<string | null> {
+export async function askRemote(system: string, user: string, onToken?: (token: string) => void): Promise<string | null> {
   if (!remoteActive()) return null;
   const provider = providerRegistry.getProvider(useRemoteServerStore.getState().activeServerId as string);
   if (!provider) return null;
@@ -31,7 +31,7 @@ export async function askRemote(system: string, user: string): Promise<string | 
       Promise.resolve(provider.generate(
         [{ id: 's', role: 'system', content: system, timestamp: 0 }, { id: 'u', role: 'user', content: user, timestamp: 0 }],
         { temperature: Math.min(s.temperature ?? 0.4, 0.5), maxTokens: Math.max(s.maxTokens || 0, MIN_TOKENS), topP: s.topP, enableThinking: false },
-        { onToken: (t: string) => { text += t; }, onReasoning: () => undefined, onComplete: done((r: { content: string }) => resolve(r?.content || text)), onError: done(reject) },
+        { onToken: (t: string) => { text += t; onToken?.(t); }, onReasoning: () => undefined, onComplete: done((r: { content: string }) => resolve(r?.content || text)), onError: done(reject) },
       )).catch(done(reject));
     });
     // An empty answer is a failed one: the phone's model writes it instead.

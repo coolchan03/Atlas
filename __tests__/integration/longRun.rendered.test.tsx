@@ -53,6 +53,8 @@ it('works through many documents unattended: results land in the chat as they fi
   expect(chat().some((m: string) => /^Statute A\.pdf\nThe landlord must give the deposit back within 21 days/.test(m))).toBe(true);
   expect(chat().some((m: string) => /Long run: 1 of 3 documents done\. Now reading: Case B\.pdf/.test(m))).toBe(true);
   expect(view.getByTestId('longrun-status').props.children).toBe('Running: 1 of 3 documents');
+  expect(view.getByTestId('longrun-current-step').props.children).toMatch(/Case B/);
+  expect(view.getByTestId('longrun-remaining').props.children).toMatch(/2 documents remaining/);
 
   // Pause while the second document is being read: that one is finished, then it stops before the third.
   rtl.fireEvent.press(view.getByTestId('longrun-pause'));

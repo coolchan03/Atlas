@@ -26,9 +26,13 @@ const driving = new Map<string, { stop: boolean; cancel: boolean }>();
  * otherwise the phone's model writes it with a length cap. Both already go through the background job queue, so a chat reply the person
  * asks for in the middle goes first: this must not queue again (a job waiting on its own queue never starts).
  */
-const model = (system: string, user: string, label: string): Promise<string> => {
+const model = (system: string, user: string, label: string, progress?: import('../study/engine').AskProgress): Promise<string> => {
   const engine = require('../study/engine');
-  return require('../study/remoteAsk').remoteActive() ? engine.askModel(system, user) : engine.askShaped(system, user, { label, maxTokens: 700 });
+  const app = useAppStore.getState();
+  const selected = app.downloadedModels.find((m) => m.id === app.activeModelId);
+  return require('../study/remoteAsk').remoteActive() || selected?.engine === 'litert'
+    ? engine.askModel(system, user, progress)
+    : engine.askShaped(system, user, { label, maxTokens: 700, ...(progress ? { progress } : {}) });
 };
 
 /** Writes the progress message and any finished documents not yet in the chat. */
@@ -54,28 +58,45 @@ async function drive(id: string): Promise<void> {
   const start = useLongRuns.getState().jobs.find((j) => j.id === id);
   if (!flags || !start) return;
   let latest = start;
+  const updateActivity = (label: string) => {
+    if (latest.activity === label) return;
+    latest = syncChat({ ...latest, activity: label, activityLog: [...(latest.activityLog ?? []), label].slice(-6) });
+    put(latest);
+  };
   const deps: RunDeps = {
-    ask: model,
+    activity: updateActivity,
+    ask: async (system, user, label) => {
+      if (flags.stop) throw new Error('stopped');
+      updateActivity(`Waiting for AI: ${label}`);
+      let active = true;
+      try {
+        return await model(system, user, label, (event) => {
+          if (active) updateActivity(`${event === 'reading' ? 'AI reading' : 'AI writing'}: ${label}`);
+        });
+      } finally { active = false; }
+    },
     readText: (u) => u.origin === 'file' ? documentService.textFromPicked(u.path, u.name.slice(u.name.lastIndexOf('/') + 1), MAX_DOC_CHARS) : readUnitText(u.path),
     shouldStop: () => flags.stop,
     budget: currentStepBudget(),
     // The engine knows nothing of the chat: `posted` is owned here, so a copy the engine carries is replaced by the real one.
-    save: (job) => { latest = syncChat({ ...job, posted: latest.posted }); put(latest); },
+    save: (job) => { latest = syncChat({ ...job, posted: latest.posted, activity: job.status === 'running' ? latest.activity : undefined, activityLog: latest.activityLog }); put(latest); },
   };
   try {
     const end = await runLongJob(start, deps);
     const status = flags.cancel ? 'cancelled' : end.status;
-    const final = syncChat({ ...latest, ...end, posted: latest.posted, status, note: undefined });
+    const final = syncChat({ ...latest, ...end, posted: latest.posted, status, activity: status === 'done' ? 'Saving report' : undefined, activityLog: latest.activityLog, note: undefined });
+    latest = final;
     put(final);
     if (status === 'done') {
       const reportPath = await saveReport(final);
-      if (reportPath) put({ ...final, reportPath });
-      if (reportPath) syncChat({ ...final, reportPath });
+      latest = syncChat({ ...final, activity: undefined, ...(reportPath ? { reportPath } : { note: 'Could not save report. Tap Save as Word to retry.' }) });
+      put(latest);
     }
-    if (status !== 'paused') await removeRunFiles(id);
+    // Failed copied inputs must stay on disk for Retry failed.
+    if (status === 'cancelled' || (status === 'done' && !final.units.some((u) => final.results[u.id]?.error))) await removeRunFiles(id);
   } catch (e) {
     // The engine does not throw; this is a failure outside it (the chat store, the disk). The run stays resumable.
-    put({ ...latest, status: 'paused', note: `Stopped: ${String((e as Error)?.message ?? e).slice(0, 160)}. Tap Resume to try again.` });
+    put({ ...latest, status: 'paused', activity: undefined, note: `Stopped: ${String((e as Error)?.message ?? e).slice(0, 160)}. Tap Resume to try again.` });
   } finally { driving.delete(id); }
 }
 
@@ -127,7 +148,7 @@ export function retryFailedLongRun(id: string): void {
   if (!job || job.status !== 'done' || driving.has(id)) return;
   const bad = new Set(job.units.filter((u) => job.results[u.id]?.error).map((u) => u.id));
   if (!bad.size) return;
-  put({ ...job, status: 'paused', results: Object.fromEntries(Object.entries(job.results).filter(([k]) => !bad.has(k))), posted: job.posted.filter((k) => !bad.has(k) && !['overview', 'conflicts', 'glossary'].includes(k)), overview: undefined, conflicts: undefined, glossary: undefined });
+  put({ ...job, status: 'paused', activity: undefined, closingPasses: undefined, reportPath: undefined, results: Object.fromEntries(Object.entries(job.results).filter(([k]) => !bad.has(k))), posted: job.posted.filter((k) => !bad.has(k) && !['overview', 'conflicts', 'glossary'].includes(k)), overview: undefined, conflicts: undefined, glossary: undefined });
   resumeLongRun(id);
 }
 

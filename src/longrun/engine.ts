@@ -60,6 +60,7 @@ export function unverifiedFigures(summary: string, source: string): string[] {
 
 async function summariseUnit(job: LongJob, at: { unit: LongUnit; index: number }, deps: RunDeps): Promise<UnitResult> {
   const { unit, index } = at;
+  deps.activity?.(`Opening ${unit.name}`);
   let source: string;
   try { source = (await deps.readText(unit)).trim(); } catch (e) { return { error: `Could not open this file: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}`, unreadable: true }; }
   if (source.length < 40) return { error: 'There is hardly any text in this document.' };
@@ -72,6 +73,7 @@ async function summariseUnit(job: LongJob, at: { unit: LongUnit; index: number }
     try {
       const summary = (await deps.ask(UNIT_SYSTEM, user, `Document ${where}: ${unit.name}`)).trim();
       if (summary.length >= MIN_SUMMARY) {
+        deps.activity?.(`Checking quotes and figures: ${unit.name}`);
         const quoted = checkQuotes(summary, source);
         const odd = unverifiedFigures(quoted.text, source);
         const cites = citedDocuments(unit, source, job.units);
@@ -119,16 +121,19 @@ export async function runLongJob(start: LongJob, deps: RunDeps): Promise<LongJob
   }
   if (deps.shouldStop()) return finish(job, deps, 'paused');
   for (const pass of PASSES) {
-    if (job[pass.key] !== undefined) continue;
+    if (job[pass.key] !== undefined || job.closingPasses?.includes(pass.key)) continue;
     if (deps.shouldStop()) return finish(job, deps, 'paused');
-    job = { ...job, [pass.key]: await finalPass(job, deps, pass) };
+    deps.activity?.(pass.label);
+    const result = await finalPass(job, deps, pass);
+    if (deps.shouldStop()) return finish(job, deps, 'paused');
+    job = { ...job, [pass.key]: result, closingPasses: [...(job.closingPasses ?? []), pass.key] };
     deps.save(job);
   }
   return finish(job, deps, 'done');
 }
 
 function finish(job: LongJob, deps: RunDeps, status: 'paused' | 'done'): LongJob {
-  const next = { ...job, status };
+  const next = { ...job, status, activity: undefined };
   deps.save(next);
   return next;
 }
