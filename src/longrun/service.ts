@@ -81,7 +81,7 @@ async function drive(id: string): Promise<void> {
     checkpoint: (unitId) => ({ ...digestCheckpoint(id, unitId, start.privateRun), restored: (label) => updateActivity(label) }),
     ask: async (system, user, label) => {
       if (shouldStop()) throw new Error('stopped');
-      if (start.privateRun) await flushLongRunStorage();
+      await flushLongRunStorage();
       updateActivity(`Waiting for AI: ${label}`);
       let active = true;
       let draft = '';
@@ -114,7 +114,7 @@ async function drive(id: string): Promise<void> {
     const final = syncChat({ ...latest, ...end, posted: latest.posted, status, activity: status === 'done' && !start.privateRun ? 'Saving report' : undefined, activityLog: latest.activityLog, note: status === 'paused' ? pauseReason : undefined });
     latest = final;
     put(final);
-    if (start.privateRun) await flushLongRunStorage();
+    await flushLongRunStorage();
     if (status === 'done' && !start.privateRun) {
       const reportPath = await saveReport(final);
       latest = syncChat({ ...final, activity: undefined, ...(reportPath ? { reportPath } : { note: 'Could not save report. Tap Save as Word to retry.' }) });
@@ -132,27 +132,27 @@ async function drive(id: string): Promise<void> {
 export type LongDoc = { name: string; text: string; sourceProjectId?: string } | { name: string; path: string; size: number };
 
 /** Starts a run over the given documents. Says where its progress is shown. Throws a plain sentence when it cannot start. */
-export async function startLongRun(instruction: string, docs: LongDoc[], folder?: string, options: { privateRun?: boolean; pauseOnPowerPressure?: boolean } = {}): Promise<{ jobId: string; conversationId: string }> {
-  if (!instruction.trim()) throw new Error('Say what to do with the documents.');
-  if (!docs.length) throw new Error('Choose at least one document.');
-  if (starting) throw new Error('A long run is already being prepared.');
-  if (useLongRuns.getState().jobs.length >= MAX_LONG_RUNS) throw new Error('You have 20 saved long runs. Remove a finished run before starting another.');
+interface StartOptions { folder?: string; privateRun?: boolean; pauseOnPowerPressure?: boolean }
+async function prepareStart(options: StartOptions): Promise<string> {
   if (!useLongRuns.persist.hasHydrated()) await useLongRuns.persist.rehydrate();
   if (!useLongRuns.persist.hasHydrated()) throw new Error('Long Run storage is unavailable. Existing records have not been changed.');
+  if (useLongRuns.getState().jobs.length >= MAX_LONG_RUNS) throw new Error('You have 20 saved long runs. Remove a finished run before starting another.');
   if (options.privateRun && !longRunEncryptionAvailable()) throw new Error('Private runs require Android device encryption.');
   const app = useAppStore.getState();
   const remoteId = require('../study/remoteAsk').remoteActive() ? useRemoteServerStore.getState().activeRemoteTextModelId : null;
   const modelId = (!options.privateRun && remoteId) || app.activeModelId || app.downloadedModels[0]?.id;
   if (!modelId) throw new Error('Set up an AI model first, then start a long run.');
-  const sourceProjectIds = [...new Set(docs.flatMap((doc) => 'sourceProjectId' in doc && doc.sourceProjectId ? [doc.sourceProjectId] : []))];
-  const checkSources = () => {
-    if (sourceProjectIds.some((id) => !useProjectStore.getState().projects.some((p) => p.id === id && !p.pinVerifier))) throw new Error('A source project is protected or no longer available. Choose unprotected documents again.');
-  };
-  checkSources();
-  const jobId = localUniqueId('lr');
-  starting = true;
-  try {
-  const units = [] as LongJob['units'];
+  return modelId;
+}
+
+function assertSources(ids: string[]): void {
+  if (ids.some(id => !useProjectStore.getState().projects.some(p => p.id === id && !p.pinVerifier))) {
+    throw new Error('A source project is protected or no longer available. Choose unprotected documents again.');
+  }
+}
+
+async function prepareUnits(jobId: string, docs: LongDoc[], privateRun?: boolean): Promise<LongJob['units']> {
+  const units: LongJob['units'] = [];
   const seenText = new Map<string, string>();
   const seenPath = new Map<string, string>();
   for (let i = 0; i < docs.length; i += 1) {
@@ -163,28 +163,45 @@ export async function startLongRun(instruction: string, docs: LongDoc[], folder?
     const duplicateOf = seen.get(input);
     if (!duplicateOf) seen.set(input, id);
     const duplicate = duplicateOf ? { duplicateOf } : {};
-    units.push('path' in doc ? { id, name: doc.name, path: doc.path, chars: doc.size, origin: 'file', ...duplicate } : { id, name: doc.name, path: await writeUnitText(jobId, id, doc.text, options.privateRun), chars: doc.text.length, ...duplicate });
+    units.push('path' in doc ? { id, name: doc.name, path: doc.path, chars: doc.size, origin: 'file', ...duplicate } : { id, name: doc.name, path: await writeUnitText(jobId, id, { text: doc.text, privateRun }), chars: doc.text.length, ...duplicate });
   }
-  checkSources();
-  const { conversationId, progressMessageId } = options.privateRun ? { conversationId: '', progressMessageId: '' } : openRunChat(modelId, instruction, docs, folder);
-  const job: LongJob = { id: jobId, instruction: instruction.trim(), units, results: {}, posted: [], status: 'running', conversationId, progressMessageId, privateRun: options.privateRun, pauseOnPowerPressure: options.pauseOnPowerPressure, startedAt: Date.now(), ...(sourceProjectIds.length ? { sourceProjectIds } : {}), ...(folder ? { folder } : {}) };
-  put(job);
-  if (options.privateRun) await flushLongRunStorage();
-  driving.set(jobId, { stop: false, cancel: false });
-  void drive(jobId);
-  return { jobId, conversationId };
+  return units;
+}
+
+export async function startLongRun(instruction: string, docs: LongDoc[], folderOrOptions?: string | StartOptions): Promise<{ jobId: string; conversationId: string }> {
+  if (!instruction.trim()) throw new Error('Say what to do with the documents.');
+  if (!docs.length) throw new Error('Choose at least one document.');
+  if (starting) throw new Error('A long run is already being prepared.');
+  const options = typeof folderOrOptions === 'string' ? { folder: folderOrOptions } : folderOrOptions ?? {};
+  const jobId = localUniqueId('lr');
+  const sourceProjectIds = [...new Set(docs.flatMap(doc => 'sourceProjectId' in doc && doc.sourceProjectId ? [doc.sourceProjectId] : []))];
+  starting = true;
+  let inserted = false;
+  try {
+    const modelId = await prepareStart(options);
+    assertSources(sourceProjectIds);
+    const units = await prepareUnits(jobId, docs, options.privateRun);
+    assertSources(sourceProjectIds);
+    const { conversationId, progressMessageId } = options.privateRun ? { conversationId: '', progressMessageId: '' } : openRunChat(modelId, instruction, { docs, folder: options.folder });
+    const job: LongJob = { id: jobId, instruction: instruction.trim(), units, results: {}, posted: [], status: 'running', conversationId, progressMessageId, privateRun: options.privateRun, pauseOnPowerPressure: options.pauseOnPowerPressure, startedAt: Date.now(), sourceProjectIds, folder: options.folder };
+    put(job);
+    inserted = true;
+    await flushLongRunStorage();
+    driving.set(jobId, { stop: false, cancel: false });
+    void drive(jobId);
+    return { jobId, conversationId };
   } catch (error) {
-    useLongRuns.getState().remove(jobId);
+    if (inserted) useLongRuns.getState().remove(jobId);
     await removeRunFiles(jobId);
     throw error;
   } finally { starting = false; }
 }
 
-function openRunChat(modelId: string, instruction: string, docs: LongDoc[], folder?: string) {
+function openRunChat(modelId: string, instruction: string, { docs, folder }: { docs: LongDoc[]; folder?: string }) {
   const chat = useChatStore.getState();
   const conversationId = chat.createConversation(modelId, `Long run: ${instruction.trim().slice(0, 40)}`);
   const where = folder ? ` from ${folder}` : '';
-  chat.addMessage(conversationId, { role: 'user', content: `${instruction.trim()}\n\n${docs.length} documents${where}: ${docs.slice(0, 8).map((d) => d.name).join(', ')}${docs.length > 8 ? ', ...' : ''}` });
+  chat.addMessage(conversationId, { role: 'user', content: `${instruction.trim()}\n\n${docs.length} documents${where}: ${docs.slice(0, 8).map(d => d.name).join(', ')}${docs.length > 8 ? ', ...' : ''}` });
   const progressMessageId = chat.addMessage(conversationId, { role: 'assistant', content: 'Starting the long run...' }).id;
   return { conversationId, progressMessageId };
 }

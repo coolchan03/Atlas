@@ -243,8 +243,9 @@ export function VoiceCloneCard() {
 /** Quality setting and the phone-call speed test. */
 function Advanced({ colors, steps, onSteps, canTest, onSpeedTest, result }: {
   colors: { text: string; border: string; primary: string; textSecondary: string };
-  steps: number; onSteps: (n: number) => void; canTest: boolean; onSpeedTest: () => void; result: string;
+  steps: number; onSteps: (n: number) => void; canTest: boolean; onSpeedTest: (text?: string) => void; result: string;
 }) {
+  const [testPhrase, setTestPhrase] = useState('Hello. I am going to read a sentence. I think it sounds natural.');
   return (
     <View style={styles.step}>
       <Text style={[styles.stepTitle, { color: colors.text }]}>Speed or quality</Text>
@@ -257,8 +258,9 @@ function Advanced({ colors, steps, onSteps, canTest, onSpeedTest, result }: {
           </TouchableOpacity>
         ))}
       </View>
-      <TouchableOpacity style={styles.action} testID="voice-clone-benchmark" disabled={!canTest} onPress={onSpeedTest}>
-        <Text style={{ color: canTest ? colors.primary : colors.textSecondary }}>Test speed for phone calls</Text>
+      <TextInput style={[styles.input, { color: colors.text, borderColor: colors.border }]} value={testPhrase} onChangeText={setTestPhrase} maxLength={250} multiline accessibilityLabel="Voice test phrase" />
+      <TouchableOpacity style={styles.action} testID="voice-clone-benchmark" disabled={!canTest || !testPhrase.trim()} onPress={() => onSpeedTest(testPhrase)}>
+        <Text style={{ color: canTest ? colors.primary : colors.textSecondary }}>Test voice speed and audio quality</Text>
       </TouchableOpacity>
       {!!result && <Text style={[styles.note, { color: colors.textSecondary }]}>{result}</Text>}
     </View>

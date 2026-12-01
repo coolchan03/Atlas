@@ -116,7 +116,7 @@ export const LongRunScreen: React.FC = () => {
     setError(null); setBusy('Preparing long run...');
     try {
       const all: LongDoc[] = [...docs, ...(folder?.files ?? []).map((f) => ({ name: f.name, path: f.path, size: f.size }))];
-      const { conversationId } = await startLongRun(instruction, all, folder?.dir, { privateRun, pauseOnPowerPressure: powerPause });
+      const { conversationId } = await startLongRun(instruction, all, { folder: folder?.dir, privateRun, pauseOnPowerPressure: powerPause });
       setDocs([]); setFolder(null); setInstruction('');
       if (conversationId) navigation.navigate('Chat', { conversationId });
     } catch (e: any) { setError(String(e?.message || e)); }

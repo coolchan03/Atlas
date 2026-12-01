@@ -4,7 +4,8 @@ import { openLongRun, sealLongRun } from './encryptedStorage';
 /** Document text of a run lives in files under one folder per run, so the settings store never holds megabytes. */
 const dir = (jobId: string) => `${RNFS.DocumentDirectoryPath}/longrun/${jobId}`;
 
-export async function writeUnitText(jobId: string, unitId: string, text: string, privateRun = false): Promise<string> {
+export async function writeUnitText(jobId: string, unitId: string, input: string | { text: string; privateRun?: boolean }): Promise<string> {
+  const { text, privateRun } = typeof input === 'string' ? { text: input, privateRun: false } : input;
   await RNFS.mkdir(dir(jobId));
   const path = `${dir(jobId)}/${unitId}.txt`;
   await RNFS.writeFile(path, await sealLongRun(path, text, privateRun), 'utf8');

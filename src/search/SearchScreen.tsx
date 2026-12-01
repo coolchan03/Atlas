@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -14,6 +14,7 @@ const HEADINGS: Record<SearchKind, string> = { screen: 'Screens and settings', c
 export const SearchScreen: React.FC = () => {
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
+  const { width } = useWindowDimensions();
   const [query, setQuery] = useState('');
   const conversations = useChatStore((s) => s.conversations);
   const projects = useProjectStore((s) => s.projects);
@@ -40,10 +41,10 @@ export const SearchScreen: React.FC = () => {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
-        <TextInput value={query} onChangeText={setQuery} autoFocus placeholder="Search chats, settings, models, projects" placeholderTextColor={colors.textMuted}
+        <TextInput value={query} onChangeText={setQuery} autoFocus={width < 720} placeholder="Search chats, settings, models, projects" placeholderTextColor={colors.textMuted}
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} testID="search-input" returnKeyType="search" autoCorrect={false} />
       </View>
-      <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.container} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {query.trim().length >= 2 && !hits.length && <Text style={[styles.empty, { color: colors.textMuted }]} testID="search-empty">Nothing found for "{query.trim()}".</Text>}
         {query.trim().length >= 4 && (
           <TouchableOpacity onPress={() => { void askAi(); }} disabled={asking} style={styles.row} accessibilityRole="button" testID="search-ask-ai">
@@ -90,7 +91,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
   input: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
-  list: { paddingHorizontal: 16, paddingBottom: 40 },
+  list: { width: '100%', paddingHorizontal: 16, paddingBottom: 40 },
   heading: { fontSize: 12, marginTop: 16, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
   rowText: { flex: 1 },

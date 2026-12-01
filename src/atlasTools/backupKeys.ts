@@ -44,7 +44,7 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-storage-prefs': 'this phone\'s storage choices',
   'atlas-tuned-models': 'settings tuned for this phone\'s hardware',
   'atlas-instrumental-library-v1': 'points at audio files that exist only on this phone',
-  'atlas-long-runs': 'where a long run got to, and the paths of files on this phone: the run is carried on from this phone, and its results are in its chat, which is backed up',
+  'atlas-long-runs': 'device-bound Long Run state and file paths; private runs have no ordinary chat copy and cannot be restored from another phone',
   'atlas-workflows': 'finished runs can hold bank statements and other private papers',
   'atlas-search-settings': 'holds a search API key',
   'atlas-recordings': 'synced record by record with its audio',

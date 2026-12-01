@@ -541,11 +541,18 @@ class AtlasTtsModule(private val ctx: ReactApplicationContext) : ReactContextBas
                 val output = neural.synthesize(chunks(text, 380), neuralSid, rate) { false }
                     ?: throw IllegalStateException("Voice generation unavailable")
                 val generated = (System.nanoTime() - began) / 1_000_000_000.0
+                require(output.first.isNotEmpty() && output.second > 0) { "The voice generated no usable audio" }
                 val audio = output.first.size.toDouble() / output.second
+                val quality = GeneratedSpeechDiagnostics.analyze(output.first, output.second)
                 promise.resolve(Arguments.createMap().apply {
                     putDouble("synthesisSeconds", generated)
                     putDouble("audioSeconds", audio)
-                    putDouble("realTimeFactor", if (audio > 0.0) generated / audio else 0.0)
+                    putDouble("realTimeFactor", generated / audio)
+                    putDouble("peakPercent", quality.peakPercent)
+                    putDouble("clippedPercent", quality.clippedPercent)
+                    putDouble("quietPercent", quality.quietPercent)
+                    putDouble("longestQuietSeconds", quality.longestQuietSeconds)
+                    putDouble("abruptJumpPercent", quality.abruptJumpPercent)
                 })
             } catch (e: Throwable) { promise.reject("VOICE_BENCHMARK", e.message ?: e.toString()) }
         }.start()

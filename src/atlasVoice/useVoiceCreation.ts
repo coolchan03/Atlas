@@ -15,6 +15,12 @@ export function callVerdict(rtf: number): string {
   return 'Too slow for phone calls on this phone. Use a natural voice for calls and keep this one for reading aloud.';
 }
 
+function describeSpeechDiagnostics(r: { peakPercent?: number; clippedPercent?: number; quietPercent?: number; longestQuietSeconds?: number; abruptJumpPercent?: number }): string {
+  const fields = [r.peakPercent, r.clippedPercent, r.quietPercent, r.longestQuietSeconds, r.abruptJumpPercent];
+  if (!fields.every(n => typeof n === 'number' && Number.isFinite(n))) return '';
+  return `\nGenerated audio: peak ${r.peakPercent!.toFixed(1)}%, clipping ${r.clippedPercent!.toFixed(2)}%, quiet frames ${r.quietPercent!.toFixed(1)}%, longest quiet interval ${r.longestQuietSeconds!.toFixed(2)}s, abrupt sample jumps ${r.abruptJumpPercent!.toFixed(2)}%. These are waveform measurements, not a rating of pronunciation or naturalness.`;
+}
+
 interface Inputs { model: string; reference: VoiceReference | undefined; name: string; rate: number; onError: (e: unknown) => void }
 
 /** Trying a cloned voice, saving it under a name, and measuring how fast it speaks. */
@@ -75,15 +81,15 @@ export function useVoiceCreation({ model, reference, name, rate, onError }: Inpu
     try { await NativeModules.AtlasTts?.setVoiceCloneSteps?.(count); setSteps(count); setBenchmark(''); } catch (e) { onError(e); }
   };
 
-  const speedTest = () => {
+  const speedTest = (text = 'Hello. I am going to read a sentence. I think it sounds natural.') => {
     if (!reference) return;
     stopSpeech();
     return working('Measuring generation speed on this phone...', async () => {
       try {
         await loadVoiceForSpeech(model, 0, reference.id);
-        const result: { synthesisSeconds: number; audioSeconds: number; realTimeFactor: number } =
-          await NativeModules.AtlasTts.benchmarkVoiceClone('Hello. I am testing the generation speed of this voice.');
-        setBenchmark(`${result.audioSeconds.toFixed(1)}s of speech made in ${result.synthesisSeconds.toFixed(1)}s (${result.realTimeFactor.toFixed(2)} seconds of work per second of speech). ${callVerdict(result.realTimeFactor)}`);
+        const result: { synthesisSeconds: number; audioSeconds: number; realTimeFactor: number; peakPercent?: number; clippedPercent?: number; quietPercent?: number; longestQuietSeconds?: number; abruptJumpPercent?: number } =
+          await NativeModules.AtlasTts.benchmarkVoiceClone(text.trim().slice(0, 250));
+        setBenchmark(`${result.audioSeconds.toFixed(1)}s of speech made in ${result.synthesisSeconds.toFixed(1)}s (${result.realTimeFactor.toFixed(2)} seconds of work per second of speech). ${callVerdict(result.realTimeFactor)}${describeSpeechDiagnostics(result)}`);
       } finally { restoreSavedVoice().catch(() => undefined); }
     });
   };

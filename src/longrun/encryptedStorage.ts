@@ -55,6 +55,7 @@ export const longRunStorage = {
       if (typeof RNFS.exists === 'function' && await RNFS.exists(statePath())) {
         const value = await openLongRun(name, await RNFS.readFile(statePath(), 'utf8'), true);
         JSON.parse(value);
+        await AsyncStorage.removeItem(name);
         return value;
       }
       const legacy = await AsyncStorage.getItem(name);
@@ -79,7 +80,7 @@ export const longRunStorage = {
         await AsyncStorage.setItem(name, value);
       }
       lastFailure = undefined;
-    } catch (error) { lastFailure = error; throw error; }
+    } catch (error) { lastFailure = error; }
   }),
   removeItem: (name: string): Promise<void> => serial(async () => {
     if (typeof RNFS.exists === 'function' && await RNFS.exists(statePath())) await RNFS.unlink(statePath());
