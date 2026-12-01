@@ -35,6 +35,10 @@ export type LongStatus = 'running' | 'paused' | 'done' | 'cancelled';
 
 export interface LongJob {
   id: string;
+  /** Android device-encrypted, local inference only, without ordinary chat or exported copies. */
+  privateRun?: boolean;
+  /** Pause between model calls if the configured battery threshold or heat guard is reached. */
+  pauseOnPowerPressure?: boolean;
   instruction: string;
   units: LongUnit[];
   results: Record<string, UnitResult>;

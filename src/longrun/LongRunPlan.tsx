@@ -4,6 +4,7 @@ import { Button } from '../components/Button';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useTheme } from '../theme';
 import type { LongJob } from './types';
+import { unitMessage } from './format';
 import { movePendingLongRunUnit, retryFailedLongRun } from './service';
 
 export function LongRunPlan({ job }: { job: LongJob }) {
@@ -24,6 +25,7 @@ export function LongRunPlan({ job }: { job: LongJob }) {
             <View key={unit.id} style={[styles.item, { borderColor: colors.border }]}>
               <Text style={{ ...TYPOGRAPHY.bodySmall, color: colors.text }}>{`${i + 1}. ${unit.name}`}</Text>
               <Text style={{ ...TYPOGRAPHY.bodySmall, color: result?.error ? colors.error : colors.textMuted }}>{result?.error ? `Failed: ${result.error}` : result ? 'Processed' : 'Pending'}{duplicate ? ` · Same picked input as ${duplicate}` : ''}</Text>
+              {!!result && job.privateRun && <Text selectable style={{ ...TYPOGRAPHY.bodySmall, color: colors.text }}>{unitMessage(job, unit.id)}</Text>}
               {job.status === 'paused' && p >= 0 && <View style={styles.row}>
                 <Button title="Move up" size="small" variant="ghost" disabled={p === 0} onPress={() => movePendingLongRunUnit(job.id, unit.id, -1)} />
                 <Button title="Move down" size="small" variant="ghost" disabled={p === pending.length - 1} onPress={() => movePendingLongRunUnit(job.id, unit.id, 1)} />
@@ -32,6 +34,7 @@ export function LongRunPlan({ job }: { job: LongJob }) {
             </View>
           );
         })}
+        {job.privateRun && [job.overview, job.conflicts, job.glossary].filter(Boolean).map((text, i) => <Text key={i} selectable style={{ ...TYPOGRAPHY.bodySmall, color: colors.text }}>{text}</Text>)}
         {limit < job.units.length && <Button title="Show more documents" size="small" variant="ghost" onPress={() => setLimit((n) => n + 24)} />}
       </>}
     </View>

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { longRunStorage } from './encryptedStorage';
 import type { LongJob } from './types';
 
 export const MAX_LONG_RUNS = 20;
@@ -18,18 +18,18 @@ export const useLongRuns = create<LongRunsState>()(persist((set) => ({
   remove: (id) => set((s) => ({ jobs: s.jobs.filter((j) => j.id !== id) })),
 }), {
   name: STORAGE_KEY,
-  storage: createJSONStorage(() => AsyncStorage),
+  storage: createJSONStorage(() => longRunStorage),
   partialize: (s) => ({ jobs: s.jobs }),
   merge: (saved, current) => ({ ...current, jobs: ((saved as Partial<LongRunsState> | undefined)?.jobs ?? []).map(asPaused) }),
 }));
 
-/** Long Run keeps a separate plaintext task record. Refuse PIN protection while it exists. */
+/** Device encryption is not the individual project/chat PIN. Refuse PIN protection while independent copies exist. */
 export async function assertNoLongRunCopies(id: string, kind: 'chat' | 'project'): Promise<void> {
   const matches = (j: LongJob) => kind === 'chat' ? j.conversationId === id : j.sourceProjectIds?.includes(id);
   // Check both the live store and disk, including protection requests before hydration.
-  const saved = await AsyncStorage.getItem(STORAGE_KEY);
+  const saved = await longRunStorage.getItem(STORAGE_KEY);
   const persisted = saved ? JSON.parse(saved)?.state?.jobs ?? [] : [];
   if (useLongRuns.getState().jobs.some(matches) || persisted.some(matches)) {
-    throw new Error('Long Run keeps separate unencrypted task records and reports. Remove the associated Long Run and secure any exported reports before applying PIN protection.');
+    throw new Error('Long Run keeps separate task records and may have exported reports. Remove the associated Long Run and secure any exported reports before applying PIN protection.');
   }
 }

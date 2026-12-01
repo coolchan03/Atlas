@@ -16,6 +16,8 @@ import { EXTRAS, progressText, reportMarkdown, unitMessage } from './format';
 import { MAX_LONG_RUNS, useLongRuns } from './store';
 import { useLongRunDraft } from './liveDraft';
 import type { LongJob, RunDeps } from './types';
+import { flushLongRunStorage, longRunEncryptionAvailable } from './encryptedStorage';
+import { currentPowerPause } from './powerPause';
 
 /** Runs being driven right now (the engine is alive in this app session), with whether the person asked it to stop. */
 /** The most characters read from one document (about 140 pages). A longer one is cut at this point. */
@@ -30,18 +32,19 @@ let reportTail: Promise<unknown> = Promise.resolve();
  * otherwise the phone's model writes it with a length cap. Both already go through the background job queue, so a chat reply the person
  * asks for in the middle goes first: this must not queue again (a job waiting on its own queue never starts).
  */
-const model = (system: string, user: string, options: { label: string; progress?: import('../study/engine').AskProgress }): Promise<string> => {
+const model = (system: string, user: string, options: { label: string; progress?: import('../study/engine').AskProgress; localOnly?: boolean }): Promise<string> => {
   const { label, progress } = options;
   const engine = require('../study/engine');
   const app = useAppStore.getState();
   const selected = app.downloadedModels.find((m) => m.id === app.activeModelId);
-  return require('../study/remoteAsk').remoteActive() || selected?.engine === 'litert'
+  return !options.localOnly && (require('../study/remoteAsk').remoteActive() || selected?.engine === 'litert')
     ? engine.askModel(system, user, progress)
     : engine.askShaped(system, user, { label, maxTokens: 700, ...(progress ? { progress } : {}) });
 };
 
 /** Writes the progress message and any finished documents not yet in the chat. */
 function syncChat(job: LongJob): LongJob {
+  if (job.privateRun) return job;
   const chat = useChatStore.getState();
   chat.updateMessageContent(job.conversationId, job.progressMessageId, progressText(job));
   const fresh = job.units.filter((u) => job.results[u.id] && !job.posted.includes(u.id));
@@ -63,6 +66,11 @@ async function drive(id: string): Promise<void> {
   const start = useLongRuns.getState().jobs.find((j) => j.id === id);
   if (!flags || !start) return;
   let latest = start;
+  let pauseReason: string | undefined;
+  const shouldStop = () => {
+    pauseReason = pauseReason ?? currentPowerPause(start.pauseOnPowerPressure);
+    return flags.stop || !!pauseReason;
+  };
   const updateActivity = (label: string) => {
     if (latest.activity === label) return;
     latest = syncChat({ ...latest, activity: label, activityLog: [...(latest.activityLog ?? []), label].slice(-40) });
@@ -70,9 +78,10 @@ async function drive(id: string): Promise<void> {
   };
   const deps: RunDeps = {
     activity: updateActivity,
-    checkpoint: (unitId) => ({ ...digestCheckpoint(id, unitId), restored: (label) => updateActivity(label) }),
+    checkpoint: (unitId) => ({ ...digestCheckpoint(id, unitId, start.privateRun), restored: (label) => updateActivity(label) }),
     ask: async (system, user, label) => {
-      if (flags.stop) throw new Error('stopped');
+      if (shouldStop()) throw new Error('stopped');
+      if (start.privateRun) await flushLongRunStorage();
       updateActivity(`Waiting for AI: ${label}`);
       let active = true;
       let draft = '';
@@ -80,7 +89,7 @@ async function drive(id: string): Promise<void> {
       const live = useLongRunDraft.getState();
       live.clearDraft(id);
       try {
-        return await model(system, user, { label, progress: (event, chunk) => {
+        return await model(system, user, { label, localOnly: start.privateRun, progress: (event, chunk) => {
           if (!active) return;
           updateActivity(`${event === 'reading' ? 'AI reading' : 'AI writing'}: ${label}`);
           if (event === 'reading') { draft = ''; lastPaint = 0; live.clearDraft(id); return; }
@@ -93,8 +102,8 @@ async function drive(id: string): Promise<void> {
         } });
       } finally { active = false; live.clearDraft(id); }
     },
-    readText: (u) => u.origin === 'file' ? documentService.textFromPicked(u.path, u.name.slice(u.name.lastIndexOf('/') + 1), MAX_DOC_CHARS) : readUnitText(u.path),
-    shouldStop: () => flags.stop,
+    readText: (u) => u.origin === 'file' ? documentService.textFromPicked(u.path, u.name.slice(u.name.lastIndexOf('/') + 1), MAX_DOC_CHARS) : readUnitText(u.path, start.privateRun),
+    shouldStop,
     budget: currentStepBudget(),
     // The engine knows nothing of the chat: `posted` is owned here, so a copy the engine carries is replaced by the real one.
     save: (job) => { latest = syncChat({ ...job, posted: latest.posted, activity: job.status === 'running' ? latest.activity : undefined, activityLog: latest.activityLog }); put(latest); },
@@ -102,10 +111,11 @@ async function drive(id: string): Promise<void> {
   try {
     const end = await runLongJob(start, deps);
     const status = flags.cancel ? 'cancelled' : end.status;
-    const final = syncChat({ ...latest, ...end, posted: latest.posted, status, activity: status === 'done' ? 'Saving report' : undefined, activityLog: latest.activityLog, note: undefined });
+    const final = syncChat({ ...latest, ...end, posted: latest.posted, status, activity: status === 'done' && !start.privateRun ? 'Saving report' : undefined, activityLog: latest.activityLog, note: status === 'paused' ? pauseReason : undefined });
     latest = final;
     put(final);
-    if (status === 'done') {
+    if (start.privateRun) await flushLongRunStorage();
+    if (status === 'done' && !start.privateRun) {
       const reportPath = await saveReport(final);
       latest = syncChat({ ...final, activity: undefined, ...(reportPath ? { reportPath } : { note: 'Could not save report. Tap Save as Word to retry.' }) });
       put(latest);
@@ -122,14 +132,17 @@ async function drive(id: string): Promise<void> {
 export type LongDoc = { name: string; text: string; sourceProjectId?: string } | { name: string; path: string; size: number };
 
 /** Starts a run over the given documents. Says where its progress is shown. Throws a plain sentence when it cannot start. */
-export async function startLongRun(instruction: string, docs: LongDoc[], folder?: string): Promise<{ jobId: string; conversationId: string }> {
+export async function startLongRun(instruction: string, docs: LongDoc[], folder?: string, options: { privateRun?: boolean; pauseOnPowerPressure?: boolean } = {}): Promise<{ jobId: string; conversationId: string }> {
   if (!instruction.trim()) throw new Error('Say what to do with the documents.');
   if (!docs.length) throw new Error('Choose at least one document.');
   if (starting) throw new Error('A long run is already being prepared.');
   if (useLongRuns.getState().jobs.length >= MAX_LONG_RUNS) throw new Error('You have 20 saved long runs. Remove a finished run before starting another.');
+  if (!useLongRuns.persist.hasHydrated()) await useLongRuns.persist.rehydrate();
+  if (!useLongRuns.persist.hasHydrated()) throw new Error('Long Run storage is unavailable. Existing records have not been changed.');
+  if (options.privateRun && !longRunEncryptionAvailable()) throw new Error('Private runs require Android device encryption.');
   const app = useAppStore.getState();
   const remoteId = require('../study/remoteAsk').remoteActive() ? useRemoteServerStore.getState().activeRemoteTextModelId : null;
-  const modelId = remoteId || app.activeModelId || app.downloadedModels[0]?.id;
+  const modelId = (!options.privateRun && remoteId) || app.activeModelId || app.downloadedModels[0]?.id;
   if (!modelId) throw new Error('Set up an AI model first, then start a long run.');
   const sourceProjectIds = [...new Set(docs.flatMap((doc) => 'sourceProjectId' in doc && doc.sourceProjectId ? [doc.sourceProjectId] : []))];
   const checkSources = () => {
@@ -150,23 +163,30 @@ export async function startLongRun(instruction: string, docs: LongDoc[], folder?
     const duplicateOf = seen.get(input);
     if (!duplicateOf) seen.set(input, id);
     const duplicate = duplicateOf ? { duplicateOf } : {};
-    units.push('path' in doc ? { id, name: doc.name, path: doc.path, chars: doc.size, origin: 'file', ...duplicate } : { id, name: doc.name, path: await writeUnitText(jobId, id, doc.text), chars: doc.text.length, ...duplicate });
+    units.push('path' in doc ? { id, name: doc.name, path: doc.path, chars: doc.size, origin: 'file', ...duplicate } : { id, name: doc.name, path: await writeUnitText(jobId, id, doc.text, options.privateRun), chars: doc.text.length, ...duplicate });
   }
   checkSources();
-  const chat = useChatStore.getState();
-  const conversationId = chat.createConversation(modelId, `Long run: ${instruction.trim().slice(0, 40)}`);
-  const where = folder ? ` from ${folder}` : '';
-  chat.addMessage(conversationId, { role: 'user', content: `${instruction.trim()}\n\n${docs.length} documents${where}: ${docs.slice(0, 8).map((d) => d.name).join(', ')}${docs.length > 8 ? ', ...' : ''}` });
-  const progress = chat.addMessage(conversationId, { role: 'assistant', content: 'Starting the long run...' });
-  const job: LongJob = { id: jobId, instruction: instruction.trim(), units, results: {}, posted: [], status: 'running', conversationId, progressMessageId: progress.id, startedAt: Date.now(), ...(sourceProjectIds.length ? { sourceProjectIds } : {}), ...(folder ? { folder } : {}) };
+  const { conversationId, progressMessageId } = options.privateRun ? { conversationId: '', progressMessageId: '' } : openRunChat(modelId, instruction, docs, folder);
+  const job: LongJob = { id: jobId, instruction: instruction.trim(), units, results: {}, posted: [], status: 'running', conversationId, progressMessageId, privateRun: options.privateRun, pauseOnPowerPressure: options.pauseOnPowerPressure, startedAt: Date.now(), ...(sourceProjectIds.length ? { sourceProjectIds } : {}), ...(folder ? { folder } : {}) };
   put(job);
+  if (options.privateRun) await flushLongRunStorage();
   driving.set(jobId, { stop: false, cancel: false });
   void drive(jobId);
   return { jobId, conversationId };
   } catch (error) {
+    useLongRuns.getState().remove(jobId);
     await removeRunFiles(jobId);
     throw error;
   } finally { starting = false; }
+}
+
+function openRunChat(modelId: string, instruction: string, docs: LongDoc[], folder?: string) {
+  const chat = useChatStore.getState();
+  const conversationId = chat.createConversation(modelId, `Long run: ${instruction.trim().slice(0, 40)}`);
+  const where = folder ? ` from ${folder}` : '';
+  chat.addMessage(conversationId, { role: 'user', content: `${instruction.trim()}\n\n${docs.length} documents${where}: ${docs.slice(0, 8).map((d) => d.name).join(', ')}${docs.length > 8 ? ', ...' : ''}` });
+  const progressMessageId = chat.addMessage(conversationId, { role: 'assistant', content: 'Starting the long run...' }).id;
+  return { conversationId, progressMessageId };
 }
 
 /** Carries on a paused run (the person paused it, or the app was closed). */
@@ -275,6 +295,7 @@ async function saveReportOnce(job: LongJob): Promise<string | undefined> {
 export async function exportLongRun(id: string): Promise<string> {
   const job = useLongRuns.getState().jobs.find((j) => j.id === id);
   if (!job) throw new Error('This run is not available any more.');
+  if (job.privateRun) throw new Error('Private runs do not export unencrypted reports. View the results inside Atlas.');
   if (driving.has(id) || job.status !== 'done') throw new Error('Wait until the run has finished saving its report.');
   let file = job.reportPath;
   if (!file || !(await RNFS.exists(file))) {
@@ -298,16 +319,16 @@ export async function askLongRun(id: string, question: string): Promise<string> 
   if (!job || !q) return '';
   const chunks = job.units.flatMap((u, position) => job.results[u.id]?.summary ? [{ doc_id: position, name: u.name, content: job.results[u.id].summary as string, position, score: 0 }] : []);
   const chat = useChatStore.getState();
-  chat.addMessage(job.conversationId, { role: 'user', content: q });
+  if (!job.privateRun) chat.addMessage(job.conversationId, { role: 'user', content: q });
   const near = require('../services/rag/lexicalRank').lexicalRank(q, chunks, SUMMARIES_PER_QUESTION) as typeof chunks;
   let answer: string;
   if (!near.length) answer = 'I could not find anything about that in the summaries of this run.';
   else {
     const evidence = near.map((c) => `${c.name}:\n${c.content}`).join('\n\n');
     try {
-      answer = (await model('Answer using ONLY the summaries given. Name the document each fact comes from. If they do not cover the question, say so. Never invent facts.', `${evidence}\n\nQuestion: ${q}`, { label: 'Answering from the run' })).trim();
+      answer = (await model('Answer using ONLY the summaries given. Name the document each fact comes from. If they do not cover the question, say so. Never invent facts.', `${evidence}\n\nQuestion: ${q}`, { label: 'Answering from the run', localOnly: job.privateRun })).trim();
     } catch (e) { answer = `The AI could not answer: ${String((e as Error)?.message ?? e).slice(0, 160)}`; }
   }
-  chat.addMessage(job.conversationId, { role: 'assistant', content: answer });
+  if (!job.privateRun) chat.addMessage(job.conversationId, { role: 'assistant', content: answer });
   return answer;
 }

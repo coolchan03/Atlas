@@ -15,6 +15,7 @@ import { useLongRuns } from './store';
 import type { LongJob } from './types';
 import { LongRunActivity } from './LongRunActivity';
 import { LongRunPlan } from './LongRunPlan';
+import { LongRunPrivacyOptions } from './LongRunPrivacyOptions';
 
 /** One finished run's own box: ask a question of its summaries. The answer is written into the run's chat. */
 const AskBox: React.FC<{ job: LongJob; onError: (m: string) => void }> = ({ job, onError }) => {
@@ -67,6 +68,8 @@ export const LongRunScreen: React.FC = () => {
   const [typedPath, setTypedPath] = React.useState('');
   const starter = (React.useContext(NavigationRouteContext)?.params as { starter?: string } | undefined)?.starter;
   const [instruction, setInstruction] = React.useState(starter ?? '');
+  const [privateRun, setPrivate] = React.useState(false);
+  const [powerPause, setPowerPause] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -113,9 +116,9 @@ export const LongRunScreen: React.FC = () => {
     setError(null); setBusy('Preparing long run...');
     try {
       const all: LongDoc[] = [...docs, ...(folder?.files ?? []).map((f) => ({ name: f.name, path: f.path, size: f.size }))];
-      const { conversationId } = await startLongRun(instruction, all, folder?.dir);
+      const { conversationId } = await startLongRun(instruction, all, folder?.dir, { privateRun, pauseOnPowerPressure: powerPause });
       setDocs([]); setFolder(null); setInstruction('');
-      navigation.navigate('Chat', { conversationId });
+      if (conversationId) navigation.navigate('Chat', { conversationId });
     } catch (e: any) { setError(String(e?.message || e)); }
     finally { setBusy(null); }
   };
@@ -156,7 +159,7 @@ export const LongRunScreen: React.FC = () => {
             ))}
           </View>
         )}
-        {server && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="longrun-server">A server model is chosen for chat, so it will write this run and your phone stays cool. The app still has to stay open.</Text>}
+        {server && !privateRun && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="longrun-server">A server model is chosen for chat, so it will write this run and your phone stays cool. The app still has to stay open.</Text>}
         {!!busy && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="longrun-busy">{busy}</Text>}
         {docs.map((d, i) => <Text key={`${i}-${d.name}`} style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }} testID={`longrun-doc-${i}`}>{`${d.name} (${Math.round(d.text.length / 1000)}k characters)`}</Text>)}
         <TextInput value={instruction} onChangeText={setInstruction} multiline testID="longrun-instruction" placeholder="What should be done with each document?" placeholderTextColor={colors.textMuted}
@@ -169,6 +172,7 @@ export const LongRunScreen: React.FC = () => {
           ))}
         </View>
         {!!error && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="longrun-error">{error}</Text>}
+        <LongRunPrivacyOptions privateRun={privateRun} setPrivate={setPrivate} powerPause={powerPause} setPowerPause={setPowerPause} />
         <Button title="Start long run" onPress={() => { void start(); }} disabled={(!docs.length && !folder) || !instruction.trim() || !!busy} testID="longrun-start" />
         {jobs.map((job) => (
           <View key={job.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={`longrun-job-${job.id}`}>
@@ -180,12 +184,12 @@ export const LongRunScreen: React.FC = () => {
             <LongRunPlan job={job} />
             {!!job.note && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>{job.note}</Text>}
             <View style={styles.row}>
-              <Button title="Open chat" size="small" variant="outline" onPress={() => navigation.navigate('Chat', { conversationId: job.conversationId })} testID="longrun-open" />
+              {!job.privateRun && <Button title="Open chat" size="small" variant="outline" onPress={() => navigation.navigate('Chat', { conversationId: job.conversationId })} testID="longrun-open" />}
               {job.status === 'running' && <Button title="Pause" size="small" variant="outline" onPress={() => pauseLongRun(job.id)} testID="longrun-pause" />}
               {job.status === 'paused' && <Button title="Resume" size="small" onPress={() => resumeLongRun(job.id)} testID="longrun-resume" />}
               {(job.status === 'running' || job.status === 'paused') && <Button title="Cancel" size="small" variant="danger" onPress={() => cancelLongRun(job.id)} testID="longrun-cancel" />}
               {job.status === 'done' && job.units.some((u) => job.results[u.id]?.error) && <Button title="Retry failed" size="small" variant="outline" onPress={() => retryFailedLongRun(job.id)} testID="longrun-retry" />}
-              {job.status === 'done' && !job.activity && <Button title={job.reportPath ? 'Share report' : 'Save as Word'} size="small" variant="outline" onPress={() => { void save(job.id); }} testID="longrun-export" />}
+              {job.status === 'done' && !job.activity && !job.privateRun && <Button title={job.reportPath ? 'Share report' : 'Save as Word'} size="small" variant="outline" onPress={() => { void save(job.id); }} testID="longrun-export" />}
               {(job.status === 'done' || job.status === 'cancelled') && !job.activity && <Button title="Remove" size="small" variant="ghost" onPress={() => removeLongRun(job.id)} testID="longrun-remove" />}
             </View>
             {job.status === 'done' && <AskBox job={job} onError={setError} />}
