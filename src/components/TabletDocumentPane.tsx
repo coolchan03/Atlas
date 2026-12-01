@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   pane: { borderLeftWidth: 1, minHeight: 0 },
   reader: { flex: 1 },
   content: { padding: 12, gap: 12 },
-  heading: { fontSize: 16, fontWeight: '600' },
+  heading: { fontSize: 16, fontWeight: '400' },
   controls: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12, paddingHorizontal: 12 },
   control: { borderWidth: 1, borderRadius: 8, padding: 8 },
 });

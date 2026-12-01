@@ -129,7 +129,6 @@ class ActiveModelService {
       }
       return;
     }
-    nativeLoadGate.assertIdle();
     // Everything else goes through the residency manager's global lock so no two
     // model operations ever touch memory at once (the single load gateway).
     await modelResidencyManager.runExclusive(`load:text:${modelId}`, () =>
@@ -141,7 +140,8 @@ class ActiveModelService {
     timeoutMs: number,
     opts?: { override?: boolean },
   ): Promise<void> {
-    // Re-check after acquiring — a queued call may have loaded it already.
+    nativeLoadGate.assertIdle();
+    // Re-check after acquiring the lock: a queued call may have loaded it already.
     if (this.isTextModelCurrent(modelId)) {
       const store = useAppStore.getState();
       if (store.activeModelId !== modelId) {

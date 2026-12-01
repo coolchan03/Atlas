@@ -14,12 +14,15 @@ export interface GgufHeader {
 }
 
 class PrefixEnded extends Error {}
-/** Bounded GGUF v2/v3 little-endian metadata parser. Never reads tensor weights. */
-export function parseGgufPrefix(bytes: Uint8Array, fileSize: number): GgufHeader {
+function assertHeader(bytes: Uint8Array, fileSize: number): void {
   if (!Number.isSafeInteger(fileSize) || fileSize <= 24 || bytes.length < 24 ||
       bytes[0] !== 71 || bytes[1] !== 71 || bytes[2] !== 85 || bytes[3] !== 70) {
     throw new Error('Not a readable GGUF file, or the file is incomplete.');
   }
+}
+/** Bounded GGUF v2/v3 little-endian metadata parser. Never reads tensor weights. */
+export function parseGgufPrefix(bytes: Uint8Array, fileSize: number): GgufHeader {
+  assertHeader(bytes, fileSize);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let at = 4;
   const take = (n: number): number => {

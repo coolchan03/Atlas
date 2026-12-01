@@ -38,7 +38,7 @@ export function AgentWorkbench({ agentId, onRestore }: { agentId: string; onRest
 }
 const styles = StyleSheet.create({
   panel: { gap: 8, paddingVertical: 8 },
-  title: { fontSize: 16, fontWeight: '600' },
+  title: { fontSize: 16, fontWeight: '400' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   memory: { flex: 1, fontSize: 16 },
   delete: { padding: 8 },

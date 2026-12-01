@@ -118,7 +118,7 @@ export function toWorkflow(h: CustomHelper): Workflow<Ctx> {
     input: { help: h.help || 'Paste or type what this helper should work on.', minChars: parsed.steps.some((x) => x.kind === 'ai') ? 1 : 0, fields: parsed.fields,
       make: (t, f) => ({ text: t, fields: f, fieldLabels: parsed.fields.map((x) => x.label), answers: [], outputs: [], calcs: [], values: {} }) },
     steps: [...steps,
-      { kind: 'confirm', id: 'review', title: 'Review', summary: (ctx) => [ctx.calcs.join('\n'), ...ctx.outputs].filter(Boolean).join('\n\n') },
+      { kind: 'confirm', id: 'review', title: 'Review', summary: (ctx) => [ctx.calcs.join('\n'), ...(parsed.steps.some(s => s.kind === 'text') ? ctx.outputs : ctx.outputs.slice(-1))].filter(Boolean).join('\n\n') },
       { kind: 'code', id: 'note', title: 'Make the note', run: (ctx) => ({ note: noteFor(h.title, ctx) }) }],
   };
 }

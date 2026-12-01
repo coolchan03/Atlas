@@ -13,6 +13,7 @@
 import { useAppStore } from '../../../src/stores/appStore';
 import { activeModelService } from '../../../src/services/activeModelService';
 import { modelResidencyManager } from '../../../src/services/modelResidency';
+import { nativeLoadGate } from '../../../src/services/nativeLoadGate';
 import { llmService } from '../../../src/services/llm';
 import { liteRTService } from '../../../src/services/litert';
 import { localDreamGeneratorService } from '../../../src/services/localDreamGenerator';
@@ -1046,12 +1047,13 @@ describe('ActiveModelService Integration', () => {
       const model = createDownloadedModel({ id: 'slow-model' });
       useAppStore.setState({ downloadedModels: [model] });
 
-      // Never-resolving promise to simulate timeout
-      mockLlmService.loadModel.mockImplementation(() => new Promise(() => {}));
-
-      await expect(
-        activeModelService.loadTextModel('slow-model', 50) // 50ms timeout
-      ).rejects.toThrow('timed out');
+      let finish!: () => void;
+      mockLlmService.loadModel.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+      await expect(activeModelService.loadTextModel('slow-model', 50)).rejects.toThrow('timed out');
+      expect(() => nativeLoadGate.assertIdle()).toThrow('still being released');
+      finish();
+      await flushPromises();
+      expect(() => nativeLoadGate.assertIdle()).not.toThrow();
     });
   });
 

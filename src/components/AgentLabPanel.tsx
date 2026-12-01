@@ -37,6 +37,6 @@ export function AgentLabPanel({ agentId }: { agentId: string }) {
 }
 const styles = StyleSheet.create({
   panel: { gap: 8, paddingVertical: 8 },
-  title: { fontSize: 16, fontWeight: '600' },
+  title: { fontSize: 16, fontWeight: '400' },
   input: { borderWidth: 1, borderRadius: 8, padding: 8, minHeight: 48 },
 });

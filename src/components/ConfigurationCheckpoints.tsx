@@ -34,6 +34,6 @@ export function ConfigurationCheckpoints<T>({ history, readSaved, save, restore 
 }
 const styles = StyleSheet.create({
   panel: { gap: 8, paddingVertical: 8 },
-  title: { fontSize: 16, fontWeight: '600' },
+  title: { fontSize: 16, fontWeight: '400' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });
