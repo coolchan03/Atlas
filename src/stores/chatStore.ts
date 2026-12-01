@@ -497,5 +497,4 @@ export const useChatStore = create<ChatState>()(
   )
 );
 
-// The persist adapter and the vaults under this store reach it through this handle (no import cycle).
-registerChatStore(useChatStore);
+registerChatStore(useChatStore); // Persist adapters and vaults use this handle to avoid import cycles.

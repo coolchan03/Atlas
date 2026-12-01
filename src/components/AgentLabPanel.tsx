@@ -26,6 +26,7 @@ export function AgentLabPanel({ agentId }: { agentId: string }) {
       <Text style={{ color: colors.textSecondary }}>{r.test.question}</Text>
       <Text style={{ color: colors.textSecondary }}>Expected: {r.test.expected}</Text>
       <Text style={{ color: colors.textSecondary }}>Settings: {r.settings}</Text>
+      <Text style={{ color: colors.textSecondary }}>Saved prompt: {r.prompt.slice(0, 300)}{r.prompt.length > 300 ? '…' : ''}</Text>
       <Text style={{ color: colors.text }}>{r.error ?? r.answer}</Text>
       {!!r.missing.length && <Text style={{ color: colors.error }}>Missing: {r.missing.join('; ')}</Text>}
     </View>)}
