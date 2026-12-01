@@ -393,7 +393,7 @@ export async function injectRagContext(projectId: string | undefined, query: str
     // Documents named as a standard (FASB, ASC, ASU, Codification) are the rule itself: where one differs from a textbook, the standard wins.
     const standards = officialDocumentNames(enabledDocs.map((d: import('../../services/rag').RagDocument) => d.name));
     if (standards.length) kbPrompt += `\nThese documents are the standards themselves: ${standards.slice(0, 8).join(', ')}. Where an excerpt from one of them differs from a textbook or other notes, the standard is right and the textbook is out of date on that point: say what the textbook says, what the standard says, and name the standard.`;
-    if (useProjectStore.getState().getProject(projectId)?.citeBooks) {
+    if (!verified && useProjectStore.getState().getProject(projectId)?.citeBooks) {
       kbPrompt += '\nCITE THE BOOKS: when the question is about what these documents cover, answer from the excerpts and quote the exact words you rely on in quotation marks, naming the document and the page, which each excerpt shows as (p. N). If the excerpts do not cover it, begin your answer with "Not in your books:" and then give a short general answer, clearly marked as not from the documents. Never present your own knowledge as if it came from them.';
     }
     // Only point at tools this turn actually has: a missing tool makes small models stall or apologise.
@@ -553,6 +553,8 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     researchMessage = await condenseLongMessage(researchMessage, deps);
   }
   // Offline research already contains the selected document excerpts; do not inject them twice.
+  // Offline research has its own evidence; do not reuse the previous turn's citation list.
+  if (usedOfflineProjectEvidence) setTurnSources([]);
   let basePrompt = usedOfflineProjectEvidence
     ? rawPrompt
     : await injectRagContext(conversation?.projectId, followUpQuery(messageText, conversation?.messages), rawPrompt, enabledTools);

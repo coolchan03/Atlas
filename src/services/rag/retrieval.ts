@@ -10,32 +10,8 @@ import { mergeKeywordHits } from './keywordMerge';
 import { noteStage } from '../../atlasTools/stageTimes';
 import logger from '../../utils/logger';
 
-/** The passage with its first characters dropped when they repeat the end of the passage before it (the overlap between two windows). Kept whole when the overlap is short. */
-export function withoutSharedStart(previous: string, current: string): string {
-  // Stored passages may start with their section path ("[Lease > Classification]" and a line break): that is compared without it, and put back.
-  const head = /^\[[^\]\n]+\]\n/.exec(current)?.[0] ?? '';
-  const body = current.slice(head.length);
-  const max = Math.min(previous.length, body.length, 400);
-  for (let n = max; n >= 30; n -= 1) {
-    if (previous.endsWith(body.slice(0, n))) {
-      const rest = body.slice(n).replace(/^\s+/, '');
-      return rest.trim() ? `${head}${rest}` : current; // a passage that is only the overlap is kept whole, never sent empty
-    }
-  }
-  return current;
-}
-
-/** Strip HTML-like tags without regex backtracking risk. */
-function stripAngleBracketTags(text: string): string {
-  let result = '';
-  let inTag = false;
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === '<') { inTag = true; continue; }
-    if (text[i] === '>') { inTag = false; continue; }
-    if (!inTag) result += text[i];
-  }
-  return result;
-}
+import { promptPassage } from './promptPassages';
+export { withoutSharedStart } from './promptPassages';
 
 /** How the passages were found: by meaning, by keywords (the embedding model was unavailable), or not at all — with the reason, so an empty index is not mistaken for a search that found nothing. */
 type EvidenceKind = 'semantic' | 'lexical' | 'none-indexed' | 'none-matching';
@@ -181,8 +157,7 @@ class RetrievalService {
       // Sanitize content to prevent prompt injection from user-uploaded documents
       const safeName = chunk.name.replaceAll(/[<>]/g, '');
       // Two neighbouring passages of one document share the overlap their windows were cut with: it is sent once, not twice.
-      const before = result.chunks.find((c) => c.doc_id === chunk.doc_id && c.position === chunk.position - 1);
-      const safeContent = stripAngleBracketTags(before ? withoutSharedStart(before.content, chunk.content) : chunk.content);
+      const safeContent = promptPassage(result.chunks, chunk);
       const kind = label?.(chunk.name).replaceAll(/[<>]/g, '');
       return `[Source ${index + 1}: ${safeName}${kind ? ` - ${kind}` : ''} (part ${chunk.position + 1})]\n${safeContent}`;
     });
