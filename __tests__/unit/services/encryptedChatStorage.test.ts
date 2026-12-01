@@ -82,8 +82,10 @@ describe('selective and migration-safe chat storage', () => {
   it('refuses to promise PIN protection while a separate plaintext Long Run record exists', async () => {
     fakeState.conversations = [chat('run-chat')];
     disk.set('atlas-long-runs', JSON.stringify({ state: { jobs: [{ conversationId: 'run-chat' }] } }));
-    await expect(protectChat('run-chat', '123456')).rejects.toThrow(/Long Run keeps separate unencrypted/);
+    await expect(protectChat('run-chat', '123456')).rejects.toThrow(/Long Run keeps separate task records/);
     expect(fakeState.conversations[0].pinVerifier).toBeUndefined();
+    expect(disk.get('atlas-long-runs')).toContain('run-chat');
+    expect(NativeModules.AtlasDevice.encryptChatState).not.toHaveBeenCalled();
   });
 
   it('protects one chat and permanently restores it after verifying the same PIN', async () => {

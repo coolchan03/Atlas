@@ -49,6 +49,18 @@ async function writeState(name: string, value: string) {
   if (await RNFS.readFile(tmp, 'utf8') !== blob) throw new Error('Could not verify Long Run storage.');
   await RNFS.moveFile(tmp, path);
 }
+/** Read-only protection check: migration is owned by hydration, not PIN changes. */
+export async function readLongRunCopies(name: string): Promise<string[]> {
+  return serial(async () => {
+    const copies: string[] = [];
+    const legacy = await AsyncStorage.getItem(name);
+    if (legacy !== null) copies.push(legacy);
+    if (typeof RNFS.exists === 'function' && await RNFS.exists(statePath())) {
+      copies.push(await openLongRun(name, await RNFS.readFile(statePath(), 'utf8'), true));
+    }
+    return copies;
+  });
+}
 export const longRunStorage = {
   getItem: (name: string): Promise<string | null> => serial(async () => {
     try {

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { longRunStorage } from './encryptedStorage';
+import { longRunStorage, readLongRunCopies } from './encryptedStorage';
 import type { LongJob } from './types';
 
 export const MAX_LONG_RUNS = 20;
@@ -27,8 +27,8 @@ export const useLongRuns = create<LongRunsState>()(persist((set) => ({
 export async function assertNoLongRunCopies(id: string, kind: 'chat' | 'project'): Promise<void> {
   const matches = (j: LongJob) => kind === 'chat' ? j.conversationId === id : j.sourceProjectIds?.includes(id);
   // Check both the live store and disk, including protection requests before hydration.
-  const saved = await longRunStorage.getItem(STORAGE_KEY);
-  const persisted = saved ? JSON.parse(saved)?.state?.jobs ?? [] : [];
+  const saved = await readLongRunCopies(STORAGE_KEY);
+  const persisted = saved.flatMap(value => JSON.parse(value)?.state?.jobs ?? []);
   if (useLongRuns.getState().jobs.some(matches) || persisted.some(matches)) {
     throw new Error('Long Run keeps separate task records and may have exported reports. Remove the associated Long Run and secure any exported reports before applying PIN protection.');
   }

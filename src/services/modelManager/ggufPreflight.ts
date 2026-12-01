@@ -85,7 +85,9 @@ export async function inspectGguf(path: string): Promise<GgufHeader> {
   const size = Number((await RNFS.stat(path)).size);
   if (!Number.isSafeInteger(size) || size <= 24) throw new Error('The GGUF file is empty or incomplete.');
   const count = Math.min(size, LIMIT);
-  const bytes = fromBase64(await RNFS.read(path, count, 0, 'base64'));
+  const encoded = await RNFS.read(path, count, 0, 'base64');
+  if (typeof encoded !== 'string') throw new Error('Could not read the GGUF file header.');
+  const bytes = fromBase64(encoded);
   if (bytes.length !== count) throw new Error('Could not read the complete GGUF header prefix.');
   return parseGgufPrefix(bytes, size);
 }

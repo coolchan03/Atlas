@@ -89,6 +89,15 @@ function setupLiteRTImportMocks() {
 describe('ModelManager', () => {
   beforeEach(() => {
     jest.resetAllMocks();
+    // Synthetic GGUF header exercised by the real bounded parser.
+    mockedRNFS.read.mockImplementation(async (_path, count, _offset, encoding) => {
+      if (encoding !== 'base64') return 'GGUF';
+      const bytes = Buffer.alloc(count);
+      bytes.write('GGUF', 0, 'ascii');
+      bytes.writeUInt32LE(3, 4);
+      bytes.writeUInt32LE(1, 8);
+      return bytes.toString('base64');
+    });
 
     // Reset private state
     (modelManager as any).downloadJobs = new Map();
