@@ -1,35 +1,34 @@
 /**
- * Owns every long run: starts it, drives the engine one document at a time, keeps the chat up to date, and pauses, resumes or cancels it.
- * Screens only show `useLongRuns` and call these functions. The model is reached through the background job queue, one call at a time, so a
- * chat reply the person asks for in the middle goes first and the run carries on after it.
+ * Owns every long run: starts it, drives the engine one document at a time, keeps the chat up to date, and pauses, resumes, cancels, steers
+ * (changes the instruction mid-run, skips a document), reviews finished summaries against their documents and redoes documents.
+ * Screens only show `useLongRuns` and `useLongActivity` and call these functions. The model is reached through the background job queue,
+ * one call at a time, so a chat reply the person asks for in the middle goes first and the run carries on after it.
  */
 import { useChatStore, useAppStore } from '../stores';
 import { currentStepBudget } from '../workflows/stepPrompt';
 import { documentService } from '../services/documentService';
 import { localUniqueId } from '../utils/uniqueId';
-import { runLongJob } from './engine';
-import RNFS from 'react-native-fs';
-import { REPORT_NAME } from './folder';
+import { reviewLongJob, runLongJob } from './engine';
+import { useLongActivity } from './activity';
+import { model } from './model';
 import { readUnitText, removeRunFiles, writeUnitText } from './files';
-import { EXTRAS, progressText, reportMarkdown, unitMessage } from './format';
+import { EXTRAS, progressText, unitMessage } from './format';
+import { saveReport } from './report';
 import { useLongRuns } from './store';
 import type { LongJob, RunDeps } from './types';
 
-/** Runs being driven right now (the engine is alive in this app session), with whether the person asked it to stop. */
+export { exportLongRun, saveReport } from './report';
+
 /** The most characters read from one document (about 140 pages). A longer one is cut at this point. */
 export const MAX_DOC_CHARS = 280000;
 
-const driving = new Map<string, { stop: boolean; cancel: boolean }>();
+/** A change of course the person asked for while the run was going. It is applied when the current step has finished. */
+export interface Steer { instruction?: string; /** With a new instruction: do the finished documents again too. */ redoDone?: boolean; skipCurrent?: boolean }
 
-/**
- * One model call. A server model chosen for chat writes the run when there is one (askModel tries it first and falls back to the phone);
- * otherwise the phone's model writes it with a length cap. Both already go through the background job queue, so a chat reply the person
- * asks for in the middle goes first: this must not queue again (a job waiting on its own queue never starts).
- */
-const model = (system: string, user: string, label: string): Promise<string> => {
-  const engine = require('../study/engine');
-  return require('../study/remoteAsk').remoteActive() ? engine.askModel(system, user) : engine.askShaped(system, user, { label, maxTokens: 700 });
-};
+interface Flags { stop: boolean; cancel: boolean; steer?: Steer }
+/** Runs being driven right now (the engine is alive in this app session), with what the person asked of them. */
+const driving = new Map<string, Flags>();
+const PASS_KEYS = ['overview', 'conflicts', 'glossary'];
 
 /** Writes the progress message and any finished documents not yet in the chat. */
 function syncChat(job: LongJob): LongJob {
@@ -48,35 +47,70 @@ function syncChat(job: LongJob): LongJob {
 }
 
 const put = (job: LongJob) => useLongRuns.getState().put(job);
+const find = (id: string) => useLongRuns.getState().jobs.find((j) => j.id === id);
+const note = (job: LongJob, content: string) => useChatStore.getState().addMessage(job.conversationId, { role: 'assistant', content, isSystemInfo: true } as any);
 
-async function drive(id: string): Promise<void> {
-  const flags = driving.get(id);
-  const start = useLongRuns.getState().jobs.find((j) => j.id === id);
-  if (!flags || !start) return;
-  let latest = start;
-  const deps: RunDeps = {
-    ask: model,
+/** What the engine is given: the model (with what it is doing shown on the screen), the files, and where to save. `latest` is the run as the service last saw it. */
+function depsFor(id: string, flags: Flags, state: { latest: LongJob }): RunDeps {
+  const act = useLongActivity.getState();
+  return {
+    ask: async (system, user, label) => {
+      act.say(id, label);
+      const reply = await model(system, user, label);
+      act.reply(id, reply);
+      return reply;
+    },
     readText: (u) => u.origin === 'file' ? documentService.textFromPicked(u.path, u.name.slice(u.name.lastIndexOf('/') + 1), MAX_DOC_CHARS) : readUnitText(u.path),
     shouldStop: () => flags.stop,
     budget: currentStepBudget(),
+    onActivity: (text, unitId) => act.say(id, text, unitId),
     // The engine knows nothing of the chat: `posted` is owned here, so a copy the engine carries is replaced by the real one.
-    save: (job) => { latest = syncChat({ ...job, posted: latest.posted }); put(latest); },
+    save: (job) => { state.latest = syncChat({ ...job, posted: state.latest.posted }); put(state.latest); },
   };
+}
+
+/** The run with a change of course applied: the instruction, finished documents redone, the current document skipped. Pure apart from the clock. */
+export function applySteer(job: LongJob, steer: Steer): LongJob {
+  let next = { ...job };
+  const current = next.units.find((u) => !next.results[u.id]);
+  if (steer.skipCurrent && current) next = { ...next, results: { ...next.results, [current.id]: { error: 'Skipped by you.' } } };
+  const instruction = steer.instruction?.trim();
+  if (instruction && instruction !== next.instruction) {
+    next = { ...next, instruction, history: [...(next.history ?? []), { at: Date.now(), text: instruction }] };
+    if (steer.redoDone) next = { ...next, results: {}, posted: next.posted.filter((k) => PASS_KEYS.includes(k) ? false : !next.units.some((u) => u.id === k)) };
+    next = { ...next, overview: undefined, conflicts: undefined, glossary: undefined, posted: next.posted.filter((k) => !PASS_KEYS.includes(k)) };
+  }
+  return next;
+}
+
+async function drive(id: string): Promise<void> {
+  const flags = driving.get(id);
+  const start = find(id);
+  if (!flags || !start) return;
+  const state = { latest: start };
+  useLongActivity.getState().say(id, 'Starting', undefined);
+  let restart = false;
   try {
-    const end = await runLongJob(start, deps);
+    const end = await runLongJob(start, depsFor(id, flags, state));
     const status = flags.cancel ? 'cancelled' : end.status;
-    const final = syncChat({ ...latest, ...end, posted: latest.posted, status, note: undefined });
+    let final = syncChat({ ...state.latest, ...end, posted: state.latest.posted, status, note: undefined });
+    if (status === 'paused' && flags.steer) {
+      final = applySteer(final, flags.steer);
+      note(final, `Changed course. ${flags.steer.instruction?.trim() ? `New instruction: ${flags.steer.instruction.trim()}` : ''}${flags.steer.skipCurrent ? ' Skipped the document it was on.' : ''}`.trim());
+      restart = true;
+    }
     put(final);
     if (status === 'done') {
       const reportPath = await saveReport(final);
-      if (reportPath) put({ ...final, reportPath });
-      if (reportPath) syncChat({ ...final, reportPath });
+      if (reportPath) { put({ ...final, reportPath }); syncChat({ ...final, reportPath }); }
     }
     if (status !== 'paused') await removeRunFiles(id);
+    if (status !== 'paused' || !restart) useLongActivity.getState().say(id, status === 'done' ? 'Finished' : status === 'cancelled' ? 'Cancelled' : 'Paused');
   } catch (e) {
     // The engine does not throw; this is a failure outside it (the chat store, the disk). The run stays resumable.
-    put({ ...latest, status: 'paused', note: `Stopped: ${String((e as Error)?.message ?? e).slice(0, 160)}. Tap Resume to try again.` });
-  } finally { driving.delete(id); }
+    put({ ...state.latest, status: 'paused', note: `Stopped: ${String((e as Error)?.message ?? e).slice(0, 160)}. Tap Resume to try again.` });
+  } finally { driving.delete(id); useLongActivity.getState().stopping(id, undefined); }
+  if (restart) resumeLongRun(id);
 }
 
 /** A document of a run: its text (saved with the run), or the path of a file in a folder (opened when its turn comes). */
@@ -110,7 +144,7 @@ export async function startLongRun(instruction: string, docs: LongDoc[], folder?
 
 /** Carries on a paused run (the person paused it, or the app was closed). */
 export function resumeLongRun(id: string): void {
-  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
+  const job = find(id);
   if (!job || job.status !== 'paused' || driving.has(id)) return;
   const unreadable = new Set(job.units.filter((u) => job.results[u.id]?.unreadable).map((u) => u.id));
   put({ ...job, status: 'running', note: undefined, results: Object.fromEntries(Object.entries(job.results).filter(([k]) => !unreadable.has(k))), posted: job.posted.filter((k) => !unreadable.has(k)) });
@@ -119,32 +153,96 @@ export function resumeLongRun(id: string): void {
 }
 
 /**
- * Tries again every document that failed (a file that could not be opened, an AI that gave no answer), then rewrites the overview, conflicts
- * and glossary. Works on a finished run, so a folder of hundreds of files does not need starting over for a few bad ones.
+ * Does the given documents again (a failed one, or one the person is not happy with), then rewrites the overview, conflicts and glossary.
+ * Works on a finished or paused run, so a folder of hundreds of files does not need starting over for a few.
  */
-export function retryFailedLongRun(id: string): void {
-  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
-  if (!job || job.status !== 'done' || driving.has(id)) return;
-  const bad = new Set(job.units.filter((u) => job.results[u.id]?.error).map((u) => u.id));
-  if (!bad.size) return;
-  put({ ...job, status: 'paused', results: Object.fromEntries(Object.entries(job.results).filter(([k]) => !bad.has(k))), posted: job.posted.filter((k) => !bad.has(k) && !['overview', 'conflicts', 'glossary'].includes(k)), overview: undefined, conflicts: undefined, glossary: undefined });
+export function redoDocuments(id: string, unitIds: string[]): void {
+  const job = find(id);
+  if (!job || (job.status !== 'done' && job.status !== 'paused') || driving.has(id)) return;
+  const redo = new Set(unitIds);
+  if (!redo.size) return;
+  put({ ...job, status: 'paused', note: undefined, results: Object.fromEntries(Object.entries(job.results).filter(([k]) => !redo.has(k))), posted: job.posted.filter((k) => !redo.has(k) && !PASS_KEYS.includes(k)), overview: undefined, conflicts: undefined, glossary: undefined });
   resumeLongRun(id);
 }
 
-/** Stops after the document being read; everything done so far is kept. */
-export function pauseLongRun(id: string): void { const f = driving.get(id); if (f) f.stop = true; }
+/** Tries again every document that failed. */
+export function retryFailedLongRun(id: string): void {
+  const job = find(id);
+  if (job) redoDocuments(id, job.units.filter((u) => job.results[u.id]?.error).map((u) => u.id));
+}
+
+/**
+ * Changes course. While the run is going it finishes the step it is on, then applies the change (a new instruction for what is left, and for
+ * the finished ones too when asked; skipping the document it was on) and carries on. A paused or finished run applies it at once.
+ */
+export function steerLongRun(id: string, steer: Steer): void {
+  const job = find(id);
+  if (!job || job.status === 'cancelled') return;
+  const flags = driving.get(id);
+  if (flags) {
+    flags.stop = true;
+    flags.steer = { ...flags.steer, ...steer };
+    useLongActivity.getState().stopping(id, 'Finishing the step it is on, then changing course...');
+    return;
+  }
+  const next = applySteer(job, steer);
+  note(next, `Changed course. ${steer.instruction?.trim() ? `New instruction: ${steer.instruction.trim()}` : ''}`.trim());
+  put({ ...next, status: 'paused', note: undefined });
+  resumeLongRun(id);
+}
+
+/** Which finished documents a review covers: the newest few, or all. */
+export const reviewTargets = (job: LongJob, which: 'last5' | 'all' | string[]): string[] => {
+  const done = job.units.filter((u) => job.results[u.id]?.summary).map((u) => u.id);
+  return Array.isArray(which) ? which.filter((x) => done.includes(x)) : which === 'all' ? done : done.slice(-5);
+};
+
+/**
+ * Checks finished summaries against their documents (the AI lists what the document does not support). Nothing is rewritten: the verdicts are
+ * shown on each document, and a summary that needs attention can be redone. The run's state is put back as it was when the check ends.
+ */
+export function reviewLongRun(id: string, which: 'last5' | 'all' | string[]): void {
+  const job = find(id);
+  if (!job || (job.status !== 'done' && job.status !== 'paused') || driving.has(id)) return;
+  const ids = reviewTargets(job, which);
+  if (!ids.length) return;
+  const flags: Flags = { stop: false, cancel: false };
+  driving.set(id, flags);
+  void (async () => {
+    const state = { latest: { ...job, status: 'running' as const, note: `Reviewing its own work: ${ids.length} summar${ids.length === 1 ? 'y' : 'ies'} to check against the documents` } };
+    put(state.latest);
+    try {
+      const end = await reviewLongJob(state.latest, ids, depsFor(id, flags, state));
+      const bad = ids.filter((u) => end.results[u]?.review && !end.results[u].review!.ok);
+      const checked = ids.filter((u) => end.results[u]?.review).length;
+      const lines = bad.map((u) => `- ${job.units.find((x) => x.id === u)?.name}: ${end.results[u].review!.note.split('\n')[0]}`).join('\n');
+      note(job, `Review finished: ${checked} checked, ${bad.length} need attention.${lines ? `\n${lines}` : ''}`);
+      put({ ...end, status: job.status, note: undefined, posted: state.latest.posted });
+    } catch (e) {
+      put({ ...job, note: `The review stopped: ${String((e as Error)?.message ?? e).slice(0, 160)}` });
+    } finally { driving.delete(id); useLongActivity.getState().say(id, 'Review finished'); }
+  })();
+}
+
+/** Stops after the step being done; everything done so far is kept. */
+export function pauseLongRun(id: string): void {
+  const f = driving.get(id);
+  if (!f) return;
+  f.stop = true;
+  useLongActivity.getState().stopping(id, 'Finishing the step it is on, then pausing...');
+}
 
 /** Stops for good. A run that is not being driven (paused earlier) is cancelled at once. */
 export function cancelLongRun(id: string): void {
   const f = driving.get(id);
-  if (f) { f.stop = true; f.cancel = true; return; }
-  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
+  if (f) { f.stop = true; f.cancel = true; useLongActivity.getState().stopping(id, 'Finishing the step it is on, then cancelling...'); return; }
+  const job = find(id);
   if (!job || job.status === 'done' || job.status === 'cancelled') return;
   put(syncChat({ ...job, status: 'cancelled', note: undefined }));
   void removeRunFiles(id);
 }
 
-export function removeLongRun(id: string): void { cancelLongRun(id); useLongRuns.getState().remove(id); void removeRunFiles(id); }
+export function removeLongRun(id: string): void { cancelLongRun(id); useLongRuns.getState().remove(id); useLongActivity.getState().clear(id); void removeRunFiles(id); }
 
 /** The documents of a Knowledge base project (name and text each), so a run can start from what is already stored. Empty while a protected project is locked. */
 export async function projectDocuments(projectId: string): Promise<Array<{ name: string; text: string }>> {
@@ -153,48 +251,6 @@ export async function projectDocuments(projectId: string): Promise<Array<{ name:
   const out: Array<{ name: string; text: string }> = [];
   for (const d of docs) out.push({ name: d.name, text: await ragService.readDocumentText(projectId, d.id) });
   return out;
-}
-
-/** A file name in `dir` that is free: "Long run report 2026-12-01.docx", then "... (2).docx". */
-async function freeName(dir: string, ext: string): Promise<string> {
-  const day = new Date().toISOString().slice(0, 10);
-  for (let n = 1; ; n += 1) {
-    const name = `${REPORT_NAME} ${day}${n > 1 ? ` (${n})` : ''}`;
-    if (!(await RNFS.exists(`${dir}/${name}.${ext}`)) && !(await RNFS.exists(`${dir}/${name}.docx`))) return name;
-  }
-}
-
-/** Writes the report as a Word file and a Markdown copy into `dir`. Returns the Word file's path. */
-async function writeReport(job: LongJob, dir: string): Promise<string> {
-  const name = await freeName(dir, 'docx');
-  const cached: string = await require('../services/docxExport').writeDocx(REPORT_NAME, reportMarkdown(job));
-  await RNFS.copyFile(cached, `${dir}/${name}.docx`);
-  await RNFS.writeFile(`${dir}/${name}.md`, reportMarkdown(job), 'utf8');
-  return `${dir}/${name}.docx`;
-}
-
-/**
- * Saves the run's report as a new file: in the folder the run read from, or in the Atlas folder when it read no folder or the folder cannot
- * be written to (a read-only share). Returns the path, or undefined with the run left as it was when neither can be written.
- */
-export async function saveReport(job: LongJob): Promise<string | undefined> {
-  const atlas = async () => require('../atlasTools/deviceTools').workspaceDir() as Promise<string>;
-  if (job.folder) { try { return await writeReport(job, job.folder); } catch { /* the folder is read-only: the Atlas folder takes it */ } }
-  try { return await writeReport(job, await atlas()); } catch { return undefined; }
-}
-
-/** Shares the saved report (writing it first when the run has none yet). Returns the file. */
-export async function exportLongRun(id: string): Promise<string> {
-  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
-  if (!job) throw new Error('This run is not available any more.');
-  let file = job.reportPath;
-  if (!file || !(await RNFS.exists(file))) {
-    file = await saveReport(job);
-    if (!file) throw new Error('There was nowhere to save the file.');
-    put({ ...job, reportPath: file });
-  }
-  await require('../utils/shareItem').shareItem({ title: REPORT_NAME, file });
-  return file;
 }
 
 const SUMMARIES_PER_QUESTION = 4;
