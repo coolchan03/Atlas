@@ -64,6 +64,7 @@ async function summariseUnit(job: LongJob, at: { unit: LongUnit; index: number }
   try { source = (await deps.readText(unit)).trim(); } catch (e) { return { error: `Could not open this file: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}`, unreadable: true }; }
   if (source.length < 40) return { error: 'There is hardly any text in this document.' };
   const where = `${index + 1} of ${job.units.length}`;
+  deps.onActivity?.(`Reading ${unit.name}`, unit.id);
   const material = await digestText(job.instruction, source, { budget: deps.budget, ask: (s, u, label) => deps.ask(s, u, `${unit.name}: ${label}`) });
   const user = `Instruction: ${job.instruction.slice(0, 600)}\n\nDocument: ${unit.name}\n\n${material.length < source.length ? 'Notes taken from the whole document:\n' : 'Text:\n'}${fitPrompt(material, Math.round(deps.budget * 0.8))}\n\nWrite the result now.`;
   let last = 'The AI gave no answer.';
@@ -72,6 +73,7 @@ async function summariseUnit(job: LongJob, at: { unit: LongUnit; index: number }
     try {
       const summary = (await deps.ask(UNIT_SYSTEM, user, `Document ${where}: ${unit.name}`)).trim();
       if (summary.length >= MIN_SUMMARY) {
+        deps.onActivity?.(`Checking the quotes and figures in the summary of ${unit.name}`, unit.id);
         const quoted = checkQuotes(summary, source);
         const odd = unverifiedFigures(quoted.text, source);
         const cites = citedDocuments(unit, source, job.units);
@@ -110,11 +112,13 @@ export async function runLongJob(start: LongJob, deps: RunDeps): Promise<LongJob
     if (job.results[unit.id]) continue;
     if (deps.shouldStop()) return finish(job, deps, 'paused');
     let result: UnitResult;
+    const began = Date.now();
+    deps.onActivity?.(`Starting document ${i + 1} of ${job.units.length}: ${unit.name}`, unit.id);
     try { result = await summariseUnit(job, { unit, index: i }, deps); } catch (e) {
       if (deps.shouldStop()) return finish(job, deps, 'paused');
       result = { error: (e instanceof Error ? e.message : String(e)).slice(0, 200) };
     }
-    job = { ...job, results: { ...job.results, [unit.id]: result } };
+    job = { ...job, results: { ...job.results, [unit.id]: { ...result, ms: Date.now() - began } } };
     deps.save(job);
   }
   if (deps.shouldStop()) return finish(job, deps, 'paused');
@@ -125,6 +129,33 @@ export async function runLongJob(start: LongJob, deps: RunDeps): Promise<LongJob
     deps.save(job);
   }
   return finish(job, deps, 'done');
+}
+
+const REVIEW_SYSTEM = `${STEP_SYSTEM} You check a summary against the document it was written from. List every statement in the summary that the document does not support or that changes its meaning, one per line, starting each line with "- ". If every statement is supported, write only: All supported.`;
+
+/** Checks the summaries of the given documents against their documents. Each result gets a `review`; nothing else changes. Never throws. */
+export async function reviewLongJob(start: LongJob, unitIds: string[], deps: RunDeps): Promise<LongJob> {
+  let job: LongJob = start;
+  for (const id of unitIds) {
+    const unit = job.units.find((u) => u.id === id);
+    const result = job.results[id];
+    if (!unit || !result?.summary) continue;
+    if (deps.shouldStop()) break;
+    deps.onActivity?.(`Checking the summary of ${unit.name} against the document`, id);
+    let review: NonNullable<UnitResult['review']>;
+    try {
+      const source = (await deps.readText(unit)).trim();
+      const material = await digestText('check this summary against the document', source, { budget: deps.budget, ask: (s, u, l) => deps.ask(s, u, `${unit.name}: ${l}`) });
+      const reply = (await deps.ask(REVIEW_SYSTEM, `Document: ${unit.name}\n\nDocument text:\n${fitPrompt(material, Math.round(deps.budget * 0.6))}\n\nSummary to check:\n${result.summary}\n\nList the unsupported statements now.`, `Checking ${unit.name}`)).trim();
+      review = /^all supported\.?$/i.test(reply) ? { ok: true, note: 'Every statement is supported by the document.' } : { ok: false, note: reply.slice(0, 600) || 'The AI gave no answer.' };
+    } catch (e) {
+      if (deps.shouldStop()) break;
+      review = { ok: false, note: `Could not be checked: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}` };
+    }
+    job = { ...job, results: { ...job.results, [id]: { ...result, review } } };
+    deps.save(job);
+  }
+  return job;
 }
 
 function finish(job: LongJob, deps: RunDeps, status: 'paused' | 'done'): LongJob {

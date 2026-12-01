@@ -14,7 +14,7 @@ export function progressText(job: LongJob): string {
     done: `Long run finished: ${done} of ${n} documents.`,
     cancelled: `Long run cancelled after ${done} of ${n} documents.`,
     paused: `Long run paused at ${done} of ${n} documents.${note}`,
-    running: `Long run: ${done} of ${n} documents done.${now}`,
+    running: job.note ? `Long run: ${job.note}` : `Long run: ${done} of ${n} documents done.${now}`,
   };
   const head = heads[job.status];
   const bad = failed(job);
@@ -29,6 +29,7 @@ function checks(r: UnitResult): string {
   if (r.unverified?.length) lines.push(`Check against the document: these figures are not in it: ${r.unverified.join(', ')}.`);
   if (r.droppedQuotes) lines.push(`${r.droppedQuotes} quoted phrase${r.droppedQuotes > 1 ? 's were' : ' was'} removed because it was not word for word in the document.`);
   if (r.cites?.length) lines.push(`Names: ${r.cites.join(', ')}.`);
+  if (r.review) lines.push(r.review.ok ? 'Checked against the document: every statement is supported.' : `Checked against the document, needs attention: ${r.review.note.replace(/\n+/g, ' ')}`);
   return lines.length ? `\n${lines.join('\n')}` : '';
 }
 
