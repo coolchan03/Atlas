@@ -9,6 +9,8 @@ export interface LongUnit {
   /** Where the text is kept on the phone. */
   path: string;
   chars: number;
+  /** 'file': read from this path when its turn comes (a folder run), not copied up front. Otherwise the text was saved with the run. */
+  origin?: 'file';
 }
 
 export interface UnitResult {
@@ -17,6 +19,12 @@ export interface UnitResult {
   error?: string;
   /** Figures in the summary that are not in the document: the person is told to check them. */
   unverified?: string[];
+  /** Quoted phrases that were not in the document and were taken out of the summary. */
+  droppedQuotes?: number;
+  /** Other documents of the run that this one names (a case that cites a statute). Found by code, not by the AI. */
+  cites?: string[];
+  /** The file could not be opened (moved, no access any more). Resuming or retrying tries it again. */
+  unreadable?: true;
 }
 
 export type LongStatus = 'running' | 'paused' | 'done' | 'cancelled';
@@ -31,7 +39,13 @@ export interface LongJob {
   status: LongStatus;
   /** Why it is not running, when that needs saying ("Paused when the app was closed"). */
   note?: string;
+  /** The folder this run reads from, when it is a folder run. */
+  folder?: string;
   overview?: string;
+  /** Where the documents disagree, repeat each other, or depend on each other. */
+  conflicts?: string;
+  /** Hard terms from the summaries, in plain words. */
+  glossary?: string;
   conversationId: string;
   progressMessageId: string;
   startedAt: number;
