@@ -58,7 +58,8 @@ export const LongRunScreen: React.FC = () => {
   const wide = useWideLayout(760);
   const navigation = useNavigation<any>();
   const jobs = useLongRuns((s) => s.jobs);
-  const projects = useProjectStore((s) => s.projects);
+  const allProjects = useProjectStore((s) => s.projects);
+  const projects = React.useMemo(() => allProjects.filter((p) => !p.pinVerifier), [allProjects]);
   const server = React.useMemo(() => { try { return !!require('../study/remoteAsk').remoteActive(); } catch { return false; } }, []);
   const [docs, setDocs] = React.useState<Array<{ name: string; text: string }>>([]);
   const [folder, setFolder] = React.useState<FolderListing | null>(null);
@@ -107,13 +108,15 @@ export const LongRunScreen: React.FC = () => {
   };
 
   const start = async () => {
-    setError(null);
+    if (busy) return;
+    setError(null); setBusy('Preparing long run...');
     try {
       const all: LongDoc[] = [...docs, ...(folder?.files ?? []).map((f) => ({ name: f.name, path: f.path, size: f.size }))];
       const { conversationId } = await startLongRun(instruction, all, folder?.dir);
       setDocs([]); setFolder(null); setInstruction('');
       navigation.navigate('Chat', { conversationId });
     } catch (e: any) { setError(String(e?.message || e)); }
+    finally { setBusy(null); }
   };
 
   return (
@@ -180,8 +183,8 @@ export const LongRunScreen: React.FC = () => {
               {job.status === 'paused' && <Button title="Resume" size="small" onPress={() => resumeLongRun(job.id)} testID="longrun-resume" />}
               {(job.status === 'running' || job.status === 'paused') && <Button title="Cancel" size="small" variant="danger" onPress={() => cancelLongRun(job.id)} testID="longrun-cancel" />}
               {job.status === 'done' && job.units.some((u) => job.results[u.id]?.error) && <Button title="Retry failed" size="small" variant="outline" onPress={() => retryFailedLongRun(job.id)} testID="longrun-retry" />}
-              {job.status === 'done' && <Button title={job.reportPath ? 'Share report' : 'Save as Word'} size="small" variant="outline" onPress={() => { void save(job.id); }} testID="longrun-export" />}
-              {(job.status === 'done' || job.status === 'cancelled') && <Button title="Remove" size="small" variant="ghost" onPress={() => removeLongRun(job.id)} testID="longrun-remove" />}
+              {job.status === 'done' && !job.activity && <Button title={job.reportPath ? 'Share report' : 'Save as Word'} size="small" variant="outline" onPress={() => { void save(job.id); }} testID="longrun-export" />}
+              {(job.status === 'done' || job.status === 'cancelled') && !job.activity && <Button title="Remove" size="small" variant="ghost" onPress={() => removeLongRun(job.id)} testID="longrun-remove" />}
             </View>
             {job.status === 'done' && <AskBox job={job} onError={setError} />}
           </View>

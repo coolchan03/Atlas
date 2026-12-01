@@ -6,9 +6,10 @@
  * still uses the chat model.
  */
 import logger from '../utils/logger';
+import { chatIsGenerating, inBackgroundWork } from '../services/backgroundWork';
 
 const RESTORE_AFTER_MS = 45_000;
-let switched = false;
+let switchedTo: string | null = null;
 let restoreTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** The model chosen for background writing, if it is still on the phone. */
@@ -33,7 +34,7 @@ export async function useBackgroundModelNow(): Promise<boolean> {
     logger.log('[AI] loading the background model for this work (the chat model comes back afterwards)');
     try {
       await require('../atlasTools/models').ensureTextModel(bg);
-      switched = true; // only now is there a background model to switch back from
+      switchedTo = bg; // remember the actual displaced model, even if the configured choice changes
     } finally {
       // Loading selects the model it loads, and a load that throws may have done so too: the person's chat choice is put back either way.
       useAppStore.getState().setActiveModelId(chat);
@@ -48,24 +49,24 @@ const RETRY_AFTER_MS = 15_000;
 
 /** Puts the chat model back once the background work has been quiet for a while (and nothing is being written right now). */
 export function scheduleChatModelRestore(attempt = 0, delayMs = RESTORE_AFTER_MS): void {
-  if (!switched) return;
+  if (!switchedTo) return;
   if (restoreTimer) clearTimeout(restoreTimer);
   restoreTimer = setTimeout(async () => {
     restoreTimer = null;
     try {
       const { llmService } = require('../services/llm');
-      if (llmService.isCurrentlyGenerating()) { scheduleChatModelRestore(attempt, RETRY_AFTER_MS); return; } // never while something is being written
+      if (llmService.isCurrentlyGenerating() || chatIsGenerating() || inBackgroundWork()) { scheduleChatModelRestore(attempt, RETRY_AFTER_MS); return; } // never while something is being written
       const { useAppStore } = require('../stores/appStore');
       const st = useAppStore.getState();
-      if (st.loadedTextModelId === backgroundModelId() && st.activeModelId && st.activeModelId !== st.loadedTextModelId) {
+      if (st.loadedTextModelId === switchedTo && st.activeModelId && st.activeModelId !== st.loadedTextModelId) {
         logger.log('[AI] background work is quiet: loading the chat model again');
         await require('../atlasTools/models').ensureTextModel(st.activeModelId); // whatever the person has chosen now
       }
-      switched = false; // done only once the chat model is really back (or was never displaced: the person already loaded something else)
+      switchedTo = null; // done only once the chat model is really back (or was never displaced: the person already loaded something else)
     } catch (e) {
       logger.warn(`[AI] could not load the chat model again: ${String((e as Error)?.message || e)}`);
       // Still switched: try again shortly instead of leaving the chat without its model until the person opens it.
-      if (attempt < RESTORE_RETRIES) scheduleChatModelRestore(attempt + 1, RETRY_AFTER_MS); else switched = false;
+      if (attempt < RESTORE_RETRIES) scheduleChatModelRestore(attempt + 1, RETRY_AFTER_MS); else switchedTo = null;
     }
   }, delayMs);
   (restoreTimer as { unref?: () => void }).unref?.();

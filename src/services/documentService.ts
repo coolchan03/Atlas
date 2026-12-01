@@ -12,6 +12,7 @@ import { useAppStore } from '../stores/appStore';
 import { APP_CONFIG } from '../constants';
 import { OFFICE_EXTENSIONS, extractOffice, extractOfficeMarkdown } from './officeExtract';
 import { toMarkdown } from './markdownConvert';
+import { localUniqueId } from '../utils/uniqueId';
 
 // File extensions we can read as text
 const TEXT_EXTENSIONS = ['.txt', '.md', '.csv', '.json', '.xml', '.html', '.log', '.py', '.js', '.ts', '.jsx', '.tsx', '.java', '.c', '.cpp', '.h', '.swift', '.kt', '.go', '.rs', '.rb', '.php', '.sql', '.sh', '.yaml', '.yml', '.toml', '.ini', '.cfg', '.conf'];
@@ -24,6 +25,8 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 // Persistent directory for attached documents
 const ATTACHMENTS_DIR = `${RNFS.DocumentDirectoryPath}/attachments`;
+
+interface ResolvedDocument { path: string; temporary: boolean }
 
 class DocumentService {
   /**
@@ -52,7 +55,7 @@ class DocumentService {
    * - iOS: file:// URIs from document picker are security-scoped and need to be copied
    * - Note: Files from keepLocalCopy are already in app's Documents directory
    */
-  private async resolveContentUri(uri: string, fileName: string): Promise<string> {
+  private async resolveContentUri(uri: string, fileName: string): Promise<ResolvedDocument> {
     logger.log('[DocumentService] resolveContentUri');
 
     // Check if this is a file from keepLocalCopy - it would be in our app's Documents directory
@@ -68,36 +71,42 @@ class DocumentService {
 
     // Only skip copying if the file is exactly in our app's Documents directory
     // This must be a precise match to avoid security-scoped URLs from document picker
-    if (cleanUri.startsWith(documentsPath)) {
+    if (cleanUri.startsWith(`${documentsPath.replace(/\/+$/, '')}/`)) {
       logger.log(`[DocumentService] File is in app Documents directory, using directly`);
-      return cleanUri;
+      return { path: cleanUri, temporary: false };
     }
 
     // Android: content:// URIs
     if (Platform.OS === 'android' && uri.startsWith('content://')) {
-      const tempPath = `${RNFS.CachesDirectoryPath}/${Date.now()}_${fileName}`;
-      await RNFS.copyFile(uri, tempPath);
-      logger.log('[DocumentService] Copied Android content:// URI to app storage');
-      return tempPath;
+      const tempPath = `${RNFS.CachesDirectoryPath}/${localUniqueId('doc')}_${fileName}`;
+      try {
+        await RNFS.copyFile(uri, tempPath);
+        logger.log('[DocumentService] Copied Android content:// URI to app storage');
+        return { path: tempPath, temporary: true };
+      } catch (error) {
+        await RNFS.unlink(tempPath).catch(() => undefined);
+        throw error;
+      }
     }
 
     // iOS: file:// URIs from document picker are security-scoped
     // Copy to a temp location that we can access directly
     if (Platform.OS === 'ios' && uri.startsWith('file://')) {
-      const tempPath = `${RNFS.CachesDirectoryPath}/${Date.now()}_${fileName}`;
+      const tempPath = `${RNFS.CachesDirectoryPath}/${localUniqueId('doc')}_${fileName}`;
       try {
         // RNFS.copyFile can handle file:// URIs by copying the underlying file
         await RNFS.copyFile(uri, tempPath);
         logger.log('[DocumentService] Copied iOS file:// URI to app storage');
-        return tempPath;
+        return { path: tempPath, temporary: true };
       } catch (_copyError) {
         // If direct copy fails, try stripping the file:// prefix
         const pathWithoutScheme = decodedUri.replace(/^file:\/\//, '');
         try {
           await RNFS.copyFile(pathWithoutScheme, tempPath);
           logger.log('[DocumentService] Copied (fallback) to app storage');
-          return tempPath;
+          return { path: tempPath, temporary: true };
         } catch {
+          await RNFS.unlink(tempPath).catch(() => undefined);
           logger.error(`[DocumentService] Both copy attempts failed`);
           throw new Error(`Could not access file. Please try selecting the file again.`);
         }
@@ -105,7 +114,7 @@ class DocumentService {
     }
 
     logger.log('[DocumentService] Returning URI as-is');
-    return uri;
+    return { path: uri, temporary: false };
   }
 
   private validateFileType(extension: string, isPdf: boolean): void {
@@ -125,12 +134,16 @@ class DocumentService {
     const markdown = forceMarkdown || useAppStore.getState().settings.convertToMarkdown !== false;
     if (OFFICE_EXTENSIONS.includes(ext)) return markdown ? extractOfficeMarkdown(resolvedPath, ext, maxChars) : extractOffice(resolvedPath, ext, maxChars);
     try {
+      // Never load an arbitrarily large plain-text file into the JS heap just to truncate it.
+      const size = isPdf ? 0 : Number((await RNFS.stat(resolvedPath)).size);
+      const readLimit = Math.min(MAX_FILE_SIZE, Math.max(4096, maxChars * 4));
+      const partial = !isPdf && size > readLimit;
       const raw = isPdf
         ? await pdfExtractor.extractText(resolvedPath, maxChars)
-        : await RNFS.readFile(resolvedPath, 'utf8');
+        : partial ? await RNFS.read(resolvedPath, readLimit, 0, 'utf8') : await RNFS.readFile(resolvedPath, 'utf8');
       logger.log(`[DocumentService] Successfully read ${raw.length} characters`);
       const text = markdown ? toMarkdown(raw, ext) : raw;
-      if (text.length > maxChars) {
+      if (partial || text.length > maxChars) {
         return `${text.substring(0, maxChars)}\n\n... [Content truncated due to length]`;
       }
       return text;
@@ -154,15 +167,15 @@ class DocumentService {
     const extension = `.${name.split('.').pop()?.toLowerCase()}`;
     const isPdf = extension === PDF_EXTENSION;
     this.validateFileType(extension, isPdf);
-    const resolvedPath = await this.resolveContentUri(filePath, name);
+    const resolved = await this.resolveContentUri(filePath, name);
     try {
-      return await this.readContent(resolvedPath, isPdf, { maxChars });
+      return await this.readContent(resolved.path, isPdf, { maxChars });
     } finally {
-      if (resolvedPath !== filePath) RNFS.unlink(resolvedPath).catch(() => undefined);
+      if (resolved.temporary) await RNFS.unlink(resolved.path).catch(() => undefined);
     }
   }
 
-  private async savePersistentCopy(resolvedPath: string, originalPath: string, name: string): Promise<{ id: string; uri: string }> {
+  private async savePersistentCopy(resolvedPath: string, name: string): Promise<{ id: string; uri: string }> {
     await this.ensureAttachmentsDir();
     const id = Date.now().toString();
     const persistentPath = `${ATTACHMENTS_DIR}/${id}_${name}`;
@@ -171,9 +184,6 @@ class DocumentService {
       await RNFS.copyFile(resolvedPath, persistentPath);
       ok = await RNFS.exists(persistentPath);
     } catch { /* fall back to original path */ }
-    if (resolvedPath !== originalPath && ok) {
-      RNFS.unlink(resolvedPath).catch(() => {});
-    }
     return { id, uri: ok ? persistentPath : resolvedPath };
   }
 
@@ -181,6 +191,7 @@ class DocumentService {
    * Process a document from a file path
    */
   async processDocumentFromPath(filePath: string, fileName?: string, maxCharsOverride?: number): Promise<MediaAttachment | null> {
+    let temporaryPath: string | undefined;
     try {
       // Never log document paths or names: they can reveal protected-project content.
       const rawName = fileName || filePath.split('/').pop() || 'document';
@@ -192,7 +203,9 @@ class DocumentService {
       logger.log(`[DocumentService] Detected extension: ${extension}, isPdf: ${isPdf}`);
       this.validateFileType(extension, isPdf);
 
-      const resolvedPath = await this.resolveContentUri(filePath, name);
+      const resolved = await this.resolveContentUri(filePath, name);
+      const resolvedPath = resolved.path;
+      if (resolved.temporary) temporaryPath = resolvedPath;
 
       // Verify the file exists and is accessible
       let fileExists = false;
@@ -219,11 +232,13 @@ class DocumentService {
 
       const maxChars = maxCharsOverride ?? Math.floor((useAppStore.getState().settings.contextLength || APP_CONFIG.maxContextLength) * 4 * 0.5);
       const textContent = await this.readContent(resolvedPath, isPdf, { maxChars });
-      const { id, uri } = await this.savePersistentCopy(resolvedPath, filePath, name);
+      const { id, uri } = await this.savePersistentCopy(resolvedPath, name);
+      // If copying into attachments failed, keep the owned cache file backing the attachment.
+      if (uri === temporaryPath) temporaryPath = undefined;
 
       return { id, type: 'document', uri, fileName: name, textContent, fileSize: stat.size };
-    } catch (error: any) {
-      throw error;
+    } finally {
+      if (temporaryPath) await RNFS.unlink(temporaryPath).catch(() => undefined);
     }
   }
 

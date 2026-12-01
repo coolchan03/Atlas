@@ -9,7 +9,7 @@ let depth = 0;
 let chatProbe: () => boolean = () => false;
 /** The chat generator says here whether a chat reply is being written (this file imports nothing, so there is no import cycle). */
 export const setChatProbe = (probe: () => boolean): void => { chatProbe = probe; };
-const chatIsGenerating = (): boolean => { try { return chatProbe(); } catch { return false; } };
+export const chatIsGenerating = (): boolean => { try { return chatProbe(); } catch { return false; } };
 export const inBackgroundWork = (): boolean => depth > 0 && !chatIsGenerating();
 export async function asBackground<T>(job: () => Promise<T>): Promise<T> {
   depth += 1;

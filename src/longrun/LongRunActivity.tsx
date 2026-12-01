@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { longRunProgress } from './format';
@@ -14,9 +14,9 @@ export function LongRunActivity({ job, compact = false }: { job: LongJob; compac
   const percent = total ? Math.round(completed * 100 / total) : 0;
   const status = job.activity ?? (job.status === 'paused' ? 'Paused' : job.status === 'running' ? 'Preparing next step' : job.status === 'done' ? 'Finished' : 'Cancelled');
   return (
-    <View style={{ padding: SPACING.sm, gap: SPACING.xs, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }}>
+    <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <Text style={{ ...TYPOGRAPHY.bodySmall, color: colors.textSecondary }}>{`Long run: ${completed}/${total} documents processed`}</Text>
-      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent }} style={{ height: SPACING.xs, backgroundColor: colors.border, overflow: 'hidden' }}>
+      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent }} style={[styles.track, { backgroundColor: colors.border }]}>
         <View style={{ height: SPACING.xs, width: `${percent}%`, backgroundColor: colors.primary }} />
       </View>
       <Text testID="longrun-current-step" style={{ ...TYPOGRAPHY.bodySmall, color: colors.text }} numberOfLines={compact ? 1 : undefined}>{status}</Text>
@@ -27,3 +27,8 @@ export function LongRunActivity({ job, compact = false }: { job: LongJob; compac
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  panel: { padding: SPACING.sm, gap: SPACING.xs, borderWidth: 1 },
+  track: { height: SPACING.xs, overflow: 'hidden' },
+});

@@ -248,7 +248,7 @@ export async function createNDJSONStreamingRequest(
         try {
           onLine(JSON.parse(trimmed) as Record<string, unknown>);
         } catch {
-          logger.warn('[HttpClient] Failed to parse NDJSON line:', trimmed.substring(0, 100));
+          logger.warn('[HttpClient] Failed to parse NDJSON line; characters:', trimmed.length);
         }
       }
     };
@@ -274,7 +274,7 @@ export async function createNDJSONStreamingRequest(
             try {
               onLine(JSON.parse(lineBuffer.trim()) as Record<string, unknown>);
             } catch {
-              logger.warn('[HttpClient] Failed to parse final NDJSON line:', lineBuffer.substring(0, 100));
+              logger.warn('[HttpClient] Failed to parse final NDJSON line; characters:', lineBuffer.length);
             }
             lineBuffer = '';
           }

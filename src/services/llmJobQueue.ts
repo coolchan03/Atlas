@@ -5,7 +5,7 @@
  * "Generation already in progress". Jobs now run one at a time, and each waits
  * for a running chat reply to finish first.
  */
-import { asBackground } from './backgroundWork';
+import { asBackground, chatIsGenerating } from './backgroundWork';
 import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 import { aiActivity } from './aiActivity';
 
@@ -15,8 +15,9 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 async function waitForChat(maxMs: number, shouldStop?: () => boolean): Promise<void> {
   const { llmService } = require('./llm');
+  if (shouldStop?.()) throw new Error('stopped');
   const until = Date.now() + maxMs;
-  while (llmService.isCurrentlyGenerating()) {
+  while (llmService.isCurrentlyGenerating() || chatIsGenerating()) {
     if (shouldStop?.()) throw new Error('stopped');
     if (Date.now() > until) throw new Error('The AI is busy answering a chat. Wait for it to finish (or stop it), then try again.');
     await sleep(500);

@@ -22,6 +22,7 @@ import { runBackgroundJob, fitPrompt } from '../services/llmJobQueue';
 import RNFS from 'react-native-fs';
 import { localUniqueId } from '../utils/uniqueId';
 import { llmService } from '../services/llm';
+import { liteRTService } from '../services/litert';
 import { activeModelService } from '../services/activeModelService';
 import { ragService } from '../services/rag';
 import { useAppStore } from '../stores/appStore';
@@ -88,25 +89,27 @@ let baseModel = '';
 /** The share of the context a practice step gives stored notes after a batch that mostly failed (widened by `boost`, never past half the context). */
 const boostedShare = (boost: number): number => Math.min(0.5, KNOWLEDGE_SHARE * boost);
 
+const modelContextTokens = (): number => !llmService.isModelLoaded() && liteRTService.isModelLoaded() ? (liteRTService.getContextUsage().max || 2048) : (llmService.getPerformanceSettings().contextLength || 2048);
+
 /** The room a step has for stored notes and passages: a share of the loaded model's context, halved while the phone is saving power or hot. */
 function stepBudget(share: number): number {
-  return budgetFor(llmService.getPerformanceSettings().contextLength || 2048, share, underPressure());
+  return budgetFor(modelContextTokens(), share, underPressure());
 }
 const underPressure = (): boolean => { try { return !!require('../atlasTools/lowPowerState').lowPowerActive(); } catch { return false; } };
 
 /** What a step can hold right now, for the screen: the model's context, the room for stored knowledge, and whether the phone is saving power. */
 export function learningLoad(): { contextTokens: number; knowledgeTokens: number; pressure: boolean } {
-  const contextTokens = llmService.getPerformanceSettings().contextLength || 2048;
+  const contextTokens = modelContextTokens();
   return { contextTokens, knowledgeTokens: budgetFor(contextTokens, KNOWLEDGE_SHARE, underPressure()), pressure: underPressure() };
 }
 
 async function ensureModel(): Promise<void> {
-  if (llmService.isModelLoaded()) return;
+  if (llmService.isModelLoaded() || liteRTService.isModelLoaded()) return;
   const id = useAppStore.getState().activeModelId;
   if (!id) throw new Error('No model selected. Load a text model first (Models tab).');
   status('Loading the model...');
   await activeModelService.loadTextModel(id);
-  if (!llmService.isModelLoaded()) throw new Error('The model could not be loaded.');
+  if (!llmService.isModelLoaded() && !liteRTService.isModelLoaded()) throw new Error('The model could not be loaded.');
 }
 
 async function ask(system: string, user: string, role: Role): Promise<string> {
@@ -118,12 +121,14 @@ async function ask(system: string, user: string, role: Role): Promise<string> {
   }
   await ensureModel();
   // Keep the prompt inside the model's memory (about 3 characters per token).
-  const ctx = llmService.getPerformanceSettings().contextLength || 2048;
+  const ctx = modelContextTokens();
   const maxChars = Math.max(2500, (ctx - 700) * 3);
   // Keep both the start (task) and the end (instructions and reply format) when trimming;
   // cutting only the end used to drop the instructions, so the reply could not be parsed.
   const u = fitPrompt(user, Math.max(800, maxChars - system.length));
-  const out = await llmService.generateResponse([msg('system', system), msg('user', u)], { disableThinking: true });
+  const out = !llmService.isModelLoaded() && liteRTService.isModelLoaded()
+    ? await liteRTService.generateToolSelection(system, u)
+    : await llmService.generateResponse([msg('system', system), msg('user', u)], { disableThinking: true });
   return clean(out);
   }, { maxWaitMs: 30 * 60_000, shouldStop: () => stopRequested, label: 'Teach the AI' });
 }

@@ -3,6 +3,8 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { LongJob } from './types';
 
+export const MAX_LONG_RUNS = 20;
+
 /** Read-only projection for screens; only service.ts writes to it. */
 interface LongRunsState { jobs: LongJob[]; put: (job: LongJob) => void; remove: (id: string) => void }
 
@@ -11,7 +13,7 @@ const asPaused = (job: LongJob): LongJob => job.status === 'running' ? { ...job,
 
 export const useLongRuns = create<LongRunsState>()(persist((set) => ({
   jobs: [],
-  put: (job) => set((s) => ({ jobs: s.jobs.some((j) => j.id === job.id) ? s.jobs.map((j) => j.id === job.id ? job : j) : [job, ...s.jobs].slice(0, 20) })),
+  put: (job) => set((s) => ({ jobs: s.jobs.some((j) => j.id === job.id) ? s.jobs.map((j) => j.id === job.id ? job : j) : [job, ...s.jobs] })),
   remove: (id) => set((s) => ({ jobs: s.jobs.filter((j) => j.id !== id) })),
 }), {
   name: 'atlas-long-runs',
