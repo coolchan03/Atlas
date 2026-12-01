@@ -1,0 +1,201 @@
+import React from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { NavigationRouteContext, useNavigation } from '@react-navigation/native';
+import { useTheme } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { Button } from '../components/Button';
+import { useWideLayout } from '../hooks/useWideLayout';
+import { documentService } from '../services/documentService';
+import { useProjectStore } from '../stores/projectStore';
+import { askLongRun, cancelLongRun, exportLongRun, MAX_DOC_CHARS, pauseLongRun, projectDocuments, removeLongRun, resumeLongRun, retryFailedLongRun, startLongRun, type LongDoc } from './service';
+import { atlasFolder, listFolder, pickFolder, type FolderListing } from './folder';
+import { useLongRuns } from './store';
+import type { LongJob } from './types';
+
+/** One finished run's own box: ask a question of its summaries. The answer is written into the run's chat. */
+const AskBox: React.FC<{ job: LongJob; onError: (m: string) => void }> = ({ job, onError }) => {
+  const { colors } = useTheme();
+  const [question, setQuestion] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [answer, setAnswer] = React.useState('');
+  const ask = async () => {
+    setBusy(true);
+    try { setAnswer(await askLongRun(job.id, question)); setQuestion(''); } catch (e: any) { onError(String(e?.message || e)); }
+    setBusy(false);
+  };
+  return (
+    <View style={{ gap: SPACING.sm }}>
+      <TextInput value={question} onChangeText={setQuestion} testID="longrun-ask-input" placeholder="Ask about these results" placeholderTextColor={colors.textMuted}
+        style={[styles.askInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]} />
+      <Button title={busy ? 'Looking...' : 'Ask'} size="small" variant="outline" onPress={() => { void ask(); }} disabled={busy || !question.trim()} testID="longrun-ask" />
+      {!!answer && <Text selectable style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }} testID="longrun-answer">{answer}</Text>}
+    </View>
+  );
+};
+
+const MAX_CHARS = MAX_DOC_CHARS;
+const megabytes = (bytes: number): string => `${(bytes / 1_000_000).toFixed(1)} MB`;
+const HOW = [
+  'Choose a folder of documents (or pick files, or a project).',
+  'Say what to do with each one.',
+  'Tap Start. A chat opens and each result appears as it finishes. You can leave.',
+  'When it finishes, one report file is saved in the same folder.',
+];
+const IDEAS = ['Summarize each in plain English, quoting the key clauses', 'List every obligation, deadline and penalty', 'Explain what changes for an ordinary person'];
+
+const statusLine = (job: LongJob): string => {
+  const done = job.units.filter((u) => job.results[u.id]).length;
+  const word = job.status === 'running' ? 'Running' : job.status === 'paused' ? 'Paused' : job.status === 'done' ? 'Finished' : 'Cancelled';
+  return `${word}: ${done} of ${job.units.length} documents`;
+};
+
+/** Start a long run over many documents, and see the runs: pause, resume, cancel, or open the chat where the results appear. The work lives in ./service. */
+export const LongRunScreen: React.FC = () => {
+  const { colors } = useTheme();
+  const wide = useWideLayout(760);
+  const navigation = useNavigation<any>();
+  const jobs = useLongRuns((s) => s.jobs);
+  const projects = useProjectStore((s) => s.projects);
+  const server = React.useMemo(() => { try { return !!require('../study/remoteAsk').remoteActive(); } catch { return false; } }, []);
+  const [docs, setDocs] = React.useState<Array<{ name: string; text: string }>>([]);
+  const [folder, setFolder] = React.useState<FolderListing | null>(null);
+  const [typedPath, setTypedPath] = React.useState('');
+  const starter = (React.useContext(NavigationRouteContext)?.params as { starter?: string } | undefined)?.starter;
+  const [instruction, setInstruction] = React.useState(starter ?? '');
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const choose = async () => {
+    setError(null);
+    const { pick, types, isErrorWithCode, errorCodes } = require('@react-native-documents/picker');
+    try {
+      const files = await pick({ type: [types.allFiles], mode: 'import', allowMultiSelection: true });
+      const read: Array<{ name: string; text: string }> = [];
+      for (let i = 0; i < files.length; i += 1) {
+        const name = files[i].name ?? `document ${i + 1}`;
+        setBusy(`Opening ${i + 1} of ${files.length}: ${name}`);
+        read.push({ name, text: await documentService.textFromPicked(files[i].uri, name, MAX_CHARS) });
+      }
+      setDocs((d) => [...d, ...read]);
+    } catch (e: any) {
+      if (!(isErrorWithCode?.(e) && e.code === errorCodes.OPERATION_CANCELED)) setError(String(e?.message || e));
+    }
+    setBusy(null);
+  };
+
+  const loadFolder = async (open: () => Promise<FolderListing | null>) => {
+    setError(null); setBusy('Looking through the folder...');
+    try { const found = await open(); if (found) setFolder(found); } catch (e: any) { setError(String(e?.message || e)); }
+    setBusy(null);
+  };
+
+  const fromProject = async (projectId: string) => {
+    setError(null); setBusy('Opening the project documents...');
+    try {
+      const found = await projectDocuments(projectId);
+      if (!found.length) setError('There are no documents in that project (or it is locked).');
+      else setDocs((d) => [...d, ...found.map((f) => ({ name: f.name, text: f.text.slice(0, MAX_CHARS) }))]);
+    } catch (e: any) { setError(String(e?.message || e)); }
+    setBusy(null);
+  };
+
+  const save = async (id: string) => {
+    try { await exportLongRun(id); } catch (e: any) { setError(`Could not save the Word document: ${String(e?.message || e)}`); }
+  };
+
+  const start = async () => {
+    setError(null);
+    try {
+      const all: LongDoc[] = [...docs, ...(folder?.files ?? []).map((f) => ({ name: f.name, path: f.path, size: f.size }))];
+      const { conversationId } = await startLongRun(instruction, all, folder?.dir);
+      setDocs([]); setFolder(null); setInstruction('');
+      navigation.navigate('Chat', { conversationId });
+    } catch (e: any) { setError(String(e?.message || e)); }
+  };
+
+  return (
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
+      <ScreenHeader title="Long run" />
+      <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled">
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="longrun-howto">
+          <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>How it works</Text>
+          {HOW.map((line, i) => <Text key={line} style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>{`${i + 1}. ${line}`}</Text>)}
+          <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>If the app is closed it stops where it was and carries on when you tap Resume. Keep the phone on charge: long runs use a lot of battery.</Text>
+        </View>
+        <Button title={docs.length ? 'Add more documents' : 'Choose documents'} variant="outline" onPress={() => { void choose(); }} disabled={!!busy} testID="longrun-choose" />
+        <View style={styles.row}>
+          <Button title={folder ? 'Choose another folder' : 'Choose a folder'} variant="outline" onPress={() => { void loadFolder(pickFolder); }} disabled={!!busy} testID="longrun-folder" />
+          <Button title="Atlas folder" variant="outline" onPress={() => { void loadFolder(atlasFolder); }} disabled={!!busy} testID="longrun-atlas-folder" />
+        </View>
+        <TextInput value={typedPath} onChangeText={setTypedPath} autoCapitalize="none" autoCorrect={false} testID="longrun-path" placeholder="Or type a folder path" placeholderTextColor={colors.textMuted} onSubmitEditing={() => { void loadFolder(() => listFolder(typedPath.trim())); }}
+          style={[styles.askInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
+        {!!typedPath.trim() && <Button title="Use this path" size="small" variant="outline" onPress={() => { void loadFolder(() => listFolder(typedPath.trim())); }} disabled={!!busy} testID="longrun-use-path" />}
+        {folder && (
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="longrun-folder-summary">
+            <Text style={{ color: colors.text, ...TYPOGRAPHY.body }} numberOfLines={2}>{folder.dir}</Text>
+            <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="longrun-folder-count">{`${folder.files.length} documents, ${megabytes(folder.files.reduce((n, f) => n + f.size, 0))}. Each is opened when its turn comes.`}</Text>
+            {folder.files.slice(0, 5).map((f) => <Text key={f.path} style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} numberOfLines={1}>{f.name}</Text>)}
+            {folder.files.length > 5 && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>{`and ${folder.files.length - 5} more`}</Text>}
+            {folder.leftOut > 0 && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="longrun-folder-leftout">{`${folder.leftOut} more are not included (the limit is ${folder.files.length} for one run). Run the rest in a second run.`}</Text>}
+          </View>
+        )}
+        {projects.length > 0 && (
+          <View style={styles.chips}>
+            <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>Or use every document in a project:</Text>
+            {projects.map((p) => (
+              <TouchableOpacity key={p.id} onPress={() => { void fromProject(p.id); }} disabled={!!busy} style={[styles.chip, { borderColor: colors.border }]} accessibilityRole="button" accessibilityLabel={`Use the documents of ${p.name}`} testID={`longrun-project-${p.id}`}>
+                <Text style={{ color: colors.primary, ...TYPOGRAPHY.bodySmall }}>{p.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+        {server && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="longrun-server">A server model is chosen for chat, so it will write this run and your phone stays cool. The app still has to stay open.</Text>}
+        {!!busy && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="longrun-busy">{busy}</Text>}
+        {docs.map((d, i) => <Text key={`${i}-${d.name}`} style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }} testID={`longrun-doc-${i}`}>{`${d.name} (${Math.round(d.text.length / 1000)}k characters)`}</Text>)}
+        <TextInput value={instruction} onChangeText={setInstruction} multiline testID="longrun-instruction" placeholder="What should be done with each document?" placeholderTextColor={colors.textMuted}
+          style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
+        <View style={styles.chips}>
+          {IDEAS.map((idea) => (
+            <TouchableOpacity key={idea} onPress={() => setInstruction(idea)} style={[styles.chip, { borderColor: colors.border }]} accessibilityRole="button" accessibilityLabel={idea}>
+              <Text style={{ color: colors.primary, ...TYPOGRAPHY.bodySmall }}>{idea}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {!!error && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="longrun-error">{error}</Text>}
+        <Button title="Start long run" onPress={() => { void start(); }} disabled={(!docs.length && !folder) || !instruction.trim() || !!busy} testID="longrun-start" />
+        {jobs.map((job) => (
+          <View key={job.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={`longrun-job-${job.id}`}>
+            <Text style={{ color: colors.text, ...TYPOGRAPHY.body }} numberOfLines={2}>{job.instruction}</Text>
+            {!!job.reportPath && <Text style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }} numberOfLines={2} testID="longrun-report-path">{`Report saved: ${job.reportPath}`}</Text>}
+            {!!job.folder && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} numberOfLines={1}>{job.folder}</Text>}
+            <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="longrun-status">{statusLine(job)}</Text>
+            {!!job.note && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>{job.note}</Text>}
+            <View style={styles.row}>
+              <Button title="Open chat" size="small" variant="outline" onPress={() => navigation.navigate('Chat', { conversationId: job.conversationId })} testID="longrun-open" />
+              {job.status === 'running' && <Button title="Pause" size="small" variant="outline" onPress={() => pauseLongRun(job.id)} testID="longrun-pause" />}
+              {job.status === 'paused' && <Button title="Resume" size="small" onPress={() => resumeLongRun(job.id)} testID="longrun-resume" />}
+              {(job.status === 'running' || job.status === 'paused') && <Button title="Cancel" size="small" variant="danger" onPress={() => cancelLongRun(job.id)} testID="longrun-cancel" />}
+              {job.status === 'done' && job.units.some((u) => job.results[u.id]?.error) && <Button title="Retry failed" size="small" variant="outline" onPress={() => retryFailedLongRun(job.id)} testID="longrun-retry" />}
+              {job.status === 'done' && <Button title={job.reportPath ? 'Share report' : 'Save as Word'} size="small" variant="outline" onPress={() => { void save(job.id); }} testID="longrun-export" />}
+              {(job.status === 'done' || job.status === 'cancelled') && <Button title="Remove" size="small" variant="ghost" onPress={() => removeLongRun(job.id)} testID="longrun-remove" />}
+            </View>
+            {job.status === 'done' && <AskBox job={job} onError={setError} />}
+          </View>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  body: { padding: SPACING.lg, gap: SPACING.md },
+  input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: SPACING.sm, padding: SPACING.md, minHeight: 72, textAlignVertical: 'top' },
+  card: { borderWidth: 1, borderRadius: SPACING.md, padding: SPACING.md, gap: SPACING.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  chip: { borderWidth: 1, borderRadius: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs },
+  askInput: { ...TYPOGRAPHY.bodySmall, borderWidth: 1, borderRadius: SPACING.sm, padding: SPACING.sm },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+});

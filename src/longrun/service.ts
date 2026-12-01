@@ -1,0 +1,224 @@
+/**
+ * Owns every long run: starts it, drives the engine one document at a time, keeps the chat up to date, and pauses, resumes or cancels it.
+ * Screens only show `useLongRuns` and call these functions. The model is reached through the background job queue, one call at a time, so a
+ * chat reply the person asks for in the middle goes first and the run carries on after it.
+ */
+import { useChatStore, useAppStore } from '../stores';
+import { currentStepBudget } from '../workflows/stepPrompt';
+import { documentService } from '../services/documentService';
+import { localUniqueId } from '../utils/uniqueId';
+import { runLongJob } from './engine';
+import RNFS from 'react-native-fs';
+import { REPORT_NAME } from './folder';
+import { readUnitText, removeRunFiles, writeUnitText } from './files';
+import { EXTRAS, progressText, reportMarkdown, unitMessage } from './format';
+import { useLongRuns } from './store';
+import type { LongJob, RunDeps } from './types';
+
+/** Runs being driven right now (the engine is alive in this app session), with whether the person asked it to stop. */
+/** The most characters read from one document (about 140 pages). A longer one is cut at this point. */
+export const MAX_DOC_CHARS = 280000;
+
+const driving = new Map<string, { stop: boolean; cancel: boolean }>();
+
+/**
+ * One model call. A server model chosen for chat writes the run when there is one (askModel tries it first and falls back to the phone);
+ * otherwise the phone's model writes it with a length cap. Both already go through the background job queue, so a chat reply the person
+ * asks for in the middle goes first: this must not queue again (a job waiting on its own queue never starts).
+ */
+const model = (system: string, user: string, label: string): Promise<string> => {
+  const engine = require('../study/engine');
+  return require('../study/remoteAsk').remoteActive() ? engine.askModel(system, user) : engine.askShaped(system, user, { label, maxTokens: 700 });
+};
+
+/** Writes the progress message and any finished documents not yet in the chat. */
+function syncChat(job: LongJob): LongJob {
+  const chat = useChatStore.getState();
+  chat.updateMessageContent(job.conversationId, job.progressMessageId, progressText(job));
+  const fresh = job.units.filter((u) => job.results[u.id] && !job.posted.includes(u.id));
+  for (const u of fresh) chat.addMessage(job.conversationId, { role: 'assistant', content: unitMessage(job, u.id) });
+  let next = fresh.length ? { ...job, posted: [...job.posted, ...fresh.map((u) => u.id)] } : job;
+  if (next.status !== 'done') return next;
+  for (const [key, title] of EXTRAS) {
+    if (!next[key] || next.posted.includes(key)) continue;
+    chat.addMessage(next.conversationId, { role: 'assistant', content: `${title}\n${next[key]}` });
+    next = { ...next, posted: [...next.posted, key] };
+  }
+  return next;
+}
+
+const put = (job: LongJob) => useLongRuns.getState().put(job);
+
+async function drive(id: string): Promise<void> {
+  const flags = driving.get(id);
+  const start = useLongRuns.getState().jobs.find((j) => j.id === id);
+  if (!flags || !start) return;
+  let latest = start;
+  const deps: RunDeps = {
+    ask: model,
+    readText: (u) => u.origin === 'file' ? documentService.textFromPicked(u.path, u.name.slice(u.name.lastIndexOf('/') + 1), MAX_DOC_CHARS) : readUnitText(u.path),
+    shouldStop: () => flags.stop,
+    budget: currentStepBudget(),
+    // The engine knows nothing of the chat: `posted` is owned here, so a copy the engine carries is replaced by the real one.
+    save: (job) => { latest = syncChat({ ...job, posted: latest.posted }); put(latest); },
+  };
+  try {
+    const end = await runLongJob(start, deps);
+    const status = flags.cancel ? 'cancelled' : end.status;
+    const final = syncChat({ ...latest, ...end, posted: latest.posted, status, note: undefined });
+    put(final);
+    if (status === 'done') {
+      const reportPath = await saveReport(final);
+      if (reportPath) put({ ...final, reportPath });
+      if (reportPath) syncChat({ ...final, reportPath });
+    }
+    if (status !== 'paused') await removeRunFiles(id);
+  } catch (e) {
+    // The engine does not throw; this is a failure outside it (the chat store, the disk). The run stays resumable.
+    put({ ...latest, status: 'paused', note: `Stopped: ${String((e as Error)?.message ?? e).slice(0, 160)}. Tap Resume to try again.` });
+  } finally { driving.delete(id); }
+}
+
+/** A document of a run: its text (saved with the run), or the path of a file in a folder (opened when its turn comes). */
+export type LongDoc = { name: string; text: string } | { name: string; path: string; size: number };
+
+/** Starts a run over the given documents. Says where its progress is shown. Throws a plain sentence when it cannot start. */
+export async function startLongRun(instruction: string, docs: LongDoc[], folder?: string): Promise<{ jobId: string; conversationId: string }> {
+  if (!instruction.trim()) throw new Error('Say what to do with the documents.');
+  if (!docs.length) throw new Error('Choose at least one document.');
+  const app = useAppStore.getState();
+  const modelId = app.activeModelId || app.downloadedModels[0]?.id;
+  if (!modelId) throw new Error('Set up an AI model first, then start a long run.');
+  const jobId = localUniqueId('lr');
+  const units = [] as LongJob['units'];
+  for (let i = 0; i < docs.length; i += 1) {
+    const doc = docs[i];
+    const id = `u${i}`;
+    units.push('path' in doc ? { id, name: doc.name, path: doc.path, chars: doc.size, origin: 'file' } : { id, name: doc.name, path: await writeUnitText(jobId, id, doc.text), chars: doc.text.length });
+  }
+  const chat = useChatStore.getState();
+  const conversationId = chat.createConversation(modelId, `Long run: ${instruction.trim().slice(0, 40)}`);
+  const where = folder ? ` from ${folder}` : '';
+  chat.addMessage(conversationId, { role: 'user', content: `${instruction.trim()}\n\n${docs.length} documents${where}: ${docs.slice(0, 8).map((d) => d.name).join(', ')}${docs.length > 8 ? ', ...' : ''}` });
+  const progress = chat.addMessage(conversationId, { role: 'assistant', content: 'Starting the long run...' });
+  const job: LongJob = { id: jobId, instruction: instruction.trim(), units, results: {}, posted: [], status: 'running', conversationId, progressMessageId: progress.id, startedAt: Date.now(), ...(folder ? { folder } : {}) };
+  put(job);
+  driving.set(jobId, { stop: false, cancel: false });
+  void drive(jobId);
+  return { jobId, conversationId };
+}
+
+/** Carries on a paused run (the person paused it, or the app was closed). */
+export function resumeLongRun(id: string): void {
+  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
+  if (!job || job.status !== 'paused' || driving.has(id)) return;
+  const unreadable = new Set(job.units.filter((u) => job.results[u.id]?.unreadable).map((u) => u.id));
+  put({ ...job, status: 'running', note: undefined, results: Object.fromEntries(Object.entries(job.results).filter(([k]) => !unreadable.has(k))), posted: job.posted.filter((k) => !unreadable.has(k)) });
+  driving.set(id, { stop: false, cancel: false });
+  void drive(id);
+}
+
+/**
+ * Tries again every document that failed (a file that could not be opened, an AI that gave no answer), then rewrites the overview, conflicts
+ * and glossary. Works on a finished run, so a folder of hundreds of files does not need starting over for a few bad ones.
+ */
+export function retryFailedLongRun(id: string): void {
+  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
+  if (!job || job.status !== 'done' || driving.has(id)) return;
+  const bad = new Set(job.units.filter((u) => job.results[u.id]?.error).map((u) => u.id));
+  if (!bad.size) return;
+  put({ ...job, status: 'paused', results: Object.fromEntries(Object.entries(job.results).filter(([k]) => !bad.has(k))), posted: job.posted.filter((k) => !bad.has(k) && !['overview', 'conflicts', 'glossary'].includes(k)), overview: undefined, conflicts: undefined, glossary: undefined });
+  resumeLongRun(id);
+}
+
+/** Stops after the document being read; everything done so far is kept. */
+export function pauseLongRun(id: string): void { const f = driving.get(id); if (f) f.stop = true; }
+
+/** Stops for good. A run that is not being driven (paused earlier) is cancelled at once. */
+export function cancelLongRun(id: string): void {
+  const f = driving.get(id);
+  if (f) { f.stop = true; f.cancel = true; return; }
+  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
+  if (!job || job.status === 'done' || job.status === 'cancelled') return;
+  put(syncChat({ ...job, status: 'cancelled', note: undefined }));
+  void removeRunFiles(id);
+}
+
+export function removeLongRun(id: string): void { cancelLongRun(id); useLongRuns.getState().remove(id); void removeRunFiles(id); }
+
+/** The documents of a Knowledge base project (name and text each), so a run can start from what is already stored. Empty while a protected project is locked. */
+export async function projectDocuments(projectId: string): Promise<Array<{ name: string; text: string }>> {
+  const { ragService } = require('../services/rag');
+  const docs = (await ragService.getDocumentsByProject(projectId)).filter((d: { enabled?: number }) => d.enabled !== 0);
+  const out: Array<{ name: string; text: string }> = [];
+  for (const d of docs) out.push({ name: d.name, text: await ragService.readDocumentText(projectId, d.id) });
+  return out;
+}
+
+/** A file name in `dir` that is free: "Long run report 2026-12-01.docx", then "... (2).docx". */
+async function freeName(dir: string, ext: string): Promise<string> {
+  const day = new Date().toISOString().slice(0, 10);
+  for (let n = 1; ; n += 1) {
+    const name = `${REPORT_NAME} ${day}${n > 1 ? ` (${n})` : ''}`;
+    if (!(await RNFS.exists(`${dir}/${name}.${ext}`)) && !(await RNFS.exists(`${dir}/${name}.docx`))) return name;
+  }
+}
+
+/** Writes the report as a Word file and a Markdown copy into `dir`. Returns the Word file's path. */
+async function writeReport(job: LongJob, dir: string): Promise<string> {
+  const name = await freeName(dir, 'docx');
+  const cached: string = await require('../services/docxExport').writeDocx(REPORT_NAME, reportMarkdown(job));
+  await RNFS.copyFile(cached, `${dir}/${name}.docx`);
+  await RNFS.writeFile(`${dir}/${name}.md`, reportMarkdown(job), 'utf8');
+  return `${dir}/${name}.docx`;
+}
+
+/**
+ * Saves the run's report as a new file: in the folder the run read from, or in the Atlas folder when it read no folder or the folder cannot
+ * be written to (a read-only share). Returns the path, or undefined with the run left as it was when neither can be written.
+ */
+export async function saveReport(job: LongJob): Promise<string | undefined> {
+  const atlas = async () => require('../atlasTools/deviceTools').workspaceDir() as Promise<string>;
+  if (job.folder) { try { return await writeReport(job, job.folder); } catch { /* the folder is read-only: the Atlas folder takes it */ } }
+  try { return await writeReport(job, await atlas()); } catch { return undefined; }
+}
+
+/** Shares the saved report (writing it first when the run has none yet). Returns the file. */
+export async function exportLongRun(id: string): Promise<string> {
+  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
+  if (!job) throw new Error('This run is not available any more.');
+  let file = job.reportPath;
+  if (!file || !(await RNFS.exists(file))) {
+    file = await saveReport(job);
+    if (!file) throw new Error('There was nowhere to save the file.');
+    put({ ...job, reportPath: file });
+  }
+  await require('../utils/shareItem').shareItem({ title: REPORT_NAME, file });
+  return file;
+}
+
+const SUMMARIES_PER_QUESTION = 4;
+
+/**
+ * A question about a run's results, answered from the summaries closest to it (by shared words) and nothing else, with the documents named.
+ * The question and the answer are written into the run's chat, so the conversation stays in one place. Returns the answer.
+ */
+export async function askLongRun(id: string, question: string): Promise<string> {
+  const job = useLongRuns.getState().jobs.find((j) => j.id === id);
+  const q = question.trim();
+  if (!job || !q) return '';
+  const chunks = job.units.flatMap((u, position) => job.results[u.id]?.summary ? [{ doc_id: position, name: u.name, content: job.results[u.id].summary as string, position, score: 0 }] : []);
+  const chat = useChatStore.getState();
+  chat.addMessage(job.conversationId, { role: 'user', content: q });
+  const near = require('../services/rag/lexicalRank').lexicalRank(q, chunks, SUMMARIES_PER_QUESTION) as typeof chunks;
+  let answer: string;
+  if (!near.length) answer = 'I could not find anything about that in the summaries of this run.';
+  else {
+    const evidence = near.map((c) => `${c.name}:\n${c.content}`).join('\n\n');
+    try {
+      answer = (await model('Answer using ONLY the summaries given. Name the document each fact comes from. If they do not cover the question, say so. Never invent facts.', `${evidence}\n\nQuestion: ${q}`, 'Answering from the run')).trim();
+    } catch (e) { answer = `The AI could not answer: ${String((e as Error)?.message ?? e).slice(0, 160)}`; }
+  }
+  chat.addMessage(job.conversationId, { role: 'assistant', content: answer });
+  return answer;
+}
