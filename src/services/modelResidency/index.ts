@@ -18,6 +18,7 @@ import {
   Resident,
 } from './policy';
 import { LoadPolicy, effectiveAvailableMB } from '../memoryBudget';
+import { nativeLoadGate } from '../nativeLoadGate';
 import {
   formatMakeRoomForLine,
   formatOverrideForcingLine,
@@ -289,6 +290,7 @@ class ModelResidencyManager {
     spec: ResidentSpec,
     opts?: { override?: boolean },
   ): Promise<{ evicted: string[]; fits: boolean }> {
+    nativeLoadGate.assertIdle();
     // Re-read real free RAM so the decision reflects current pressure, not a stale
     // boot-time snapshot (other apps may have grabbed memory since).
     await hardwareService.refreshMemoryInfo().catch(() => {});

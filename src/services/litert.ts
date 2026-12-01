@@ -14,6 +14,7 @@ import { buildFeature } from './buildCapabilities';
 import { NativeModules, NativeEventEmitter, EmitterSubscription } from 'react-native';
 import { recordSpeed } from '../atlasTools/speed';
 import logger from '../utils/logger';
+import { nativeLoadGate } from './nativeLoadGate';
 import { summarizeSession, runCompaction } from './liteRTCompaction';
 
 const TAG = '[LiteRTService]';
@@ -513,6 +514,7 @@ class LiteRTService {
       await LiteRTModule.unloadModel();
     } catch (e) {
       logger.log(TAG, `unloadModel — error: ${String(e)}`);
+      nativeLoadGate.block('Native LiteRT cleanup failed. Restart Atlas before loading another model.');
       if (requireSuccess) throw e;
     } finally {
       this.loaded = false;

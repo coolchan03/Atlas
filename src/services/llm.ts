@@ -3,6 +3,7 @@ import { recordLlamaTimings } from '../atlasTools/speedHooks';
 import { useAccelRecord } from '../atlasTools/accelRecord';
 import { useSpecBenefit } from '../atlasTools/specBenefit';
 import { noteStage } from '../atlasTools/stageTimes';
+import { nativeLoadGate } from './nativeLoadGate';
 import { loadFallbackNotes } from './fallbackNotes';
 import { buildFeature } from './buildCapabilities';
 import { Platform } from 'react-native';
@@ -725,7 +726,13 @@ class LLMService {
       this.isGenerating = false;
     }
     if (this.activeCompletionPromise !== null) { await this.activeCompletionPromise; this.activeCompletionPromise = null; }
-    try { await this.context.release(); } catch (e) { logger.warn('[LLM] Error releasing context (bridge may be torn down):', e); }
+    try { await this.context.release(); } catch (e) {
+      // A partially released pointer is not safe for generation or another load.
+      this.context = null;
+      this.currentModelPath = null;
+      nativeLoadGate.block('Native model cleanup failed. Restart Atlas before loading another model.');
+      throw e;
+    }
     // The unload is not DONE until the native memory (weights + GPU/HTP buffers) is actually reclaimed.
     // context.release() returns before the OS frees those pages, so a reload that immediately loaded the
     // new context stacked BOTH models' memory at once → OOM/crash under pressure (device 2026-07-14: a

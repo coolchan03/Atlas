@@ -197,6 +197,14 @@ describe('doLoadTextModel — LiteRT path', () => {
     expect(ctx.onLoaded).toHaveBeenCalledWith('model-1');
   });
 
+  it('does not initialize another engine when the old one fails to unload', async () => {
+    mockedLiteRT.unloadModel.mockRejectedValueOnce(new Error('native release failed'));
+    const ctx = makeCtx({ model: { id: 'model-1', fileName: 'model.litertlm', filePath: '/models/model.litertlm', engine: 'litert' }, loadedTextModelId: 'old-model' });
+    await expect(doLoadTextModel(ctx)).rejects.toThrow('native release failed');
+    expect(mockedLiteRT.loadModel).not.toHaveBeenCalled();
+    expect(ctx.onFinally).toHaveBeenCalledTimes(1);
+  });
+
   it('CROSS-ENGINE: loading a LiteRT model unloads a previously-resident llama GGUF (co-residence OOM fix)', async () => {
     mockedLiteRT.loadModel.mockResolvedValue(undefined);
     mockedLiteRT.getActiveBackend.mockReturnValue('cpu');

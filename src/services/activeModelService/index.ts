@@ -28,7 +28,7 @@ import {
   getCurrentlyLoadedMemoryGB as _getCurrentlyLoadedMemoryGB,
 } from './memory';
 import { doLoadTextModel, doLoadImageModel, checkImageModelCanLoad } from './loaders';
-import { warmUpTextModel } from '../modelWarmUp';
+import { nativeLoadGate } from '../nativeLoadGate';
 import {
   getResourceUsage as _getResourceUsage,
   syncWithNativeState as _syncWithNativeState,
@@ -109,7 +109,7 @@ class ActiveModelService {
    * loadTextModel — the "second loader" seen only for LiteRT models.
    */
   private isTextModelCurrent(modelId: string): boolean {
-    if (this.loadedTextModelId !== modelId) return false;
+    if (this.loadingState.text || this.loadedTextModelId !== modelId) return false;
     const model = useAppStore.getState().downloadedModels.find(m => m.id === modelId);
     return model?.engine === 'litert'
       ? liteRTService.isModelLoaded()
@@ -129,6 +129,7 @@ class ActiveModelService {
       }
       return;
     }
+    nativeLoadGate.assertIdle();
     // Everything else goes through the residency manager's global lock so no two
     // model operations ever touch memory at once (the single load gateway).
     await modelResidencyManager.runExclusive(`load:text:${modelId}`, () =>
@@ -195,7 +196,6 @@ class ActiveModelService {
         recordTextLoadDuration(id, Date.now() - loadStartedAt);
         this.setLoadedText(id);
         useAppStore.getState().setTextModelEvicted(false); // loaded → clear any prior eviction
-        void warmUpTextModel(); // optional, silent, GPU only
         modelResidencyManager.register(
           { key: 'text', type: 'text', modelId, sizeMB: textSizeMB, dirtyMemory: textIsDirty },
           () => this.doUnloadTextModelLocked(true), // eviction keeps the selection
@@ -244,7 +244,11 @@ class ActiveModelService {
     this.loadingState.text = true;
     this.notifyListeners();
     try {
-      if (isNativeLoaded) await getActiveEngineService()?.unloadModel();
+      if (isNativeLoaded) {
+        const engine = getActiveEngineService();
+        if (engine === liteRTService) await liteRTService.unloadModel(true);
+        else await engine?.unloadModel();
+      }
       this.setLoadedText(null);
       // Eviction (keepSelection) keeps the selection & flags "tap to continue"; user unload clears both.
       if (keepSelection) { if (isNativeLoaded) useAppStore.getState().setTextModelEvicted(true); }

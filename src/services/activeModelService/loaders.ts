@@ -15,6 +15,9 @@ import { hardwareService } from '../hardware';
 import { modelResidencyManager } from '../modelResidency';
 import logger from '../../utils/logger';
 import { beginLoad, loadWorked, loadFailed } from '../../atlasTools/ctxGuard';
+import { nativeLoadGate } from '../nativeLoadGate';
+import { warmUpTextModel, hasWarmupHeadroom } from '../modelWarmUp';
+import { enterStage, isQuarantined, recordLoadSuccess, recordLoadFailure, recoverFromPreviousRun } from '../loadGuard';
 import RNFS from 'react-native-fs';
 import { isMMProjFile, mmProjBelongsToModel, pickMmProjForModel } from '../mmproj';
 import { isAttachmentActive, mayAutoAttach } from '../modelManager/attachments';
@@ -96,35 +99,7 @@ export interface TextLoadContext {
   onFinally: () => void;
 }
 
-// Do not overlap heavy loads while timed-out native work is still running.
-let liteRTCleanup: Promise<void> | null = null;
-function assertLiteRTIdle(): void {
-  if (liteRTCleanup) throw new Error('Previous LiteRT load timed out and is recovering. Restart Atlas if it remains stuck.');
-}
-async function runLiteRTLoad(work: () => Promise<void>, timeoutMs: number): Promise<void> {
-  assertLiteRTIdle();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let timedOut = false;
-  const nativeWork = work();
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      timedOut = true;
-      reject(new Error('LiteRT model load timed out.'));
-    }, timeoutMs);
-  });
-  try {
-    await Promise.race([nativeWork, deadline]);
-  } catch (error) {
-    if (timedOut) {
-      liteRTCleanup = nativeWork.catch(() => undefined)
-        .then(() => liteRTService.unloadModel(true))
-        .then(() => { liteRTCleanup = null; }, (e) => logger.error('LiteRT recovery failed', e));
-    }
-    throw error;
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
-}
+// Native load timeouts and orphan cleanup share the same gate across all engines.
 
 async function doLoadLiteRTModel(ctx: TextLoadContext): Promise<void> {
   if (ctx.model.engine !== 'litert') {
@@ -137,7 +112,10 @@ async function doLoadLiteRTModel(ctx: TextLoadContext): Promise<void> {
       ctx.onError();
     }
 
-    const preferredBackend = ctx.store.settings.liteRTBackend;
+    const preferredBackend = ctx.store.settings.safeModelLoading ? 'cpu' : ctx.store.settings.liteRTBackend;
+    const requested = { modelPath: ctx.model.filePath, backend: `litert-${preferredBackend ?? 'cpu'}`, mtp: false, vision: !!(liteRTModel.liteRTVision || liteRTModel.liteRTAudio) };
+    await recoverFromPreviousRun();
+    if (isQuarantined(requested)) throw new Error('This LiteRT configuration previously closed Atlas. Choose CPU or Safe Model Loading, or review crash history before retrying.');
 
     await beginLoad('litert', ctx.modelId);
     const maxTokens = useAppStore.getState().settings.liteRTMaxTokens ?? 4096;
@@ -145,11 +123,25 @@ async function doLoadLiteRTModel(ctx: TextLoadContext): Promise<void> {
     const baseTimeoutMs = 90_000;
     const timeoutMs = Math.min(Math.ceil(baseTimeoutMs * contextScalar), 180_000);
 
-    await runLiteRTLoad(async () => {
-      await liteRTService.loadModel(ctx.model.filePath, preferredBackend, { supportsVision: liteRTModel.liteRTVision ?? false, supportsAudio: liteRTModel.liteRTAudio ?? false, maxNumTokens: maxTokens });
-      const backend = liteRTService.getActiveBackend();
-      if (backend === 'gpu' || backend === 'npu') await liteRTService.warmup();
-    }, timeoutMs);
+    let stage: 'init' | 'output-check' = 'init';
+    let config = requested;
+    await enterStage({ ...config, stage, contextLength: maxTokens });
+    try {
+      await nativeLoadGate.run(async () => {
+        await liteRTService.loadModel(ctx.model.filePath, preferredBackend, { supportsVision: liteRTModel.liteRTVision ?? false, supportsAudio: liteRTModel.liteRTAudio ?? false, maxNumTokens: maxTokens });
+        const backend = liteRTService.getActiveBackend();
+        config = { ...requested, backend: `litert-${backend ?? preferredBackend ?? 'cpu'}` };
+        if ((backend === 'gpu' || backend === 'npu') && ctx.store.settings.warmUpAfterLoad && !ctx.store.settings.safeModelLoading && await hasWarmupHeadroom()) {
+          stage = 'output-check';
+          await enterStage({ ...config, stage, contextLength: maxTokens });
+          await liteRTService.warmup();
+        }
+      }, { timeoutMs, message: 'LiteRT model load timed out.', cleanup: () => liteRTService.unloadModel(true) });
+      await recordLoadSuccess(config);
+    } catch (error) {
+      if (!/timed out/i.test(String(error))) await recordLoadFailure({ ...config, stage, message: String(error) });
+      throw error;
+    }
 
     const actualBackend = liteRTService.getActiveBackend();
     if (preferredBackend === 'gpu' && actualBackend === 'cpu' && maxTokens > 8192 && Platform.OS === 'android') {
@@ -213,7 +205,7 @@ function switchedOffOption(model: LlamaDownloadedModel): { switchedOff?: { visio
 export async function doLoadTextModel(ctx: TextLoadContext): Promise<void> {
   const engine = ctx.model.engine === 'litert' ? 'litert' : 'llama';
   try {
-    assertLiteRTIdle();
+    nativeLoadGate.assertIdle();
     return await (engine === 'litert' ? doLoadLiteRTModel(ctx) : doLoadTextModelOnce(ctx));
   } catch (error) {
     const back = await loadFailed(engine, ctx.modelId);
@@ -237,32 +229,16 @@ async function doLoadTextModelOnce(ctx: TextLoadContext): Promise<void> {
     const mmProjPath = await resolveMmProjPath(ctx.model, ctx.modelId);
     await beginLoad('llama', ctx.modelId);
 
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timeoutId = setTimeout(
-        () => {
-          // The native load keeps running after we stop waiting. Tell the service to release what it builds
-          // instead of publishing a model nobody is tracking (that stray context held the memory for the next load).
-          llmService.abandonPendingLoad();
-          reject(
-            new Error(
-              `Text model loading timed out after ${ctx.timeoutMs / 1000}s. ` +
-                'Try a smaller model or reduce context length in settings.',
-            ),
-          );
-        },
-        ctx.timeoutMs,
-      );
+    await nativeLoadGate.run(async () => {
+      await llmService.loadModel(ctx.model.filePath, mmProjPath, { override: ctx.override, ...mtpOptions(ctx.model), ...switchedOffOption(ctx.model), ...(useAppStore.getState().settings.visionOnDemand ? { deferVision: true } : {}) });
+      // Do not publish readiness until optional accelerator initialization has finished.
+      if (ctx.store.settings.warmUpAfterLoad && !ctx.store.settings.safeModelLoading) await warmUpTextModel();
+    }, {
+      timeoutMs: ctx.timeoutMs,
+      message: `Text model loading timed out after ${ctx.timeoutMs / 1000}s. Try a smaller model or reduce context length in settings.`,
+      abandon: () => llmService.abandonPendingLoad(),
+      cleanup: () => llmService.unloadModel(),
     });
-
-    try {
-      await Promise.race([
-        llmService.loadModel(ctx.model.filePath, mmProjPath, { override: ctx.override, ...mtpOptions(ctx.model), ...switchedOffOption(ctx.model), ...(useAppStore.getState().settings.visionOnDemand ? { deferVision: true } : {}) }),
-        timeoutPromise,
-      ]);
-    } finally {
-      if (timeoutId !== null) clearTimeout(timeoutId);
-    }
     const multimodalSupport = llmService.getMultimodalSupport();
 
     // If the model had a pre-existing stored mmproj link but the native layer rejected it
@@ -328,7 +304,7 @@ export interface ImageLoadContext {
 
 export async function doLoadImageModel(ctx: ImageLoadContext): Promise<void> {
   try {
-    assertLiteRTIdle();
+    nativeLoadGate.assertIdle();
     if (
       ctx.loadedImageModelId &&
       (ctx.loadedImageModelId !== ctx.modelId || ctx.needsThreadReload)
@@ -337,31 +313,20 @@ export async function doLoadImageModel(ctx: ImageLoadContext): Promise<void> {
       ctx.onError(); // resets loadedImageModelId/threads to null
     }
 
-    let imgTimeoutId: ReturnType<typeof setTimeout> | null = null;
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      imgTimeoutId = setTimeout(
-        () => reject(new Error('Image model loading timed out')),
-        ctx.timeoutMs,
-      );
+    await nativeLoadGate.run(async () => { await onnxImageGeneratorService.loadModel(
+      ctx.model.modelPath,
+      ctx.imageThreads,
+      {
+        backend: ctx.model.backend === 'sdcpp' ? 'sdcpp' : (ctx.cpuOnly ? 'mnn' : (ctx.model.backend === 'mnn' || ctx.model.backend === 'qnn' ? ctx.model.backend : 'auto')),
+        cpuOnly: ctx.cpuOnly,
+        attentionVariant: ctx.model.attentionVariant,
+        preferGpu: ctx.preferGpu,
+      },
+    ); }, {
+      timeoutMs: ctx.timeoutMs,
+      message: 'Image model loading timed out',
+      cleanup: () => onnxImageGeneratorService.unloadModel(),
     });
-
-    try {
-      await Promise.race([
-        onnxImageGeneratorService.loadModel(
-          ctx.model.modelPath,
-          ctx.imageThreads,
-          {
-            backend: ctx.model.backend === 'sdcpp' ? 'sdcpp' : (ctx.cpuOnly ? 'mnn' : (ctx.model.backend === 'mnn' || ctx.model.backend === 'qnn' ? ctx.model.backend : 'auto')),
-            cpuOnly: ctx.cpuOnly,
-            attentionVariant: ctx.model.attentionVariant,
-            preferGpu: ctx.preferGpu,
-          },
-        ),
-        timeoutPromise,
-      ]);
-    } finally {
-      if (imgTimeoutId !== null) clearTimeout(imgTimeoutId);
-    }
 
     ctx.onLoaded(ctx.modelId, ctx.imageThreads);
     ctx.store.setActiveImageModelId(ctx.modelId);
@@ -369,7 +334,10 @@ export async function doLoadImageModel(ctx: ImageLoadContext): Promise<void> {
     // If the outer JS timeout/error wins a race with native startup, explicitly
     // tear native state down before clearing JS bookkeeping. This prevents a
     // late native success from leaving an unmanaged image model resident.
-    await onnxImageGeneratorService.unloadModel().catch(() => {});
+    // A timed-out native initializer must settle before it is destroyed.
+    if (!/timed out|still being released|Native model cleanup failed/i.test(String(error))) {
+      await onnxImageGeneratorService.unloadModel().catch(() => nativeLoadGate.block('Native image cleanup failed. Restart Atlas before loading another model.'));
+    }
     ctx.onError();
     throw error;
   } finally {

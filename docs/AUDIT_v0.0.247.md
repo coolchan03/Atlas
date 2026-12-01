@@ -44,3 +44,6 @@ Preserve the per-request Ollama cancellation controller until stream completion;
 - Native loading: start llama timeout after the persistent crash breadcrumb is ready; keep LiteRT recovery blocked when native unload actually fails.
 - Acceleration: respect user choices made during asynchronous hardware probing; attribute speed samples to the resident model, and exclude one-token warmup/tiny outputs. Real CPU/GPU/NPU benchmarks and cloned-voice audio verification remain device-dependent.
 - Existing PIN guard prevents many new plaintext copies; complete encrypted Long Run storage and legacy provenance migration are separate work, not represented as finished here.
+
+## Model readiness and native recovery follow-up
+A shared native load gate now waits for timed-out text/image initialization to settle before cleaning up and refuses new resident allocations during recovery. Failed cleanup blocks new loads. LiteRT warmup is opt-in and memory-checked; GGUF warmup is inside the load completion boundary. LiteRT initialization and warmup are recorded in the existing crash guard. Android unload reports native release failures instead of reporting success. Real device logs and signed APK tests remain required.
