@@ -18,8 +18,9 @@ export function progressText(job: LongJob): string {
   };
   const head = heads[job.status];
   const bad = failed(job);
+  const saved = job.status === 'done' && job.reportPath ? `\nReport saved: ${job.reportPath}` : '';
   const failures = bad ? `\n${bad} could not be done (see the notes below each one).` : '';
-  return `${head}${failures}\nTask: ${job.instruction.slice(0, 200)}`;
+  return `${head}${failures}${saved}\nTask: ${job.instruction.slice(0, 200)}`;
 }
 
 /** What the person should check in one summary: figures not in the document, quotes taken out, other documents it names. Pure. */

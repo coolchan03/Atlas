@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { NavigationRouteContext, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -37,6 +37,12 @@ const AskBox: React.FC<{ job: LongJob; onError: (m: string) => void }> = ({ job,
 
 const MAX_CHARS = MAX_DOC_CHARS;
 const megabytes = (bytes: number): string => `${(bytes / 1_000_000).toFixed(1)} MB`;
+const HOW = [
+  'Choose a folder of documents (or pick files, or a project).',
+  'Say what to do with each one.',
+  'Tap Start. A chat opens and each result appears as it finishes. You can leave.',
+  'When it finishes, one report file is saved in the same folder.',
+];
 const IDEAS = ['Summarize each in plain English, quoting the key clauses', 'List every obligation, deadline and penalty', 'Explain what changes for an ordinary person'];
 
 const statusLine = (job: LongJob): string => {
@@ -56,7 +62,8 @@ export const LongRunScreen: React.FC = () => {
   const [docs, setDocs] = React.useState<Array<{ name: string; text: string }>>([]);
   const [folder, setFolder] = React.useState<FolderListing | null>(null);
   const [typedPath, setTypedPath] = React.useState('');
-  const [instruction, setInstruction] = React.useState('');
+  const starter = (React.useContext(NavigationRouteContext)?.params as { starter?: string } | undefined)?.starter;
+  const [instruction, setInstruction] = React.useState(starter ?? '');
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -112,9 +119,11 @@ export const LongRunScreen: React.FC = () => {
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Long run" />
       <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>
-          Give the AI many documents and one job, then leave it. It works through them one at a time on this phone and writes each result into a chat as it finishes. If the app is closed it stops where it was and carries on when you tap Resume. Keep the phone on charge: long runs use a lot of battery.
-        </Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="longrun-howto">
+          <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>How it works</Text>
+          {HOW.map((line, i) => <Text key={line} style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>{`${i + 1}. ${line}`}</Text>)}
+          <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>If the app is closed it stops where it was and carries on when you tap Resume. Keep the phone on charge: long runs use a lot of battery.</Text>
+        </View>
         <Button title={docs.length ? 'Add more documents' : 'Choose documents'} variant="outline" onPress={() => { void choose(); }} disabled={!!busy} testID="longrun-choose" />
         <View style={styles.row}>
           <Button title={folder ? 'Choose another folder' : 'Choose a folder'} variant="outline" onPress={() => { void loadFolder(pickFolder); }} disabled={!!busy} testID="longrun-folder" />
@@ -159,6 +168,7 @@ export const LongRunScreen: React.FC = () => {
         {jobs.map((job) => (
           <View key={job.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={`longrun-job-${job.id}`}>
             <Text style={{ color: colors.text, ...TYPOGRAPHY.body }} numberOfLines={2}>{job.instruction}</Text>
+            {!!job.reportPath && <Text style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }} numberOfLines={2} testID="longrun-report-path">{`Report saved: ${job.reportPath}`}</Text>}
             {!!job.folder && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} numberOfLines={1}>{job.folder}</Text>}
             <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="longrun-status">{statusLine(job)}</Text>
             {!!job.note && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>{job.note}</Text>}
@@ -168,7 +178,7 @@ export const LongRunScreen: React.FC = () => {
               {job.status === 'paused' && <Button title="Resume" size="small" onPress={() => resumeLongRun(job.id)} testID="longrun-resume" />}
               {(job.status === 'running' || job.status === 'paused') && <Button title="Cancel" size="small" variant="danger" onPress={() => cancelLongRun(job.id)} testID="longrun-cancel" />}
               {job.status === 'done' && job.units.some((u) => job.results[u.id]?.error) && <Button title="Retry failed" size="small" variant="outline" onPress={() => retryFailedLongRun(job.id)} testID="longrun-retry" />}
-              {job.status === 'done' && <Button title="Save as Word" size="small" variant="outline" onPress={() => { void save(job.id); }} testID="longrun-export" />}
+              {job.status === 'done' && <Button title={job.reportPath ? 'Share report' : 'Save as Word'} size="small" variant="outline" onPress={() => { void save(job.id); }} testID="longrun-export" />}
               {(job.status === 'done' || job.status === 'cancelled') && <Button title="Remove" size="small" variant="ghost" onPress={() => removeLongRun(job.id)} testID="longrun-remove" />}
             </View>
             {job.status === 'done' && <AskBox job={job} onError={setError} />}

@@ -41,6 +41,8 @@ export interface LongJob {
   note?: string;
   /** The folder this run reads from, when it is a folder run. */
   folder?: string;
+  /** Where the finished report was saved (a Word file, with a Markdown copy beside it). */
+  reportPath?: string;
   overview?: string;
   /** Where the documents disagree, repeat each other, or depend on each other. */
   conflicts?: string;

@@ -9,6 +9,9 @@ import { listReadableFiles, uriToPath } from '../learning/documents';
 /** The most files one run takes from a folder; the rest are named in a note so nothing is dropped silently. */
 export const MAX_FILES = 1000;
 
+/** The name a run gives its report. A folder is listed without such files, so a second run does not read the first run's report as a document. */
+export const REPORT_NAME = 'Long run report';
+
 export interface FolderFile { path: string; name: string; size: number }
 export interface FolderListing { dir: string; files: FolderFile[]; /** How many readable files were left out by the limit. */ leftOut: number }
 
@@ -18,8 +21,8 @@ export async function listFolder(dir: string): Promise<FolderListing> {
   if (!(await RNFS.exists(root))) throw new Error('That folder was not found on this phone.');
   let found: FolderFile[];
   try { found = await listReadableFiles(root); } catch { throw new Error('That folder cannot be read. Pick it with Choose a folder, or move the files into the Atlas folder.'); }
-  if (!found.length) throw new Error('There are no documents Atlas can read in that folder (PDF, Word, text and similar).');
-  const named = found.map((f) => ({ ...f, name: f.path.startsWith(`${root}/`) ? f.path.slice(root.length + 1) : f.name })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  if (!found.some((f) => !f.name.startsWith(REPORT_NAME))) throw new Error('There are no documents Atlas can read in that folder (PDF, Word, text and similar).');
+  const named = found.filter((f) => !f.name.startsWith(REPORT_NAME)).map((f) => ({ ...f, name: f.path.startsWith(`${root}/`) ? f.path.slice(root.length + 1) : f.name })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   return { dir: root, files: named.slice(0, MAX_FILES), leftOut: Math.max(0, named.length - MAX_FILES) };
 }
 
