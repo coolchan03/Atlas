@@ -30,13 +30,6 @@ const mockModel = jest.fn(async (system: string, user: string) => {
 jest.mock('../../src/study/engine', () => ({ askShaped: (...a: [string, string]) => mockModel(...a), askModel: jest.fn() }));
 
 
-/** The watch screen for the run that was just started (the setup screen opens it with the run's id). */
-const watch = (rtl: ReturnType<typeof requireRTL>, React: any, jobId: string) => {
-  const { LongRunRunScreen } = require('../../src/longrun/LongRunRunScreen');
-  const { NavigationRouteContext } = require('@react-navigation/native');
-  return rtl.render(React.createElement(NavigationRouteContext.Provider, { value: { key: 'r', name: 'LongRunRun', params: { jobId } } }, React.createElement(LongRunRunScreen)));
-};
-
 const flush = async (rtl: ReturnType<typeof requireRTL>) => { await rtl.act(async () => { await new Promise((r) => setTimeout(r, 30)); }); };
 
 it('works through many documents unattended: results land in the chat as they finish, it pauses and resumes, flags a figure the document lacks, survives a bad file, and a closed app comes back paused', async () => {
