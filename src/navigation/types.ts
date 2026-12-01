@@ -40,6 +40,7 @@ export type RootStackParamList = {
   Journal: undefined;
   Trip: undefined;
   AskDocument: { file?: SharedFile } | undefined;
+  LongRun: undefined;
   Study: { projectId: string; openAt?: number };
   Practice: { projectId: string; topic?: string };
   Planner: undefined;

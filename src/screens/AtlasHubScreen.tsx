@@ -51,6 +51,7 @@ export const AtlasHubScreen: React.FC = () => {
     { label: 'Phrases', sub: 'Show or speak in 10+ languages', icon: 'globe', color: '#1D4ED8', to: 'Phrases' },
     { label: 'Translator', sub: 'Text, live interpreter, conversation, camera', icon: 'repeat', color: '#0369A1', to: 'Translator' },
     { label: 'Ask a document', sub: 'Questions about one long file, answered from its passages', icon: 'file-text', color: '#4338CA', to: 'AskDocument' },
+    { label: 'Long run', sub: 'Many documents, one job, worked through while you are away', icon: 'layers', color: '#4338CA', to: 'LongRun' },
     { label: 'Trip kit', sub: 'Language, money, phrases and packing for a trip', icon: 'briefcase', color: '#0E7490', to: 'Trip' },
     { label: 'Journal', sub: 'A private page for each day', icon: 'edit-3', color: '#9A3412', to: 'Journal' },
     { label: 'Time capsule', sub: 'A letter that opens on a date you choose', icon: 'archive', color: '#9A3412', to: 'TimeCapsule' },
