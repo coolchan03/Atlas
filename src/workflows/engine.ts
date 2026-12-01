@@ -9,11 +9,11 @@
  * holds no screen code; a screen shows `waiting` and sends the person's answers back.
  */
 export interface Question { id: string; text: string; options?: string[]; answer?: string }
-type Step<C> =
+type Step<C> = (
   | { kind: 'code'; id: string; title: string; run: (ctx: C) => Partial<C> | Promise<Partial<C>> }
   | { kind: 'model'; id: string; title: string; run: (ctx: C, ask: Ask) => Partial<C> | Promise<Partial<C>> }
   | { kind: 'ask'; id: string; title: string; questions: (ctx: C) => Question[]; apply: (ctx: C, answers: Record<string, string>) => Partial<C> }
-  | { kind: 'confirm'; id: string; title: string; summary: (ctx: C) => string };
+  | { kind: 'confirm'; id: string; title: string; summary: (ctx: C) => string }) & { when?: (ctx: C) => boolean };
 export type Ask = (system: string, user: string) => Promise<string>;
 /** What a run needs from outside: the model, and where to save the state after each step. */
 export interface Deps<C> { ask: Ask; save?: (r: Run<C>) => void }
@@ -62,6 +62,11 @@ export async function advance<C>(workflow: Workflow<C>, run: Run<C>, deps: Deps<
   while (state.step < workflow.steps.length) {
     const step = workflow.steps[state.step];
     try {
+      if (step.when && !step.when(state.ctx)) {
+        state = { ...state, step: state.step + 1, log: [...state.log, `${step.title}: skipped (condition not met)`] };
+        save(state);
+        continue;
+      }
       if (step.kind === 'ask') {
         const questions = step.questions(state.ctx);
         if (questions.length) { state = { ...state, status: 'waiting', waiting: { kind: 'ask', stepId: step.id, title: step.title, questions } }; save(state); return state; }

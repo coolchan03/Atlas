@@ -227,7 +227,7 @@ async function doLoadTextModelOnce(ctx: TextLoadContext): Promise<void> {
       ctx.onError(); // resets loadedTextModelId to null before reassignment
     }
 
-    const mmProjPath = await resolveMmProjPath(ctx.model, ctx.modelId);
+    const mmProjPath = await resolveMmProjPath(model, ctx.modelId);
     await beginLoad('llama', ctx.modelId);
 
     await nativeLoadGate.run(async () => {
@@ -252,7 +252,7 @@ async function doLoadTextModelOnce(ctx: TextLoadContext): Promise<void> {
     // A picture file that was left out on purpose (Safe Model Loading, a crash last time, switched off) is not a broken
     // link: only forget the association when the engine really tried it and could not use it.
     const visionLeftOut = !!llmService.getLoadReport?.()?.vision.skippedBecause && llmService.getLoadReport?.()?.vision.skippedBecause !== 'the engine could not start it';
-    if (ctx.model.mmProjPath && isAttachmentActive(ctx.model, 'vision') && !multimodalSupport?.vision && !onVulkan && !visionLeftOut) {
+    if (model.mmProjPath && isAttachmentActive(model, 'vision') && !multimodalSupport?.vision && !onVulkan && !visionLeftOut) {
       await modelManager.clearMmProjLink(ctx.modelId);
     }
 

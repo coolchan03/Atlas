@@ -10,6 +10,7 @@ import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import type { PersistStorage, StorageValue } from 'zustand/middleware';
 import { enforceForageSafety } from '../utils/forageSafety'; import { finishForCall, forCall } from './callText';
 import { registerChatStore } from './storeRefs';
+import { sourceAudit } from '../study/sourceAudit';
 
 /** Field ID replies get the code-enforced foraging safety net. */
 function isFieldIdConversation(conv: Conversation | undefined): boolean {
@@ -420,12 +421,20 @@ export const useChatStore = create<ChatState>()(
         const reasoningContent = parsed.reasoning ?? undefined;
         const sanitizedMessage = finishForCall(isFieldIdConversation(get().conversations.find((c) => c.id === conversationId)) ? enforceForageSafety(parsed.answer) : parsed.answer);
         if (streamingForConversationId === conversationId && (sanitizedMessage || reasoningContent)) {
+          let meta = generationMeta;
+          try {
+            const projectId = get().conversations.find(c => c.id === conversationId)?.projectId;
+            if (projectId && require('./projectStore').useProjectStore.getState().getProject(projectId)?.verifiedAnswers && sanitizedMessage) {
+              // Generation metadata owns the exact source numbers shown under the reply.
+              if (meta) meta = { ...meta, sourceAudit: sourceAudit(sanitizedMessage, meta.sources?.length ?? 0) };
+            }
+          } catch { /* A source audit must not prevent the reply from being saved. */ }
           addMessage(conversationId, {
             role: 'assistant',
             content: sanitizedMessage,
             reasoningContent,
             generationTimeMs,
-            generationMeta,
+            generationMeta: meta,
           });
         }
         set({

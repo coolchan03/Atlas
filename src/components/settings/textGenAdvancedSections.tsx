@@ -27,6 +27,8 @@ import { describeOffload } from '../../services/gpuOffload';
 import { createTextGenAdvancedStyles } from './textGenAdvancedStyles';
 import { buildFeature, type BuildFeatureId } from '../../services/buildCapabilities';
 import { recoverFromPreviousRun, describeLoadHealth, clearCrashHistory } from '../../services/loadGuard';
+import { noteLastExit, explainExit } from '../../services/exitReasons';
+import { backendAdvice, useSpeedStats } from '../../atlasTools/speed';
 
 const isAndroid = Platform.OS === 'android';
 
@@ -360,6 +362,25 @@ export const SafeModelLoadingToggle: React.FC = () => {
   const styles = useThemedStyles(createTextGenAdvancedStyles);
   const { settings, updateSettings } = useAppStore();
   const [health, setHealth] = useState(() => describeLoadHealth());
+  const [diagnostics, setDiagnostics] = useState('');
+  const refresh = async () => {
+    const lines: string[] = [];
+    try {
+      await hardwareService.refreshMemoryInfo();
+      lines.push(`Available RAM: ${hardwareService.getAvailableMemoryGB().toFixed(1)} / ${hardwareService.getTotalMemoryGB().toFixed(1)} GB`);
+    } catch { lines.push('RAM measurement unavailable.'); }
+    try {
+      const exit = await noteLastExit();
+      lines.push(exit ? `Previous exit: ${explainExit(exit)}` : 'No previous OS exit record.');
+    } catch { lines.push('OS exit information unavailable.'); }
+    const modelId = useAppStore.getState().activeModelId;
+    if (modelId) {
+      const advice = backendAdvice(useSpeedStats.getState().byConfig, modelId);
+      lines.push(advice ?? 'Not enough measurements to recommend an accelerator.');
+    }
+    setHealth(describeLoadHealth());
+    setDiagnostics(lines.join('\n'));
+  };
   useEffect(() => {
     let alive = true;
     // The saved record is read once per launch; this also turns a crash from the previous run into a visible entry.
@@ -380,6 +401,10 @@ export const SafeModelLoadingToggle: React.FC = () => {
       testIdFor={(id) => `safe-model-loading-${id}-button`}
     >
       <Text style={styles.desc} testID="load-health-summary">{health.summary}</Text>
+      <Text style={styles.label}>Model health center</Text>
+      <TouchableOpacity style={styles.button} testID="model-health-refresh" onPress={() => void refresh()}><Text style={styles.buttonText}>Refresh diagnostics</Text></TouchableOpacity>
+      {!!diagnostics && <Text style={styles.desc}>{diagnostics}</Text>}
+      <TouchableOpacity style={styles.button} testID="model-health-safe-profile" onPress={() => updateSettings({ safeModelLoading: true, warmUpAfterLoad: false, contextLength: Math.min(settings.contextLength, 4096) })}><Text style={styles.buttonText}>Use conservative profile (reload required)</Text></TouchableOpacity>
       {health.crashes.length > 0 && (
         <TouchableOpacity testID="forget-crash-history-button" style={styles.button} onPress={forget}>
           <Text style={styles.buttonText}>Forget crash history</Text>

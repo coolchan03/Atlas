@@ -52,6 +52,9 @@ function examLines(history: ExamResult[]): string[] {
     if (!run) continue;
     const m = run.metrics;
     const graded = m.total - (m.ungraded ?? 0);
+    if ((m.unsupportedCorrect ?? 0) > 0) lines.push(`${MODE_NAME[mode]}: ${plural(m.unsupportedCorrect!, 'right answer')} lacked supporting evidence. Check retrieval and citations before treating this as learning.`);
+    if (m.unsupportedCitations > 0) lines.push(`${MODE_NAME[mode]}: ${plural(m.unsupportedCitations, 'invalid citation')} detected.`);
+    if ((m.ungraded ?? 0) > 0) lines.push(`${MODE_NAME[mode]}: check failed inference or unusable answer keys for the ungraded items.`);
     if (graded <= 0) { lines.push(`${MODE_NAME[mode]}: no question could be graded`); continue; }
     const backed = m.supportedAccuracy !== undefined && mode !== 'baseline' ? `, ${pct(m.supportedAccuracy)} counting only answers backed by their sources` : '';
     lines.push(`${MODE_NAME[mode]}: ${pct(m.accuracy)} of ${plural(graded, 'graded question')}${backed}${m.ungraded ? ` (${m.ungraded} could not be graded)` : ''}`);

@@ -6,9 +6,11 @@
 export class NativeLoadGate {
   private recovery: Promise<void> | null = null;
   private failure: string | null = null;
+  private running = false;
 
   assertIdle(): void {
     if (this.failure) throw new Error(this.failure);
+    if (this.running) throw new Error('A native model load is already in progress.');
     if (this.recovery) throw new Error('A timed-out model is still being released. Wait for recovery or restart Atlas.');
   }
 
@@ -16,6 +18,7 @@ export class NativeLoadGate {
 
   async run(work: () => Promise<void>, opts: { timeoutMs: number; message: string; abandon?: () => void; cleanup: () => Promise<void> }): Promise<void> {
     this.assertIdle();
+    this.running = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let timedOut = false;
     const nativeWork = Promise.resolve().then(work);
@@ -38,6 +41,7 @@ export class NativeLoadGate {
       }
       throw error;
     } finally {
+      this.running = false;
       if (timer !== undefined) clearTimeout(timer);
     }
   }

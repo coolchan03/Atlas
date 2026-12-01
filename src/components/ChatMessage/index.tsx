@@ -330,6 +330,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
     )}
 
     {!!sources?.length && <CitationChips cites={sources} testID="reply-sources" />}
+    {!isUser && !isStreaming && !!message.generationMeta?.sourceAudit && <Text style={styles.generationMetaText} testID="source-audit">{message.generationMeta.sourceAudit}</Text>}
 
     {!!lessonsUsed?.length && (
       <View style={styles.toolStatusRow} testID="lessons-used">

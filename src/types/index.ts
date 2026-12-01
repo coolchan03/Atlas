@@ -199,6 +199,7 @@ export interface GenerationMeta {
   lessonsUsed?: string[];
   /** Project-document excerpts the reply was written from, numbered 1 to n as the model saw them. */
   sources?: Array<{ title: string; quote: string; file?: { path: string; name: string; size: number } }>;
+  sourceAudit?: string;
   /** Whether GPU was used for inference */
   gpu: boolean;
   /** GPU backend name (e.g., 'Metal', 'CPU') */
@@ -409,6 +410,8 @@ export interface Project {
   answerLength?: 'short' | 'normal';
   /** Answers from this project's books quote the passage and name the document, and say when something is not in the books. */
   citeBooks?: boolean;
+  /** Ask for source-only answers and report citation coverage, not a proof of accuracy. */
+  verifiedAnswers?: boolean;
   /** The person's own rules for reading this project's documents (which source wins, what binds), replacing the built-in order of authority. */
   sourceRules?: string;
   /** How to use each document, in the person's own words (take only the general rules of one, all of another, one is the newest). Code reads which document each sentence names; see standards/guide.ts. */
