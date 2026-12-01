@@ -22,7 +22,7 @@ export function AgentLabPanel({ agentId }: { agentId: string }) {
     <TextInput multiline value={expected} maxLength={2000} onChangeText={setExpected} placeholder="Expected facts, one per line" placeholderTextColor={colors.textMuted} style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="lab-facts" />
     <Button title={busy ? 'Testing...' : 'Save and run local test'} disabled={busy || !current || !test.question || !test.expected} onPress={() => void run(test)} testID="lab-run" />
     {(agent.labRuns ?? []).map(r => <View key={r.id} style={styles.panel}>
-      <Text style={{ color: colors.text }}>{new Date(r.at).toLocaleString()} | {r.model} | {r.score === null ? 'Not graded' : Math.round(r.score * 100) + '%'} | {(r.durationMs / 1000).toFixed(1)}s</Text>
+      <Text style={{ color: colors.text }}>{new Date(r.at).toLocaleString()} | {r.model} | {r.score === null ? 'Not graded' : `${Math.round(r.score * 100)}%`} | {(r.durationMs / 1000).toFixed(1)}s</Text>
       <Text style={{ color: colors.textSecondary }}>{r.test.question}</Text>
       <Text style={{ color: colors.textSecondary }}>Expected: {r.test.expected}</Text>
       <Text style={{ color: colors.textSecondary }}>Settings: {r.settings}</Text>

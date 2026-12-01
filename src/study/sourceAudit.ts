@@ -1,3 +1,16 @@
+import type { GenerationMeta } from '../types';
+import { projectStoreRef } from '../stores/storeRefs';
+
+/** Audit metadata at the persistence boundary without introducing a store import cycle. */
+export function auditProjectReply(projectId: string | undefined, answer: string, meta?: GenerationMeta): GenerationMeta | undefined {
+  try {
+    if (projectId && answer && meta && projectStoreRef().getState().getProject(projectId)?.verifiedAnswers) {
+      return { ...meta, sourceAudit: sourceAudit(answer, meta.sources?.length ?? 0) };
+    }
+  } catch { /* A citation check must never prevent saving the answer. */ }
+  return meta;
+}
+
 /** Only checks the citation numbers, never purports to prove factual entailment. */
 export function sourceAudit(answer: string, sourceCount: number): string {
   if (sourceCount < 1) return 'No project evidence was supplied. Treat the answer as unverified.';

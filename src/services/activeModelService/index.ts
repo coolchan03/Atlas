@@ -425,15 +425,10 @@ class ActiveModelService {
     const remote = useRemoteServerStore.getState();
     const hasRemote = !!(remote.activeRemoteTextModelId || remote.activeRemoteImageModelId);
     logger.log(`[MODEL-SM] ejectAll → start hasRemote=${hasRemote}`);
-    // Eject = EVICT from RAM, KEEP the selection. The user's chosen models stay
-    // selected (the rows still show them) and reload on demand — ejecting frees
-    // memory, it does not un-choose the model. (Clearing selection here is what
-    // turned the rows into "Unknown"/"—" after an eject.)
+    // Evict from RAM but keep the chosen models selected for on-demand reload.
     const results = await this.unloadAllModels(true);
     let count = (results.textUnloaded ? 1 : 0) + (results.imageUnloaded ? 1 : 0);
-    // Eject means ALL, not just text+image: free every remaining resident (sidecars — whisper/tts/embedding),
-    // which unloadAllModels does not touch. Their real unload runs; they lazy-reload on next use. Previously
-    // these leaked and kept charging the memory budget after the user ejected everything (DEV-B1).
+    // Evict sidecars too: they are not covered by unloadAllModels.
     for (const r of modelResidencyManager.getResidents()) {
       const ejected = await modelResidencyManager.evictByKey(r.key);
       logger.log(`[MODEL-SM] ejectAll → sidecar ${r.type} (${r.key}) evicted=${ejected}`);

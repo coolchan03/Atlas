@@ -14,7 +14,7 @@ export function useAgentLabRunner(agentId: string) {
     try { validateLabCase(test); } catch (e) { Alert.alert('Test', (e as Error).message); return; }
     const agent = useAgentStore.getState().agents.find(a => a.id === agentId);
     if (!agent) return;
-    const prompt = agent.systemPrompt + (agent.lessons ? '\n\nLessons:\n' + agent.lessons : '');
+    const prompt = `${agent.systemPrompt}${agent.lessons ? `\n\nLessons:\n${agent.lessons}` : ''}`;
     if (prompt.length > 24_000) { Alert.alert('Test', 'Saved instructions are too long for a baseline test.'); return; }
     running.current = true; setBusy(true);
     const record: LabRun = { id: generateId(), at: Date.now(), test, prompt, model: 'Unknown resident model', settings: 'Unavailable', durationMs: 0, answer: '', score: null, missing: [] };

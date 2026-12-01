@@ -58,18 +58,22 @@ export function parseSteps(source: string): ParsedSteps {
       else out.steps.push({ kind: 'ask', text: head.slice(0, 200), options });
     } else if (kind === 'calc') parseCalcLine(m[2], i + 1, out);
     else if (kind === 'text') {
-      const [label, name, ...fieldNames] = m[2].split('|').map(x => x.trim());
-      const operation = name?.toLowerCase() as TextOperation;
-      const fields = fieldNames.map(n => out.fields.find(f => f.label.toLowerCase() === n.toLowerCase())?.id);
-      if (!label || !TEXT_OPERATIONS.includes(operation) || fields.some(f => !f) || (operation === 'compare' ? fields.length !== 2 : fields.length > 1)) {
-        out.errors.push(`Line ${i + 1}: use text: Label | ${TEXT_OPERATIONS.join(', ')}. Compare needs two earlier fields after |.`); return;
-      }
-      out.steps.push({ kind: 'text', text: label, label, operation, fields: fields as string[] });
+      parseTextLine(m[2], i + 1, out);
     }
     else out.steps.push({ kind: 'ai', text: m[2].slice(0, 600) });
   });
   if (!out.steps.some((s) => s.kind === 'ai' || s.kind === 'calc' || s.kind === 'text')) out.errors.push('Add at least one ai: or calc: step (or a text: tool).');
   return out;
+}
+
+function parseTextLine(rest: string, lineNo: number, out: ParsedSteps): void {
+  const [label, name, ...fieldNames] = rest.split('|').map(x => x.trim());
+  const operation = name?.toLowerCase() as TextOperation;
+  const fields = fieldNames.map(n => out.fields.find(f => f.label.toLowerCase() === n.toLowerCase())?.id);
+  if (!label || !TEXT_OPERATIONS.includes(operation) || fields.some(f => !f) || (operation === 'compare' ? fields.length !== 2 : fields.length > 1)) {
+    out.errors.push(`Line ${lineNo}: use text: Label | ${TEXT_OPERATIONS.join(', ')}. Compare needs two earlier fields after |.`); return;
+  }
+  out.steps.push({ kind: 'text', text: label, label, operation, fields: fields as string[] });
 }
 
 /** "calc: Total | {Price} * {Qty}": a label and an expression; every {Name} must be a field or a calc written above it. */

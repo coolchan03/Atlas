@@ -5,7 +5,7 @@ const INPUT_LIMIT = 200_000;
 const OUTPUT_LIMIT = 12_000;
 const lines = (s: string) => s.replace(/\r\n/g, '\n').split('\n').map(l => l.trim()).filter(Boolean);
 function bounded(s: string): string {
-  return s.length > OUTPUT_LIMIT ? s.slice(0, OUTPUT_LIMIT) + '\n[Output limited; process a smaller section for the complete result.]' : s;
+  return s.length > OUTPUT_LIMIT ? `${s.slice(0, OUTPUT_LIMIT)}\n[Output limited; process a smaller section for the complete result.]` : s;
 }
 /** Compare line occurrences rather than sets: an extra duplicate line is an addition. */
 function subtract(a: string[], b: string[]): string[] {
@@ -36,7 +36,7 @@ export function runTextTool(operation: TextOperation, text: string, after?: stri
       if (after === undefined) throw new Error('Compare requires before and after text.');
       const a = lines(text), b = lines(after);
       const removed = subtract(a, b), added = subtract(b, a);
-      return bounded(`Exact nonempty trimmed line comparison (order ignored):\nRemoved: ${removed.length}\n${removed.map(l => '- ' + l).join('\n')}\nAdded: ${added.length}\n${added.map(l => '+ ' + l).join('\n')}`);
+      return bounded(`Exact nonempty trimmed line comparison (order ignored):\nRemoved: ${removed.length}\n${removed.map(l => `- ${l}`).join('\n')}\nAdded: ${added.length}\n${added.map(l => `+ ${l}`).join('\n')}`);
     }
     default: throw new Error('Unknown text tool.');
   }
