@@ -250,6 +250,7 @@ export interface Message {
   generationTimeMs?: number;
   /** Metadata about how the message was generated */
   generationMeta?: GenerationMeta;
+  longRunEntry?: string; // Stable result identity for recovery and retries.
   /** Tool call ID (for tool result messages) */
   toolCallId?: string;
   /** Tool calls made by the assistant */

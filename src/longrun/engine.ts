@@ -11,6 +11,7 @@ import { digestText } from '../workflows/longText';
 import { fitPrompt } from '../services/llmJobQueue';
 import { STEP_SYSTEM } from '../workflows/stepPrompt';
 import type { LongJob, LongUnit, RunDeps, UnitResult } from './types';
+import { resultTaskNote } from './format';
 
 const UNIT_SYSTEM = `${STEP_SYSTEM} You write for a reader with no legal training: plain words, short sentences, no jargon. Keep every name, number, date and deadline exactly as written. Support each key point with a short exact quote from the document in "quotation marks". Only quote words that are in the document.`;
 /** The passes written after the last document, each from the summaries of all of them. */
@@ -19,7 +20,7 @@ const PASSES = [
   { key: 'conflicts', label: 'Checking the documents against each other', task: 'List where the documents disagree, repeat each other, or depend on each other. Name each document involved. If there is nothing, write: No conflicts found.' },
   { key: 'glossary', label: 'Writing the glossary', task: 'List the hard terms used, one per line as "term: plain-English meaning". Only terms that appear in the summaries.' },
 ] as const;
-const PASS_SYSTEM = `${STEP_SYSTEM} You are given short summaries of several documents. Mention a document by its name.`;
+const PASS_SYSTEM = `${STEP_SYSTEM} You are given short summaries of several documents. Mention a document by its name. If a result was produced under earlier instructions, distinguish that scope from the current task; do not claim it answered the new task.`;
 /** A summary shorter than this is treated as no answer. */
 const MIN_SUMMARY = 20;
 /** Tries per document before it is recorded as failed. */
@@ -91,7 +92,7 @@ async function summariseUnit(job: LongJob, at: { unit: LongUnit; index: number }
 async function finalPass(job: LongJob, deps: RunDeps, pass: typeof PASSES[number]): Promise<string | undefined> {
   const done = job.units.filter((u) => job.results[u.id]?.summary);
   if (done.length < 2) return undefined;
-  const all = done.map((u) => `${u.name}:\n${job.results[u.id].summary}`).join('\n\n');
+  const all = done.map((u) => `${u.name}:\n${job.results[u.id].summary}${resultTaskNote(job, job.results[u.id])}`).join('\n\n');
   let material = all;
   try { material = await digestText(pass.task, all, { budget: deps.budget, maxParts: 200, ask: (s, u, l) => deps.ask(s, u, `${pass.label}: ${l}`) }); } catch {
     return 'This closing check could not process all document summaries. Review the individual results rather than treating a partial check as complete.';

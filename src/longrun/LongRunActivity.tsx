@@ -13,7 +13,7 @@ export function LongRunActivity({ job, compact = false }: { job: LongJob; compac
   const { total, completed, failed, remaining, closingRemaining } = longRunProgress(job);
   const eta = remainingDocumentMinutes(job);
   const percent = total ? Math.round(completed * 100 / total) : 0;
-  const status = job.activity ?? (job.status === 'paused' ? 'Paused' : job.status === 'running' ? 'Preparing next step' : job.status === 'done' ? 'Finished' : 'Cancelled');
+  const status = job.activity ?? (job.savedDraft ? 'Saved draft' : job.status === 'paused' ? 'Paused' : job.status === 'running' ? 'Preparing next step' : job.status === 'done' ? 'Finished' : 'Cancelled');
   return (
     <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <Text style={{ ...TYPOGRAPHY.bodySmall, color: colors.textSecondary }}>{`Long run: ${completed}/${total} documents processed`}</Text>

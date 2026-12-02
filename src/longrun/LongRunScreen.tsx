@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NavigationRouteContext, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
@@ -9,7 +9,7 @@ import { Button } from '../components/Button';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { documentService } from '../services/documentService';
 import { useProjectStore } from '../stores/projectStore';
-import { askLongRun, cancelLongRun, exportLongRun, MAX_DOC_CHARS, pauseLongRun, projectDocuments, removeLongRun, resumeLongRun, retryFailedLongRun, startLongRun, type LongDoc } from './service';
+import { askLongRun, cancelLongRun, editLongRun, exportLongRun, MAX_DOC_CHARS, pauseLongRun, projectDocuments, removeLongRun, resumeLongRun, retryFailedLongRun, saveLongRunDraft, startLongRun, type LongDoc } from './service';
 import { atlasFolder, listFolder, pickFolder, type FolderListing } from './folder';
 import { useLongRuns } from './store';
 import type { LongJob } from './types';
@@ -43,13 +43,14 @@ const megabytes = (bytes: number): string => `${(bytes / 1_000_000).toFixed(1)} 
 const HOW = [
   'Choose a folder of documents (or pick files, or a project).',
   'Say what to do with each one.',
-  'Tap Start. A chat opens and each result appears as it finishes. You can leave.',
+  'Tap Save draft to keep the plan for later, or Start to begin. Results appear as they finish.',
   'When it finishes, one report file is saved in the same folder.',
 ];
 const IDEAS = ['Summarize each in plain English, quoting the key clauses', 'List every obligation, deadline and penalty', 'Explain what changes for an ordinary person'];
 
 const statusLine = (job: LongJob): string => {
   const done = job.units.filter((u) => job.results[u.id]).length;
+  if (job.savedDraft) return `Saved draft: ${job.units.length} documents`;
   const word = job.status === 'running' ? 'Running' : job.status === 'paused' ? 'Paused' : job.status === 'done' ? 'Finished' : 'Cancelled';
   return `${word}: ${done} of ${job.units.length} documents`;
 };
@@ -72,6 +73,14 @@ export const LongRunScreen: React.FC = () => {
   const [powerPause, setPowerPause] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const editingJob = jobs.find(j => j.id === editingId);
+  const resetForm = () => { setDocs([]); setFolder(null); setInstruction(''); setTypedPath(''); setEditingId(null); setPrivate(false); setPowerPause(false); };
+  const openEdit = (job: LongJob) => {
+    const load = () => { setEditingId(job.id); setInstruction(job.instruction); setDocs([]); setFolder(null); setTypedPath(''); setPrivate(!!job.privateRun); setPowerPause(!!job.pauseOnPowerPressure); setError(null); };
+    if (instruction.trim() || docs.length || folder) Alert.alert('Replace unsaved form?', 'Save your current plan first if you want to keep it.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Edit run', onPress: load }]);
+    else load();
+  };
 
   const choose = async () => {
     setError(null);
@@ -111,14 +120,20 @@ export const LongRunScreen: React.FC = () => {
     try { await exportLongRun(id); } catch (e: any) { setError(`Could not save the Word document: ${String(e?.message || e)}`); }
   };
 
-  const start = async () => {
+  const start = async (draft = false) => {
     if (busy) return;
     setError(null); setBusy('Preparing long run...');
     try {
       const all: LongDoc[] = [...docs, ...(folder?.files ?? []).map((f) => ({ name: f.name, path: f.path, size: f.size }))];
-      const { conversationId } = await startLongRun(instruction, all, { folder: folder?.dir, privateRun, pauseOnPowerPressure: powerPause });
-      setDocs([]); setFolder(null); setInstruction('');
-      if (conversationId) navigation.navigate('Chat', { conversationId });
+      const options = { folder: folder?.dir, privateRun, pauseOnPowerPressure: powerPause };
+      if (editingId) {
+        await editLongRun(editingId, { instruction, folder: folder?.dir, pauseOnPowerPressure: powerPause }, all);
+      } else {
+        const create = draft ? saveLongRunDraft : startLongRun;
+        const { conversationId } = await create(instruction, all, options);
+        if (conversationId) navigation.navigate('Chat', { conversationId });
+      }
+      resetForm();
     } catch (e: any) { setError(String(e?.message || e)); }
     finally { setBusy(null); }
   };
@@ -132,6 +147,11 @@ export const LongRunScreen: React.FC = () => {
           {HOW.map((line, i) => <Text key={line} style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>{`${i + 1}. ${line}`}</Text>)}
           <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>If the app is closed it stops where it was and carries on when you tap Resume. Keep the phone on charge: long runs use a lot of battery.</Text>
         </View>
+        {editingJob && <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>Editing saved run</Text>
+          <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>{`${editingJob.units.length} existing documents will be kept. Add documents below or remove pending ones in the task plan. Changing the task affects future work; earlier results keep their original task.`}</Text>
+          <Button title="Cancel editing" size="small" variant="ghost" onPress={resetForm} disabled={!!busy} testID="longrun-edit-cancel" />
+        </View>}
         <Button title={docs.length ? 'Add more documents' : 'Choose documents'} variant="outline" onPress={() => { void choose(); }} disabled={!!busy} testID="longrun-choose" />
         <View style={styles.row}>
           <Button title={folder ? 'Choose another folder' : 'Choose a folder'} variant="outline" onPress={() => { void loadFolder(pickFolder); }} disabled={!!busy} testID="longrun-folder" />
@@ -172,11 +192,14 @@ export const LongRunScreen: React.FC = () => {
           ))}
         </View>
         {!!error && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="longrun-error">{error}</Text>}
-        <LongRunPrivacyOptions privateRun={privateRun} setPrivate={setPrivate} powerPause={powerPause} setPowerPause={setPowerPause} />
-        <Button title="Start long run" onPress={() => { void start(); }} disabled={(!docs.length && !folder) || !instruction.trim() || !!busy} testID="longrun-start" />
+        <LongRunPrivacyOptions privateRun={privateRun} setPrivate={setPrivate} powerPause={powerPause} setPowerPause={setPowerPause} lockPrivacy={!!editingId} />
+        {editingId ? <Button title="Save changes" onPress={() => { void start(true); }} disabled={!!busy || !editingJob} testID="longrun-save-edit" /> : <>
+          <Button title="Save draft" variant="outline" onPress={() => { void start(true); }} disabled={(!docs.length && !folder && !instruction.trim()) || !!busy} testID="longrun-save-draft" />
+          <Button title="Start long run" onPress={() => { void start(); }} disabled={(!docs.length && !folder) || !instruction.trim() || !!busy} testID="longrun-start" />
+        </>}
         {jobs.map((job) => (
           <View key={job.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={`longrun-job-${job.id}`}>
-            <Text style={{ color: colors.text, ...TYPOGRAPHY.body }} numberOfLines={2}>{job.instruction}</Text>
+            <Text style={{ color: colors.text, ...TYPOGRAPHY.body }} numberOfLines={2}>{job.instruction || 'Untitled draft'}</Text>
             {!!job.reportPath && <Text style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }} numberOfLines={2} testID="longrun-report-path">{`Report saved: ${job.reportPath}`}</Text>}
             {!!job.folder && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} numberOfLines={1}>{job.folder}</Text>}
             <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="longrun-status">{statusLine(job)}</Text>
@@ -184,13 +207,16 @@ export const LongRunScreen: React.FC = () => {
             <LongRunPlan job={job} />
             {!!job.note && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>{job.note}</Text>}
             <View style={styles.row}>
-              {!job.privateRun && <Button title="Open chat" size="small" variant="outline" onPress={() => navigation.navigate('Chat', { conversationId: job.conversationId })} testID="longrun-open" />}
-              {job.status === 'running' && <Button title="Pause" size="small" variant="outline" onPress={() => pauseLongRun(job.id)} testID="longrun-pause" />}
-              {job.status === 'paused' && <Button title="Resume" size="small" onPress={() => resumeLongRun(job.id)} testID="longrun-resume" />}
+              {!job.privateRun && !!job.conversationId && <Button title="Open chat" size="small" variant="outline" onPress={() => navigation.navigate('Chat', { conversationId: job.conversationId })} testID="longrun-open" />}
+              {job.status === 'running' && <Button title="Pause & save" size="small" variant="outline" onPress={() => pauseLongRun(job.id)} testID="longrun-pause" />}
+              {job.status === 'paused' && <>
+                <Button title={job.savedDraft ? 'Start saved run' : 'Resume'} size="small" onPress={() => resumeLongRun(job.id)} disabled={!!busy || !job.instruction.trim() || !job.units.length || editingId === job.id} testID="longrun-resume" />
+                <Button title="Edit plan" size="small" variant="outline" onPress={() => openEdit(job)} disabled={!!busy} testID={`longrun-edit-${job.id}`} />
+              </>}
               {(job.status === 'running' || job.status === 'paused') && <Button title="Cancel" size="small" variant="danger" onPress={() => cancelLongRun(job.id)} testID="longrun-cancel" />}
               {job.status === 'done' && job.units.some((u) => job.results[u.id]?.error) && <Button title="Retry failed" size="small" variant="outline" onPress={() => retryFailedLongRun(job.id)} testID="longrun-retry" />}
               {job.status === 'done' && !job.activity && !job.privateRun && <Button title={job.reportPath ? 'Share report' : 'Save as Word'} size="small" variant="outline" onPress={() => { void save(job.id); }} testID="longrun-export" />}
-              {(job.status === 'done' || job.status === 'cancelled') && !job.activity && <Button title="Remove" size="small" variant="ghost" onPress={() => removeLongRun(job.id)} testID="longrun-remove" />}
+              {(job.savedDraft || job.status === 'done' || job.status === 'cancelled') && !job.activity && <Button title="Remove" size="small" variant="ghost" onPress={() => removeLongRun(job.id)} testID="longrun-remove" />}
             </View>
             {job.status === 'done' && <AskBox job={job} onError={setError} />}
           </View>

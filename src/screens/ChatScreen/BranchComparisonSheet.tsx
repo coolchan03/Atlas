@@ -33,6 +33,6 @@ export function BranchComparisonSheet({ id, onClose }: { id: string; onClose: ()
 }
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 12 },
-  heading: { fontWeight: '600', fontSize: 16 },
+  heading: { fontWeight: '400', fontSize: 18 },
   answer: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
 });

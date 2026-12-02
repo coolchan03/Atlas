@@ -31,7 +31,7 @@ export function progressText(job: LongJob): string {
   const heads: Record<LongJob['status'], string> = {
     done: `Long run finished: ${done} of ${n} documents.`,
     cancelled: `Long run cancelled after ${done} of ${n} documents.`,
-    paused: `Long run paused at ${done} of ${n} documents.${note}`,
+    paused: job.savedDraft ? `Long run draft saved with ${n} documents.${note}` : `Long run paused at ${done} of ${n} documents.${note}`,
     running: `Long run: ${done} of ${n} documents done.${now}`,
   };
   const head = heads[job.status];
@@ -56,13 +56,19 @@ function checks(r: UnitResult): string {
 /** The closing sections of a run, in the order they are posted and written. */
 export const EXTRAS = [['overview', 'Overview'], ['conflicts', 'Conflicts and overlaps'], ['glossary', 'Plain-English glossary']] as const;
 
+/** Preserve the original task for results retained after a plan edit. */
+export function resultTaskNote(job: LongJob, result: UnitResult): string {
+  const original = result.instructionUsed;
+  return original !== undefined && original !== job.instruction ? `\nResult produced under earlier instructions: ${original}` : '';
+}
+
 /** One finished document as a chat message. Pure. */
 export function unitMessage(job: LongJob, unitId: string): string {
   const unit = job.units.find((u) => u.id === unitId);
   const r = job.results[unitId];
   if (!unit || !r) return '';
-  if (r.error) return `${unit.name}\nCould not be done: ${r.error}`;
-  return `${unit.name}\n${r.summary}${checks(r)}`;
+  const body = r.error ? `Could not be done: ${r.error}` : `${r.summary}${checks(r)}`;
+  return `${unit.name}\n${body}${resultTaskNote(job, r)}`;
 }
 
 /** The whole run as one document (markdown, saved as Word): the task, the overview, conflicts, a contents list with what each names, every summary, the glossary. Pure. */
@@ -77,7 +83,8 @@ export function reportMarkdown(job: LongJob): string {
   const docs = job.units.flatMap((u) => {
     const r = job.results[u.id];
     if (!r) return [];
-    return [`### ${u.name}`, r.error ? `Could not be done: ${r.error}` : `${r.summary}${checks(r)}`, ''];
+    const body = r.error ? `Could not be done: ${r.error}` : `${r.summary}${checks(r)}`;
+    return [`### ${u.name}`, `${body}${resultTaskNote(job, r)}`, ''];
   });
   return [`# Long run report`, `Task: ${job.instruction}`, '', ...section('Overview', job.overview), ...section('Conflicts and overlaps', job.conflicts), '## Contents', contents, '', '## Documents', ...docs, ...section('Plain-English glossary', job.glossary)].join('\n');
 }

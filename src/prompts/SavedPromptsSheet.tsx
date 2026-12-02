@@ -71,6 +71,6 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 10, padding: 12 },
   editor: { minHeight: 140 },
   card: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
-  title: { fontWeight: '600' },
+  title: { fontWeight: '400', fontSize: 17 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 18 },
 });

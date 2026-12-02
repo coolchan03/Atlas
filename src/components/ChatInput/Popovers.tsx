@@ -266,7 +266,7 @@ export const QuickSettingsPopover: React.FC<QuickSettingsPopoverProps> = ({
         }}>
           <Icon name="bookmark" size={16} color={colors.text} />
           <Text style={[popoverStyles.rowLabel, { color: colors.text }]}>Saved prompts</Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
 
         <TouchableOpacity
           testID="quick-tools"

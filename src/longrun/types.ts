@@ -16,6 +16,8 @@ export interface LongUnit {
 }
 
 export interface UnitResult {
+  /** Explicitly retained when the run's task is changed after this result was produced. */
+  instructionUsed?: string;
   summary?: string;
   /** Observed processing time for this attempt, used only for rough estimates. */
   elapsedMs?: number;
@@ -40,6 +42,9 @@ export interface LongJob {
   /** Pause between model calls if the configured battery threshold or heat guard is reached. */
   pauseOnPowerPressure?: boolean;
   instruction: string;
+  /** A saved plan that has never started. It has no chat or model requirement yet. */
+  savedDraft?: boolean;
+  updatedAt?: number;
   units: LongUnit[];
   results: Record<string, UnitResult>;
   /** Units already written into the chat, so a resumed run never posts one twice. */

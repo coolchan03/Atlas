@@ -18,6 +18,7 @@ import { useLongRunDraft } from './liveDraft';
 import type { LongJob, RunDeps } from './types';
 import { flushLongRunStorage, longRunEncryptionAvailable } from './encryptedStorage';
 import { currentPowerPause } from './powerPause';
+import { assertRunnablePlan, reviseLongRunPlan, type LongRunPlanEdit } from './planEdits';
 
 /** Runs being driven right now (the engine is alive in this app session), with whether the person asked it to stop. */
 /** The most characters read from one document (about 140 pages). A longer one is cut at this point. */
@@ -25,6 +26,7 @@ export const MAX_DOC_CHARS = 280000;
 
 const driving = new Map<string, { stop: boolean; cancel: boolean }>();
 let starting = false;
+const editing = new Set<string>();
 let reportTail: Promise<unknown> = Promise.resolve();
 
 /**
@@ -42,18 +44,35 @@ const model = (system: string, user: string, options: { label: string; progress?
     : engine.askShaped(system, user, { label, maxTokens: 700, ...(progress ? { progress } : {}) });
 };
 
+/** Update a stable result message instead of duplicating it after a crash or retry. */
+function postRunEntry(job: LongJob, key: string, content: string): void {
+  const chat = useChatStore.getState();
+  const identity = `${job.id}:${key}`;
+  const old = chat.conversations.find(c => c.id === job.conversationId)?.messages.find(m => m.longRunEntry === identity);
+  if (old) {
+    if (old.content !== content) chat.updateMessageContent(job.conversationId, old.id, content);
+  } else chat.addMessage(job.conversationId, { role: 'assistant', content, longRunEntry: identity });
+}
+function mayWriteRunChat(job: LongJob): boolean {
+  if (job.privateRun || !job.conversationId) return false;
+  const source = useChatStore.getState().conversations.find(c => c.id === job.conversationId);
+  if (!source || source.isPrivate || source.pinVerifier || source.protectedBlob) return false;
+  if (!source.projectId) return true;
+  const project = useProjectStore.getState().projects.find(p => p.id === source.projectId);
+  return !!project && !project.pinVerifier && !project.protectedBlob;
+}
 /** Writes the progress message and any finished documents not yet in the chat. */
 function syncChat(job: LongJob): LongJob {
-  if (job.privateRun) return job;
+  if (!mayWriteRunChat(job)) return job;
   const chat = useChatStore.getState();
   chat.updateMessageContent(job.conversationId, job.progressMessageId, progressText(job));
   const fresh = job.units.filter((u) => job.results[u.id] && !job.posted.includes(u.id));
-  for (const u of fresh) chat.addMessage(job.conversationId, { role: 'assistant', content: unitMessage(job, u.id) });
+  for (const u of fresh) postRunEntry(job, u.id, unitMessage(job, u.id));
   let next = fresh.length ? { ...job, posted: [...job.posted, ...fresh.map((u) => u.id)] } : job;
   if (next.status !== 'done') return next;
   for (const [key, title] of EXTRAS) {
     if (!next[key] || next.posted.includes(key)) continue;
-    chat.addMessage(next.conversationId, { role: 'assistant', content: `${title}\n${next[key]}` });
+    postRunEntry(next, key, `${title}\n${next[key]}`);
     next = { ...next, posted: [...next.posted, key] };
   }
   return next;
@@ -119,6 +138,7 @@ async function drive(id: string): Promise<void> {
       const reportPath = await saveReport(final);
       latest = syncChat({ ...final, activity: undefined, ...(reportPath ? { reportPath } : { note: 'Could not save report. Tap Save as Word to retry.' }) });
       put(latest);
+      await flushLongRunStorage();
     }
     // Failed copied inputs must stay on disk for Retry failed.
     if (status === 'cancelled' || (status === 'done' && !final.units.some((u) => final.results[u.id]?.error))) await removeRunFiles(id);
@@ -132,32 +152,37 @@ async function drive(id: string): Promise<void> {
 export type LongDoc = { name: string; text: string; sourceProjectId?: string } | { name: string; path: string; size: number };
 
 /** Starts a run over the given documents. Says where its progress is shown. Throws a plain sentence when it cannot start. */
-interface StartOptions { folder?: string; privateRun?: boolean; pauseOnPowerPressure?: boolean }
-async function prepareStart(options: StartOptions): Promise<string> {
+interface StartOptions { folder?: string; privateRun?: boolean; pauseOnPowerPressure?: boolean; saveDraft?: boolean }
+async function prepareStart(options: StartOptions): Promise<string | undefined> {
   if (!useLongRuns.persist.hasHydrated()) await useLongRuns.persist.rehydrate();
   if (!useLongRuns.persist.hasHydrated()) throw new Error('Long Run storage is unavailable. Existing records have not been changed.');
   if (useLongRuns.getState().jobs.length >= MAX_LONG_RUNS) throw new Error('You have 20 saved long runs. Remove a finished run before starting another.');
   if (options.privateRun && !longRunEncryptionAvailable()) throw new Error('Private runs require Android device encryption.');
+  return options.saveDraft ? undefined : runModelId(options.privateRun);
+}
+function runModelId(privateRun?: boolean): string {
+  if (privateRun && !longRunEncryptionAvailable()) throw new Error('Private runs require Android device encryption.');
   const app = useAppStore.getState();
   const remoteId = require('../study/remoteAsk').remoteActive() ? useRemoteServerStore.getState().activeRemoteTextModelId : null;
-  const modelId = (!options.privateRun && remoteId) || app.activeModelId || app.downloadedModels[0]?.id;
+  const modelId = (!privateRun && remoteId) || app.activeModelId || app.downloadedModels[0]?.id;
   if (!modelId) throw new Error('Set up an AI model first, then start a long run.');
   return modelId;
 }
 
 function assertSources(ids: string[]): void {
-  if (ids.some(id => !useProjectStore.getState().projects.some(p => p.id === id && !p.pinVerifier))) {
+  if (ids.some(id => !useProjectStore.getState().projects.some(p => p.id === id && !p.pinVerifier && !p.protectedBlob))) {
     throw new Error('A source project is protected or no longer available. Choose unprotected documents again.');
   }
 }
 
-async function prepareUnits(jobId: string, docs: LongDoc[], privateRun?: boolean): Promise<LongJob['units']> {
+async function prepareUnits(jobId: string, docs: LongDoc[], options: { privateRun?: boolean; prefix?: string } = {}): Promise<LongJob['units']> {
+  const { privateRun, prefix } = options;
   const units: LongJob['units'] = [];
   const seenText = new Map<string, string>();
   const seenPath = new Map<string, string>();
   for (let i = 0; i < docs.length; i += 1) {
     const doc = docs[i];
-    const id = `u${i}`;
+    const id = prefix ? `${prefix}-${i}` : `u${i}`;
     const seen = 'path' in doc ? seenPath : seenText;
     const input = 'path' in doc ? doc.path : doc.text;
     const duplicateOf = seen.get(input);
@@ -169,10 +194,11 @@ async function prepareUnits(jobId: string, docs: LongDoc[], privateRun?: boolean
 }
 
 export async function startLongRun(instruction: string, docs: LongDoc[], folderOrOptions?: string | StartOptions): Promise<{ jobId: string; conversationId: string }> {
-  if (!instruction.trim()) throw new Error('Say what to do with the documents.');
-  if (!docs.length) throw new Error('Choose at least one document.');
-  if (starting) throw new Error('A long run is already being prepared.');
   const options = typeof folderOrOptions === 'string' ? { folder: folderOrOptions } : folderOrOptions ?? {};
+  if (!options.saveDraft && !instruction.trim()) throw new Error('Say what to do with the documents.');
+  if (!options.saveDraft && !docs.length) throw new Error('Choose at least one document.');
+  if (options.saveDraft && !instruction.trim() && !docs.length) throw new Error('Enter an instruction or choose documents to save a draft.');
+  if (starting) throw new Error('A long run is already being prepared.');
   const jobId = localUniqueId('lr');
   const sourceProjectIds = [...new Set(docs.flatMap(doc => 'sourceProjectId' in doc && doc.sourceProjectId ? [doc.sourceProjectId] : []))];
   starting = true;
@@ -180,15 +206,17 @@ export async function startLongRun(instruction: string, docs: LongDoc[], folderO
   try {
     const modelId = await prepareStart(options);
     assertSources(sourceProjectIds);
-    const units = await prepareUnits(jobId, docs, options.privateRun);
+    const units = await prepareUnits(jobId, docs, { privateRun: options.privateRun });
     assertSources(sourceProjectIds);
-    const { conversationId, progressMessageId } = options.privateRun ? { conversationId: '', progressMessageId: '' } : openRunChat(modelId, instruction, { docs, folder: options.folder });
-    const job: LongJob = { id: jobId, instruction: instruction.trim(), units, results: {}, posted: [], status: 'running', conversationId, progressMessageId, privateRun: options.privateRun, pauseOnPowerPressure: options.pauseOnPowerPressure, startedAt: Date.now(), sourceProjectIds, folder: options.folder };
+    const { conversationId, progressMessageId } = options.privateRun || !modelId ? { conversationId: '', progressMessageId: '' } : openRunChat(modelId, instruction, { docs, folder: options.folder });
+    const job: LongJob = { id: jobId, instruction: instruction.trim(), units, results: {}, posted: [], status: options.saveDraft ? 'paused' : 'running', savedDraft: options.saveDraft || undefined, note: options.saveDraft ? 'Saved draft. Start when ready.' : undefined, conversationId, progressMessageId, privateRun: options.privateRun, pauseOnPowerPressure: options.pauseOnPowerPressure, startedAt: Date.now(), sourceProjectIds, folder: options.folder };
     put(job);
     inserted = true;
     await flushLongRunStorage();
-    driving.set(jobId, { stop: false, cancel: false });
-    void drive(jobId);
+    if (!options.saveDraft) {
+      driving.set(jobId, { stop: false, cancel: false });
+      void drive(jobId);
+    }
     return { jobId, conversationId };
   } catch (error) {
     if (inserted) useLongRuns.getState().remove(jobId);
@@ -197,7 +225,7 @@ export async function startLongRun(instruction: string, docs: LongDoc[], folderO
   } finally { starting = false; }
 }
 
-function openRunChat(modelId: string, instruction: string, { docs, folder }: { docs: LongDoc[]; folder?: string }) {
+function openRunChat(modelId: string, instruction: string, { docs, folder }: { docs: readonly { name: string }[]; folder?: string }) {
   const chat = useChatStore.getState();
   const conversationId = chat.createConversation(modelId, `Long run: ${instruction.trim().slice(0, 40)}`);
   const where = folder ? ` from ${folder}` : '';
@@ -206,10 +234,67 @@ function openRunChat(modelId: string, instruction: string, { docs, folder }: { d
   return { conversationId, progressMessageId };
 }
 
+/** A saved plan needs no model and creates no chat until the user starts it. */
+export function saveLongRunDraft(instruction: string, docs: LongDoc[], options: StartOptions = {}) {
+  return startLongRun(instruction, docs, { ...options, saveDraft: true });
+}
+/** Edit a paused plan without rewriting any completed document. */
+export async function editLongRun(id: string, edit: LongRunPlanEdit, docs: LongDoc[] = []): Promise<void> {
+  const job = useLongRuns.getState().jobs.find(j => j.id === id);
+  if (!job || job.status !== 'paused' || driving.has(id) || editing.has(id)) throw new Error('Wait until the run is fully paused before editing.');
+  if (!useLongRuns.persist.hasHydrated()) throw new Error('Long Run storage is still opening.');
+  editing.add(id);
+  let changed = false;
+  try {
+    const sourceProjectIds = [...new Set(docs.flatMap(doc => 'sourceProjectId' in doc && doc.sourceProjectId ? [doc.sourceProjectId] : []))];
+    assertSources(sourceProjectIds);
+    const units = await prepareUnits(id, docs, { privateRun: job.privateRun, prefix: localUniqueId('unit') });
+    assertSources(sourceProjectIds);
+    const next = reviseLongRunPlan(job, edit, { units, sourceProjectIds });
+    changed = true;
+    put(next);
+    await flushLongRunStorage();
+    put(syncChat(next));
+    await flushLongRunStorage();
+  } catch (error) {
+    if (changed) { put(job); await flushLongRunStorage().catch(() => undefined); }
+    throw error;
+  } finally { editing.delete(id); }
+}
+async function beginSavedDraft(job: LongJob): Promise<void> {
+  editing.add(job.id);
+  let newChatId = '';
+  try {
+    assertRunnablePlan(job);
+    assertSources(job.sourceProjectIds ?? []);
+    const modelId = runModelId(job.privateRun);
+    await flushLongRunStorage();
+    assertSources(job.sourceProjectIds ?? []);
+    const chat = job.privateRun ? { conversationId: '', progressMessageId: '' } : openRunChat(modelId, job.instruction, { docs: job.units, folder: job.folder });
+    newChatId = chat.conversationId;
+    const next: LongJob = { ...job, ...chat, savedDraft: undefined, status: 'running', note: undefined, startedAt: Date.now() };
+    put(next);
+    await flushLongRunStorage();
+    driving.set(job.id, { stop: false, cancel: false });
+    void drive(job.id);
+  } catch (error) {
+    if (newChatId) useChatStore.getState().deleteConversation(newChatId);
+    put({ ...job, note: `Could not start: ${(error as Error).message}` });
+    await flushLongRunStorage().catch(() => undefined);
+  } finally { editing.delete(job.id); }
+}
+/** Remove only a still-pending document using the current saved instruction. */
+export async function removePendingLongRunUnit(id: string, unitId: string): Promise<void> {
+  const job = useLongRuns.getState().jobs.find(j => j.id === id);
+  if (!job) throw new Error('This run is no longer available.');
+  await editLongRun(id, { instruction: job.instruction, removeUnitIds: [unitId] });
+}
 /** Carries on a paused run (the person paused it, or the app was closed). */
 export function resumeLongRun(id: string): void {
   const job = useLongRuns.getState().jobs.find((j) => j.id === id);
-  if (!job || job.status !== 'paused' || driving.has(id)) return;
+  if (!job || job.status !== 'paused' || driving.has(id) || editing.has(id)) return;
+  if (job.savedDraft) { void beginSavedDraft(job); return; }
+  try { runModelId(job.privateRun); } catch (error) { put({ ...job, note: (error as Error).message }); return; }
   const unreadable = new Set(job.units.filter((u) => job.results[u.id]?.unreadable).map((u) => u.id));
   put({ ...job, ...(unreadable.size ? { closingPasses: undefined, overview: undefined, conflicts: undefined, glossary: undefined, reportPath: undefined } : {}), status: 'running', note: undefined, results: Object.fromEntries(Object.entries(job.results).filter(([k]) => !unreadable.has(k))), posted: job.posted.filter((k) => !unreadable.has(k) && (!unreadable.size || !['overview', 'conflicts', 'glossary'].includes(k))) });
   driving.set(id, { stop: false, cancel: false });
@@ -232,7 +317,7 @@ export function retryFailedLongRun(id: string, onlyUnitId?: string): void {
 /** Reorder only pending items of a paused run. Completed results retain their identity. */
 export function movePendingLongRunUnit(id: string, unitId: string, direction: -1 | 1): void {
   const job = useLongRuns.getState().jobs.find((j) => j.id === id);
-  if (!job || job.status !== 'paused' || driving.has(id) || job.results[unitId]) return;
+  if (!job || job.status !== 'paused' || driving.has(id) || editing.has(id) || job.results[unitId]) return;
   const pending = job.units.filter((u) => !job.results[u.id]);
   const i = pending.findIndex((u) => u.id === unitId);
   const next = i + direction;
@@ -247,16 +332,17 @@ export function pauseLongRun(id: string): void { const f = driving.get(id); if (
 
 /** Stops for good. A run that is not being driven (paused earlier) is cancelled at once. */
 export function cancelLongRun(id: string): void {
+  if (editing.has(id)) return;
   const f = driving.get(id);
   if (f) { f.stop = true; f.cancel = true; return; }
   const job = useLongRuns.getState().jobs.find((j) => j.id === id);
   if (!job || job.status === 'done' || job.status === 'cancelled') return;
-  put(syncChat({ ...job, status: 'cancelled', note: undefined }));
+  put(syncChat({ ...job, status: 'cancelled', savedDraft: undefined, note: undefined }));
   void removeRunFiles(id);
 }
 
 export function removeLongRun(id: string): void {
-  if (driving.has(id)) return;
+  if (driving.has(id) || editing.has(id)) return;
   cancelLongRun(id); useLongRuns.getState().remove(id); void removeRunFiles(id);
 }
 

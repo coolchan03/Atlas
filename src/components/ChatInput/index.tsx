@@ -429,7 +429,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         onToolsPress={onToolsPress}
         onSavedPrompts={() => setPromptsOpen(true)}
       />
-      {promptsOpen && <SavedPromptsSheet onClose={() => setPromptsOpen(false)} onInsert={text => setMessage(current => insertSavedPrompt(current, text))} />
+      {promptsOpen && <SavedPromptsSheet onClose={() => setPromptsOpen(false)} onInsert={text => setMessage(current => insertSavedPrompt(current, text))} />}
       <CustomAlert
         visible={alertState.visible}
         title={alertState.title}
