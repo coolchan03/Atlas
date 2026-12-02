@@ -52,6 +52,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
   const control = useIndexControl();
   const [isLoading, setIsLoading] = useState(true);
   const [isPicking, setIsPicking] = useState(false);
+  const [readMixedScans, setReadMixedScans] = useState(false);
   const [indexError, setIndexError] = useState<{ fileName: string; message: string } | null>(null);
   const isPickingRef = useRef(false);
 
@@ -116,8 +117,8 @@ export const KnowledgeBaseScreen: React.FC = () => {
 
         try {
           await ragService.indexDocument({
-            projectId, filePath: pathForDb, fileName, fileSize: file.size || 0, gate,
-            onProgress: (p) => { if (/scanned page/.test(p.message)) setIndexingFile(p.message); else if (p.stage === 'done' && p.message.length > 5) notes.push(`${fileName}: ${p.message.replace(/^Done\.\s*/, '')}`); },
+            projectId, filePath: pathForDb, fileName, fileSize: file.size || 0, gate, readMixedScans,
+            onProgress: (p) => { if (/^Reading|^Embedding passages/.test(p.message)) setIndexingFile(p.message); else if (p.stage === 'done' && p.message.length > 5) notes.push(`${fileName}: ${p.message.replace(/^Done\.\s*/, '')}`); },
           });
           logger.log(`[KnowledgeBase] indexed successfully: ${fileName}`);
         } catch (indexErr: any) {
@@ -260,10 +261,14 @@ export const KnowledgeBaseScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
+      {!indexingFile && <View style={styles.indexingBanner}>
+        <Text style={styles.indexingText}>Also read scanned pages in mixed PDFs (requires a vision model)</Text>
+        <Switch accessibilityLabel="Read scanned pages in mixed PDFs" value={readMixedScans} onValueChange={setReadMixedScans} disabled={isPicking} />
+      </View>}
       {indexingFile && (
         <View style={styles.indexingBanner}>
           <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={styles.indexingText}>{control.paused ? 'Pause asked: waits at the next file or scanned page. ' : ''}{/^(Adding|Copying|Unpacking|Reading)/.test(indexingFile) ? indexingFile : `Indexing ${indexingFile}...`}</Text>
+          <Text style={styles.indexingText}>{control.paused ? 'Pause asked: waits at the next page or embedding batch. ' : ''}{/^(Adding|Copying|Unpacking|Reading|Embedding)/.test(indexingFile) ? indexingFile : `Indexing ${indexingFile}...`}</Text>
           <TouchableOpacity onPress={control.paused ? control.resume : control.pause} accessibilityRole="button" testID="kb-pause"><Text style={{ color: colors.primary }}>{control.paused ? 'Resume' : 'Pause'}</Text></TouchableOpacity>
           <TouchableOpacity onPress={control.stop} accessibilityRole="button" testID="kb-stop"><Text style={{ color: colors.error }}>Stop</Text></TouchableOpacity>
         </View>

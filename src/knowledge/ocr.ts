@@ -7,6 +7,7 @@ import { llmService } from '../services/llm';
 import { runBackgroundJob } from '../services/llmJobQueue';
 import { pdfRenderPage } from '../services/pdfExtractor';
 import { localUniqueId } from '../utils/uniqueId';
+import RNFS from 'react-native-fs';
 
 export const ocrAvailable = (): boolean => { try { return llmService.isModelLoaded() && llmService.supportsVision(); } catch { return false; } };
 
@@ -16,9 +17,14 @@ const PROMPT = 'Transcribe all the text on this page exactly as written, in read
 export async function ocrPage(pdfPath: string, pageIndex: number): Promise<string> {
   const image = await pdfRenderPage(pdfPath, pageIndex);
   const uri = image.startsWith('file://') ? image : `file://${image}`;
-  return runBackgroundJob(async () => {
+  try { return await runBackgroundJob(async () => {
     const msg = { id: localUniqueId('ocr'), role: 'user' as const, content: PROMPT, timestamp: Date.now(), attachments: [{ id: localUniqueId('img'), type: 'image' as const, uri, mimeType: 'image/png' }] };
-    const out: string = await llmService.generateResponse([msg], { disableThinking: true });
+    const out: string = await llmService.generateResponse([msg], { disableThinking: true, requireVision: true });
     return out.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-  }, { maxWaitMs: 10 * 60_000, label: 'Reading a scanned page' });
+  }, { maxWaitMs: 10 * 60_000, label: 'Reading a scanned page' }); }
+  finally {
+    const path = uri.replace(/^file:\/\//, '');
+    const cache = RNFS.CachesDirectoryPath;
+    if (cache && path.startsWith(`${cache}/`) && /^pdf-page--?\d+-\d+\.png$/.test(path.slice(cache.length + 1))) await RNFS.unlink(path).catch(() => undefined);
+  }
 }

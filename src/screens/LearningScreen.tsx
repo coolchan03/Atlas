@@ -27,6 +27,7 @@ import { SessionReviewSheet } from '../components/SessionReviewSheet';
 import { ModelChips } from '../components/ModelChips';
 import { QuestionImport } from './learningReliability/QuestionImport';
 import { ProjectZip } from './learningReliability/ProjectZip';
+import { HistoricalReportsPanel } from './learningReliability/HistoricalReportsPanel';
 import { phaseOf } from '../learning/phase';
 const literalStyles = StyleSheet.create({
   s1: { marginTop: 0 },
@@ -344,6 +345,7 @@ export const LearningScreen: React.FC = () => {
           </TouchableOpacity>
         )}
       </View>
+      {!folded.reports && <HistoricalReportsPanel key={agentId} subjectId={agentId} revision={st?.totalReports??0} running={running} />}
       {!folded.reports && <Text style={styles.note}>Every report the AI writes while it learns, in full, with what the judge said. Tap one to read it.</Text>}
       {!folded.reports && (st?.reportLog ?? []).length === 0 && <Text style={styles.counts}>No reports yet. Describe a task above and press Start: each report it writes appears here, with its numbered sources.</Text>}
       {!folded.reports && (st?.reportLog ?? []).slice(0, 30).map((r) => {

@@ -54,14 +54,16 @@ interface IndexDocumentParams {
   sharedNote?: boolean;
   /** A safe point (between scanned pages): resolves false when the person pressed stop. */
   gate?: () => Promise<boolean>;
+  readMixedScans?: boolean;
 }
 
 /** What to tell the person when pages were read from pictures (a model can misread them) or could not be read. */
-function scanNote(paged: { scanned: boolean; ocrPages: number[]; skipped: number } | null): string {
-  if (!paged?.scanned) return '';
+function scanNote(paged: import('./pageChunks').PagedResult | null): string {
+  if (!paged) return '';
   const read = paged.ocrPages.length ? `${paged.ocrPages.length} scanned page${paged.ocrPages.length === 1 ? ' was' : 's were'} read from pictures, so check numbers in them. ` : '';
   const left = paged.skipped ? `${paged.skipped} page${paged.skipped === 1 ? '' : 's'} could not be read (more than ${MAX_OCR_PAGES} scanned pages, or no vision model).` : '';
-  return `${read}${left}`.trim();
+  const coverage = paged.truncated ? ` Only the first ${paged.inspectedPages} of ${paged.totalPages} pages were inspected, or the text limit was reached. Split this PDF into smaller files to index the rest.` : '';
+  return `${read}${left}${coverage}`.trim();
 }
 
 /**
@@ -69,7 +71,7 @@ function scanNote(paged: { scanned: boolean; ocrPages: number[]; skipped: number
  * of pages, no text layer) has its pages read from the pictures when a vision model is loaded; without one the person is told what to do.
  * A FASB standard or a tax source is recognised from the first pages and marked, so it overrules textbooks whatever it is called.
  */
-async function readAndChunk(args: { fileName: string; filePath: string; attachment: { uri?: string; textContent?: string } | null | undefined; onProgress?: (p: IndexProgress) => void; gate?: () => Promise<boolean>; sharedNote?: boolean }) {
+async function readAndChunk(args: { fileName: string; filePath: string; attachment: { uri?: string; textContent?: string } | null | undefined; onProgress?: (p: IndexProgress) => void; gate?: () => Promise<boolean>; sharedNote?: boolean; readMixedScans?: boolean }) {
   const { fileName, filePath, attachment, onProgress, gate } = args;
   const isPdf = fileName.toLowerCase().endsWith('.pdf');
   const hasText = !!attachment?.textContent;
@@ -81,7 +83,7 @@ async function readAndChunk(args: { fileName: string; filePath: string; attachme
   const source = { uri: attachment?.uri ?? filePath, textContent: attachment?.textContent ?? '' };
   onProgress?.({ stage: 'chunking', message: 'Splitting into chunks...' });
   // Anything that is not a PDF (or a PDF the phone cannot read by page) is chunked from the whole text.
-  const paged = isPdf ? await pagedChunksWithScans(source.uri || filePath, { gate, onOcr: (page, done) => onProgress?.({ stage: 'extracting', message: `Reading scanned page ${page} from its picture (${done} so far)...` }) }) : null;
+  const paged = isPdf ? await pagedChunksWithScans(source.uri || filePath, { gate, readMixedScans: args.readMixedScans, onPage: (page,total) => onProgress?.({stage:'extracting', message:`Reading page ${page} of ${total}`}), onOcr: (page, done) => onProgress?.({ stage: 'extracting', message: `Reading scanned page ${page} from its picture (${done} so far)...` }) }) : null;
   // Marked only once the document is really read (a stopped scan leaves no mark behind). A scan is recognised from its first pages.
   const head = paged?.ocrPages.length ? paged.chunks.slice(0, 12).map((c) => c.content).join('\n') : source.textContent;
   noteIfStandard(fileName, head);
@@ -91,6 +93,7 @@ async function readAndChunk(args: { fileName: string; filePath: string; attachme
 
 /** Passages embedded, and saved, per step. */
 const EMBED_SLICE = 32;
+type EmbedOptions = {onProgress?: (p: IndexProgress) => void; shouldContinue?: () => Promise<boolean>};
 
 class RagService {
   async ensureReady(): Promise<void> {
@@ -122,7 +125,7 @@ class RagService {
     // A whole textbook is about 1.5 to 3 million characters; the old 500,000 cut most of one off.
     const RAG_MAX_CHARS = 3_000_000;
     const attachment = await documentService.processDocumentFromPath(filePath, fileName, RAG_MAX_CHARS);
-    const { source, chunks, note } = await readAndChunk({ fileName, filePath, attachment, onProgress, gate: params.gate, sharedNote: params.sharedNote }).catch(async (e: unknown) => {
+    const { source, chunks, note } = await readAndChunk({ fileName, filePath, attachment, onProgress, gate: params.gate, sharedNote: params.sharedNote, readMixedScans: params.readMixedScans }).catch(async (e: unknown) => {
       // Stopped part-way: nothing is added, and the copies made for it are removed (a protected project's plaintext copy included).
       if (e instanceof IndexStopped) {
         if (attachment?.uri && attachment.uri !== filePath) await removeOwnCopy(attachment.uri);
@@ -130,6 +133,11 @@ class RagService {
       }
       throw e;
     });
+    if (params.gate && !(await params.gate())) {
+      if (source.uri !== filePath) await removeOwnCopy(source.uri);
+      if (isProtected) await removeOwnCopy(filePath);
+      throw new IndexStopped();
+    }
     if (chunks.length === 0) {
       throw new Error('Document produced no indexable content');
     }
@@ -164,7 +172,7 @@ class RagService {
     onProgress?.({ stage: 'embedding', message: 'Generating embeddings...' });
     try {
       await embeddingService.load();
-      const done = await this.embedInSlices(docId, chunks.map((c, i) => ({ id: rowIds[i], content: c.content })), onProgress);
+      const done = await this.embedInSlices(docId, chunks.map((c, i) => ({ id: rowIds[i], content: c.content })), {onProgress, shouldContinue: params.gate});
       logger.log(`[RAG] Generated ${done} embeddings for ${fileName}`);
     } catch (err) {
       // A document with zero embeddings is invisible to semantic search and never
@@ -172,6 +180,7 @@ class RagService {
       // and surface the failure so the KB screen reports it, rather than swallowing it.
       logger.error('[RAG] Embedding generation failed — rolling back index:', err);
       ragDatabase.deleteDocument(docId);
+      if (source.uri !== filePath) await removeOwnCopy(source.uri);
       throw err instanceof Error ? err : new Error('Embedding generation failed');
     }
 
@@ -189,17 +198,21 @@ class RagService {
   private indexing = new Map<string, number>();
 
   /** Embedding runs one batch at a time across the whole app (indexing, finishing an interrupted library): the engine must not be called twice at once. */
-  private embedInSlices(docId: number, chunks: { id: number; content: string }[], onProgress?: (p: IndexProgress) => void): Promise<number> {
-    const run = this.embedChain.then(() => this.embedSlices(docId, chunks, onProgress));
+  private embedInSlices(docId: number, chunks: { id: number; content: string }[], options: EmbedOptions = {}): Promise<number> {
+    const run = this.embedChain.then(() => this.embedSlices(docId, chunks, options));
     this.embedChain = run.catch(() => undefined);
     return run;
   }
 
-  private async embedSlices(docId: number, chunks: { id: number; content: string }[], onProgress?: (p: IndexProgress) => void): Promise<number> {
+  private async embedSlices(docId: number, chunks: { id: number; content: string }[], options: EmbedOptions = {}): Promise<number> {
+    const {onProgress, shouldContinue}=options;
     let done = 0;
     for (let at = 0; at < chunks.length; at += EMBED_SLICE) {
+      if (shouldContinue && !(await shouldContinue())) throw new IndexStopped();
       const slice = chunks.slice(at, at + EMBED_SLICE);
       const embeddings = await embeddingService.embedBatch(slice.map((c) => c.content));
+      if (shouldContinue && !(await shouldContinue())) throw new IndexStopped();
+      if (embeddings.length !== slice.length || embeddings.some(e => !e?.length || e.some(v => !Number.isFinite(v)))) throw new Error('Embedding model returned an incomplete or invalid batch.');
       ragDatabase.insertEmbeddingsBatch(slice.map((c, i) => ({ chunkRowid: c.id, docId, embedding: embeddings[i] })));
       done += slice.length;
       if (chunks.length > EMBED_SLICE) onProgress?.({ stage: 'embedding', message: `Embedding passages: ${done} of ${chunks.length}` });
