@@ -174,14 +174,21 @@ const copyRules = {
   table: (node: any, children: any, ...[, styles]: any[]) => <TableBlock key={node.key} node={node} styles={styles}>{children}</TableBlock>,
 };
 
+const offlineRules = {
+  link: (node: any, children: any, ...[, styles]: any[]) => <Text key={node.key} style={styles.link}>{children}</Text>,
+  image: (node: any) => <Text key={node.key}>[Image omitted in offline preview]</Text>,
+};
+
 interface MarkdownTextProps {
   children: string;
   dimmed?: boolean;
   /** Bold words are drawn in the accent colour (a lesson's key terms), not only heavier. */
   accentTerms?: boolean;
+  /** Do not navigate to links or fetch images from the document. */
+  offlineOnly?: boolean;
 }
 
-export function MarkdownText({ children, dimmed, accentTerms }: MarkdownTextProps) {
+export function MarkdownText({ children, dimmed, accentTerms, offlineOnly }: MarkdownTextProps) {
   const { colors } = useTheme();
   const fit = useTablePrefs((s) => s.fit);
   const markdownStyles = useMemo(
@@ -190,14 +197,14 @@ export function MarkdownText({ children, dimmed, accentTerms }: MarkdownTextProp
   );
 
   const handleLinkPress = useCallback((url: string) => {
-    Linking.openURL(url);
+    if (!offlineOnly) Linking.openURL(url);
     return false;
-  }, []);
+  }, [offlineOnly]);
 
   const processed = useMemo(() => preprocessMarkdown(children), [children]);
   const rules = useMemo(
-    () => ({ link: createLinkRule(handleLinkPress), ...selectableRules, ...copyRules }),
-    [handleLinkPress],
+    () => ({ link: createLinkRule(handleLinkPress), ...selectableRules, ...copyRules, ...(offlineOnly ? offlineRules : {}) }),
+    [handleLinkPress, offlineOnly],
   );
 
   return (

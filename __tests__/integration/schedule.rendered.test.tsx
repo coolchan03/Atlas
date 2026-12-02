@@ -88,3 +88,19 @@ it('preserves a due task while its power condition is unmet', async () => {
   expect(await runTask(id)).toMatch(/charging/);
   expect(useSchedule.getState().tasks[0].lastError).toBeUndefined();
 });
+
+ it('does not attempt a linked task until its prerequisite succeeds, and preserves the token after failure', async () => {
+  const { useAppStore } = require('../../src/stores');
+  const { useSchedule } = require('../../src/schedule/store');
+  const { runTask } = require('../../src/schedule/runner');
+  useAppStore.setState({ downloadedModels: [], activeModelId: null });
+  useSchedule.setState({ tasks: [] });
+  const fields = { name: 'Task', kind: 'prompt', prompt: 'Work', repeat: 'daily', hour: 8, minute: 0 };
+  const parent = useSchedule.getState().add(fields);
+  const child = useSchedule.getState().add({ ...fields, afterTaskId: parent });
+  expect(await runTask(child)).toMatch(/prerequisite/);
+  expect(useSchedule.getState().tasks.find((t: any) => t.id === child).lastTriedAt).toBeUndefined();
+  useSchedule.getState().update(parent, { lastRunAt: Date.now() });
+  expect(await runTask(child)).toMatch(/model/i);
+  expect(useSchedule.getState().tasks.find((t: any) => t.id === child).lastDependencyRunAt).toBeUndefined();
+});

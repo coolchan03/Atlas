@@ -7,6 +7,7 @@ import { AppState, NativeModules, Platform } from 'react-native';
 import { useSchedule, type ScheduledTask } from './store';
 import { isDue, latestOccurrence } from './due';
 import { conditionBlock, currentConditionState } from './conditions';
+import { dependencyBlock } from './dependencies';
 import { startAlarmSync, syncAlarms } from './alarms';
 import { saveBriefingAudio } from '../atlasTools/briefAudio';
 
@@ -73,14 +74,17 @@ export async function runTask(id: string, scheduledFor = Date.now(), attemptedAt
   const { tasks, update } = useSchedule.getState();
   const task = tasks.find((t) => t.id === id);
   if (!task || busy) return busy ? 'Another scheduled task is running.' : 'Task not found.';
-  const blocked = conditionBlock(task.condition, currentConditionState());
+  const blocked = conditionBlock(task.condition, currentConditionState()) ?? dependencyBlock(task, tasks);
   if (blocked) return blocked;
+  const prerequisiteRun = tasks.find(t => t.id === task.afterTaskId)?.lastRunAt;
   busy = true;
   update(id, { lastTriedAt: attemptedAt });
   try {
     const { chatId, warning } = await whileAwake(`Running: ${task.name}`, () => doTask(task));
+    const current = useSchedule.getState().tasks.find(t => t.id === id);
     update(id, {
       lastRunAt: scheduledFor, lastError: warning,
+      ...(current?.afterTaskId === task.afterTaskId && task.afterTaskId ? { lastDependencyRunAt: prerequisiteRun } : {}),
       ...(chatId ? { lastChatId: chatId, resultSeen: false } : {}),
       ...(task.repeat === 'once' ? { enabled: false } : {}),
     });
@@ -100,6 +104,7 @@ export async function runDueTasks(now = Date.now()): Promise<void> {
     const task = useSchedule.getState().tasks.find(t => t.id === id);
     if (!task || !isDue(task, now) || (task.lastTriedAt ?? 0) >= now - RETRY_AFTER_MS) continue;
     if (conditionBlock(task.condition, currentConditionState())) continue;
+    if (dependencyBlock(task, useSchedule.getState().tasks)) continue;
     const occurrence = latestOccurrence(task, now);
     if (occurrence !== null) await runTask(id, occurrence, now);
   }

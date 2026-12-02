@@ -12,6 +12,8 @@ import { QuickReminderBox } from './QuickReminderBox';
 import { askForNotifications, alarmsAvailable } from './alarms';
 import { ScheduleConditionPicker, ScheduleConditionStatus } from './ScheduleConditionControls';
 import type { RunCondition } from './conditions';
+import { ScheduleDependencyPicker, ScheduleDependencyStatus } from './ScheduleDependencyControls';
+import { dependencyChoice } from './dependencies';
 
 const REPEATS: { id: Repeat; label: string }[] = [
   { id: 'once', label: 'Once' }, { id: 'daily', label: 'Every day' }, { id: 'weekdays', label: 'Weekdays' }, { id: 'weekly', label: 'Weekly' },
@@ -28,7 +30,7 @@ const IDEAS: { name: string; kind: TaskKind; prompt: string; repeat: Repeat; hou
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-type Draft = { id?: string; name: string; kind: TaskKind; prompt: string; repeat: Repeat; hour: number; minute: number; weekday: number; saveAudio?: boolean; condition?: RunCondition };
+type Draft = { id?: string; name: string; kind: TaskKind; prompt: string; repeat: Repeat; hour: number; minute: number; weekday: number; saveAudio?: boolean; condition?: RunCondition; afterTaskId?: string };
 const blank = (): Draft => ({ name: '', kind: 'prompt', prompt: '', repeat: 'daily', hour: 8, minute: 0, weekday: 1 });
 
 function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
@@ -65,7 +67,7 @@ export const ScheduleScreen: React.FC = () => {
     const fields = {
       name: draft.name.trim() || (draft.kind === 'briefing' ? 'Daily briefing' : 'Scheduled task'),
       kind: draft.kind, prompt: draft.kind === 'briefing' ? '' : draft.prompt.trim(),
-      condition: draft.condition,
+      condition: draft.condition, afterTaskId: draft.afterTaskId,
       repeat: draft.repeat, hour: draft.hour, minute: draft.minute,
       weekday: draft.repeat === 'weekly' ? draft.weekday : undefined,
       saveAudio: draft.kind === 'briefing' ? !!draft.saveAudio : undefined,
@@ -76,7 +78,8 @@ export const ScheduleScreen: React.FC = () => {
     setDraft(null);
     if (alarmsAvailable()) void askForNotifications();
   };
-  const canSave = !!draft && (draft.kind === 'briefing' || !!draft.prompt.trim());
+  const canSave = !!draft && (draft.kind === 'briefing' || !!draft.prompt.trim()) &&
+    (draft.afterTaskId === undefined || dependencyChoice(draft.id, draft.afterTaskId, tasks));
   const runNow = async (t: ScheduledTask) => {
     setBusy(t.id);
     const error = await runTask(t.id);
@@ -92,7 +95,7 @@ export const ScheduleScreen: React.FC = () => {
   const confirmDelete = (t: ScheduledTask) => Alert.alert('Delete this task?', t.name, [
     { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => remove(t.id) },
   ]);
-  const edit = (t: ScheduledTask) => setDraft({ id: t.id, name: t.name, kind: t.kind, prompt: t.prompt, repeat: t.repeat, hour: t.hour, minute: t.minute, weekday: t.weekday ?? 1, saveAudio: t.saveAudio, condition: t.condition });
+  const edit = (t: ScheduledTask) => setDraft({ id: t.id, name: t.name, kind: t.kind, prompt: t.prompt, repeat: t.repeat, hour: t.hour, minute: t.minute, weekday: t.weekday ?? 1, saveAudio: t.saveAudio, condition: t.condition, afterTaskId: t.afterTaskId });
   const bump = (field: 'hour' | 'minute', by: number) => setDraft((d) => {
     if (!d) return d;
     return field === 'hour' ? { ...d, hour: (d.hour + by + 24) % 24 } : { ...d, minute: (d.minute + by * 5 + 60) % 60 };
@@ -123,6 +126,7 @@ export const ScheduleScreen: React.FC = () => {
                 <Switch value={t.enabled} onValueChange={(on) => update(t.id, { enabled: on })} testID={`task-switch-${t.id}`} />
               </View>
               <ScheduleConditionStatus task={t} />
+              <ScheduleDependencyStatus task={t} tasks={tasks} />
               {!!next && <Text style={[styles.meta, { color: colors.textMuted }]}>Next: {new Date(next).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>}
               {!!t.lastRunAt && <Text style={[styles.meta, { color: colors.textMuted }]}>Last ran {new Date(t.lastRunAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>}
               {!!t.lastError && <Text style={[styles.meta, { color: colors.error }]} testID={`task-error-${t.id}`}>Last try failed: {t.lastError}</Text>}
@@ -181,6 +185,7 @@ export const ScheduleScreen: React.FC = () => {
               <Stepper label="Minute" value={draft.minute} onChange={(by) => bump('minute', by)} testID="task-minute" />
             </View>
             <ScheduleConditionPicker value={draft.condition} onChange={condition => setDraft({ ...draft, condition })} />
+            <ScheduleDependencyPicker id={draft.id} value={draft.afterTaskId} tasks={tasks} onChange={afterTaskId => setDraft({ ...draft, afterTaskId })} />
             <View style={styles.actions}>
               <Button title="Save" onPress={save} disabled={!canSave} testID="task-save" />
               <Button title="Cancel" variant="ghost" onPress={() => setDraft(null)} testID="task-cancel" />

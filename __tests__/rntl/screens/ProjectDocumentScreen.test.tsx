@@ -82,6 +82,20 @@ it('reads the exact text, saves edits and a rename, and keeps one copy encrypted
   for (const [, data] of mockFiles) expect(data).not.toContain('sleeping better');
 });
 
+it('rejects a cross-project vault read and replacement without deleting the original', async () => {
+  const docId = await ragService.saveProjectNote({ projectId: 'therapy', name: 'Scoped', text: 'Private content' });
+  await expect(ragService.readDocumentText('another-project', docId)).rejects.toThrow(/project/);
+  await expect(ragService.saveProjectNote({ projectId: 'another-project', name: 'Foreign', text: 'replacement', replacesDocId: docId })).rejects.toThrow(/project/);
+  expect(await ragService.readDocumentText('therapy', docId)).toBe('Private content');
+});
+
+it('rejects a stale replacement and a duplicate new document', async () => {
+  const docId = await ragService.saveProjectNote({ projectId: 'therapy', name: 'Notebook', text: 'Current text' });
+  await expect(ragService.saveProjectNote({ projectId: 'therapy', name: 'Notebook', text: 'Old edit', replacesDocId: docId, expectedText: 'Outdated' })).rejects.toThrow(/changed/);
+  await expect(ragService.saveProjectNote({ projectId: 'therapy', name: 'Notebook.md', text: 'Duplicate', createOnly: true })).rejects.toThrow(/exists/);
+  expect(await ragService.readDocumentText('therapy', docId)).toBe('Current text');
+});
+
 it('writes a new shared document', async () => {
   mockParams = { projectId: 'therapy' };
   const screen = render(<ProjectDocumentScreen />);
