@@ -6,7 +6,10 @@ import { learningKnowledgeDb, type OpenContradiction } from '../../learning/know
 import { MasteryStore, type MasterySummary } from '../../learning/masteryStore';
 import { exams } from '../../learning/engine';
 import { improvementSummary, retestNote } from '../../learning/exams';
-import { loadAllCards, summarizeCards, type CardSummary } from '../../learning/knowledgeCards';
+import { loadAllCards, summarizeCards, type KnowledgeCard } from '../../learning/knowledgeCards';
+import { useKnowledgeReviewPrefs } from '../../learning/knowledgeReviewPrefs';
+import { MistakeReviewSection } from './MistakeReviewSection';
+import { KnowledgeGraphSection } from './KnowledgeGraphSection';
 import { useLearningStore } from '../../learning/store';
 import { sectionStyles as s } from './sectionStyles';
 
@@ -29,16 +32,20 @@ function load(): Progress {
 }
 
 /** What has been learned and how well it is kept: review progress, conflicts to settle, and the measured effect of memory. */
-export const ProgressSection: React.FC<{ refreshKey: number; onChanged: () => void }> = ({ refreshKey, onChanged }) => {
+export const ProgressSection: React.FC<{ refreshKey: number; onChanged: () => void; onReviewClaim: (id: string) => void }> = ({ refreshKey, onChanged, onReviewClaim }) => {
   const { colors } = useTheme();
   const [data, setData] = useState<Progress | null>(null);
   const [problem, setProblem] = useState('');
-  const [cards, setCards] = useState<CardSummary | null>(null);
+  const [allCards, setAllCards] = useState<KnowledgeCard[] | null>(null);
+  const days = useKnowledgeReviewPrefs(st => st.days);
+  const cards = allCards ? summarizeCards(allCards) : null;
   useFocusEffect(useCallback(() => {
     try { setData(load()); setProblem(''); } catch (e: any) { setProblem(String(e?.message || e)); }
     const subjects = Object.entries(useLearningStore.getState().config).map(([agentId, c]) => ({ agentId, topic: (c as { topic?: string })?.topic ?? '' }));
-    loadAllCards(subjects).then((all) => setCards(summarizeCards(all))).catch(() => setCards(null));
-  }, [refreshKey])); // eslint-disable-line react-hooks/exhaustive-deps
+    let active = true;
+    loadAllCards(subjects).then(all => { if (active) setAllCards(all); }).catch(() => { if (active) setAllCards(null); });
+    return () => { active = false; };
+  }, [refreshKey, days])); // eslint-disable-line react-hooks/exhaustive-deps
   const resolve = (c: OpenContradiction) => Alert.alert('Mark this conflict as resolved?', 'Do this after you reviewed both claims below. It records that you settled it.', [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Resolved', onPress: () => { learningKnowledgeDb.resolveContradiction(c.id, 'Settled by the device owner after review'); onChanged(); } },
@@ -60,6 +67,8 @@ export const ProgressSection: React.FC<{ refreshKey: number; onChanged: () => vo
         {!!data.retest && <Text style={[s.note, { color: colors.textSecondary }]} testID="learning-retest">{data.retest}</Text>}
         <Text style={[s.small, { color: colors.textMuted }]}>Model weights: unchanged. Atlas has not trained any model. What it learned is stored as claims in a database, which is what the numbers above measure.</Text>
       </View>
+      <MistakeReviewSection refreshKey={refreshKey} />
+      {allCards && <KnowledgeGraphSection cards={allCards} onReview={onReviewClaim} />}
       {data.conflicts.map((c) => (
         <View key={c.id} style={[s.card, { borderColor: colors.error }]} testID={`conflict-${c.id}`}>
           <Text style={[s.title, { color: colors.text }]}>Two claims disagree</Text>

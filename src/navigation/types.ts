@@ -56,6 +56,7 @@ export type RootStackParamList = {
   ProjectDocument: { projectId: string; docId?: number; name?: string; template?: 'research-notebook' };
   Recorder: undefined;
   Search: undefined;
+  Artifacts: { artifactId?: string } | undefined;
   Share: { text?: string; file?: SharedFile };
   Skills: undefined;
   Schedule: undefined;

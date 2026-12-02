@@ -6,6 +6,8 @@
 import { similarity, yearsOf } from './claimText';
 import { learningKnowledgeDb } from './knowledgeDb';
 import { useLearningStore } from './store';
+import { reviewIsDue } from './knowledgeFreshness';
+import { useKnowledgeReviewPrefs } from './knowledgeReviewPrefs';
 
 /** A claim is "about" the question when it shares at least this much with it. */
 const RELEVANT = 0.3;
@@ -32,13 +34,21 @@ function learnedTopics(): string[] {
 export function relevantClaims(question: string, limit = 6): LearnedHit[] {
   const hits: LearnedHit[] = [];
   const asked = yearsOf(question);
+  const reviewDays = useKnowledgeReviewPrefs.getState().days;
   for (const topic of learnedTopics()) {
     let known: Array<{ id: string; text: string; status: string }> = [];
     try { known = learningKnowledgeDb.knownClaims(topic, 400); } catch { /* nothing stored yet */ }
     for (const k of known) {
       const years = yearsOf(k.text);
       const score = yearAdjusted(similarity(question, k.text), asked, years);
-      if (score >= RELEVANT) hits.push({ id: k.id, claim: k.text, status: k.status, score, topic, years });
+      if (score >= RELEVANT) {
+        let status = k.status;
+        if (status === 'verified' && reviewDays) {
+          try { if (reviewIsDue(learningKnowledgeDb.getClaim(k.id)?.updated_at, reviewDays)) status = 'needs_review'; }
+          catch { status = 'needs_review'; }
+        }
+        hits.push({ id: k.id, claim: k.text, status, score, topic, years });
+      }
     }
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, limit);

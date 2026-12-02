@@ -24,6 +24,13 @@ export class MemoryLedger {
       .map((r: any) => ({ id: String(r.id), topic: String(r.topic), attempt: String(r.attempt), outcome: String(r.outcome), correction: r.correction ? String(r.correction) : null, at: String(r.created_at) }));
   }
 
+  /** Recent recorded errors, never a speculative AI list. */
+  recentMistakes(limit = 100): Experience[] {
+    const count = Number.isFinite(limit) ? Math.max(1, Math.min(200, Math.floor(limit))) : 100;
+    return (this.db.sql("SELECT * FROM atlas_experience WHERE outcome IN ('failed','wrong','disputed') ORDER BY created_at DESC LIMIT ?", [count]).rows ?? [])
+      .map((r: any) => ({ id: String(r.id), topic: String(r.topic), attempt: String(r.attempt), outcome: String(r.outcome), correction: r.correction ? String(r.correction) : null, at: String(r.created_at) }));
+  }
+
   /** Attempts that failed more than once: the same mistake being made again. */
   repeatFailures(topic: string, minimum = 2): Array<{ attempt: string; times: number }> {
     return (this.db.sql("SELECT attempt, COUNT(*) AS times FROM atlas_experience WHERE topic = ? AND outcome IN ('failed','wrong','disputed') GROUP BY attempt HAVING COUNT(*) >= ? ORDER BY times DESC LIMIT 10",

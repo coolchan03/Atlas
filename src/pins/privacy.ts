@@ -5,6 +5,10 @@ import { chatStoreRef, projectStoreRef } from '../stores/storeRefs';
 export interface PinSource { id: string; conversationId: string | null }
 export interface PinScope { conversations: readonly Conversation[]; projects: readonly Project[] }
 let readPins: () => readonly PinSource[] = () => [];
+type ArtifactCopy = { conversationId: string; projectId?: string };
+let readArtifacts: () => readonly ArtifactCopy[] = () => [];
+let artifactReaderReady = () => true;
+export function registerArtifactReader(reader: () => readonly ArtifactCopy[], ready = () => true): void { readArtifacts = reader; artifactReaderReady = ready; }
 const pending = new Set<string>();
 export function registerPinReader(reader: () => readonly PinSource[]): void { readPins = reader; }
 export function livePinScope(): PinScope {
@@ -41,12 +45,25 @@ function sourceIds(id: string, kind: ProtectedKind, scope: PinScope): Set<string
   return new Set(kind === 'chat' ? [id] : scope.conversations.filter(c => c.projectId === id).map(c => c.id));
 }
 const PIN_COPY_ERROR = 'Pinned replies are separate saved copies. Unpin replies from this chat or project before applying PIN protection.';
+const ARTIFACT_COPY_ERROR = 'Artifacts are separate saved copies. Remove artifacts from this chat or project and any exported copies before applying PIN protection.';
+function artifactCopiesMatch(copies: readonly ArtifactCopy[], target: { id: string; kind: ProtectedKind; ids: Set<string> }): boolean {
+  return copies.some(c => target.ids.has(c.conversationId) || (target.kind === 'project' && c.projectId === target.id));
+}
 export function assertNoLivePinCopies(id: string, kind: ProtectedKind): void {
   const ids = sourceIds(id, kind, livePinScope());
   if (readPins().some(p => p.conversationId !== null && ids.has(p.conversationId))) throw new Error(PIN_COPY_ERROR);
+  if (!artifactReaderReady()) throw new Error('Wait for saved artifacts to finish opening before applying protection.');
+  if (artifactCopiesMatch(readArtifacts(), { id, kind, ids })) throw new Error(ARTIFACT_COPY_ERROR);
 }
 export async function assertNoPinCopies(id: string, kind: ProtectedKind): Promise<void> {
   assertNoLivePinCopies(id, kind);
+  const artifactRaw = await AsyncStorage.getItem('atlas-artifacts');
+  if (artifactRaw != null) {
+    const artifacts = JSON.parse(artifactRaw)?.state?.artifacts;
+    if (!Array.isArray(artifacts)) throw new Error('Saved artifacts could not be verified. Open the Artifacts page before applying protection.');
+    const copies = artifacts.flatMap((a: {source?:ArtifactCopy}) => a?.source ? [a.source] : []);
+    if (artifactCopiesMatch(copies, { id, kind, ids: sourceIds(id,kind,livePinScope()) })) throw new Error(ARTIFACT_COPY_ERROR);
+  }
   const raw = await AsyncStorage.getItem('atlas-pins');
   if (raw == null) return;
   const pins = JSON.parse(raw)?.state?.pins;

@@ -474,6 +474,19 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   const handleBranch = () => { setShowActionMenu(false); onBranch?.(message); };
   const handleCompareBranch = () => { setShowActionMenu(false); onCompareBranch?.(); };
 
+  const handleArtifact = () => {
+    setShowActionMenu(false);
+    const chat = useChatStore.getState().getActiveConversation();
+    if (!chat || !chat.messages.some(m => m.id === message.id && m.content === message.content)) return;
+    try {
+      const id = require('../../artifacts/store').useArtifacts.getState().create({
+        title: (chat.title || 'Atlas reply').trim().slice(0, 100), format: 'markdown', text: displayContent,
+        source: { conversationId: chat.id, messageId: message.id },
+      });
+      Alert.alert('Saved to artifacts', 'A separate local copy is saved. Open Artifacts from Workspace or Search to edit and export it.');
+      return id;
+    } catch (error) { Alert.alert('Cannot save artifact', (error as Error).message); }
+  };
   const handleSaveToProject = () => {
     setShowActionMenu(false);
     onSaveToProject?.(message);
@@ -591,7 +604,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         onRetry={handleRetry}
         onDelete={handleDelete}
         onSaveToProject={handleSaveToProject}
-        extras={{ pinned, onPin: handlePin, onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onWhy: isStreaming ? undefined : handleWhy, onAsk: isStreaming ? undefined : handleAsk, onBranch: onBranch ? handleBranch : undefined, onCompareBranch: onCompareBranch ? handleCompareBranch : undefined }}
+        extras={{ pinned, onPin: handlePin, onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onWhy: isStreaming ? undefined : handleWhy, onAsk: isStreaming ? undefined : handleAsk, onBranch: onBranch ? handleBranch : undefined, onCompareBranch: onCompareBranch ? handleCompareBranch : undefined, onArtifact: !isUser && !isStreaming && message.role === 'assistant' ? handleArtifact : undefined }}
         onGenerateImage={handleGenerateImage}
         onSpeak={handleSpeak}
         onSelectText={handleSelectText}

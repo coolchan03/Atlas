@@ -1,5 +1,5 @@
 import type { Conversation, Project } from '../../src/types';
-import { beginPinProtection, isPublicPinSource, publicPinStorage } from '../../src/pins/privacy';
+import { assertNoLivePinCopies, beginPinProtection, isPublicPinSource, publicPinStorage, registerArtifactReader } from '../../src/pins/privacy';
 const base = { id: 'ordinary', messages: [], title: 'Public', modelId: 'm', createdAt: '', updatedAt: '' } as Conversation;
 const scope = { conversations: [base, { ...base, id: 'private', isPrivate: true }, { ...base, id: 'locked', pinVerifier: 'pin' }, { ...base, id: 'project-chat', projectId: 'locked-project' }], projects: [{ id: 'locked-project', pinVerifier: 'pin' } as Project] };
 it('allows only existing ordinary sources and excludes restricted or unverifiable ones', () => {
@@ -13,4 +13,14 @@ it('prevents new copies while protection is pending', () => {
   const done = beginPinProtection('ordinary', 'chat');
   try { expect(isPublicPinSource('ordinary', scope)).toBe(false); } finally { done(); }
   expect(isPublicPinSource('ordinary', scope)).toBe(true);
+});
+
+it('refuses protection when a separately saved artifact exists or the artifact store is still loading', () => {
+  try {
+    registerArtifactReader(() => [{conversationId:'ordinary',projectId:'p'}]);
+    expect(() => assertNoLivePinCopies('ordinary','chat')).toThrow(/Artifacts/);
+    expect(() => assertNoLivePinCopies('p','project')).toThrow(/Artifacts/);
+    registerArtifactReader(() => [], () => false);
+    expect(() => assertNoLivePinCopies('ordinary','chat')).toThrow(/finish opening/);
+  } finally { registerArtifactReader(() => []); }
 });

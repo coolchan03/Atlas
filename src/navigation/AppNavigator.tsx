@@ -109,6 +109,7 @@ import { ListeningScreen } from '../language/ListeningScreen';
 import { CallScreen } from '../language/CallScreen';
 import { CrosswordScreen } from '../language/CrosswordScreen';
 import { SearchScreen } from '../search/SearchScreen';
+import { ArtifactsScreen } from '../screens/ArtifactsScreen';
 import { SkillsScreen } from '../skills/SkillsScreen';
 import { ScheduleScreen } from '../schedule/ScheduleScreen';
 import { PinsScreen } from '../pins/PinsScreen';
@@ -380,6 +381,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="DailyBrief" component={DailyBriefScreen} />
         <RootStack.Screen name="KnowledgeBase" component={KnowledgeBaseScreen} />
         <RootStack.Screen name="ProjectDocument" component={ProjectDocumentScreen} />
+        <RootStack.Screen name="Artifacts" component={ArtifactsScreen} />
         <RootStack.Screen name="Recorder" component={RecorderScreen} />
         <RootStack.Screen name="RecordingDetail" component={RecordingDetailScreen} />
         <RootStack.Screen name="Language" component={LanguageScreen} />

@@ -1,0 +1,22 @@
+import RNFS from 'react-native-fs';
+import { workspaceDir } from '../atlasTools/deviceTools';
+import { writeDocx } from '../services/docxExport';
+import { localUniqueId } from '../utils/uniqueId';
+import { artifactFileName, type Artifact } from './model';
+
+/** Export is an explicit copy, outside the versioned library; never overwrite another export. */
+export async function exportArtifact(artifact: Artifact, revisionId: string, word = false): Promise<string> {
+  const revision = artifact.revisions.find(r=>r.id===revisionId);
+  if (!revision) throw new Error('That revision no longer exists.');
+  if (word && artifact.format !== 'markdown' && artifact.format !== 'text') throw new Error('Word export supports Markdown or plain text.');
+  const dir = `${await workspaceDir()}/Artifacts`;
+  await RNFS.mkdir(dir);
+  const stamp = localUniqueId('export');
+  const target = `${dir}/${artifactFileName(artifact.title,word ? 'docx' : artifact.format,stamp)}`;
+  if (await RNFS.exists(target)) throw new Error('Export already exists. Please try again.');
+  if (word) {
+    const temp = await writeDocx(`${artifact.title} ${stamp}`, revision.text);
+    try { await RNFS.copyFile(temp,target); } finally { await RNFS.unlink(temp).catch(()=>undefined); }
+  } else await RNFS.writeFile(target,revision.text,'utf8');
+  return target;
+}

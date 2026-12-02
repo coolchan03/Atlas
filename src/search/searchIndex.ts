@@ -57,6 +57,11 @@ const DESTINATIONS: Destination[] = [
   { title: 'Atlas tools', route: 'AtlasHub', icon: 'compass', keywords: 'hub maps phrases compass off-grid emergency survival' },
   { title: 'Sensors', route: 'Sensors', icon: 'cpu', keywords: 'gps pressure light motion accelerometer sensors phone' },
   { title: 'Tools', route: 'Tools', icon: 'tool', keywords: 'web search calculator tools enable' },
+  { title: 'Task center', route: 'TaskCenter', icon: 'activity', keywords: 'running tasks download jobs status cancel' },
+  { title: 'Teach the AI', route: 'TeachList', icon: 'book', keywords: 'learning teach expert training subject' },
+  { title: 'Learning reliability', route: 'LearningReliability', icon: 'check-circle', keywords: 'mistakes evidence knowledge graph reviews accuracy' },
+  { title: 'Artifacts', route: 'Artifacts', icon: 'folder', keywords: 'files documents export word markdown csv generated artifact' },
+  { title: 'Backup and restore', route: 'Backup', icon: 'save', keywords: 'backup restore data transfer' },
   { title: 'About Atlas', route: 'About', icon: 'info', keywords: 'version build licence' },
 ];
 
@@ -74,7 +79,7 @@ function rank(text: string, q: string, words: string[]): number {
 }
 
 export interface SearchData {
-  conversations: { id: string; title: string; messages: { role: string; content: string; isSystemInfo?: boolean }[]; pinVerifier?: string; isPrivate?: boolean; updatedAt?: string }[];
+  conversations: { id: string; title: string; messages: { role: string; content: string; isSystemInfo?: boolean }[]; pinVerifier?: string; protectedBlob?: unknown; projectId?: string; isPrivate?: boolean; updatedAt?: string }[];
   projects: { id: string; name: string; description: string; course?: string; pinVerifier?: string; protectedBlob?: unknown }[];
   models: { id: string; name: string }[];
 }
@@ -94,6 +99,14 @@ function projectHit(p: SearchData['projects'][number], q: string, words: string[
   return { kind: 'project', id: p.id, title: p.name, detail: locked ? undefined : p.description || undefined, route: 'ProjectDetail', params: { projectId: p.id }, icon: 'folder', score };
 }
 
+/** A chat filed under a locked project is private even when the chat itself has no PIN. */
+export function canSearchChat(c: SearchData['conversations'][number], projects: SearchData['projects']): boolean {
+  if (c.pinVerifier || c.protectedBlob || c.isPrivate) return false;
+  if (!c.projectId) return true;
+  const p = projects.find(project => project.id === c.projectId);
+  return !!p && !p.pinVerifier && !p.protectedBlob && p.course !== 'language';
+}
+
 export function searchEverything(query: string, data: SearchData, limit = 6): SearchHit[] {
   const q = norm(query.trim());
   if (q.length < 2) return [];
@@ -105,7 +118,7 @@ export function searchEverything(query: string, data: SearchData, limit = 6): Se
     if (score) hits.push({ kind: 'screen', id: d.route, title: d.title, route: d.route, params: d.params, icon: d.icon, score });
   }
   for (const c of data.conversations) {
-    if (c.pinVerifier || c.isPrivate) continue;
+    if (!canSearchChat(c, data.projects)) continue;
     const byTitle = rank(c.title, q, words);
     const said = c.messages.find((m) => (m.role === 'user' || m.role === 'assistant') && !m.isSystemInfo && norm(m.content).includes(q));
     if (byTitle || said) {

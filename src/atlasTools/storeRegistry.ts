@@ -39,6 +39,7 @@ const STORES: Record<string, () => any> = {
   'atlas-topics': () => require('../topics/store').useTopics,
   'atlas-pins': () => require('../pins/store').usePins,
   'atlas-saved-prompts': () => require('../prompts/store').usePromptLibrary,
+  'atlas-knowledge-review-policy': () => require('../learning/knowledgeReviewPrefs').useKnowledgeReviewPrefs,
   'atlas-exercises': () => require('../study/exercises').useExerciseStore,
   'atlas-ask-later': () => require('../topics/askLater').useAskLater,
   'atlas-roundtable': () => require('../roundtable/store').useRoundtables,

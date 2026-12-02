@@ -15,7 +15,7 @@ export const RESTORABLE_STORE_KEYS = new Set([
   'atlas-exercises', 'atlas-cpa-prep', 'atlas-study-plan', 'atlas-about-me', 'atlas-custom-home-shortcuts-v1', 'atlas-call-prefs',
   'atlas-pressure-log', 'atlas-journal', 'atlas-trips', 'atlas-capsules', 'atlas-trails', 'atlas-memory-choice-v1', 'atlas-ask-later', 'atlas-roundtable',
   // Which documents are the official standard, what each is for (teach or reference) and what the first pages of each showed (tax kind and year): the documents come back in an encrypted backup, so these must too.
-  'atlas-official-docs', 'atlas-saved-prompts',
+  'atlas-official-docs', 'atlas-saved-prompts', 'atlas-knowledge-review-policy',
 ]);
 
 /**
@@ -37,6 +37,9 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-currency': 'the last currency rates fetched and the rates typed in on this phone',
   'atlas-radio': 'the AI radio\'s theme and choices on this phone',
   'atlas-translator': 'the Translator\'s chosen languages and recent translations on this phone',
+  'atlas-artifacts': 'local drafts and their revisions may contain confidential material; export individual files explicitly',
+  'atlas-command-palette': 'local navigation preferences and recent screens',
+  'atlas-model-routing': 'configured downloaded model IDs belong to this device',
   'atlas-model-speed': 'measured speed of this phone\'s models',
   'atlas-accel-record': 'what each model measured on each accelerator on this phone (hardware-bound)',
   'atlas-spec-benefit': 'whether MTP made each model faster on this phone (hardware-bound)',

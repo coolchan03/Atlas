@@ -50,6 +50,8 @@ interface IndexDocumentParams {
   onProgress?: (progress: IndexProgress) => void;
   /** Allow a document with the same name (an update that replaces the old version afterwards). */
   replaceExisting?: boolean;
+  /** User-authored shared notes can be shorter than an imported document passage. */
+  sharedNote?: boolean;
   /** A safe point (between scanned pages): resolves false when the person pressed stop. */
   gate?: () => Promise<boolean>;
 }
@@ -67,7 +69,7 @@ function scanNote(paged: { scanned: boolean; ocrPages: number[]; skipped: number
  * of pages, no text layer) has its pages read from the pictures when a vision model is loaded; without one the person is told what to do.
  * A FASB standard or a tax source is recognised from the first pages and marked, so it overrules textbooks whatever it is called.
  */
-async function readAndChunk(args: { fileName: string; filePath: string; attachment: { uri?: string; textContent?: string } | null | undefined; onProgress?: (p: IndexProgress) => void; gate?: () => Promise<boolean> }) {
+async function readAndChunk(args: { fileName: string; filePath: string; attachment: { uri?: string; textContent?: string } | null | undefined; onProgress?: (p: IndexProgress) => void; gate?: () => Promise<boolean>; sharedNote?: boolean }) {
   const { fileName, filePath, attachment, onProgress, gate } = args;
   const isPdf = fileName.toLowerCase().endsWith('.pdf');
   const hasText = !!attachment?.textContent;
@@ -84,7 +86,7 @@ async function readAndChunk(args: { fileName: string; filePath: string; attachme
   const head = paged?.ocrPages.length ? paged.chunks.slice(0, 12).map((c) => c.content).join('\n') : source.textContent;
   noteIfStandard(fileName, head);
   noteTaxSource(fileName, head);
-  return { source, chunks: paged?.chunks ?? chunkDocument(source.textContent), note: scanNote(paged) };
+  return { source, chunks: paged?.chunks ?? chunkDocument(source.textContent, args.sharedNote ? { minChunkLength: 1 } : undefined), note: scanNote(paged) };
 }
 
 /** Passages embedded, and saved, per step. */
@@ -120,7 +122,7 @@ class RagService {
     // A whole textbook is about 1.5 to 3 million characters; the old 500,000 cut most of one off.
     const RAG_MAX_CHARS = 3_000_000;
     const attachment = await documentService.processDocumentFromPath(filePath, fileName, RAG_MAX_CHARS);
-    const { source, chunks, note } = await readAndChunk({ fileName, filePath, attachment, onProgress, gate: params.gate }).catch(async (e: unknown) => {
+    const { source, chunks, note } = await readAndChunk({ fileName, filePath, attachment, onProgress, gate: params.gate, sharedNote: params.sharedNote }).catch(async (e: unknown) => {
       // Stopped part-way: nothing is added, and the copies made for it are removed (a protected project's plaintext copy included).
       if (e instanceof IndexStopped) {
         if (attachment?.uri && attachment.uri !== filePath) await removeOwnCopy(attachment.uri);
@@ -293,7 +295,7 @@ class RagService {
     let id: number;
     if (isProtectedProject(projectId)) {
       if (!protectedVault.isOpen(projectId)) throw new Error('Unlock this project to change its documents.');
-      const chunks = chunkDocument(text);
+      const chunks = chunkDocument(text, { minChunkLength: 1 });
       if (!chunks.length) throw new Error('Document produced no indexable content');
       await embeddingService.load();
       const embeddings = await embeddingService.embedBatch(chunks.map(c => c.content));
@@ -306,7 +308,7 @@ class RagService {
       const tmp = `${RNFS.CachesDirectoryPath}/${localUniqueId('atlas-note')}.md`;
       await RNFS.writeFile(tmp, text, 'utf8');
       try {
-        id = await this.indexDocument({ projectId, filePath: tmp, fileName: name.endsWith('.md') ? name : `${name}.md`, fileSize: text.length, replaceExisting: true });
+        id = await this.indexDocument({ projectId, filePath: tmp, fileName: name.endsWith('.md') ? name : `${name}.md`, fileSize: text.length, replaceExisting: true, sharedNote: true });
       } finally { await RNFS.unlink(tmp).catch(() => undefined); }
     }
     // Remove the previous version only once the new one is stored (also the old name after a rename).

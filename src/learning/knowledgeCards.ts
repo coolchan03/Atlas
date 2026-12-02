@@ -6,6 +6,7 @@
  * when needed. Pure apart from the two loaders at the bottom.
  */
 import type { Finding, FindingStatus } from '../knowledge/schema';
+import { freshnessLabel, type ReviewWindow } from './knowledgeFreshness';
 
 type CardStatus = 'verified' | 'candidate' | 'disputed' | 'needs_review';
 type CardOrigin = 'claim' | 'finding' | 'goal' | 'correction';
@@ -26,6 +27,10 @@ export interface KnowledgeCard {
   uncertainty?: string;
   /** Does the record have at least one source passage on file? A card without one cannot be shown as supported. */
   hasEvidence: boolean;
+  /** A view-only reminder. The source record's status and historical dates are unchanged. */
+  reviewDue?: string;
+  /** Full normalized statement for deduplication, rather than its clipped preview. */
+  matchText?: string;
   /** Pointer to the full record in its own store. */
   deep: { origin: CardOrigin; id: string };
 }
@@ -39,23 +44,28 @@ const FINDING_STATUS: Partial<Record<FindingStatus, CardStatus>> = {
   approved: 'verified', provisional: 'candidate', 'needs-review': 'needs_review', conflicted: 'disputed',
 }; // rejected and superseded findings make no card
 
-export function claimCard(c: { id: string; text: string; status: string; topic: string; question?: string; sources?: string[]; evidenceCount?: number }): KnowledgeCard | null {
+type Freshness = { updatedAt?: string; days?: ReviewWindow; now?: number };
+export function claimCard(c: { id: string; text: string; status: string; topic: string; question?: string; sources?: string[]; evidenceCount?: number }, freshness: Freshness = {}): KnowledgeCard | null {
   const status = (['verified', 'candidate', 'disputed', 'needs_review'] as const).find((s) => s === c.status);
   if (!status) return null; // rejected / superseded claims make no card
+  const reviewDue = status === 'verified' ? freshnessLabel(freshness.updatedAt, freshness.days ?? 0, freshness.now) : '';
   return {
-    id: `claim:${c.id}`, origin: 'claim', topic: c.topic, title: clip(c.question || c.text, TITLE_CHARS), text: clip(c.text, CARD_CHARS), status,
+    id: `claim:${c.id}`, origin: 'claim', topic: c.topic, title: clip(c.question || c.text, TITLE_CHARS), text: clip(c.text, CARD_CHARS), status: reviewDue ? 'needs_review' : status,
+    matchText: norm(c.text), ...(reviewDue ? { reviewDue } : {}),
     source: c.sources?.length ? c.sources.slice(0, 2).join('; ') : undefined, hasEvidence: (c.evidenceCount ?? c.sources?.length ?? 0) > 0,
     deep: { origin: 'claim', id: c.id },
   };
 }
 
-export function findingCard(f: Pick<Finding, 'recordId' | 'topicId' | 'question' | 'finding' | 'status' | 'uncertainty' | 'documentTitle' | 'evidence'>, topic: string): KnowledgeCard | null {
+export function findingCard(f: Pick<Finding, 'recordId' | 'topicId' | 'question' | 'finding' | 'status' | 'uncertainty' | 'documentTitle' | 'evidence'> & { updatedAt?: string }, topic: string, days: ReviewWindow = 0): KnowledgeCard | null {
   const status = FINDING_STATUS[f.status];
   if (!status) return null;
+  const reviewDue = status === 'verified' ? freshnessLabel(f.updatedAt, days) : '';
   return {
-    id: `finding:${f.recordId}`, origin: 'finding', topic, title: clip(f.question || f.finding, TITLE_CHARS), text: clip(f.finding, CARD_CHARS), status,
+    id: `finding:${f.recordId}`, origin: 'finding', topic, title: clip(f.question || f.finding, TITLE_CHARS), text: clip(f.finding, CARD_CHARS), status: reviewDue ? 'needs_review' : status,
+    matchText: norm(f.finding), ...(reviewDue ? { reviewDue } : {}),
     source: f.documentTitle || undefined, uncertainty: f.uncertainty ? clip(f.uncertainty, 120) : undefined,
-    hasEvidence: f.evidence.length > 0, deep: { origin: 'finding', id: f.recordId },
+    hasEvidence: f.evidence.some(e => !!e.quote?.trim()), deep: { origin: 'finding', id: f.recordId },
   };
 }
 
@@ -76,7 +86,7 @@ export function correctionCard(e: { id: string; topic: string; attempt: string; 
 /** The notes the working context reads: a goal is pinned, everything else is ranked by the question. */
 export const cardNotes = (cards: KnowledgeCard[], withSource = false) => cards.map((k) => ({ id: k.id, text: k.text, status: k.status, topic: k.topic, pinned: k.origin === 'goal', ...(withSource ? { source: k.source } : {}) }));
 
-const RANK: Record<CardStatus, number> = { verified: 3, candidate: 2, needs_review: 1, disputed: 0 };
+const RANK: Record<CardStatus, number> = { disputed: 4, verified: 3, needs_review: 2, candidate: 1 };
 
 /**
  * The same statement kept in both stores becomes one card. The card keeps the status of the record that is MORE trusted only when
@@ -85,12 +95,12 @@ const RANK: Record<CardStatus, number> = { verified: 3, candidate: 2, needs_revi
 export function mergeCards(cards: KnowledgeCard[]): KnowledgeCard[] {
   const byText = new Map<string, KnowledgeCard>();
   for (const c of cards) {
-    const key = `${c.topic}|${norm(c.text)}`;
+    const key = JSON.stringify([c.topic, c.origin === 'goal' || c.origin === 'correction' ? c.id : c.matchText ?? norm(c.text)]);
     const have = byText.get(key);
     if (!have) { byText.set(key, c); continue; }
-    if (have.status === 'disputed' || c.status === 'disputed') { byText.set(key, { ...(have.status === 'disputed' ? have : c), hasEvidence: have.hasEvidence || c.hasEvidence }); continue; }
-    const best = RANK[c.status] > RANK[have.status] ? c : have;
-    byText.set(key, { ...best, hasEvidence: have.hasEvidence || c.hasEvidence, source: best.source ?? (best === c ? have.source : c.source) });
+    const better = RANK[c.status] > RANK[have.status] || (c.status === have.status && c.hasEvidence && !have.hasEvidence);
+    // Keep one complete record: never attach another record's evidence to a reviewed status.
+    if (better) byText.set(key, c);
   }
   return [...byText.values()];
 }
@@ -124,12 +134,14 @@ export async function deepPassages(card: KnowledgeCard, read: DeepReaders, limit
 /** All cards for a topic from both stores. A store that cannot be read contributes nothing (and never blocks the other). */
 export async function loadCards(topic: string, agentId?: string, limit = 300): Promise<KnowledgeCard[]> {
   const out: KnowledgeCard[] = [];
+  const days: ReviewWindow = require('./knowledgeReviewPrefs').useKnowledgeReviewPrefs.getState().days;
   try {
     const { learningKnowledgeDb } = require('./knowledgeDb');
     for (const k of learningKnowledgeDb.knownClaims(topic, limit, agentId)) {
       let sources: string[] = []; let n = 0;
       try { const rows = learningKnowledgeDb.getClaimSources(k.id); n = rows.filter((r: { passage: string }) => r.passage.trim()).length; sources = rows.map((r: { title: string }) => r.title).filter(Boolean); } catch { /* sources unreadable: the card shows no evidence */ }
-      const card = claimCard({ ...k, topic, sources, evidenceCount: n });
+      const updatedAt = days && k.status === 'verified' ? learningKnowledgeDb.getClaim(k.id)?.updated_at : undefined;
+      const card = claimCard({ ...k, topic, sources, evidenceCount: n }, { days, updatedAt });
       if (card) out.push(card);
     }
   } catch { /* claims store unavailable */ }
@@ -148,7 +160,7 @@ export async function loadCards(topic: string, agentId?: string, limit = 300): P
   try {
     if (agentId) {
       const { searchFindings } = require('../knowledge/cycles');
-      for (const f of (await searchFindings({ agentId, limit })) as Finding[]) { const card = findingCard(f, topic); if (card) out.push(card); }
+      for (const f of (await searchFindings({ agentId, limit })) as Finding[]) { const card = findingCard(f, topic, days); if (card) out.push(card); }
     }
   } catch { /* findings store unavailable */ }
   return mergeCards(out);

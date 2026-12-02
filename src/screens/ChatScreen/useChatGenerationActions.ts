@@ -15,6 +15,7 @@ import { setTurnSources, sourcesFromChunks } from '../../services/rag/turnSource
 import { needsReadingInParts, readInParts } from '../../services/readInParts';
 import { Dispatch, SetStateAction } from 'react';
 import { resolveAgentPrompt } from '../../services/agentPrompt';
+import { isTextRoutingBusy, maybeRouteForegroundText } from '../../services/foregroundRouting';
 import { toolsForConversation } from '../../services/tools/chatTools';
 import { offGridOn, NETWORK_TOOLS } from '../../atlasTools/offGrid';
 import { useChatPrefs } from '../../atlasTools/chatPrefs';
@@ -453,7 +454,9 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageT
   });
 
   const chatNote = (conversation as any)?.instructions?.trim();
-  const rawPrompt = resolveAgentPrompt(project?.systemPrompt, deps.settings.systemPrompt || APP_CONFIG.defaultSystemPrompt)
+  const rawPrompt = resolveAgentPrompt(project?.systemPrompt, deps.settings.systemPrompt || APP_CONFIG.defaultSystemPrompt, {
+    conversationId: conversation?.id, query: messageText, remote: !!activeRemoteTextModelId, contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096,
+  })
     + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
     + locationNote()
     + learnedNote(messageText)
@@ -495,6 +498,16 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
   if (!deps.hasActiveModel) return;
   // Pure text executor — image-vs-text routing happens upstream in dispatchGenerationFn.
   generationSession.begin(targetConversationId);
+  const routing = maybeRouteForegroundText(deps, call);
+  if (routing) {
+    const routed = await routing;
+    if (routed.cancelled) {
+      if (generationSession.getConversationId() === targetConversationId) generationSession.end('route-cancelled');
+      generationService.drainQueue();
+      return;
+    }
+    deps = routed.deps;
+  }
   // For remote models, skip local model loading
   if (!deps.activeModelInfo?.isRemote && deps.activeModel &&
       !(await ensureReadyOrAlert(deps, 'startGeneration', () => { void startGenerationFn(deps, call); }))) {
@@ -714,6 +727,10 @@ export async function dispatchGenerationFn(
   startTextGeneration: (convId: string, messageText: string) => Promise<void>,
 ): Promise<void> {
   const { text, attachments, conversationId, imageMode = 'auto' } = call;
+  if (isTextRoutingBusy()) {
+    generationService.enqueueMessage({ id: nextMsgId(), conversationId, text, attachments, messageText: appendAttachmentText(text, attachments), imageMode });
+    return;
+  }
   const messageTextForRoute = appendAttachmentText(text, attachments);
   // [ROUTE-SM]: confirms the turn reached the router (esp. the voice path) + the
   // final routed destination — so a "pipeline never triggered" is visible in logs.
@@ -745,7 +762,7 @@ export async function handleSendFn(deps: GenerationDeps, call: SendCall): Promis
     deps.setActiveConversation(targetConversationId);
   }
   // Cross-modality serialization: queue if any generation is running (routed later).
-  if (generationService.getState().isGenerating || imageGenerationService.getState().isGenerating || researchInFlight) {
+  if (generationService.getState().isGenerating || imageGenerationService.getState().isGenerating || researchInFlight || isTextRoutingBusy()) {
     const messageText = appendAttachmentText(text, attachments);
     // Carry the user's forced modality through the queue so a queued force-image send is dispatched as
     // image on drain — not re-decided at 'auto' by resolveTurnKind (#510).
@@ -783,6 +800,10 @@ export async function executeDeleteConversationFn(
 export type RegenerateCall = { setDebugInfo: SetState<any>; userMessage: Message; recordedKind?: TurnKind };
 export async function regenerateResponseFn(deps: GenerationDeps, call: RegenerateCall): Promise<void> {
   const { userMessage, recordedKind } = call;
+  if (isTextRoutingBusy()) {
+    deps.setAlertState(showAlert('Model loading', 'Wait for the current model switch to finish before regenerating.'));
+    return;
+  }
   logger.log(`[RESEND-SM] regenerate start userMsg=${userMessage.id} conv=${deps.activeConversationId} hasActiveModel=${deps.hasActiveModel} isRemote=${deps.activeModelInfo?.isRemote} hasActiveModelObj=${!!deps.activeModel} recordedKind=${recordedKind ?? 'none'}`);
   if (!deps.activeConversationId || !deps.hasActiveModel) { logger.log('[RESEND-SM] regenerate BAIL: no conv or no active model'); return; }
   await modelResidencyManager.reclaimSttForGeneration(); // free idle Whisper before the LLM reload (memory-tight)

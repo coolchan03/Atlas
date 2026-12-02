@@ -186,7 +186,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     case 'remember': {
       const f = requireString(call, 'fact');
       if (!f) throw new Error('Missing required parameter: fact');
-      return DT.rememberFact(f);
+      return call.context?.projectId ? DT.rememberFact(f, call.context.projectId) : DT.rememberFact(f);
     }
     case 'read_url': {
       const url = requireString(call, 'url');
