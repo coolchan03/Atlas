@@ -58,7 +58,7 @@ export const StormWatchScreen: React.FC = () => {
         </View>
         <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }}>PRESSURE</Text>
         <Text style={{ color: colors.text, ...TYPOGRAPHY.body }} testID="storm-numbers">
-          {`Now: ${hpa !== null ? `${hpa.toFixed(1)} hPa` : state === 'unavailable' ? 'this phone has no barometer' : 'reading...'}\nLast 3 hours: ${hpaText(risk.change3h)}\nLast hour: ${hpaText(risk.change1h)}`}
+          {`Now: ${hpa !== null ? ["", String(hpa.toFixed(1)), " hPa"].join("") : state === 'unavailable' ? 'this phone has no barometer' : 'reading...'}\nLast 3 hours: ${hpaText(risk.change3h)}\nLast hour: ${hpaText(risk.change1h)}`}
         </Text>
         <Button title={busy ? 'Writing...' : 'Explain in plain words'} variant="outline" onPress={() => { void explain(); }} disabled={busy || risk.level === 'learning'} testID="storm-explain" />
         {!!words && words.level === risk.level && (

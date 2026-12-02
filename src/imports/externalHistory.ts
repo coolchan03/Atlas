@@ -1,3 +1,4 @@
+import { replaceUnsafeText } from '../utils/safeText';
 import { sha256 } from 'js-sha256';
 import { parse } from 'node-html-parser';
 import type { Conversation, Message } from '../types';
@@ -95,7 +96,7 @@ function makeHistory(row:Row,turns:Turn[],provider:HistoryProvider):ImportedHist
   const key=`import-${provider}-${fingerprint}`;
   const createdAt=new Date(timestamp(row.create_time??row.created_at??row.time)||turns[0].timestamp).toISOString();
   const updatedAt=new Date(Math.max(Date.parse(createdAt),timestamp(row.update_time??row.updated_at??row.time)||turns[turns.length-1].timestamp)).toISOString();
-  const title=(provider==='gemini'?turns[0].content:string(row.title)||string(row.name)||turns[0].content).replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,100)||'Imported conversation';
+  const title=replaceUnsafeText(provider==='gemini'?turns[0].content:string(row.title)||string(row.name)||turns[0].content, {collapseRuns:true}).trim().slice(0,100)||'Imported conversation';
   return {provider,key,title,createdAt,updatedAt,turns};
 }
 function parseRecord(value:unknown,report:HistoryPreview):ImportedHistory|null {

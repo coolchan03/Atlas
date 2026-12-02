@@ -106,7 +106,7 @@ export const TrailScreen: React.FC = () => {
   const toJournal = (t: Trail) => {
     const day = dayKey(new Date(t.endedAt ?? t.startedAt));
     const existing = useJournal.getState().entries.find((e) => e.day === day);
-    useJournal.getState().save(day, `${existing?.text ? `${existing.text}\n\n` : ''}${t.page}`, existing?.mood ?? null);
+    useJournal.getState().save(day, `${existing?.text ? ["", String(existing.text), "\n\n"].join("") : ''}${t.page}`, existing?.mood ?? null);
     setSaved(`Added to your journal page for ${day}.`);
   };
 

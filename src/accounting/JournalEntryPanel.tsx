@@ -64,7 +64,7 @@ export function JournalEntryPanel({ book, disabled, onQueue }: Props) {
       </View>)}
       <Button title="Add another split" variant="outline" disabled={disabled || rows.length >= 100} onPress={() => { const row = empty(next.current++); setRows(old => [...old, row]); }} />
       <Text style={{ color: total?.balanced ? colors.text : colors.error }}>Debit less credit: {total?.text ?? 'Enter all amounts'}{total?.balanced ? ' (balanced)' : ''}</Text>
-      <Button title="Queue reviewed journal entry" disabled={disabled || !currency || !description.trim() || !total?.balanced || rows.some(r => !r.accountId)} onPress={() => void queue()} testID="gnucash-journal-queue" />
+      <Button title="Queue reviewed journal entry" disabled={disabled || !currency || !description.trim() || !total?.balanced || rows.some(r => !r.accountId)} onPress={() => { queue(); }} testID="gnucash-journal-queue" />
     </>}
   </View>;
 }

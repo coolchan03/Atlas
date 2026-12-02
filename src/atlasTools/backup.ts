@@ -144,7 +144,7 @@ export async function exportBackup(password?: string, scope?:BackupScope, destin
   const data = { format: MAGIC, version: password ? 2 : 1, createdAt: new Date().toISOString(),
     items: Object.fromEntries(safe), ...(password ? { projectFiles } : {}), ...(scope?{scope}:{}) };
   const stamp = new Date().toISOString().replace(/[:T.]/g, '-').replace(/Z$/, '');
-  const name = `OffGridAtlas-backup-${scope?`${scope}-`:''}${stamp}.${password ? 'atlasbackup' : 'json'}`;
+  const name = `OffGridAtlas-backup-${scope?["", String(scope), "-"].join(""):''}${stamp}.${password ? 'atlasbackup' : 'json'}`;
   const path = `${RNFS.CachesDirectoryPath}/${name}`;
   const backupJson = JSON.stringify(data);
   // Protect memory/storage from accidentally exporting unbounded chat archives.

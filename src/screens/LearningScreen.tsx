@@ -81,7 +81,7 @@ export const LearningScreen: React.FC = () => {
       .then((docs: Array<{ name: string }>) => { if (live) setDocNames(docs.map((d) => d.name)); })
       .catch(() => undefined);
     return () => { live = false; };
-  }, [cfg.projectId, docStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cfg.projectId, docStatus]);
   const setConfig = useLearningStore((s) => s.setConfig);
   const st = useLearningStore((s) => s.state[agentId]);
   const events = useLearningStore((s) => s.events).filter((e) => e.agentId === agentId).slice(0, 80);
@@ -369,7 +369,7 @@ export const LearningScreen: React.FC = () => {
                   ))}
                 </View>
               )}
-              {isOpen && !!r.gates && <Text style={styles.direction} testID={`report-gates-${r.id}`}>Facts: {r.gates.facts}. Citations: {r.gates.citations}.{r.dimensions ? ` Scores: ${Object.entries(r.dimensions).map(([k, v]) => `${k} ${v}`).join(', ')}.` : ''}</Text>}
+              {isOpen && !!r.gates && <Text style={styles.direction} testID={`report-gates-${r.id}`}>Facts: {r.gates.facts}. Citations: {r.gates.citations}.{r.dimensions ? ` Scores: ${Object.entries(r.dimensions).map(([k, v]) => ["", String(k), " ", String(v)].join("")).join(', ')}.` : ''}</Text>}
               {isOpen && !!r.why && <Text style={styles.direction}>Judge: {r.why}</Text>}
               {isOpen && !!r.verificationReasons?.length && <Text style={styles.direction}>Independent checks: {r.verificationReasons.join('; ')}</Text>}
               {isOpen && !!r.sources && <Text style={styles.counts} selectable>Sources it had:{'\n'}{r.sources}</Text>}

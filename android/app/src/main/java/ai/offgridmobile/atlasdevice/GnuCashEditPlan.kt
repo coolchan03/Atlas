@@ -5,7 +5,7 @@ import java.util.Locale
 
 internal data class BookFieldEdit(val kind: String, val transactionId: String, val splitId: String, val before: String, val after: String)
 internal data class EditAccount(val id: String, val name: String, val type: String, val parentId: String, val commodity: String)
-internal data class EditSplit(val id: String, val accountId: String, val value: String, val quantity: String, val memo: String, val reconciled: String)
+internal data class EditSplit(val id: String, val accountId: String, val value: String, val quantity: String, val memo: String, val reconciled: String, val reconcileDate: String = "")
 internal data class EditTransaction(val id: String, val date: String, val description: String, val currency: String, val splits: Map<String, EditSplit>)
 internal data class EditLedger(val format: String, val rootId: String, val templateRootId: String, val accounts: Map<String, EditAccount>, val transactions: Map<String, EditTransaction>)
 
@@ -28,7 +28,7 @@ internal object GnuCashEditPlan {
         return true
     }
 
-    private data class Fraction(val n: BigInteger, val d: BigInteger) {
+    internal data class Fraction(val n: BigInteger, val d: BigInteger) {
         fun plus(other: Fraction): Fraction = reduced(n * other.d + other.n * d, d * other.d)
         companion object {
             fun reduced(n: BigInteger, d: BigInteger): Fraction {

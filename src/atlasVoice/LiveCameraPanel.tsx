@@ -69,7 +69,7 @@ export function LiveCameraPanel({supportsVision,onClose,canObserve=true,canSpeak
           }
         }
       }catch{/* Camera/model availability can change during a call. Try the next fresh frame. */}
-      if(alive)timer=setTimeout(()=>void tick(),Math.max(1000,Math.min(5000,(Date.now()-started)/2)));
+      if(alive)timer=setTimeout(()=>{ tick(); },Math.max(1000,Math.min(5000,(Date.now()-started)/2)));
     };
     void tick();return()=>{alive=false;clearTimeout(timer);};
   },[enabled,observe,session,conversationId,front]);

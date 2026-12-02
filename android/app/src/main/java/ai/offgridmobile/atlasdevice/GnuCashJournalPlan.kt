@@ -8,7 +8,7 @@ import java.util.TimeZone
 
 internal data class JournalPosting(val id: String, val accountId: String, val amount: String, val memo: String)
 internal data class JournalDraft(val id: String, val date: String, val description: String, val currency: String, val splits: List<JournalPosting>)
-internal data class BookChangePlan(val edits: List<BookFieldEdit>, val journals: List<JournalDraft>, val accounts: List<AccountChange> = emptyList())
+internal data class BookChangePlan(val edits: List<BookFieldEdit>, val journals: List<JournalDraft>, val accounts: List<AccountChange> = emptyList(), val reconciliation:StatementReconciliation? = null)
 
 /** A new journal is an explicit, balanced set of ordinary currency postings, never a repair by inference. */
 internal object GnuCashJournalPlan {
@@ -64,6 +64,10 @@ internal object GnuCashJournalPlan {
         }
     }
     fun expected(ledger: EditLedger, plan: BookChangePlan): EditLedger {
+        plan.reconciliation?.let {
+            require(plan.edits.isEmpty() && plan.journals.isEmpty() && plan.accounts.isEmpty())
+            return GnuCashReconcilePlan.expected(ledger,it)
+        }
         require(plan.edits.size + plan.journals.size + plan.accounts.size in 1..100) { "Queue between one and 100 changes." }
         val accounts = GnuCashAccountPlan.expected(ledger, plan.accounts)
         val revised = if (plan.edits.isNotEmpty()) GnuCashEditPlan.expected(accounts, plan.edits) else accounts

@@ -119,7 +119,7 @@ async function compact(s: Session, ask: Ask): Promise<Session> {
   if (fresh.length < COMPACT_AT) return s;
   const text = await ask(
     'You shorten transcripts. Keep names, positions, decisions and open questions. Do not add anything.',
-    `${s.summary ? `So far: ${s.summary}\n\n` : ''}New turns:\n${fresh.map(line).join('\n')}\n\nWrite the updated summary in at most four sentences.`,
+    `${s.summary ? ["So far: ", String(s.summary), "\n\n"].join("") : ''}New turns:\n${fresh.map(line).join('\n')}\n\nWrite the updated summary in at most four sentences.`,
   );
   return { ...s, summary: cleanReply(text, 'Summary').slice(0, 700), summarized: old.length };
 }

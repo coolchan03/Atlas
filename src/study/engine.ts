@@ -242,7 +242,7 @@ export async function generate(projectId: string, kind: StudyResult['kind'], top
       `You write formula sheets for students. ${GROUND}`,
       `${S}${about}Write a formula sheet from the sources. Group it under short markdown headings by topic. For every formula, equation, rule, constant or key number the sources contain, give: the formula on its own line inside backticks, what each symbol means, when to use it, and a tiny worked example only if the sources give the numbers. Keep each entry to a few lines. If the sources contain no formulas, say that in one line at the top and list the key rules, definitions and numbers instead.`,
     );
-    return { ...base, title: `Formula sheet${topic.trim() ? `: ${topic.trim()}` : ''}`, text: t };
+    return { ...base, title: `Formula sheet${topic.trim() ? [": ", String(topic.trim())].join("") : ''}`, text: t };
   }
   if (kind === 'outline') {
     const t = await ask(`You make mind-map outlines. ${GROUND}`, `${S}${about}Make a mind-map style outline: one main topic, 3-6 branches, 2-4 short points under each branch (nested markdown bullets). Cite sources.`);
@@ -528,7 +528,7 @@ async function writeOutlinedEpisode(
     const cast = opts.castFor?.(i) ?? cfg.cast;
     const t = await ask(
       'You write natural spoken scripts from sources. Say ONLY what the sources say: never add names, numbers, dates, places or quotes that are not in them. Never tell the listener what to feel or think about the subject. Never mention source numbers.',
-      `SOURCES:\n${sourceBlock(part.sources)}\n\nEpisode: "${title}". Style: ${cfg.style}. Cast: ${cast}.\nThis item: ${part.topic}\n${where}\n${recap ? `Last lines so far:\n${recap}\n` : ''}${covered ? `Already covered (do not repeat or retell these):\n${covered}\n` : ''}${opts.rules ? `${opts.rules}\n` : ''}${howMany}, exactly in this format:\n${cfg.fmt}`,
+      `SOURCES:\n${sourceBlock(part.sources)}\n\nEpisode: "${title}". Style: ${cfg.style}. Cast: ${cast}.\nThis item: ${part.topic}\n${where}\n${recap ? ["Last lines so far:\n", String(recap), "\n"].join("") : ''}${covered ? ["Already covered (do not repeat or retell these):\n", String(covered), "\n"].join("") : ''}${opts.rules ? ["", String(opts.rules), "\n"].join("") : ''}${howMany}, exactly in this format:\n${cfg.fmt}`,
     );
     const written = withoutRepeats(parseLines(t, cfg.hosts).slice(0, n + 2), lines);
     if (lines.length && written.length) storyStarts.push(lines.length);
@@ -556,7 +556,7 @@ async function writeOutlinedEpisode(
         try {
           const t = await ask(
             'You write natural spoken scripts from sources. Say ONLY what the sources say: never add names, numbers, dates, places or quotes that are not in them. Never tell the listener what to feel or think. Never mention source numbers.',
-            `SOURCES:\n${sourceBlock(part.sources)}\n\nEpisode: "${title}". Style: ${cfg.style}. Cast: ${opts.castFor?.(seg.item) ?? cfg.cast}.\nThis item: ${part.topic}\nThe item was already covered with these lines:\n${seg.lines.map((l) => `${l.host}: ${l.text}`).join('\n')}\n\nGo deeper: write ${missing} MORE lines that continue straight on, adding the background, who is affected and what to watch for, using only details the sources give. Add only facts the lines above have not said; if the sources hold nothing more, write fewer lines. Do not repeat or greet.${opts.rules ? `\n${opts.rules}` : ''}\nExactly this format:\n${cfg.fmt}`,
+            `SOURCES:\n${sourceBlock(part.sources)}\n\nEpisode: "${title}". Style: ${cfg.style}. Cast: ${opts.castFor?.(seg.item) ?? cfg.cast}.\nThis item: ${part.topic}\nThe item was already covered with these lines:\n${seg.lines.map((l) => ["", String(l.host), ": ", String(l.text)].join("")).join('\n')}\n\nGo deeper: write ${missing} MORE lines that continue straight on, adding the background, who is affected and what to watch for, using only details the sources give. Add only facts the lines above have not said; if the sources hold nothing more, write fewer lines. Do not repeat or greet.${opts.rules ? ["\n", String(opts.rules)].join("") : ''}\nExactly this format:\n${cfg.fmt}`,
           );
           // Against everything written so far, in every story, not only the first pass: a deepening pass repeated the one before it.
           const more = withoutRepeats(parseLines(t, cfg.hosts).slice(0, missing + 1), segments.flatMap((s) => s.lines));
@@ -596,11 +596,11 @@ export async function writeEpisode(sources: Source[], opts: PodcastOptions, onSt
   for (let from = 1; from <= nSeg; from += PLAN_BATCH) {
     const to = Math.min(nSeg, from + PLAN_BATCH - 1);
     const batchList = Array.from({ length: to - from + 1 }, (_, i) => `SEGMENT ${from + i}: one-line topic`).join('\n');
-    const so_far = topics.length ? `Parts planned so far (do not repeat them):\n${topics.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n` : '';
+    const so_far = topics.length ? `Parts planned so far (do not repeat them):\n${topics.map((t, i) => ["", String(i + 1), ". ", String(t)].join("")).join('\n')}\n` : '';
     const ending = to === nSeg ? (nSeg > 1 ? `The last part (${nSeg}) is the wrap-up with key takeaways.\n` : '') : 'More parts follow after these.\n';
     const plan = await ask(
       'You plan podcast episodes based only on the given sources.',
-      `${S}${ask0}Style: ${style}. Length: about ${minutes} minutes, in ${nSeg} parts.\n${format.plan ? `${format.plan}\n` : ''}${so_far}${ending}Reply exactly:\n${from === 1 ? 'TITLE: catchy episode title\n' : ''}${batchList}`,
+      `${S}${ask0}Style: ${style}. Length: about ${minutes} minutes, in ${nSeg} parts.\n${format.plan ? ["", String(format.plan), "\n"].join("") : ''}${so_far}${ending}Reply exactly:\n${from === 1 ? 'TITLE: catchy episode title\n' : ''}${batchList}`,
     );
     const P = plan.replace(/\*\*|__/g, '');
     if (from === 1 && !title) title = (P.match(/TITLE\s*:\s*(.+)/i)?.[1] || opts.prompt || 'Episode').replace(/["*]/g, '').trim();
@@ -634,12 +634,12 @@ export async function writeEpisode(sources: Source[], opts: PodcastOptions, onSt
       } catch { /* keep the base sources */ }
     }
     const PS = `SOURCES:\n${sourceBlock(partSources)}\n\n`;
-    const outline = topics.length > 3 ? `Episode outline (for context, write only the part below):\n${topics.map((t, k) => `${k + 1}. ${t}`).join('\n')}\n` : '';
+    const outline = topics.length > 3 ? `Episode outline (for context, write only the part below):\n${topics.map((t, k) => ["", String(k + 1), ". ", String(t)].join("")).join('\n')}\n` : '';
     const recap = lines.slice(-4).map((l) => `${l.host}: ${l.text}`).join('\n');
     const where = topics.length === 1 ? 'This is the WHOLE episode: A welcomes listeners and introduces the title, the topic is covered, then a short wrap-up and goodbye.' : i === 0 ? 'This is the START: A welcomes listeners and introduces the episode title.' : i === topics.length - 1 ? 'This is the LAST part: finish the topic, then wrap up with a short summary and goodbye.' : 'This is the MIDDLE: continue naturally from the last lines.';
     const t = await ask(
       'You write natural podcast scripts. Facts must come only from the sources. Never mention source numbers in the script.',
-      `${PS}Episode: "${title}". Style: ${style}. Cast: ${cast}.\n${outline}This part is about: ${topics[i]}\n${where}\n${opts.funFacts ? 'End this part with one short fun fact related to it, introduced as a fun fact. Use only facts you are sure are true.\n' : ''}${format.write ? `${format.write}\n` : ''}${recap ? `Last lines so far:\n${recap}\n` : ''}Write about 10 lines (each 1-3 sentences), one line each, exactly in this format:\n${fmt}`,
+      `${PS}Episode: "${title}". Style: ${style}. Cast: ${cast}.\n${outline}This part is about: ${topics[i]}\n${where}\n${opts.funFacts ? 'End this part with one short fun fact related to it, introduced as a fun fact. Use only facts you are sure are true.\n' : ''}${format.write ? ["", String(format.write), "\n"].join("") : ''}${recap ? ["Last lines so far:\n", String(recap), "\n"].join("") : ''}Write about 10 lines (each 1-3 sentences), one line each, exactly in this format:\n${fmt}`,
     );
     lines.push(...parse(t));
   }

@@ -116,7 +116,7 @@ const Actions: React.FC<{ session: Session; working: boolean; listening: boolean
       {session.status !== 'done' && <Button title="Wrap up" variant="outline" onPress={() => onRun(wrapUp(session))} testID="roundtable-wrapup" />}
       {hasTurns && <Button title={listening ? 'Stop listening' : 'Listen'} variant="outline" onPress={onListen} testID="roundtable-listen" />}
       {hasTurns && session.status === 'done' && <Button title="Make an audio episode" variant="outline" onPress={onEpisode} testID="roundtable-episode" />}
-      {hasTurns && <Button title="Share" variant="outline" onPress={() => void shareItem({ title, text: transcriptText(session) })} testID="roundtable-share" />}
+      {hasTurns && <Button title="Share" variant="outline" onPress={() => { shareItem({ title, text: transcriptText(session) }); }} testID="roundtable-share" />}
       <Button title="New roundtable" variant="outline" onPress={onLeave} testID="roundtable-new" />
     </View>
   );
@@ -179,7 +179,7 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
           <Button title="Send" onPress={() => { onSend(reply); setReply(''); }} disabled={!reply.trim() || working} testID="roundtable-send" />
         </View>
       )}
-      <Actions session={session} working={working} listening={listening} hasTurns={!!turns.length} title={`${fmt?.label}: ${session.topic}`} onRun={onRun} onStop={onStop} onListen={() => void listen()} onEpisode={() => navigation.navigate('Study', saveEpisode(session))} onLeave={onLeave} styles={styles} />
+      <Actions session={session} working={working} listening={listening} hasTurns={!!turns.length} title={`${fmt?.label}: ${session.topic}`} onRun={onRun} onStop={onStop} onListen={() => { listen(); }} onEpisode={() => navigation.navigate('Study', saveEpisode(session))} onLeave={onLeave} styles={styles} />
     </ScrollView>
   );
 };
@@ -226,9 +226,9 @@ export const RoundtableScreen: React.FC = () => {
     <SafeAreaView style={styles.fill} edges={['top']}>
       <ScreenHeader title={session ? formatById(session.formatId)?.label ?? 'Roundtable' : 'Roundtable'} onBack={session ? leave : undefined} />
       {session
-        ? <RunView session={session} working={working} styles={styles} onRun={(s) => void run(s)} onStop={halt} onLeave={leave}
+        ? <RunView session={session} working={working} styles={styles} onRun={(s) => { run(s); }} onStop={halt} onLeave={leave}
           onSend={(text) => { const next = playerSays(session, text); keep(next); void run(next); }} />
-        : <SetupView styles={styles} initialTopic={route?.params?.topic} onStart={(s) => void run(s)} onOpen={setSession} />}
+        : <SetupView styles={styles} initialTopic={route?.params?.topic} onStart={(s) => { run(s); }} onOpen={setSession} />}
     </SafeAreaView>
   );
 };

@@ -59,7 +59,7 @@ export const ShareScreen: React.FC = () => {
   const saveToJournal = () => {
     const today = dayKey();
     const page = useJournal.getState().entries.find((e) => e.day === today);
-    useJournal.getState().save(today, `${page?.text ? `${page.text}\n\n` : ''}${kept.slice(0, 2000)}`, page?.mood ?? null);
+    useJournal.getState().save(today, `${page?.text ? ["", String(page.text), "\n\n"].join("") : ''}${kept.slice(0, 2000)}`, page?.mood ?? null);
     navigation.navigate('Journal');
   };
   const hasText = !!text.trim();

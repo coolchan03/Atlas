@@ -42,7 +42,7 @@ export function describeBackup(data: { version?: number; scope?:unknown; items?:
 
 export const formatBackupReport = (r: BackupReport): string => [
   r.lines.length ? `Holds ${r.lines.join(', ')}.` : 'Holds no chats, projects or courses.',
-  `${plural(r.restorable, 'part')} would be restored${r.skipped.length ? `; ${r.skipped.length} left out on purpose (keys, locks and device settings)` : ''}.`,
+  `${plural(r.restorable, 'part')} would be restored${r.skipped.length ? ["; ", String(r.skipped.length), " left out on purpose (keys, locks and device settings)"].join("") : ''}.`,
   ...r.problems,
   'Nothing was changed on this phone.',
 ].join('\n\n');

@@ -133,11 +133,11 @@ internal object GnuCashImport {
                 require(charge <= 8 * 1024 * 1024)
                 transactions[id] = t
             }
-            rows(db, "SELECT guid,tx_guid,account_guid,value_num,value_denom,quantity_num,quantity_denom,memo,reconcile_state FROM splits", 100000) { c ->
+            rows(db, "SELECT guid,tx_guid,account_guid,value_num,value_denom,quantity_num,quantity_denom,memo,reconcile_state,reconcile_date FROM splits", 100000) { c ->
                 val tx = requireNotNull(transactions[c.text(1)])
                 val s = JSONObject().put("id", c.text(0)).put("accountId", c.text(2))
                     .put("value", "${c.text(3)}/${c.text(4)}").put("quantity", "${c.text(5)}/${c.text(6)}")
-                    .put("memo", c.text(7)).put("reconciled", c.text(8))
+                    .put("memo", c.text(7)).put("reconciled", c.text(8)).put("reconcileDate", c.text(9).takeUnless { it == "19700101000000" }.orEmpty())
                 charge += s.toString().length
                 require(charge <= 8 * 1024 * 1024)
                 require(tx.getJSONArray("splits").length() < 10000)

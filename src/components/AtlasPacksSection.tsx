@@ -42,7 +42,7 @@ export function AtlasPacksSection() {
         await AsyncStorage.setItem(KEY, JSON.stringify(next));
         setInstalled(next);
       }
-      if (!batch) Alert.alert(r.failed.length ? 'Pack partially added' : 'Pack added', `${r.added} added, ${r.skipped} already there${r.failed.length ? `, ${r.failed.length} could not be added` : ''}. Chat in the "Atlas - Library" project (Atlas agent) or use Study there.`);
+      if (!batch) Alert.alert(r.failed.length ? 'Pack partially added' : 'Pack added', `${r.added} added, ${r.skipped} already there${r.failed.length ? [", ", String(r.failed.length), " could not be added"].join("") : ''}. Chat in the "Atlas - Library" project (Atlas agent) or use Study there.`);
       return !r.failed.length;
     } catch (e: any) {
       if (!batch) Alert.alert('Could not add the pack', String(e?.message || e));
@@ -62,7 +62,7 @@ export function AtlasPacksSection() {
         if (installed[p.name] === p.updated) continue;
         if (await install(p, true)) completed += 1; else failed += 1;
       }
-      Alert.alert(failed ? 'Tier incomplete' : 'Tier installed', `${completed} of ${tierPacks.length} packs current. ${failed ? `${failed} failed; retry to finish.` : 'All published packs for this tier are ready.'}`);
+      Alert.alert(failed ? 'Tier incomplete' : 'Tier installed', `${completed} of ${tierPacks.length} packs current. ${failed ? ["", String(failed), " failed; retry to finish."].join("") : 'All published packs for this tier are ready.'}`);
     } finally { running.current = false; setBusy(null); }
   };
   const toDrive = async () => {
@@ -80,7 +80,7 @@ export function AtlasPacksSection() {
     setBusy({ name: 'import', msg: 'Starting...' });
     try {
       const r = await importZipPack(atlasLibraryProjectId(), (msg) => setBusy({ name: 'import', msg }));
-      if (r) Alert.alert('Added from the drive', `${r.added} added, ${r.skipped} already there${r.failed.length ? `, ${r.failed.length} could not be added` : ''}.`);
+      if (r) Alert.alert('Added from the drive', `${r.added} added, ${r.skipped} already there${r.failed.length ? [", ", String(r.failed.length), " could not be added"].join("") : ''}.`);
     } catch (e: any) { Alert.alert('Could not add from the drive', String(e?.message || e)); } finally { running.current=false;setBusy(null); }
   };
 

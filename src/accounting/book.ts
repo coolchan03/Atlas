@@ -1,7 +1,7 @@
 import { add, isZero, negate, rational, zero } from './rational';
 
 export interface BookAccount { id: string; name: string; type: string; parentId: string; commodity: string }
-export interface BookSplit { id: string; accountId: string; value: string; quantity: string; memo: string; reconciled: string }
+export interface BookSplit { id: string; accountId: string; value: string; quantity: string; memo: string; reconciled: string; reconcileDate?: string }
 export interface BookTransaction { id: string; date: string; description: string; currency: string; splits: BookSplit[] }
 export interface LedgerBook {
   format: 'xml' | 'gzip-xml' | 'sqlite';
@@ -52,7 +52,9 @@ function split(value: unknown): BookSplit {
   const result = { id: guid(s, 'id'), accountId: guid(s, 'accountId'), value: field(s, 'value', 42), quantity: field(s, 'quantity', 42), memo: field(s, 'memo'), reconciled: field(s, 'reconciled', 1) };
   rational(result.value); rational(result.quantity);
   if (!['y', 'n', 'c', 'f', 'v', ''].includes(result.reconciled)) throw new Error('Invalid reconciliation state.');
-  return result;
+  const rawDate=s.reconcileDate;
+  if(rawDate!==undefined&&typeof rawDate!=='string')throw new Error('Invalid reconciliation date.');
+  return typeof rawDate==='string'&&rawDate&&rawDate!=='19700101000000'?{...result,reconcileDate:bookDate(rawDate)}:result;
 }
 function transaction(value: unknown): BookTransaction {
   const t = record(value);

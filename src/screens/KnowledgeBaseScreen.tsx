@@ -102,7 +102,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
         logger.log('[KnowledgeBase] picker returned empty result');
         return;
       }
-      logger.log(`[KnowledgeBase] picker returned ${files.length} file(s): ${files.map(f => `${f.name} (${f.size}b)`).join(', ')}`);
+      logger.log(`[KnowledgeBase] picker returned ${files.length} file(s): ${files.map(f => ["", String(f.name), " (", String(f.size), "b)"].join("")).join(', ')}`);
 
       control.begin();
       const notes: string[] = [];
@@ -165,7 +165,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
         await loadKbDocs();
         Alert.alert(
           'Pack imported',
-          `${r.added} added, ${r.skipped} already here${r.failed.length ? `, ${r.failed.length} failed (${r.failed.slice(0, 3).map((f) => f.name).join(', ')}${r.failed.length > 3 ? '...' : ''})` : ''}${r.ignored.length ? `, ${r.ignored.length} not added because Atlas cannot read that kind of file (${r.ignored.slice(0, 3).join(', ')}${r.ignored.length > 3 ? '...' : ''})` : ''}.${r.total === 0 ? ' Nothing in the zip could be added.' : ''}`,
+          `${r.added} added, ${r.skipped} already here${r.failed.length ? [", ", String(r.failed.length), " failed (", String(r.failed.slice(0, 3).map((f) => f.name).join(', ')), String(r.failed.length > 3 ? '...' : ''), ")"].join("") : ''}${r.ignored.length ? [", ", String(r.ignored.length), " not added because Atlas cannot read that kind of file (", String(r.ignored.slice(0, 3).join(', ')), String(r.ignored.length > 3 ? '...' : ''), ")"].join("") : ''}.${r.total === 0 ? ' Nothing in the zip could be added.' : ''}`,
         );
       }
     } catch (err: any) {

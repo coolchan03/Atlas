@@ -67,11 +67,11 @@ export function BookPanel({ company, disabled, onBusy }: { company: Company; dis
   const byId = new Map(book?.accounts.map(a => [a.id, a]) ?? []);
   return <View style={styles.panel} testID="gnucash-book-panel">
     <Text style={{ color: colors.text }}>GnuCash book — {company.name}</Text>
-    <Text style={{ color: colors.textSecondary }}>Import XML, gzip-compressed XML or a closed SQLite book. The original is never edited. Posted accounts and splits are read; invoice objects, scheduled transactions, tax tables, budgets, lots and price history are not imported as editable objects.</Text>
+    <Text style={{ color: colors.textSecondary }}>Import XML, gzip-compressed XML or a closed SQLite book. The original is never edited. Atlas can write a separate reviewed copy including balanced postings and account reconciliation. Posted accounts and splits are read; invoice objects, scheduled transactions, tax tables, budgets, lots and price history are not imported as editable objects.</Text>
     {company.book && <Text style={{ color: colors.textSecondary }}>{company.book.name} · {company.book.format} · {company.book.transactionCount} posted transactions</Text>}
-    <Button title={company.book ? 'Replace GnuCash snapshot' : 'Import GnuCash file'} variant="outline" disabled={disabled} onPress={() => void install()} testID="gnucash-import" />
+    <Button title={company.book ? 'Replace GnuCash snapshot' : 'Import GnuCash file'} variant="outline" disabled={disabled} onPress={() => { install(); }} testID="gnucash-import" />
     {company.book && <GnuCashEditPanel key={company.book.key} rootId={company.book.rootId} disabled={disabled} onBusy={onBusy} />}
-    {company.book && !book && <Button title="Open saved book" variant="outline" disabled={disabled} onPress={() => void read()} />}
+    {company.book && !book && <Button title="Open saved book" variant="outline" disabled={disabled} onPress={() => { read(); }} />}
     {book && <>
       <Text style={{ color: colors.text }}>{book.accounts.length - 1} accounts · {book.transactions.length} posted transactions · {book.ignoredTemplates} SQL template transactions excluded</Text>
       {book.issues.map((issue, i) => <Text key={i} style={{ color: colors.error }}>{issue}</Text>)}

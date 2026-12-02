@@ -188,13 +188,17 @@ internal object GnuCashCopyFiles {
         }
     }
 
-    private fun applyXml(doc: Document, edits: List<BookFieldEdit>, journals: List<JournalDraft>, accountChanges: List<AccountChange>) {
+    private fun applyXml(doc: Document, edits: List<BookFieldEdit>, journals: List<JournalDraft>, accountChanges: List<AccountChange>, reconciliation: StatementReconciliation?) {
         val root = doc.documentElement
         require(root.tagName == "gnc-v2" && root.namespaceURI.isNullOrEmpty()) { "Not a GnuCash v2 book." }
         val book = root.required("gnc", "book")
         val accounts = index(book.fields("gnc", "account"), "act")
         GnuCashXmlJournal.applyAccounts(book, accounts, accountChanges)
         val txs = index(book.fields("gnc", "transaction"), "trn")
+        if(reconciliation!=null){
+            val account=requireNotNull(accounts[reconciliation.accountId]);require(!placeholder(account))
+            GnuCashReconcileXml.apply(account,txs.values,reconciliation)
+        }
         edits.forEach { edit ->
             val tx = requireNotNull(txs[GnuCashEditPlan.guid(edit.transactionId)])
             if (edit.kind == "description") {
@@ -226,11 +230,11 @@ internal object GnuCashCopyFiles {
     }
 
     /** Rewrite only a disposable working file, retaining the complete XML tree and compression format. */
-    fun rewriteXml(working: File, edits: List<BookFieldEdit>, journals: List<JournalDraft> = emptyList(), accountChanges: List<AccountChange> = emptyList()) {
+    fun rewriteXml(working: File, edits: List<BookFieldEdit>, journals: List<JournalDraft> = emptyList(), accountChanges: List<AccountChange> = emptyList(), reconciliation: StatementReconciliation? = null) {
         val kind = format(working)
         require(kind != "sqlite")
         val doc = document(working)
-        applyXml(doc, edits, journals, accountChanges)
+        applyXml(doc, edits, journals, accountChanges, reconciliation)
         val stage = File.createTempFile("edited-", ".stage", working.parentFile)
         try {
             FileOutputStream(stage).use { raw ->

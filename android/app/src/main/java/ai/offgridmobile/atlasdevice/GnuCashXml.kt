@@ -67,10 +67,11 @@ internal object GnuCashXml {
             .put("commodity", commodity(f["act:commodity/cmdty:space"], f["act:commodity/cmdty:id"]))
     }
     private fun readSplit(p: XmlPullParser): JSONObject {
-        val f = fields(p, setOf("split:id", "split:account", "split:value", "split:quantity", "split:memo", "split:reconciled-state"))
+        val f = fields(p, setOf("split:id", "split:account", "split:value", "split:quantity", "split:memo", "split:reconciled-state", "split:reconcile-date/ts:date"))
         return JSONObject().put("id", f["split:id"].orEmpty()).put("accountId", f["split:account"].orEmpty())
             .put("value", f["split:value"].orEmpty()).put("quantity", f["split:quantity"].orEmpty())
             .put("memo", f["split:memo"].orEmpty()).put("reconciled", f["split:reconciled-state"].orEmpty())
+            .put("reconcileDate", f["split:reconcile-date/ts:date"].orEmpty())
     }
     private fun readTransaction(p: XmlPullParser): JSONObject {
         val splits = JSONArray()

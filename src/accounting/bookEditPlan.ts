@@ -1,5 +1,6 @@
 import { bookDate, type BookAccount, type BookSplit, type BookTransaction, type LedgerBook } from './book';
 import { add, isZero, negate, rational, zero } from './rational';
+import { hasInvalidLedgerText } from '../utils/safeText';
 
 export type BookEditKind = 'description' | 'memo' | 'account' | 'amount' | 'date' | 'cleared';
 export interface BookEdit {
@@ -11,12 +12,12 @@ export interface BookEdit {
 }
 const GUID = /^[a-f0-9]{32}$/;
 const SIMPLE = new Set(['BANK', 'CASH', 'CREDIT', 'ASSET', 'LIABILITY', 'INCOME', 'EXPENSE', 'EQUITY']);
-const badText = /[\u0000-\u001f\ud800-\udfff\ufffe\uffff]/u;
+
 function assert(ok: unknown, message: string): asserts ok {
   if (!ok) throw new Error(message);
 }
 function checkText(value: string) {
-  assert(typeof value === 'string' && value.length <= 4096 && value === value.trim() && !badText.test(value), 'Use a single-line value of at most 4,096 characters.');
+  assert(typeof value === 'string' && value.length <= 4096 && value === value.trim() && !hasInvalidLedgerText(value), 'Use a single-line value of at most 4,096 characters.');
 }
 function accountIndex(book: LedgerBook) {
   return new Map(book.accounts.map(a => [a.id, a]));
@@ -122,7 +123,7 @@ function signature(book: LedgerBook): string {
     book.format, book.rootId, book.ignoredTemplates, [...book.issues].sort(),
     sorted(book.accounts).map(a => [a.id, a.parentId, a.name, a.type, a.commodity]),
     sorted(book.transactions).map(t => [t.id, t.date, t.description, t.currency,
-      sorted(t.splits).map(s => [s.id, s.accountId, s.value, s.quantity, s.memo, s.reconciled])]),
+      sorted(t.splits).map(s => [s.id, s.accountId, s.value, s.quantity, s.memo, s.reconciled, s.reconcileDate??''])]),
   ]);
 }
 export function verifyEditedBook(expected: LedgerBook, actual: LedgerBook): void {

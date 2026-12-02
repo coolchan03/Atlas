@@ -1,9 +1,10 @@
 import type { BookAccount, LedgerBook } from './book';
+import { hasInvalidLedgerText } from '../utils/safeText';
 export type AccountChange = { kind: 'create'; id: string; name: string; parentId: string; type: string; commodity: string } | { kind: 'rename'; id: string; name: string; before: string };
 export type AccountInput = Omit<Extract<AccountChange, {kind:'create'}>, 'id' | 'kind'>;
 const families: Record<string, string> = { BANK:'ASSET', CASH:'ASSET', ASSET:'ASSET', CREDIT:'LIABILITY', LIABILITY:'LIABILITY', INCOME:'INCOME', EXPENSE:'EXPENSE', EQUITY:'EQUITY' };
 export const editableAccountTypes = Object.keys(families);
-const safeName = (name: string) => typeof name === 'string' && name.length > 0 && name.length <= 150 && name === name.trim() && !/[:\u0000-\u001f\ud800-\udfff\ufffe\uffff]/u.test(name) && !/^(imbalance|orphan)/i.test(name);
+const safeName = (name: string) => typeof name === 'string' && name.length > 0 && name.length <= 150 && name === name.trim() && !name.includes(':') && !hasInvalidLedgerText(name) && !/^(imbalance|orphan)/i.test(name);
 function assert(ok: unknown, message: string): asserts ok { if (!ok) throw new Error(message); }
 export function compatibleParents(book: LedgerBook, type: string, commodity: string): BookAccount[] {
   return book.accounts.filter(a => a.id === book.rootId || (!!families[type] && families[a.type] === families[type] && a.commodity === commodity));

@@ -35,7 +35,7 @@ export function AccountEditPanel({book,original,disabled,onCreate,onRename}:Prop
         <Select label="Parent account" value={parent} disabled={disabled||!currency} options={compatibleParents(book,type,currency).map(a=>({id:a.id,label:a.id===book.rootId?'Root (top-level account)':accountPath(a,byId),hint:a.type}))} onChange={setParent}/>
       </>:<Select label="Existing account" value={selected} disabled={disabled} options={[{id:'',label:'Select account'},...original.accounts.filter(a=>editableAccountTypes.includes(a.type)).map(a=>({id:a.id,label:accountPath(a,byId),hint:a.type}))]} onChange={id=>{setSelected(id);setName(original.accounts.find(a=>a.id===id)?.name??'');}} />}
       <TextInput value={name} onChangeText={setName} style={style} editable={!disabled} maxLength={150} accessibilityLabel="Account name" placeholder="Account name" placeholderTextColor={colors.textMuted}/>
-      <Button title="Queue reviewed account change" disabled={disabled||!name.trim()||(mode==='create'?!currency||!parent:!selected)} onPress={()=>void queue()} testID="gnucash-account-queue" />
+      <Button title="Queue reviewed account change" disabled={disabled||!name.trim()||(mode==='create'?!currency||!parent:!selected)} onPress={()=>{ queue(); }} testID="gnucash-account-queue" />
     </>}
   </View>;
 }

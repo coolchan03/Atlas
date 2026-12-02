@@ -7,6 +7,10 @@ import { accountPath } from './book';
 import { canMarkCleared, eligibleMoveAccounts, type BookEdit, type BookEditKind } from './bookEditPlan';
 import { createJournalDraft, previewBookChanges, type JournalDraft, type JournalInput } from './bookJournalPlan';
 import { JournalEntryPanel } from './JournalEntryPanel';
+import { ReconciliationPanel } from './ReconciliationPanel';
+import { BookAIProposalPanel } from './BookAIProposalPanel';
+import type { StatementReconciliation } from './bookReconciliation';
+import type { BookChangePlan } from './bookJournalPlan';
 import { AccountEditPanel } from './AccountEditPanel';
 import { TransactionCorrectionPanel } from './TransactionCorrectionPanel';
 import { applyAccountChanges, type AccountChange, type AccountInput } from './bookAccountPlan';
@@ -16,6 +20,12 @@ import { allocateJournalIds, journalCreationAvailable, bookCopyEditorAvailable, 
 const kinds = [{ id: 'description', label: 'Transaction description' }, { id: 'memo', label: 'Split memo' }, { id: 'account', label: 'Reclassify unreconciled split' }, {id:'cleared',label:'Mark posting cleared / uncleared'}];
 type SimpleEditKind = Exclude<BookEditKind,'amount'|'date'>;
 const editLabel=(kind:BookEditKind)=>kinds.find(k=>k.id===kind)?.label??(kind==='date'?'Posting date':'Posting amount');
+function confirmReconciliation(plan:StatementReconciliation):Promise<boolean>{
+  return new Promise(resolve=>Alert.alert('Save reconciled copy?', [String(plan.selected.length),' postings will be marked reconciled for ',plan.date,'. Existing reconciled postings and the original file remain unchanged.'].join(''),[
+    {text:'Cancel',style:'cancel',onPress:()=>resolve(false)},
+    {text:'Save copy',onPress:()=>resolve(true)}
+  ],{cancelable:true,onDismiss:()=>resolve(false)}));
+}
 function confirmSave(count: number, journals: number, accounts: number): Promise<boolean> {
   return new Promise(resolve => Alert.alert('Save a separate edited book?', `${count} reviewed posting correction(s), ${journals} new journal(s), and ${accounts} account change(s) will be applied to a new copy. The selected original is never opened for writing.`, [
     { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
@@ -34,6 +44,8 @@ export function GnuCashEditPanel({ rootId, disabled, onBusy }: { rootId: string;
   const [journals, setJournals] = useState<JournalDraft[]>([]);
   const [accountChanges,setAccountChanges]=useState<AccountChange[]>([]);
   const count=edits.length+journals.length+accountChanges.length;
+  const queueDisabled=disabled||count>=100;
+  const canCreate=journalCreationAvailable();
   const mounted = useRef(true), active = useRef<BookEditSession | null>(null), running = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -130,13 +142,21 @@ export function GnuCashEditPanel({ rootId, disabled, onBusy }: { rootId: string;
     });
     return queued;
   };
-  const save = () => work(async () => {
-    if (!session || !count || !await confirmSave(edits.length, journals.length,accountChanges.length)) return;
-    const saved = await saveEditedBookCopy(session, {edits,journals,accounts:accountChanges});
+  const exportPlan = async (plan:BookChangePlan) => {
+    if(!session)return;
+    const saved = await saveEditedBookCopy(session, plan);
     if (!saved) return;
     // A confirmed export is not automatically installed as the company's read-only snapshot.
     await close();
     if (mounted.current) Alert.alert('Edited copy saved', `${saved}\nThe original remains unchanged. Import the saved copy if you want to update this company's reports or make more corrections.`);
+  };
+  const save = () => work(async () => {
+    if (!session || !count || !await confirmSave(edits.length, journals.length,accountChanges.length)) return;
+    await exportPlan({edits,journals,accounts:accountChanges});
+  });
+  const saveReconciliation=(plan:StatementReconciliation)=>work(async()=>{
+    if(!session||count||!await confirmReconciliation(plan))return;
+    await exportPlan({edits:[],journals:[],reconciliation:plan});
   });
   const inputStyle = [styles.input, { color: colors.text, borderColor: colors.border }];
   const renderTransaction = () => {
@@ -155,10 +175,11 @@ export function GnuCashEditPanel({ rootId, disabled, onBusy }: { rootId: string;
   };
   return <View style={styles.panel} testID="gnucash-protected-editor">
     <Text style={{ color: colors.text }}>Edit a protected copy</Text>
-    <Text style={{ color: colors.textSecondary }}>Create and rename accounts, review balanced posting corrections and new transactions, then save a complete GnuCash file. Cleared status can be marked for eligible postings; full statement reconciliation is not yet available. Select the complete closed source book; cloud providers may offer a destination in the system Save As picker.</Text>
-    {!session ? <Button title="Select original for editing" variant="outline" disabled={disabled} onPress={() => void open()} testID="gnucash-edit-open" /> : <>
+    <Text style={{ color: colors.textSecondary }}>Create and rename accounts, review balanced posting corrections and new transactions, then save a complete GnuCash file. Reconcile a single bank or credit account by matching statement balances and individual postings. Select the complete closed source book; cloud providers may offer a destination in the system Save As picker.</Text>
+    {!session ? <Button title="Select original for editing" variant="outline" disabled={disabled} onPress={() => { open(); }} testID="gnucash-edit-open" /> : <>
       <Text style={{ color: colors.textSecondary }}>{book!.transactions.length} transactions · original snapshot protected · {count}/100 changes queued</Text>
-      {journalCreationAvailable()&&<AccountEditPanel book={book!} original={original!} disabled={disabled||count>=100} onCreate={createAccount} onRename={queueAccount}/>}
+      <ReconciliationPanel book={original!} disabled={disabled} otherChanges={count} onSave={saveReconciliation}/>
+      {canCreate&&<AccountEditPanel book={book!} original={original!} disabled={queueDisabled} onCreate={createAccount} onRename={queueAccount}/>}
       {accountChanges.map(a=><View key={a.id} style={styles.panel}>
         <Text style={{color:colors.text}}>{a.kind==='create'?`New ${a.type} account: ${accountName(a.id)}`:`Rename ${a.before} to ${a.name}`}</Text>
         <Button title="Remove account change" variant="outline" disabled={disabled} onPress={()=>removeAccount(a.id)}/>
@@ -166,19 +187,20 @@ export function GnuCashEditPanel({ rootId, disabled, onBusy }: { rootId: string;
       <TextInput value={query} onChangeText={v => { setQuery(v); setTxId(''); setSplitId(''); setValue(''); }} placeholder="Search by date or description" placeholderTextColor={colors.textMuted} accessibilityLabel="Search book transactions" style={inputStyle} editable={!disabled} maxLength={200} />
       <Select label={`Transaction (${visible.length} of ${matches.length} matches)`} value={txId} disabled={disabled} options={[{ id: '', label: 'Select transaction' }, ...visible.map(t => ({ id: t.id, label: `${t.date} · ${t.description || '(No description)'}`, hint: `${t.splits.length} splits` }))]} onChange={id => { setTxId(id); setSplitId(''); setValue(''); }} />
       {renderTransaction()}
+      {canCreate&&<BookAIProposalPanel book={book!} transactionId={txId} disabled={queueDisabled} runWork={work} onQueueEdits={queueEdits} onQueueJournal={queueJournal}/>}
       {edits.map((e, i) => <View key={`${e.kind}:${e.transactionId}:${e.splitId}`} style={styles.panel}>
         <Text style={{ color: colors.text }}>{book!.transactions.find(t => t.id === e.transactionId)?.date} · {editLabel(e.kind)}</Text>
         <Text style={{ color: colors.textSecondary }}>{e.kind === 'account' ? accountName(e.before) : e.before || '(empty)'} → {e.kind === 'account' ? accountName(e.after) : e.after || '(empty)'}</Text>
         <Button title={e.kind==='amount'||e.kind==='date'?'Remove all date/amount corrections for transaction':'Remove correction'} variant="outline" disabled={disabled} onPress={() => removeEdit(e,i)} />
       </View>)}
-      {journalCreationAvailable() && <JournalEntryPanel book={book!} disabled={disabled || count >= 100} onQueue={queueJournal} />}
+      {canCreate && <JournalEntryPanel book={book!} disabled={queueDisabled} onQueue={queueJournal} />}
       {journals.map(j => <View key={j.id} style={styles.panel}>
         <Text style={{ color: colors.text }}>New journal · {j.date} · {j.description} · {j.currency.replace('CURRENCY:', '')}</Text>
         {j.splits.map(row => <Text key={row.id} style={{ color: colors.textSecondary }}>{accountName(row.accountId)} · {display(rational(row.amount))}{row.memo ? ` · ${row.memo}` : ''}</Text>)}
         <Button title="Remove journal entry" variant="outline" disabled={disabled} onPress={() => setJournals(journals.filter(entry => entry.id !== j.id))} />
       </View>)}
-      <Button title="Save edited GnuCash copy" disabled={disabled || !count} onPress={() => void save()} testID="gnucash-edit-save" />
-      <Button title="Discard editing session" variant="outline" disabled={disabled} onPress={() => void work(close)} />
+      <Button title="Save edited GnuCash copy" disabled={disabled || !count} onPress={() => { save(); }} testID="gnucash-edit-save" />
+      <Button title="Discard editing session" variant="outline" disabled={disabled} onPress={() => { work(close); }} />
     </>}
   </View>;
 }

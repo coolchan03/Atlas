@@ -7,7 +7,7 @@ import logger from '../utils/logger';
 /** Safely call a state setter only if the component is still mounted. */
 const useMountedRef = () => {
   const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   return mounted;
 };
 
@@ -121,7 +121,7 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
       setPartialResult('');
       transcribingStartTime.current = null;
     }
-  }, []);
+  }, [mountedRef]);
 
   // Extra recording time after user releases button (ms)
   // Whisper needs trailing audio/silence to properly process speech
@@ -168,7 +168,7 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
         transcribingStartTime.current = null;
       }
     }
-  }, []);
+  }, [mountedRef]);
 
   const clearResult = useCallback(() => {
     setFinalResult('');
@@ -292,7 +292,7 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
       }
       return false;
     }
-  }, [ensureModelReady, isRecording, stopRecording, finalizeTranscription]);
+  }, [ensureModelReady, isRecording, finalizeTranscription, mountedRef]);
 
   return {
     isRecording,

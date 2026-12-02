@@ -19,7 +19,7 @@ internal object GnuCashEditProjection {
     private fun JSONObject.optId(key: String): String = GnuCashEditPlan.optionalGuid(getString(key))
     private fun split(s: JSONObject): Pair<String, EditSplit> {
         val id = s.id("id")
-        return id to EditSplit(id, s.id("accountId"), s.getString("value"), s.getString("quantity"), s.getString("memo"), s.getString("reconciled"))
+        return id to EditSplit(id, s.id("accountId"), s.getString("value"), s.getString("quantity"), s.getString("memo"), s.getString("reconciled"), s.optString("reconcileDate"))
     }
     fun read(book: JSONObject): EditLedger {
         val accounts = rows(book.getJSONArray("accounts")) { a ->
@@ -63,6 +63,12 @@ internal object GnuCashEditProjection {
             val a = accounts.getJSONObject(i)
             AccountChange(a.getString("kind"), a.getString("id"), a.getString("name"), a.optString("before"), a.optString("parentId"), a.optString("type"), a.optString("commodity"))
         }
-        return BookChangePlan(fieldEdits(obj.getJSONArray("edits")), (0 until drafts.length()).map { journal(drafts.getJSONObject(it)) }, changes)
+        val reconciliation = if (obj.has("reconciliation")) {
+            val r = obj.getJSONObject("reconciliation")
+            val selected = r.getJSONArray("selected")
+            require(selected.length() <= 5000)
+            StatementReconciliation(r.getString("accountId"),r.getString("date"),r.getString("opening"),r.getString("ending"),(0 until selected.length()).map { selected.getString(it) })
+        } else null
+        return BookChangePlan(fieldEdits(obj.getJSONArray("edits")), (0 until drafts.length()).map { journal(drafts.getJSONObject(it)) }, changes, reconciliation)
     }
 }

@@ -70,7 +70,7 @@ export const WorkflowsScreen: React.FC = () => {
         onApprove={() => work(() => approveRun(run))}
         onExtractionEdit={edit => { void work(() => editExtractionRun(run, edit)); }}
         onResume={() => work(() => resumeRun(run))}
-        onCancel={() => void work(async () => { await cancelRun(run); setOpenId(null); })}
+        onCancel={() => { work(async () => { await cancelRun(run); setOpenId(null); }); }}
         onBack={() => { setOpenId(null); setAnswers({}); }} />
     );
   }

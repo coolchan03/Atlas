@@ -425,7 +425,7 @@ class LLMService {
                   if (!short.ok) {
                     const primedShort = await runOutputCheck(context, { isGemma4: true, primed: true, strictAnswer: true });
                     this.shortPromptStatus = primedShort.ok ? 'workaround' : 'unreliable';
-                    logger.warn(`[LLM][OUTPUT-CHECK] very short prompts: ${short.reason}; ${primedShort.ok ? `the first-word workaround fixes it and is on for prompts under ~${SHORT_PROMPT_TOKENS} tokens` : 'the workaround does not fix it, so very short prompts may start with a wrong word'}`);
+                    logger.warn(`[LLM][OUTPUT-CHECK] very short prompts: ${short.reason}; ${primedShort.ok ? ["the first-word workaround fixes it and is on for prompts under ~", String(SHORT_PROMPT_TOKENS), " tokens"].join("") : 'the workaround does not fix it, so very short prompts may start with a wrong word'}`);
                   }
                 }
                 this.firstWordWorkaround = this.shortPromptStatus === 'workaround';
@@ -549,7 +549,7 @@ class LLMService {
           // Respect the Adreno-specific RAM cap — safeGpuLayers already has it applied.
           // Name the OpenCL device: the default list can also include the Hexagon NPU.
           if (capability.devices?.length) resolvedBaseParams = { ...params.baseParams, devices: capability.devices };
-          logger.log(`[LLM] OpenCL backend — offloading ${safeGpuLayers} layers to GPU${capability.devices?.length ? ` (${capability.devices.join(', ')})` : ''}`);
+          logger.log(`[LLM] OpenCL backend — offloading ${safeGpuLayers} layers to GPU${capability.devices?.length ? [" (", String(capability.devices.join(', ')), ")"].join("") : ''}`);
         }
       } else {
         safeGpuLayers = 0;

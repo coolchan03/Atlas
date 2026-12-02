@@ -18,7 +18,7 @@ export function BackgroundScheduleSection(){
   return <View style={styles.section}>
     <View style={styles.row}>
       <Text style={[styles.label,{color:colors.text}]}>Run AI tasks with Atlas closed</Text>
-      <Switch accessibilityLabel="Run AI tasks with Atlas closed" value={on} disabled={busy} onValueChange={v=>void change(v)} />
+      <Switch accessibilityLabel="Run AI tasks with Atlas closed" value={on} disabled={busy} onValueChange={v=>{ change(v); }} />
     </View>
     <Text style={[styles.note,{color:colors.textSecondary}]}>Android background work can be delayed. Tasks run locally, one at a time, when battery and storage permit. Long tasks may need Atlas open. PIN-protected apps and remote-only models wait until you return.</Text>
     {protectedApp&&on&&<Text style={[styles.note,{color:colors.textMuted}]}>Your Atlas PIN is enabled. Closed-app AI work is paused.</Text>}

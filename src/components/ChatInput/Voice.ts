@@ -261,13 +261,14 @@ export function useVoiceInput({ conversationId, onTranscript, onAudioAttachment,
   const cancelRef = useRef(cancelRecording);
   cancelRef.current = cancelRecording;
   useEffect(() => {
+    const gate = turnGate;
     const unregister=recordingController.registerHandlers({
       start: () => startRef.current(),
       stop: () => stopRef.current(),
       cancel: () => cancelRef.current(),
     });
-    return ()=>{if(turnGate.current())cancelRef.current();unregister();};
-  }, []);
+    return ()=>{if(gate.current())cancelRef.current();unregister();};
+  }, [turnGate]);
   useEffect(() => {
     recordingController.setPhase(isRecording ? 'recording' : isTranscribing ? 'transcribing' : 'idle');
   }, [isRecording, isTranscribing]);

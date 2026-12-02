@@ -72,8 +72,8 @@ class GnuCashCopyEditModule(private val ctx: ReactApplicationContext) : ReactCon
         try {
             // Make a second complete copy BEFORE opening anything for writing.
             GnuCashCopyFiles.copyNew(s.snapshot, output)
-            if (original.format == "sqlite") GnuCashSQLiteEdits.rewrite(output, plan.edits, plan.journals, plan.accounts)
-            else GnuCashCopyFiles.rewriteXml(output, plan.edits, plan.journals, plan.accounts)
+            if (original.format == "sqlite") GnuCashSQLiteEdits.rewrite(output, plan.edits, plan.journals, plan.accounts, plan.reconciliation)
+            else GnuCashCopyFiles.rewriteXml(output, plan.edits, plan.journals, plan.accounts, plan.reconciliation)
             val raw = GnuCashImport.readSnapshot(output)
             require(GnuCashEditProjection.read(raw) == expected) { "Unexpected ledger changes." }
             JSONObject().put("uri", Uri.fromFile(output).toString()).put("name", output.name).put("raw", raw.toString()).toString()
