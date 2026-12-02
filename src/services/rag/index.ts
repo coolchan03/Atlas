@@ -1,6 +1,6 @@
 import { noteIfStandard, noteTaxSource } from '../../standards/officialDocs';
 import { ragDatabase } from './database';
-import { replaceIndexedFile } from './replacement';
+import { indexProtectedFile, replaceIndexedFile } from './replacement';
 import { MAX_OCR_PAGES, canReadScans, pagedChunksWithScans } from './pageChunks';
 import { IndexStopped } from './indexControl';
 import { scopeOf } from './scope';
@@ -73,7 +73,7 @@ function scanNote(paged: import('./pageChunks').PagedResult | null): string {
  * of pages, no text layer) has its pages read from the pictures when a vision model is loaded; without one the person is told what to do.
  * A FASB standard or a tax source is recognised from the first pages and marked, so it overrules textbooks whatever it is called.
  */
-async function readAndChunk(args: { fileName: string; filePath: string; attachment: { uri?: string; textContent?: string } | null | undefined; onProgress?: (p: IndexProgress) => void; gate?: () => Promise<boolean>; sharedNote?: boolean; readMixedScans?: boolean; requireComplete?:boolean }) {
+async function readAndChunk(args: { fileName: string; filePath: string; attachment: { uri?: string; textContent?: string } | null | undefined; onProgress?: (p: IndexProgress) => void; gate?: () => Promise<boolean>; sharedNote?: boolean; readMixedScans?: boolean; requireComplete?:boolean; privateSource?:boolean }) {
   const { fileName, filePath, attachment, onProgress, gate } = args;
   const isPdf = fileName.toLowerCase().endsWith('.pdf');
   const hasText = !!attachment?.textContent;
@@ -89,8 +89,7 @@ async function readAndChunk(args: { fileName: string; filePath: string; attachme
   if(args.requireComplete && (paged?.truncated || paged?.skipped || (!paged && source.textContent.length>=3_000_000))) throw new Error('The replacement could not be read completely. The original remains unchanged. Split the source or enable scanned-page reading.');
   // Marked only once the document is really read (a stopped scan leaves no mark behind). A scan is recognised from its first pages.
   const head = paged?.ocrPages.length ? paged.chunks.slice(0, 12).map((c) => c.content).join('\n') : source.textContent;
-  noteIfStandard(fileName, head);
-  noteTaxSource(fileName, head);
+  if(!args.privateSource){noteIfStandard(fileName, head);noteTaxSource(fileName, head);}
   return { source, chunks: paged?.chunks ?? chunkDocument(source.textContent, args.sharedNote ? { minChunkLength: 1 } : undefined), note: scanNote(paged) };
 }
 
@@ -112,19 +111,19 @@ class RagService {
   }
 
   private queueReplacement(params:IndexDocumentParams):Promise<number>{
-    const run=this.embedChain.then(()=>replaceIndexedFile(params,{read:readAndChunk,cleanup:removeOwnCopy}));
+    const task=params.replacesDocId===undefined?indexProtectedFile:replaceIndexedFile;
+    const run=this.embedChain.then(()=>task(params,{read:readAndChunk,cleanup:removeOwnCopy}));
     this.embedChain=run.catch(()=>undefined);
     return run;
   }
 
   private async indexDocumentNow(params: IndexDocumentParams): Promise<number> {
     const { projectId, filePath, fileName, fileSize, onProgress } = params;
-    const isProtected = isProtectedProject(projectId);
+    if(isProtectedProject(projectId))return this.queueReplacement(params);
     await this.ensureReady();
 
     // Prevent duplicate indexing of the same file
-    const existing = isProtected ? protectedVault.list(projectId) : ragDatabase.getDocumentsByProject(projectId);
-    if (isProtected && !protectedVault.isOpen(projectId)) throw new Error('Unlock this project to add documents.');
+    const existing = ragDatabase.getDocumentsByProject(projectId);
     if (!params.replaceExisting && existing.some(d => d.path === filePath || d.name === fileName)) {
       throw new Error(`Document "${fileName}" is already in the knowledge base`);
     }
@@ -136,40 +135,21 @@ class RagService {
     const attachment = await documentService.processDocumentFromPath(filePath, fileName, RAG_MAX_CHARS);
     const { source, chunks, note } = await readAndChunk({ fileName, filePath, attachment, onProgress, gate: params.gate, sharedNote: params.sharedNote, readMixedScans: params.readMixedScans }).catch(async (e: unknown) => {
       // Stopped part-way: nothing is added, and the copies made for it are removed (a protected project's plaintext copy included).
-      if (e instanceof IndexStopped) {
-        if (attachment?.uri && attachment.uri !== filePath) await removeOwnCopy(attachment.uri);
-        if (isProtected) await removeOwnCopy(filePath);
-      }
+      if (attachment?.uri && attachment.uri !== filePath) await removeOwnCopy(attachment.uri);
       throw e;
     });
     if (params.gate && !(await params.gate())) {
       if (source.uri !== filePath) await removeOwnCopy(source.uri);
-      if (isProtected) await removeOwnCopy(filePath);
       throw new IndexStopped();
     }
     if (chunks.length === 0) {
+      if(source.uri!==filePath)await removeOwnCopy(source.uri);
       throw new Error('Document produced no indexable content');
     }
 
-    if (isProtected) {
-      // Protected project: chunks and embeddings go only into the encrypted vault, never rag.db.
-      // The extractor's durable copy (source.uri) holds the ORIGINAL plaintext bytes, so it
-      // is deleted with the picked file whether or not the vault write succeeds.
-      try {
-        onProgress?.({ stage: 'embedding', message: 'Generating embeddings...' });
-        await embeddingService.load();
-        const embeddings = await embeddingService.embedBatch(chunks.map(c => c.content));
-        onProgress?.({ stage: 'indexing', message: 'Encrypting...' });
-        const id = await protectedVault.addDocument(projectId, {
-          name: fileName, path: filePath, size: fileSize,
-          chunks: chunks.map((c, i) => ({ content: c.content, position: c.position, embedding: embeddings[i] })),
-        });
-        onProgress?.({ stage: 'done', message: note ? `Done. ${note}` : 'Done' });
-        return id;
-      } finally {
-        await removeOwnCopy(filePath);
-        if (source.uri && source.uri !== filePath) await removeOwnCopy(source.uri);
-      }
+    if(isProtectedProject(projectId)){
+      await removeOwnCopy(source.uri);await removeOwnCopy(filePath);
+      throw new Error('Project protection changed during indexing. Add the document again after unlocking.');
     }
 
     onProgress?.({ stage: 'indexing', message: 'Indexing chunks...' });
@@ -269,10 +249,7 @@ class RagService {
   async readDocumentText(projectId: string, docId: number): Promise<string> {
     if (isVaultDocId(docId)) {
       if (protectedVault.ownerOf(docId) !== projectId) throw new Error('Document is unavailable in this project.');
-      const note = protectedVault.noteText(docId);
-      if (note !== undefined) return note;
-      return protectedVault.getEmbeddingsByProject(projectId).filter(r => r.doc_id === docId)
-        .sort((a, b) => a.position - b.position).map(r => r.content).join('\n');
+      return protectedVault.readText(projectId,docId);
     }
     await this.ensureReady();
     // A plain-text document (e.g. a note written in Atlas) keeps its exact text in the app's own copy.

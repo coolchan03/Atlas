@@ -6,6 +6,9 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import { Button } from '../components/Button';
 import { DocumentReadView } from '../components/DocumentReadView';
+import { ProjectPinGate } from '../components/ProjectPinGate';
+import { useProjectStore } from '../stores/projectStore';
+import { isProtectedProjectUnlocked } from '../stores/protectionState';
 import { ragService } from '../services/rag';
 import { RESEARCH_NOTEBOOK_TEMPLATE } from '../services/researchNotebook';
 import { isResearchNotebook } from '../services/notebookEntries';
@@ -21,9 +24,36 @@ type RouteProps = RouteProp<RootStackParamList, 'ProjectDocument'>;
  */
 export const ProjectDocumentScreen: React.FC = () => {
   const params = useRoute<RouteProps>().params;
+  const project=useProjectStore(s=>s.getProject(params.projectId));
+  if(project?.pinVerifier&&!isProtectedProjectUnlocked(params.projectId))return <ProjectPinGate projectId={params.projectId}/>;
+  if(params.readOnly)return <ProtectedDocumentReader key={JSON.stringify([params.projectId,params.docId])} params={params}/>;
   return <ProjectDocumentEditor key={JSON.stringify([params.projectId, params.docId, params.name, params.template])} params={params} />;
 };
 
+function ProtectedDocumentReader({params}:{params:RouteProps['params']}){
+  const navigation=useNavigation<any>();
+  const {colors}=useTheme();
+  const styles=useThemedStyles(createStyles);
+  const [text,setText]=useState('');
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  useEffect(()=>{
+    let active=true;
+    if(params.docId===undefined){setError('Document unavailable.');setLoading(false);return;}
+    ragService.readDocumentText(params.projectId,params.docId).then(value=>{if(active)setText(value);})
+      .catch(()=>{if(active)setError('Could not open this protected document.');})
+      .finally(()=>{if(active)setLoading(false);});
+    return ()=>{active=false;};
+  },[params.projectId,params.docId]);
+  return <SafeAreaView style={styles.container} edges={['top','bottom']}>
+    <View style={styles.header}>
+      <TouchableOpacity onPress={()=>navigation.goBack()} style={styles.backButton} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text}/></TouchableOpacity>
+      <Text style={styles.title} numberOfLines={1}>{params.name||'Protected document'}</Text>
+    </View>
+    <Text style={styles.meta}>Encrypted extracted text. The original file is not retained in this vault.</Text>
+    {loading?<View style={styles.centered}><ActivityIndicator color={colors.primary}/></View>:error?<View style={styles.centered}><Text style={styles.meta}>{error}</Text></View>:<DocumentReadView text={text} initialFormatted/>}
+  </SafeAreaView>;
+}
 function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
   const navigation = useNavigation<any>();
   const { projectId, docId, name: initialName, template } = params;

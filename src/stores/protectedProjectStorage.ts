@@ -255,6 +255,7 @@ async function adoptPortableProject(p: Project, pin: string): Promise<void> {
 }
 
 export async function unlockProject(id: string, pin: string): Promise<void> {
+  await relockInFlight;
   await pending;
   const useProjectStore = require('./storeRefs').projectStoreRef();
   const p: Project | undefined = useProjectStore.getState().projects.find((x: Project) => x.id === id);
@@ -295,7 +296,14 @@ export async function permanentlyUnprotectProject(id: string, pin: string): Prom
   await protectedStudyVault.destroy(id, pin, p.pinVerifier);
   await native().removeProtectedItemKey('project', id, pin, p.pinVerifier);
 }
-export async function relockProjects(): Promise<void> {
+let relockInFlight:Promise<void>|null=null;
+export function relockProjects():Promise<void>{
+  if(relockInFlight)return relockInFlight;
+  const run=relockProjectsNow().finally(()=>{if(relockInFlight===run)relockInFlight=null;});
+  relockInFlight=run;
+  return run;
+}
+async function relockProjectsNow(): Promise<void> {
   await pending;
   const useProjectStore = require('./storeRefs').projectStoreRef();
   if (useProjectStore.persist?.hasHydrated?.() === false) return;

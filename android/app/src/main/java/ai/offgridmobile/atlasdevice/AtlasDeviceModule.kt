@@ -597,6 +597,19 @@ class AtlasDeviceModule(private val ctx: ReactApplicationContext) : ReactContext
         } catch (e: Exception) { promise.reject("PROTECTED_DECRYPT", "Incorrect PIN or damaged protected item", e) }
     }
 
+    /** An encrypted document vault is never overwritten in place, even on a full disk. */
+    @ReactMethod
+    fun commitProtectedVaultFile(key: String, blob: String, promise: Promise) {
+        try {
+            ProtectedVaultFile.write(File(ctx.filesDir,"atlas-protected-docs"),key,blob) { stage,target ->
+                android.system.Os.rename(stage.absolutePath,target.absolutePath)
+            }
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("PROTECTED_VAULT_WRITE","Could not commit encrypted document vault; the previous file was preserved",e)
+        }
+    }
+
     @ReactMethod
     fun removeProtectedItemKey(kind: String, id: String, pin: String, verifier: String, promise: Promise) {
         try {

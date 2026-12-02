@@ -32,6 +32,7 @@ function boot() {
       if (v !== `pin:v1:${  pin}`) throw new Error('Wrong PIN');
       return dec(blob);
     },
+    commitProtectedVaultFile: jest.fn(async (key:string,blob:string)=>{files.set(`${RNFS.DocumentDirectoryPath}/atlas-protected-docs/${key}.vault`,blob);return true;}),
     removeProtectedItemKey: jest.fn(async () => true),
   };
   jest.doMock('../../../src/services/documentService', () => ({
@@ -99,6 +100,76 @@ describe('PIN-protected projects keep their documents encrypted', () => {
     expect(await ragService.getDocumentsByProject(project.id)).toEqual([]);
     await expect(ragService.indexDocument({ projectId: project.id, filePath: '/mock/documents/diary2.txt', fileName: 'diary2.txt', fileSize: 1 }))
       .rejects.toThrow(/Unlock/);
+  });
+
+  it('replaces an encrypted document atomically while preserving its ID and disabled state', async () => {
+    const env=boot();
+    const {ragService}=env.rag;
+    const project=env.useProjectStore.getState().createProject({name:'Vault replacement',description:'',systemPrompt:'x'});
+    const original={projectId:project.id,filePath:'/mock/documents/diary.txt',fileName:'diary.txt',fileSize:100};
+    await ragService.indexDocument(original);
+    await env.storage.protectProject(project.id,'123456');
+    await env.storage.unlockProject(project.id,'123456');
+    const [before]=await ragService.getDocumentsByProject(project.id);
+    await ragService.toggleDocument(before.id,false);
+    const picked='/mock/documents/notes.txt';
+    env.files.set(picked,'replacement plaintext');
+    await expect(ragService.indexDocument({projectId:project.id,filePath:picked,fileName:'notes.txt',fileSize:200,replacesDocId:before.id})).resolves.toBe(before.id);
+    const [after]=await ragService.getDocumentsByProject(project.id);
+    expect(after).toMatchObject({id:before.id,name:'notes.txt',enabled:0});
+    expect(await ragService.readDocumentText(project.id,before.id)).toContain('filler text');
+    expect(env.files.has(picked)).toBe(false);
+    expect(sqliteHolds(env,'filler text')).toBe(false);
+    expect(allPlainText(env)).not.toContain('notes.txt');
+    await env.storage.relockProjects();
+    expect(await ragService.getDocumentsByProject(project.id)).toEqual([]);
+    await env.storage.unlockProject(project.id,'123456');
+    expect(await ragService.readDocumentText(project.id,before.id)).toContain('filler text');
+  });
+
+  it('keeps the old vault and document when committing the replacement fails', async () => {
+    const env=boot(),{ragService}=env.rag;
+    const project=env.useProjectStore.getState().createProject({name:'Vault failure',description:'',systemPrompt:'x'});
+    await ragService.indexDocument({projectId:project.id,filePath:'/mock/documents/diary.txt',fileName:'diary.txt',fileSize:100});
+    await env.storage.protectProject(project.id,'123456');
+    await env.storage.unlockProject(project.id,'123456');
+    const [before]=await ragService.getDocumentsByProject(project.id);
+    const ciphertext=[...env.files.entries()].find(([path])=>path.endsWith('.vault'))!;
+    env.NativeModules.AtlasDevice.commitProtectedVaultFile.mockRejectedValueOnce(new Error('disk full'));
+    const picked='/mock/documents/notes.txt';
+    env.files.set(picked,'replacement plaintext');
+    await expect(ragService.indexDocument({projectId:project.id,filePath:picked,fileName:'notes.txt',fileSize:200,replacesDocId:before.id})).rejects.toThrow('disk full');
+    expect(await ragService.getDocumentsByProject(project.id)).toEqual([before]);
+    expect(env.files.get(ciphertext[0])).toBe(ciphertext[1]);
+    expect(env.files.has(picked)).toBe(false);
+    expect(await ragService.readDocumentText(project.id,before.id)).toContain('purple-heron-4471');
+  });
+
+  it('does not restore decrypted documents into memory after a relock during a disk write', async () => {
+    const env=boot(),{ragService}=env.rag;
+    const project=env.useProjectStore.getState().createProject({name:'Vault race',description:'',systemPrompt:'x'});
+    await ragService.indexDocument({projectId:project.id,filePath:'/mock/documents/diary.txt',fileName:'diary.txt',fileSize:100});
+    await env.storage.protectProject(project.id,'123456');
+    await env.storage.unlockProject(project.id,'123456');
+    const [before]=await ragService.getDocumentsByProject(project.id);
+    let release!:()=>void, began!:()=>void;
+    const started=new Promise<void>(resolve=>{began=resolve;});
+    const hold=new Promise<void>(resolve=>{release=resolve;});
+    env.NativeModules.AtlasDevice.commitProtectedVaultFile.mockImplementationOnce(async(key:string,blob:string)=>{
+      began();await hold;
+      env.files.set(`${env.RNFS.DocumentDirectoryPath}/atlas-protected-docs/${key}.vault`,blob);
+      return true;
+    });
+    const updating=ragService.toggleDocument(before.id,false);
+    await started;
+    try {await env.storage.relockProjects();}
+    finally {release();}
+    await updating;
+    expect(await ragService.getDocumentsByProject(project.id)).toEqual([]);
+    const {protectedVault}=require('../../../src/stores/protectedProjectVault');
+    expect(protectedVault.isOpen(project.id)).toBe(false);
+    await env.storage.unlockProject(project.id,'123456');
+    expect((await ragService.getDocumentsByProject(project.id))[0].enabled).toBe(0);
   });
 
   it('puts documents back in the plain index only when protection is permanently removed', async () => {

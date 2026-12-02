@@ -80,6 +80,7 @@ describe('selective protection for metadata-only projects', () => {
         if (verifier !== `pin:v1:${  pin}`) throw new Error('Wrong PIN');
         return decode(blob);
       }),
+      commitProtectedVaultFile: jest.fn(async (key:string,blob:string)=>{mockFiles.set(`/docs/atlas-protected-docs/${key}.vault`,blob);return true;}),
       removeProtectedItemKey: jest.fn(async () => true),
       verifyChatPin: jest.fn(async (pin: string, verifier: string) => verifier === `pin:v1:${pin}`),
       encryptPortableBackup: jest.fn(async (plain: string, pass: string) => `atlasbackup:v1:${Buffer.from(JSON.stringify({ plain, pass })).toString('base64')}`),
