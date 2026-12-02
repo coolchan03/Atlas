@@ -8,6 +8,8 @@ import { Button } from '../components/Button';
 import { DocumentReadView } from '../components/DocumentReadView';
 import { ragService } from '../services/rag';
 import { RESEARCH_NOTEBOOK_TEMPLATE } from '../services/researchNotebook';
+import { isResearchNotebook } from '../services/notebookEntries';
+import { NotebookEntryEditor } from '../components/NotebookEntryEditor';
 import type { RootStackParamList } from '../navigation/types';
 import { createStyles } from './ProjectDocumentScreen.styles';
 
@@ -36,6 +38,7 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
   const [loadError, setLoadError] = useState('');
   const [retry, setRetry] = useState(0);
   const [preview, setPreview] = useState(false);
+  const [entryOpen, setEntryOpen] = useState(false);
 
   useEffect(() => {
     if (docId === undefined) return;
@@ -95,6 +98,8 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
             <Text style={styles.label}>Text</Text>
             <Button title={preview ? 'Edit text' : 'Preview'} size="small" variant="ghost" onPress={() => setPreview(v => !v)} testID="project-doc-preview" />
           </View>
+          {isResearchNotebook(text) && <Button title="Add research entry" variant="outline" size="small" disabled={saving} onPress={()=>setEntryOpen(true)} testID="project-doc-add-research-entry"/>}
+          {entryOpen && <NotebookEntryEditor projectId={projectId} documentId={docId} text={text} onAdd={next=>{setText(next);setEntryOpen(false);}} onClose={()=>setEntryOpen(false)}/>}
           {preview ? <DocumentReadView text={text} initialFormatted />
             : <TextInput value={text} onChangeText={setText} multiline placeholder="Write what every chat in this project should know." placeholderTextColor={colors.textMuted} style={styles.bodyInput} testID="project-doc-text" />}
           <Text style={styles.meta}>Every chat in this project reads this document. Protected projects keep it encrypted.</Text>

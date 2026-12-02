@@ -3,9 +3,11 @@ import { workspaceDir } from '../atlasTools/deviceTools';
 import { writeDocx } from '../services/docxExport';
 import { localUniqueId } from '../utils/uniqueId';
 import { artifactFileName, type Artifact } from './model';
+import { isPublicPinSource,livePinScope } from '../pins/privacy';
 
 /** Export is an explicit copy, outside the versioned library; never overwrite another export. */
 export async function exportArtifact(artifact: Artifact, revisionId: string, word = false): Promise<string> {
+  if(artifact.source&&!isPublicPinSource(artifact.source.conversationId,livePinScope())) throw new Error('The original source is protected or cannot be verified.');
   const revision = artifact.revisions.find(r=>r.id===revisionId);
   if (!revision) throw new Error('That revision no longer exists.');
   if (word && artifact.format !== 'markdown' && artifact.format !== 'text') throw new Error('Word export supports Markdown or plain text.');

@@ -17,6 +17,7 @@ import { ImageGenerationSection } from './ImageGenerationSection';
 import { MissingFeatureNote } from '../../components/MissingFeatureNote';
 import { TextGenerationSection } from './TextGenerationSection';
 import { ModelRoutingSection } from './ModelRoutingSection';
+import { GenerationProfilesSection } from './GenerationProfilesSection';
 import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { WhisperPickerSheet } from '../../components/models/WhisperPickerSheet';
 import { useWhisperStore } from '../../stores/whisperStore';
@@ -125,7 +126,7 @@ export const ModelSettingsScreen: React.FC = () => {
               color={colors.textMuted}
             />
           </TouchableOpacity>
-          {textOpen && <><TextGenerationSection /><ModelRoutingSection /></>}
+          {textOpen && <><TextGenerationSection /><GenerationProfilesSection /><ModelRoutingSection /></>}
     </>
   );
   const sttBlock = (

@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {Alert, FlatList, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View} from 'react-native';
+import {Alert, Share, FlatList, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import {useTheme} from '../theme';
@@ -7,6 +7,8 @@ import {Button} from '../components/Button';
 import {DocumentReadView} from '../components/DocumentReadView';
 import {useArtifacts} from '../artifacts/store';
 import {exportArtifact} from '../artifacts/export';
+import {RevisionComparison} from '../artifacts/RevisionComparison';
+import {isPublicPinSource,livePinScope} from '../pins/privacy';
 import type {Artifact, ArtifactFormat} from '../artifacts/model';
 import type {RootStackParamList} from '../navigation/types';
 
@@ -24,6 +26,26 @@ function ArtifactExportBar({format,busy,dirty,runExport}:{format:ArtifactFormat;
       {(format==='markdown'||format==='text')&&<Button title="Export Word" size="small" onPress={()=>{void runExport(true);}} disabled={busy||dirty}/>}
     </View>
     {dirty&&<Text style={[s.note,{color:colors.textMuted}]}>Save changes as a new version before exporting.</Text>}
+  </>;
+}
+function shareArtifact(artifact:Artifact,version:string) {
+  Alert.alert('Share a copy?','The selected revision will leave Atlas through the system share sheet. Only share with people and apps you trust.',[{text:'Cancel',style:'cancel'},{text:'Share',onPress:()=>{
+    const latest=useArtifacts.getState().artifacts.find(a=>a.id===artifact.id);
+    const revision=latest?.revisions.find(r=>r.id===version);
+    if(!latest||!revision||(latest.source&&!isPublicPinSource(latest.source.conversationId,livePinScope()))){Alert.alert('Cannot share','This revision or its original source is unavailable or protected.');return;}
+    Share.share({title:latest.title,message:revision.text}).catch(e=>Alert.alert('Share failed',String(e.message||e)));
+  }}]);
+}
+function ArtifactHistoryActions({artifact,version,expected,busy,dirty,restore}:{artifact:Artifact;version:string;expected:string;busy:boolean;dirty:boolean;restore:()=>void}) {
+  const [comparing,setComparing]=useState(false);
+  const historical=version!==expected;
+  return <>
+    <View style={s.bar}>
+      <Button title="Share text" size="small" variant="outline" disabled={busy||dirty} onPress={()=>shareArtifact(artifact,version)} testID="artifact-share"/>
+      {historical&&<><Button title="Compare with latest" size="small" disabled={busy||dirty} onPress={()=>setComparing(true)} testID="artifact-compare"/>
+        <Button title="Restore as new version" size="small" disabled={busy||dirty} onPress={()=>Alert.alert('Restore this version?','The latest version will remain in history.',[{text:'Cancel',style:'cancel'},{text:'Restore',onPress:restore}])} testID="artifact-restore"/></>}
+    </View>
+    {comparing&&<RevisionComparison older={artifact.revisions.find(r=>r.id===version)?.text??''} latest={artifact.revisions.at(-1)?.text??''} onClose={()=>setComparing(false)}/>}
   </>;
 }
 function ArtifactEditor({artifact,close}:{artifact?:Artifact;close:()=>void}) {
@@ -60,7 +82,7 @@ function ArtifactEditor({artifact,close}:{artifact?:Artifact;close:()=>void}) {
   const showVersion=(id:string)=>{
     const revision=artifact?.revisions.find(r=>r.id===id);
     if(!revision) return;
-    const load=()=>{setVersion(id);setText(revision.text);setPreview(true);};
+    const load=()=>{setVersion(id);setText(revision.text);setSavedText(revision.text);setTitle(artifact!.title);setSavedTitle(artifact!.title);setPreview(true);};
     if(dirty) Alert.alert('Replace unsaved edits?','The selected version will load into your editor. Save to make a new revision.',[{text:'Cancel',style:'cancel'},{text:'Load',onPress:load}]); else load();
   };
   const runExport=async(word:boolean)=>{
@@ -83,6 +105,8 @@ function ArtifactEditor({artifact,close}:{artifact?:Artifact;close:()=>void}) {
     {!!artifact&&<ScrollView horizontal style={s.versions} keyboardShouldPersistTaps="handled">{artifact.revisions.map((r,i)=><TouchableOpacity key={r.id} style={s.version} onPress={()=>showVersion(r.id)} accessibilityRole="button" testID={`artifact-version-${i+1}`}><Text style={{color:version===r.id?colors.primary:colors.textMuted}}>v{i+1}</Text></TouchableOpacity>)}</ScrollView>}
     {preview?<DocumentReadView key={version || 'draft'} text={text} initialFormatted={format==='markdown'}/>:<TextInput value={text} onChangeText={setText} multiline maxLength={160000} placeholder="Write or paste your content" placeholderTextColor={colors.textMuted} style={[s.editor,{color:colors.text,borderColor:colors.border}]} testID="artifact-text"/>}
     {!!artifact&&<ArtifactExportBar format={format} busy={busy} dirty={dirty} runExport={runExport}/>}
+    {!!artifact&&<ArtifactHistoryActions artifact={artifact} version={version} expected={expected} busy={busy} dirty={dirty} restore={save}/>}
+
   </KeyboardAvoidingView>;
 }
 

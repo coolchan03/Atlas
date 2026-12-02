@@ -3,7 +3,7 @@ import { Alert } from 'react-native';
 import { NavigationRouteContext } from '@react-navigation/native';
 import { useRecordings } from '../atlasRecorder/store';
 import { documentService } from '../services/documentService';
-import { answerRun, approveRun, beginWorkflow, cancelRun, resumeRun, useWorkflowRuns } from './service';
+import { answerRun, approveRun, beginWorkflow, cancelRun, editExtractionRun, resumeRun, useWorkflowRuns } from './service';
 import { HelperEditor } from './HelperEditor';
 import { useCustomHelpers } from './customHelpers';
 import { InputView, JobList, RunView, type Kind } from './WorkflowViews';
@@ -50,6 +50,7 @@ export const WorkflowsScreen: React.FC = () => {
       <RunView run={run} busy={busy} answers={answers} setAnswers={setAnswers}
         onContinue={() => work(async () => { const r = await answerRun(run, answers); setAnswers({}); return r; })}
         onApprove={() => work(() => approveRun(run))}
+        onExtractionEdit={edit => { void work(() => editExtractionRun(run, edit)); }}
         onResume={() => work(() => resumeRun(run))}
         onCancel={() => void work(async () => { await cancelRun(run); setOpenId(null); })}
         onBack={() => { setOpenId(null); setAnswers({}); }} />

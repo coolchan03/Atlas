@@ -7,7 +7,7 @@ import type { Conversation, Project } from '../../src/types';
 it('follows the generating chat rather than a different active chat, and blocks protected project writes', () => {
   const c = { id:'ordinary',title:'Public',messages:[],modelId:'m',createdAt:'',updatedAt:'' } as Conversation;
   useChatStore.setState({conversations:[c,{...c,id:'private',isPrivate:true},{...c,id:'locked',projectId:'p'}],activeConversationId:'ordinary'});
-  useProjectStore.setState({projects:[{id:'p',pinVerifier:'pin'} as Project]});
+  useProjectStore.setState({projects:[{id:'p',name:'Locked project',description:'',systemPrompt:'',createdAt:'',updatedAt:'',pinVerifier:'pin:v1:x',protectedBlob:'atlasitem:v1:c2VhbGVk'} as Project]});
   try {
     generationSession.begin('private');
     expect(resolveMemoryWriteScope().allowed).toBe(false);

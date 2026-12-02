@@ -40,6 +40,7 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-artifacts': 'local drafts and their revisions may contain confidential material; export individual files explicitly',
   'atlas-command-palette': 'local navigation preferences and recent screens',
   'atlas-model-routing': 'configured downloaded model IDs belong to this device',
+  'atlas-generation-profiles': 'profiles belong to exact local model IDs and device-specific context limits',
   'atlas-model-speed': 'measured speed of this phone\'s models',
   'atlas-accel-record': 'what each model measured on each accelerator on this phone (hardware-bound)',
   'atlas-spec-benefit': 'whether MTP made each model faster on this phone (hardware-bound)',

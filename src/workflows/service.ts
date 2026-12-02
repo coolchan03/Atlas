@@ -9,6 +9,9 @@ import { accountingAvailable } from '../accounting/vault';
 import { advance, answer, approve, cancel, newRun, type Ask, type Run, type Workflow } from './engine';
 import { accountant } from './accountant';
 import { structuredExtraction } from './structuredExtraction';
+import { scenarioComparison } from './scenarios';
+import { reviewExtraction, type ExtractionEdit } from './extractionReview';
+import { extractionSummary } from './extraction';
 import { rememberRules, scopeFor, type AccountingScope } from '../accounting/workspace';
 import { bill, meeting } from './everyday';
 import { contract, cook, explain, howItWorks, repair, writing } from './helperJobs';
@@ -19,27 +22,28 @@ import { useSkills } from '../skills/skillsStore';
 import { localUniqueId } from '../utils/uniqueId';
 
 type AnyRun = Run<any>;
-const WORKFLOWS: Record<string, Workflow<any>> = { accountant, meeting, bill, repair, cook, explain, writing, howitworks: howItWorks, contract, budget, studyplan: studyPlan, mealweek: mealWeek, decision, 'structured-extraction': structuredExtraction };
+const WORKFLOWS: Record<string, Workflow<any>> = { accountant, meeting, bill, repair, cook, explain, writing, howitworks: howItWorks, contract, budget, studyplan: studyPlan, mealweek: mealWeek, decision, 'structured-extraction': structuredExtraction, 'scenario-comparison': scenarioComparison };
 /** Every helper: the built-in ones, then the ones the person wrote. */
 export const workflowList = (): Array<Workflow<any>> => [...Object.values(WORKFLOWS), ...useCustomHelpers.getState().helpers.map(toWorkflow)];
 /** The installed skills that are written as steps, as jobs of their own (run from the Skills screen, not listed with the helpers). */
 const skillWorkflows = (): Array<Workflow<any>> => useSkills.getState().skills.flatMap((s) => { const h = skillHelper(s); return h ? [toWorkflow(h)] : []; });
 export const workflowById = (id: string): Workflow<any> | undefined => WORKFLOWS[id] ?? workflowList().find((w) => w.id === id) ?? skillWorkflows().find((w) => w.id === id);
 
+const sessionOnly = (id:string) => id === 'structured-extraction' || id === 'scenario-comparison';
 interface RunsState { runs: AnyRun[]; rules: Record<string, string>; put: (r: AnyRun) => void; remove: (id: string) => void; setRules: (rules: Record<string, string>) => void }
 export const useWorkflowRuns = create<RunsState>()(persist((set) => ({
   runs: [],
   rules: {},
   put: (r) => set((s) => {
     const next = [r, ...s.runs.filter(x => x.id !== r.id)];
-    const durable = next.filter(x => x.workflowId !== 'structured-extraction').slice(0, 10);
-    const session = next.filter(x => x.workflowId === 'structured-extraction').slice(0, 3);
+    const durable = next.filter(x => !sessionOnly(x.workflowId)).slice(0, 10);
+    const session = next.filter(x => sessionOnly(x.workflowId)).slice(0, 3);
     const keep = new Set([...durable, ...session].map(x => x.id));
     return { runs: next.filter(x => keep.has(x.id)) };
   }),
   remove: (id) => set((s) => ({ runs: s.runs.filter((r) => r.id !== id) })),
   setRules: (rules) => set({ rules }),
-}), { name: 'atlas-workflows', storage: createJSONStorage(() => workflowHistoryStorage), partialize: (s) => ({ runs: s.runs.filter(r => r.workflowId !== 'structured-extraction'), rules: s.rules }) }));
+}), { name: 'atlas-workflows', storage: createJSONStorage(() => workflowHistoryStorage), partialize: (s) => ({ runs: s.runs.filter(r => !sessionOnly(r.workflowId)), rules: s.rules }) }));
 
 /** One grounded model call, using whichever text model is loaded. */
 const ask: Ask = async (system, user) => { await workflowHistoryStorage.flush(); return require('../study/engine').askModel(system, user); };
@@ -134,6 +138,17 @@ export async function approveRun(run: AnyRun): Promise<AnyRun> {
     await rememberRules(run.ctx.scope, run.ctx.taughtRules);
   }
   return result;
+  });
+}
+/** Correct an extracted field before approval. No value outside the original record may enter the CSV. */
+export function editExtractionRun(run: AnyRun, edit: ExtractionEdit): Promise<AnyRun> {
+  return runOperation(run.id, async () => {
+    const cur = currentRun(run);
+    if (cur.workflowId !== 'structured-extraction' || cur.status !== 'waiting' || cur.waiting?.stepId !== 'review') throw new Error('Open an extraction awaiting review.');
+    const rows = reviewExtraction(cur.ctx, edit);
+    const next = {...cur,ctx:{...cur.ctx,rows},waiting:{...cur.waiting,summary:extractionSummary(rows)}};
+    save(next);
+    return next;
   });
 }
 export const cancelRun = (run: AnyRun): Promise<AnyRun> => runOperation(run.id, async () => {

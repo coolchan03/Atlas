@@ -1,5 +1,5 @@
 /** Source-matched extraction, not semantic verification. */
-export interface ExtractCell { field: string; value: string; quote: string; status: 'source-matched' | 'missing' | 'conflicting' }
+export interface ExtractCell { field: string; value: string; quote: string; status: 'source-matched' | 'missing' | 'conflicting' | 'user-corrected' | 'omitted-by-user' }
 export interface ExtractRecord { record: number; cells: ExtractCell[] }
 const MAX_FIELDS = 6;
 const MAX_RECORDS = 12;
@@ -49,6 +49,6 @@ export function extractionCsv(fields: string[], rows: ExtractRecord[]): string {
 }
 export function extractionSummary(rows: ExtractRecord[]): string {
   const lines = rows.flatMap(row => [`Record ${row.record}`, ...row.cells.map(c =>
-    c.status === 'source-matched' ? `${c.field}: ${c.value}\n  Source: ${c.quote}` : `${c.field}: ${c.status}; left blank`), '']);
+    c.status === 'source-matched' || c.status === 'user-corrected' ? `${c.field}: ${c.value}${c.status === 'user-corrected' ? ' (user corrected)' : ''}\n  Source: ${c.quote}` : `${c.field}: ${c.status}; left blank`), '']);
   return ['Check each value and its source quote. A text match does not prove the correct field or record meaning. Missing and conflicting values are blank in the CSV.', '', ...lines].join('\n');
 }

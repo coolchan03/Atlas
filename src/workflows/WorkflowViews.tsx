@@ -1,4 +1,6 @@
 import { PhotoFill } from './PhotoFill';
+import { ExtractionReview } from './ExtractionReview';
+import type { ExtractionEdit } from './extractionReview';
 import { CompanyWorkspace } from '../accounting/CompanyWorkspace';
 import React from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -99,7 +101,7 @@ export const InputView: React.FC<InputProps> = (p) => {
       {(input.fields ?? []).map((f) => <FieldRow key={f.id} field={f} value={p.fields[f.id] ?? ''} onChange={(v) => p.setField(f.id, v)} />)}
       <TextInput style={[styles.input, styles.big, { color: colors.text, borderColor: colors.border }]} value={p.text} onChangeText={p.setText} multiline textAlignVertical="top"
         placeholder={input.placeholder ?? 'Paste text here'} placeholderTextColor={colors.textMuted} testID="workflow-text" />
-      {input.fromPhoto && <PhotoFill label={input.fromPhoto.label} read={input.fromPhoto.read} onText={(t) => { const target = input.fromPhoto?.field; const before = (target ? p.fields[target] : p.text)?.trim(); const next = before ? `${before}, ${t}` : t; if (target) p.setField(target, next); else p.setText(next); }} />}
+      {input.fromPhoto && <PhotoFill label={input.fromPhoto.label} read={input.fromPhoto.read} onText={(t) => { const target = input.fromPhoto?.field; const before = (target ? p.fields[target] : p.text)?.trim(); const next = before ? `${before}${input.fromPhoto?.separator ?? ', '}${t}` : t; if (target) p.setField(target, next); else p.setText(next); }} />}
       {input.fromRecording && p.recordings.map((r) => (
         <TouchableOpacity key={r.id} onPress={() => { p.setText(recorderService.transcript(r.id)); p.setField('title', r.title); }} style={styles.row} testID={`workflow-rec-${r.id}`}>
           <Text style={{ color: colors.primary }}>Use recording: {r.title}</Text>
@@ -118,6 +120,7 @@ type AnyRun = { id: string; workflowId: string; step: number; status: string; lo
 interface RunProps {
   run: AnyRun; busy: boolean; answers: Record<string, string>; setAnswers: (fn: (a: Record<string, string>) => Record<string, string>) => void;
   onContinue: () => void; onApprove: () => void; onCancel: () => void; onBack: () => void; onResume: () => void;
+  onExtractionEdit?: (edit: ExtractionEdit) => void;
 }
 
 const Questions: React.FC<RunProps> = ({ run, busy, answers, setAnswers, onContinue }) => {
@@ -149,7 +152,7 @@ const Done: React.FC<{ run: AnyRun }> = ({ run }) => {
   const { csv, note, reminded, reminders } = run.ctx;
   return (
     <>
-      {!!csv && <Button title="Save the CSV" testID="workflow-save-csv" onPress={() => { saveText(run.workflowId === 'structured-extraction' ? 'extracted-evidence.csv' : 'bank-statement.csv', csv).catch(fail('Could not save')); }} />}
+      {!!csv && <Button title="Save the CSV" testID="workflow-save-csv" onPress={() => { saveText(run.workflowId === 'structured-extraction' ? 'extracted-evidence.csv' : run.workflowId === 'scenario-comparison' ? 'scenario-comparison.csv' : 'bank-statement.csv', csv).catch(fail('Could not save')); }} />}
       {!!note && <Button title="Save the note" testID="workflow-save-note" onPress={() => { saveMarkdown(`${run.workflowId}-note.md`, note).catch(fail('Could not save')); }} />}
       {!!reminded && <Text style={{ color: colors.text }}>The reminder is set. You can see it under Scheduled tasks.</Text>}
       {!!reminders && <Text style={{ color: colors.text }}>{reminders} reminder{reminders === 1 ? '' : 's'} set under Scheduled tasks.</Text>}
@@ -174,7 +177,7 @@ export const RunView: React.FC<RunProps> = (p) => {
       {run.status === 'waiting' && run.waiting?.kind === 'confirm' && (
         <View testID="workflow-confirm">
           <Text style={[styles.h, { color: colors.text }]}>{run.waiting.title}</Text>
-          <Text style={{ color: colors.text }}>{run.waiting.summary}</Text>
+          {run.workflowId === 'structured-extraction' && p.onExtractionEdit ? <ExtractionReview rows={run.ctx.rows ?? []} source={run.ctx.source} busy={p.busy} onChange={p.onExtractionEdit}/> : <Text style={{ color: colors.text }}>{run.waiting.summary}</Text>}
           <View style={styles.chips}>
             <Button title="Approve" disabled={p.busy} testID="workflow-approve" onPress={p.onApprove} />
             <Button title="Cancel" variant="outline" disabled={p.busy} onPress={p.onCancel} />
