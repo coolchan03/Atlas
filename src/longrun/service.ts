@@ -294,7 +294,7 @@ export function resumeLongRun(id: string): void {
   const job = useLongRuns.getState().jobs.find((j) => j.id === id);
   if (!job || job.status !== 'paused' || driving.has(id) || editing.has(id)) return;
   if (job.savedDraft) { void beginSavedDraft(job); return; }
-  try { runModelId(job.privateRun); } catch (error) { put({ ...job, note: (error as Error).message }); return; }
+  try { runModelId(job.privateRun); assertSources(job.sourceProjectIds ?? []); } catch (error) { put({ ...job, note: (error as Error).message }); return; }
   const unreadable = new Set(job.units.filter((u) => job.results[u.id]?.unreadable).map((u) => u.id));
   put({ ...job, ...(unreadable.size ? { closingPasses: undefined, overview: undefined, conflicts: undefined, glossary: undefined, reportPath: undefined } : {}), status: 'running', note: undefined, results: Object.fromEntries(Object.entries(job.results).filter(([k]) => !unreadable.has(k))), posted: job.posted.filter((k) => !unreadable.has(k) && (!unreadable.size || !['overview', 'conflicts', 'glossary'].includes(k))) });
   driving.set(id, { stop: false, cancel: false });
@@ -422,7 +422,7 @@ export async function askLongRun(id: string, question: string): Promise<string> 
   if (!job || !q) return '';
   const chunks = job.units.flatMap((u, position) => job.results[u.id]?.summary ? [{ doc_id: position, name: u.name, content: job.results[u.id].summary as string, position, score: 0 }] : []);
   const chat = useChatStore.getState();
-  if (!job.privateRun) chat.addMessage(job.conversationId, { role: 'user', content: q });
+  if (mayWriteRunChat(job)) chat.addMessage(job.conversationId, { role: 'user', content: q });
   const near = require('../services/rag/lexicalRank').lexicalRank(q, chunks, SUMMARIES_PER_QUESTION) as typeof chunks;
   let answer: string;
   if (!near.length) answer = 'I could not find anything about that in the summaries of this run.';
@@ -432,6 +432,6 @@ export async function askLongRun(id: string, question: string): Promise<string> 
       answer = (await model('Answer using ONLY the summaries given. Name the document each fact comes from. If they do not cover the question, say so. Never invent facts.', `${evidence}\n\nQuestion: ${q}`, { label: 'Answering from the run', localOnly: job.privateRun })).trim();
     } catch (e) { answer = `The AI could not answer: ${String((e as Error)?.message ?? e).slice(0, 160)}`; }
   }
-  if (!job.privateRun) chat.addMessage(job.conversationId, { role: 'assistant', content: answer });
+  if (mayWriteRunChat(job)) chat.addMessage(job.conversationId, { role: 'assistant', content: answer });
   return answer;
 }

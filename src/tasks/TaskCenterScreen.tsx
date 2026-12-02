@@ -7,6 +7,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { displayTitle, isActive, progressPercent, useTasks, type Task } from './taskRegistry';
 import { readAiStatus } from './aiStatus';
 import { useAiActivity } from '../services/aiActivity';
+import { LongRunTasks } from './LongRunTasks';
 
 const LABEL: Record<Task['status'], string> = { queued: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', interrupted: 'Interrupted' };
 
@@ -45,6 +46,7 @@ export const TaskCenterScreen: React.FC = () => {
       <ScreenHeader title="Task center" />
       <ScrollView contentContainerStyle={styles.body}>
         <AiNowCard />
+        <LongRunTasks />
         {tasks.length === 0 && <Text style={{ color: colors.textSecondary }} testID="tasks-empty">Nothing is running. Imports, downloads and other long jobs appear here while they work, and stay here if they fail.</Text>}
         {tasks.map((t) => {
           const pct = progressPercent(t);

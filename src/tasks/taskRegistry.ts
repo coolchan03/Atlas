@@ -49,8 +49,11 @@ interface State {
   retry: (id: string) => boolean;
 }
 
-export const progressPercent = (t: Pick<Task, 'completed' | 'total'>): number | null =>
-  typeof t.total === 'number' && t.total > 0 && typeof t.completed === 'number' ? Math.min(100, Math.round((t.completed / t.total) * 100)) : null;
+export function progressPercent(t: Pick<Task, 'completed' | 'total'>): number | null {
+  if (typeof t.total !== 'number' || !Number.isFinite(t.total) || t.total <= 0) return null;
+  if (typeof t.completed !== 'number' || !Number.isFinite(t.completed)) return null;
+  return Math.max(0, Math.min(100, Math.round((t.completed / t.total) * 100)));
+}
 
 /** The title to show: a protected project's name is never shown, in the list or in a notification. */
 export const displayTitle = (t: Pick<Task, 'title' | 'protectedScope'>): string => (t.protectedScope ? 'Protected item' : t.title);
@@ -82,7 +85,12 @@ export const useTasks = create<State>()(persist((set, get) => ({
   finish: (id) => set((s) => ({ tasks: s.tasks.map((t) => (t.id === id && isActive(t) ? touch(t, { status: 'done', stage: undefined, ...(t.total ? { completed: t.total } : {}) }) : t)) })),
   fail: (id, error, retryable = false) => set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? touch(t, { status: 'failed', error: error.slice(0, 300), retryable }) : t)) })),
   cancel: (id) => set((s) => ({ tasks: s.tasks.map((t) => (t.id === id && isActive(t) ? touch(t, { cancelRequested: true, status: t.status === 'queued' ? 'cancelled' : t.status }) : t)) })),
-  dismiss: (id) => set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id || isActive(t)) })), // a running job cannot be hidden
+  dismiss: (id) => {
+    const task = get().tasks.find(t => t.id === id);
+    if (!task || isActive(task)) return;
+    runners.delete(id);
+    set(s => ({ tasks: s.tasks.filter(t => t.id !== id) }));
+  },
   markInterrupted: () => set((s) => ({ tasks: s.tasks.map((t) => (isActive(t) ? touch(t, { status: 'interrupted', error: 'Android ended Atlas while this was running. Start it again from where you began it: items already added are kept and not duplicated.', retryable: false }) : t)) })),
   retry: (id) => {
     const t = get().tasks.find((x) => x.id === id);
@@ -92,7 +100,47 @@ export const useTasks = create<State>()(persist((set, get) => ({
     rerun();
     return true;
   },
-}), { name: 'atlas-tasks', storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ tasks: s.tasks.slice(0, 100) }) }));
+}), { name: 'atlas-tasks', storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ tasks: s.tasks.slice(0, 100).map(portableTask) }) }));
+
+/** Do not persist private task titles, paths, checkpoint values, or error messages. */
+export function portableTask(t: Task): Task {
+  if (!t.protectedScope) return t;
+  return { ...t, title: 'Protected item', scopeLabel: undefined, stage: undefined, checkpoint: undefined, error: undefined, model: undefined };
+}
+
+/** Only tracked queued tasks are admitted here; external callers own their own execution. */
+const waiting = new Set<string>();
+function awaitTaskTurn(id: string): Promise<boolean> {
+  waiting.add(id);
+  return new Promise(resolve => {
+    let unsub: () => void;
+    let settled = false;
+    const done = (run: boolean) => {
+      if (settled) return;
+      settled = true;
+      waiting.delete(id);
+      unsub();
+      resolve(run);
+    };
+    const check = () => {
+      if (settled) return;
+      const tasks = useTasks.getState().tasks;
+      const task = tasks.find(t => t.id === id);
+      if (!task || !isActive(task) || task.cancelRequested) { done(false); return; }
+      if (task.status === 'running') { done(true); return; }
+      if (!canStartNow(tasks, task.type)) return;
+      const oldest = [...tasks].reverse().find(t => t.status === 'queued' && waiting.has(t.id) && HEAVY_TYPES.includes(t.type));
+      if (oldest && oldest.id !== id) return;
+      done(true);
+      useTasks.setState(s => ({ tasks: s.tasks.map(t => t.id === id ? touch(t, { status: 'running' }) : t) }));
+    };
+    unsub = useTasks.subscribe(check);
+    check();
+  });
+}
+function markCancelled(id: string): void {
+  useTasks.setState(s => ({ tasks: s.tasks.map(t => t.id === id ? touch(t, { status: 'cancelled' }) : t) }));
+}
 
 /** Safe boundary check for the work: true once the person asked to cancel, so it can stop and clean up. */
 const isCancelled = (id: string): boolean => !!useTasks.getState().tasks.find((t) => t.id === id)?.cancelRequested;
@@ -111,11 +159,13 @@ export async function trackTask<T>(
   const ctl: Control = { id, progress: (p) => useTasks.getState().update(id, p), cancelled: () => isCancelled(id) };
   const run = async (): Promise<T | undefined> => {
     try {
+      if (useTasks.getState().tasks.find(t => t.id === id)?.status !== 'running' && !await awaitTaskTurn(id)) return undefined;
       const result = await work(ctl);
-      if (isCancelled(id)) { useTasks.setState((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? touch(t, { status: 'cancelled' }) : t)) })); return undefined; }
+      if (isCancelled(id)) { markCancelled(id); return undefined; }
       useTasks.getState().finish(id); runners.delete(id);
       return result;
     } catch (e) {
+      if (isCancelled(id)) { markCancelled(id); return undefined; }
       useTasks.getState().fail(id, String((e as Error)?.message ?? e), !!meta.retryable);
       throw e;
     }

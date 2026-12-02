@@ -4,7 +4,7 @@ import { useProjectStore } from '../../stores/projectStore';
 /** A temporary document workspace must never expose locked projects or another project's documents. */
 function assertProject(projectId: string): void {
   const project = useProjectStore.getState().getProject(projectId);
-  if (!project || project.pinVerifier) throw new Error('Choose an existing unprotected project for this workspace.');
+  if (!project || project.pinVerifier || project.protectedBlob) throw new Error('Choose an existing unprotected project for this workspace.');
 }
 export async function workspaceDocuments(projectId: string) {
   assertProject(projectId);
