@@ -30,12 +30,13 @@ export function ScheduleConditionStatus({ task }: { task: ScheduledTask }) {
   const hot = useThermal(s => s.hot);
   if (!task.condition || task.condition === 'any') return null;
   const reason = conditionBlock(task.condition, { battery, charging, threshold, hot });
-  return <Text style={{ color: colors.textSecondary, fontSize: 13 }} testID={`task-condition-status-${task.id}`}>
+  return <Text style={[styles.status, { color: colors.textSecondary }]} testID={`task-condition-status-${task.id}`}>
     {CONDITION_LABEL[task.condition] ?? 'Unknown condition'}{task.enabled && reason ? ` · ${reason}` : ''}
   </Text>;
 }
 
 const styles = StyleSheet.create({
+  status: { fontSize: 13 },
   group: { gap: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderRadius: 8, padding: 10 },
