@@ -49,7 +49,8 @@ export function readSuggestions(reply: string, count: number): Array<Suggestion 
   return out;
 }
 
-async function suggest(rows: Transaction[], rules: Record<string, string>, ask: Ask, reviewNew = false): Promise<Transaction[]> {
+async function suggest(rows: Transaction[], ask: Ask, options: { rules: Record<string, string>; reviewNew: boolean }): Promise<Transaction[]> {
+  const { rules, reviewNew } = options;
   const result = rows.map((r) => ({ ...r }));
   const unknown: number[] = [];
   result.forEach((r, i) => {
@@ -84,7 +85,7 @@ export const accountant: Workflow<AccountantCtx> = {
       if (!parsed.rows.length) throw new Error('No transactions were found. Each line needs a date and an amount.');
       return { parsed, rows: parsed.rows };
     } },
-    { kind: 'model', id: 'suggest', title: 'Suggest categories', run: async (ctx, ask) => ({ rows: await suggest(ctx.rows!, ctx.rules, ask, !!ctx.scope) }) },
+    { kind: 'model', id: 'suggest', title: 'Suggest categories', run: async (ctx, ask) => ({ rows: await suggest(ctx.rows!, ask, { rules: ctx.rules, reviewNew: !!ctx.scope }) }) },
     { kind: 'ask', id: 'clarify', title: 'Check the unsure ones',
       questions: (ctx) => (ctx.rows ?? []).flatMap((r, i): Question[] => (r.category && r.confident ? [] : [{
         id: String(i), text: `${r.date}  ${r.description}  ${r.cents < 0 ? '-' : ''}${Math.abs(r.cents / 100).toFixed(2)}${r.category ? `  (suggested: ${r.category})` : ''}`, options: [...CATEGORIES],

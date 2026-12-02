@@ -64,7 +64,7 @@ export function LedgerReview(p: Props) {
     <Button title="Export income and expense summary CSV" variant="outline" disabled={p.disabled} onPress={() => save('profit-and-loss', ledgerCsv(p.report.profit, ['currency', 'income', 'expenses', 'net']))} />
     {p.account && <>
       <Text style={{ color: colors.text }}>{p.account.name} — {p.register.length} split entries (running quantity in {p.account.commodity})</Text>
-      {p.register.slice(0, p.limit).map(row => <Text selectable key={row.splitId} style={{ color: colors.text }}>{row.date} · {row.description}{'\n'}Quantity {row.quantity} · Running {row.running} · Reconciled {row.reconciled || 'unknown'}{'\n'}Value {row.value} {row.currency}{row.memo ? '\n' + row.memo : ''}</Text>)}
+      {p.register.slice(0, p.limit).map(row => <Text selectable key={row.splitId} style={{ color: colors.text }}>{row.date} · {row.description}{'\n'}Quantity {row.quantity} · Running {row.running} · Reconciled {row.reconciled || 'unknown'}{'\n'}Value {row.value} {row.currency}{row.memo ? `\n${row.memo}` : ''}</Text>)}
       <Button title="Export full account register CSV" variant="outline" disabled={p.disabled} onPress={() => save('register', ledgerCsv(p.register, REGISTER_KEYS))} />
     </>}
     {p.limit < Math.max(p.report.rows.length, p.register.length) && <Button title="Show more rows" variant="outline" disabled={p.disabled} onPress={p.more} />}

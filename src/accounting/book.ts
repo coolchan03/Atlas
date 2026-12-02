@@ -80,12 +80,13 @@ function treeRoot(a: BookAccount, accounts: Map<string, BookAccount>): string {
   }
   return current.id;
 }
-/** Validate native import before saving anything. SQL templates are explicitly excluded, never posted. */
-export function decodeBook(json: string): LedgerBook {
-  if (json.length > MAX_CHARS) throw new Error('Book exceeds mobile import limit.');
-  const b = record(JSON.parse(json));
-  const format = field(b, 'format', 12);
-  if (format !== 'xml' && format !== 'gzip-xml' && format !== 'sqlite') throw new Error('Unknown book format.');
+interface AccountIndex {
+  rootId: string;
+  template: string;
+  byId: Map<string, BookAccount>;
+  roots: Map<string, string>;
+}
+function indexAccounts(b: Record<string, unknown>): AccountIndex {
   const rootId = guid(b, 'rootId');
   const rawTemplate = guid(b, 'templateRootId', true);
   const template = /^0{32}$/.test(rawTemplate) ? '' : rawTemplate;
@@ -94,7 +95,10 @@ export function decodeBook(json: string): LedgerBook {
   if (byId.get(rootId)?.type !== 'ROOT' || (template && (template === rootId || byId.get(template)?.type !== 'ROOT'))) throw new Error('Invalid book root.');
   const roots = new Map(allAccounts.map(a => [a.id, treeRoot(a, byId)]));
   if ([...roots.values()].some(id => id !== rootId && id !== template)) throw new Error('Book contains a disconnected account tree.');
-  const transactions = list(b, 'transactions', 25000).map(transaction);
+  return { rootId, template, byId, roots };
+}
+function postedTransactions(transactions: BookTransaction[], index: AccountIndex) {
+  const { rootId, template, byId, roots } = index;
   unique(transactions);
   const usedSplits = new Set<string>();
   const posted: BookTransaction[] = [];
@@ -117,11 +121,25 @@ export function decodeBook(json: string): LedgerBook {
     if (!isZero(total)) unbalanced++;
     posted.push(tx);
   }
+  return { posted, ignoredTemplates, issues: postingIssues({ unbalanced, short, mismatch }) };
+}
+function postingIssues({ unbalanced, short, mismatch }: { unbalanced: number; short: number; mismatch: number }): string[] {
   const issues: string[] = [];
   if (unbalanced) issues.push(`${unbalanced} transaction(s) do not balance exactly.`);
   if (short) issues.push(`${short} transaction(s) have fewer than two splits.`);
   if (mismatch) issues.push(`${mismatch} same-commodity splits have different values and quantities.`);
-  const accounts = allAccounts.filter(a => roots.get(a.id) === rootId);
+  return issues;
+}
+/** Validate native import before saving anything. SQL templates are explicitly excluded, never posted. */
+export function decodeBook(json: string): LedgerBook {
+  if (json.length > MAX_CHARS) throw new Error('Book exceeds mobile import limit.');
+  const b = record(JSON.parse(json));
+  const format = field(b, 'format', 12);
+  if (format !== 'xml' && format !== 'gzip-xml' && format !== 'sqlite') throw new Error('Unknown book format.');
+  const index = indexAccounts(b);
+  const { rootId, byId, roots } = index;
+  const { posted, ignoredTemplates, issues } = postedTransactions(list(b, 'transactions', 25000).map(transaction), index);
+  const accounts = [...byId.values()].filter(a => roots.get(a.id) === rootId);
   if (accounts.some(a => /^imbalance|^orphan/i.test(a.name))) issues.push('Review accounts named Imbalance or Orphan; a balanced file can still contain uncategorized postings.');
   return { format, rootId, accounts, transactions: posted, ignoredTemplates, issues };
 }

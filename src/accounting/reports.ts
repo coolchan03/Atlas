@@ -74,5 +74,6 @@ function cell(value: string): string {
   return `"${guarded.replace(/"/g, '""')}"`;
 }
 export function ledgerCsv<T extends object>(rows: T[], keys: (keyof T)[]): string {
-  return [keys.map(k => cell(String(k))).join(','), ...rows.map(r => keys.map(k => cell(String(r[k] ?? ''))).join(','))].join('\n') + '\n';
+  const lines = [keys.map(k => cell(String(k))).join(','), ...rows.map(r => keys.map(k => cell(String(r[k] ?? ''))).join(','))];
+  return `${lines.join('\n')}\n`;
 }

@@ -58,3 +58,25 @@ test('guards spreadsheet exports and rejects invalid periods', () => {
   expect(ledgerCsv([{ name: '=2+2', amount: '-20.00' }], ['name', 'amount'])).toContain('"\'=2+2","-20.00"');
   expect(() => period('2026-02-30', '2026-03-01')).toThrow();
 });
+
+test('keeps account hierarchy validation and split diagnostics after decoding', () => {
+  const cyclic = fixture();
+  cyclic.accounts[1].parentId = bank;
+  expect(() => decode(cyclic)).toThrow('Invalid account hierarchy');
+  const duplicate = fixture();
+  duplicate.transactions[1].splits[0].id = duplicate.transactions[0].splits[0].id;
+  expect(() => decode(duplicate)).toThrow('Repeated split');
+  const mixed = fixture();
+  mixed.templateRootId = id(90);
+  mixed.accounts.push(acct(id(90), 'Template root', 'ROOT', ''), acct(id(91), 'Template', 'BANK', id(90)));
+  mixed.transactions[0].splits[0].accountId = id(91);
+  expect(() => decode(mixed)).toThrow('mixes template and posted accounts');
+  const short = fixture();
+  short.transactions[0].splits.pop();
+  short.transactions[0].splits[0].quantity = '1/1';
+  expect(decode(short).issues).toEqual([
+    '1 transaction(s) do not balance exactly.',
+    '1 transaction(s) have fewer than two splits.',
+    '1 same-commodity splits have different values and quantities.',
+  ]);
+});
