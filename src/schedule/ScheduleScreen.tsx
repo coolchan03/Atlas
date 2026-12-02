@@ -10,6 +10,8 @@ import { useSchedule, type ScheduledTask, type TaskKind } from './store';
 import { runTask } from './runner';
 import { QuickReminderBox } from './QuickReminderBox';
 import { askForNotifications, alarmsAvailable } from './alarms';
+import { ScheduleConditionPicker, ScheduleConditionStatus } from './ScheduleConditionControls';
+import type { RunCondition } from './conditions';
 
 const REPEATS: { id: Repeat; label: string }[] = [
   { id: 'once', label: 'Once' }, { id: 'daily', label: 'Every day' }, { id: 'weekdays', label: 'Weekdays' }, { id: 'weekly', label: 'Weekly' },
@@ -26,7 +28,7 @@ const IDEAS: { name: string; kind: TaskKind; prompt: string; repeat: Repeat; hou
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-type Draft = { id?: string; name: string; kind: TaskKind; prompt: string; repeat: Repeat; hour: number; minute: number; weekday: number; saveAudio?: boolean };
+type Draft = { id?: string; name: string; kind: TaskKind; prompt: string; repeat: Repeat; hour: number; minute: number; weekday: number; saveAudio?: boolean; condition?: RunCondition };
 const blank = (): Draft => ({ name: '', kind: 'prompt', prompt: '', repeat: 'daily', hour: 8, minute: 0, weekday: 1 });
 
 function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
@@ -63,6 +65,7 @@ export const ScheduleScreen: React.FC = () => {
     const fields = {
       name: draft.name.trim() || (draft.kind === 'briefing' ? 'Daily briefing' : 'Scheduled task'),
       kind: draft.kind, prompt: draft.kind === 'briefing' ? '' : draft.prompt.trim(),
+      condition: draft.condition,
       repeat: draft.repeat, hour: draft.hour, minute: draft.minute,
       weekday: draft.repeat === 'weekly' ? draft.weekday : undefined,
       saveAudio: draft.kind === 'briefing' ? !!draft.saveAudio : undefined,
@@ -89,7 +92,7 @@ export const ScheduleScreen: React.FC = () => {
   const confirmDelete = (t: ScheduledTask) => Alert.alert('Delete this task?', t.name, [
     { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => remove(t.id) },
   ]);
-  const edit = (t: ScheduledTask) => setDraft({ id: t.id, name: t.name, kind: t.kind, prompt: t.prompt, repeat: t.repeat, hour: t.hour, minute: t.minute, weekday: t.weekday ?? 1, saveAudio: t.saveAudio });
+  const edit = (t: ScheduledTask) => setDraft({ id: t.id, name: t.name, kind: t.kind, prompt: t.prompt, repeat: t.repeat, hour: t.hour, minute: t.minute, weekday: t.weekday ?? 1, saveAudio: t.saveAudio, condition: t.condition });
   const bump = (field: 'hour' | 'minute', by: number) => setDraft((d) => {
     if (!d) return d;
     return field === 'hour' ? { ...d, hour: (d.hour + by + 24) % 24 } : { ...d, minute: (d.minute + by * 5 + 60) % 60 };
@@ -119,6 +122,7 @@ export const ScheduleScreen: React.FC = () => {
                 </View>
                 <Switch value={t.enabled} onValueChange={(on) => update(t.id, { enabled: on })} testID={`task-switch-${t.id}`} />
               </View>
+              <ScheduleConditionStatus task={t} />
               {!!next && <Text style={[styles.meta, { color: colors.textMuted }]}>Next: {new Date(next).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>}
               {!!t.lastRunAt && <Text style={[styles.meta, { color: colors.textMuted }]}>Last ran {new Date(t.lastRunAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>}
               {!!t.lastError && <Text style={[styles.meta, { color: colors.error }]} testID={`task-error-${t.id}`}>Last try failed: {t.lastError}</Text>}
@@ -176,6 +180,7 @@ export const ScheduleScreen: React.FC = () => {
               <Text style={[styles.big, { color: colors.text }]}>:</Text>
               <Stepper label="Minute" value={draft.minute} onChange={(by) => bump('minute', by)} testID="task-minute" />
             </View>
+            <ScheduleConditionPicker value={draft.condition} onChange={condition => setDraft({ ...draft, condition })} />
             <View style={styles.actions}>
               <Button title="Save" onPress={save} disabled={!canSave} testID="task-save" />
               <Button title="Cancel" variant="ghost" onPress={() => setDraft(null)} testID="task-cancel" />

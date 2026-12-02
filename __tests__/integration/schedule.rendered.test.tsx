@@ -73,3 +73,18 @@ it('keeps a failed run to try again later, with the reason on the task', async (
   await runDueTasks(now + 60_000);
   expect(useSchedule.getState().tasks[0].lastTriedAt).toBe(tried);
 }, 40000);
+
+it('preserves a due task while its power condition is unmet', async () => {
+  const { useSchedule } = require('../../src/schedule/store');
+  const { useLowPower } = require('../../src/atlasTools/lowPowerState');
+  const { runDueTasks, runTask } = require('../../src/schedule/runner');
+  useSchedule.setState({ tasks: [] });
+  useLowPower.getState().set({ charging: false });
+  const id = useSchedule.getState().add({ name: 'Charging only', kind: 'prompt', prompt: 'Do work', repeat: 'daily', hour: 8, minute: 0, condition: 'charging' });
+  const now = Date.now() + 25 * 3600e3;
+  await runDueTasks(now);
+  expect(useSchedule.getState().tasks[0].lastTriedAt).toBeUndefined();
+  expect(useSchedule.getState().tasks[0].lastRunAt).toBeUndefined();
+  expect(await runTask(id)).toMatch(/charging/);
+  expect(useSchedule.getState().tasks[0].lastError).toBeUndefined();
+});

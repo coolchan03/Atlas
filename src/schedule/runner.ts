@@ -5,7 +5,8 @@
  */
 import { AppState, NativeModules, Platform } from 'react-native';
 import { useSchedule, type ScheduledTask } from './store';
-import { isDue } from './due';
+import { isDue, latestOccurrence } from './due';
+import { conditionBlock, currentConditionState } from './conditions';
 import { startAlarmSync, syncAlarms } from './alarms';
 import { saveBriefingAudio } from '../atlasTools/briefAudio';
 
@@ -68,12 +69,14 @@ async function doTask(task: ScheduledTask): Promise<{ chatId?: string; warning?:
 }
 
 /** Runs one task now (also "Run now"). Records the result or the error on the task. Returns an error message or null. */
-export async function runTask(id: string, scheduledFor = Date.now()): Promise<string | null> {
+export async function runTask(id: string, scheduledFor = Date.now(), attemptedAt = scheduledFor): Promise<string | null> {
   const { tasks, update } = useSchedule.getState();
   const task = tasks.find((t) => t.id === id);
   if (!task || busy) return busy ? 'Another scheduled task is running.' : 'Task not found.';
+  const blocked = conditionBlock(task.condition, currentConditionState());
+  if (blocked) return blocked;
   busy = true;
-  update(id, { lastTriedAt: scheduledFor });
+  update(id, { lastTriedAt: attemptedAt });
   try {
     const { chatId, warning } = await whileAwake(`Running: ${task.name}`, () => doTask(task));
     update(id, {
@@ -92,8 +95,14 @@ export async function runTask(id: string, scheduledFor = Date.now()): Promise<st
 /** Runs every task that is due, one after another. A task that failed is tried again after a while, not at once. */
 export async function runDueTasks(now = Date.now()): Promise<void> {
   if (busy) return;
-  const due = useSchedule.getState().tasks.filter((t) => isDue(t, now) && (t.lastTriedAt ?? 0) < now - RETRY_AFTER_MS);
-  for (const task of due) await runTask(task.id, now);
+  const ids = useSchedule.getState().tasks.map(t => t.id);
+  for (const id of ids) {
+    const task = useSchedule.getState().tasks.find(t => t.id === id);
+    if (!task || !isDue(task, now) || (task.lastTriedAt ?? 0) >= now - RETRY_AFTER_MS) continue;
+    if (conditionBlock(task.condition, currentConditionState())) continue;
+    const occurrence = latestOccurrence(task, now);
+    if (occurrence !== null) await runTask(id, occurrence, now);
+  }
 }
 
 /** Starts checking for due tasks while Atlas is open. Returns the stop function. */

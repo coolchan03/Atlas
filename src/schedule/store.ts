@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { localUniqueId } from '../utils/uniqueId';
 import type { Repeat } from './due';
+import type { RunCondition } from './conditions';
 
 export type TaskKind = 'prompt' | 'briefing';
 
@@ -18,6 +19,8 @@ export interface ScheduledTask {
   weekday?: number;
   onceAt?: number;
   enabled: boolean;
+  /** Defer a due task until the chosen device-power condition is satisfied. */
+  condition?: RunCondition;
   /** A briefing task also makes the briefing as one audio file, so it is ready to play or share. */
   saveAudio?: boolean;
   createdAt: number;

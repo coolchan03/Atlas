@@ -17,7 +17,11 @@ export interface ScheduleTiming {
   lastRunAt?: number;
 }
 
-const DAY = 864e5;
+// Calendar days are not always 24 hours (daylight saving time).
+function calendarDay(now: number, offset: number): Date {
+  const date = new Date(now);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset, 12);
+}
 const atTime = (day: Date, hour: number, minute: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute, 0, 0).getTime();
 
 const matchesDay = (t: ScheduleTiming, day: Date) =>
@@ -27,7 +31,7 @@ const matchesDay = (t: ScheduleTiming, day: Date) =>
 export function latestOccurrence(t: ScheduleTiming, now: number): number | null {
   if (t.repeat === 'once') return t.onceAt !== undefined && t.onceAt <= now ? t.onceAt : null;
   for (let back = 0; back <= 7; back++) {
-    const day = new Date(now - back * DAY);
+    const day = calendarDay(now, -back);
     if (!matchesDay(t, day)) continue;
     const at = atTime(day, t.hour, t.minute);
     if (at <= now) return at;
@@ -39,7 +43,7 @@ export function latestOccurrence(t: ScheduleTiming, now: number): number | null 
 export function nextOccurrence(t: ScheduleTiming, now: number): number | null {
   if (t.repeat === 'once') return t.onceAt !== undefined && t.onceAt > now ? t.onceAt : null;
   for (let ahead = 0; ahead <= 8; ahead++) {
-    const day = new Date(now + ahead * DAY);
+    const day = calendarDay(now, ahead);
     if (!matchesDay(t, day)) continue;
     const at = atTime(day, t.hour, t.minute);
     if (at > now) return at;
@@ -69,5 +73,5 @@ export function describeTiming(t: ScheduleTiming): string {
 /** The next moment at hour:minute, today if it has not passed yet, else tomorrow (for a one-time task). */
 export function nextTimeOfDay(hour: number, minute: number, now: number): number {
   const today = atTime(new Date(now), hour, minute);
-  return today > now ? today : atTime(new Date(now + DAY), hour, minute);
+  return today > now ? today : atTime(calendarDay(now, 1), hour, minute);
 }
