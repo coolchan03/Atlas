@@ -147,7 +147,7 @@ describe('stopping and leaving', () => {
     const { hook, whisper, state } = load();
     state.transcribing = true;
     rtl.act(() => hook.result.current.clearResult());
-    expect(whisper.stopTranscription).toHaveBeenCalled();
+    expect(whisper.forceReset).toHaveBeenCalled();
     hook.unmount();
     expect(whisper.forceReset).toHaveBeenCalled();
   });

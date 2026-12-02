@@ -283,15 +283,15 @@ export function AtlasAudioInput(props: any) {
     setPaused(false);
     setFailedStarts(0);
     setRecoveryCycles(0);
-    if (next) { endBargeIn(); if (isRecording) onCancelRecording?.(); else audioRecorderService.cancelRecording(); }
+    if (next) { endBargeIn(); onCancelRecording?.(); }
     setNote(next ? 'Muted - Atlas is not listening.' : null);
   };
 
   const endCall = () => {
     endBargeIn();
     stopSpeech();
-    if (isRecording) onCancelRecording?.();
-    else audioRecorderService.cancelRecording();
+    onCancelRecording?.();
+    if(latest.current.isGenerating)latest.current.onStop?.();
     setMode('chat');
   };
 
@@ -301,7 +301,7 @@ export function AtlasAudioInput(props: any) {
     setFailedStarts(0);
     setRecoveryCycles(0);
     if (muted) setMuted(false);
-    if (speakingKey) { stopSpeech(); return; }
+    if (speakingKey) { interrupt(); return; }
     if (isRecording) { onStopRecording?.(); return; }
     if (isGenerating) { onStop?.(); return; }
     if (!voiceAvailable) {

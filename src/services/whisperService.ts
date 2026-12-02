@@ -10,9 +10,7 @@ import { makeModelKey } from '../utils/modelKey';
 import { WHISPER_MODELS, cleanTranscription } from './whisperModels';
 import * as whisperModelFiles from './whisperModelFiles';
 
-// Re-export the model catalog + transcription normalizer (moved to whisperModels.ts
-// to keep this file within the max-lines budget). Behavior-neutral: every existing
-// `import { WHISPER_MODELS, cleanTranscription } from './whisperService'` keeps working.
+// Preserve the public model catalog and transcription normalizer exports.
 export { WHISPER_MODELS, cleanTranscription } from './whisperModels';
 
 interface TranscriptionResult {
@@ -37,13 +35,13 @@ class WhisperService {
   }
   private isTranscribing: boolean = false;
   private stopFn: (() => void) | null = null;
+  private realtimeEpoch = 0;
+  private realtimeStarting = false;
   private isReleasingContext: boolean = false;
   private contextReleasePromise: Promise<void> = Promise.resolve();
   private transcriptionFullyStopped: Promise<void> = Promise.resolve();
   private activeDownloadId: string | null = null;
-  // The model id the in-flight download belongs to. Paired with activeDownloadId so
-  // deleteModel only cancels the download when it is THIS model's — deleting an
-  // unrelated (already-downloaded) model must never abort a different in-flight one.
+  // Only cancel a download owned by the model being deleted.
   private activeDownloadModelId: string | null = null;
 
   getModelsDir(): string { return whisperModelFiles.getModelsDir(); }
@@ -59,17 +57,10 @@ class WhisperService {
     if (await RNFS.exists(destPath)) return destPath;
     logger.log(`[Whisper] Downloading ${model.name} via background download service...`);
     const fileName = `ggml-${modelId}.bin`;
-    // WHISPER_MODELS sizes are in MB; seed totalBytes so progress renders before
-    // the first byte arrives. The native layer refines this from the server's
-    // Content-Length once the download starts.
+    // Seed progress until native reports the actual download size.
     const totalBytes = model.size * 1024 * 1024;
     const modelKey = makeModelKey(`whisper-${modelId}`, fileName);
-    // Publish a QUEUED row to the CANONICAL store IMMEDIATELY, before the (possibly
-    // slot-limited) native start — the same pattern text/image use (startModelDownload).
-    // Previously the store entry was only added AFTER a concurrency slot opened, so a
-    // queued STT download had no canonical entry and the Transcription tab fell back to
-    // the whisper store's progress=0 and rendered "0%" instead of "Queued". Every card
-    // now reads this one store, so queued looks identical across Text/Image/STT.
+    // Publish the canonical queued row before a native download slot opens.
     const QUEUED_PLACEHOLDER_ID = `queued:${modelKey}`;
     useDownloadStore.getState().add({
       modelKey,
@@ -90,23 +81,13 @@ class WhisperService {
         url: model.url,
         fileName,
         modelId: `whisper-${modelId}`,
-        // Pass modelKey so the background queue's double-tap coalesce keys by the SAME
-        // id as the canonical store entry (queued:<modelKey> → real), not the modelId
-        // fallback — keeps queued dedup/cancel consistent across both layers.
+        // Use the canonical model key for deduplication and cancellation.
         modelKey,
-        // Tag as speech-to-text so the Download Manager files an in-progress
-        // download under Voice. Without it the entry defaulted to 'text' and
-        // STT models showed up under Text (and never under the Voice filter).
+        // Classify speech-to-text downloads under Voice.
         modelType: 'stt',
         totalBytes,
-        // Skip the Android worker's strict final-size check. `totalBytes` above
-        // is a rounded-MB approximation (e.g. base.en 142 MB = 148,897,792 B vs
-        // the real 147,964,211 B) — the discrepancy is largest for smaller
-        // models. The worker compares the downloaded size to the expected total
-        // within 0.1%, and since whisper.cpp ships no SHA to verify against, a
-        // fully-downloaded file was deleted as FILE_CORRUPTED. The URL is pinned
-        // to ggerganov/whisper.cpp; integrity is covered by HTTPS + the host
-        // allowlist (matches how curated offgrid/* models opt out).
+        // Catalog sizes are rounded; native strict-size verification would reject valid files.
+        // The download URL uses the curated HTTPS source allowlist.
         metadataJson: JSON.stringify({ skipSizeValidation: true }),
       },
       destPath,
@@ -211,6 +192,7 @@ class WhisperService {
   }
 
   async unloadModel(): Promise<void> {
+    if (this.realtimeStarting) throw new Error('Microphone startup is still settling');
     if (!this.context) return;
     // Stop active transcription to prevent SIGSEGV on freed context
     if (this.isTranscribing || this.stopFn) {
@@ -248,13 +230,7 @@ class WhisperService {
       }
     }
     if (Platform.OS === 'ios') {
-      // Route iOS session setup through audioSessionManager — the SINGLE owner of
-      // the AVAudioSession — instead of calling AudioSessionIos directly. The old
-      // direct path set the category/active flag without updating the manager's
-      // `mode`, so a later TTS ensurePlayback() saw a stale mode and could pick the
-      // wrong session (silent TTS after realtime STT). ensureRecordingPermission
-      // applies the playAndRecord session (which also triggers the mic prompt) AND
-      // updates `mode`, returning false if activation threw (permission denied).
+      // Use the shared audio-session owner so playback can recover after dictation.
       return audioSessionManager.ensureRecordingPermission();
     }
     return true;
@@ -267,6 +243,18 @@ class WhisperService {
       maxLen?: number;
     }
   ): Promise<void> {
+    if (this.realtimeStarting || this.isReleasingContext) throw new Error('Microphone startup is already in progress');
+    this.realtimeStarting = true;
+    const epoch = ++this.realtimeEpoch;
+    try {
+      await this.startRealtimeOnce(onResult, epoch, options);
+    } finally {
+      this.realtimeStarting = false;
+    }
+  }
+
+  private async startRealtimeOnce(onResult: TranscriptionCallback, epoch: number, options?: { language?: string; maxLen?: number }): Promise<void> {
+    const assertCurrent = () => { if (epoch !== this.realtimeEpoch) throw new Error('Microphone startup cancelled'); };
     logger.log('[WhisperService] startRealtimeTranscription called');
     logger.log('[WhisperService] Context exists:', !!this.context);
     logger.log('[WhisperService] isTranscribing:', this.isTranscribing);
@@ -284,7 +272,9 @@ class WhisperService {
     }
 
     logger.log('[WhisperService] Requesting permissions...');
+    assertCurrent();
     const hasPermission = await this.requestPermissions();
+    assertCurrent();
     logger.log('[WhisperService] Permission granted:', hasPermission);
 
     if (!hasPermission) {
@@ -316,8 +306,11 @@ class WhisperService {
     // Resolve the authoritative transcript for the finished utterance: prefer the realtime result;
     // when it's empty (B26), transcribe the recorded file. Pure decision, one place.
     const resolveFinalText = async (realtimeText: string): Promise<string> => {
-      if (cleanTranscription(realtimeText)) return realtimeText;
-      if (!recordedFile) return realtimeText;
+      if (epoch !== this.realtimeEpoch || !recordedFile) return realtimeText;
+      if (cleanTranscription(realtimeText)) {
+        audioRecorderService.cancelRecording();
+        return realtimeText;
+      }
       try {
         const { path } = await audioRecorderService.stopRecording();
         const fileText = await this.transcribeFile(path);
@@ -330,6 +323,7 @@ class WhisperService {
     };
 
     try {
+      assertCurrent();
       // Guard: context could have been released during the async permission check
       if (!this.context) {
         this.isTranscribing = false;
@@ -355,10 +349,17 @@ class WhisperService {
         }),
       });
 
+      if (epoch !== this.realtimeEpoch) {
+        // This is the cancelled startup's own native handle. Never install it on a newer turn.
+        await stop();
+        throw new Error('Microphone startup cancelled');
+      }
       logger.log('[WhisperService] transcribeRealtime started successfully');
       this.stopFn = stop;
+      let finalizing = false;
 
       subscribe((evt: RealtimeTranscribeEvent) => {
+        if (epoch !== this.realtimeEpoch || finalizing) return;
         logger.log('[WhisperService] Event received:', {
           isCapturing: evt.isCapturing,
           hasData: !!evt.data,
@@ -380,25 +381,27 @@ class WhisperService {
 
         // FINAL: the utterance ended. Deliver the authoritative transcript — the realtime result if
         // it captured anything, else the file transcript (B26 fix). Emit it as the single final event.
+        finalizing = true;
         logger.log('[WhisperService] Recording finished');
         void resolveFinalText(data?.result || '').then((finalText) => {
+          if (epoch !== this.realtimeEpoch) return;
+          this.isTranscribing = false;
+          this.stopFn = null;
           onResult({
             text: finalText,
             isCapturing: false,
             processTime: processTime || 0,
             recordingTime: recordingTime || 0,
           });
-          this.isTranscribing = false;
-          this.stopFn = null;
-          // Signal that native processing is complete - safe to release context
-          resolveTranscriptionStopped();
-        });
+        }).finally(resolveTranscriptionStopped);
       });
     } catch (error) {
-      if (recordedFile) audioRecorderService.cancelRecording();
+      if (epoch === this.realtimeEpoch) {
+        if (recordedFile) audioRecorderService.cancelRecording();
+        this.isTranscribing = false;
+        this.stopFn = null;
+      }
       logger.error('[WhisperService] transcribeRealtime error:', error);
-      this.isTranscribing = false;
-      this.stopFn = null;
       resolveTranscriptionStopped();
       throw error;
     }
@@ -439,6 +442,7 @@ class WhisperService {
   /** Force reset state — also calls native stop to prevent SIGSEGV from orphaned jobs. */
   forceReset(): void {
     logger.log('[WhisperService] Force resetting state');
+    this.realtimeEpoch++;
     // Atomic grab-and-clear to match stopTranscription's pattern and prevent double-stop
     const fn = this.stopFn;
     this.stopFn = null;
@@ -447,7 +451,7 @@ class WhisperService {
     }
     // Discard the parallel fallback recording (B26/B28) if one is mid-flight — a cancelled/aborted
     // realtime session must not leave the file recorder capturing (B11-class leak).
-    if (audioRecorderService.isCurrentlyRecording()) audioRecorderService.cancelRecording();
+    if (this.realtimeStarting || audioRecorderService.isCurrentlyRecording()) audioRecorderService.cancelRecording();
     this.isTranscribing = false;
     this.transcriptionFullyStopped = Promise.resolve();
   }
