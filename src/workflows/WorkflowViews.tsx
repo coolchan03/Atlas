@@ -65,7 +65,7 @@ export const JobList: React.FC<{ runs: Array<{ id: string; workflowId: string; s
 
 interface InputProps {
   kind: Kind; text: string; setText: (t: string) => void; fields: Record<string, string>; setField: (id: string, value: string) => void;
-  recordings: Array<{ id: string; title: string }>; busy: boolean; onFile: () => void; onStart: () => void; onBack: () => void;
+  recordings: Array<{ id: string; title: string }>; busy: boolean; onFile: () => void; onSharedFile?:()=>void; onStart: () => void; onBack: () => void;
 }
 
 const FieldRow: React.FC<{ field: InputField; value: string; onChange: (v: string) => void }> = ({ field, value, onChange }) => {
@@ -108,6 +108,7 @@ export const InputView: React.FC<InputProps> = (p) => {
         </TouchableOpacity>
       ))}
       <View style={styles.chips}>
+        {p.onSharedFile&&<Button title="Import shared file" variant="outline" onPress={p.onSharedFile} disabled={blocked} testID="workflow-import-shared"/>}
         <Button title="Choose a file" variant="outline" onPress={p.onFile} disabled={blocked} />
         <Button title="Start" onPress={p.onStart} disabled={blocked || p.text.trim().length < input.minChars || (p.kind === 'accountant' && !!p.fields.companyId && !p.fields.accountId)} testID="workflow-start" />
       </View>

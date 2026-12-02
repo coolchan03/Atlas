@@ -1,5 +1,5 @@
 import type { Conversation, Project } from '../../src/types';
-import { assertNoLivePinCopies, beginPinProtection, isPublicPinSource, publicPinStorage, registerArtifactReader } from '../../src/pins/privacy';
+import { assertNoLivePinCopies, beginPinProtection, isPublicPinSource, publicPinStorage, registerArtifactReader, registerRecoveryReader, recoveryCopies } from '../../src/pins/privacy';
 const base = { id: 'ordinary', messages: [], title: 'Public', modelId: 'm', createdAt: '', updatedAt: '' } as Conversation;
 const scope = { conversations: [base, { ...base, id: 'private', isPrivate: true }, { ...base, id: 'locked', pinVerifier: 'pin' }, { ...base, id: 'project-chat', projectId: 'locked-project' }], projects: [{ id: 'locked-project', pinVerifier: 'pin' } as Project] };
 it('allows only existing ordinary sources and excludes restricted or unverifiable ones', () => {
@@ -23,4 +23,12 @@ it('refuses protection when a separately saved artifact exists or the artifact s
     registerArtifactReader(() => [], () => false);
     expect(() => assertNoLivePinCopies('ordinary','chat')).toThrow(/finish opening/);
   } finally { registerArtifactReader(() => []); }
+});
+
+it('blocks protection when deleted copies survive outside the PIN vault',()=>{
+ try{
+  registerRecoveryReader(()=>recoveryCopies([{kind:'chat',originalId:'gone',payload:{id:'gone',projectId:'p'}}]));
+  expect(()=>assertNoLivePinCopies('p','project')).toThrow(/Recently deleted/);
+  expect(()=>assertNoLivePinCopies('gone','chat')).toThrow(/Recently deleted/);
+ }finally{registerRecoveryReader(()=>[]);}
 });

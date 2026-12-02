@@ -104,7 +104,8 @@ async function ask(system: string, user: string, { progress, label = 'Writing a 
   const remote = shape ? null : await (progress ? askRemote(system, user, (token) => progress('writing', token)) : askRemote(system, user));
   if (remote !== null) return remote.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
   const automatic = !shape && automaticBackgroundEnabled();
-  const onBackground = !!backgroundModelId() || automatic;
+  // Explicitly shaped local calls (extraction, private accounting) must not be rerouted.
+  const onBackground = !shape && (!!backgroundModelId() || automatic);
   if (!onBackground) try { await callHook(HOOKS.ensureTextModel, null); } catch (error) {
     // The usual load can fail while speech or image models hold the memory (a chat frees it first, which is why starting
     // a chat used to make this work). Free the memory and load the model once before giving up.

@@ -271,6 +271,8 @@ export interface Message {
 
 export interface Conversation {
   id: string;
+  /** Source of a selected imported transcript, not an Atlas inference model. */
+  importOrigin?: 'chatgpt' | 'claude' | 'gemini';
   title: string;
   /** True while the title is only the start of the first message (not renamed by the person, not named by the AI yet): the AI may name it. */
   titleAuto?: boolean;
@@ -496,4 +498,3 @@ export interface DebugInfo {
 }
 // Remote server types
 export type { RemoteServer, RemoteModel, ServerTestResult } from './remoteServer';
-;

@@ -10,12 +10,13 @@ interface TierDef { id: TierId; name: string; blurb: string; adds: string[] }
 const SMALL = ['01', '02', '06'];
 const MEDIUM = ['03', '04'];
 const LARGE = ['05', '07', '08'];
+const FULL = ['09', '90'];
 
 export const TIERS: TierDef[] = [
   { id: 'small', name: 'Small', blurb: 'Medicine, water and sanitation, survival and navigation. The essentials to keep people alive.', adds: SMALL },
   { id: 'medium', name: 'Medium', blurb: 'Small, plus food and farming, power and repair.', adds: MEDIUM },
   { id: 'large', name: 'Large', blurb: 'Medium, plus science and measurement, rebuilding crafts, languages and general reference.', adds: LARGE },
-  { id: 'full', name: 'Full', blurb: 'Everything: all of the above plus the visual atlases (plants, anatomy) and historical craft manuals.', adds: [] },
+  { id: 'full', name: 'Full', blurb: 'Everything: all of the above plus visual atlases and historical craft manuals. Add offline Wikipedia separately below (large download).', adds: FULL },
 ];
 
 /** The subject numbers a size includes (Full has no list: it is every pack). */
@@ -35,3 +36,10 @@ export function packsForTier<T extends { name: string }>(id: TierId, packs: T[])
 
 export const tierBytes = (id: TierId, packs: { name: string; size: number }[]): number =>
   packsForTier(id, packs).reduce((n, p) => n + p.size, 0);
+
+/** A release may be incomplete; never present a subset as the entire tier. */
+export function missingTierSubjects(id: TierId, packs: {name: string}[]): string[] {
+  const needed = id === 'full' ? [...SMALL, ...MEDIUM, ...LARGE, ...FULL] : tierSubjects(id);
+  const available = new Set(packs.map(p => subjectOf(p.name)));
+  return (needed === 'all' ? [] : needed).filter(subject => !available.has(subject));
+}

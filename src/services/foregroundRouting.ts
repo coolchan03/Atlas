@@ -8,6 +8,11 @@ let switching = false;
 export const isTextRoutingBusy = () => switching;
 type Result = { cancelled: true } | { cancelled: false; deps: GenerationDeps };
 
+function needsMediaModel(id:string,messages:import('../types').Message[]|undefined):boolean {
+  const {liveCameraIsActive}=require('../atlasVoice/liveCameraSession') as typeof import('../atlasVoice/liveCameraSession');
+  return liveCameraIsActive(id)||!!messages?.some(m=>m.attachments?.some(a=>a.type!=='document'));
+}
+
 /** Foreground, ordinary local text only. Model selection changes only after a verified native load. */
 export function maybeRouteForegroundText(deps: GenerationDeps, call: StartGenerationCall): Promise<Result> | undefined {
   const config = useModelRouting.getState();
@@ -18,8 +23,9 @@ export function maybeRouteForegroundText(deps: GenerationDeps, call: StartGenera
   const remote = () => !!useRemoteServerStore.getState().activeRemoteTextModelId;
   const chat = () => useChatStore.getState().conversations.find(c => c.id === call.targetConversationId);
   if (remote() || originalId !== deps.activeModelId || !chat()) return undefined;
-  // A previous image/audio turn can still be replayed by the engine. Do not downgrade its capabilities.
-  if (chat()?.messages.some(m => m.attachments?.some(a => a.type !== 'document'))) return undefined;
+  // A live camera turn has an inference-only image, not a saved attachment.
+  // Keep the selected vision model even when the saved chat looks text-only.
+  if (needsMediaModel(call.targetConversationId, chat()?.messages)) return undefined;
   const nextId = chooseTextModel(config, { text: call.messageText, currentId: originalId, installedIds: state.downloadedModels.map(m => m.id) });
   const candidate = state.downloadedModels.find(m => m.id === nextId);
   if (!candidate) return undefined;

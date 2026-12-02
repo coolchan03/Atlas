@@ -11,3 +11,6 @@ import App from './App';
 import { name as appName } from './app.json';
 
 AppRegistry.registerComponent(appName, () => App);
+
+// A single bounded WorkManager job can wake the JS runtime without mounting an Activity.
+AppRegistry.registerHeadlessTask('AtlasScheduledWork', () => require('./src/schedule/headless').runHeadlessSchedule);

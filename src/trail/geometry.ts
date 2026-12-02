@@ -20,9 +20,9 @@ const MOVING_MS = 0.3;
 
 /** The points with this fix added, or the same list when the fix is poor, too close to the last point or not a real position. */
 export function addFix(points: TrailPoint[], fix: Fix): TrailPoint[] {
-  if (!Number.isFinite(fix.lat) || !Number.isFinite(fix.lon) || !Number.isFinite(fix.accuracy) || fix.accuracy > MAX_ACCURACY_M) return points;
+  if (!Number.isFinite(fix.lat) || !Number.isFinite(fix.lon) || Math.abs(fix.lat) > 90 || Math.abs(fix.lon) > 180 || !Number.isFinite(fix.accuracy) || fix.accuracy < 0 || fix.accuracy > MAX_ACCURACY_M) return points;
   const last = points[points.length - 1];
-  if (last && distanceM(last, fix) < MIN_STEP_M) return points;
+  if (last && ((fix.time > 0 && fix.time <= last.t) || distanceM(last, fix) < MIN_STEP_M)) return points;
   const point: TrailPoint = { lat: fix.lat, lon: fix.lon, t: fix.time || Date.now(), ...(Number.isFinite(fix.altitude) && fix.altitude > -999 ? { alt: fix.altitude } : {}) };
   const next = [...points, point];
   return next.length > MAX_POINTS ? next.filter((_, i) => i % 2 === 0 || i === next.length - 1) : next;

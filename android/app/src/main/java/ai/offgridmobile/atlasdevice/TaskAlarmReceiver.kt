@@ -16,6 +16,7 @@ import ai.offgridmobile.R
 class TaskAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra(TaskAlarms.EXTRA_ID) ?: return
+        runCatching { ScheduledAiWork.due(context) }
         val title = intent.getStringExtra(TaskAlarms.EXTRA_TITLE) ?: "Atlas"
         val body = intent.getStringExtra(TaskAlarms.EXTRA_BODY) ?: ""
         try {

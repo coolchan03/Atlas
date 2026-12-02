@@ -27,11 +27,13 @@ function parseItems(raw: string): string[] {
 
 /** The food and ingredients in a photo, as "a, b, c". Throws a plain sentence when the model cannot see pictures or sees none. */
 export async function readFoodFromPhoto(uri: string, mimeType: string | undefined): Promise<string> {
-  await ensureTextModel(null);
-  if (!llmService.supportsVision()) throw new Error(NO_VISION);
   const attachment = { id: localUniqueId('img'), type: 'image' as const, uri: uri.startsWith('file://') || uri.startsWith('content://') ? uri : `file://${uri}`, mimeType: mimeType ?? 'image/jpeg' };
   const messages = [{ id: 'user-pantry', role: 'user', content: 'List every food item or ingredient you can clearly see in this picture, one per line, with no other words. Do not guess at things you cannot see. If there is no food, reply only: NONE.', timestamp: 0, attachments: [attachment] }];
-  const raw = await runBackgroundJob(() => llmService.generateResponse(messages as never, { disableThinking: true }), { label: 'Reading a photo of food', maxWaitMs: 10 * 60_000 });
+  const raw = await runBackgroundJob(async () => {
+    await ensureTextModel(null);
+    if (!llmService.supportsVision()) throw new Error(NO_VISION);
+    return llmService.generateResponse(messages as never, { disableThinking: true });
+  }, { label: 'Reading a photo of food', maxWaitMs: 10 * 60_000 });
   const items = parseItems(raw);
   if (!items.length) throw new Error('No food could be seen in that picture. Try a closer, brighter photo, or type the list.');
   return items.join(', ');

@@ -5,7 +5,7 @@ import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors } from '../theme';
 import { listAtlasPacks, installAtlasPack, saveTierToDrive, atlasLibraryProjectId, AtlasPack } from '../atlasTools/atlasPacks';
 import { importZipPack } from '../atlasTools/packImport';
-import { TIERS, packsForTier, tierBytes, type TierId } from '../atlasTools/emergencyTiers';
+import { TIERS, missingTierSubjects, packsForTier, tierBytes, type TierId } from '../atlasTools/emergencyTiers';
 
 const KEY = 'atlas-installed-packs';
 const mb = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
@@ -19,6 +19,7 @@ export function AtlasPacksSection() {
   const [installed, setInstalled] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<{ name: string; msg: string } | null>(null);
   const [tier, setTier] = useState<TierId>('small');
+  const running = React.useRef(false);
 
   const load = async () => {
     setErr(null);
@@ -29,25 +30,40 @@ export function AtlasPacksSection() {
     void load();
   }, []);
 
-  const install = async (p: AtlasPack) => {
+  const install = async (p: AtlasPack, batch = false): Promise<boolean> => {
+    if (!batch && running.current) return false;
+    if (!batch) running.current = true;
     setBusy({ name: p.name, msg: 'Starting...' });
     try {
       const r = await installAtlasPack(p, (msg) => setBusy({ name: p.name, msg }));
-      const next = { ...installed, [p.name]: p.updated };
-      setInstalled(next);
-      void AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => undefined);
-      Alert.alert('Pack added', `${r.added} added, ${r.skipped} already there${r.failed.length ? `, ${r.failed.length} could not be added` : ''}. Chat in the "Atlas - Library" project (Atlas agent) or use Study there.`);
+      if (!r.failed.length) {
+        const stored = await AsyncStorage.getItem(KEY);
+        const next = { ...(stored ? JSON.parse(stored) : {}), [p.name]: p.updated };
+        await AsyncStorage.setItem(KEY, JSON.stringify(next));
+        setInstalled(next);
+      }
+      if (!batch) Alert.alert(r.failed.length ? 'Pack partially added' : 'Pack added', `${r.added} added, ${r.skipped} already there${r.failed.length ? `, ${r.failed.length} could not be added` : ''}. Chat in the "Atlas - Library" project (Atlas agent) or use Study there.`);
+      return !r.failed.length;
     } catch (e: any) {
-      Alert.alert('Could not add the pack', String(e?.message || e));
-    } finally { setBusy(null); }
+      if (!batch) Alert.alert('Could not add the pack', String(e?.message || e));
+      return false;
+    } finally { if (!batch) { running.current = false; setBusy(null); } }
   };
 
   const tierPacks = packsForTier(tier, packs ?? []);
+  const missing = packs ? missingTierSubjects(tier, packs) : [];
+  const ready = tierPacks.filter(p => installed[p.name] === p.updated).length;
   const addTier = async () => {
-    for (const p of tierPacks) {
-      if (installed[p.name] && installed[p.name] === p.updated) continue;
-      await install(p);
-    }
+    if (running.current || missing.length) return;
+    running.current = true;
+    let failed = 0; let completed = ready;
+    try {
+      for (const p of tierPacks) {
+        if (installed[p.name] === p.updated) continue;
+        if (await install(p, true)) completed += 1; else failed += 1;
+      }
+      Alert.alert(failed ? 'Tier incomplete' : 'Tier installed', `${completed} of ${tierPacks.length} packs current. ${failed ? `${failed} failed; retry to finish.` : 'All published packs for this tier are ready.'}`);
+    } finally { running.current = false; setBusy(null); }
   };
   const toDrive = async () => {
     setBusy({ name: `tier-${tier}`, msg: 'Starting...' });
@@ -80,14 +96,15 @@ export function AtlasPacksSection() {
       </View>
       <Text style={styles.bodyTop}>{TIERS.find((t) => t.id === tier)!.blurb}</Text>
       <Text style={styles.size} testID="tier-size">
-        {packs === null ? 'Looking up the packs...' : `${tierPacks.length} packs, ${mb(tierBytes(tier, packs ?? []))}`}
+        {packs === null ? 'Looking up the packs...' : `${ready}/${tierPacks.length} packs current, ${mb(tierBytes(tier, packs ?? []))}`}
       </Text>
+      {!!missing.length && <Text style={styles.error}>Incomplete published tier: missing subject {missing.join(', ')}.</Text>}
       <View style={styles.wrap}>
-        <TouchableOpacity disabled={!!busy || !tierPacks.length} onPress={addTier} testID="tier-add" accessibilityRole="button"
+        <TouchableOpacity disabled={!!busy || !tierPacks.length || !!missing.length} onPress={addTier} testID="tier-add" accessibilityRole="button"
           style={busy || !tierPacks.length ? styles.buttonOff : styles.button}>
           <Text style={styles.link}>Add to this phone</Text>
         </TouchableOpacity>
-        <TouchableOpacity disabled={!!busy || !tierPacks.length} onPress={toDrive} testID="tier-save" accessibilityRole="button"
+        <TouchableOpacity disabled={!!busy || !tierPacks.length || !!missing.length} onPress={toDrive} testID="tier-save" accessibilityRole="button"
           style={busy || !tierPacks.length ? styles.buttonOff : styles.button}>
           <Text style={styles.link}>Save to SD card or flash drive</Text>
         </TouchableOpacity>

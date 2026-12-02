@@ -13,6 +13,7 @@ class TaskAlarmBootReceiver : BroadcastReceiver() {
             } catch (_: Exception) {
                 // The app sets them again the next time it opens.
             }
+            runCatching { ScheduledSms.rearm(context) }
         }
     }
 }

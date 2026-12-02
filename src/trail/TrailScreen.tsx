@@ -11,10 +11,12 @@ import { dayKey, useJournal } from '../journal/store';
 import { backStep, trailStats, type BackStep } from './geometry';
 import { trailPage } from './page';
 import { useTrails, type Trail } from './store';
+import { backgroundTrailAvailable, clearBackgroundTrail, readBackgroundTrail, startBackgroundTrail, stopBackgroundTrail } from './background';
+import { TrailPreview } from './TrailPreview';
 
 const clock = (ms: number) => { const m = Math.round(ms / 60_000); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 
-/** Record a walk with the GPS, lead the way back along it, and turn it into a journal page. Recording runs only while this screen is open. */
+/** Record a walk with the GPS, lead the way back along it, and turn it into a journal page. On Android, a foreground service records even with the screen off. */
 export const TrailScreen: React.FC = () => {
   const { colors } = useTheme();
   const wide = useWideLayout(760);
@@ -28,15 +30,65 @@ export const TrailScreen: React.FC = () => {
   const [busy, setBusy] = React.useState<string | null>(null);
   const [saved, setSaved] = React.useState('');
 
-  React.useEffect(() => { useTrails.getState().settleStale(); }, []);
+  const background = backgroundTrailAvailable();
+  const [transition, setTransition] = React.useState(false);
+  React.useEffect(() => {
+    if (!background) { useTrails.getState().settleStale(); return; }
+    let alive = true;
+    let polling = false;
+    const poll = async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        const snapshot = await readBackgroundTrail();
+        if (alive && snapshot && useTrails.persist.hasHydrated()) useTrails.getState().syncNative(snapshot);
+      } catch (e) { if (alive) setMessage(String((e as Error).message || e)); }
+      finally { polling = false; }
+    };
+    void poll();
+    const timer = setInterval(() => { void poll(); }, 3000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [background]);
+  const begin = async () => {
+    setTransition(true); setMessage('');
+    let id: string | undefined;
+    try {
+      if (!useTrails.persist.hasHydrated()) throw new Error('Wait for your saved trails to load.');
+      if (background) {
+        const previous = await readBackgroundTrail();
+        if (previous) {
+          useTrails.getState().syncNative(previous);
+          if (previous.endedAt === undefined) throw new Error('A trail is already recording.');
+          await clearBackgroundTrail(previous.id);
+        }
+      }
+      id = start(name);
+      if (background) await startBackgroundTrail(id);
+      setName('');
+    }
+    catch (e) { if (id) remove(id); setMessage(String((e as Error).message || e)); }
+    finally { setTransition(false); }
+  };
+  const finish = async () => {
+    setTransition(true);
+    try {
+      if (background) {
+        const snapshot = await stopBackgroundTrail();
+        if (snapshot) useTrails.getState().syncNative(snapshot);
+      }
+      if (useTrails.getState().activeId) stop();
+    } catch (e) { setMessage(String((e as Error).message || e)); }
+    finally { setTransition(false); }
+  };
   const [, tick] = React.useState(0);
   React.useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30_000); return () => clearInterval(t); }, []);
   // The GPS runs while this screen is open; each position goes to the trail being recorded.
   React.useEffect(() => {
+    if (background && !leading) return;
     let alive = true; let stopGps: (() => void) | undefined;
-    watchPosition((f) => { if (alive) useTrails.getState().fix(f); }, (m) => alive && setMessage(m)).then((s) => { if (alive) stopGps = s; else s(); }).catch(() => undefined);
+    watchPosition((f) => { if (alive && !background) useTrails.getState().fix(f); }, (m) => alive && setMessage(m)).then((s) => { if (alive) stopGps = s; else s(); }).catch(() => undefined);
     return () => { alive = false; stopGps?.(); };
-  }, [fix]);
+  }, [fix, background, leading]);
 
   const dist = (m: number) => fmtDistance(m, imperial);
   const active = trails.find((t) => t.id === activeId);
@@ -63,20 +115,21 @@ export const TrailScreen: React.FC = () => {
       <ScreenHeader title="Trail" />
       <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled">
         <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>
-          Record a walk with the phone&apos;s GPS, follow it back to where you started, and write a journal page from it. It records while this screen is open, so keep it open on the walk. It works with no signal.
+          Record a walk with the phone&apos;s GPS, follow it back to where you started, and write a journal page from it. {background ? 'Recording continues in the background with a GPS notification. ' : 'Keep this screen open while recording. '}It works with no signal.
         </Text>
         {!!message && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="trail-gps-message">{message}</Text>}
         {!active ? (
           <View style={styles.row}>
             <TextInput value={name} onChangeText={setName} placeholder="Name this walk (optional)" placeholderTextColor={colors.textMuted} testID="trail-name"
               style={[styles.line, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
-            <Button title="Start recording" onPress={() => { start(name); setName(''); }} testID="trail-start" />
+            <Button title="Start recording" onPress={() => { void begin(); }} disabled={transition} testID="trail-start" />
           </View>
         ) : (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.primary }]}>
             <Text style={{ color: colors.primary, ...TYPOGRAPHY.h3 }}>{`Recording: ${active.name}`}</Text>
             <Text style={{ color: colors.text, ...TYPOGRAPHY.body }} testID="trail-live">{`${dist(stats!.distanceM)}  ·  ${clock(Date.now() - active.startedAt)}  ·  ${active.points.length} points`}</Text>
-            <Button title="Stop" onPress={() => stop()} testID="trail-stop" />
+            <TrailPreview points={active.points} />
+            <Button title="Stop" onPress={() => { void finish(); }} disabled={transition} testID="trail-stop" />
           </View>
         )}
         {way && (
@@ -98,9 +151,10 @@ export const TrailScreen: React.FC = () => {
             <View key={t.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={`trail-${t.id}`}>
               <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>{t.name}</Text>
               <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>{`${dist(s.distanceM)}  ·  ${clock(s.durationMs)}  ·  climbed ${dist(s.climbM)}`}</Text>
+              <TrailPreview points={t.points} />
               <View style={styles.row}>
                 <Button title={leading === t.id ? 'Stop leading' : 'Lead me back'} variant="outline" size="small" disabled={t.points.length < 2} onPress={() => setLeading(leading === t.id ? null : t.id)} testID={`trail-back-${t.id}`} />
-                <Button title="Delete" variant="outline" size="small" onPress={() => { if (leading === t.id) setLeading(null); remove(t.id); }} testID={`trail-delete-${t.id}`} />
+                <Button title="Delete" variant="outline" size="small" onPress={() => { if (leading === t.id) setLeading(null); remove(t.id); void clearBackgroundTrail(t.id).catch(() => undefined); }} testID={`trail-delete-${t.id}`} />
               </View>
               {t.page ? (
                 <>

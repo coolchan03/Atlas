@@ -17,6 +17,8 @@ import { holdScreenOnly } from '../atlasTools/runtimePower';
 import { LISTEN_DELAY_MS, RECOVERY_COOLDOWN_MS, START_CHECK_MS, callPhase, describePhaseChange, micFailureNote, noteCallTrace, recoveryStep, shouldStartListening, stallNote, stallRecovery, TRANSCRIBE_GIVE_UP_MS, type CallPhase, type CallSnapshot } from './callLifecycle';
 import { describeTurn, nextTimes, rememberCallTiming, type TurnEvent, type TurnTimes } from './turnTiming';
 import { callTrace } from './callLifecycle';
+import { LiveCameraPanel } from './LiveCameraPanel';
+import { liveCameraAvailable } from './liveCameraSession';
 import { shareItem } from '../utils/shareItem';
 import logger from '../utils/logger';
 const MAX_QUIET_TURNS = 4; // quiet listening stretches in a row (about a minute) before the call pauses
@@ -54,6 +56,20 @@ function useCallerName(): string {
   });
 }
 
+type CallControl={icon:string;label:string;active?:boolean;onPress:()=>void;testID:string};
+function videoControl(camera:boolean,onToggle:()=>void,render:(options:CallControl)=>React.JSX.Element) {
+  if(!liveCameraAvailable())return null;
+  return render({icon:camera?'video-off':'video',label:camera?'Video off':'Video',active:camera,onPress:onToggle,testID:'voice-call-video'});
+}
+function callerLayout(camera:boolean){return [styles.caller,camera&&styles.videoCaller];}
+function CallMedia({camera,initial,active,supportsVision,onClose,canObserve,canSpeak}:{camera:boolean;initial:string;active:boolean;supportsVision:boolean;onClose:()=>void;canObserve:boolean;canSpeak:boolean}) {
+  const {colors}=useTheme();
+  if(camera)return <LiveCameraPanel supportsVision={supportsVision} onClose={onClose} canObserve={canObserve} canSpeak={canSpeak}/>;
+  return <View style={[styles.avatar,{backgroundColor:colors.surface,borderColor:active?colors.primary:colors.border}]}>
+    <Text style={[styles.avatarText,{color:colors.text}]}>{initial}</Text>
+  </View>;
+}
+
 /**
  * Voice ("phone call") mode, shown as a full-screen call. Tap the big button to talk; in
  * hands-free mode it stops by itself when you go quiet, sends, reads the answer aloud, then
@@ -65,6 +81,7 @@ export function AtlasAudioInput(props: any) {
     isRecording, isTranscribing, isModelLoading, isGenerating, voiceAvailable, partialResult, error, disabled,
   } = props;
   const { colors } = useTheme();
+  const [camera,setCamera]=useState(false);
   const handsFree = useAtlasVoiceStore((s) => s.handsFree);
   const setHandsFree = useAtlasVoiceStore((s) => s.setHandsFree);
   const speakingKey = useAtlasVoiceStore((s) => s.speakingKey);
@@ -304,7 +321,7 @@ export function AtlasAudioInput(props: any) {
   };
   const initial = callerName.trim().charAt(0).toUpperCase() || 'A';
 
-  const roundButton = (opts: { icon: string; label: string; active?: boolean; onPress: () => void; testID: string }) => (
+  const roundButton = (opts: CallControl) => (
     <TouchableOpacity
       testID={opts.testID}
       onPress={opts.onPress}
@@ -324,10 +341,8 @@ export function AtlasAudioInput(props: any) {
     <Modal visible animationType="slide" onRequestClose={endCall} statusBarTranslucent>
       <StatusBar barStyle="light-content" />
       <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} testID="voice-call-screen">
-        <View style={styles.caller}>
-          <View style={[styles.avatar, { backgroundColor: colors.surface, borderColor: speakingKey || isRecording ? colors.primary : colors.border }]}>
-            <Text style={[styles.avatarText, { color: colors.text }]}>{initial}</Text>
-          </View>
+        <View style={callerLayout(camera)}>
+          <CallMedia camera={camera} supportsVision={!!props.supportsVision} initial={initial} active={!!(speakingKey||isRecording)} onClose={()=>setCamera(false)} canObserve={![isTranscribing,isGenerating,isModelLoading,speakingKey].some(Boolean)} canSpeak={![muted,paused,isRecording,isTranscribing,isGenerating,isModelLoading,speakingKey].some(Boolean)}/>
           <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{callerName}</Text>
           <Text style={[styles.timer, { color: colors.textSecondary }]} testID="voice-call-timer">{formatCallTime(elapsed)}</Text>
           <Text style={[styles.status, { color: colors.textSecondary }]}>{note ?? (error ? String(error) : status)}</Text>
@@ -342,6 +357,7 @@ export function AtlasAudioInput(props: any) {
           {roundButton({ icon: muted ? 'mic-off' : 'mic', label: muted ? 'Unmute' : 'Mute', active: muted, onPress: toggleMute, testID: 'voice-call-mute' })}
           {roundButton({ icon: earpiece ? 'phone' : 'volume-2', label: earpiece ? 'Earpiece' : 'Speaker', active: !earpiece, onPress: () => setEarpiece(!earpiece), testID: 'voice-call-speaker' })}
           {roundButton({ icon: 'repeat', label: 'Hands-free', active: handsFree, onPress: () => setHandsFree(!handsFree), testID: 'voice-call-handsfree' })}
+          {videoControl(camera,()=>setCamera(v=>!v),roundButton)}
         </View>
 
         <View style={styles.bottom}>
@@ -372,6 +388,7 @@ export function AtlasAudioInput(props: any) {
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: 'space-between', paddingHorizontal: SPACING.xl },
   caller: { alignItems: 'center', paddingTop: SPACING.xxl * 2 },
+  videoCaller:{flex:1,minHeight:0,paddingTop:SPACING.md,paddingBottom:SPACING.sm},
   avatar: { width: 112, height: 112, borderRadius: 56, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   avatarText: { ...TYPOGRAPHY.display },
   name: { ...TYPOGRAPHY.h1, marginTop: SPACING.lg },
@@ -380,7 +397,7 @@ const styles = StyleSheet.create({
   timing: { ...TYPOGRAPHY.meta, marginTop: SPACING.xs, textAlign: 'center' },
   caption: { ...TYPOGRAPHY.body, marginTop: SPACING.md, textAlign: 'center' },
   controls: { flexDirection: 'row', justifyContent: 'space-around' },
-  control: { alignItems: 'center', width: 96 },
+  control: { alignItems: 'center', flex:1,minWidth:0 },
   round: { width: 64, height: 64, borderRadius: 32, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
   controlLabel: { ...TYPOGRAPHY.meta, marginTop: SPACING.xs },
   bottom: { alignItems: 'center', paddingBottom: SPACING.xxl },

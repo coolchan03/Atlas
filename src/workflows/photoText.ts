@@ -13,10 +13,13 @@ export function cleanPhotoTranscription(raw: string): string {
   return text;
 }
 export async function readExtractionPhoto(uri:string,mime?:string):Promise<string> {
-  await ensureTextModel(null);
-  if (!llmService.supportsVision()) throw new Error('Select and load a local vision-capable model first.');
+
   const attachment={id:localUniqueId('img'),type:'image' as const,uri:uri.startsWith('file://')||uri.startsWith('content://')?uri:`file://${uri}`,mimeType:mime??'image/jpeg'};
   const message={id:localUniqueId('extract-photo'),role:'user' as const,content:PROMPT,timestamp:Date.now(),attachments:[attachment]};
-  const text=await runBackgroundJob(()=>llmService.generateResponse([message],{disableThinking:true}),{label:'Transcribe extraction photo locally',maxWaitMs:10*60_000});
+  const text=await runBackgroundJob(async()=>{
+    await ensureTextModel(null);
+    if (!llmService.supportsVision()) throw new Error('Select and load a local vision-capable model first.');
+    return llmService.generateResponse([message],{disableThinking:true});
+  },{label:'Transcribe extraction photo locally',maxWaitMs:10*60_000});
   return cleanPhotoTranscription(text);
 }

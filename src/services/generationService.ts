@@ -203,6 +203,14 @@ class GenerationService {
     return generateResponseImpl(this, { conversationId, messages, onFirstToken });
   }
 
+  /** Live camera frames are local-only and never passed through remote providers or tools. */
+  async generateLocalCameraResponse(conversationId:string,messages:Message[]):Promise<void> {
+    await yieldToChat();
+    const camera=require('../atlasVoice/liveCameraSession') as typeof import('../atlasVoice/liveCameraSession');
+    if (this.isUsingRemoteProvider() || !camera.localLiveVisionReady() || !camera.liveCameraIsActive(conversationId)) throw new Error('Live camera requires an active call with a loaded local vision model.');
+    return generateResponseImpl(this,{conversationId,messages});
+  }
+
   /** Generate a response with tool calling support (LLM → tools → repeat, max 5 iterations). */
   async generateWithTools(
     conversationId: string,

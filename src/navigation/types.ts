@@ -16,7 +16,7 @@ export type RootStackParamList = {
   Learning: { agentId?: string } | undefined;
   TeachList: undefined;
   /** `job`: a job to open at once (a skill run in steps). */
-  Workflows: { job?: string } | undefined;
+  Workflows: { job?: string; sharedText?: string; sharedFile?: SharedFile } | undefined;
   Sensors: undefined;
   CallSetup: undefined;
   CpaPrep: undefined;
@@ -33,7 +33,7 @@ export type RootStackParamList = {
   Formula: undefined;
   AskNotes: undefined;
   TeachBack: undefined;
-  Roundtable: undefined;
+  Roundtable: { topic?: string } | undefined;
   PhotoStudio: undefined;
   Trail: undefined;
   Currency: undefined;
@@ -56,7 +56,7 @@ export type RootStackParamList = {
   ProjectDocument: { projectId: string; docId?: number; name?: string; template?: 'research-notebook' };
   Recorder: undefined;
   Search: undefined;
-  Artifacts: { artifactId?: string } | undefined;
+  Artifacts: { artifactId?: string; draft?: { title: string; text: string } } | undefined;
   Share: { text?: string; file?: SharedFile };
   Skills: undefined;
   Schedule: undefined;

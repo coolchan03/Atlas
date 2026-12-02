@@ -757,8 +757,9 @@ class LLMService {
   }
   isModelLoaded(): boolean { return this.context !== null || this.vulkanLoaded; }
   getLoadedModelPath(): string | null { return this.currentModelPath; }
-  async generateResponse(messages: Message[], options?: { onStream?: StreamCallback; onComplete?: CompleteCallback; disableThinking?: boolean }): Promise<string> {
+  async generateResponse(messages: Message[], options?: { onStream?: StreamCallback; onComplete?: CompleteCallback; disableThinking?: boolean; maxTokens?: number; requireVision?: boolean }): Promise<string> {
     const { onStream, onComplete, ...opts } = options ?? {};
+    if (opts.requireVision && this.vulkanLoaded) throw new Error('This inference backend cannot inspect images.');
     if (this.vulkanLoaded) {
       if (this.isGenerating) throw new Error('Generation already in progress');
       this.isGenerating = true;
@@ -792,9 +793,11 @@ class LLMService {
     this.isGenerating = true;
     const ctx = this.context;
     const completionWork = (async () => {
-      const managed = await this.dropMissingImageAttachments(await this.manageContextWindow(messages));
+      const managed = await this.dropMissingImageAttachments(await this.manageContextWindow(messages, opts.maxTokens ?? 0));
       const hasImages = managed.some(m => m.attachments?.some(a => a.type === 'image'));
       await this.useVisionForPictures(hasImages);
+      if (opts.requireVision && (!hasImages || !this.multimodalInitialized || !this.hasVisionInputs(managed))) throw new Error('A usable vision model and image are required.');
+      if (!this.isGenerating) throw new Error('Generation interrupted.');
       if (hasImages && !this.multimodalInitialized) logger.warn('[LLM] Images attached but multimodal not initialized - falling back to text-only');
       logger.log('[LLM] Generation mode:', this.hasVisionInputs(managed) ? 'VISION' : 'TEXT-ONLY');
       const oaiMessages = this.convertToOAIMessages(managed);
@@ -806,7 +809,7 @@ class LLMService {
       // regardless of the global thinkingEnabled — a rewrite is not a reasoning task, and
       // letting it think leaked "Thinking Process:..." into the enhanced prompt (B30).
       const thinkingOn = this.isThinkingEnabled() && !opts?.disableThinking;
-      const completionParams = { messages: oaiMessages, ...buildCompletionParams(settings, { disableCtxShift: this.shouldDisableCtxShift(), modelPath: this.currentModelPath, contextLength: this.currentSettings.contextLength }), ...buildThinkingCompletionParams(thinkingOn, this.isGemma4Model()) };
+      const completionParams = { messages: oaiMessages, ...buildCompletionParams(settings, { disableCtxShift: this.shouldDisableCtxShift(), modelPath: this.currentModelPath, contextLength: this.currentSettings.contextLength }), ...buildThinkingCompletionParams(thinkingOn, this.isGemma4Model()), ...(opts.maxTokens !== undefined ? { n_predict: Math.max(1, Math.min(4096, Math.trunc(opts.maxTokens))) } : {}) };
       logger.log(`[LLM][THINKING] thinkingSupported=${this.thinkingSupported}, thinkingEnabled=${useAppStore.getState().settings.thinkingEnabled}, isThinkingEnabled=${this.isThinkingEnabled()}, enable_thinking=${(completionParams as any).enable_thinking}, reasoning_format=${(completionParams as any).reasoning_format}`);
       // Never log chat prompts, streamed text, reasoning, or model file paths: even
       // development logcat output may outlive private/PIN-protected conversations.

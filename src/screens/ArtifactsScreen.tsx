@@ -48,9 +48,9 @@ function ArtifactHistoryActions({artifact,version,expected,busy,dirty,restore}:{
     {comparing&&<RevisionComparison older={artifact.revisions.find(r=>r.id===version)?.text??''} latest={artifact.revisions.at(-1)?.text??''} onClose={()=>setComparing(false)}/>}
   </>;
 }
-function ArtifactEditor({artifact,close}:{artifact?:Artifact;close:()=>void}) {
+function ArtifactEditor({artifact,close,draft}:{artifact?:Artifact;close:()=>void;draft?:{title:string;text:string}}) {
   const {colors}=useTheme();
-  const initial=editorDefaults(artifact);
+  const initial=draft&&!artifact?{title:draft.title,text:draft.text,format:'text' as const,id:''}:editorDefaults(artifact);
   const [title,setTitle]=useState(initial.title);
   const [text,setText]=useState(initial.text);
   const [format,setFormat]=useState<ArtifactFormat>(initial.format);
@@ -58,8 +58,8 @@ function ArtifactEditor({artifact,close}:{artifact?:Artifact;close:()=>void}) {
   const [busy,setBusy]=useState(false);
   const [version,setVersion]=useState(initial.id);
   const [expected,setExpected]=useState(initial.id);
-  const [savedTitle,setSavedTitle]=useState(initial.title);
-  const [savedText,setSavedText]=useState(initial.text);
+  const [savedTitle,setSavedTitle]=useState(artifact?initial.title:'');
+  const [savedText,setSavedText]=useState(artifact?initial.text:'');
   const dirty=title!==savedTitle || text!==savedText;
   const back=()=>{
     if(busy) return;
@@ -116,12 +116,13 @@ export function ArtifactsScreen(){
   const route=useRoute<RouteProp<RootStackParamList,'Artifacts'>>();
   const artifacts=useArtifacts(s=>s.artifacts);
   const [selected,setSelected]=useState<string|null>(route.params?.artifactId ?? null);
-  const [creating,setCreating]=useState(false);
+  const [creating,setCreating]=useState(!!route.params?.draft);
+  const [draft,setDraft]=useState(route.params?.draft);
   const [query,setQuery]=useState('');
   const item=artifacts.find(a=>a.id===selected);
   const remove=(a:Artifact)=>Alert.alert('Delete artifact?',`Delete "${a.title}" and all saved versions? Exported files will remain.`,[{text:'Cancel',style:'cancel'},{text:'Delete',style:'destructive',onPress:()=>useArtifacts.getState().remove(a.id)}]);
   return <SafeAreaView style={[s.flex,s.page,{backgroundColor:colors.background}]} edges={['top','bottom']}>
-    {item||creating?<ArtifactEditor key={item?.id ?? 'new'} artifact={item} close={()=>{setSelected(null);setCreating(false);}}/>:<>
+    {item||creating?<ArtifactEditor key={item?.id ?? 'new'} artifact={item} draft={draft} close={()=>{setSelected(null);setCreating(false);setDraft(undefined);}}/>:<>
       <View style={s.bar}><TouchableOpacity onPress={()=>navigation.goBack()} accessibilityRole="button"><Text style={{color:colors.primary}}>Back</Text></TouchableOpacity><Text style={[s.heading,s.flex,{color:colors.text}]}>Artifacts</Text><Button title="New" size="small" onPress={()=>setCreating(true)} testID="artifact-new"/></View>
       <Text style={[s.note,{color:colors.textMuted}]}>A local library of explicitly saved drafts and replies. Not a PIN vault or part of backup/sync. Export important drafts explicitly to your Atlas workspace.</Text>
       <TextInput value={query} onChangeText={setQuery} placeholder="Search artifacts" placeholderTextColor={colors.textMuted} style={[s.input,{color:colors.text,borderColor:colors.border}]}/>

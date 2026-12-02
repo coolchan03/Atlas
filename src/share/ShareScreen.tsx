@@ -10,6 +10,7 @@ import { documentService } from '../services/documentService';
 import { useJournal, dayKey } from '../journal/store';
 import type { SharedFile } from '../navigation/types';
 import { sharedKind, sharedName } from './sharedFile';
+import { ShareDestinations } from './ShareDestinations';
 
 /** What Atlas can do with text another app shared (or that was selected and sent with "Ask Atlas"). Each choice opens a chat with the request typed. */
 const SHARE_ACTIONS: { id: string; label: string; icon: string; prompt: (text: string) => string }[] = [
@@ -91,6 +92,7 @@ export const ShareScreen: React.FC = () => {
             <Text style={[styles.label, { color: colors.text }]}>Save to today in my journal</Text>
           </TouchableOpacity>
         )}
+        <ShareDestinations file={file} text={String(params?.text ?? '')}/>
         {kind !== 'picture' && hasText && SHARE_ACTIONS.map((a) => (
           <TouchableOpacity key={a.id} style={[styles.action, { borderColor: colors.border }]} onPress={() => start(a.prompt)} testID={`share-${a.id}`} accessibilityRole="button">
             <Icon name={a.icon} size={18} color={colors.primary} />

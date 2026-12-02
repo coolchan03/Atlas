@@ -9,6 +9,8 @@ import { describeTiming, nextOccurrence, nextTimeOfDay, type Repeat } from './du
 import { useSchedule, type ScheduledTask, type TaskKind } from './store';
 import { runTask } from './runner';
 import { QuickReminderBox } from './QuickReminderBox';
+import { ScheduledSmsSection } from './ScheduledSmsSection';
+import { BackgroundScheduleSection } from './BackgroundScheduleSection';
 import { askForNotifications, alarmsAvailable } from './alarms';
 import { ScheduleConditionPicker, ScheduleConditionStatus } from './ScheduleConditionControls';
 import type { RunCondition } from './conditions';
@@ -109,10 +111,12 @@ export const ScheduleScreen: React.FC = () => {
       </View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={[styles.meta, { color: colors.textMuted }]}>
-          At the time you set, Atlas shows a notification; tap it and the task runs. A task also runs by itself whenever Atlas is open at that time. If the phone was away, it runs once when you come back. Each answer is kept as a chat, and a row on Home tells you it is ready.
+          At the time you set, Atlas shows a notification. Tasks run when Atlas is open and, if enabled below, can also run while it is closed. Missed tasks catch up when you return. Each answer is kept as a chat, and a row on Home tells you it is ready.
         </Text>
 
+        <BackgroundScheduleSection />
         <QuickReminderBox />
+        <ScheduledSmsSection />
 
         {tasks.map((t) => {
           const next = t.enabled ? nextOccurrence(t, Date.now()) : null;

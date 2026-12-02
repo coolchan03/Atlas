@@ -1,9 +1,11 @@
 import { chatRecoverable, isExpired, restoreFromTrash, TRASH_DAYS, useTrash } from '../../src/trash/trash';
 import { useChatStore } from '../../src/stores';
+import { useProjectStore } from '../../src/stores/projectStore';
+import { beginPinProtection } from '../../src/pins/privacy';
 import { deleteChatWithUndo } from '../../src/chats/undoDelete';
 
 const chat = (over: Record<string, unknown> = {}) => ({ id: 'c1', title: 'Tax questions', modelId: 'm', messages: [], createdAt: '', updatedAt: '', ...over });
-beforeEach(() => { useTrash.setState({ items: [] }); useChatStore.setState({ conversations: [] } as any); });
+beforeEach(() => { useTrash.setState({ items: [] }); useChatStore.setState({ conversations: [] } as any); useProjectStore.setState({projects:[{id:'p-far',name:'FAR'} as any]}); });
 
 describe('UX-17 durable recently deleted', () => {
   it('keeps a deleted ordinary chat and restores it exactly once, after the undo toast is gone', () => {
@@ -43,4 +45,20 @@ describe('UX-17 durable recently deleted', () => {
     expect(isExpired(useTrash.getState().items[0])).toBe(true);
     expect(restoreFromTrash(useTrash.getState().items[0].id)).toMatch(/gone/);
   });
+});
+
+it('never stores a restricted project chat or restores an item after protection changes',()=>{
+ useProjectStore.setState({projects:[{id:'p',name:'Ordinary'} as any]});
+ const ordinary=chat({projectId:'p'});
+ useTrash.getState().add({kind:'chat',originalId:'c1',title:'Private title',payload:ordinary});
+ const item=useTrash.getState().items[0];
+ useProjectStore.setState({projects:[{id:'p',pinVerifier:'pin'} as any]});
+ expect(chatRecoverable(ordinary)).toBe(false);
+ expect(restoreFromTrash(item.id)).toMatch(/protected/);
+ expect(useChatStore.getState().conversations).toHaveLength(0);
+ useTrash.getState().add({kind:'chat',originalId:'other',title:'No',payload:chat({id:'other',projectId:'p'})});
+ expect(useTrash.getState().items).toHaveLength(1);
+ useProjectStore.setState({projects:[{id:'p',name:'Ordinary'} as any]});
+ const release=beginPinProtection('p','project');
+ try{expect(chatRecoverable(ordinary)).toBe(false);}finally{release();}
 });

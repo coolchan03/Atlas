@@ -6,7 +6,7 @@
  */
 import { formatById, type Role, type RoundtableFormat, type Step } from './formats';
 
-export interface Turn { role: string; name: string; text: string; hidden?: boolean; /** A picture drawn for this turn (file path). */ image?: string }
+export interface Turn { role: string; name: string; text: string; /** Actual local model used for this completed turn. */ modelId?: string; hidden?: boolean; /** A picture drawn for this turn (file path). */ image?: string }
 
 type SessionStatus = 'running' | 'waiting' | 'stopped' | 'done' | 'error';
 
@@ -40,6 +40,7 @@ export interface Deps {
   illustrate?: (turn: Turn, session: Session) => Promise<string | null>;
   /** Loads a model for a role; null puts the person's own model back. Called only when the model changes. */
   useModel?: (modelId: string | null) => Promise<void>;
+  modelUsed?: () => string | undefined;
 }
 
 /** Turns kept word for word in each prompt; older ones live in the summary. */
@@ -161,13 +162,14 @@ async function advanceSteps(session: Session, deps: Deps, switchTo: SwitchModel)
       if (deps.shouldStop?.() && step.kind === 'say') return { ...s, status: 'stopped' }; // stopped while it was writing: drop the half turn
       s = {
         ...s, cursor: s.cursor + 1,
-        turns: [...s.turns, { role: role.id, name: role.name, text: reply, hidden: step.kind === 'hidden' }],
+        turns: [...s.turns, { role: role.id, name: role.name, text: reply, hidden: step.kind === 'hidden', ...(deps.modelUsed?.() ? { modelId: deps.modelUsed() } : {}) }],
         state: step.kind === 'hidden' ? reply.slice(0, MAX_STATE) : s.state,
       };
       if (step.endsIf && new RegExp(step.endsIf).test(reply)) s = { ...s, cursor: closingIndex(s.steps, s.cursor) };
       if (wantsPicture(s, role, step)) s = await drawLast(s, deps);
       deps.onUpdate?.(s);
     } catch (e) {
+      if (deps.shouldStop?.()) return { ...s, status: 'stopped' };
       return { ...s, status: 'error', error: String((e as Error)?.message || e).slice(0, 200) };
     }
   }

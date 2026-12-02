@@ -3,7 +3,10 @@ import { Alert } from 'react-native';
 import { NavigationRouteContext } from '@react-navigation/native';
 import { useRecordings } from '../atlasRecorder/store';
 import { documentService } from '../services/documentService';
-import { answerRun, approveRun, beginWorkflow, cancelRun, editExtractionRun, resumeRun, useWorkflowRuns } from './service';
+import { answerRun, approveRun, beginWorkflow, cancelRun, editExtractionRun, resumeRun, useWorkflowRuns, workflowById } from './service';
+import type {SharedFile} from '../navigation/types';
+import {sharedKind,sharedName} from '../share/sharedFile';
+import {checkedSharedText,MAX_SHARED_WORKFLOW} from '../share/boundedText';
 import { HelperEditor } from './HelperEditor';
 import { useCustomHelpers } from './customHelpers';
 import { InputView, JobList, RunView, type Kind } from './WorkflowViews';
@@ -11,10 +14,11 @@ import { InputView, JobList, RunView, type Kind } from './WorkflowViews';
 /** Multi-step helpers: pick a job, give it text, answer its questions, approve the result. The logic lives in ./service. */
 export const WorkflowsScreen: React.FC = () => {
   const runs = useWorkflowRuns((s) => s.runs);
-  const route = React.useContext(NavigationRouteContext) as { params?: { job?: string } } | undefined; // none outside a navigator
+  const route = React.useContext(NavigationRouteContext) as { params?: { job?: string; sharedText?:string; sharedFile?:SharedFile } } | undefined; // none outside a navigator
   // A skill run in steps arrives with the job to open.
-  const [kind, setKind] = useState<Kind | null>(route?.params?.job ?? null);
-  const [text, setText] = useState('');
+  const [kind, setKind] = useState<Kind | null>(route?.params?.job && workflowById(route.params.job) ? route.params.job : null);
+  const [text, setText] = useState(route?.params?.sharedText ?? '');
+  const [sharedFile,setSharedFile]=useState<SharedFile|undefined>(route?.params?.sharedFile);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const operation = useRef(false);
@@ -34,13 +38,27 @@ export const WorkflowsScreen: React.FC = () => {
     const { pick, types, isErrorWithCode, errorCodes } = require('@react-native-documents/picker');
     try {
       const [file] = await pick({ type: [types.allFiles], mode: 'import', allowMultiSelection: false });
-      if (file) setText(await documentService.textFromPicked(file.uri, file.name ?? 'file.txt', 60000));
+      if (file) {
+        const limit=kind==='structured-extraction'?MAX_SHARED_WORKFLOW:60000;
+        const source=await documentService.textFromPicked(file.uri,file.name??'file.txt',limit+1);
+        setText(checkedSharedText(source,limit));
+      }
     } catch (e: any) { if (!(isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED)) throw e; }
+  });
+  const importShared=()=>work(async()=>{
+    if(!sharedFile||!kind)return;
+    const picture=sharedKind(sharedFile.mime)==='picture';
+    const photo=workflowById(kind)?.input.fromPhoto;
+    if(picture&&!photo)throw new Error('This helper does not accept a photo. Choose a readable document instead.');
+    const source=picture?await photo!.read(sharedFile.uri,sharedFile.mime):await documentService.textFromPicked(sharedFile.uri,sharedName(sharedFile.mime),MAX_SHARED_WORKFLOW+1);
+    const value=checkedSharedText(source,MAX_SHARED_WORKFLOW);
+    if(picture&&photo?.field)setFields(old=>({...old,[photo.field!]:value}));else setText(value);
+    setSharedFile(undefined);
   });
   // The run opens at once, so its steps can be watched while they are done.
   const start = () => work(async () => {
     const { runId, done } = beginWorkflow(kind!, text, fields);
-    if (runId) { setOpenId(runId); setKind(null); setText(''); setFields({}); setAnswers({}); }
+    if (runId) { setOpenId(runId); setKind(null); setSharedFile(undefined); setText(''); setFields({}); setAnswers({}); }
     return done;
   });
 
@@ -58,7 +76,7 @@ export const WorkflowsScreen: React.FC = () => {
   }
   if (kind) {
     return <InputView kind={kind} text={text} setText={setText} fields={fields} setField={(id, v) => setFields((f) => ({ ...f, [id]: v }))}
-      recordings={recordings} busy={busy} onFile={pickFile} onStart={start} onBack={() => { setKind(null); setText(''); setFields({}); }} />;
+      recordings={recordings} busy={busy} onFile={pickFile} onSharedFile={sharedFile?importShared:undefined} onStart={start} onBack={() => { setKind(null); setSharedFile(undefined); setText(''); setFields({}); }} />;
   }
   return <JobList runs={runs} onPick={job => { setText(''); setFields({}); setAnswers({}); setKind(job); }} onOpen={id => { setAnswers({}); setOpenId(id); }} onEdit={setEditing} />;
 };

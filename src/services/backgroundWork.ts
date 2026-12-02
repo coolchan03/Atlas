@@ -15,3 +15,11 @@ export async function asBackground<T>(job: () => Promise<T>): Promise<T> {
   depth += 1;
   try { return await job(); } finally { depth -= 1; }
 }
+
+// Closed-app AI never sends a prompt to a remote provider, even if the selection changes mid-job.
+let localOnlyDepth=0;
+export const localBackgroundOnly=()=>localOnlyDepth>0;
+export async function withLocalBackground<T>(job:()=>Promise<T>):Promise<T>{
+  localOnlyDepth+=1;
+  try{return await job();}finally{localOnlyDepth-=1;}
+}
