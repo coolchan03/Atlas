@@ -14,6 +14,7 @@ export type Baseline = Record<string, string[]>;
 const ITEM_LISTS: Record<string, { field: string; id: (x: any) => string; /** Which copy of an item both phones have to keep (default: the newer store's). */ pick?: (a: any, b: any) => any; /** The order the merged list is kept in (items only the other phone had are added at the end otherwise). */ order?: (a: any, b: any) => number }> = {
   'atlas-topics': { field: 'courses', id: (x) => x.id },
   'atlas-pins': { field: 'pins', id: (x) => x.id },
+  'atlas-saved-prompts': { field: 'prompts', id: (x) => x.id, pick: (a, b) => ((b.updatedAt ?? 0) > (a.updatedAt ?? 0) ? b : a) },
   'atlas-skills': { field: 'skills', id: (x) => x.name },
   'atlas-schedule': { field: 'tasks', id: (x) => x.id },
   // Your own helpers, journal pages and trips: what is written on either phone stays. A journal day edited on both keeps the later edit.

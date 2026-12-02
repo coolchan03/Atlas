@@ -126,6 +126,11 @@ async function saveReplacement(id: string, next: Conversation): Promise<void> {
   });
 }
 export async function protectChat(id: string, pin: string): Promise<void> {
+  const { beginPinProtection, assertNoPinCopies } = require('../pins/privacy');
+  const release = beginPinProtection(id, 'chat');
+  try { await assertNoPinCopies(id, 'chat'); await protectChatRecord(id, pin); } finally { release(); }
+}
+async function protectChatRecord(id: string, pin: string): Promise<void> {
   const useChatStore = require('./storeRefs').chatStoreRef();
   await writes;
   const conv: Conversation | undefined = useChatStore.getState().conversations.find((c: Conversation) => c.id === id);

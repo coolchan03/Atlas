@@ -437,12 +437,16 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     if (pinned) { usePins.getState().remove(message.id); return; }
     const chat = useChatStore.getState();
     const conversation = chat.conversations.find((c: { id: string }) => c.id === chat.activeConversationId);
-    usePins.getState().add({ id: message.id, text: displayContent, role: message.role, conversationId: conversation?.id ?? null, conversationTitle: conversation?.title ?? 'Chat' });
-    triggerHaptic('notificationSuccess');
+    try {
+      usePins.getState().add({ id: message.id, text: displayContent, role: message.role, conversationId: conversation?.id ?? null, conversationTitle: conversation?.title ?? 'Chat' });
+      triggerHaptic('notificationSuccess');
+    } catch (error) { Alert.alert('Cannot pin reply', (error as Error).message); }
   };
   const handleAsk = () => {
     setShowActionMenu(false);
-    useQuoteDraft.getState().set(quoteForAsk(displayContent));
+    const chat = useChatStore.getState();
+    const conversation = chat.conversations.find(c => c.id === chat.activeConversationId);
+    if (conversation?.messages.some(m => m.id === message.id)) useQuoteDraft.getState().set(quoteForAsk(displayContent), conversation.id);
   };
   const handleWhy = () => {
     setShowActionMenu(false);

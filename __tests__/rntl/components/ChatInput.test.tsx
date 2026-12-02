@@ -1891,6 +1891,13 @@ describe('ChatInput', () => {
   });
 
   describe('ask about this', () => {
+    it('discards a quote from a different conversation', () => {
+      const { useQuoteDraft } = require('../../../src/utils/quoteDraft');
+      const { getByTestId } = render(<ChatInput {...defaultProps} conversationId="other" />);
+      act(() => { useQuoteDraft.getState().set('private draft', 'source'); });
+      expect(getByTestId('chat-input').props.value).toBe('');
+      expect(useQuoteDraft.getState().text).toBe('');
+    });
     it('puts a quoted reply in front of what is typed', () => {
       const { useQuoteDraft } = require('../../../src/utils/quoteDraft');
       const { getByTestId } = render(<ChatInput {...defaultProps} />);

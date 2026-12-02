@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useQuoteDraft } from '../../utils/quoteDraft';
+import { SavedPromptsSheet } from '../../prompts/SavedPromptsSheet';
+import { insertSavedPrompt } from '../../prompts/policy';
 import { RewriteButton } from '../RewriteButton';
 import { View, TextInput, TouchableOpacity, StyleSheet, Platform, ActionSheetIOS } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -141,14 +143,16 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   useEffect(() => { if (starterText) setMessage(starterText); }, [starterText]);
   // "Ask about this" on a reply puts a quote of it in front of what is being typed.
   const quote = useQuoteDraft((q) => q.text);
+  const quoteOwner = useQuoteDraft((q) => q.conversationId);
   useEffect(() => {
     if (!quote) return;
-    setMessage((m) => (m ? `${m}\n\n${quote}` : quote));
-    useQuoteDraft.getState().set('');
-  }, [quote]);
+    const scoped = useQuoteDraft.getState().take(conversationId);
+    if (scoped) setMessage(m => m ? `${m}\n\n${scoped}` : scoped);
+  }, [quote, quoteOwner, conversationId]);
   const [imageMode, setImageMode] = useState<ImageModeState>('auto');
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
   const quickSettings = useKeyboardAwarePopover();
+  const [promptsOpen, setPromptsOpen] = useState(false);
   const attachPicker = useKeyboardAwarePopover();
   const voicePicker = useKeyboardAwarePopover();
   const inputRef = useRef<TextInput>(null);
@@ -423,7 +427,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         supportsToolCalling={supportsToolCalling}
         enabledToolCount={enabledToolCount}
         onToolsPress={onToolsPress}
+        onSavedPrompts={() => setPromptsOpen(true)}
       />
+      {promptsOpen && <SavedPromptsSheet onClose={() => setPromptsOpen(false)} onInsert={text => setMessage(current => insertSavedPrompt(current, text))} />
       <CustomAlert
         visible={alertState.visible}
         title={alertState.title}

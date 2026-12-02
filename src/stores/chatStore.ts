@@ -171,9 +171,7 @@ export const useChatStore = create<ChatState>()(
       streamingForConversationId: null,
       isStreaming: false,
       isThinking: false,
-
       // Preserve the existing four-argument API until chat callers migrate to options.
-
       createConversation: (modelId, title, projectId, privateChat = false) => {
         const project = projectId ? require('./projectStore').useProjectStore.getState().getProject(projectId) : undefined; const protectedProject = !!project?.pinVerifier;
         if (protectedProject && !require('./protectedProjectStorage').isProtectedProjectUnlocked(projectId)) {
@@ -269,6 +267,7 @@ export const useChatStore = create<ChatState>()(
           throw new Error('Unlock this protected project to move a chat into it.');
         }
         if (into && conv?.isPrivate) throw new Error('Temporary private chats are not saved, so they cannot join a protected project.');
+        if (into) require('../pins/privacy').assertNoLivePinCopies(conversationId, 'chat');
         set((state) => ({
           conversations: state.conversations.map((c) =>
             c.id !== conversationId

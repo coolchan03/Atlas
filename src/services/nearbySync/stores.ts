@@ -15,6 +15,7 @@ import { keepConflictCopy } from './conflictCopies';
 import { DEVICE_SETTING, keepThisDevice } from '../../atlasTools/deviceSettings';
 import { mergeExercises } from './exerciseMerge';
 import { LIST_STORES, listIds, mergeListStore, type Baseline } from './listMerge';
+import { livePinScope, publicPinStorage } from '../../pins/privacy';
 
 const STAMPS = 'atlas-sync-store-stamps-v1';
 /** @public Reached by name through require() (tests, other modules): the export is used. */
@@ -186,7 +187,8 @@ export async function localStores(now = Date.now()): Promise<StoreSnapshot> {
   const keys = syncedStoreKeys();
   for (const [key, raw] of await AsyncStorage.multiGet(keys)) {
     if (raw == null) continue;
-    const value = shareable(key, raw);
+    const filtered = key === 'atlas-pins' ? publicPinStorage(raw, livePinScope()) : raw;
+    const value = filtered === null ? null : shareable(key, filtered);
     if (value == null) continue;
     const hash = sha256(value);
     if (stamps[key]?.hash !== hash) stamps[key] = { hash, changedAt: now };

@@ -5,7 +5,8 @@ import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { MarkdownText } from '../components/MarkdownText';
-import { useChatStore } from '../stores';
+import { useChatStore, useProjectStore } from '../stores';
+import { isPublicPinSource } from './privacy';
 import { usePins } from './store';
 
 /** Everything you pinned from any chat: read, copy, open the chat it came from, or unpin. */
@@ -15,7 +16,12 @@ export const PinsScreen: React.FC = () => {
   const { pins, remove } = usePins();
   const [query, setQuery] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
-  const shown = pins.filter((p) => !query.trim() || `${p.text} ${p.conversationTitle}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const conversations = useChatStore(s => s.conversations);
+  const projects = useProjectStore(s => s.projects);
+  const scope = { conversations, projects };
+  const allowed = pins.filter(p => isPublicPinSource(p.conversationId, scope));
+  const hidden = pins.filter(p => !isPublicPinSource(p.conversationId, scope));
+  const shown = allowed.filter((p) => !query.trim() || `${p.text} ${p.conversationTitle}`.toLowerCase().includes(query.trim().toLowerCase()));
   const open = (conversationId: string | null) => {
     if (conversationId && useChatStore.getState().conversations.some((c) => c.id === conversationId)) navigation.navigate('Chat', { conversationId });
   };
@@ -43,6 +49,10 @@ export const PinsScreen: React.FC = () => {
             </View>
           </View>
         ))}
+        {hidden.map(p => <View key={p.id} style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={`pin-hidden-${p.id}`}>
+          <Text style={[styles.meta, { color: colors.textMuted }]}>Saved copy hidden: its source is private, protected, or unavailable.</Text>
+          <TouchableOpacity onPress={() => remove(p.id)} testID={`pin-remove-${p.id}`}><Text style={{ color: colors.error }}>Unpin</Text></TouchableOpacity>
+        </View>)}
         {!pins.length && <Text style={[styles.meta, { color: colors.textMuted }]} testID="pins-empty">Nothing pinned yet. Open a message's menu in any chat and tap Pin.</Text>}
       </ScrollView>
     </SafeAreaView>

@@ -82,6 +82,11 @@ async function writeReplacement(id: string, project: Project): Promise<void> {
   });
 }
 export async function protectProject(id: string, pin: string): Promise<void> {
+  const { beginPinProtection, assertNoPinCopies } = require('../pins/privacy');
+  const release = beginPinProtection(id, 'project');
+  try { await assertNoPinCopies(id, 'project'); await protectProjectRecord(id, pin); } finally { release(); }
+}
+async function protectProjectRecord(id: string, pin: string): Promise<void> {
   const useProjectStore = require('./storeRefs').projectStoreRef();
   const useChatStore = require('./storeRefs').chatStoreRef();
   const { useStudyStore } = require('../study/store');

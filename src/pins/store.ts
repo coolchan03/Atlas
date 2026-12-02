@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { assertPublicPin, registerPinReader } from './privacy';
 
 interface Pin {
   /** The id of the message that was pinned. */
@@ -21,6 +22,11 @@ interface PinsState {
 /** Answers (or any message) kept from any chat, in one place. On this phone, in backups, and over nearby sync (merged pin by pin). */
 export const usePins = create<PinsState>()(persist((set) => ({
   pins: [],
-  add: (pin) => set((s) => (s.pins.some((p) => p.id === pin.id) ? s : { pins: [{ ...pin, pinnedAt: Date.now() }, ...s.pins].slice(0, 500) })),
+  add: (pin) => {
+    assertPublicPin(pin);
+    set((s) => (s.pins.some((p) => p.id === pin.id) ? s : { pins: [{ ...pin, pinnedAt: Date.now() }, ...s.pins].slice(0, 500) }));
+  },
   remove: (id) => set((s) => ({ pins: s.pins.filter((p) => p.id !== id) })),
 }), { name: 'atlas-pins', storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ pins: s.pins }) }));
+
+registerPinReader(() => usePins.getState().pins);

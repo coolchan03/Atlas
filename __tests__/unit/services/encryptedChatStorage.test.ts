@@ -79,6 +79,15 @@ describe('selective and migration-safe chat storage', () => {
     expect(restored.state.conversations[0].protectedBlob).toMatch(/^atlasenc:v1:/);
     expect((NativeModules as any).AtlasDevice.encryptChatState).toHaveBeenCalled();
   });
+  it('refuses PIN protection while a separate pinned copy exists', async () => {
+    fakeState.conversations = [chat('pinned')];
+    await encryptedChatStorage.setItem(KEY, snapshot(fakeState.conversations));
+    disk.set('atlas-pins', JSON.stringify({ state: { pins: [{ id: 'm', conversationId: 'pinned', text: 'separate copy' }] } }));
+    await expect(protectChat('pinned', '123456')).rejects.toThrow(/Pinned replies/);
+    expect(fakeState.conversations[0].pinVerifier).toBeUndefined();
+    expect(disk.get('atlas-pins')).toContain('separate copy');
+  });
+
   it('refuses to promise PIN protection while a separate plaintext Long Run record exists', async () => {
     fakeState.conversations = [chat('run-chat')];
     disk.set('atlas-long-runs', JSON.stringify({ state: { jobs: [{ conversationId: 'run-chat' }] } }));

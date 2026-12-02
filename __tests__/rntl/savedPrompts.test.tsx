@@ -1,0 +1,20 @@
+import React from 'react';
+import { fireEvent, render } from '@testing-library/react-native';
+import { SavedPromptsSheet } from '../../src/prompts/SavedPromptsSheet';
+import { usePromptLibrary } from '../../src/prompts/store';
+beforeEach(() => usePromptLibrary.setState({ prompts: [] }));
+it('creates and searches a prompt, then inserts only after an explicit tap', () => {
+  const onInsert = jest.fn(), onClose = jest.fn();
+  const view = render(<SavedPromptsSheet onClose={onClose} onInsert={onInsert} />);
+  fireEvent.press(view.getByTestId('prompt-new'));
+  fireEvent.changeText(view.getByTestId('prompt-title'), 'Monthly review');
+  fireEvent.changeText(view.getByTestId('prompt-text'), 'Check the reconciliation.');
+  fireEvent.press(view.getByTestId('prompt-save'));
+  const id = usePromptLibrary.getState().prompts[0].id;
+  fireEvent.changeText(view.getByTestId('prompt-search'), 'Monthly');
+  expect(view.queryByText('Teach me step by step')).toBeNull();
+  expect(onInsert).not.toHaveBeenCalled();
+  fireEvent.press(view.getByTestId(`prompt-insert-${id}`));
+  expect(onInsert).toHaveBeenCalledWith('Check the reconciliation.');
+  expect(onClose).toHaveBeenCalledTimes(1);
+});

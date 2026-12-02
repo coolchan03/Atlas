@@ -17,6 +17,7 @@ import { rehydrateStores } from './storeRegistry';
 import { keepThisDevice } from './deviceSettings';
 import { useBackupReminder } from './backupReminder';
 import { isSealedBackup, openBackup, sealBackup } from './backupParts';
+import { livePinScope, publicPinStorage } from '../pins/privacy';
 
 /**
  * Backup = every saved app setting in one JSON file: agents and their lessons, projects,
@@ -89,7 +90,8 @@ export async function exportBackup(password?: string): Promise<string | null> {
   const pairs = await AsyncStorage.multiGet(keys);
   const safe = pairs.flatMap(([key, value]) => {
     if (value == null) return [];
-    const sanitized = portableStoreValue(key, value);
+    const filtered = key === 'atlas-pins' ? publicPinStorage(value, livePinScope()) : value;
+    const sanitized = filtered === null ? null : portableStoreValue(key, filtered);
     return sanitized == null ? [] : [[key, sanitized] as [string, string]];
   });
   if (password) {

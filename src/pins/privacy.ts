@@ -1,0 +1,63 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { Conversation, Project } from '../types';
+import { chatStoreRef, projectStoreRef } from '../stores/storeRefs';
+
+export interface PinSource { id: string; conversationId: string | null }
+export interface PinScope { conversations: readonly Conversation[]; projects: readonly Project[] }
+let readPins: () => readonly PinSource[] = () => [];
+const pending = new Set<string>();
+export function registerPinReader(reader: () => readonly PinSource[]): void { readPins = reader; }
+export function livePinScope(): PinScope {
+  let conversations: Conversation[] = [], projects: Project[] = [];
+  try { conversations = chatStoreRef().getState().conversations ?? []; } catch { /* not initialized */ }
+  try { projects = projectStoreRef().getState().projects ?? []; } catch { /* not initialized */ }
+  return { conversations, projects };
+}
+export function isPublicPinSource(id: string | null, scope: PinScope): boolean {
+  const source = scope.conversations.find(c => c.id === id);
+  if (!source || source.isPrivate || source.pinVerifier || source.protectedBlob || pending.has(`chat:${source.id}`)) return false;
+  if (!source.projectId) return true;
+  const project = scope.projects.find(p => p.id === source.projectId);
+  return !!project && !project.pinVerifier && !project.protectedBlob && !pending.has(`project:${project.id}`);
+}
+export function assertPublicPin(pin: PinSource): void {
+  const scope = livePinScope();
+  const source = scope.conversations.find(c => c.id === pin.conversationId);
+  if (!isPublicPinSource(pin.conversationId, scope) || !source?.messages.some(m => m.id === pin.id && !m.isStreaming && !m.isThinking)) {
+    throw new Error('Global pins are available only for completed messages in ordinary, saved chats.');
+  }
+}
+/** Keep existing data intact, but exclude unverified or restricted copies from outgoing transfers. */
+export function publicPinStorage(raw: string, scope: PinScope): string | null {
+  try {
+    const root = JSON.parse(raw);
+    if (!Array.isArray(root?.state?.pins)) return null;
+    root.state.pins = root.state.pins.filter((p: PinSource) => p && isPublicPinSource(p.conversationId, scope));
+    return JSON.stringify(root);
+  } catch { return null; }
+}
+type ProtectedKind = 'chat' | 'project';
+function sourceIds(id: string, kind: ProtectedKind, scope: PinScope): Set<string> {
+  return new Set(kind === 'chat' ? [id] : scope.conversations.filter(c => c.projectId === id).map(c => c.id));
+}
+const PIN_COPY_ERROR = 'Pinned replies are separate saved copies. Unpin replies from this chat or project before applying PIN protection.';
+export function assertNoLivePinCopies(id: string, kind: ProtectedKind): void {
+  const ids = sourceIds(id, kind, livePinScope());
+  if (readPins().some(p => p.conversationId !== null && ids.has(p.conversationId))) throw new Error(PIN_COPY_ERROR);
+}
+export async function assertNoPinCopies(id: string, kind: ProtectedKind): Promise<void> {
+  assertNoLivePinCopies(id, kind);
+  const raw = await AsyncStorage.getItem('atlas-pins');
+  if (raw == null) return;
+  const pins = JSON.parse(raw)?.state?.pins;
+  if (!Array.isArray(pins)) throw new Error('Saved pins could not be verified. Open the Pinned page before applying protection.');
+  const ids = sourceIds(id, kind, livePinScope());
+  if (pins.some((p: PinSource) => p && p.conversationId !== null && ids.has(p.conversationId))) throw new Error(PIN_COPY_ERROR);
+}
+/** Prevent new copies while asynchronous PIN encryption is in progress. */
+export function beginPinProtection(id: string, kind: ProtectedKind): () => void {
+  const key = `${kind}:${id}`;
+  if (pending.has(key)) throw new Error('PIN protection is already in progress.');
+  pending.add(key);
+  return () => { pending.delete(key); };
+}
