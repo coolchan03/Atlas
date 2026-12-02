@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import { Button } from '../components/Button';
+import { DocumentReadView } from '../components/DocumentReadView';
 import { ragService } from '../services/rag';
 import { RESEARCH_NOTEBOOK_TEMPLATE } from '../services/researchNotebook';
 import type { RootStackParamList } from '../navigation/types';
@@ -17,8 +18,13 @@ type RouteProps = RouteProp<RootStackParamList, 'ProjectDocument'>;
  * write a new one. Every chat in the project reads these, and agents can update them too.
  */
 export const ProjectDocumentScreen: React.FC = () => {
+  const params = useRoute<RouteProps>().params;
+  return <ProjectDocumentEditor key={JSON.stringify([params.projectId, params.docId, params.name, params.template])} params={params} />;
+};
+
+function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
   const navigation = useNavigation<any>();
-  const { projectId, docId, name: initialName, template } = useRoute<RouteProps>().params;
+  const { projectId, docId, name: initialName, template } = params;
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [name, setName] = useState((initialName ?? '').replace(/\.md$/i, ''));
@@ -26,32 +32,39 @@ export const ProjectDocumentScreen: React.FC = () => {
   const [original, setOriginal] = useState({ name: (initialName ?? '').replace(/\.md$/i, ''), text: '' });
   const [loading, setLoading] = useState(docId !== undefined);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [loadError, setLoadError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [preview, setPreview] = useState(false);
 
   useEffect(() => {
     if (docId === undefined) return;
+    let active = true;
+    setLoading(true);
+    setLoadError('');
     ragService.readDocumentText(projectId, docId)
-      .then((t) => { setText(t); setOriginal((o) => ({ ...o, text: t })); })
-      .catch((e) => Alert.alert('Could not open this document', String(e?.message || e)))
-      .finally(() => setLoading(false));
-  }, [projectId, docId]);
+      .then(t => { if (active) { setText(t); setOriginal(o => ({ ...o, text: t })); } })
+      .catch(() => { if (active) { setText(''); setLoadError('Could not open this document.'); } })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [projectId, docId, retry]);
 
   const dirty = name !== original.name || text !== original.text;
   const save = async () => {
+    if (savingRef.current || loading || loadError || !name.trim() || !text.trim()) return;
+    savingRef.current = true;
     setSaving(true);
     try {
-      if (docId === undefined && template === 'research-notebook') {
-        const normalized = name.trim().replace(/[\\/]/g, '_').slice(0, 80).toLowerCase().replace(/\.md$/, '');
-        const docs = await ragService.getDocumentsByProject(projectId);
-        if (docs.some(d => d.name.toLowerCase().replace(/\.md$/, '') === normalized)) throw new Error('A document with this name already exists. Choose a new notebook name.');
-      }
-      await ragService.saveProjectNote({ projectId, name, text, mode: 'replace', replacesDocId: docId });
+      await ragService.saveProjectNote({ projectId, name, text, mode: 'replace', replacesDocId: docId,
+        createOnly: docId === undefined, expectedText: docId === undefined ? undefined : original.text });
       navigation.goBack();
     } catch (e: any) {
       Alert.alert('Could not save', String(e?.message || e));
-    } finally { setSaving(false); }
+    } finally { savingRef.current = false; setSaving(false); }
   };
   const back = () => {
-    if (!dirty) { navigation.goBack(); return; }
+    if (savingRef.current) return;
+    if (!dirty || loadError) { navigation.goBack(); return; }
     Alert.alert('Discard changes?', 'Your changes to this document are not saved.', [
       { text: 'Keep editing', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: () => navigation.goBack() },
@@ -65,16 +78,25 @@ export const ProjectDocumentScreen: React.FC = () => {
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.title} numberOfLines={1}>{docId === undefined ? 'New shared document' : 'Shared document'}</Text>
-        <Button title="Save" size="small" onPress={save} loading={saving} disabled={!dirty || !name.trim() || !text.trim() || saving} testID="project-doc-save" />
+        <Button title="Save" size="small" onPress={save} loading={saving} disabled={loading || !!loadError || !dirty || !name.trim() || !text.trim() || saving} testID="project-doc-save" />
       </View>
       {loading ? (
         <View style={styles.centered}><ActivityIndicator color={colors.primary} /></View>
+      ) : loadError ? (
+        <View style={styles.centered}>
+          <Text style={styles.meta}>{loadError}</Text>
+          <Button title="Retry" onPress={() => setRetry(v => v + 1)} testID="project-doc-retry" />
+        </View>
       ) : (
         <KeyboardAvoidingView style={styles.content} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Text style={styles.label}>Name</Text>
           <TextInput value={name} onChangeText={setName} placeholder="e.g. Current Progress" placeholderTextColor={colors.textMuted} style={styles.nameInput} testID="project-doc-name" />
-          <Text style={styles.label}>Text</Text>
-          <TextInput value={text} onChangeText={setText} multiline placeholder="Write what every chat in this project should know." placeholderTextColor={colors.textMuted} style={styles.bodyInput} testID="project-doc-text" />
+          <View style={styles.modeRow}>
+            <Text style={styles.label}>Text</Text>
+            <Button title={preview ? 'Edit text' : 'Preview'} size="small" variant="ghost" onPress={() => setPreview(v => !v)} testID="project-doc-preview" />
+          </View>
+          {preview ? <DocumentReadView text={text} initialFormatted />
+            : <TextInput value={text} onChangeText={setText} multiline placeholder="Write what every chat in this project should know." placeholderTextColor={colors.textMuted} style={styles.bodyInput} testID="project-doc-text" />}
           <Text style={styles.meta}>Every chat in this project reads this document. Protected projects keep it encrypted.</Text>
         </KeyboardAvoidingView>
       )}

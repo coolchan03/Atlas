@@ -11,6 +11,8 @@ import logger from '../../utils/logger';
 import RNFS from 'react-native-fs';
 import { protectedVault, isVaultDocId, newVaultDocId, type VaultDoc } from '../../stores/protectedProjectVault';
 import { isProtectedProject } from './knowledgeSource';
+import { projectNoteTarget, type ProjectNoteTarget } from './projectNoteTarget';
+import { localUniqueId } from '../../utils/uniqueId';
 
 /** Files Atlas wrote itself (saved research reports) go when their document is removed;
  *  documents the user imported from elsewhere are left alone. */
@@ -242,6 +244,7 @@ class RagService {
   /** Full text of one project document, in order (works for protected and ordinary projects). */
   async readDocumentText(projectId: string, docId: number): Promise<string> {
     if (isVaultDocId(docId)) {
+      if (protectedVault.ownerOf(docId) !== projectId) throw new Error('Document is unavailable in this project.');
       const note = protectedVault.noteText(docId);
       if (note !== undefined) return note;
       return protectedVault.getEmbeddingsByProject(projectId).filter(r => r.doc_id === docId)
@@ -250,8 +253,10 @@ class RagService {
     await this.ensureReady();
     // A plain-text document (e.g. a note written in Atlas) keeps its exact text in the app's own copy.
     const doc = ragDatabase.getDocumentById(docId);
-    if (doc?.path?.startsWith(`${RNFS.DocumentDirectoryPath}/`) && /\.(md|txt)$/i.test(doc.path)) {
+    if (!doc || doc.project_id !== projectId || isProtectedProject(projectId)) throw new Error('Document is unavailable in this project.');
+    if (doc.path?.startsWith(`${RNFS.DocumentDirectoryPath}/`) && /\.(md|txt)$/i.test(doc.path)) {
       const text = await RNFS.readFile(doc.path, 'utf8').catch(() => null);
+      if (isProtectedProject(projectId)) throw new Error('Document is unavailable in this project.');
       if (text !== null) return text;
     }
     return ragDatabase.getChunksByDocument(docId).map(c => c.content).join('\n');
@@ -262,13 +267,27 @@ class RagService {
    * chat in the project (e.g. "Current Progress"). `append` adds to the end of the current text.
    * A protected project's note goes straight into its encrypted vault: no plain file is written.
    */
-  async saveProjectNote(params: { projectId: string; name: string; text: string; mode?: 'replace' | 'append'; replacesDocId?: number }): Promise<number> {
+  private noteWrites = new Map<string, Promise<number>>();
+  async saveProjectNote(params: ProjectNoteTarget & { projectId: string; text: string; mode?: 'replace' | 'append'; expectedText?: string }): Promise<number> {
+    const previous = this.noteWrites.get(params.projectId);
+    const run = Promise.resolve(previous).catch(() => undefined).then(() => this.saveProjectNoteNow(params));
+    this.noteWrites.set(params.projectId, run);
+    try { return await run; } finally {
+      if (this.noteWrites.get(params.projectId) === run) this.noteWrites.delete(params.projectId);
+    }
+  }
+
+  private async saveProjectNoteNow(params: ProjectNoteTarget & { projectId: string; text: string; mode?: 'replace' | 'append'; expectedText?: string }): Promise<number> {
     const { projectId, mode = 'replace' } = params;
     const name = params.name.trim().replace(/[\\/]/g, '_').slice(0, 80);
     if (!name) throw new Error('The document needs a name.');
     if (!params.text.trim()) throw new Error('The document text is empty.');
-    const existing = (await this.getDocumentsByProject(projectId))
-      .find(d => d.name.toLowerCase() === name.toLowerCase() || d.name.toLowerCase() === `${name.toLowerCase()}.md`);
+    const docs = await this.getDocumentsByProject(projectId);
+    const existing = projectNoteTarget(docs, { ...params, name });
+    if (params.replacesDocId !== undefined && params.expectedText !== undefined) {
+      const current = await this.readDocumentText(projectId, params.replacesDocId);
+      if (current !== params.expectedText) throw new Error('This document changed since you opened it. Reopen it before saving.');
+    }
     const before = existing && mode === 'append' ? await this.readDocumentText(projectId, existing.id) : '';
     const text = before ? `${before.trimEnd()}\n\n${params.text.trim()}` : params.text.trim();
     let id: number;
@@ -284,7 +303,7 @@ class RagService {
       });
     } else {
       // Indexing keeps its own durable copy; the temporary file is removed afterwards.
-      const tmp = `${RNFS.CachesDirectoryPath}/atlas-note-${Date.now()}.md`;
+      const tmp = `${RNFS.CachesDirectoryPath}/${localUniqueId('atlas-note')}.md`;
       await RNFS.writeFile(tmp, text, 'utf8');
       try {
         id = await this.indexDocument({ projectId, filePath: tmp, fileName: name.endsWith('.md') ? name : `${name}.md`, fileSize: text.length, replaceExisting: true });

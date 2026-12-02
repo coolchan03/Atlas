@@ -3,7 +3,6 @@ import {
   Alert,
   View,
   Text,
-  ScrollView,
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
@@ -17,6 +16,7 @@ import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { documentService } from '../services';
 import { markdownFileName } from '../services/markdownConvert';
+import { DocumentReadView } from '../components/DocumentReadView';
 import { RootStackParamList } from '../navigation/types';
 import logger from '../utils/logger';
 
@@ -75,13 +75,6 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   content: {
     flex: 1,
     padding: SPACING.lg,
-  },
-  contentText: {
-    ...TYPOGRAPHY.body,
-    color: colors.text,
-    fontFamily: 'Menlo',
-    fontSize: 13,
-    lineHeight: 20,
   },
   centered: {
     flex: 1,
@@ -241,9 +234,9 @@ export const DocumentPreviewScreen: React.FC = () => {
           <Text style={styles.errorText}>{error}</Text>
         </View>
       ) : content ? (
-        <ScrollView style={styles.content} showsVerticalScrollIndicator>
-          <Text style={styles.contentText}>{content}</Text>
-        </ScrollView>
+        <View style={styles.content}>
+          <DocumentReadView key={filePath} text={content} />
+        </View>
       ) : (
         <View style={styles.centered}>
           <Icon name="file-text" size={40} color={colors.textMuted} />
