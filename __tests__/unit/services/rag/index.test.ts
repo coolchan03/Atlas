@@ -2,7 +2,7 @@ jest.mock('../../../../src/services/rag/database', () => ({
   ragDatabase: {
     ensureReady: jest.fn(() => Promise.resolve()),
     insertDocument: jest.fn((_doc: any) => 1),
-    insertChunks: jest.fn(() => [1, 2]),
+    insertChunks: jest.fn((_docId: number, chunks: unknown[]) => chunks.map((_, i) => i + 1)),
     deleteDocument: jest.fn(),
     getDocumentById: jest.fn(() => null),
     getDocumentsByProject: jest.fn(() => []),
@@ -19,7 +19,7 @@ jest.mock('../../../../src/services/rag/database', () => ({
 jest.mock('../../../../src/services/rag/embedding', () => ({
   embeddingService: {
     load: jest.fn(() => Promise.resolve()),
-    embedBatch: jest.fn(() => Promise.resolve([[0.1, 0.2], [0.3, 0.4]])),
+    embedBatch: jest.fn((texts: string[]) => Promise.resolve(texts.map(() => [0.1, 0.2]))),
     isLoaded: jest.fn(() => false),
   },
 }));
@@ -84,6 +84,13 @@ describe('RagService', () => {
       expect(mockEmbedding.load).toHaveBeenCalled();
       expect(mockEmbedding.embedBatch).toHaveBeenCalled();
       expect(mockDb.insertEmbeddingsBatch).toHaveBeenCalled();
+    });
+
+    it('rejects incomplete embedding results and rolls back the new document', async () => {
+      mockEmbedding.embedBatch.mockResolvedValueOnce([]);
+      await expect(ragService.indexDocument({projectId:'proj1',filePath:'/p',fileName:'f.txt',fileSize:100})).rejects.toThrow('incomplete or invalid batch');
+      expect(mockDb.deleteDocument).toHaveBeenCalledWith(1);
+      expect(mockDb.insertEmbeddingsBatch).not.toHaveBeenCalled();
     });
 
     it('throws when no text content extracted', async () => {

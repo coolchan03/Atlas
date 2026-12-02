@@ -283,7 +283,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
             <Text style={styles.errorTitle} numberOfLines={2}>
               Couldn't add "{indexError.fileName}"
             </Text>
-            <Text style={styles.errorMessage} numberOfLines={3}>{indexError.message}</Text>
+            <Text style={styles.errorMessage} numberOfLines={3} testID="kb-index-error-message">{indexError.message}</Text>
           </View>
           <TouchableOpacity
             style={styles.errorRetry}

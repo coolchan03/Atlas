@@ -59,6 +59,7 @@ const mockUseUiModeStore = jest.fn((selector?: (s: { interfaceMode: string }) =>
 jest.mock('../../../src/stores', () => {
   const useUiModeStore = (selector?: (s: { interfaceMode: string }) => unknown) => mockUseUiModeStore(selector);
   useUiModeStore.getState = () => ({ interfaceMode: 'chat' });
+  useUiModeStore.subscribe = jest.fn(() => () => undefined);
   // activeModelService.supportsAudioInput() reads useAppStore.getState(), so the
   // mocked store needs getState too (mirrors the hook return).
   const useAppStore = () => mockUseAppStore();
@@ -1318,7 +1319,7 @@ describe('ChatInput', () => {
   // ============================================================================
   describe('voice recording integration', () => {
     it('starts recording and tracks conversationId', () => {
-      const mockStartRecording = jest.fn().mockResolvedValue(undefined);
+      const mockStartRecording = jest.fn().mockResolvedValue(true);
       mockUseWhisperTranscription.mockReturnValue({
         isRecording: false,
         isModelLoaded: true,
@@ -1345,7 +1346,7 @@ describe('ChatInput', () => {
       expect(mockStartRecording).toHaveBeenCalled();
     });
 
-    it('inserts a standalone chat-mode dictation into the composer (does NOT auto-send)', () => {
+    it('inserts a standalone chat-mode dictation into the composer (does NOT auto-send)', async () => {
       const mockClearResult = jest.fn();
       const onSend = jest.fn();
       // First render: no finalResult, empty composer (standalone).
@@ -1357,7 +1358,7 @@ describe('ChatInput', () => {
         partialResult: '',
         finalResult: null,
         error: null,
-        startRecording: jest.fn().mockResolvedValue(undefined),
+        startRecording: jest.fn().mockResolvedValue(true),
         stopRecording: jest.fn(),
         clearResult: mockClearResult,
       });
@@ -1369,6 +1370,8 @@ describe('ChatInput', () => {
         <ChatInput {...defaultProps} onSend={onSend} conversationId="conv-123" />
       );
 
+      // Start an owned recording; unsolicited transcription results must not be inserted.
+      await act(async () => { fireEvent.press(getByTestId('voice-record-button')); });
       // Simulate finalResult arriving for a standalone recording.
       mockUseWhisperTranscription.mockReturnValue({
         isRecording: false,
@@ -1378,7 +1381,7 @@ describe('ChatInput', () => {
         partialResult: '',
         finalResult: 'Hello from voice',
         error: null,
-        startRecording: jest.fn().mockResolvedValue(undefined),
+        startRecording: jest.fn().mockResolvedValue(true),
         stopRecording: jest.fn(),
         clearResult: mockClearResult,
       });
@@ -1394,7 +1397,7 @@ describe('ChatInput', () => {
       expect(mockClearResult).toHaveBeenCalled();
     });
 
-    it('appends transcribed text to existing message', () => {
+    it('appends transcribed text to existing message', async () => {
       const mockClearResult = jest.fn();
       mockUseWhisperTranscription.mockReturnValue({
         isRecording: false,
@@ -1404,7 +1407,7 @@ describe('ChatInput', () => {
         partialResult: '',
         finalResult: null,
         error: null,
-        startRecording: jest.fn().mockResolvedValue(undefined),
+        startRecording: jest.fn().mockResolvedValue(true),
         stopRecording: jest.fn(),
         clearResult: mockClearResult,
       });
@@ -1416,7 +1419,8 @@ describe('ChatInput', () => {
         <ChatInput {...defaultProps} conversationId="conv-123" />
       );
 
-      // Type some text first
+      // Start the owned dictation before entering the simulated transcript.
+      await act(async () => { fireEvent.press(getByTestId('voice-record-button')); });
       fireEvent.changeText(getByTestId('chat-input'), 'Existing text');
 
       // Simulate finalResult arriving
@@ -1428,7 +1432,7 @@ describe('ChatInput', () => {
         partialResult: '',
         finalResult: 'appended words',
         error: null,
-        startRecording: jest.fn().mockResolvedValue(undefined),
+        startRecording: jest.fn().mockResolvedValue(true),
         stopRecording: jest.fn(),
         clearResult: mockClearResult,
       });
@@ -1441,7 +1445,7 @@ describe('ChatInput', () => {
 
     it('clears pending transcription when conversation changes', () => {
       const mockClearResult = jest.fn();
-      const mockStartRecording = jest.fn().mockResolvedValue(undefined);
+      const mockStartRecording = jest.fn().mockResolvedValue(true);
       mockUseWhisperTranscription.mockReturnValue({
         isRecording: false,
         isModelLoaded: true,
@@ -1471,7 +1475,7 @@ describe('ChatInput', () => {
       expect(mockClearResult).toHaveBeenCalled();
     });
 
-    it('calls stopRecording and clearResult on cancel recording', () => {
+    it('cancels and clears recording without starting a final transcription', () => {
       const mockStopRecording = jest.fn();
       const mockClearResult = jest.fn();
       mockUseWhisperTranscription.mockReturnValue({
@@ -1482,7 +1486,7 @@ describe('ChatInput', () => {
         partialResult: '',
         finalResult: null,
         error: null,
-        startRecording: jest.fn().mockResolvedValue(undefined),
+        startRecording: jest.fn().mockResolvedValue(true),
         stopRecording: mockStopRecording,
         clearResult: mockClearResult,
       });
@@ -1497,7 +1501,7 @@ describe('ChatInput', () => {
       // Press cancel recording button (covers lines 442-443)
       fireEvent.press(getByTestId('voice-cancel-button'));
 
-      expect(mockStopRecording).toHaveBeenCalled();
+      expect(mockStopRecording).not.toHaveBeenCalled();
       expect(mockClearResult).toHaveBeenCalled();
     });
   });
@@ -1699,7 +1703,7 @@ describe('ChatInput', () => {
   // ============================================================================
   describe('voice recording without conversationId', () => {
     it('starts recording with null conversationId when prop is undefined', () => {
-      const mockStartRecording = jest.fn().mockResolvedValue(undefined);
+      const mockStartRecording = jest.fn().mockResolvedValue(true);
       mockUseWhisperTranscription.mockReturnValue({
         isRecording: false,
         isModelLoaded: true,

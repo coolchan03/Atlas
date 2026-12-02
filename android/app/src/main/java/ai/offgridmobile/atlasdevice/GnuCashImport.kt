@@ -58,14 +58,7 @@ internal object GnuCashImport {
                 val source = if (chosen.scheme == "file") File(requireNotNull(chosen.path)).inputStream()
                     else requireNotNull(ctx.contentResolver.openInputStream(chosen))
                 source.use { Bounded(it, 32L * 1024 * 1024).use { input -> snapshot.outputStream().use { input.copyTo(it) } } }
-                val header = ByteArray(16)
-                val count = snapshot.inputStream().use { it.read(header) }
-                val book = when {
-                    count == 16 && String(header, Charsets.US_ASCII) == "SQLite format 3^@" -> sqlite(snapshot)
-                    count >= 2 && header[0] == 31.toByte() && header[1] == 139.toByte() ->
-                        snapshot.inputStream().use { raw -> GZIPInputStream(raw).use { GnuCashXml.read(Bounded(it, 64L * 1024 * 1024), "gzip-xml") } }
-                    else -> snapshot.inputStream().use { GnuCashXml.read(it, "xml") }
-                }
+                val book = readSnapshot(snapshot)
                 val result = book.toString()
                 require(result.length <= 8 * 1024 * 1024)
                 promise.resolve(result)
@@ -77,6 +70,17 @@ internal object GnuCashImport {
                 busy.set(false)
             }
         }.start()
+    }
+    /** Inspect a complete, private snapshot without opening it for writing. */
+    internal fun readSnapshot(file: File): JSONObject {
+        require(file.isFile && file.length() in 1..GnuCashCopyFiles.MAX_FILE)
+        val book = when (GnuCashCopyFiles.format(file)) {
+            "sqlite" -> sqlite(file)
+            "gzip-xml" -> file.inputStream().use { raw -> GZIPInputStream(raw).use { GnuCashXml.read(Bounded(it, 64L * 1024 * 1024), "gzip-xml") } }
+            else -> file.inputStream().use { GnuCashXml.read(it, "xml") }
+        }
+        require(book.toString().length <= 8 * 1024 * 1024)
+        return book
     }
     private class Bounded(input: InputStream, private val limit: Long) : FilterInputStream(input) {
         private var count = 0L
