@@ -203,7 +203,7 @@ jobs:
         working-directory: android
         run: |
           set -o pipefail
-          ./gradlew :app:compileReleaseKotlin -PatlasBuild=${{ github.run_number }} -PatlasVulkanEnabled=true -PreactNativeArchitectures=arm64-v8a --no-daemon 2>&1 | tee ../kotlin-gate.log || {
+          bash ../scripts/gradle-ci-run.sh ../kotlin-gate.log ./gradlew :app:compileReleaseKotlin -PatlasBuild=${{ github.run_number }} -PatlasVulkanEnabled=true -PreactNativeArchitectures=arm64-v8a --no-daemon || {
             grep -E "^e: |error:|What went wrong|Could not|Execution failed|Unresolved|Duplicate|Caused by" ../kotlin-gate.log | grep -v "^w: " | head -40 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           }
@@ -369,7 +369,7 @@ jobs:
           OFFGRID_UPLOAD_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -o pipefail
-          ./gradlew assembleRelease --profile -PatlasMinify=${{ inputs.minify_trial == true && 'true' || 'false' }} -PatlasQnnChip=${{ inputs.qnn_chip }} -PatlasBuild=${{ github.run_number }} -PatlasRequireReleaseSigning=true -PatlasVulkanEnabled=${{ steps.abis.outputs.multiarch == 'true' && 'false' || 'true' }} -PatlasNoNpu=${{ steps.abis.outputs.multiarch }} -PreactNativeArchitectures=${{ steps.abis.outputs.abis }} --no-daemon 2>&1 | tee ../gradle.log || {
+          bash ../scripts/gradle-ci-run.sh ../gradle.log ./gradlew assembleRelease --profile -PatlasMinify=${{ inputs.minify_trial == true && 'true' || 'false' }} -PatlasQnnChip=${{ inputs.qnn_chip }} -PatlasBuild=${{ github.run_number }} -PatlasRequireReleaseSigning=true -PatlasVulkanEnabled=${{ steps.abis.outputs.multiarch == 'true' && 'false' || 'true' }} -PatlasNoNpu=${{ steps.abis.outputs.multiarch }} -PreactNativeArchitectures=${{ steps.abis.outputs.abis }} --no-daemon || {
             grep -E "^e: |error:|What went wrong|Could not|Execution failed|Unresolved|Duplicate|Manifest merger|Attribute |Suggestion|> Task .*FAILED|Caused by" ../gradle.log | grep -v "^w: " | head -40 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           }
@@ -544,7 +544,7 @@ jobs:
             android/app/src/main/jniLibs/arm64-v8a/libatlas_sdcli_opencl.so
           key: ${{ steps.sdcli.outputs.cache-primary-key }}
       - name: Save the Gradle caches for the next build
-        if: always() && matrix.abi == 'arm64-v8a'
+        if: always() && matrix.abi == 'arm64-v8a' && hashFiles('gradle-dependency-unresolved') == ''
         uses: actions/cache/save@v5
         with:
           path: |
