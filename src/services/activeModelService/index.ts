@@ -119,12 +119,12 @@ class ActiveModelService {
   async loadTextModel(
     modelId: string,
     timeoutMs: number = 120000,
-    opts?: { override?: boolean },
+    opts?: { override?: boolean; preserveSelection?: boolean },
   ): Promise<void> {
     // Fast path — model already loaded (no lock; just sync the store).
     if (this.isTextModelCurrent(modelId)) {
       const store = useAppStore.getState();
-      if (store.activeModelId !== modelId) {
+      if (!opts?.preserveSelection && store.activeModelId !== modelId) {
         store.setActiveModelId(modelId);
       }
       return;
@@ -138,13 +138,13 @@ class ActiveModelService {
   private async doLoadTextModelLocked(
     modelId: string,
     timeoutMs: number,
-    opts?: { override?: boolean },
+    opts?: { override?: boolean; preserveSelection?: boolean },
   ): Promise<void> {
     nativeLoadGate.assertIdle();
     // Re-check after acquiring the lock: a queued call may have loaded it already.
     if (this.isTextModelCurrent(modelId)) {
       const store = useAppStore.getState();
-      if (store.activeModelId !== modelId) {
+      if (!opts?.preserveSelection && store.activeModelId !== modelId) {
         store.setActiveModelId(modelId);
       }
       return;
@@ -188,7 +188,7 @@ class ActiveModelService {
     this.textLoadPromise = doLoadTextModel({
       model,
       modelId,
-      store: loadStore,
+      store: loadStore, preserveSelection: opts?.preserveSelection,
       timeoutMs,
       override: !!opts?.override || modelResidencyManager.hasSessionOverride(modelId),
       loadedTextModelId: this.loadedTextModelId,

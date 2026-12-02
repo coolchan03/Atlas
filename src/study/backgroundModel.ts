@@ -7,6 +7,8 @@
  */
 import logger from '../utils/logger';
 import { chatIsGenerating, inBackgroundWork } from '../services/backgroundWork';
+import { recommendBackgroundModel } from './backgroundAutoRoute';
+import type { BackgroundWorkload } from './backgroundRoutePolicy';
 
 const RESTORE_AFTER_MS = 45_000;
 let switchedTo: string | null = null;
@@ -23,21 +25,24 @@ export function backgroundModelId(): string | null {
 }
 
 /** Loads the background model when one is chosen and is not the loaded one. Returns true when a background model is the one to use. */
-export async function useBackgroundModelNow(): Promise<boolean> {
+export async function useBackgroundModelNow(workload?: BackgroundWorkload): Promise<boolean> {
   if (restoreTimer) { clearTimeout(restoreTimer); restoreTimer = null; } // more work is starting: the chat model waits
-  const bg = backgroundModelId();
+  const bg = backgroundModelId() ?? (workload ? await recommendBackgroundModel(workload) : null);
   if (!bg) return false;
   const { useAppStore } = require('../stores/appStore');
   const st = useAppStore.getState();
   if (st.loadedTextModelId !== bg) {
     const chat = st.activeModelId;
+    const last = st.lastTextModelId;
     logger.log('[AI] loading the background model for this work (the chat model comes back afterwards)');
     try {
-      await require('../atlasTools/models').ensureTextModel(bg);
+      await require('../atlasTools/models').ensureTextModel(bg, undefined, { preserveSelection: true });
       switchedTo = bg; // remember the actual displaced model, even if the configured choice changes
     } finally {
       // Loading selects the model it loads, and a load that throws may have done so too: the person's chat choice is put back either way.
-      useAppStore.getState().setActiveModelId(chat);
+      const current = useAppStore.getState();
+      if (current.activeModelId === bg || current.activeModelId === chat) current.setActiveModelId(chat);
+      if (current.lastTextModelId === bg) current.setLastTextModelId(last);
     }
   }
   return true;

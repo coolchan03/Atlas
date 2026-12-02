@@ -5,6 +5,7 @@
  */
 import logger from '../utils/logger';
 import { backgroundModelId, scheduleChatModelRestore, useBackgroundModelNow } from './backgroundModel';
+import { automaticBackgroundEnabled, workloadForBackground } from './backgroundAutoRoute';
 import { ragService } from '../services/rag';
 import { askRemote } from './remoteAsk';
 import { runBackgroundJob } from '../services/llmJobQueue';
@@ -102,7 +103,8 @@ async function ask(system: string, user: string, { progress, label = 'Writing a 
   // A shaped answer (a grammar, a length) and private text are always written by the phone's own engine: a server cannot be held to a grammar.
   const remote = shape ? null : await (progress ? askRemote(system, user, (token) => progress('writing', token)) : askRemote(system, user));
   if (remote !== null) return remote.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-  const onBackground = !!backgroundModelId();
+  const automatic = !shape && automaticBackgroundEnabled();
+  const onBackground = !!backgroundModelId() || automatic;
   if (!onBackground) try { await callHook(HOOKS.ensureTextModel, null); } catch (error) {
     // The usual load can fail while speech or image models hold the memory (a chat frees it first, which is why starting
     // a chat used to make this work). Free the memory and load the model once before giving up.
@@ -112,7 +114,10 @@ async function ask(system: string, user: string, { progress, label = 'Writing a 
   return runBackgroundJob(async () => {
   // The chosen background model is loaded here, once any chat reply has finished (never while one is being written).
   if (onBackground) {
-    try { await useBackgroundModelNow(); } catch (e) {
+    try {
+      const workload = automatic ? workloadForBackground(system.length + user.length, require('../stores/appStore').useAppStore.getState().settings.maxTokens) : undefined;
+      if (!await useBackgroundModelNow(workload)) await callHook(HOOKS.ensureTextModel, null);
+    } catch (e) {
       // The background model could not be loaded (memory held by speech or images, a load error): the usual route to a loaded model takes over.
       logger.warn(`[AI] the background model could not be loaded, using the chat model: ${String((e as Error)?.message || e)}`);
       try { await callHook(HOOKS.ensureTextModel, null); } catch (error) { try { await require('../atlasTools/models').forceLoadTextModel(); } catch { throw error; } }

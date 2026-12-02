@@ -10,6 +10,12 @@ let lastLoadDurationMs: number | null = null;
 export function recordTextLoadDuration(modelId: string, durationMs: number): void {
   lastLoadModelId = modelId;
   lastLoadDurationMs = durationMs;
+  try {
+    const model = useAppStore.getState().downloadedModels.find(m => m.id === modelId);
+    if (!model || model.engine !== 'llama') return;
+    const { useSpeedStats, modelFileStamp } = require('../../atlasTools/speed');
+    useSpeedStats.getState().recordLoad(modelId, { durationMs, backend: llmService.getSelectedBackend(), contextLength: llmService.getPerformanceSettings().contextLength, fileStamp: modelFileStamp(model) });
+  } catch { /* measuring must never prevent a successful native load */ }
 }
 
 function baseInfo(modelId: string, model: any) {

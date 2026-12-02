@@ -17,7 +17,7 @@ beforeEach(() => {
   ensureTextModel.mockReset().mockResolvedValue(undefined);
   llmService.isCurrentlyGenerating.mockReset().mockReturnValue(false);
   useAppStore.setState({ downloadedModels: [createDownloadedModel({ id: 'big' }), createDownloadedModel({ id: 'small' })], loadedTextModelId: 'big', activeModelId: 'big' });
-  useAppStore.getState().updateSettings({ backgroundModelId: 'small' });
+  useAppStore.getState().updateSettings({ backgroundModelId: 'small', autoBackgroundModel: false });
 });
 afterEach(async () => { await jest.advanceTimersByTimeAsync(200_000); jest.useRealTimers(); });
 

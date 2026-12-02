@@ -6,7 +6,7 @@ import logger from '../utils/logger';
  * modelId empty/undefined = keep whatever is selected now.
  * Lazy requires keep the agent store free of heavy imports.
  */
-export async function ensureTextModel(modelId?: string | null, onStatus?: (s: string) => void): Promise<void> {
+export async function ensureTextModel(modelId?: string | null, onStatus?: (s: string) => void, opts?: { preserveSelection?: boolean }): Promise<void> {
   const st = useAppStore.getState();
   // The chosen model, else the one used last, else the first downloaded: a course or study screen should not
   // fail just because no model is selected right now.
@@ -20,7 +20,8 @@ export async function ensureTextModel(modelId?: string | null, onStatus?: (s: st
   const name = st.downloadedModels.find((m) => m.id === target)?.name || target;
   onStatus?.(`Loading ${name}...`);
   const { activeModelService } = require('../services/activeModelService');
-  await activeModelService.loadTextModel(target);
+  if (opts?.preserveSelection) await activeModelService.loadTextModel(target, undefined, { preserveSelection: true });
+  else await activeModelService.loadTextModel(target);
 }
 
 /**

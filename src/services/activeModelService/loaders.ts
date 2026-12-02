@@ -86,6 +86,7 @@ export async function resolveMmProjPath(
 // ---------------------------------------------------------------------------
 
 export interface TextLoadContext {
+  preserveSelection?: boolean;
   model: DownloadedModel;
   modelId: string;
   store: ReturnType<typeof useAppStore.getState>;
@@ -174,7 +175,7 @@ async function doLoadLiteRTModel(ctx: TextLoadContext): Promise<void> {
 
     await loadWorked('litert', ctx.modelId);
     ctx.onLoaded(ctx.modelId);
-    ctx.store.setActiveModelId(ctx.modelId);
+    if (!ctx.preserveSelection) ctx.store.setActiveModelId(ctx.modelId);
   } catch (error) {
     ctx.onError();
     // Preserve selection on failed load; a retry after correcting backend settings
@@ -274,7 +275,7 @@ async function doLoadTextModelOnce(ctx: TextLoadContext): Promise<void> {
     ctx.store.setLoadedSettings(reloadSettings);
 
     ctx.onLoaded(ctx.modelId);
-    ctx.store.setActiveModelId(ctx.modelId);
+    if (!ctx.preserveSelection) ctx.store.setActiveModelId(ctx.modelId);
   } catch (error) {
     ctx.onError();
     // Preserve selection on failed load; a retry after correcting backend settings
