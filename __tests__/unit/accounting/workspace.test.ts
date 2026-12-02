@@ -1,4 +1,4 @@
-import { addCompany, addLedgerAccount, loadAccounting, rememberRules, scopeFor, useAccounting } from '../../../src/accounting/workspace';
+import { addCompany, addLedgerAccount, companyBook, installBook, installEditedBook, loadAccounting, rememberRules, scopeFor, useAccounting } from '../../../src/accounting/workspace';
 import { accountant } from '../../../src/workflows/accountant';
 import { advance, answer, newRun } from '../../../src/workflows/engine';
 
@@ -40,4 +40,34 @@ test('scoped statement jobs require review of new suggestions rather than accept
   expect(next.waiting?.kind).toBe('confirm');
   expect(next.ctx.taughtRules).toEqual({ store: 'Software' });
   expect(scopeFor(c, a).rules).toEqual({});
+});
+
+function importedBook(description:string,rootId='00000000000000000000000000000001'){
+  const bank='00000000000000000000000000000002',expense='00000000000000000000000000000003',currency='CURRENCY:USD';
+  return JSON.stringify({format:'xml',rootId,templateRootId:'',accounts:[
+    {id:rootId,type:'ROOT',name:'Root',parentId:'',commodity:''},
+    {id:bank,type:'BANK',name:'Bank',parentId:rootId,commodity:currency},
+    {id:expense,type:'EXPENSE',name:'Expense',parentId:rootId,commodity:currency}
+  ],transactions:[{id:'00000000000000000000000000000010',date:'2026-12-01',description,currency,splits:[
+    {id:'00000000000000000000000000000011',accountId:bank,value:'-10/1',quantity:'-10/1',memo:'',reconciled:'n'},
+    {id:'00000000000000000000000000000012',accountId:expense,value:'10/1',quantity:'10/1',memo:'',reconciled:'n'}
+  ]}]});
+}
+test('a confirmed saved copy replaces only its matching company reporting snapshot',async()=>{
+  const c=await addCompany('Company'),manual=await addLedgerAccount(c,{name:'Cash drawer',type:'CASH',commodity:'USD'});
+  await installBook(c,importedBook('Original'),'original.gnucash');
+  const original=useAccounting.getState().companies.find(x=>x.id===c)!;
+  const imported=original.accounts.find(x=>x.imported)!;
+  await rememberRules(scopeFor(c,imported.id).scope,{store:'Supplies'});
+  await rememberRules(scopeFor(c,manual).scope,{cash:'Sales'});
+  const updated=await installEditedBook(c,original.book!,{raw:importedBook('Corrected'),name:'copy.gnucash'});
+  expect(updated.transactions[0].description).toBe('Corrected');
+  expect((await companyBook(c)).transactions[0].description).toBe('Corrected');
+  expect(scopeFor(c,imported.id).rules).toEqual({store:'Supplies'});
+  expect(scopeFor(c,manual).rules).toEqual({cash:'Sales'});
+  expect(mockVault.has(original.book!.key)).toBe(false);
+  const current=useAccounting.getState().companies.find(x=>x.id===c)!.book!;
+  await expect(installEditedBook(c,original.book!,{raw:importedBook('Stale'),name:'stale.gnucash'})).rejects.toThrow('company book changed');
+  await expect(installEditedBook(c,current,{raw:importedBook('Foreign','00000000000000000000000000000009'),name:'foreign.gnucash'})).rejects.toThrow('company book changed');
+  expect((await companyBook(c)).transactions[0].description).toBe('Corrected');
 });

@@ -5,7 +5,8 @@ import { Select } from '../components/Select';
 import { useTheme } from '../theme';
 import { accountPath, type LedgerBook } from './book';
 import { readPickedBook } from './vault';
-import { companyBook, installBook, type Company } from './workspace';
+import { companyBook, installBook, installEditedBook, type Company } from './workspace';
+import type { SavedBookCopy } from './bookCopyEditor';
 import { accountRegister, ledgerReport, period, type LedgerReport, type RegisterRow } from './reports';
 import { LedgerReview } from './LedgerReview';
 import { GnuCashEditPanel } from './GnuCashEditPanel';
@@ -52,6 +53,11 @@ export function BookPanel({ company, disabled, onBusy }: { company: Company; dis
     await installBook(company.id, result.raw, file.name ?? 'GnuCash book');
     clear(); setAccountId(''); setBook(result.book);
   });
+  const adopt = async(copy:SavedBookCopy)=>{
+    if(!company.book)throw new Error('The company snapshot is no longer selected.');
+    const selected=await installEditedBook(company.id,company.book,copy);
+    clear();setAccountId('');setBook(selected);
+  };
   const read = () => work(async () => {
     const selected = await companyBook(company.id);
     setBook(selected); clear(); setAccountId('');
@@ -70,7 +76,7 @@ export function BookPanel({ company, disabled, onBusy }: { company: Company; dis
     <Text style={{ color: colors.textSecondary }}>Import XML, gzip-compressed XML or a closed SQLite book. The original is never edited. Atlas can write a separate reviewed copy including balanced postings and account reconciliation. Posted accounts and splits are read; invoice objects, scheduled transactions, tax tables, budgets, lots and price history are not imported as editable objects.</Text>
     {company.book && <Text style={{ color: colors.textSecondary }}>{company.book.name} · {company.book.format} · {company.book.transactionCount} posted transactions</Text>}
     <Button title={company.book ? 'Replace GnuCash snapshot' : 'Import GnuCash file'} variant="outline" disabled={disabled} onPress={() => { install(); }} testID="gnucash-import" />
-    {company.book && <GnuCashEditPanel key={company.book.key} rootId={company.book.rootId} disabled={disabled} onBusy={onBusy} />}
+    {company.book && <GnuCashEditPanel key={company.book.key} rootId={company.book.rootId} disabled={disabled} onBusy={onBusy} onUseSavedCopy={adopt} />}
     {company.book && !book && <Button title="Open saved book" variant="outline" disabled={disabled} onPress={() => { read(); }} />}
     {book && <>
       <Text style={{ color: colors.text }}>{book.accounts.length - 1} accounts · {book.transactions.length} posted transactions · {book.ignoredTemplates} SQL template transactions excluded</Text>

@@ -95,9 +95,10 @@ export function rememberRules(scope: AccountingScope, rules: Record<string, stri
     await replace({ ...c, rules: { ...c.rules, [scope.accountId]: merged } });
   });
 }
-export function installBook(companyId: string, raw: string, sourceName: string): Promise<void> {
+function commitBookSource(companyId:string,source:{raw:string;name:string},expected?:Pick<BookReference,'key'|'rootId'>):Promise<LedgerBook>{
   return serial(async () => {
-    const c = company(companyId), book = decodeBook(raw);
+    const c=company(companyId),book=decodeBook(source.raw);
+    if(expected&&(c.book?.key!==expected.key||c.book.rootId!==expected.rootId||book.rootId!==expected.rootId))throw new Error('The company book changed or the saved copy belongs to another book. The reports have not been replaced.');
     const key = localUniqueId('book');
     const byId = new Map(book.accounts.map(a => [a.id, a]));
     const imported = book.accounts.flatMap((a): LedgerAccount[] => ['BANK', 'CASH', 'CREDIT'].includes(a.type) && a.commodity.startsWith('CURRENCY:') ? [{
@@ -105,13 +106,21 @@ export function installBook(companyId: string, raw: string, sourceName: string):
     }] : []);
     const accounts = [...c.accounts.filter(a => !a.imported), ...imported];
     const rules = Object.fromEntries(Object.entries(c.rules).filter(([id]) => accounts.some(a => a.id === id)));
-    await writeVault(key, raw);
+    await writeVault(key, source.raw);
     try {
-      await replace({ ...c, accounts, rules, book: { key, rootId: book.rootId, name: sourceName.slice(0, 180), format: book.format, importedAt: Date.now(), transactionCount: book.transactions.length } });
+      await replace({ ...c, accounts, rules, book: { key, rootId: book.rootId, name: source.name.slice(0, 180), format: book.format, importedAt: Date.now(), transactionCount: book.transactions.length } });
     } catch (e) { await removeVault(key).catch(() => undefined); throw e; }
     // An interrupted deletion can leave an encrypted orphan, not an exposed source or lost live book.
     if (c.book) await removeVault(c.book.key).catch(() => undefined);
+    return book;
   });
+}
+export function installBook(companyId:string,raw:string,sourceName:string):Promise<void>{
+  return commitBookSource(companyId,{raw,name:sourceName}).then(()=>undefined);
+}
+/** Only called following a confirmed Save As. Protect against changes to the current company reference. */
+export function installEditedBook(companyId:string,expected:Pick<BookReference,'key'|'rootId'>,copy:{raw:string;name:string}):Promise<LedgerBook>{
+  return commitBookSource(companyId,copy,expected);
 }
 export async function companyBook(companyId: string): Promise<LedgerBook> {
   const c = company(companyId);

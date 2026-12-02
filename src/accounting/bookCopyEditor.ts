@@ -12,6 +12,7 @@ interface CopyBridge {
   discard(id: string): Promise<boolean>;
 }
 export interface BookEditSession { id: string; book: LedgerBook }
+export interface SavedBookCopy { name: string; raw: string }
 const native = (): CopyBridge | undefined => Platform.OS === 'android' ? NativeModules.AtlasGnuCashCopyEdit : undefined;
 function bridge(): CopyBridge {
   const api = native();
@@ -45,7 +46,7 @@ export async function allocateJournalIds(count: number): Promise<string[]> {
   if (!Array.isArray(ids) || ids.length !== count || ids.some(id => typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) || new Set(ids).size !== count) throw new Error('Invalid native journal identifiers.');
   return ids;
 }
-export async function saveEditedBookCopy(session: BookEditSession, plan: BookChangePlan): Promise<string | null> {
+export async function saveEditedBookCopy(session: BookEditSession, plan: BookChangePlan): Promise<SavedBookCopy | null> {
   const api = bridge();
   const expected = previewBookChanges(session.book, plan);
   try {
@@ -56,7 +57,7 @@ export async function saveEditedBookCopy(session: BookEditSession, plan: BookCha
     // Always Save As, with a unique new name. The original provider URI is not retained or written.
     const [saved] = await saveDocuments({ sourceUris: [result.uri], mimeType: 'application/octet-stream', fileName: result.name, copy: true });
     if (!saved || !saved.name || !saved.uri || ('error' in saved && saved.error)) throw new Error('The storage provider did not confirm the saved copy.');
-    return saved.name;
+    return {name:saved.name,raw:result.raw};
   } catch (e) { if (canceled(e)) return null; throw e; }
   finally { await api.clearOutput(session.id).catch(() => undefined); }
 }

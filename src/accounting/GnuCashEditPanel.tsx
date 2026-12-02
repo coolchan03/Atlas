@@ -15,7 +15,7 @@ import { AccountEditPanel } from './AccountEditPanel';
 import { TransactionCorrectionPanel } from './TransactionCorrectionPanel';
 import { applyAccountChanges, type AccountChange, type AccountInput } from './bookAccountPlan';
 import { display, rational } from './rational';
-import { allocateJournalIds, journalCreationAvailable, bookCopyEditorAvailable, chooseBookEditSession, discardBookEditSession, saveEditedBookCopy, type BookEditSession } from './bookCopyEditor';
+import { allocateJournalIds, journalCreationAvailable, bookCopyEditorAvailable, chooseBookEditSession, discardBookEditSession, saveEditedBookCopy, type BookEditSession, type SavedBookCopy } from './bookCopyEditor';
 
 const kinds = [{ id: 'description', label: 'Transaction description' }, { id: 'memo', label: 'Split memo' }, { id: 'account', label: 'Reclassify unreconciled split' }, {id:'cleared',label:'Mark posting cleared / uncleared'}];
 type SimpleEditKind = Exclude<BookEditKind,'amount'|'date'>;
@@ -32,7 +32,13 @@ function confirmSave(count: number, journals: number, accounts: number): Promise
     { text: 'Save copy', onPress: () => resolve(true) },
   ], { cancelable: true, onDismiss: () => resolve(false) }));
 }
-export function GnuCashEditPanel({ rootId, disabled, onBusy }: { rootId: string; disabled: boolean; onBusy: (busy: boolean) => void }) {
+function confirmUseSavedCopy(name:string):Promise<boolean>{
+  return new Promise(resolve=>Alert.alert('Edited copy saved',`${name}\nThe original file is unchanged. Use the saved copy for Atlas company reports? For future edits, select the newly exported file.`,[
+    {text:'Keep current reports',onPress:()=>resolve(false),style:'cancel'},
+    {text:'Use saved copy',onPress:()=>resolve(true)}
+  ],{cancelable:true,onDismiss:()=>resolve(false)}));
+}
+export function GnuCashEditPanel({ rootId, disabled, onBusy, onUseSavedCopy }: { rootId: string; disabled: boolean; onBusy: (busy: boolean) => void; onUseSavedCopy:(copy:SavedBookCopy)=>Promise<void> }) {
   const { colors } = useTheme();
   const [session, setSession] = useState<BookEditSession | null>(null);
   const [query, setQuery] = useState('');
@@ -146,9 +152,11 @@ export function GnuCashEditPanel({ rootId, disabled, onBusy }: { rootId: string;
     if(!session)return;
     const saved = await saveEditedBookCopy(session, plan);
     if (!saved) return;
-    // A confirmed export is not automatically installed as the company's read-only snapshot.
+    // A confirmed export is never installed without a separate user decision.
     await close();
-    if (mounted.current) Alert.alert('Edited copy saved', `${saved}\nThe original remains unchanged. Import the saved copy if you want to update this company's reports or make more corrections.`);
+    if(!mounted.current||!await confirmUseSavedCopy(saved.name)||!mounted.current)return;
+    try{await onUseSavedCopy(saved);}
+    catch(e){Alert.alert('Copy saved; reports unchanged',e instanceof Error?e.message:'Reimport the saved file to update the reports.');}
   };
   const save = () => work(async () => {
     if (!session || !count || !await confirmSave(edits.length, journals.length,accountChanges.length)) return;
