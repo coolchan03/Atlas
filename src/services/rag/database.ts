@@ -168,6 +168,33 @@ class RagDatabase {
     }));
   }
 
+  /** Commit an already prepared replacement in one transaction, preserving the document ID and enabled state. */
+  replaceIndexedDocument(expected: RagDocument, replacement: { name:string; path:string; size:number; chunks: (Chunk & {embedding:ArrayBuffer})[] }): void {
+    if (!replacement.chunks.length) throw new Error('The replacement contains no indexed passages.');
+    const db=this.getDb();
+    db.executeSync('BEGIN');
+    try {
+      const current=this.getDocumentById(expected.id);
+      if (!current || current.project_id!==expected.project_id || current.path!==expected.path || current.name!==expected.name || current.size!==expected.size || current.created_at!==expected.created_at)
+        throw new Error('The original document changed while the replacement was being prepared.');
+      const conflict=this.getDocumentsByProject(expected.project_id).some(d=>d.id!==expected.id&&(d.path===replacement.path||d.name===replacement.name));
+      if(conflict)throw new Error('Another document already has this name or file path.');
+      db.executeSync('DELETE FROM rag_embeddings WHERE doc_id = ?', [expected.id]);
+      db.executeSync('DELETE FROM rag_chunks WHERE doc_id = ?', [expected.id]);
+      db.executeSync('UPDATE rag_documents SET name = ?, path = ?, size = ?, created_at = ? WHERE id = ?', [replacement.name,replacement.path,replacement.size,new Date().toISOString(),expected.id]);
+      for(const chunk of replacement.chunks){
+        const inserted=db.executeSync('INSERT INTO rag_chunks (content, doc_id, position) VALUES (?, ?, ?)',[chunk.content,expected.id,chunk.position]);
+        if(inserted.insertId==null)throw new Error('Could not store a replacement passage.');
+        db.executeSync('INSERT INTO rag_embeddings (chunk_rowid, doc_id, embedding) VALUES (?, ?, ?)',[inserted.insertId,expected.id,chunk.embedding]);
+      }
+      db.executeSync('COMMIT');
+      this.bump();
+    }catch(error){
+      db.executeSync('ROLLBACK');
+      throw error;
+    }
+  }
+
   /** Embeddings of one document, keyed by the chunk row they belong to. */
   getEmbeddingsByDocument(docId: number): { chunk_rowid: number; embedding: number[] }[] {
     const db = this.getDb();
@@ -292,7 +319,7 @@ class RagDatabase {
     if (!needles.length) return [];
     const db = this.getDb();
     const like = needles.map(() => "c.content LIKE ? ESCAPE '\\'").join(' OR ');
-    const args = needles.map((n) => `%${n.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`);
+    const args = needles.map((n) => { const escaped=n.replace(/[\\%_]/g, (ch) => `\\${ch}`); return `%${escaped}%`; });
     const result = db.executeSync(
       `SELECT c.doc_id, d.name, c.content, c.position, 0 as score
        FROM rag_chunks c JOIN rag_documents d ON c.doc_id = d.id

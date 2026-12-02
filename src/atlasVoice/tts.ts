@@ -84,6 +84,8 @@ export function speak(raw: string, messageId?: string, rate?: number): void {
   const key = `${messageId ?? 'msg'}~${++counter}`;
   const s = useAtlasVoiceStore.getState();
   s.setSpeaking(key, messageId ?? null);
+  Native.setPitch?.(1.0).catch(() => undefined);
+  Native.setVoice?.('').catch(() => undefined);
   Native.setRate(rate ?? s.rate).catch(() => undefined);
   Native.speak(text, key).catch((err: unknown) => {
     logger.error('[AtlasTts] speak failed', err);
@@ -108,6 +110,8 @@ export function beginSpeechStream(messageId: string, rate?: number): { key: stri
   const key = `${messageId}~${++counter}`;
   const s = useAtlasVoiceStore.getState();
   s.setSpeaking(key, messageId);
+  Native.setPitch?.(1.0).catch(() => undefined);
+  Native.setVoice?.('').catch(() => undefined);
   Native.setRate(rate ?? s.rate).catch(() => undefined);
   const clear = () => { if (useAtlasVoiceStore.getState().speakingKey === key) useAtlasVoiceStore.getState().setSpeaking(null); };
   const started = Native.speakStreamStart(key)
@@ -137,6 +141,8 @@ export function stop(): void {
   if (!ttsAvailable()) return;
   useAtlasVoiceStore.getState().setSpeaking(null);
   Native.stop().catch(() => undefined);
+  Native.setPitch?.(1.0).catch(() => undefined);
+  Native.setVoice?.('').catch(() => undefined);
 }
 
 /** Play speech through the earpiece (true) or the normal speaker (false). */
@@ -169,10 +175,11 @@ export function speakIn(raw: string, lang: string, opts: { messageId?: string; v
   const { messageId = 'phrase', voice = '' } = opts;
   if (!ttsAvailable() || !text.trim()) return;
   ensureListeners();
-  Native.setVoice?.(voice).catch(() => undefined);
   const key = `${messageId}~${++counter}`;
   const s = useAtlasVoiceStore.getState();
   s.setSpeaking(key, messageId);
+  Native.setPitch?.(1.0).catch(() => undefined);
+  Native.setVoice?.(voice).catch(() => undefined);
   Native.setRate(adjusted(messageId, Math.min(s.rate, 0.9))).catch(() => undefined);
   (Native.speakIn ? Native.speakIn(text, key, lang) : Native.speak(text, key)).catch(() => {
     if (useAtlasVoiceStore.getState().speakingKey === key) {
@@ -198,8 +205,6 @@ function speakWait({ text: raw, pitch, messageId, voice, lang }: { text: string;
   return new Promise((resolve) => {
     if (!ttsAvailable() || !text.trim()) { resolve(true); return; }
     ensureListeners();
-    Native.setPitch?.(pitch).catch(() => undefined);
-    Native.setVoice?.(voice).catch(() => undefined);
     const myKey = `${messageId}~${++counter}`;
     const st = useAtlasVoiceStore.getState();
     let settled = false;
@@ -209,17 +214,22 @@ function speakWait({ text: raw, pitch, messageId, voice, lang }: { text: string;
       lastFailure = failure ?? '';
       waiters.delete(myKey);
       unsub();
-      Native.setPitch?.(1.0).catch(() => undefined);
-      Native.setVoice?.('').catch(() => undefined);
-      if (useAtlasVoiceStore.getState().speakingKey === myKey) useAtlasVoiceStore.getState().setSpeaking(null);
+      // An interrupted waiter cannot restore its settings over the new utterance.
+      if (useAtlasVoiceStore.getState().speakingKey === myKey) {
+        Native.setPitch?.(1.0).catch(() => undefined);
+        Native.setVoice?.('').catch(() => undefined);
+        useAtlasVoiceStore.getState().setSpeaking(null);
+      }
       resolve(ok);
     };
     // stop() (or another speech) takes over the speaking key -> this line was stopped
     const unsub = useAtlasVoiceStore.subscribe((s) => { if (s.speakingKey !== myKey) finish(false); });
     waiters.set(myKey, finish);
     st.setSpeaking(myKey, messageId);
+    Native.setPitch?.(pitch).catch(() => undefined);
+    Native.setVoice?.(voice).catch(() => undefined);
     Native.setRate(adjusted(messageId, st.rate)).catch(() => undefined);
-    (Native.speakIn ? Native.speakIn(text, myKey, lang) : Native.speak(text, myKey)).catch(() => finish(false));
+    (Native.speakIn ? Native.speakIn(text, myKey, lang) : Native.speak(text, myKey)).catch((err:unknown) => finish(false,err instanceof Error?err.message:'The voice could not start'));
   });
 }
 

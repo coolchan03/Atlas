@@ -1,5 +1,6 @@
 import { noteIfStandard, noteTaxSource } from '../../standards/officialDocs';
 import { ragDatabase } from './database';
+import { replaceIndexedFile } from './replacement';
 import { MAX_OCR_PAGES, canReadScans, pagedChunksWithScans } from './pageChunks';
 import { IndexStopped } from './indexControl';
 import { scopeOf } from './scope';
@@ -50,6 +51,7 @@ interface IndexDocumentParams {
   onProgress?: (progress: IndexProgress) => void;
   /** Allow a document with the same name (an update that replaces the old version afterwards). */
   replaceExisting?: boolean;
+  replacesDocId?: number;
   /** User-authored shared notes can be shorter than an imported document passage. */
   sharedNote?: boolean;
   /** A safe point (between scanned pages): resolves false when the person pressed stop. */
@@ -71,7 +73,7 @@ function scanNote(paged: import('./pageChunks').PagedResult | null): string {
  * of pages, no text layer) has its pages read from the pictures when a vision model is loaded; without one the person is told what to do.
  * A FASB standard or a tax source is recognised from the first pages and marked, so it overrules textbooks whatever it is called.
  */
-async function readAndChunk(args: { fileName: string; filePath: string; attachment: { uri?: string; textContent?: string } | null | undefined; onProgress?: (p: IndexProgress) => void; gate?: () => Promise<boolean>; sharedNote?: boolean; readMixedScans?: boolean }) {
+async function readAndChunk(args: { fileName: string; filePath: string; attachment: { uri?: string; textContent?: string } | null | undefined; onProgress?: (p: IndexProgress) => void; gate?: () => Promise<boolean>; sharedNote?: boolean; readMixedScans?: boolean; requireComplete?:boolean }) {
   const { fileName, filePath, attachment, onProgress, gate } = args;
   const isPdf = fileName.toLowerCase().endsWith('.pdf');
   const hasText = !!attachment?.textContent;
@@ -84,6 +86,7 @@ async function readAndChunk(args: { fileName: string; filePath: string; attachme
   onProgress?.({ stage: 'chunking', message: 'Splitting into chunks...' });
   // Anything that is not a PDF (or a PDF the phone cannot read by page) is chunked from the whole text.
   const paged = isPdf ? await pagedChunksWithScans(source.uri || filePath, { gate, readMixedScans: args.readMixedScans, onPage: (page,total) => onProgress?.({stage:'extracting', message:`Reading page ${page} of ${total}`}), onOcr: (page, done) => onProgress?.({ stage: 'extracting', message: `Reading scanned page ${page} from its picture (${done} so far)...` }) }) : null;
+  if(args.requireComplete && (paged?.truncated || paged?.skipped || (!paged && source.textContent.length>=3_000_000))) throw new Error('The replacement could not be read completely. The original remains unchanged. Split the source or enable scanned-page reading.');
   // Marked only once the document is really read (a stopped scan leaves no mark behind). A scan is recognised from its first pages.
   const head = paged?.ocrPages.length ? paged.chunks.slice(0, 12).map((c) => c.content).join('\n') : source.textContent;
   noteIfStandard(fileName, head);
@@ -102,10 +105,16 @@ class RagService {
 
   async indexDocument(params: IndexDocumentParams): Promise<number> {
     this.indexing.set(params.projectId, (this.indexing.get(params.projectId) ?? 0) + 1);
-    try { return await this.indexDocumentNow(params); } finally {
+    try { return await (params.replacesDocId===undefined?this.indexDocumentNow(params):this.queueReplacement(params)); } finally {
       const left = (this.indexing.get(params.projectId) ?? 1) - 1;
       if (left <= 0) this.indexing.delete(params.projectId); else this.indexing.set(params.projectId, left);
     }
+  }
+
+  private queueReplacement(params:IndexDocumentParams):Promise<number>{
+    const run=this.embedChain.then(()=>replaceIndexedFile(params,{read:readAndChunk,cleanup:removeOwnCopy}));
+    this.embedChain=run.catch(()=>undefined);
+    return run;
   }
 
   private async indexDocumentNow(params: IndexDocumentParams): Promise<number> {
