@@ -205,6 +205,19 @@ export const ProjectDetailScreen: React.FC = () => {
         <Icon name="chevron-right" size={18} color="#fff" />
       </TouchableOpacity>
 
+      <TouchableOpacity
+        onPress={() => navigation.navigate('ProjectDocument', { projectId, name: `Research notebook ${new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '-')}`, template: 'research-notebook' })}
+        style={[literalStyles.s5, { borderColor: colors.primary }]}
+        accessibilityRole="button" testID="project-new-research-notebook"
+      >
+        <Icon name="file-text" size={20} color={colors.primary} />
+        <View style={literalStyles.s2}>
+          <Text style={[{ color: colors.text }, literalStyles.s6]}>New research notebook</Text>
+          <Text style={[{ color: colors.textSecondary }, literalStyles.s7]}>Keep findings, sources, calculations and open questions in this project</Text>
+        </View>
+        <Icon name="chevron-right" size={18} color={colors.textMuted} />
+      </TouchableOpacity>
+
       {/* Courses: a subject learned on a board, built from this project's documents */}
       <TouchableOpacity
         onPress={() => navigation.navigate('Topics', { projectId, topic: project?.name })}

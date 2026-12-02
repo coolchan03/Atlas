@@ -296,3 +296,22 @@ describe('compacting state', () => {
     expect(states[states.length - 1]).toBe(false);
   });
 });
+
+it('retains an existing summary when no old messages need compression', async () => {
+  const messages = [createMessage({ role: 'user', content: 'New question' })];
+  const result = await compactWith(messages, { previousSummary: 'Earlier decision' });
+  expect(result.find(m => m.id === 'compaction-summary')?.content).toContain('Earlier decision');
+  expect(mockedUpdateCompactionState).not.toHaveBeenCalled();
+});
+it('does not replace an existing summary after failed summarization', async () => {
+  mockTokenCounts(500);
+  mockedLlmService.generateWithMaxTokens.mockRejectedValue(new Error('generation failed'));
+  const messages = ['older', 'recent', 'latest'].map(content => createMessage({ role: 'user', content }));
+  const result = await compactWith(messages, { previousSummary: 'Earlier decision' });
+  expect(result.find(m => m.id === 'compaction-summary')?.content).toContain('Earlier decision');
+  expect(mockedUpdateCompactionState).not.toHaveBeenCalled();
+});
+it('fails explicitly instead of using slice(-0) when instructions exhaust the context', async () => {
+  mockedLlmService.getTokenCount.mockResolvedValue(10000);
+  await expect(compactWith([createMessage({ role: 'user', content: 'Latest' })])).rejects.toThrow('leave no room');
+});

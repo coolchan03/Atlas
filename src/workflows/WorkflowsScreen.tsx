@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { NavigationRouteContext } from '@react-navigation/native';
 import { useRecordings } from '../atlasRecorder/store';
@@ -17,6 +17,7 @@ export const WorkflowsScreen: React.FC = () => {
   const [text, setText] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const operation = useRef(false);
   const [editing, setEditing] = useState<string | null | undefined>(undefined); // undefined: not editing, null: a new helper, else a helper's id
   const helpers = useCustomHelpers((s) => s.helpers);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -25,8 +26,9 @@ export const WorkflowsScreen: React.FC = () => {
   const recordings = useRecordings((s) => s.recordings).filter((r) => r.status === 'done' && r.utterances?.length);
 
   const work = async (job: () => Promise<{ id: string } | void>) => {
-    setBusy(true);
-    try { const r = await job(); if (r) setOpenId(r.id); } catch (e) { Alert.alert('Could not do that', String((e as Error)?.message || e)); } finally { setBusy(false); }
+    if (operation.current) return;
+    operation.current = true; setBusy(true);
+    try { const r = await job(); if (r) setOpenId(r.id); } catch (e) { Alert.alert('Could not do that', String((e as Error)?.message || e)); } finally { operation.current = false; setBusy(false); }
   };
   const pickFile = () => work(async () => {
     const { pick, types, isErrorWithCode, errorCodes } = require('@react-native-documents/picker');
@@ -38,18 +40,18 @@ export const WorkflowsScreen: React.FC = () => {
   // The run opens at once, so its steps can be watched while they are done.
   const start = () => work(async () => {
     const { runId, done } = beginWorkflow(kind!, text, fields);
-    if (runId) { setOpenId(runId); setKind(null); }
+    if (runId) { setOpenId(runId); setKind(null); setText(''); setFields({}); setAnswers({}); }
     return done;
   });
 
-  if (editing !== undefined) return <HelperEditor helper={helpers.find((h) => h.id === editing) ?? null} onClose={() => setEditing(undefined)} onRun={(jobId) => { setEditing(undefined); setKind(jobId); }} />;
+  if (editing !== undefined) return <HelperEditor helper={helpers.find((h) => h.id === editing) ?? null} onClose={() => setEditing(undefined)} onRun={(jobId) => { setEditing(undefined); setText(''); setFields({}); setAnswers({}); setKind(jobId); }} />;
   if (run) {
     return (
       <RunView run={run} busy={busy} answers={answers} setAnswers={setAnswers}
         onContinue={() => work(async () => { const r = await answerRun(run, answers); setAnswers({}); return r; })}
         onApprove={() => work(() => approveRun(run))}
         onResume={() => work(() => resumeRun(run))}
-        onCancel={() => { cancelRun(run); setOpenId(null); }}
+        onCancel={() => void work(async () => { await cancelRun(run); setOpenId(null); })}
         onBack={() => { setOpenId(null); setAnswers({}); }} />
     );
   }
@@ -57,5 +59,5 @@ export const WorkflowsScreen: React.FC = () => {
     return <InputView kind={kind} text={text} setText={setText} fields={fields} setField={(id, v) => setFields((f) => ({ ...f, [id]: v }))}
       recordings={recordings} busy={busy} onFile={pickFile} onStart={start} onBack={() => { setKind(null); setText(''); setFields({}); }} />;
   }
-  return <JobList runs={runs} onPick={setKind} onOpen={setOpenId} onEdit={setEditing} />;
+  return <JobList runs={runs} onPick={job => { setText(''); setFields({}); setAnswers({}); setKind(job); }} onOpen={id => { setAnswers({}); setOpenId(id); }} onEdit={setEditing} />;
 };

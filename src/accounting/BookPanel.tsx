@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Select } from '../components/Select';
@@ -35,11 +35,13 @@ export function BookPanel({ company, disabled, onBusy }: { company: Company; dis
   const [report, setReport] = useState<LedgerReport | null>(null);
   const [register, setRegister] = useState<RegisterRow[]>([]);
   const [limit, setLimit] = useState(20);
+  const operation = useRef(false);
   const clear = () => { setReport(null); setRegister([]); setLimit(20); };
   const work = async (fn: () => Promise<void>) => {
-    onBusy(true);
+    if (disabled || operation.current) return;
+    operation.current = true; onBusy(true);
     try { await fn(); } catch (e) { Alert.alert('GnuCash', (e as Error).message); }
-    finally { onBusy(false); }
+    finally { operation.current = false; onBusy(false); }
   };
   const install = () => work(async () => {
     if (company.book && !await confirmReplace()) return;

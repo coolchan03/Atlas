@@ -53,7 +53,7 @@ export type RootStackParamList = {
   ModelTest: { modelId: string };
   ProjectChats: { projectId: string };
   KnowledgeBase: { projectId: string };
-  ProjectDocument: { projectId: string; docId?: number; name?: string };
+  ProjectDocument: { projectId: string; docId?: number; name?: string; template?: 'research-notebook' };
   Recorder: undefined;
   Search: undefined;
   Share: { text?: string; file?: SharedFile };

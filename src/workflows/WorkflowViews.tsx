@@ -90,9 +90,11 @@ const FieldRow: React.FC<{ field: InputField; value: string; onChange: (v: strin
 export const InputView: React.FC<InputProps> = (p) => {
   const { colors } = useTheme();
   const input = workflowById(p.kind)!.input;
+  const [companyBusy, setCompanyBusy] = React.useState(false);
+  const blocked = p.busy || (p.kind === 'accountant' && companyBusy);
   return (
     <Shell title={titleOf(p.kind)} onBack={p.onBack}>
-      {p.kind === 'accountant' && <CompanyWorkspace fields={p.fields} setField={p.setField} busy={p.busy} />}
+      {p.kind === 'accountant' && <CompanyWorkspace fields={p.fields} setField={p.setField} busy={p.busy} onBusy={setCompanyBusy} />}
       <Text style={[styles.note, { color: colors.textSecondary }]}>{input.help}</Text>
       {(input.fields ?? []).map((f) => <FieldRow key={f.id} field={f} value={p.fields[f.id] ?? ''} onChange={(v) => p.setField(f.id, v)} />)}
       <TextInput style={[styles.input, styles.big, { color: colors.text, borderColor: colors.border }]} value={p.text} onChangeText={p.setText} multiline textAlignVertical="top"
@@ -104,8 +106,8 @@ export const InputView: React.FC<InputProps> = (p) => {
         </TouchableOpacity>
       ))}
       <View style={styles.chips}>
-        <Button title="Choose a file" variant="outline" onPress={p.onFile} disabled={p.busy} />
-        <Button title="Start" onPress={p.onStart} disabled={p.busy || p.text.trim().length < input.minChars || (p.kind === 'accountant' && !!p.fields.companyId && !p.fields.accountId)} testID="workflow-start" />
+        <Button title="Choose a file" variant="outline" onPress={p.onFile} disabled={blocked} />
+        <Button title="Start" onPress={p.onStart} disabled={blocked || p.text.trim().length < input.minChars || (p.kind === 'accountant' && !!p.fields.companyId && !p.fields.accountId)} testID="workflow-start" />
       </View>
       {p.busy && <ActivityIndicator color={colors.primary} />}
     </Shell>
@@ -147,7 +149,7 @@ const Done: React.FC<{ run: AnyRun }> = ({ run }) => {
   const { csv, note, reminded, reminders } = run.ctx;
   return (
     <>
-      {!!csv && <Button title="Save the CSV" testID="workflow-save-csv" onPress={() => { saveText('bank-statement.csv', csv).catch(fail('Could not save')); }} />}
+      {!!csv && <Button title="Save the CSV" testID="workflow-save-csv" onPress={() => { saveText(run.workflowId === 'structured-extraction' ? 'extracted-evidence.csv' : 'bank-statement.csv', csv).catch(fail('Could not save')); }} />}
       {!!note && <Button title="Save the note" testID="workflow-save-note" onPress={() => { saveMarkdown(`${run.workflowId}-note.md`, note).catch(fail('Could not save')); }} />}
       {!!reminded && <Text style={{ color: colors.text }}>The reminder is set. You can see it under Scheduled tasks.</Text>}
       {!!reminders && <Text style={{ color: colors.text }}>{reminders} reminder{reminders === 1 ? '' : 's'} set under Scheduled tasks.</Text>}
@@ -175,7 +177,7 @@ export const RunView: React.FC<RunProps> = (p) => {
           <Text style={{ color: colors.text }}>{run.waiting.summary}</Text>
           <View style={styles.chips}>
             <Button title="Approve" disabled={p.busy} testID="workflow-approve" onPress={p.onApprove} />
-            <Button title="Cancel" variant="outline" onPress={p.onCancel} />
+            <Button title="Cancel" variant="outline" disabled={p.busy} onPress={p.onCancel} />
           </View>
         </View>
       )}

@@ -6,6 +6,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../theme';
 import { Button } from '../components/Button';
 import { ragService } from '../services/rag';
+import { RESEARCH_NOTEBOOK_TEMPLATE } from '../services/researchNotebook';
 import type { RootStackParamList } from '../navigation/types';
 import { createStyles } from './ProjectDocumentScreen.styles';
 
@@ -17,11 +18,11 @@ type RouteProps = RouteProp<RootStackParamList, 'ProjectDocument'>;
  */
 export const ProjectDocumentScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { projectId, docId, name: initialName } = useRoute<RouteProps>().params;
+  const { projectId, docId, name: initialName, template } = useRoute<RouteProps>().params;
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [name, setName] = useState((initialName ?? '').replace(/\.md$/i, ''));
-  const [text, setText] = useState('');
+  const [text, setText] = useState(docId === undefined && template === 'research-notebook' ? RESEARCH_NOTEBOOK_TEMPLATE : '');
   const [original, setOriginal] = useState({ name: (initialName ?? '').replace(/\.md$/i, ''), text: '' });
   const [loading, setLoading] = useState(docId !== undefined);
   const [saving, setSaving] = useState(false);
@@ -38,6 +39,11 @@ export const ProjectDocumentScreen: React.FC = () => {
   const save = async () => {
     setSaving(true);
     try {
+      if (docId === undefined && template === 'research-notebook') {
+        const normalized = name.trim().replace(/[\\/]/g, '_').slice(0, 80).toLowerCase().replace(/\.md$/, '');
+        const docs = await ragService.getDocumentsByProject(projectId);
+        if (docs.some(d => d.name.toLowerCase().replace(/\.md$/, '') === normalized)) throw new Error('A document with this name already exists. Choose a new notebook name.');
+      }
       await ragService.saveProjectNote({ projectId, name, text, mode: 'replace', replacesDocId: docId });
       navigation.goBack();
     } catch (e: any) {

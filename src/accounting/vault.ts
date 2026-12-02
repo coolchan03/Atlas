@@ -17,6 +17,7 @@ function path(key: string): string {
   if (!/^[a-zA-Z0-9-]{1,120}$/.test(key)) throw new Error('Invalid accounting file identifier.');
   return `${dir()}/${key}.vault`;
 }
+export const vaultExists = (key: string): Promise<boolean> => RNFS.exists(path(key));
 export async function readVault(key: string): Promise<string | null> {
   const api = device(), file = path(key);
   if (!await RNFS.exists(file)) return null;
