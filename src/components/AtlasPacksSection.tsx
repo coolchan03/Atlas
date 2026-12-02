@@ -66,18 +66,22 @@ export function AtlasPacksSection() {
     } finally { running.current = false; setBusy(null); }
   };
   const toDrive = async () => {
+    if(running.current||missing.length||!tierPacks.length)return;
+    running.current=true;
     setBusy({ name: `tier-${tier}`, msg: 'Starting...' });
     try {
       const saved = await saveTierToDrive(tier, packs ?? [], (msg) => setBusy({ name: `tier-${tier}`, msg }));
       if (saved) Alert.alert('Saved', `${saved} is on your drive. To use it on any phone with Atlas: Import from a drive (below).`);
-    } catch (e: any) { Alert.alert('Could not save the package', String(e?.message || e)); } finally { setBusy(null); }
+    } catch (e: any) { Alert.alert('Could not save the package', String(e?.message || e)); } finally { running.current=false;setBusy(null); }
   };
   const fromDrive = async () => {
+    if(running.current)return;
+    running.current=true;
     setBusy({ name: 'import', msg: 'Starting...' });
     try {
       const r = await importZipPack(atlasLibraryProjectId(), (msg) => setBusy({ name: 'import', msg }));
       if (r) Alert.alert('Added from the drive', `${r.added} added, ${r.skipped} already there${r.failed.length ? `, ${r.failed.length} could not be added` : ''}.`);
-    } catch (e: any) { Alert.alert('Could not add from the drive', String(e?.message || e)); } finally { setBusy(null); }
+    } catch (e: any) { Alert.alert('Could not add from the drive', String(e?.message || e)); } finally { running.current=false;setBusy(null); }
   };
 
   return (

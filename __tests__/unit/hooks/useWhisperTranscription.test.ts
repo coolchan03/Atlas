@@ -101,7 +101,7 @@ describe('starting', () => {
     const { hook, whisper, ensure } = load({ loaded: false });
     const gate = { release: (_v: boolean) => undefined as void };
     ensure.mockImplementationOnce(() => new Promise<boolean>((r) => { gate.release = r; }));
-    let start!: Promise<void>;
+    let start!: Promise<boolean>;
     rtl.act(() => { start = hook.result.current.startRecording(); });
     rtl.act(() => { hook.result.current.clearResult(); });
     await rtl.act(async () => { gate.release(true); await start; });

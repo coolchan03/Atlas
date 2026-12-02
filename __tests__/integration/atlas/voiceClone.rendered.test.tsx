@@ -97,13 +97,16 @@ it('warns before creating a voice from a sample that is too poor to clone well',
 it('combines selected same-speaker recordings and creates a voice using the new reference',async()=>{
  const combine=jest.fn(async()=>({id:'ref-mix',seconds:12}));
  const {rtl,view,useCloneReferences,useVoiceProfiles}=open({model:true,sample:true,native:{combineVoiceReferences:combine}});
- await useCloneReferences.persist.rehydrate();await useVoiceProfiles.persist.rehydrate();
- rtl.act(()=>useCloneReferences.setState({references:[
-  {id:'ref-1',name:'First',seconds:8,createdAt:'2026-01-01'},
-  {id:'ref-2',name:'Second',seconds:7,createdAt:'2026-01-02'}
- ]}));
- rtl.fireEvent(view.getByTestId('voice-clone-consent'),'valueChange',true);
- rtl.fireEvent.press(view.getByText('Combine multiple recordings'));
+ await rtl.act(async()=>{
+   await useCloneReferences.persist.rehydrate();await useVoiceProfiles.persist.rehydrate();
+   useCloneReferences.setState({references:[
+     {id:'ref-1',name:'First',seconds:8,createdAt:'2026-01-01'},
+     {id:'ref-2',name:'Second',seconds:7,createdAt:'2026-01-02'}
+   ]});
+ });
+ await rtl.waitFor(()=>expect(view.getByTestId('voice-combine-samples')).toBeTruthy());
+ await rtl.act(async()=>{rtl.fireEvent(view.getByTestId('voice-clone-consent'),'valueChange',true);});
+ await rtl.act(async()=>{rtl.fireEvent.press(view.getByTestId('voice-combine-toggle'));});
  rtl.fireEvent.press(view.getByTestId('voice-combine-ref-1'));
  rtl.fireEvent.press(view.getByTestId('voice-combine-ref-2'));
  await rtl.act(async()=>{rtl.fireEvent.press(view.getByTestId('voice-combine-create'));});

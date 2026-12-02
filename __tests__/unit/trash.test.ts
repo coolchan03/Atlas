@@ -1,7 +1,7 @@
 import { chatRecoverable, isExpired, restoreFromTrash, TRASH_DAYS, useTrash } from '../../src/trash/trash';
 import { useChatStore } from '../../src/stores';
 import { useProjectStore } from '../../src/stores/projectStore';
-import { beginPinProtection } from '../../src/pins/privacy';
+import { assertNoLivePinCopies, beginPinProtection } from '../../src/pins/privacy';
 import { deleteChatWithUndo } from '../../src/chats/undoDelete';
 
 const chat = (over: Record<string, unknown> = {}) => ({ id: 'c1', title: 'Tax questions', modelId: 'm', messages: [], createdAt: '', updatedAt: '', ...over });
@@ -52,7 +52,10 @@ it('never stores a restricted project chat or restores an item after protection 
  const ordinary=chat({projectId:'p'});
  useTrash.getState().add({kind:'chat',originalId:'c1',title:'Private title',payload:ordinary});
  const item=useTrash.getState().items[0];
- useProjectStore.setState({projects:[{id:'p',pinVerifier:'pin'} as any]});
+ expect(()=>assertNoLivePinCopies('p','project')).toThrow(/Recently deleted/);
+ // Simulate an already-sealed locked project arriving from persisted storage.
+ // A PIN verifier without ciphertext is invalid and deliberately rejected by persistence.
+ useProjectStore.setState({projects:[{id:'p',name:'Locked project',pinVerifier:'pin',protectedBlob:'opaque-test-ciphertext'} as any]});
  expect(chatRecoverable(ordinary)).toBe(false);
  expect(restoreFromTrash(item.id)).toMatch(/protected/);
  expect(useChatStore.getState().conversations).toHaveLength(0);
