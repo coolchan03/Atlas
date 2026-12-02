@@ -52,7 +52,7 @@ internal object GnuCashImport {
             try {
                 val chosen = Uri.parse(uri)
                 require(chosen.scheme == "content" || chosen.scheme == "file")
-                ctx.cacheDir.listFiles()?.filter { it.name.matches(Regex("atlas-gnucash-.*\\\\.book(?:-journal|-wal|-shm)?")) }?.forEach { it.delete() }
+        ctx.cacheDir.listFiles()?.filter { it.name.startsWith("atlas-gnucash-") && listOf(".book", ".book-journal", ".book-wal", ".book-shm").any { suffix -> it.name.endsWith(suffix) } }?.forEach { it.delete() }
                 val snapshot = File.createTempFile("atlas-gnucash-", ".book", ctx.cacheDir)
                 file = snapshot
                 val source = if (chosen.scheme == "file") File(requireNotNull(chosen.path)).inputStream()
@@ -61,7 +61,7 @@ internal object GnuCashImport {
                 val header = ByteArray(16)
                 val count = snapshot.inputStream().use { it.read(header) }
                 val book = when {
-                    count == 16 && String(header, Charsets.US_ASCII) == "SQLite format 3\u0000" -> sqlite(snapshot)
+                    count == 16 && String(header, Charsets.US_ASCII) == "SQLite format 3^@" -> sqlite(snapshot)
                     count >= 2 && header[0] == 31.toByte() && header[1] == 139.toByte() ->
                         snapshot.inputStream().use { raw -> GZIPInputStream(raw).use { GnuCashXml.read(Bounded(it, 64L * 1024 * 1024), "gzip-xml") } }
                     else -> snapshot.inputStream().use { GnuCashXml.read(it, "xml") }

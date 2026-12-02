@@ -53,7 +53,9 @@ async function suggest(rows: Transaction[], rules: Record<string, string>, ask: 
   const result = rows.map((r) => ({ ...r }));
   const unknown: number[] = [];
   result.forEach((r, i) => {
-    const known = reviewNew ? (Object.prototype.hasOwnProperty.call(rules, scopedRuleKey(r.description)) ? rules[scopedRuleKey(r.description)] : undefined) : applyRules(r.description, rules);
+    const key = scopedRuleKey(r.description);
+    const exact = Object.prototype.hasOwnProperty.call(rules, key) ? rules[key] : undefined;
+    const known = reviewNew ? exact : applyRules(r.description, rules);
     if (known) { r.category = known; r.confident = true; } else unknown.push(i);
   });
   for (let start = 0; start < unknown.length; start += 25) {
@@ -73,7 +75,7 @@ async function suggest(rows: Transaction[], rules: Record<string, string>, ask: 
 export const accountant: Workflow<AccountantCtx> = {
   id: 'accountant',
   title: 'Bank statement to CSV',
-  summary: 'Manage separate companies and accounts, import GnuCash books, or categorize and check a bank statement.'
+  summary: 'Manage separate companies and accounts, import GnuCash books, or categorize and check a bank statement.',
   input: { help: 'Paste the text of a bank statement, or choose a file. Include the opening and closing balance so the total can be checked.', minChars: 40,
     make: (text) => ({ text, year: new Date().getFullYear(), rules: {} }) },
   steps: [

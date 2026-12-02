@@ -109,7 +109,7 @@ export function decodeBook(json: string): LedgerBook {
       if (!accountRoot || !a || a.type === 'ROOT') throw new Error('Split references an invalid account.');
       related.add(accountRoot);
       total = add(total, rational(s.value));
-      if (a.commodity === tx.currency && !isZero(add(rational(s.value), negate(rational(s.quantity))))) mismatch++;
+      if (accountRoot === rootId && a.commodity === tx.currency && !isZero(add(rational(s.value), negate(rational(s.quantity))))) mismatch++;
     }
     if (template && related.size === 1 && related.has(template)) { ignoredTemplates++; continue; }
     if (related.has(template)) throw new Error('Transaction mixes template and posted accounts.');

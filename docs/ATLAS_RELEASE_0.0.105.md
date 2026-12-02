@@ -849,3 +849,5 @@ See the end of this file (filled in after the final CI run).
 - 0.0.247: Model-load retry and crash recovery fixes, keyboard layout corrections, and Long Run shows actual document and model activity, remaining documents, and closing checks. Failed copied inputs remain available for retry, and retry invalidates the old report link.
 
 - 0.0.248: Prevent short opening words from being lost in call calibration; serialize microphone starts, reject cancelled starts, and avoid stale voice-stream callbacks; fix exam evidence attribution, native load timer ordering and accelerator measurement attribution. Device testing remains necessary.
+
+- 0.0.249: Accountant mode adds separate companies and accounts, account-specific categorization rules, statement years, and approval of new categories. Read-only GnuCash XML, gzip XML and SQLite imports preserve posted splits and exact rational amounts. Added trial balance, period income and expense, account registers, CSV exports and device-encrypted book storage. Physical-device import testing is still needed.
