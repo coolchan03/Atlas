@@ -7,6 +7,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { advance, answer, approve, cancel, newRun, type Ask, type Run, type Workflow } from './engine';
 import { accountant } from './accountant';
+import { rememberRules, scopeFor, type AccountingScope } from '../accounting/workspace';
 import { bill, meeting } from './everyday';
 import { contract, cook, explain, howItWorks, repair, writing } from './helperJobs';
 import { budget, decision, mealWeek, studyPlan } from './moreJobs';
@@ -38,7 +39,7 @@ const ask: Ask = (system, user) => require('../study/engine').askModel(system, u
 const save = (r: AnyRun) => {
   useWorkflowRuns.getState().put(r);
   // Category rules the person taught are kept for the next statement.
-  if (r.workflowId === 'accountant' && r.ctx?.rules) useWorkflowRuns.getState().setRules(r.ctx.rules);
+  if (r.workflowId === 'accountant' && !r.ctx?.scope && r.ctx?.rules) useWorkflowRuns.getState().setRules(r.ctx.rules);
 };
 const deps = { ask, save };
 
@@ -48,7 +49,8 @@ const deps = { ask, save };
  * The specialist's prompt (and what it has learned) goes in front of each step's own instruction, so the facts are there at every step.
  */
 const SPECIALIST: Record<string, string> = { repair: 'repair-helper', cook: 'home-chef', mealweek: 'home-chef', writing: 'writer', accountant: 'accountant', explain: 'paperwork-reader', contract: 'paperwork-reader', bill: 'paperwork-reader' };
-function depsFor(wf: Workflow<any>): typeof deps {
+function depsFor(wf: Workflow<any>, scope?: AccountingScope): typeof deps {
+  if (wf.id === 'accountant' && scope) return { ...deps, ask: (system, user) => require('../study/engine').askShaped(system, user, { label: 'Categorize statement locally', maxTokens: 1400 }) };
   const specialist = SPECIALIST[wf.id];
   if (!specialist) return deps;
   return { ...deps, ask: (system, user) => {
@@ -67,16 +69,31 @@ export function beginWorkflow(id: string, text: string, fields: Record<string, s
   const wf = workflowById(id);
   if (!wf) return { runId: '', done: Promise.reject(new Error('This job is not available any more.')) };
   const ctx = wf.input.make(text, fields);
-  if (id === 'accountant') ctx.rules = useWorkflowRuns.getState().rules;
+  if (id === 'accountant') {
+    if (fields.companyId) {
+      const scoped = scopeFor(fields.companyId, fields.accountId);
+      if (scoped.scope.commodity !== 'CURRENCY:USD') throw new Error('The statement text converter currently supports USD accounts. GnuCash book reports preserve all imported currencies.');
+      const year = fields.year === undefined ? new Date().getFullYear() : Number(fields.year);
+      if (!Number.isInteger(year) || year < 1900 || year > 2100) throw new Error('Enter a statement year between 1900 and 2100.');
+      Object.assign(ctx, scoped, { year });
+    } else ctx.rules = useWorkflowRuns.getState().rules;
+  }
   const run = newRun(wf, localUniqueId('wf'), ctx);
-  return { runId: run.id, done: advance(wf, run, depsFor(wf)) };
+  return { runId: run.id, done: advance(wf, run, depsFor(wf, ctx.scope)) };
 }
 
 /** The titles of a job's steps, in order (empty when the job is gone). */
 export const stepTitles = (workflowId: string): string[] => workflowById(workflowId)?.steps.map((s) => s.title) ?? [];
 
-export const answerRun = (run: AnyRun, answers: Record<string, string>): Promise<AnyRun> => answer(workflowFor(run), run, { answers, deps: depsFor(workflowFor(run)) });
-export const approveRun = (run: AnyRun): Promise<AnyRun> => approve(workflowFor(run), run, depsFor(workflowFor(run)));
+export const answerRun = (run: AnyRun, answers: Record<string, string>): Promise<AnyRun> => answer(workflowFor(run), run, { answers, deps: depsFor(workflowFor(run), run.ctx?.scope) });
+export async function approveRun(run: AnyRun): Promise<AnyRun> {
+  const result = await approve(workflowFor(run), run, depsFor(workflowFor(run), run.ctx?.scope));
+  if (run.workflowId === 'accountant' && result.status === 'done' && run.ctx?.scope && Object.keys(run.ctx.taughtRules ?? {}).length) {
+    await require('../accounting/workspace').loadAccounting();
+    await rememberRules(run.ctx.scope, run.ctx.taughtRules);
+  }
+  return result;
+}
 export const cancelRun = (run: AnyRun): void => save(cancel(run));
 /** Carries on a run that was left waiting or interrupted (the app was closed mid-step). */
-export const resumeRun = (run: AnyRun): Promise<AnyRun> => (run.status === 'running' || run.status === 'failed') ? advance(workflowFor(run), run, depsFor(workflowFor(run))) : Promise.resolve(run);
+export const resumeRun = (run: AnyRun): Promise<AnyRun> => (run.status === 'running' || run.status === 'failed') ? advance(workflowFor(run), run, depsFor(workflowFor(run), run.ctx?.scope)) : Promise.resolve(run);

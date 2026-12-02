@@ -29,6 +29,9 @@ import kotlin.math.sqrt
 class AtlasDeviceModule(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx), SensorEventListener {
     override fun getName(): String = "AtlasDevice"
 
+    @ReactMethod
+    fun readGnuCashBook(uri: String, promise: Promise) = GnuCashImport.read(ctx, uri, promise)
+
     /** Keep the display awake only while Atlas is actively doing foreground AI work. */
     @ReactMethod
     fun setKeepScreenOn(enabled: Boolean, promise: Promise) {

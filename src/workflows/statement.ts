@@ -20,7 +20,9 @@ const DATE_AT_START = /^\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?
 export function toCents(text: string): number | null {
   const m = text.trim().match(/^(\(?)(-?)\$?\s?(\d+(?:,\d{3})*(?:\.\d{2})?)\)?(?:\s?(CR|DR))?$/i);
   if (!m) return null;
-  const value = Math.round(Number(m[3].replace(/,/g, '')) * 100);
+  const [whole, fraction = '00'] = m[3].replace(/,/g, '').split('.');
+  const value = Number(whole + fraction);
+  if (!Number.isSafeInteger(value)) return null;
   const negative = m[1] === '(' || m[2] === '-' || (m[4] || '').toUpperCase() === 'DR';
   return negative ? -value : value;
 }
@@ -29,7 +31,7 @@ export function toCents(text: string): number | null {
 export function toIsoDate(text: string, year: number): string | null {
   const t = text.trim().replace(/\./g, '');
   let m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (m) return t;
+  if (m) return valid(Number(m[1]), Number(m[2]), Number(m[3]));
   m = t.match(/^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?$/);
   if (m) {
     const y = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : year;
@@ -43,8 +45,10 @@ export function toIsoDate(text: string, year: number): string | null {
 }
 
 function valid(y: number, month: number, day: number): string | null {
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  if (!Number.isInteger(y) || y < 1000 || y > 9999 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const result = `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const d = new Date(`${result}T12:00:00Z`);
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === result ? result : null;
 }
 
 const hasAmount = (text: string): boolean => [...text.matchAll(AMOUNT)].length > 0;
@@ -67,10 +71,10 @@ function splitLine(line: string, year: number): { date: string; description: str
   const rest = line.slice(d[0].length);
   const found = [...rest.matchAll(AMOUNT)];
   if (!found.length) return null;
-  const amounts = found.map((f) => toCents(f[0])).filter((n): n is number => n !== null);
-  if (!amounts.length) return null;
+  const amounts = found.map((f) => toCents(f[0]));
+  if (!amounts.length || amounts.some(n => n === null)) return null;
   const description = rest.slice(0, found[0].index).replace(/\s+/g, ' ').trim();
-  return { date, description, amounts };
+  return { date, description, amounts: amounts as number[] };
 }
 
 /** True when the second amount on each line is a running balance (previous balance plus this amount). */
@@ -107,7 +111,7 @@ export function parseStatement(text: string, year = new Date().getFullYear()): P
     const close = balanceOn(line, CLOSING);
     if (open !== null) { flushPending(); openingCents = open; continue; }
     if (close !== null) { flushPending(); closingCents = close; continue; }
-    const dated = DATE_AT_START.test(line) && toIsoDate(line.match(DATE_AT_START)![1], year) !== null;
+    const dated = DATE_AT_START.test(line);
     if (dated) {
       flushPending();
       const split = splitLine(line, year);
@@ -132,8 +136,9 @@ export function parseStatement(text: string, year = new Date().getFullYear()): P
 }
 
 const csvCell = (value: string | number): string => {
-  const s = String(value);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const raw = String(value);
+  const s = /^[\s\u0000-\u001f]*[=+@-]/.test(raw) && !/^-?\d+(?:\.\d+)?$/.test(raw) ? `'${raw}` : raw;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 const dollars = (cents: number): string => `${cents < 0 ? '-' : ''}${Math.floor(Math.abs(cents) / 100)}.${String(Math.abs(cents) % 100).padStart(2, '0')}`;
 
@@ -167,8 +172,27 @@ export function csvRowCount(csv: string): number {
   return Math.max(0, rows - 1); // the header
 }
 
+/** Parse the actual CSV, including quotes and escaped quotes, to check dates/descriptions/amounts. */
+function csvMatchesParsed(rows: Transaction[], csv: string): boolean {
+  const expected = toCsv(rows).split('\n')[0];
+  if (!csv.startsWith(`${expected}\n`)) return false;
+  const actual: string[] = [];
+  let start = expected.length + 1, quoted = false;
+  for (let i = start; i < csv.length; i++) {
+    if (csv[i] === '"') quoted = !quoted;
+    if (csv[i] === '\n' && !quoted) { if (i > start) actual.push(csv.slice(start, i)); start = i + 1; }
+  }
+  if (quoted) return false;
+  if (start < csv.length) actual.push(csv.slice(start));
+  if (actual.length !== rows.length) return false;
+  return rows.every((row, i) => {
+    const prefix = [row.date, row.description, dollars(row.cents), row.cents < 0 ? 'Debit' : 'Credit'].map(csvCell).join(',');
+    return actual[i].startsWith(`${prefix},`);
+  });
+}
+
 /**
- * Proves the output is complete: every parsed row is in the file, nothing was unreadable, no row repeats by mistake,
+ * Checks the output against parsed rows: dates, descriptions and amounts, unreadable lines, duplicate warnings,
  * and when the statement gives balances, opening plus every amount equals closing, to the cent.
  */
 export function reconcile(parsed: ParsedStatement, csv: string): Reconciliation {
@@ -176,6 +200,8 @@ export function reconcile(parsed: ParsedStatement, csv: string): Reconciliation 
   const written = csvRowCount(csv);
   const netCents = parsed.rows.reduce((sum, r) => sum + r.cents, 0);
   if (written !== parsed.rows.length) problems.push(`The file has ${written} rows but the statement had ${parsed.rows.length} transactions.`);
+  else if (!csvMatchesParsed(parsed.rows, csv)) problems.push('CSV dates, descriptions or amounts differ from the parsed statement.');
+  if (!Number.isSafeInteger(netCents)) problems.push('Transaction totals exceed the safe whole-cent range.');
   if (parsed.unreadable.length) problems.push(`${parsed.unreadable.length} line${parsed.unreadable.length === 1 ? '' : 's'} start with a date but have no amount that could be read: ${parsed.unreadable.slice(0, 3).join(' | ')}`);
   if (parsed.openingCents !== undefined && parsed.closingCents !== undefined) {
     const expected = parsed.openingCents + netCents;

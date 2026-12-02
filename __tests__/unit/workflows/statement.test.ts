@@ -57,6 +57,14 @@ describe('proving nothing was left out', () => {
     expect(result.ok).toBe(false);
     expect(result.problems.join(' ')).toMatch(/The difference is/);
   });
+  it('rejects a changed amount even when row counts match', () => {
+    const parsed = parseStatement(STATEMENT, 2026);
+    const result = reconcile(parsed, toCsv(parsed.rows).replace('2500.00', '2501.00'));
+    expect(result.ok).toBe(false);
+    expect(result.problems.join(' ')).toContain('CSV dates, descriptions or amounts differ');
+    expect(toIsoDate('2026-02-30', 2026)).toBeNull();
+    expect(toCents('999999999999999999.99')).toBeNull();
+  });
   it('catches a row that never reached the file', () => {
     const parsed = parseStatement(STATEMENT, 2026);
     const csv = toCsv(parsed.rows.slice(0, 3));

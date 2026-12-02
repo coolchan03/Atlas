@@ -1,4 +1,5 @@
 import { PhotoFill } from './PhotoFill';
+import { CompanyWorkspace } from '../accounting/CompanyWorkspace';
 import React from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -91,6 +92,7 @@ export const InputView: React.FC<InputProps> = (p) => {
   const input = workflowById(p.kind)!.input;
   return (
     <Shell title={titleOf(p.kind)} onBack={p.onBack}>
+      {p.kind === 'accountant' && <CompanyWorkspace fields={p.fields} setField={p.setField} busy={p.busy} />}
       <Text style={[styles.note, { color: colors.textSecondary }]}>{input.help}</Text>
       {(input.fields ?? []).map((f) => <FieldRow key={f.id} field={f} value={p.fields[f.id] ?? ''} onChange={(v) => p.setField(f.id, v)} />)}
       <TextInput style={[styles.input, styles.big, { color: colors.text, borderColor: colors.border }]} value={p.text} onChangeText={p.setText} multiline textAlignVertical="top"
@@ -103,7 +105,7 @@ export const InputView: React.FC<InputProps> = (p) => {
       ))}
       <View style={styles.chips}>
         <Button title="Choose a file" variant="outline" onPress={p.onFile} disabled={p.busy} />
-        <Button title="Start" onPress={p.onStart} disabled={p.busy || p.text.trim().length < input.minChars} testID="workflow-start" />
+        <Button title="Start" onPress={p.onStart} disabled={p.busy || p.text.trim().length < input.minChars || (p.kind === 'accountant' && !!p.fields.companyId && !p.fields.accountId)} testID="workflow-start" />
       </View>
       {p.busy && <ActivityIndicator color={colors.primary} />}
     </Shell>
@@ -159,6 +161,7 @@ export const RunView: React.FC<RunProps> = (p) => {
   const { run } = p;
   return (
     <Shell title={titleOf(run.workflowId)} onBack={p.onBack}>
+      {run.workflowId === 'accountant' && run.ctx.scope && <Text style={{ color: colors.text }}>{run.ctx.scope.companyName} · {run.ctx.scope.accountName} · {run.ctx.year}</Text>}
       <StepProgressList items={runItems(stepTitles(run.workflowId), run)} testID="workflow-steps" />
       {p.busy && <ActivityIndicator color={colors.primary} />}
       {run.status === 'failed' && <Text style={[styles.error, { color: colors.error }]} testID="workflow-error">{run.error}</Text>}

@@ -4,12 +4,15 @@
  * build the CSV (code) -> reconcile against the statement (code) -> confirm.
  */
 import { extractJson, type Ask, type Question, type Workflow } from './engine';
+import type { AccountingScope } from '../accounting/workspace';
 import { parseStatement, reconcile, toCsv, type ParsedStatement, type Reconciliation, type Transaction } from './statement';
 
 const CATEGORIES = ['Income', 'Transfer', 'Groceries', 'Dining', 'Fuel', 'Utilities', 'Rent', 'Insurance', 'Software', 'Shopping', 'Travel', 'Health', 'Fees', 'Taxes', 'Other expense', 'Owner equity'] as const;
 
 export interface AccountantCtx {
   text: string;
+  scope?: AccountingScope;
+  taughtRules?: Record<string, string>;
   /** The year to use for dates written without one. */
   year: number;
   parsed?: ParsedStatement;
@@ -20,6 +23,7 @@ export interface AccountantCtx {
   reconciliation?: Reconciliation;
 }
 
+const scopedRuleKey = (description: string): string => description.toLowerCase().replace(/\s+/g, ' ').trim();
 const ruleKey = (description: string): string => description.toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w.length > 3)[0] ?? description.toLowerCase();
 
 /** The category a remembered rule gives this description, if any. */
@@ -45,11 +49,11 @@ export function readSuggestions(reply: string, count: number): Array<Suggestion 
   return out;
 }
 
-async function suggest(rows: Transaction[], rules: Record<string, string>, ask: Ask): Promise<Transaction[]> {
+async function suggest(rows: Transaction[], rules: Record<string, string>, ask: Ask, reviewNew = false): Promise<Transaction[]> {
   const result = rows.map((r) => ({ ...r }));
   const unknown: number[] = [];
   result.forEach((r, i) => {
-    const known = applyRules(r.description, rules);
+    const known = reviewNew ? (Object.prototype.hasOwnProperty.call(rules, scopedRuleKey(r.description)) ? rules[scopedRuleKey(r.description)] : undefined) : applyRules(r.description, rules);
     if (known) { r.category = known; r.confident = true; } else unknown.push(i);
   });
   for (let start = 0; start < unknown.length; start += 25) {
@@ -60,7 +64,7 @@ async function suggest(rows: Transaction[], rules: Record<string, string>, ask: 
       listing,
     );
     readSuggestions(reply, batch.length).forEach((s, n) => {
-      if (s) { result[batch[n]].category = s.category; result[batch[n]].confident = s.sure; }
+      if (s) { result[batch[n]].category = s.category; result[batch[n]].confident = s.sure && !reviewNew; }
     });
   }
   return result;
@@ -69,7 +73,7 @@ async function suggest(rows: Transaction[], rules: Record<string, string>, ask: 
 export const accountant: Workflow<AccountantCtx> = {
   id: 'accountant',
   title: 'Bank statement to CSV',
-  summary: 'Reads a statement, suggests a category for each transaction, asks you about the unsure ones, writes a CSV, and proves nothing is missing.',
+  summary: 'Manage separate companies and accounts, import GnuCash books, or categorize and check a bank statement.'
   input: { help: 'Paste the text of a bank statement, or choose a file. Include the opening and closing balance so the total can be checked.', minChars: 40,
     make: (text) => ({ text, year: new Date().getFullYear(), rules: {} }) },
   steps: [
@@ -78,20 +82,25 @@ export const accountant: Workflow<AccountantCtx> = {
       if (!parsed.rows.length) throw new Error('No transactions were found. Each line needs a date and an amount.');
       return { parsed, rows: parsed.rows };
     } },
-    { kind: 'model', id: 'suggest', title: 'Suggest categories', run: async (ctx, ask) => ({ rows: await suggest(ctx.rows!, ctx.rules, ask) }) },
+    { kind: 'model', id: 'suggest', title: 'Suggest categories', run: async (ctx, ask) => ({ rows: await suggest(ctx.rows!, ctx.rules, ask, !!ctx.scope) }) },
     { kind: 'ask', id: 'clarify', title: 'Check the unsure ones',
       questions: (ctx) => (ctx.rows ?? []).flatMap((r, i): Question[] => (r.category && r.confident ? [] : [{
         id: String(i), text: `${r.date}  ${r.description}  ${r.cents < 0 ? '-' : ''}${Math.abs(r.cents / 100).toFixed(2)}${r.category ? `  (suggested: ${r.category})` : ''}`, options: [...CATEGORIES],
       }])),
       apply: (ctx, answers) => {
         const rules = { ...ctx.rules };
+        const taughtRules = { ...ctx.taughtRules };
+        if (ctx.scope && (ctx.rows ?? []).some((r, i) => !r.confident && !(CATEGORIES as readonly string[]).includes(answers[String(i)] ?? ''))) throw new Error('Confirm every suggested or uncertain category before continuing.');
         const rows = (ctx.rows ?? []).map((r, i) => {
           const chosen = answers[String(i)];
           if (!chosen) return { ...r, category: r.category ?? 'Other expense', confident: true };
-          rules[ruleKey(r.description)] = chosen;
+          if (!(CATEGORIES as readonly string[]).includes(chosen)) throw new Error('Invalid category.');
+          const key = ctx.scope ? scopedRuleKey(r.description) : ruleKey(r.description);
+          rules[key] = chosen;
+          taughtRules[key] = chosen;
           return { ...r, category: chosen, confident: true };
         });
-        return { rows, rules };
+        return { rows, rules, taughtRules };
       } },
     { kind: 'code', id: 'csv', title: 'Write the CSV', run: (ctx) => ({ csv: toCsv(ctx.rows!) }) },
     { kind: 'code', id: 'reconcile', title: 'Check every transaction is in', run: (ctx) => ({ reconciliation: reconcile(ctx.parsed!, ctx.csv!) }) },

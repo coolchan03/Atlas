@@ -36,11 +36,11 @@ export const WorkflowsScreen: React.FC = () => {
     } catch (e: any) { if (!(isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED)) throw e; }
   });
   // The run opens at once, so its steps can be watched while they are done.
-  const start = () => {
+  const start = () => work(async () => {
     const { runId, done } = beginWorkflow(kind!, text, fields);
     if (runId) { setOpenId(runId); setKind(null); }
-    return work(() => done);
-  };
+    return done;
+  });
 
   if (editing !== undefined) return <HelperEditor helper={helpers.find((h) => h.id === editing) ?? null} onClose={() => setEditing(undefined)} onRun={(jobId) => { setEditing(undefined); setKind(jobId); }} />;
   if (run) {
