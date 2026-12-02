@@ -26,7 +26,7 @@ interface ActionMenuSheetProps {
   /** When provided, shows a "Select text" item (chat mode) for partial copy. */
   onSelectText?: () => void;
   /** Pin this message to the Pinned page, and make slides from it. */
-  extras?: { pinned: boolean; onPin: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void };
+  extras?: { pinned: boolean; onPin: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void; onBranch?: () => void; onCompareBranch?: () => void };
 }
 
 export function ActionMenuSheet({
@@ -142,6 +142,18 @@ export function ActionMenuSheet({
           <AnimatedPressable testID="action-ask" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onAsk}>
             <Icon name="corner-down-right" size={18} color={colors.textSecondary} />
             <Text style={styles.actionSheetText}>Ask about this</Text>
+          </AnimatedPressable>
+        )}
+        {extras?.onBranch && (
+          <AnimatedPressable testID="action-branch" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onBranch}>
+            <Icon name="git-branch" size={18} color={colors.textSecondary} />
+            <Text style={styles.actionSheetText}>Branch from here</Text>
+          </AnimatedPressable>
+        )}
+        {extras?.onCompareBranch && (
+          <AnimatedPressable testID="action-compare-branch" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onCompareBranch}>
+            <Icon name="columns" size={18} color={colors.textSecondary} />
+            <Text style={styles.actionSheetText}>Compare branch replies</Text>
           </AnimatedPressable>
         )}
         {extras?.onWhy && !isUser && (

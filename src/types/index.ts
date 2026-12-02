@@ -268,6 +268,13 @@ export interface Message {
   audioDurationSeconds?: number;
 }
 
+export interface ConversationBranchOrigin {
+  conversationId: string;
+  messageId: string;
+  copiedMessageId: string;
+  role: 'user' | 'assistant';
+}
+
 export interface Conversation {
   id: string;
   title: string;
@@ -280,6 +287,8 @@ export interface Conversation {
   projectId?: string;
   compactionSummary?: string;
   compactionCutoffMessageId?: string;
+  /** The original turn from which an independent text branch was created. */
+  branchOrigin?: ConversationBranchOrigin;
   /** Atlas private chat: never written to storage, gone when the app closes. */
   isPrivate?: boolean;
   isArchived?: boolean;

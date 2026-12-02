@@ -45,7 +45,7 @@ describe('messageRendererPropsEqual', () => {
     const prev = base();
     for (const patch of [
       { isStreaming: true }, { isGeneratingImage: true }, { imageModelLoaded: true },
-      { showGenerationDetails: true }, { animateLastN: 2 }, { displayMessagesLength: 4 }, { index: 1 },
+      { showGenerationDetails: true }, { onBranch: () => {} }, { onCompareBranch: () => {} }, { animateLastN: 2 }, { displayMessagesLength: 4 }, { index: 1 },
     ]) {
       expect(messageRendererPropsEqual(prev as any, { ...prev, ...patch } as any)).toBe(false);
     }

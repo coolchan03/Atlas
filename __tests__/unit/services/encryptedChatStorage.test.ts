@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeModules, Platform } from 'react-native';
-import { encryptedChatStorage, protectChat, unlockChat, permanentlyUnprotectChat, relockProtectedChats } from '../../../src/stores/encryptedChatStorage';
+import { encryptedChatStorage, protectChat, unlockChat, permanentlyUnprotectChat, relockProtectedChats, prepareBranchCopy } from '../../../src/stores/encryptedChatStorage';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true, default: {
@@ -106,6 +106,25 @@ describe('selective and migration-safe chat storage', () => {
     expect(fakeState.conversations[1].pinVerifier).toBeUndefined();
     expect(disk.get(KEY)).toContain('confidential project notes');
     expect((NativeModules as any).AtlasDevice.removeProtectedItemKey).toHaveBeenCalled();
+  });
+  it('pre-seals a branch before adding it to persisted chat state', async () => {
+    fakeState.conversations = [chat('source', 'secret branch material')];
+    await encryptedChatStorage.setItem(KEY, snapshot(fakeState.conversations));
+    await protectChat('source', '123456');
+    await expect(prepareBranchCopy(fakeState.conversations[0], chat('copy'), false)).rejects.toThrow('Unlock');
+    await unlockChat('source', '123456');
+    const source = fakeState.conversations[0];
+    const copy = { ...chat('copy', 'secret branch material'), branchOrigin: { conversationId: 'source', messageId: 'm', copiedMessageId: 'm', role: 'user' } };
+    const prepared = await prepareBranchCopy(source, copy, false);
+    expect(prepared.record.messages).toEqual([]);
+    expect(prepared.record.title).toBe('Locked conversation');
+    expect(prepared.record.branchOrigin).toBeUndefined();
+    fakeState.conversations.push(prepared.record);
+    await encryptedChatStorage.setItem(KEY, snapshot(fakeState.conversations));
+    expect(disk.get(KEY)).not.toContain('secret branch material');
+    await unlockChat('copy', '123456');
+    expect(fakeState.conversations[1].messages[0].content).toBe('secret branch material');
+    expect(fakeState.conversations[1].branchOrigin.conversationId).toBe('source');
   });
   it('does not replace another unlocked chat ciphertext with a locked placeholder', async () => {
     fakeState.conversations = [chat('first', 'preserve original first'), chat('second', 'preserve original second')];

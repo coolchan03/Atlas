@@ -853,3 +853,8 @@ See the end of this file (filled in after the final CI run).
 - 0.0.251: Optional measured background model routing. Records successful model load duration, context, and backend. Considers prompt reading, reply writing, switching and restoration costs; checks memory, file identity and recent crashes. Preserves the selected chat model during background loading and never auto-switches for strictly shaped responses. Added policy, lifecycle and UI regression coverage.
 - 0.0.250: Workstation and accounting reliability. Company form state resets between runs; conflicting operations are blocked. Device-encrypted workflow history migrates legacy records only after verified read-back. Extract document fields with evidence and approve CSV exports; create editable project research notebooks. Retain prior chat summaries and reject context exhaustion explicitly. Invalid reasoning settings use a safe default.
 - 0.0.249: Accountant mode adds separate companies and accounts, account-specific categorization rules, statement years, and approval of new categories. Read-only GnuCash XML, gzip XML and SQLite imports preserve posted splits and exact rational amounts. Added trial balance, period income and expense, account registers, CSV exports and device-encrypted book storage. Physical-device import testing is still needed.
+
+## 0.0.252
+- Create independent text branches from completed messages, preserving private and PIN-protected scopes.
+- Compare completed replies to the same unchanged question in the original and branch.
+- Add unit and integration regressions for branching and pre-encryption.

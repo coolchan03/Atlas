@@ -19,6 +19,8 @@ type MessageRendererProps = {
   onRetry: (message: Message) => void;
   onEdit: (message: Message, newContent: string, opts?: { resend?: boolean }) => void;
   onDelete?: (message: Message) => void;
+  onBranch?: (message: Message) => void;
+  onCompareBranch?: () => void;
   onCheckAnswer?: (message: Message) => void;
   onCheckSources?: (message: Message) => void;
   onSaveToProject?: (message: Message) => void;
@@ -40,6 +42,8 @@ const MessageRendererInner: React.FC<MessageRendererProps> = (props) => {
     onRetry,
     onEdit,
     onDelete,
+    onBranch,
+    onCompareBranch,
     onCheckAnswer,
     onCheckSources,
     onSaveToProject,
@@ -91,6 +95,8 @@ const MessageRendererInner: React.FC<MessageRendererProps> = (props) => {
       onRetry={onRetry}
       onEdit={onEdit}
       onDelete={onDelete}
+      onBranch={onBranch}
+      onCompareBranch={onCompareBranch}
       onCheckAnswer={onCheckAnswer}
       onCheckSources={onCheckSources}
       onSaveToProject={onSaveToProject}
@@ -126,7 +132,9 @@ export function messageRendererPropsEqual(prev: MessageRendererProps, next: Mess
     && prev.imageModelLoaded === next.imageModelLoaded
     && prev.isStreaming === next.isStreaming
     && prev.isGeneratingImage === next.isGeneratingImage
-    && prev.showGenerationDetails === next.showGenerationDetails;
+    && prev.showGenerationDetails === next.showGenerationDetails
+    && !!prev.onBranch === !!next.onBranch
+    && !!prev.onCompareBranch === !!next.onCompareBranch;
 }
 
 export const MessageRenderer = React.memo(MessageRendererInner, messageRendererPropsEqual);

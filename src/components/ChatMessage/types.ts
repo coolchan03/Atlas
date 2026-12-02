@@ -8,6 +8,8 @@ export interface ChatMessageProps {
   onRetry?: (message: Message) => void;
   onEdit?: (message: Message, newContent: string, opts?: { resend?: boolean }) => void;
   onDelete?: (message: Message) => void;
+  onBranch?: (message: Message) => void;
+  onCompareBranch?: () => void;
   /** Ask the model to check this reply claim by claim. */
   onCheckAnswer?: (message: Message) => void;
   /** Looks the reply's claims up in the person's own documents. */

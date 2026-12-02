@@ -367,6 +367,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   onCheckAnswer,
   onCheckSources,
   onDelete,
+  onBranch,
+  onCompareBranch,
   onSaveToProject,
   onGenerateImage,
   showActions = true,
@@ -464,6 +466,9 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     // Loaded when used: screens that mock the navigation library do not need it.
     require('../../utils/navigationRef').navigationRef.navigate('Presentations', { slides: made.slides, name: made.name });
   };
+
+  const handleBranch = () => { setShowActionMenu(false); onBranch?.(message); };
+  const handleCompareBranch = () => { setShowActionMenu(false); onCompareBranch?.(); };
 
   const handleSaveToProject = () => {
     setShowActionMenu(false);
@@ -582,7 +587,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         onRetry={handleRetry}
         onDelete={handleDelete}
         onSaveToProject={handleSaveToProject}
-        extras={{ pinned, onPin: handlePin, onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onWhy: isStreaming ? undefined : handleWhy, onAsk: isStreaming ? undefined : handleAsk }}
+        extras={{ pinned, onPin: handlePin, onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onWhy: isStreaming ? undefined : handleWhy, onAsk: isStreaming ? undefined : handleAsk, onBranch: onBranch ? handleBranch : undefined, onCompareBranch: onCompareBranch ? handleCompareBranch : undefined }}
         onGenerateImage={handleGenerateImage}
         onSpeak={handleSpeak}
         onSelectText={handleSelectText}

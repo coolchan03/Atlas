@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, NativeModules, Platform } from 'react-native';
 import type { Conversation } from '../types';
+import { unlockedProjectPin } from './protectionState';
 
 // Ordinary chats are stored normally. Only individually PIN-protected chats
 // are persisted as encrypted, title-less placeholders.
@@ -81,6 +82,34 @@ async function sealedState(text: string, reencryptUnlocked = true): Promise<stri
   }
   root.state.conversations = out;
   return JSON.stringify(root);
+}
+export interface PreparedBranchCopy { record: Conversation; discard: () => Promise<void> }
+/** Seal a new branch before it can enter the persisted store. Never save a plaintext copy of a protected chat. */
+function branchPin(source: Conversation, branch: Conversation, protectedProject: boolean): string | undefined {
+  if (source.id === branch.id || source.projectId !== branch.projectId || !!source.isPrivate !== !!branch.isPrivate || branch.pinVerifier || branch.protectedBlob) throw new Error('Invalid branch security scope.');
+  if (source.protectedBlob && !source.pinVerifier) throw new Error('Source protection is incomplete.');
+  const projectPin = protectedProject && source.projectId ? unlockedProjectPin(source.projectId) : undefined;
+  const sourcePin = source.pinVerifier ? sessionPins.get(source.id) : undefined;
+  if ((protectedProject && !projectPin) || (source.pinVerifier && !sourcePin)) throw new Error('Unlock the source chat and project before branching.');
+  if (branch.isPrivate && source.pinVerifier) throw new Error('A protected conversation cannot be copied into an unsealed session.');
+  return sourcePin ?? projectPin;
+}
+export async function prepareBranchCopy(source: Conversation, branch: Conversation, protectedProject: boolean): Promise<PreparedBranchCopy> {
+  const pin = branchPin(source, branch, protectedProject);
+  if (!pin || branch.isPrivate) return { record: branch, discard: async () => undefined };
+  const api = native();
+  const verifier = await api.createChatPinVerifier(pin);
+  const discard = async () => { await api.removeProtectedItemKey('chat', branch.id, pin, verifier); };
+  try {
+    const plain = JSON.stringify(publicBody(branch));
+    const blob = await api.encryptProtectedItem('chat', branch.id, plain, pin, verifier);
+    if (await api.decryptProtectedItem('chat', branch.id, blob, pin, verifier) !== plain) throw new Error('Branch encryption verification failed.');
+    // The new branch opens through the normal PIN gate. No session PIN is registered yet.
+    return { record: placeholder({ ...branch, pinVerifier: verifier }, blob), discard };
+  } catch (error) {
+    await discard().catch(() => undefined);
+    throw error;
+  }
 }
 async function saveReplacement(id: string, next: Conversation): Promise<void> {
   return queue(async () => {
