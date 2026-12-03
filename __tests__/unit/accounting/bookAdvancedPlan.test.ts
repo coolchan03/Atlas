@@ -2,14 +2,14 @@ import { decodeBook } from '../../../src/accounting/book';
 import { applyAccountChanges, type AccountChange } from '../../../src/accounting/bookAccountPlan';
 import { applyBookEdits, verifyEditedBook, type BookEdit } from '../../../src/accounting/bookEditPlan';
 import { previewBookChanges } from '../../../src/accounting/bookJournalPlan';
-const id=(n:number)=>n.toString(16).padStart(32,'0');
-const root=id(1),bank=id(2),expense=id(3),old=id(4),tx=id(10),debit=id(11),credit=id(12),currency='CURRENCY:USD';
+const gid=(n:number)=>n.toString(16).padStart(32,'0');
+const root=gid(1),bank=gid(2),expense=gid(3),old=gid(4),tx=gid(10),debit=gid(11),credit=gid(12),currency='CURRENCY:USD';
 const acc=(id:string,name:string,type:string,commodity=currency,parentId=root)=>({id,name,type,commodity,parentId});
 function fixture(reconciled='n'){
   return decodeBook(JSON.stringify({format:'xml',rootId:root,templateRootId:'',accounts:[acc(root,'Root','ROOT','',''),acc(bank,'Checking','BANK'),acc(expense,'Expenses','EXPENSE'),acc(old,'Utilities','EXPENSE')],transactions:[{id:tx,date:'2026-12-02',description:'Water bill',currency,splits:[{id:debit,accountId:expense,value:'1250/100',quantity:'25/2',memo:'Water',reconciled:'n'},{id:credit,accountId:bank,value:'-25/2',quantity:'-1250/100',memo:'Bank',reconciled}]}]}));
 }
-const create:Extract<AccountChange,{kind:'create'}>={kind:'create',id:id(100),name:'Office expenses',parentId:expense,type:'EXPENSE',commodity:currency};
-const child:AccountChange={...create,id:id(101),name:'Office supplies',parentId:create.id};
+const create:Extract<AccountChange,{kind:'create'}>={kind:'create',id:gid(100),name:'Office expenses',parentId:expense,type:'EXPENSE',commodity:currency};
+const child:AccountChange={...create,id:gid(101),name:'Office supplies',parentId:create.id};
 const rename:AccountChange={kind:'rename',id:old,name:'Utilities revised',before:'Utilities'};
 const money:BookEdit[]=[{kind:'date',transactionId:tx,splitId:'',before:'2026-12-02',after:'2026-12-03'},{kind:'amount',transactionId:tx,splitId:debit,before:'1250/100',after:'2000/100'},{kind:'amount',transactionId:tx,splitId:credit,before:'-25/2',after:'-20/1'}];
 const clear:BookEdit={kind:'cleared',transactionId:tx,splitId:credit,before:'n',after:'c'};
@@ -20,7 +20,7 @@ test('creates nested accounts and renames existing GUIDs without mutating the so
   expect(book.accounts.length).toBe(4);expect(revised.transactions).toEqual(book.transactions);
 });
 test('new account is available immediately to a reviewed journal or reclassification',()=>{
-  const book=fixture();const entry={id:id(200),date:'2026-12-04',description:'Office supplies',currency,splits:[{id:id(201),accountId:child.id,amount:'25/1',memo:''},{id:id(202),accountId:bank,amount:'-25/1',memo:''}]};
+  const book=fixture();const entry={id:gid(200),date:'2026-12-04',description:'Office supplies',currency,splits:[{id:gid(201),accountId:child.id,amount:'25/1',memo:''},{id:gid(202),accountId:bank,amount:'-25/1',memo:''}]};
   const revised=previewBookChanges(book,{accounts:[create,child],edits:[{kind:'account',transactionId:tx,splitId:debit,before:expense,after:child.id}],journals:[entry]});
   expect(revised.transactions[0].splits[0].accountId).toBe(child.id);expect(revised.transactions[1].splits[0].accountId).toBe(child.id);
   expect(()=>previewBookChanges(book,{accounts:[child],edits:[],journals:[entry]})).toThrow();

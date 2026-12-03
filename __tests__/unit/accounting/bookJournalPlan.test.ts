@@ -2,22 +2,22 @@ import { decodeBook } from '../../../src/accounting/book';
 import { createJournalDraft, decimalJournalAmount, journalAccounts, previewBookChanges, type JournalInput } from '../../../src/accounting/bookJournalPlan';
 import { verifyEditedBook } from '../../../src/accounting/bookEditPlan';
 
-const id = (n: number) => n.toString(16).padStart(32, '0');
-const root = id(1), bank = id(2), water = id(3), rent = id(4), eur = id(5), receivable = id(6), tx = id(10);
+const gid= (n: number) => n.toString(16).padStart(32, '0');
+const root = gid(1), bank = gid(2), water = gid(3), rent = gid(4), eur = gid(5), receivable = gid(6), tx = gid(10);
 const currency = 'CURRENCY:USD';
 const account = (id: string, name: string, type: string, commodity = currency) => ({ id, name, type, commodity, parentId: root });
 function fixture(format = 'xml') {
   return decodeBook(JSON.stringify({ format, rootId: root, templateRootId: '', accounts: [
     { id: root, name: 'Root', type: 'ROOT', commodity: '', parentId: '' }, account(bank, 'Checking', 'BANK'), account(water, 'Water', 'EXPENSE'), account(rent, 'Rent', 'EXPENSE'), account(eur, 'Euro bank', 'BANK', 'CURRENCY:EUR'), account(receivable, 'A/R', 'RECEIVABLE'),
   ], transactions: [{ id: tx, date: '2026-12-01', description: 'Original', currency, splits: [
-    { id: id(11), accountId: water, value: '50/1', quantity: '50/1', memo: '', reconciled: 'n' },
-    { id: id(12), accountId: bank, value: '-50/1', quantity: '-50/1', memo: 'Original', reconciled: 'y' },
+    { id: gid(11), accountId: water, value: '50/1', quantity: '50/1', memo: '', reconciled: 'n' },
+    { id: gid(12), accountId: bank, value: '-50/1', quantity: '-50/1', memo: 'Original', reconciled: 'y' },
   ] }] }));
 }
 const input: JournalInput = { date: '2026-12-02', description: 'December adjustment', currency, splits: [
   { accountId: water, amount: '125.50', memo: 'Water' }, { accountId: rent, amount: '24.50', memo: 'Rent' }, { accountId: bank, amount: '-150', memo: 'Payment' },
 ] };
-const draft = () => createJournalDraft(input, [id(100), id(101), id(102), id(103)]);
+const draft = () => createJournalDraft(input, [gid(100), gid(101), gid(102), gid(103)]);
 
 test('parses exact decimals, including int64 amounts and negative credits, without floats', () => {
   expect(decimalJournalAmount('125.50')).toBe('12550/100');
@@ -49,16 +49,16 @@ test('combines new journals with reviewed field edits and verifies the resulting
 });
 test('rejects unbalanced entries, malformed dates, duplicate IDs and existing identifiers', () => {
   const book = fixture(), e = draft();
-  for (const entry of [ { ...e, date: '2026-02-29' }, { ...e, date: '2026-12-02T00:00' }, { ...e, id: tx }, { ...e, splits: [...e.splits.slice(0, 2), { ...e.splits[2], amount: '-149/1' }] }, { ...e, splits: [...e.splits.slice(0, 2), { ...e.splits[2], id: id(11) }] } ]) {
+  for (const entry of [ { ...e, date: '2026-02-29' }, { ...e, date: '2026-12-02T00:00' }, { ...e, id: tx }, { ...e, splits: [...e.splits.slice(0, 2), { ...e.splits[2], amount: '-149/1' }] }, { ...e, splits: [...e.splits.slice(0, 2), { ...e.splits[2], id: gid(11) }] } ]) {
     expect(() => previewBookChanges(book, { edits: [], journals: [entry] })).toThrow();
   }
   expect(() => previewBookChanges(book, { edits: [], journals: [e, e] })).toThrow();
-  expect(() => createJournalDraft(input, [id(100), id(100), id(102), id(103)])).toThrow();
+  expect(() => createJournalDraft(input, [gid(100), gid(100), gid(102), gid(103)])).toThrow();
 });
 test('blocks root, missing, cross-currency, receivable and single-account journals', () => {
   const book = fixture(), e = draft();
   expect(journalAccounts(book, currency).map(a => a.id)).toEqual([bank, water, rent]);
-  for (const accountId of [root, eur, receivable, id(999)]) expect(() => previewBookChanges(book, { edits: [], journals: [{ ...e, splits: [...e.splits.slice(0, 2), { ...e.splits[2], accountId }] }] })).toThrow();
+  for (const accountId of [root, eur, receivable, gid(999)]) expect(() => previewBookChanges(book, { edits: [], journals: [{ ...e, splits: [...e.splits.slice(0, 2), { ...e.splits[2], accountId }] }] })).toThrow();
   expect(() => previewBookChanges(book, { edits: [], journals: [{ ...e, splits: e.splits.map(s => ({ ...s, accountId: water })) }] })).toThrow();
 });
 test('rejects empty changes, invalid numeric payloads and forbidden text at the shared review gate', () => {

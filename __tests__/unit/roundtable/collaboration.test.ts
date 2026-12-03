@@ -10,6 +10,7 @@ it('combines independently routed roles, records the actual model and checkpoint
  expect(result.status).toBe('done');
  expect(result.turns.map(t=>t.modelId)).toEqual(['small','large','review','default']);
  expect(checkpoint).toHaveBeenCalledTimes(4);
+ expect(used).toEqual(['small','large','review','default']);
  expect(model).toBeNull();
 });
 it('does not keep an interrupted turn as completed',async()=>{

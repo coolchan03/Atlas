@@ -1,14 +1,14 @@
 import {decodeBook} from '../../../src/accounting/book';
 import {createBookAIContext,parseBookAIProposal} from '../../../src/accounting/bookAIProposal';
-const id=(n:number)=>n.toString(16).padStart(32,'0'),root=id(1),bank=id(2),expense=id(3),other=id(4),tx=id(5),currency='CURRENCY:USD';
+const gid=(n:number)=>n.toString(16).padStart(32,'0'),root=gid(1),bank=gid(2),expense=gid(3),other=gid(4),tx=gid(5),currency='CURRENCY:USD';
 function fixture(){
   const account=(id:string,name:string,type:string)=>({id,name,type,parentId:root,commodity:currency});
-  return decodeBook(JSON.stringify({format:'xml',rootId:root,templateRootId:'',accounts:[{id:root,name:'Root',type:'ROOT',parentId:'',commodity:''},account(bank,'Checking','BANK'),account(expense,'Expense','EXPENSE'),account(other,'Utilities','EXPENSE')],transactions:[{id:tx,date:'2026-11-01',description:'Water',currency,splits:[{id:id(6),accountId:expense,value:'50/1',quantity:'50/1',memo:'',reconciled:'n'},{id:id(7),accountId:bank,value:'-50/1',quantity:'-50/1',memo:'',reconciled:'y'}]}]}));
+  return decodeBook(JSON.stringify({format:'xml',rootId:root,templateRootId:'',accounts:[{id:root,name:'Root',type:'ROOT',parentId:'',commodity:''},account(bank,'Checking','BANK'),account(expense,'Expense','EXPENSE'),account(other,'Utilities','EXPENSE')],transactions:[{id:tx,date:'2026-11-01',description:'Water',currency,splits:[{id:gid(6),accountId:expense,value:'50/1',quantity:'50/1',memo:'',reconciled:'n'},{id:gid(7),accountId:bank,value:'-50/1',quantity:'-50/1',memo:'',reconciled:'y'}]}]}));
 }
 test('maps reviewed aliases to actual GUIDs and derives the before values from the selected record',()=>{
   const book=fixture(),ctx=createBookAIContext(book,{transactionId:tx,query:'',budget:5000}),alias=ctx.accounts.find(a=>a.account.id===other)!.alias;
   const proposal=parseBookAIProposal(JSON.stringify({kind:'corrections',reason:'Water utility',changes:[{field:'account',split:'S1',value:alias}]}),ctx);
-  expect(proposal).toMatchObject({kind:'corrections',edits:[{kind:'account',transactionId:tx,splitId:id(6),before:expense,after:other}]});
+  expect(proposal).toMatchObject({kind:'corrections',edits:[{kind:'account',transactionId:tx,splitId:gid(6),before:expense,after:other}]});
   expect(book.transactions[0].splits[0].accountId).toBe(expense);
 });
 test('rejects nonexistent aliases, reconciled moves, unsupported actions and extra fields',()=>{

@@ -18,7 +18,7 @@ it('does not accept fabricated evidence or write into an absent section',()=>{
  expect(()=>appendNotebookNote(RESEARCH_NOTEBOOK_TEMPLATE.replace('## Calculations','## Removed'),'calculation','1+1=2')).toThrow(/missing/);
 });
 it('can search beyond the displayed source excerpt',()=>{
- const text='x'.repeat(9000)+'Required evidence';
+ const text=`${'x'.repeat(9000)}Required evidence`;
  const preview=notebookSourcePreview(text,'required evidence');
  expect(preview.found).toBe(true);
  expect(preview.offset).toBeGreaterThan(0);

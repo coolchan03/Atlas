@@ -20,7 +20,7 @@ it('does not launder evidence from a different record or merge truncated stateme
   const verified = claimCard({ id: 'v', text: 'Same rule', topic: 'Tax', status: 'verified', evidenceCount: 0 })!;
   const candidate = claimCard({ id: 'c', text: 'Same rule', topic: 'Tax', status: 'candidate', evidenceCount: 1 })!;
   expect(approvedCards(mergeCards([verified, candidate]))).toEqual([]);
-  expect(mergeCards([make('1', 'common '.repeat(60) + 'different A'), make('2', 'common '.repeat(60) + 'different B')])).toHaveLength(2);
+  expect(mergeCards([make('1', `${'common '.repeat(60)  }different A`), make('2', `${'common '.repeat(60)  }different B`)])).toHaveLength(2);
   const f = findingCard({ recordId: 'f', topicId: 't', question: 'Q', finding: 'Answer', status: 'approved', uncertainty: '', documentTitle: 'Book', evidence: [{sourceId:'s',sourceHash:'h',chunkId:'c'}] }, 'Tax')!;
   expect(f.hasEvidence).toBe(false);
 });

@@ -2,7 +2,7 @@ import {reviewReportHistory,createHistoryReviewSession} from '../../../src/learn
 const row=(id:string,text:string,status='pass')=>({id,q:'Tax deduction',text,at:1000,status});
 const read=(rows:ReturnType<typeof row>[])=>({count:()=>rows.length,page:(n:number,o:number)=>rows.slice(o,o+n)});
 it('finds conflicting reports beyond the newest screen page and ignores citation numbering and different years',async()=>{
- const filler=Array.from({length:40},(_,i)=>row('f'+i,'ANSWER: Photosynthesis produces oxygen from carbon dioxide and water.'));
+ const filler=Array.from({length:40},(_,i)=>row(`f${i}`,'ANSWER: Photosynthesis produces oxygen from carbon dioxide and water.'));
  const rows=[row('new','ANSWER: The standard deduction for a single filer in 2024 is 14600 dollars. [1]'),...filler,
  row('old','ANSWER: The standard deduction for a single filer in 2024 is 13850 dollars. [3]'),
  row('year','ANSWER: The standard deduction for a single filer in 2023 is 13850 dollars. [2]'),
@@ -13,7 +13,7 @@ it('finds conflicting reports beyond the newest screen page and ignores citation
  expect(result.conflicts[0]).toMatchObject({a:{reportId:'new'},b:{reportId:'old'}});
 });
 it('reports a bounded or cancelled scan without suggesting all history was checked',async()=>{
- const rows=Array.from({length:30},(_,i)=>row('r'+i,'ANSWER: Water freezes at zero degrees Celsius under normal conditions.'));
+ const rows=Array.from({length:30},(_,i)=>row(`r${i}`,'ANSWER: Water freezes at zero degrees Celsius under normal conditions.'));
  const limited=await reviewReportHistory(read(rows),{maxReports:2,yieldControl:async()=>{}});
  expect(limited).toMatchObject({reports:2,limited:true});
  const stopped=await reviewReportHistory(read(rows),{stop:()=>true});
@@ -29,7 +29,7 @@ it('continues across report batches and compares with claims from an earlier bat
  expect(final.conflicts).toHaveLength(1);
 });
 it('resumes exactly after an interruption and rejects a changed archive',async()=>{
- const rows=Array.from({length:30},(_,i)=>row('r'+i,'Water freezes at zero degrees Celsius under normal conditions.'));
+ const rows=Array.from({length:30},(_,i)=>row(`r${i}`,'Water freezes at zero degrees Celsius under normal conditions.'));
  const session=createHistoryReviewSession(read(rows));
  let stop=false;
  const paused=await session.run({stop:()=>stop,yieldControl:async()=>{stop=true;}});

@@ -4,7 +4,7 @@ import {writeBackupPieces} from '../../../src/atlasTools/backupParts';
 import {backupJsonPieces} from '../../../src/atlasTools/backupJsonStream';
 async function* slices(text:string,n:number){for(let i=0;i<text.length;i+=n)yield text.slice(i,i+n);}
 const crypto={
- encryptPortableBackup:async(text:string,password:string)=>'atlasbackup:v1:'+Buffer.from(JSON.stringify({text,password}),'utf8').toString('base64'),
+ encryptPortableBackup:async(text:string,password:string)=>`atlasbackup:v1:${Buffer.from(JSON.stringify({text,password}),'utf8').toString('base64')}`,
  decryptPortableBackup:async(sealed:string,password:string)=>{const value=JSON.parse(Buffer.from(sealed.slice(15),'base64').toString('utf8'));if(value.password!==password)throw Error('Wrong password');return value.text as string;},
 };
 describe('incremental backup restoration',()=>{
@@ -20,8 +20,8 @@ describe('incremental backup restoration',()=>{
   const restore=(raw:string,password='long-password',bytes=raw.length)=>readSealedBackupJson({read:async(offset,length)=>raw.slice(offset,offset+length),bytes},{password,crypto},2_000_000);
   expect(await restore(sealed)).toEqual(original);
   const lines=sealed.slice(15).split('\n');
-  await expect(restore('atlasbackup:v2:'+lines.slice(0,-1).join('\n'))).rejects.toThrow('part is missing or out of order');
-  await expect(restore('atlasbackup:v2:'+lines.reverse().join('\n'))).rejects.toThrow('part is missing or out of order');
+  await expect(restore(`atlasbackup:v2:${lines.slice(0,-1).join('\n')}`)).rejects.toThrow('part is missing or out of order');
+  await expect(restore(`atlasbackup:v2:${lines.reverse().join('\n')}`)).rejects.toThrow('part is missing or out of order');
   await expect(restore(sealed,'wrong')).rejects.toThrow('Wrong password');
   await expect(restore(sealed,'long-password',sealed.length+1)).rejects.toThrow();
  });

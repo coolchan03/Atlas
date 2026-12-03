@@ -1,7 +1,7 @@
 import { decodeBook } from '../../../src/accounting/book';
 import { applyBookEdits, eligibleMoveAccounts, verifyEditedBook, type BookEdit } from '../../../src/accounting/bookEditPlan';
-const id = (n: number) => n.toString(16).padStart(32, '0');
-const root = id(1), bank = id(2), old = id(3), target = id(4), euro = id(5), tx = id(10), debit = id(11), credit = id(12);
+const gid= (n: number) => n.toString(16).padStart(32, '0');
+const root = gid(1), bank = gid(2), old = gid(3), target = gid(4), euro = gid(5), tx = gid(10), debit = gid(11), credit = gid(12);
 const currency = 'CURRENCY:USD';
 const acc = (id: string, type: string, commodity = currency) => ({ id, name: type, type, parentId: root, commodity });
 function fixture() {

@@ -15,7 +15,7 @@ it('resumes a document at its next unfinished part and invalidates notes if the 
   expect(resume).toHaveBeenCalled();
   expect(resume.mock.calls[0]).toEqual(expect.arrayContaining([expect.stringContaining('Part 2 of')]));
   const changed = jest.fn(async () => answer);
-  await digestText('Summarize', source + 'Changed source.', { budget: 400, ask: changed, checkpoint });
+  await digestText('Summarize', `${source  }Changed source.`, { budget: 400, ask: changed, checkpoint });
   expect(changed.mock.calls[0]).toEqual(expect.arrayContaining([expect.stringContaining('Part 1 of')]));
 });
 
