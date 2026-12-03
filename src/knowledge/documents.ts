@@ -104,19 +104,19 @@ const pagesFile = (hash: string, n: number) => `${P.extractedDir(hash)}/pages-${
 
 export interface RunOptions { shouldStop?: () => boolean; onProgress?: (doc: SourceDocument) => void }
 
-/** Reads the PDF's text a few pages at a time and stores it page by page. Resumes where an earlier run stopped. */
 /** Replaces the text of pages with no text by what the vision model reads from their picture (when one is loaded). Returns the pages it filled. */
-async function readPagesByOcr(pdfPath: string, rows: PageRow[], shouldStop?: () => boolean): Promise<number[]> {
-  if (!ocrAvailable()) return [];
+async function readPagesByOcr(pdfPath: string, rows: PageRow[], shouldStop?: () => boolean): Promise<{ done: number[]; interrupted: boolean }> {
+  if (!ocrAvailable()) return { done: [], interrupted: false };
   const done: number[] = [];
   for (const row of rows) {
-    if (shouldStop?.()) break; // Pause stops between pages; pages not read yet stay flagged and are picked up on a later run
+    if (shouldStop?.()) return { done, interrupted: true }; // Pause stops between pages; the batch is then not saved, so it is read again on resume
     if (row.text.replace(/\s/g, '').length >= MIN_PAGE_CHARS) continue;
     try { const text = (await ocrPage(pdfPath, row.page - 1)).trim(); if (text.replace(/\s/g, '').length >= MIN_PAGE_CHARS) { row.text = text; done.push(row.page); } } catch { /* the page stays flagged */ }
   }
-  return done;
+  return { done, interrupted: false };
 }
 
+/** Reads the PDF's text a few pages at a time and stores it page by page. Resumes where an earlier run stopped. */
 export async function extractDocument(sourceId: string, opts: RunOptions = {}): Promise<SourceDocument> {
   let doc = (await getDocument(sourceId))!;
   if (!doc) throw new Error('No such document.');
@@ -130,9 +130,14 @@ export async function extractDocument(sourceId: string, opts: RunOptions = {}): 
     const texts = await bookExtractPages(P.original(doc.hash), kind, { start, count: PAGES_PER_FILE });
     if (!texts.length) throw new Error(`The PDF returned no pages at page ${start + 1}.`);
     const rows: PageRow[] = texts.map((text, i) => ({ page: start + i + 1, text }));
-    await atomicWriteText(pagesFile(doc.hash, Math.floor(start / PAGES_PER_FILE) + 1), `${rows.map((r) => JSON.stringify(r)).join('\n')  }\n`);
     // Only a PDF has page pictures to read; a text or EPUB page that is empty is simply empty.
-    const ocrDone = kind === 'pdf' ? await readPagesByOcr(P.original(doc.hash), rows, opts.shouldStop) : [];
+    // OCR runs before the batch is written, so text read from a picture is stored with the page, not lost on a restart.
+    // Only a PDF has page pictures to read; a text or EPUB page that is empty is simply empty.
+    const ocr = kind === 'pdf' ? await readPagesByOcr(P.original(doc.hash), rows, opts.shouldStop) : { done: [], interrupted: false };
+    // A pause during picture reading leaves this batch unsaved: its pages were not all read, so the whole batch runs again on resume.
+    if (ocr.interrupted) return patchDocument(sourceId, (d) => { d.status = 'paused'; });
+    const ocrDone = ocr.done;
+    await atomicWriteText(pagesFile(doc.hash, Math.floor(start / PAGES_PER_FILE) + 1), `${rows.map((r) => JSON.stringify(r)).join('\n')  }\n`);
     const unreadable = rows.filter((r) => r.text.replace(/\s/g, '').length < MIN_PAGE_CHARS).map((r) => r.page);
     doc = await patchDocument(sourceId, (d) => {
       d.progress.pagesExtracted = start + texts.length;
