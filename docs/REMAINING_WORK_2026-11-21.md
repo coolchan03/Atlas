@@ -121,7 +121,7 @@ Still not done: 3.4 and 3.5 (size cap), 4.3 per-model independence review, 4.5 r
 | 2.1 to 2.7 | Done (pass 1) | |
 | 2.8 Keep what it learned | Done (pass 3) | Device check of the review sheet. |
 | 2.9 Remediation of a missed answer | Done (pass 3) | |
-| 2.10 Judge improvements | Not done | Add deterministic checks the Judge cannot override, before the model's verdict is trusted (`src/learning/engine.ts`, around the judge ruling and the report verdict at the lines that call `rulings(...)`). |
+| 2.10 Judge improvements | Partly (fail-open closed) | A question with no judge ruling is now uncertain, not approved (`engine.ts`, tested in `learningCycle.test.ts`). Still open: deterministic checks on question text before the judge's verdict is trusted. | Add deterministic checks the Judge cannot override, before the model's verdict is trusted (`src/learning/engine.ts`, around the judge ruling and the report verdict at the lines that call `rulings(...)`). |
 | 2.11 Source authority | Done (pass 2) | |
 
 ## Part 3 (indexing, imports, backups)
@@ -129,10 +129,10 @@ Still not done: 3.4 and 3.5 (size cap), 4.3 per-model independence review, 4.5 r
 | Item | State | What is left |
 |---|---|---|
 | 3.1 Duplicate detection | Done (pass 2) | |
-| 3.2 ZIP imports | Not done | |
-| 3.3 FTS5 full-text index | Not done | |
-| 3.4 Semantic retrieval | Not done | |
-| 3.5 Backups | Not done | |
+| 3.2 ZIP imports | Done (verified) | `src/learning/zipImport.ts`, `zipStaging.ts`; tests `zipStaging.integration.test.ts`, `zipPicking.integration.test.ts`. |
+| 3.3 FTS5 full-text index | Done (verified) | `src/services/rag/database.ts`, `ftsQuery.ts`; test `ftsKeyword.test.ts`, `ftsErase.test.ts`. |
+| 3.4 Semantic retrieval | Done (verified) | `src/services/rag/semanticPaging.ts`; test `semanticPaging.test.ts`. |
+| 3.5 Backups | Done (verified) | `src/knowledge/backups.ts`; tests `knowledge/backups.test.ts`, `screens/backupScreenFlows.test.tsx`. |
 
 ## Part 4 (local model performance)
 
