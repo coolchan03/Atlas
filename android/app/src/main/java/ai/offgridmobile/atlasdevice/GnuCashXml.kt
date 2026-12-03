@@ -121,6 +121,7 @@ internal object GnuCashXml {
                                 records.addAccount(a)
                             }
                             "gnc:transaction" -> records.addTransaction(readTransaction(p))
+                            "gnc:schedxaction" -> records.addScheduled(GnuCashScheduled.read(fields(p, GnuCashScheduled.KEYS)))
                             "gnc:GncCustomer" -> records.addContact(readContact(p,"customer"))
                             "gnc:GncVendor" -> records.addContact(readContact(p,"vendor"))
                         }

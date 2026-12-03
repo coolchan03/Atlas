@@ -17,6 +17,8 @@ internal class GnuCashRecords(val format: String) {
     val accounts = JSONArray()
     val transactions = JSONArray()
     val contacts = JSONArray()
+    val scheduled = JSONArray()
+    fun addScheduled(row: JSONObject) { require(scheduled.length() < 2000); charge(row); scheduled.put(row) }
     fun addContact(row:JSONObject){require(contacts.length()<10000);charge(row);contacts.put(row)}
     private var splits = 0
     private var chars = 0
@@ -38,7 +40,7 @@ internal class GnuCashRecords(val format: String) {
     }
     fun result(root: String, template: String = ""): JSONObject =
         JSONObject().put("format", format).put("rootId", root).put("templateRootId", template)
-            .put("accounts", accounts).put("transactions", transactions).also { if(contacts.length()>0)it.put("contacts",contacts) }
+            .put("accounts", accounts).put("transactions", transactions).also { if(contacts.length()>0)it.put("contacts",contacts); if(scheduled.length()>0)it.put("scheduled",scheduled) }
 }
 
 /** Read-only import of a user-selected file; the original book is never opened for writing. */
