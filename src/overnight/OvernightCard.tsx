@@ -7,6 +7,8 @@ import { useTheme } from '../theme';
 import { useTopics } from '../topics/store';
 import { missingAll } from '../topics/prepare';
 import { useLongRuns } from '../longrun/store';
+import { useProjectStore } from '../stores/projectStore';
+import { saveCommutePack } from './actions';
 import { overnightActions, planSteps } from './actions';
 import { hasUnfinishedSteps, resumeOvernight, runOvernight, stopOvernight, useOvernight, type OvernightActions, type StepView } from './overnight';
 
@@ -22,10 +24,13 @@ export function OvernightCard({ actions = overnightActions }: { actions?: Overni
   const [briefing, setBriefing] = useState(true);
   const [courseIds, setCourseIds] = useState<string[]>([]);
   const [longRunIds, setLongRunIds] = useState<string[]>([]);
+  const [projectIds, setProjectIds] = useState<string[]>([]);
+  const [packError, setPackError] = useState('');
+  const projects = useProjectStore((s) => s.projects);
   const running = status === 'running' || status === 'stopping';
   const toggle = (list: string[], set: (v: string[]) => void, id: string) => set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const start = () => {
-    const plan = planSteps({ briefing, courseIds, longRunIds });
+    const plan = planSteps({ briefing, courseIds, longRunIds, projectIds });
     if (plan.length) void runOvernight(plan, actions);
   };
   return (
@@ -36,8 +41,12 @@ export function OvernightCard({ actions = overnightActions }: { actions?: Overni
         {courses.map((c) => <Button key={c.id} title={`${courseIds.includes(c.id) ? 'Included' : 'Add'}: levels of ${c.title} (${missingAll(c).length})`} variant={courseIds.includes(c.id) ? 'primary' : 'outline'} onPress={() => toggle(courseIds, setCourseIds, c.id)} testID={`overnight-course-${c.id}`} />)}
         {pausedRuns.map((j) => <Button key={j.id} title={`${longRunIds.includes(j.id) ? 'Included' : 'Add'}: Long run, ${j.instruction.slice(0, 40)}`} variant={longRunIds.includes(j.id) ? 'primary' : 'outline'} onPress={() => toggle(longRunIds, setLongRunIds, j.id)} testID={`overnight-longrun-${j.id}`} />)}
         {hasUnfinishedSteps(view) && <Button title="Resume the last plan" variant="outline" onPress={() => { resumeOvernight(actions); }} testID="overnight-resume" />}
-        <Button title="Start overnight plan" onPress={start} disabled={!briefing && !courseIds.length && !longRunIds.length} testID="overnight-start" />
+        {projects.map((p) => <Button key={p.id} title={`${projectIds.includes(p.id) ? 'Included' : 'Add'}: summarise the documents of ${p.name}`} variant={projectIds.includes(p.id) ? 'primary' : 'outline'} onPress={() => toggle(projectIds, setProjectIds, p.id)} testID={`overnight-summaries-${p.id}`} />)}
+        <Button title="Start overnight plan" onPress={start} disabled={!briefing && !courseIds.length && !longRunIds.length && !projectIds.length} testID="overnight-start" />
       </>}
+      {!running && <Button title="Save commute pack" variant="outline" onPress={() => { saveCommutePack(courseIds).catch((e: unknown) => setPackError(e instanceof Error ? e.message : 'The pack could not be saved.')); }} testID="overnight-commute-pack" />}
+      {!!packError && <Text style={[styles.text, { color: colors.error }]} testID="overnight-commute-error">{packError}</Text>}
+      {!running && steps.length > 0 && <Text style={[styles.text, { color: colors.textSecondary }]} testID="overnight-digest">{digestLine(steps)}</Text>}
       {running && <Button title="Stop after this step" variant="danger" onPress={() => stopOvernight(actions)} testID="overnight-stop" />}
       {steps.map((s) => (
         <View key={s.id} style={styles.step} testID={`overnight-step-${s.id}`}>
@@ -47,6 +56,12 @@ export function OvernightCard({ actions = overnightActions }: { actions?: Overni
       ))}
     </Card>
   );
+}
+
+/** The morning line: what finished, what failed and what was not reached. */
+function digestLine(steps: StepView[]): string {
+  const count = (state: StepView['state']) => steps.filter((s) => s.state === state).length;
+  return `Last run: ${count('done')} finished, ${count('failed')} failed, ${count('skipped')} not reached.`;
 }
 
 function statusText(status: ReturnType<typeof useOvernight.getState>['status']): string {

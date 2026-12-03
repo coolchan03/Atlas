@@ -12,7 +12,8 @@ import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower'
 export type OvernightStep =
   | { id: string; kind: 'briefing'; label: string }
   | { id: string; kind: 'course'; label: string; courseId: string; keys: string[] }
-  | { id: string; kind: 'longrun'; label: string; jobId: string };
+  | { id: string; kind: 'longrun'; label: string; jobId: string }
+  | { id: string; kind: 'summaries'; label: string; projectId: string };
 
 export type StepState = 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
 export type RunState = 'idle' | 'running' | 'stopping' | 'done' | 'stopped';
@@ -25,6 +26,8 @@ export interface OvernightActions {
   briefing(): Promise<void>;
   course(step: Extract<OvernightStep, { kind: 'course' }>): Promise<number>;
   longRun(step: Extract<OvernightStep, { kind: 'longrun' }>): Promise<'done' | 'paused' | 'cancelled'>;
+  /** Summarises every document of a project, as one Long run. */
+  summaries(step: Extract<OvernightStep, { kind: 'summaries' }>): Promise<'done' | 'paused' | 'cancelled'>;
   /** Stops whatever the step is doing. A briefing cannot be cut short, so it finishes before the run ends. */
   stopStep(step: OvernightStep): void;
 }
@@ -124,8 +127,8 @@ async function runStep(step: OvernightStep, actions: OvernightActions): Promise<
     const written = await actions.course(step);
     return `${written} level${written === 1 ? '' : 's'} written.`;
   }
-  const outcome = await actions.longRun(step);
-  if (outcome === 'done') return 'Long run finished.';
+  const outcome = step.kind === 'summaries' ? await actions.summaries(step) : await actions.longRun(step);
+  if (outcome === 'done') return step.kind === 'summaries' ? 'Document summaries finished.' : 'Long run finished.';
   if (outcome === 'cancelled') throw new Error('The Long run was cancelled.');
   throw new Error('The Long run was paused. Resume it to finish.');
 }

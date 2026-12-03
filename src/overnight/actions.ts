@@ -22,9 +22,13 @@ export const overnightActions: OvernightActions = {
     resumeLongRun(step.jobId);
     return waitForLongRun(step.jobId);
   },
+  summaries(step) {
+    return summariseProject(step.projectId);
+  },
   stopStep(step: OvernightStep) {
     if (step.kind === 'course') cancelWriteNow();
     if (step.kind === 'longrun') pauseLongRun(step.jobId);
+    if (step.kind === 'summaries' && summaryJob) pauseLongRun(summaryJob);
   },
 };
 
@@ -44,7 +48,7 @@ function waitForLongRun(jobId: string): Promise<'done' | 'paused' | 'cancelled'>
 }
 
 /** The steps for a plan: the briefing if wanted, every course that still has levels to write, and each paused Long run. */
-export function planSteps(options: { briefing: boolean; courseIds: string[]; longRunIds: string[] }): OvernightStep[] {
+export function planSteps(options: { briefing: boolean; courseIds: string[]; longRunIds: string[]; projectIds?: string[] }): OvernightStep[] {
   const steps: OvernightStep[] = [];
   if (options.briefing) steps.push({ id: 'briefing', kind: 'briefing', label: "Today's briefing" });
   for (const courseId of options.courseIds) {
@@ -58,5 +62,36 @@ export function planSteps(options: { briefing: boolean; courseIds: string[]; lon
     // The label is saved with the plan, so it does not carry the job's instruction text (the job's own storage is encrypted).
     if (job) steps.push({ id: `longrun-${jobId}`, kind: 'longrun', label: 'Long run', jobId });
   }
+  for (const projectId of options.projectIds ?? []) steps.push({ id: `summaries-${projectId}`, kind: 'summaries', label: 'Document summaries', projectId });
   return steps;
+}
+
+/** The Long run started for the summaries step, so a stop can pause it. */
+let summaryJob: string | undefined;
+
+/** Summarises every document of a project as one Long run, and waits for it. */
+export async function summariseProject(projectId: string): Promise<'done' | 'paused' | 'cancelled'> {
+  const { projectDocuments, startLongRun } = require('../longrun/service') as typeof import('../longrun/service');
+  const docs = await projectDocuments(projectId);
+  if (!docs.length) throw new Error('This project has no documents to summarise.');
+  const { jobId } = await startLongRun('Summarise each document: its main points, key dates and figures, and anything a reader must act on.', docs);
+  summaryJob = jobId;
+  try { return await waitForLongRun(jobId); } finally { summaryJob = undefined; }
+}
+
+/** Saves the briefing audio and the study guide of each chosen course, one after another, through the share sheet. */
+export async function saveCommutePack(courseIds: string[]): Promise<void> {
+  const { todaysBrief } = require('../atlasTools/dailyBrief') as typeof import('../atlasTools/dailyBrief');
+  const { saveBriefingAudio } = require('../atlasTools/briefAudio') as typeof import('../atlasTools/briefAudio');
+  const { shareItem } = require('../utils/shareItem') as typeof import('../utils/shareItem');
+  const { saveStudyGuide } = require('../topics/courseFiles') as typeof import('../topics/courseFiles');
+  const brief = todaysBrief();
+  if (brief) {
+    const audio = await saveBriefingAudio(brief);
+    await shareItem({ title: "Today's briefing", file: audio.path });
+  }
+  for (const id of courseIds) {
+    const course = useTopics.getState().courses.find((c) => c.id === id);
+    if (course) await saveStudyGuide(course);
+  }
 }
