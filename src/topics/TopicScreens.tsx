@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { requestCourseDeletion } from './courseDeletion';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -83,14 +84,21 @@ function ByChapterToggle({ show, on, onToggle }: { show: boolean; on: boolean; o
 }
 
 /** A subject that names a known exam ("CFA level 1", "Series 7"): its folder and board come from the layout Atlas already knows, with any files added to that folder. */
-async function buildKnownExam(code: ExamCode, files: PickedFile[], setStep: (s: string) => void): Promise<string | null> {
+async function buildKnownExam(args: { code: ExamCode; request: CourseRequest; online: boolean; files: PickedFile[]; setStep: (s: string) => void }): Promise<string | null> {
+  const { code, request, online, files, setStep } = args;
   const projectId = setupCpaExam(code);
   if (files.length && projectId) {
     const result = await addFilesToProject({ projectId, files, onProgress: setStep });
     if (result.failed.length) Alert.alert('Some files could not be added', result.failed.map((f) => `${f.name}: ${f.reason}`).join('\n'));
   }
   setStep('Making the board from the exam layout...');
-  return ensureExamCourse(code);
+  const id = ensureExamCourse(code);
+  // The exam's own layout is the plan; sources found online for it are attached, so its squares are taught from published material too.
+  if (id && online) {
+    try { const sources = await findSources(request.topic, request.goal, setStep); if (sources.length) useTopics.getState().addSources(id, sources); }
+    catch (skippedError) { logIgnored('TopicScreens.tsx buildKnownExam')(skippedError); }
+  }
+  return id;
 }
 
 /** Everything that happens between "Make my course" and the board: sources found online, files added to the project, then the plan (by chapter when the book has them). */
@@ -98,7 +106,7 @@ async function buildCourse(args: { request: CourseRequest; online: boolean; file
   const { request, online, files, byChapter, setStep } = args;
   // A named exam gets its known layout, unless the person chose a project of their own for this course.
   const known = args.projectId ? null : matchExam(request.topic);
-  const examBoard = known ? await buildKnownExam(known, files, setStep) : null;
+  const examBoard = known ? await buildKnownExam({ code: known, request, online, files, setStep }) : null;
   if (examBoard) return examBoard;
   let sources = online ? await findSources(request.topic, request.goal, setStep) : [];
   let projectId = args.projectId;
