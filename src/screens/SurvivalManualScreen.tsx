@@ -91,6 +91,11 @@ function NotesBox({ id, colors }: { id: string; colors: any }) {
 }
 
 /** The Survival Manual (ligi/SurvivalManual, based on US Army FM 21-76), fully offline with pictures. */
+/** The manual's image rule as a plain element builder, kept outside the screen so it is not a component created during render. */
+function manualImageRule(node: any, width: number, onZoom: (src: string, alt: string) => void) {
+  return <ManualImage key={node.key} src={node.attributes?.src || ''} alt={node.attributes?.alt || node.content || ''} width={width} onZoom={onZoom} />;
+}
+
 export const SurvivalManualScreen: React.FC = () => {
   React.useEffect(() => () => stop(), []); // stop reading aloud when leaving the screen
   const navigation = useNavigation<any>();
@@ -169,7 +174,7 @@ export const SurvivalManualScreen: React.FC = () => {
   }), [colors, size]);
 
   const rules = useMemo(() => ({
-    image: (node: any) => <ManualImage key={node.key} src={node.attributes?.src || ''} alt={node.attributes?.alt || node.content || ''} width={colW} onZoom={(src, alt) => setZoom({ src, alt })} />,
+    image: (node: any) => manualImageRule(node, colW, (src, alt) => setZoom({ src, alt })),
   }), [colW]);
 
   const onLink = (url: string) => {

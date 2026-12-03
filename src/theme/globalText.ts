@@ -80,7 +80,9 @@ export function readingTextStyle(style: unknown, r: ReadingLook, where: { appear
 const TEXT_MODULE_COUNT = 2;
 function reactNativeTextModules(): any[] {
   const out: any[] = [];
+  // eslint-disable-next-line @react-native/no-deep-imports -- patches this exact module instance; the top-level export is a different object
   try { out.push(require('react-native/Libraries/Text/Text')); } catch { out.push(null); }
+  // eslint-disable-next-line @react-native/no-deep-imports -- patches this exact module instance; the top-level export is a different object
   try { out.push(require('react-native/Libraries/Components/TextInput/TextInput')); } catch { out.push(null); }
   return out;
 }
@@ -109,6 +111,7 @@ let ancestor: React.Context<unknown> | null = null;
 /** React Native's own marker for "inside another Text". */
 function ancestorContext(): React.Context<unknown> {
   if (!ancestor) {
+    // eslint-disable-next-line @react-native/no-deep-imports -- patches this exact module instance; the top-level export is a different object
     try { ancestor = require('react-native/Libraries/Text/TextAncestorContext').default; } catch (skippedError) { /* tests */ logIgnored('globalText.ts line 111')(skippedError); }
     ancestor = ancestor ?? React.createContext<unknown>(false);
   }

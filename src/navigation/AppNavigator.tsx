@@ -244,9 +244,7 @@ const MainTabs: React.FC = () => {
           tabBarStyle: barStyle,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textMuted,
-          tabBarIcon: ({ focused }) => (
-            <TabBarIcon name={route.name} focused={focused} />
-          ),
+          tabBarIcon: ({ focused }) => renderTabBarIcon(route.name, focused),
           tabBarLabelStyle: {
             fontSize: 11,
             fontWeight: '500' as const,
@@ -294,6 +292,11 @@ const MainTabs: React.FC = () => {
 
 // Root Navigator — SpotlightTourProvider wraps entire stack so all screens
 // (both tab screens and RootStack screens) can use useSpotlightTour()
+/** The tab bar icon element, built outside the navigator so it is not a component created during render. */
+function renderTabBarIcon(name: string, focused: boolean) {
+  return <TabBarIcon name={name} focused={focused} />;
+}
+
 export const AppNavigator: React.FC = () => {
   const { colors, isDark } = useTheme();
   const hasCompletedOnboarding = useAppStore((s) => s.hasCompletedOnboarding);
