@@ -242,6 +242,15 @@ async function projectExcerpts(projectId: string | undefined, query: string): Pr
 /** When the learner's own material says little on a square, a quick look online: the top results' pages, kept with their links. Nothing when off-grid or offline. */
 /** The most a lesson waits for the web lookup: a slow network must not hold a lesson up. */
 const WEB_WAIT_MS = 12000;
+/** Passages for each query, from the project's documents and the course's own sources, without the same passage twice. */
+async function gatherExcerpts(course: Course, queries: string[]): Promise<Excerpt[]> {
+  const seen = new Map<string, Excerpt>();
+  for (const q of queries) {
+    for (const e of [...await projectExcerpts(course.projectId, q), ...relevantExcerpts(course.sources ?? [], q)]) if (!seen.has(e.text)) seen.set(e.text, e);
+  }
+  return [...seen.values()];
+}
+
 async function webExcerpts(query: string): Promise<Excerpt[]> {
   const timeout = new Promise<Excerpt[]>((resolve) => { setTimeout(() => resolve([]), WEB_WAIT_MS).unref?.(); });
   return Promise.race([lookUpOnline(query), timeout]);
@@ -368,7 +377,10 @@ async function writeSquare(target: { courseId: string; key: string; rewrite?: Re
   const asked = square.format === 'drill' ? { ...square, format: 'numeric' as const } : square;
   const query = subjectQuery(square);
   // The standard keeps its place when the books fill the rest, and the books share the room instead of the first one taking it.
-  let excerpts: Excerpt[] = allocateExcerpts([...await projectExcerpts(course.projectId, query), ...relevantExcerpts(course.sources ?? [], query)], 7).chosen;
+  // An exam over several chapters is written from each chapter it names, not from its own generic title.
+  const queries = square.covers?.length ? square.covers : [query];
+  const found = await gatherExcerpts(course, queries);
+  let excerpts: Excerpt[] = allocateExcerpts(found, Math.max(7, queries.length)).chosen;
   if (needsMoreInfo(excerpts) && square.format === 'lesson') excerpts = allocateExcerpts([...excerpts, ...await webExcerpts(`${course.topic} ${square.title}`)], 7).chosen;
   const foundAt = Date.now();
   const bank = QUESTION_FORMATS.includes(asked.format) ? bookQuestionsPrompt(questionsOn([...sourceQuestions(course.sources), ...await projectQuestionBank(course.projectId)], subjectQuery(square))) : '';
