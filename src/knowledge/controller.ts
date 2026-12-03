@@ -11,6 +11,7 @@ import { studyDocument, type StudyProgress } from './study';
 import { createExport, applyImport, previewImport, transferHistory, type ExportOptions, type ImportReport } from './exchange';
 import { evaluateAgent, listProfiles } from './agents';
 import type { CycleReport } from './schema';
+import { useIndexControl } from '../services/rag/indexControl';
 
 export interface KnowledgeStatus {
   running: string | null;
@@ -25,6 +26,12 @@ const patch = (p: Partial<KnowledgeStatus>) => useKnowledgeStatus.setState(p);
 const bump = () => useKnowledgeStatus.setState((s) => ({ version: s.version + 1 }));
 
 let stopRequested = false;
+
+/**
+ * One Pause for everything: the study stops at its next safe point when either the study's own Pause or the shared index
+ * Pause is pressed. Resume is not automatic; the study continues from its checkpoint when it is started again.
+ */
+export const studyShouldStop = (): boolean => stopRequested || useIndexControl.getState().paused;
 
 /** Call once at app start: closes any cycle a killed app left open. @public */
 export async function recoverKnowledge(): Promise<number> {
@@ -51,7 +58,7 @@ export async function startStudy(sourceId: string, agentId?: string): Promise<vo
   stopRequested = false;
   patch({ running: sourceId, lastError: null, progress: null });
   try {
-    const out = await studyDocument(sourceId, { agentId, shouldStop: () => stopRequested, onProgress: (p) => { patch({ progress: p }); } });
+    const out = await studyDocument(sourceId, { agentId, shouldStop: studyShouldStop, onProgress: (p) => { patch({ progress: p }); } });
     patch({ lastReport: out.report });
   } catch (e: any) {
     patch({ lastError: String(e?.message || e) });
@@ -62,7 +69,7 @@ export async function startStudy(sourceId: string, agentId?: string): Promise<vo
   }
 }
 
-export const pauseStudy = (): void => { stopRequested = true; };
+export const pauseStudy = (): void => { stopRequested = true; useIndexControl.getState().pause(); };
 
 export async function deleteDocument(sourceId: string): Promise<number> {
   const { erasedFindings } = await removeDocument(sourceId);
