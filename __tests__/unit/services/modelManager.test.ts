@@ -1406,7 +1406,7 @@ describe('ModelManager', () => {
   // ========================================================================
   // scanForUntrackedImageModels
   // ========================================================================
-  describe('scanForUntrackedImageModels', () => {
+  describe('scanForUntrackedImageModels (model folders the app does not track)', () => {
     const IMAGE_MODELS_KEY = '@local_llm/downloaded_image_models';
 
     it('discovers untracked model directories', async () => {
@@ -1524,7 +1524,7 @@ describe('ModelManager', () => {
   // ========================================================================
   // resolveStoredPath (private, tested via cast)
   // ========================================================================
-  describe('resolveStoredPath', () => {
+  describe('resolveStoredPath (paths that moved with the app container)', () => {
     const resolveStoredPath = (storedPath: string, currentBaseDir: string) =>
       (modelManager as any).resolveStoredPath(storedPath, currentBaseDir);
 
@@ -1565,7 +1565,7 @@ describe('ModelManager', () => {
   // ========================================================================
   // isMMProjFile (private, tested via cast)
   // ========================================================================
-  describe('isMMProjFile', () => {
+  describe('isMMProjFile (projector filenames)', () => {
     const isMMProjFile = (fileName: string) =>
       (modelManager as any).isMMProjFile(fileName);
 
@@ -1597,7 +1597,7 @@ describe('ModelManager', () => {
   // ========================================================================
   // cleanupMMProjEntries
   // ========================================================================
-  describe('cleanupMMProjEntries', () => {
+  describe('cleanupMMProjEntries (projector entries in the models list)', () => {
     it('removes mmproj entries from models list', async () => {
       const storedModels = [
         { id: 'model1', name: 'Real Model', fileName: 'model-Q4_K_M.gguf', filePath: '/models/model-Q4_K_M.gguf', fileSize: 4000000000 },
@@ -1681,7 +1681,7 @@ describe('ModelManager', () => {
   // ========================================================================
   // importLocalModel
   // ========================================================================
-  describe('MTP file', () => {
+  describe('MTP file (attaching the draft-layer file)', () => {
     const savedModels = () => JSON.parse(String(mockedAsyncStorage.setItem.mock.calls.filter(c => String(c[0]).includes('downloaded') || String(c[0]).includes('models')).filter(c => Array.isArray(JSON.parse(String(c[1])))).at(-1)?.[1]));
     const base = { id: 'local_import/m.gguf', name: 'M', author: 'Local', filePath: '/mock/documents/models/m.gguf', fileName: 'm.gguf', fileSize: 1000, engine: 'llama', quantization: 'Q4_0' };
     beforeEach(() => {
@@ -1716,7 +1716,7 @@ describe('ModelManager', () => {
     });
   });
 
-  describe('importLocalModel', () => {
+  describe('importLocalModel (importing a picked .gguf file)', () => {
     beforeEach(() => {
       // Override Platform.OS for these tests
       jest.spyOn(require('react-native'), 'Platform', 'get').mockReturnValue({ OS: 'ios' } as any);
