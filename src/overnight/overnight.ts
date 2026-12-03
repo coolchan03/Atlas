@@ -1,0 +1,102 @@
+import { create } from 'zustand';
+
+/**
+ * Overnight plan: an ordered list of work the app does while it stays open (the briefing, course levels, Long run jobs). The engine runs
+ * one step at a time and records what finished. Stop ends the run after the step in progress has been stopped; finished work is kept.
+ * The engine owns the state; the store is a read-only projection of it for the screen.
+ */
+export type OvernightStep =
+  | { id: string; kind: 'briefing'; label: string }
+  | { id: string; kind: 'course'; label: string; courseId: string; keys: string[] }
+  | { id: string; kind: 'longrun'; label: string; jobId: string };
+
+export type StepState = 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
+export type RunState = 'idle' | 'running' | 'stopping' | 'done' | 'stopped';
+
+export interface StepView { id: string; label: string; state: StepState; detail: string }
+export interface OvernightView { status: RunState; steps: StepView[] }
+
+/** The work each step kind does. The real ones live in actions.ts; the screen's tests pass fakes for the model calls only. */
+export interface OvernightActions {
+  briefing(): Promise<void>;
+  course(step: Extract<OvernightStep, { kind: 'course' }>): Promise<number>;
+  longRun(step: Extract<OvernightStep, { kind: 'longrun' }>): Promise<'done' | 'paused' | 'cancelled'>;
+  /** Stops whatever the step is doing. A briefing cannot be cut short, so it finishes before the run ends. */
+  stopStep(step: OvernightStep): void;
+}
+
+export const useOvernight = create<OvernightView>(() => ({ status: 'idle', steps: [] }));
+
+let stopRequested = false;
+let current: OvernightStep | null = null;
+let running = false;
+
+const project = (status: RunState, steps: StepView[]) => useOvernight.setState({ status, steps });
+
+const setStep = (steps: StepView[], id: string, patch: Partial<StepView>): StepView[] =>
+  steps.map((s) => (s.id === id ? { ...s, ...patch } : s));
+
+function describeFailure(e: unknown): string {
+  return e instanceof Error && e.message ? e.message : 'The step could not be finished.';
+}
+
+/** Runs the steps in order. A failed step is recorded and the run goes on with the next one. */
+export async function runOvernight(steps: OvernightStep[], actions: OvernightActions): Promise<void> {
+  if (running) return;
+  running = true;
+  stopRequested = false;
+  let views: StepView[] = steps.map((s) => ({ id: s.id, label: s.label, state: 'waiting', detail: '' }));
+  project('running', views);
+  try {
+    for (const step of steps) {
+      if (stopRequested) {
+        views = setStep(views, step.id, { state: 'skipped', detail: 'Not started: the run was stopped.' });
+        project('stopping', views);
+        continue;
+      }
+      current = step;
+      views = setStep(views, step.id, { state: 'running', detail: '' });
+      project('running', views);
+      try {
+        const detail = await runStep(step, actions);
+        views = setStep(views, step.id, { state: 'done', detail });
+      } catch (e) {
+        views = setStep(views, step.id, { state: 'failed', detail: describeFailure(e) });
+      }
+      current = null;
+      project(stopRequested ? 'stopping' : 'running', views);
+    }
+  } finally {
+    current = null;
+    running = false;
+    project(stopRequested ? 'stopped' : 'done', views);
+  }
+}
+
+async function runStep(step: OvernightStep, actions: OvernightActions): Promise<string> {
+  if (step.kind === 'briefing') { await actions.briefing(); return 'Briefing ready.'; }
+  if (step.kind === 'course') {
+    const written = await actions.course(step);
+    return `${written} level${written === 1 ? '' : 's'} written.`;
+  }
+  const outcome = await actions.longRun(step);
+  if (outcome === 'done') return 'Long run finished.';
+  if (outcome === 'cancelled') throw new Error('The Long run was cancelled.');
+  throw new Error('The Long run was paused. Resume it to finish.');
+}
+
+/** Ends the run: the step in progress is stopped, and no further step starts. */
+export function stopOvernight(actions: OvernightActions): void {
+  if (!running) return;
+  stopRequested = true;
+  project('stopping', useOvernight.getState().steps);
+  if (current) actions.stopStep(current);
+}
+
+/** Test-only: returns the engine to its idle state. */
+export function resetOvernightForTests(): void {
+  stopRequested = false;
+  current = null;
+  running = false;
+  project('idle', []);
+}
