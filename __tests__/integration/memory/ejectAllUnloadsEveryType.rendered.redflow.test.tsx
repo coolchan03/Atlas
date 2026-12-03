@@ -32,10 +32,10 @@ describe('T023b (rendered) — Eject All frees every resident, sidecars included
     const h = await setupChatScreen({ engine: 'litert', platform: 'android', whisper: true, modelFileSizeBytes: 2 * 1024 * 1024 * 1024 });
     h.render();
     await h.placeImageModel({ backend: 'mnn' });
-    /* eslint-disable @typescript-eslint/no-var-requires */
+     
     const { activeModelService } = require('../../../src/services/activeModelService');
     const { modelResidencyManager } = require('../../../src/services/modelResidency');
-    /* eslint-enable @typescript-eslint/no-var-requires */
+     
     // Explicit one-heavy-model policy: the image load must evict the text model.
     modelResidencyManager.setLoadPolicy('conservative');
     await activeModelService.loadImageModel('sd');

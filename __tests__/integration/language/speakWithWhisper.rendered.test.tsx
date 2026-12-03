@@ -26,6 +26,6 @@ it('writes down what the learner says with the Whisper model, in the language be
   await rtl.waitFor(() => expect(view.getByTestId('lesson-speak').props.accessibilityLabel).toBe('Listening'), { timeout: 8000 });
   rtl.fireEvent.press(view.getByTestId('lesson-speak'));
   await rtl.waitFor(() => expect(picked).toContain('Buenos días'), { timeout: 8000 });
-  const context = await require('../../../src/services/whisperService').whisperService['context'];
+  const context = await require('../../../src/services/whisperService').whisperService.context;
   expect(context.transcribe.mock.calls[0][1]).toEqual(expect.objectContaining({ language: 'es' }));
 }, 40000);

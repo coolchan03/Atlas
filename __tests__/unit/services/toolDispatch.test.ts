@@ -17,7 +17,7 @@ jest.mock('../../../src/atlasTools/offGridState', () => ({ NETWORK_TOOLS: ['web_
 let mockOffGrid = false;
 
 // Loaded after the mock objects above exist (an import would run first).
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+ 
 const { executeToolCall, braveSearch, readPage } = require('../../../src/services/tools/handlers') as typeof import('../../../src/services/tools/handlers');
 
 const call = (name: string, args: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => executeToolCall({ id: '1', name, arguments: args, ...extra } as never);

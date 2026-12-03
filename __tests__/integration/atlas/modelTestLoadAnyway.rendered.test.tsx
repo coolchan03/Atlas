@@ -19,12 +19,12 @@ describe('model test — Load anyway', () => {
   it('shows Load anyway when memory refuses, and forcing it loads the model', async () => {
     const boundary = installNativeBoundary({ llama: true, fs: true, ram: { platform: 'android', totalBytes: 8 * GB, availBytes: 3 * GB } });
     const rtl = requireRTL();
-    /* eslint-disable @typescript-eslint/no-var-requires */
+     
     const React = require('react');
     const { hardwareService } = require('../../../src/services/hardware');
     const { useAppStore } = require('../../../src/stores');
     const { ModelTestScreen } = require('../../../src/screens/ModelTestScreen');
-    /* eslint-enable @typescript-eslint/no-var-requires */
+     
 
     boundary.fs!.seedFile('/models/big.gguf', 5 * 1024 * 1024 * 1024);
     await hardwareService.refreshMemoryInfo();

@@ -100,7 +100,7 @@ it('listens with the Whisper transcription model, in the language being learned,
   expect(await screen.findByText('Un café, por favor', {}, { timeout: 8000 })).toBeTruthy();
   expect(await screen.findByText(/Algo más/, {}, { timeout: 8000 })).toBeTruthy();
   // It was asked to expect Spanish.
-  const context = await require('../../../src/services/whisperService').whisperService['context'];
+  const context = await require('../../../src/services/whisperService').whisperService.context;
   expect(context.transcribe.mock.calls[0][1]).toEqual(expect.objectContaining({ language: 'es' }));
 }, 40000);
 

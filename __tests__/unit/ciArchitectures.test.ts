@@ -4,7 +4,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+ 
 const yaml = require('js-yaml');
 
 const wf = yaml.load(fs.readFileSync(path.join(__dirname, '../../.github/workflows/atlas-apk.yml'), 'utf8'));

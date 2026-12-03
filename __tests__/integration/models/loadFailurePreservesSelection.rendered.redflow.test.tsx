@@ -14,12 +14,12 @@ jest.mock('@react-navigation/native', () => ({
 describe('failed model load preserves selection without claiming native residency', () => {
   it('retains the selected model but shows no loaded model after a failed load', async () => {
     const h = await setupChatScreen({ engine: 'llama', platform: 'android' }); // model 'm' loaded, active
-    /* eslint-disable @typescript-eslint/no-var-requires */
+     
     const React = require('react');
     const { activeModelService } = require('../../../src/services/activeModelService');
     const { llmService } = require('../../../src/services/llm');
     const { ModelSelectorModal } = require('../../../src/components/ModelSelectorModal');
-    /* eslint-enable @typescript-eslint/no-var-requires */
+     
 
     // Pre-condition: 'm' is the active loaded model.
     expect(h.useAppStore.getState().activeModelId).toBe('m');
