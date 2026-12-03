@@ -20,6 +20,48 @@ internal object GnuCashScheduled {
     private val PERIODS = setOf("once", "day", "week", "month", "end of month", "nth weekday", "last weekday", "year")
     private val WEEKEND = setOf("none", "back", "forward")
 
+    /**
+     * SQLite books store GDate as YYYYMMDD and booleans as 0/1, matching upstream gnc-schedxaction-sql.cpp
+     * (columns guid,name,enabled,start_date,end_date,last_occur,num_occur,rem_occur,auto_create,auto_notify,
+     * adv_creation,adv_notify,instance_count,template_act_guid) and gnc-recurrence-sql.cpp
+     * (recurrences: obj_guid,recurrence_mult,recurrence_period_type,recurrence_period_start,recurrence_weekend_adjust).
+     * The row is mapped to the XML key names so both formats share one validator.
+     */
+    fun fromSql(row: Map<String, String>, recurrence: Map<String, String>): JSONObject {
+        fun gdate(v: String?): String {
+            if (v.isNullOrEmpty()) return ""
+            require(Regex("\\d{8}").matches(v)) { "Invalid scheduled date." }
+            return "${v.substring(0, 4)}-${v.substring(4, 6)}-${v.substring(6)}"
+        }
+        fun flag(v: String?): String = if (v == "1") "y" else "n"
+        val f = mutableMapOf(
+            "sx:id" to row["guid"].orEmpty(),
+            "sx:name" to row["name"].orEmpty(),
+            "sx:enabled" to flag(row["enabled"]),
+            "sx:autoCreate" to flag(row["auto_create"]),
+            "sx:autoCreateNotify" to flag(row["auto_notify"]),
+            "sx:advanceCreateDays" to row["adv_creation"].orEmpty(),
+            "sx:advanceRemindDays" to row["adv_notify"].orEmpty(),
+            "sx:instanceCount" to row["instance_count"].orEmpty(),
+            "sx:start/gdate" to gdate(row["start_date"]),
+            "sx:last/gdate" to gdate(row["last_occur"]),
+            "sx:end/gdate" to gdate(row["end_date"]),
+            "sx:templ-acct" to row["template_act_guid"].orEmpty(),
+            RECURRENCE + "recurrence:mult" to recurrence["mult"].orEmpty(),
+            RECURRENCE + "recurrence:period_type" to recurrence["period_type"].orEmpty(),
+            RECURRENCE + "recurrence:start/gdate" to gdate(recurrence["start"]),
+            RECURRENCE + "recurrence:weekend_adj" to recurrence["weekend_adj"].orEmpty(),
+        )
+        // GnuCash stores "no occurrence limit" as 0/0 in the NOT NULL count columns.
+        val num = row["num_occur"].orEmpty()
+        val rem = row["rem_occur"].orEmpty()
+        if (num != "0" || rem != "0") {
+            f["sx:num-occur"] = num
+            f["sx:rem-occur"] = rem
+        }
+        return read(f)
+    }
+
     /** `f` is the field map captured for [KEYS] from one `gnc:schedxaction` element. */
     fun read(f: Map<String, String>): JSONObject {
         val end = f["sx:end/gdate"].orEmpty()

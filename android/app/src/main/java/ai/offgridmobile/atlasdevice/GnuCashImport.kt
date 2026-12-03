@@ -115,6 +115,29 @@ internal object GnuCashImport {
             }
         }
     }
+    /** Native scheduled templates (schedxactions + recurrences). Missing tables mean an older book with none. */
+    private fun readScheduled(db: SQLiteDatabase, records: GnuCashRecords) {
+        val exists = db.rawQuery("SELECT type FROM sqlite_master WHERE name='schedxactions'", null).use { c ->
+            if (!c.moveToFirst()) false else { require(c.getString(0) == "table"); true }
+        }
+        if (!exists) return
+        val recurrences = mutableMapOf<String, MutableList<Map<String, String>>>()
+        rows(db, "SELECT obj_guid,recurrence_mult,recurrence_period_type,recurrence_period_start,recurrence_weekend_adjust FROM recurrences", 10000) { c ->
+            recurrences.getOrPut(c.text(0)) { mutableListOf() }.add(mapOf(
+                "mult" to c.text(1), "period_type" to c.text(2), "start" to c.text(3), "weekend_adj" to c.text(4)))
+        }
+        rows(db, "SELECT guid,name,enabled,start_date,end_date,last_occur,num_occur,rem_occur,auto_create,auto_notify,adv_creation,adv_notify,instance_count,template_act_guid FROM schedxactions", 2000) { c ->
+            val guid = c.text(0)
+            val found = requireNotNull(recurrences[guid]) { "Scheduled transaction has no recurrence." }
+            require(found.size == 1) { "Scheduled transaction has several recurrences." }
+            val row = mapOf(
+                "guid" to guid, "name" to c.text(1), "enabled" to c.text(2), "start_date" to c.text(3), "end_date" to c.text(4),
+                "last_occur" to c.text(5), "num_occur" to c.text(6), "rem_occur" to c.text(7), "auto_create" to c.text(8),
+                "auto_notify" to c.text(9), "adv_creation" to c.text(10), "adv_notify" to c.text(11),
+                "instance_count" to c.text(12), "template_act_guid" to c.text(13))
+            records.addScheduled(GnuCashScheduled.fromSql(row, found.single()))
+        }
+    }
     private fun sqlite(file: File): JSONObject {
         // Reject WAL-mode files: the selected main file alone may lack committed changes.
         val header = ByteArray(20)
@@ -159,6 +182,7 @@ internal object GnuCashImport {
             }
             transactions.values.forEach(records::addTransaction)
             readContacts(db,records)
+            readScheduled(db,records)
             records.result(root, template)
         }
     }
