@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { AudioRecorder, FileFormat, FileDirectory, BitDepth, IOSAudioQuality, FlacCompressionLevel } from 'react-native-audio-api';
 import { PermissionsAndroid, Platform } from 'react-native';
 import { audioSessionManager } from './audioSessionManager';
@@ -57,7 +58,7 @@ class AudioRecorderService {
     const check = () => { if (epoch !== this.startEpoch) throw new Error('Recording start cancelled'); };
     check();
     if (this.isRecording) {
-      await this.stopRecording().catch(() => {});
+      await this.stopRecording().catch(logIgnored('this.stopRecording()'));
     }
     check();
     const hasPermission = await this.requestPermissions();
@@ -152,7 +153,7 @@ class AudioRecorderService {
     try { (recorder as any).clearOnAudioReady?.(); } catch { /* not attached */ }
     try { recorder.stop(); } catch (error) { logger.warn('[AudioRecorder] Cancel failed:', error); }
     // Best-effort session restore (fire-and-forget — keep this method sync).
-    audioSessionManager.restorePlaybackAfterRecording().catch(() => {});
+    audioSessionManager.restorePlaybackAfterRecording().catch(logIgnored('audioSessionManager.restorePlaybackAfterRecording()'));
   }
 
   isCurrentlyRecording(): boolean {

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Remote Servers Settings Screen
  *
@@ -42,7 +43,7 @@ export const RemoteServersScreen: React.FC = () => {
   // Auto-check all server statuses when screen opens
   useEffect(() => {
     servers.forEach(server => {
-      remoteServerManager.testConnection(server.id).catch(() => { });
+      remoteServerManager.testConnection(server.id).catch(logIgnored('remoteServerManager.testConnection(server.id)'));
     });
 
   }, []);
@@ -92,7 +93,7 @@ export const RemoteServersScreen: React.FC = () => {
           })
         )
       );
-      added.forEach(s => remoteServerManager.testConnection(s.id).catch(() => { }));
+      added.forEach(s => remoteServerManager.testConnection(s.id).catch(logIgnored('added.forEach(s => remoteServerManager.testConnection(s.id)')));
       setAlertState(showAlert('Discovery Complete', `Added ${newServers.length} server${newServers.length > 1 ? 's' : ''}.`));
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';

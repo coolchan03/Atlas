@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-lines -- cohesive download admission-control service: the concurrency cap, FIFO queue, slot accounting, native-bridge calls, and event fan-out are one tightly-coupled unit; splitting it would scatter the shared activeIds/startQueue state. */
 import { NativeModules, NativeEventEmitter, Platform, Alert } from 'react-native';
 import { BackgroundDownloadInfo, BackgroundDownloadStatus } from '../types';
@@ -118,7 +119,7 @@ class BackgroundDownloadService {
       // while we awaited the native start, don't re-add — the release listeners are gone,
       // so this id could never be freed and would leak a slot for the service's life.
       this.activeIds.delete(token);
-      if (this.shutDown) { DownloadManagerModule.cancelDownload(info.downloadId).catch(() => {}); return { ...info, status: 'failed' }; }
+      if (this.shutDown) { DownloadManagerModule.cancelDownload(info.downloadId).catch(logIgnored('DownloadManagerModule.cancelDownload(info.downloadId)')); return { ...info, status: 'failed' }; }
       this.activeIds.add(info.downloadId);
       return info;
     } catch (e) {

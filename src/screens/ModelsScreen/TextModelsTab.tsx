@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import React, { useEffect } from 'react';
 import { View, Text, FlatList, TextInput, ActivityIndicator, RefreshControl, TouchableOpacity, InteractionManager, Platform } from 'react-native';
 import DeviceInfo from 'react-native-device-info';
@@ -177,7 +178,7 @@ const ModelDetailView: React.FC<DetailProps> = ({
         errorMessage: s.errorMessage,
         bytesDownloaded: storeEntry.bytesDownloaded,
         totalBytes: storeEntry.combinedTotalBytes || storeEntry.totalBytes,
-        onRetry: () => { modelDownloadService.retry(uniformDownloadId('text', s.downloadKey)).catch(() => {}); },
+        onRetry: () => { modelDownloadService.retry(uniformDownloadId('text', s.downloadKey)).catch(logIgnored('modelDownloadService.retry(uniformDownloadId(text, s.downloadKey))')); },
         onRemove: () => handleCancelDownload(s.downloadKey),
       }
       : undefined;

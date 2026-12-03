@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Whisper model on-disk file management (paths, existence, validation, listing).
  *
@@ -79,7 +80,7 @@ export async function validateModelFile(modelPath: string): Promise<void> {
   const fileSize = Number(stat.size);
   if (Number.isNaN(fileSize) || fileSize < MIN_MODEL_FILE_SIZE) {
     // Remove the corrupted file so the user can re-download
-    await RNFS.unlink(modelPath).catch(() => {});
+    await RNFS.unlink(modelPath).catch(logIgnored('RNFS.unlink(modelPath)'));
     throw new Error(
       `Whisper model file is too small (${Math.round(fileSize / 1024)} KB) and likely corrupted. ` +
       'The file has been removed. Please re-download the model.'

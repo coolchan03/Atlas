@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { useState } from 'react';
 import { AlertState, showAlert, hideAlert, initialAlertState } from '../../components/CustomAlert';
 import { useAppStore } from '../../stores';
@@ -169,7 +170,7 @@ export function useDownloadManager(): UseDownloadManagerResult {
     // On the light poll, also reconcile the concurrency accounting against the native
     // truth so a leaked slot (e.g. a folded mmproj sidecar) is reclaimed and a stuck
     // Queued download starts — without waiting for a new start to trigger it.
-    const reconcileAndRefresh = () => { backgroundDownloadService.reconcileActiveIds().catch(() => {}); refresh(); };
+    const reconcileAndRefresh = () => { backgroundDownloadService.reconcileActiveIds().catch(logIgnored('backgroundDownloadService.reconcileActiveIds()')); refresh(); };
     refresh();
     // The service owns the queue and notifies on every control op (incl. cancelling a
     // queued start), so a cancel drops the "Queued" row immediately, not on the poll.
@@ -194,12 +195,12 @@ export function useDownloadManager(): UseDownloadManagerResult {
       cancel: async (modelId, entry) => {
         removeDownloadEntry(entry.modelKey);
         if (entry.downloadId.startsWith('image-multi:')) {
-          await cancelSyntheticImageDownload(modelId).catch(() => {});
+          await cancelSyntheticImageDownload(modelId).catch(logIgnored('cancelSyntheticImageDownload(modelId)'));
           const rows = await backgroundDownloadService.getActiveDownloads().catch(() => [] as any[]);
           await Promise.all(rows.filter(r => r.modelId === `image:${modelId}`)
-            .map(r => backgroundDownloadService.cancelDownload(r.downloadId).catch(() => {})));
+            .map(r => backgroundDownloadService.cancelDownload(r.downloadId).catch(logIgnored('map(r => backgroundDownloadService.cancelDownload(r.downloadId)'))));
         } else {
-          await backgroundDownloadService.cancelDownload(entry.downloadId).catch(() => {});
+          await backgroundDownloadService.cancelDownload(entry.downloadId).catch(logIgnored('backgroundDownloadService.cancelDownload(entry.downloadId)'));
         }
       },
       retry: async (_modelId, entry) => {

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { contextCompactionService } from './contextCompaction';
 
 type Turn = { role: 'user' | 'assistant'; content: string };
@@ -46,7 +47,7 @@ export async function summarizeSession(
     };
     const timeout = setTimeout(() => {
       // Stop native generation before resetConversation is called to avoid race condition
-      (stopGeneration?.() ?? Promise.resolve()).catch(() => {}).finally(() => finish(null));
+      (stopGeneration?.() ?? Promise.resolve()).catch(logIgnored('stopGeneration?.() ?? Promise.resolve())')).finally(() => finish(null));
     }, 20_000);
     sendMessage(
       'Briefly summarize our conversation so far - key topics, decisions, and context. 3 to 5 sentences maximum. Do not call any tools, just answer in plain text.',

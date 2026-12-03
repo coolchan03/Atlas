@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -74,7 +75,7 @@ export const OrphanedFilesSection: React.FC<Props> = ({ onStorageChange }) => {
               style: 'destructive',
               onPress: () => {
                 setAlertState(hideAlert());
-                performDelete(file).catch(() => {});
+                performDelete(file).catch(logIgnored('performDelete(file)'));
               },
             },
           ],

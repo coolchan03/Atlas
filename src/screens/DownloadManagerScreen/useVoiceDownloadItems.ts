@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /**
  * Voice (TTS) + transcription (STT/Whisper) completed-download items for the
  * Download Manager. These models don't live in the model stores, so we read
@@ -86,7 +87,7 @@ async function deleteItem(item: DownloadItem): Promise<void> {
     await useWhisperStore.getState().deleteModelById(item.modelId);
   } else {
     const pending = callHook<Promise<void>>(HOOKS.downloadsDeleteVoiceModel, item.modelId);
-    if (pending) await pending.catch(() => {});
+    if (pending) await pending.catch(logIgnored('if (pending) await pending'));
   }
 }
 

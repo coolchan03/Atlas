@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import RNFS from 'react-native-fs';
 import logger from '../../utils/logger';
 import { useSpecBenefit } from '../../atlasTools/specBenefit';
@@ -151,14 +152,14 @@ class ModelManager {
         m => m.engine === 'llama' && m.id !== modelId && m.mmProjPath === llamaModel.mmProjPath,
       );
       if (!otherModelsUsingMmproj) {
-        await RNFS.unlink(llamaModel.mmProjPath).catch(() => {});
+        await RNFS.unlink(llamaModel.mmProjPath).catch(logIgnored('RNFS.unlink(llamaModel.mmProjPath)'));
       }
     }
 
-    if (llamaModel?.draftPath && allowed(llamaModel.draftPath) && !isFileShared(models, llamaModel.draftPath, modelId)) await RNFS.unlink(llamaModel.draftPath).catch(() => {});
+    if (llamaModel?.draftPath && allowed(llamaModel.draftPath) && !isFileShared(models, llamaModel.draftPath, modelId)) await RNFS.unlink(llamaModel.draftPath).catch(logIgnored('lamaModel.draftPath, modelId)) await RNFS.unlink(llamaModel.draftPath)'));
     // Files set aside with Archive go with the model they belonged to, unless another model also uses them.
     for (const archived of [llamaModel?.archivedAttachments?.vision, llamaModel?.archivedAttachments?.draft]) {
-      if (archived && allowed(archived.path) && !isFileShared(models, archived.path, modelId)) await RNFS.unlink(archived.path).catch(() => {});
+      if (archived && allowed(archived.path) && !isFileShared(models, archived.path, modelId)) await RNFS.unlink(archived.path).catch(logIgnored('ared(models, archived.path, modelId)) await RNFS.unlink(archived.path)'));
     }
 
     await saveModelsList(models.filter(m => m.id !== modelId));
@@ -272,7 +273,7 @@ class ModelManager {
     }
     const ctx = this.backgroundDownloadContext.get(downloadId);
     if (ctx && 'file' in ctx && ctx.mmProjDownloadId) {
-      await backgroundDownloadService.cancelDownload(ctx.mmProjDownloadId).catch(() => {});
+      await backgroundDownloadService.cancelDownload(ctx.mmProjDownloadId).catch(logIgnored('backgroundDownloadService.cancelDownload(ctx.mmProjDownloadId)'));
     }
 
     await backgroundDownloadService.cancelDownload(downloadId);
@@ -379,17 +380,17 @@ class ModelManager {
     if (src === dest) { await validateGgufFile(src, 'vision'); await this.saveModelWithMmproj(modelId, dest, true); return; }
     // Copy to a temporary name first, so a failed copy never breaks the existing link.
     const tmp = `${dest}.tmp`;
-    await RNFS.unlink(tmp).catch(() => {});
+    await RNFS.unlink(tmp).catch(logIgnored('RNFS.unlink(tmp)'));
     try {
       await copyFileWithProgress(src, tmp, { knownTotalBytes: size ?? null, onProgress });
       if (size && Number((await RNFS.stat(tmp)).size) !== size) throw new Error('The copy was incomplete or the source changed.');
       await validateGgufFile(tmp, 'vision');
       if (await RNFS.exists(dest)) await RNFS.unlink(dest);
       await RNFS.moveFile(tmp, dest);
-    } catch (e) { await RNFS.unlink(tmp).catch(() => {}); throw e; }
+    } catch (e) { await RNFS.unlink(tmp).catch(logIgnored('RNFS.unlink(tmp)')); throw e; }
     const old = target.mmProjPath;
     await this.saveModelWithMmproj(modelId, dest, true);
-    if (old && old !== dest && old !== target.filePath && old !== target.draftPath && !isFileShared(models, old, modelId)) await RNFS.unlink(old).catch(() => {});
+    if (old && old !== dest && old !== target.filePath && old !== target.draftPath && !isFileShared(models, old, modelId)) await RNFS.unlink(old).catch(logIgnored('aftPath && !isFileShared(models, old, modelId)) await RNFS.unlink(old)'));
   }
 
   /**
@@ -409,14 +410,14 @@ class ModelManager {
     const src = sourceUri.startsWith('file://') ? decodeURIComponent(sourceUri.replace('file://', '')) : sourceUri;
     const tmp = `${dest}.tmp`;
     if (src !== dest) {
-      await RNFS.unlink(tmp).catch(() => {});
+      await RNFS.unlink(tmp).catch(logIgnored('RNFS.unlink(tmp)'));
       try {
         await copyFileWithProgress(src, tmp, { knownTotalBytes: size ?? null, onProgress });
         if (size && Number((await RNFS.stat(tmp)).size) !== size) throw new Error('The copy was incomplete or the source changed.');
         await validateGgufFile(tmp, 'draft');
         if (await RNFS.exists(dest)) await RNFS.unlink(dest);
         await RNFS.moveFile(tmp, dest);
-      } catch (e) { await RNFS.unlink(tmp).catch(() => {}); throw e; }
+      } catch (e) { await RNFS.unlink(tmp).catch(logIgnored('RNFS.unlink(tmp)')); throw e; }
     }
     if (src === dest) await validateGgufFile(dest, 'draft');
     const stat = await RNFS.stat(dest);
@@ -425,7 +426,7 @@ class ModelManager {
       ? { ...m, draftPath: dest, draftFileName: fileName, draftFileSize: Number(stat.size), draftDetached: undefined, draftDisabled: undefined } : m));
     await saveModelsList(updated);
     useAppStore.getState().setDownloadedModels(updated);
-    if (old && old !== dest && old !== target.filePath && old !== target.mmProjPath && !isFileShared(updated, old, modelId)) await RNFS.unlink(old).catch(() => {});
+    if (old && old !== dest && old !== target.filePath && old !== target.mmProjPath && !isFileShared(updated, old, modelId)) await RNFS.unlink(old).catch(logIgnored('ojPath && !isFileShared(updated, old, modelId)) await RNFS.unlink(old)'));
   }
 
   /** Atlas: mark a model as having MTP layers built in (or not), so it drafts with them without a second file. */
@@ -449,7 +450,7 @@ class ModelManager {
     });
     await saveModelsList(updated);
     useAppStore.getState().setDownloadedModels(updated);
-    await RNFS.unlink(old).catch(() => {});
+    await RNFS.unlink(old).catch(logIgnored('RNFS.unlink(old)'));
   }
 
   /** Apply one change to a GGUF model's record and save it. Returns the old and new record. */
@@ -499,7 +500,7 @@ class ModelManager {
     const { models } = await this.changeLlama(modelId, m => { const r = dropAttachment(m, kind); dropped = r.path; return r.model; });
     if (!dropped) return { fileRemoved: false, keptForOtherModels: false };
     if (isFileShared(models, dropped, modelId)) return { fileRemoved: false, keptForOtherModels: true };
-    await RNFS.unlink(dropped).catch(() => {});
+    await RNFS.unlink(dropped).catch(logIgnored('RNFS.unlink(dropped)'));
     return { fileRemoved: true, keptForOtherModels: false };
   }
 
@@ -526,7 +527,7 @@ class ModelManager {
       const st = await RNFS.stat(p);
       await copyFileWithProgress(p, dest, { knownTotalBytes: Number(st.size), onProgress: frac });
       const a = await RNFS.stat(dest);
-      if (Number(a.size) !== Number(st.size)) { await RNFS.unlink(dest).catch(() => {}); throw new Error('Copy was incomplete (is the card full?)'); }
+      if (Number(a.size) !== Number(st.size)) { await RNFS.unlink(dest).catch(logIgnored('RNFS.unlink(dest)')); throw new Error('Copy was incomplete (is the card full?)'); }
       return dest;
     };
     const mm = m.engine === 'llama' ? m.mmProjPath : undefined;
@@ -535,7 +536,7 @@ class ModelManager {
     let newMm = mm;
     try {
       if (mm && mmExists) newMm = await copy(mm, (f) => onProgress?.(0.85 + f * 0.15));
-    } catch (e) { if (filePath !== m.filePath) await RNFS.unlink(filePath).catch(() => {}); throw e; }
+    } catch (e) { if (filePath !== m.filePath) await RNFS.unlink(filePath).catch(logIgnored('if (filePath !== m.filePath) await RNFS.unlink(filePath)')); throw e; }
     // 2) save the new paths (every model sharing this vision file follows it)
     const updated = (await this.getDownloadedModels()).map((x) => {
       if (x.id === modelId) return ({ ...x, filePath, ...(x.engine === 'llama' ? { mmProjPath: newMm } : {}), storage: toSdBase ? 'sd' : undefined } as DownloadedModel);
@@ -545,8 +546,8 @@ class ModelManager {
     await saveModelsList(updated);
     useAppStore.getState().setDownloadedModels(updated);
     // 3) only now remove the originals
-    if (filePath !== m.filePath) await RNFS.unlink(m.filePath).catch(() => {});
-    if (mm && newMm && newMm !== mm) await RNFS.unlink(mm).catch(() => {});
+    if (filePath !== m.filePath) await RNFS.unlink(m.filePath).catch(logIgnored('if (filePath !== m.filePath) await RNFS.unlink(m.filePath)'));
+    if (mm && newMm && newMm !== mm) await RNFS.unlink(mm).catch(logIgnored('if (mm && newMm && newMm !== mm) await RNFS.unlink(mm)'));
   }
 
   async saveModelWithMmproj(modelId: string, mmProjPath: string, manual = false): Promise<void> {

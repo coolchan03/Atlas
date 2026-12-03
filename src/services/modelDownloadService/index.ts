@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /**
  * ModelDownloadService — the SINGLE owner of model downloads across every type
  * (text / image / stt / tts).
@@ -87,7 +88,7 @@ class ModelDownloadService {
     if (this.selfRefreshTimer) return; // coalesce a burst
     this.selfRefreshTimer = setTimeout(() => {
       this.selfRefreshTimer = null;
-      this.list().catch(() => {});
+      this.list().catch(logIgnored('this.list()'));
     }, SELF_REFRESH_MS);
   }
 

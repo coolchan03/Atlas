@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { shareItem } from '../../utils/shareItem';
 import { Platform, PermissionsAndroid } from 'react-native';
@@ -185,7 +186,7 @@ export const useGalleryActions = (conversationId: string | undefined) => {
   }, []);
 
   const handleCancelGeneration = useCallback(() => {
-    imageGenerationService.cancelGeneration().catch(() => {});
+    imageGenerationService.cancelGeneration().catch(logIgnored('imageGenerationService.cancelGeneration()'));
   }, []);
 
   const closeViewer = useCallback(() => {

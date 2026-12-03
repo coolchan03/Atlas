@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-lines, complexity, prefer-template -- Image generation's existing orchestrator owns retries, metadata, and model residency. */
 /** ImageGenerationService - Handles image generation independently of UI lifecycle */
 import { buildFeature } from './buildCapabilities';
@@ -130,7 +131,7 @@ class ImageGenerationService {
     const memoryPressure = reasonFromLoadError(error) === 'insufficient-memory';
     const onRetry = this._lastParams
       ? async () => {
-          if (memoryPressure) await activeModelService.ejectAll().catch(() => {});
+          if (memoryPressure) await activeModelService.ejectAll().catch(logIgnored('if (memoryPressure) await activeModelService.ejectAll()'));
           void this.generateImage(this._lastParams as GenerateImageParams);
         }
       : undefined;
@@ -463,7 +464,7 @@ class ImageGenerationService {
       return null;
     } finally {
       if (requestEpoch === this.requestEpoch) {
-        await Promise.resolve(activeModelService.syncWithNativeState?.()).catch(() => {});
+        await Promise.resolve(activeModelService.syncWithNativeState?.()).catch(logIgnored('Promise.resolve(activeModelService.syncWithNativeState?.())'));
       }
     }
   }

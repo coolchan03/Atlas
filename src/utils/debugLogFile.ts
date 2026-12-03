@@ -1,3 +1,4 @@
+import { logIgnored } from './logIgnored';
 /**
  * Dev-only persistent log file sink.
  *
@@ -54,7 +55,7 @@ async function flushWire(): Promise<void> {
   const chunk = wireBuffer.join('');
   wireBuffer = [];
   // Append only — no stat, no size cap, no rotation: this file must never lose a line.
-  await RNFS.appendFile(WIRE_LOG_PATH, chunk, 'utf8').catch(() => {});
+  await RNFS.appendFile(WIRE_LOG_PATH, chunk, 'utf8').catch(logIgnored('RNFS.appendFile(WIRE_LOG_PATH, chunk, utf8)'));
 }
 
 async function flush(): Promise<void> {
@@ -68,7 +69,7 @@ async function flush(): Promise<void> {
     if (stat && Number(stat.size) > MAX_BYTES) {
       // Keep only the most recent half so the file stays bounded but useful.
       const content = await RNFS.readFile(LOG_PATH, 'utf8').catch(() => '');
-      await RNFS.writeFile(LOG_PATH, content.slice(-Math.floor(MAX_BYTES / 2)), 'utf8').catch(() => {});
+      await RNFS.writeFile(LOG_PATH, content.slice(-Math.floor(MAX_BYTES / 2)), 'utf8').catch(logIgnored('S.writeFile(LOG_PATH, content.slice(-Math.floor(MAX_BYTES / 2)), utf8)'));
     }
   } catch {
     /* never throw from logging */
@@ -77,7 +78,7 @@ async function flush(): Promise<void> {
 
 function scheduleFlush(): void {
   if (timer) return;
-  timer = setTimeout(() => { flush().catch(() => {}); }, FLUSH_MS);
+  timer = setTimeout(() => { flush().catch(logIgnored('flush()')); }, FLUSH_MS);
 }
 
 /** Begin capturing to the file. Idempotent; no-op outside __DEV__. */
@@ -95,13 +96,13 @@ export function appendDebugLine(level: string, message: string): void {
   if (!enabled) return;
   const line = `${new Date().toISOString()} [${level}] ${message}\n`;
   buffer.push(line);
-  if (buffer.length >= FLUSH_AT_LINES) { flush().catch(() => {}); }
+  if (buffer.length >= FLUSH_AT_LINES) { flush().catch(logIgnored('flush()')); }
   else { scheduleFlush(); }
   // Tee model-wire captures into the lossless, never-rotated file so a long capture
   // run can't drop the earliest lines.
   if (WIRE_CAPTURE.test(message)) {
     wireBuffer.push(line);
-    if (wireBuffer.length >= 20) { flushWire().catch(() => {}); }
-    else if (!wireTimer) { wireTimer = setTimeout(() => { flushWire().catch(() => {}); }, FLUSH_MS); }
+    if (wireBuffer.length >= 20) { flushWire().catch(logIgnored('flushWire()')); }
+    else if (!wireTimer) { wireTimer = setTimeout(() => { flushWire().catch(logIgnored('flushWire()')); }, FLUSH_MS); }
   }
 }

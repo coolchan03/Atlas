@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /** Standalone async image download handlers - no hooks. All download state flows through
  *  useDownloadStore via the stable image:<id> modelKey (single source of truth). */
 import { Platform } from 'react-native';
@@ -14,7 +15,6 @@ import { ImageModelDescriptor, ImageDownloadDeps } from './types';
 import { getQnnWarningMessage, showQnnWarningAlert } from './imageDownloadQnn';
 import { ensureImageExtractionComplete, validateImageModelDir } from '../../utils/imageModelIntegrity';
 import logger from '../../utils/logger';
-import { logIgnored } from '../../utils/logIgnored';
 // ImageDownloadDeps lives in ./types to avoid a cycle; re-export it for existing importers.
 export type { ImageDownloadDeps };
 interface ImageMetadata {
@@ -75,7 +75,7 @@ function wireCurrentDownloadPromise(downloadIdPromise: Promise<string> | undefin
   downloadIdPromise.then((downloadId) => {
     runtime.currentDownloadId = downloadId;
     if (runtime.cancelled) {
-      backgroundDownloadService.cancelDownload(downloadId).catch(() => {});
+      backgroundDownloadService.cancelDownload(downloadId).catch(logIgnored('backgroundDownloadService.cancelDownload(downloadId)'));
     }
   }).catch(() => {});
 }
@@ -89,7 +89,7 @@ export async function cancelSyntheticImageDownload(modelId: string): Promise<voi
   // The queue key is the part's modelId param, == makeImageModelKey(modelId).
   backgroundDownloadService.cancelQueued(makeImageModelKey(modelId));
   if (runtime.currentDownloadId) {
-    await backgroundDownloadService.cancelDownload(runtime.currentDownloadId).catch(() => {});
+    await backgroundDownloadService.cancelDownload(runtime.currentDownloadId).catch(logIgnored('backgroundDownloadService.cancelDownload(runtime.currentDownloadId)'));
   }
 }
 
@@ -421,7 +421,7 @@ export async function proceedWithDownload(
       return;
     }
     logger.warn(`[ImageDownload] proceedWithDownload zip - incomplete stale model dir, deleting before re-download modelId=${modelInfo.id}`);
-    await RNFS.unlink(modelDir).catch(() => {});
+    await RNFS.unlink(modelDir).catch(logIgnored('RNFS.unlink(modelDir)'));
   }
 
   // Publish a QUEUED row IMMEDIATELY, before awaiting the (slot-limited) native start (same
@@ -460,7 +460,7 @@ export async function proceedWithDownload(
           throw new Error(`Image model download is incomplete: expected about ${Math.round(modelInfo.size / 1048576)} MB, received ${Math.round(archiveBytes / 1048576)} MB. Retry the download.`);
         }
         if (!(await RNFS.exists(modelDir))) await RNFS.mkdir(modelDir);
-        await RNFS.writeFile(`${modelDir}/_zip_name`, fileName, 'utf8').catch(() => {});
+        await RNFS.writeFile(`${modelDir}/_zip_name`, fileName, 'utf8').catch(logIgnored('/_zip_name, fileName, utf8)'));
         const t1 = Date.now();
         await extractImageModelZip(zipPath, modelDir);
         logger.log(`[ImageDownload] unzip took ${Date.now() - t1}ms modelId=${modelInfo.id}`);
@@ -468,11 +468,11 @@ export async function proceedWithDownload(
         await ensureImageExtractionComplete({ backend: modelInfo.backend, modelDir, zipPath, modelId: modelInfo.id });
         const resolvedModelDir = modelInfo.backend === 'coreml' ? await resolveCoreMLModelDir(modelDir) : modelDir;
         await RNFS.writeFile(`${modelDir}/_ready`, '', 'utf8'); // not swallowed, see above
-        await RNFS.unlink(zipPath).catch(() => {});
+        await RNFS.unlink(zipPath).catch(logIgnored('RNFS.unlink(zipPath)'));
         await registerAndNotify(deps, { imageModel: buildImageModel(modelInfo, resolvedModelDir), modelName: modelInfo.name });
       } catch (e) {
-        await RNFS.unlink(zipPath).catch(() => {});
-        await RNFS.unlink(modelDir).catch(() => {});
+        await RNFS.unlink(zipPath).catch(logIgnored('RNFS.unlink(zipPath)'));
+        await RNFS.unlink(modelDir).catch(logIgnored('RNFS.unlink(modelDir)'));
         throw e;
       }
     });

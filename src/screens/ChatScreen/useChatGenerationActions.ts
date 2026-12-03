@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /* eslint-disable max-params, complexity -- Generation orchestrator retains the legacy routing and retry interfaces. */
 /* eslint-disable max-lines -- cohesive generation-action orchestrator (send/regenerate/dispatch/route share the same GenerationDeps + session state); splitting it would scatter tightly-coupled turn logic. */
 import { profileFor, sourceContext } from '../../standards/profiles';
@@ -32,7 +33,6 @@ import { getToolExtensions } from '../../services/tools/extensions';
 import { invalidateActiveConversation, activeLocalTextCapabilities, wantsLeadingThinkToken, localModelAcceptsImages } from '../../services/engines';
 import { needsVisionRepair } from '../../utils/visionRepair';
 import { ensureDefaultClassifier } from '../../services/classifierProvisioning';
-import { logIgnored } from '../../utils/logIgnored';
 import { abortPreload } from '../../services/modelPreloader';
 import { modelResidencyManager } from '../../services/modelResidency';
 import { reportModelFailure } from '../../services/modelFailureHandler';
@@ -790,9 +790,9 @@ export async function handleStopFn(deps: Pick<GenerationDeps, 'isGeneratingImage
   deps.setResearchStatus?.(null);
   generationSession.end('stopped');
   callHook(HOOKS.audioStop); // abort must silence TTS too — buffered-ahead sentences keep playing otherwise
-  try { await generationService.stopGeneration().catch(() => { }); }
+  try { await generationService.stopGeneration().catch(logIgnored('generationService.stopGeneration()')); }
   catch (e) { logger.error('Error stopping generation:', e); }
-  if (deps.isGeneratingImage) void imageGenerationService.cancelGeneration().catch(() => { });
+  if (deps.isGeneratingImage) void imageGenerationService.cancelGeneration().catch(logIgnored('deps.isGeneratingImage) void imageGenerationService.cancelGeneration()'));
 }
 export async function executeDeleteConversationFn(
   deps: Pick<GenerationDeps, 'activeConversationId' | 'isStreaming' | 'clearStreamingMessage' | 'removeImagesByConversationId' | 'deleteConversation' | 'setActiveConversation' | 'navigation' | 'setAlertState'>,

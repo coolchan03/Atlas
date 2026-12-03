@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /**
  * Low-level download helper functions extracted from modelManagerDownload
  * to keep each file within the max-lines limit.
@@ -153,7 +154,7 @@ function handleFailedDownload(
   metadata: PersistedDownloadInfo, clearDownloadCallback: (downloadId: string) => void, downloadId: string,
 ): void {
   if (metadata.mmProjDownloadId) {
-    backgroundDownloadService.cancelDownload(metadata.mmProjDownloadId).catch(() => {});
+    backgroundDownloadService.cancelDownload(metadata.mmProjDownloadId).catch(logIgnored('backgroundDownloadService.cancelDownload(metadata.mmProjDownloadId)'));
   }
   clearDownloadCallback(downloadId);
 }

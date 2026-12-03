@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { initWhisper, WhisperContext, RealtimeTranscribeEvent } from 'whisper.rn';
 import { Platform, PermissionsAndroid } from 'react-native';
 import RNFS from 'react-native-fs';
@@ -116,7 +117,7 @@ class WhisperService {
         }
         // Remove any partial file (a user cancel already deletes it natively; this
         // also covers the error case). Rethrow so the store clears its progress.
-        await RNFS.unlink(destPath).catch(() => {});
+        await RNFS.unlink(destPath).catch(logIgnored('RNFS.unlink(destPath)'));
         throw error;
       } finally {
         this.activeDownloadId = null;
@@ -148,7 +149,7 @@ class WhisperService {
     // already-downloaded model must not abort an unrelated download that happens to
     // be running (previously it cancelled the single activeDownloadId regardless).
     if (this.activeDownloadId !== null && this.activeDownloadModelId === modelId) {
-      await backgroundDownloadService.cancelDownload(this.activeDownloadId).catch(() => {});
+      await backgroundDownloadService.cancelDownload(this.activeDownloadId).catch(logIgnored('backgroundDownloadService.cancelDownload(this.activeDownloadId)'));
       this.activeDownloadId = null;
       this.activeDownloadModelId = null;
     }
@@ -435,7 +436,7 @@ class WhisperService {
       // the next TTS ensurePlayback() early-returns and playback is silent after
       // dictation. restorePlaybackAfterRecording resets mode + re-asserts playback
       // (iOS only; Android is a no-op). Best-effort — never throw into the stop path.
-      audioSessionManager.restorePlaybackAfterRecording().catch(() => {});
+      audioSessionManager.restorePlaybackAfterRecording().catch(logIgnored('audioSessionManager.restorePlaybackAfterRecording()'));
     }
   }
 

@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { initLlama, LlamaContext } from 'llama.rn';
 import { Platform } from 'react-native';
 import RNFS from 'react-native-fs';
@@ -87,7 +88,7 @@ class EmbeddingService {
         {
           ms: EMBEDDING_LOAD_TIMEOUT_MS,
           message: 'Embedding model load timed out',
-          onOrphan: (orphan) => { (orphan as LlamaContext)?.release?.().catch(() => {}); },
+          onOrphan: (orphan) => { (orphan as LlamaContext)?.release?.().catch(logIgnored('orphan as LlamaContext)?.release?.()')); },
         },
       );
       // Register WHILE still holding the global load lock, so the embedding model's

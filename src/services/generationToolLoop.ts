@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-lines */
 /** Tool-calling generation loop. Extracted to keep generationService.ts under the max-lines limit. */
 import { llmService } from './llm';
@@ -235,7 +236,7 @@ async function callLocalWithRetry(
       lastError = e;
       const msg = e?.message || String(e) || '';
       if (isNonRetryableError(msg) || attempt >= MAX_LLM_RETRIES - 1) break;
-      await llmService.stopGeneration().catch(() => { });
+      await llmService.stopGeneration().catch(logIgnored('llmService.stopGeneration()'));
       await new Promise<void>(resolve => setTimeout(resolve, (attempt + 1) * RETRY_BACKOFF_MS));
     }
   }

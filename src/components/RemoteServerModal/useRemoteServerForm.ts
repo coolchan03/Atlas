@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { useState, useCallback, useEffect } from 'react';
 import { remoteServerManager } from '../../services/remoteServerManager';
 import { useRemoteServerStore } from '../../stores';
@@ -106,7 +107,7 @@ export function useRemoteServerForm({ server, visible, onSave, onClose }: FormOp
           useRemoteServerStore.getState().setDiscoveredModels(newServer.id, discoveredModels);
         }
         // Silently probe health so status shows immediately instead of "Unknown"
-        remoteServerManager.testConnection(newServer.id).catch(() => { });
+        remoteServerManager.testConnection(newServer.id).catch(logIgnored('remoteServerManager.testConnection(newServer.id)'));
         onSave?.(newServer);
       }
       onClose();

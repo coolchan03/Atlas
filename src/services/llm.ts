@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { LlamaContext, RNLlamaOAICompatibleMessage } from 'llama.rn';
 import { recordLlamaTimings } from '../atlasTools/speedHooks';
 import { useAccelRecord } from '../atlasTools/accelRecord';
@@ -102,7 +103,7 @@ class LLMService {
     let release: () => void = () => {};
     const prev = this.contextMutexPromise;
     this.contextMutexPromise = new Promise<void>(resolve => { release = resolve; });
-    return { release, ready: prev.catch(() => {}) };
+    return { release, ready: prev.catch(logIgnored('release, ready: prev')) };
   }
   private hashString(value: string): string { return hashString(value); }
   private ensureSessionCacheDir(): Promise<void> { return ensureSessionCacheDir(this.sessionCacheDir); }
@@ -209,7 +210,7 @@ class LLMService {
   /** Release a context that will not be used, and wait for its memory to actually come back (a failed load must not leave an allocation behind). */
   private async discardContext(context: LlamaContext): Promise<void> {
     try { await context.release(); } catch (e) { logger.warn('[LLM] Error releasing a context that was not used:', e); }
-    await awaitMemoryReclaim(() => hardwareService.getProcessMemory()).catch(() => {});
+    await awaitMemoryReclaim(() => hardwareService.getProcessMemory()).catch(logIgnored('awaitMemoryReclaim(() => hardwareService.getProcessMemory())'));
   }
   private async fileMB(path?: string): Promise<number> {
     if (!path) return 0;
@@ -585,7 +586,7 @@ class LLMService {
       } else {
         logger.warn(`[LLM] Scaling context to ${targetCtx} failed; restoring ${initial.actualLength}:`, scaleError);
       }
-      await awaitMemoryReclaim(() => hardwareService.getProcessMemory()).catch(() => {});
+      await awaitMemoryReclaim(() => hardwareService.getProcessMemory()).catch(logIgnored('awaitMemoryReclaim(() => hardwareService.getProcessMemory())'));
       return { ...await initContextWithFallback(resolvedBaseParams, initial.actualLength, { nGpuLayers: safeGpuLayers, allowCpuFallback: !strictAcceleration }), attemptedGpuLayers: safeGpuLayers };
     }
   }
@@ -702,7 +703,7 @@ class LLMService {
   /** Internal unload without acquiring the mutex (used by loadModel which already holds it). */
   private async doUnloadModel(): Promise<void> {
     if (this.vulkanLoaded) {
-      await vulkanEngine.interrupt().catch(() => {});
+      await vulkanEngine.interrupt().catch(logIgnored('vulkanEngine.interrupt()'));
       await vulkanEngine.unload();
       this.vulkanLoaded = false;
       this.currentModelPath = null;

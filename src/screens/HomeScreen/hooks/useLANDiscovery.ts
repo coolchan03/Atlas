@@ -1,3 +1,4 @@
+import { logIgnored } from '../../../utils/logIgnored';
 import { useCallback } from 'react';
 import { showAlert, hideAlert } from '../../../components';
 import { useRemoteServerStore } from '../../../stores/remoteServerStore';
@@ -22,7 +23,7 @@ export function useLANDiscovery({ navigation, setAlertState }: LANDiscoveryParam
         endpoint: server.endpoint,
         providerType: 'openai-compatible',
       });
-      remoteServerManager.testConnection(added.id).catch(() => { });
+      remoteServerManager.testConnection(added.id).catch(logIgnored('remoteServerManager.testConnection(added.id)'));
     }
 
     if (newServersToAdd.length === 0) return;

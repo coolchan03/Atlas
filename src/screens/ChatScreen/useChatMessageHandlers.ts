@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { Dispatch, SetStateAction } from 'react';
 import { showAlert, AlertState } from '../../components';
 import { Message } from '../../types';
@@ -104,7 +105,7 @@ export function handleDeleteConversationFn(
     'Are you sure you want to delete this conversation? This will also delete all images generated in this chat.',
     [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => { executeDeleteConversationFn(genDeps).catch(() => {}); } },
+      { text: 'Delete', style: 'destructive', onPress: () => { executeDeleteConversationFn(genDeps).catch(logIgnored('executeDeleteConversationFn(genDeps)')); } },
     ],
   ));
 }

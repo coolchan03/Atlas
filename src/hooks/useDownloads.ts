@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import logger from '../utils/logger';
 import { useEffect } from 'react';
 import { backgroundDownloadService } from '../services/backgroundDownloadService';
@@ -109,16 +110,16 @@ export function useDownloads() {
     const entry = useDownloadStore.getState().downloads[modelKey];
     if (!entry) return;
     useDownloadStore.getState().remove(modelKey);
-    await backgroundDownloadService.cancelDownload(entry.downloadId).catch(() => {});
+    await backgroundDownloadService.cancelDownload(entry.downloadId).catch(logIgnored('backgroundDownloadService.cancelDownload(entry.downloadId)'));
     if (entry.mmProjDownloadId) {
-      await backgroundDownloadService.cancelDownload(entry.mmProjDownloadId).catch(() => {});
+      await backgroundDownloadService.cancelDownload(entry.mmProjDownloadId).catch(logIgnored('backgroundDownloadService.cancelDownload(entry.mmProjDownloadId)'));
     }
   };
 
   const retry = async (modelKey: ModelKey, startDownload: () => Promise<string>) => {
     const entry = useDownloadStore.getState().downloads[modelKey];
     if (!entry) return;
-    await backgroundDownloadService.cancelDownload(entry.downloadId).catch(() => {});
+    await backgroundDownloadService.cancelDownload(entry.downloadId).catch(logIgnored('backgroundDownloadService.cancelDownload(entry.downloadId)'));
     const newDownloadId = await startDownload();
     useDownloadStore.getState().retryEntry(modelKey, newDownloadId);
   };

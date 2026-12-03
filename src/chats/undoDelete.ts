@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Deleting a chat takes effect at once, then waits a few seconds for an Undo. The chat's images are
  * only deleted when the wait is over, so Undo brings back everything. Undo also clears the deletion
@@ -22,7 +23,7 @@ export const subscribeUndo = (fn: () => void) => { listeners.add(fn); return () 
 
 function removeImages(conversationId: string) {
   for (const id of useAppStore.getState().removeImagesByConversationId(conversationId))
-    onnxImageGeneratorService.deleteGeneratedImage(id).catch(() => {});
+    onnxImageGeneratorService.deleteGeneratedImage(id).catch(logIgnored('onnxImageGeneratorService.deleteGeneratedImage(id)'));
 }
 
 /** Ends the wait for the chat now: its images go for good. */

@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Platform } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -76,8 +77,8 @@ async function importImageModelZip(sourceUri: string, fileName: string, deps: Zi
       // Atlas: find the model files even when the zip holds them inside a folder, and say what's missing.
       const found = await findAndroidImageModel(modelDir);
       if (!found.dir) {
-        await RNFS.unlink(zipPath).catch(() => { });
-        await RNFS.unlink(modelDir).catch(() => { });
+        await RNFS.unlink(zipPath).catch(logIgnored('RNFS.unlink(zipPath)'));
+        await RNFS.unlink(modelDir).catch(logIgnored('RNFS.unlink(modelDir)'));
         setImportProgress(null);
         setAlertState(showAlert('Not an image model', found.problem));
         return;
@@ -96,7 +97,7 @@ async function importImageModelZip(sourceUri: string, fileName: string, deps: Zi
     if (backend === 'mnn' || backend === 'qnn') {
       await ensureImageExtractionComplete({ backend, modelDir, zipPath, modelId });
     }
-    await RNFS.unlink(zipPath).catch(() => { });
+    await RNFS.unlink(zipPath).catch(logIgnored('RNFS.unlink(zipPath)'));
     const totalSize = await getDirectorySize(resolvedModelDir);
     setImportProgress({ fraction: 0.95, fileName });
     const modelName = fileName.replaceAll(/\.zip$/gi, '').replaceAll(/[_-]/g, ' ');
@@ -112,8 +113,8 @@ async function importImageModelZip(sourceUri: string, fileName: string, deps: Zi
   } catch (error) {
     // A failed copy, unzip or integrity check must not leave the zip and a half-extracted folder behind:
     // they are not registered, so the person could never delete them from the app.
-    await RNFS.unlink(zipPath).catch(() => { });
-    await RNFS.unlink(modelDir).catch(() => { });
+    await RNFS.unlink(zipPath).catch(logIgnored('RNFS.unlink(zipPath)'));
+    await RNFS.unlink(modelDir).catch(logIgnored('RNFS.unlink(modelDir)'));
     throw error;
   }
 }

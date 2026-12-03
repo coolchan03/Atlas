@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { useAppStore, useRemoteServerStore } from '../stores';
 import { llmService } from './llm';
 import { liteRTService } from './litert';
@@ -273,10 +274,10 @@ export function isRemoteTextModelActive(): boolean {
 export async function stopStandaloneGeneration(): Promise<void> {
   const { activeServerId } = useRemoteServerStore.getState();
   if (isRemoteTextModelActive() && activeServerId) {
-    await providerRegistry.getProvider(activeServerId)?.stopGeneration().catch(() => {});
+    await providerRegistry.getProvider(activeServerId)?.stopGeneration().catch(logIgnored('providerRegistry.getProvider(activeServerId)?.stopGeneration()'));
     return;
   }
-  await getActiveEngineService()?.stopGeneration().catch(() => {});
+  await getActiveEngineService()?.stopGeneration().catch(logIgnored('getActiveEngineService()?.stopGeneration()'));
 }
 
 export async function generateStandalone(

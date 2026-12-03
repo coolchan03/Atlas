@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import React, { useState, useRef } from 'react';
 
 let _attachmentIdSeq = 0;
@@ -64,7 +65,7 @@ export function useAttachments(setAlertState: (state: AlertState) => void) {
     } finally {
       // Re-assert the playback session: if the user CANCELS the picker we deactivated for, voice
       // mode would otherwise stay muted until the next audio action (Gitar). iOS-only no-op on Android.
-      audioSessionManager.ensurePlayback().catch(() => {});
+      audioSessionManager.ensurePlayback().catch(logIgnored('audioSessionManager.ensurePlayback()'));
     }
   };
 
@@ -79,7 +80,7 @@ export function useAttachments(setAlertState: (state: AlertState) => void) {
       // no-op: camera picker already reports failure to the user via native UI
     } finally {
       // Re-assert the playback session on cancel/return so voice mode isn't left muted (Gitar).
-      audioSessionManager.ensurePlayback().catch(() => {});
+      audioSessionManager.ensurePlayback().catch(logIgnored('audioSessionManager.ensurePlayback()'));
     }
   };
 

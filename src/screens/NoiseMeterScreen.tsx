@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -72,7 +73,7 @@ export const NoiseMeterScreen: React.FC = () => {
   const stopMeter = useCallback(() => {
     try { recorderRef.current?.stop(); } catch { /* ignore */ }
     recorderRef.current = null;
-    audioSessionManager.restorePlaybackAfterRecording().catch(() => {});
+    audioSessionManager.restorePlaybackAfterRecording().catch(logIgnored('audioSessionManager.restorePlaybackAfterRecording()'));
   }, []);
 
   const startMeter = useCallback(async (): Promise<boolean> => {
