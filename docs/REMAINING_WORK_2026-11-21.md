@@ -100,8 +100,8 @@ Still not done: 3.4 and 3.5 (size cap), 4.3 per-model independence review, 4.5 r
 | Item | State | What is left |
 |---|---|---|
 | Priority: safe model loading, breadcrumbs, crash ledger, step-down, attachments, embedded MTP switch, real runtime state | Done in JS (passes 1 and 2) | Device check. No native Android exit-info module was written (see 1.11). |
-| 1.1 Call-mode microphone | Partly | The microphone start is retried after 10, 20, 30 s. Not done: a stalled transcription or recognizer is not cancelled and restarted. |
-| 1.2 Briefing audio | Partly | Voice serialization and silence trimming done. Not done: root cause of "the intro tune does not play". Hypothesis: `intro: playing === null` at `src/screens/StudyScreen.tsx:315`. The 3 s story pause is a product constant (`STORY_PAUSE_SECONDS`), not a bug. |
+| 1.1 Call-mode microphone | Done in code, not run on a phone | Start retries after 10, 20, 30 s. A transcription stuck for 45 s is dropped and the microphone reopens (`callLifecycle.ts` `stallRecovery`, wired in `AudioInput.tsx`, tested in `callLifecycle.test.ts`). The stall that is still unexplained needs a device trace. |
+| 1.2 Briefing audio | Partly | The opening tune is now decided by a ref owned by the play routine, not the render snapshot (`StudyScreen.tsx`, commit a49e82fc). Not verified on a phone. The native queue and `playEpisode` already honour the flag, and their unit tests pass. |
 | 1.3 AI composer | Partly | Trace and fallback reason added. Not done: fixing why the composer falls back, which needs a real failing run's trace. |
 | 1.4 Lesson order, generation in pieces | Done | Device check. |
 | 1.5 Lesson speed | Partly | Plan follows measured speed. Not done: prefix and KV reuse of the shared prompt context between pieces. |
