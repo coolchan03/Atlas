@@ -1,4 +1,4 @@
-import { disposeUnits, marketValue, openLot, priceOn, type Lot } from '../../../src/accounting/bookLots';
+import { disposeUnits, marketValue, openLot, portfolioValue, priceOn, type Lot } from '../../../src/accounting/bookLots';
 
 const lots = (): Lot[] => openLot(openLot([], { id: 'A', acquired: '2026-01-05', units: '10', cost: '1000.00' }),
   { id: 'B', acquired: '2026-02-05', units: '5', cost: '400.00' });
@@ -39,4 +39,13 @@ test('prices are looked up as of a date and missing history is refused', () => {
 
 test('market value is exact', () => {
   expect(marketValue({ id: 'A', acquired: '2026-01-05', units: '3', cost: '0' }, '98.25')).toBe('294.75');
+});
+
+test('portfolio valuation uses the latest price on or before the date and refuses a missing quote', () => {
+  const holdings = { 'FUND:ABC': lots() };
+  const prices = { 'FUND:ABC': [{ date: '2026-03-01', price: '120' }] };
+  expect(portfolioValue(holdings, prices, '2026-04-01')).toEqual([
+    { security: 'FUND:ABC', units: '15.00', cost: '1400.00', price: '120', marketValue: '1800.00', unrealized: '400.00' },
+  ]);
+  expect(() => portfolioValue(holdings, { 'FUND:ABC': [] }, '2026-04-01')).toThrow('No price is recorded');
 });

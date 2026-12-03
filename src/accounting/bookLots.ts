@@ -108,3 +108,23 @@ export function marketValue(lot: Lot, price: string): string {
 }
 
 export const hasNoUnits = (lot: Lot): boolean => isZero(exactValue(lot.units));
+
+export interface Valuation { security: string; units: string; cost: string; price: string; marketValue: string; unrealized: string }
+
+/**
+ * Valuation of each security at the latest price on or before the date. A security with no price on or before the
+ * date is refused, so a stale or missing quote is never reported as a value.
+ */
+export function portfolioValue(holdings: Record<string, Lot[]>, prices: Record<string, PricePoint[]>, asOf: string): Valuation[] {
+  return Object.keys(holdings).sort().map(security => {
+    const open = holdings[security].filter(l => !hasNoUnits(l));
+    let units = zero(), cost = zero(), market = zero();
+    const price = priceOn(prices[security] ?? [], asOf);
+    for (const lot of open) {
+      const u = exactValue(lot.units), c = exactValue(lot.cost);
+      units = add(units, u); cost = add(cost, c);
+      market = add(market, mul(u, exactValue(price)));
+    }
+    return { security, units: display(units), cost: display(cost), price, marketValue: display(market), unrealized: display(add(market, negate(cost))) };
+  });
+}
