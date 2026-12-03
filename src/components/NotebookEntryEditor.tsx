@@ -102,7 +102,8 @@ export function NotebookEntryEditor(p:Props) {
  const [selected,setSelected]=useState<{source:NotebookSource;text:string}|null>(null);
  const project=useProjectStore(st=>st.projects.find(x=>x.id===p.projectId));
  const locked=!project||!!(project.pinVerifier||project.protectedBlob)&&!isProtectedProjectUnlocked(p.projectId);
- useEffect(()=>{if(locked){setSelected(null);p.onClose();}},[locked,p.onClose]);
+ const {onClose}=p;
+ useEffect(()=>{if(locked){setSelected(null);onClose();}},[locked,onClose]);
  if(locked)return null;
  return <Modal visible onRequestClose={p.onClose} animationType="slide">
   <SafeAreaView style={[s.shell,{backgroundColor:colors.background}]}>

@@ -1,3 +1,4 @@
+import { useLatest } from '../hooks/useLatest';
 import React, { useState, useEffect } from 'react';
 import {
   StyleSheet, View,
@@ -70,13 +71,15 @@ export const ProjectEditScreen: React.FC = () => {
   const existingProject = projectId ? getProject(projectId) : null;
 
   // If user arrived here via onboarding spotlight flow, show name input spotlight
+  // Mount-only: consumes the pending spotlight once. goTo is read through the ref so a new function each render cannot cancel the task.
+  const mountGoTo = useLatest({ goTo });
   useEffect(() => {
     const pending = consumePendingSpotlight();
     if (pending !== null) {
-      const task = InteractionManager.runAfterInteractions(() => goTo(pending));
+      const task = InteractionManager.runAfterInteractions(() => mountGoTo.current.goTo(pending));
       return () => task.cancel();
     }
-  }, []);
+  }, [mountGoTo]);
 
   const agents = useAgentStore((s) => s.agents);
   const [kind, setKind] = useState<ProjectKind>('general');

@@ -356,7 +356,7 @@ export function useChatImageModelEffects(deps: ImageModelEffectsDeps): void {
     }, 0);
     return () => { cancelled = true; clearTimeout(timer); };
 
-  }, []);
+  }, [setDownloadedImageModels]);
   useEffect(() => {
     let cancelled = false;
     const preload = async () => {
@@ -376,7 +376,7 @@ export function useChatImageModelEffects(deps: ImageModelEffectsDeps): void {
     void preload();
     return () => { cancelled = true; };
 
-  }, [settings.imageGenerationMode, settings.autoDetectMethod, settings.classifierModelId, activeImageModelId]);
+  }, [settings.imageGenerationMode, settings.autoDetectMethod, settings.classifierModelId, activeImageModelId, downloadedModels]);
 }
 
 type ModelStateSyncDeps = {
@@ -405,7 +405,7 @@ export function useChatModelStateSync(deps: ModelStateSyncDeps): void {
       remoteCaps: activeRemoteModel?.capabilities,
       model: activeModel,
     }).vision);
-  }, [activeModelInfo.isRemote, activeRemoteModel?.capabilities?.supportsVision, activeModelMmProjPath, isModelLoading]);
+  }, [activeModelInfo.isRemote, activeRemoteModel?.capabilities, activeRemoteModel?.capabilities?.supportsVision, activeModelMmProjPath, isModelLoading, activeModel, setSupportsVision]);
   useEffect(() => {
     // Same rule; tools/thinking key on activeRemoteTextModelId (preserved from the prior branch).
     const caps = activeTextCapabilities({
@@ -415,5 +415,5 @@ export function useChatModelStateSync(deps: ModelStateSyncDeps): void {
     });
     setSupportsToolCalling(caps.tools);
     setSupportsThinking(caps.thinking);
-  }, [activeModelId, activeModel?.engine, isModelLoading, activeRemoteTextModelId, activeRemoteModel?.capabilities?.supportsToolCalling, activeRemoteModel?.capabilities?.supportsThinking]);
+  }, [activeModelId, activeModel, activeModel?.engine, isModelLoading, activeRemoteTextModelId, activeRemoteModel?.capabilities, activeRemoteModel?.capabilities?.supportsToolCalling, activeRemoteModel?.capabilities?.supportsThinking, setSupportsToolCalling, setSupportsThinking]);
 }

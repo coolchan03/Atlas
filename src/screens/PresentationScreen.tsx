@@ -24,6 +24,8 @@ const defaultSlide = (layout: Layout): PresentationSlide =>
 export const PresentationScreen: React.FC = () => {
   const navigation = useNavigation();
   const given = (useRoute<any>().params ?? {}) as { slides?: PresentationSlide[]; name?: string };
+  // Hydrated once from the params the screen opened with; later param changes must not replace what the person is editing.
+  const [initialGiven] = useState(given);
   const { colors } = useTheme();
   const [slides, setSlides] = useState<PresentationSlide[]>(defaultPresentationSlides);
   const [active, setActive] = useState(0);
@@ -52,15 +54,15 @@ export const PresentationScreen: React.FC = () => {
     }).catch(() => undefined).finally(() => {
       if (!alive) return;
       // Slides made from a chat reply replace the draft (the old draft is kept under another key).
-      if (given.slides?.length) {
+      if (initialGiven.slides?.length) {
         AsyncStorage.getItem(DRAFT_KEY).then(old => { if (old) void AsyncStorage.setItem(`${DRAFT_KEY}-previous`, old); }).catch(() => undefined);
-        setSlides(cleanPresentationSlides(given.slides)); setActive(0);
-        if (given.name) setName(given.name.slice(0, 70));
+        setSlides(cleanPresentationSlides(initialGiven.slides)); setActive(0);
+        if (initialGiven.name) setName(initialGiven.name.slice(0, 70));
       }
       setHydrated(true);
     });
     return () => { alive = false; };
-  }, []);
+  }, [initialGiven]);
   useEffect(() => {
     if (!hydrated) return;
     const timeout = setTimeout(() => AsyncStorage.setItem(DRAFT_KEY, JSON.stringify({ slides, styleId, name }))

@@ -187,7 +187,7 @@ export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [setDeviceInfo, setModelRecommendation]);
 
   // Health-check persisted servers — only show reachable ones. Checks may overlap when a scan
   // adds a server while an automatic check is already running. Let them both finish, but only the

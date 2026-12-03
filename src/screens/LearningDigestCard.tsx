@@ -7,16 +7,19 @@ import { learningKnowledgeDb } from '../learning/knowledgeDb';
 import { digestLines } from '../learning/digest';
 import { useLearningStore } from '../learning/store';
 
+/** The digest for a subject since `looked`. `revision` is the card's refresh key (bumped when the knowledge changes); the digest reads the database, not the key. */
+function digestFor(agentId: string, looked: number, _revision: number): { lines: string[]; newest: string[] } {
+  try {
+    const d = learningKnowledgeDb.digestSince(agentId, looked);
+    return { lines: digestLines(d), newest: d.newest };
+  } catch { return { lines: [], newest: [] }; }
+}
+
 /** "Since you last looked": what a subject gained (for example overnight), worked out from the saved knowledge, not written by a model. */
 export const LearningDigestCard: React.FC<{ agentId: string; changed: number }> = ({ agentId, changed }) => {
   const { colors } = useTheme();
   const looked = useLearningStore((s) => s.looked?.[agentId] ?? 0);
-  const { lines, newest } = useMemo(() => {
-    try {
-      const d = learningKnowledgeDb.digestSince(agentId, looked);
-      return { lines: digestLines(d), newest: d.newest };
-    } catch { return { lines: [] as string[], newest: [] as string[] }; }
-  }, [agentId, looked, changed]);
+  const { lines, newest } = useMemo(() => digestFor(agentId, looked, changed), [agentId, looked, changed]);
   if (!lines.length) return null;
   return (
     <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="learning-digest">

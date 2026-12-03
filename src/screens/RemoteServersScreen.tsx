@@ -41,12 +41,14 @@ export const RemoteServersScreen: React.FC = () => {
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
 
   // Auto-check all server statuses when screen opens
+  // Tests the servers the screen opened with; servers added later are tested when they are saved.
+  const [initialServers] = useState(servers);
   useEffect(() => {
-    servers.forEach(server => {
+    initialServers.forEach(server => {
       remoteServerManager.testConnection(server.id).catch(logIgnored('remoteServerManager.testConnection(server.id)'));
     });
 
-  }, []);
+  }, [initialServers]);
 
   const handleTestServer = useCallback(async (serverId: string) => {
     setTestingId(serverId);

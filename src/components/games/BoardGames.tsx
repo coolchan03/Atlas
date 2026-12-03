@@ -244,7 +244,7 @@ export function BossGame({ result, projectId, onOpenSource }: GameProps) {
 type ExamQ = { kind: 'mc'; q: McQuestion } | { kind: 'tf'; s: Statement } | { kind: 'cloze'; c: ClozeItem };
 export function ExamGame({ result, projectId, onOpenSource }: GameProps) {
   const colors = useGameColors();
-  const data = result.game?.data ?? {};
+  const data = useMemo(() => result.game?.data ?? {}, [result.game?.data]);
   const all: ExamQ[] = useMemo(() => shuffle([
     ...(data.mc ?? []).map((q: McQuestion) => ({ kind: 'mc' as const, q })),
     ...(data.tf ?? []).map((s: Statement) => ({ kind: 'tf' as const, s })),
@@ -382,12 +382,13 @@ export function DailyGame({ result, projectId, onOpenSource }: GameProps) {
   const doneDays = useStudyProgress((s) => s.doneDays);
   const markDailyDone = useStudyProgress((s) => s.markDailyDone);
   const record = useRecord(projectId);
-  const saved = useStudyStore((s) => s.saved[projectId]) || [];
+  const saved = useStudyStore((s) => s.saved[projectId]);
   // Mix: due review items, plus true/false statements and blanks from saved games.
   const tasks = useMemo(() => {
     const due = dueItems(projectId, Date.now(), 5).map((x) => ({ kind: 'card' as const, prompt: x.prompt, answer: x.answer, src: x.src ?? [] }));
-    const tf: Statement[] = saved.flatMap((r) => (r.game?.type === 'truefalse' ? r.game.data.statements : r.game?.type === 'exam' ? r.game.data.tf ?? [] : []));
-    const cz: ClozeItem[] = saved.flatMap((r) => (r.game?.type === 'cloze' ? r.game.data.items : r.game?.type === 'exam' ? r.game.data.cloze ?? [] : []));
+    const records = saved ?? [];
+    const tf: Statement[] = records.flatMap((r) => (r.game?.type === 'truefalse' ? r.game.data.statements : r.game?.type === 'exam' ? r.game.data.tf ?? [] : []));
+    const cz: ClozeItem[] = records.flatMap((r) => (r.game?.type === 'cloze' ? r.game.data.items : r.game?.type === 'exam' ? r.game.data.cloze ?? [] : []));
     return [
       ...due,
       ...shuffle(tf, Date.parse(new Date().toISOString().slice(0, 10))).slice(0, 2).map((s) => ({ kind: 'tf' as const, prompt: s.text, answer: s.isTrue ? 'True' : `False: ${s.fix}`, isTrue: s.isTrue, src: s.src })),

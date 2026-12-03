@@ -203,7 +203,7 @@ export const StudyScreen: React.FC = () => {
     if (!view) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { stopRef.current = true; stop(); stopPodcastAudio(); setPlaying(null); if (openAt) { navigation.goBack(); return true; } setView(null); return true; });
     return () => sub.remove();
-  }, [view]);
+  }, [view, navigation, openAt]);
   // Different installed voices for different hosts; with fewer voices, vary the pitch instead.
   const castVoice = (host: string, hosts: number) => castLine(host, hosts, voices);
   // A new host voice picked for the show that is open: its audio is made again in the new voices (lines already in them are kept).

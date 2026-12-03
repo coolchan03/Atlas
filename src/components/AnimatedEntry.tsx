@@ -1,3 +1,4 @@
+import { useLatest } from '../hooks/useLatest';
 import React, { useEffect } from 'react';
 import Animated, {
   useSharedValue,
@@ -38,18 +39,20 @@ export function AnimatedEntry({
 
   const computedDelay = delay ?? index * staggerMs;
   const duration = transition?.duration ?? 300;
+  const latest = useLatest({ reducedMotion, index, maxItems, from, animate, computedDelay, duration });
 
+  // Runs on mount and whenever `trigger` changes. The latest values are read through a ref, so a new props object each render does not restart it.
   useEffect(() => {
-    if (reducedMotion || index >= maxItems) return;
+    const { reducedMotion: reduced, index: i, maxItems: max, from: start, animate: end, computedDelay: wait, duration: length } = latest.current;
+    if (reduced || i >= max) return;
     // Reset to initial values before animating
-    opacity.value = (from as any).opacity ?? 1;
-    translateY.value = (from as any).translateY ?? 0;
-    const targetOpacity = (animate as any).opacity ?? 1;
-    const targetTranslateY = (animate as any).translateY ?? 0;
-    opacity.value = withDelay(computedDelay, withTiming(targetOpacity, { duration }));
-    translateY.value = withDelay(computedDelay, withTiming(targetTranslateY, { duration }));
-
-  }, [trigger]);
+    opacity.value = (start as any).opacity ?? 1;
+    translateY.value = (start as any).translateY ?? 0;
+    const targetOpacity = (end as any).opacity ?? 1;
+    const targetTranslateY = (end as any).translateY ?? 0;
+    opacity.value = withDelay(wait, withTiming(targetOpacity, { duration: length }));
+    translateY.value = withDelay(wait, withTiming(targetTranslateY, { duration: length }));
+  }, [trigger, latest, opacity, translateY]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
