@@ -42,3 +42,7 @@ export function display(a: Rational): string {
   const number = (abs(a.n) * scale / a.d).toString().padStart(digits + 1, '0');
   return `${a.n < ZERO ? '-' : ''}${number.slice(0, -digits)}.${number.slice(-digits)}`;
 }
+/** Build a reduced rational from big-integer parts. Used for intermediate products that exceed the text parser's limit. */
+export function ratio(n: bigint, d: bigint): Rational {
+  return d < ZERO ? reduced(-n, -d) : reduced(n, d);
+}
