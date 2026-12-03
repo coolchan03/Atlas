@@ -2238,10 +2238,7 @@ describe('LLMService', () => {
   describe('loadModel — mmProjPath not found', () => {
     it('logs warning and disables vision when mmProj file is missing', async () => {
       // Main model exists, mmProj does not
-      mockedRNFS.exists.mockImplementation(async (path: string) => {
-        if (path.includes('mmproj')) return false;
-        return true;
-      });
+      mockedRNFS.exists.mockImplementation(async (path: string) => !path.includes('mmproj'));
       const ctx = createMockLlamaContext();
       mockedInitLlama.mockResolvedValue(ctx as any);
 

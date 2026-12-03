@@ -25,9 +25,7 @@ function narrationFits(text: string, risk: StormRisk): boolean {
   for (const n of t.match(/\d+(?:\.\d+)?/g) ?? []) if (!allowed.has(n) && !allowed.has(String(Number(n)))) return false;
   const alarming = /\b(storm|danger\w*|severe|shelter|violent)\b/i.test(t);
   const soothing = /\b(no need to worry|nothing to worry|safe|clear skies|all clear)\b/i.test(t);
-  if (risk.level === 'calm' && alarming) return false;
-  if ((risk.level === 'warning' || risk.level === 'storm') && soothing) return false;
-  return true;
+  return !((risk.level === 'calm' && alarming) || ((risk.level === 'warning' || risk.level === 'storm') && soothing));
 }
 
 /** Two sentences in plain words about the risk, or the fixed advice when the AI's words do not fit. */
