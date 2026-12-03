@@ -3,7 +3,8 @@ import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Select } from '../components/Select';
 import { useTheme } from '../theme';
-import { disposeUnits, openLot, portfolioValue, type Lot, type Realized } from './bookLots';
+import { disposeUnits, exactValue, openLot, portfolioValue, type Lot, type Realized } from './bookLots';
+import { sign } from './rational';
 import type { BusinessData } from './businessData';
 import { updateBusinessData } from './businessStore';
 
@@ -27,6 +28,7 @@ export function BusinessInvestmentsPanel({ companyId, data, disabled }: Props) {
   const [sellDate, setSellDate] = useState(today);
   const [sellUnits, setSellUnits] = useState('');
   const [proceeds, setProceeds] = useState('');
+  const [pickedLots, setPickedLots] = useState<string[]>([]);
   const [realized, setRealized] = useState<{ rows: Realized[]; gain: string } | null>(null);
   const [priceSecurity, setPriceSecurity] = useState('');
   const [priceDate, setPriceDate] = useState(today);
@@ -34,6 +36,8 @@ export function BusinessInvestmentsPanel({ companyId, data, disabled }: Props) {
   const style = [styles.input, { color: colors.text, borderColor: colors.border }];
   const holdings = Object.keys(data.lots).sort();
   const sell = sellSecurity && data.lots[sellSecurity] ? sellSecurity : holdings[0] ?? '';
+  const sellLots = (data.lots[sell] ?? []).filter(l => exactlyHeld(l));
+  const togglePick = (id: string) => setPickedLots(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
 
   const fail = (e: unknown) => Alert.alert('Investments', e instanceof Error ? e.message : 'The change could not be saved.');
   const addLot = async () => {
@@ -51,11 +55,11 @@ export function BusinessInvestmentsPanel({ companyId, data, disabled }: Props) {
     try {
       let result: ReturnType<typeof disposeUnits> | undefined;
       await updateBusinessData(companyId, current => {
-        result = disposeUnits(current.lots[sell] ?? [], { date: sellDate, units: sellUnits.trim(), proceeds: proceeds.trim() });
+        result = disposeUnits(current.lots[sell] ?? [], { date: sellDate, units: sellUnits.trim(), proceeds: proceeds.trim(), lotIds: pickedLots });
         return { ...current, lots: { ...current.lots, [sell]: result.lots } };
       });
       if (result) setRealized({ rows: result.realized, gain: result.gain });
-      setSellUnits(''); setProceeds('');
+      setSellUnits(''); setProceeds(''); setPickedLots([]);
     } catch (e) { fail(e); }
   };
   const addPrice = async () => {
@@ -76,7 +80,9 @@ export function BusinessInvestmentsPanel({ companyId, data, disabled }: Props) {
     <Button title="Record purchase lot" variant="outline" disabled={disabled || !security.trim() || !units.trim() || !cost.trim()} onPress={() => { addLot(); }} testID="business-add-lot" />
 
     <Text style={{ color: colors.text }}>Sell units (first in, first out)</Text>
-    <Select label="Security" value={sell} disabled={disabled || !holdings.length} options={[{ id: '', label: 'Choose security' }, ...holdings.map(h => ({ id: h, label: h }))]} onChange={setSellSecurity} />
+    <Select label="Security" value={sell} disabled={disabled || !holdings.length} options={[{ id: '', label: 'Choose security' }, ...holdings.map(h => ({ id: h, label: h }))]} onChange={v => { setSellSecurity(v); setPickedLots([]); }} />
+    <Text style={{ color: colors.textMuted }}>{pickedLots.length ? `Selling ${pickedLots.length} chosen lot(s), in the order picked.` : 'No lots chosen: the earliest lots are sold first.'}</Text>
+    {sellLots.map(l => <Button key={l.id} title={`${l.id} · ${l.units} units · acquired ${l.acquired}`} variant={pickedLots.includes(l.id) ? 'primary' : 'outline'} disabled={disabled} onPress={() => togglePick(l.id)} testID={`lot-pick-${l.id}`} />)}
     <TextInput value={sellDate} onChangeText={setSellDate} accessibilityLabel="Sale date" placeholder="Sold YYYY-MM-DD" placeholderTextColor={colors.textMuted} maxLength={10} editable={!disabled} style={style} />
     <TextInput value={sellUnits} onChangeText={setSellUnits} accessibilityLabel="Units sold" placeholder="Units sold" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
     <TextInput value={proceeds} onChangeText={setProceeds} accessibilityLabel="Sale proceeds" placeholder="Proceeds, e.g. 1500.00" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
@@ -108,5 +114,8 @@ function valuationRows(data: BusinessData, asOf: string): { rows: ReturnType<typ
   }
   return { rows, error: errors.join(' ') };
 }
+
+/** A lot with units left to sell; closed lots are not offered. */
+const exactlyHeld = (l: Lot) => sign(exactValue(l.units)) > 0;
 
 const styles = StyleSheet.create({ section: { gap: 8, paddingVertical: 8 }, input: { borderWidth: 1, borderRadius: 8, padding: 8 } });
