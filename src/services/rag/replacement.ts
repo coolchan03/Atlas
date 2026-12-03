@@ -12,7 +12,7 @@ interface ReplacementRequest {
   replacesDocId?:number;onProgress?:Progress;gate?:()=>Promise<boolean>;readMixedScans?:boolean;replaceExisting?:boolean;sharedNote?:boolean;
 }
 interface ReplacementDeps {
-  read:(args:{fileName:string;filePath:string;attachment:{uri?:string;textContent?:string}|null|undefined;onProgress?:Progress;gate?:()=>Promise<boolean>;readMixedScans?:boolean;requireComplete?:boolean;privateSource?:boolean;sharedNote?:boolean})=>Promise<{source:{uri:string};chunks:Chunk[];note:string}>;
+  read:(args:{fileName:string;filePath:string;attachment:{uri?:string;textContent?:string}|null|undefined;onProgress?:Progress;gate?:()=>Promise<boolean>;readMixedScans?:boolean;requireComplete?:boolean;privateSource?:boolean;sharedNote?:boolean;projectId?:string})=>Promise<{source:{uri:string};chunks:Chunk[];note:string;finishCheckpoint?:()=>Promise<void>}>;
   cleanup:(path:string|undefined)=>Promise<void>;
 }
 function checkMode(projectId:string,encrypted:boolean) {
@@ -66,7 +66,7 @@ export async function replaceIndexedFile(request:ReplacementRequest,deps:Replace
     const attachment=await documentService.processDocumentFromPath(filePath,fileName,3_000_000);
     copy=attachment?.uri;
     checkMode(projectId,encrypted);
-    const result=await deps.read({fileName,filePath,attachment,onProgress,gate:request.gate,readMixedScans:request.readMixedScans,requireComplete:true,privateSource:encrypted});
+    const result=await deps.read({projectId,fileName,filePath,attachment,onProgress,gate:request.gate,readMixedScans:request.readMixedScans,requireComplete:true,privateSource:encrypted});
     copy=result.source.uri;
     note=result.note;
     const prepared=await prepareChunks(result.chunks,request,encrypted);
@@ -79,6 +79,7 @@ export async function replaceIndexedFile(request:ReplacementRequest,deps:Replace
       ragDatabase.replaceIndexedDocument(previous,{name:fileName,path:copy||filePath,size:fileSize,chunks:prepared});
     }
     committed=true;
+    await result.finishCheckpoint?.().catch(()=>undefined);
   }finally{
     if(encrypted||!committed)await deps.cleanup(copy);
     await deps.cleanup(filePath);

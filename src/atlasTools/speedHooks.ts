@@ -47,6 +47,7 @@ export function recordLlamaTimings(cr: any, fallbackDecode?: number, drafting?: 
     recordFirstWord(t?.prompt_ms, t?.prompt_n);
     noteStage('prompt', Number(t?.prompt_ms));
     noteStage('writing', Number(t?.predicted_ms));
+    if(drafting===true)useSpecBenefit.getState().recordAcceptance(useAppStore.getState().activeModelId??'',cr?.draft_tokens,cr?.draft_tokens_accepted);
     if (drafting !== undefined && decode && Number(t?.predicted_n) >= 24) useSpecBenefit.getState().record(useAppStore.getState().activeModelId ?? '', drafting, decode);
     recordSpeed({
       decode: t?.predicted_per_second || fallbackDecode,

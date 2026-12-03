@@ -1,7 +1,8 @@
 import { noteIfStandard, noteTaxSource } from '../../standards/officialDocs';
 import { ragDatabase } from './database';
 import { indexProtectedFile, replaceIndexedFile } from './replacement';
-import { MAX_OCR_PAGES, canReadScans, pagedChunksWithScans } from './pageChunks';
+import { pagedChunksWithScans } from './pageChunks';
+import {openOcrCheckpoint,clearOcrCheckpoints} from './ocrCheckpoint';
 import { IndexStopped } from './indexControl';
 import { scopeOf } from './scope';
 import { chunkDocument } from './chunking';
@@ -63,7 +64,7 @@ interface IndexDocumentParams {
 function scanNote(paged: import('./pageChunks').PagedResult | null): string {
   if (!paged) return '';
   const read = paged.ocrPages.length ? `${paged.ocrPages.length} scanned page${paged.ocrPages.length === 1 ? ' was' : 's were'} read from pictures, so check numbers in them. ` : '';
-  const left = paged.skipped ? `${paged.skipped} page${paged.skipped === 1 ? '' : 's'} could not be read (more than ${MAX_OCR_PAGES} scanned pages, or no vision model).` : '';
+  const left = paged.skipped ? `${paged.skipped} page${paged.skipped === 1 ? '' : 's'} could not be read (no usable scan text, no compatible vision model, or a processing limit).` : '';
   const coverage = paged.truncated ? ` Only the first ${paged.inspectedPages} of ${paged.totalPages} pages were inspected, or the text limit was reached. Split this PDF into smaller files to index the rest.` : '';
   return `${read}${left}${coverage}`.trim();
 }
@@ -73,24 +74,30 @@ function scanNote(paged: import('./pageChunks').PagedResult | null): string {
  * of pages, no text layer) has its pages read from the pictures when a vision model is loaded; without one the person is told what to do.
  * A FASB standard or a tax source is recognised from the first pages and marked, so it overrules textbooks whatever it is called.
  */
-async function readAndChunk(args: { fileName: string; filePath: string; attachment: { uri?: string; textContent?: string } | null | undefined; onProgress?: (p: IndexProgress) => void; gate?: () => Promise<boolean>; sharedNote?: boolean; readMixedScans?: boolean; requireComplete?:boolean; privateSource?:boolean }) {
+type ReadChunkArgs = { fileName: string; filePath: string; attachment: { uri?: string; textContent?: string } | null | undefined; onProgress?: (p: IndexProgress) => void; gate?: () => Promise<boolean>; sharedNote?: boolean; readMixedScans?: boolean; requireComplete?:boolean; privateSource?:boolean;projectId?:string };
+function validateCoverage(args:ReadChunkArgs,paged:import('./pageChunks').PagedResult|null,text:string){
+  if(args.requireComplete&&(paged?.truncated||paged?.skipped||(!paged&&text.length>=3_000_000)))throw new Error('The replacement could not be read completely. The original remains unchanged. Split the source or enable scanned-page reading.');
+}
+async function readAndChunk(args:ReadChunkArgs) {
   const { fileName, filePath, attachment, onProgress, gate } = args;
   const isPdf = fileName.toLowerCase().endsWith('.pdf');
   const hasText = !!attachment?.textContent;
-  if (!hasText && !(isPdf && canReadScans())) {
-    throw new Error(isPdf
-      ? 'This looks like a scanned PDF with no text layer, so there was no text to extract. Load a model that can see images (a vision model) and add it again: Atlas will read the pages from their pictures.'
-      : 'Could not extract text from document');
-  }
+  if (!hasText && !isPdf) throw new Error('Could not extract text from document');
   const source = { uri: attachment?.uri ?? filePath, textContent: attachment?.textContent ?? '' };
   onProgress?.({ stage: 'chunking', message: 'Splitting into chunks...' });
   // Anything that is not a PDF (or a PDF the phone cannot read by page) is chunked from the whole text.
-  const paged = isPdf ? await pagedChunksWithScans(source.uri || filePath, { gate, readMixedScans: args.readMixedScans, onPage: (page,total) => onProgress?.({stage:'extracting', message:`Reading page ${page} of ${total}`}), onOcr: (page, done) => onProgress?.({ stage: 'extracting', message: `Reading scanned page ${page} from its picture (${done} so far)...` }) }) : null;
-  if(args.requireComplete && (paged?.truncated || paged?.skipped || (!paged && source.textContent.length>=3_000_000))) throw new Error('The replacement could not be read completely. The original remains unchanged. Split the source or enable scanned-page reading.');
+  const checkpoint=isPdf&&args.projectId&&!args.privateSource?await openOcrCheckpoint(args.projectId,source.uri||filePath):undefined;
+  const paged = isPdf ? await pagedChunksWithScans(source.uri || filePath, { checkpoint,gate, readMixedScans: args.readMixedScans, onPage: (page,total) => onProgress?.({stage:'extracting', message:`Reading page ${page} of ${total}`}), onOcr: (page, done) => onProgress?.({ stage: 'extracting', message: `Reading scanned page ${page} from its picture (${done} so far)...` }) }) : null;
+  if(isPdf&&!paged&&!hasText)throw new Error('No PDF text is available. Load a compatible vision model and add the same PDF again to continue scanned-page reading.');
+  validateCoverage(args,paged,source.textContent);
   // Marked only once the document is really read (a stopped scan leaves no mark behind). A scan is recognised from its first pages.
   const head = paged?.ocrPages.length ? paged.chunks.slice(0, 12).map((c) => c.content).join('\n') : source.textContent;
   if(!args.privateSource){noteIfStandard(fileName, head);noteTaxSource(fileName, head);}
-  return { source, chunks: paged?.chunks ?? chunkDocument(source.textContent, args.sharedNote ? { minChunkLength: 1 } : undefined), note: scanNote(paged) };
+  return { source, chunks: paged?.chunks ?? chunkDocument(source.textContent, args.sharedNote ? { minChunkLength: 1 } : undefined), note: scanNote(paged),finishCheckpoint:completedCheckpoint(paged,checkpoint) };
+}
+
+function completedCheckpoint(paged:import('./pageChunks').PagedResult|null,checkpoint:Awaited<ReturnType<typeof openOcrCheckpoint>>){
+  return paged&&!paged.truncated&&!paged.skipped?checkpoint?.clear:undefined;
 }
 
 /** Passages embedded, and saved, per step. */
@@ -133,7 +140,7 @@ class RagService {
     // A whole textbook is about 1.5 to 3 million characters; the old 500,000 cut most of one off.
     const RAG_MAX_CHARS = 3_000_000;
     const attachment = await documentService.processDocumentFromPath(filePath, fileName, RAG_MAX_CHARS);
-    const { source, chunks, note } = await readAndChunk({ fileName, filePath, attachment, onProgress, gate: params.gate, sharedNote: params.sharedNote, readMixedScans: params.readMixedScans }).catch(async (e: unknown) => {
+    const { source, chunks, note,finishCheckpoint } = await readAndChunk({ projectId,fileName, filePath, attachment, onProgress, gate: params.gate, sharedNote: params.sharedNote, readMixedScans: params.readMixedScans }).catch(async (e: unknown) => {
       // Stopped part-way: nothing is added, and the copies made for it are removed (a protected project's plaintext copy included).
       if (attachment?.uri && attachment.uri !== filePath) await removeOwnCopy(attachment.uri);
       throw e;
@@ -173,6 +180,7 @@ class RagService {
       throw err instanceof Error ? err : new Error('Embedding generation failed');
     }
 
+    await finishCheckpoint?.().catch(()=>undefined);
     onProgress?.({ stage: 'done', message: note ? `Done. ${note}` : 'Done' });
     logger.log(`[RAG] Indexed ${fileName}: ${chunks.length} chunks`);
     return docId;
@@ -394,6 +402,7 @@ class RagService {
   }
 
   async deleteProjectDocuments(projectId: string): Promise<void> {
+    await clearOcrCheckpoints(projectId);
     await this.ensureReady();
     if (isProtectedProject(projectId)) {
       const useProjectStore = require('../../stores/storeRefs').projectStoreRef();
@@ -422,6 +431,7 @@ class RagService {
 
   /** Erases a project's plain rag.db copies once the encrypted copy is safely written. */
   async eraseProjectDocumentsFromIndex(projectId: string): Promise<void> {
+    await clearOcrCheckpoints(projectId);
     await this.ensureReady();
     const docs = ragDatabase.getDocumentsByProject(projectId);
     ragDatabase.deleteDocumentsByProject(projectId);

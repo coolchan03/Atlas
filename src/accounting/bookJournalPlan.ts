@@ -4,12 +4,12 @@ import { add, isZero, rational, zero } from './rational';
 import { applyAccountChanges, type AccountChange } from './bookAccountPlan';
 import { hasInvalidLedgerText } from '../utils/safeText';
 import { applyReconciliation, type StatementReconciliation } from './bookReconciliation';
-import { applyContactCorrection, type ContactCorrection } from './bookContacts';
+import { applyContactCorrection, type ContactChange } from './bookContacts';
 
 export interface JournalPosting { id: string; accountId: string; amount: string; memo: string }
 export interface JournalDraft { id: string; date: string; description: string; currency: string; splits: JournalPosting[] }
 export interface JournalInput { date: string; description: string; currency: string; splits: { accountId: string; amount: string; memo: string }[] }
-export interface BookChangePlan { edits: readonly BookEdit[]; journals: readonly JournalDraft[]; accounts?: readonly AccountChange[]; reconciliation?: StatementReconciliation; contact?:ContactCorrection }
+export interface BookChangePlan { edits: readonly BookEdit[]; journals: readonly JournalDraft[]; accounts?: readonly AccountChange[]; reconciliation?: StatementReconciliation; contact?:ContactChange }
 const GUID = /^[a-f0-9]{32}$/;
 const SIMPLE = new Set(['BANK', 'CASH', 'CREDIT', 'ASSET', 'LIABILITY', 'INCOME', 'EXPENSE', 'EQUITY']);
 const MAX_I64 = BigInt('9223372036854775807');

@@ -6,6 +6,7 @@
 import { pdfExtractPages, pdfPageCount } from '../pdfExtractor';
 import { chunkDocument, type Chunk } from './chunking';
 import { IndexStopped } from './indexControl';
+import type {OcrCheckpoint} from './ocrCheckpoint';
 
 const BATCH = 20;
 const MAX_CHARS = 3_000_000;
@@ -16,7 +17,7 @@ const MIN_PAGE_CHARS = 30;
 /** The most pages read from pictures in one document: reading a page with a vision model takes seconds, and a scanned book has hundreds. */
 export const MAX_OCR_PAGES = 300;
 
-export interface PagedOptions { gate?: () => Promise<boolean>; onOcr?: (page: number, done: number) => void; onPage?: (page: number, total: number) => void; readMixedScans?: boolean }
+export interface PagedOptions { gate?: () => Promise<boolean>; onOcr?: (page: number, done: number) => void; onPage?: (page: number, total: number) => void; readMixedScans?: boolean; checkpoint?:OcrCheckpoint }
 export interface PagedResult { /** The document is a scan: most of its first pages have no text layer. */ scanned: boolean; chunks: Chunk[]; /** Pages whose text was read from a picture by the vision model. */ ocrPages: number[]; /** Scanned pages left unread because of the page limit or because no vision model was loaded. */ skipped: number; totalPages: number; inspectedPages: number; truncated: boolean }
 
 /** Whether a vision model is loaded, so scanned pages can be read. */
@@ -42,6 +43,16 @@ async function readScan(a: { path: string; index: number; canOcr: boolean }): Pr
   return text.replace(/\s/g, '').length < MIN_PAGE_CHARS ? null : text;
 }
 
+async function checkpointedScan(page:{path:string;index:number},opts:PagedOptions,budget:{available:boolean;attempts:number}):Promise<string|null>{
+  const {path,index}=page;
+  const cached=await opts.checkpoint?.read(index);
+  if(cached)return cached;
+  const attempt=budget.available&&(!!opts.checkpoint||budget.attempts<MAX_OCR_PAGES);
+  if(attempt)budget.attempts++;
+  const text=await readScan({path,index,canOcr:attempt});
+  if(text)await opts.checkpoint?.save(index,text);
+  return text;
+}
 export async function pagedChunksWithScans(path: string, opts: PagedOptions = {}): Promise<PagedResult | null> {
   try {
     const totalPages = await validPageCount(path);
@@ -49,11 +60,10 @@ export async function pagedChunksWithScans(path: string, opts: PagedOptions = {}
     const pages = Math.min(totalPages, MAX_PAGES);
     let inspectedPages = 0;
     let truncated = totalPages > MAX_PAGES;
-    let ocrAttempts = 0;
+    const budget={available:canReadScans(),attempts:0};
     const out: Chunk[] = [];
     const ocrPages: number[] = [];
     let skipped = 0;
-    const canOcr = canReadScans();
     let scans = false; // decided from the first pages: only a document that is mostly pictures is read that way
     let chars = 0;
     for (let start = 0; start < pages && chars < MAX_CHARS; start += BATCH) {
@@ -67,9 +77,7 @@ export async function pagedChunksWithScans(path: string, opts: PagedOptions = {}
         if (text.replace(/\s/g, '').length < MIN_PAGE_CHARS) {
           // A page with no text layer. A blank, divider or figure page of a book that has a text layer is just skipped; only a scan is read from pictures.
           if (!scans && !opts.readMixedScans) continue;
-          const attempt = canOcr && ocrAttempts < MAX_OCR_PAGES;
-          if (attempt) ocrAttempts += 1;
-          const read = await readScan({ path, index: start + i, canOcr: attempt });
+          const read=await checkpointedScan({path,index:start+i},opts,budget);
           if (!read) { skipped += 1; continue; }
           text = read;
           ocrPages.push(start + i + 1);

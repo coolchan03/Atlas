@@ -69,6 +69,10 @@ class GnuCashCopyEditModule(private val ctx: ReactApplicationContext) : ReactCon
         val plan = GnuCashEditProjection.plan(planJson)
         val contact=GnuCashContacts.correction(planJson)
         val expected = if(contact==null)GnuCashJournalPlan.expected(original, plan) else original
+        if(contact!=null&&contact.before==null){
+            require(original.accounts.values.any{it.commodity==contact.currency})
+            require(contact.id !in original.accounts&&contact.id !in original.transactions&&original.transactions.values.none{contact.id in it.splits})
+        }
         val expectedContacts=GnuCashContacts.expected(GnuCashContacts.read(source),contact)
         removeWorking(s)
         val output = File(s.folder, "Atlas-GnuCash-edited-${UUID.randomUUID()}.gnucash")

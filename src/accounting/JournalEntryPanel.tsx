@@ -6,6 +6,7 @@ import { useTheme } from '../theme';
 import { accountPath, type LedgerBook } from './book';
 import { decimalJournalAmount, journalAccounts, type JournalInput } from './bookJournalPlan';
 import { add, display, rational, zero, isZero } from './rational';
+import {recurringDates,recurringInputs,type Recurrence} from './bookRecurrence';
 
 type Row = { key: number; accountId: string; amount: string; memo: string };
 const empty = (key: number): Row => ({ key, accountId: '', amount: '', memo: '' });
@@ -19,13 +20,16 @@ function totals(rows: Row[]) {
     return { text: display(total), balanced: isZero(total) };
   } catch { return null; }
 }
-interface Props { book: LedgerBook; disabled: boolean; onQueue: (input: JournalInput) => Promise<boolean> }
-export function JournalEntryPanel({ book, disabled, onQueue }: Props) {
+interface Props { book: LedgerBook; disabled: boolean; onQueue: (input: JournalInput) => Promise<boolean>; onQueueMany?:(inputs:JournalInput[])=>Promise<boolean> }
+export function JournalEntryPanel({ book, disabled, onQueue,onQueueMany }: Props) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(today);
   const [description, setDescription] = useState('');
   const [currency, setCurrency] = useState('');
+  const [frequency,setFrequency]=useState<Recurrence|'once'>('once');
+  const [occurrences,setOccurrences]=useState('12');
+  const dates=useMemo(()=>{try{return frequency==='once'?[date]:recurringDates(date,frequency,Number(occurrences));}catch{return []; }},[date,frequency,occurrences]);
   const [rows, setRows] = useState<Row[]>([empty(0), empty(1)]);
   const next = useRef(2);
   const busy = useRef(false);
@@ -42,7 +46,9 @@ export function JournalEntryPanel({ book, disabled, onQueue }: Props) {
     if (disabled || busy.current) return;
     busy.current = true;
     try {
-      if (await onQueue({ date, description, currency, splits: rows.map(({ accountId, amount, memo }) => ({ accountId, amount, memo })) })) {
+      const input={date,description,currency,splits:rows.map(({accountId,amount,memo})=>({accountId,amount,memo}))};
+      const accepted=frequency==='once'?await onQueue(input):await onQueueMany?.(recurringInputs(input,frequency,Number(occurrences)));
+      if(accepted){
         setDescription(''); setRows([empty(next.current++), empty(next.current++)]);
       }
     } catch (e) { Alert.alert('Journal entry', e instanceof Error ? e.message : 'The journal could not be queued.'); }
@@ -64,7 +70,15 @@ export function JournalEntryPanel({ book, disabled, onQueue }: Props) {
       </View>)}
       <Button title="Add another split" variant="outline" disabled={disabled || rows.length >= 100} onPress={() => { const row = empty(next.current++); setRows(old => [...old, row]); }} />
       <Text style={{ color: total?.balanced ? colors.text : colors.error }}>Debit less credit: {total?.text ?? 'Enter all amounts'}{total?.balanced ? ' (balanced)' : ''}</Text>
-      <Button title="Queue reviewed journal entry" disabled={disabled || !currency || !description.trim() || !total?.balanced || rows.some(r => !r.accountId)} onPress={() => { queue(); }} testID="gnucash-journal-queue" />
+      {onQueueMany&&<>
+        <Select label="Repeat posting" value={frequency} disabled={disabled} options={[{id:'once',label:'One time'},{id:'weekly',label:'Weekly'},{id:'monthly',label:'Monthly'},{id:'quarterly',label:'Quarterly'},{id:'yearly',label:'Yearly'}]} onChange={v=>setFrequency(v as Recurrence|'once')}/>
+        {frequency!=='once'&&<>
+          <TextInput value={occurrences} onChangeText={setOccurrences} accessibilityLabel="Number of occurrences" keyboardType="number-pad" maxLength={3} style={style} editable={!disabled}/>
+          <Text style={{color:colors.textSecondary}}>{dates.length?dates.join(', '):'Enter a valid date and one to 100 occurrences.'}</Text>
+          <Text style={{color:colors.textSecondary}}>These are actual dated postings, not an automatic GnuCash scheduled-transaction template. Review every occurrence before saving the separate copy.</Text>
+        </>}
+      </>}
+      <Button title={frequency==='once'?'Queue reviewed journal entry':'Queue recurring postings'} disabled={disabled || !dates.length || !currency || !description.trim() || !total?.balanced || rows.some(r => !r.accountId)} onPress={() => { queue(); }} testID="gnucash-journal-queue" />
     </>}
   </View>;
 }

@@ -55,7 +55,7 @@ function makeInMemoryDb() {
     if (/^BEGIN/i.test(s)) { inTx = true; return { rows: [], insertId: 0, rowsAffected: 0 }; }
     if (/^COMMIT/i.test(s)) { inTx = false; return { rows: [], insertId: 0, rowsAffected: 0 }; }
     if (/^ROLLBACK/i.test(s)) { inTx = false; return { rows: [], insertId: 0, rowsAffected: 0 }; }
-    if (/^CREATE TABLE/i.test(s)) return { rows: [], insertId: 0, rowsAffected: 0 };
+    if (/^CREATE (?:TABLE|INDEX)/i.test(s)) return { rows: [], insertId: 0, rowsAffected: 0 };
 
     // INSERT INTO rag_documents (project_id, name, path, size, created_at)
     if (/INSERT INTO rag_documents/i.test(s)) {
@@ -91,15 +91,18 @@ function makeInMemoryDb() {
         .map(e => {
           const chunk = tables.rag_chunks.find(c => c.id === e.chunk_rowid);
           const doc = tables.rag_documents.find(d => d.id === e.doc_id);
-          if (!chunk || !doc) return null;
+          if (!chunk || !doc || chunk.doc_id!==doc.id) return null;
           if (doc.project_id !== projectId || doc.enabled !== 1) return null;
+          if(s.includes('e.id>?')&&Number(e.id)<=Number(params[1]))return null;
           return {
-            chunk_rowid: e.chunk_rowid, doc_id: e.doc_id, name: doc.name,
+            scanId:e.id,chunk_rowid: e.chunk_rowid, doc_id: e.doc_id, name: doc.name,
             content: chunk.content, position: chunk.position, embedding: e.embedding,
           };
         })
         .filter(Boolean) as Row[];
-      return { rows, insertId: 0, rowsAffected: 0 };
+      if(s.includes('SELECT 1 AS present'))return {rows:rows.length?[{present:1}]:[],insertId:0,rowsAffected:0};
+      const page=s.includes('e.id>?')?rows.sort((a,b)=>Number(a.scanId)-Number(b.scanId)).slice(0,Number(params[2])):rows;
+      return { rows:page, insertId: 0, rowsAffected: 0 };
     }
 
     // SELECT COUNT(*) as count FROM rag_embeddings WHERE doc_id = ?  (hasEmbeddingsForDocument)

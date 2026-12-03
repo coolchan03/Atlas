@@ -108,8 +108,8 @@ internal object GnuCashImport {
             val exists=db.rawQuery("SELECT type,sql FROM sqlite_master WHERE name=?",arrayOf(table)).use { c ->
                 if(!c.moveToFirst())false else { require(c.getString(0)=="table"&&!c.getString(1).orEmpty().contains("VIRTUAL TABLE",true));true }
             }
-            if(exists)rows(db,"SELECT guid,id,name,notes,active FROM $table",10000){ c ->
-                records.addContact(GnuCashContacts.record(c.text(0),kind,c.text(1),c.text(2),c.text(3),c.text(4)))
+            if(exists)rows(db,"SELECT o.guid,o.id,o.name,o.notes,o.active,c.namespace,c.mnemonic FROM $table o LEFT JOIN commodities c ON o.currency=c.guid",10000){ c ->
+                records.addContact(GnuCashContacts.record(c.text(0),kind,c.text(1),c.text(2),c.text(3),c.text(4),GnuCashXml.commodity(c.text(5),c.text(6))))
             }
         }
     }

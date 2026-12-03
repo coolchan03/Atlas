@@ -39,3 +39,19 @@ it('resumes exactly after an interruption and rejects a changed archive',async()
  await next.run({maxReports:1});rows[0]={...rows[0],text:'A different archived statement.'};
  await expect(next.run()).rejects.toThrow('archive changed');
 });
+
+it('restores a saved review without redoing its comparisons and validates every processed report',async()=>{
+ const rows=[row('a','The standard deduction for a single filer in 2024 is 14600 dollars.'),row('b','The standard deduction for a single filer in 2024 is 13850 dollars.'),row('c','A normal lease contains specified periodic rental payments.')];
+ const before=createHistoryReviewSession(read(rows));
+ await before.run({maxReports:2,yieldControl:async()=>{}});
+ const saved=JSON.parse(JSON.stringify(before.checkpoint()));
+ expect(JSON.stringify(saved)).not.toContain('standard deduction');
+ const after=createHistoryReviewSession(read(rows));
+ await after.restore(saved,{yieldControl:async()=>{}});
+ expect(after.snapshot().conflicts).toEqual(before.snapshot().conflicts);
+ expect(after.snapshot().comparisons).toBe(before.snapshot().comparisons);
+ expect(await after.run()).toMatchObject({reports:3,more:false});
+ rows[0]={...rows[0],text:'The standard deduction for a single filer in 2024 is 100 dollars.'};
+ const stale=createHistoryReviewSession(read(rows));
+ await expect(stale.restore(saved,{yieldControl:async()=>{}})).rejects.toThrow('archive changed');
+});

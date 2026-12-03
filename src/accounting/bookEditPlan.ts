@@ -122,7 +122,7 @@ function signature(book: LedgerBook): string {
   return JSON.stringify([
     book.format, book.rootId, book.ignoredTemplates, [...book.issues].sort(),
     sorted(book.accounts).map(a => [a.id, a.parentId, a.name, a.type, a.commodity]),
-    sorted(book.contacts??[]).map(c=>[c.id,c.kind,c.code,c.name,c.notes,c.active]),
+    sorted(book.contacts??[]).map(c=>[c.id,c.kind,c.code,c.name,c.notes,c.active,c.currency??'']),
     sorted(book.transactions).map(t => [t.id, t.date, t.description, t.currency,
       sorted(t.splits).map(s => [s.id, s.accountId, s.value, s.quantity, s.memo, s.reconciled, s.reconcileDate??''])]),
   ]);

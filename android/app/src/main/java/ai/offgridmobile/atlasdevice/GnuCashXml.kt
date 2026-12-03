@@ -62,8 +62,8 @@ internal object GnuCashXml {
     }
     private fun readContact(p:XmlPullParser,kind:String):JSONObject{
         val ns=if(kind=="customer")"cust" else "vendor"
-        val f=fields(p,setOf("$ns:guid","$ns:id","$ns:name","$ns:notes","$ns:active"))
-        return GnuCashContacts.record(f["$ns:guid"].orEmpty(),kind,f["$ns:id"].orEmpty(),f["$ns:name"].orEmpty(),f["$ns:notes"].orEmpty(),f["$ns:active"].orEmpty())
+        val f=fields(p,setOf("$ns:guid","$ns:id","$ns:name","$ns:notes","$ns:active","$ns:currency/cmdty:space","$ns:currency/cmdty:id"))
+        return GnuCashContacts.record(f["$ns:guid"].orEmpty(),kind,f["$ns:id"].orEmpty(),f["$ns:name"].orEmpty(),f["$ns:notes"].orEmpty(),f["$ns:active"].orEmpty(),commodity(f["$ns:currency/cmdty:space"],f["$ns:currency/cmdty:id"]))
     }
     private fun readAccount(p: XmlPullParser): JSONObject {
         val f = fields(p, setOf("act:id", "act:name", "act:type", "act:parent", "act:commodity/cmdty:space", "act:commodity/cmdty:id"))

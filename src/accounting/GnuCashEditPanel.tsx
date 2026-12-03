@@ -9,6 +9,7 @@ import { createJournalDraft, previewBookChanges, type JournalDraft, type Journal
 import { JournalEntryPanel } from './JournalEntryPanel';
 import { ReconciliationPanel } from './ReconciliationPanel';
 import { ContactEditPanel } from './ContactEditPanel';
+import { ContactCreatePanel,type NewContactInput } from './ContactCreatePanel';
 import type { ContactCorrection } from './bookContacts';
 import { BookAIProposalPanel } from './BookAIProposalPanel';
 import type { StatementReconciliation } from './bookReconciliation';
@@ -150,6 +151,22 @@ export function GnuCashEditPanel({ rootId, disabled, onBusy, onUseSavedCopy }: {
     });
     return queued;
   };
+  const queueMany=async(inputs:JournalInput[]):Promise<boolean>=>{
+    let queued=false;
+    await work(async()=>{
+      if(!original||!session||!inputs.length||count+inputs.length>100)throw new Error('The complete series must fit in the 100-change review queue.');
+      const drafts:JournalDraft[]=[];
+      for(const input of inputs){
+        if(!mounted.current||active.current!==session)return;
+        drafts.push(createJournalDraft(input,await allocateJournalIds(input.splits.length+1)));
+      }
+      if(!mounted.current||active.current!==session)return;
+      const next=[...journals,...drafts];
+      previewBookChanges(original,{edits,journals:next,accounts:accountChanges});
+      setJournals(next);queued=true;
+    });
+    return queued;
+  };
   const exportPlan = async (plan:BookChangePlan) => {
     if(!session)return;
     const saved = await saveEditedBookCopy(session, plan);
@@ -175,6 +192,14 @@ export function GnuCashEditPanel({ rootId, disabled, onBusy, onUseSavedCopy }: {
     ],{cancelable:true,onDismiss:()=>resolve(false)}));
     if(accepted)await exportPlan({edits:[],journals:[],contact});
   });
+  const createContact=(input:NewContactInput)=>work(async()=>{
+    if(!session||count)return;
+    const [id]=await allocateJournalIds(1);
+    const plan:BookChangePlan={edits:[],journals:[],contact:{...input,id,create:true}};
+    previewBookChanges(session.book,plan);
+    const accepted=await new Promise<boolean>(resolve=>Alert.alert('Create a business record?',`Create ${input.kind} ${input.code}: ${input.after.name} in ${input.currency.slice(9)}. No postings will change.`,[{text:'Cancel',style:'cancel',onPress:()=>resolve(false)},{text:'Save copy',onPress:()=>resolve(true)}],{cancelable:true,onDismiss:()=>resolve(false)}));
+    if(accepted&&mounted.current&&active.current===session)await exportPlan(plan);
+  });
   const inputStyle = [styles.input, { color: colors.text, borderColor: colors.border }];
   const renderTransaction = () => {
     if (!tx) return null;
@@ -197,7 +222,10 @@ export function GnuCashEditPanel({ rootId, disabled, onBusy, onUseSavedCopy }: {
       <Text style={{ color: colors.textSecondary }}>{book!.transactions.length} transactions · original snapshot protected · {count}/100 changes queued</Text>
       <ReconciliationPanel book={original!} disabled={disabled} otherChanges={count} onSave={saveReconciliation}/>
       <ContactEditPanel book={original!} disabled={disabled} otherChanges={count} onSave={saveContact}/>
-      {canCreate&&<AccountEditPanel book={book!} original={original!} disabled={queueDisabled} onCreate={createAccount} onRename={queueAccount}/>}
+      {canCreate&&<>
+        <ContactCreatePanel book={original!} disabled={disabled||count>0} onCreate={createContact}/>
+        <AccountEditPanel book={book!} original={original!} disabled={queueDisabled} onCreate={createAccount} onRename={queueAccount}/>
+      </>}
       {accountChanges.map(a=><View key={a.id} style={styles.panel}>
         <Text style={{color:colors.text}}>{a.kind==='create'?`New ${a.type} account: ${accountName(a.id)}`:`Rename ${a.before} to ${a.name}`}</Text>
         <Button title="Remove account change" variant="outline" disabled={disabled} onPress={()=>removeAccount(a.id)}/>
@@ -211,7 +239,7 @@ export function GnuCashEditPanel({ rootId, disabled, onBusy, onUseSavedCopy }: {
         <Text style={{ color: colors.textSecondary }}>{e.kind === 'account' ? accountName(e.before) : e.before || '(empty)'} → {e.kind === 'account' ? accountName(e.after) : e.after || '(empty)'}</Text>
         <Button title={e.kind==='amount'||e.kind==='date'?'Remove all date/amount corrections for transaction':'Remove correction'} variant="outline" disabled={disabled} onPress={() => removeEdit(e,i)} />
       </View>)}
-      {canCreate && <JournalEntryPanel book={book!} disabled={queueDisabled} onQueue={queueJournal} />}
+      {canCreate && <JournalEntryPanel book={book!} disabled={queueDisabled} onQueue={queueJournal} onQueueMany={queueMany} />}
       {journals.map(j => <View key={j.id} style={styles.panel}>
         <Text style={{ color: colors.text }}>New journal · {j.date} · {j.description} · {j.currency.replace('CURRENCY:', '')}</Text>
         {j.splits.map(row => <Text key={row.id} style={{ color: colors.textSecondary }}>{accountName(row.accountId)} · {display(rational(row.amount))}{row.memo ? ` · ${row.memo}` : ''}</Text>)}

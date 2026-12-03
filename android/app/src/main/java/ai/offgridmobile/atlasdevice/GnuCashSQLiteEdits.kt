@@ -171,9 +171,39 @@ internal object GnuCashSQLiteEdits {
         }
     }
 
+    private fun createContact(db:SQLiteDatabase,table:String,edit:ContactCorrection){
+        ordinaryTable(db,"commodities")
+        val currency=currencyGuid(db,edit.currency)
+        // Check GUIDs in every ordinary entity table, not just this business table.
+        val tables=db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'",null).use { c ->
+            buildList { while(c.moveToNext())add(c.getString(0)) }
+        }
+        for(t in tables.filter{Regex("[a-zA-Z_][a-zA-Z0-9_]*").matches(it)}){
+            val hasGuid=db.rawQuery("PRAGMA table_info($t)",null).use { c ->
+                var found=false;while(c.moveToNext())if(c.getString(1)=="guid")found=true;found
+            }
+            if(hasGuid){ordinaryTable(db,t);require(scalar(db,"SELECT count(*) FROM $t WHERE lower(guid)=?",arrayOf(edit.id))=="0")}
+        }
+        ordinaryTable(db,"slots")
+        require(scalar(db,"SELECT count(*) FROM slots WHERE lower(obj_guid)=?",arrayOf(edit.id))=="0")
+        require(scalar(db,"SELECT count(*) FROM $table WHERE id COLLATE BINARY=?",arrayOf(edit.code))=="0")
+        db.insertOrThrow(table,null,ContentValues().apply{
+            put("guid",edit.id);put("id",edit.code);put("name",edit.after.name);put("notes",edit.after.notes)
+            put("currency",currency);put("active",if(edit.after.active)1 else 0);put("tax_override",0)
+            for(prefix in if(edit.kind=="customer")listOf("addr","shipaddr") else listOf("addr")){
+                for(field in listOf("name","addr1","addr2","addr3","addr4","phone","fax","email"))put(prefix+"_"+field,"")
+            }
+            if(edit.kind=="customer"){
+                put("discount_num",0L);put("discount_denom",1L);put("credit_num",0L);put("credit_denom",1L)
+                put("tax_included",3);putNull("taxtable")
+            }else{put("tax_inc","USEGLOBAL");putNull("tax_table")}
+            putNull("terms")
+        })
+    }
     private fun changeContact(db:SQLiteDatabase,edit:ContactCorrection){
         val table=when(edit.kind){"customer"->"customers";"vendor"->"vendors";else->error("Unknown business object")}
         ordinaryTable(db,table)
+        if(edit.before==null){createContact(db,table,edit);return}
         val count=db.update(table,ContentValues().apply { put("name",edit.after.name);put("notes",edit.after.notes);put("active",if(edit.after.active)1 else 0) },
             "lower(guid)=? AND name COLLATE BINARY=? AND coalesce(notes,'') COLLATE BINARY=? AND active=?",arrayOf(edit.id,edit.before.name,edit.before.notes,if(edit.before.active)"1" else "0"))
         require(count==1){"The selected business record changed."}

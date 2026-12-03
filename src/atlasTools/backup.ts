@@ -18,6 +18,7 @@ import { keepThisDevice } from './deviceSettings';
 import { useBackupReminder } from './backupReminder';
 import { isSealedBackup, openBackup, writeBackupPieces } from './backupParts';
 import { backupJsonPieces, utf8Bytes } from './backupJsonStream';
+import { readSealedBackupJson } from './backupFileStream';
 import { livePinScope, publicPinStorage } from '../pins/privacy';
 import {isBackupScope,keyInBackupScope,restoreScope,validateScopedBackup,type BackupScope} from './backupScopes';
 
@@ -170,7 +171,7 @@ export async function exportBackup(password?: string, scope?:BackupScope, destin
 }
 
 /** Lets the person pick a backup file, checks its size and decrypts it when it is encrypted. Null when nothing was picked. */
-export async function pickBackupText(password?: string): Promise<{ text: string; encrypted: boolean } | null> {
+async function chooseBackupFile():Promise<{path:string;bytes:number}|null>{
   const files = await pick({ mode: 'open', type: [types.json, types.plainText, types.allFiles], allowMultiSelection: false });
   if (!files?.length) return null;
   const local = await resolvePickedFileUri(files[0].uri, files[0].name || 'backup.json');
@@ -182,7 +183,11 @@ export async function pickBackupText(password?: string): Promise<{ text: string;
   const limitMb = sealedName ? IMPORT_LIMIT_MB.encrypted : IMPORT_LIMIT_MB.plain;
   if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > limitMb * 1024 * 1024)
     throw new Error(`Backup size is invalid or exceeds the ${limitMb} MB import limit.`);
-  const text = await RNFS.readFile(local.replace(/^file:\/\//, ''), 'utf8');
+  return {path:local.replace(/^file:\/\//,''),bytes};
+}
+async function readBackupText(file:{path:string;bytes:number},password?:string):Promise<{text:string;encrypted:boolean}>{
+  const {path,bytes}=file;
+  const text=await RNFS.readFile(path,'utf8');
   const encrypted = isSealedBackup(text);
   if (!encrypted && bytes > IMPORT_LIMIT_MB.plain * 1024 * 1024)
     throw new Error(`Backup size is invalid or exceeds the ${IMPORT_LIMIT_MB.plain} MB import limit.`);
@@ -191,15 +196,24 @@ export async function pickBackupText(password?: string): Promise<{ text: string;
   return { text: encrypted ? await openBackup(text, password!, portableCrypto()) : text, encrypted };
 }
 
+export async function pickBackupText(password?:string):Promise<{text:string;encrypted:boolean}|null>{
+  const file=await chooseBackupFile();return file?readBackupText(file,password):null;
+}
 async function readPortableBackup(password?: string): Promise<{ data: any; encrypted: boolean } | null> {
-  const picked = await pickBackupText(password);
-  if (!picked) return null;
-  const data = JSON.parse(picked.text);
+  const file=await chooseBackupFile();if(!file)return null;
+  let data:any,encrypted:boolean;
+  if(typeof RNFS.read==='function'&&file.bytes>=15&&await RNFS.read(file.path,15,0,'utf8')==='atlasbackup:v2:'){
+    if(!password)throw new Error('This encrypted backup requires its password.');
+    data=await readSealedBackupJson({read:(offset,length)=>RNFS.read(file.path,length,offset,'utf8'),bytes:file.bytes},{password,crypto:portableCrypto()},EXPORT_LIMIT_MB.encrypted*1048576);
+    encrypted=true;
+  }else{
+    const picked=await readBackupText(file,password);data=JSON.parse(picked.text);encrypted=picked.encrypted;
+  }
   if (data?.format !== MAGIC || ![1, 2].includes(data.version) || !data.items ||
       typeof data.items !== 'object' || Array.isArray(data.items))
     throw new Error('This is not a supported Atlas backup file.');
-  validateScopedBackup(data,picked.encrypted);
-  return { data, encrypted: picked.encrypted };
+  validateScopedBackup(data,encrypted);
+  return {data,encrypted};
 }
 
 /** Adds this phone's protected projects / locked chats that the restored list does not have. */
