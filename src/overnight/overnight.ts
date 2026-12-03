@@ -1,9 +1,12 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 
 /**
  * Overnight plan: an ordered list of work the app does while it stays open (the briefing, course levels, Long run jobs). The engine runs
  * one step at a time and records what finished. Stop ends the run after the step in progress has been stopped; finished work is kept.
+ * The plan and each step's state are saved to storage, so a plan survives a restart and can be resumed.
  * The engine owns the state; the store is a read-only projection of it for the screen.
  */
 export type OvernightStep =
@@ -15,7 +18,7 @@ export type StepState = 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
 export type RunState = 'idle' | 'running' | 'stopping' | 'done' | 'stopped';
 
 export interface StepView { id: string; label: string; state: StepState; detail: string }
-export interface OvernightView { status: RunState; steps: StepView[] }
+export interface OvernightView { status: RunState; plan: OvernightStep[]; steps: StepView[] }
 
 /** The work each step kind does. The real ones live in actions.ts; the screen's tests pass fakes for the model calls only. */
 export interface OvernightActions {
@@ -26,7 +29,25 @@ export interface OvernightActions {
   stopStep(step: OvernightStep): void;
 }
 
-export const useOvernight = create<OvernightView>(() => ({ status: 'idle', steps: [] }));
+const EMPTY: OvernightView = { status: 'idle', plan: [], steps: [] };
+
+export const useOvernight = create<OvernightView>()(persist(() => EMPTY, {
+  name: 'atlas-overnight-plan',
+  version: 1,
+  storage: createJSONStorage(() => AsyncStorage),
+  partialize: (s) => ({ status: s.status, plan: s.plan, steps: s.steps }),
+  // A run that was still going when the app closed has no driver now: it comes back stopped, and the step that was running is waiting again.
+  merge: (saved, current) => {
+    const p = saved as Partial<OvernightView> | undefined;
+    const wasRunning = p?.status === 'running' || p?.status === 'stopping';
+    return {
+      ...current,
+      plan: p?.plan ?? [],
+      status: wasRunning ? 'stopped' : (p?.status ?? 'idle'),
+      steps: (p?.steps ?? []).map((s) => (s.state === 'running' ? { ...s, state: 'waiting' as const, detail: 'The app closed during this step.' } : s)),
+    };
+  },
+}));
 
 let stopRequested = false;
 let current: OvernightStep | null = null;
@@ -41,14 +62,34 @@ function describeFailure(e: unknown): string {
   return e instanceof Error && e.message ? e.message : 'The step could not be finished.';
 }
 
-/** Runs the steps in order. A failed step is recorded and the run goes on with the next one. */
-export async function runOvernight(steps: OvernightStep[], actions: OvernightActions): Promise<void> {
+/** Starts a new plan: runs its steps in order. A failed step is recorded and the run goes on with the next one. */
+export function runOvernight(steps: OvernightStep[], actions: OvernightActions): Promise<void> {
+  useOvernight.setState({ plan: steps });
+  const views: StepView[] = steps.map((s) => ({ id: s.id, label: s.label, state: 'waiting', detail: '' }));
+  return drive(steps, views, actions);
+}
+
+/** Runs the steps of the last plan that did not finish (waiting, failed or skipped). Steps that finished stay as they were. */
+export function resumeOvernight(actions: OvernightActions): Promise<void> {
+  const { plan, steps: before } = useOvernight.getState();
+  const unfinished = plan.filter((s) => before.find((v) => v.id === s.id)?.state !== 'done');
+  const ids = new Set(unfinished.map((s) => s.id));
+  const views = before.map((v) => (ids.has(v.id) ? { ...v, state: 'waiting' as const, detail: '' } : v));
+  return drive(unfinished, views, actions);
+}
+
+/** Whether the last plan has steps that have not finished (so Resume has something to do). */
+export function hasUnfinishedSteps(view: OvernightView): boolean {
+  return view.plan.some((s) => view.steps.find((v) => v.id === s.id)?.state !== 'done');
+}
+
+async function drive(steps: OvernightStep[], initial: StepView[], actions: OvernightActions): Promise<void> {
   if (running) return;
   running = true;
   stopRequested = false;
   // The screen stays on for the whole run, so a plan left open all night is not suspended between its steps.
   holdScreenAwake('overnight-plan');
-  let views: StepView[] = steps.map((s) => ({ id: s.id, label: s.label, state: 'waiting', detail: '' }));
+  let views = initial;
   project('running', views);
   try {
     for (const step of steps) {
@@ -102,5 +143,5 @@ export function resetOvernightForTests(): void {
   stopRequested = false;
   current = null;
   running = false;
-  project('idle', []);
+  useOvernight.setState(EMPTY);
 }

@@ -55,7 +55,8 @@ export function planSteps(options: { briefing: boolean; courseIds: string[]; lon
   }
   for (const jobId of options.longRunIds) {
     const job = useLongRuns.getState().jobs.find((j) => j.id === jobId);
-    if (job) steps.push({ id: `longrun-${jobId}`, kind: 'longrun', label: `Long run: ${job.instruction.slice(0, 60)}`, jobId });
+    // The label is saved with the plan, so it does not carry the job's instruction text (the job's own storage is encrypted).
+    if (job) steps.push({ id: `longrun-${jobId}`, kind: 'longrun', label: 'Long run', jobId });
   }
   return steps;
 }

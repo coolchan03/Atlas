@@ -1,9 +1,9 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { OvernightCard } from '../../../src/overnight/OvernightCard';
-import { resetOvernightForTests } from '../../../src/overnight/overnight';
 import { useLongRuns } from '../../../src/longrun/store';
-import type { OvernightActions } from '../../../src/overnight/overnight';
+import { resetOvernightForTests, useOvernight, type OvernightActions } from '../../../src/overnight/overnight';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
  * The model calls are the device boundary, so they are faked here. The plan, the steps and the stop button are the real ones.
@@ -47,5 +47,30 @@ test('stop ends the run after the step in progress: the next step is skipped and
 
   await waitFor(() => expect(getByTestId('overnight-status').props.children).toMatch(/Stopped/));
   expect(longRun).not.toHaveBeenCalled();
-  expect(getByText('Long run: Summarise the court cases: Skipped')).toBeTruthy();
+  expect(getByText('Long run: Skipped')).toBeTruthy();
+});
+
+test('a run cut off when the app closed comes back stopped, and Resume runs the step that did not finish', async () => {
+  const saved = {
+    state: {
+      status: 'running',
+      plan: [{ id: 'briefing', kind: 'briefing', label: "Today's briefing" }],
+      steps: [{ id: 'briefing', label: "Today's briefing", state: 'running', detail: '' }],
+    },
+    version: 1,
+  };
+  await AsyncStorage.setItem('atlas-overnight-plan', JSON.stringify(saved));
+  await useOvernight.persist.rehydrate();
+  const briefing = jest.fn(async () => undefined);
+  const actions: OvernightActions = { briefing, course: jest.fn(async () => 0), longRun: jest.fn(async () => 'done' as const), stopStep: jest.fn() };
+  const { getByTestId, getByText } = render(<OvernightCard actions={actions} />);
+
+  expect(getByTestId('overnight-status').props.children).toMatch(/Stopped/);
+  expect(getByText('The app closed during this step.')).toBeTruthy();
+
+  fireEvent.press(getByTestId('overnight-resume'));
+
+  await waitFor(() => expect(getByTestId('overnight-status').props.children).toMatch(/Finished/));
+  expect(briefing).toHaveBeenCalledTimes(1);
+  expect(getByText("Today's briefing: Done")).toBeTruthy();
 });

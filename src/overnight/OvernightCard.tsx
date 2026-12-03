@@ -8,14 +8,15 @@ import { useTopics } from '../topics/store';
 import { missingAll } from '../topics/prepare';
 import { useLongRuns } from '../longrun/store';
 import { overnightActions, planSteps } from './actions';
-import { runOvernight, stopOvernight, useOvernight, type OvernightActions, type StepView } from './overnight';
+import { hasUnfinishedSteps, resumeOvernight, runOvernight, stopOvernight, useOvernight, type OvernightActions, type StepView } from './overnight';
 
 const STATE_TEXT: Record<StepView['state'], string> = { waiting: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', skipped: 'Skipped' };
 
 /** Picks what the app should do while it stays open, starts it, and stops it. The steps and status come from the overnight engine. */
 export function OvernightCard({ actions = overnightActions }: { actions?: OvernightActions }) {
   const { colors } = useTheme();
-  const { status, steps } = useOvernight();
+  const view = useOvernight();
+  const { status, steps } = view;
   const courses = useTopics((s) => s.courses).filter((c) => missingAll(c).length > 0);
   const pausedRuns = useLongRuns((s) => s.jobs).filter((j) => j.status === 'paused');
   const [briefing, setBriefing] = useState(true);
@@ -34,6 +35,7 @@ export function OvernightCard({ actions = overnightActions }: { actions?: Overni
         <Button title={briefing ? "Today's briefing: included" : "Today's briefing: not included"} variant="outline" onPress={() => setBriefing(!briefing)} testID="overnight-briefing" />
         {courses.map((c) => <Button key={c.id} title={`${courseIds.includes(c.id) ? 'Included' : 'Add'}: levels of ${c.title} (${missingAll(c).length})`} variant={courseIds.includes(c.id) ? 'primary' : 'outline'} onPress={() => toggle(courseIds, setCourseIds, c.id)} testID={`overnight-course-${c.id}`} />)}
         {pausedRuns.map((j) => <Button key={j.id} title={`${longRunIds.includes(j.id) ? 'Included' : 'Add'}: Long run, ${j.instruction.slice(0, 40)}`} variant={longRunIds.includes(j.id) ? 'primary' : 'outline'} onPress={() => toggle(longRunIds, setLongRunIds, j.id)} testID={`overnight-longrun-${j.id}`} />)}
+        {hasUnfinishedSteps(view) && <Button title="Resume the last plan" variant="outline" onPress={() => { resumeOvernight(actions); }} testID="overnight-resume" />}
         <Button title="Start overnight plan" onPress={start} disabled={!briefing && !courseIds.length && !longRunIds.length} testID="overnight-start" />
       </>}
       {running && <Button title="Stop after this step" variant="danger" onPress={() => stopOvernight(actions)} testID="overnight-stop" />}
