@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 
 /**
  * Overnight plan: an ordered list of work the app does while it stays open (the briefing, course levels, Long run jobs). The engine runs
@@ -45,6 +46,8 @@ export async function runOvernight(steps: OvernightStep[], actions: OvernightAct
   if (running) return;
   running = true;
   stopRequested = false;
+  // The screen stays on for the whole run, so a plan left open all night is not suspended between its steps.
+  holdScreenAwake('overnight-plan');
   let views: StepView[] = steps.map((s) => ({ id: s.id, label: s.label, state: 'waiting', detail: '' }));
   project('running', views);
   try {
@@ -67,6 +70,7 @@ export async function runOvernight(steps: OvernightStep[], actions: OvernightAct
       project(stopRequested ? 'stopping' : 'running', views);
     }
   } finally {
+    releaseScreenAwake('overnight-plan');
     current = null;
     running = false;
     project(stopRequested ? 'stopped' : 'done', views);
