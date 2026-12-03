@@ -29,7 +29,7 @@ export function specialDays(titles: string[], when: 'Today' | 'Tomorrow' = 'Toda
   const rest: string[] = [];
   for (const raw of titles) {
     const t = raw.trim();
-    const prefixed = /^(birthday|anniversary)\s*[:\-]\s*(.+)$/i.exec(t);
+    const prefixed = /^(birthday|anniversary)\s*[:-]\s*(.+)$/i.exec(t);
     if (prefixed) special.push(`${prefixed[2]}'s ${prefixed[1].toLowerCase()}`);
     // A bare "Birthday" says nothing about whose it is, so it stays an ordinary event.
     else if (/\b(birthday|anniversary)\b/i.test(t) && !/^(birthday|anniversary)$/i.test(t)) special.push(t);

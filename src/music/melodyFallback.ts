@@ -26,11 +26,11 @@ const TOKEN = /^([A-G][#b♯♭]?-?\d|-|r|rest)(?:[:/x*]\s*(\d+(?:\.\d+)?|\.\d+)
 /** The title, tempo and notes in a reply. Any line with a run of note tokens counts, whatever it is called; other words are ignored. */
 export function parseMelody(raw: string): Melody {
   const text = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```[^\n]*\n?/g, '');
-  const title = /^\W*title\s*[:\-]\s*(.+)$/im.exec(text)?.[1]?.replace(/\*+/g, '').trim() ?? '';
-  const bpmText = /^\W*(?:bpm|tempo)\s*[:\-]?\s*(\d{2,3})/im.exec(text)?.[1];
+  const title = /^\W*title\s*[:-]\s*(.+)$/im.exec(text)?.[1]?.replace(/\*+/g, '').trim() ?? '';
+  const bpmText = /^\W*(?:bpm|tempo)\s*[:-]?\s*(\d{2,3})/im.exec(text)?.[1];
   const notes: Melody['notes'] = [];
   for (const line of text.split(/\r?\n/)) {
-    const body = line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').replace(/^\W*(?:melody|notes?)\s*[:\-]\s*/i, '');
+    const body = line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').replace(/^\W*(?:melody|notes?)\s*[:-]\s*/i, '');
     const tokens = body.replace(/[,|;]+/g, ' ').trim().split(/\s+/).filter(Boolean);
     const parsed = tokens.map((t) => TOKEN.exec(t));
     if (tokens.length < 4 || parsed.filter(Boolean).length < tokens.length * 0.8) continue; // not a melody line

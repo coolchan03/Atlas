@@ -14,7 +14,7 @@ const json = (reply: string): Record<string, any> => {
 };
 const askJson = async (ask: Ask, system: string, user: string): Promise<Record<string, any>> => json(await ask(system, user.slice(0, 6000)));
 const cents = (n: number): string => `$${(n / 100).toFixed(2)}`;
-const amountCents = (v: unknown): number => { const n = Number(String(v ?? '').replace(/[^0-9.\-]/g, '')); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
+const amountCents = (v: unknown): number => { const n = Number(String(v ?? '').replace(/[^0-9.-]/g, '')); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
 
 // ------------------------------------------------------------------ monthly budget
 export interface BudgetCtx { income: number; lines: Array<{ name: string; cents: number }>; trims?: string[]; leftover?: number; note?: string }

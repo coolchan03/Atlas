@@ -128,7 +128,7 @@ const NAMER_SYSTEM = `You give instrumental tunes their names. Reply with ONLY t
 /** What the model said, cleaned into a title (2 to 6 words, no quotes or labels), or '' when it is not a usable title. */
 export function cleanTitle(raw: string): string {
   const line = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? '';
-  const text = line.replace(/^(title|name)\s*[:\-]\s*/i, '').replace(/^["'“”‘’*_`#\s]+|["'“”‘’*_`.!\s]+$/g, '').replace(/\s+/g, ' ');
+  const text = line.replace(/^(title|name)\s*[:-]\s*/i, '').replace(/^["'“”‘’*_`#\s]+|["'“”‘’*_`.!\s]+$/g, '').replace(/\s+/g, ' ');
   const words = text.split(' ').filter(Boolean);
   if (words.length < 1 || words.length > 6 || text.length > 50 || /\b(music|tune|song|instrumental|track)\b/i.test(text)) return '';
   return text;

@@ -14,7 +14,7 @@ const clean = (s:string,max:number,label:string):string => {
   if (!value || value.length>max || /\u0000/.test(value)) throw new Error(`Enter ${label} (1–${max} characters).`);
   return value;
 };
-function inline(s:string):string { return s.replace(/\\/g,'\\\\').replace(/([*_`|\[\]<>#])/g,'\\$1').replace(/[\r\n]+/g,' ').trim(); }
+function inline(s:string):string { return s.replace(/\\/g,'\\\\').replace(/([*_`|[\]<>#])/g,'\\$1').replace(/[\r\n]+/g,' ').trim(); }
 function appendSection(text:string,heading:string,entry:string):string {
   if (!isResearchNotebook(text)) throw new Error('This is not a research notebook.');
   const lines=text.split(/\r?\n/);
