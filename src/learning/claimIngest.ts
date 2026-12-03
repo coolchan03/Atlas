@@ -63,7 +63,9 @@ function recordOutcome(db: LearningKnowledgeDb, summary: IngestSummary, { id, ma
 export function ingestClaims(db: LearningKnowledgeDb, input: IngestInput): IngestSummary {
   const summary: IngestSummary = { added: 0, duplicates: 0, contradictions: 0, unsupported: 0, updates: 0 };
   // The known claims are read once for the whole report (and kept up to date below), not once per sentence: with thousands of claims that read and its comparison were the slow part.
-  let known = db.knownClaims(input.topic);
+  // Newest claims, plus every older claim that shares a distinctive word with this report, so an old conflict is not missed.
+  const byId = new Map([...db.knownClaims(input.topic), ...db.knownClaimsSharing(input.topic, input.reportText)].map((k) => [k.id, k]));
+  let known = [...byId.values()];
   claimSentences(input.reportText).forEach((sentence, index) => {
     const id = `${input.reportId}:claim:${index + 1}`;
     const claim = withoutMarkers(sentence);
