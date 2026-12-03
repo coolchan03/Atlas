@@ -33,6 +33,7 @@ import type { Message } from '../types';
 import logger from '../utils/logger';
 import { ensureTextModel } from '../atlasTools/models';
 import { assessReport } from './evidenceGate';
+import { checkQuestion } from './questionChecks';
 import { plainReason } from './judgeDimensions';
 import { DEFAULT_STRICTNESS, questionRubric, rejectionStands, reportRubric } from './strictness';
 import { learningKnowledgeDb } from './knowledgeDb';
@@ -272,7 +273,11 @@ async function buildBank(agent: Agent, cfg: LearnConfig): Promise<void> {
   const rejected: BankItem[] = [];
   let vague = 0;
   let unruled = 0;
+  let blocked = 0;
   items.forEach((it, i) => {
+    // Deterministic checks come first and the judge cannot overrule them: a blocked question is not appealable.
+    const check = checkQuestion(it.q, cfg.topic, [...done, ...items.slice(0, i).map((x) => x.q)]);
+    if (!check.ok) { blocked += 1; L().updateItem(agent.id, it.id, { status: 'rejected', reason: check.reason }); return; }
     const v = r.get(i + 1);
     // No ruling is never an approval: a reply cut off or malformed must not put questions into the bank unreviewed.
     if (!v) { unruled += 1; L().updateItem(agent.id, it.id, { status: 'uncertain', reason: 'Judge did not rule on this question' }); return; }
@@ -282,8 +287,8 @@ async function buildBank(agent: Agent, cfg: LearnConfig): Promise<void> {
     if (v.ok || !stands) L().updateItem(agent.id, it.id, { status: 'approved' });
     else { L().updateItem(agent.id, it.id, { status: 'rejected', reason: v.reason || 'rejected' }); rejected.push({ ...it, reason: v.reason }); }
   });
-  const approved = items.length - rejected.length - unruled;
-  L().log({ agentId: agent.id, kind: 'judge', title: `Judge: ${approved} approved, ${rejected.length} rejected${unruled ? `, ${unruled} without a ruling` : ''}`, body: verdict.slice(0, 2500) });
+  const approved = items.length - rejected.length - unruled - blocked;
+  L().log({ agentId: agent.id, kind: 'judge', title: `Judge: ${approved} approved, ${rejected.length} rejected${unruled ? `, ${unruled} without a ruling` : ''}${blocked ? `, ${blocked} blocked by checks` : ''}`, body: verdict.slice(0, 2500) });
   if (!rejected.length || stopRequested) return;
 
   // Learner may fight back.
