@@ -1,3 +1,4 @@
+import { liveCameraActive } from '../../atlasVoice/liveCameraActivity';
 import { logIgnored } from '../../utils/logIgnored';
 /* eslint-disable max-params, complexity -- Generation orchestrator retains the legacy routing and retry interfaces. */
 /* eslint-disable max-lines -- cohesive generation-action orchestrator (send/regenerate/dispatch/route share the same GenerationDeps + session state); splitting it would scatter tightly-coupled turn logic. */
@@ -602,7 +603,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     const camera = require('../../atlasVoice/liveCameraSession') as typeof import('../../atlasVoice/liveCameraSession');
     const frame = !isRemote&&!deps.researchMode&&camera.localLiveVisionReady()?await camera.captureLiveFrame(targetConversationId):null;
     try {
-      if(frame&&camera.liveCameraIsActive(targetConversationId)) {
+      if(frame&&liveCameraActive(targetConversationId)) {
         await generationService.generateLocalCameraResponse(targetConversationId,camera.withCameraFrame(messagesForContext,frame));
       } else {
         turnStopped = await generateWithCompactionRetry({ id: targetConversationId, prompt: systemPrompt, messages: messagesForContext }, activeTools, conversation?.projectId, !!deps.researchMode);
@@ -744,8 +745,7 @@ export async function dispatchGenerationFn(
   // final routed destination — so a "pipeline never triggered" is visible in logs.
   logger.log(`[ROUTE-SM] dispatch textLen=${text.length} imageMode=${imageMode} hasImageModel=${!!deps.activeImageModel}`);
   // ONE decision seam (resolveTurnKind); a NEW turn has no recorded kind so the route rule decides.
-  const liveCamera = require('../../atlasVoice/liveCameraSession') as typeof import('../../atlasVoice/liveCameraSession');
-  const kind = await resolveTurnKind(deps, { text: messageTextForRoute, forceImageMode: imageMode === 'force', imageEnabled: imageMode !== 'disabled' && !liveCamera.liveCameraIsActive(conversationId) });
+  const kind = await resolveTurnKind(deps, { text: messageTextForRoute, forceImageMode: imageMode === 'force', imageEnabled: imageMode !== 'disabled' && !liveCameraActive(conversationId) });
   // ONE post-decision dispatch seam, shared with resend (image-model guard + text-provision path).
   const result = await dispatchResolvedTurn(deps, kind, {
     text, attachments, conversationId, imageSkipsUserMessage: false,

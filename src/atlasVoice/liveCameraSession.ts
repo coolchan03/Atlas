@@ -1,3 +1,4 @@
+import { registerLiveCameraCheck } from './liveCameraActivity';
 import { logIgnored } from '../utils/logIgnored';
 import {AppState, NativeModules, Platform} from 'react-native';
 import {useChatStore} from '../stores/chatStore';
@@ -35,6 +36,7 @@ function eligible(conversationId:string,id?:string):boolean {
     !(auth.isEnabled&&auth.isLocked)&&AppState.currentState==='active';
 }
 export const liveCameraIsActive=(conversationId:string)=>eligible(conversationId);
+registerLiveCameraCheck(liveCameraIsActive);
 /** Follow the actual resident engine (GGUF or LiteRT), not the model label. */
 export function localLiveVisionReady():boolean {
   if(useRemoteServerStore.getState().activeRemoteTextModelId)return false;

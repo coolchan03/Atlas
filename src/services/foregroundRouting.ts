@@ -1,3 +1,4 @@
+import { liveCameraActive } from '../atlasVoice/liveCameraActivity';
 import type { GenerationDeps, StartGenerationCall } from '../screens/ChatScreen/useChatGenerationActions';
 import { useModelRouting } from '../stores/modelRoutingStore';
 import { applyLocalRoute, chooseTextModel } from './modelRouting';
@@ -9,8 +10,7 @@ export const isTextRoutingBusy = () => switching;
 type Result = { cancelled: true } | { cancelled: false; deps: GenerationDeps };
 
 function needsMediaModel(id:string,messages:import('../types').Message[]|undefined):boolean {
-  const {liveCameraIsActive}=require('../atlasVoice/liveCameraSession') as typeof import('../atlasVoice/liveCameraSession');
-  return liveCameraIsActive(id)||!!messages?.some(m=>m.attachments?.some(a=>a.type!=='document'));
+  return liveCameraActive(id)||!!messages?.some(m=>m.attachments?.some(a=>a.type!=='document'));
 }
 
 /** Foreground, ordinary local text only. Model selection changes only after a verified native load. */

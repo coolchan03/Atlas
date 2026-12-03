@@ -1,3 +1,4 @@
+import { liveCameraActive } from '../atlasVoice/liveCameraActivity';
 /** GenerationService - Handles LLM generation independently of UI lifecycle */
 import { setChatProbe } from './backgroundWork';
 import { llmService } from './llm';
@@ -207,7 +208,7 @@ class GenerationService {
   async generateLocalCameraResponse(conversationId:string,messages:Message[]):Promise<void> {
     await yieldToChat();
     const camera=require('../atlasVoice/liveCameraSession') as typeof import('../atlasVoice/liveCameraSession');
-    if (this.isUsingRemoteProvider() || !camera.localLiveVisionReady() || !camera.liveCameraIsActive(conversationId)) throw new Error('Live camera requires an active call with a loaded local vision model.');
+    if (this.isUsingRemoteProvider() || !camera.localLiveVisionReady() || !liveCameraActive(conversationId)) throw new Error('Live camera requires an active call with a loaded local vision model.');
     return generateResponseImpl(this,{conversationId,messages});
   }
 
