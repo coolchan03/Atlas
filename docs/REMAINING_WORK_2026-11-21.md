@@ -121,7 +121,7 @@ Still not done: 3.4 and 3.5 (size cap), 4.3 per-model independence review, 4.5 r
 | 2.1 to 2.7 | Done (pass 1) | |
 | 2.8 Keep what it learned | Done (pass 3) | Device check of the review sheet. |
 | 2.9 Remediation of a missed answer | Done (pass 3) | |
-| 2.10 Judge improvements | Partly (fail-open closed) | A question with no judge ruling is now uncertain, not approved (`engine.ts`, tested in `learningCycle.test.ts`). Still open: deterministic checks on question text before the judge's verdict is trusted. | Add deterministic checks the Judge cannot override, before the model's verdict is trusted (`src/learning/engine.ts`, around the judge ruling and the report verdict at the lines that call `rulings(...)`). |
+| 2.10 Judge improvements | Done | Fail-open closed: a question with no judge ruling is uncertain (`engine.ts`, `learningCycle.test.ts`). Question checks the judge cannot override: length, repeats, off-topic (`questionChecks.ts`, `questionChecks.test.ts`). Report gates the judge cannot override: unmapped or unknown citation numbers, cited passages with no stored text, judge verdict that disagrees with its score, and the citation and fact gates (`evidenceGate.ts`, `evidenceGate.test.ts`). | Nothing open for this row. A claim-to-passage entailment check is still not built; the evidence gate says so in its reasons. |
 | 2.11 Source authority | Done (pass 2) | |
 
 ## Part 3 (indexing, imports, backups)
