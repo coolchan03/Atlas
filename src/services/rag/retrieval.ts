@@ -65,7 +65,10 @@ function embeddingsOf(projectId: string, source: ReturnType<typeof knowledgeSour
 class RetrievalService {
   async search(projectId: string, query: string, options: number | SearchOptions = 5): Promise<SearchResult> {
     const began = Date.now();
-    try { return await this.searchTimed(projectId, query, options); } finally { noteStage('retrieval', Date.now() - began); }
+    try {
+      await ragDatabase.ensureReady();
+      return await this.searchTimed(projectId, query, options);
+    } finally { noteStage('retrieval', Date.now() - began); }
   }
 
   private async searchTimed(projectId: string, query: string, options: number | SearchOptions): Promise<SearchResult> {
@@ -119,7 +122,9 @@ class RetrievalService {
 
     // The folders around the project are searched with it (the textbooks kept once for every exam inside a folder).
     const ids=scopeOf(projectId);
-    const hasAny=ids.some(id=>!isProtectedProject(id)&&typeof ragDatabase.hasEmbeddings==='function'?ragDatabase.hasEmbeddings(id):embeddingsOf(id,knowledgeSource(id)).length>0);
+    const hasAny=ids.some(id=>(!isProtectedProject(id)&&typeof ragDatabase.hasEmbeddings==='function')
+      ? ragDatabase.hasEmbeddings(id)
+      : embeddingsOf(id,knowledgeSource(id)).length>0);
     if (!hasAny) {
       // No embeddings yet: rank by the question's words. Passages that share none are not returned as if they matched.
       logger.log('[Retrieval] No embeddings found, using keyword ranking');
