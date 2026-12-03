@@ -1,0 +1,112 @@
+import React, { useState } from 'react';
+import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Button } from '../components/Button';
+import { Select } from '../components/Select';
+import { useTheme } from '../theme';
+import { disposeUnits, openLot, portfolioValue, type Lot, type Realized } from './bookLots';
+import type { BusinessData } from './businessData';
+import { updateBusinessData } from './businessStore';
+
+/**
+ * Investment lots, sales and valuation. Atlas records lots and realized gain; the cash and gain journal for a sale
+ * is posted through the journal entry form, so the ledger still sees every movement as an ordinary balanced entry.
+ */
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const SECURITY = /^[A-Za-z0-9:_-]{1,64}$/;
+const newLotId = (security: string) => `${security}-${Date.now().toString(36)}`;
+const today = () => new Date().toISOString().slice(0, 10);
+
+interface Props { companyId: string; data: BusinessData; disabled: boolean }
+export function BusinessInvestmentsPanel({ companyId, data, disabled }: Props) {
+  const { colors } = useTheme();
+  const [security, setSecurity] = useState('');
+  const [acquired, setAcquired] = useState(today);
+  const [units, setUnits] = useState('');
+  const [cost, setCost] = useState('');
+  const [sellSecurity, setSellSecurity] = useState('');
+  const [sellDate, setSellDate] = useState(today);
+  const [sellUnits, setSellUnits] = useState('');
+  const [proceeds, setProceeds] = useState('');
+  const [realized, setRealized] = useState<{ rows: Realized[]; gain: string } | null>(null);
+  const [priceSecurity, setPriceSecurity] = useState('');
+  const [priceDate, setPriceDate] = useState(today);
+  const [price, setPrice] = useState('');
+  const style = [styles.input, { color: colors.text, borderColor: colors.border }];
+  const holdings = Object.keys(data.lots).sort();
+  const sell = sellSecurity && data.lots[sellSecurity] ? sellSecurity : holdings[0] ?? '';
+
+  const fail = (e: unknown) => Alert.alert('Investments', e instanceof Error ? e.message : 'The change could not be saved.');
+  const addLot = async () => {
+    try {
+      if (!SECURITY.test(security.trim()) || !ISO.test(acquired)) throw new Error('Enter a security identifier and an acquisition date.');
+      const lot = { id: newLotId(security.trim()), acquired, units: units.trim(), cost: cost.trim() };
+      await updateBusinessData(companyId, current => {
+        const held = current.lots[security.trim()] ?? [];
+        return { ...current, lots: { ...current.lots, [security.trim()]: openLot(held, lot) } };
+      });
+      setUnits(''); setCost('');
+    } catch (e) { fail(e); }
+  };
+  const sellUnitsNow = async () => {
+    try {
+      let result: ReturnType<typeof disposeUnits> | undefined;
+      await updateBusinessData(companyId, current => {
+        result = disposeUnits(current.lots[sell] ?? [], { date: sellDate, units: sellUnits.trim(), proceeds: proceeds.trim() });
+        return { ...current, lots: { ...current.lots, [sell]: result.lots } };
+      });
+      if (result) setRealized({ rows: result.realized, gain: result.gain });
+      setSellUnits(''); setProceeds('');
+    } catch (e) { fail(e); }
+  };
+  const addPrice = async () => {
+    try {
+      if (!SECURITY.test(priceSecurity.trim()) || !ISO.test(priceDate)) throw new Error('Enter a security identifier and a price date.');
+      await updateBusinessData(companyId, current => ({ ...current, prices: { ...current.prices, [priceSecurity.trim()]: [...(current.prices[priceSecurity.trim()] ?? []), { date: priceDate, price: price.trim() }] } }));
+      setPrice('');
+    } catch (e) { fail(e); }
+  };
+  const valuation = valuationRows(data, today());
+
+  return <View style={styles.section} testID="business-investments">
+    <Text style={{ color: colors.text }}>Lots</Text>
+    <TextInput value={security} onChangeText={setSecurity} accessibilityLabel="Security identifier" placeholder="Security, e.g. FUND:ABC" placeholderTextColor={colors.textMuted} maxLength={64} editable={!disabled} style={style} />
+    <TextInput value={acquired} onChangeText={setAcquired} accessibilityLabel="Acquisition date" placeholder="Acquired YYYY-MM-DD" placeholderTextColor={colors.textMuted} maxLength={10} editable={!disabled} style={style} />
+    <TextInput value={units} onChangeText={setUnits} accessibilityLabel="Units bought" placeholder="Units, e.g. 10" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
+    <TextInput value={cost} onChangeText={setCost} accessibilityLabel="Total cost" placeholder="Total cost paid, e.g. 1000.00" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
+    <Button title="Record purchase lot" variant="outline" disabled={disabled || !security.trim() || !units.trim() || !cost.trim()} onPress={() => { addLot(); }} testID="business-add-lot" />
+
+    <Text style={{ color: colors.text }}>Sell units (first in, first out)</Text>
+    <Select label="Security" value={sell} disabled={disabled || !holdings.length} options={[{ id: '', label: 'Choose security' }, ...holdings.map(h => ({ id: h, label: h }))]} onChange={setSellSecurity} />
+    <TextInput value={sellDate} onChangeText={setSellDate} accessibilityLabel="Sale date" placeholder="Sold YYYY-MM-DD" placeholderTextColor={colors.textMuted} maxLength={10} editable={!disabled} style={style} />
+    <TextInput value={sellUnits} onChangeText={setSellUnits} accessibilityLabel="Units sold" placeholder="Units sold" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
+    <TextInput value={proceeds} onChangeText={setProceeds} accessibilityLabel="Sale proceeds" placeholder="Proceeds, e.g. 1500.00" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
+    <Button title="Record sale" variant="outline" disabled={disabled || !sell || !sellUnits.trim() || !proceeds.trim() || !ISO.test(sellDate)} onPress={() => { sellUnitsNow(); }} testID="business-sell" />
+    {realized && <>
+      {realized.rows.map(r => <Text key={`${r.lotId}-${r.units}`} style={{ color: colors.textSecondary }}>{r.units} units from {r.lotId} · basis {r.basis} · proceeds {r.proceeds} · gain {r.gain}</Text>)}
+      <Text style={{ color: colors.text }} testID="business-realized-gain">Realized gain {realized.gain}. Post the cash and gain journal through the journal entry form.</Text>
+    </>}
+
+    <Text style={{ color: colors.text }}>Prices</Text>
+    <TextInput value={priceSecurity} onChangeText={setPriceSecurity} accessibilityLabel="Price security" placeholder="Security" placeholderTextColor={colors.textMuted} maxLength={64} editable={!disabled} style={style} />
+    <TextInput value={priceDate} onChangeText={setPriceDate} accessibilityLabel="Price date" placeholder="Date YYYY-MM-DD" placeholderTextColor={colors.textMuted} maxLength={10} editable={!disabled} style={style} />
+    <TextInput value={price} onChangeText={setPrice} accessibilityLabel="Price per unit" placeholder="Price per unit, e.g. 120.50" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
+    <Button title="Record price" variant="outline" disabled={disabled || !priceSecurity.trim() || !price.trim()} onPress={() => { addPrice(); }} />
+
+    <Text style={{ color: colors.text }}>Valuation at {today()}</Text>
+    {valuation.error && <Text style={{ color: colors.error }}>{valuation.error}</Text>}
+    {valuation.rows.map(v => <Text key={v.security} style={{ color: colors.text }} testID={`valuation-${v.security}`}>{v.security} · {v.units} units · price {v.price} · value {v.marketValue} · cost {v.cost} · unrealized {v.unrealized}</Text>)}
+  </View>;
+}
+
+/** Each security is valued on its own, so a missing quote for one security does not hide the others. */
+function valuationRows(data: BusinessData, asOf: string): { rows: ReturnType<typeof portfolioValue>; error: string } {
+  const rows: ReturnType<typeof portfolioValue> = [];
+  const errors: string[] = [];
+  for (const security of Object.keys(data.lots)) {
+    try { rows.push(...portfolioValue({ [security]: data.lots[security] as Lot[] }, data.prices, asOf)); }
+    catch (e) { errors.push(`${security}: ${(e as Error).message}`); }
+  }
+  return { rows, error: errors.join(' ') };
+}
+
+const styles = StyleSheet.create({ section: { gap: 8, paddingVertical: 8 }, input: { borderWidth: 1, borderRadius: 8, padding: 8 } });

@@ -7,6 +7,7 @@ import { accountPath } from './book';
 import { canMarkCleared, eligibleMoveAccounts, type BookEdit, type BookEditKind } from './bookEditPlan';
 import { createJournalDraft, previewBookChanges, type JournalDraft, type JournalInput } from './bookJournalPlan';
 import { JournalEntryPanel } from './JournalEntryPanel';
+import { BusinessPanel } from './BusinessPanel';
 import { ReconciliationPanel } from './ReconciliationPanel';
 import { ContactEditPanel } from './ContactEditPanel';
 import { ContactCreatePanel,type NewContactInput } from './ContactCreatePanel';
@@ -41,7 +42,7 @@ function confirmUseSavedCopy(name:string):Promise<boolean>{
     {text:'Use saved copy',onPress:()=>resolve(true)}
   ],{cancelable:true,onDismiss:()=>resolve(false)}));
 }
-export function GnuCashEditPanel({ rootId, disabled, onBusy, onUseSavedCopy }: { rootId: string; disabled: boolean; onBusy: (busy: boolean) => void; onUseSavedCopy:(copy:SavedBookCopy)=>Promise<void> }) {
+export function GnuCashEditPanel({ companyId, rootId, disabled, onBusy, onUseSavedCopy }: { companyId: string; rootId: string; disabled: boolean; onBusy: (busy: boolean) => void; onUseSavedCopy:(copy:SavedBookCopy)=>Promise<void> }) {
   const { colors } = useTheme();
   const [session, setSession] = useState<BookEditSession | null>(null);
   const [query, setQuery] = useState('');
@@ -239,7 +240,10 @@ export function GnuCashEditPanel({ rootId, disabled, onBusy, onUseSavedCopy }: {
         <Text style={{ color: colors.textSecondary }}>{e.kind === 'account' ? accountName(e.before) : e.before || '(empty)'} → {e.kind === 'account' ? accountName(e.after) : e.after || '(empty)'}</Text>
         <Button title={e.kind==='amount'||e.kind==='date'?'Remove all date/amount corrections for transaction':'Remove correction'} variant="outline" disabled={disabled} onPress={() => removeEdit(e,i)} />
       </View>)}
-      {canCreate && <JournalEntryPanel book={book!} disabled={queueDisabled} onQueue={queueJournal} onQueueMany={queueMany} />}
+      {canCreate && <>
+        <JournalEntryPanel book={book!} disabled={queueDisabled} onQueue={queueJournal} onQueueMany={queueMany} />
+        <BusinessPanel companyId={companyId} book={book!} disabled={queueDisabled} onQueue={queueJournal} />
+      </>}
       {journals.map(j => <View key={j.id} style={styles.panel}>
         <Text style={{ color: colors.text }}>New journal · {j.date} · {j.description} · {j.currency.replace('CURRENCY:', '')}</Text>
         {j.splits.map(row => <Text key={row.id} style={{ color: colors.textSecondary }}>{accountName(row.accountId)} · {display(rational(row.amount))}{row.memo ? ` · ${row.memo}` : ''}</Text>)}
