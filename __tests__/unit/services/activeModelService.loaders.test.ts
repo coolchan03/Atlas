@@ -1,3 +1,4 @@
+import { failureOf } from '../../helpers/failureOf';
 /**
  * Unit tests for activeModelService/loaders.ts
  * Covers inferenceBackendToLiteRT switch and isMMProjFile branches.
@@ -389,9 +390,9 @@ describe('optional attachments in the load path', () => {
       const ctx = makeCtx({ model: llama({ mmProjPath: undefined, mmProjDetached: true }), timeoutMs: 1000 });
       mockedGetState.mockReturnValue(ctx.store);
       const result = doLoadTextModel(ctx);
-      const assertion = expect(result).rejects.toThrow(/timed out/);
+      const failure = failureOf(result);
       await jest.advanceTimersByTimeAsync(1500);
-      await assertion;
+      expect((await failure).message).toMatch(/timed out/);
       expect((mockedLlm as any).abandonPendingLoad).toHaveBeenCalled();
     } finally { jest.useRealTimers(); }
   });

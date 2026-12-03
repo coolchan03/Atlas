@@ -1,3 +1,4 @@
+import { failureOf } from '../../helpers/failureOf';
 /**
  * AudioRecorderService Unit Tests
  *
@@ -117,9 +118,9 @@ describe('requestPermissions', () => {
 describe('startRecording', () => {
   it('cannot reopen the microphone after a pending start is cancelled', async () => {
     const pending = audioRecorderService.startRecording();
-    const result = expect(pending).rejects.toThrow(/cancelled/);
+    const failure = failureOf(pending);
     audioRecorderService.cancelRecording();
-    await result;
+    expect((await failure).message).toMatch(/cancelled/);
     expect(audioRecorderService.isCurrentlyRecording()).toBe(false);
   });
 

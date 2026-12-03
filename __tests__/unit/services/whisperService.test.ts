@@ -1,3 +1,4 @@
+import { failureOf } from '../../helpers/failureOf';
 /**
  * WhisperService Unit Tests
  *
@@ -594,10 +595,10 @@ describe('WhisperService', () => {
       let grant!: (value: boolean) => void;
       jest.spyOn(whisperService, 'requestPermissions').mockImplementationOnce(() => new Promise<boolean>(resolve => { grant = resolve; }));
       const start = whisperService.startRealtimeTranscription(jest.fn());
-      const assertion = expect(start).rejects.toThrow('Microphone startup cancelled');
+      const failure = failureOf(start);
       whisperService.forceReset();
       grant(true);
-      await assertion;
+      expect((await failure).message).toContain('Microphone startup cancelled');
       expect(context.transcribeRealtime).not.toHaveBeenCalled();
       expect(whisperService.isCurrentlyTranscribing()).toBe(false);
     });
