@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable complexity -- Research covers source failures, cancellation, and link reading without hiding cases. */
 import { searchWeb } from './tools/webSearchProviders';
 import { braveSearch, readPage } from './tools/handlers';
@@ -82,9 +83,7 @@ export async function buildDeepResearchBrief(
         source.excerpt = content.trim().slice(0, 1300);
         source.evidenceType = 'webpage';
       }
-    } catch {
-      // Preserve searchable snippets and URLs if the publisher blocks a full page.
-    }
+    } catch (skippedError) { /* Preserve searchable snippets and URLs if the publisher blocks a full page. */ logIgnored('deepResearch.ts line 85')(skippedError); }
   }
   check();
   const prefix = `DEEP RESEARCH MODE: Answer the research question "${topic}".

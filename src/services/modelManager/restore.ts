@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import RNFS from 'react-native-fs';
 import { PersistedDownloadInfo, ModelFile, BackgroundDownloadInfo } from '../../types';
 import { backgroundDownloadService } from '../backgroundDownloadService';
@@ -126,7 +127,7 @@ function buildMetadataFromActiveDownload(download: RestorableDownloadInfo, model
       if (typeof parsed.mmProjFileName === 'string' && parsed.mmProjFileName) {
         derivedMmProjFileName = parsed.mmProjFileName;
       }
-    } catch { /* non-fatal: fall through to heuristic */ }
+    } catch (skippedError) { /* non-fatal: fall through to heuristic */ logIgnored('restore.ts line 129')(skippedError); }
   }
   if (!derivedMmProjFileName && hasMmProj) {
     derivedMmProjFileName = mmProjLocalName(download.fileName);

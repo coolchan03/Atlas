@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useEffect, useMemo, useState } from 'react';
 import { OfflineNote } from '../components/OfflineNote';
 import { shareItem } from '../utils/shareItem';
@@ -408,7 +409,7 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
       if (!/\.map$/i.test(f.name || '')) { Alert.alert('Not a map file', 'Pick a Mapsforge ".map" file, or a ".zip" that has one inside (for example from download.mapsforge.org or openandromaps.org).'); return; }
       addExternal(f.uri, (f.name || 'map').replace(/\.map$/i, ''));
       setCurrent(f.uri);
-    } catch { /* cancelled */ }
+    } catch (skippedError) { /* cancelled */ logIgnored('MapsScreen.tsx line 411')(skippedError); }
   };
   const mb = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`);
   const downloading = Object.keys(progress);

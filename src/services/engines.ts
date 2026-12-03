@@ -106,9 +106,7 @@ export async function stopAllTextEngines(): Promise<void> {
   for (const engine of TEXT_ENGINES) {
     try {
       await engine.stopGeneration();
-    } catch {
-      /* best-effort: a stale/idle engine may reject; keep going */
-    }
+    } catch (skippedError) { /* best-effort: a stale/idle engine may reject; keep going */ logIgnored('engines.ts line 109')(skippedError); }
   }
 }
 

@@ -247,7 +247,7 @@ export function useTextModels(setAlertState: (s: AlertState) => void) {
       if (entry.mmProjDownloadId) {
         await modelManager.cancelBackgroundDownload(entry.mmProjDownloadId).catch(logIgnored('modelManager.cancelBackgroundDownload(entry.mmProjDownloadId)'));
       }
-    } catch { /* ignore cancel errors */ }
+    } catch (skippedError) { /* ignore cancel errors */ logIgnored('useTextModels.ts line 250')(skippedError); }
   };
 
   const handleDeleteModel = async (modelId: string) => {

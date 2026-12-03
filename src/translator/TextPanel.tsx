@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React from 'react';
 import { ActivityIndicator, Clipboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -44,7 +45,7 @@ export function TextPanel() {
         style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]}
       />
       <View style={styles.actions}>
-        <TouchableOpacity onPress={async () => { try { const pasted = await Clipboard.getString(); if (pasted) setText(pasted); } catch { /* nothing to paste */ } }} accessibilityRole="button" accessibilityLabel="Paste" testID="translator-paste"><Text style={{ color: colors.primary, ...TYPOGRAPHY.bodySmall }}>Paste</Text></TouchableOpacity>
+        <TouchableOpacity onPress={async () => { try { const pasted = await Clipboard.getString(); if (pasted) setText(pasted); } catch (skippedError) { /* nothing to paste */ logIgnored('TextPanel.tsx line 47')(skippedError); } }} accessibilityRole="button" accessibilityLabel="Paste" testID="translator-paste"><Text style={{ color: colors.primary, ...TYPOGRAPHY.bodySmall }}>Paste</Text></TouchableOpacity>
         {!!text && <TouchableOpacity onPress={() => { setText(''); setResult(''); setError(null); }} accessibilityRole="button" accessibilityLabel="Clear the text" testID="translator-clear-input"><Text style={{ color: colors.primary, ...TYPOGRAPHY.bodySmall }}>Clear</Text></TouchableOpacity>}
       </View>
       <Button title={busy ? 'Translating...' : 'Translate'} onPress={translate} disabled={busy || !text.trim()} testID="translator-go" />

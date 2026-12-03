@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * "Share all logs": one text file with everything needed to see what went wrong, so it can be handed over instead of described: the
  * phone and app summary (diagnostics.ts), the problems, the briefing player's trace, the newest lines of the app-wide log, and the end of
@@ -29,7 +30,7 @@ export function formatSupportReport(parts: { diagnostics: string; state?: string
  */
 function describeState(): string {
   const out: string[] = [];
-  const part = (label: string, read: () => string | null): void => { try { const text = read(); if (text) out.push(`${label}: ${text}`); } catch { /* left out */ } };
+  const part = (label: string, read: () => string | null): void => { try { const text = read(); if (text) out.push(`${label}: ${text}`); } catch (skippedError) { /* left out */ logIgnored('supportReport.ts line 32')(skippedError); } };
   const { useAppStore } = require('../stores/appStore');
   const app = useAppStore.getState();
   part('Power', () => {

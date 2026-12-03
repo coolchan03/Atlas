@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Learning any topic on a board. The AI plans the course (how many squares, and which kind of square each one is, to fit
  * the subject and how the person likes to learn), then writes each square when it is first opened. This file is the
@@ -370,7 +371,7 @@ export function parseContent(format: SquareFormat, raw: string): SquareContent |
     const tolerance = Number.isFinite(Number(j.tolerance)) && Number(j.tolerance) >= 0 ? Number(j.tolerance) : Math.abs(answer) * 0.01;
     // The AI also writes the sum as a plain expression; the app works it out itself. If the two disagree, the app's number is used.
     let checked = false; let final = answer;
-    try { const computed = evalExpression(String(j.expression ?? '')); checked = true; if (Math.abs(computed - answer) > Math.max(tolerance, Math.abs(computed) * 0.001)) final = Math.round(computed * 1e6) / 1e6; } catch { /* no usable expression: the answer is the AI's own and is labelled so */ }
+    try { const computed = evalExpression(String(j.expression ?? '')); checked = true; if (Math.abs(computed - answer) > Math.max(tolerance, Math.abs(computed) * 0.001)) final = Math.round(computed * 1e6) / 1e6; } catch (skippedError) { /* no usable expression: the answer is the AI's own and is labelled so */ logIgnored('formats.ts line 373')(skippedError); }
     return { kind: 'numeric', task, answer: final, tolerance, unit: str(j.unit, 20), working: list(j.working).map((w) => tidy(w, 600)).filter(Boolean).slice(0, 10), checked };
   }
   if (format === 'worked') {

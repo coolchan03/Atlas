@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Knowing about a newer Atlas, and installing it from inside the app. A published build is a GitHub release tagged
  * "atlas-<build number>" holding the APK, and the build number is also shown in the app's version ("0.0.148 (build 144)"), so
@@ -97,7 +98,7 @@ export async function announceUpdateOnce(): Promise<void> {
     Alert.alert('A newer Atlas is ready', `${update.name} is published. Install it from Settings > App updates.`, [
       { text: 'Later', style: 'cancel' },
       { text: 'Skip this version', onPress: () => { void AsyncStorage.setItem(SKIP_KEY, String(update.build)); } },
-      { text: 'Open', onPress: () => { try { require('../utils/navigationRef').navigationRef.navigate('Main', { screen: 'SettingsTab' }); } catch { /* not ready */ } } },
+      { text: 'Open', onPress: () => { try { require('../utils/navigationRef').navigationRef.navigate('Main', { screen: 'SettingsTab' }); } catch (skippedError) { /* not ready */ logIgnored('appUpdate.ts line 100')(skippedError); } } },
     ]);
-  } catch { /* offline or GitHub unreachable: say nothing */ }
+  } catch (skippedError) { /* offline or GitHub unreachable: say nothing */ logIgnored('appUpdate.ts line 102')(skippedError); }
 }

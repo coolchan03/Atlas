@@ -27,9 +27,7 @@ async function loadItems(): Promise<DownloadItem[]> {
         filePath: m.filePath, name: m.modelId,
       });
     }
-  } catch {
-    // ignore — listing failures leave items empty
-  }
+  } catch (skippedError) { /* ignore — listing failures leave items empty */ logIgnored('useVoiceDownloadItems.ts line 30')(skippedError); }
 
   try {
     // SINGLE source of truth for TTS (Kokoro) state — the SAME ModelDownloadService
@@ -72,9 +70,7 @@ async function loadItems(): Promise<DownloadItem[]> {
         });
       }
     }
-  } catch {
-    // ignore — listing failures leave items empty
-  }
+  } catch (skippedError) { /* ignore — listing failures leave items empty */ logIgnored('useVoiceDownloadItems.ts line 75')(skippedError); }
 
   return items;
 }

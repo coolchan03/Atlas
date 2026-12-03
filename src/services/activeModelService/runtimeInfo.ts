@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { useAppStore } from '../../stores';
 import { llmService } from '../llm';
 import { liteRTService } from '../litert';
@@ -15,7 +16,7 @@ export function recordTextLoadDuration(modelId: string, durationMs: number): voi
     if (!model || model.engine !== 'llama') return;
     const { useSpeedStats, modelFileStamp } = require('../../atlasTools/speed');
     useSpeedStats.getState().recordLoad(modelId, { durationMs, backend: llmService.getSelectedBackend(), contextLength: llmService.getPerformanceSettings().contextLength, fileStamp: modelFileStamp(model) });
-  } catch { /* measuring must never prevent a successful native load */ }
+  } catch (skippedError) { /* measuring must never prevent a successful native load */ logIgnored('runtimeInfo.ts line 18')(skippedError); }
 }
 
 function baseInfo(modelId: string, model: any) {

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Atlas learning mode: a research cycle that runs entirely on the phone with the loaded model(s).
  *
@@ -157,7 +158,7 @@ async function research(cfg: LearnConfig, query: string): Promise<Research> {
         const a = await readArticle(h.uri, h.path, 900);
         found.push({ title: `${h.library}: ${a.title}`, kind: 'library', content: a.text.replace(/\s+/g, ' ').slice(0, 800) });
       }
-    } catch { /* no library */ }
+    } catch (skippedError) { /* no library */ logIgnored('engine.ts line 160')(skippedError); }
   }
   if (cfg.useWeb) {
     try {
@@ -172,7 +173,7 @@ async function research(cfg: LearnConfig, query: string): Promise<Research> {
           : r.results;
         results.slice(0, 2).forEach((w: any) => { if (w.snippet) found.push({ title: String(w.title), kind: 'web', content: w.snippet.slice(0, 500), url: w.url }); });
       }
-    } catch { /* offline */ }
+    } catch (skippedError) { /* offline */ logIgnored('engine.ts line 175')(skippedError); }
   }
   let removed = 0;
   for (const f of found) { const safe = stripInjection(f.content); f.content = safe.text; removed += safe.removed; }

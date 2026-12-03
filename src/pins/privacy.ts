@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Conversation, Project } from '../types';
 import { chatStoreRef, projectStoreRef } from '../stores/storeRefs';
@@ -17,8 +18,8 @@ const pending = new Set<string>();
 export function registerPinReader(reader: () => readonly PinSource[]): void { readPins = reader; }
 export function livePinScope(): PinScope {
   let conversations: Conversation[] = [], projects: Project[] = [];
-  try { conversations = chatStoreRef().getState().conversations ?? []; } catch { /* not initialized */ }
-  try { projects = projectStoreRef().getState().projects ?? []; } catch { /* not initialized */ }
+  try { conversations = chatStoreRef().getState().conversations ?? []; } catch (skippedError) { /* not initialized */ logIgnored('privacy.ts line 20')(skippedError); }
+  try { projects = projectStoreRef().getState().projects ?? []; } catch (skippedError) { /* not initialized */ logIgnored('privacy.ts line 21')(skippedError); }
   return { conversations, projects };
 }
 /** Deleted records cannot use the live chat lookup; verify their saved project and any in-progress PIN operation instead. */

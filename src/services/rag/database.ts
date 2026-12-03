@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { open } from '@op-engineering/op-sqlite';
 import type { DB } from '@op-engineering/op-sqlite';
 import { ftsMatchQuery } from './ftsQuery';
@@ -47,7 +48,7 @@ class RagDatabase {
     try {
       this.db = open({ name: 'rag.db' });
       // Deleted rows (a project that was just protected) must be overwritten, not left in free pages.
-      try { this.db.executeSync('PRAGMA secure_delete = ON'); } catch { /* older SQLite */ }
+      try { this.db.executeSync('PRAGMA secure_delete = ON'); } catch (skippedError) { /* older SQLite */ logIgnored('database.ts line 50')(skippedError); }
       this.db.executeSync(
         `CREATE TABLE IF NOT EXISTS rag_documents (
           id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React,{useEffect,useRef,useState} from 'react';
 import {AppState,PermissionsAndroid,Platform,StyleSheet,Text,TouchableOpacity,View,requireNativeComponent,type ViewProps} from 'react-native';
 import {useTheme} from '../theme';
@@ -68,7 +69,7 @@ export function LiveCameraPanel({supportsVision,onClose,canObserve=true,canSpeak
             }
           }
         }
-      }catch{/* Camera/model availability can change during a call. Try the next fresh frame. */}
+      }catch (skippedError) { /* Camera/model availability can change during a call. Try the next fresh frame. */ logIgnored('LiveCameraPanel.tsx line 71')(skippedError); }
       if(alive)timer=setTimeout(()=>{ tick(); },Math.max(1000,Math.min(5000,(Date.now()-started)/2)));
     };
     void tick();return()=>{alive=false;clearTimeout(timer);};

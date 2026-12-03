@@ -1,3 +1,4 @@
+import { logIgnored } from './logIgnored';
 /**
  * The app-wide log: every `logger.*` line is kept (newest 3000 in memory, and a rolling file of about a megabyte on the phone) in EVERY
  * build, not only in development, so "Share all logs" in About can hand over what actually happened instead of a description of it.
@@ -57,7 +58,7 @@ async function writeNow(): Promise<void> {
       const text = await RNFS.readFile(path, 'utf8').catch(() => '');
       await RNFS.writeFile(path, text.slice(-Math.floor(FILE_CAP_BYTES / 2)), 'utf8').catch(() => undefined);
     }
-  } catch { /* the file is a convenience: the memory copy still works */ }
+  } catch (skippedError) { /* the file is a convenience: the memory copy still works */ logIgnored('appLog.ts line 60')(skippedError); }
 }
 
 /** Keeps one log line. Called by the logger for every line. */
@@ -71,7 +72,7 @@ export function noteAppLog(level: AppLogLine['level'], args: unknown[]): void {
     pending.push(`${new Date(at).toISOString()} [${level}] ${message}\n`);
     if (!timer) timer = setTimeout(() => { void flushAppLog(); }, FLUSH_MS);
     (timer as { unref?: () => void }).unref?.();
-  } catch { /* never throw from logging */ }
+  } catch (skippedError) { /* never throw from logging */ logIgnored('appLog.ts line 74')(skippedError); }
 }
 
 export const appLogLines = (): AppLogLine[] => [...ring];

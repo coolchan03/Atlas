@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import type { ModelEngine } from '../types';
 import type { useAppStore } from '../stores/appStore';
 type Settings = ReturnType<typeof useAppStore.getState>['settings'];
@@ -49,7 +50,7 @@ export function hydrateProfiles(raw: unknown): GenerationProfile[] {
     try {
       const p = captureProfile({id:v.id, name:v.name,model:{id:v.modelId,engine:v.engine},settings:v.values,createdAt:v.createdAt,now:v.updatedAt});
       ids.add(p.id); out.push(p);
-    } catch { /* Do not apply malformed or obsolete settings. */ }
+    } catch (skippedError) { /* Do not apply malformed or obsolete settings. */ logIgnored('generationProfiles.ts line 52')(skippedError); }
   }
   return out;
 }

@@ -100,7 +100,7 @@ class AudioRecorderService {
               for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
               const rms = Math.sqrt(sum / Math.max(1, data.length));
               if (this.recorder === rec && this.isRecording) this.levelListener?.(rms);
-            } catch { /* ignore a bad buffer */ }
+            } catch (skippedError) { /* ignore a bad buffer */ logIgnored('audioRecorderService.ts line 103')(skippedError); }
           });
         } catch (err) {
           logger.log(`[AtlasVoice] level metering unavailable: ${String(err)}`);
@@ -116,7 +116,7 @@ class AudioRecorderService {
       const failed = this.recorder;
       this.recorder = null;
       this.isRecording = false;
-      try { (failed as any)?.clearOnAudioReady?.(); failed?.stop(); } catch { /* native start failed */ }
+      try { (failed as any)?.clearOnAudioReady?.(); failed?.stop(); } catch (skippedError) { /* native start failed */ logIgnored('audioRecorderService.ts line 119')(skippedError); }
       await audioSessionManager.restorePlaybackAfterRecording().catch(() => undefined);
       throw error;
     }
@@ -131,7 +131,7 @@ class AudioRecorderService {
     this.recorder = null;
     const result = await (async () => {
       try {
-        try { (recorder as any).clearOnAudioReady?.(); } catch { /* not attached */ }
+        try { (recorder as any).clearOnAudioReady?.(); } catch (skippedError) { /* not attached */ logIgnored('audioRecorderService.ts line 134')(skippedError); }
         return recorder.stop();
       } finally { await audioSessionManager.restorePlaybackAfterRecording().catch(() => undefined); }
     })();
@@ -150,7 +150,7 @@ class AudioRecorderService {
     const recorder = this.recorder;
     this.isRecording = false;
     this.recorder = null;
-    try { (recorder as any).clearOnAudioReady?.(); } catch { /* not attached */ }
+    try { (recorder as any).clearOnAudioReady?.(); } catch (skippedError) { /* not attached */ logIgnored('audioRecorderService.ts line 153')(skippedError); }
     try { recorder.stop(); } catch (error) { logger.warn('[AudioRecorder] Cancel failed:', error); }
     // Best-effort session restore (fire-and-forget — keep this method sync).
     audioSessionManager.restorePlaybackAfterRecording().catch(logIgnored('audioSessionManager.restorePlaybackAfterRecording()'));

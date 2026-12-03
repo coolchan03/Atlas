@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -62,7 +63,7 @@ export const useSearchSettings = create<SearchSettings>()(
               await Keychain.setGenericPassword(p, current[p]!, { service, accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED });
               restored[p] = current[p];
             }
-          } catch (_error) { /* Avoid losing existing credentials if Keychain is unavailable. */ }
+          } catch (_error) { /* Avoid losing existing credentials if Keychain is unavailable. */ logIgnored('webSearchProviders.ts line 65')(_error); }
         }
         useSearchSettings.setState({ keys: { ...current, ...restored } });
       },

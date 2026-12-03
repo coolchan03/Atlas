@@ -4,7 +4,7 @@ import { BusinessInvestmentsPanel } from '../../../src/accounting/BusinessInvest
 import type { BusinessData } from '../../../src/accounting/businessData';
 
 const data: BusinessData = {
-  version: 1, taxTables: [], budgets: [], prices: {}, rates: {},
+  version: 1, taxTables: [], budgets: [], prices: {}, rates: [],
   lots: {
     'FUND:ABC': [
       { id: 'ABC-old', acquired: '2025-01-10', units: '10', cost: '1000.00' },

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /** Shared prompt-window guard for llama.rn (CPU/OpenCL/HTP) and llama.kt (Vulkan).
  * The complete chat stays in storage. Only the inference prompt is windowed.
  * Never assume native KV-cache shifting is safe on Android OpenCL.
@@ -74,7 +75,7 @@ export async function fitMessagesToContext<T extends ContextMessage>(options: {
         if (counts.size < 12 && formatted.length <= 32768) counts.set(formatted, rounded);
         return rounded;
       }
-    } catch { /* Some runtimes lack a tokenizer before the first completion. */ }
+    } catch (skippedError) { /* Some runtimes lack a tokenizer before the first completion. */ logIgnored('contextWindow.ts line 77')(skippedError); }
     // Conservative fallback for non-English text.
     return Math.ceil(formatted.length / 2);
   };

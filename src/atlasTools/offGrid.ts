@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { useOffGrid, offGridOn, NETWORK_TOOLS } from './offGridState';
 import { useLowPower } from './lowPowerState';
 
@@ -14,7 +15,7 @@ export { useOffGrid, offGridOn };
 export function setOffGrid(on: boolean): void {
   useOffGrid.getState().setOn(on);
   if (!on) return;
-  try { require('../stores/agentStore').useAgentStore.getState().setActiveAgent('atlas'); } catch { /* ignore */ }
+  try { require('../stores/agentStore').useAgentStore.getState().setActiveAgent('atlas'); } catch (skippedError) { /* ignore */ logIgnored('offGrid.ts line 17')(skippedError); }
   useLowPower.getState().set({ enabled: true });
 }
 

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Reads the phone's native calendar to surface flight numbers and travel context
  * in the daily briefing. Uses react-native-calendar-events (already installed).
@@ -127,7 +128,7 @@ export async function fetchFlightStatus(flightNumber: string): Promise<string | 
     try {
       const text: string = await readPage(url, 1500);
       if (text && text.length > 150) return text.slice(0, 1200);
-    } catch { /* try next source */ }
+    } catch (skippedError) { /* try next source */ logIgnored('calendarBrief.ts line 130')(skippedError); }
   }
   return null;
 }

@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import {NativeModules,Platform} from 'react-native';
 import RNFS from 'react-native-fs';
 import {sha256} from 'js-sha256';
@@ -64,7 +65,7 @@ export async function openOcrCheckpoint(projectId:string,path:string):Promise<Oc
         if(!alive())return;
         if(!await RNFS.exists(target))await RNFS.moveFile(temp,target);
         if(!alive())await RNFS.unlink(target).catch(()=>undefined);
-      }catch{/* OCR remains usable if the phone has no space for a checkpoint. */}
+      }catch (skippedError) { /* OCR remains usable if the phone has no space for a checkpoint. */ logIgnored('ocrCheckpoint.ts line 67')(skippedError); }
       finally{await RNFS.unlink(temp).catch(()=>undefined);}
     },
     clear:async()=>{if(alive()&&await RNFS.exists(directory))await RNFS.unlink(directory).catch(()=>undefined);},

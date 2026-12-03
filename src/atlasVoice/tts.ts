@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { holdScreenOnly } from '../atlasTools/runtimePower';
 import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
 import { useAtlasVoiceStore } from './store';
@@ -25,7 +26,7 @@ export function watchSpeechPhase(fn: (phase: SpeechPhase, utteranceId: string) =
   phaseWatchers.add(fn);
   return () => { phaseWatchers.delete(fn); };
 }
-const announce = (phase: SpeechPhase, id = '') => phaseWatchers.forEach((fn) => { try { fn(phase, id); } catch { /* a watcher must not break speech */ } });
+const announce = (phase: SpeechPhase, id = '') => phaseWatchers.forEach((fn) => { try { fn(phase, id); } catch (skippedError) { /* a watcher must not break speech */ logIgnored('tts.ts line 28')(skippedError); } });
 
 let lastFailure = '';
 /** Why the last spoken line failed, if it did ('' when it was only stopped). Reading it clears it. */
@@ -148,7 +149,7 @@ export function stop(): void {
 /** Play speech through the earpiece (true) or the normal speaker (false). */
 export function setEarpieceRoute(on: boolean): void {
   if (!ttsAvailable()) return;
-  try { Native.setEarpiece?.(on)?.catch?.(() => undefined); } catch { /* older build */ }
+  try { Native.setEarpiece?.(on)?.catch?.(() => undefined); } catch (skippedError) { /* older build */ logIgnored('tts.ts line 151')(skippedError); }
 }
 
 /**

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Keeping learning reports safe. Every cycle's report is already saved in the app's storage when it ends. This adds:
  *   - an automatic backup (at most one a day, the last seven kept) of everything learned, as the same interchange zip an export makes;
@@ -20,7 +21,7 @@ const dayOf = (iso: string) => iso.slice(0, 10);
 export async function listBackups(): Promise<Backup[]> {
   const names = (await listDir(P.backupsDir())).filter((n) => /^atlas-learning-backup-\d{4}-\d{2}-\d{2}\.zip$/.test(n)).sort().reverse();
   const out: Backup[] = [];
-  for (const name of names) { const path = `${P.backupsDir()}/${name}`; try { out.push({ name, path, day: name.slice(22, 32), bytes: Number((await RNFS.stat(path)).size) }); } catch { /* gone */ } }
+  for (const name of names) { const path = `${P.backupsDir()}/${name}`; try { out.push({ name, path, day: name.slice(22, 32), bytes: Number((await RNFS.stat(path)).size) }); } catch (skippedError) { /* gone */ logIgnored('backups.ts line 23')(skippedError); } }
   return out;
 }
 

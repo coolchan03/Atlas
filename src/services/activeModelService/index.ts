@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 // ActiveModelService — THE ONLY PLACE models should be loaded/unloaded from.
 import { buildFeature } from '../buildCapabilities';
 import { llmService } from '../llm';
@@ -400,17 +401,13 @@ class ActiveModelService {
       try {
         await this.unloadTextModel(keepSelection);
         results.textUnloaded = true;
-      } catch {
-        /* partial */
-      }
+      } catch (skippedError) { /* partial */ logIgnored('index.ts line 403')(skippedError); }
     }
     if (hasImageModel) {
       try {
         await this.unloadImageModel(keepSelection);
         results.imageUnloaded = true;
-      } catch {
-        /* partial */
-      }
+      } catch (skippedError) { /* partial */ logIgnored('index.ts line 411')(skippedError); }
     }
     return results;
   }

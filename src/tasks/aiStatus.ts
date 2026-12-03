@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * What model Atlas has loaded and what it is doing, for the Task center. Reads the app's model, its settings and the queue's activity;
  * nothing here changes anything. The text builder is pure (tested); the reader gathers the pieces and leaves out any it cannot read.
@@ -41,7 +42,7 @@ export function readAiStatus(): AiStatusLines {
       runningOn = [backend, threads, layers, st.settings.contextLength ? `context ${st.settings.contextLength}` : ''].filter(Boolean).join(', ') || null;
     }
     chat = !!llmService.isCurrentlyGenerating?.();
-  } catch { /* leave out what cannot be read */ }
+  } catch (skippedError) { /* leave out what cannot be read */ logIgnored('aiStatus.ts line 44')(skippedError); }
   const { running, waiting } = require('../services/aiActivity').useAiActivity.getState();
   return aiStatusLines({ model, runningOn, job: running?.label ?? null, chat, waiting, seconds: running ? Math.round((Date.now() - running.since) / 1000) : undefined });
 }

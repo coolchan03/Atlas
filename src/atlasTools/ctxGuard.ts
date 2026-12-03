@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Memory-size (context) safety net.
  * A bigger context can make a model fail to load, or crash the app while loading (out of memory,
@@ -34,7 +35,7 @@ export async function beginLoad(engine: Engine, modelId: string): Promise<void> 
     const good = (await goodMap())[`${engine}:${modelId}`] ?? 0;
     if (good && tried <= good) return;
     await AsyncStorage.setItem(PENDING, JSON.stringify({ engine, modelId, tried, good: good || Math.min(tried, DEFAULT[engine]), at: Date.now(), session: SESSION }));
-  } catch { /* best-effort */ }
+  } catch (skippedError) { /* best-effort */ logIgnored('ctxGuard.ts line 37')(skippedError); }
 }
 
 export async function loadWorked(engine: Engine, modelId: string): Promise<void> {
@@ -43,7 +44,7 @@ export async function loadWorked(engine: Engine, modelId: string): Promise<void>
     m[`${engine}:${modelId}`] = Math.max(m[`${engine}:${modelId}`] ?? 0, requestedCtx(engine));
     await AsyncStorage.setItem(GOOD, JSON.stringify(m));
     await AsyncStorage.removeItem(PENDING);
-  } catch { /* best-effort */ }
+  } catch (skippedError) { /* best-effort */ logIgnored('ctxGuard.ts line 46')(skippedError); }
 }
 
 function setBack(engine: Engine, size: number): void {
@@ -55,7 +56,7 @@ function setBack(engine: Engine, size: number): void {
     const ag = useAgentStore.getState();
     const a = ag.agents.find((x: any) => x.id === ag.activeAgentId);
     if (a?.contextLength && a.contextLength > size) ag.updateAgent(a.id, { contextLength: size });
-  } catch { /* no agents */ }
+  } catch (skippedError) { /* no agents */ logIgnored('ctxGuard.ts line 58')(skippedError); }
 }
 
 const k = (n: number) => `${Math.round(n / 1024)}K`;

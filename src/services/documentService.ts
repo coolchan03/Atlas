@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * DocumentService - Handles reading and parsing document files
  * Supports: text files, code files, CSV, JSON, PDF, and other text-based formats
@@ -66,7 +67,7 @@ class DocumentService {
     // Decode URL-encoded characters (like %20 for spaces) and strip file:// prefix
     // This is critical because RNFS.exists() needs decoded paths, not URL-encoded
     let decodedUri = uri;
-    try { decodedUri = decodeURIComponent(uri); } catch { /* Malformed picker URI: preserve literal path. */ }
+    try { decodedUri = decodeURIComponent(uri); } catch (skippedError) { /* Malformed picker URI: preserve literal path. */ logIgnored('documentService.ts line 69')(skippedError); }
     const cleanUri = decodedUri.replace(/^file:\/\//, '');
 
     // Only skip copying if the file is exactly in our app's Documents directory
@@ -183,7 +184,7 @@ class DocumentService {
     try {
       await RNFS.copyFile(resolvedPath, persistentPath);
       ok = await RNFS.exists(persistentPath);
-    } catch { /* fall back to original path */ }
+    } catch (skippedError) { /* fall back to original path */ logIgnored('documentService.ts line 186')(skippedError); }
     return { id, uri: ok ? persistentPath : resolvedPath };
   }
 
@@ -196,7 +197,7 @@ class DocumentService {
       // Never log document paths or names: they can reveal protected-project content.
       const rawName = fileName || filePath.split('/').pop() || 'document';
       let name = rawName;
-      try { name = decodeURIComponent(rawName); } catch { /* Keep malformed percent sequences displayable. */ }
+      try { name = decodeURIComponent(rawName); } catch (skippedError) { /* Keep malformed percent sequences displayable. */ logIgnored('documentService.ts line 199')(skippedError); }
       name = name.replaceAll(/[\\/]/g, '_');
       const extension = `.${name.split('.').pop()?.toLowerCase()}`;
       const isPdf = extension === PDF_EXTENSION;
@@ -264,9 +265,7 @@ class DocumentService {
       const persistentPath = `${ATTACHMENTS_DIR}/${id}_${fileName}`;
       await RNFS.writeFile(persistentPath, text, 'utf8');
       uri = persistentPath;
-    } catch {
-      // Failed to write — uri stays empty, tap will be a no-op
-    }
+    } catch (skippedError) { /* Failed to write — uri stays empty, tap will be a no-op */ logIgnored('documentService.ts line 267')(skippedError); }
 
     return {
       id,

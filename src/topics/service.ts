@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Makes courses and their squares with the AI on the phone. Everything the AI writes is checked by formats.ts; a bad answer is
  * asked for once more before giving up with a message the person can act on.
@@ -49,7 +50,7 @@ const EXPAND_BASE_MS = 6 * 60 * 1000;
 
 /** Tells the phone's model to stop, so a call abandoned after its time limit does not leave the engine busy for the next lesson. */
 async function stopModel(): Promise<void> {
-  try { await require('../services/llm').llmService.stopGeneration(); } catch { /* nothing was running */ }
+  try { await require('../services/llm').llmService.stopGeneration(); } catch (skippedError) { /* nothing was running */ logIgnored('service.ts line 52')(skippedError); }
 }
 
 /** How long the model may read the sources before its first word, from its measured reading speed (3 to 20 minutes). */
@@ -181,7 +182,7 @@ async function withSubjects(chapters: Chapter[]): Promise<Chapter[]> {
       const prompt = subjectPrompt(group);
       const got = parseSubjects(await askModel(prompt.system, prompt.user), group.length);
       group.forEach((_, i) => { names[at + i] = got?.[i]; });
-    } catch { /* the headings alone have to do */ }
+    } catch (skippedError) { /* the headings alone have to do */ logIgnored('service.ts line 184')(skippedError); }
   }
   return chapters.map((c, i) => ({ ...c, subject: names[i] && names[i]!.length >= 2 ? names[i] : shortSubject(c.title) }));
 }
@@ -256,7 +257,7 @@ async function lookUpOnline(query: string): Promise<Excerpt[]> {
     const out: Excerpt[] = [];
     for (const r of results.filter((x: { url?: string }) => x.url && /^https?:/.test(x.url)).slice(0, 2)) {
       let text = String(r.snippet || '');
-      try { text = String(await readPage(r.url, 1800)) || text; } catch { /* the snippet will do */ }
+      try { text = String(await readPage(r.url, 1800)) || text; } catch (skippedError) { /* the snippet will do */ logIgnored('service.ts line 259')(skippedError); }
       if (text.length >= 80) out.push({ source: String(r.title || r.url).slice(0, 80), url: r.url, text: text.slice(0, 900) });
     }
     return out;
@@ -312,7 +313,6 @@ async function standardsFlags(course: Course, query: string): Promise<string> {
 
 /** True when a lesson is written in pieces: on a phone model for which one call is too long to trust (lessonPlan.ts weighs the extra reading of each piece). A server model is asked once. */
 const writesInPieces = (format: string): boolean => format === 'lesson' && !remoteActive() && planLesson(activeModelSpeeds()).mode === 'pieces';
-
 /** What writeBody needs to ask the model for one square. */
 interface BodyInput { course: Course; key: string; square: PlannedSquare; asked: PlannedSquare; before: string[]; excerpts: Excerpt[]; bank: string; query: string; rewrite?: Rewrite }
 
@@ -460,7 +460,7 @@ export async function findSources(topic: string, goal: string, onStep: (m: strin
     try {
       const { results } = await searchWeb(query, braveSearch);
       for (const r of results) if (r.url && /^https?:/.test(r.url) && !found.some((f) => f.url === r.url)) found.push({ title: r.title || r.url, snippet: r.snippet || '', url: r.url });
-    } catch { /* the other search may still work */ }
+    } catch (skippedError) { /* the other search may still work */ logIgnored('service.ts line 463')(skippedError); }
   }
   if (!found.length) throw new Error('Could not find anything online. Check the internet connection, or add your own notes instead.');
   const candidates = found.slice(0, 10);
@@ -469,7 +469,7 @@ export async function findSources(topic: string, goal: string, onStep: (m: strin
   try {
     const prompt = pickPrompt({ topic, goal, found: candidates });
     picks = parsePicks(await askModel(prompt.system, prompt.user), candidates.length);
-  } catch { /* use the first few */ }
+  } catch (skippedError) { /* use the first few */ logIgnored('service.ts line 472')(skippedError); }
   // The AI's picks come first, then the rest, so a page that will not load is replaced by the next best one instead of ending the search.
   const order = [...(picks.length ? picks : [0, 1, 2, 3]), ...candidates.map((_, i) => i)].filter((i, n, all) => candidates[i] && all.indexOf(i) === n);
   const sources: CourseSource[] = [];

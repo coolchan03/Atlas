@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Hot knowledge: short cards for the learner to search, built from the two stores Atlas keeps (see docs/teach-ai-data-map.md):
  * the claims ledger (`src/learning`, SQLite) and the reviewed findings (`src/knowledge`, files). A card is a SMALL VIEW of a record:
@@ -139,12 +140,12 @@ export async function loadCards(topic: string, agentId?: string, limit = 300): P
     const { learningKnowledgeDb } = require('./knowledgeDb');
     for (const k of learningKnowledgeDb.knownClaims(topic, limit, agentId)) {
       let sources: string[] = []; let n = 0;
-      try { const rows = learningKnowledgeDb.getClaimSources(k.id); n = rows.filter((r: { passage: string }) => r.passage.trim()).length; sources = rows.map((r: { title: string }) => r.title).filter(Boolean); } catch { /* sources unreadable: the card shows no evidence */ }
+      try { const rows = learningKnowledgeDb.getClaimSources(k.id); n = rows.filter((r: { passage: string }) => r.passage.trim()).length; sources = rows.map((r: { title: string }) => r.title).filter(Boolean); } catch (skippedError) { /* sources unreadable: the card shows no evidence */ logIgnored('knowledgeCards.ts line 142')(skippedError); }
       const updatedAt = days && k.status === 'verified' ? learningKnowledgeDb.getClaim(k.id)?.updated_at : undefined;
       const card = claimCard({ ...k, topic, sources, evidenceCount: n }, { days, updatedAt });
       if (card) out.push(card);
     }
-  } catch { /* claims store unavailable */ }
+  } catch (skippedError) { /* claims store unavailable */ logIgnored('knowledgeCards.ts line 147')(skippedError); }
   try {
     if (agentId) {
       const { useLearningStore } = require('./store');
@@ -156,13 +157,13 @@ export async function loadCards(topic: string, agentId?: string, limit = 300): P
         const card = correctionCard(r); if (card) out.push(card);
       }
     }
-  } catch { /* goals and corrections unavailable */ }
+  } catch (skippedError) { /* goals and corrections unavailable */ logIgnored('knowledgeCards.ts line 159')(skippedError); }
   try {
     if (agentId) {
       const { searchFindings } = require('../knowledge/cycles');
       for (const f of (await searchFindings({ agentId, limit })) as Finding[]) { const card = findingCard(f, topic, days); if (card) out.push(card); }
     }
-  } catch { /* findings store unavailable */ }
+  } catch (skippedError) { /* findings store unavailable */ logIgnored('knowledgeCards.ts line 165')(skippedError); }
   return mergeCards(out);
 }
 

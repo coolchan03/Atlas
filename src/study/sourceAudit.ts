@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import type { GenerationMeta } from '../types';
 import { projectStoreRef } from '../stores/storeRefs';
 import { passageForSource } from '../services/rag/turnSources';
@@ -9,7 +10,7 @@ export function auditProjectReply(projectId: string | undefined, answer: string,
     if (projectId && answer && meta && projectStoreRef().getState().getProject(projectId)?.verifiedAnswers) {
       return { ...meta, sourceAudit: sourceAudit(answer, (meta.sources ?? []).map(passageForSource)) };
     }
-  } catch { /* A citation check must never prevent saving the answer. */ }
+  } catch (skippedError) { /* A citation check must never prevent saving the answer. */ logIgnored('sourceAudit.ts line 12')(skippedError); }
   return meta;
 }
 

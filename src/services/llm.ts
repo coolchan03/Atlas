@@ -292,7 +292,7 @@ class LLMService {
         try {
           const id = loadingId; // not activeModelId: that still names the previous model until this load finishes
           if (id) candidates = preferMeasured(candidates, useTuned.getState().accelerator[id] ?? fastestBackend(useSpeedStats.getState().byConfig, id)?.backend);
-        } catch { /* no speed history: keep the default order */ }
+        } catch (skippedError) { /* no speed history: keep the default order */ logIgnored('llm.ts line 295')(skippedError); }
       }
       // Only Auto may try a different engine. Explicit NPU, GPU, and Vulkan
       // selections fail visibly rather than silently running on CPU.
@@ -488,7 +488,7 @@ class LLMService {
           // A memory refusal is about the model, not the backend: keep its type so the UI
           // can offer "Load Anyway" (wrapping it in a plain Error lost that button).
           if (backend === INFERENCE_BACKENDS.VULKAN) {
-            try { await vulkanEngine.unload(); } catch { /* bridge may be unavailable */ }
+            try { await vulkanEngine.unload(); } catch (skippedError) { /* bridge may be unavailable */ logIgnored('llm.ts line 491')(skippedError); }
             this.vulkanFallbackReason = message;
           }
           this.context = null; this.vulkanLoaded = false; this.currentModelPath = null; this.firstWordWorkaround = false;

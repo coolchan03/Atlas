@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Boot-time model preloader.
  *
@@ -89,9 +90,7 @@ export async function preloadSelectedModels(): Promise<void> {
     }
     try {
       await step();
-    } catch {
-      // ignore — a failed warm is non-fatal; continue with remaining steps
-    }
+    } catch (skippedError) { /* ignore — a failed warm is non-fatal; continue with remaining steps */ logIgnored('modelPreloader.ts line 92')(skippedError); }
   }
 }
 

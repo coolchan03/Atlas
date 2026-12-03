@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Runs scheduled tasks. While Atlas is running (in front, or in the background and not closed) the due ones run when it comes to the
  * front and once a minute (a task that was due while the phone was away runs once, on
@@ -51,8 +52,8 @@ async function keepAsChat(task: ScheduledTask, answer: string, headless = false)
 /** Keeps the phone from stopping Atlas while a task is being written (the same foreground notice the chat uses), then lets go. */
 async function whileAwake<T>(label: string, job: () => Promise<T>): Promise<T> {
   const device = Platform.OS === 'android' ? NativeModules.AtlasDevice : undefined;
-  try { await device?.setAiWorkActive?.(true, label); } catch { /* the task still runs while the app is in front */ }
-  try { return await job(); } finally { try { await device?.setAiWorkActive?.(false, null); } catch { /* already stopped */ } }
+  try { await device?.setAiWorkActive?.(true, label); } catch (skippedError) { /* the task still runs while the app is in front */ logIgnored('runner.ts line 54')(skippedError); }
+  try { return await job(); } finally { try { await device?.setAiWorkActive?.(false, null); } catch (skippedError) { /* already stopped */ logIgnored('runner.ts line 55')(skippedError); } }
 }
 
 async function doTask(task: ScheduledTask, options:RunOptions): Promise<{ chatId?: string; warning?: string }> {

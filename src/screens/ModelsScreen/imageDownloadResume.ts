@@ -64,10 +64,7 @@ async function validateZipArtifact(zipPath: string, expectedBytes: number): Prom
     if (!header.startsWith('PK')) {
       return false;
     }
-  } catch {
-    // RNFS.read() can be flaky on some bridges. Size validation is the stronger
-    // signal here, so treat header-read failure as inconclusive rather than fatal.
-  }
+  } catch (skippedError) { /* RNFS.read() can be flaky on some bridges. Size validation is the stronger */ /* signal here, so treat header-read failure as inconclusive rather than fatal. */ logIgnored('imageDownloadResume.ts line 67')(skippedError); }
 
   return true;
 }
@@ -75,9 +72,7 @@ async function validateZipArtifact(zipPath: string, expectedBytes: number): Prom
 async function cleanupInvalidArtifact(path: string): Promise<void> {
   try {
     await RNFS.unlink(path);
-  } catch {
-    // Best-effort cleanup only.
-  }
+  } catch (skippedError) { /* Best-effort cleanup only. */ logIgnored('imageDownloadResume.ts line 78')(skippedError); }
 }
 
 /** The completed bytes are unrecoverable — the native staging was purged (iOS temp reaping on builds
@@ -226,7 +221,7 @@ export async function resumeImageDownload(entry: DownloadEntry, deps: ImageDownl
   logger.log(`[ImageDownload] resumeImageDownload modelId=${modelId} downloadId=${entry.downloadId}`);
 
   let metadata: Record<string, any> | null = null;
-  try { metadata = entry.metadataJson ? JSON.parse(entry.metadataJson) : null; } catch { /* ignore */ }
+  try { metadata = entry.metadataJson ? JSON.parse(entry.metadataJson) : null; } catch (skippedError) { /* ignore */ logIgnored('imageDownloadResume.ts line 229')(skippedError); }
 
   if (!metadata?.imageDownloadType) {
     logger.warn(`[ImageDownload] resumeImageDownload no metadata for ${modelId} - marking failed`);

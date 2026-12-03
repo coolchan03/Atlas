@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Sources for a topic course: pages the AI finds online (you choose which to keep), notes you paste and text files you pick.
  * Squares are then written from the best-matching passages of these instead of from the model's memory alone.
@@ -129,7 +130,7 @@ export async function outlineSources(files: Array<{ path: string; name: string }
     try {
       const text: string = await documentService.textFromPicked(f.path, f.name, 6000);
       if (text.trim().length >= 50) out.push(makeSource({ title: f.name, kind: 'file', text }, `file-${Date.now()}-${out.length}`));
-    } catch { /* the file is still in the project; it just adds no outline */ }
+    } catch (skippedError) { /* the file is still in the project; it just adds no outline */ logIgnored('sources.ts line 132')(skippedError); }
   }
   return out;
 }

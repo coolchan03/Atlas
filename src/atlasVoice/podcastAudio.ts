@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Podcast and briefing playback from pre-rendered audio. Each line is saved as a small WAV
  * in its host's voice ahead of time (a whole briefing right after it is written, and always
@@ -162,7 +163,7 @@ export async function pruneEpisodes(keepKey: string): Promise<void> {
       for (const p of [...pending.keys()]) if (p.startsWith(`${d.path}/`)) pending.delete(p);
       await RNFS.unlink(d.path);
     }
-  } catch { /* nothing cached yet */ }
+  } catch (skippedError) { /* nothing cached yet */ logIgnored('podcastAudio.ts line 165')(skippedError); }
 }
 
 /** Renders a whole episode in the background (right after a briefing is written). */
@@ -245,7 +246,7 @@ function playFile(path: string, whole = false): Promise<PlayResult> {
       if (!sessionReady) { await audioSessionManager.ensurePlayback(); sessionReady = true; }
       // On Android the AudioContext can be suspended (e.g. after a stop or background). Resume it.
       const actx = audioContext();
-      if (actx.state === 'suspended') { try { await actx.resume(); } catch { /* carry on */ } }
+      if (actx.state === 'suspended') { try { await actx.resume(); } catch (skippedError) { /* carry on */ logIgnored('podcastAudio.ts line 248')(skippedError); } }
       const buffer = await decode(path);
       decoded.delete(path);
       if (token !== stopToken) { finish('stopped'); return; }
@@ -257,7 +258,7 @@ function playFile(path: string, whole = false): Promise<PlayResult> {
       source = node;
       settleCurrent = finish;
       let span = { offset: 0, duration: buffer.duration as number };
-      if (!whole) { try { span = speechSpan(buffer.getChannelData(0), buffer.sampleRate); } catch { /* play the whole file */ } }
+      if (!whole) { try { span = speechSpan(buffer.getChannelData(0), buffer.sampleRate); } catch (skippedError) { /* play the whole file */ logIgnored('podcastAudio.ts line 260')(skippedError); } }
       node.start(0, span.offset, span.duration);
     })().catch((e) => { podNote('warn', `[POD] playback failed: ${e?.message ?? e}`); finish(token === stopToken ? 'failed' : 'stopped'); });
   });
@@ -379,7 +380,7 @@ export function stopPodcastAudio(): void {
   sessionReady = false; // restore the session on the next play after an interruption
   const settle = settleCurrent;
   settleCurrent = null;
-  try { source?.stop(); } catch { /* already stopped */ }
+  try { source?.stop(); } catch (skippedError) { /* already stopped */ logIgnored('podcastAudio.ts line 382')(skippedError); }
   source = null;
   settle?.('stopped'); // some audio backends never fire onEnded after stop
 }
@@ -402,7 +403,7 @@ export async function playJingle(kind: JingleKind, volume: JingleVolume = 'norma
       podNote('warn', `[POD] jingle ${kind} did not finish in time: skipped`);
       const settle = settleCurrent; // end it without counting as a stop by the listener
       settleCurrent = null;
-      try { source?.stop(); } catch { /* already stopped */ }
+      try { source?.stop(); } catch (skippedError) { /* already stopped */ logIgnored('podcastAudio.ts line 405')(skippedError); }
       source = null;
       settle?.('stopped');
     } else if (result === 'failed') {

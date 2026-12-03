@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Atlas study mode (NotebookLM-style) for one project's documents. Everything is
  * generated on the phone with the loaded model, and every item points back to the
@@ -145,7 +146,7 @@ async function ask(system: string, user: string, { progress, label = 'Writing a 
   try {
     const perf = llmService.getPerformanceStats();
     logger.log(`[AI] background call (${purpose}): prompt ${system.length + user.length} chars, first word after ${perf.lastTimeToFirstToken.toFixed(1)} s, ${perf.lastTokenCount} tokens at ${perf.lastDecodeTokensPerSecond.toFixed(1)} tok/s, ${((Date.now() - asked) / 1000).toFixed(1)} s in all, reply ${out.length} chars${reuseNote()}`);
-  } catch { /* the line is a convenience */ }
+  } catch (skippedError) { /* the line is a convenience */ logIgnored('engine.ts line 148')(skippedError); }
   return out.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
   }, { label }).finally(() => { if (onBackground) scheduleChatModelRestore(); }); // also after a failure: the chat model comes back
 }
@@ -373,7 +374,7 @@ export function podcastContextWarning(): string | null {
     const { llmService } = require('../services/llm');
     const ctx = Number(llmService.getPerformanceSettings?.()?.contextLength) || 0;
     if (ctx && ctx < 3000) return `The model's context is ${ctx} tokens. Raise it to at least 4096 in the text model settings so each part can read its sources.`;
-  } catch { /* no model yet */ }
+  } catch (skippedError) { /* no model yet */ logIgnored('engine.ts line 376')(skippedError); }
   return null;
 }
 
@@ -410,9 +411,9 @@ async function researchSources(query: string, startN: number, onStep: (m: string
       try {
         const a = await readArticle(h.uri, h.path, 900);
         out.push({ n: startN + out.length, doc: `${h.library}: ${a.title}`, part: 1, text: a.text.replace(/\s+/g, ' ').slice(0, 800), origin: 'library' });
-      } catch { /* skip */ }
+      } catch (skippedError) { /* skip */ logIgnored('engine.ts line 413')(skippedError); }
     }
-  } catch { /* no library */ }
+  } catch (skippedError) { /* no library */ logIgnored('engine.ts line 415')(skippedError); }
   try {
     const { offGridOn } = require('../atlasTools/offGridState');
     if (!offGridOn()) {
@@ -424,7 +425,7 @@ async function researchSources(query: string, startN: number, onStep: (m: string
         out.push({ n: startN + out.length, doc: w.title, part: 1, text: w.snippet.slice(0, 600), origin: 'web', url: w.url });
       }
     }
-  } catch { /* offline */ }
+  } catch (skippedError) { /* offline */ logIgnored('engine.ts line 427')(skippedError); }
   return out;
 }
 
@@ -561,7 +562,7 @@ async function writeOutlinedEpisode(
           // Against everything written so far, in every story, not only the first pass: a deepening pass repeated the one before it.
           const more = withoutRepeats(parseLines(t, cfg.hosts).slice(0, missing + 1), segments.flatMap((s) => s.lines));
           if (more.length) seg.lines.push(...more);
-        } catch { /* the story keeps the lines it has */ }
+        } catch (skippedError) { /* the story keeps the lines it has */ logIgnored('engine.ts line 564')(skippedError); }
       }
     }
     // Put the script back together in order (the story starts move with the added lines).
@@ -631,7 +632,7 @@ export async function writeEpisode(sources: Source[], opts: PodcastOptions, onSt
         const merged = mergeEpisodeSources(episodeSources, await opts.sourcesFor(topics[i]));
         episodeSources = merged.all;
         if (merged.part.length) partSources = merged.part;
-      } catch { /* keep the base sources */ }
+      } catch (skippedError) { /* keep the base sources */ logIgnored('engine.ts line 634')(skippedError); }
     }
     const PS = `SOURCES:\n${sourceBlock(partSources)}\n\n`;
     const outline = topics.length > 3 ? `Episode outline (for context, write only the part below):\n${topics.map((t, k) => ["", String(k + 1), ". ", String(t)].join("")).join('\n')}\n` : '';
@@ -653,7 +654,7 @@ export async function writeEpisode(sources: Source[], opts: PodcastOptions, onSt
         `Episode: "${title}". Style: ${style}. Cast: ${cast}.\nThe episode ends here. Write a short wrap-up in about 4 lines: a one-sentence summary of what was covered, then a goodbye.\nLast lines so far:\n${recap}\nExactly this format:\n${fmt}`,
       );
       lines.push(...parse(t));
-    } catch { /* the episode is still complete enough without it */ }
+    } catch (skippedError) { /* the episode is still complete enough without it */ logIgnored('engine.ts line 656')(skippedError); }
   }
   if (lines.length < 4) throw new Error('The model did not write the conversation in the expected format. Try again or use a bigger model.');
   return { kind: 'podcast', createdAt: Date.now(), topic: opts.prompt, title, sources: episodeSources.slice(0, 60), podcast: lines, hosts };

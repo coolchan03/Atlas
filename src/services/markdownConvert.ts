@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Documents as Markdown. Models read headings, lists and tables far better than flat text, and a heading gives a search chunk
  * its place in the document. These functions turn what Atlas already extracts (HTML, CSV, JSON, the XML inside Word, PowerPoint,
@@ -123,7 +124,7 @@ export function docxToMarkdown(xml: string): string {
   for (const m of body.matchAll(/<w:p\b[\s\S]*?<\/w:p>/g)) {
     const p = m[0];
     const table = /@@TABLE(\[[\s\S]*\])@@/.exec(unxml(p.replace(/&quot;/g, '"')));
-    if (table) { try { out.push(tableMarkdown(JSON.parse(table[1]))); } catch { /* skip a table that cannot be read */ } continue; }
+    if (table) { try { out.push(tableMarkdown(JSON.parse(table[1]))); } catch (skippedError) { /* skip a table that cannot be read */ logIgnored('markdownConvert.ts line 126')(skippedError); } continue; }
     const text = docxRuns(p).replace(/\n+/g, ' ').trim();
     if (!text) continue;
     const style = /<w:pStyle w:val="([^"]+)"/.exec(p)?.[1] ?? '';

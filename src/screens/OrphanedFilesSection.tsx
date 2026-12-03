@@ -38,9 +38,7 @@ export const OrphanedFilesSection: React.FC<Props> = ({ onStorageChange }) => {
     try {
       const orphaned = await modelManager.getOrphanedFiles();
       setOrphanedFiles(orphaned);
-    } catch (_error) {
-      // Silently fail — non-critical background scan
-    } finally {
+    } catch (_error) { /* Silently fail — non-critical background scan */ logIgnored('OrphanedFilesSection.tsx line 41')(_error); } finally {
       setIsScanning(false);
     }
   }, []);
@@ -104,9 +102,7 @@ export const OrphanedFilesSection: React.FC<Props> = ({ onStorageChange }) => {
                 for (const file of orphanedFiles) {
                   try {
                     await modelManager.deleteOrphanedFile(file.path);
-                  } catch (_err) {
-                    // continue with remaining files
-                  }
+                  } catch (_err) { /* continue with remaining files */ logIgnored('OrphanedFilesSection.tsx line 107')(_err); }
                 }
                 setOrphanedFiles([]);
                 onStorageChange();

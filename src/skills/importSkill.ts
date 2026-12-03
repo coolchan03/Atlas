@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { safeUnzip } from '../utils/safeExtract';
 import RNFS from 'react-native-fs';
 import { pick, types } from '@react-native-documents/picker';
@@ -33,7 +34,7 @@ async function readResources(dir: string, root = dir, depth = 0): Promise<SkillR
     if (e.name.startsWith('.') || e.name === '__MACOSX') continue;
     if (e.isDirectory() && depth < 3) out.push(...await readResources(e.path, root, depth + 1));
     else if (e.isFile() && Number(e.size) <= 40 * 1024 && !/^skill\.md$/i.test(e.name)) {
-      try { out.push({ name: e.path.slice(root.length + 1), text: await RNFS.readFile(e.path, 'utf8') }); } catch { /* not text: left out */ }
+      try { out.push({ name: e.path.slice(root.length + 1), text: await RNFS.readFile(e.path, 'utf8') }); } catch (skippedError) { /* not text: left out */ logIgnored('importSkill.ts line 36')(skippedError); }
     }
   }
   return out;

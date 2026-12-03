@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, NativeModules, Platform } from 'react-native';
 import type { Conversation } from '../types';
@@ -145,7 +146,7 @@ async function protectChatRecord(id: string, pin: string): Promise<void> {
   try {
     const { useAppStore } = require('./appStore');
     for (const m of conv.messages) for (const a of m.attachments ?? []) if (a.type === 'image') useAppStore.getState().hideGeneratedImage(a.id, 'locked');
-  } catch { /* gallery store unavailable */ }
+  } catch (skippedError) { /* gallery store unavailable */ logIgnored('encryptedChatStorage.ts line 148')(skippedError); }
   const stub = placeholder({ ...conv, pinVerifier: verifier }, blob);
   await saveReplacement(id, stub);  // seal on disk before hiding the plaintext in memory
   latestBlobs.set(id, blob);
@@ -257,7 +258,7 @@ function generationRunning(): boolean {
   try {
     const st = require('./storeRefs').chatStoreRef().getState();
     if (st.isStreaming || st.isThinking) return true;
-  } catch { /* store not ready */ }
+  } catch (skippedError) { /* store not ready */ logIgnored('encryptedChatStorage.ts line 260')(skippedError); }
   const { callHook, HOOKS } = require('../bootstrap/hookRegistry');
   return callHook(HOOKS.generationActive) === true;
 }

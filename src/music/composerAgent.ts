@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * The hidden composer. When the chat model is asked for music it does not write notes itself: it hands the request to this agent, a
  * second pass of the on-phone model under a prompt that makes it do one job only, writing a score, with a long list of instruments to
@@ -181,7 +182,7 @@ async function writeScore(brief: { text: string; plan: HarmonyPlan }, ask: Ask, 
           const secondFixed = conformScore(second.score, brief.plan);
           const secondCritique = critiqueScore(secondFixed.score, brief.plan);
           if (secondCritique.score > critique.score) { report = { ...second, score: secondFixed.score }; fixed = secondFixed; critique = secondCritique; rewrote = true; }
-        } catch { /* keep the first tune */ }
+        } catch (skippedError) { /* keep the first tune */ logIgnored('composerAgent.ts line 184')(skippedError); }
       }
       report.score = finishScore(report.score, brief.plan, finish);
       acceptScore(runOf(ask));
@@ -369,6 +370,6 @@ export async function makeMusicForChat(args: { description?: unknown; seconds?: 
   const { saveInstrumental } = require('./saveTrack');
   const track = await saveInstrumental(composed.score, { mood: composed.style, seconds, by: composed.via === 'composer' ? COMPOSER_AGENT.name : 'built-in composer' });
   let playing = 'It is saved in Music Studio.';
-  try { await require('./backgroundPlayer').instrumentalPlayer.play(track); playing = 'It is playing now and saved in Music Studio.'; } catch { /* saved, not started */ }
+  try { await require('./backgroundPlayer').instrumentalPlayer.play(track); playing = 'It is playing now and saved in Music Studio.'; } catch (skippedError) { /* saved, not started */ logIgnored('composerAgent.ts line 372')(skippedError); }
   return `Made "${track.title}" (${Math.round(composed.score.bpm)} BPM, about ${seconds} seconds, ${styleLabel(composed.style)}). ${composed.note} ${playing} Do not write notes or lyrics yourself; tell the user briefly what was made.`;
 }

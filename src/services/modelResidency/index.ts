@@ -73,9 +73,7 @@ class ModelResidencyManager {
       AppState.addEventListener('memoryWarning', () => {
         this.handleMemoryWarning().catch(logIgnored('this.handleMemoryWarning()'));
       });
-    } catch {
-      /* non-RN env (some tests) - no AppState */
-    }
+    } catch (skippedError) { /* non-RN env (some tests) - no AppState */ logIgnored('index.ts line 76')(skippedError); }
   }
 
   /** Residents as the pure policy sees them, with a live `canEvict()===false`

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /** Current date and time text for prompts (on-device models have no clock). Pure apart from reading the clock. Split from generationToolLoop.ts. */
 
 // Shared current-time parts, computed at send-time (on-device models have no clock).
@@ -11,9 +12,7 @@ export function nowParts() {
   try {
     dayOfWeek = now.toLocaleDateString(undefined, { weekday: 'long' });
     tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-  } catch {
-    // toLocaleDateString/Intl can be unavailable on some JS engines; date alone still helps.
-  }
+  } catch (skippedError) { /* toLocaleDateString/Intl can be unavailable on some JS engines; date alone still helps. */ logIgnored('toolLoopTime.ts line 14')(skippedError); }
   return { dateStr, timeStr, dayOfWeek, tz };
 }
 

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { create } from 'zustand';
 import { personWaiting } from './generationQueue';
 import { squareContent } from './service';
@@ -96,7 +97,7 @@ export function cancelWriteNow(): void {
   if (!batchRunning) return;
   batchCancelled = true;
   const { courseId, working } = useBatch.getState();
-  if (working) { try { require('./service').stopWriting(courseId, working); } catch { /* it finishes on its own */ } }
+  if (working) { try { require('./service').stopWriting(courseId, working); } catch (skippedError) { /* it finishes on its own */ logIgnored('prepare.ts line 99')(skippedError); } }
 }
 
 /**

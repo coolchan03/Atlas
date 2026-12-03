@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button } from '../components/Button';
@@ -29,7 +30,7 @@ export function TransactionCorrectionPanel({book,transaction:tx,disabled,onQueue
     return {edits,total};
   };
   let preview:ReturnType<typeof proposal>|null=null;
-  try{preview=proposal();}catch{/* An incomplete amount is not a valid proposal. */}
+  try{preview=proposal();}catch (skippedError) { /* An incomplete amount is not a valid proposal. */ logIgnored('TransactionCorrectionPanel.tsx line 32')(skippedError); }
   const queue=()=>{
     try{
       const {edits,total}=proposal();

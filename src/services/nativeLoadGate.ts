@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * A JS timeout is not cancellation of native work. One process-wide gate keeps
  * a late engine initialization/cleanup from overlapping another allocation.
@@ -25,7 +26,7 @@ export class NativeLoadGate {
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         timedOut = true;
-        try { opts.abandon?.(); } catch { /* cleanup is still mandatory */ }
+        try { opts.abandon?.(); } catch (skippedError) { /* cleanup is still mandatory */ logIgnored('nativeLoadGate.ts line 28')(skippedError); }
         reject(new Error(opts.message));
       }, opts.timeoutMs);
     });

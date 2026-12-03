@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Nearby points of interest via the Overpass API (OpenStreetMap data).
  * Used to give the AI context about airports, campsites, hospitals and fuel stations near the user.
@@ -86,5 +87,5 @@ export async function refreshNearbyPOI(): Promise<void> {
     if (!fix) return;
     const pois = await fetchNearbyPOI(fix.lat, fix.lon);
     _cache = { note: formatPOINote(pois), expiresAt: Date.now() + 10 * 60 * 1000 };
-  } catch { /* non-critical */ }
+  } catch (skippedError) { /* non-critical */ logIgnored('nearbyPOI.ts line 89')(skippedError); }
 }

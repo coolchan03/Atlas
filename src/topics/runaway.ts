@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * A model that does not stop. Asked for a lesson of a few hundred words, a small model can keep writing (thousands of words, or the same
  * paragraph again and again) until the time limit stops it and the lesson is lost. So a reply is cut short once it is far longer than any
@@ -58,7 +59,7 @@ export function repairCutJson(raw: string): string {
   const commas = outerCommas(text);
   for (let i = commas.length - 1; i >= Math.max(0, commas.length - 60); i--) {
     const candidate = text.slice(0, commas[i]);
-    try { JSON.parse(candidate + closers(candidate)); return candidate + closers(candidate); } catch { /* cut earlier */ }
+    try { JSON.parse(candidate + closers(candidate)); return candidate + closers(candidate); } catch (skippedError) { /* cut earlier */ logIgnored('runaway.ts line 61')(skippedError); }
   }
   return '';
 }

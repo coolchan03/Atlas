@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * A small engine for multi-step jobs. A workflow is a fixed list of steps; the person sees each step and approves
  * the ones that matter. Four kinds of step:
@@ -115,7 +116,7 @@ export function extractJson(text: string): unknown {
   for (const { open, at } of starts) {
     const close = open === '{' ? '}' : ']';
     for (let end = cleaned.lastIndexOf(close); end > at; end = cleaned.lastIndexOf(close, end - 1)) {
-      try { return JSON.parse(cleaned.slice(at, end + 1)); } catch { /* try a shorter slice */ }
+      try { return JSON.parse(cleaned.slice(at, end + 1)); } catch (skippedError) { /* try a shorter slice */ logIgnored('engine.ts line 118')(skippedError); }
     }
   }
   return null;

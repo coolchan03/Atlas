@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -190,7 +191,7 @@ export function recordSpeed(s: { decode?: number; prefill?: number; promptTokens
     if (s.outLen !== undefined && s.outLen < 16) return; // warmup and tiny answers are not a sustained speed measurement
     const backend = currentBackend();
     useSpeedStats.getState().record(id, { decode: s.decode, prefill, outLen, backend });
-  } catch { /* stats are best-effort */ }
+  } catch (skippedError) { /* stats are best-effort */ logIgnored('speed.ts line 193')(skippedError); }
 }
 
 /** The backend that measured fastest for a model (writing speed), only when at least two backends each have `minSamples` real runs. Never a pooled guess. */

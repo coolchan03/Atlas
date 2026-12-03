@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -323,7 +324,7 @@ export const useAgentStore = create<AgentState>()(
         // The actual load may remain background/lazy, but any immediate send now routes
         // to the agent's intended model instead of the previously selected one.
         if (agent?.modelId) {
-          try { require('./appStore').useAppStore.getState().setActiveModel(agent.modelId); } catch { /* ignore */ }
+          try { require('./appStore').useAppStore.getState().setActiveModel(agent.modelId); } catch (skippedError) { /* ignore */ logIgnored('agentStore.ts line 326')(skippedError); }
         }
         if (agent?.contextLength) applyContextLength(agent.contextLength);
         if (agent?.modelId) {
@@ -421,7 +422,7 @@ function promptHash(text: string): number {
 export function fillUserName(prompt: string): string {
   if (!prompt.includes('{{name}}')) return prompt;
   let name = '';
-  try { name = String(require('./appStore').useAppStore.getState().settings?.userName || '').trim(); } catch { /* no settings yet */ }
+  try { name = String(require('./appStore').useAppStore.getState().settings?.userName || '').trim(); } catch (skippedError) { /* no settings yet */ logIgnored('agentStore.ts line 424')(skippedError); }
   return prompt.replace(/\{\{name\}\}/g, name || 'the user');
 }
 
@@ -504,7 +505,7 @@ function applyContextLength(ctx: number): void {
         const ramGB = hardwareService.getTotalMemoryGB();
         const deviceCap = ramGB === 4 ? 8192 : getMaxContextForDevice(ramGB * 1024 ** 3);
         safeCtx = Math.min(safeCtx, deviceCap);
-      } catch { /* use the requested value if hardware probing is unavailable */ }
+      } catch (skippedError) { /* use the requested value if hardware probing is unavailable */ logIgnored('agentStore.ts line 507')(skippedError); }
       if (st.modelMaxContext && st.modelMaxContext > 0) {
         safeCtx = Math.min(safeCtx, st.modelMaxContext);
       }
@@ -512,6 +513,6 @@ function applyContextLength(ctx: number): void {
 
     const settingKey = isLiteRT ? 'liteRTMaxTokens' : 'contextLength';
     if (st.settings?.[settingKey] !== safeCtx) st.updateSettings({ [settingKey]: safeCtx });
-  } catch { /* ignore */ }
+  } catch (skippedError) { /* ignore */ logIgnored('agentStore.ts line 515')(skippedError); }
 }
 

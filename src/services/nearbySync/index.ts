@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, NativeEventEmitter, NativeModules, Platform } from 'react-native';
 import { useProjectStore } from '../../stores/projectStore';
@@ -415,7 +416,7 @@ class NearbySyncService {
     if (!this.running || this.busy || !this.active || this.isLocked()) return;
     const peers = await this.refreshPeers();
     for (const peer of peers) {
-      try { await this.syncPeer(peer.id); } catch { /* Retry when both devices reconnect. */ }
+      try { await this.syncPeer(peer.id); } catch (skippedError) { /* Retry when both devices reconnect. */ logIgnored('index.ts line 418')(skippedError); }
     }
   }
   async unpair(id: string) {

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import RNFS from 'react-native-fs';
 import { NativeModules } from 'react-native';
 import { create } from 'zustand';
@@ -57,7 +58,7 @@ export function allBases(): string[] {
 /** Tell the native side (voices) where to save. Called at start-up and when the setting changes. */
 export function applyStoragePrefs(): void {
   const p = useStoragePrefs.getState();
-  const set = (base: string) => { try { Tts?.setVoicesBase?.(base).catch(() => undefined); } catch { /* old build */ } };
+  const set = (base: string) => { try { Tts?.setVoicesBase?.(base).catch(() => undefined); } catch (skippedError) { /* old build */ logIgnored('storage.ts line 60')(skippedError); } };
   if (!(p.useSd && p.sdPath)) { set(''); return; }
   RNFS.exists(p.sdPath).then((ok) => { sdOk = { path: p.sdPath, ok, at: Date.now() }; set(ok ? p.sdPath : ''); }).catch(() => set(''));
 }

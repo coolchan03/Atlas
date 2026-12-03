@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * What the AI can ask of the offline map files on the phone: which maps there are and where each covers, and the named places
  * (hospitals, cafes, campsites, peaks, streets...) near a point, read straight from the .map file with no internet. The reading is
@@ -19,7 +20,7 @@ const nativeMapsAvailable = (): boolean => !!native()?.mapPlaces && !!native()?.
 /** Every map file on the phone: the ones downloaded in Atlas and the ones picked from the phone's files. */
 async function mapsOnPhone(): Promise<MapEntry[]> {
   const out: MapEntry[] = [];
-  try { for (const m of await installedMaps()) out.push({ path: m.path, name: m.name, sizeBytes: m.size, source: 'downloaded' }); } catch { /* none yet */ }
+  try { for (const m of await installedMaps()) out.push({ path: m.path, name: m.name, sizeBytes: m.size, source: 'downloaded' }); } catch (skippedError) { /* none yet */ logIgnored('mapQuery.ts line 22')(skippedError); }
   for (const e of useMaps.getState().external) out.push({ path: e.uri, name: e.name, source: 'from your files' });
   return out;
 }

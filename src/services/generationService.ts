@@ -170,7 +170,7 @@ class GenerationService {
       onStall: () => {
         logger.warn('[GenerationService] no progress for minutes - stopping the reply');
         void this.stopGeneration().catch(logIgnored('stopping a reply that made no progress'));
-        try { require('react-native').Alert.alert('Stopped waiting', 'The model made no progress for 5 minutes, so Atlas stopped it. What it had written is kept. Try again, or ask for a smaller piece at a time.'); } catch { /* no UI */ }
+        try { require('react-native').Alert.alert('Stopped waiting', 'The model made no progress for 5 minutes, so Atlas stopped it. What it had written is kept. Try again, or ask for a smaller piece at a time.'); } catch (skippedError) { /* no UI */ logIgnored('generationService.ts line 173')(skippedError); }
       },
     });
   }

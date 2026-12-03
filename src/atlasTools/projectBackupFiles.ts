@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import RNFS from 'react-native-fs';
 import { sha256 } from 'js-sha256';
 import { ragService } from '../services/rag';
@@ -99,7 +100,7 @@ async function selectIncomingFiles(files: ProjectBackupFile[], merge: boolean): 
     for (const doc of sameName) {
       if (doc.size !== file.size) continue;
       try { identical = await RNFS.readFile(doc.path, 'base64') === file.base64; }
-      catch { /* Unreadable local copy must not delete an incoming file. */ }
+      catch (skippedError) { /* Unreadable local copy must not delete an incoming file. */ logIgnored('projectBackupFiles.ts line 102')(skippedError); }
       if (identical) break;
     }
     if (identical) continue;

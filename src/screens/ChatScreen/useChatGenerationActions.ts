@@ -317,7 +317,7 @@ async function prepareContext(setDebugInfo: SetState<any>, systemPrompt: string,
     if (contextDebug.contextUsagePercent > 95 || (openCl && (contextDebug.truncatedCount > 0 || contextDebug.contextUsagePercent > 70))) {
       await llmService.clearKVCache(false).catch(logIgnored('clearing the context cache near its limit'));
     }
-  } catch { /* ignore */ }
+  } catch (skippedError) { /* ignore */ logIgnored('useChatGenerationActions.ts line 320')(skippedError); }
 }
 /** Run generation; if context is full, compact old messages and retry once. */
 async function generateWithCompactionRetry(

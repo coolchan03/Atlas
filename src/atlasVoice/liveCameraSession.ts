@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import {AppState, NativeModules, Platform} from 'react-native';
 import {useChatStore} from '../stores/chatStore';
 import {useAppStore} from '../stores/appStore';
@@ -44,7 +45,7 @@ export function localLiveVisionReady():boolean {
   return isModelReady(model)&&localModelAcceptsImages(model)&&activeLocalTextCapabilities(model).vision;
 }
 export async function releaseCameraFrame(uri:string):Promise<void>{
-  try{await bridge()?.release(uri);}catch{/* The private cache is pruned on later captures. */}
+  try{await bridge()?.release(uri);}catch (skippedError) { /* The private cache is pruned on later captures. */ logIgnored('liveCameraSession.ts line 47')(skippedError); }
 }
 export async function captureLiveFrame(conversationId:string):Promise<CameraFrame|null> {
   if(!eligible(conversationId)||!current)return null;

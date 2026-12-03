@@ -71,9 +71,7 @@ async function flush(): Promise<void> {
       const content = await RNFS.readFile(LOG_PATH, 'utf8').catch(() => '');
       await RNFS.writeFile(LOG_PATH, content.slice(-Math.floor(MAX_BYTES / 2)), 'utf8').catch(logIgnored('S.writeFile(LOG_PATH, content.slice(-Math.floor(MAX_BYTES / 2)), utf8)'));
     }
-  } catch {
-    /* never throw from logging */
-  }
+  } catch (skippedError) { /* never throw from logging */ logIgnored('debugLogFile.ts line 74')(skippedError); }
 }
 
 function scheduleFlush(): void {

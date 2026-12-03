@@ -184,7 +184,7 @@ async function unlockProjectChats(id: string, pin: string): Promise<void> {
       if (!chat.pinVerifier) await protectChat(chat.id, pin);
       else if (isChatUnlocked(chat.id)) continue;
       await unlockChat(chat.id, pin);
-    } catch { /* different PIN, or not saved yet: left as it is */ }
+    } catch (skippedError) { /* different PIN, or not saved yet: left as it is */ logIgnored('protectedProjectStorage.ts line 187')(skippedError); }
   }
 }
 

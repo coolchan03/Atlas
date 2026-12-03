@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { noteIfStandard, noteTaxSource } from '../../standards/officialDocs';
 import { ragDatabase } from './database';
 import { indexProtectedFile, replaceIndexedFile } from './replacement';
@@ -23,7 +24,7 @@ export const APP_OWNED_DOC_DIR = 'atlas-research-reports';
 async function removeOwnCopy(path: string | undefined): Promise<void> {
   if (!path) return;
   // Another document (any project) may still use the same file: leave it then.
-  try { if (ragDatabase.isPathIndexed(path)) return; } catch { /* index unavailable: be safe below */ }
+  try { if (ragDatabase.isPathIndexed(path)) return; } catch (skippedError) { /* index unavailable: be safe below */ logIgnored('index.ts line 26')(skippedError); }
   const own = [RNFS.DocumentDirectoryPath, RNFS.CachesDirectoryPath].some(root => root && path.startsWith(`${root}/`));
   if (own) await RNFS.unlink(path).catch(() => undefined);
 }
@@ -225,7 +226,7 @@ class RagService {
    */
   async resumeIndexing(projectId: string): Promise<number> {
     if (this.resuming.has(projectId) || (this.indexing.get(projectId) ?? 0) > 0) return 0;
-    try { if (require('../llm').llmService.isCurrentlyGenerating()) return 0; } catch { /* no engine to ask: carry on */ }
+    try { if (require('../llm').llmService.isCurrentlyGenerating()) return 0; } catch (skippedError) { /* no engine to ask: carry on */ logIgnored('index.ts line 228')(skippedError); }
     this.resuming.add(projectId);
     try { return await this.backfillEmbeddings(projectId); } finally { this.resuming.delete(projectId); }
   }

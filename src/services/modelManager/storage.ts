@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import RNFS from 'react-native-fs';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DownloadedModel, LlamaDownloadedModel, LiteRTDownloadedModel, ModelFile, ModelCredibility, ONNXImageModel } from '../../types';
@@ -298,9 +299,7 @@ export async function buildDownloadedModel(opts: BuildModelOpts): Promise<Downlo
     try {
       const mmStat = await RNFS.stat(mmProjPath);
       mmProjFileSize = typeof mmStat.size === 'string' ? Number.parseInt(mmStat.size, 10) : mmStat.size;
-    } catch {
-      // Keep fallback size from metadata.
-    }
+    } catch (skippedError) { /* Keep fallback size from metadata. */ logIgnored('storage.ts line 301')(skippedError); }
   }
 
   // mmProjFileName is written even when mmProjPath is absent (e.g. sidecar download failed).

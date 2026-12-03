@@ -60,9 +60,7 @@ export function useAttachments(setAlertState: (state: AlertState) => void) {
       await audioSessionManager.deactivate();
       const result = await launchImageLibrary({ mediaType: 'photo', quality: 0.8, maxWidth: 1024, maxHeight: 1024 });
       if (result.assets && result.assets.length > 0) addAttachments(result.assets);
-    } catch (_pickError) {
-      // no-op: image picker already reports failure to the user via native UI
-    } finally {
+    } catch (_pickError) { /* no-op: image picker already reports failure to the user via native UI */ logIgnored('Attachments.tsx line 63')(_pickError); } finally {
       // Re-assert the playback session: if the user CANCELS the picker we deactivated for, voice
       // mode would otherwise stay muted until the next audio action (Gitar). iOS-only no-op on Android.
       audioSessionManager.ensurePlayback().catch(logIgnored('audioSessionManager.ensurePlayback()'));
@@ -76,9 +74,7 @@ export function useAttachments(setAlertState: (state: AlertState) => void) {
       await audioSessionManager.deactivate();
       const result = await launchCamera({ mediaType: 'photo', quality: 0.8, maxWidth: 1024, maxHeight: 1024 });
       if (result.assets && result.assets.length > 0) addAttachments(result.assets);
-    } catch (_cameraError) {
-      // no-op: camera picker already reports failure to the user via native UI
-    } finally {
+    } catch (_cameraError) { /* no-op: camera picker already reports failure to the user via native UI */ logIgnored('Attachments.tsx line 79')(_cameraError); } finally {
       // Re-assert the playback session on cancel/return so voice mode isn't left muted (Gitar).
       audioSessionManager.ensurePlayback().catch(logIgnored('audioSessionManager.ensurePlayback()'));
     }

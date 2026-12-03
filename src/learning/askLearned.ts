@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Talking to what the AI has learned. `askLearned` looks a question up in the claims the learning cycle stored (each with its sources and how far it
  * has been checked) and, when nothing relevant was learned, says so plainly and lists the connected sources that can be checked instead: the project's
@@ -37,7 +38,7 @@ export function relevantClaims(question: string, limit = 6): LearnedHit[] {
   const reviewDays = useKnowledgeReviewPrefs.getState().days;
   for (const topic of learnedTopics()) {
     let known: Array<{ id: string; text: string; status: string }> = [];
-    try { known = learningKnowledgeDb.knownClaims(topic, 400); } catch { /* nothing stored yet */ }
+    try { known = learningKnowledgeDb.knownClaims(topic, 400); } catch (skippedError) { /* nothing stored yet */ logIgnored('askLearned.ts line 40')(skippedError); }
     for (const k of known) {
       const years = yearsOf(k.text);
       const score = yearAdjusted(similarity(question, k.text), asked, years);
@@ -63,12 +64,12 @@ export async function connectedSources(projectId?: string): Promise<string[]> {
       const count = Array.isArray(docs) ? docs.length : 0;
       if (count) out.push(`the project's ${count} document${count === 1 ? '' : 's'} (use search_knowledge_base)`);
     }
-  } catch { /* no project documents */ }
+  } catch (skippedError) { /* no project documents */ logIgnored('askLearned.ts line 66')(skippedError); }
   try {
     const libs = (require('../atlasTools/offlineLibrary').useOfflineLibrary.getState().files as Array<{ enabled: boolean }>).filter((f) => f.enabled).length;
     if (libs) out.push(`the offline library, ${libs} file${libs === 1 ? '' : 's'} (use search_offline_library)`);
-  } catch { /* no library */ }
-  try { if (!require('../atlasTools/offGridState').offGridOn()) out.push('the web (use web_search, then read_url to open a result)'); } catch { /* unknown */ }
+  } catch (skippedError) { /* no library */ logIgnored('askLearned.ts line 70')(skippedError); }
+  try { if (!require('../atlasTools/offGridState').offGridOn()) out.push('the web (use web_search, then read_url to open a result)'); } catch (skippedError) { /* unknown */ logIgnored('askLearned.ts line 71')(skippedError); }
   return out;
 }
 
@@ -78,7 +79,7 @@ export async function askLearned(question: string, projectId?: string): Promise<
   if (hits.length) {
     const lines = hits.map((h, i) => {
       let sources = '';
-      try { sources = learningKnowledgeDb.getClaimSources(h.id).slice(0, 3).map((s) => `${s.title}${s.locator ? `, ${s.locator}` : ''}`).join('; '); } catch { /* sources unavailable */ }
+      try { sources = learningKnowledgeDb.getClaimSources(h.id).slice(0, 3).map((s) => `${s.title}${s.locator ? `, ${s.locator}` : ''}`).join('; '); } catch (skippedError) { /* sources unavailable */ logIgnored('askLearned.ts line 81')(skippedError); }
       return `[${i + 1}] (${LABEL[h.status] ?? h.status}${h.years.length ? `, year ${h.years.join(' and ')}` : ''}) ${h.claim}${sources ? ` (learned from: ${sources})` : ''}`;
     });
     const spread = new Set(hits.flatMap((h) => h.years)).size > 1 ? ' These claims are for different years: say which year each one applies to, and do not give one year\'s figure as another\'s.' : '';

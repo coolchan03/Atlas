@@ -1,3 +1,4 @@
+import { logIgnored } from './logIgnored';
 // Under jest, console.* is mocked to jest.fn() (see jest.setup.ts), so logger output is invisible in tests.
 // When DEBUG_LOGS is set (e.g. `DEBUG_LOGS=1 npx jest <file>`), ALSO mirror every log to process.stderr —
 // which jest does NOT mock — so the source's [X-SM] state-machine traces become visible while debugging a
@@ -16,9 +17,7 @@ const toStderr = (level: string, args: unknown[]): void => {
     process.stderr.write(
       `[${level}] ${args.map(a => (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ')}\n`,
     );
-  } catch {
-    /* stderr unavailable — ignore */
-  }
+  } catch (skippedError) { /* stderr unavailable — ignore */ logIgnored('logger.ts line 19')(skippedError); }
 };
 
 const logger = {

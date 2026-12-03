@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { randomNumber, rollDice } from './randomTool';
 import { Platform } from 'react-native';
 import { runStudyTool } from '../../study/studyTools';
@@ -168,7 +169,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
         const { NativeModules } = require('react-native');
         const fresh = await NativeModules.AtlasDevice?.lastLocation?.();
         if (fresh && (!fix || fresh.time > fix.time)) fix = fresh;
-      } catch { /* no permission yet */ }
+      } catch (skippedError) { /* no permission yet */ logIgnored('handlers.ts line 171')(skippedError); }
       const imperial = M.useMaps.getState().imperial;
       const places = M.useMaps.getState().waypoints;
       if (!fix) return `No GPS position yet. Ask the user to open the Maps screen (Home > Maps) and allow location; GPS works without internet.${places.length ? ` Saved places: ${places.map((w: any) => `${w.name} (${M.fmtCoord(w.lat, w.lon)})`).join('; ')}` : ''}`;

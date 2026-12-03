@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import RNFS from 'react-native-fs';
 import { openLongRun, sealLongRun } from './encryptedStorage';
 
@@ -34,7 +35,7 @@ export function digestCheckpoint(jobId: string, unitId: string, privateRun = fal
         await RNFS.mkdir(folder);
         // JSON is validated when read: a process interrupted while writing simply repeats this part.
         await RNFS.writeFile(path(key), await sealLongRun(path(key), JSON.stringify({ key, notes }), privateRun), 'utf8');
-      } catch { /* optional checkpoint; the current run can continue */ }
+      } catch (skippedError) { /* optional checkpoint; the current run can continue */ logIgnored('files.ts line 37')(skippedError); }
     },
   };
 }

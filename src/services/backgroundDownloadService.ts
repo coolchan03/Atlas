@@ -135,7 +135,7 @@ class BackgroundDownloadService {
     // Android 13+: prompt for notification permission so the foreground-service download
     // notification is visible (the download still runs as an FGS if denied). Best-effort.
     if (Platform.OS === 'android' && typeof DownloadManagerModule.requestNotificationPermission === 'function') {
-      try { DownloadManagerModule.requestNotificationPermission(); } catch { /* non-fatal */ }
+      try { DownloadManagerModule.requestNotificationPermission(); } catch (skippedError) { /* non-fatal */ logIgnored('backgroundDownloadService.ts line 138')(skippedError); }
     }
     const result = await DownloadManagerModule.startDownload({
       url: params.url,
@@ -475,7 +475,7 @@ class BackgroundDownloadService {
         const done = () => { removeProgress(); removeComplete(); removeError(); };
         const removeComplete = this.onComplete(info.downloadId, async () => {
           done();
-          try { await this.moveCompletedDownload(info.downloadId, opts.destPath); } catch { /* may already be moved */ }
+          try { await this.moveCompletedDownload(info.downloadId, opts.destPath); } catch (skippedError) { /* may already be moved */ logIgnored('backgroundDownloadService.ts line 478')(skippedError); }
           resolve();
         });
         const removeError = this.onError(info.downloadId, (err) => {

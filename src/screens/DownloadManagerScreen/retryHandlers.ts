@@ -81,9 +81,7 @@ async function tryResumeImageFinalization(
   try {
     const activeRows = await backgroundDownloadService.getActiveDownloads();
     nativeMainStatus = activeRows.find(row => row.downloadId === item.downloadId)?.status;
-  } catch {
-    // Best-effort native state check only.
-  }
+  } catch (skippedError) { /* Best-effort native state check only. */ logIgnored('retryHandlers.ts line 84')(skippedError); }
   if (item.status === 'processing' || hasAllBytes || nativeMainStatus === 'completed') {
     await resumeImageFinalization(entry, setAlertState);
     return true;

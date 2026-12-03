@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * "Check these lines": for each line of a lesson that none of its passages backed, look for support in the rest of the learner's documents (the law
  * and standards first, then the books), and then on the standard-setters' own sites. A line is only called backed when a passage really carries
@@ -30,7 +31,7 @@ async function inDocuments(line: string, projectId: string): Promise<LineVerdict
         if (supportOf(line, at.text) >= BACKED) return { line, status: 'backed', source: c.name, where: at.where };
       }
     }
-  } catch { /* the documents could not be searched: the web is tried next */ }
+  } catch (skippedError) { /* the documents could not be searched: the web is tried next */ logIgnored('verifyLines.ts line 33')(skippedError); }
   return null;
 }
 

@@ -101,9 +101,7 @@ async function cleanupImageModelDir(modelId: string): Promise<void> {
   try {
     const dir = `${modelManager.getImageModelsDirectory()}/${modelId}`;
     if (await RNFS.exists(dir)) await RNFS.unlink(dir);
-  } catch {
-    /* ignore cleanup errors */
-  }
+  } catch (skippedError) { /* ignore cleanup errors */ logIgnored('imageDownloadActions.ts line 104')(skippedError); }
 }
 
 function setMultifileFailed(syntheticId: string, deps: ImageDownloadDeps, message?: string): void {

@@ -409,9 +409,7 @@ async function startBgDownload(opts: StartBgDownloadOpts): Promise<BackgroundDow
             mmProjSize,
           );
         }
-      } catch {
-        // Best-effort notification update only.
-      }
+      } catch (skippedError) { /* Best-effort notification update only. */ logIgnored('download.ts line 412')(skippedError); }
     }
 
     onProgress?.({

@@ -137,7 +137,7 @@ class EmbeddingService {
       if (msg.includes('ggml') || msg.includes('abort') || msg.includes('alloc') || msg.includes('OOM')) {
         try {
           await this.releaseContext();
-        } catch { /* ignore cleanup errors */ }
+        } catch (skippedError) { /* ignore cleanup errors */ logIgnored('embedding.ts line 140')(skippedError); }
         throw new Error(`Embedding failed (native error). Model has been unloaded for safety. (${msg})`);
       }
       throw error;
@@ -176,7 +176,7 @@ class EmbeddingService {
         }
         await parallel.disable();
       }catch(error){
-        try{await parallel.disable();}catch{/* release even if disabling fails */}
+        try{await parallel.disable();}catch (skippedError) { /* release even if disabling fails */ logIgnored('embedding.ts line 179')(skippedError); }
         await this.releaseContext();throw error;
       }
     }else for(const text of unique)vectors.push(await this.embedOne(text));

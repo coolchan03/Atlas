@@ -177,7 +177,7 @@ export async function syncCompletedBackgroundDownloads(opts: SyncDownloadsOpts):
         const model = await processCompletedDownload(download.downloadId, metadata, modelsDir);
         completedModels.push(model);
         clearDownloadCallback(download.downloadId);
-      } catch { /* Skip failed syncs */ }
+      } catch (skippedError) { /* Skip failed syncs */ logIgnored('downloadHelpers.ts line 180')(skippedError); }
     } else if (download.status === 'failed') {
       handleFailedDownload(metadata, clearDownloadCallback, download.downloadId);
     }

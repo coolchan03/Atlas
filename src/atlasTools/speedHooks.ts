@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { currentBackend, recordSpeed } from './speed';
 import { useAccelRecord } from './accelRecord';
 import { noteStage } from './stageTimes';
@@ -55,5 +56,5 @@ export function recordLlamaTimings(cr: any, fallbackDecode?: number, drafting?: 
       promptTokens: t?.prompt_n,
       outLen: t?.predicted_n,
     });
-  } catch { /* best-effort */ }
+  } catch (skippedError) { /* best-effort */ logIgnored('speedHooks.ts line 58')(skippedError); }
 }

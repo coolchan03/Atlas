@@ -55,9 +55,7 @@ export const useGalleryActions = (conversationId: string | undefined) => {
             }
           }
         }
-      } catch {
-        // Silently fail
-      }
+      } catch (skippedError) { /* Silently fail */ logIgnored('useGalleryActions.ts line 58')(skippedError); }
     };
     syncFromDisk();
   }, []);

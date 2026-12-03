@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeModules, Platform } from 'react-native';
 
@@ -163,7 +164,7 @@ export async function exportBackup(password?: string, scope?:BackupScope, destin
     const savedName = destination ? await destination(path, name) : (await saveDocuments({ sourceUris: [`file://${path}`], mimeType: password ? 'application/octet-stream' : 'application/json', fileName: name, copy: true }))[0]?.name;
     if(!savedName)return null;
     // Only when the person actually saved it. A failure to note it must never fail the backup.
-    try { if(!scope)useBackupReminder.getState().markBackedUp(); } catch { /* the reminder just stays on */ }
+    try { if(!scope)useBackupReminder.getState().markBackedUp(); } catch (skippedError) { /* the reminder just stays on */ logIgnored('backup.ts line 166')(skippedError); }
     return savedName;
   } finally {
     await RNFS.unlink(path).catch(() => undefined);

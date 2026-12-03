@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Every persisted app store by its storage key, so backup restore and offline sync can load
  * new data into the running app right away (otherwise the in-memory store would write its old
@@ -55,7 +56,7 @@ const STORES: Record<string, () => any> = {
 /** Loads the given stores from storage again (unknown keys and missing stores are skipped). */
 export async function rehydrateStores(keys: Iterable<string>): Promise<void> {
   for (const key of keys) {
-    try { await STORES[key]?.()?.persist?.rehydrate?.(); } catch { /* store not present in this build */ }
+    try { await STORES[key]?.()?.persist?.rehydrate?.(); } catch (skippedError) { /* store not present in this build */ logIgnored('storeRegistry.ts line 58')(skippedError); }
   }
 }
 

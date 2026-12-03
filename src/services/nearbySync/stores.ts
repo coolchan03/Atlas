@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /**
  * The rest of Atlas for offline sync: settings, the language course, study, the daily
  * briefing, maps, survival notes, checklists, the offline library list, voices and
@@ -173,7 +174,7 @@ async function readBaseline(): Promise<Baseline> {
 /** Remembers which items both phones have now, so a later merge can tell a deleted item from a new one. */
 async function saveBaseline(key: string, raw: string | null): Promise<void> {
   if (!LIST_STORES.has(key) || !raw) return;
-  try { await AsyncStorage.setItem(BASELINE, JSON.stringify({ ...(await readBaseline()), ...listIds(key, raw) })); } catch { /* the next sync merges without it */ }
+  try { await AsyncStorage.setItem(BASELINE, JSON.stringify({ ...(await readBaseline()), ...listIds(key, raw) })); } catch (skippedError) { /* the next sync merges without it */ logIgnored('stores.ts line 176')(skippedError); }
 }
 
 async function readStamps(): Promise<Stamps> {

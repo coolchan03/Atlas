@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Where learning knowledge lives, and how it is written safely.
  *
@@ -134,7 +135,7 @@ export async function readJsonl<T>(path: string): Promise<T[]> {
   const out: T[] = [];
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
-    try { out.push(JSON.parse(line) as T); } catch { /* a line cut off by a crash: ignore it */ }
+    try { out.push(JSON.parse(line) as T); } catch (skippedError) { /* a line cut off by a crash: ignore it */ logIgnored('storage.ts line 137')(skippedError); }
   }
   return out;
 }

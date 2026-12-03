@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * A message longer than the model's memory used to be cut silently (its beginning was dropped), so the model answered from a
  * partial prompt and nobody knew. This tells the person, and says what to do instead. Pure text here; the chat posts it.
@@ -18,5 +19,5 @@ export function postLongMessageNotice(latestTokens: number, budgetTokens: number
     store.addMessage(store.activeConversationId, {
       role: 'assistant', isSystemInfo: true, content: longMessageText(latestTokens, budgetTokens),
     });
-  } catch { /* no chat to tell */ }
+  } catch (skippedError) { /* no chat to tell */ logIgnored('longMessageNotice.ts line 21')(skippedError); }
 }

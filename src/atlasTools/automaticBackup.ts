@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import {AppState, NativeModules, Platform} from 'react-native';
 import {pickDirectory} from '@react-native-documents/picker';
 import * as Keychain from 'react-native-keychain';
@@ -31,7 +32,7 @@ export async function configureAutomaticBackup(password:string, intervalDays:Bac
     const credential = await Keychain.setGenericPassword('backup', password, {service:SERVICE, accessible:Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY});
     if (!credential) throw new Error('Could not save the backup credential securely.');
     useAutomaticBackup.setState({...initial, enabled:true, uri:folder.uri, intervalDays, configuredAt:Date.now()});
-    try{await NativeModules.AtlasBackgroundScheduler?.configure('backup',true);}catch{/* Foreground scheduling remains available. */}
+    try{await NativeModules.AtlasBackgroundScheduler?.configure('backup',true);}catch (skippedError) { /* Foreground scheduling remains available. */ logIgnored('automaticBackup.ts line 34')(skippedError); }
     return true;
   } finally {configuring = false;}
 }

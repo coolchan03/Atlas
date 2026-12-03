@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /** Durable recovery for ordinary chats and courses. Project protection also checks these separate copies. */
 import {create} from 'zustand';
 import {persist,createJSONStorage} from 'zustand/middleware';
@@ -36,7 +37,7 @@ function cleanup(item:TrashItem):void {
     const {onnxImageGeneratorService}=require('../services');
     const ids:string[]=useAppStore.getState().removeImagesByConversationId(item.originalId);
     for(const id of ids)void onnxImageGeneratorService.deleteGeneratedImage(id).catch(()=>undefined);
-  }catch{/* Cleanup is best effort; retained images remain visible in storage tools. */}
+  }catch (skippedError) { /* Cleanup is best effort; retained images remain visible in storage tools. */ logIgnored('trash.ts line 39')(skippedError); }
 }
 function validItem(item:unknown):item is TrashItem {
   if(!item||typeof item!=='object')return false;

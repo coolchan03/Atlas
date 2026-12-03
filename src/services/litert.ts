@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-lines -- cohesive native-bridge service; splitting it would scatter tightly-coupled session state. */
 /**
  * LiteRTService — JS bridge to the native LiteRTModule (Android).
@@ -341,7 +342,7 @@ class LiteRTService {
             const native = JSON.parse(benchmarkJson) as Record<string, number>;
             nativePrefillCount = native.prefillTokenCount ?? 0;
             nativeDecodeCount = native.decodeTokenCount ?? jsDecodeTokenCount;
-          } catch { /* use JS fallback counts */ }
+          } catch (skippedError) { /* use JS fallback counts */ logIgnored('litert.ts line 344')(skippedError); }
         }
 
         // Accumulate into cumulative context usage.

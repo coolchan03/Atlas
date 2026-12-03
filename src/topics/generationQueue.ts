@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * One lesson is written at a time, because the phone runs one model. A lesson someone is waiting for goes before one being prepared
  * ahead of time, and a lesson already queued or being written is never written twice: asking for it again returns the same result
@@ -12,7 +13,7 @@ const keepAwake = (on: boolean): void => {
   try {
     const power = require('../atlasTools/runtimePower');
     if (on) power.holdScreenAwake('lesson-writing'); else power.releaseScreenAwake('lesson-writing');
-  } catch { /* the screen setting is not part of the queue */ }
+  } catch (skippedError) { /* the screen setting is not part of the queue */ logIgnored('generationQueue.ts line 15')(skippedError); }
 };
 
 export type JobPhase = 'waiting' | 'writing';
@@ -38,7 +39,7 @@ const known = new Map<string, Job>();
 const listeners = new Set<() => void>();
 let current: Job | null = null;
 
-const changed = () => listeners.forEach((l) => { try { l(); } catch { /* a listener must not stop the queue */ } });
+const changed = () => listeners.forEach((l) => { try { l(); } catch (skippedError) { /* a listener must not stop the queue */ logIgnored('generationQueue.ts line 41')(skippedError); } });
 /** Calls `listener` whenever a job is queued, starts, or ends. Returns the way to stop listening. */
 export function subscribe(listener: () => void): () => void { listeners.add(listener); return () => { listeners.delete(listener); }; }
 /** Where a lesson is: waiting in the queue, being written, or not in the queue at all. */

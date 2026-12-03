@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * "Find the best settings for this device": loads the model a few ways (automatic acceleration, and the
  * CPU with a few thread counts), times a short reply each way, and keeps the fastest. Hand-testing on
@@ -226,7 +227,7 @@ async function timeOption(ctx: {modelId:string;old:TuneBase;facts?:{mtpLayers:nu
     // What the model file itself says about MTP, read while it is loaded (a property of the file, whichever accelerator is running).
     if (ctx.facts) ctx.facts.mtpLayers = llmService.getEmbeddedMtpLayers() ?? ctx.facts.mtpLayers;
     if (warmUp) {
-      try { await llmService.generateResponse([{ id: 'w', role: 'user', content: WARM_UP_PROMPT, timestamp: 0 }], { disableThinking: true }); } catch { /* a failed warm-up shows up in the timed reply */ }
+      try { await llmService.generateResponse([{ id: 'w', role: 'user', content: WARM_UP_PROMPT, timestamp: 0 }], { disableThinking: true }); } catch (skippedError) { /* a failed warm-up shows up in the timed reply */ logIgnored('deviceTuner.ts line 229')(skippedError); }
     }
     await llmService.generateResponse([{ id: 'u', role: 'user', content: prompt, timestamp: 0 }], { disableThinking: true });
     const st = llmService.getPerformanceStats();
@@ -415,7 +416,7 @@ async function runTuning(modelId: string, onProgress: (p: TuneProgress) => void,
     // The speeds measured with the other options are not how this model runs now: store the winner's.
     useSpeedStats.setState((st) => ({ byModel: { ...st.byModel, [modelId]: { ...(st.byModel[modelId] ?? { prefill: 0, outLen: 0, samples: 1 }), decode: best.tps } } }));
     // Load it the way it was just measured, so the next chat starts at the winning speed.
-    try { await activeModelService.unloadTextModel(true); await activeModelService.loadTextModel(modelId); } catch { /* the chat reloads it on demand */ }
+    try { await activeModelService.unloadTextModel(true); await activeModelService.loadTextModel(modelId); } catch (skippedError) { /* the chat reloads it on demand */ logIgnored('deviceTuner.ts line 418')(skippedError); }
   }
   return { best, results: [...results, ...deepResults], applied: !!best, cancelled: cancelFlag };
 }

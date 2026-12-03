@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * The system prompt a chat really runs with: the active agent's prompt plus everything layered on
  * it (project notes, low-battery note, AI style, About you, phone-call mode, project-file rules).
@@ -35,7 +36,7 @@ export function resolveAgentPrompt(projectPrompt: string | undefined, fallback: 
   // Settings > Appearance & AI style applies to every agent and project. It comes before
   // the phone-call note so call mode can still keep spoken answers short.
   let style = '';
-  try { style = require('./aiStyle').aiStyleNote(require('../stores/appStore').useAppStore.getState().settings?.aiStyle); } catch { /* no settings yet */ }
+  try { style = require('./aiStyle').aiStyleNote(require('../stores/appStore').useAppStore.getState().settings?.aiStyle); } catch (skippedError) { /* no settings yet */ logIgnored('agentPrompt.ts line 38')(skippedError); }
   const { about, agentMemories } = memoryNotesForPrompt(context, { chat: currentChat, project: currentProject, agent });
   // Models update shared project files far too rarely unless told when to: say it plainly in project chats.
   const projectFiles = currentProject

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Owns every long run: starts it, drives the engine one document at a time, keeps the chat up to date, and pauses, resumes or cancels it.
  * Screens only show `useLongRuns` and call these functions. The model is reached through the background job queue, one call at a time, so a
@@ -390,7 +391,7 @@ export async function saveReport(job: LongJob): Promise<string | undefined> {
 
 async function saveReportOnce(job: LongJob): Promise<string | undefined> {
   const atlas = async () => require('../atlasTools/deviceTools').workspaceDir() as Promise<string>;
-  if (job.folder) { try { return await writeReport(job, job.folder); } catch { /* the folder is read-only: the Atlas folder takes it */ } }
+  if (job.folder) { try { return await writeReport(job, job.folder); } catch (skippedError) { /* the folder is read-only: the Atlas folder takes it */ logIgnored('service.ts line 393')(skippedError); } }
   try { return await writeReport(job, await atlas()); } catch { return undefined; }
 }
 

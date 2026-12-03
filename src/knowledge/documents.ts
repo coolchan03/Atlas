@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Documents the person gives Atlas to study. A PDF goes through five steps, each of which can be interrupted and resumed:
  *
@@ -111,7 +112,7 @@ async function readPagesByOcr(pdfPath: string, rows: PageRow[], shouldStop?: () 
   for (const row of rows) {
     if (shouldStop?.()) return { done, interrupted: true }; // Pause stops between pages; the batch is then not saved, so it is read again on resume
     if (row.text.replace(/\s/g, '').length >= MIN_PAGE_CHARS) continue;
-    try { const text = (await ocrPage(pdfPath, row.page - 1)).trim(); if (text.replace(/\s/g, '').length >= MIN_PAGE_CHARS) { row.text = text; done.push(row.page); } } catch { /* the page stays flagged */ }
+    try { const text = (await ocrPage(pdfPath, row.page - 1)).trim(); if (text.replace(/\s/g, '').length >= MIN_PAGE_CHARS) { row.text = text; done.push(row.page); } } catch (skippedError) { /* the page stays flagged */ logIgnored('documents.ts line 114')(skippedError); }
   }
   return { done, interrupted: false };
 }

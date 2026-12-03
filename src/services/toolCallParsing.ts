@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Reading tool calls out of a model's plain-text reply (small models write them as JSON, XML, <invoke> blocks or Gemma's native format
  * instead of using structured tool calls). Pure text in, tool calls out. Split from generationToolLoop.ts so it can be tested on its own;
@@ -27,18 +28,18 @@ function parseToolCallBody(body: string, idSuffix: number): ToolCall | null {
   try {
     const parsed = parseJsonLenient(body);
     if (parsed.name) return makeCall(parsed.name, parsed.arguments ?? parsed.parameters ?? {});
-  } catch { /* fall through */ }
+  } catch (skippedError) { /* fall through */ logIgnored('toolCallParsing.ts line 30')(skippedError); }
 
   // Function-call style: tool_name({"key": "value"})
   const funcMatch = (/^(\w+)\s*\((\{[\s\S]*\})\)$/).exec(body);
   if (funcMatch) {
-    try { return makeCall(funcMatch[1], parseJsonLenient(funcMatch[2])); } catch { /* fall through */ }
+    try { return makeCall(funcMatch[1], parseJsonLenient(funcMatch[2])); } catch (skippedError) { /* fall through */ logIgnored('toolCallParsing.ts line 35')(skippedError); }
   }
 
   // Bare style: tool_name{"key": "value"}
   const bareMatch = (/^(\w+)\s*(\{[\s\S]*\})$/).exec(body);
   if (bareMatch) {
-    try { return makeCall(bareMatch[1], parseJsonLenient(bareMatch[2])); } catch { /* fall through */ }
+    try { return makeCall(bareMatch[1], parseJsonLenient(bareMatch[2])); } catch (skippedError) { /* fall through */ logIgnored('toolCallParsing.ts line 41')(skippedError); }
   }
 
   // No-args style: just a tool name with no arguments
@@ -74,7 +75,7 @@ function normalizeToolArgs(args: any): Record<string, any> {
   if (typeof args === 'string') {
     const s = args.trim();
     if (s.startsWith('{')) {
-      try { return parseJsonLenient(s); } catch { /* not JSON → no usable params */ }
+      try { return parseJsonLenient(s); } catch (skippedError) { /* not JSON → no usable params */ logIgnored('toolCallParsing.ts line 77')(skippedError); }
     }
     return {};
   }
@@ -86,7 +87,7 @@ function parseGemmaColonArgs(name: string, colonArgs: string): Record<string, an
     const jsonBody = colonArgs.slice(name.length).trim();
     if (jsonBody.startsWith('{')) {
       try { return parseJsonLenient(jsonBody) as Record<string, any>; }
-      catch { /* fall through */ }
+      catch (skippedError) { /* fall through */ logIgnored('toolCallParsing.ts line 89')(skippedError); }
     }
   }
   const firstColon = colonArgs.indexOf(':');
@@ -112,7 +113,7 @@ function parseGemmaToolCallBody(raw: string, toolCalls: ToolCall[]): void {
   if (argsStr) {
     try {
       args = parseJsonLenient(argsStr);
-    } catch { /* fall through */ }
+    } catch (skippedError) { /* fall through */ logIgnored('toolCallParsing.ts line 115')(skippedError); }
   } else if (rest.startsWith(':')) {
     args = parseGemmaColonArgs(name, rest.slice(1));
   }
