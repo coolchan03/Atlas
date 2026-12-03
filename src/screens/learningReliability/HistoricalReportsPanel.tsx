@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {StyleSheet,Text,TouchableOpacity,View} from 'react-native';
 import {Button} from '../../components/Button';
 import {useTheme} from '../../theme';
-import {reviewReportHistory,type ArchiveReport,type HistoryReview} from '../../learning/reportHistoryReview';
+import {createHistoryReviewSession,type ArchiveReport,type HistoryReview} from '../../learning/reportHistoryReview';
 import {learningKnowledgeDb as db} from '../../learning/knowledgeDb';
 
 const PAGE=20;
@@ -18,7 +18,11 @@ export function HistoricalReportsPanel({subjectId,revision,running}:{subjectId:s
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const active=useRef<{cancelled:boolean}|null>(null);
-  useEffect(()=>()=>{if(active.current)active.current.cancelled=true;},[subjectId]);
+  const session=useRef<ReturnType<typeof createHistoryReviewSession>|null>(null);
+  useEffect(()=>{
+    session.current=null;setScan(null);setBusy(false);setError('');
+    return ()=>{if(active.current)active.current.cancelled=true;active.current=null;session.current=null;};
+  },[subjectId,revision]);
   useEffect(()=>{
     if(!opened)return;
     try{
@@ -31,14 +35,18 @@ export function HistoricalReportsPanel({subjectId,revision,running}:{subjectId:s
     if(active.current||running)return;
     const token={cancelled:false};
     active.current=token;
-    setBusy(true);setError('');setScan(null);
+    setBusy(true);setError('');
+    if(!session.current?.snapshot().more){
+      session.current=createHistoryReviewSession({count:()=>db.reportCount(subjectId),page:(n,offset)=>db.reportPage(subjectId,n,offset) as ArchiveReport[]});
+      setScan(null);
+    }
     try{
-      const result=await reviewReportHistory({count:()=>db.reportCount(subjectId),page:(n,offset)=>db.reportPage(subjectId,n,offset) as ArchiveReport[]},{
+      const result=await session.current.run({
         stop:()=>token.cancelled,
         progress:r=>{if(active.current===token&&!token.cancelled)setScan(r);},
       });
       if(active.current===token)setScan(result);
-    }catch(e){if(active.current===token)setError(String((e as Error)?.message??e));}
+    }catch(e){if(active.current===token){session.current=null;setError(String((e as Error)?.message??e));}}
     finally{if(active.current===token){active.current=null;setBusy(false);}}
   };
   return <View style={[s.panel,{borderColor:colors.border}]}>
@@ -60,12 +68,13 @@ export function HistoricalReportsPanel({subjectId,revision,running}:{subjectId:s
           {!!r.sources&&<Text selectable style={{color:colors.textSecondary}}>{r.sources}</Text>}
         </>}
       </TouchableOpacity>)}
-      <Button title={busy?'Stop conflict scan':'Find potential conflicts in archived reports'} variant="outline" disabled={!busy&&running} onPress={()=>{if(busy){if(active.current)active.current.cancelled=true;}else void start();}} testID="history-conflict-scan"/>
+      <Button title={busy?'Pause conflict scan':scan?.more&&session.current?'Resume conflict scan':'Find potential conflicts in archived reports'} variant="outline" disabled={!busy&&running} onPress={()=>{if(busy){if(active.current)active.current.cancelled=true;}else void start();}} testID="history-conflict-scan"/>
       <Text style={{color:colors.textSecondary}}>Compares related claims locally. This does not change reports, lessons or verification status. Stop learning before scanning.</Text>
       {scan&&<>
         <Text style={{color:colors.text}}>{busy?'Scanning':'Reviewed'} {scan.reports} reports, {scan.claims} claims · {scan.conflicts.length} potential conflicts.</Text>
         {scan.limited&&<Text style={{color:colors.textSecondary}}>Some comparisons were limited to protect memory and performance; results are not exhaustive.</Text>}
-        {scan.stopped&&<Text style={{color:colors.textSecondary}}>Scan stopped. Results cover only the reports processed.</Text>}
+        {scan.stopped&&<Text style={{color:colors.textSecondary}}>Scan paused. Results cover only the reports processed.</Text>}
+        {scan.more&&<Text style={{color:colors.textSecondary}}>More reports remain. Resume continues with the previous comparisons while this screen is open.</Text>}
         {scan.conflicts.map((c,i)=><View key={`${c.a.reportId}-${c.b.reportId}-${i}`} style={[s.report,{borderColor:colors.border}]}>
           <Text style={{color:colors.error}}>{c.reason}</Text>
           <Text selectable style={{color:colors.text}}>{c.a.question} · {new Date(c.a.at).toLocaleDateString()}{'\n'}{c.a.text}</Text>

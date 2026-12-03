@@ -16,7 +16,8 @@ import type { ProjectBackupFile } from './projectBackupFiles';
 import { rehydrateStores } from './storeRegistry';
 import { keepThisDevice } from './deviceSettings';
 import { useBackupReminder } from './backupReminder';
-import { isSealedBackup, openBackup, sealBackup } from './backupParts';
+import { isSealedBackup, openBackup, writeBackupPieces } from './backupParts';
+import { backupJsonPieces, utf8Bytes } from './backupJsonStream';
 import { livePinScope, publicPinStorage } from '../pins/privacy';
 import {isBackupScope,keyInBackupScope,restoreScope,validateScopedBackup,type BackupScope} from './backupScopes';
 
@@ -146,20 +147,25 @@ export async function exportBackup(password?: string, scope?:BackupScope, destin
   const stamp = new Date().toISOString().replace(/[:T.]/g, '-').replace(/Z$/, '');
   const name = `OffGridAtlas-backup-${scope?["", String(scope), "-"].join(""):''}${stamp}.${password ? 'atlasbackup' : 'json'}`;
   const path = `${RNFS.CachesDirectoryPath}/${name}`;
-  const backupJson = JSON.stringify(data);
-  // Protect memory/storage from accidentally exporting unbounded chat archives.
-  // UTF-8 may occupy more bytes than the JavaScript string length.
-  const bytes = unescape(encodeURIComponent(backupJson)).length;
-  assertBackupSize(bytes, !!password);
-  const output = password ? await sealBackup(backupJson, password, portableCrypto()) : backupJson;
+  // Count the pieces before writing (the v2 cipher authenticates the position and total of each piece).
+  // Serialize again directly to the file; no complete serialized or encrypted archive is held.
+  let bytes=0,total=0;
+  for(const piece of backupJsonPieces(data)){
+    bytes+=utf8Bytes(piece);total++;
+    assertBackupSize(bytes,!!password);
+  }
   try {
-    await RNFS.writeFile(path, output, 'utf8');
+    await writeBackupPieces(backupJsonPieces(data),total,{
+      password,crypto:password?portableCrypto():undefined,
+      write:(piece,first)=>first?RNFS.writeFile(path,piece,'utf8'):RNFS.appendFile(path,piece,'utf8'),
+    });
     const savedName = destination ? await destination(path, name) : (await saveDocuments({ sourceUris: [`file://${path}`], mimeType: password ? 'application/octet-stream' : 'application/json', fileName: name, copy: true }))[0]?.name;
-    // Only when the person actually saved it (cancelling throws above). A failure to note it must never fail the backup.
+    if(!savedName)return null;
+    // Only when the person actually saved it. A failure to note it must never fail the backup.
     try { if(!scope)useBackupReminder.getState().markBackedUp(); } catch { /* the reminder just stays on */ }
-    return savedName ?? name;
+    return savedName;
   } finally {
-    RNFS.unlink(path).catch(() => undefined);
+    await RNFS.unlink(path).catch(() => undefined);
   }
 }
 

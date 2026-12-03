@@ -199,6 +199,10 @@ const subjectWords = (t: string) => rawWords(t)
   .map((w) => { const o = oppositeSide(w); return o ? `~${o.pair}` : w; })
   .filter((w) => w.startsWith('~') || (w.length >= 3 && !STOP.has(w) && !isNegator(w) && !/^\d/.test(w) && !POLARITY.has(w)))
   .map((w) => (w.startsWith('~') ? w : stem(w)));
+/** Index both literal and canonical subject terms so opposites can be compared even when their wording differs. */
+export function historyCandidateTerms(text:string):string[]{
+  return [...new Set([...tokens(text).filter(t=>!/\d/.test(t)),...subjectWords(text)])];
+}
 /** Words in common over words in either, 0 to 1. Unlike `similarity`, a short claim inside a long one does not score 1. */
 const jaccard = (a: string[], b: string[]): number => {
   const x = new Set(a);

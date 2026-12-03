@@ -1,4 +1,5 @@
 import { add, isZero, negate, rational, zero } from './rational';
+import { decodeContacts, type BookContact } from './bookContacts';
 
 export interface BookAccount { id: string; name: string; type: string; parentId: string; commodity: string }
 export interface BookSplit { id: string; accountId: string; value: string; quantity: string; memo: string; reconciled: string; reconcileDate?: string }
@@ -8,6 +9,7 @@ export interface LedgerBook {
   rootId: string;
   accounts: BookAccount[];
   transactions: BookTransaction[];
+  contacts?: BookContact[];
   ignoredTemplates: number;
   issues: string[];
 }
@@ -143,7 +145,8 @@ export function decodeBook(json: string): LedgerBook {
   const { posted, ignoredTemplates, issues } = postedTransactions(list(b, 'transactions', 25000).map(transaction), index);
   const accounts = [...byId.values()].filter(a => roots.get(a.id) === rootId);
   if (accounts.some(a => /^imbalance|^orphan/i.test(a.name))) issues.push('Review accounts named Imbalance or Orphan; a balanced file can still contain uncategorized postings.');
-  return { format, rootId, accounts, transactions: posted, ignoredTemplates, issues };
+  const contacts=decodeContacts(b.contacts);
+  return { format, rootId, accounts, transactions: posted, ignoredTemplates, issues, ...(contacts?.length?{contacts}:{}) };
 }
 export function accountPath(a: BookAccount, accounts: Map<string, BookAccount>): string {
   const names = [a.name];

@@ -115,6 +115,7 @@ export const protectedVault = {
 
   /** Forgets every decrypted document (the encrypted files stay). Called when projects re-lock. */
   closeAll(): void { lockEpoch++;open.clear(); },
+  readEpoch():number{return lockEpoch;},
 
   list(projectId: string): RagDocument[] {
     return (open.get(projectId) ?? []).map(d => asRag(projectId, d)).sort((a, b) => b.created_at.localeCompare(a.created_at));

@@ -26,6 +26,8 @@ export interface TuneResult {
   samples?: number[]; firstWords?: number[];
   /** How much the repeated timings disagreed, as a share of their median. */
   spread?: number;
+  /** Deep tuning measures a mix of short, medium and long prompts; one score per independent load. */
+  workloadSamples?:number[];
 }
 
 /**
@@ -115,9 +117,18 @@ const TYPICAL_REPLY_TOKENS = 150;
  * Ranking by writing speed alone prefers an accelerator that starts slowly but writes fast, which is slower for the replies people read.
  * With no first-word time recorded it is the writing speed, as before.
  */
-export function wholeReplySpeed(r: { tps: number; firstWordSec: number }): number {
-  if (!Number.isFinite(r.tps) || r.tps <= 0) return 0;
-  return r.firstWordSec > 0 ? TYPICAL_REPLY_TOKENS / (r.firstWordSec + TYPICAL_REPLY_TOKENS / r.tps) : r.tps;
+interface ReplyTiming {tps:number;firstWordSec:number}
+export function wholeReplySpeed(r: ReplyTiming & {workloadSamples?:number[]}): number {
+  if(!Number.isFinite(r.tps)||r.tps<=0)return 0;
+  if(r.workloadSamples?.length)return robustValue(r.workloadSamples);
+  return r.firstWordSec>0?TYPICAL_REPLY_TOKENS/(r.firstWordSec+TYPICAL_REPLY_TOKENS/r.tps):r.tps;
+}
+/** 50% ordinary chat, 30% medium context, 20% long context. Weight time, not instantaneous token rates. */
+export function mixedWorkloadSpeed(timings:readonly ReplyTiming[]):number{
+  if(timings.length!==3)return 0;
+  const scores=timings.map(wholeReplySpeed);
+  if(scores.some(n=>!Number.isFinite(n)||n<=0))return 0;
+  return 1/(0.5/scores[0]+0.3/scores[1]+0.2/scores[2]);
 }
 
 /** The result that finishes a typical reply soonest; when two are within the timing noise, the one with fewer threads (cooler and kinder to the battery). */
@@ -148,6 +159,10 @@ export const cancelTuning = () => { cancelFlag = true; };
 const LONG_PROMPT = `${'The river runs past the mill, the town and the old stone bridge before it reaches the sea. '.repeat(24)}Summarise the paragraph above in one sentence.`;
 
 const PROMPT = 'Write one short paragraph (about 50 words) about rivers. No title.';
+const PROFILE_PROMPTS=[
+  ['Medium context exercise. ', 'A museum displays paintings, sculptures and photographs collected from different regions. '.repeat(9), 'Explain the benefits of this collection in about 50 words.'].join(''),
+  ['Long context exercise. ', 'The library catalog records each book title, author, subject, year, edition and shelf location. Readers can search by topic or author. '.repeat(22), 'Explain in about 50 words how this catalog helps a reader.'].join(''),
+];
 
 type TuneBase = { cacheType: CacheType; flashAttn: boolean; nBatch: number; gpuLayers: number };
 
@@ -157,8 +172,8 @@ const CLOSE_TO_TOP = 0.85;
 /** The two fastest first-round results when they are within noise of each other: they are timed again before one is picked (each repeat is a full model load, so no more than the decision needs). */
 export function contendersToConfirm(results: TuneResult[]): TuneResult[] {
   const ok = results.filter((r) => !r.error && r.tps > 0);
-  const top = ok.reduce((m, r) => Math.max(m, r.tps), 0);
-  const close = ok.filter((r) => r.tps >= top * CLOSE_TO_TOP).sort((a, b) => b.tps - a.tps).slice(0, 2);
+  const top = ok.reduce((m,r)=>Math.max(m,wholeReplySpeed(r)),0);
+  const close=ok.filter(r=>wholeReplySpeed(r)>=top*CLOSE_TO_TOP).sort((a,b)=>wholeReplySpeed(b)-wholeReplySpeed(a)).slice(0,2);
   return close.length >= 2 ? close : [];
 }
 
@@ -168,7 +183,8 @@ export function contendersToConfirm(results: TuneResult[]): TuneResult[] {
  */
 export function refinementToConfirm(first: TuneResult | null, results: TuneResult[]): TuneResult[] {
   const refined = pickBest(results.filter((r) => r.option.extra));
-  const ambiguous = !!first && !!refined && refined.tps >= first.tps * REFINE_GAIN && refined.tps < first.tps * CONFIRM_BELOW_GAIN;
+  const gain=first&&refined?wholeReplySpeed(refined)/wholeReplySpeed(first):0;
+  const ambiguous=gain>=REFINE_GAIN&&gain<CONFIRM_BELOW_GAIN;
   return ambiguous && first && refined ? [first, refined] : [];
 }
 
@@ -192,16 +208,17 @@ export function mergeResults(a: TuneResult, b: TuneResult): TuneResult {
   if (b.error || b.tps <= 0) return a;
   const samples = [...(a.samples ?? [a.tps]), ...(b.samples ?? [b.tps])];
   const firstWords = [...(a.firstWords ?? [a.firstWordSec]), ...(b.firstWords ?? [b.firstWordSec])].filter((v) => v > 0);
-  return { option: a.option, tps: robustValue(samples), firstWordSec: firstWords.length ? robustValue(firstWords) : 0, samples, firstWords, spread: relativeSpread(samples) };
+  const workloadSamples=a.workloadSamples&&b.workloadSamples?[...a.workloadSamples,...b.workloadSamples]:undefined;
+  return {option:a.option,tps:robustValue(samples),firstWordSec:firstWords.length?robustValue(firstWords):0,samples,firstWords,workloadSamples,spread:relativeSpread(workloadSamples??samples)};
 }
 
 /** Loads the model with one option's settings (the rest as they were), writes one reply and reports how fast it went. */
-async function timeOption(ctx: { modelId: string; old: TuneBase; facts?: { mtpLayers: number | null } }, option: TuneOption, run: { prompt: string; warmUp?: boolean }): Promise<TuneResult> {
+async function timeOption(ctx: {modelId:string;old:TuneBase;facts?:{mtpLayers:number|null};originalMtp?:boolean}, option:TuneOption, run:{prompt:string;warmUp?:boolean;profile?:boolean}):Promise<TuneResult>{
   const { modelId, old } = ctx;
   const { prompt, warmUp = false } = run;
   useAppStore.getState().updateSettings({ inferenceBackend: option.backend, nThreads: option.threads, backendUserChosen: true, cacheType: old.cacheType, flashAttn: old.flashAttn, nBatch: old.nBatch, gpuLayers: old.gpuLayers, ...memoryOf(option.extra) } as any);
   // Drafting with the model's own prediction layers: set on the model for this try (the engine loads without it if the model has none).
-  if (option.extra?.mtp) markMtp(modelId, true);
+  markMtp(modelId,!!ctx.originalMtp||option.extra?.mtp===true);
   try {
     // A fresh load each time: threads, acceleration and the cache are fixed when the model loads.
     await activeModelService.unloadTextModel(true);
@@ -215,13 +232,36 @@ async function timeOption(ctx: { modelId: string; old: TuneBase; facts?: { mtpLa
     const st = llmService.getPerformanceStats();
     const tps = st.lastDecodeTokensPerSecond || st.lastTokensPerSecond || 0;
     // Keep what each backend measured, apart from the others (speed.ts), so the history says which backend is faster on this phone.
-    if (!option.extra && prompt === PROMPT) useSpeedStats.getState().record(modelId, { decode: tps, backend: String(option.backend) });
+    const actual=verifyActiveOption(option);
+    if (!option.extra && prompt === PROMPT) useSpeedStats.getState().record(modelId, { decode: tps, backend: String(actual) });
     const firstWordSec = st.lastTimeToFirstToken || 0; // already in seconds (recordGenerationStats)
-    return { option, tps, firstWordSec, samples: [tps], firstWords: [firstWordSec] };
+    const workloadSamples=run.profile?await timeWorkload({tps,firstWordSec}):undefined;
+    return {option,tps,firstWordSec,samples:[tps],firstWords:[firstWordSec],workloadSamples};
   } catch (e: any) {
     logger.warn(`[TUNE] ${option.id} failed: ${e?.message || e}`);
     return { option, tps: 0, firstWordSec: 0, error: String(e?.message || e) };
   }
+}
+
+function verifyActiveOption(option:TuneOption):InferenceBackend{
+  const selected=llmService.getSelectedBackend?.()??option.backend;
+  const actual=ACCELERATED.includes(selected)&&llmService.getGpuInfo?.()?.gpu===false?INFERENCE_BACKENDS.CPU:selected;
+  if(option.backend!==INFERENCE_BACKENDS.AUTO&&actual!==option.backend)throw new Error('Requested accelerator was not active during the test.');
+  if(option.extra?.mtp&&llmService.isMtpActive?.()===false)throw new Error('MTP drafting was not active during the test.');
+  return actual;
+}
+
+async function timeWorkload(short:ReplyTiming):Promise<number[]>{
+  const timings=[short];
+  for(const prompt of PROFILE_PROMPTS){
+    if(cancelFlag)throw new Error('Tuning cancelled.');
+    await llmService.generateResponse([{id:'profile',role:'user',content:prompt,timestamp:0}],{disableThinking:true});
+    const st=llmService.getPerformanceStats();
+    timings.push({tps:st.lastDecodeTokensPerSecond||st.lastTokensPerSecond||0,firstWordSec:st.lastTimeToFirstToken||0});
+  }
+  const score=mixedWorkloadSpeed(timings);
+  if(score<=0)throw new Error('Incomplete deep benchmark.');
+  return [score];
 }
 
 /** Everything tried on the winner of the first round: memory settings, how many layers go to the chip, and the model's built-in MTP drafting. */
@@ -232,7 +272,7 @@ function secondRound(base: TuneOption, old: TuneBase, model: { engine?: string; 
 /** Marks (or unmarks) a model as drafting with its built-in MTP, in the app only: a try is not saved. */
 function markMtp(modelId: string, on: boolean): void {
   const { downloadedModels, setDownloadedModels } = useAppStore.getState();
-  if (downloadedModels.some((m) => m.id === modelId)) setDownloadedModels(downloadedModels.map((m) => (m.id === modelId && m.engine === 'llama' ? { ...m, embeddedMtp: on } : m)));
+  if (downloadedModels.some(m=>m.id===modelId&&m.engine==='llama'&&!!m.embeddedMtp!==on)) setDownloadedModels(downloadedModels.map((m) => (m.id === modelId && m.engine === 'llama' ? { ...m, embeddedMtp: on } : m)));
 }
 
 /** Puts the model back as it was unless the MTP try won. */
@@ -250,14 +290,14 @@ async function restoreMtp(modelId: string, model: { draftPath?: string; embedded
 /** The best memory-setting refinement when it is clearly faster than the plain winner it was built from, else the plain winner. */
 function keepRefinement(results: TuneResult[], first: TuneResult | null): TuneResult | null {
   const refined = pickBest(results.filter((r) => r.option.extra));
-  return refined && first && refined.tps >= first.tps * REFINE_GAIN ? refined : first;
+  return refined&&first&&wholeReplySpeed(refined)>=wholeReplySpeed(first)*REFINE_GAIN?refined:first;
 }
 
 /** The batch size that read the long prompt clearly faster than the one in use ('batch-now' is that one), else the winner unchanged. */
 function keepBatch(deepResults: TuneResult[], chosen: TuneResult): TuneResult {
   const baseline = deepResults.find((r) => !r.error && r.option.id.endsWith('batch-now'));
   const quickest = deepResults.filter((r) => !r.error && !r.option.id.endsWith('batch-now') && r.firstWordSec > 0).sort((a, b) => a.firstWordSec - b.firstWordSec)[0];
-  return baseline && quickest && quickest.firstWordSec * REFINE_GAIN <= baseline.firstWordSec ? { ...quickest, tps: chosen.tps } : chosen;
+  return baseline && quickest && quickest.firstWordSec * REFINE_GAIN <= baseline.firstWordSec ? {...chosen,option:quickest.option} : chosen;
 }
 
 /**
@@ -305,7 +345,7 @@ async function runTuning(modelId: string, onProgress: (p: TuneProgress) => void,
     for (const [i, option] of list.entries()) {
       if (cancelFlag) break;
       onProgress({ step: at.done + i + 1, steps: at.total, label: `${at.prefix ?? ''}${option.label}`, results: [...results, ...deepResults] });
-      into.push(await timeOption({ modelId, old, facts }, option, { prompt, warmUp: needsWarmUp(option) }));
+      into.push(await timeOption({modelId,old,facts,originalMtp:model.embeddedMtp},option,{prompt,warmUp:needsWarmUp(option),profile:opts.deep&&prompt===PROMPT}));
     }
   };
   /**
@@ -313,12 +353,12 @@ async function runTuning(modelId: string, onProgress: (p: TuneProgress) => void,
    * taken only when the two disagree by more than NEEDS_THIRD_RUN. Only used for results too close to call, never for the whole list.
    */
   const confirm = async (subset: TuneResult[], at: { into: TuneResult[]; prompt: string; metric: 'tps' | 'firstWord'; prefix: string; done: number }): Promise<void> => {
-    const values = (r: TuneResult) => (at.metric === 'tps' ? r.samples ?? [r.tps] : r.firstWords ?? [r.firstWordSec]);
+    const values = (r: TuneResult) => (at.metric === 'tps' ? r.workloadSamples??r.samples??[r.tps] : r.firstWords??[r.firstWordSec]);
     for (const [i, current] of subset.entries()) {
       if (cancelFlag) return;
       onProgress({ step: at.done + i + 1, steps: at.done + subset.length, label: `${at.prefix}${current.option.label}`, results: [...results, ...deepResults] });
       // Every repeat starts differently from the first reading, so a cache of the earlier prompt's text cannot make the repeat look faster.
-      const again = (n: number) => timeOption({ modelId, old, facts }, current.option, { prompt: `Reading ${n + 1}. ${at.prompt}`, warmUp: needsWarmUp(current.option) });
+      const again = (n: number) => timeOption({modelId,old,facts,originalMtp:model.embeddedMtp},current.option,{prompt:`Reading ${n + 1}. ${at.prompt}`,warmUp:needsWarmUp(current.option),profile:opts.deep&&at.prompt===PROMPT});
       let merged = mergeResults(current, await again(1));
       if (!cancelFlag && values(merged).length === 2 && relativeSpread(values(merged)) > NEEDS_THIRD_RUN) merged = mergeResults(merged, await again(2));
       const at0 = at.into.indexOf(current);

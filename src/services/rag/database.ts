@@ -78,6 +78,8 @@ class RagDatabase {
           FOREIGN KEY (doc_id) REFERENCES rag_documents(id)
         )`
       );
+      this.db.executeSync('CREATE INDEX IF NOT EXISTS rag_documents_project_enabled ON rag_documents(project_id,enabled,id)');
+      this.db.executeSync('CREATE INDEX IF NOT EXISTS rag_embeddings_doc_id ON rag_embeddings(doc_id,id)');
       this.setupFts();
       this.ready = true;
     } catch (error) {
@@ -130,7 +132,7 @@ class RagDatabase {
 
   private blobToEmbedding(blob: any): number[] {
     if (blob instanceof ArrayBuffer) return Array.from(new Float32Array(blob));
-    if (blob?.buffer instanceof ArrayBuffer) return Array.from(new Float32Array(blob.buffer));
+    if(ArrayBuffer.isView(blob)&&blob.buffer instanceof ArrayBuffer&&blob.byteOffset%4===0&&blob.byteLength%4===0)return Array.from(new Float32Array(blob.buffer,blob.byteOffset,blob.byteLength/4));
     return [];
   }
 
@@ -166,6 +168,23 @@ class RagDatabase {
       ...row,
       embedding: this.blobToEmbedding(row.embedding),
     }));
+  }
+
+  /** Keyset pagination keeps native and JS memory bounded even for a very large project. */
+  getEmbeddingPage(projectId:string,after:number,limit=128): (StoredEmbedding & {scanId:number})[] {
+    if(!Number.isSafeInteger(after)||after<0||!Number.isInteger(limit)||limit<1||limit>256)throw new Error('Invalid embedding page.');
+    const result=this.getDb().executeSync(
+      `SELECT e.id AS scanId,e.chunk_rowid,e.doc_id,d.name,c.content,c.position,e.embedding
+       FROM rag_embeddings e
+       JOIN rag_chunks c ON e.chunk_rowid=c.id AND e.doc_id=c.doc_id
+       JOIN rag_documents d ON e.doc_id=d.id
+       WHERE d.project_id=? AND d.enabled=1 AND e.id>?
+       ORDER BY e.id LIMIT ?`,[projectId,after,limit]);
+    return ((result.rows??[]) as unknown as Array<StoredEmbedding & {scanId:number}>).map(row=>({...row,embedding:this.blobToEmbedding(row.embedding)}));
+  }
+  hasEmbeddings(projectId:string):boolean {
+    const rows=this.getDb().executeSync('SELECT 1 AS present FROM rag_embeddings e JOIN rag_documents d ON e.doc_id=d.id WHERE d.project_id=? AND d.enabled=1 LIMIT 1',[projectId]).rows;
+    return !!rows?.length;
   }
 
   /** Commit an already prepared replacement in one transaction, preserving the document ID and enabled state. */

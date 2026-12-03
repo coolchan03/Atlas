@@ -60,6 +60,11 @@ internal object GnuCashXml {
         val ns = if (space == "ISO4217" || space == "CURRENCY") "CURRENCY" else space.orEmpty()
         return "$ns:$name"
     }
+    private fun readContact(p:XmlPullParser,kind:String):JSONObject{
+        val ns=if(kind=="customer")"cust" else "vendor"
+        val f=fields(p,setOf("$ns:guid","$ns:id","$ns:name","$ns:notes","$ns:active"))
+        return GnuCashContacts.record(f["$ns:guid"].orEmpty(),kind,f["$ns:id"].orEmpty(),f["$ns:name"].orEmpty(),f["$ns:notes"].orEmpty(),f["$ns:active"].orEmpty())
+    }
     private fun readAccount(p: XmlPullParser): JSONObject {
         val f = fields(p, setOf("act:id", "act:name", "act:type", "act:parent", "act:commodity/cmdty:space", "act:commodity/cmdty:id"))
         return JSONObject().put("id", f["act:id"].orEmpty()).put("name", f["act:name"].orEmpty())
@@ -116,6 +121,8 @@ internal object GnuCashXml {
                                 records.addAccount(a)
                             }
                             "gnc:transaction" -> records.addTransaction(readTransaction(p))
+                            "gnc:GncCustomer" -> records.addContact(readContact(p,"customer"))
+                            "gnc:GncVendor" -> records.addContact(readContact(p,"vendor"))
                         }
                     }
                 }

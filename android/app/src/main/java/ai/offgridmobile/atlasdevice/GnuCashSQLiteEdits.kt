@@ -171,7 +171,15 @@ internal object GnuCashSQLiteEdits {
         }
     }
 
-    fun rewrite(working: File, edits: List<BookFieldEdit>, journals: List<JournalDraft> = emptyList(), accountChanges: List<AccountChange> = emptyList(), reconciliation: StatementReconciliation? = null) {
+    private fun changeContact(db:SQLiteDatabase,edit:ContactCorrection){
+        val table=when(edit.kind){"customer"->"customers";"vendor"->"vendors";else->error("Unknown business object")}
+        ordinaryTable(db,table)
+        val count=db.update(table,ContentValues().apply { put("name",edit.after.name);put("notes",edit.after.notes);put("active",if(edit.after.active)1 else 0) },
+            "lower(guid)=? AND name COLLATE BINARY=? AND coalesce(notes,'') COLLATE BINARY=? AND active=?",arrayOf(edit.id,edit.before.name,edit.before.notes,if(edit.before.active)"1" else "0"))
+        require(count==1){"The selected business record changed."}
+    }
+
+    fun rewrite(working: File, edits: List<BookFieldEdit>, journals: List<JournalDraft> = emptyList(), accountChanges: List<AccountChange> = emptyList(), reconciliation: StatementReconciliation? = null, contact:ContactCorrection? = null) {
         require(GnuCashCopyFiles.format(working) == "sqlite")
         // The main database must be a complete, closed, rollback-journal snapshot.
         val header = ByteArray(20)
@@ -184,6 +192,7 @@ internal object GnuCashSQLiteEdits {
             require(scalar(db, "SELECT count(*) FROM sqlite_master WHERE type='trigger'") == "0") { "Books containing database triggers are not supported for editing." }
             db.beginTransaction()
             try {
+                if(contact!=null)changeContact(db,contact)
                 if(reconciliation!=null){ordinaryTable(db,"slots");GnuCashReconcileSql.apply(db,reconciliation)}
                 if (accountChanges.isNotEmpty() || journals.isNotEmpty() || edits.any { it.kind in setOf("date", "amount", "cleared") }) {
                     ordinaryTable(db, "commodities")

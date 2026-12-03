@@ -188,10 +188,11 @@ internal object GnuCashCopyFiles {
         }
     }
 
-    private fun applyXml(doc: Document, edits: List<BookFieldEdit>, journals: List<JournalDraft>, accountChanges: List<AccountChange>, reconciliation: StatementReconciliation?) {
+    private fun applyXml(doc: Document, edits: List<BookFieldEdit>, journals: List<JournalDraft>, accountChanges: List<AccountChange>, reconciliation: StatementReconciliation?, contact:ContactCorrection?) {
         val root = doc.documentElement
         require(root.tagName == "gnc-v2" && root.namespaceURI.isNullOrEmpty()) { "Not a GnuCash v2 book." }
         val book = root.required("gnc", "book")
+        if(contact!=null)GnuCashContactXml.apply(book,contact)
         val accounts = index(book.fields("gnc", "account"), "act")
         GnuCashXmlJournal.applyAccounts(book, accounts, accountChanges)
         val txs = index(book.fields("gnc", "transaction"), "trn")
@@ -230,11 +231,11 @@ internal object GnuCashCopyFiles {
     }
 
     /** Rewrite only a disposable working file, retaining the complete XML tree and compression format. */
-    fun rewriteXml(working: File, edits: List<BookFieldEdit>, journals: List<JournalDraft> = emptyList(), accountChanges: List<AccountChange> = emptyList(), reconciliation: StatementReconciliation? = null) {
+    fun rewriteXml(working: File, edits: List<BookFieldEdit>, journals: List<JournalDraft> = emptyList(), accountChanges: List<AccountChange> = emptyList(), reconciliation: StatementReconciliation? = null, contact:ContactCorrection? = null) {
         val kind = format(working)
         require(kind != "sqlite")
         val doc = document(working)
-        applyXml(doc, edits, journals, accountChanges, reconciliation)
+        applyXml(doc, edits, journals, accountChanges, reconciliation,contact)
         val stage = File.createTempFile("edited-", ".stage", working.parentFile)
         try {
             FileOutputStream(stage).use { raw ->

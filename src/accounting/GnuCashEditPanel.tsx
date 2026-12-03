@@ -8,6 +8,8 @@ import { canMarkCleared, eligibleMoveAccounts, type BookEdit, type BookEditKind 
 import { createJournalDraft, previewBookChanges, type JournalDraft, type JournalInput } from './bookJournalPlan';
 import { JournalEntryPanel } from './JournalEntryPanel';
 import { ReconciliationPanel } from './ReconciliationPanel';
+import { ContactEditPanel } from './ContactEditPanel';
+import type { ContactCorrection } from './bookContacts';
 import { BookAIProposalPanel } from './BookAIProposalPanel';
 import type { StatementReconciliation } from './bookReconciliation';
 import type { BookChangePlan } from './bookJournalPlan';
@@ -166,6 +168,13 @@ export function GnuCashEditPanel({ rootId, disabled, onBusy, onUseSavedCopy }: {
     if(!session||count||!await confirmReconciliation(plan))return;
     await exportPlan({edits:[],journals:[],reconciliation:plan});
   });
+  const saveContact=(contact:ContactCorrection)=>work(async()=>{
+    if(!session||count)return;
+    const accepted=await new Promise<boolean>(resolve=>Alert.alert('Save customer or vendor change?',`Change ${contact.before.name} to ${contact.after.name}. The original file and all linked postings remain unchanged.`,[
+      {text:'Cancel',style:'cancel',onPress:()=>resolve(false)},{text:'Save copy',onPress:()=>resolve(true)}
+    ],{cancelable:true,onDismiss:()=>resolve(false)}));
+    if(accepted)await exportPlan({edits:[],journals:[],contact});
+  });
   const inputStyle = [styles.input, { color: colors.text, borderColor: colors.border }];
   const renderTransaction = () => {
     if (!tx) return null;
@@ -187,6 +196,7 @@ export function GnuCashEditPanel({ rootId, disabled, onBusy, onUseSavedCopy }: {
     {!session ? <Button title="Select original for editing" variant="outline" disabled={disabled} onPress={() => { open(); }} testID="gnucash-edit-open" /> : <>
       <Text style={{ color: colors.textSecondary }}>{book!.transactions.length} transactions · original snapshot protected · {count}/100 changes queued</Text>
       <ReconciliationPanel book={original!} disabled={disabled} otherChanges={count} onSave={saveReconciliation}/>
+      <ContactEditPanel book={original!} disabled={disabled} otherChanges={count} onSave={saveContact}/>
       {canCreate&&<AccountEditPanel book={book!} original={original!} disabled={queueDisabled} onCreate={createAccount} onRename={queueAccount}/>}
       {accountChanges.map(a=><View key={a.id} style={styles.panel}>
         <Text style={{color:colors.text}}>{a.kind==='create'?`New ${a.type} account: ${accountName(a.id)}`:`Rename ${a.before} to ${a.name}`}</Text>

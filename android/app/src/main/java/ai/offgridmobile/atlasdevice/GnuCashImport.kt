@@ -16,6 +16,8 @@ import java.util.zip.GZIPInputStream
 internal class GnuCashRecords(val format: String) {
     val accounts = JSONArray()
     val transactions = JSONArray()
+    val contacts = JSONArray()
+    fun addContact(row:JSONObject){require(contacts.length()<10000);charge(row);contacts.put(row)}
     private var splits = 0
     private var chars = 0
     fun addAccount(a: JSONObject) {
@@ -36,7 +38,7 @@ internal class GnuCashRecords(val format: String) {
     }
     fun result(root: String, template: String = ""): JSONObject =
         JSONObject().put("format", format).put("rootId", root).put("templateRootId", template)
-            .put("accounts", accounts).put("transactions", transactions)
+            .put("accounts", accounts).put("transactions", transactions).also { if(contacts.length()>0)it.put("contacts",contacts) }
 }
 
 /** Read-only import of a user-selected file; the original book is never opened for writing. */
@@ -101,6 +103,16 @@ internal object GnuCashImport {
             while (c.moveToNext()) { require(++count <= limit); use(c) }
         }
     }
+    private fun readContacts(db:SQLiteDatabase,records:GnuCashRecords) {
+        for((table,kind) in listOf("customers" to "customer","vendors" to "vendor")){
+            val exists=db.rawQuery("SELECT type,sql FROM sqlite_master WHERE name=?",arrayOf(table)).use { c ->
+                if(!c.moveToFirst())false else { require(c.getString(0)=="table"&&!c.getString(1).orEmpty().contains("VIRTUAL TABLE",true));true }
+            }
+            if(exists)rows(db,"SELECT guid,id,name,notes,active FROM $table",10000){ c ->
+                records.addContact(GnuCashContacts.record(c.text(0),kind,c.text(1),c.text(2),c.text(3),c.text(4)))
+            }
+        }
+    }
     private fun sqlite(file: File): JSONObject {
         // Reject WAL-mode files: the selected main file alone may lack committed changes.
         val header = ByteArray(20)
@@ -144,6 +156,7 @@ internal object GnuCashImport {
                 tx.getJSONArray("splits").put(s)
             }
             transactions.values.forEach(records::addTransaction)
+            readContacts(db,records)
             records.result(root, template)
         }
     }

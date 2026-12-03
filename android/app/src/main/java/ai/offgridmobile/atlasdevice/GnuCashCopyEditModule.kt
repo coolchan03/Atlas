@@ -63,19 +63,22 @@ class GnuCashCopyEditModule(private val ctx: ReactApplicationContext) : ReactCon
     @ReactMethod
     fun apply(id: String, planJson: String, promise: Promise) = submit(promise, "GNUCASH_EDIT_APPLY", "No copy was saved. The book or proposed changes failed validation, or the selected format has unsupported metadata or exceeds the editing limits.") {
         val s = session(id)
-        val original = GnuCashEditProjection.read(GnuCashImport.readSnapshot(s.snapshot))
+        val source=GnuCashImport.readSnapshot(s.snapshot)
+        val original = GnuCashEditProjection.read(source)
         require(original.rootId == s.rootId)
         val plan = GnuCashEditProjection.plan(planJson)
-        val expected = GnuCashJournalPlan.expected(original, plan)
+        val contact=GnuCashContacts.correction(planJson)
+        val expected = if(contact==null)GnuCashJournalPlan.expected(original, plan) else original
+        val expectedContacts=GnuCashContacts.expected(GnuCashContacts.read(source),contact)
         removeWorking(s)
         val output = File(s.folder, "Atlas-GnuCash-edited-${UUID.randomUUID()}.gnucash")
         try {
             // Make a second complete copy BEFORE opening anything for writing.
             GnuCashCopyFiles.copyNew(s.snapshot, output)
-            if (original.format == "sqlite") GnuCashSQLiteEdits.rewrite(output, plan.edits, plan.journals, plan.accounts, plan.reconciliation)
-            else GnuCashCopyFiles.rewriteXml(output, plan.edits, plan.journals, plan.accounts, plan.reconciliation)
+            if (original.format == "sqlite") GnuCashSQLiteEdits.rewrite(output, plan.edits, plan.journals, plan.accounts, plan.reconciliation,contact)
+            else GnuCashCopyFiles.rewriteXml(output, plan.edits, plan.journals, plan.accounts, plan.reconciliation,contact)
             val raw = GnuCashImport.readSnapshot(output)
-            require(GnuCashEditProjection.read(raw) == expected) { "Unexpected ledger changes." }
+            require(GnuCashEditProjection.read(raw) == expected && GnuCashContacts.read(raw)==expectedContacts) { "Unexpected ledger or business record changes." }
             JSONObject().put("uri", Uri.fromFile(output).toString()).put("name", output.name).put("raw", raw.toString()).toString()
         } catch (e: Throwable) { removeWorking(s); throw e }
     }
