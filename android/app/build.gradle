@@ -262,4 +262,6 @@ dependencies {
     testImplementation("org.mockito:mockito-core:5.11.0")
     testImplementation("org.mockito.kotlin:mockito-kotlin:5.4.0")
     testImplementation("androidx.test:core:1.6.1")
+    // android.jar ships a stub org.json that throws in plain JVM unit tests; use the real implementation.
+    testImplementation("org.json:json:20240303")
 }
