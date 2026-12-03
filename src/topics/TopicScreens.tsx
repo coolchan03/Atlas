@@ -30,7 +30,8 @@ import { CoursePodcastCard } from './CoursePodcastCard';
 import { matchExam, type ExamCode } from '../cpa/blueprints';
 import { setupCpaExam } from '../cpa/setup';
 import { ensureExamCourse } from '../cpa/course';
-import { AHEAD_CHOICES, aheadFor, prepareAhead, useBatch, usePrepare } from './prepare';
+import { AHEAD_CHOICES, aheadFor, prepareAhead, useBatch } from './prepare';
+import { AheadStatus } from './AheadStatus';
 import { keepMissed } from './review';
 import { useLayoutClass } from '../hooks/useLayoutClass';
 import { ResizableSplit } from '../components/ResizableSplit';
@@ -317,7 +318,6 @@ export const TopicBoardScreen: React.FC = () => {
   const course = useTopics((s) => s.courses.find((c) => c.id === courseId));
   const { twoPane } = useLayoutClass();
   const [picked, setPicked] = useState<string | null>(null);
-  const prep = usePrepare();
   const writingNow = useBatch((b) => b.courseId === courseId && !!b.working); // while "write now" runs, its own line is the only count shown
   const doneCount = course ? Object.keys(course.progress).length : 0;
   React.useEffect(() => { if (course) void prepareAhead(courseId); }, [courseId, doneCount, course?.difficulty, course?.prepareAhead]); // eslint-disable-line react-hooks/exhaustive-deps -- write ahead when the board opens, a square is finished, or the setting or difficulty changes
@@ -347,12 +347,7 @@ export const TopicBoardScreen: React.FC = () => {
         <WriteNowPanel course={course} />
         <CoursePodcastCard course={course} />
         <AddSquarePanel course={course} currentKey={spaces[current]?.key} /><ChangeBoardPanel course={course} />
-        {prep.courseId === course.id && !!prep.working && !writingNow && (
-          <Text style={[styles.meta, { color: colors.textMuted }]} testID="course-ahead-status">Writing "{friendlyTitle(course.squares.find((q) => q.key === prep.working)?.title ?? 'the next lesson')}" ({prep.ready + 1} of {prep.total}). Opening a lesson yourself goes first.</Text>
-        )}
-        {prep.courseId === course.id && !prep.working && !!prep.error && (
-          <Text style={[styles.meta, { color: colors.textMuted }]} testID="course-ahead-error">Could not write ahead ({prep.error}). Each lesson is written when you open it.</Text>
-        )}
+        {!writingNow && <AheadStatus course={course} />}
         <Fold title="Sources, exam match, questions and sharing" testID="course-tools">
         <SourcesCard course={course} />
         <CourseShareTools course={course} />

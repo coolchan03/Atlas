@@ -14,8 +14,9 @@ export const AHEAD_CHOICES = [0, 1, 2, 3, 5, 8, 10, 15, 20];
 /** Squares the app makes itself, instantly and with no AI: nothing to write ahead. */
 const MADE_IN_CODE = ['drill', 'periodic'];
 
-interface PrepareState { courseId: string; working: string; ready: number; total: number; error: string }
-export const usePrepare = create<PrepareState>(() => ({ courseId: '', working: '', ready: 0, total: 0, error: '' }));
+/** ready: lessons in the window already written; total: the window's real size (fewer than the setting when the course has fewer lessons left). */
+interface PrepareState { courseId: string; working: string; ready: number; total: number; error: string; paused: boolean }
+export const usePrepare = create<PrepareState>(() => ({ courseId: '', working: '', ready: 0, total: 0, error: '', paused: false }));
 
 export const aheadFor = (course: Course): number => course.prepareAhead ?? DEFAULT_AHEAD;
 
@@ -25,10 +26,16 @@ export const aheadFor = (course: Course): number => course.prepareAhead ?? DEFAU
  * written there is nothing more to do until a square is played and it moves on.
  * @public Reached by name through require() (tests, other modules): the export is used.
  */
-export function nextToPrepare(course: Course, count: number): string[] {
-  const window = course.squares.filter((s) => !course.progress[s.key] && !MADE_IN_CODE.includes(s.format)).slice(0, Math.max(0, count));
-  return window.filter((s) => !course.content[s.key]).map((s) => s.key);
+export function windowOf(course: Course, count: number): Course['squares'] {
+  return course.squares.filter((s) => !course.progress[s.key] && !MADE_IN_CODE.includes(s.format)).slice(0, Math.max(0, count));
 }
+export function nextToPrepare(course: Course, count: number): string[] {
+  return windowOf(course, count).filter((s) => !course.content[s.key]).map((s) => s.key);
+}
+const countsOf = (course: Course, count: number) => {
+  const window = windowOf(course, count);
+  return { total: window.length, ready: window.filter((s) => course.content[s.key]).length };
+};
 
 let running = false;
 let batchRunning = false;
@@ -45,10 +52,10 @@ export async function prepareAhead(courseId: string): Promise<void> {
       if (!course) break;
       const wanted = aheadFor(course);
       const todo = nextToPrepare(course, wanted);
-      if (!todo.length) { usePrepare.setState({ courseId, working: '', ready: wanted, total: wanted, error: '' }); break; }
+      if (!todo.length) { usePrepare.setState({ courseId, working: '', paused: false, error: '', ...countsOf(course, wanted) }); break; }
       // A lesson someone is waiting for, or a "write now" batch, is being written: one writer at a time, so the screen has one count and one list.
-      if (personWaiting() || batchRunning) { usePrepare.setState({ working: '' }); await new Promise((r) => setTimeout(r, 1000)); continue; }
-      usePrepare.setState({ courseId, working: todo[0], ready: wanted - todo.length, total: wanted, error: '' });
+      if (personWaiting() || batchRunning) { usePrepare.setState({ courseId, working: '', paused: true, ...countsOf(course, wanted) }); await new Promise((r) => setTimeout(r, 1000)); continue; }
+      usePrepare.setState({ courseId, working: todo[0], paused: false, error: '', ...countsOf(course, wanted) });
       aheadWriting = true;
       try { await squareContent(course, todo[0], { background: true }); }
       catch (e) { usePrepare.setState({ working: '', error: String((e as Error)?.message || e) }); break; }
