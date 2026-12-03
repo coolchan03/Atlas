@@ -4,6 +4,7 @@ import { OvernightCard } from '../../../src/overnight/OvernightCard';
 import { useLongRuns } from '../../../src/longrun/store';
 import { resetOvernightForTests, useOvernight, type OvernightActions } from '../../../src/overnight/overnight';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useProjectStore } from '../../../src/stores/projectStore';
 
 /**
  * The model calls are the device boundary, so they are faked here. The plan, the steps and the stop button are the real ones.
@@ -73,4 +74,18 @@ test('a run cut off when the app closed comes back stopped, and Resume runs the 
   await waitFor(() => expect(getByTestId('overnight-status').props.children).toMatch(/Finished/));
   expect(briefing).toHaveBeenCalledTimes(1);
   expect(getByText("Today's briefing: Done")).toBeTruthy();
+});
+
+test('a plan can summarise a project and ends with a digest of what finished', async () => {
+  useProjectStore.setState({ projects: [{ id: 'p1', name: 'Court cases' } as never] });
+  const summaries = jest.fn(async () => 'done' as const);
+  const actions: OvernightActions = { briefing: jest.fn(async () => undefined), course: jest.fn(async () => 0), longRun: jest.fn(async () => 'done' as const), summaries, stopStep: jest.fn() };
+  const { getByTestId, getByText } = render(<OvernightCard actions={actions} />);
+
+  fireEvent.press(getByTestId('overnight-summaries-p1'));
+  fireEvent.press(getByTestId('overnight-start'));
+
+  await waitFor(() => expect(getByTestId('overnight-digest').props.children).toBe('Last run: 2 finished, 0 failed, 0 not reached.'));
+  expect(summaries).toHaveBeenCalledTimes(1);
+  expect(getByText('Document summaries: Done')).toBeTruthy();
 });
