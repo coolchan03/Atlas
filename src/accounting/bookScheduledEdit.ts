@@ -104,3 +104,46 @@ export function previewScheduledEdits(book: LedgerBook, edits: readonly Schedule
   }
   return { ...book, scheduled: current.map(t => updated.get(t.id) ?? t) };
 }
+
+/** The template in the shape the native writer reads (identical keys for the SQLite and XML paths). */
+export interface NativeScheduledTemplate {
+  id: string;
+  name: string;
+  enabled: boolean;
+  autoCreate: boolean;
+  advanceCreateDays: number;
+  advanceRemindDays: number;
+  start: string;
+  end: string;
+  numOccur: number | null;
+  remOccur: number | null;
+  recurrence: { multiplier: number; periodType: BookRecurrencePeriod; start: string; weekendAdjust: string };
+}
+
+export function nativeTemplate(t: BookScheduledTransaction): NativeScheduledTemplate {
+  return {
+    id: t.id,
+    name: t.name,
+    enabled: t.enabled,
+    autoCreate: t.autoCreate,
+    advanceCreateDays: t.advanceCreateDays,
+    advanceRemindDays: t.advanceRemindDays,
+    start: t.start,
+    end: t.end ?? '',
+    numOccur: t.occurrences?.total ?? null,
+    remOccur: t.occurrences?.remaining ?? null,
+    recurrence: { multiplier: t.recurrence.multiplier, periodType: t.recurrence.period, start: t.recurrence.start, weekendAdjust: t.recurrence.weekendAdjust },
+  };
+}
+
+/** Pair each reviewed edit with the template it changes, so native code can check the reviewed state before writing. */
+export function scheduledNativeChanges(book: LedgerBook, edits: readonly ScheduledTemplateEdit[]): { before: NativeScheduledTemplate; after: NativeScheduledTemplate }[] {
+  const next = previewScheduledEdits(book, edits).scheduled ?? [];
+  const byId = new Map((book.scheduled ?? []).map(t => [t.id, t]));
+  return edits.map(edit => {
+    const before = byId.get(edit.id);
+    const after = next.find(t => t.id === edit.id);
+    if (!before || !after) throw new Error('Unknown scheduled transaction.');
+    return { before: nativeTemplate(before), after: nativeTemplate(after) };
+  });
+}

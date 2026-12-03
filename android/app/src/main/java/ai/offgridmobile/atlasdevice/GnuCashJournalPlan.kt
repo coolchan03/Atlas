@@ -8,7 +8,7 @@ import java.util.TimeZone
 
 internal data class JournalPosting(val id: String, val accountId: String, val amount: String, val memo: String)
 internal data class JournalDraft(val id: String, val date: String, val description: String, val currency: String, val splits: List<JournalPosting>)
-internal data class BookChangePlan(val edits: List<BookFieldEdit>, val journals: List<JournalDraft>, val accounts: List<AccountChange> = emptyList(), val reconciliation:StatementReconciliation? = null)
+internal data class BookChangePlan(val edits: List<BookFieldEdit>, val journals: List<JournalDraft>, val accounts: List<AccountChange> = emptyList(), val reconciliation:StatementReconciliation? = null, val scheduled: List<ScheduledChange> = emptyList())
 
 /** A new journal is an explicit, balanced set of ordinary currency postings, never a repair by inference. */
 internal object GnuCashJournalPlan {

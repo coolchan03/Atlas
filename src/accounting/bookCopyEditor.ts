@@ -3,6 +3,7 @@ import { pick, saveDocuments, types, isErrorWithCode, errorCodes } from '@react-
 import { decodeBook, type LedgerBook } from './book';
 import { verifyEditedBook } from './bookEditPlan';
 import { previewBookChanges, type BookChangePlan } from './bookJournalPlan';
+import { scheduledNativeChanges } from './bookScheduledEdit';
 
 interface CopyBridge {
   prepare(uri: string, rootId: string): Promise<string>;
@@ -50,7 +51,8 @@ export async function saveEditedBookCopy(session: BookEditSession, plan: BookCha
   const api = bridge();
   const expected = previewBookChanges(session.book, plan);
   try {
-    const result = JSON.parse(await api.apply(session.id, JSON.stringify(plan))) as { uri?: string; name?: string; raw?: string };
+    const nativePlan = { ...plan, scheduled: plan.scheduled?.length ? scheduledNativeChanges(session.book, plan.scheduled) : undefined };
+    const result = JSON.parse(await api.apply(session.id, JSON.stringify(nativePlan))) as { uri?: string; name?: string; raw?: string };
     if (typeof result.uri !== 'string' || !result.uri.startsWith('file://') || typeof result.name !== 'string' ||
         !/^Atlas-GnuCash-edited-[a-f0-9-]{36}\.gnucash$/.test(result.name) || typeof result.raw !== 'string') throw new Error('Invalid working-copy response.');
     verifyEditedBook(expected, decodeBook(result.raw));

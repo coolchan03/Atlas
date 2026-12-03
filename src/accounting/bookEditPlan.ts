@@ -123,6 +123,7 @@ function signature(book: LedgerBook): string {
     book.format, book.rootId, book.ignoredTemplates, [...book.issues].sort(),
     sorted(book.accounts).map(a => [a.id, a.parentId, a.name, a.type, a.commodity]),
     sorted(book.contacts??[]).map(c=>[c.id,c.kind,c.code,c.name,c.notes,c.active,c.currency??'']),
+    sorted(book.scheduled??[]).map(s => [s.id, s.name, s.enabled, s.autoCreate, s.advanceCreateDays, s.advanceRemindDays, s.start, s.last??'', s.end??'', s.occurrences ? [s.occurrences.total, s.occurrences.remaining] : null, s.templateAccountId, [s.recurrence.multiplier, s.recurrence.period, s.recurrence.start, s.recurrence.weekendAdjust]]),
     sorted(book.transactions).map(t => [t.id, t.date, t.description, t.currency,
       sorted(t.splits).map(s => [s.id, s.accountId, s.value, s.quantity, s.memo, s.reconciled, s.reconcileDate??''])]),
   ]);

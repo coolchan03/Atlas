@@ -1,3 +1,4 @@
+import { previewScheduledEdits, type ScheduledTemplateEdit } from './bookScheduledEdit';
 import { bookDate, type BookAccount, type BookTransaction, type LedgerBook } from './book';
 import { applyBookEdits, type BookEdit } from './bookEditPlan';
 import { add, isZero, rational, zero } from './rational';
@@ -9,7 +10,7 @@ import { applyContactCorrection, type ContactChange } from './bookContacts';
 export interface JournalPosting { id: string; accountId: string; amount: string; memo: string }
 export interface JournalDraft { id: string; date: string; description: string; currency: string; splits: JournalPosting[] }
 export interface JournalInput { date: string; description: string; currency: string; splits: { accountId: string; amount: string; memo: string }[] }
-export interface BookChangePlan { edits: readonly BookEdit[]; journals: readonly JournalDraft[]; accounts?: readonly AccountChange[]; reconciliation?: StatementReconciliation; contact?:ContactChange }
+export interface BookChangePlan { edits: readonly BookEdit[]; journals: readonly JournalDraft[]; accounts?: readonly AccountChange[]; reconciliation?: StatementReconciliation; contact?:ContactChange; scheduled?: readonly ScheduledTemplateEdit[] }
 const GUID = /^[a-f0-9]{32}$/;
 const SIMPLE = new Set(['BANK', 'CASH', 'CREDIT', 'ASSET', 'LIABILITY', 'INCOME', 'EXPENSE', 'EQUITY']);
 const MAX_I64 = BigInt('9223372036854775807');
@@ -68,11 +69,12 @@ function newTransaction(entry: JournalDraft, accounts: Map<string, BookAccount>,
 }
 /** Shared review contract for manual entry and a future AI proposal UI. Native code independently validates the file. */
 export function previewBookChanges(book: LedgerBook, plan: BookChangePlan): LedgerBook {
-  const count = plan.edits.length + plan.journals.length + (plan.accounts?.length ?? 0);
+  const count = plan.edits.length + plan.journals.length + (plan.accounts?.length ?? 0) + (plan.scheduled?.length ?? 0);
   if(plan.contact){assert(count===0&&!plan.reconciliation,'Save other changes before editing a customer or vendor.');return applyContactCorrection(book,plan.contact);}
   if(plan.reconciliation){assert(count===0,'Save other changes before reconciling a statement.');return applyReconciliation(book,plan.reconciliation);}
   assert(count >= 1 && count <= 100, 'Queue between one and 100 changes.');
-  const withAccounts = applyAccountChanges(book, plan.accounts ?? []);
+  const withSchedule = plan.scheduled?.length ? previewScheduledEdits(book, plan.scheduled) : book;
+  const withAccounts = applyAccountChanges(withSchedule, plan.accounts ?? []);
   const revised = plan.edits.length ? applyBookEdits(withAccounts, plan.edits) : withAccounts;
   const ids = reservedIds(revised), accounts = new Map(journalAccounts(revised).map(a => [a.id, a]));
   assert(revised.transactions.length + plan.journals.length <= 25000 && revised.transactions.reduce((n, t) => n + t.splits.length, 0) + plan.journals.reduce((n, j) => n + j.splits.length, 0) <= 100000, 'This book exceeds the mobile ledger size limit.');

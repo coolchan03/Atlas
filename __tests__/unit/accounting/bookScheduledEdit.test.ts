@@ -65,3 +65,19 @@ test('rejects an empty name and an out-of-range occurrence count', () => {
   expect(() => previewScheduledEdits(book(), [{ id: id(50), name: '   ' }])).toThrow('1 to 2048 characters');
   expect(() => previewScheduledEdits(book(), [{ id: id(50), occurrences: { total: 3, remaining: 4 } }])).toThrow('0 <= remaining <= total');
 });
+
+test('native changes carry the reviewed template as before and the validated result as after', () => {
+  const { scheduledNativeChanges } = require('../../../src/accounting/bookScheduledEdit');
+  const [change] = scheduledNativeChanges(book(), [{ id: id(50), name: 'Quarterly rent', recurrence: { period: 'month', multiplier: 3 } }]);
+  expect(change.before).toEqual(expect.objectContaining({ name: 'Rent', recurrence: expect.objectContaining({ multiplier: 1, periodType: 'month' }) }));
+  expect(change.after).toEqual(expect.objectContaining({ name: 'Quarterly rent', end: '', numOccur: null, remOccur: null, recurrence: expect.objectContaining({ multiplier: 3 }) }));
+});
+
+test('a template edit is previewed with the same validation as the native writer', () => {
+  const { previewBookChanges } = require('../../../src/accounting/bookJournalPlan');
+  const before = book();
+  const after = previewBookChanges(before, { edits: [], journals: [], scheduled: [{ id: id(50), enabled: false }] });
+  expect(after.scheduled?.[0].enabled).toBe(false);
+  expect(after.transactions).toEqual(before.transactions);
+  expect(() => previewBookChanges(before, { edits: [], journals: [], scheduled: [{ id: id(50), end: '2025-01-01' }] })).toThrow('before the recurrence start');
+});

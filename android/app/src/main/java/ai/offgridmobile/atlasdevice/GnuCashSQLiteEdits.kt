@@ -209,7 +209,7 @@ internal object GnuCashSQLiteEdits {
         require(count==1){"The selected business record changed."}
     }
 
-    fun rewrite(working: File, edits: List<BookFieldEdit>, journals: List<JournalDraft> = emptyList(), accountChanges: List<AccountChange> = emptyList(), reconciliation: StatementReconciliation? = null, contact:ContactCorrection? = null) {
+    fun rewrite(working: File, edits: List<BookFieldEdit>, journals: List<JournalDraft> = emptyList(), accountChanges: List<AccountChange> = emptyList(), reconciliation: StatementReconciliation? = null, contact:ContactCorrection? = null, scheduled: List<ScheduledChange> = emptyList()) {
         require(GnuCashCopyFiles.format(working) == "sqlite")
         // The main database must be a complete, closed, rollback-journal snapshot.
         val header = ByteArray(20)
@@ -228,6 +228,11 @@ internal object GnuCashSQLiteEdits {
                     ordinaryTable(db, "commodities")
                     ordinaryTable(db, "slots")
                 }
+                if (scheduled.isNotEmpty()) {
+                    ordinaryTable(db, "schedxactions")
+                    ordinaryTable(db, "recurrences")
+                }
+                scheduled.forEach { GnuCashScheduledEdits.applySql(db, it) }
                 accountChanges.forEach { changeAccount(db, it) }
                 edits.forEach { update(db, it) }
                 if (journals.isNotEmpty()) {

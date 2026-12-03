@@ -69,6 +69,7 @@ internal object GnuCashEditProjection {
             require(selected.length() <= 5000)
             StatementReconciliation(r.getString("accountId"),r.getString("date"),r.getString("opening"),r.getString("ending"),(0 until selected.length()).map { selected.getString(it) })
         } else null
-        return BookChangePlan(fieldEdits(obj.getJSONArray("edits")), (0 until drafts.length()).map { journal(drafts.getJSONObject(it)) }, changes, reconciliation)
+        val scheduled = GnuCashScheduledEdits.parse(if (obj.has("scheduled")) obj.getJSONArray("scheduled") else null)
+        return BookChangePlan(fieldEdits(obj.getJSONArray("edits")), (0 until drafts.length()).map { journal(drafts.getJSONObject(it)) }, changes, reconciliation, scheduled)
     }
 }
