@@ -271,15 +271,19 @@ async function buildBank(agent: Agent, cfg: LearnConfig): Promise<void> {
   const r = rulings(verdict, items.length);
   const rejected: BankItem[] = [];
   let vague = 0;
+  let unruled = 0;
   items.forEach((it, i) => {
     const v = r.get(i + 1);
+    // No ruling is never an approval: a reply cut off or malformed must not put questions into the bank unreviewed.
+    if (!v) { unruled += 1; L().updateItem(agent.id, it.id, { status: 'uncertain', reason: 'Judge did not rule on this question' }); return; }
     // A rejection only for being too broad is kept only as far as the judge's strictness allows (lenient: never).
-    const stands = !!v && !v.ok && rejectionStands(cfg.judgeStrictness, v.reason, { vagueSoFar: vague, size: items.length });
-    if (stands && v && /vague|specific|broad|general/i.test(v.reason)) vague += 1;
-    if (!v || v.ok || !stands) L().updateItem(agent.id, it.id, { status: 'approved' });
+    const stands = !v.ok && rejectionStands(cfg.judgeStrictness, v.reason, { vagueSoFar: vague, size: items.length });
+    if (stands && /vague|specific|broad|general/i.test(v.reason)) vague += 1;
+    if (v.ok || !stands) L().updateItem(agent.id, it.id, { status: 'approved' });
     else { L().updateItem(agent.id, it.id, { status: 'rejected', reason: v.reason || 'rejected' }); rejected.push({ ...it, reason: v.reason }); }
   });
-  L().log({ agentId: agent.id, kind: 'judge', title: `Judge: ${items.length - rejected.length} approved, ${rejected.length} rejected`, body: verdict.slice(0, 2500) });
+  const approved = items.length - rejected.length - unruled;
+  L().log({ agentId: agent.id, kind: 'judge', title: `Judge: ${approved} approved, ${rejected.length} rejected${unruled ? `, ${unruled} without a ruling` : ''}`, body: verdict.slice(0, 2500) });
   if (!rejected.length || stopRequested) return;
 
   // Learner may fight back.
