@@ -318,10 +318,14 @@ describe('BATCH 9 — KB add → indexed → searchable round-trip (real sqlite 
     const { retrievalService } = require('../../src/services/rag/retrieval');
     // Two docs already stored with their real embedding vectors (as a device returns
     // from getEmbeddingsByProject). "solar" doc is [1,0,0,.1]; "battery" is [0,1,0,.1].
-    jest.spyOn(ragDatabase, 'getEmbeddingsByProject').mockReturnValue([
-      { chunk_rowid: 1, doc_id: 1, name: 'solar.txt', content: SOLAR_DOC, position: 0, embedding: mockDeterministicVector(SOLAR_DOC) },
-      { chunk_rowid: 2, doc_id: 2, name: 'battery.txt', content: BATTERY_DOC, position: 0, embedding: mockDeterministicVector(BATTERY_DOC) },
-    ]);
+    // Search reads keyset pages (getEmbeddingPage), so serve the rows through that API and honour its cursor.
+    const stored = [
+      { scanId: 1, chunk_rowid: 1, doc_id: 1, name: 'solar.txt', content: SOLAR_DOC, position: 0, embedding: mockDeterministicVector(SOLAR_DOC) },
+      { scanId: 2, chunk_rowid: 2, doc_id: 2, name: 'battery.txt', content: BATTERY_DOC, position: 0, embedding: mockDeterministicVector(BATTERY_DOC) },
+    ];
+    jest.spyOn(ragDatabase, 'hasEmbeddings').mockReturnValue(true);
+    jest.spyOn(ragDatabase, 'getEmbeddingPage').mockImplementation((_p: string, after: number, limit = 128) =>
+      stored.filter(r => r.scanId > after).slice(0, limit));
 
     const result = await retrievalService.search(PROJECT, 'solar panel roof');
 

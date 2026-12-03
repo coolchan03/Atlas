@@ -131,7 +131,8 @@ class RagDatabase {
   }
 
   private blobToEmbedding(blob: any): number[] {
-    if (blob instanceof ArrayBuffer) return Array.from(new Float32Array(blob));
+    // Brand check, not instanceof: buffers from the native SQLite bridge can come from another JS realm.
+    if (Object.prototype.toString.call(blob) === '[object ArrayBuffer]') return Array.from(new Float32Array(blob));
     if(ArrayBuffer.isView(blob)&&blob.buffer instanceof ArrayBuffer&&blob.byteOffset%4===0&&blob.byteLength%4===0)return Array.from(new Float32Array(blob.buffer,blob.byteOffset,blob.byteLength/4));
     return [];
   }
