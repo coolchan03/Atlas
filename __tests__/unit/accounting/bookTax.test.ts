@@ -16,16 +16,16 @@ test('a dated rate applies only from its effective date', () => {
 });
 
 test('exclusive tax is added to the net amount exactly', () => {
-  expect(taxedLine(table, '2025-03-01', 'Sale', '2'.repeat(32), '100.00')).toMatchObject({ amount: '100.00', taxAmount: '10.00' });
+  expect(taxedLine(table, '2025-03-01', { description: 'Sale', accountId: '2'.repeat(32), amount: '100.00' })).toMatchObject({ amount: '100.00', taxAmount: '10.00' });
 });
 
 test('inclusive tax is taken out of the gross amount exactly', () => {
   // 107.50 gross at 7.5% inclusive: tax = 107.50 * 7.5 / 107.5 = 7.50, net = 100.00
-  expect(taxedLine(table, '2026-08-01', 'Sale', '2'.repeat(32), '107.50')).toMatchObject({ amount: '100.00', taxAmount: '7.50' });
+  expect(taxedLine(table, '2026-08-01', { description: 'Sale', accountId: '2'.repeat(32), amount: '107.50' })).toMatchObject({ amount: '100.00', taxAmount: '7.50' });
 });
 
 test('refuses inclusive amounts that do not split into whole cents', () => {
-  expect(() => taxedLine(table, '2026-08-01', 'Sale', '2'.repeat(32), '100.00')).toThrow('whole cents');
+  expect(() => taxedLine(table, '2026-08-01', { description: 'Sale', accountId: '2'.repeat(32), amount: '100.00' })).toThrow('whole cents');
 });
 
 test('refuses a malformed table: unsorted dates, bad percentage, missing name', () => {

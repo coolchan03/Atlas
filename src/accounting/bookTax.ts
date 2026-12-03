@@ -56,7 +56,8 @@ function wholeCents(value: Rational, label: string): string {
  * Document line for a net amount (exclusive) or a gross amount (inclusive).
  * Exclusive: tax = net * p / 100. Inclusive: tax = gross * p / (100 + p), net = gross - tax.
  */
-export function taxedLine(table: TaxTable, date: string, description: string, accountId: string, amount: string): DocumentLine {
+export function taxedLine(table: TaxTable, date: string, line: { description: string; accountId: string; amount: string }): DocumentLine {
+  const { description, accountId, amount } = line;
   const rate = rateOn(table, date);
   if (rate.mode === 'exclusive') {
     return { description, accountId, amount, taxAccountId: table.taxAccountId, taxAmount: taxFromPercent(amount, rate.percent) };
