@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /**
  * Manage a GGUF model's optional supporting files on their own, without touching the base model:
  * the picture (vision/mmproj) file and the MTP draft file. Enable, Disable, Detach, Archive, Restore, Delete.
@@ -106,7 +107,7 @@ export const ModelAttachments: React.FC<Props> = ({ model, loaded, busy, onAdd, 
           {(status === 'enabled' || status === 'disabled') && action({ label: 'Detach', id: 'detach', onPress: () => run(() => modelManager.detachAttachment(model.id, kind)) })}
           {(status === 'enabled' || status === 'disabled') && action({ label: 'Archive', id: 'archive', onPress: () => run(() => modelManager.archiveAttachment(model.id, kind)) })}
           {status === 'archived' && action({ label: 'Restore', id: 'restore', onPress: () => run(() => modelManager.restoreAttachment(model.id, kind)) })}
-          {status !== 'none' && action({ label: 'Delete', id: 'delete', danger: true, onPress: () => { void confirmDelete(kind); } })}
+          {status !== 'none' && action({ label: 'Delete', id: 'delete', danger: true, onPress: () => { confirmDelete(kind).catch(logIgnored('confirmDelete(kind)')); } })}
         </View>
       </View>
     );
@@ -115,7 +116,7 @@ export const ModelAttachments: React.FC<Props> = ({ model, loaded, busy, onAdd, 
   const mtpReport = report?.mtp;
   return (
     <View testID={`attachments-${model.id}`}>
-      <TouchableOpacity style={styles.button} disabled={busy || checking} onPress={() => void check()} testID={`compatibility-${model.id}`}><Text style={styles.buttonText}>{checking ? 'Checking files...' : 'Check model and attachment compatibility'}</Text></TouchableOpacity>
+      <TouchableOpacity style={styles.button} disabled={busy || checking} onPress={() => check().catch(logIgnored('check()'))} testID={`compatibility-${model.id}`}><Text style={styles.buttonText}>{checking ? 'Checking files...' : 'Check model and attachment compatibility'}</Text></TouchableOpacity>
       {!!compatibility && <Text selectable style={styles.note}>{compatibility}</Text>}
       {row('vision')}
       {row('draft')}

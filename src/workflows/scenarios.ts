@@ -1,3 +1,4 @@
+import { hasControlCharacter } from '../utils/controlCharacters';
 import type { Workflow } from './engine';
 type Scenario={name:string;units:number;price:number;unitCost:number;fixed:number};
 type Outcome=Scenario&{revenue:number;variable:number;profit:number;breakEven:number|null};
@@ -14,7 +15,7 @@ export function evaluateScenarios(text:string):Outcome[] {
     const fields=line.split('|').map(v=>v.trim());
     if(fields.length!==5)throw new Error(`Line ${i+1}: use name | units | price | unit cost | fixed costs.`);
     const [name,qty,priceText,costText,fixedText]=fields;
-    if(!name||name.length>80||/^[=+@-]/.test(name)||/[\u0000-\u001f]/.test(name)||names.has(name.toLowerCase()))throw new Error(`Line ${i+1}: enter a unique, plain scenario name.`);
+    if(!name||name.length>80||/^[=+@-]/.test(name)||hasControlCharacter(name)||names.has(name.toLowerCase()))throw new Error(`Line ${i+1}: enter a unique, plain scenario name.`);
     names.add(name.toLowerCase());
     if(!/^\d{1,6}$/.test(qty))throw new Error(`Line ${i+1}: enter whole units between 0 and 999999.`);
     const units=Number(qty),price=cents(priceText,'Price'),unitCost=cents(costText,'Unit cost'),fixed=cents(fixedText,'Fixed costs');

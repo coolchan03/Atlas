@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button } from './Button';
@@ -20,7 +21,7 @@ export function AgentLabPanel({ agentId }: { agentId: string }) {
     <Text style={{ color: colors.textSecondary }}>Local baseline: test the saved agent instructions using the local study engine (which may use the configured background model). No project retrieval or automatic memories. The grade checks expected facts, not all possible errors.</Text>
     <TextInput multiline value={question} maxLength={2000} onChangeText={setQuestion} placeholder="Repeatable question" placeholderTextColor={colors.textMuted} style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="lab-question" />
     <TextInput multiline value={expected} maxLength={2000} onChangeText={setExpected} placeholder="Expected facts, one per line" placeholderTextColor={colors.textMuted} style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="lab-facts" />
-    <Button title={busy ? 'Testing...' : 'Save and run local test'} disabled={busy || !current || !test.question || !test.expected} onPress={() => void run(test)} testID="lab-run" />
+    <Button title={busy ? 'Testing...' : 'Save and run local test'} disabled={busy || !current || !test.question || !test.expected} onPress={() => run(test).catch(logIgnored('run(test)'))} testID="lab-run" />
     {(agent.labRuns ?? []).map(r => <View key={r.id} style={styles.panel}>
       <Text style={{ color: colors.text }}>{new Date(r.at).toLocaleString()} | {r.model} | {r.score === null ? 'Not graded' : `${Math.round(r.score * 100)}%`} | {(r.durationMs / 1000).toFixed(1)}s</Text>
       <Text style={{ color: colors.textSecondary }}>{r.test.question}</Text>

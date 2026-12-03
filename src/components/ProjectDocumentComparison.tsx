@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Button } from './Button';
@@ -38,7 +39,7 @@ function CompareBody({ projectId, docs }: { projectId: string; docs: RagDocument
   return <View style={styles.group}>
     <Text style={{ color: colors.textSecondary }}>Compares indexed passages, figures and dates without changing either document. Local AI review is optional and its quotes must match the source.</Text>
     {picker(true)}{picker(false)}
-    <Button title={busy ? 'Working...' : 'Compare documents'} disabled={busy || before === after || before === undefined || after === undefined} onPress={() => void run()} testID="compare-project-documents" />
+    <Button title={busy ? 'Working...' : 'Compare documents'} disabled={busy || before === after || before === undefined || after === undefined} onPress={() => run().catch(logIgnored('run()'))} testID="compare-project-documents" />
     {!!error && <Text style={{ color: colors.error }}>{error}</Text>}
     {result && <View style={styles.group}>
       <Text style={{ color: colors.text }}>{result.unchanged} unchanged · {result.changes.length} related changes · {result.removed.length} unmatched original · {result.added.length} unmatched revised</Text>
@@ -50,7 +51,7 @@ function CompareBody({ projectId, docs }: { projectId: string; docs: RagDocument
           <Text selectable style={{ color: colors.text }}>After: {c.after}</Text>
           <Button title="Review meaning with local AI" variant="outline" size="small" disabled={busy} onPress={() => {
             setBusy(true); setError(''); setReview(null);
-            void reviewDocumentPair(c.before, c.after).then(r => setReview({ index, result: r }), e => setError(String(e.message || e))).finally(() => setBusy(false));
+            reviewDocumentPair(c.before, c.after).then(r => setReview({ index, result: r }), e => setError(String(e.message || e))).finally(() => setBusy(false)).catch(logIgnored('reviewDocumentPair(c.before, c.after).th'));
           }} />
           {review?.index === index && <Text selectable style={{ color: colors.text }}>AI suggestion ({review.result.relation}): {review.result.explanation}{'\n'}Before quote: {review.result.beforeQuote}{'\n'}After quote: {review.result.afterQuote}</Text>}
         </View>)}

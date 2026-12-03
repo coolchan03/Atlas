@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /**
  * Advanced text-generation setting sections — the SINGLE shared implementation
  * used by BOTH the Model Settings screen and the in-chat Generation Settings
@@ -384,7 +385,7 @@ export const SafeModelLoadingToggle: React.FC = () => {
   useEffect(() => {
     let alive = true;
     // The saved record is read once per launch; this also turns a crash from the previous run into a visible entry.
-    void recoverFromPreviousRun().then(() => { if (alive) setHealth(describeLoadHealth()); });
+    recoverFromPreviousRun().then(() => { if (alive) setHealth(describeLoadHealth()); }).catch(logIgnored('recoverFromPreviousRun().then(() => { if'));
     return () => { alive = false; };
   }, []);
   const forget = async () => {
@@ -402,7 +403,7 @@ export const SafeModelLoadingToggle: React.FC = () => {
     >
       <Text style={styles.desc} testID="load-health-summary">{health.summary}</Text>
       <Text style={styles.label}>Model health center</Text>
-      <TouchableOpacity style={styles.button} testID="model-health-refresh" onPress={() => void refresh()}><Text style={styles.buttonText}>Refresh diagnostics</Text></TouchableOpacity>
+      <TouchableOpacity style={styles.button} testID="model-health-refresh" onPress={() => refresh().catch(logIgnored('refresh()'))}><Text style={styles.buttonText}>Refresh diagnostics</Text></TouchableOpacity>
       {!!diagnostics && <Text style={styles.desc}>{diagnostics}</Text>}
       <TouchableOpacity style={styles.button} testID="model-health-safe-profile" onPress={() => updateSettings({ safeModelLoading: true, warmUpAfterLoad: false, contextLength: Math.min(settings.contextLength, 4096) })}><Text style={styles.buttonText}>Use conservative profile (reload required)</Text></TouchableOpacity>
       {health.crashes.length > 0 && (

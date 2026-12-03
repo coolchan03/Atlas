@@ -1,3 +1,4 @@
+import { hasControlCharacter } from '../utils/controlCharacters';
 import { logIgnored } from '../utils/logIgnored';
 import type { ModelEngine } from '../types';
 import type { useAppStore } from '../stores/appStore';
@@ -16,7 +17,7 @@ const thinking = (s: Partial<Settings>) => ({
 });
 export function profileName(raw: string): string {
   const name = raw.trim().replace(/\s+/g, ' ');
-  if (!name || name.length > 60 || /[\u0000-\u001f]/.test(name)) throw new Error('Enter a profile name of 1–60 characters.');
+  if (!name || name.length > 60 || hasControlCharacter(name)) throw new Error('Enter a profile name of 1–60 characters.');
   return name;
 }
 function llamaValues(s: Partial<Settings>): TextProfileValues {

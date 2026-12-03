@@ -1,3 +1,4 @@
+import { hasControlCharacter } from '../utils/controlCharacters';
 export type ArtifactFormat = 'markdown' | 'text' | 'csv' | 'html';
 export type ArtifactSource = { conversationId: string; messageId: string; projectId?: string };
 export type ArtifactRevision = { id: string; text: string; createdAt: number };
@@ -11,7 +12,7 @@ export const ARTIFACT_EXT: Record<ArtifactFormat,string> = {markdown:'md',text:'
 
 export function validateArtifactInput(input: {title: string; format: ArtifactFormat; text: string}) {
   const title = input.title.trim();
-  if (!title || title.length > 100 || /[\u0000-\u001f]/.test(title)) throw new Error('Enter a title of 1 to 100 characters.');
+  if (!title || title.length > 100 || hasControlCharacter(title)) throw new Error('Enter a title of 1 to 100 characters.');
   if (!FORMATS.includes(input.format)) throw new Error('Unknown artifact format.');
   if (!input.text.trim() || input.text.length > MAX_REVISION_CHARS) throw new Error('Enter nonempty text of up to 160,000 characters.');
   return {title,format:input.format,text:input.text};

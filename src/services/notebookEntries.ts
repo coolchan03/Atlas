@@ -11,7 +11,7 @@ export type FindingStatus = 'supported by user review' | 'uncertain' | 'disputed
 export function isResearchNotebook(text:string):boolean { return /^# Research notebook\s*$/m.test(text); }
 const clean = (s:string,max:number,label:string):string => {
   const value=s.trim();
-  if (!value || value.length>max || /\u0000/.test(value)) throw new Error(`Enter ${label} (1–${max} characters).`);
+  if (!value || value.length>max || value.includes('\u0000')) throw new Error(`Enter ${label} (1–${max} characters).`);
   return value;
 };
 function inline(s:string):string { return s.replace(/\\/g,'\\\\').replace(/([*_`|[\]<>#])/g,'\\$1').replace(/[\r\n]+/g,' ').trim(); }

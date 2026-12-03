@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { SPACING } from '../constants';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -81,7 +82,7 @@ export function ChangeBoardPanel({ course }: { course: Course }) {
     <Fold title="Tell the AI what to change on the board" testID="course-change-board">
       <TextInput value={text} onChangeText={setText} multiline placeholder="For example: chapter 3 is missing a quiz, or remove the word games" placeholderTextColor={colors.textMuted}
         style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="course-change-text" />
-      <Button title={busy ? 'Changing the board...' : 'Change the board'} onPress={() => void go()} disabled={busy || !text.trim()} testID="course-change-go" />
+      <Button title={busy ? 'Changing the board...' : 'Change the board'} onPress={() => go().catch(logIgnored('go()'))} disabled={busy || !text.trim()} testID="course-change-go" />
       {!!said && <Text style={[styles.meta, { color: colors.textSecondary }]} testID="course-change-done">{said}</Text>}
       {!!course.projectId && !!course.bookChapters?.length && (
         <Button title="Make a new board from every chapter of the textbooks" variant="outline" disabled={busy} testID="course-rebuild"

@@ -1,3 +1,4 @@
+import { hasControlCharacter } from '../utils/controlCharacters';
 export type WorkspaceFile = { name:string; size:number };
 export type OrganizationItem = WorkspaceFile & { category:string };
 const categories:Record<string,string> = {
@@ -10,7 +11,7 @@ const categories:Record<string,string> = {
   zip:'Archives',gz:'Archives',tar:'Archives',rar:'Archives','7z':'Archives',
 };
 export function validWorkspaceName(name:string):boolean {
-  return name.length>0 && name.length<=240 && name!=='.' && name!=='..' && !name.startsWith('.') && !/[\\/:\u0000-\u001f\u007f]/.test(name);
+  return name.length>0 && name.length<=240 && name!=='.' && name!=='..' && !name.startsWith('.') && !(hasControlCharacter(name) || /[\\/:\u007f]/.test(name));
 }
 export function organizePlan(files:WorkspaceFile[]):OrganizationItem[] {
   if(files.length>100) throw new Error('Choose at most 100 files in one batch.');

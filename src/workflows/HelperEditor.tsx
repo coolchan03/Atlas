@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../theme';
@@ -54,7 +55,7 @@ export const HelperEditor: React.FC<{ helper: CustomHelper | null; onClose: () =
       <Text style={[styles.note, { color: colors.textSecondary }]}>A big job works best in small steps. Say what you want done, and the AI plans two to six short steps for you to read and change. Each step is done on its own, so a small AI is not overloaded.</Text>
       {input({ value: idea, set: setIdea, placeholder: 'For example: turn my rough notes into a polite email', testID: 'helper-idea' })}
       <View style={styles.row}>
-        <Button title={busy ? 'Planning...' : 'Plan it for me'} variant="outline" onPress={() => void draft()} disabled={busy || idea.trim().length < 8} testID="helper-draft" />
+        <Button title={busy ? 'Planning...' : 'Plan it for me'} variant="outline" onPress={() => draft().catch(logIgnored('draft()'))} disabled={busy || idea.trim().length < 8} testID="helper-draft" />
         <Button title="Save" onPress={() => save()} disabled={!title.trim() || !steps.trim() || problems.length > 0} testID="helper-save" />
         {!!onRun && <Button title="Save and run" onPress={() => save(true)} disabled={!title.trim() || !steps.trim() || problems.length > 0} testID="helper-save-run" />}
         {!!helper && <Button title="Delete" variant="outline" onPress={() => Alert.alert('Delete this helper?', helper.title, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { useCustomHelpers.getState().remove(helper.id); onClose(); } }])} testID="helper-delete" />}

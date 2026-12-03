@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -31,10 +32,10 @@ export const PhotoStudioScreen: React.FC = () => {
   const [speaking, setSpeaking] = useState(false);
   const run = useRef(0);
   const vision = visionChoices();
-  useEffect(() => () => { run.current++; void stopSpeech(); keepScreenOn(false, 'photo-studio'); }, []);
+  useEffect(() => () => { run.current++; stopSpeech(); keepScreenOn(false, 'photo-studio'); }, []);
 
   /** Whatever was shown or playing belongs to the old mode or choice: drop it, and let a run still in flight finish unseen. */
-  const reset = () => { run.current++; setBusy(false); void stopSpeech(); setSpeaking(false); setResult(null); setError(null); };
+  const reset = () => { run.current++; setBusy(false); stopSpeech(); setSpeaking(false); setResult(null); setError(null); };
   const pickMode = (m: PhotoMode) => { reset(); setMode(m); setChoiceId(m.choices[0].id); };
   const pickChoice = (id: string) => { reset(); setChoiceId(id); };
   const go = async (a: Asset, m: PhotoMode, choice: string) => {
@@ -85,13 +86,13 @@ export const PhotoStudioScreen: React.FC = () => {
         {!vision.selectedCanSee && (
           <View style={styles.card} testID="photo-vision-hint">
             <Text style={styles.text}>{vision.selectedName ? `${vision.selectedName} cannot see pictures.` : 'No model is selected.'}{vision.others.length ? ' Use one that can:' : ' Download a model with a vision file (the eye icon in My models) to use the Photo studio.'}</Text>
-            {vision.others.map((o) => <Button key={o.id} title={o.name} variant="outline" onPress={() => void switchTo(o.id)} testID={`photo-use-${o.id}`} />)}
+            {vision.others.map((o) => <Button key={o.id} title={o.name} variant="outline" onPress={() => switchTo(o.id).catch(logIgnored('switchTo(o.id)'))} testID={`photo-use-${o.id}`} />)}
           </View>
         )}
         <View style={styles.actions}>
-          <Button title="Take a photo" onPress={() => void pick('camera')} disabled={busy} testID="photo-camera" />
-          <Button title="Choose a photo" variant="outline" onPress={() => void pick('library')} disabled={busy} testID="photo-library" />
-          {!!asset && !busy && <Button title="Run again" variant="outline" onPress={() => void go(asset, mode, choiceId)} testID="photo-again" />}
+          <Button title="Take a photo" onPress={() => pick('camera').catch(logIgnored('pick(camera)'))} disabled={busy} testID="photo-camera" />
+          <Button title="Choose a photo" variant="outline" onPress={() => pick('library').catch(logIgnored('pick(library)'))} disabled={busy} testID="photo-library" />
+          {!!asset && !busy && <Button title="Run again" variant="outline" onPress={() => go(asset, mode, choiceId).catch(logIgnored('go(asset, mode, choiceId)'))} testID="photo-again" />}
         </View>
         {!!asset?.uri && <Image source={{ uri: asset.uri }} style={styles.picture} accessibilityLabel="Your photo" testID="photo-original" />}
         {busy && <View style={styles.row}><ActivityIndicator /><Text style={styles.hint}>Working on it. A picture can take a minute.</Text></View>}
@@ -103,8 +104,8 @@ export const PhotoStudioScreen: React.FC = () => {
             {!!result.image && <Image source={{ uri: `file://${resolveDocumentPath(result.image)}` }} style={styles.picture} accessibilityLabel="The painted picture" testID="photo-painted" />}
             {!!result.note && <Text style={styles.hint} testID="photo-note">{result.note}</Text>}
             <View style={styles.actions}>
-              {!!result.text && <Button title={speaking ? 'Stop' : 'Listen'} variant="outline" onPress={() => void speak()} testID="photo-listen" />}
-              {!!result.text && <Button title="Share" variant="outline" onPress={() => void shareItem({ title: mode.label, text: result.text }).catch(() => Alert.alert('Could not share'))} testID="photo-share" />}
+              {!!result.text && <Button title={speaking ? 'Stop' : 'Listen'} variant="outline" onPress={() => speak().catch(logIgnored('speak()'))} testID="photo-listen" />}
+              {!!result.text && <Button title="Share" variant="outline" onPress={() => shareItem({ title: mode.label, text: result.text }).catch(() => Alert.alert('Could not share'))} testID="photo-share" />}
             </View>
           </View>
         )}

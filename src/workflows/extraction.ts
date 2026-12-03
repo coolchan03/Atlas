@@ -1,3 +1,4 @@
+import { hasControlCharacter, startsLikeFormula } from '../utils/controlCharacters';
 /** Source-matched extraction, not semantic verification. */
 export interface ExtractCell { field: string; value: string; quote: string; status: 'source-matched' | 'missing' | 'conflicting' | 'user-corrected' | 'omitted-by-user' }
 export interface ExtractRecord { record: number; cells: ExtractCell[] }
@@ -7,7 +8,7 @@ const MAX_RECORD_CHARS = 1600;
 const RESERVED = /^(record|__proto__|prototype|constructor)$/i;
 export function extractionFields(raw: string): string[] {
   const fields = raw.split(',').map(s => s.trim());
-  if (fields.length > MAX_FIELDS || fields.some(s => !s || s.length > 40 || RESERVED.test(s) || /[\r\n\u0000-\u001f]/.test(s))) throw new Error('Choose one to six comma-separated field names (40 characters each).');
+  if (fields.length > MAX_FIELDS || fields.some(s => !s || s.length > 40 || RESERVED.test(s) || hasControlCharacter(s))) throw new Error('Choose one to six comma-separated field names (40 characters each).');
   if (new Set(fields.map(s => s.toLowerCase())).size !== fields.length) throw new Error('Field names must be unique.');
   return fields;
 }
@@ -36,7 +37,7 @@ export function matchExtraction(raw: unknown, source: string, fields: string[]):
   });
 }
 function csvCell(value: string): string {
-  const guarded = /^[\s\u0000-\u001f]*[=+@-]|^[\t\r\n]/.test(value) ? `'${value}` : value;
+  const guarded = (startsLikeFormula(value) || /^[\t\r\n]/.test(value)) ? `'${value}` : value;
   return `"${guarded.replace(/"/g, '""')}"`;
 }
 export function extractionCsv(fields: string[], rows: ExtractRecord[]): string {

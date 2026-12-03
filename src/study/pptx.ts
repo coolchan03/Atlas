@@ -1,3 +1,4 @@
+import { stripControlCharacters } from '../utils/controlCharacters';
 /**
  * Builds a PowerPoint (.pptx) from Study slides, on the phone, with no library: a .pptx is a zip
  * of small XML files. buildPptxFiles returns those files; savePptx writes them and zips them.
@@ -16,7 +17,7 @@ const SLIDE_W = 12192000;
 const SLIDE_H = 6858000;
 
 export const xmlEscape = (s: string): string =>
-  s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  stripControlCharacters(s, [9, 10, 13]).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export interface DeckSlide { title: string; bullets: string[] }
 

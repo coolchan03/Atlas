@@ -1,3 +1,4 @@
+import { startsLikeFormula } from '../utils/controlCharacters';
 /**
  * Bank statement text to a table of transactions, and the checks that every one of them made it into the output.
  * All of this is plain code. A language model may suggest categories (see accountant.ts) but never decides what a
@@ -137,7 +138,7 @@ export function parseStatement(text: string, year = new Date().getFullYear()): P
 
 const csvCell = (value: string | number): string => {
   const raw = String(value);
-  const s = /^[\s\u0000-\u001f]*[=+@-]/.test(raw) && !/^-?\d+(?:\.\d+)?$/.test(raw) ? `'${raw}` : raw;
+  const s = startsLikeFormula(raw) && !/^-?\d+(?:\.\d+)?$/.test(raw) ? `'${raw}` : raw;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 const dollars = (cents: number): string => `${cents < 0 ? '-' : ''}${Math.floor(Math.abs(cents) / 100)}.${String(Math.abs(cents) % 100).padStart(2, '0')}`;

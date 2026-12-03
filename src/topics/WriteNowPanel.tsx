@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
@@ -24,7 +25,7 @@ export function WriteNowPanel({ course }: { course: Course }) {
     <View style={styles.box} testID="course-write-now">
       <Text style={[styles.head, { color: colors.textSecondary }]}>Write squares now</Text>
       <View style={styles.row}>
-        {link({ label: 'Whole course', onPress: () => void writeNow(course.id, missingAll(course), 'the whole course'), testID: 'write-all', disabled: !missingAll(course).length })}
+        {link({ label: 'Whole course', onPress: () => writeNow(course.id, missingAll(course), 'the whole course').catch(logIgnored('writeNow(course.id, missingAll(course), ')), testID: 'write-all', disabled: !missingAll(course).length })}
       </View>
       {running && (
         <TouchableOpacity onPress={cancelWriteNow} accessibilityRole="button" testID="write-cancel" style={styles.link}><Text style={{ color: colors.error }}>Cancel writing</Text></TouchableOpacity>
@@ -41,7 +42,7 @@ export function WriteNowPanel({ course }: { course: Course }) {
             <View key={u.unit} style={styles.unit}>
               <Text style={[styles.unitName, { color: colors.text }]} numberOfLines={1}>{friendlyTitle(u.unit)}</Text>
               <Text style={{ color: colors.textMuted }}>{u.written}/{u.total}</Text>
-              {link({ label: u.written === u.total ? 'Written' : 'Write all', onPress: () => void writeNow(course.id, missingInUnit(course, u.unit), u.unit), testID: `write-unit-${u.unit}`, disabled: u.written === u.total })}
+              {link({ label: u.written === u.total ? 'Written' : 'Write all', onPress: () => writeNow(course.id, missingInUnit(course, u.unit), u.unit).catch(logIgnored('writeNow(course.id, missingInUnit(course')), testID: `write-unit-${u.unit}`, disabled: u.written === u.total })}
             </View>
           ))}
         </Fold>

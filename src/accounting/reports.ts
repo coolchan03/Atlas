@@ -1,3 +1,4 @@
+import { startsLikeFormula } from '../utils/controlCharacters';
 import { accountPath, bookDate, type LedgerBook } from './book';
 import { add, display, negate, rational, sign, zero, type Rational } from './rational';
 
@@ -70,7 +71,7 @@ export function accountRegister(book: LedgerBook, accountId: string, range: Peri
 }
 /** Quote all cells and prevent document-origin formula injection. Exact numeric columns remain numeric. */
 function cell(value: string): string {
-  const guarded = /^[\s\u0000-\u001f]*[=+@-]/.test(value) && !/^-?\d+(?:\.\d+)?$/.test(value) ? `'${value}` : value;
+  const guarded = startsLikeFormula(value) && !/^-?\d+(?:\.\d+)?$/.test(value) ? `'${value}` : value;
   return `"${guarded.replace(/"/g, '""')}"`;
 }
 export function ledgerCsv<T extends object>(rows: T[], keys: (keyof T)[]): string {

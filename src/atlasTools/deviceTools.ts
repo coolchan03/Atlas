@@ -1,3 +1,4 @@
+import { hasControlCharacter } from '../utils/controlCharacters';
 import { Alert, NativeModules, PermissionsAndroid } from 'react-native';
 import RNFS from 'react-native-fs';
 
@@ -28,7 +29,7 @@ async function resolvePath(p?: string): Promise<string> {
   let path = p.trim().replace(/^file:\/\//, '');
   // Encoded or alternative separators and dot segments are refused before any check, so they cannot slip past the containment test.
   try { if (/%/.test(path)) path = decodeURIComponent(path); } catch { throw new Error('Invalid path.'); }
-  if (/[\\\u0000-\u001f\u2215\u2216\uff0f\uff3c]/.test(path)) throw new Error('Invalid characters in path.');
+  if ((hasControlCharacter(path) || /[\\\u2215\u2216\uff0f\uff3c]/.test(path))) throw new Error('Invalid characters in path.');
   if (path.split('/').some((seg) => seg === '..')) throw new Error('Paths with .. are not allowed.');
   if (!path.startsWith('/')) path = `${ws}/${path}`;
   path = path.replace(/\/+/g, '/');
