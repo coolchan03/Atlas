@@ -1,6 +1,11 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import { BusinessInvestmentsPanel } from '../../../src/accounting/BusinessInvestmentsPanel';
+import { decodeBook } from '../../../src/accounting/book';
+
+const id = (n: number) => n.toString(16).padStart(32, '0');
+const root = id(1);
+const book = decodeBook(JSON.stringify({ format: 'xml', rootId: root, templateRootId: '', accounts: [{ id: root, name: 'Root', type: 'ROOT', parentId: '', commodity: '' }], transactions: [] }));
 import type { BusinessData } from '../../../src/accounting/businessData';
 
 const data: BusinessData = {
@@ -15,7 +20,7 @@ const data: BusinessData = {
 } as BusinessData;
 
 test('the sale offers each open lot to pick, skips closed ones, and the caption shows the chosen order', () => {
-  const { getByTestId, queryByTestId, getByText } = render(<BusinessInvestmentsPanel companyId="c1" data={data} disabled={false} />);
+  const { getByTestId, queryByTestId, getByText } = render(<BusinessInvestmentsPanel companyId="c1" book={book} data={data} disabled={false} onQueue={jest.fn().mockResolvedValue(true)} />);
   expect(getByText('No lots chosen: the earliest lots are sold first.')).toBeTruthy();
   expect(getByTestId('lot-pick-ABC-old')).toBeTruthy();
   expect(getByTestId('lot-pick-ABC-new')).toBeTruthy();

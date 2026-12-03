@@ -56,7 +56,7 @@ function selectLots(lots: Lot[], lotIds: string[] | undefined): Lot[] {
  * Close units against lots. Each slice's basis is the lot's remaining cost scaled by the share of its units sold.
  * Proceeds are apportioned to each slice by units, exactly. Lots are returned in their original order.
  */
-export function disposeUnits(lots: Lot[], sale: Disposal): { lots: Lot[]; realized: Realized[]; gain: string } {
+export function disposeUnits(lots: Lot[], sale: Disposal): { lots: Lot[]; realized: Realized[]; basis: string; gain: string } {
   assert(DATE.test(sale.date), 'Sales need a date (YYYY-MM-DD).');
   const total = exactValue(sale.units);
   assert(positive(total), 'A sale needs positive units.');
@@ -86,6 +86,7 @@ export function disposeUnits(lots: Lot[], sale: Disposal): { lots: Lot[]; realiz
   return {
     lots: lots.map(l => closed.get(l.id) ?? l),
     realized,
+    basis: display(basisTotal),
     gain: display(add(proceeds, negate(basisTotal))),
   };
 }

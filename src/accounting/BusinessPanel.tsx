@@ -35,7 +35,7 @@ export function BusinessPanel({ companyId, book, disabled, onQueue }: Props) {
     {SECTIONS.map(s => <Button key={s.id} title={section === s.id ? `Hide ${s.label.toLowerCase()}` : s.label} variant="outline" disabled={disabled} onPress={() => setSection(section === s.id ? '' : s.id)} testID={`business-section-${s.id}`} />)}
     {section === 'documents' && <BusinessReceivablesPanel book={book} taxTables={data.taxTables} disabled={disabled} onQueue={onQueue} />}
     {section === 'planning' && <BusinessPlanningPanel companyId={companyId} book={book} data={data} disabled={disabled} />}
-    {section === 'investments' && <BusinessInvestmentsPanel companyId={companyId} data={data} disabled={disabled} />}
+    {section === 'investments' && <BusinessInvestmentsPanel companyId={companyId} book={book} data={data} disabled={disabled} onQueue={onQueue} />}
     {section === 'reports' && <BusinessReportsPanel companyId={companyId} book={book} data={data} disabled={disabled} />}
   </View>;
 }
