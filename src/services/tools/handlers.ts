@@ -45,6 +45,8 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     return 'Off-grid mode is on, so internet tools are off. Answer from the offline library and what you know, and say the answer was not checked online.';
   }
   if (call.name === 'ask_specialist') return require('../agentConsult').consultSpecialist(call.arguments ?? {}, call.signal);
+  // Research-library tools (library_search, library_read ...) live in their own module.
+  if (call.name.startsWith('library_')) return (await import('../researchLibrary/tools')).runLibraryTool(call.name, call.arguments, call.context?.projectId);
   switch (call.name) {
     case 'web_search': {
       const q = requireString(call, 'query');

@@ -1,4 +1,6 @@
 import { logIgnored } from '../../utils/logIgnored';
+import { contentHash, convertForIndexing } from './convert';
+import { structureAwareChunks } from './structure';
 import { noteIfStandard, noteTaxSource } from '../../standards/officialDocs';
 import { ragDatabase } from './database';
 import { indexProtectedFile, replaceIndexedFile } from './replacement';
@@ -94,7 +96,16 @@ async function readAndChunk(args:ReadChunkArgs) {
   // Marked only once the document is really read (a stopped scan leaves no mark behind). A scan is recognised from its first pages.
   const head = paged?.ocrPages.length ? paged.chunks.slice(0, 12).map((c) => c.content).join('\n') : source.textContent;
   if(!args.privateSource){noteIfStandard(fileName, head);noteTaxSource(fileName, head);}
-  return { source, chunks: paged?.chunks ?? chunkDocument(source.textContent, args.sharedNote ? { minChunkLength: 1 } : undefined), note: scanNote(paged),finishCheckpoint:completedCheckpoint(paged,checkpoint) };
+  // Conversion (clean text, web pages and tables as Markdown), then segmentation along the document's own structure. What was changed is said in the note.
+  const converted = paged ? null : convertForIndexing(fileName, source.textContent);
+  const chunks = paged ? paged.chunks : chunkConverted(converted!.text, args.sharedNote);
+  const convNote = converted?.notes.length ? `Converted: ${converted.notes.join('; ')}.` : '';
+  return { source, chunks, note: [scanNote(paged), convNote].filter(Boolean).join(' '), finishCheckpoint: completedCheckpoint(paged, checkpoint) };
+}
+
+/** Segments along the document's own structure when it has one; otherwise the plain chunker. */
+function chunkConverted(text:string, sharedNote?:boolean){
+  return structureAwareChunks(text) ?? chunkDocument(text, sharedNote ? { minChunkLength: 1 } : undefined);
 }
 
 function completedCheckpoint(paged:import('./pageChunks').PagedResult|null,checkpoint:Awaited<ReturnType<typeof openOcrCheckpoint>>){
@@ -160,10 +171,17 @@ class RagService {
       throw new Error('Project protection changed during indexing. Add the document again after unlocking.');
     }
 
+    // The same content under another name is not indexed twice (no second copy, no second set of embeddings).
+    const hash = contentHash(chunks.map((c) => c.content).join('\n'));
+    const twin = ragDatabase.findNameByHash(projectId, hash);
+    if (twin && !params.replaceExisting) {
+      if (source.uri && source.uri !== filePath) await removeOwnCopy(source.uri);
+      throw new Error(`Document "${fileName}" has the same content as "${twin}", which is already in the knowledge base`);
+    }
     onProgress?.({ stage: 'indexing', message: 'Indexing chunks...' });
     // The extractor saves a durable local copy. Index that path rather than a
     // picker/cache path that can disappear before the next backup.
-    const docId = ragDatabase.insertDocument({ projectId, name: fileName, path: source.uri || filePath, size: fileSize });
+    const docId = ragDatabase.insertDocument({ projectId, name: fileName, path: source.uri || filePath, size: fileSize, contentHash: hash });
     const rowIds = ragDatabase.insertChunks(docId, chunks);
 
     onProgress?.({ stage: 'embedding', message: 'Generating embeddings...' });
