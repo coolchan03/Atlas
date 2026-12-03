@@ -224,6 +224,8 @@ export const StudyScreen: React.FC = () => {
   });
   const [, setTick] = useState(0);
   const playToken = useRef(0);
+  /** Whether a show is running, owned by the play routine itself. The intro tune is decided from this, not from the render's `playing` state, which a stale callback can still see as set. */
+  const runningRef = useRef(false);
   React.useEffect(() => {
     if (playing === null) return;
     const t = setInterval(() => setTick((x) => x + 1), 500);
@@ -305,7 +307,9 @@ export const StudyScreen: React.FC = () => {
     if (isBrief && source) { lastBrief.current = { items, source }; setMedia('playing'); }
     // Stories are told like cards: a chime, then a quiet beat so each one lands before the next starts.
     // The opening tune plays whenever the show is started from stopped (including carrying on where you left off), not when you skip within it.
-    const tunes = isBrief && prefs.jingles !== false ? { storyStarts: source!.storyStarts, pauseSeconds: STORY_PAUSE_SECONDS, intro: playing === null } : undefined;
+    const introDue = !runningRef.current;
+    runningRef.current = true;
+    const tunes = isBrief && prefs.jingles !== false ? { storyStarts: source!.storyStarts, pauseSeconds: STORY_PAUSE_SECONDS, intro: introDue } : undefined;
     const isStopped = () => stopRef.current || playToken.current !== my;
     const onLine = (i: number) => {
       setPlaying(i); setResumeAt(i); setItemStart(Date.now());
@@ -359,6 +363,7 @@ export const StudyScreen: React.FC = () => {
       Alert.alert('Playback stopped', String(e?.message || e));
     }
     if (playToken.current !== my) return; // a newer play (seek) took over
+    runningRef.current = false;
     keepScreenOn(false, 'study');
     setPlaying(null);
     if (finished) { setResumeAt(0); if (isBrief) { useBriefPrefs.getState().set({ listened: null }); setMedia('off'); } }
@@ -366,6 +371,7 @@ export const StudyScreen: React.FC = () => {
   const halt = () => {
     playToken.current++; stopRef.current = true; stop(); stopPodcastAudio();
     if (nativePlayer.isAvailable()) nativePlayer.stop();
+    runningRef.current = false;
     keepScreenOn(false, 'study'); setPlaying(null);
     setMedia((m) => (m === 'playing' ? 'paused' : m));
   };
