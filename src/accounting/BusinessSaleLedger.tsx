@@ -1,41 +1,27 @@
-import React, { useState } from 'react';
-import { Alert, Text } from 'react-native';
-import { Button } from '../components/Button';
+import React from 'react';
+import { Text } from 'react-native';
 import { Select } from '../components/Select';
-import type { LedgerBook } from './book';
-import { accountPath } from './book';
-import { saleJournal } from './bookInvestmentSale';
-import { journalAccounts, type JournalInput } from './bookJournalPlan';
-import type { Realized } from './bookLots';
+import { accountPath, type LedgerBook } from './book';
+import { journalAccounts } from './bookJournalPlan';
 import { useTheme } from '../theme';
 
-/** A sale recorded in the lots, waiting for its cash and gain to be posted to the ledger. */
-export interface Sold { rows: Realized[]; gain: string; basis: string; proceeds: string; date: string; security: string }
+/** The currency and the three accounts a sale posts to. Empty until the person chooses them. */
+export interface LedgerChoice { currency: string; bankId: string; costId: string; gainId: string }
+export const NO_LEDGER_CHOICE: LedgerChoice = { currency: '', bankId: '', costId: '', gainId: '' };
 
-interface Props { book: LedgerBook; disabled: boolean; sold: Sold; onQueue: (input: JournalInput) => Promise<boolean>; onPosted: () => void }
+interface Props { book: LedgerBook; disabled: boolean; value: LedgerChoice; onChange: (next: LedgerChoice) => void }
 
-/** Chooses the bank, cost and gain accounts for one sale and queues its balanced journal. */
-export function BusinessSaleLedger({ book, disabled, sold, onQueue, onPosted }: Props) {
+/** Chooses where a sale posts: the bank for the proceeds, the cost account for the basis, and the gain account for the difference. */
+export function BusinessSaleLedger({ book, disabled, value, onChange }: Props) {
   const { colors } = useTheme();
-  const [currency, setCurrency] = useState('');
-  const [bankId, setBankId] = useState('');
-  const [costId, setCostId] = useState('');
-  const [gainId, setGainId] = useState('');
   const byId = new Map(book.accounts.map(a => [a.id, a]));
   const currencies = [...new Set(book.accounts.map(a => a.commodity).filter(c => /^CURRENCY:/.test(c)))].sort();
-  const accountChoices = [{ id: '', label: 'Choose account' }, ...(currency ? journalAccounts(book, currency) : []).map(a => ({ id: a.id, label: accountPath(a, byId) }))];
-  const post = async () => {
-    try {
-      const journal = saleJournal({ date: sold.date, currency, security: sold.security, proceeds: sold.proceeds, basis: sold.basis, bankAccountId: bankId, costAccountId: costId, gainAccountId: gainId });
-      if (await onQueue(journal)) onPosted();
-    } catch (e) { Alert.alert('Sale', e instanceof Error ? e.message : 'The sale could not be posted.'); }
-  };
+  const accountChoices = [{ id: '', label: 'Choose account' }, ...(value.currency ? journalAccounts(book, value.currency) : []).map(a => ({ id: a.id, label: accountPath(a, byId) }))];
   return <>
-    <Text style={{ color: colors.text }} testID="business-realized-gain">Realized gain {sold.gain}.</Text>
-    <Select label="Ledger currency" testID="sale-currency" value={currency} disabled={disabled} options={[{ id: '', label: 'Choose currency' }, ...currencies.map(c => ({ id: c, label: c.replace('CURRENCY:', '') }))]} onChange={c => { setCurrency(c); setBankId(''); setCostId(''); setGainId(''); }} />
-    <Select label="Bank that receives the proceeds" testID="sale-bank" value={bankId} disabled={disabled || !currency} options={accountChoices} onChange={setBankId} />
-    <Select label="Cost account (investments at cost)" testID="sale-cost" value={costId} disabled={disabled || !currency} options={accountChoices} onChange={setCostId} />
-    <Select label="Realized gain account" testID="sale-gain" value={gainId} disabled={disabled || !currency} options={accountChoices} onChange={setGainId} />
-    <Button title="Post sale to ledger" variant="outline" disabled={disabled || !bankId || !costId || !gainId} onPress={() => { post(); }} testID="business-post-sale" />
+    <Text style={{ color: colors.textSecondary }}>Where the sale posts in the ledger</Text>
+    <Select label="Ledger currency" testID="sale-currency" value={value.currency} disabled={disabled} options={[{ id: '', label: 'Choose currency' }, ...currencies.map(c => ({ id: c, label: c.replace('CURRENCY:', '') }))]} onChange={c => onChange({ ...NO_LEDGER_CHOICE, currency: c })} />
+    <Select label="Bank that receives the proceeds" testID="sale-bank" value={value.bankId} disabled={disabled || !value.currency} options={accountChoices} onChange={bankId => onChange({ ...value, bankId })} />
+    <Select label="Cost account (investments at cost)" testID="sale-cost" value={value.costId} disabled={disabled || !value.currency} options={accountChoices} onChange={costId => onChange({ ...value, costId })} />
+    <Select label="Realized gain account" testID="sale-gain" value={value.gainId} disabled={disabled || !value.currency} options={accountChoices} onChange={gainId => onChange({ ...value, gainId })} />
   </>;
 }

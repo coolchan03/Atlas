@@ -3,13 +3,14 @@ import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Select } from '../components/Select';
 import { useTheme } from '../theme';
-import { disposeUnits, exactValue, openLot, portfolioValue, type Lot } from './bookLots';
+import { disposeUnits, exactValue, openLot, portfolioValue, type Lot, type Realized } from './bookLots';
 import { sign } from './rational';
 import type { BusinessData } from './businessData';
 import { updateBusinessData } from './businessStore';
 import type { LedgerBook } from './book';
 import type { JournalInput } from './bookJournalPlan';
-import { BusinessSaleLedger, type Sold } from './BusinessSaleLedger';
+import { BusinessSaleLedger, NO_LEDGER_CHOICE, type LedgerChoice } from './BusinessSaleLedger';
+import { saleJournal } from './bookInvestmentSale';
 
 /**
  * Investment lots, sales and valuation. Atlas records the lots and realized gain; the sale's cash side is posted to the ledger
@@ -32,7 +33,8 @@ export function BusinessInvestmentsPanel({ companyId, book, data, disabled, onQu
   const [sellUnits, setSellUnits] = useState('');
   const [proceeds, setProceeds] = useState('');
   const [pickedLots, setPickedLots] = useState<string[]>([]);
-  const [realized, setRealized] = useState<Sold | null>(null);
+  const [realized, setRealized] = useState<{ rows: Realized[]; gain: string } | null>(null);
+  const [ledger, setLedger] = useState<LedgerChoice>(NO_LEDGER_CHOICE);
   const [priceSecurity, setPriceSecurity] = useState('');
   const [priceDate, setPriceDate] = useState(today);
   const [price, setPrice] = useState('');
@@ -56,13 +58,21 @@ export function BusinessInvestmentsPanel({ companyId, book, data, disabled, onQu
   };
   const sellUnitsNow = async () => {
     try {
-      let result: ReturnType<typeof disposeUnits> | undefined;
-      await updateBusinessData(companyId, current => {
-        result = disposeUnits(current.lots[sell] ?? [], { date: sellDate, units: sellUnits.trim(), proceeds: proceeds.trim(), lotIds: pickedLots });
-        return { ...current, lots: { ...current.lots, [sell]: result.lots } };
-      });
-      if (result) setRealized({ rows: result.realized, gain: result.gain, basis: result.basis, proceeds: proceeds.trim(), date: sellDate, security: sell });
-      setSellUnits(''); setProceeds(''); setPickedLots([]);
+      const sale = disposeUnits(data.lots[sell] ?? [], { date: sellDate, units: sellUnits.trim(), proceeds: proceeds.trim(), lotIds: pickedLots });
+      const journal = saleJournal({ date: sellDate, currency: ledger.currency, security: sell, proceeds: proceeds.trim(), basis: sale.basis, bankAccountId: ledger.bankId, costAccountId: ledger.costId, gainAccountId: ledger.gainId });
+      // The ledger entry is queued first. The holdings move only after it is queued, so a refused entry leaves them unchanged.
+      if (!(await onQueue(journal))) return;
+      try {
+        await updateBusinessData(companyId, current => {
+          const again = disposeUnits(current.lots[sell] ?? [], { date: sellDate, units: sellUnits.trim(), proceeds: proceeds.trim(), lotIds: pickedLots });
+          if (again.basis !== sale.basis) throw new Error('The holdings changed while the sale was queued, so the basis no longer matches. Check the sale and record it again.');
+          return { ...current, lots: { ...current.lots, [sell]: again.lots } };
+        });
+      } catch (e) {
+        throw new Error(`The sale is queued in the ledger, but the holdings were not updated: ${e instanceof Error ? e.message : 'unknown error'}`);
+      }
+      setRealized({ rows: sale.realized, gain: sale.gain });
+      setSellUnits(''); setProceeds(''); setPickedLots([]); setLedger(NO_LEDGER_CHOICE);
     } catch (e) { fail(e); }
   };
   const addPrice = async () => {
@@ -89,10 +99,11 @@ export function BusinessInvestmentsPanel({ companyId, book, data, disabled, onQu
     <TextInput value={sellDate} onChangeText={setSellDate} accessibilityLabel="Sale date" placeholder="Sold YYYY-MM-DD" placeholderTextColor={colors.textMuted} maxLength={10} editable={!disabled} style={style} />
     <TextInput value={sellUnits} onChangeText={setSellUnits} accessibilityLabel="Units sold" placeholder="Units sold" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
     <TextInput value={proceeds} onChangeText={setProceeds} accessibilityLabel="Sale proceeds" placeholder="Proceeds, e.g. 1500.00" placeholderTextColor={colors.textMuted} maxLength={32} editable={!disabled} style={style} />
-    <Button title="Record sale" variant="outline" disabled={disabled || !sell || !sellUnits.trim() || !proceeds.trim() || !ISO.test(sellDate)} onPress={() => { sellUnitsNow(); }} testID="business-sell" />
+    <BusinessSaleLedger book={book} disabled={disabled} value={ledger} onChange={setLedger} />
+    <Button title="Record sale" variant="outline" disabled={disabled || !sell || !sellUnits.trim() || !proceeds.trim() || !ISO.test(sellDate) || !ledgerReady(ledger)} onPress={() => { sellUnitsNow(); }} testID="business-sell" />
     {realized && <>
       {realized.rows.map(r => <Text key={`${r.lotId}-${r.units}`} style={{ color: colors.textSecondary }}>{r.units} units from {r.lotId} · basis {r.basis} · proceeds {r.proceeds} · gain {r.gain}</Text>)}
-      <BusinessSaleLedger book={book} disabled={disabled} sold={realized} onQueue={onQueue} onPosted={() => setRealized(null)} />
+      <Text style={{ color: colors.text }} testID="business-realized-gain">Realized gain {realized.gain}. Queued in the ledger with the holdings updated.</Text>
     </>}
 
     <Text style={{ color: colors.text }}>Prices</Text>
@@ -118,6 +129,8 @@ function valuationRows(data: BusinessData, asOf: string): { rows: ReturnType<typ
   return { rows, error: errors.join(' ') };
 }
 
+/** A sale can post only once its currency and all three accounts are chosen. */
+const ledgerReady = (l: LedgerChoice) => !!(l.currency && l.bankId && l.costId && l.gainId);
 /** A lot with units left to sell; closed lots are not offered. */
 const exactlyHeld = (l: Lot) => sign(exactValue(l.units)) > 0;
 
