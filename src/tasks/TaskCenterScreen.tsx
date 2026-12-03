@@ -8,6 +8,7 @@ import { displayTitle, isActive, progressPercent, useTasks, type Task } from './
 import { readAiStatus } from './aiStatus';
 import { useAiActivity } from '../services/aiActivity';
 import { LongRunTasks } from './LongRunTasks';
+import { OvernightCard } from '../overnight/OvernightCard';
 
 const LABEL: Record<Task['status'], string> = { queued: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', interrupted: 'Interrupted' };
 
@@ -46,6 +47,7 @@ export const TaskCenterScreen: React.FC = () => {
       <ScreenHeader title="Task center" />
       <ScrollView contentContainerStyle={styles.body}>
         <AiNowCard />
+        <OvernightCard />
         <LongRunTasks />
         {tasks.length === 0 && <Text style={{ color: colors.textSecondary }} testID="tasks-empty">Nothing is running. Imports, downloads and other long jobs appear here while they work, and stay here if they fail.</Text>}
         {tasks.map((t) => {

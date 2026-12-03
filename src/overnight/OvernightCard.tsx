@@ -1,0 +1,64 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button } from '../components/Button';
+import { Card } from '../components/Card';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { useTheme } from '../theme';
+import { useTopics } from '../topics/store';
+import { missingAll } from '../topics/prepare';
+import { useLongRuns } from '../longrun/store';
+import { overnightActions, planSteps } from './actions';
+import { runOvernight, stopOvernight, useOvernight, type OvernightActions, type StepView } from './overnight';
+
+const STATE_TEXT: Record<StepView['state'], string> = { waiting: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', skipped: 'Skipped' };
+
+/** Picks what the app should do while it stays open, starts it, and stops it. The steps and status come from the overnight engine. */
+export function OvernightCard({ actions = overnightActions }: { actions?: OvernightActions }) {
+  const { colors } = useTheme();
+  const { status, steps } = useOvernight();
+  const courses = useTopics((s) => s.courses).filter((c) => missingAll(c).length > 0);
+  const pausedRuns = useLongRuns((s) => s.jobs).filter((j) => j.status === 'paused');
+  const [briefing, setBriefing] = useState(true);
+  const [courseIds, setCourseIds] = useState<string[]>([]);
+  const [longRunIds, setLongRunIds] = useState<string[]>([]);
+  const running = status === 'running' || status === 'stopping';
+  const toggle = (list: string[], set: (v: string[]) => void, id: string) => set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  const start = () => {
+    const plan = planSteps({ briefing, courseIds, longRunIds });
+    if (plan.length) void runOvernight(plan, actions);
+  };
+  return (
+    <Card title="Overnight plan" subtitle="Keep the app open and the phone on the charger. Steps run one after another until the list is done or you stop." testID="overnight-card">
+      <Text style={[styles.text, { color: colors.textSecondary }]} testID="overnight-status">{statusText(status)}</Text>
+      {!running && <>
+        <Button title={briefing ? "Today's briefing: included" : "Today's briefing: not included"} variant="outline" onPress={() => setBriefing(!briefing)} testID="overnight-briefing" />
+        {courses.map((c) => <Button key={c.id} title={`${courseIds.includes(c.id) ? 'Included' : 'Add'}: levels of ${c.title} (${missingAll(c).length})`} variant={courseIds.includes(c.id) ? 'primary' : 'outline'} onPress={() => toggle(courseIds, setCourseIds, c.id)} testID={`overnight-course-${c.id}`} />)}
+        {pausedRuns.map((j) => <Button key={j.id} title={`${longRunIds.includes(j.id) ? 'Included' : 'Add'}: Long run, ${j.instruction.slice(0, 40)}`} variant={longRunIds.includes(j.id) ? 'primary' : 'outline'} onPress={() => toggle(longRunIds, setLongRunIds, j.id)} testID={`overnight-longrun-${j.id}`} />)}
+        <Button title="Start overnight plan" onPress={start} disabled={!briefing && !courseIds.length && !longRunIds.length} testID="overnight-start" />
+      </>}
+      {running && <Button title="Stop after this step" variant="danger" onPress={() => stopOvernight(actions)} testID="overnight-stop" />}
+      {steps.map((s) => (
+        <View key={s.id} style={styles.step} testID={`overnight-step-${s.id}`}>
+          <Text style={[styles.text, { color: colors.text }]}>{s.label}: {STATE_TEXT[s.state]}</Text>
+          {!!s.detail && <Text style={[styles.meta, { color: colors.textMuted }]}>{s.detail}</Text>}
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function statusText(status: ReturnType<typeof useOvernight.getState>['status']): string {
+  switch (status) {
+    case 'running': return 'Running. The steps below run one after another.';
+    case 'stopping': return 'Stopping. The step in progress finishes or stops, then the run ends.';
+    case 'done': return 'Finished. Everything in the plan has been tried.';
+    case 'stopped': return 'Stopped. Finished work is kept.';
+    default: return 'Not running. Pick the steps, then start.';
+  }
+}
+
+const styles = StyleSheet.create({
+  text: { ...TYPOGRAPHY.bodySmall },
+  meta: { ...TYPOGRAPHY.metaSmall },
+  step: { gap: SPACING.xs, paddingVertical: SPACING.xs },
+});
