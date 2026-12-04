@@ -15,13 +15,17 @@ import { scheduleOvernightPlan, type OvernightRepeat } from './scheduled';
 import { useSchedule } from '../schedule/store';
 import { describeTiming } from '../schedule/due';
 import { alarmsAvailable, askForNotifications } from '../schedule/alarms';
+import { useVacation, packKey } from '../vacation/store';
+import type { RootStackParamList } from '../navigation/types';
+
+export type VacationMode = RootStackParamList['VacationGame']['mode'];
 
 const REPEATS: { id: OvernightRepeat; label: string }[] = [{ id: 'daily', label: 'Every day' }, { id: 'weekdays', label: 'Weekdays' }, { id: 'once', label: 'Once' }];
 
 const STATE_TEXT: Record<StepView['state'], string> = { waiting: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', skipped: 'Skipped' };
 
 /** Picks what the app should do while it stays open, starts it, and stops it. The steps and status come from the overnight engine. */
-export function OvernightCard({ actions = overnightActions }: { actions?: OvernightActions }) {
+export function OvernightCard({ actions = overnightActions, onPlayVacation }: { actions?: OvernightActions; onPlayVacation?: (language: string, mode: VacationMode) => void }) {
   const { colors } = useTheme();
   const view = useOvernight();
   const { status, steps } = view;
@@ -31,6 +35,9 @@ export function OvernightCard({ actions = overnightActions }: { actions?: Overni
   const [courseIds, setCourseIds] = useState<string[]>([]);
   const [longRunIds, setLongRunIds] = useState<string[]>([]);
   const [projectIds, setProjectIds] = useState<string[]>([]);
+  const [vacationLanguages, setVacationLanguages] = useState<string[]>([]);
+  const [languageDraft, setLanguageDraft] = useState('');
+  const packs = useVacation((s) => s.packs);
   const [packError, setPackError] = useState('');
   const [time, setTime] = useState('07:00');
   const [repeat, setRepeat] = useState<OvernightRepeat>('daily');
@@ -38,13 +45,19 @@ export function OvernightCard({ actions = overnightActions }: { actions?: Overni
   const scheduled = useSchedule((s) => s.tasks).filter((t) => t.kind === 'overnight');
   const projects = useProjectStore((s) => s.projects);
   const running = status === 'running' || status === 'stopping';
+  const nothingPicked = !briefing && !courseIds.length && !longRunIds.length && !projectIds.length && !vacationLanguages.length;
+  const addLanguage = () => {
+    const name = languageDraft.trim();
+    if (name && !vacationLanguages.includes(name)) setVacationLanguages([...vacationLanguages, name]);
+    setLanguageDraft('');
+  };
   const toggle = (list: string[], set: (v: string[]) => void, id: string) => set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const start = () => {
-    const plan = planSteps({ briefing, courseIds, longRunIds, projectIds });
+    const plan = planSteps({ briefing, courseIds, longRunIds, projectIds, vacationLanguages });
     if (plan.length) void runOvernight(plan, actions);
   };
   const schedule = () => {
-    const error = scheduleOvernightPlan({ time, repeat, plan: { briefing, courseIds, longRunIds, projectIds } });
+    const error = scheduleOvernightPlan({ time, repeat, plan: { briefing, courseIds, longRunIds, projectIds, vacationLanguages } });
     setScheduleError(error ?? '');
     if (!error && alarmsAvailable()) void askForNotifications();
   };
@@ -57,13 +70,24 @@ export function OvernightCard({ actions = overnightActions }: { actions?: Overni
         {pausedRuns.map((j) => <Button key={j.id} title={`${longRunIds.includes(j.id) ? 'Included' : 'Add'}: Long run, ${j.instruction.slice(0, 40)}`} variant={longRunIds.includes(j.id) ? 'primary' : 'outline'} onPress={() => toggle(longRunIds, setLongRunIds, j.id)} testID={`overnight-longrun-${j.id}`} />)}
         {hasUnfinishedSteps(view) && <Button title="Resume the last plan" variant="outline" onPress={() => { resumeOvernight(actions); }} testID="overnight-resume" />}
         {projects.map((p) => <Button key={p.id} title={`${projectIds.includes(p.id) ? 'Included' : 'Add'}: summarise the documents of ${p.name}`} variant={projectIds.includes(p.id) ? 'primary' : 'outline'} onPress={() => toggle(projectIds, setProjectIds, p.id)} testID={`overnight-summaries-${p.id}`} />)}
-        <Button title="Start overnight plan" onPress={start} disabled={!briefing && !courseIds.length && !longRunIds.length && !projectIds.length} testID="overnight-start" />
+        <Text style={[styles.meta, { color: colors.textMuted }]}>Trip words: written once per language by the on-device model, then kept for the games.</Text>
+        <TextInput value={languageDraft} onChangeText={setLanguageDraft} placeholder="Language to learn, e.g. Spanish" placeholderTextColor={colors.textMuted} testID="overnight-language-input" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        <Button title="Add language to the plan" variant="outline" onPress={addLanguage} disabled={!languageDraft.trim()} testID="overnight-language-add" />
+        {vacationLanguages.map((name) => <Button key={name} title={`Included: trip words for ${name}`} variant="primary" onPress={() => setVacationLanguages(vacationLanguages.filter((x) => x !== name))} testID={`overnight-language-${packKey(name)}`} />)}
+        <Button title="Start overnight plan" onPress={start} disabled={nothingPicked} testID="overnight-start" />
         <Text style={[styles.meta, { color: colors.textMuted }]}>Run this plan at a time. It runs while Atlas is open; a notification asks you to open it if it is closed.</Text>
         <TextInput value={time} onChangeText={setTime} placeholder="07:00" placeholderTextColor={colors.textMuted} keyboardType="numbers-and-punctuation" testID="overnight-schedule-time" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
         {REPEATS.map((r) => <Button key={r.id} title={r.label} variant={repeat === r.id ? 'primary' : 'outline'} onPress={() => setRepeat(r.id)} testID={`overnight-schedule-repeat-${r.id}`} />)}
-        <Button title="Schedule this plan" variant="outline" onPress={schedule} disabled={!briefing && !courseIds.length && !longRunIds.length && !projectIds.length} testID="overnight-schedule-save" />
+        <Button title="Schedule this plan" variant="outline" onPress={schedule} disabled={nothingPicked} testID="overnight-schedule-save" />
         {!!scheduleError && <Text style={[styles.text, { color: colors.error }]} testID="overnight-schedule-error">{scheduleError}</Text>}
       </>}
+      {!!onPlayVacation && Object.values(packs).map((pack) => (
+        <View key={pack.language} style={styles.step} testID={`overnight-words-${packKey(pack.language)}`}>
+          <Text style={[styles.text, { color: colors.text }]}>{pack.language}: {pack.words.length} word{pack.words.length === 1 ? '' : 's'} saved</Text>
+          <Button title={`Match the words to the pictures: ${pack.language}`} variant="outline" onPress={() => onPlayVacation(pack.language, 'match')} testID={`overnight-play-match-${packKey(pack.language)}`} />
+          <Button title={`Type the word for each picture: ${pack.language}`} variant="outline" onPress={() => onPlayVacation(pack.language, 'picture')} testID={`overnight-play-type-${packKey(pack.language)}`} />
+        </View>
+      ))}
       {scheduled.map((t) => (
         <View key={t.id} style={styles.step} testID={`overnight-scheduled-${t.id}`}>
           <Text style={[styles.text, { color: colors.text }]}>Scheduled: {describeTiming(t)}</Text>

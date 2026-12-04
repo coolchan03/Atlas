@@ -1,6 +1,8 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import type { RootStackParamList } from '../navigation/types';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -35,6 +37,7 @@ function AiNowCard() {
 /** Running, waiting, finished and failed work in one place, with Cancel, Retry and Dismiss. Failed jobs stay until dismissed. */
 export const TaskCenterScreen: React.FC = () => {
   const { colors } = useTheme();
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const tasks = useTasks((s) => s.tasks);
   const { cancel, retry, dismiss } = useTasks.getState();
   const action = (label: string, onPress: () => void, testID: string) => (
@@ -47,7 +50,7 @@ export const TaskCenterScreen: React.FC = () => {
       <ScreenHeader title="Task center" />
       <ScrollView contentContainerStyle={styles.body}>
         <AiNowCard />
-        <OvernightCard />
+        <OvernightCard onPlayVacation={(language, mode) => navigation.navigate('VacationGame', { language, mode })} />
         <LongRunTasks />
         {tasks.length === 0 && <Text style={{ color: colors.textSecondary }} testID="tasks-empty">Nothing is running. Imports, downloads and other long jobs appear here while they work, and stay here if they fail.</Text>}
         {tasks.map((t) => {
