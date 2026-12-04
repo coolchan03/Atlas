@@ -33,6 +33,8 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-pane-ratios': 'how this phone or tablet splits its screen',
   'atlas-table-fit': 'whether tables are fitted to this phone\'s screen width or scrolled sideways',
   'atlas-home-hidden': 'which Home suggestions were swiped away on this phone',
+  'atlas-overnight-plan': 'the overnight plan and how far its steps got: a run is stopped when the app closes, and its finished work is already in the courses and Long runs that are backed up',
+  'atlas-coverage-verdicts': 'whether each exam topic was found in this phone\'s documents: a cache of on-device checks, run again when the exam is matched',
   'atlas-trash': 'recently deleted items kept on this phone for a few days',
   'atlas-tasks': 'running and failed jobs of this phone, which cannot continue on another phone',
   'atlas-reading-prefs': 'how this phone shows lessons: text size, line spacing and font',
