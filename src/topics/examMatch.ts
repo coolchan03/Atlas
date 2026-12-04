@@ -22,7 +22,8 @@ function mentions(topic: string, text: string): boolean {
   return hits >= Math.min(2, want.length);
 }
 
-type InBooks = 'found' | 'thin' | 'missing';
+export type Verdict = 'found' | 'thin' | 'missing';
+type InBooks = Verdict;
 /** Each passage reduced to its key-word stems once, so many topics can be checked against thousands of passages quickly. */
 const indexPassages = (passages: string[]): Set<string>[] => passages.map((p) => new Set(stems(p)));
 /** Two or more passages that mention the topic: found. One: thin. None: missing. Every passage is read (a keyword scan, so it works before any search index exists). */
@@ -41,15 +42,17 @@ const squareAbout = (course: Course, topic: string) => course.squares.find((s) =
 
 export function matchExam(args: {
   code: ExamCode; course: Course; passages: string[]; exercises: Exercise[]; progress: Record<string, Progress>;
+  /** The model's verdict per topic, where it has one. It replaces the keyword check for that topic. */
+  judged?: Record<string, Verdict>;
 }): MatchRow[] {
-  const { code, course, passages, exercises, progress } = args;
+  const { code, course, passages, exercises, progress, judged = {} } = args;
   const index = indexPassages(passages);
   const rows: MatchRow[] = [];
   for (const area of EXAMS.find((e) => e.code === code)!.areas) {
     for (const topic of area.topics) {
       const square = squareAbout(course, topic);
       rows.push({
-        area: area.area, topic, inBooks: coverage(topic, index),
+        area: area.area, topic, inBooks: judged[topic] ?? coverage(topic, index),
         taught: square ? (course.progress[square.key] ? 'played' : 'planned') : 'none',
         evidence: topicEvidence(exercises, progress, { topic, projectId: course.projectId }),
       });
