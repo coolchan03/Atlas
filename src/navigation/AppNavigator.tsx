@@ -114,6 +114,7 @@ import { SkillsScreen } from '../skills/SkillsScreen';
 import { ScheduleScreen } from '../schedule/ScheduleScreen';
 import { PinsScreen } from '../pins/PinsScreen';
 import { TopicsScreen, TopicBoardScreen, TopicSquareScreen } from '../topics/TopicScreens';
+import { VacationGameScreen } from '../vacation/VacationGameScreen';
 import { ShareScreen } from '../share/ShareScreen';
 import { WordSearchScreen } from '../language/WordSearchScreen';
 import { WordBookScreen } from '../language/WordBookScreen';
@@ -398,6 +399,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Pins" component={PinsScreen} />
         <RootStack.Screen name="Topics" component={TopicsScreen} />
         <RootStack.Screen name="TopicBoard" component={TopicBoardScreen} />
+        <RootStack.Screen name="VacationGame" component={VacationGameScreen} />
         <RootStack.Screen name="TopicSquare" component={TopicSquareScreen} />
         <RootStack.Screen name="Share" component={ShareScreen} />
         <RootStack.Screen name="WordSearch" component={WordSearchScreen} />

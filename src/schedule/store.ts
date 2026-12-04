@@ -14,6 +14,8 @@ export interface OvernightPlanChoice {
   courseIds: string[];
   longRunIds: string[];
   projectIds: string[];
+  /** Languages whose trip word list is written (or kept, if it is already there). */
+  vacationLanguages?: string[];
 }
 
 export interface ScheduledTask {

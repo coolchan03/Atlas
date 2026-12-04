@@ -32,6 +32,7 @@ const STORES: Record<string, () => any> = {
   'atlas-capsules': () => require('../capsule/store').useCapsules,
   'atlas-trails': () => require('../trail/store').useTrails,
   'atlas-language': () => require('../language/store').useLanguage,
+  'atlas-vacation': () => require('../vacation/store').useVacation,
   'atlas-recordings': () => require('../atlasRecorder/store').useRecordings,
   'atlas-about-me': () => require('../stores/aboutMeStore').useAboutMe,
   'atlas-skills': () => require('../skills/skillsStore').useSkills,

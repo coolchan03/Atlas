@@ -13,7 +13,8 @@ export type OvernightStep =
   | { id: string; kind: 'briefing'; label: string }
   | { id: string; kind: 'course'; label: string; courseId: string; keys: string[] }
   | { id: string; kind: 'longrun'; label: string; jobId: string }
-  | { id: string; kind: 'summaries'; label: string; projectId: string };
+  | { id: string; kind: 'summaries'; label: string; projectId: string }
+  | { id: string; kind: 'vacation'; label: string; language: string };
 
 export type StepState = 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
 export type RunState = 'idle' | 'running' | 'stopping' | 'done' | 'stopped';
@@ -28,6 +29,8 @@ export interface OvernightActions {
   longRun(step: Extract<OvernightStep, { kind: 'longrun' }>): Promise<'done' | 'paused' | 'cancelled'>;
   /** Summarises every document of a project, as one Long run. */
   summaries(step: Extract<OvernightStep, { kind: 'summaries' }>): Promise<'done' | 'paused' | 'cancelled'>;
+  /** Writes the trip word list of a language, with the model. Returns how many words were new. */
+  vacation(step: Extract<OvernightStep, { kind: 'vacation' }>): Promise<number>;
   /** Stops whatever the step is doing. A briefing cannot be cut short, so it finishes before the run ends. */
   stopStep(step: OvernightStep): void;
 }
@@ -123,6 +126,10 @@ async function drive(steps: OvernightStep[], initial: StepView[], actions: Overn
 
 async function runStep(step: OvernightStep, actions: OvernightActions): Promise<string> {
   if (step.kind === 'briefing') { await actions.briefing(); return 'Briefing ready.'; }
+  if (step.kind === 'vacation') {
+    const added = await actions.vacation(step);
+    return added ? `${added} new word${added === 1 ? '' : 's'} saved.` : 'Already saved.';
+  }
   if (step.kind === 'course') {
     const written = await actions.course(step);
     return `${written} level${written === 1 ? '' : 's'} written.`;

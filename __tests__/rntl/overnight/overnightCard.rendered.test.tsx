@@ -18,7 +18,7 @@ beforeEach(() => {
 
 test('a plan runs the briefing and shows it as done, then says the run is finished', async () => {
   const briefing = jest.fn(async () => undefined);
-  const actions: OvernightActions = { briefing, course: jest.fn(async () => 0), longRun: jest.fn(async () => 'done' as const), summaries: jest.fn(async () => 'done' as const), stopStep: jest.fn() };
+  const actions: OvernightActions = { briefing, course: jest.fn(async () => 0), longRun: jest.fn(async () => 'done' as const), summaries: jest.fn(async () => 'done' as const), vacation: jest.fn(async () => 0), stopStep: jest.fn() };
   const { getByTestId, getByText } = render(<OvernightCard actions={actions} />);
 
   fireEvent.press(getByTestId('overnight-start'));
@@ -35,7 +35,7 @@ test('stop ends the run after the step in progress: the next step is skipped and
   const briefing = jest.fn(() => new Promise<void>((resolve) => { finishBriefing = resolve; }));
   const stopStep = jest.fn(() => finishBriefing());
   const longRun = jest.fn(async () => 'done' as const);
-  const actions: OvernightActions = { briefing, course: jest.fn(async () => 0), longRun, summaries: jest.fn(async () => 'done' as const), stopStep };
+  const actions: OvernightActions = { briefing, course: jest.fn(async () => 0), longRun, summaries: jest.fn(async () => 'done' as const), vacation: jest.fn(async () => 0), stopStep };
   const { getByTestId, getByText, queryByTestId } = render(<OvernightCard actions={actions} />);
 
   fireEvent.press(getByTestId('overnight-longrun-job-1'));
@@ -63,7 +63,7 @@ test('a run cut off when the app closed comes back stopped, and Resume runs the 
   await AsyncStorage.setItem('atlas-overnight-plan', JSON.stringify(saved));
   await useOvernight.persist.rehydrate();
   const briefing = jest.fn(async () => undefined);
-  const actions: OvernightActions = { briefing, course: jest.fn(async () => 0), longRun: jest.fn(async () => 'done' as const), summaries: jest.fn(async () => 'done' as const), stopStep: jest.fn() };
+  const actions: OvernightActions = { briefing, course: jest.fn(async () => 0), longRun: jest.fn(async () => 'done' as const), summaries: jest.fn(async () => 'done' as const), vacation: jest.fn(async () => 0), stopStep: jest.fn() };
   const { getByTestId, getByText } = render(<OvernightCard actions={actions} />);
 
   expect(getByTestId('overnight-status').props.children).toMatch(/Stopped/);
@@ -79,7 +79,7 @@ test('a run cut off when the app closed comes back stopped, and Resume runs the 
 test('a plan can summarise a project and ends with a digest of what finished', async () => {
   useProjectStore.setState({ projects: [{ id: 'p1', name: 'Court cases' } as never] });
   const summaries = jest.fn(async () => 'done' as const);
-  const actions: OvernightActions = { briefing: jest.fn(async () => undefined), course: jest.fn(async () => 0), longRun: jest.fn(async () => 'done' as const), summaries, stopStep: jest.fn() };
+  const actions: OvernightActions = { briefing: jest.fn(async () => undefined), course: jest.fn(async () => 0), longRun: jest.fn(async () => 'done' as const), summaries, vacation: jest.fn(async () => 0), stopStep: jest.fn() };
   const { getByTestId, getByText } = render(<OvernightCard actions={actions} />);
 
   fireEvent.press(getByTestId('overnight-summaries-p1'));

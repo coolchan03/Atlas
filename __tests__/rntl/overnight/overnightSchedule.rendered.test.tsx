@@ -9,7 +9,7 @@ const actions: OvernightActions = {
   course: jest.fn(async () => 0),
   longRun: jest.fn(async () => 'done' as const),
   summaries: jest.fn(async () => 'done' as const),
-  stopStep: jest.fn(),
+  vacation: jest.fn(async () => 0), stopStep: jest.fn(),
 };
 
 beforeEach(() => {

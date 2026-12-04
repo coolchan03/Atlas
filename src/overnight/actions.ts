@@ -3,6 +3,7 @@ import { useTopics } from '../topics/store';
 import { pauseLongRun, resumeLongRun } from '../longrun/service';
 import { useLongRuns } from '../longrun/store';
 import type { OvernightActions, OvernightStep } from './overnight';
+import { makeVacationWords } from '../vacation/generate';
 
 /** The lesson-making, briefing and Long run functions the app already uses, driven one step at a time. */
 export const overnightActions: OvernightActions = {
@@ -24,6 +25,9 @@ export const overnightActions: OvernightActions = {
   },
   summaries(step) {
     return summariseProject(step.projectId);
+  },
+  vacation(step) {
+    return makeVacationWords(step.language);
   },
   stopStep(step: OvernightStep) {
     if (step.kind === 'course') cancelWriteNow();
@@ -48,7 +52,7 @@ function waitForLongRun(jobId: string): Promise<'done' | 'paused' | 'cancelled'>
 }
 
 /** The steps for a plan: the briefing if wanted, every course that still has levels to write, and each paused Long run. */
-export function planSteps(options: { briefing: boolean; courseIds: string[]; longRunIds: string[]; projectIds?: string[] }): OvernightStep[] {
+export function planSteps(options: { briefing: boolean; courseIds: string[]; longRunIds: string[]; projectIds?: string[]; vacationLanguages?: string[] }): OvernightStep[] {
   const steps: OvernightStep[] = [];
   if (options.briefing) steps.push({ id: 'briefing', kind: 'briefing', label: "Today's briefing" });
   for (const courseId of options.courseIds) {
@@ -63,6 +67,7 @@ export function planSteps(options: { briefing: boolean; courseIds: string[]; lon
     if (job) steps.push({ id: `longrun-${jobId}`, kind: 'longrun', label: 'Long run', jobId });
   }
   for (const projectId of options.projectIds ?? []) steps.push({ id: `summaries-${projectId}`, kind: 'summaries', label: 'Document summaries', projectId });
+  for (const language of options.vacationLanguages ?? []) steps.push({ id: `vacation-${language}`, kind: 'vacation', label: `Trip words: ${language}`, language });
   return steps;
 }
 

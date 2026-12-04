@@ -62,6 +62,7 @@ export type RootStackParamList = {
   Schedule: undefined;
   Topics: { projectId?: string; topic?: string } | undefined;
   TopicBoard: { courseId: string };
+  VacationGame: { language: string; mode: 'match' | 'picture' };
   TopicSquare: { courseId: string; key: string };
   Language: undefined;
   Lesson: { unitId: string; mode?: 'speed' | 'review' | 'checkpoint' | 'exam'; part?: number; parts?: number; key?: string; level?: number };
