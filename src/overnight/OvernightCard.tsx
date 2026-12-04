@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -11,6 +11,12 @@ import { useProjectStore } from '../stores/projectStore';
 import { saveCommutePack } from './actions';
 import { overnightActions, planSteps } from './actions';
 import { hasUnfinishedSteps, resumeOvernight, runOvernight, stopOvernight, useOvernight, type OvernightActions, type StepView } from './overnight';
+import { scheduleOvernightPlan, type OvernightRepeat } from './scheduled';
+import { useSchedule } from '../schedule/store';
+import { describeTiming } from '../schedule/due';
+import { alarmsAvailable, askForNotifications } from '../schedule/alarms';
+
+const REPEATS: { id: OvernightRepeat; label: string }[] = [{ id: 'daily', label: 'Every day' }, { id: 'weekdays', label: 'Weekdays' }, { id: 'once', label: 'Once' }];
 
 const STATE_TEXT: Record<StepView['state'], string> = { waiting: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', skipped: 'Skipped' };
 
@@ -26,12 +32,21 @@ export function OvernightCard({ actions = overnightActions }: { actions?: Overni
   const [longRunIds, setLongRunIds] = useState<string[]>([]);
   const [projectIds, setProjectIds] = useState<string[]>([]);
   const [packError, setPackError] = useState('');
+  const [time, setTime] = useState('07:00');
+  const [repeat, setRepeat] = useState<OvernightRepeat>('daily');
+  const [scheduleError, setScheduleError] = useState('');
+  const scheduled = useSchedule((s) => s.tasks).filter((t) => t.kind === 'overnight');
   const projects = useProjectStore((s) => s.projects);
   const running = status === 'running' || status === 'stopping';
   const toggle = (list: string[], set: (v: string[]) => void, id: string) => set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const start = () => {
     const plan = planSteps({ briefing, courseIds, longRunIds, projectIds });
     if (plan.length) void runOvernight(plan, actions);
+  };
+  const schedule = () => {
+    const error = scheduleOvernightPlan({ time, repeat, plan: { briefing, courseIds, longRunIds, projectIds } });
+    setScheduleError(error ?? '');
+    if (!error && alarmsAvailable()) void askForNotifications();
   };
   return (
     <Card title="Overnight plan" subtitle="Keep the app open and the phone on the charger. Steps run one after another until the list is done or you stop." testID="overnight-card">
@@ -43,7 +58,18 @@ export function OvernightCard({ actions = overnightActions }: { actions?: Overni
         {hasUnfinishedSteps(view) && <Button title="Resume the last plan" variant="outline" onPress={() => { resumeOvernight(actions); }} testID="overnight-resume" />}
         {projects.map((p) => <Button key={p.id} title={`${projectIds.includes(p.id) ? 'Included' : 'Add'}: summarise the documents of ${p.name}`} variant={projectIds.includes(p.id) ? 'primary' : 'outline'} onPress={() => toggle(projectIds, setProjectIds, p.id)} testID={`overnight-summaries-${p.id}`} />)}
         <Button title="Start overnight plan" onPress={start} disabled={!briefing && !courseIds.length && !longRunIds.length && !projectIds.length} testID="overnight-start" />
+        <Text style={[styles.meta, { color: colors.textMuted }]}>Run this plan at a time. It runs while Atlas is open; a notification asks you to open it if it is closed.</Text>
+        <TextInput value={time} onChangeText={setTime} placeholder="07:00" placeholderTextColor={colors.textMuted} keyboardType="numbers-and-punctuation" testID="overnight-schedule-time" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        {REPEATS.map((r) => <Button key={r.id} title={r.label} variant={repeat === r.id ? 'primary' : 'outline'} onPress={() => setRepeat(r.id)} testID={`overnight-schedule-repeat-${r.id}`} />)}
+        <Button title="Schedule this plan" variant="outline" onPress={schedule} disabled={!briefing && !courseIds.length && !longRunIds.length && !projectIds.length} testID="overnight-schedule-save" />
+        {!!scheduleError && <Text style={[styles.text, { color: colors.error }]} testID="overnight-schedule-error">{scheduleError}</Text>}
       </>}
+      {scheduled.map((t) => (
+        <View key={t.id} style={styles.step} testID={`overnight-scheduled-${t.id}`}>
+          <Text style={[styles.text, { color: colors.text }]}>Scheduled: {describeTiming(t)}</Text>
+          <Button title="Remove scheduled plan" variant="outline" onPress={() => useSchedule.getState().remove(t.id)} testID={`overnight-scheduled-remove-${t.id}`} />
+        </View>
+      ))}
       {!running && <Button title="Save commute pack" variant="outline" onPress={() => { saveCommutePack(courseIds).catch((e: unknown) => setPackError(e instanceof Error ? e.message : 'The pack could not be saved.')); }} testID="overnight-commute-pack" />}
       {!!packError && <Text style={[styles.text, { color: colors.error }]} testID="overnight-commute-error">{packError}</Text>}
       {!running && steps.length > 0 && <Text style={[styles.text, { color: colors.textSecondary }]} testID="overnight-digest">{digestLine(steps)}</Text>}
@@ -78,4 +104,5 @@ const styles = StyleSheet.create({
   text: { ...TYPOGRAPHY.bodySmall },
   meta: { ...TYPOGRAPHY.metaSmall },
   step: { gap: SPACING.xs, paddingVertical: SPACING.xs },
+  input: { borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, ...TYPOGRAPHY.bodySmall },
 });
