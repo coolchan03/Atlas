@@ -58,6 +58,10 @@ async function whileAwake<T>(label: string, job: () => Promise<T>): Promise<T> {
 
 async function doTask(task: ScheduledTask, options:RunOptions): Promise<{ chatId?: string; warning?: string }> {
   if(!await permitted(options))throw new Error('Background task deferred.');
+  if (task.kind === 'overnight') {
+    const { runOvernightPlan } = require('../overnight/scheduled') as typeof import('../overnight/scheduled');
+    return runOvernightPlan(task.plan);
+  }
   if (task.kind === 'briefing') {
     const { makeBriefing, todaysBrief } = require('../atlasTools/dailyBrief');
     if (!todaysBrief()) {

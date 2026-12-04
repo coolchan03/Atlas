@@ -57,6 +57,9 @@ function Stepper({ label, value, onChange, testID }: { label: string; value: num
 }
 
 /** Tasks the AI runs for you at a time you choose, while Atlas is open: a daily briefing, a plan, anything you can ask. */
+/** Overnight plans are made on the Task center screen (their steps are chosen there), so they are shown but not edited here. */
+const taskLabel = (t: ScheduledTask) => (t.kind === 'briefing' ? 'Daily briefing' : t.kind === 'overnight' ? 'Overnight plan' : 'Ask the AI');
+
 export const ScheduleScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
@@ -125,7 +128,7 @@ export const ScheduleScreen: React.FC = () => {
               <View style={styles.row}>
                 <View style={styles.flex}>
                   <Text style={[styles.name, { color: colors.text }]}>{t.name}</Text>
-                  <Text style={[styles.meta, { color: colors.textSecondary }]}>{t.kind === 'briefing' ? 'Daily briefing' : 'Ask the AI'} · {describeTiming(t)}</Text>
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>{taskLabel(t)} · {describeTiming(t)}</Text>
                 </View>
                 <Switch value={t.enabled} onValueChange={(on) => update(t.id, { enabled: on })} testID={`task-switch-${t.id}`} />
               </View>
@@ -137,7 +140,7 @@ export const ScheduleScreen: React.FC = () => {
               <View style={styles.actions}>
                 <TouchableOpacity onPress={() => runNow(t)} disabled={busy !== null} testID={`task-run-${t.id}`}><Text style={{ color: colors.primary }}>{busy === t.id ? 'Running...' : 'Run now'}</Text></TouchableOpacity>
                 {(!!t.lastChatId || t.kind === 'briefing') && <TouchableOpacity onPress={() => open(t)} testID={`task-open-${t.id}`}><Text style={{ color: colors.primary }}>{t.kind === 'briefing' ? 'Open briefing' : 'Open the last answer'}</Text></TouchableOpacity>}
-                <TouchableOpacity onPress={() => edit(t)} testID={`task-edit-${t.id}`}><Text style={{ color: colors.primary }}>Edit</Text></TouchableOpacity>
+                {t.kind !== 'overnight' && <TouchableOpacity onPress={() => edit(t)} testID={`task-edit-${t.id}`}><Text style={{ color: colors.primary }}>Edit</Text></TouchableOpacity>}
                 <TouchableOpacity onPress={() => confirmDelete(t)} testID={`task-delete-${t.id}`}><Text style={{ color: colors.error }}>Delete</Text></TouchableOpacity>
               </View>
             </View>

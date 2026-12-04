@@ -6,7 +6,15 @@ import type { Repeat } from './due';
 import type { RunCondition } from './conditions';
 import { dependencyChoice } from './dependencies';
 
-export type TaskKind = 'prompt' | 'briefing';
+export type TaskKind = 'prompt' | 'briefing' | 'overnight';
+
+/** The steps of an overnight plan to run at the scheduled time: the same choices the overnight card makes. */
+export interface OvernightPlanChoice {
+  briefing: boolean;
+  courseIds: string[];
+  longRunIds: string[];
+  projectIds: string[];
+}
 
 export interface ScheduledTask {
   id: string;
@@ -28,6 +36,8 @@ export interface ScheduledTask {
   lastDependencyRunAt?: number;
   /** A briefing task also makes the briefing as one audio file, so it is ready to play or share. */
   saveAudio?: boolean;
+  /** An overnight task runs these steps (see overnight/scheduled.ts). */
+  plan?: OvernightPlanChoice;
   createdAt: number;
   /** The time it last finished for (a scheduled time, not "now"), so it runs once per scheduled time. */
   lastRunAt?: number;
