@@ -1,0 +1,24 @@
+{
+  "id": "atlas",
+  "name": "Atlas",
+  "description": "Atlas theme for OpenClaw. Tools that reach the Atlas Windows app are added in later phases.",
+  "categories": ["other"],
+  "contracts": {
+    "tools": []
+  },
+  "activation": {
+    "onStartup": false
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "themes": [
+    {
+      "id": "atlas",
+      "name": "Atlas",
+      "description": "Atlas palette: warm paper in light mode, deep navy with amber accent in dark mode, monospace type.",
+      "source": "themes/atlas.json"
+    }
+  ]
+}
