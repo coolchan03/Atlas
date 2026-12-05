@@ -75,3 +75,13 @@ export function nextTimeOfDay(hour: number, minute: number, now: number): number
   const today = atTime(new Date(now), hour, minute);
   return today > now ? today : atTime(calendarDay(now, 1), hour, minute);
 }
+
+/** "07:30", "7:30", "7am", "7 pm", "19" -> hour and minute, or null. */
+export function parseClock(text: string): { hour: number; minute: number } | null {
+  const m = /^\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*$/i.exec(text);
+  if (!m) return null;
+  let hour = Number(m[1]);
+  const minute = Number(m[2] ?? 0);
+  if (m[3]) { hour %= 12; if (m[3].toLowerCase() === 'pm') hour += 12; }
+  return hour < 24 && minute < 60 ? { hour, minute } : null;
+}

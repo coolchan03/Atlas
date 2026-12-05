@@ -9,7 +9,8 @@ const actions: OvernightActions = {
   course: jest.fn(async () => 0),
   longRun: jest.fn(async () => 'done' as const),
   summaries: jest.fn(async () => 'done' as const),
-  vacation: jest.fn(async () => 0), stopStep: jest.fn(),
+  vacation: jest.fn(async () => 0),
+  stopStep: jest.fn(),
 };
 
 beforeEach(() => {
@@ -20,12 +21,13 @@ beforeEach(() => {
 test('a plan can be scheduled for a time of day, and the schedule shows it and can remove it', () => {
   const { getByTestId, getByText, queryByTestId } = render(<OvernightCard actions={actions} />);
 
+  fireEvent.press(getByTestId('overnight-add-briefing'));
   fireEvent.changeText(getByTestId('overnight-schedule-time'), '07:30');
   fireEvent.press(getByTestId('overnight-schedule-repeat-weekdays'));
   fireEvent.press(getByTestId('overnight-schedule-save'));
 
   const [task] = useSchedule.getState().tasks;
-  expect(task).toMatchObject({ kind: 'overnight', hour: 7, minute: 30, repeat: 'weekdays', plan: { briefing: true } });
+  expect(task).toMatchObject({ kind: 'overnight', hour: 7, minute: 30, repeat: 'weekdays', plan: [{ kind: 'briefing' }] });
   expect(getByText(/Scheduled: .*7:30/)).toBeTruthy();
 
   fireEvent.press(getByTestId(`overnight-scheduled-remove-${task.id}`));
@@ -36,6 +38,7 @@ test('a plan can be scheduled for a time of day, and the schedule shows it and c
 test('a time that is not clear is not saved, and the card says what to type', () => {
   const { getByTestId } = render(<OvernightCard actions={actions} />);
 
+  fireEvent.press(getByTestId('overnight-add-briefing'));
   fireEvent.changeText(getByTestId('overnight-schedule-time'), 'soon');
   fireEvent.press(getByTestId('overnight-schedule-save'));
 

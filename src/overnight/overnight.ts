@@ -2,19 +2,25 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
+import { nextTimeOfDay } from '../schedule/due';
+import type { Limit } from './plan';
 
 /**
- * Overnight plan: an ordered list of work the app does while it stays open (the briefing, course levels, Long run jobs). The engine runs
- * one step at a time and records what finished. Stop ends the run after the step in progress has been stopped; finished work is kept.
- * The plan and each step's state are saved to storage, so a plan survives a restart and can be resumed.
+ * Overnight plan: an ordered list of work the app does while it stays open. The engine runs one step at a time and records what
+ * finished. A step can wait for a time of day, and can stop at its time budget or level count. Stop ends the run after the step in
+ * progress has been stopped; finished work is kept. The plan and each step's state are saved, so a plan survives a restart.
  * The engine owns the state; the store is a read-only projection of it for the screen.
  */
-export type OvernightStep =
-  | { id: string; kind: 'briefing'; label: string }
-  | { id: string; kind: 'course'; label: string; courseId: string; keys: string[] }
-  | { id: string; kind: 'longrun'; label: string; jobId: string }
-  | { id: string; kind: 'summaries'; label: string; projectId: string }
-  | { id: string; kind: 'vacation'; label: string; language: string };
+export interface Clock { hour: number; minute: number }
+
+interface StepBase { id: string; label: string; limit?: Limit; notBefore?: Clock }
+
+export type OvernightStep = StepBase & (
+  | { kind: 'briefing' }
+  | { kind: 'course'; courseId: string; keys: string[] }
+  | { kind: 'longrun'; jobId: string }
+  | { kind: 'summaries'; projectId: string }
+  | { kind: 'vacation'; language: string });
 
 export type StepState = 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
 export type RunState = 'idle' | 'running' | 'stopping' | 'done' | 'stopped';
@@ -64,6 +70,23 @@ const project = (status: RunState, steps: StepView[]) => useOvernight.setState({
 const setStep = (steps: StepView[], id: string, patch: Partial<StepView>): StepView[] =>
   steps.map((s) => (s.id === id ? { ...s, ...patch } : s));
 
+const clockText = (c: Clock) => `${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}`;
+
+const WAIT_CHECK_MS = 15_000;
+
+/**
+ * Waits for the next time of day the clock reads (today if it is still ahead, otherwise tomorrow). Resolves true when the time comes,
+ * or false as soon as the run is stopped.
+ */
+export async function waitUntil(clock: Clock, stopped: () => boolean): Promise<boolean> {
+  const target = nextTimeOfDay(clock.hour, clock.minute, Date.now());
+  while (Date.now() < target) {
+    if (stopped()) return false;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(WAIT_CHECK_MS, target - Date.now())));
+  }
+  return !stopped();
+}
+
 function describeFailure(e: unknown): string {
   return e instanceof Error && e.message ? e.message : 'The step could not be finished.';
 }
@@ -105,6 +128,16 @@ async function drive(steps: OvernightStep[], initial: StepView[], actions: Overn
         continue;
       }
       current = step;
+      if (step.notBefore) {
+        views = setStep(views, step.id, { state: 'waiting', detail: `Waiting until ${clockText(step.notBefore)}.` });
+        project('running', views);
+        if (!(await waitUntil(step.notBefore, () => stopRequested))) {
+          views = setStep(views, step.id, { state: 'skipped', detail: 'Not started: the run was stopped.' });
+          current = null;
+          project('stopping', views);
+          continue;
+        }
+      }
       views = setStep(views, step.id, { state: 'running', detail: '' });
       project('running', views);
       try {
@@ -124,15 +157,31 @@ async function drive(steps: OvernightStep[], initial: StepView[], actions: Overn
   }
 }
 
+/** Runs one step. A time budget stops it when it runs out; that is a normal end, not a failure: finished work is kept and the rest waits. */
 async function runStep(step: OvernightStep, actions: OvernightActions): Promise<string> {
+  const minutes = step.limit?.minutes;
+  let timedOut = false;
+  const timer = minutes ? setTimeout(() => { timedOut = true; actions.stopStep(step); }, minutes * 60_000) : undefined;
+  try {
+    const detail = await doStep(step, actions);
+    return timedOut ? `Time limit reached. ${detail}` : detail;
+  } catch (e) {
+    if (timedOut) return `Time limit reached (${minutes} min). It can be resumed later.`;
+    throw e;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function doStep(step: OvernightStep, actions: OvernightActions): Promise<string> {
   if (step.kind === 'briefing') { await actions.briefing(); return 'Briefing ready.'; }
+  if (step.kind === 'course') {
+    const written = await actions.course({ ...step, keys: step.keys.slice(0, step.limit?.count ?? step.keys.length) });
+    return `${written} level${written === 1 ? '' : 's'} written.`;
+  }
   if (step.kind === 'vacation') {
     const added = await actions.vacation(step);
     return added ? `${added} new word${added === 1 ? '' : 's'} saved.` : 'Already saved.';
-  }
-  if (step.kind === 'course') {
-    const written = await actions.course(step);
-    return `${written} level${written === 1 ? '' : 's'} written.`;
   }
   const outcome = step.kind === 'summaries' ? await actions.summaries(step) : await actions.longRun(step);
   if (outcome === 'done') return step.kind === 'summaries' ? 'Document summaries finished.' : 'Long run finished.';

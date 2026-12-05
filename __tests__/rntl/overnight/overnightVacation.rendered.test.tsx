@@ -31,5 +31,5 @@ test('a trip language is added to the plan, and its saved words open the matchin
 
   fireEvent.changeText(getByTestId('overnight-language-input'), 'Japanese');
   fireEvent.press(getByTestId('overnight-language-add'));
-  expect(getByTestId('overnight-language-japanese')).toBeTruthy();
+  expect(getByText('1. Trip words: Japanese')).toBeTruthy();
 });

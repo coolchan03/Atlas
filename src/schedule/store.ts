@@ -5,18 +5,12 @@ import { localUniqueId } from '../utils/uniqueId';
 import type { Repeat } from './due';
 import type { RunCondition } from './conditions';
 import { dependencyChoice } from './dependencies';
+import type { LegacyOvernightPlan, PlanItem } from '../overnight/plan';
 
 export type TaskKind = 'prompt' | 'briefing' | 'overnight';
 
-/** The steps of an overnight plan to run at the scheduled time: the same choices the overnight card makes. */
-export interface OvernightPlanChoice {
-  briefing: boolean;
-  courseIds: string[];
-  longRunIds: string[];
-  projectIds: string[];
-  /** Languages whose trip word list is written (or kept, if it is already there). */
-  vacationLanguages?: string[];
-}
+/** The steps of an overnight plan to run at the scheduled time, in order. Tasks saved before ordering hold the old shape, which still runs. */
+export type OvernightPlanChoice = PlanItem[] | LegacyOvernightPlan;
 
 export interface ScheduledTask {
   id: string;

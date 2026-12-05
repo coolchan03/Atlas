@@ -21,7 +21,7 @@ function load() {
 test('a trip language in the plan writes its words once and keeps them; a second plan does not call the model again', async () => {
   const { overnight, actions, vacation } = load();
   await vacation.persist.rehydrate();
-  const steps = actions.planSteps({ briefing: false, courseIds: [], longRunIds: [], vacationLanguages: ['Spanish'] });
+  const steps = actions.planSteps([{ kind: 'vacation', language: 'Spanish' }]);
 
   await overnight.runOvernight(steps, actions.overnightActions);
 

@@ -3,6 +3,8 @@ import { useTopics } from '../topics/store';
 import { pauseLongRun, resumeLongRun } from '../longrun/service';
 import { useLongRuns } from '../longrun/store';
 import type { OvernightActions, OvernightStep } from './overnight';
+import { limitNote, type PlanItem } from './plan';
+import { parseClock } from '../schedule/due';
 import { makeVacationWords } from '../vacation/generate';
 
 /** The lesson-making, briefing and Long run functions the app already uses, driven one step at a time. */
@@ -51,24 +53,38 @@ function waitForLongRun(jobId: string): Promise<'done' | 'paused' | 'cancelled'>
   });
 }
 
-/** The steps for a plan: the briefing if wanted, every course that still has levels to write, and each paused Long run. */
-export function planSteps(options: { briefing: boolean; courseIds: string[]; longRunIds: string[]; projectIds?: string[]; vacationLanguages?: string[] }): OvernightStep[] {
-  const steps: OvernightStep[] = [];
-  if (options.briefing) steps.push({ id: 'briefing', kind: 'briefing', label: "Today's briefing" });
-  for (const courseId of options.courseIds) {
-    const course = useTopics.getState().courses.find((c) => c.id === courseId);
-    if (!course) continue;
-    const keys = missingAll(course);
-    if (keys.length) steps.push({ id: `course-${courseId}`, kind: 'course', label: `Levels of ${course.title} (${keys.length})`, courseId, keys });
+/** The steps for an ordered plan. Each item becomes one step, keeping its limit and start time; a course with nothing left to write is left out. */
+export function planSteps(items: PlanItem[]): OvernightStep[] {
+  return items.flatMap((item) => {
+    const step = stepFor(item);
+    return step ? [step] : [];
+  });
+}
+
+function stepFor(item: PlanItem): OvernightStep | null {
+  switch (item.kind) {
+    case 'briefing': {
+      const notBefore = item.notBefore ? parseClock(item.notBefore) ?? undefined : undefined;
+      return { id: 'briefing', kind: 'briefing', label: "Today's briefing", notBefore };
+    }
+    case 'course': {
+      const course = useTopics.getState().courses.find((c) => c.id === item.courseId);
+      if (!course) return null;
+      const keys = missingAll(course);
+      if (!keys.length) return null;
+      return { id: `course-${item.courseId}`, kind: 'course', label: `Levels of ${course.title} (${Math.min(keys.length, item.limit?.count ?? keys.length)} of ${keys.length})`, courseId: item.courseId, keys, limit: item.limit };
+    }
+    case 'longrun': {
+      // The label is saved with the plan, so it does not carry the job's instruction text (the job's own storage is encrypted).
+      const job = useLongRuns.getState().jobs.find((j) => j.id === item.jobId);
+      if (!job) return null;
+      return { id: `longrun-${item.jobId}`, kind: 'longrun', label: `Long run${limitNote(item.limit)}`, jobId: item.jobId, limit: item.limit };
+    }
+    case 'summaries':
+      return { id: `summaries-${item.projectId}`, kind: 'summaries', label: `Document summaries${limitNote(item.limit)}`, projectId: item.projectId, limit: item.limit };
+    case 'vacation':
+      return { id: `vacation-${item.language}`, kind: 'vacation', label: `Trip words: ${item.language}`, language: item.language };
   }
-  for (const jobId of options.longRunIds) {
-    const job = useLongRuns.getState().jobs.find((j) => j.id === jobId);
-    // The label is saved with the plan, so it does not carry the job's instruction text (the job's own storage is encrypted).
-    if (job) steps.push({ id: `longrun-${jobId}`, kind: 'longrun', label: 'Long run', jobId });
-  }
-  for (const projectId of options.projectIds ?? []) steps.push({ id: `summaries-${projectId}`, kind: 'summaries', label: 'Document summaries', projectId });
-  for (const language of options.vacationLanguages ?? []) steps.push({ id: `vacation-${language}`, kind: 'vacation', label: `Trip words: ${language}`, language });
-  return steps;
 }
 
 /** The Long run started for the summaries step, so a stop can pause it. */
