@@ -5,7 +5,7 @@ name: Build Atlas APK
 # only unless a full build is asked for; a push to atlas-voice builds and publishes 64-bit ARM only.
 on:
   push:
-    branches: [atlas-voice, claude/atlas-voice-music-home-widgets]
+    branches: [atlas-voice, claude/atlas-voice-music-home-widgets, feat/engine-prism-qwen4]
   # Twice a week on the default branch, a build that is never published and saves no APK: it keeps the Gradle and image-engine caches
   # fresh (GitHub deletes a cache nobody used for 7 days, and a feature branch can read the default branch's caches). It only starts once
   # this workflow is on the default branch.
