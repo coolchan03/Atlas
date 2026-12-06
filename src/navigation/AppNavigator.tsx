@@ -115,6 +115,8 @@ import { ArtifactsScreen } from '../screens/ArtifactsScreen';
 import { SkillsScreen } from '../skills/SkillsScreen';
 import { ScheduleScreen } from '../schedule/ScheduleScreen';
 import { GitHubScreen } from '../screens/GitHubScreen';
+import { ApprovalsScreen } from '../screens/ApprovalsScreen';
+import { AutofillScreen } from '../screens/AutofillScreen';
 import { PinsScreen } from '../pins/PinsScreen';
 import { TopicsScreen, TopicBoardScreen, TopicSquareScreen } from '../topics/TopicScreens';
 import { VacationGameScreen } from '../vacation/VacationGameScreen';
@@ -400,6 +402,8 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Skills" component={SkillsScreen} />
         <RootStack.Screen name="Schedule" component={ScheduleScreen} />
         <RootStack.Screen name="GitHub" component={GitHubScreen} />
+        <RootStack.Screen name="Approvals" component={ApprovalsScreen} />
+        <RootStack.Screen name="Autofill" component={AutofillScreen} />
         <RootStack.Screen name="Pins" component={PinsScreen} />
         <RootStack.Screen name="Topics" component={TopicsScreen} />
         <RootStack.Screen name="TopicBoard" component={TopicBoardScreen} />
