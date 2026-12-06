@@ -90,11 +90,21 @@ let loaded: Promise<void> | null = null;
 let recovered: CrashRecord | null = null;
 let writeChain: Promise<void> = Promise.resolve();
 
-export function loadSignature(c: LoadConfig): string {
+/** The key from before the cache and flash settings were tracked. Records saved under it stay in force after an update. */
+function legacySignature(c: LoadConfig): string {
   // Vulkan is text-only, so crash keys must match the configuration used natively.
   const textOnly = c.backend.toLowerCase() === 'vulkan';
+  return `${c.modelPath}|${c.backend}|mtp:${!textOnly && c.mtp ? 1 : 0}|vision:${!textOnly && c.vision ? 1 : 0}`;
+}
+
+export function loadSignature(c: LoadConfig): string {
   const memory = c.cache === undefined && c.flash === undefined ? '' : `|kv:${c.cache ?? '-'}|flash:${c.flash === undefined ? '-' : c.flash ? 1 : 0}`;
-  return `${c.modelPath}|${c.backend}|mtp:${!textOnly && c.mtp ? 1 : 0}|vision:${!textOnly && c.vision ? 1 : 0}${memory}`;
+  return `${legacySignature(c)}${memory}`;
+}
+
+/** The crash remembered for this configuration: under its full key, or under the older key that has no cache or flash in it. */
+function crashFor(c: LoadConfig): CrashRecord | undefined {
+  return state.crashes[loadSignature(c)] ?? state.crashes[legacySignature(c)];
 }
 
 /** The cache and flash settings of a configuration in words, for notes and the log. Empty when neither was recorded. */
@@ -198,6 +208,7 @@ export async function recordLoadSuccess(config: LoadConfig): Promise<void> {
   await recoverFromPreviousRun();
   state.inFlight = null;
   delete state.crashes[loadSignature(config)];
+  delete state.crashes[legacySignature(config)];
   await persist();
 }
 
@@ -211,7 +222,7 @@ export async function recordLoadFailure(failure: Omit<FailureRecord, 'at'>): Pro
 }
 
 export function isQuarantined(config: LoadConfig): boolean {
-  const record = state.crashes[loadSignature(config)];
+  const record = crashFor(config);
   return !!record && Date.now() - record.lastAt < CRASH_TTL_MS;
 }
 
@@ -239,7 +250,7 @@ export function planLoad(requested: LoadConfig, opts: { explicitBackend: boolean
   const plan = (c: LoadConfig, blocked: boolean): LoadPlan => ({ backend: c.backend, mtp: c.mtp, vision: c.vision, cache: c.cache, flash: c.flash, blocked, notes });
   if (!isQuarantined(requested)) return plan(requested, false);
 
-  const crash = state.crashes[loadSignature(requested)];
+  const crash = crashFor(requested) as CrashRecord;
   const why = `Atlas closed while ${STAGE_LABEL[crash.stage]}${describeMemory(crash)} last time`;
   const optional = requested.mtp || requested.vision;
   const dropped = [requested.mtp ? 'MTP drafting' : '', requested.vision ? 'the picture file' : ''].filter(Boolean).join(' and ');

@@ -28,6 +28,7 @@ import {
   describeGpuFallback, isTruncatedResult, mtpParams, loadMemoryFor,
 } from './llmHelpers';
 import { awaitMemoryReclaim, effectiveAvailableMB } from './memoryBudget';
+import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 import { modelResidencyManager } from './modelResidency';
 import { isOverridableMemoryError } from '../utils/modelLoadErrors';
 import { hardwareService } from './hardware';
@@ -758,17 +759,22 @@ class LLMService {
   isModelLoaded(): boolean { return this.context !== null || this.vulkanLoaded; }
   getLoadedModelPath(): string | null { return this.currentModelPath; }
   /**
-   * Runs one native reply inside a breadcrumb: a crash while writing it is kept with the model and the cache and flash settings in use,
-   * and the next load of that model steps those down (see loadGuard.planLoad). A reply that ends in JS, success or error, clears it.
+   * Every native completion runs here, whoever asked for it (a reply, a tool choice, a chat summary made while compressing), so the screen
+   * stays on and the work keeps going for all of them. The reply is also inside a breadcrumb: a crash while writing it is kept with the model
+   * and the cache and flash settings in use, and the next load of that model steps those down (see loadGuard.planLoad).
+   * Its own hold reason: sharing one with another feature would let that feature's release drop this one's hold mid-completion.
    */
-  private async inReplyStage<T>(run: () => Promise<T>): Promise<T> {
-    const modelPath = this.currentModelPath;
-    if (!modelPath) return run();
-    await enterStage({
-      modelPath, backend: this.selectedBackend, mtp: this.mtpActive, vision: this.multimodalInitialized,
-      cache: this.loadedMemory.cache, flash: this.loadedMemory.flash, stage: 'reply', contextLength: this.currentSettings.contextLength,
-    });
-    try { return await run(); } finally { await leaveStage(); }
+  private async inNativeCompletion<T>(run: () => Promise<T>): Promise<T> {
+    holdScreenAwake('native-completion');
+    try {
+      const modelPath = this.currentModelPath;
+      if (!modelPath) return await run();
+      await enterStage({
+        modelPath, backend: this.selectedBackend, mtp: this.mtpActive, vision: this.multimodalInitialized,
+        cache: this.loadedMemory.cache, flash: this.loadedMemory.flash, stage: 'reply', contextLength: this.currentSettings.contextLength,
+      });
+      try { return await run(); } finally { await leaveStage(); }
+    } finally { releaseScreenAwake('native-completion'); }
   }
 
   async generateResponse(messages: Message[], options?: { onStream?: StreamCallback; onComplete?: CompleteCallback; disableThinking?: boolean }): Promise<string> {
@@ -828,7 +834,7 @@ class LLMService {
       if (!hasImages && this.shouldPrime(oaiMessages)) await primeFirstWord(ctx, completionParams);
       const noiseWatch = createNoiseWatch();
       let noise = '';
-      const completionResult = await this.inReplyStage(() => safeCompletion(ctx, () => ctx.completion(completionParams, (data: any) => {
+      const completionResult = await this.inNativeCompletion(() => safeCompletion(ctx, () => ctx.completion(completionParams, (data: any) => {
         if (!this.isGenerating || !data.token || noise) return;
         if (!firstReceived) { firstReceived = true; firstTokenMs = Date.now() - startTime; logger.log('[LLM] First token received'); }
         tokenCount++;
@@ -984,7 +990,7 @@ class LLMService {
       const ctx = this.context;
       const maxParams = { messages: oaiMessages, ...buildCompletionParams(settings, { disableCtxShift: this.shouldDisableCtxShift(), modelPath: this.currentModelPath, contextLength: this.currentSettings.contextLength }), n_predict: maxTokens, ...(extra.grammar ? { grammar: extra.grammar } : {}) };
       if (!extra.grammar && this.shouldPrime(oaiMessages)) await primeFirstWord(ctx, maxParams);
-      const completionWork = this.inReplyStage(() => safeCompletion(ctx, () => ctx.completion(
+      const completionWork = this.inNativeCompletion(() => safeCompletion(ctx, () => ctx.completion(
         maxParams,
         (data) => { if (this.isGenerating && data.token) { fullResponse += data.token; extra.onToken?.(data.token); } },
       ), 'generateWithMaxTokens'));

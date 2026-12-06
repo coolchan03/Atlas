@@ -8,6 +8,7 @@ import {
 } from '../../../src/services/loadGuard';
 import { loadMemoryFor } from '../../../src/services/llmHelpers';
 
+const KEY = '@atlas/loadGuard.v1';
 const store: Record<string, string> = {};
 const cfg = { modelPath: '/m/qwen.gguf', backend: 'cpu', mtp: false, vision: false, cache: 'q4_0', flash: true };
 const opts = { explicitBackend: false, cpuBackend: 'cpu' };
@@ -52,6 +53,16 @@ describe('a crash while writing a reply', () => {
     await leaveStage();
     relaunch();
     expect(await recoverFromPreviousRun()).toBeNull();
+  });
+});
+
+describe('crashes saved before the cache and flash settings were tracked', () => {
+  it('still quarantine the same model after an update', async () => {
+    const legacyKey = `${cfg.modelPath}|cpu|mtp:0|vision:0`;
+    store[KEY] = JSON.stringify({ inFlight: null, failures: [], crashes: { [legacyKey]: { modelPath: cfg.modelPath, backend: 'cpu', mtp: false, vision: false, signature: legacyKey, stage: 'init', count: 1, lastAt: Date.now() } } });
+    relaunch();
+    await recoverFromPreviousRun();
+    expect(planLoad(cfg, opts).notes.join(' ')).toMatch(/closed while starting the model/);
   });
 });
 
