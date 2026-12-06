@@ -2,7 +2,8 @@ import { Platform } from 'react-native';
 import { pick, types, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
 import { showAlert, AlertState } from '../../components/CustomAlert';
 import { useAppStore } from '../../stores';
-import { importGgufFiles, getErrorMessage, orderedShardSet } from './importHelpers';
+import { importGgufFiles, getErrorMessage } from './importHelpers';
+import { orderedShardSet } from '../../services/ggufShards';
 import { inspectNativeImageFile, importNativeImageFile } from './nativeImageImport';
 
 /**

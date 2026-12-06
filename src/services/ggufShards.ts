@@ -70,3 +70,20 @@ export function groupShardedFiles(files: ModelFile[]): ModelFile[] {
   }
   return result;
 }
+
+/**
+ * A complete multi-shard GGUF set (name-00001-of-00004.gguf ... name-00004-of-00004.gguf), in shard order.
+ * Returns null when the selection is anything else.
+ */
+export function orderedShardSet<T extends { name: string | null }>(files: T[]): Array<T & { name: string }> | null {
+  if (files.length < 2) return null;
+  const parsed = files.map(f => ({ file: f, info: parseShard(f.name ?? '') }));
+  if (parsed.some(p => !p.info)) return null;
+  const { group, total } = parsed[0].info!;
+  if (parsed.some(p => p.info!.group !== group || p.info!.total !== total)) return null;
+  if (new Set(parsed.map(p => p.info!.index)).size !== total || files.length !== total) return null;
+  return parsed
+    .sort((a, b) => a.info!.index - b.info!.index)
+    .map(p => ({ ...p.file, name: p.file.name ?? '' }));
+}
+
