@@ -1,8 +1,10 @@
+import { logIgnored } from '../utils/logIgnored';
 import { LlamaContext, RNLlamaOAICompatibleMessage } from 'llama.rn';
 import { recordLlamaTimings } from '../atlasTools/speedHooks';
 import { useAccelRecord } from '../atlasTools/accelRecord';
 import { useSpecBenefit } from '../atlasTools/specBenefit';
 import { noteStage } from '../atlasTools/stageTimes';
+import { nativeLoadGate } from './nativeLoadGate';
 import { loadFallbackNotes } from './fallbackNotes';
 import { buildFeature } from './buildCapabilities';
 import { Platform } from 'react-native';
@@ -106,7 +108,7 @@ class LLMService {
     let release: () => void = () => {};
     const prev = this.contextMutexPromise;
     this.contextMutexPromise = new Promise<void>(resolve => { release = resolve; });
-    return { release, ready: prev.catch(() => {}) };
+    return { release, ready: prev.catch(logIgnored('release, ready: prev')) };
   }
   private hashString(value: string): string { return hashString(value); }
   private ensureSessionCacheDir(): Promise<void> { return ensureSessionCacheDir(this.sessionCacheDir); }
@@ -217,7 +219,7 @@ class LLMService {
   /** Release a context that will not be used, and wait for its memory to actually come back (a failed load must not leave an allocation behind). */
   private async discardContext(context: LlamaContext): Promise<void> {
     try { await context.release(); } catch (e) { logger.warn('[LLM] Error releasing a context that was not used:', e); }
-    await awaitMemoryReclaim(() => hardwareService.getProcessMemory()).catch(() => {});
+    await awaitMemoryReclaim(() => hardwareService.getProcessMemory()).catch(logIgnored('awaitMemoryReclaim(() => hardwareService.getProcessMemory())'));
   }
   private async fileMB(path?: string): Promise<number> {
     if (!path) return 0;
@@ -299,7 +301,7 @@ class LLMService {
         try {
           const id = loadingId; // not activeModelId: that still names the previous model until this load finishes
           if (id) candidates = preferMeasured(candidates, useTuned.getState().accelerator[id] ?? fastestBackend(useSpeedStats.getState().byConfig, id)?.backend);
-        } catch { /* no speed history: keep the default order */ }
+        } catch (skippedError) { /* no speed history: keep the default order */ logIgnored('llm.ts line 295')(skippedError); }
       }
       // A CPU-only quantization (Q1_0, Q2_0, PQ2_0, PTQ1_0 ...) has no GPU or NPU kernel in the engine. An explicit GPU or NPU choice
       // fails with the reason; Automatic (and any other choice) runs on the CPU and says so on the load report.
@@ -445,7 +447,7 @@ class LLMService {
                   if (!short.ok) {
                     const primedShort = await runOutputCheck(context, { isGemma4: true, primed: true, strictAnswer: true });
                     this.shortPromptStatus = primedShort.ok ? 'workaround' : 'unreliable';
-                    logger.warn(`[LLM][OUTPUT-CHECK] very short prompts: ${short.reason}; ${primedShort.ok ? `the first-word workaround fixes it and is on for prompts under ~${SHORT_PROMPT_TOKENS} tokens` : 'the workaround does not fix it, so very short prompts may start with a wrong word'}`);
+                    logger.warn(`[LLM][OUTPUT-CHECK] very short prompts: ${short.reason}; ${primedShort.ok ? ["the first-word workaround fixes it and is on for prompts under ~", String(SHORT_PROMPT_TOKENS), " tokens"].join("") : 'the workaround does not fix it, so very short prompts may start with a wrong word'}`);
                   }
                 }
                 this.firstWordWorkaround = this.shortPromptStatus === 'workaround';
@@ -507,7 +509,7 @@ class LLMService {
           // A memory refusal is about the model, not the backend: keep its type so the UI
           // can offer "Load Anyway" (wrapping it in a plain Error lost that button).
           if (backend === INFERENCE_BACKENDS.VULKAN) {
-            try { await vulkanEngine.unload(); } catch { /* bridge may be unavailable */ }
+            try { await vulkanEngine.unload(); } catch (skippedError) { /* bridge may be unavailable */ logIgnored('llm.ts line 491')(skippedError); }
             this.vulkanFallbackReason = message;
           }
           this.context = null; this.vulkanLoaded = false; this.currentModelPath = null; this.firstWordWorkaround = false;
@@ -569,7 +571,7 @@ class LLMService {
           // Respect the Adreno-specific RAM cap — safeGpuLayers already has it applied.
           // Name the OpenCL device: the default list can also include the Hexagon NPU.
           if (capability.devices?.length) resolvedBaseParams = { ...params.baseParams, devices: capability.devices };
-          logger.log(`[LLM] OpenCL backend — offloading ${safeGpuLayers} layers to GPU${capability.devices?.length ? ` (${capability.devices.join(', ')})` : ''}`);
+          logger.log(`[LLM] OpenCL backend — offloading ${safeGpuLayers} layers to GPU${capability.devices?.length ? [" (", String(capability.devices.join(', ')), ")"].join("") : ''}`);
         }
       } else {
         safeGpuLayers = 0;
@@ -605,7 +607,7 @@ class LLMService {
       } else {
         logger.warn(`[LLM] Scaling context to ${targetCtx} failed; restoring ${initial.actualLength}:`, scaleError);
       }
-      await awaitMemoryReclaim(() => hardwareService.getProcessMemory()).catch(() => {});
+      await awaitMemoryReclaim(() => hardwareService.getProcessMemory()).catch(logIgnored('awaitMemoryReclaim(() => hardwareService.getProcessMemory())'));
       return { ...await initContextWithFallback(resolvedBaseParams, initial.actualLength, { nGpuLayers: safeGpuLayers, allowCpuFallback: !strictAcceleration }), attemptedGpuLayers: safeGpuLayers };
     }
   }
@@ -722,7 +724,7 @@ class LLMService {
   /** Internal unload without acquiring the mutex (used by loadModel which already holds it). */
   private async doUnloadModel(): Promise<void> {
     if (this.vulkanLoaded) {
-      await vulkanEngine.interrupt().catch(() => {});
+      await vulkanEngine.interrupt().catch(logIgnored('vulkanEngine.interrupt()'));
       await vulkanEngine.unload();
       this.vulkanLoaded = false;
       this.currentModelPath = null;
@@ -746,7 +748,13 @@ class LLMService {
       this.isGenerating = false;
     }
     if (this.activeCompletionPromise !== null) { await this.activeCompletionPromise; this.activeCompletionPromise = null; }
-    try { await this.context.release(); } catch (e) { logger.warn('[LLM] Error releasing context (bridge may be torn down):', e); }
+    try { await this.context.release(); } catch (e) {
+      // A partially released pointer is not safe for generation or another load.
+      this.context = null;
+      this.currentModelPath = null;
+      nativeLoadGate.block('Native model cleanup failed. Restart Atlas before loading another model.');
+      throw e;
+    }
     // The unload is not DONE until the native memory (weights + GPU/HTP buffers) is actually reclaimed.
     // context.release() returns before the OS frees those pages, so a reload that immediately loaded the
     // new context stacked BOTH models' memory at once → OOM/crash under pressure (device 2026-07-14: a
@@ -789,9 +797,9 @@ class LLMService {
       try { return await run(); } finally { await leaveStage(); }
     } finally { releaseScreenAwake('native-completion'); }
   }
-
-  async generateResponse(messages: Message[], options?: { onStream?: StreamCallback; onComplete?: CompleteCallback; disableThinking?: boolean }): Promise<string> {
+  async generateResponse(messages: Message[], options?: { onStream?: StreamCallback; onComplete?: CompleteCallback; disableThinking?: boolean; maxTokens?: number; requireVision?: boolean }): Promise<string> {
     const { onStream, onComplete, ...opts } = options ?? {};
+    if (opts.requireVision && this.vulkanLoaded) throw new Error('This inference backend cannot inspect images.');
     if (this.vulkanLoaded) {
       if (this.isGenerating) throw new Error('Generation already in progress');
       this.isGenerating = true;
@@ -825,9 +833,11 @@ class LLMService {
     this.isGenerating = true;
     const ctx = this.context;
     const completionWork = (async () => {
-      const managed = await this.dropMissingImageAttachments(await this.manageContextWindow(messages));
+      const managed = await this.dropMissingImageAttachments(await this.manageContextWindow(messages, opts.maxTokens ?? 0));
       const hasImages = managed.some(m => m.attachments?.some(a => a.type === 'image'));
       await this.useVisionForPictures(hasImages);
+      if (opts.requireVision && (!hasImages || !this.multimodalInitialized || !this.hasVisionInputs(managed))) throw new Error('A usable vision model and image are required.');
+      if (!this.isGenerating) throw new Error('Generation interrupted.');
       if (hasImages && !this.multimodalInitialized) logger.warn('[LLM] Images attached but multimodal not initialized - falling back to text-only');
       logger.log('[LLM] Generation mode:', this.hasVisionInputs(managed) ? 'VISION' : 'TEXT-ONLY');
       const oaiMessages = this.convertToOAIMessages(managed);
@@ -839,7 +849,7 @@ class LLMService {
       // regardless of the global thinkingEnabled — a rewrite is not a reasoning task, and
       // letting it think leaked "Thinking Process:..." into the enhanced prompt (B30).
       const thinkingOn = this.isThinkingEnabled() && !opts?.disableThinking;
-      const completionParams = { messages: oaiMessages, ...buildCompletionParams(settings, { disableCtxShift: this.shouldDisableCtxShift(), modelPath: this.currentModelPath, contextLength: this.currentSettings.contextLength }), ...buildThinkingCompletionParams(thinkingOn, this.isGemma4Model()) };
+      const completionParams = { messages: oaiMessages, ...buildCompletionParams(settings, { disableCtxShift: this.shouldDisableCtxShift(), modelPath: this.currentModelPath, contextLength: this.currentSettings.contextLength }), ...buildThinkingCompletionParams(thinkingOn, this.isGemma4Model()), ...(opts.maxTokens !== undefined ? { n_predict: Math.max(1, Math.min(4096, Math.trunc(opts.maxTokens))) } : {}) };
       logger.log(`[LLM][THINKING] thinkingSupported=${this.thinkingSupported}, thinkingEnabled=${useAppStore.getState().settings.thinkingEnabled}, isThinkingEnabled=${this.isThinkingEnabled()}, enable_thinking=${(completionParams as any).enable_thinking}, reasoning_format=${(completionParams as any).reasoning_format}`);
       // Never log chat prompts, streamed text, reasoning, or model file paths: even
       // development logcat output may outlive private/PIN-protected conversations.

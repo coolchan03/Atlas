@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /* eslint-disable max-lines-per-function -- Chat hook owns the existing shared model/session lifecycle. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Alert } from 'react-native';
@@ -32,7 +33,6 @@ import {
   isSuspiciousRecoveredImageModel,
   isSuspiciousRecoveredTextModel,
 } from '../../utils/modelSelectorFilters';
-
 export type { AlertState };
 export type { ChatMessageItem } from './types';
 export { getPlaceholderText } from './types';
@@ -313,7 +313,7 @@ export const useChatScreen = () => {
     }
     let cancelled = false;
     const timer = setTimeout(() => {
-      if (!cancelled && llmService.isModelLoaded()) { llmService.clearKVCache(false).catch(() => { }); }
+      if (!cancelled && llmService.isModelLoaded()) { llmService.clearKVCache(false).catch(logIgnored('llmService.clearKVCache(false)')); }
     }, 0);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [activeConversationId]);
@@ -494,7 +494,7 @@ export const useChatScreen = () => {
       // AppSheet presents, so the two modals never overlap on iOS. Named + given headroom over the
       // fade duration so the coupling is explicit (Gitar).
       const VIEWER_FADE_OUT_MS = 350;
-      setTimeout(() => { saveImageToGallery(uri, setAlertState).catch(() => {}); }, VIEWER_FADE_OUT_MS);
+      setTimeout(() => { saveImageToGallery(uri, setAlertState).catch(logIgnored('saveImageToGallery(uri, setAlertState)')); }, VIEWER_FADE_OUT_MS);
     },
   };
 };

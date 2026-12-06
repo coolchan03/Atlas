@@ -25,6 +25,10 @@ on:
         description: 'Build every CPU type (64-bit ARM, 32-bit ARM, x86_64, x86) as separate APKs. Always on when publish is ticked; a test build is 64-bit ARM only unless this is ticked'
         type: boolean
         default: false
+      arm64_only:
+        description: 'Build and publish only 64-bit ARM (avoids passing a JSON ABI list through a shell)'
+        type: boolean
+        default: false
       test_abis:
         description: 'Build only these CPU types, as a JSON list such as ["x86_64","armeabi-v7a"] (for trying a CPU type without the 64-bit ARM build; leave empty otherwise)'
         type: string
@@ -85,7 +89,7 @@ jobs:
       fail-fast: false
       matrix:
         # Every CPU type when publishing (or asked for), otherwise 64-bit ARM only. A shrunk or lean trial is always 64-bit ARM only.
-        abi: ${{ fromJSON(inputs.test_abis != '' && inputs.test_abis || (((github.event_name == 'workflow_dispatch' && (inputs.publish == true || inputs.all_architectures == true)) && inputs.minify_trial != true && inputs.qnn_chip == '') && '["arm64-v8a","armeabi-v7a","x86_64","x86"]' || '["arm64-v8a"]')) }}
+        abi: ${{ fromJSON(inputs.arm64_only == true && '["arm64-v8a"]' || inputs.test_abis != '' && inputs.test_abis || (((github.event_name == 'workflow_dispatch' && (inputs.publish == true || inputs.all_architectures == true)) && inputs.minify_trial != true && inputs.qnn_chip == '') && '["arm64-v8a","armeabi-v7a","x86_64","x86"]' || '["arm64-v8a"]')) }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -130,6 +134,8 @@ jobs:
           node scripts/release/check-version-consistency.cjs
       - name: TypeScript gate
         run: ./node_modules/.bin/tsc --noEmit -p .
+      - name: Source lint gate
+        run: ./node_modules/.bin/eslint src --quiet
       - name: Core regression gate
         env:
           GH_TOKEN: ${{ github.token }}
@@ -206,7 +212,7 @@ jobs:
         working-directory: android
         run: |
           set -o pipefail
-          ./gradlew :app:compileReleaseKotlin -PatlasBuild=${{ github.run_number }} -PatlasVulkanEnabled=true -PreactNativeArchitectures=arm64-v8a --no-daemon 2>&1 | tee ../kotlin-gate.log || {
+          bash ../scripts/gradle-ci-run.sh ../kotlin-gate.log ./gradlew :app:compileReleaseKotlin -PatlasBuild=${{ github.run_number }} -PatlasVulkanEnabled=true -PreactNativeArchitectures=arm64-v8a --no-daemon || {
             grep -E "^e: |error:|What went wrong|Could not|Execution failed|Unresolved|Duplicate|Caused by" ../kotlin-gate.log | grep -v "^w: " | head -40 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           }
@@ -372,7 +378,7 @@ jobs:
           OFFGRID_UPLOAD_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -o pipefail
-          ./gradlew assembleRelease --profile -PatlasMinify=${{ inputs.minify_trial == true && 'true' || 'false' }} -PatlasQnnChip=${{ inputs.qnn_chip }} -PatlasBuild=${{ github.run_number }} -PatlasRequireReleaseSigning=true -PatlasVulkanEnabled=${{ steps.abis.outputs.multiarch == 'true' && 'false' || 'true' }} -PatlasNoNpu=${{ steps.abis.outputs.multiarch }} -PrnllamaBuildFromSource=true -PreactNativeArchitectures=${{ steps.abis.outputs.abis }} --no-daemon 2>&1 | tee ../gradle.log || {
+          bash ../scripts/gradle-ci-run.sh ../gradle.log ./gradlew assembleRelease --profile -PatlasMinify=${{ inputs.minify_trial == true && 'true' || 'false' }} -PatlasQnnChip=${{ inputs.qnn_chip }} -PatlasBuild=${{ github.run_number }} -PatlasRequireReleaseSigning=true -PatlasVulkanEnabled=${{ steps.abis.outputs.multiarch == 'true' && 'false' || 'true' }} -PatlasNoNpu=${{ steps.abis.outputs.multiarch }} -PreactNativeArchitectures=${{ steps.abis.outputs.abis }} --no-daemon || {
             grep -E "^e: |error:|What went wrong|Could not|Execution failed|Unresolved|Duplicate|Manifest merger|Attribute |Suggestion|> Task .*FAILED|Caused by" ../gradle.log | grep -v "^w: " | head -40 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           }
@@ -547,7 +553,7 @@ jobs:
             android/app/src/main/jniLibs/arm64-v8a/libatlas_sdcli_opencl.so
           key: ${{ steps.sdcli.outputs.cache-primary-key }}
       - name: Save the Gradle caches for the next build
-        if: always() && matrix.abi == 'arm64-v8a'
+        if: always() && matrix.abi == 'arm64-v8a' && hashFiles('gradle-dependency-unresolved') == ''
         uses: actions/cache/save@v5
         with:
           path: |

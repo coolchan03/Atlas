@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Atlas learning mode: a research cycle that runs entirely on the phone with the loaded model(s).
  *
@@ -33,6 +34,7 @@ import type { Message } from '../types';
 import logger from '../utils/logger';
 import { ensureTextModel } from '../atlasTools/models';
 import { assessReport } from './evidenceGate';
+import { checkQuestion } from './questionChecks';
 import { plainReason } from './judgeDimensions';
 import { DEFAULT_STRICTNESS, questionRubric, rejectionStands, reportRubric } from './strictness';
 import { learningKnowledgeDb } from './knowledgeDb';
@@ -156,7 +158,7 @@ async function research(cfg: LearnConfig, query: string): Promise<Research> {
         const a = await readArticle(h.uri, h.path, 900);
         found.push({ title: `${h.library}: ${a.title}`, kind: 'library', content: a.text.replace(/\s+/g, ' ').slice(0, 800) });
       }
-    } catch { /* no library */ }
+    } catch (skippedError) { /* no library */ logIgnored('engine.ts line 160')(skippedError); }
   }
   if (cfg.useWeb) {
     try {
@@ -171,7 +173,7 @@ async function research(cfg: LearnConfig, query: string): Promise<Research> {
           : r.results;
         results.slice(0, 2).forEach((w: any) => { if (w.snippet) found.push({ title: String(w.title), kind: 'web', content: w.snippet.slice(0, 500), url: w.url }); });
       }
-    } catch { /* offline */ }
+    } catch (skippedError) { /* offline */ logIgnored('engine.ts line 175')(skippedError); }
   }
   let removed = 0;
   for (const f of found) { const safe = stripInjection(f.content); f.content = safe.text; removed += safe.removed; }
@@ -271,15 +273,23 @@ async function buildBank(agent: Agent, cfg: LearnConfig): Promise<void> {
   const r = rulings(verdict, items.length);
   const rejected: BankItem[] = [];
   let vague = 0;
+  let unruled = 0;
+  let blocked = 0;
   items.forEach((it, i) => {
+    // Deterministic checks come first and the judge cannot overrule them: a blocked question is not appealable.
+    const check = checkQuestion(it.q, cfg.topic, [...done, ...items.slice(0, i).map((x) => x.q)]);
+    if (!check.ok) { blocked += 1; L().updateItem(agent.id, it.id, { status: 'rejected', reason: check.reason }); return; }
     const v = r.get(i + 1);
+    // No ruling is never an approval: a reply cut off or malformed must not put questions into the bank unreviewed.
+    if (!v) { unruled += 1; L().updateItem(agent.id, it.id, { status: 'uncertain', reason: 'Judge did not rule on this question' }); return; }
     // A rejection only for being too broad is kept only as far as the judge's strictness allows (lenient: never).
-    const stands = !!v && !v.ok && rejectionStands(cfg.judgeStrictness, v.reason, { vagueSoFar: vague, size: items.length });
-    if (stands && v && /vague|specific|broad|general/i.test(v.reason)) vague += 1;
-    if (!v || v.ok || !stands) L().updateItem(agent.id, it.id, { status: 'approved' });
+    const stands = !v.ok && rejectionStands(cfg.judgeStrictness, v.reason, { vagueSoFar: vague, size: items.length });
+    if (stands && /vague|specific|broad|general/i.test(v.reason)) vague += 1;
+    if (v.ok || !stands) L().updateItem(agent.id, it.id, { status: 'approved' });
     else { L().updateItem(agent.id, it.id, { status: 'rejected', reason: v.reason || 'rejected' }); rejected.push({ ...it, reason: v.reason }); }
   });
-  L().log({ agentId: agent.id, kind: 'judge', title: `Judge: ${items.length - rejected.length} approved, ${rejected.length} rejected`, body: verdict.slice(0, 2500) });
+  const approved = items.length - rejected.length - unruled - blocked;
+  L().log({ agentId: agent.id, kind: 'judge', title: `Judge: ${approved} approved, ${rejected.length} rejected${unruled ? `, ${unruled} without a ruling` : ''}${blocked ? `, ${blocked} blocked by checks` : ''}`, body: verdict.slice(0, 2500) });
   if (!rejected.length || stopRequested) return;
 
   // Learner may fight back.

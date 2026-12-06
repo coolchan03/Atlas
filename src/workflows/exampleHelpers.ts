@@ -4,6 +4,9 @@
 export interface ExampleHelper { id: string; title: string; summary: string; help: string; steps: string }
 
 export const EXAMPLE_HELPERS: ExampleHelper[] = [
+  { id: 'text-audit', title: 'Text audit', summary: 'Count words, extract numbers and remove duplicate lines without AI', help: 'Paste the text you want to check.', steps: 'text: Counts | count\ntext: Numbers | numbers\ntext: Unique lines | dedupe' },
+  { id: 'compare-documents', title: 'Compare two texts', summary: 'Find added and removed lines exactly', help: 'Paste each version in its field.', steps: 'field: Before\nfield: After\ntext: Changes | compare | Before | After' },
+  { id: 'conditional-review', title: 'Optional AI review', summary: 'Always count text; explain only if requested', help: 'Paste a document.', steps: 'field: Mode | Counts, Detailed\ntext: Counts | count\nwhen: Mode | Detailed | ai: Explain the key issues in the document.' },
   {
     id: 'split-bill', title: 'Split the bill', summary: 'Adds a tip and divides the bill', help: 'Type anything (for example the place) and fill in the three answers.',
     steps: 'field: Bill total\nfield: Tip percent\nfield: People\ncalc: Tip | round({Bill total} * {Tip percent} / 100, 2)\ncalc: Total | {Bill total} + {Tip}\ncalc: Each pays | round({Total} / {People}, 2)',

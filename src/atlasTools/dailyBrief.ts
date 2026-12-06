@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Daily briefing: a short spoken news show about the user's interests, with fun facts.
  * Online: fresh headlines (news RSS feeds) + the top article for each interest.
@@ -122,7 +123,7 @@ async function headlines({ topic, interests, seen, want }: { topic: string; inte
       const items = onTopic(cleanHeadlines(parseRss(await fetchText(f)), Date.now(), [...seen, ...found.map((h) => h.title)]), { interest: topic, interests, fromSection });
       found.push(...items.filter((h) => !found.some((x) => similarity(x.title, h.title) >= 0.5)));
       if (found.length >= need) break;
-    } catch { /* try the next feed */ }
+    } catch (skippedError) { /* try the next feed */ logIgnored('dailyBrief.ts line 125')(skippedError); }
   }
   return found.slice(0, need);
 }
@@ -142,14 +143,14 @@ async function storyDetail(h: Headline, deep: boolean): Promise<{ text: string; 
     const match = parseRss(await fetchText(`https://www.bing.com/news/search?q=${encodeURIComponent(h.title)}&format=rss`, 8000))
       .map(splitOutlet).find((x) => !isPromotional(x) && similarity(x.title, h.title) >= 0.5);
     if (match) { summary = match.desc; url = url || match.url; }
-  } catch { /* the headline alone is enough */ }
+  } catch (skippedError) { /* the headline alone is enough */ logIgnored('dailyBrief.ts line 145')(skippedError); }
   let article = '';
   if (deep && url) {
     try {
       const { readPage } = require('../services/tools/handlers');
       const txt: string = await readPage(url, 2500);
       if (txt && txt.length > 300) article = txt.replace(/\s+/g, ' ').slice(0, 900);
-    } catch { /* summary is enough */ }
+    } catch (skippedError) { /* summary is enough */ logIgnored('dailyBrief.ts line 152')(skippedError); }
   }
   return { text: [summary, article].filter(Boolean).join('\n'), url };
 }
@@ -227,9 +228,9 @@ async function webFacts(topic: string, startN: number): Promise<Source[]> {
         const page = await wikiSummary(title);
         const facts = page ? make(page, true) : [];
         if (facts.length) return facts;
-      } catch { /* try another page */ }
+      } catch (skippedError) { /* try another page */ logIgnored('dailyBrief.ts line 230')(skippedError); }
     }
-  } catch { /* fall back to the topic's own page */ }
+  } catch (skippedError) { /* fall back to the topic's own page */ logIgnored('dailyBrief.ts line 232')(skippedError); }
   try {
     const page = await wikiSummary(topic);
     return page ? make(page, true) : [];
@@ -338,7 +339,7 @@ export async function aiScreen(titles: string[], avoid: string[]): Promise<Set<n
       const { system, user } = screenPrompt(batch, avoid);
       parseScreenReply(await askModel(system, user), batch.length).forEach((i) => drop.add(from + i));
     }
-  } catch { /* the word lists already ran */ }
+  } catch (skippedError) { /* the word lists already ran */ logIgnored('dailyBrief.ts line 341')(skippedError); }
   return drop;
 }
 
@@ -421,7 +422,7 @@ export async function makeBriefing(onStep: (m: string) => void, voicesAvailable:
   const p = useBriefPrefs.getState();
   const interests = await wantedInterests(p.interests, p.avoid ?? []);
   let offline = false;
-  try { offline = require('./offGrid').offGridOn(); } catch { /* ignore */ }
+  try { offline = require('./offGrid').offGridOn(); } catch (skippedError) { /* ignore */ logIgnored('dailyBrief.ts line 424')(skippedError); }
 
   // Read today's calendar events for flight/travel context (best-effort).
   let calendarNote = '';
@@ -431,7 +432,7 @@ export async function makeBriefing(onStep: (m: string) => void, voicesAvailable:
     const calCtx = await readCalendarContext();
     calendarCtx = calCtx;
     if (calCtx) { calendarNote = calendarSummary(calCtx); calendarFlights = calCtx.flights; }
-  } catch { /* non-critical */ }
+  } catch (skippedError) { /* non-critical */ logIgnored('dailyBrief.ts line 434')(skippedError); }
 
   // Fetch weather early so it can be mentioned in the briefing.
   let weatherLine = '';
@@ -443,7 +444,7 @@ export async function makeBriefing(onStep: (m: string) => void, voicesAvailable:
       const { useMaps } = require('../atlasMaps/maps');
       const { currentUnits } = require('./units');
       // The position is only kept once Maps has been opened, so read the phone's last known one first.
-      try { await require('../atlasMaps/locationNote').refreshLastFix(); } catch { /* use what is kept */ }
+      try { await require('../atlasMaps/locationNote').refreshLastFix(); } catch (skippedError) { /* use what is kept */ logIgnored('dailyBrief.ts line 446')(skippedError); }
       const fix = useMaps.getState().lastFix;
       if (fix) {
         const w = await fetchWeather(fix.lat, fix.lon);
@@ -452,7 +453,7 @@ export async function makeBriefing(onStep: (m: string) => void, voicesAvailable:
           if (nudgeOn('packTomorrow')) packSaid = packForTomorrow({ today: w, tomorrow: w.tomorrow, units: currentUnits(), hour: new Date().getHours() });
         }
       }
-    } catch { /* weather is optional */ }
+    } catch (skippedError) { /* weather is optional */ logIgnored('dailyBrief.ts line 455')(skippedError); }
   }
 
   const avoid = p.avoid ?? [];
@@ -485,7 +486,7 @@ export async function makeBriefing(onStep: (m: string) => void, voicesAvailable:
             always: true,
           });
         }
-      } catch { /* non-critical */ }
+      } catch (skippedError) { /* non-critical */ logIgnored('dailyBrief.ts line 488')(skippedError); }
     }
   }
 
@@ -552,7 +553,7 @@ function yourDay(when: 'today' | 'tomorrow' = 'today'): string {
     const { useLowPower } = require('./lowPowerState');
     const power = useLowPower.getState();
     if (nudgeOn('yourDay')) parts.push(daySpoken({ tasks: useSchedule.getState().tasks, now, batteryPercent: power.battery, charging: power.charging, when }));
-  } catch { /* no schedule */ }
+  } catch (skippedError) { /* no schedule */ logIgnored('dailyBrief.ts line 555')(skippedError); }
   try {
     const saved: Record<string, StudyResult[]> = useStudyStore.getState().saved;
     const { useProjectStore } = require('../stores/projectStore');
@@ -564,7 +565,7 @@ function yourDay(when: 'today' | 'tomorrow' = 'today'): string {
     if (nudgeOn('studyStreak')) parts.push(streakLine(progress.streakFrom(progress.useStudyProgress.getState().doneDays)));
     if (nudgeOn('reviewsDue')) parts.push(reviewsDueSpoken(progress.dueItems(null, now, 1000).filter((d: { projectId: string }) => open(d.projectId)).map((d: { projectId: string }) => ({ project: name(d.projectId) }))));
     if (nudgeOn('weeklyDigest')) parts.push(weeklyDigest(items, now));
-  } catch { /* no study history */ }
+  } catch (skippedError) { /* no study history */ logIgnored('dailyBrief.ts line 567')(skippedError); }
   return parts.filter(Boolean).join(' ');
 }
 
@@ -576,5 +577,5 @@ function preRenderBriefing(r: StudyResult): void {
     listVoices('en').then((voices: { name: string }[]) => preRenderEpisode(`${BRIEF_PROJECT}-${r.createdAt}`,
       (r.podcast ?? []).map((l) => ({ text: l.text, ...castLine(l.host, r.hosts ?? 2, voices) }))))
       .catch(() => undefined);
-  } catch { /* no voice engine: it is spoken live */ }
+  } catch (skippedError) { /* no voice engine: it is spoken live */ logIgnored('dailyBrief.ts line 579')(skippedError); }
 }

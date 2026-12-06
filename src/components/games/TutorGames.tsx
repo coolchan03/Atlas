@@ -292,7 +292,7 @@ export function PalaceGame({ result, projectId, onOpenSource }: GameProps) {
 export function ConceptMapGame({ result, projectId, onOpenSource }: GameProps) {
   const colors = useGameColors();
   const { width } = useWindowDimensions();
-  const map: ConceptMap = result.game?.data ?? { nodes: [], edges: [] };
+  const map: ConceptMap = useMemo(() => result.game?.data ?? { nodes: [], edges: [] }, [result.game?.data]);
   const laid = useMemo(() => layoutConceptMap(map.nodes, map.edges), [map]);
   const [selected, setSelected] = useState<string | null>(null);
   const [quiz, setQuiz] = useState(false);

@@ -306,6 +306,36 @@ describe('PDF learning', () => {
     expect(seen).toEqual(['file:///cache/page-17.png']);
     expect(doc.unreadablePages).toEqual([]);
     expect(doc.ocrPages).toEqual([18]);
+    // The text read from the picture must reach the chunks that are studied and searched.
+    const ready = await docs.chunkDocument(doc.sourceId);
+    const chunks = await docs.readChunks(ready.hash, 0, ready.progress.chunksTotal);
+    expect(chunks.some((c: { text: string }) => c.text.includes('receivable concept'))).toBe(true);
+  });
+  it('a pause during picture reading resumes the batch instead of marking its scanned pages unreadable', async () => {
+    const { NativeModules } = await setup(bookPages(40), { model: false });
+    NativeModules.PDFExtractorModule.renderPage = jest.fn(async (_p: string, index: number) => `/cache/page-${index}.png`);
+    const { docs } = mods();
+    const { llmService } = require('../../../src/services/llm');
+    jest.spyOn(llmService, 'isModelLoaded').mockReturnValue(true);
+    jest.spyOn(llmService, 'supportsVision').mockReturnValue(true);
+    let paused = false;
+    jest.spyOn(llmService, 'generateResponse').mockImplementation(async () => {
+      paused = true; // the person presses pause while the first scanned page is being read
+      return 'Chapter 2 Scan\n\nThe receivable concept is explained here with a worked example and a short definition of terms.';
+    });
+    const { doc } = await docs.importPdf({ uri: 'file:///picked/book.pdf', name: 'Accounting Textbook.pdf' });
+    const stopped = await docs.extractDocument(doc.sourceId, { shouldStop: () => paused });
+    expect(stopped.status).toBe('paused');
+    expect(stopped.unreadablePages).not.toContain(18);
+    expect(stopped.progress.pagesExtracted).toBe(0);
+
+    jest.restoreAllMocks();
+    jest.spyOn(llmService, 'isModelLoaded').mockReturnValue(true);
+    jest.spyOn(llmService, 'supportsVision').mockReturnValue(true);
+    jest.spyOn(llmService, 'generateResponse').mockResolvedValue('Chapter 2 Scan\n\nThe receivable concept is explained here with a worked example and a short definition of terms.');
+    const resumed = await docs.extractDocument(doc.sourceId);
+    expect(resumed.ocrPages).toEqual([18]);
+    expect(resumed.unreadablePages).toEqual([]);
   });
 });
 

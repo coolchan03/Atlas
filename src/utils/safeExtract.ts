@@ -1,3 +1,4 @@
+import { logIgnored } from './logIgnored';
 /**
  * One safe way to unpack a zip: unpack, then check what came out (file count, total size, compression ratio, link-like or escaping
  * names). A zip that fails is removed straight away and the reason is thrown. Every importer uses this instead of calling unzip alone.
@@ -18,7 +19,7 @@ async function listAll(dir: string, prefix: string, out: Array<{ name: string; s
 /** Reasons an unpacked tree is unsafe, or an empty list. */
 async function extractedProblems(zipPath: string, dir: string): Promise<string[]> {
   let zipBytes = 0;
-  try { zipBytes = Number((await RNFS.stat(zipPath)).size) || 0; } catch { /* size unknown: the ratio check is skipped, the other limits still apply */ }
+  try { zipBytes = Number((await RNFS.stat(zipPath)).size) || 0; } catch (skippedError) { /* size unknown: the ratio check is skipped, the other limits still apply */ logIgnored('safeExtract.ts line 21')(skippedError); }
   const files: Array<{ name: string; size: number }> = [];
   await listAll(dir, '', files);
   const problems = boundsProblems(zipBytes, files);

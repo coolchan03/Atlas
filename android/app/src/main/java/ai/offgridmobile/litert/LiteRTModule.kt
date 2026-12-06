@@ -97,6 +97,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private var engine: Engine? = null
+    private var cleanupFailed = false
     @Volatile private var conversation: com.google.ai.edge.litertlm.Conversation? = null
     private var activeBackend: String = "cpu"
     private var supportsVision: Boolean = false
@@ -120,6 +121,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
 
         scope.launch {
             try {
+                check(!cleanupFailed) { "Native LiteRT cleanup failed; restart Atlas before loading another model." }
                 // Clamp the token budget to what free RAM can actually hold. The KV cache
                 // grows with the budget, and an over-budget request aborts engine creation
                 // (SIGABRT in nativeCreateEngine) or segfaults during inference. Degrading
@@ -501,7 +503,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
                 safe.resolve(null)
             } catch (e: Exception) {
                 Log.e(TAG, "unloadModel — error: ${e.message}", e)
-                safe.resolve(null) // resolve anyway
+                safe.reject("LITERT_UNLOAD_ERROR", "Could not release the native model: ${e.message}", e)
             }
         }
     }
@@ -519,7 +521,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
     // Helpers
     // -------------------------------------------------------------------------
 
-    private suspend fun closeConversationSafely() {
+    private suspend fun closeConversationSafely(strict: Boolean = false) {
         // Cancel and wait for any running inference job to fully stop before closing
         currentJob?.cancel()
         currentJob?.join()
@@ -546,19 +548,22 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
             Log.d(TAG, "closeConversationSafely — closed")
         } catch (e: Exception) {
             Log.w(TAG, "closeConversationSafely — error: ${e.message}")
+            if (strict) throw e
         }
     }
 
     private suspend fun cleanupEngine() {
-        // conversation MUST be closed before engine
-        closeConversationSafely()
+        // conversation MUST be closed before engine. Do not report freed memory on failure.
+        check(!cleanupFailed) { "Native LiteRT cleanup previously failed; restart Atlas." }
         try {
+            closeConversationSafely(strict = true)
             engine?.close()
             Log.d(TAG, "cleanupEngine — engine closed")
-        } catch (e: Exception) {
-            Log.w(TAG, "cleanupEngine — engine close error (ignored): ${e.message}")
-        } finally {
             engine = null
+        } catch (e: Exception) {
+            cleanupFailed = true
+            Log.w(TAG, "cleanupEngine — release failed: ${e.message}")
+            throw e
         }
     }
 
@@ -802,7 +807,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
     override fun onCatalystInstanceDestroy() {
         Log.i(TAG, "onCatalystInstanceDestroy — cleaning up")
         scope.cancel()
-        runBlocking { cleanupEngine() }
+        runBlocking { try { cleanupEngine() } catch (e: Exception) { Log.w(TAG, "Destroy cleanup failed: ${e.message}") } }
         super.onCatalystInstanceDestroy()
     }
 }

@@ -26,7 +26,7 @@ interface ActionMenuSheetProps {
   /** When provided, shows a "Select text" item (chat mode) for partial copy. */
   onSelectText?: () => void;
   /** Pin this message to the Pinned page, and make slides from it. */
-  extras?: { pinned: boolean; onPin: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void };
+  extras?: { pinned: boolean; onPin: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void; onBranch?: () => void; onCompareBranch?: () => void; onArtifact?: () => void };
 }
 
 export function ActionMenuSheet({
@@ -144,6 +144,18 @@ export function ActionMenuSheet({
             <Text style={styles.actionSheetText}>Ask about this</Text>
           </AnimatedPressable>
         )}
+        {extras?.onBranch && (
+          <AnimatedPressable testID="action-branch" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onBranch}>
+            <Icon name="git-branch" size={18} color={colors.textSecondary} />
+            <Text style={styles.actionSheetText}>Branch from here</Text>
+          </AnimatedPressable>
+        )}
+        {extras?.onCompareBranch && (
+          <AnimatedPressable testID="action-compare-branch" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onCompareBranch}>
+            <Icon name="columns" size={18} color={colors.textSecondary} />
+            <Text style={styles.actionSheetText}>Compare branch replies</Text>
+          </AnimatedPressable>
+        )}
         {extras?.onWhy && !isUser && (
           <AnimatedPressable testID="action-why" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onWhy}>
             <Icon name="help-circle" size={18} color={colors.textSecondary} />
@@ -157,6 +169,12 @@ export function ActionMenuSheet({
           </AnimatedPressable>
         )}
 
+        {extras?.onArtifact && !isUser && (
+          <AnimatedPressable testID="action-artifact" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onArtifact}>
+            <Icon name="file-text" size={18} color={colors.textSecondary} />
+            <Text style={styles.actionSheetText}>Save as artifact</Text>
+          </AnimatedPressable>
+        )}
         {canSaveToProject && onSaveToProject && !isUser && (
           <AnimatedPressable testID="action-save-to-project" hapticType="selection"
             style={styles.actionSheetItem} onPress={onSaveToProject}>

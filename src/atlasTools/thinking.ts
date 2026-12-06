@@ -2,7 +2,7 @@
 export type ThinkingLevel = 'off' | 'low' | 'medium' | 'high';
 
 export const levelOf = (s: { thinkingEnabled?: boolean; thinkingLevel?: string }): ThinkingLevel =>
-  !s.thinkingEnabled ? 'off' : ((s.thinkingLevel as ThinkingLevel) || 'medium');
+  !s.thinkingEnabled ? 'off' : (s.thinkingLevel === 'low' || s.thinkingLevel === 'high' ? s.thinkingLevel : 'medium');
 
 /** Off -> Low -> Medium -> High -> Off */
 export function nextLevel(s: { thinkingEnabled?: boolean; thinkingLevel?: string }): { thinkingEnabled: boolean; thinkingLevel?: 'low' | 'medium' | 'high' } {

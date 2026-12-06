@@ -50,9 +50,10 @@ async function micPermission(): Promise<boolean> {
 const firstResult = (e: { value?: string[] } | undefined) => (e?.value?.[0] ?? '').trim();
 
 /** Start one recognition turn. The recognizer ends by itself when the speaker goes quiet. */
-export async function listenWithSystemSpeech(opts: { onPartial?: (text: string) => void; locale?: string; endSilenceMs?: number } = {}): Promise<SystemSpeechSession> {
+export async function listenWithSystemSpeech(opts: { onPartial?: (text: string) => void; locale?: string; endSilenceMs?: number; shouldContinue?:()=>boolean } = {}): Promise<SystemSpeechSession> {
   if (active) active.cancel();
   if (!(await micPermission())) throw new Error('Microphone permission is needed to talk to Atlas.');
+  if(opts.shouldContinue&&!opts.shouldContinue())throw new SpeechCancelled();
   let settle: { resolve: (t: string) => void; reject: (e: Error) => void } | null = null;
   let partial = '';
   const result = new Promise<string>((resolve, reject) => { settle = { resolve, reject }; });
@@ -70,8 +71,9 @@ export async function listenWithSystemSpeech(opts: { onPartial?: (text: string) 
   };
   const session: SystemSpeechSession = {
     result,
-    stop: () => { Voice.stop().catch(() => finish(s => s.resolve(partial))); },
+    stop: () => { if(active===session)Voice.stop().catch(() => finish(s => s.resolve(partial))); },
     cancel: () => {
+      if(active!==session)return;
       Voice.cancel?.().catch(() => undefined);
       finish(s => s.reject(new SpeechCancelled()));
     },
@@ -80,6 +82,8 @@ export async function listenWithSystemSpeech(opts: { onPartial?: (text: string) 
   Voice.onSpeechResults = (e: any) => finish(s => s.resolve(firstResult(e) || partial));
   let onDevice = true;
   const start = async () => {
+    if(active!==session)return;
+    if(opts.shouldContinue&&!opts.shouldContinue()){session.cancel();return;}
     try {
       await Voice.start(opts.locale ?? '', {
         ...(onDevice ? { RECOGNIZER_ENGINE: 'ON_DEVICE' } : {}),
@@ -105,5 +109,6 @@ export async function listenWithSystemSpeech(opts: { onPartial?: (text: string) 
   };
   active = session;
   await start();
+  if(opts.shouldContinue&&!opts.shouldContinue())session.cancel();
   return session;
 }

@@ -66,3 +66,11 @@ describe('leaving speculative decoding off when it is slower', () => {
     expect(useSpecBenefit.getState().byModel.m).toBeUndefined();
   });
 });
+
+it('records actual native draft token acceptance and rejects impossible counts',()=>{
+ const store=useSpecBenefit.getState();store.forget('native-counts');
+ store.recordAcceptance('native-counts',100,75);store.recordAcceptance('native-counts',20,5);
+ store.recordAcceptance('native-counts',20,21);store.recordAcceptance('native-counts',0,0);
+ expect(useSpecBenefit.getState().byModel['native-counts'].acceptance).toEqual({drafted:120,accepted:80,replies:2});
+ expect(describeSpec('native-counts')).toContain('67%');
+});

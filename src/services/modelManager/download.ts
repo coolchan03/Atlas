@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /* eslint-disable max-lines */
 import RNFS from 'react-native-fs';
 import { ModelFile, BackgroundDownloadInfo } from '../../types';
@@ -57,7 +58,7 @@ export async function performMmProjRepairDownload(opts: MmProjRepairDownloadOpts
   // Same quant-independent name the normal download uses — repair and download must agree on the file.
   const mmProjLocalPath = `${modelsDir}/${mmProjLocalName(file.name, file.mmProjFile?.name)}`;
   const totalBytes = mmProjFile.size;
-  if (await RNFS.exists(mmProjLocalPath)) await RNFS.unlink(mmProjLocalPath).catch(() => {});
+  if (await RNFS.exists(mmProjLocalPath)) await RNFS.unlink(mmProjLocalPath).catch(logIgnored('await RNFS.exists(mmProjLocalPath)) await RNFS.unlink(mmProjLocalPath)'));
 
   const info = await backgroundDownloadService.startDownload({
     url: mmProjFile.downloadUrl,
@@ -170,12 +171,12 @@ async function checkMmProjExists(path: string | null, expectedSize?: number): Pr
     const actualSize = typeof stat.size === 'string' ? Number.parseInt(stat.size, 10) : stat.size;
     if (actualSize < expectedSize) {
       logger.warn(`[ModelManager] mmproj partial (${actualSize}/${expectedSize}), re-downloading`);
-      await RNFS.unlink(path).catch(() => {});
+      await RNFS.unlink(path).catch(logIgnored('RNFS.unlink(path)'));
       return false;
     }
     return true;
   } catch {
-    await RNFS.unlink(path).catch(() => {});
+    await RNFS.unlink(path).catch(logIgnored('RNFS.unlink(path)'));
     return false;
   }
 }
@@ -296,9 +297,9 @@ async function startBgDownload(opts: StartBgDownloadOpts): Promise<BackgroundDow
     // row to the real downloadId either way.
     const isPlaceholder = String(existing.downloadId).startsWith('queued:');
     if (!isPlaceholder) {
-      await backgroundDownloadService.cancelDownload(existing.downloadId).catch(() => {});
+      await backgroundDownloadService.cancelDownload(existing.downloadId).catch(logIgnored('backgroundDownloadService.cancelDownload(existing.downloadId)'));
       if (existing.mmProjDownloadId) {
-        await backgroundDownloadService.cancelDownload(existing.mmProjDownloadId).catch(() => {});
+        await backgroundDownloadService.cancelDownload(existing.mmProjDownloadId).catch(logIgnored('backgroundDownloadService.cancelDownload(existing.mmProjDownloadId)'));
       }
     }
     useDownloadStore.getState().retryEntry(modelKey, downloadInfo.downloadId);
@@ -408,9 +409,7 @@ async function startBgDownload(opts: StartBgDownloadOpts): Promise<BackgroundDow
             mmProjSize,
           );
         }
-      } catch {
-        // Best-effort notification update only.
-      }
+      } catch (skippedError) { /* Best-effort notification update only. */ logIgnored('download.ts line 412')(skippedError); }
     }
 
     onProgress?.({
@@ -636,7 +635,7 @@ export function watchBackgroundDownload(opts: WatchDownloadOpts): void {
       // When we finalized from an already-on-disk file (native move was skipped), the
       // stale native record still lingers as 'completed'-without-localUri and restore
       // would re-adopt + re-finalize it every foreground. Purge it so it can't loop.
-      if (!movedNatively) backgroundDownloadService.purgeNativeRecord(downloadId).catch(() => {});
+      if (!movedNatively) backgroundDownloadService.purgeNativeRecord(downloadId).catch(logIgnored('movedNatively) backgroundDownloadService.purgeNativeRecord(downloadId)'));
     } catch (error) {
       ctx.isFinalizing = false;
       logger.error('[DownloadDebug] Finalization failed', {
@@ -722,7 +721,7 @@ export function watchBackgroundDownload(opts: WatchDownloadOpts): void {
       }
       removeMmProjComplete?.();
       removeMmProjError?.();
-      tryFinalize().catch(() => {});
+      tryFinalize().catch(logIgnored('tryFinalize()'));
     });
   }
 
@@ -746,7 +745,7 @@ export function watchBackgroundDownload(opts: WatchDownloadOpts): void {
     }
   }).catch(() => {});
 
-  tryFinalize().catch(() => {});
+  tryFinalize().catch(logIgnored('tryFinalize()'));
 }
 
 ;

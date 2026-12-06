@@ -7,6 +7,7 @@ import { deleteCloneReference, useCloneReferences, type VoiceReferenceQuality } 
 import { isPocketVoiceId } from './cloneRouting';
 import { useVoiceSample } from './useVoiceSample';
 import { useVoiceCreation } from './useVoiceCreation';
+import { CombineVoiceSamples } from './CombineVoiceSamples';
 import { SPEEDS } from './VoiceProfilesCard';
 
 const STEPS = [0, 2, 3, 5, 8];
@@ -29,7 +30,7 @@ function SampleList({ references, selectedId, onSelect, onError }: {
       {references.map((ref) => (
         <View key={ref.id} style={styles.row}>
           <TouchableOpacity style={styles.flex} onPress={() => onSelect(ref.id)} testID={`clone-sample-${ref.id}`}>
-            <Text style={{ color: colors.text }}>{selectedId === ref.id ? '◉ ' : '○ '}{ref.name} ({ref.seconds.toFixed(1)}s)</Text>
+            <Text style={{ color: colors.text }}>{selectedId === ref.id ? '◉ ' : '○ '}{ref.name} ({ref.seconds.toFixed(1)}s){ref.sourceIds?.length?` - combined from ${ref.sourceIds.length} recordings`:''}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => confirmDelete(ref)}>
             <Text style={{ color: colors.error }}>Delete</Text>
@@ -134,7 +135,7 @@ function SampleStep({ sample, consent, busy, canTry, onError }: { sample: Sample
   const canChoose = consent && !busy && !sample.recording;
   return (
     <Step number={2} title="Add a voice sample">
-      <Text style={[styles.note, { color: colors.textSecondary }]}>Record about 10 seconds of clear speech, or choose any audio file (MP3, M4A, WAV and more). A long file is fine: Atlas picks the clearest 12 seconds, which is all this voice engine uses, so more audio will not make the clone better. One clean, steady, expressive sample beats a long noisy one. To make another voice, add a new sample here, give it a new name in step 3 and press Create voice. Your earlier voices stay.</Text>
+      <Text style={[styles.note, { color: colors.textSecondary }]}>Record about 10 seconds of clear speech, or choose any audio file (MP3, M4A, WAV and more). A long file is fine: Atlas picks the clearest 12 seconds, which is all this voice engine uses. You can also combine excerpts from several clean recordings of the same speaker. To make another voice, add a new sample here, give it a new name in step 3 and press Create voice. Your earlier voices stay.</Text>
       <View style={styles.row}>
         <TouchableOpacity style={styles.action} testID="voice-clone-record" disabled={!consent || busy} onPress={sample.recording ? sample.stopRecording : sample.startRecording}>
           <Text style={{ color: colors.primary }}>{sample.recording ? 'Stop and save' : 'Record'}</Text>
@@ -145,6 +146,7 @@ function SampleStep({ sample, consent, busy, canTry, onError }: { sample: Sample
       </View>
       {sample.recording && <Text style={{ color: colors.textSecondary }}>Recording: {sample.recordSeconds}s. Speak clearly. Press Stop when done.</Text>}
       <SampleList references={sample.references} selectedId={sample.selected?.id ?? ''} onSelect={sample.choose} onError={onError} />
+      <CombineVoiceSamples references={sample.references} disabled={!canChoose} onCombine={ids=>{void sample.combine(ids);}}/>
       {!!sample.selected && (
         <TouchableOpacity onPress={() => setCheckOpen((v) => !v)} accessibilityRole="button">
           <Text style={{ color: colors.primary }}>{checkOpen ? 'Hide sample check' : 'Check sample quality'}</Text>
@@ -203,7 +205,7 @@ export function VoiceCloneCard() {
         Make a copy of a voice from a short sample. It runs on this phone with no upload. Then use it for an agent, phone calls or reading aloud.
       </Text>
       <View style={styles.row}>
-        <Switch testID="voice-clone-consent" value={consent} onValueChange={setConsent} disabled={sample.recording} />
+        <Switch testID="voice-clone-consent" value={consent} onValueChange={setConsent} disabled={sample.recording||busy} />
         <Text style={[styles.note, styles.flex, { color: colors.text }]}>I own this voice or have permission to copy it. Samples stay on your phones; nothing is uploaded.</Text>
       </View>
       {!available && <Text style={[styles.note, { color: colors.textSecondary }]}>{blocker({ available, consent, model, hasSample: false, name, busy, recording: false })}</Text>}
@@ -243,8 +245,9 @@ export function VoiceCloneCard() {
 /** Quality setting and the phone-call speed test. */
 function Advanced({ colors, steps, onSteps, canTest, onSpeedTest, result }: {
   colors: { text: string; border: string; primary: string; textSecondary: string };
-  steps: number; onSteps: (n: number) => void; canTest: boolean; onSpeedTest: () => void; result: string;
+  steps: number; onSteps: (n: number) => void; canTest: boolean; onSpeedTest: (text?: string) => void; result: string;
 }) {
+  const [testPhrase, setTestPhrase] = useState('Hello. I am going to read a sentence. I think it sounds natural.');
   return (
     <View style={styles.step}>
       <Text style={[styles.stepTitle, { color: colors.text }]}>Speed or quality</Text>
@@ -257,8 +260,9 @@ function Advanced({ colors, steps, onSteps, canTest, onSpeedTest, result }: {
           </TouchableOpacity>
         ))}
       </View>
-      <TouchableOpacity style={styles.action} testID="voice-clone-benchmark" disabled={!canTest} onPress={onSpeedTest}>
-        <Text style={{ color: canTest ? colors.primary : colors.textSecondary }}>Test speed for phone calls</Text>
+      <TextInput style={[styles.input, { color: colors.text, borderColor: colors.border }]} value={testPhrase} onChangeText={setTestPhrase} maxLength={250} multiline accessibilityLabel="Voice test phrase" />
+      <TouchableOpacity style={styles.action} testID="voice-clone-benchmark" disabled={!canTest || !testPhrase.trim()} onPress={() => onSpeedTest(testPhrase)}>
+        <Text style={{ color: canTest ? colors.primary : colors.textSecondary }}>Test voice speed and audio quality</Text>
       </TouchableOpacity>
       {!!result && <Text style={[styles.note, { color: colors.textSecondary }]}>{result}</Text>}
     </View>

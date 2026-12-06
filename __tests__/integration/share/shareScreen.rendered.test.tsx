@@ -94,3 +94,15 @@ it('offers a shared picture to the translator, says plainly when a file has no t
   expect(parseSharedFile('not json')).toBeNull();
   expect(parseSharedFile(null)).toBeNull();
 });
+
+it('passes shared text and photos to the extraction helper without starting a model',()=>{
+ mockParams={text:'Invoice total: $15.00'};
+ let screen=render(<ShareScreen/>);
+ fireEvent.press(screen.getByTestId('share-extract'));
+ expect(mockNav.replace).toHaveBeenCalledWith('Workflows',{job:'structured-extraction',sharedText:'Invoice total: $15.00'});
+ screen.unmount();
+ mockParams={file:{uri:'content://photo/123',mime:'image/jpeg'}};
+ screen=render(<ShareScreen/>);
+ fireEvent.press(screen.getByTestId('share-extract'));
+ expect(mockNav.replace).toHaveBeenCalledWith('Workflows',{job:'structured-extraction',sharedFile:mockParams.file});
+});

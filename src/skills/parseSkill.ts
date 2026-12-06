@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Reads a skill in the open Agent Skills format that Claude and OpenClaw both use: a SKILL.md with a short YAML header
  * (name and description) and the instructions below it. Pure, so it is tested without a device.
@@ -68,7 +69,7 @@ function neededPrograms(header: Record<string, string>, body: string): string[] 
     try {
       const bins = JSON.parse(meta)?.openclaw?.requires?.bins ?? JSON.parse(meta)?.requires?.bins;
       if (Array.isArray(bins)) bins.forEach((b) => typeof b === 'string' && found.add(b));
-    } catch { /* metadata that is not JSON is ignored */ }
+    } catch (skippedError) { /* metadata that is not JSON is ignored */ logIgnored('parseSkill.ts line 71')(skippedError); }
   }
   for (const block of body.matchAll(/```(?:bash|sh|shell|zsh|python|py)\b([\s\S]*?)```/g)) {
     const first = block[1].trim().split(/\s+/)[0];

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, ActivityIndicator, Image, ScrollView, Share, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -108,7 +109,7 @@ export const ImageModelTestScreen: React.FC = () => {
   useEffect(() => () => {
     gone.current = true;
     cancelRequested.current = true;
-    if (generating.current) void localDreamGeneratorService.cancelGeneration().catch(() => {});
+    if (generating.current) void localDreamGeneratorService.cancelGeneration().catch(logIgnored('generating.current) void localDreamGeneratorService.cancelGeneration()'));
   }, []);
   useEffect(() => {
     if (!running) return;
@@ -284,7 +285,7 @@ export const ImageModelTestScreen: React.FC = () => {
   const stop = async () => {
     cancelRequested.current = true;
     update('diffusion', 'warn', 'Cancellation requested...');
-    if (generating.current) await localDreamGeneratorService.cancelGeneration().catch(() => {});
+    if (generating.current) await localDreamGeneratorService.cancelGeneration().catch(logIgnored('enerating.current) await localDreamGeneratorService.cancelGeneration()'));
   };
 
   const cfg = model ? settingsFor(model, testMode) : null;

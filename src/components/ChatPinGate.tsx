@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { KeyboardSafeView } from './KeyboardSafeView';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Modal, Text, TextInput, TouchableOpacity } from 'react-native';
@@ -51,7 +52,7 @@ export function ChatPinGate({ conversationId }: { conversationId?: string | null
         // items with different PINs remain locked.
         for (const chat of useChatStore.getState().conversations) {
           if (!chat.pinVerifier || chat.id === conversationId || unlocked.get(chat.id) === chat.pinVerifier) continue;
-          try { await unlockChat(chat.id, pin); unlocked.set(chat.id, chat.pinVerifier); } catch { /* different credential */ }
+          try { await unlockChat(chat.id, pin); unlocked.set(chat.id, chat.pinVerifier); } catch (skippedError) { /* different credential */ logIgnored('ChatPinGate.tsx line 54')(skippedError); }
         }
       }
       await recordPinSuccess('chat');

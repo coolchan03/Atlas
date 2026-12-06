@@ -9,12 +9,18 @@ export interface LongUnit {
   /** Where the text is kept on the phone. */
   path: string;
   chars: number;
+  /** Exact same picked text or file path as another item; never silently omitted. */
+  duplicateOf?: string;
   /** 'file': read from this path when its turn comes (a folder run), not copied up front. Otherwise the text was saved with the run. */
   origin?: 'file';
 }
 
 export interface UnitResult {
+  /** Explicitly retained when the run's task is changed after this result was produced. */
+  instructionUsed?: string;
   summary?: string;
+  /** Observed processing time for this attempt, used only for rough estimates. */
+  elapsedMs?: number;
   /** Plain reason this document could not be done; the run carries on with the next one. */
   error?: string;
   /** Figures in the summary that are not in the document: the person is told to check them. */
@@ -31,7 +37,14 @@ export type LongStatus = 'running' | 'paused' | 'done' | 'cancelled';
 
 export interface LongJob {
   id: string;
+  /** Android device-encrypted, local inference only, without ordinary chat or exported copies. */
+  privateRun?: boolean;
+  /** Pause between model calls if the configured battery threshold or heat guard is reached. */
+  pauseOnPowerPressure?: boolean;
   instruction: string;
+  /** A saved plan that has never started. It has no chat or model requirement yet. */
+  savedDraft?: boolean;
+  updatedAt?: number;
   units: LongUnit[];
   results: Record<string, UnitResult>;
   /** Units already written into the chat, so a resumed run never posts one twice. */
@@ -65,6 +78,7 @@ export interface RunDeps {
   ask: (system: string, user: string, label: string) => Promise<string>;
   readText: (unit: LongUnit) => Promise<string>;
   activity?: (label: string) => void;
+  checkpoint?: (unitId: string) => import('../workflows/longText').DigestCheckpoint;
   /** Called with the new state after every document. */
   save: (job: LongJob) => void;
   /** True when the person paused or cancelled: the run stops before the next model call. */

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * "Verify": finds the calculations written in a reply ("500 * 0.2 = 100") and recomputes them in code, so a confident-looking
  * wrong sum is caught without asking the same model "are you sure?". It checks arithmetic only. It says nothing about whether the
@@ -35,7 +36,7 @@ export function findCalculations(text: string): CalcCheck[] {
       const factor = 10 ** (claimedText.endsWith('%') ? decimals + 2 : decimals);
       const roundedOk = ok || Math.round(computed * factor) / factor === Math.round(claimed * factor) / factor;
       out.push({ expression, claimed, computed, ok, roundedOk });
-    } catch { /* not arithmetic this evaluator can read: skipped, never guessed */ }
+    } catch (skippedError) { /* not arithmetic this evaluator can read: skipped, never guessed */ logIgnored('verifyCalc.ts line 38')(skippedError); }
   }
   return out.slice(0, 20);
 }

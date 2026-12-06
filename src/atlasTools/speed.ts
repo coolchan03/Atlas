@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -18,8 +19,25 @@ export interface ModelSpeed {
   samples: number;
 }
 
+/** Last successfully loaded configuration and measured cold-load time on this device. */
+export interface ModelLoadSample {
+  durationMs: number;
+  contextLength: number;
+  backend: string;
+  fileStamp: string;
+}
+export interface ModelLoadProfile extends ModelLoadSample { samples: number }
+export function modelFileStamp(model: { fileName: string; fileSize: number; downloadedAt: string }): string {
+  return JSON.stringify([model.fileName, model.fileSize, model.downloadedAt]);
+}
+function foldLoadProfile(previous: ModelLoadProfile | undefined, sample: ModelLoadSample): ModelLoadProfile {
+  if (!previous || previous.fileStamp !== sample.fileStamp || previous.backend !== sample.backend || previous.contextLength !== sample.contextLength) return { ...sample, samples: 1 };
+  return { ...sample, durationMs: ema(previous.durationMs, sample.durationMs, 0.35), samples: Math.min(1000, previous.samples + 1) };
+}
 interface SpeedState {
   byModel: Record<string, ModelSpeed>;
+  loadProfiles: Record<string, ModelLoadProfile>;
+  recordLoad: (modelId: string, sample: ModelLoadSample) => void;
   /** The same measurements kept apart by the backend that produced them ("modelId|htp"), so a CPU run is never averaged with an NPU run. */
   byConfig: Record<string, ModelSpeed>;
   record: (modelId: string, s: { decode?: number; prefill?: number; outLen?: number; backend?: string }) => void;
@@ -35,6 +53,11 @@ const sane = (v: number | undefined, max: number): v is number => typeof v === '
 export const useSpeedStats = create<SpeedState>()(persist((set) => ({
   byModel: {},
   byConfig: {},
+  loadProfiles: {},
+  recordLoad: (modelId, sample) => set(st => {
+    if (!modelId || !sample.backend || !sample.fileStamp || !sane(sample.durationMs, 600_000) || !sane(sample.contextLength, 2_000_000)) return st;
+    return { loadProfiles: { ...st.loadProfiles, [modelId]: foldLoadProfile(st.loadProfiles[modelId], sample) } };
+  }),
   record: (modelId, s) => set((st) => {
     if (!modelId) return st;
     const fold = (cur: ModelSpeed | undefined): ModelSpeed => {
@@ -52,12 +75,13 @@ export const useSpeedStats = create<SpeedState>()(persist((set) => ({
   forget: (modelId) => set((st) => {
     const { [modelId]: _drop, ...rest } = st.byModel;
     const byConfig = Object.fromEntries(Object.entries(st.byConfig).filter(([k]) => !k.startsWith(`${modelId}|`)));
-    return { byModel: rest, byConfig };
+    const { [modelId]: _load, ...loadProfiles } = st.loadProfiles;
+    return { byModel: rest, byConfig, loadProfiles };
   }),
 }), {
   name: 'atlas-model-speed',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ byModel: s.byModel, byConfig: s.byConfig }),
+  partialize: (s) => ({ byModel: s.byModel, byConfig: s.byConfig, loadProfiles: s.loadProfiles }),
 }));
 
 /** The writing speed (tokens a second) measured for the model that background work uses, or 0 when none is known. */
@@ -155,7 +179,8 @@ export const currentBackend = (): string | undefined => { try { return backendPr
 /** Record a finished generation for the model that's in use now. Never throws. */
 export function recordSpeed(s: { decode?: number; prefill?: number; promptTokens?: number; outLen?: number }): void {
   try {
-    const id = useAppStore.getState().activeModelId;
+    const app = useAppStore.getState();
+    const id = app.loadedTextModelId ?? app.activeModelId;
     if (!id) return;
     // Reading speed from a tiny prompt is mostly overhead - only trust real-sized ones.
     const prefill = (s.promptTokens ?? 0) >= 64 ? s.prefill : undefined;
@@ -163,9 +188,10 @@ export function recordSpeed(s: { decode?: number; prefill?: number; promptTokens
     const st = useAppStore.getState().settings as any;
     const mult = st?.thinkingEnabled ? THINK_MULT[st.thinkingLevel || 'medium'] ?? 1 : 1;
     const outLen = s.outLen ? s.outLen / mult : undefined;
+    if (s.outLen !== undefined && s.outLen < 16) return; // warmup and tiny answers are not a sustained speed measurement
     const backend = currentBackend();
     useSpeedStats.getState().record(id, { decode: s.decode, prefill, outLen, backend });
-  } catch { /* stats are best-effort */ }
+  } catch (skippedError) { /* stats are best-effort */ logIgnored('speed.ts line 193')(skippedError); }
 }
 
 /** The backend that measured fastest for a model (writing speed), only when at least two backends each have `minSamples` real runs. Never a pooled guess. */

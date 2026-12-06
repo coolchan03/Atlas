@@ -1,5 +1,10 @@
 import { OfficialStandardButton } from '../components/OfficialStandardButton';
 import { DocRoleLine } from '../components/DocRoleLine';
+import { ProjectPinGate } from '../components/ProjectPinGate';
+import { isProtectedProjectUnlocked } from '../stores/protectionState';
+import { protectedVault } from '../stores/protectedProjectVault';
+import { usePrivatePickerAuthorization } from './knowledge/usePrivatePickerAuthorization';
+import { ResearchLibrariesSection } from '../components/ResearchLibrariesSection';
 import { describeLibrary, type LibraryStats } from '../services/rag/libraryStats';
 import { IndexStopped, gate, useIndexControl } from '../services/rag/indexControl';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -19,6 +24,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Icon from 'react-native-vector-icons/Feather';
 import { pick, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
 import { resolvePickedFileUri } from '../utils/resolvePickedFileUri';
+import { localUniqueId } from '../utils/uniqueId';
 import { importZipPack } from '../atlasTools/packImport';
 import logger from '../utils/logger';
 import { useTheme, useThemedStyles } from '../theme';
@@ -39,6 +45,12 @@ const formatFileSize = (bytes: number): string => {
   return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
+async function chooseIndexFiles(replacement:boolean){
+  const files=Platform.OS==='android'?await pick({mode:'open',allowMultiSelection:!replacement}):await pick({mode:'import',allowMultiSelection:!replacement});
+  return replacement?files.slice(0,1):files;
+}
+function indexCopyName(fileName:string){return `${localUniqueId('index')}_${fileName.replace(/[\\/]/g,'_')}`;}
+
 export const KnowledgeBaseScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
@@ -52,28 +64,35 @@ export const KnowledgeBaseScreen: React.FC = () => {
   const control = useIndexControl();
   const [isLoading, setIsLoading] = useState(true);
   const [isPicking, setIsPicking] = useState(false);
-  const [indexError, setIndexError] = useState<{ fileName: string; message: string } | null>(null);
+  const [readMixedScans, setReadMixedScans] = useState(false);
+  const [indexError, setIndexError] = useState<{ fileName: string; message: string; replacement?:RagDocument } | null>(null);
   const isPickingRef = useRef(false);
 
   const project = useProjectStore((s) => s.getProject(projectId));
+  const privateProject=!!project?.pinVerifier;
+  const locked=privateProject&&!isProtectedProjectUnlocked(projectId);
+  const authorizePickedFile=usePrivatePickerAuthorization(projectId);
 
   const loadKbDocs = useCallback(async () => {
     try {
       setIsLoading(true);
-      setKbDocs(await ragService.getDocumentsByProject(projectId));
-      setStats(await ragService.libraryStats(projectId).catch(() => null));
+      const docs=await ragService.getDocumentsByProject(projectId);
+      const nextStats=await ragService.libraryStats(projectId).catch(() => null);
+      if(privateProject&&!protectedVault.isOpen(projectId))return;
+      setKbDocs(docs);setStats(nextStats);
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Failed to load documents');
     } finally {
       setIsLoading(false);
     }
-  }, [projectId]);
+  }, [projectId,privateProject]);
 
   useEffect(() => {
+    if(locked){setKbDocs([]);setStats(null);setIndexError(null);return;}
     loadKbDocs();
     // Passages whose indexing was cut off are finished quietly, and the list is read again if any were.
     void ragService.resumeIndexing(projectId).then((n) => { if (n > 0) loadKbDocs(); }).catch(() => undefined);
-  }, [loadKbDocs, projectId]);
+  }, [loadKbDocs, projectId,locked]);
 
   // Reload when coming back from writing or editing a shared document.
   const firstFocus = useRef(true);
@@ -82,7 +101,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
     loadKbDocs();
   }, [loadKbDocs]));
 
-  const handleAddDocument = async () => {
+  const pickAndIndex = async (replacement?: RagDocument) => {
     if (isPickingRef.current) {
       logger.log('[KnowledgeBase] blocked — picker already in flight');
       return;
@@ -94,14 +113,13 @@ export const KnowledgeBaseScreen: React.FC = () => {
     try {
       // iOS: 'import' → Apple copies the file before handing it to us, original untouched.
       // Android: 'open' → returns a content:// URI; keepLocalCopy() copies it to a real path.
-      const files = Platform.OS === 'android'
-        ? await pick({ mode: 'open', allowMultiSelection: true })
-        : await pick({ mode: 'import', allowMultiSelection: true });
+      const files = await chooseIndexFiles(!!replacement);
       if (!files?.length) {
         logger.log('[KnowledgeBase] picker returned empty result');
         return;
       }
-      logger.log(`[KnowledgeBase] picker returned ${files.length} file(s): ${files.map(f => `${f.name} (${f.size}b)`).join(', ')}`);
+      logger.log(`[KnowledgeBase] picker returned ${files.length} file(s)`);
+      await authorizePickedFile(privateProject);
 
       control.begin();
       const notes: string[] = [];
@@ -111,27 +129,29 @@ export const KnowledgeBaseScreen: React.FC = () => {
         const fileName = file.name || 'document';
         setIndexingFile(files.length > 1 ? `${fileName} (${i + 1}/${files.length})` : fileName);
 
-        const pathForDb = await resolvePickedFileUri(file.uri, fileName);
-        logger.log(`[KnowledgeBase] indexing file ${i + 1}/${files.length} — name: ${fileName}, path: ${pathForDb?.substring(0, 80)}`);
+        const copyName = indexCopyName(fileName);
+        const pathForDb = await resolvePickedFileUri(file.uri, copyName);
+        logger.log(`[KnowledgeBase] indexing file ${i + 1}/${files.length}`);
 
         try {
           await ragService.indexDocument({
-            projectId, filePath: pathForDb, fileName, fileSize: file.size || 0, gate,
-            onProgress: (p) => { if (/scanned page/.test(p.message)) setIndexingFile(p.message); else if (p.stage === 'done' && p.message.length > 5) notes.push(`${fileName}: ${p.message.replace(/^Done\.\s*/, '')}`); },
+            projectId, filePath: pathForDb, fileName, fileSize: file.size || 0, gate, readMixedScans, replacesDocId:replacement?.id,
+            onProgress: (p) => { if (/^Reading|^Embedding passages/.test(p.message)) setIndexingFile(p.message); else if (p.stage === 'done' && p.message.length > 5) notes.push(`${fileName}: ${p.message.replace(/^Done\.\s*/, '')}`); },
           });
-          logger.log(`[KnowledgeBase] indexed successfully: ${fileName}`);
+          logger.log('[KnowledgeBase] indexed successfully');
         } catch (indexErr: any) {
           // The index aborted mid-way and rolled back (ragService.indexDocument is atomic — no
           // half-indexed doc is left behind). Surface it as a persistent, retriable error card on
           // the screen rather than a fire-and-forget alert, so the user sees the failure and can retry.
           if (indexErr instanceof IndexStopped) break; // the person pressed stop: not an error
-          logger.error(`[KnowledgeBase] index failed for "${fileName}" — ${indexErr?.message}`);
-          setIndexError({ fileName, message: indexErr?.message || 'Unknown error' });
+          logger.error('[KnowledgeBase] document indexing failed');
+          setIndexError({ fileName, message: indexErr?.message || 'Unknown error', replacement });
         }
       }
       await loadKbDocs();
-      if (notes.length) Alert.alert('Added', notes.join('\n\n')); // pages read from pictures can have misread characters, and some may not have been readable
+      if (notes.length) Alert.alert(replacement?'Replaced':'Added', notes.join('\n\n')); // pages read from pictures can have misread characters, and some may not have been readable
     } catch (err: any) {
+      if (err instanceof IndexStopped) return;
       if (isErrorWithCode(err) && err.code === errorCodes.OPERATION_CANCELED) {
         logger.log('[KnowledgeBase] picker cancelled by user');
         return;
@@ -152,6 +172,8 @@ export const KnowledgeBaseScreen: React.FC = () => {
     }
   };
 
+  const handleAddDocument=()=>{pickAndIndex();};
+
   // Atlas: import a whole .zip pack of text files at once.
   const handleImportPack = async () => {
     if (isPickingRef.current) return;
@@ -164,7 +186,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
         await loadKbDocs();
         Alert.alert(
           'Pack imported',
-          `${r.added} added, ${r.skipped} already here${r.failed.length ? `, ${r.failed.length} failed (${r.failed.slice(0, 3).map((f) => f.name).join(', ')}${r.failed.length > 3 ? '...' : ''})` : ''}${r.ignored.length ? `, ${r.ignored.length} not added because Atlas cannot read that kind of file (${r.ignored.slice(0, 3).join(', ')}${r.ignored.length > 3 ? '...' : ''})` : ''}.${r.total === 0 ? ' Nothing in the zip could be added.' : ''}`,
+          `${r.added} added, ${r.skipped} already here${r.failed.length ? [", ", String(r.failed.length), " failed (", String(r.failed.slice(0, 3).map((f) => f.name).join(', ')), String(r.failed.length > 3 ? '...' : ''), ")"].join("") : ''}${r.ignored.length ? [", ", String(r.ignored.length), " not added because Atlas cannot read that kind of file (", String(r.ignored.slice(0, 3).join(', ')), String(r.ignored.length > 3 ? '...' : ''), ")"].join("") : ''}.${r.total === 0 ? ' Nothing in the zip could be added.' : ''}`,
         );
       }
     } catch (err: any) {
@@ -209,31 +231,41 @@ export const KnowledgeBaseScreen: React.FC = () => {
     );
   };
 
+  const handleReplaceDocument = (doc:RagDocument) => {
+    Alert.alert('Replace indexed document', `Choose a new file for ${doc.name}. The existing index stays in place until the new file is fully indexed.`, [
+      {text:'Cancel',style:'cancel'}, {text:'Choose replacement',onPress:()=>{pickAndIndex(doc);}},
+    ]);
+  };
+
   const renderDoc = ({ item }: { item: RagDocument }) => (
     <TouchableOpacity
       style={styles.docRow}
-      onPress={() => (isTextDocument(item)
-        ? navigation.navigate('ProjectDocument', { projectId, docId: item.id, name: item.name })
+      onPress={() => (item.id<0||isTextDocument(item)
+        ? navigation.navigate('ProjectDocument', { projectId, docId: item.id, name: item.name, readOnly:item.id<0&&!item.path.startsWith('atlas-note:') })
         : navigation.navigate('DocumentPreview', { filePath: item.path, fileName: item.name, fileSize: item.size }))}
       activeOpacity={0.7}
     >
       <View style={styles.docInfo}>
         <Text style={styles.docName} numberOfLines={1}>{item.name}</Text>
         <Text style={styles.docSize}>{formatFileSize(item.size)}{stats?.documents.find((d) => d.id === item.id) ? ` · ${stats.documents.find((d) => d.id === item.id)!.chunks.toLocaleString('en-US')} passages` : ''}</Text>
-        <DocRoleLine name={item.name} names={kbDocs.map((d) => d.name)} projectId={projectId} />
+        {item.id>0&&<DocRoleLine name={item.name} names={kbDocs.map((d) => d.name)} projectId={projectId} />}
       </View>
-      <OfficialStandardButton name={item.name} />
+      {item.id>0&&<OfficialStandardButton name={item.name} />}
       <Switch
         value={item.enabled === 1}
         onValueChange={(val) => handleToggleDocument(item.id, val)}
         trackColor={{ false: colors.border, true: colors.primary }}
       />
+      <TouchableOpacity accessibilityLabel="Replace indexed document" disabled={isPicking} style={styles.docDelete} onPress={()=>handleReplaceDocument(item)}>
+        <Icon name="refresh-cw" size={16} color={colors.primary} />
+      </TouchableOpacity>
       <TouchableOpacity accessibilityLabel="Delete" style={styles.docDelete} onPress={() => handleDeleteDocument(item)}>
         <Icon name="trash-2" size={16} color={colors.error} />
       </TouchableOpacity>
     </TouchableOpacity>
   );
 
+  if(locked)return <SafeAreaView style={styles.container}><ProjectPinGate projectId={projectId}/></SafeAreaView>;
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
@@ -260,14 +292,20 @@ export const KnowledgeBaseScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
+      {!indexingFile && <View style={styles.indexingBanner}>
+        <Text style={styles.indexingText}>Also read scanned pages in mixed PDFs (requires a vision model)</Text>
+        <Switch accessibilityLabel="Read scanned pages in mixed PDFs" value={readMixedScans} onValueChange={setReadMixedScans} disabled={isPicking} />
+      </View>}
       {indexingFile && (
         <View style={styles.indexingBanner}>
           <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={styles.indexingText}>{control.paused ? 'Pause asked: waits at the next file or scanned page. ' : ''}{/^(Adding|Copying|Unpacking|Reading)/.test(indexingFile) ? indexingFile : `Indexing ${indexingFile}...`}</Text>
+          <Text style={styles.indexingText}>{control.paused ? 'Pause asked: waits at the next page or embedding batch. ' : ''}{/^(Adding|Copying|Unpacking|Reading|Embedding)/.test(indexingFile) ? indexingFile : `Indexing ${indexingFile}...`}</Text>
           <TouchableOpacity onPress={control.paused ? control.resume : control.pause} accessibilityRole="button" testID="kb-pause"><Text style={{ color: colors.primary }}>{control.paused ? 'Resume' : 'Pause'}</Text></TouchableOpacity>
           <TouchableOpacity onPress={control.stop} accessibilityRole="button" testID="kb-stop"><Text style={{ color: colors.error }}>Stop</Text></TouchableOpacity>
         </View>
       )}
+
+      <ResearchLibrariesSection projectId={projectId} />
 
       {!!describeLibrary(stats) && !indexingFile && <Text style={styles.docSize} testID="kb-library-size">{describeLibrary(stats)}</Text>}
 
@@ -276,14 +314,14 @@ export const KnowledgeBaseScreen: React.FC = () => {
           <Icon name="alert-triangle" size={16} color={colors.error} />
           <View style={styles.errorTextWrap}>
             <Text style={styles.errorTitle} numberOfLines={2}>
-              Couldn't add "{indexError.fileName}"
+              Couldn't {indexError.replacement?'replace':'add'} "{indexError.fileName}"
             </Text>
-            <Text style={styles.errorMessage} numberOfLines={3}>{indexError.message}</Text>
+            <Text style={styles.errorMessage} numberOfLines={3} testID="kb-index-error-message">{indexError.message}</Text>
           </View>
           <TouchableOpacity
             style={styles.errorRetry}
             testID="kb-index-retry"
-            onPress={handleAddDocument}
+            onPress={()=>{pickAndIndex(indexError.replacement);}}
             disabled={isPicking}
           >
             <Text style={styles.errorRetryText}>Retry</Text>

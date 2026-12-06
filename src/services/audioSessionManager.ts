@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * AudioSessionManager — the single owner of the iOS AVAudioSession.
  *
@@ -31,7 +32,7 @@ class AudioSessionManager {
   private queue: Promise<unknown> = Promise.resolve();
   private runSerial<T>(fn: () => Promise<T>): Promise<T> {
     const next = this.queue.then(fn, fn);
-    this.queue = next.catch(() => {}); // never let a rejection wedge the chain
+    this.queue = next.catch(logIgnored('this.queue = next')); // never let a rejection wedge the chain
     return next;
   }
 

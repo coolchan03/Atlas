@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { holdScreenOnly } from '../atlasTools/runtimePower';
 import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
 import { useAtlasVoiceStore } from './store';
@@ -25,7 +26,7 @@ export function watchSpeechPhase(fn: (phase: SpeechPhase, utteranceId: string) =
   phaseWatchers.add(fn);
   return () => { phaseWatchers.delete(fn); };
 }
-const announce = (phase: SpeechPhase, id = '') => phaseWatchers.forEach((fn) => { try { fn(phase, id); } catch { /* a watcher must not break speech */ } });
+const announce = (phase: SpeechPhase, id = '') => phaseWatchers.forEach((fn) => { try { fn(phase, id); } catch (skippedError) { /* a watcher must not break speech */ logIgnored('tts.ts line 28')(skippedError); } });
 
 let lastFailure = '';
 /** Why the last spoken line failed, if it did ('' when it was only stopped). Reading it clears it. */
@@ -84,6 +85,8 @@ export function speak(raw: string, messageId?: string, rate?: number): void {
   const key = `${messageId ?? 'msg'}~${++counter}`;
   const s = useAtlasVoiceStore.getState();
   s.setSpeaking(key, messageId ?? null);
+  Native.setPitch?.(1.0).catch(() => undefined);
+  Native.setVoice?.('').catch(() => undefined);
   Native.setRate(rate ?? s.rate).catch(() => undefined);
   Native.speak(text, key).catch((err: unknown) => {
     logger.error('[AtlasTts] speak failed', err);
@@ -100,12 +103,16 @@ export function speak(raw: string, messageId?: string, rate?: number): void {
  * key, or null when this phone cannot (its own voice engine): the whole reply is spoken at the end then.
  * `started` settles false if the voice refuses, and the speaking state is cleared.
  */
+export const canStreamSpeech = (): boolean => ttsAvailable() && typeof Native.speakStreamStart === 'function' && typeof Native.speakStreamAppend === 'function' && typeof Native.speakStreamEnd === 'function';
+
 export function beginSpeechStream(messageId: string, rate?: number): { key: string; started: Promise<boolean> } | null {
-  if (!ttsAvailable() || !Native.speakStreamStart) return null;
+  if (!canStreamSpeech()) return null;
   ensureListeners();
   const key = `${messageId}~${++counter}`;
   const s = useAtlasVoiceStore.getState();
   s.setSpeaking(key, messageId);
+  Native.setPitch?.(1.0).catch(() => undefined);
+  Native.setVoice?.('').catch(() => undefined);
   Native.setRate(rate ?? s.rate).catch(() => undefined);
   const clear = () => { if (useAtlasVoiceStore.getState().speakingKey === key) useAtlasVoiceStore.getState().setSpeaking(null); };
   const started = Native.speakStreamStart(key)
@@ -135,12 +142,14 @@ export function stop(): void {
   if (!ttsAvailable()) return;
   useAtlasVoiceStore.getState().setSpeaking(null);
   Native.stop().catch(() => undefined);
+  Native.setPitch?.(1.0).catch(() => undefined);
+  Native.setVoice?.('').catch(() => undefined);
 }
 
 /** Play speech through the earpiece (true) or the normal speaker (false). */
 export function setEarpieceRoute(on: boolean): void {
   if (!ttsAvailable()) return;
-  try { Native.setEarpiece?.(on)?.catch?.(() => undefined); } catch { /* older build */ }
+  try { Native.setEarpiece?.(on)?.catch?.(() => undefined); } catch (skippedError) { /* older build */ logIgnored('tts.ts line 151')(skippedError); }
 }
 
 /**
@@ -167,10 +176,11 @@ export function speakIn(raw: string, lang: string, opts: { messageId?: string; v
   const { messageId = 'phrase', voice = '' } = opts;
   if (!ttsAvailable() || !text.trim()) return;
   ensureListeners();
-  Native.setVoice?.(voice).catch(() => undefined);
   const key = `${messageId}~${++counter}`;
   const s = useAtlasVoiceStore.getState();
   s.setSpeaking(key, messageId);
+  Native.setPitch?.(1.0).catch(() => undefined);
+  Native.setVoice?.(voice).catch(() => undefined);
   Native.setRate(adjusted(messageId, Math.min(s.rate, 0.9))).catch(() => undefined);
   (Native.speakIn ? Native.speakIn(text, key, lang) : Native.speak(text, key)).catch(() => {
     if (useAtlasVoiceStore.getState().speakingKey === key) {
@@ -196,8 +206,6 @@ function speakWait({ text: raw, pitch, messageId, voice, lang }: { text: string;
   return new Promise((resolve) => {
     if (!ttsAvailable() || !text.trim()) { resolve(true); return; }
     ensureListeners();
-    Native.setPitch?.(pitch).catch(() => undefined);
-    Native.setVoice?.(voice).catch(() => undefined);
     const myKey = `${messageId}~${++counter}`;
     const st = useAtlasVoiceStore.getState();
     let settled = false;
@@ -207,17 +215,22 @@ function speakWait({ text: raw, pitch, messageId, voice, lang }: { text: string;
       lastFailure = failure ?? '';
       waiters.delete(myKey);
       unsub();
-      Native.setPitch?.(1.0).catch(() => undefined);
-      Native.setVoice?.('').catch(() => undefined);
-      if (useAtlasVoiceStore.getState().speakingKey === myKey) useAtlasVoiceStore.getState().setSpeaking(null);
+      // An interrupted waiter cannot restore its settings over the new utterance.
+      if (useAtlasVoiceStore.getState().speakingKey === myKey) {
+        Native.setPitch?.(1.0).catch(() => undefined);
+        Native.setVoice?.('').catch(() => undefined);
+        useAtlasVoiceStore.getState().setSpeaking(null);
+      }
       resolve(ok);
     };
     // stop() (or another speech) takes over the speaking key -> this line was stopped
     const unsub = useAtlasVoiceStore.subscribe((s) => { if (s.speakingKey !== myKey) finish(false); });
     waiters.set(myKey, finish);
     st.setSpeaking(myKey, messageId);
+    Native.setPitch?.(pitch).catch(() => undefined);
+    Native.setVoice?.(voice).catch(() => undefined);
     Native.setRate(adjusted(messageId, st.rate)).catch(() => undefined);
-    (Native.speakIn ? Native.speakIn(text, myKey, lang) : Native.speak(text, myKey)).catch(() => finish(false));
+    (Native.speakIn ? Native.speakIn(text, myKey, lang) : Native.speak(text, myKey)).catch((err:unknown) => finish(false,err instanceof Error?err.message:'The voice could not start'));
   });
 }
 

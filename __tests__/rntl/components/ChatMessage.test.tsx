@@ -1758,10 +1758,23 @@ describe('ChatMessage: why this reply', () => {
 describe('ChatMessage: ask about this', () => {
   it('quotes the reply into the message box', () => {
     const { useQuoteDraft } = require('../../../src/utils/quoteDraft');
-    const { getByTestId } = render(<ChatMessage message={createAssistantMessage('The rate is 5%.')} showActions={true} />);
+    const { useChatStore } = require('../../../src/stores/chatStore');
+    const reply = createAssistantMessage('The rate is 5%.');
+    const before = useChatStore.getState();
+    const chat = { id: 'quote-source', title: 'Tax', modelId: 'm', createdAt: '', updatedAt: '', messages: [reply] };
+    useChatStore.setState({ conversations: [chat], activeConversationId: chat.id });
+    const { getByTestId, UNSAFE_getAllByType } = render(<ChatMessage message={reply} showActions={true} />);
     fireEvent(getByTestId('assistant-message'), 'longPress');
+    const { AnimatedPressable } = require('../../../src/components/AnimatedPressable');
+    const staleAsk = UNSAFE_getAllByType(AnimatedPressable).find(a => a.props.testID === 'action-ask')!.props.onPress;
     fireEvent.press(getByTestId('action-ask'));
     expect(useQuoteDraft.getState().text).toBe('> The rate is 5%.\n\n');
+    expect(useQuoteDraft.getState().conversationId).toBe(chat.id);
     useQuoteDraft.getState().set('');
+    act(() => useChatStore.setState({ activeConversationId: 'different-chat' }));
+    // Exercise the captured action even if the sheet has already closed or begun its exit animation.
+    act(() => staleAsk({}));
+    expect(useQuoteDraft.getState().text).toBe('');
+    useChatStore.setState({ conversations: before.conversations, activeConversationId: before.activeConversationId });
   });
 });

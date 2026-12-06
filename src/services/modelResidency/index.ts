@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /**
  * ModelResidencyManager
  *
@@ -18,6 +19,7 @@ import {
   Resident,
 } from './policy';
 import { LoadPolicy, effectiveAvailableMB } from '../memoryBudget';
+import { nativeLoadGate } from '../nativeLoadGate';
 import {
   formatMakeRoomForLine,
   formatOverrideForcingLine,
@@ -69,11 +71,9 @@ class ModelResidencyManager {
     // listener freeing itself. Now one place reclaims idle models on a warning.
     try {
       AppState.addEventListener('memoryWarning', () => {
-        this.handleMemoryWarning().catch(() => {});
+        this.handleMemoryWarning().catch(logIgnored('this.handleMemoryWarning()'));
       });
-    } catch {
-      /* non-RN env (some tests) - no AppState */
-    }
+    } catch (skippedError) { /* non-RN env (some tests) - no AppState */ logIgnored('index.ts line 76')(skippedError); }
   }
 
   /** Residents as the pure policy sees them, with a live `canEvict()===false`
@@ -136,7 +136,7 @@ class ModelResidencyManager {
     this.opChain = new Promise<void>(resolve => {
       release = resolve;
     });
-    await prev.catch(() => {});
+    await prev.catch(logIgnored('prev'));
     try {
       return await fn();
     } finally {
@@ -289,9 +289,10 @@ class ModelResidencyManager {
     spec: ResidentSpec,
     opts?: { override?: boolean },
   ): Promise<{ evicted: string[]; fits: boolean }> {
+    nativeLoadGate.assertIdle();
     // Re-read real free RAM so the decision reflects current pressure, not a stale
     // boot-time snapshot (other apps may have grabbed memory since).
-    await hardwareService.refreshMemoryInfo().catch(() => {});
+    await hardwareService.refreshMemoryInfo().catch(logIgnored('hardwareService.refreshMemoryInfo()'));
     // Session override: an explicit opts.override (from a fresh "Load Anyway") OR this
     // model already approved earlier this session. Remember an explicit one so the user
     // isn't re-prompted when it's evicted and reloaded during model swaps.

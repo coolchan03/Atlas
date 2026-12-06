@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Deleting a chat takes effect at once, then waits a few seconds for an Undo. The chat's images are
  * only deleted when the wait is over, so Undo brings back everything. Undo also clears the deletion
@@ -22,7 +23,7 @@ export const subscribeUndo = (fn: () => void) => { listeners.add(fn); return () 
 
 function removeImages(conversationId: string) {
   for (const id of useAppStore.getState().removeImagesByConversationId(conversationId))
-    onnxImageGeneratorService.deleteGeneratedImage(id).catch(() => {});
+    onnxImageGeneratorService.deleteGeneratedImage(id).catch(logIgnored('onnxImageGeneratorService.deleteGeneratedImage(id)'));
 }
 
 /** Ends the wait for the chat now: its images go for good. */
@@ -31,21 +32,21 @@ function finish() {
   clearTimeout(pending.timer);
   const { conversation } = pending;
   pending = null;
-  removeImages(conversation.id);
+  if(!useTrash.getState().items.some(i=>i.kind==='chat'&&i.originalId===conversation.id))removeImages(conversation.id);
   emit();
 }
 
 export function deleteChatWithUndo(conversationId: string): void {
   const conversation = useChatStore.getState().conversations.find((c) => c.id === conversationId);
   // Locked and private chats are not kept in memory for an Undo: they go for good.
-  if (!conversation || conversation.pinVerifier || conversation.isPrivate) {
+  if (!conversation || !chatRecoverable(conversation)) {
     removeImages(conversationId);
     useChatStore.getState().deleteConversation(conversationId);
     return;
   }
   finish();
   // Kept durably too, so it can still be restored after the toast is gone or the app restarts.
-  if (chatRecoverable(conversation)) useTrash.getState().add({ kind: 'chat', originalId: conversation.id, title: conversation.title || 'Chat', payload: conversation });
+  useTrash.getState().add({ kind: 'chat', originalId: conversation.id, title: conversation.title || 'Chat', payload: conversation });
   useChatStore.getState().deleteConversation(conversationId);
   pending = { conversation, timer: setTimeout(finish, UNDO_MS) };
   emit();
@@ -56,6 +57,7 @@ export function undoDeleteChat(): void {
   clearTimeout(pending.timer);
   const { conversation } = pending;
   pending = null;
+  if(!chatRecoverable(conversation)){emit();return;}
   useChatStore.getState().restoreConversation(conversation);
   useTrash.getState().discard(useTrash.getState().items.find((i) => i.kind === 'chat' && i.originalId === conversation.id)?.id ?? '');
   nearbySync.forgetDeletion('conversations', conversation.id);

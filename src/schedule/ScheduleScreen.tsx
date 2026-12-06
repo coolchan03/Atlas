@@ -9,7 +9,13 @@ import { describeTiming, nextOccurrence, nextTimeOfDay, type Repeat } from './du
 import { useSchedule, type ScheduledTask, type TaskKind } from './store';
 import { runTask } from './runner';
 import { QuickReminderBox } from './QuickReminderBox';
+import { ScheduledSmsSection } from './ScheduledSmsSection';
+import { BackgroundScheduleSection } from './BackgroundScheduleSection';
 import { askForNotifications, alarmsAvailable } from './alarms';
+import { ScheduleConditionPicker, ScheduleConditionStatus } from './ScheduleConditionControls';
+import type { RunCondition } from './conditions';
+import { ScheduleDependencyPicker, ScheduleDependencyStatus } from './ScheduleDependencyControls';
+import { dependencyChoice } from './dependencies';
 
 const REPEATS: { id: Repeat; label: string }[] = [
   { id: 'once', label: 'Once' }, { id: 'daily', label: 'Every day' }, { id: 'weekdays', label: 'Weekdays' }, { id: 'weekly', label: 'Weekly' },
@@ -26,7 +32,7 @@ const IDEAS: { name: string; kind: TaskKind; prompt: string; repeat: Repeat; hou
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-type Draft = { id?: string; name: string; kind: TaskKind; prompt: string; repeat: Repeat; hour: number; minute: number; weekday: number; saveAudio?: boolean };
+type Draft = { id?: string; name: string; kind: TaskKind; prompt: string; repeat: Repeat; hour: number; minute: number; weekday: number; saveAudio?: boolean; condition?: RunCondition; afterTaskId?: string };
 const blank = (): Draft => ({ name: '', kind: 'prompt', prompt: '', repeat: 'daily', hour: 8, minute: 0, weekday: 1 });
 
 function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
@@ -51,6 +57,9 @@ function Stepper({ label, value, onChange, testID }: { label: string; value: num
 }
 
 /** Tasks the AI runs for you at a time you choose, while Atlas is open: a daily briefing, a plan, anything you can ask. */
+/** Overnight plans are made on the Task center screen (their steps are chosen there), so they are shown but not edited here. */
+const taskLabel = (t: ScheduledTask) => (t.kind === 'briefing' ? 'Daily briefing' : t.kind === 'overnight' ? 'Overnight plan' : 'Ask the AI');
+
 export const ScheduleScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
@@ -63,6 +72,7 @@ export const ScheduleScreen: React.FC = () => {
     const fields = {
       name: draft.name.trim() || (draft.kind === 'briefing' ? 'Daily briefing' : 'Scheduled task'),
       kind: draft.kind, prompt: draft.kind === 'briefing' ? '' : draft.prompt.trim(),
+      condition: draft.condition, afterTaskId: draft.afterTaskId,
       repeat: draft.repeat, hour: draft.hour, minute: draft.minute,
       weekday: draft.repeat === 'weekly' ? draft.weekday : undefined,
       saveAudio: draft.kind === 'briefing' ? !!draft.saveAudio : undefined,
@@ -73,7 +83,8 @@ export const ScheduleScreen: React.FC = () => {
     setDraft(null);
     if (alarmsAvailable()) void askForNotifications();
   };
-  const canSave = !!draft && (draft.kind === 'briefing' || !!draft.prompt.trim());
+  const canSave = !!draft && (draft.kind === 'briefing' || !!draft.prompt.trim()) &&
+    (draft.afterTaskId === undefined || dependencyChoice(draft.id, draft.afterTaskId, tasks));
   const runNow = async (t: ScheduledTask) => {
     setBusy(t.id);
     const error = await runTask(t.id);
@@ -89,7 +100,7 @@ export const ScheduleScreen: React.FC = () => {
   const confirmDelete = (t: ScheduledTask) => Alert.alert('Delete this task?', t.name, [
     { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => remove(t.id) },
   ]);
-  const edit = (t: ScheduledTask) => setDraft({ id: t.id, name: t.name, kind: t.kind, prompt: t.prompt, repeat: t.repeat, hour: t.hour, minute: t.minute, weekday: t.weekday ?? 1, saveAudio: t.saveAudio });
+  const edit = (t: ScheduledTask) => setDraft({ id: t.id, name: t.name, kind: t.kind, prompt: t.prompt, repeat: t.repeat, hour: t.hour, minute: t.minute, weekday: t.weekday ?? 1, saveAudio: t.saveAudio, condition: t.condition, afterTaskId: t.afterTaskId });
   const bump = (field: 'hour' | 'minute', by: number) => setDraft((d) => {
     if (!d) return d;
     return field === 'hour' ? { ...d, hour: (d.hour + by + 24) % 24 } : { ...d, minute: (d.minute + by * 5 + 60) % 60 };
@@ -103,10 +114,12 @@ export const ScheduleScreen: React.FC = () => {
       </View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={[styles.meta, { color: colors.textMuted }]}>
-          At the time you set, Atlas shows a notification; tap it and the task runs. A task also runs by itself whenever Atlas is open at that time. If the phone was away, it runs once when you come back. Each answer is kept as a chat, and a row on Home tells you it is ready.
+          At the time you set, Atlas shows a notification. Tasks run when Atlas is open and, if enabled below, can also run while it is closed. Missed tasks catch up when you return. Each answer is kept as a chat, and a row on Home tells you it is ready.
         </Text>
 
+        <BackgroundScheduleSection />
         <QuickReminderBox />
+        <ScheduledSmsSection />
 
         {tasks.map((t) => {
           const next = t.enabled ? nextOccurrence(t, Date.now()) : null;
@@ -115,17 +128,19 @@ export const ScheduleScreen: React.FC = () => {
               <View style={styles.row}>
                 <View style={styles.flex}>
                   <Text style={[styles.name, { color: colors.text }]}>{t.name}</Text>
-                  <Text style={[styles.meta, { color: colors.textSecondary }]}>{t.kind === 'briefing' ? 'Daily briefing' : 'Ask the AI'} · {describeTiming(t)}</Text>
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>{taskLabel(t)} · {describeTiming(t)}</Text>
                 </View>
                 <Switch value={t.enabled} onValueChange={(on) => update(t.id, { enabled: on })} testID={`task-switch-${t.id}`} />
               </View>
+              <ScheduleConditionStatus task={t} />
+              <ScheduleDependencyStatus task={t} tasks={tasks} />
               {!!next && <Text style={[styles.meta, { color: colors.textMuted }]}>Next: {new Date(next).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>}
               {!!t.lastRunAt && <Text style={[styles.meta, { color: colors.textMuted }]}>Last ran {new Date(t.lastRunAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>}
               {!!t.lastError && <Text style={[styles.meta, { color: colors.error }]} testID={`task-error-${t.id}`}>Last try failed: {t.lastError}</Text>}
               <View style={styles.actions}>
                 <TouchableOpacity onPress={() => runNow(t)} disabled={busy !== null} testID={`task-run-${t.id}`}><Text style={{ color: colors.primary }}>{busy === t.id ? 'Running...' : 'Run now'}</Text></TouchableOpacity>
                 {(!!t.lastChatId || t.kind === 'briefing') && <TouchableOpacity onPress={() => open(t)} testID={`task-open-${t.id}`}><Text style={{ color: colors.primary }}>{t.kind === 'briefing' ? 'Open briefing' : 'Open the last answer'}</Text></TouchableOpacity>}
-                <TouchableOpacity onPress={() => edit(t)} testID={`task-edit-${t.id}`}><Text style={{ color: colors.primary }}>Edit</Text></TouchableOpacity>
+                {t.kind !== 'overnight' && <TouchableOpacity onPress={() => edit(t)} testID={`task-edit-${t.id}`}><Text style={{ color: colors.primary }}>Edit</Text></TouchableOpacity>}
                 <TouchableOpacity onPress={() => confirmDelete(t)} testID={`task-delete-${t.id}`}><Text style={{ color: colors.error }}>Delete</Text></TouchableOpacity>
               </View>
             </View>
@@ -176,6 +191,8 @@ export const ScheduleScreen: React.FC = () => {
               <Text style={[styles.big, { color: colors.text }]}>:</Text>
               <Stepper label="Minute" value={draft.minute} onChange={(by) => bump('minute', by)} testID="task-minute" />
             </View>
+            <ScheduleConditionPicker value={draft.condition} onChange={condition => setDraft({ ...draft, condition })} />
+            <ScheduleDependencyPicker id={draft.id} value={draft.afterTaskId} tasks={tasks} onChange={afterTaskId => setDraft({ ...draft, afterTaskId })} />
             <View style={styles.actions}>
               <Button title="Save" onPress={save} disabled={!canSave} testID="task-save" />
               <Button title="Cancel" variant="ghost" onPress={() => setDraft(null)} testID="task-cancel" />

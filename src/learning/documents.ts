@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import RNFS from 'react-native-fs';
 import { useProjectStore } from '../stores/projectStore';
 import { documentService } from '../services/documentService';
@@ -126,9 +127,7 @@ export function uriToPath(uri: string): string | null {
     if (treeMatch) return `/storage/emulated/0/${treeMatch[1]}`;
     // iOS and some Android paths use file://
     if (uri.startsWith('file://')) return decodeURIComponent(uri.slice(7));
-  } catch {
-    // A malformed URI just means we cannot turn it into a path.
-  }
+  } catch (skippedError) { /* A malformed URI just means we cannot turn it into a path. */ logIgnored('documents.ts line 129')(skippedError); }
   return null;
 }
 

@@ -1,3 +1,4 @@
+import { useLatest } from '../hooks/useLatest';
 import React, { useState, useEffect } from 'react';
 import {
   StyleSheet, View,
@@ -26,6 +27,8 @@ import { isHiddenAgent, useAgentStore } from '../stores/agentStore';
 import { ChipPicker } from '../components/GenerationSettingsModal/ChatPickers';
 import { RootStackParamList } from '../navigation/types';
 import { ProjectPinGate } from '../components/ProjectPinGate';
+import { ConfigurationCheckpoints } from '../components/ConfigurationCheckpoints';
+import { projectSettings } from '../configuration/checkpoints';
 import { FolderPicker } from '../components/FolderPicker';
 import { protectProject, permanentlyUnprotectProject } from '../stores/protectedProjectStorage';
 import { PROJECT_TYPES, isStarterInstructions, projectType, type ProjectKind } from '../projects/projectTypes';
@@ -68,13 +71,15 @@ export const ProjectEditScreen: React.FC = () => {
   const existingProject = projectId ? getProject(projectId) : null;
 
   // If user arrived here via onboarding spotlight flow, show name input spotlight
+  // Mount-only: consumes the pending spotlight once. goTo is read through the ref so a new function each render cannot cancel the task.
+  const mountGoTo = useLatest({ goTo });
   useEffect(() => {
     const pending = consumePendingSpotlight();
     if (pending !== null) {
-      const task = InteractionManager.runAfterInteractions(() => goTo(pending));
+      const task = InteractionManager.runAfterInteractions(() => mountGoTo.current.goTo(pending));
       return () => task.cancel();
     }
-  }, []);
+  }, [mountGoTo]);
 
   const agents = useAgentStore((s) => s.agents);
   const [kind, setKind] = useState<ProjectKind>('general');
@@ -262,6 +267,7 @@ export const ProjectEditScreen: React.FC = () => {
             <Switch value={formData.allowLearningActivities} onValueChange={value => setFormData(current => ({ ...current, allowLearningActivities: value }))} />
           </View>
 
+          {existingProject && !existingProject.pinVerifier && <ConfigurationCheckpoints history={existingProject.configurationHistory} readSaved={() => projectSettings(existingProject)} save={configurationHistory => updateProject(existingProject.id, { configurationHistory })} restore={saved => { updateProject(existingProject.id, projectSettings({ ...existingProject, ...saved, ...Object.fromEntries(Object.keys(projectSettings(existingProject)).filter(k => !(k in saved)).map(k => [k, undefined])) })); navigation.goBack(); }} />}
           {existingProject && <View style={literalStyles.s3}>
             <Text style={styles.label}>Project encryption</Text>
             <Text style={styles.hint}>Opt-in only. Encrypts this project's settings, notes and documents (text and search index) with its own Android Keystore key and your PIN. Chats and saved study results stay outside the lock, so a project with chats or saved study results cannot be protected, and Study, research and chats are off for protected projects.</Text>

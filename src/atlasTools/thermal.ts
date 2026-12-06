@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { NativeModules } from 'react-native';
 import { levelFromBatteryTemp, thermalHot, useThermal } from './thermalState';
 import { useLowPower } from './lowPowerState';
@@ -29,7 +30,7 @@ export async function checkThermalNow(): Promise<void> {
     if (typeof status === 'number' && status >= 0) { recordThermal(status); return; }
     const temp: number = typeof dev.getBatteryTemperature === 'function' ? await dev.getBatteryTemperature() : -999;
     if (typeof temp === 'number' && temp > -100) recordThermal(levelFromBatteryTemp(temp, thermalHot()));
-  } catch { /* heat info unavailable */ }
+  } catch (skippedError) { /* heat info unavailable */ logIgnored('thermal.ts line 32')(skippedError); }
 }
 
 /** Reads the heat level every 30 seconds while the app is open. */

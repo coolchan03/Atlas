@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /**
  * Debug Logs Screen
  * Simple modal showing captured debug logs with copy and clear options
@@ -61,17 +62,13 @@ export const DebugLogsScreen: React.FC<DebugLogsScreenProps> = ({ visible, onClo
   const handleCopyAllLogs = async () => {
     try {
       await Clipboard.setString(logsText());
-    } catch {
-      // Failed to copy
-    }
+    } catch (skippedError) { /* Failed to copy */ logIgnored('index.tsx line 64')(skippedError); }
   };
 
   const handleShare = async () => {
     try {
       await Share.share({ message: logsText(), title: 'Debug Logs' });
-    } catch {
-      // Cancelled
-    }
+    } catch (skippedError) { /* Cancelled */ logIgnored('index.tsx line 72')(skippedError); }
   };
 
   return (

@@ -56,6 +56,7 @@ beforeAll(async () => {
   (NativeModules as any).AtlasDevice = {
     encryptProtectedItem: async (_k: string, _i: string, plain: string) => enc(plain),
     decryptProtectedItem: async (_k: string, _i: string, blob: string) => dec(blob),
+    commitProtectedVaultFile: async(key:string,blob:string)=>{mockFiles.set(`/docs/atlas-protected-docs/${key}.vault`,blob);return true;},
   };
   useProjectStore.setState({ projects: [{ id: 'therapy', name: 'Therapy', description: '', systemPrompt: '',
     pinVerifier: 'pin:v1:123456', protectedBlob: enc('{}'), createdAt: 'x', updatedAt: 'x' } as any] });
@@ -80,6 +81,20 @@ it('reads the exact text, saves edits and a rename, and keeps one copy encrypted
   expect(await ragService.readDocumentText('therapy', docs[0].id)).toBe(`${ORIGINAL}\n\nWeek 3: sleeping better.`);
   // Nothing readable on disk: only the encrypted vault file.
   for (const [, data] of mockFiles) expect(data).not.toContain('sleeping better');
+});
+
+it('rejects a cross-project vault read and replacement without deleting the original', async () => {
+  const docId = await ragService.saveProjectNote({ projectId: 'therapy', name: 'Scoped', text: 'Private content' });
+  await expect(ragService.readDocumentText('another-project', docId)).rejects.toThrow(/project/);
+  await expect(ragService.saveProjectNote({ projectId: 'another-project', name: 'Foreign', text: 'replacement', replacesDocId: docId })).rejects.toThrow(/project/);
+  expect(await ragService.readDocumentText('therapy', docId)).toBe('Private content');
+});
+
+it('rejects a stale replacement and a duplicate new document', async () => {
+  const docId = await ragService.saveProjectNote({ projectId: 'therapy', name: 'Notebook', text: 'Current text' });
+  await expect(ragService.saveProjectNote({ projectId: 'therapy', name: 'Notebook', text: 'Old edit', replacesDocId: docId, expectedText: 'Outdated' })).rejects.toThrow(/changed/);
+  await expect(ragService.saveProjectNote({ projectId: 'therapy', name: 'Notebook.md', text: 'Duplicate', createOnly: true })).rejects.toThrow(/exists/);
+  expect(await ragService.readDocumentText('therapy', docId)).toBe('Current text');
 });
 
 it('writes a new shared document', async () => {

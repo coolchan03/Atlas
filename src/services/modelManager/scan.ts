@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import RNFS from 'react-native-fs';
 import { unzip } from 'react-native-zip-archive';
 import { DownloadedModel, LlamaDownloadedModel, LiteRTDownloadedModel, ModelFile, ONNXImageModel, ModelEngine } from '../../types';
@@ -77,9 +78,7 @@ export async function cleanupMMProjEntries(modelsDir: string): Promise<number> {
         linkMmProjToModel(model, mmProjFiles);
       }
     }
-  } catch {
-    // Scan errors are non-fatal
-  }
+  } catch (skippedError) { /* Scan errors are non-fatal */ logIgnored('scan.ts line 79')(skippedError); }
 
   await saveModelsList(cleanedModels);
   return removedCount;
@@ -146,9 +145,7 @@ async function isValidZip(zipPath: string): Promise<boolean> {
   try {
     const header = await RNFS.read(zipPath, 4, 0, 'ascii');
     if (!header.startsWith('PK')) return false;
-  } catch {
-    // header check is best-effort
-  }
+  } catch (skippedError) { /* header check is best-effort */ logIgnored('scan.ts line 148')(skippedError); }
   return true;
 }
 
@@ -180,7 +177,7 @@ export async function reconcileFinishedImageDownloads(opts: ReconcileImageModels
       );
       if (legacyEntry) {
         try {
-          await RNFS.writeFile(`${item.path}/_ready`, '', 'utf8').catch(() => {});
+          await RNFS.writeFile(`${item.path}/_ready`, '', 'utf8').catch(logIgnored('/_ready, , utf8)'));
           const backend = detectBackend(item.name);
           let modelPath = item.path;
           if (backend === 'coreml') modelPath = await resolveCoreMLModelDir(item.path).catch(() => item.path);
@@ -193,9 +190,7 @@ export async function reconcileFinishedImageDownloads(opts: ReconcileImageModels
           };
           await addImageModel(migrated);
           recovered.push(migrated);
-        } catch {
-          // Non-fatal — leave the old entry in place; at least files are safe.
-        }
+        } catch (skippedError) { /* Non-fatal — leave the old entry in place; at least files are safe. */ logIgnored('scan.ts line 195')(skippedError); }
         continue;
       }
 
@@ -211,7 +206,7 @@ export async function reconcileFinishedImageDownloads(opts: ReconcileImageModels
         // resurrect a broken model.
         const inspected = await inspectImageModelDir(item.path, item.name);
         if (!inspected) {
-          await RNFS.unlink(readyPath).catch(() => {});
+          await RNFS.unlink(readyPath).catch(logIgnored('RNFS.unlink(readyPath)'));
           continue;
         }
         const totalSize = await getDirSize(item.path);
@@ -243,10 +238,10 @@ export async function reconcileFinishedImageDownloads(opts: ReconcileImageModels
             await unzip(zipPath, item.path);
             const inspected = await inspectImageModelDir(item.path, item.name);
             if (!inspected) {
-              await RNFS.unlink(item.path).catch(() => {});
+              await RNFS.unlink(item.path).catch(logIgnored('RNFS.unlink(item.path)'));
               continue;
             }
-            await RNFS.unlink(zipPath).catch(() => {});
+            await RNFS.unlink(zipPath).catch(logIgnored('RNFS.unlink(zipPath)'));
             await RNFS.writeFile(readyPath, '', 'utf8');
             const totalSize = await getDirSize(item.path);
             const newModel: ONNXImageModel = {
@@ -262,20 +257,16 @@ export async function reconcileFinishedImageDownloads(opts: ReconcileImageModels
             recovered.push(newModel);
           } else {
             // Zip is gone or corrupt — partial dir is unrecoverable, clean up.
-            await RNFS.unlink(item.path).catch(() => {});
+            await RNFS.unlink(item.path).catch(logIgnored('RNFS.unlink(item.path)'));
           }
-        } catch {
-          // Non-fatal: leave for the next startup attempt.
-        }
+        } catch (skippedError) { /* Non-fatal: leave for the next startup attempt. */ logIgnored('scan.ts line 266')(skippedError); }
       } else {
         // No _ready and no _zip_name — stale artifact from a cancelled or
         // pre-sentinel download. Delete to free space.
-        await RNFS.unlink(item.path).catch(() => {});
+        await RNFS.unlink(item.path).catch(logIgnored('RNFS.unlink(item.path)'));
       }
     }
-  } catch {
-    // Reconciliation errors must not crash startup.
-  }
+  } catch (skippedError) { /* Reconciliation errors must not crash startup. */ logIgnored('scan.ts line 275')(skippedError); }
 
   return recovered;
 }

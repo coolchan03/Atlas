@@ -16,6 +16,7 @@ interface TrailState {
   start: (name: string, now?: number) => string;
   fix: (f: { lat: number; lon: number; accuracy: number; altitude: number; time: number }) => void;
   stop: (now?: number) => void;
+  syncNative: (snapshot: { id: string; startedAt: number; points: TrailPoint[]; endedAt?: number }) => void;
   /** Ends a recording left running when Atlas closed (no new point for an hour), dated at its last point, so a later position does not draw a line across the gap. */
   settleStale: (now?: number) => void;
   setPage: (id: string, page: string) => void;
@@ -36,6 +37,15 @@ export const useTrails = create<TrailState>()(persist((set) => ({
   fix: (f) => set((s) => {
     if (!s.activeId) return s;
     return { trails: s.trails.map((t) => (t.id === s.activeId ? { ...t, points: addFix(t.points, f) } : t)) };
+  }),
+  syncNative: (snapshot) => set((s) => {
+    const trail = s.trails.find((t) => t.id === snapshot.id);
+    if (!trail) return {trails: [{...snapshot, name: 'Recovered walk'}, ...s.trails].slice(0, MAX_TRAILS), activeId: snapshot.endedAt === undefined ? snapshot.id : s.activeId};
+    const last = trail.points[trail.points.length - 1];
+    const next = snapshot.points[snapshot.points.length - 1];
+    if (!snapshot.endedAt && trail.points.length === snapshot.points.length && last?.t === next?.t) return s;
+    return { activeId: snapshot.endedAt === undefined ? snapshot.id : s.activeId === snapshot.id ? null : s.activeId,
+      trails: s.trails.map(t => t.id === snapshot.id ? {...t, points: snapshot.points, endedAt: snapshot.endedAt} : t) };
   }),
   stop: (now = Date.now()) => set((s) => ({ activeId: null, trails: s.trails.map((t) => (t.id === s.activeId ? { ...t, endedAt: now } : t)) })),
   settleStale: (now = Date.now()) => set((s) => {

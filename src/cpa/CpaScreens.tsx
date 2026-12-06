@@ -41,7 +41,7 @@ function useExamStatus(code: ExamCode) {
     const rows = (exam?.topics ?? []).map((t) => ({ topic: t, evidence: topicEvidence(list, progress, { topic: t.name, projectId: exam?.projectId, examCode: code }) }));
     return { exam, rows, understood: rows.filter((r) => r.evidence.status === 'understood').length, covered: rows.filter((r) => r.topic.covered || boardCovers(board, r.topic.name)).length, board,
       questions: list.filter((e) => e.examCode === code || (!e.examCode && !!e.projectId && projectIdsFor(exam?.projectId).includes(e.projectId))).length };
-  }, [exam, exercises, progress, courses]);
+  }, [exam, exercises, progress, courses, code]);
 }
 
 /** The four exams, set up with one tap, each with its own documents, questions and checklist. */

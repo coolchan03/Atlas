@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Is a freshly loaded model actually producing language?
  *
@@ -185,7 +186,7 @@ export async function runOutputCheck(context: LlamaContext, opts: { isGemma4: bo
     const result: any = await Promise.race([work, timeout]);
     if (!text && typeof result?.text === 'string') text = result.text;
   } catch (e: any) {
-    try { await context.stopCompletion(); } catch { /* nothing running */ }
+    try { await context.stopCompletion(); } catch (skippedError) { /* nothing running */ logIgnored('outputHealth.ts line 188')(skippedError); }
     // A check that cannot run proves nothing about the model, so it must never block someone's working model.
     return done('', `the check could not run (${String(e?.message || e)})`);
   } finally {
@@ -232,7 +233,7 @@ export async function recordVerdict(key: VerdictKey, check: Pick<OutputCheck, 'o
     const all = await readVerdicts();
     all[keyOf(key)] = { ok: check.ok, reason: check.reason, at: Date.now(), build: llamaRnVersion(), ...(primed ? { primed: true } : {}) };
     await AsyncStorage.setItem(VERDICTS_KEY, JSON.stringify(all));
-  } catch { /* a verdict that is not remembered is simply tested again */ }
+  } catch (skippedError) { /* a verdict that is not remembered is simply tested again */ logIgnored('outputHealth.ts line 235')(skippedError); }
 }
 
 export async function knownVerdict(key: VerdictKey): Promise<Verdict | null> {
@@ -256,7 +257,7 @@ export async function forgetVerdicts(model?: string): Promise<void> {
     const name = model.split('/').pop() as string;
     for (const k of Object.keys(all)) if (k.startsWith(`${name}|`)) delete all[k];
     await AsyncStorage.setItem(VERDICTS_KEY, JSON.stringify(all));
-  } catch { /* nothing to forget */ }
+  } catch (skippedError) { /* nothing to forget */ logIgnored('outputHealth.ts line 259')(skippedError); }
 }
 
 /**

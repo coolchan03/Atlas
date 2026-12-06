@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /** Shared prompt-window guard for llama.rn (CPU/OpenCL/HTP) and llama.kt (Vulkan).
  * The complete chat stays in storage. Only the inference prompt is windowed.
  * Never assume native KV-cache shifting is safe on Android OpenCL.
@@ -17,7 +18,6 @@ export type ContextWindowResult<T> = {
 };
 
 /** Smallest and largest reply the automatic length will choose. */
-const AUTO_MIN_REPLY_TOKENS = 1024;
 const AUTO_MAX_REPLY_TOKENS = 8192;
 
 /**
@@ -26,22 +26,28 @@ const AUTO_MAX_REPLY_TOKENS = 8192;
  * stop mid-way and need "continue" again and again, which was far slower than writing it in one go.
  */
 export function autoReplyTokens(contextTokens: number): number {
-  const context = Math.max(256, Math.floor(contextTokens));
-  return Math.min(AUTO_MAX_REPLY_TOKENS, Math.max(AUTO_MIN_REPLY_TOKENS, Math.floor(context * 0.4)));
+  const context = saneContext(contextTokens);
+  return Math.min(AUTO_MAX_REPLY_TOKENS, Math.floor(context * 0.4));
 }
+
+const saneContext = (tokens: number): number => Number.isFinite(tokens) ? Math.max(256, Math.floor(tokens)) : 4096;
 
 /** The reply limit in use: the chosen number when manual, else the automatic one for this context size. */
 export function resolveReplyTokens(
   settings: { maxTokens?: number; maxTokensMode?: 'auto' | 'manual' },
   contextTokens?: number,
 ): number {
-  if (settings.maxTokensMode === 'manual' || !contextTokens) return settings.maxTokens || 512;
+  if (settings.maxTokensMode === 'manual' || !contextTokens) {
+    const requested = Number.isFinite(settings.maxTokens) && (settings.maxTokens ?? 0) > 0 ? Math.floor(settings.maxTokens!) : 512;
+    return contextTokens ? Math.min(requested, contextOutputReserve(contextTokens, requested)) : requested;
+  }
   return autoReplyTokens(contextTokens);
 }
 
 export function contextOutputReserve(contextTokens: number, requestedOutput: number): number {
-  const context = Math.max(256, Math.floor(contextTokens));
-  return Math.min(Math.max(64, requestedOutput || 512), Math.floor(context * 0.4));
+  const context = saneContext(contextTokens);
+  const requested = Number.isFinite(requestedOutput) && requestedOutput > 0 ? Math.floor(requestedOutput) : 512;
+  return Math.min(Math.max(64, requested), Math.floor(context * 0.4));
 }
 
 export async function fitMessagesToContext<T extends ContextMessage>(options: {
@@ -52,16 +58,24 @@ export async function fitMessagesToContext<T extends ContextMessage>(options: {
   countTokens: (text: string) => Promise<number>;
 }): Promise<ContextWindowResult<T>> {
   const { messages, format, countTokens } = options;
-  const context = Math.max(256, Math.floor(options.contextTokens));
+  const context = saneContext(options.contextTokens);
   // Include room for chat-template separators, BOS/EOS and native bookkeeping.
   const budget = Math.max(64, context - contextOutputReserve(context, options.outputTokens)
     - Math.max(32, Math.ceil(context * 0.05)));
+  // Exact, per-inference cache: never retain private prompt content beyond this call.
+  const counts = new Map<string, number>();
   const count = async (selection: T[]): Promise<number> => {
     const formatted = await format(selection);
+    const cached = counts.get(formatted);
+    if (cached !== undefined) return cached;
     try {
       const result = await countTokens(formatted);
-      if (Number.isFinite(result) && result >= 0) return Math.ceil(result);
-    } catch { /* Some runtimes lack a tokenizer before the first completion. */ }
+      if (Number.isFinite(result) && result >= 0) {
+        const rounded = Math.ceil(result);
+        if (counts.size < 12 && formatted.length <= 32768) counts.set(formatted, rounded);
+        return rounded;
+      }
+    } catch (skippedError) { /* Some runtimes lack a tokenizer before the first completion. */ logIgnored('contextWindow.ts line 77')(skippedError); }
     // Conservative fallback for non-English text.
     return Math.ceil(formatted.length / 2);
   };
@@ -86,7 +100,7 @@ export async function fitMessagesToContext<T extends ContextMessage>(options: {
     const messageWithLength = (n: number): T => ({
       ...newest,
       content: n >= newest.content.length ? newest.content :
-        `[Earlier message content omitted to fit active context]\n${newest.content.slice(-n)}`,
+        `[Earlier message content omitted to fit active context]\n${n > 0 ? newest.content.slice(-n) : ''}`,
     });
     let low = 0, high = newest.content.length;
     // Retain the latest user request and its ending instructions.

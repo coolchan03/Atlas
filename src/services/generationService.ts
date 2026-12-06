@@ -1,3 +1,4 @@
+import { liveCameraActive } from '../atlasVoice/liveCameraActivity';
 /** GenerationService - Handles LLM generation independently of UI lifecycle */
 import { setChatProbe } from './backgroundWork';
 import { llmService } from './llm';
@@ -170,7 +171,7 @@ class GenerationService {
       onStall: () => {
         logger.warn('[GenerationService] no progress for minutes - stopping the reply');
         void this.stopGeneration().catch(logIgnored('stopping a reply that made no progress'));
-        try { require('react-native').Alert.alert('Stopped waiting', 'The model made no progress for 5 minutes, so Atlas stopped it. What it had written is kept. Try again, or ask for a smaller piece at a time.'); } catch { /* no UI */ }
+        try { require('react-native').Alert.alert('Stopped waiting', 'The model made no progress for 5 minutes, so Atlas stopped it. What it had written is kept. Try again, or ask for a smaller piece at a time.'); } catch (skippedError) { /* no UI */ logIgnored('generationService.ts line 173')(skippedError); }
       },
     });
   }
@@ -201,6 +202,14 @@ class GenerationService {
     }
     await yieldToChat(); // a background lesson or report that is writing steps aside for this reply
     return generateResponseImpl(this, { conversationId, messages, onFirstToken });
+  }
+
+  /** Live camera frames are local-only and never passed through remote providers or tools. */
+  async generateLocalCameraResponse(conversationId:string,messages:Message[]):Promise<void> {
+    await yieldToChat();
+    const camera=require('../atlasVoice/liveCameraSession') as typeof import('../atlasVoice/liveCameraSession');
+    if (this.isUsingRemoteProvider() || !camera.localLiveVisionReady() || !liveCameraActive(conversationId)) throw new Error('Live camera requires an active call with a loaded local vision model.');
+    return generateResponseImpl(this,{conversationId,messages});
   }
 
   /** Generate a response with tool calling support (LLM → tools → repeat, max 5 iterations). */

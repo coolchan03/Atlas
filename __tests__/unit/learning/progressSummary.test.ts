@@ -27,12 +27,13 @@ describe('progress, in separate parts', () => {
     expect(lines).toEqual([
       'Without sources or memory: 50% of 20 graded questions',
       'With sources: 80% of 20 graded questions, 55% counting only answers backed by their sources',
+      'With what it learned: check failed inference or unusable answer keys for the ungraded items.',
       'With what it learned: 70% of 16 graded questions (4 could not be graded)',
     ]);
   });
 
   it('reports an exam where nothing could be graded as that, not as 0%', () => {
     const lines = progressSections({ claims: { verified: 0, candidate: 0, disputed: 0 }, openConflicts: 0, practice, exams: [run('baseline', 0, { ungraded: 20 })] })[3].lines;
-    expect(lines).toEqual(['Without sources or memory: no question could be graded']);
+    expect(lines).toEqual(['Without sources or memory: check failed inference or unusable answer keys for the ungraded items.', 'Without sources or memory: no question could be graded']);
   });
 });

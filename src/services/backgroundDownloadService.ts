@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-lines -- cohesive download admission-control service: the concurrency cap, FIFO queue, slot accounting, native-bridge calls, and event fan-out are one tightly-coupled unit; splitting it would scatter the shared activeIds/startQueue state. */
 import { NativeModules, NativeEventEmitter, Platform, Alert } from 'react-native';
 import { BackgroundDownloadInfo, BackgroundDownloadStatus } from '../types';
@@ -118,7 +119,7 @@ class BackgroundDownloadService {
       // while we awaited the native start, don't re-add — the release listeners are gone,
       // so this id could never be freed and would leak a slot for the service's life.
       this.activeIds.delete(token);
-      if (this.shutDown) { DownloadManagerModule.cancelDownload(info.downloadId).catch(() => {}); return { ...info, status: 'failed' }; }
+      if (this.shutDown) { DownloadManagerModule.cancelDownload(info.downloadId).catch(logIgnored('DownloadManagerModule.cancelDownload(info.downloadId)')); return { ...info, status: 'failed' }; }
       this.activeIds.add(info.downloadId);
       return info;
     } catch (e) {
@@ -134,7 +135,7 @@ class BackgroundDownloadService {
     // Android 13+: prompt for notification permission so the foreground-service download
     // notification is visible (the download still runs as an FGS if denied). Best-effort.
     if (Platform.OS === 'android' && typeof DownloadManagerModule.requestNotificationPermission === 'function') {
-      try { DownloadManagerModule.requestNotificationPermission(); } catch { /* non-fatal */ }
+      try { DownloadManagerModule.requestNotificationPermission(); } catch (skippedError) { /* non-fatal */ logIgnored('backgroundDownloadService.ts line 138')(skippedError); }
     }
     const result = await DownloadManagerModule.startDownload({
       url: params.url,
@@ -474,7 +475,7 @@ class BackgroundDownloadService {
         const done = () => { removeProgress(); removeComplete(); removeError(); };
         const removeComplete = this.onComplete(info.downloadId, async () => {
           done();
-          try { await this.moveCompletedDownload(info.downloadId, opts.destPath); } catch { /* may already be moved */ }
+          try { await this.moveCompletedDownload(info.downloadId, opts.destPath); } catch (skippedError) { /* may already be moved */ logIgnored('backgroundDownloadService.ts line 478')(skippedError); }
           resolve();
         });
         const removeError = this.onError(info.downloadId, (err) => {

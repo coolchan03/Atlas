@@ -28,6 +28,7 @@ jest.mock('react-native-fs', () => ({ __esModule: true, default: {
   stat: jest.fn(async () => ({ size: mockSize ?? Buffer.byteLength(mockArchive) })),
   readFile: jest.fn(async () => mockArchive),
   writeFile: jest.fn(async (_p: string, v: string) => { mockArchive = v; }),
+  appendFile: jest.fn(async (_p: string, v: string) => { mockArchive += v; }),
   unlink: jest.fn(async () => undefined),
 }}));
 jest.mock('@react-native-documents/picker', () => ({

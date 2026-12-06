@@ -121,7 +121,14 @@ export function createReadAloud({ speak, stopSpeaking, release, watchStart, watc
   let key = '';
   let sleepTimer: ReturnType<typeof setTimeout> | undefined;
   let sleepDue = false;
-  const remember = (index: number) => { if (key && index > 0) resume?.set(key, index); };
+  const remember = (index: number) => { if (!key) return; if (index > 0) resume?.set(key, index); else resume?.clear(key); };
+  const clearSleep = () => { if (sleepTimer) clearTimeout(sleepTimer); sleepTimer=undefined; sleepDue=false; };
+  const finishReading = () => {
+    clearSleep();
+    if (key) resume?.clear(key);
+    show('idle', { status: 'idle', index: 0, resumedAt: 0, sleepAt: 0 });
+    release?.();
+  };
   const show = (phase: ReaderPhase, extra: Partial<ReaderState> = {}) =>
     useReader.setState({ phase, preparing: phase === 'loading' || phase === 'generating', ...extra });
   watchStart?.(() => { if (useReader.getState().status === 'reading') show('speaking'); });
@@ -131,7 +138,7 @@ export function createReadAloud({ speak, stopSpeaking, release, watchStart, watc
     const control: SpeakControl = { cancelled: () => mine !== run, phase: (p) => { if (mine === run) show(p); } };
     while (mine === run) {
       const { parts, index } = useReader.getState();
-      if (index >= parts.length) { if (key) resume?.clear(key); show('idle', { status: 'idle', index: 0, resumedAt: 0 }); release?.(); return; }
+      if (index >= parts.length) { finishReading(); return; }
       show('loading', { failure: '' });
       let finished = false;
       let problem = '';
@@ -142,6 +149,9 @@ export function createReadAloud({ speak, stopSpeaking, release, watchStart, watc
       if (problem) { show('failed', { status: 'paused', failure: problem }); return; }
       // Something else started speaking (a chat reply or a call): keep our place and wait for the person.
       if (!finished) { show('paused', { status: 'paused' }); return; }
+      // Complete immediately at the final part, even if the sleep timer expired there.
+      // Do not announce an out-of-range playing/paused index to the lock-screen controls.
+      if (index + 1 >= parts.length) { finishReading(); return; }
       useReader.setState({ index: index + 1, resumedAt: 0 });
       remember(index + 1);
       // The sleep timer ran out while this part was being read: stop at the end of it, keeping the place.
@@ -157,8 +167,7 @@ export function createReadAloud({ speak, stopSpeaking, release, watchStart, watc
     loop(run);
   };
   const setSleep = (minutes: number) => {
-    if (sleepTimer) clearTimeout(sleepTimer);
-    sleepDue = false;
+    clearSleep();
     if (!Number.isFinite(minutes) || minutes <= 0) { useReader.setState({ sleepAt: 0 }); return; }
     useReader.setState({ sleepAt: now() + minutes * 60000 });
     sleepTimer = setTimeout(() => { sleepDue = true; }, minutes * 60000);
@@ -166,8 +175,7 @@ export function createReadAloud({ speak, stopSpeaking, release, watchStart, watc
   const stop = () => {
     run += 1;
     stopSpeaking();
-    if (sleepTimer) clearTimeout(sleepTimer);
-    sleepDue = false;
+    clearSleep();
     if (key) resume?.clear(key);
     show('idle', { status: 'idle', index: 0, failure: '', resumedAt: 0, sleepAt: 0 });
     release?.();
@@ -180,7 +188,12 @@ export function createReadAloud({ speak, stopSpeaking, release, watchStart, watc
   };
   /** Opens new text, replacing whatever was loaded. Reading starts only when the person presses play. */
   const load = (text: string, title = '') => {
-    stop();
+    // Switching documents is not an explicit Stop: preserve the bookmark for the previous text.
+    run += 1;
+    stopSpeaking();
+    clearSleep();
+    release?.();
+    show('idle', { status: 'idle', failure: '', sleepAt: 0 });
     const parts = splitForReading(cleanForReading(text));
     key = textKey(text);
     const saved = resume?.get(key) ?? 0;

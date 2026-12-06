@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, ActivityIndicator, ScrollView, Switch, Text, TouchableOpacity, View } from 'react-native';
@@ -200,11 +201,11 @@ const TextModelTestScreen: React.FC = () => {
       } else {
         const g = llmService.getGpuInfo();
         let qualcomm = false;
-        try { qualcomm = (await hardwareService.getSoCInfo()).vendor === 'qualcomm'; } catch { /* unknown */ }
+        try { qualcomm = (await hardwareService.getSoCInfo()).vendor === 'qualcomm'; } catch (skippedError) { /* unknown */ logIgnored('ModelTestScreen.tsx line 203')(skippedError); }
         if (qualcomm && /q4_k/i.test(model.fileName || '') && !g.gpu) setFaster('Q4_K GPU acceleration depends on your installed OpenCL runtime; try a Q4_0 build if GPU loading fails.');
         // The NPU runs only Q4_0 / Q8_0 text models: point to the same model in that format.
         let hasNpu = false;
-        try { hasNpu = (await hardwareService.getAccelerationCapability()).hasNpu; } catch { /* unknown */ }
+        try { hasNpu = (await hardwareService.getAccelerationCapability()).hasNpu; } catch (skippedError) { /* unknown */ logIgnored('ModelTestScreen.tsx line 207')(skippedError); }
         const npuFormat = /(?:^|[-_.])(q4_0|q8_0)(?:[-_.]|$)/i.test(model.fileName || '');
         const fileQuant = (model.fileName || '').match(/(?:^|[-_.])(i?q\d[\w]*?|f16|bf16)(?=\.gguf$|$)/i)?.[1]?.toUpperCase();
         if (hasNpu && !npuFormat && !llmService.supportsVision()) setFaster(`This phone has an NPU, but this file's format${fileQuant ? ` (${fileQuant})` : ''} cannot use it. Download the file ending in Q4_0.gguf (or Q8_0) of the same model to run it on the NPU, usually much faster.`);
@@ -245,7 +246,7 @@ const TextModelTestScreen: React.FC = () => {
 
   const goBackToPrev = async () => {
     if (!prevId) return;
-    try { await activeModelService.unloadTextModel(false); } catch { /* ignore */ }
+    try { await activeModelService.unloadTextModel(false); } catch (skippedError) { /* ignore */ logIgnored('ModelTestScreen.tsx line 248')(skippedError); }
     useAppStore.getState().setActiveModelId(prevId);
     setPrevId(null);
   };
@@ -275,7 +276,7 @@ const TextModelTestScreen: React.FC = () => {
     } catch (e: any) {
       setVulkanResult(`Vulkan test failed: ${e?.message || String(e)}`);
     } finally {
-      try { await vulkanEngine.unload(); } catch { /* missing runtime is reported above */ }
+      try { await vulkanEngine.unload(); } catch (skippedError) { /* missing runtime is reported above */ logIgnored('ModelTestScreen.tsx line 278')(skippedError); }
       setVulkanBusy(false);
     }
   };

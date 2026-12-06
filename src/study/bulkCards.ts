@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Flashcards from a long text (a lecture transcript): the text is cut into chunks of about a minute and a half of speech, the model drafts a
  * few cards per chunk under a grammar, and CODE keeps only the cards that are grounded: the answer's words must be in the chunk it came from,
@@ -60,7 +61,7 @@ export async function cardsFromTranscript(text: string, title: string, run: { on
     try {
       const raw = await askShaped(SYSTEM, `PASSAGE:\n${chunks[i]}\n\nMake up to ${PER_CHUNK} flashcards.`, { label: 'Making flashcards', maxTokens: 220, grammar: GRAMMAR });
       for (const c of groundedCards(raw, chunks[i], seen)) cards.push({ ...c, src: [i + 1] });
-    } catch { /* a chunk the model could not do is skipped; the others still count */ }
+    } catch (skippedError) { /* a chunk the model could not do is skipped; the others still count */ logIgnored('bulkCards.ts line 63')(skippedError); }
     run.onProgress?.(i + 1, chunks.length);
   }
   if (!cards.length) throw new Error('No flashcards could be made from this text. A longer transcript, or a larger model, usually helps.');

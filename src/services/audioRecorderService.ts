@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { AudioRecorder, FileFormat, FileDirectory, BitDepth, IOSAudioQuality, FlacCompressionLevel } from 'react-native-audio-api';
 import { PermissionsAndroid, Platform } from 'react-native';
 import { audioSessionManager } from './audioSessionManager';
@@ -9,6 +10,8 @@ type AudioInputFormat = 'wav' | 'mp3';
 class AudioRecorderService {
   private recorder: AudioRecorder | null = null;
   private isRecording = false;
+  private startEpoch = 0;
+  private starts: Promise<void> = Promise.resolve();
   /** Atlas hands-free mode: receives the loudness (RMS, 0..1) of the mic while recording. */
   private levelListener: ((rms: number) => void) | null = null;
 
@@ -44,11 +47,22 @@ class AudioRecorderService {
     return true; // iOS: triggered by AVAudioSession on first use
   }
 
-  async startRecording(): Promise<void> {
+  startRecording(): Promise<void> {
+    const epoch = ++this.startEpoch;
+    const work = this.starts.then(() => this.startOnce(epoch));
+    this.starts = work.catch(() => undefined);
+    return work;
+  }
+
+  private async startOnce(epoch: number): Promise<void> {
+    const check = () => { if (epoch !== this.startEpoch) throw new Error('Recording start cancelled'); };
+    check();
     if (this.isRecording) {
-      await this.stopRecording().catch(() => {});
+      await this.stopRecording().catch(logIgnored('this.stopRecording()'));
     }
+    check();
     const hasPermission = await this.requestPermissions();
+    check();
     if (!hasPermission) {
       throw new Error('Microphone permission denied');
     }
@@ -57,49 +71,54 @@ class AudioRecorderService {
     // TTS playback can share it, and restores a playback session when recording
     // ends so later playback isn't left on a record session (the silent-playback bug).
     await audioSessionManager.ensureRecording();
-    const rec = new AudioRecorder();
-    // Whisper requires 16 kHz mono int16 PCM.
-    // Set sampleRate via preset so the WAV header and data match what whisper.rn expects.
-    rec.enableFileOutput({
-      format: FileFormat.Wav,
-      directory: FileDirectory.Document,
-      subDirectory: 'audio-input',
-      fileNamePrefix: `input_${Date.now()}`,
-      channelCount: 1,
-      preset: {
-        sampleRate: 16000,
-        bitDepth: BitDepth.Bit16,
-        bitRate: 256000,
-        iosQuality: IOSAudioQuality.High,
-        flacCompressionLevel: FlacCompressionLevel.L5,
-      },
-    });
-    if (this.levelListener) {
-      // Only attached in hands-free mode, so normal voice notes are untouched if this fails.
-      try {
-        (rec as any).onAudioReady({ sampleRate: 16000, bufferLength: 1600, channelCount: 1 }, (event: any) => {
-          try {
-            const data: Float32Array = event.buffer.getChannelData(0);
-            let sum = 0;
-            for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
-            const rms = Math.sqrt(sum / Math.max(1, data.length));
-            this.levelListener?.(rms);
-          } catch { /* ignore a bad buffer */ }
-        });
-      } catch (err) {
-        logger.log(`[AtlasVoice] level metering unavailable: ${String(err)}`);
+    try {
+      check();
+      const rec = new AudioRecorder();
+      // Whisper requires 16 kHz mono int16 PCM.
+      // Set sampleRate via preset so the WAV header and data match what whisper.rn expects.
+      rec.enableFileOutput({
+        format: FileFormat.Wav,
+        directory: FileDirectory.Document,
+        subDirectory: 'audio-input',
+        fileNamePrefix: `input_${Date.now()}`,
+        channelCount: 1,
+        preset: {
+          sampleRate: 16000,
+          bitDepth: BitDepth.Bit16,
+          bitRate: 256000,
+          iosQuality: IOSAudioQuality.High,
+          flacCompressionLevel: FlacCompressionLevel.L5,
+        },
+      });
+      if (this.levelListener) {
+        // Only attached in hands-free mode, so normal voice notes are untouched if this fails.
+        try {
+          (rec as any).onAudioReady({ sampleRate: 16000, bufferLength: 1600, channelCount: 1 }, (event: any) => {
+            try {
+              const data: Float32Array = event.buffer.getChannelData(0);
+              let sum = 0;
+              for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+              const rms = Math.sqrt(sum / Math.max(1, data.length));
+              if (this.recorder === rec && this.isRecording) this.levelListener?.(rms);
+            } catch (skippedError) { /* ignore a bad buffer */ logIgnored('audioRecorderService.ts line 103')(skippedError); }
+          });
+        } catch (err) {
+          logger.log(`[AtlasVoice] level metering unavailable: ${String(err)}`);
+        }
       }
-    }
-    this.recorder = rec;
-    this.isRecording = true;
-    const startResult: any = rec.start();
-    if (startResult && startResult.status && startResult.status !== 'success') {
-      this.isRecording = false;
+      this.recorder = rec;
+      this.isRecording = true;
+      const startResult: any = rec.start();
+      if (startResult && startResult.status && startResult.status !== 'success') {
+        throw new Error(`Recording failed to start: ${startResult.errorMessage ?? startResult.error ?? startResult.status}`);
+      }
+    } catch (error) {
+      const failed = this.recorder;
       this.recorder = null;
-      // Recording never started — hand the session back to playback so it isn't
-      // left stranded in record mode.
-      audioSessionManager.restorePlaybackAfterRecording().catch(() => {});
-      throw new Error(`Recording failed to start: ${startResult.errorMessage ?? startResult.error ?? startResult.status}`);
+      this.isRecording = false;
+      try { (failed as any)?.clearOnAudioReady?.(); failed?.stop(); } catch (skippedError) { /* native start failed */ logIgnored('audioRecorderService.ts line 119')(skippedError); }
+      await audioSessionManager.restorePlaybackAfterRecording().catch(() => undefined);
+      throw error;
     }
   }
 
@@ -107,12 +126,15 @@ class AudioRecorderService {
     if (!this.isRecording || !this.recorder) {
       throw new Error('No active recording');
     }
-    try { (this.recorder as any).clearOnAudioReady?.(); } catch { /* not attached */ }
-    const result = this.recorder.stop();
+    const recorder = this.recorder;
     this.isRecording = false;
     this.recorder = null;
-    // Hand the session back to playback so a voice note played next is audible.
-    await audioSessionManager.restorePlaybackAfterRecording();
+    const result = await (async () => {
+      try {
+        try { (recorder as any).clearOnAudioReady?.(); } catch (skippedError) { /* not attached */ logIgnored('audioRecorderService.ts line 134')(skippedError); }
+        return recorder.stop();
+      } finally { await audioSessionManager.restorePlaybackAfterRecording().catch(() => undefined); }
+    })();
     if (result.status !== 'success') {
       throw new Error('Recording failed to save');
     }
@@ -123,13 +145,15 @@ class AudioRecorderService {
   }
 
   cancelRecording(): void {
+    this.startEpoch++;
     if (!this.isRecording || !this.recorder) return;
-    try { (this.recorder as any).clearOnAudioReady?.(); } catch { /* not attached */ }
-    this.recorder.stop();
+    const recorder = this.recorder;
     this.isRecording = false;
     this.recorder = null;
+    try { (recorder as any).clearOnAudioReady?.(); } catch (skippedError) { /* not attached */ logIgnored('audioRecorderService.ts line 153')(skippedError); }
+    try { recorder.stop(); } catch (error) { logger.warn('[AudioRecorder] Cancel failed:', error); }
     // Best-effort session restore (fire-and-forget — keep this method sync).
-    audioSessionManager.restorePlaybackAfterRecording().catch(() => {});
+    audioSessionManager.restorePlaybackAfterRecording().catch(logIgnored('audioSessionManager.restorePlaybackAfterRecording()'));
   }
 
   isCurrentlyRecording(): boolean {

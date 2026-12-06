@@ -110,6 +110,10 @@ const ModelStatusBar: React.FC<{ loading: boolean; classifying: boolean; modelNa
   return null;
 };
 
+function composerScope(chat: ChatMessageAreaProps['chat']) {
+  return { key: chat.activeConversationId ?? 'new-chat-composer', starter: chat.activeConversationId ? undefined : chat.starter };
+}
+
 export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   flatListRef, isNearBottomRef, chat, styles, colors, handleScroll, renderItem, chatSpotlight,
 }) => {
@@ -131,6 +135,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
   const footerPaddingBottom = computeFooterPaddingBottom(keyboardVisible, insets.bottom);
+  const scope = composerScope(chat);
   const isStreaming = chat.isStreaming || chat.isThinking;
   const prevIsStreamingRef = useRef(isStreaming);
   useEffect(() => {
@@ -278,7 +283,8 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         {!chat.activeModelInfo?.isRemote && <SlowReplyHint />}
         <AttachStep index={[3, 15]} fill>
           <ChatInput
-            starterText={chat.starter}
+            key={scope.key}
+            starterText={scope.starter}
             onSend={chat.handleSend}
             onStop={chat.handleStop}
             disabled={!chat.hasActiveModel}

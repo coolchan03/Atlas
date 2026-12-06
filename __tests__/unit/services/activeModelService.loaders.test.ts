@@ -1,3 +1,4 @@
+import { failureOf } from '../../helpers/failureOf';
 /**
  * Unit tests for activeModelService/loaders.ts
  * Covers inferenceBackendToLiteRT switch and isMMProjFile branches.
@@ -197,6 +198,14 @@ describe('doLoadTextModel — LiteRT path', () => {
     expect(ctx.onLoaded).toHaveBeenCalledWith('model-1');
   });
 
+  it('does not initialize another engine when the old one fails to unload', async () => {
+    mockedLiteRT.unloadModel.mockRejectedValueOnce(new Error('native release failed'));
+    const ctx = makeCtx({ model: { id: 'model-1', fileName: 'model.litertlm', filePath: '/models/model.litertlm', engine: 'litert' }, loadedTextModelId: 'old-model' });
+    await expect(doLoadTextModel(ctx)).rejects.toThrow('native release failed');
+    expect(mockedLiteRT.loadModel).not.toHaveBeenCalled();
+    expect(ctx.onFinally).toHaveBeenCalledTimes(1);
+  });
+
   it('CROSS-ENGINE: loading a LiteRT model unloads a previously-resident llama GGUF (co-residence OOM fix)', async () => {
     mockedLiteRT.loadModel.mockResolvedValue(undefined);
     mockedLiteRT.getActiveBackend.mockReturnValue('cpu');
@@ -381,9 +390,9 @@ describe('optional attachments in the load path', () => {
       const ctx = makeCtx({ model: llama({ mmProjPath: undefined, mmProjDetached: true }), timeoutMs: 1000 });
       mockedGetState.mockReturnValue(ctx.store);
       const result = doLoadTextModel(ctx);
-      const assertion = expect(result).rejects.toThrow(/timed out/);
+      const failure = failureOf(result);
       await jest.advanceTimersByTimeAsync(1500);
-      await assertion;
+      expect((await failure).message).toMatch(/timed out/);
       expect((mockedLlm as any).abandonPendingLoad).toHaveBeenCalled();
     } finally { jest.useRealTimers(); }
   });

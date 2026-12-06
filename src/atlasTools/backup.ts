@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeModules, Platform } from 'react-native';
 
@@ -16,7 +17,11 @@ import type { ProjectBackupFile } from './projectBackupFiles';
 import { rehydrateStores } from './storeRegistry';
 import { keepThisDevice } from './deviceSettings';
 import { useBackupReminder } from './backupReminder';
-import { isSealedBackup, openBackup, sealBackup } from './backupParts';
+import { isSealedBackup, openBackup, writeBackupPieces } from './backupParts';
+import { backupJsonPieces, utf8Bytes } from './backupJsonStream';
+import { readSealedBackupJson } from './backupFileStream';
+import { livePinScope, publicPinStorage } from '../pins/privacy';
+import {isBackupScope,keyInBackupScope,restoreScope,validateScopedBackup,type BackupScope} from './backupScopes';
 
 /**
  * Backup = every saved app setting in one JSON file: agents and their lessons, projects,
@@ -25,7 +30,7 @@ import { isSealedBackup, openBackup, sealBackup } from './backupParts';
  * Plain JSON exports omit private content, project documents and downloaded models.
  */
 const MAGIC = 'OffGridAtlasBackup';
-import { RESTORABLE_STORE_KEYS, EXCLUDED_BACKUP_KEYS, sanitizeBackupValue, stripProtectedDerivatives } from './backupKeys';
+import { sanitizeBackupValue, stripProtectedDerivatives } from './backupKeys';
 
 export { sanitizeBackupValue };
 function portableStoreValue(key: string, raw: string): string | null {
@@ -80,19 +85,8 @@ function assertBackupSize(bytes: number, encrypted: boolean): void {
   throw new Error(`Backup is ${(bytes / 1048576).toFixed(1)} MB, over the ${limitMb} MB limit for ${kind} backups. Nothing was changed. Export fewer conversations${hint}.`);
 }
 
-export async function exportBackup(password?: string): Promise<string | null> {
-  if (password !== undefined && password.length < 12) throw new Error('Encrypted backups require a password of at least 12 characters.');
-  // Device-bound encrypted chats cannot be decrypted after transfer to a new
-  // phone. Do not export legacy plaintext chat records into readable backups.
-  const keys = (await AsyncStorage.getAllKeys()).filter((k) =>
-    k !== 'local-llm-chat-storage' && RESTORABLE_STORE_KEYS.has(k) && !EXCLUDED_BACKUP_KEYS.test(k));
-  const pairs = await AsyncStorage.multiGet(keys);
-  const safe = pairs.flatMap(([key, value]) => {
-    if (value == null) return [];
-    const sanitized = portableStoreValue(key, value);
-    return sanitized == null ? [] : [[key, sanitized] as [string, string]];
-  });
-  if (password) {
+async function appendPortableBackupStores(safe: [string, string][], password?: string, scope?: BackupScope): Promise<void> {
+  if (password && !scope) {
     const { encryptedChatStorage } = require('../stores/encryptedChatStorage');
     const chatJson = await encryptedChatStorage.getItem('local-llm-chat-storage');
     if (chatJson) {
@@ -110,7 +104,7 @@ export async function exportBackup(password?: string): Promise<string | null> {
       }
     }
   }
-  if (password) {
+  if (password && !scope) {
     // Unlocked protected projects go in sealed with their own PIN (record, documents and study
     // outputs), so they can be restored on a new phone. Locked ones cannot be sealed portably.
     const { openProtectedProjectsForBackup } = require('../stores/protectedProjectStorage');
@@ -122,36 +116,63 @@ export async function exportBackup(password?: string): Promise<string | null> {
       safe[index] = ['local-llm-project-storage', JSON.stringify(parsed)];
     }
   }
+}
+
+function validateBackupRequest(password?:string,scope?:BackupScope):void {
+  if(scope!==undefined&&(!isBackupScope(scope)||!password))throw new Error('Selective backups must be password-encrypted.');
+  if(password!==undefined&&password.length<12)throw new Error('Encrypted backups require a password of at least 12 characters.');
+}
+export async function exportBackup(password?: string, scope?:BackupScope, destination?: (path:string,name:string)=>Promise<string>): Promise<string | null> {
+  if (destination && !password) throw new Error('Automatic backups must be encrypted.');
+  validateBackupRequest(password,scope);
+  // Device-bound encrypted chats cannot be decrypted after transfer to a new
+  // phone. Do not export legacy plaintext chat records into readable backups.
+  const keys = (await AsyncStorage.getAllKeys()).filter((k) =>
+    k !== 'local-llm-chat-storage' && keyInBackupScope(k,scope));
+  const pairs = await AsyncStorage.multiGet(keys);
+  const safe = pairs.flatMap(([key, value]) => {
+    if (value == null) return [];
+    const filtered = key === 'atlas-pins' ? publicPinStorage(value, livePinScope()) : value;
+    const sanitized = filtered === null ? null : portableStoreValue(key, filtered);
+    return sanitized == null ? [] : [[key, sanitized] as [string, string]];
+  });
+  await appendPortableBackupStores(safe, password, scope);
   // Only encrypted backups may carry original project files. Include the original
   // file bytes, searchable chunks, enabled flag and stable project ID together.
   const projectRecord = safe.find(([key]) => key === 'local-llm-project-storage')?.[1];
   const projectIds: string[] = projectRecord
     ? JSON.parse(projectRecord).state.projects.map((p: { id: string }) => p.id) : [];
-  const projectFiles: ProjectBackupFile[] = password ? await collectProjectFiles(projectIds) : [];
+  const projectFiles: ProjectBackupFile[] = password && !scope ? await collectProjectFiles(projectIds) : [];
+  if(scope&&!safe.length)throw new Error('There are no saved items in this backup selection.');
   const data = { format: MAGIC, version: password ? 2 : 1, createdAt: new Date().toISOString(),
-    items: Object.fromEntries(safe), ...(password ? { projectFiles } : {}) };
-  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  const name = `OffGridAtlas-backup-${stamp}.${password ? 'atlasbackup' : 'json'}`;
+    items: Object.fromEntries(safe), ...(password ? { projectFiles } : {}), ...(scope?{scope}:{}) };
+  const stamp = new Date().toISOString().replace(/[:T.]/g, '-').replace(/Z$/, '');
+  const name = `OffGridAtlas-backup-${scope?["", String(scope), "-"].join(""):''}${stamp}.${password ? 'atlasbackup' : 'json'}`;
   const path = `${RNFS.CachesDirectoryPath}/${name}`;
-  const backupJson = JSON.stringify(data);
-  // Protect memory/storage from accidentally exporting unbounded chat archives.
-  // UTF-8 may occupy more bytes than the JavaScript string length.
-  const bytes = unescape(encodeURIComponent(backupJson)).length;
-  assertBackupSize(bytes, !!password);
-  const output = password ? await sealBackup(backupJson, password, portableCrypto()) : backupJson;
-  await RNFS.writeFile(path, output, 'utf8');
+  // Count the pieces before writing (the v2 cipher authenticates the position and total of each piece).
+  // Serialize again directly to the file; no complete serialized or encrypted archive is held.
+  let bytes=0,total=0;
+  for(const piece of backupJsonPieces(data)){
+    bytes+=utf8Bytes(piece);total++;
+    assertBackupSize(bytes,!!password);
+  }
   try {
-    const [res] = await saveDocuments({ sourceUris: [`file://${path}`], mimeType: password ? 'application/octet-stream' : 'application/json', fileName: name, copy: true });
-    // Only when the person actually saved it (cancelling throws above). A failure to note it must never fail the backup.
-    try { useBackupReminder.getState().markBackedUp(); } catch { /* the reminder just stays on */ }
-    return res?.name ?? name;
+    await writeBackupPieces(backupJsonPieces(data),total,{
+      password,crypto:password?portableCrypto():undefined,
+      write:(piece,first)=>first?RNFS.writeFile(path,piece,'utf8'):RNFS.appendFile(path,piece,'utf8'),
+    });
+    const savedName = destination ? await destination(path, name) : (await saveDocuments({ sourceUris: [`file://${path}`], mimeType: password ? 'application/octet-stream' : 'application/json', fileName: name, copy: true }))[0]?.name;
+    if(!savedName)return null;
+    // Only when the person actually saved it. A failure to note it must never fail the backup.
+    try { if(!scope)useBackupReminder.getState().markBackedUp(); } catch (skippedError) { /* the reminder just stays on */ logIgnored('backup.ts line 166')(skippedError); }
+    return savedName;
   } finally {
-    RNFS.unlink(path).catch(() => undefined);
+    await RNFS.unlink(path).catch(() => undefined);
   }
 }
 
 /** Lets the person pick a backup file, checks its size and decrypts it when it is encrypted. Null when nothing was picked. */
-export async function pickBackupText(password?: string): Promise<{ text: string; encrypted: boolean } | null> {
+async function chooseBackupFile():Promise<{path:string;bytes:number}|null>{
   const files = await pick({ mode: 'open', type: [types.json, types.plainText, types.allFiles], allowMultiSelection: false });
   if (!files?.length) return null;
   const local = await resolvePickedFileUri(files[0].uri, files[0].name || 'backup.json');
@@ -163,7 +184,11 @@ export async function pickBackupText(password?: string): Promise<{ text: string;
   const limitMb = sealedName ? IMPORT_LIMIT_MB.encrypted : IMPORT_LIMIT_MB.plain;
   if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > limitMb * 1024 * 1024)
     throw new Error(`Backup size is invalid or exceeds the ${limitMb} MB import limit.`);
-  const text = await RNFS.readFile(local.replace(/^file:\/\//, ''), 'utf8');
+  return {path:local.replace(/^file:\/\//,''),bytes};
+}
+async function readBackupText(file:{path:string;bytes:number},password?:string):Promise<{text:string;encrypted:boolean}>{
+  const {path,bytes}=file;
+  const text=await RNFS.readFile(path,'utf8');
   const encrypted = isSealedBackup(text);
   if (!encrypted && bytes > IMPORT_LIMIT_MB.plain * 1024 * 1024)
     throw new Error(`Backup size is invalid or exceeds the ${IMPORT_LIMIT_MB.plain} MB import limit.`);
@@ -172,14 +197,24 @@ export async function pickBackupText(password?: string): Promise<{ text: string;
   return { text: encrypted ? await openBackup(text, password!, portableCrypto()) : text, encrypted };
 }
 
+export async function pickBackupText(password?:string):Promise<{text:string;encrypted:boolean}|null>{
+  const file=await chooseBackupFile();return file?readBackupText(file,password):null;
+}
 async function readPortableBackup(password?: string): Promise<{ data: any; encrypted: boolean } | null> {
-  const picked = await pickBackupText(password);
-  if (!picked) return null;
-  const data = JSON.parse(picked.text);
+  const file=await chooseBackupFile();if(!file)return null;
+  let data:any,encrypted:boolean;
+  if(typeof RNFS.read==='function'&&file.bytes>=15&&await RNFS.read(file.path,15,0,'utf8')==='atlasbackup:v2:'){
+    if(!password)throw new Error('This encrypted backup requires its password.');
+    data=await readSealedBackupJson({read:(offset,length)=>RNFS.read(file.path,length,offset,'utf8'),bytes:file.bytes},{password,crypto:portableCrypto()},EXPORT_LIMIT_MB.encrypted*1048576);
+    encrypted=true;
+  }else{
+    const picked=await readBackupText(file,password);data=JSON.parse(picked.text);encrypted=picked.encrypted;
+  }
   if (data?.format !== MAGIC || ![1, 2].includes(data.version) || !data.items ||
       typeof data.items !== 'object' || Array.isArray(data.items))
     throw new Error('This is not a supported Atlas backup file.');
-  return { data, encrypted: picked.encrypted };
+  validateScopedBackup(data,encrypted);
+  return {data,encrypted};
 }
 
 /** Adds this phone's protected projects / locked chats that the restored list does not have. */
@@ -213,26 +248,28 @@ export async function checkBackup(password?: string): Promise<string | null> {
 }
 
 /** Returns the number of restored entries. The app must be closed and reopened afterwards. */
-export async function importBackup(password?: string): Promise<number | null> {
+export async function importBackup(password?: string, scope?:BackupScope): Promise<number | null> {
   const source = await readPortableBackup(password);
   if (!source) return null;
   const { data, encrypted } = source;
+  const selected=restoreScope(validateScopedBackup(data,encrypted),scope);
+  if(selected&&!encrypted)throw new Error('Selective restore requires an encrypted backup.');
   // A backup must not create arbitrary AsyncStorage keys or reintroduce secrets.
   const pairs = Object.entries(data.items).flatMap(([key, value]) => {
-    if (!RESTORABLE_STORE_KEYS.has(key) || EXCLUDED_BACKUP_KEYS.test(key) || typeof value !== 'string') return [];
+    if (!keyInBackupScope(key,selected) || typeof value !== 'string') return [];
     const sanitized = portableStoreValue(key, value);
     return sanitized == null ? [] : [[key, sanitized] as [string, string]];
   });
   if (!pairs.length) throw new Error('No supported backup settings found. Only reviewed app stores are restorable; secrets and vault data are excluded.');
   if (data.version === 2 && !encrypted) throw new Error('Project document backups must be password-encrypted.');
   const projectPair = pairs.find(([key]) => key === 'local-llm-project-storage');
-  if (data.version === 2 && !projectPair && data.projectFiles?.length) throw new Error('Project file backup is missing the project records.');
+  if (!selected && data.version === 2 && !projectPair && data.projectFiles?.length) throw new Error('Project file backup is missing the project records.');
   const projectIds: string[] = projectPair
     ? JSON.parse(projectPair[1]).state.projects.map((p: { id: string }) => p.id) : [];
   // Validate all documents, IDs, sizes and duplicate names before changing anything.
   // Version 1 backups intentionally leave the current knowledge base alone.
-  const projectFiles: ProjectBackupFile[] = data.version === 2 ? data.projectFiles : [];
-  if (data.version === 2) validateProjectFiles(projectFiles, projectIds);
+  const projectFiles: ProjectBackupFile[] = !selected && data.version === 2 ? data.projectFiles : [];
+  if (!selected && data.version === 2) validateProjectFiles(projectFiles, projectIds);
 
   // Keep local protected items, which an older portable archive may not contain.
   const merged = await Promise.all(pairs.map(async ([key, value]) => [key, await keepDeviceProtected(key, value)] as [string, string]));
@@ -263,7 +300,7 @@ export async function importBackup(password?: string): Promise<number | null> {
         await AsyncStorage.multiSet(settingsPairs);
       }
       await reload();
-      const docs = data.version === 2 ? await restoreProjectFiles(projectFiles, projectIds) : 0;
+      const docs = !selected && data.version === 2 ? await restoreProjectFiles(projectFiles, projectIds) : 0;
       return pairs.length + docs;
     } catch (error) {
       try {

@@ -30,14 +30,15 @@ describe('RAG Embedding Contract', () => {
       const params = {
         model: '/path/to/model.gguf',
         embedding: true,
-        n_ctx: 512,
-        n_batch: 512,
+        n_ctx: 1024,
+        n_batch: 1024,
+        n_parallel: 2,
         n_threads: 2,
       };
 
-      // Embedding models need small context — input is one chunk at a time
-      expect(params.n_ctx).toBeLessThanOrEqual(512);
-      expect(params.n_batch).toBeLessThanOrEqual(512);
+      // Each native slot retains the original 512-token context; two passages can share a decode batch.
+      expect(params.n_ctx / params.n_parallel).toBe(512);
+      expect(params.n_batch).toBeLessThanOrEqual(1024);
       // Use fewer threads than main LLM to reduce contention
       expect(params.n_threads).toBeLessThan(4);
     });

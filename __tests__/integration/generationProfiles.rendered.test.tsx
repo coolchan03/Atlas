@@ -1,0 +1,21 @@
+import React from 'react';
+import { fireEvent, render, act } from '@testing-library/react-native';
+import { GenerationProfilesSection } from '../../src/screens/ModelSettingsScreen/GenerationProfilesSection';
+import { useAppStore } from '../../src/stores/appStore';
+import { useGenerationProfiles } from '../../src/stores/generationProfileStore';
+import { createDownloadedModel } from '../utils/factories';
+it('saves and restores a profile through the actual settings UI',()=>{
+ const store=useAppStore.getState();
+ const model=createDownloadedModel({id:'test-profile',name:'Test model',engine:'llama'});
+ useAppStore.setState({downloadedModels:[model],activeModelId:model.id});
+ store.updateSettings({temperature:0.35,topP:0.8,repeatPenalty:1.1,maxTokens:512,contextLength:4096});
+ useGenerationProfiles.setState({profiles:[]});
+ const view=render(<GenerationProfilesSection/>);
+ fireEvent.changeText(view.getByTestId('generation-profile-name'),'My focused settings');
+ fireEvent.press(view.getByTestId('generation-profile-save'));
+ const profile=useGenerationProfiles.getState().profiles[0];
+ expect(profile.name).toBe('My focused settings');
+ act(()=>store.updateSettings({temperature:1.5}));
+ fireEvent.press(view.getByTestId(`generation-profile-apply-${profile.id}`));
+ expect(useAppStore.getState().settings.temperature).toBe(0.35);
+});

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Makes the Appearance font and text size apply to every piece of text at once, without a
  * restart. Many screens use plain inline or static styles (fontSize: 16, no fontFamily) that
@@ -27,7 +28,7 @@ export function textAppearanceFor(appearance?: Appearance): TextAppearance {
 export function setTextAppearance(next: TextAppearance): void {
   if (next.key === current.key) return;
   current = next;
-  try { require('../utils/logger').default.log(`[FONT] appearance ${next.key} heading=${next.heading} body=${next.body}`); } catch { /* logger unavailable */ }
+  try { require('../utils/logger').default.log(`[FONT] appearance ${next.key} heading=${next.heading} body=${next.body}`); } catch (skippedError) { /* logger unavailable */ logIgnored('globalText.ts line 30')(skippedError); }
   listeners.forEach(l => l());
 }
 
@@ -79,7 +80,9 @@ export function readingTextStyle(style: unknown, r: ReadingLook, where: { appear
 const TEXT_MODULE_COUNT = 2;
 function reactNativeTextModules(): any[] {
   const out: any[] = [];
+  // eslint-disable-next-line @react-native/no-deep-imports -- patches this exact module instance; the top-level export is a different object
   try { out.push(require('react-native/Libraries/Text/Text')); } catch { out.push(null); }
+  // eslint-disable-next-line @react-native/no-deep-imports -- patches this exact module instance; the top-level export is a different object
   try { out.push(require('react-native/Libraries/Components/TextInput/TextInput')); } catch { out.push(null); }
   return out;
 }
@@ -108,7 +111,8 @@ let ancestor: React.Context<unknown> | null = null;
 /** React Native's own marker for "inside another Text". */
 function ancestorContext(): React.Context<unknown> {
   if (!ancestor) {
-    try { ancestor = require('react-native/Libraries/Text/TextAncestorContext').default; } catch { /* tests */ }
+    // eslint-disable-next-line @react-native/no-deep-imports -- patches this exact module instance; the top-level export is a different object
+    try { ancestor = require('react-native/Libraries/Text/TextAncestorContext').default; } catch (skippedError) { /* tests */ logIgnored('globalText.ts line 111')(skippedError); }
     ancestor = ancestor ?? React.createContext<unknown>(false);
   }
   return ancestor as React.Context<unknown>;
@@ -127,14 +131,14 @@ export function installTextAppearance(modules: any[] = reactNativeTextModules())
     const original = mod?.default;
     if (!original || original.__atlasText || (typeof original !== 'function' && typeof original !== 'object')) { result.push(original?.__atlasText ? 'already' : 'missing'); continue; }
     const wrapped = withTextAppearance(original);
-    try { mod.default = wrapped; } catch { /* read-only export: define it below */ }
+    try { mod.default = wrapped; } catch (skippedError) { /* read-only export: define it below */ logIgnored('globalText.ts line 130')(skippedError); }
     if (mod.default !== wrapped) {
-      try { Object.defineProperty(mod, 'default', { value: wrapped, configurable: true, enumerable: true, writable: true }); } catch { /* reported below */ }
+      try { Object.defineProperty(mod, 'default', { value: wrapped, configurable: true, enumerable: true, writable: true }); } catch (skippedError) { /* reported below */ logIgnored('globalText.ts line 132')(skippedError); }
     }
     result.push(mod.default === wrapped ? 'patched' : 'FAILED');
   }
   // Shows in Settings -> Debug Logs, so a font that does not change can be traced on the device.
-  try { require('../utils/logger').default.log(`[FONT] text patch: ${result.join(', ')}`); } catch { /* logger unavailable */ }
+  try { require('../utils/logger').default.log(`[FONT] text patch: ${result.join(', ')}`); } catch (skippedError) { /* logger unavailable */ logIgnored('globalText.ts line 137')(skippedError); }
   if (modules.length === TEXT_MODULE_COUNT) installed = true;
 }
 

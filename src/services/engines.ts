@@ -1,10 +1,10 @@
+import { logIgnored } from '../utils/logIgnored';
 import { useAppStore, useRemoteServerStore } from '../stores';
 import { llmService } from './llm';
 import { liteRTService } from './litert';
 import { providerRegistry } from './providers';
 import { isLiteRTModel, type DownloadedModel, type Message } from '../types';
 import { predictGgufCapabilities, type PredictedGgufCapabilities } from '../utils/ggufCapabilities';
-import logger from '../utils/logger';
 
 /** Every text-generation engine, defined ONCE here so callers never hardcode the concrete set. */
 const TEXT_ENGINES = [liteRTService, llmService];
@@ -90,13 +90,10 @@ export function deriveEngineCapabilities(i: CapabilityInputs): EngineCapabilitie
  * caller branching on which concrete engine held it. Adding an engine is one entry above (OCP).
  */
 export async function unloadAllTextEngines(): Promise<void> {
-  for (const engine of TEXT_ENGINES) {
-    try {
-      await engine.unloadModel();
-    } catch (e) {
-      logger.warn('[engines] text engine unload during switch failed, continuing:', e);
-    }
-  }
+  // A failed unload must not be counted as freed memory. Do not start the
+  // replacement engine until both old runtimes have acknowledged release.
+  await liteRTService.unloadModel(true);
+  await llmService.unloadModel();
 }
 
 /**
@@ -109,9 +106,7 @@ export async function stopAllTextEngines(): Promise<void> {
   for (const engine of TEXT_ENGINES) {
     try {
       await engine.stopGeneration();
-    } catch {
-      /* best-effort: a stale/idle engine may reject; keep going */
-    }
+    } catch (skippedError) { /* best-effort: a stale/idle engine may reject; keep going */ logIgnored('engines.ts line 109')(skippedError); }
   }
 }
 
@@ -277,10 +272,10 @@ export function isRemoteTextModelActive(): boolean {
 export async function stopStandaloneGeneration(): Promise<void> {
   const { activeServerId } = useRemoteServerStore.getState();
   if (isRemoteTextModelActive() && activeServerId) {
-    await providerRegistry.getProvider(activeServerId)?.stopGeneration().catch(() => {});
+    await providerRegistry.getProvider(activeServerId)?.stopGeneration().catch(logIgnored('providerRegistry.getProvider(activeServerId)?.stopGeneration()'));
     return;
   }
-  await getActiveEngineService()?.stopGeneration().catch(() => {});
+  await getActiveEngineService()?.stopGeneration().catch(logIgnored('getActiveEngineService()?.stopGeneration()'));
 }
 
 export async function generateStandalone(

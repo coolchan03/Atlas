@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { open } from '@op-engineering/op-sqlite';
 import type { DB } from '@op-engineering/op-sqlite';
 import { ftsMatchQuery } from './ftsQuery';
@@ -47,7 +48,7 @@ class RagDatabase {
     try {
       this.db = open({ name: 'rag.db' });
       // Deleted rows (a project that was just protected) must be overwritten, not left in free pages.
-      try { this.db.executeSync('PRAGMA secure_delete = ON'); } catch { /* older SQLite */ }
+      try { this.db.executeSync('PRAGMA secure_delete = ON'); } catch (skippedError) { /* older SQLite */ logIgnored('database.ts line 50')(skippedError); }
       this.db.executeSync(
         `CREATE TABLE IF NOT EXISTS rag_documents (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -78,6 +79,10 @@ class RagDatabase {
           FOREIGN KEY (doc_id) REFERENCES rag_documents(id)
         )`
       );
+      this.db.executeSync('CREATE INDEX IF NOT EXISTS rag_documents_project_enabled ON rag_documents(project_id,enabled,id)');
+      this.db.executeSync('CREATE INDEX IF NOT EXISTS rag_embeddings_doc_id ON rag_embeddings(doc_id,id)');
+      // Added later: the hash of a document's converted text, to recognise the same content under another name.
+      try { this.db.executeSync('ALTER TABLE rag_documents ADD COLUMN content_hash TEXT'); } catch { /* already there */ }
       this.setupFts();
       this.ready = true;
     } catch (error) {
@@ -91,15 +96,21 @@ class RagDatabase {
     return this.db;
   }
 
-  insertDocument(doc: { projectId: string; name: string; path: string; size: number }): number {
+  insertDocument(doc: { projectId: string; name: string; path: string; size: number; contentHash?: string }): number {
     this.bump();
     const db = this.getDb();
     const result = db.executeSync(
-      'INSERT INTO rag_documents (project_id, name, path, size, created_at) VALUES (?, ?, ?, ?, ?)',
-      [doc.projectId, doc.name, doc.path, doc.size, new Date().toISOString()]
+      'INSERT INTO rag_documents (project_id, name, path, size, created_at, content_hash) VALUES (?, ?, ?, ?, ?, ?)',
+      [doc.projectId, doc.name, doc.path, doc.size, new Date().toISOString(), doc.contentHash ?? null]
     );
     if (result.insertId == null) throw new Error('Failed to insert document: no insertId returned');
     return result.insertId;
+  }
+
+  /** The name of a document in this project with exactly this content (by hash), if any. */
+  findNameByHash(projectId: string, hash: string): string | null {
+    const rows = this.getDb().executeSync('SELECT name FROM rag_documents WHERE project_id = ? AND content_hash = ? LIMIT 1', [projectId, hash]).rows;
+    return rows.length ? String((rows[0] as { name: string }).name) : null;
   }
 
   insertChunks(docId: number, chunks: Chunk[]): number[] {
@@ -129,8 +140,9 @@ class RagDatabase {
   }
 
   private blobToEmbedding(blob: any): number[] {
-    if (blob instanceof ArrayBuffer) return Array.from(new Float32Array(blob));
-    if (blob?.buffer instanceof ArrayBuffer) return Array.from(new Float32Array(blob.buffer));
+    // Brand check, not instanceof: buffers from the native SQLite bridge can come from another JS realm.
+    if (Object.prototype.toString.call(blob) === '[object ArrayBuffer]') return Array.from(new Float32Array(blob));
+    if(ArrayBuffer.isView(blob)&&blob.buffer instanceof ArrayBuffer&&blob.byteOffset%4===0&&blob.byteLength%4===0)return Array.from(new Float32Array(blob.buffer,blob.byteOffset,blob.byteLength/4));
     return [];
   }
 
@@ -166,6 +178,50 @@ class RagDatabase {
       ...row,
       embedding: this.blobToEmbedding(row.embedding),
     }));
+  }
+
+  /** Keyset pagination keeps native and JS memory bounded even for a very large project. */
+  getEmbeddingPage(projectId:string,after:number,limit=128): (StoredEmbedding & {scanId:number})[] {
+    if(!Number.isSafeInteger(after)||after<0||!Number.isInteger(limit)||limit<1||limit>256)throw new Error('Invalid embedding page.');
+    const result=this.getDb().executeSync(
+      `SELECT e.id AS scanId,e.chunk_rowid,e.doc_id,d.name,c.content,c.position,e.embedding
+       FROM rag_embeddings e
+       JOIN rag_chunks c ON e.chunk_rowid=c.id AND e.doc_id=c.doc_id
+       JOIN rag_documents d ON e.doc_id=d.id
+       WHERE d.project_id=? AND d.enabled=1 AND e.id>?
+       ORDER BY e.id LIMIT ?`,[projectId,after,limit]);
+    return ((result.rows??[]) as unknown as Array<StoredEmbedding & {scanId:number}>).map(row=>({...row,embedding:this.blobToEmbedding(row.embedding)}));
+  }
+  hasEmbeddings(projectId:string):boolean {
+    const rows=this.getDb().executeSync('SELECT 1 AS present FROM rag_embeddings e JOIN rag_documents d ON e.doc_id=d.id WHERE d.project_id=? AND d.enabled=1 LIMIT 1',[projectId]).rows;
+    return !!rows?.length;
+  }
+
+  /** Commit an already prepared replacement in one transaction, preserving the document ID and enabled state. */
+  replaceIndexedDocument(expected: RagDocument, replacement: { name:string; path:string; size:number; chunks: (Chunk & {embedding:ArrayBuffer})[] }): void {
+    if (!replacement.chunks.length) throw new Error('The replacement contains no indexed passages.');
+    const db=this.getDb();
+    db.executeSync('BEGIN');
+    try {
+      const current=this.getDocumentById(expected.id);
+      if (!current || current.project_id!==expected.project_id || current.path!==expected.path || current.name!==expected.name || current.size!==expected.size || current.created_at!==expected.created_at)
+        throw new Error('The original document changed while the replacement was being prepared.');
+      const conflict=this.getDocumentsByProject(expected.project_id).some(d=>d.id!==expected.id&&(d.path===replacement.path||d.name===replacement.name));
+      if(conflict)throw new Error('Another document already has this name or file path.');
+      db.executeSync('DELETE FROM rag_embeddings WHERE doc_id = ?', [expected.id]);
+      db.executeSync('DELETE FROM rag_chunks WHERE doc_id = ?', [expected.id]);
+      db.executeSync('UPDATE rag_documents SET name = ?, path = ?, size = ?, created_at = ? WHERE id = ?', [replacement.name,replacement.path,replacement.size,new Date().toISOString(),expected.id]);
+      for(const chunk of replacement.chunks){
+        const inserted=db.executeSync('INSERT INTO rag_chunks (content, doc_id, position) VALUES (?, ?, ?)',[chunk.content,expected.id,chunk.position]);
+        if(inserted.insertId==null)throw new Error('Could not store a replacement passage.');
+        db.executeSync('INSERT INTO rag_embeddings (chunk_rowid, doc_id, embedding) VALUES (?, ?, ?)',[inserted.insertId,expected.id,chunk.embedding]);
+      }
+      db.executeSync('COMMIT');
+      this.bump();
+    }catch(error){
+      db.executeSync('ROLLBACK');
+      throw error;
+    }
   }
 
   /** Embeddings of one document, keyed by the chunk row they belong to. */
@@ -292,7 +348,7 @@ class RagDatabase {
     if (!needles.length) return [];
     const db = this.getDb();
     const like = needles.map(() => "c.content LIKE ? ESCAPE '\\'").join(' OR ');
-    const args = needles.map((n) => `%${n.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`);
+    const args = needles.map((n) => { const escaped=n.replace(/[\\%_]/g, (ch) => `\\${ch}`); return `%${escaped}%`; });
     const result = db.executeSync(
       `SELECT c.doc_id, d.name, c.content, c.position, 0 as score
        FROM rag_chunks c JOIN rag_documents d ON c.doc_id = d.id

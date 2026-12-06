@@ -27,6 +27,7 @@ import { SessionReviewSheet } from '../components/SessionReviewSheet';
 import { ModelChips } from '../components/ModelChips';
 import { QuestionImport } from './learningReliability/QuestionImport';
 import { ProjectZip } from './learningReliability/ProjectZip';
+import { HistoricalReportsPanel } from './learningReliability/HistoricalReportsPanel';
 import { phaseOf } from '../learning/phase';
 const literalStyles = StyleSheet.create({
   s1: { marginTop: 0 },
@@ -80,7 +81,7 @@ export const LearningScreen: React.FC = () => {
       .then((docs: Array<{ name: string }>) => { if (live) setDocNames(docs.map((d) => d.name)); })
       .catch(() => undefined);
     return () => { live = false; };
-  }, [cfg.projectId, docStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cfg.projectId, docStatus]);
   const setConfig = useLearningStore((s) => s.setConfig);
   const st = useLearningStore((s) => s.state[agentId]);
   const events = useLearningStore((s) => s.events).filter((e) => e.agentId === agentId).slice(0, 80);
@@ -344,6 +345,7 @@ export const LearningScreen: React.FC = () => {
           </TouchableOpacity>
         )}
       </View>
+      {!folded.reports && <HistoricalReportsPanel key={agentId} subjectId={agentId} revision={st?.totalReports??0} running={running} />}
       {!folded.reports && <Text style={styles.note}>Every report the AI writes while it learns, in full, with what the judge said. Tap one to read it.</Text>}
       {!folded.reports && (st?.reportLog ?? []).length === 0 && <Text style={styles.counts}>No reports yet. Describe a task above and press Start: each report it writes appears here, with its numbered sources.</Text>}
       {!folded.reports && (st?.reportLog ?? []).slice(0, 30).map((r) => {
@@ -367,7 +369,7 @@ export const LearningScreen: React.FC = () => {
                   ))}
                 </View>
               )}
-              {isOpen && !!r.gates && <Text style={styles.direction} testID={`report-gates-${r.id}`}>Facts: {r.gates.facts}. Citations: {r.gates.citations}.{r.dimensions ? ` Scores: ${Object.entries(r.dimensions).map(([k, v]) => `${k} ${v}`).join(', ')}.` : ''}</Text>}
+              {isOpen && !!r.gates && <Text style={styles.direction} testID={`report-gates-${r.id}`}>Facts: {r.gates.facts}. Citations: {r.gates.citations}.{r.dimensions ? ` Scores: ${Object.entries(r.dimensions).map(([k, v]) => ["", String(k), " ", String(v)].join("")).join(', ')}.` : ''}</Text>}
               {isOpen && !!r.why && <Text style={styles.direction}>Judge: {r.why}</Text>}
               {isOpen && !!r.verificationReasons?.length && <Text style={styles.direction}>Independent checks: {r.verificationReasons.join('; ')}</Text>}
               {isOpen && !!r.sources && <Text style={styles.counts} selectable>Sources it had:{'\n'}{r.sources}</Text>}

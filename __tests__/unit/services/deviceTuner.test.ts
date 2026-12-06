@@ -1,4 +1,4 @@
-import { layerOptions, mtpOptions, pickBest, refineOptions, tuneOptions, wholeReplySpeed, type TuneResult } from '../../../src/services/deviceTuner';
+import { layerOptions, mtpOptions, pickBest, refineOptions, tuneOptions, wholeReplySpeed, contendersToConfirm, mixedWorkloadSpeed, type TuneResult } from '../../../src/services/deviceTuner';
 import { shouldOfferFirstTest, shouldSuggestTuning, useTuned, withModelMemory } from '../../../src/atlasTools/speed';
 
 const result = (id: string, threads: number, tps: number, error?: string): TuneResult =>
@@ -120,4 +120,13 @@ describe('ranking by the whole reply', () => {
   it('gives a failed option nothing', () => {
     expect(wholeReplySpeed({ tps: 0, firstWordSec: 3 })).toBe(0);
   });
+});
+
+it('retests contenders based on total reply time and ranks deep prompt workloads by latency',()=>{
+  const fast={...result('fast',4,40),firstWordSec:30};
+  const steady={...result('steady',4,15),firstWordSec:1};
+  const near={...result('near',6,16),firstWordSec:2};
+  expect(contendersToConfirm([fast,steady,near]).map(r=>r.option.id)).toEqual(expect.arrayContaining(['steady','near']));
+  expect(mixedWorkloadSpeed([{tps:20,firstWordSec:1},{tps:20,firstWordSec:15},{tps:20,firstWordSec:30}])).toBeLessThan(mixedWorkloadSpeed([{tps:12,firstWordSec:1},{tps:12,firstWordSec:1},{tps:12,firstWordSec:1}]));
+  expect(pickBest([{...fast,workloadSamples:[2]},{...steady,workloadSamples:[10]}])?.option.id).toBe('steady');
 });

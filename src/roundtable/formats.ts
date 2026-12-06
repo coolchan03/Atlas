@@ -75,6 +75,26 @@ export const ROUNDTABLE_FORMATS: RoundtableFormat[] = [
     ],
   },
   {
+    id:'collaborate',label:'Model collaboration',blurb:'Separate local models can plan, solve, challenge and combine their work. Assign a model to each role.',
+    topicHint:'A difficult question or task. Include requirements and constraints.',
+    rules:`Use the supplied information only. State assumptions and uncertainty. Never treat another role's unsupported claim as independently verified. ${PLAIN}`,
+    defaultRounds:2,maxRounds:4,
+    roles:()=>[
+      {id:'planner',name:'Planner',persona:'Break the problem into requirements, evidence and a plan.'},
+      {id:'solver',name:'Solver',persona:'Work the problem, showing necessary steps and checking calculations.'},
+      {id:'reviewer',name:'Reviewer',persona:'Find errors, missing assumptions and conflicting evidence. Do not invent supporting facts.'},
+      {id:'editor',name:'Editor',persona:'Combine supported results into a useful final answer. Preserve unresolved problems.'},
+    ],
+    plan:rounds=>[
+      say('planner','Outline the requirements and a bounded approach.',{sentences:8}),
+      ...times(rounds,()=>[
+        say('solver','Answer or revise the solution using the plan and the last review.',{sentences:12}),
+        say('reviewer','Check the solution against the requirements. Identify concrete mistakes and unresolved questions.',{sentences:8}),
+      ]),
+      say('editor','Give the consolidated result, corrections, limitations, and what remains unverified.',{closing:true,sentences:14}),
+    ],
+  },
+  {
     id: 'panel', label: 'Writers\' room', blurb: 'An optimist, a skeptic and a specialist work a problem while a moderator keeps it on track.',
     topicHint: 'A problem or idea to work on, e.g. How should we plan a week of meals on a small budget?',
     rules: `This is a working discussion. Build on or push back on what was said before, and add something new each turn. ${PLAIN}`,

@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import RNFS from 'react-native-fs';
 
 type CopyProgressOpts = { knownTotalBytes: number | null; onProgress?: (fraction: number) => void };
@@ -16,9 +17,7 @@ export async function copyFileWithProgress(
     try {
       const sourceStat = await RNFS.stat(source);
       totalBytes = parseSizeInt(sourceStat.size);
-    } catch {
-      // stat failed — progress will be indeterminate (stuck at 0%), non-fatal
-    }
+    } catch (skippedError) { /* stat failed — progress will be indeterminate (stuck at 0%), non-fatal */ logIgnored('copyFile.ts line 20')(skippedError); }
   }
 
   let polling = true;
@@ -33,9 +32,7 @@ export async function copyFileWithProgress(
         const pct = Math.min(written / totalBytes, 0.99);
         onProgress?.(pct);
       }
-    } catch {
-      // poll errors are non-fatal
-    }
+    } catch (skippedError) { /* poll errors are non-fatal */ logIgnored('copyFile.ts line 37')(skippedError); }
   }, 500);
 
   try {
@@ -46,7 +43,7 @@ export async function copyFileWithProgress(
   } catch (error) {
     polling = false;
     clearInterval(pollInterval);
-    await RNFS.unlink(dest).catch(() => {});
+    await RNFS.unlink(dest).catch(logIgnored('RNFS.unlink(dest)'));
     throw error;
   }
 }

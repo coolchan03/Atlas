@@ -82,6 +82,11 @@ async function writeReplacement(id: string, project: Project): Promise<void> {
   });
 }
 export async function protectProject(id: string, pin: string): Promise<void> {
+  const { beginPinProtection, assertNoPinCopies } = require('../pins/privacy');
+  const release = beginPinProtection(id, 'project');
+  try { await assertNoPinCopies(id, 'project'); await protectProjectRecord(id, pin); } finally { release(); }
+}
+async function protectProjectRecord(id: string, pin: string): Promise<void> {
   const useProjectStore = require('./storeRefs').projectStoreRef();
   const useChatStore = require('./storeRefs').chatStoreRef();
   const { useStudyStore } = require('../study/store');
@@ -89,7 +94,7 @@ export async function protectProject(id: string, pin: string): Promise<void> {
   await pending;
   const project: Project | undefined = useProjectStore.getState().projects.find((p: Project) => p.id === id);
   if (!project || project.pinVerifier) throw new Error('Choose an existing unprotected project.');
-  await require('../longrun/store').assertNoLongRunCopies(id, 'project');
+  await require('../longrun/protection').assertNoLongRunCopies(id, 'project');
   // The project's chats are encrypted with the same PIN first (each write is verified), so
   // nothing in the project stays readable once it locks. A chat that already has its own PIN
   // stays sealed under it. If one fails, the project is not locked; protecting again resumes.
@@ -179,7 +184,7 @@ async function unlockProjectChats(id: string, pin: string): Promise<void> {
       if (!chat.pinVerifier) await protectChat(chat.id, pin);
       else if (isChatUnlocked(chat.id)) continue;
       await unlockChat(chat.id, pin);
-    } catch { /* different PIN, or not saved yet: left as it is */ }
+    } catch (skippedError) { /* different PIN, or not saved yet: left as it is */ logIgnored('protectedProjectStorage.ts line 187')(skippedError); }
   }
 }
 
@@ -250,6 +255,7 @@ async function adoptPortableProject(p: Project, pin: string): Promise<void> {
 }
 
 export async function unlockProject(id: string, pin: string): Promise<void> {
+  await relockInFlight;
   await pending;
   const useProjectStore = require('./storeRefs').projectStoreRef();
   const p: Project | undefined = useProjectStore.getState().projects.find((x: Project) => x.id === id);
@@ -290,7 +296,14 @@ export async function permanentlyUnprotectProject(id: string, pin: string): Prom
   await protectedStudyVault.destroy(id, pin, p.pinVerifier);
   await native().removeProtectedItemKey('project', id, pin, p.pinVerifier);
 }
-export async function relockProjects(): Promise<void> {
+let relockInFlight:Promise<void>|null=null;
+export function relockProjects():Promise<void>{
+  if(relockInFlight)return relockInFlight;
+  const run=relockProjectsNow().finally(()=>{if(relockInFlight===run)relockInFlight=null;});
+  relockInFlight=run;
+  return run;
+}
+async function relockProjectsNow(): Promise<void> {
   await pending;
   const useProjectStore = require('./storeRefs').projectStoreRef();
   if (useProjectStore.persist?.hasHydrated?.() === false) return;

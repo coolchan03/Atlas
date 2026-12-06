@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import RNFS from 'react-native-fs';
 import { sha256 } from 'js-sha256';
 import { ragService } from '../services/rag';
@@ -14,12 +15,15 @@ export interface ProjectBackupFile {
 }
 type RestoredProjectFile = Omit<ProjectBackupFile, 'base64'> & { path: string };
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 64 * 1024 * 1024;
 const ROOT = () => `${RNFS.DocumentDirectoryPath}/atlas-project-files`;
 const safeProjectId = (id: string) => /^[A-Za-z0-9_-]{1,128}$/.test(id);
 const safeName = (name: string) => name.length > 0 && name.length <= 200 &&
-  name !== '.' && name !== '..' && !/[\\/\x00-\x1f:]/.test(name);
+  name !== '.' && name !== '..' && !/[\\/:]/.test(name) && [...name].every(c=>c.charCodeAt(0)>=32);
 const byteCount = (base64: string): number => {
-  if (base64.length % 4 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64))
+  const padding=base64.endsWith('==')?2:base64.endsWith('=')?1:0;
+  const body=base64.slice(0,base64.length-padding);
+  if (base64.length % 4 || /[^A-Za-z0-9+/]/.test(body))
     throw new Error('Invalid backed-up document contents.');
   return base64.length * 3 / 4 - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
 };
@@ -67,8 +71,8 @@ export async function collectProjectFiles(projectIds: string[], opts: { inlineBy
       if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_FILE_BYTES)
         throw new Error(`Document "${doc.name}" is too large for this backup (25 MB per file maximum).`);
       totalBytes += size;
-      if (totalBytes > MAX_FILE_BYTES)
-        throw new Error('Project files exceed the 25 MB encrypted backup and sync limit.');
+      if (totalBytes > MAX_TOTAL_BYTES)
+        throw new Error('Project files exceed the 64 MB encrypted backup limit.');
       const base64 = await RNFS.readFile(path, 'base64');
       if (byteCount(base64) !== size) throw new Error(`Document "${doc.name}" changed during backup. Retry.`);
       const chunks = (await ragService.getDocumentChunks(doc.id))
@@ -96,7 +100,7 @@ async function selectIncomingFiles(files: ProjectBackupFile[], merge: boolean): 
     for (const doc of sameName) {
       if (doc.size !== file.size) continue;
       try { identical = await RNFS.readFile(doc.path, 'base64') === file.base64; }
-      catch { /* Unreadable local copy must not delete an incoming file. */ }
+      catch (skippedError) { /* Unreadable local copy must not delete an incoming file. */ logIgnored('projectBackupFiles.ts line 102')(skippedError); }
       if (identical) break;
     }
     if (identical) continue;
@@ -122,7 +126,7 @@ export function validateProjectFiles(files: ProjectBackupFile[], projectIds: str
     if (names.has(key)) throw new Error('Duplicate project document in backup.');
     names.add(key);
     total += file.size;
-    if (total > MAX_FILE_BYTES) throw new Error('Project files exceed 25 MB in one portable backup.');
+    if (total > MAX_TOTAL_BYTES) throw new Error('Project files exceed 64 MB in one portable backup.');
   }
 }
 

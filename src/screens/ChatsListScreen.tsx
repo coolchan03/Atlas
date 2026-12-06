@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { matchChats } from '../chats/chatSearch';
@@ -66,14 +67,14 @@ export const ChatsListScreen: React.FC = () => {
   const [vaultError, setVaultError] = useState('');
   useEffect(() => onProtectedChatsRelocked(() => setVaultOpen(false)), [setVaultOpen]);
   // Chats still titled by the start of their first message get a real name when the list is opened (only while the AI is free).
-  useEffect(() => { try { void require('../services/autoChatTitle').nameChatsInBackground(); } catch { /* naming is optional */ } }, [focusTrigger]);
+  useEffect(() => { try { void require('../services/autoChatTitle').nameChatsInBackground(); } catch (skippedError) { /* naming is optional */ logIgnored('ChatsListScreen.tsx line 69')(skippedError); } }, [focusTrigger]);
   /** Opens the hidden vault: unlocks every locked chat that uses this PIN. */
   const openVault = async () => {
     const wait = await pinWaitRemaining('chat');
     if (wait > 0) { setVaultError(`Too many wrong PINs. Try again in ${formatWait(wait)}.`); return; }
     let opened = 0;
     for (const chat of useChatStore.getState().conversations.filter(c => c.pinVerifier)) {
-      try { await unlockChat(chat.id, vaultPin); opened++; } catch { /* other PIN */ }
+      try { await unlockChat(chat.id, vaultPin); opened++; } catch (skippedError) { /* other PIN */ logIgnored('ChatsListScreen.tsx line 76')(skippedError); }
     }
     setVaultPin('');
     if (!opened) {

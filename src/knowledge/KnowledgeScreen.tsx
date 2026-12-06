@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Alert, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -66,7 +67,7 @@ export const KnowledgeScreen: React.FC = () => {
       const resolved = await Promise.all(picked.map(async (f) => ({ uri: await resolvePickedFileUri(f.uri, f.name || 'document.pdf'), name: f.name || 'document.pdf' })));
       const r = await addPdfs(resolved);
       setNotice(`${r.added} added${r.duplicates ? `, ${r.duplicates} already here` : ''}${r.failed.length ? `. Could not read: ${r.failed.join('; ')}` : ''}.`);
-    } catch { /* the picker was closed */ }
+    } catch (skippedError) { /* the picker was closed */ logIgnored('KnowledgeScreen.tsx line 69')(skippedError); }
   };
   const study = (id: string) => startStudy(id).catch((e) => setNotice(String(e?.message || e)));
 
@@ -99,7 +100,7 @@ export const KnowledgeScreen: React.FC = () => {
       const [file] = await pick({ mode: 'open', type: [types.allFiles], allowMultiSelection: false });
       const path = await resolvePickedFileUri(file.uri, file.name || 'package.zip');
       setPreview({ path, report: await previewPackage(path) });
-    } catch { /* closed */ }
+    } catch (skippedError) { /* closed */ logIgnored('KnowledgeScreen.tsx line 102')(skippedError); }
   };
 
   const s = { text: { color: colors.text, ...TYPOGRAPHY.body }, meta: { color: colors.textMuted, ...TYPOGRAPHY.meta }, card: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: SPACING.md, marginBottom: SPACING.sm } };

@@ -155,7 +155,7 @@ export interface SoCInfo {
 }
 
 export interface ImageModelRecommendation {
-  recommendedBackend: 'qnn' | 'mnn' | 'coreml' | 'all';
+  recommendedBackend: 'qnn' | 'mnn' | 'coreml' | 'sdcpp' | 'all';
   qnnVariant?: '8gen2' | '8gen1' | 'min';
   /** Substrings matched against model name to identify recommended models */
   recommendedModels?: string[];
@@ -203,6 +203,7 @@ export interface GenerationMeta {
   lessonsUsed?: string[];
   /** Project-document excerpts the reply was written from, numbered 1 to n as the model saw them. */
   sources?: Array<{ title: string; quote: string; file?: { path: string; name: string; size: number } }>;
+  sourceAudit?: string;
   /** Whether GPU was used for inference */
   gpu: boolean;
   /** GPU backend name (e.g., 'Metal', 'CPU') */
@@ -253,6 +254,7 @@ export interface Message {
   generationTimeMs?: number;
   /** Metadata about how the message was generated */
   generationMeta?: GenerationMeta;
+  longRunEntry?: string; // Stable result identity for recovery and retries.
   /** Tool call ID (for tool result messages) */
   toolCallId?: string;
   /** Tool calls made by the assistant */
@@ -273,6 +275,8 @@ export interface Message {
 
 export interface Conversation {
   id: string;
+  /** Source of a selected imported transcript, not an Atlas inference model. */
+  importOrigin?: 'chatgpt' | 'claude' | 'gemini';
   title: string;
   /** True while the title is only the start of the first message (not renamed by the person, not named by the AI yet): the AI may name it. */
   titleAuto?: boolean;
@@ -283,6 +287,8 @@ export interface Conversation {
   projectId?: string;
   compactionSummary?: string;
   compactionCutoffMessageId?: string;
+  /** The original turn from which an independent text branch was created. */
+  branchOrigin?: { conversationId: string; messageId: string; copiedMessageId: string; role: 'user' | 'assistant' };
   /** Atlas private chat: never written to storage, gone when the app closes. */
   isPrivate?: boolean;
   isArchived?: boolean;
@@ -413,6 +419,9 @@ export interface Project {
   answerLength?: 'short' | 'normal';
   /** Answers from this project's books quote the passage and name the document, and say when something is not in the books. */
   citeBooks?: boolean;
+  /** Ask for source-only answers and report citation coverage, not a proof of accuracy. */
+  verifiedAnswers?: boolean;
+  configurationHistory?: import('../configuration/checkpoints').ProjectCheckpoint[];
   /** The person's own rules for reading this project's documents (which source wins, what binds), replacing the built-in order of authority. */
   sourceRules?: string;
   /** How to use each document, in the person's own words (take only the general rules of one, all of another, one is the newest). Code reads which document each sentence names; see standards/guide.ts. */
@@ -421,6 +430,8 @@ export interface Project {
   profileId?: string;
   /** The person's own profile, written as lines (see standards/profiles.ts parseProfile), used when profileId is 'custom'. */
   customProfile?: string;
+  /** Research libraries (large read-only collections that arrive pre-indexed) this project searches; see services/researchLibrary. */
+  researchLibraryIds?: string[];
   isPinned?: boolean;
   /** Present only on explicitly protected projects; a salted PIN verifier. */
   pinVerifier?: string;
@@ -444,45 +455,6 @@ export interface Project {
   createdAt: string;
   updatedAt: string;
 }
-export type BackgroundDownloadStatus =
-  | 'pending'
-  | 'running'
-  | 'retrying'
-  | 'waiting_for_network'
-  | 'completed'
-  | 'failed'
-  | 'cancelled';
-export type BackgroundDownloadReasonCode =
-  | 'none'
-  | 'network_lost'
-  | 'network_timeout'
-  | 'server_unavailable'
-  | 'download_interrupted'
-  | 'disk_full'
-  | 'file_corrupted'
-  | 'empty_response'
-  | 'user_cancelled'
-  | 'http_401'
-  | 'http_403'
-  | 'http_404'
-  | 'http_416'
-  | 'http_429'
-  | 'client_error'
-  | 'unknown_error';
-export interface BackgroundDownloadInfo {
-  downloadId: string;
-  fileName: string;
-  modelId: string;
-  status: BackgroundDownloadStatus;
-  bytesDownloaded: number;
-  totalBytes: number;
-  localUri?: string;
-  startedAt: number;
-  reason?: string;
-  reasonCode?: BackgroundDownloadReasonCode;
-  /** Raw JSON persisted with the download row by the JS layer at start time. */
-  metadataJson?: string;
-}
 export interface DebugInfo {
   systemPrompt: string;
   originalMessageCount: number;
@@ -491,6 +463,7 @@ export interface DebugInfo {
   formattedPrompt: string; estimatedTokens: number;
   maxContextLength: number; contextUsagePercent: number;
 }
+// Background download types live in ./backgroundDownload.
+export * from './backgroundDownload';
 // Remote server types
 export type { RemoteServer, RemoteModel, ServerTestResult } from './remoteServer';
-;

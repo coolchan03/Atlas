@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 
 export type HapticType =
@@ -19,7 +20,5 @@ export function triggerHaptic(type: HapticType): void {
     // Settings > Appearance > Vibration can turn all of it off.
     if (require('../stores/appStore').useAppStore.getState().settings?.hapticsOff) return;
     ReactNativeHapticFeedback.trigger(type, options);
-  } catch {
-    // Silent swallow — haptics are non-critical
-  }
+  } catch (skippedError) { /* Silent swallow — haptics are non-critical */ logIgnored('haptics.ts line 22')(skippedError); }
 }

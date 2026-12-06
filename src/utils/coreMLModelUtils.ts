@@ -1,3 +1,4 @@
+import { logIgnored } from './logIgnored';
 import RNFS from 'react-native-fs';
 import logger from './logger';
 
@@ -38,18 +39,18 @@ export async function downloadCoreMLTokenizerFiles(modelDir: string, repo: strin
     if (await RNFS.exists(destPath)) {
       const stat = await RNFS.stat(destPath);
       if (Number(stat.size) > 0) return;
-      await RNFS.unlink(destPath).catch(() => {});
+      await RNFS.unlink(destPath).catch(logIgnored('RNFS.unlink(destPath)'));
     }
     const url = `https://huggingface.co/${repo}/resolve/main/${file}`;
     logger.log(`[CoreML] Downloading tokenizer file: ${file}`);
     const result = await RNFS.downloadFile({ fromUrl: url, toFile: destPath }).promise;
     if (result.statusCode !== 200) {
-      await RNFS.unlink(destPath).catch(() => {});
+      await RNFS.unlink(destPath).catch(logIgnored('RNFS.unlink(destPath)'));
       throw new Error(`Failed to download required CoreML tokenizer file ${file}: HTTP ${result.statusCode}`);
     }
     const stat = await RNFS.stat(destPath);
     if (Number(stat.size) <= 0) {
-      await RNFS.unlink(destPath).catch(() => {});
+      await RNFS.unlink(destPath).catch(logIgnored('RNFS.unlink(destPath)'));
       throw new Error(`Required CoreML tokenizer file ${file} is empty`);
     }
   }));

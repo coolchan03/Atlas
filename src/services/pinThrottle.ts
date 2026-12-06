@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import * as Keychain from 'react-native-keychain';
 
 /**
@@ -29,7 +30,7 @@ async function read(scope: string): Promise<ThrottleState> {
       cache.set(scope, state);
       return state;
     }
-  } catch { /* unreadable: start clean */ }
+  } catch (skippedError) { /* unreadable: start clean */ logIgnored('pinThrottle.ts line 32')(skippedError); }
   return EMPTY;
 }
 
@@ -40,7 +41,7 @@ async function write(scope: string, state: ThrottleState): Promise<void> {
       service: `${SERVICE}.${scope}`,
       accessible: Keychain.ACCESSIBLE?.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     });
-  } catch { /* the in-memory copy still throttles this session */ }
+  } catch (skippedError) { /* the in-memory copy still throttles this session */ logIgnored('pinThrottle.ts line 43')(skippedError); }
 }
 
 /** Milliseconds left before another try is allowed (0 = allowed now). */

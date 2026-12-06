@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { initLlama, LlamaContext } from 'llama.rn';
 import { activeAgentOverrides } from '../stores/agentStore';
 import RNFS from 'react-native-fs';
@@ -196,7 +197,7 @@ async function logInitStall(label: string): Promise<void> {
     const { hardwareService } = require('./hardware');
     const info = await hardwareService.getDeviceInfo();
     logger.error(`[LLM] ${label} stalled. Memory now: ${(info.availableMemory / BYTES_PER_GB).toFixed(2)} GB free of ${(info.totalMemory / BYTES_PER_GB).toFixed(1)} GB`);
-  } catch { /* memory info is best effort */ }
+  } catch (skippedError) { /* memory info is best effort */ logIgnored('llmHelpers.ts line 183')(skippedError); }
   logger.error(`[LLM] llama.cpp native log tail at the stall:\n${recentNativeLog()}`);
 }
 /**
@@ -483,9 +484,7 @@ export async function initMultimodal(
     try {
       const s = await context.getMultimodalSupport();
       support = { vision: s?.vision || true, audio: s?.audio || false };
-    } catch {
-      // getMultimodalSupport not available, keep defaults
-    }
+    } catch (skippedError) { /* getMultimodalSupport not available, keep defaults */ logIgnored('llmHelpers.ts line 470')(skippedError); }
     logger.log('[LLM] Multimodal initialized successfully, vision:', support.vision);
     return { initialized: true, support };
   } catch (error: any) {

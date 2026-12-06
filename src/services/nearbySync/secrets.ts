@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /**
  * API keys for offline sync: remote AI servers' keys and web search keys. They live in each
  * phone's secure keychain, never in app storage, so they travel separately here, inside the
@@ -32,7 +33,7 @@ async function readKeys(): Promise<Record<string, string>> {
     try {
       const found = await Keychain.getGenericPassword({ service: searchService(p) });
       if (found && found.password) out[`search:${p}`] = found.password;
-    } catch { /* keychain unavailable: skip */ }
+    } catch (skippedError) { /* keychain unavailable: skip */ logIgnored('secrets.ts line 35')(skippedError); }
   }
   return out;
 }

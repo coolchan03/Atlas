@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-lines, complexity, prefer-template -- Image generation's existing orchestrator owns retries, metadata, and model residency. */
 /** ImageGenerationService - Handles image generation independently of UI lifecycle */
 import { buildFeature } from './buildCapabilities';
@@ -130,7 +131,7 @@ class ImageGenerationService {
     const memoryPressure = reasonFromLoadError(error) === 'insufficient-memory';
     const onRetry = this._lastParams
       ? async () => {
-          if (memoryPressure) await activeModelService.ejectAll().catch(() => {});
+          if (memoryPressure) await activeModelService.ejectAll().catch(logIgnored('if (memoryPressure) await activeModelService.ejectAll()'));
           void this.generateImage(this._lastParams as GenerateImageParams);
         }
       : undefined;
@@ -463,7 +464,7 @@ class ImageGenerationService {
       return null;
     } finally {
       if (requestEpoch === this.requestEpoch) {
-        await Promise.resolve(activeModelService.syncWithNativeState?.()).catch(() => {});
+        await Promise.resolve(activeModelService.syncWithNativeState?.()).catch(logIgnored('Promise.resolve(activeModelService.syncWithNativeState?.())'));
       }
     }
   }
@@ -566,9 +567,9 @@ class ImageGenerationService {
     // A new request may start immediately without allowing the old one to mutate it.
     this.requestEpoch += 1;
     if (phase === 'enhancing') {
-      try { await stopStandaloneGeneration(); } catch { /* best-effort */ }
+      try { await stopStandaloneGeneration(); } catch (skippedError) { /* best-effort */ logIgnored('imageGenerationService.ts line 570')(skippedError); }
     }
-    try { await onnxImageGeneratorService.cancelGeneration(); } catch { /* Ignore */ }
+    try { await onnxImageGeneratorService.cancelGeneration(); } catch (skippedError) { /* Ignore */ logIgnored('imageGenerationService.ts line 572')(skippedError); }
     // The engine takes a moment to wind down. A request sent straight after a cancel would otherwise hit
     // "Image generation already in progress" and show a failure for a request that was fine.
     for (let waited = 0; waited < 4000 && await onnxImageGeneratorService.isGenerating(); waited += 100) {

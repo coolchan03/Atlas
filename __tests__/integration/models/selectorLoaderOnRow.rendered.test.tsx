@@ -14,12 +14,12 @@ import { createDownloadedModel } from '../../utils/factories';
 describe('model selector loader — spinner on the just-tapped row, not the old active one', () => {
   it('switching from the loaded model to another puts the spinner on the NEW row', async () => {
     installNativeBoundary({ llama: true, fs: true, ram: { platform: 'android', totalBytes: 12 * GB, availBytes: 8 * GB } });
-    /* eslint-disable @typescript-eslint/no-var-requires */
+     
     const React = require('react');
     const rtl = requireRTL();
     const { useAppStore } = require('../../../src/stores');
     const { ModelSelectorModal } = require('../../../src/components/ModelSelectorModal');
-    /* eslint-enable @typescript-eslint/no-var-requires */
+     
     const A = createDownloadedModel({ id: 'a', name: 'Model A', engine: 'llama', filePath: '/models/a.gguf', fileName: 'a.gguf' });
     const B = createDownloadedModel({ id: 'b', name: 'Model B', engine: 'llama', filePath: '/models/b.gguf', fileName: 'b.gguf' });
     useAppStore.setState({ downloadedModels: [A, B], activeModelId: 'a' });

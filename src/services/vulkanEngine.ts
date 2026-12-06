@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { NativeEventEmitter, NativeModules } from 'react-native';
 
 /** Text-only llama.kt Vulkan engine. Never substitutes for llama.rn silently. */
@@ -141,7 +142,7 @@ export const vulkanEngine = {
           reportedError = error instanceof Error ? error : new Error(String(error));
           // Do not throw from a React Native event listener: cancel native work,
           // then surface the callback failure through the generation promise.
-          void module.interrupt(sessionId).catch(() => {});
+          void module.interrupt(sessionId).catch(logIgnored('module.interrupt(sessionId)'));
         }
       }));
       subscriptions.push(events.addListener('AtlasVulkanError', (event: {sessionId: string; text: string}) => {

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -70,9 +71,9 @@ export const NoiseMeterScreen: React.FC = () => {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stopMeter = useCallback(() => {
-    try { recorderRef.current?.stop(); } catch { /* ignore */ }
+    try { recorderRef.current?.stop(); } catch (skippedError) { /* ignore */ logIgnored('NoiseMeterScreen.tsx line 74')(skippedError); }
     recorderRef.current = null;
-    audioSessionManager.restorePlaybackAfterRecording().catch(() => {});
+    audioSessionManager.restorePlaybackAfterRecording().catch(logIgnored('audioSessionManager.restorePlaybackAfterRecording()'));
   }, []);
 
   const startMeter = useCallback(async (): Promise<boolean> => {

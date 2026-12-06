@@ -20,6 +20,7 @@ export function LearningReliabilityScreen() {
   const [snapshot, setSnapshot] = useState<ReliabilitySnapshot | null>(null);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
+  const [focusedClaim, setFocusedClaim] = useState<ReliabilityClaim | null>(null);
   const [reason, setReason] = useState('');
   const [sources, setSources] = useState<Array<{ title: string; locator: string; passage: string; url: string; stance: string }>>([]);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -29,17 +30,26 @@ export function LearningReliabilityScreen() {
   }, []);
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
   const showSources = (id: string) => {
-    try { setSelected(id); setSources(learningKnowledgeDb.getClaimSources(id)); setReason(''); }
-    catch (e: any) { Alert.alert('Cannot open evidence', String(e?.message || e)); }
+    try {
+      const evidence = learningKnowledgeDb.getClaimSources(id);
+      const existing = snapshot?.recent.find(c => c.id === id);
+      const raw = existing ? null : learningKnowledgeDb.getClaim(id);
+      if (!existing && !raw) throw new Error('This claim is no longer available.');
+      const claim = existing ?? { id, topic: String(raw?.topic ?? ''), question: String(raw?.question ?? ''), claim: String(raw?.claim_text ?? ''),
+        status: raw?.status as ClaimStatus, agentId: null, citations: evidence.length, sourcePassages: evidence.filter(s => s.passage.trim()).length,
+        updatedAt: String(raw?.updated_at ?? '') };
+      setFocusedClaim(claim); setSelected(id); setSources(evidence); setReason('');
+    } catch (e: any) { Alert.alert('Cannot open evidence', String(e?.message || e)); }
   };
   const review = (claim: ReliabilityClaim, status: ClaimStatus) => {
     if (!reason.trim()) { Alert.alert('Review reason required', 'Explain what you verified, disputed or corrected.'); return; }
     try {
       // Only the user's explicit action can approve a status. This is not an autonomous proof.
       learningKnowledgeDb.reviewClaim({ id: claim.id, status, actor: 'device-owner-review', reason });
-      setSelected(null); setReason(''); setSources([]); refresh();
+      setSelected(null); setFocusedClaim(null); setReason(''); setSources([]); refresh();
     } catch (e: any) { Alert.alert('Review not saved', String(e?.message || e)); }
   };
+  const displayedClaims = focusedClaim ? [focusedClaim, ...(snapshot?.recent ?? []).filter(c => c.id !== focusedClaim.id)] : snapshot?.recent ?? [];
   const stat = (status: keyof ReliabilitySnapshot['counts'], label: string) => (
     <View style={[styles.stat, { borderColor: colors.border }]}>
       <Text style={[styles.statValue, { color: colors.text }]}>{snapshot?.counts[status] ?? 0}</Text>
@@ -57,10 +67,10 @@ export function LearningReliabilityScreen() {
         <View style={styles.stats}>
           {stat('candidate', 'Pending review')}{stat('disputed', 'Disputed')}{stat('verified', 'Manual review')}{stat('rejected', 'Rejected')}{stat('superseded', 'Superseded')}
         </View>
-        <ProgressSection refreshKey={refreshKey} onChanged={refresh} />
+        <ProgressSection refreshKey={refreshKey} onChanged={refresh} onReviewClaim={showSources} />
         <Text style={[styles.section, { color: colors.text }]}>Recent learning claims</Text>
-        {!snapshot?.recent.length && <Text style={{ color: colors.textSecondary }}>No claim records yet. As Atlas learns, candidates and their sources appear here.</Text>}
-        {snapshot?.recent.map((c) => (
+        {!displayedClaims.length && <Text style={{ color: colors.textSecondary }}>No claim records yet. As Atlas learns, candidates and their sources appear here.</Text>}
+        {displayedClaims.map((c) => (
           <View key={c.id} style={[styles.claim, { borderColor: colors.border }]}>
             <Text style={[styles.strong, { color: colors.text }]}>{c.claim}</Text>
             <Text style={[styles.small, styles.meta, { color: colors.textSecondary }]}>

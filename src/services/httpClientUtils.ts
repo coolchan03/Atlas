@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * HTTP Client Utilities - image conversion, network validation, endpoint testing
  */
@@ -156,9 +157,7 @@ export async function testEndpoint(
           if (altResponse.ok) {
             return { success: true, latency: Date.now() - startTime };
           }
-        } catch {
-          // Continue to next
-        }
+        } catch (skippedError) { /* Continue to next */ logIgnored('httpClientUtils.ts line 159')(skippedError); }
       }
 
       return {
@@ -198,9 +197,7 @@ async function checkOllamaEndpoint(
       clearTimeout(timeoutId);
     }
     if (response.ok) return { type: 'ollama' };
-  } catch {
-    // Not Ollama
-  }
+  } catch (skippedError) { /* Not Ollama */ logIgnored('httpClientUtils.ts line 201')(skippedError); }
   return null;
 }
 
@@ -226,9 +223,7 @@ async function checkLmStudioEndpoint(
         return { type: 'lmstudio' };
       }
     }
-  } catch {
-    // Not LM Studio
-  }
+  } catch (skippedError) { /* Not LM Studio */ logIgnored('httpClientUtils.ts line 229')(skippedError); }
   return null;
 }
 
@@ -264,9 +259,7 @@ export async function detectServerType(
           if (data?.object === 'list' || Array.isArray(data?.data)) {
             return { type: 'openai-compatible' };
           }
-        } catch {
-          // Can't parse, assume generic
-        }
+        } catch (skippedError) { /* Can't parse, assume generic */ logIgnored('httpClientUtils.ts line 267')(skippedError); }
       }
     } catch {
       clearTimeout(timeoutId);

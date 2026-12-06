@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { useLowPower, lowPowerEnabled } from './lowPowerState';
 import { showToast } from '../utils/toast';
 import { nudgeOn } from './nudges';
@@ -38,7 +39,7 @@ async function check(): Promise<void> {
     if (!s.active && !charging && pct >= 0 && pct <= s.threshold) {
       const prev = useAppStore.getState().loadedTextModelId || useAppStore.getState().activeModelId || '';
       s.set({ active: true, prevModelId: prev });
-      try { require('../atlasVoice/store').useAtlasVoiceStore.getState().setHandsFree(false); } catch { /* ignore */ }
+      try { require('../atlasVoice/store').useAtlasVoiceStore.getState().setHandsFree(false); } catch (skippedError) { /* ignore */ logIgnored('lowPower.ts line 41')(skippedError); }
       const target = s.modelId || batteryModel()?.id || '';
       if (target && target !== prev) { s.set({ switchedTo: target }); switchToModelInBackground(target); }
     } else if (s.active && (charging || pct > s.threshold + 5)) {
@@ -48,7 +49,7 @@ async function check(): Promise<void> {
       s.set({ switchedTo: '' });
       if (s.prevModelId && to && s.prevModelId !== to) switchToModelInBackground(s.prevModelId);
     }
-  } catch { /* battery info unavailable */ }
+  } catch (skippedError) { /* battery info unavailable */ logIgnored('lowPower.ts line 51')(skippedError); }
 }
 
 export function startLowPowerMonitor(): void {

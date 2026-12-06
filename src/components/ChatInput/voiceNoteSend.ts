@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { ImageModeState, MediaAttachment } from '../../types';
 
 /**
@@ -124,7 +125,7 @@ export function buildVoiceNoteHandlers(deps: VoiceNoteHandlerDeps) {
     ? (text: string, audio?: { uri: string; format: 'wav' | 'mp3'; durationSeconds: number }) => {
         if (isNonSpeech(text)) {
           // Silence/noise: don't send a fake message; let hands-free listen again.
-          try { require('../../atlasVoice/store').useAtlasVoiceStore.getState().markDone(); } catch { /* ignore */ }
+          try { require('../../atlasVoice/store').useAtlasVoiceStore.getState().markDone(); } catch (skippedError) { /* ignore */ logIgnored('voiceNoteSend.ts line 127')(skippedError); }
           return;
         }
         sendVoiceNote(text, audio ? buildVoiceAttachment(audio) : undefined);

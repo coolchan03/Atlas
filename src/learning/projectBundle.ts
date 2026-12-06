@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * One project as one ZIP: the project itself, what its learners have learned (claims and cards, candidates AND verified, with their
  * passages; the learned notes, lessons and study questions) and the documents of the project (originals, plus their searchable text).
@@ -54,7 +55,7 @@ function projectSubjects(projectId: string): Array<{ agentId: string; name: stri
   const st = useLearningStore.getState();
   return Object.entries(st.config).filter(([, c]) => c.projectId === projectId).map(([agentId, c]) => {
     let name = st.experts.find((e) => e.id === agentId)?.name;
-    if (!name) { try { name = require('../stores/agentStore').useAgentStore.getState().getAgent(agentId)?.name; } catch { /* no agent store */ } }
+    if (!name) { try { name = require('../stores/agentStore').useAgentStore.getState().getAgent(agentId)?.name; } catch (skippedError) { /* no agent store */ logIgnored('projectBundle.ts line 57')(skippedError); } }
     return { agentId, name: name || agentId, topic: c.topic };
   });
 }

@@ -1,3 +1,4 @@
+import { useLatest } from '../../../hooks/useLatest';
 import { useChatPrefs, useVaultSession, visibleConversations } from '../../../atlasTools/chatPrefs';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { InteractionManager } from 'react-native';
@@ -98,9 +99,11 @@ export const useHomeScreen = (navigation: HomeScreenNavigationProp) => {
     handleUnloadRemoteImageModel,
   } = useRemoteModelHandlers({ activeModelId, setPickerType, setLoadingState, setAlertState });
 
+  // Mount-only: the functions are read as they were at mount, not re-run on every render.
+  const mountActions = useLatest({ loadData: () => loadData(), runLANDiscovery });
   useEffect(() => {
     const task = InteractionManager.runAfterInteractions(() => {
-      loadData();
+      mountActions.current.loadData();
       if (!hasInitializedNativeSync) {
         hasInitializedNativeSync = true;
         activeModelService.syncWithNativeState();
@@ -108,13 +111,13 @@ export const useHomeScreen = (navigation: HomeScreenNavigationProp) => {
       if (!hasRunLANDiscovery) {
         hasRunLANDiscovery = true;
         // Delay LAN scan so the home screen is fully rendered and interactive first
-        setTimeout(runLANDiscovery, 3000);
+        setTimeout(mountActions.current.runLANDiscovery, 3000);
       }
     });
     isFirstMount.current = false;
     return () => task.cancel();
 
-  }, []);
+  }, [mountActions]);
 
   const refreshMemoryInfo = useCallback(async () => {
     try {

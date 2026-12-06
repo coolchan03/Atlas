@@ -10,6 +10,7 @@ import { usePressureLog } from '../atlasTools/pressureLog';
 import { LEVEL_NAME, stormRisk, type StormLevel } from './risk';
 import { narrateStorm } from './narrate';
 import { useBarometer } from './useBarometer';
+import { backgroundStormAvailable, clearStormHistory, refreshStormHistory, toggleStormMonitoring } from './background';
 
 const hpaText = (n: number | null) => (n === null ? 'not enough readings yet' : `${n >= 0 ? '+' : ''}${n.toFixed(1)} hPa`);
 
@@ -17,7 +18,24 @@ const hpaText = (n: number | null) => (n === null ? 'not enough readings yet' : 
 export const StormWatchScreen: React.FC = () => {
   const { colors } = useTheme();
   const wide = useWideLayout(760);
-  const { samples, clear } = usePressureLog();
+  const { samples } = usePressureLog();
+  const [monitoring, setMonitoring] = React.useState(false);
+  const [monitorBusy, setMonitorBusy] = React.useState(false);
+  const [monitorError, setMonitorError] = React.useState('');
+  const monitorAvailable = backgroundStormAvailable();
+  React.useEffect(() => {
+    if (!monitorAvailable) return;
+    let alive = true;
+    const refresh = () => { void refreshStormHistory().then(r => { if (alive) setMonitoring(r); }).catch(() => undefined); };
+    refresh(); const timer = setInterval(refresh, 5000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [monitorAvailable]);
+  const toggle = async () => {
+    setMonitorBusy(true); setMonitorError('');
+    try { await toggleStormMonitoring(!monitoring); setMonitoring(await refreshStormHistory()); }
+    catch (e) { setMonitorError(String((e as Error).message || e)); }
+    finally { setMonitorBusy(false); }
+  };
   const { hpa, state } = useBarometer();
   const [now, setNow] = React.useState(Date.now());
   React.useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, []);
@@ -40,7 +58,7 @@ export const StormWatchScreen: React.FC = () => {
         </View>
         <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }}>PRESSURE</Text>
         <Text style={{ color: colors.text, ...TYPOGRAPHY.body }} testID="storm-numbers">
-          {`Now: ${hpa !== null ? `${hpa.toFixed(1)} hPa` : state === 'unavailable' ? 'this phone has no barometer' : 'reading...'}\nLast 3 hours: ${hpaText(risk.change3h)}\nLast hour: ${hpaText(risk.change1h)}`}
+          {`Now: ${hpa !== null ? ["", String(hpa.toFixed(1)), " hPa"].join("") : state === 'unavailable' ? 'this phone has no barometer' : 'reading...'}\nLast 3 hours: ${hpaText(risk.change3h)}\nLast hour: ${hpaText(risk.change1h)}`}
         </Text>
         <Button title={busy ? 'Writing...' : 'Explain in plain words'} variant="outline" onPress={() => { void explain(); }} disabled={busy || risk.level === 'learning'} testID="storm-explain" />
         {!!words && words.level === risk.level && (
@@ -50,9 +68,11 @@ export const StormWatchScreen: React.FC = () => {
           </View>
         )}
         <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="storm-note">
-          Atlas reads the barometer only while this screen or the Sensors screen is open, and keeps one reading every ten minutes for three days, on this phone. It does not read pressure in the background, so leave the phone running here (or open this screen now and then) for the level to follow the weather. A guide, not a forecast.
+          Atlas keeps one pressure reading every ten minutes for three days. Optional background monitoring uses extra battery and keeps a persistent notification. Raw pressure can change with elevation; alerts are not official forecasts or weather warnings.
         </Text>
-        {samples.length > 0 && <Button title="Clear the readings" variant="outline" onPress={clear} testID="storm-clear" />}
+        {monitorAvailable && <Button title={monitoring ? 'Stop background monitoring' : 'Enable background monitoring'} variant="outline" disabled={monitorBusy} onPress={() => { void toggle(); }} testID="storm-background" />}
+        {!!monitorError && <Text style={{color: colors.error}}>{monitorError}</Text>}
+        {samples.length > 0 && <Button title="Clear the readings" variant="outline" onPress={() => { void clearStormHistory().catch(e => setMonitorError(String(e))); }} testID="storm-clear" />}
       </ScrollView>
     </SafeAreaView>
   );

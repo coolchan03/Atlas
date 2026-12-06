@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View,
@@ -186,7 +187,7 @@ export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [setDeviceInfo, setModelRecommendation]);
 
   // Health-check persisted servers — only show reachable ones. Checks may overlap when a scan
   // adds a server while an automatic check is already running. Let them both finish, but only the
@@ -201,7 +202,7 @@ export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
         try {
           const result = await remoteServerManager.testConnection(server.id);
           if (result.success) reachable.add(server.id);
-        } catch { /* offline */ }
+        } catch (skippedError) { /* offline */ logIgnored('ModelDownloadScreen.tsx line 204')(skippedError); }
       }),
     );
     if (generation === healthCheckGeneration.current) {
@@ -257,9 +258,9 @@ export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
     const entry = useDownloadStore.getState().downloads[modelKey];
     if (!entry) return;
     useDownloadStore.getState().remove(modelKey);
-    try { await modelManager.cancelBackgroundDownload(entry.downloadId); } catch { /* ignore */ }
+    try { await modelManager.cancelBackgroundDownload(entry.downloadId); } catch (skippedError) { /* ignore */ logIgnored('ModelDownloadScreen.tsx line 260')(skippedError); }
     if (entry.mmProjDownloadId) {
-      try { await modelManager.cancelBackgroundDownload(entry.mmProjDownloadId); } catch { /* ignore */ }
+      try { await modelManager.cancelBackgroundDownload(entry.mmProjDownloadId); } catch (skippedError) { /* ignore */ logIgnored('ModelDownloadScreen.tsx line 262')(skippedError); }
     }
   };
 

@@ -8,7 +8,6 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
 import { useWideLayout } from '../hooks/useWideLayout';
-import { askModel } from '../study/engine';
 import { speakAndWait, stop as stopSpeech, listVoices, keepScreenOn } from '../atlasVoice/tts';
 import { castLine } from '../atlasVoice/podcastAudio';
 import { shareItem } from '../utils/shareItem';
@@ -16,9 +15,9 @@ import { ROUNDTABLE_FORMATS, formatById, formatDraws, type RoundtableFormat } fr
 import { advance, hostOf, speakerIndex, newSession, playerSays, progress, transcriptText, wrapUp, type Session } from './engine';
 import { useRoundtables } from './store';
 import { useAppStore } from '../stores/appStore';
-import { ensureTextModel } from '../atlasTools/models';
+import { createLocalRoundtable, defaultRoundtableModel } from './localModel';
 import { saveEpisode } from './episode';
-import { useNavigation } from '@react-navigation/native';
+import { NavigationRouteContext, useNavigation } from '@react-navigation/native';
 import { canDraw, illustrateScene } from './illustrate';
 import { resolveDocumentPath } from '../utils/resolveDocumentPath';
 
@@ -26,12 +25,12 @@ const clampRounds = (f: RoundtableFormat, n: number) => (Number.isFinite(n) ? Ma
 type Styles = ReturnType<typeof createStyles>;
 
 /** Pick a format, a topic and how long it runs; or go back to a saved one. */
-const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) => void; styles: Styles }> = ({ onStart, onOpen, styles }) => {
+const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) => void; styles: Styles; initialTopic?:string }> = ({ onStart, onOpen, styles, initialTopic }) => {
   const { colors } = useTheme();
   const wide = useWideLayout(760);
   const saved = useRoundtables((s) => s.sessions);
   const [format, setFormat] = useState<RoundtableFormat>(ROUNDTABLE_FORMATS[0]);
-  const [topic, setTopic] = useState('');
+  const [topic, setTopic] = useState(initialTopic??'');
   const [notes, setNotes] = useState('');
   const [rounds, setRounds] = useState(ROUNDTABLE_FORMATS[0].defaultRounds);
   const [pictures, setPictures] = useState(false);
@@ -40,6 +39,7 @@ const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) 
   const canIllustrate = formatDraws(format) && canDraw();
   const shown = clampRounds(format, rounds);
   const start = () => {
+    try { defaultRoundtableModel(); } catch (e) { Alert.alert('No local model',(e as Error).message); return; }
     if (!topic.trim()) { Alert.alert('Add a topic first', format.topicHint); return; }
     onStart(newSession(format, { topic, rounds: shown, notes, pictures: canIllustrate && pictures, roleModels }));
   };
@@ -49,7 +49,7 @@ const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) 
       <Text style={styles.label}>FORMAT</Text>
       <View style={styles.chips}>
         {ROUNDTABLE_FORMATS.map((f) => (
-          <TouchableOpacity key={f.id} onPress={() => { setFormat(f); setRounds(f.defaultRounds); }} testID={`roundtable-format-${f.id}`} accessibilityRole="radio" accessibilityState={{ selected: format.id === f.id }} style={[styles.chip, format.id === f.id && styles.chipOn]}>
+          <TouchableOpacity key={f.id} onPress={() => { setFormat(f); setRounds(f.defaultRounds); setRoleModels({}); }} testID={`roundtable-format-${f.id}`} accessibilityRole="radio" accessibilityState={{ selected: format.id === f.id }} style={[styles.chip, format.id === f.id && styles.chipOn]}>
             <Text style={format.id === f.id ? styles.chipTextOn : styles.chipText}>{f.label}</Text>
           </TouchableOpacity>
         ))}
@@ -116,7 +116,7 @@ const Actions: React.FC<{ session: Session; working: boolean; listening: boolean
       {session.status !== 'done' && <Button title="Wrap up" variant="outline" onPress={() => onRun(wrapUp(session))} testID="roundtable-wrapup" />}
       {hasTurns && <Button title={listening ? 'Stop listening' : 'Listen'} variant="outline" onPress={onListen} testID="roundtable-listen" />}
       {hasTurns && session.status === 'done' && <Button title="Make an audio episode" variant="outline" onPress={onEpisode} testID="roundtable-episode" />}
-      {hasTurns && <Button title="Share" variant="outline" onPress={() => void shareItem({ title, text: transcriptText(session) })} testID="roundtable-share" />}
+      {hasTurns && <Button title="Share" variant="outline" onPress={() => { shareItem({ title, text: transcriptText(session) }); }} testID="roundtable-share" />}
       <Button title="New roundtable" variant="outline" onPress={onLeave} testID="roundtable-new" />
     </View>
   );
@@ -164,6 +164,7 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
         return (
           <View key={`${i}-${t.role}`} style={[styles.turn, role?.human && styles.turnYou]} testID={`roundtable-turn-${i}`}>
             <Text style={[styles.who, { color: roleColors[Math.max(0, session.roles.indexOf(role!)) % 4] }]}>{t.name}</Text>
+            {!!t.modelId && <Text style={styles.hint}>{useAppStore.getState().downloadedModels.find(m=>m.id===t.modelId)?.name ?? t.modelId}</Text>}
             <Text style={styles.text}>{t.text}</Text>
             {!!t.image && <Image source={{ uri: `file://${resolveDocumentPath(t.image)}` }} style={styles.picture} accessibilityLabel={`Picture for ${t.name}'s turn`} testID={`roundtable-picture-${i}`} />}
           </View>
@@ -178,7 +179,7 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
           <Button title="Send" onPress={() => { onSend(reply); setReply(''); }} disabled={!reply.trim() || working} testID="roundtable-send" />
         </View>
       )}
-      <Actions session={session} working={working} listening={listening} hasTurns={!!turns.length} title={`${fmt?.label}: ${session.topic}`} onRun={onRun} onStop={onStop} onListen={() => void listen()} onEpisode={() => navigation.navigate('Study', saveEpisode(session))} onLeave={onLeave} styles={styles} />
+      <Actions session={session} working={working} listening={listening} hasTurns={!!turns.length} title={`${fmt?.label}: ${session.topic}`} onRun={onRun} onStop={onStop} onListen={() => { listen(); }} onEpisode={() => navigation.navigate('Study', saveEpisode(session))} onLeave={onLeave} styles={styles} />
     </ScrollView>
   );
 };
@@ -186,38 +187,48 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
 /** Roles take turns on one model: pick a format, give it a topic, watch it run, and join in where the format asks you to. */
 export const RoundtableScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
+  const route=React.useContext(NavigationRouteContext) as {params?:{topic?:string}}|undefined;
   const [session, setSession] = useState<Session | null>(null);
   const [working, setWorking] = useState(false);
   // Each run has its own stop flag, and only the current run may touch the screen: leaving or starting another one can never
   // be undone by a run that is still finishing its last turn.
-  const current = useRef<{ stopped: boolean } | null>(null);
+  const current = useRef<{ stopped: boolean; left: boolean } | null>(null);
   const halt = () => { if (current.current) current.current.stopped = true; };
   useEffect(() => () => { halt(); keepScreenOn(false, 'roundtable'); }, []);
 
   const keep = (s: Session) => { setSession(s); useRoundtables.getState().save(s); };
   const run = async (from: Session) => {
-    halt();
-    const mine = { stopped: false };
+    if(current.current){ Alert.alert('Roundtable is stopping','Finish the previous model turn before starting another session.'); return; }
+    const mine = { stopped: false, left: false };
     current.current = mine;
-    const live = () => current.current === mine;
-    const myModel = useAppStore.getState().activeModelId; // the person's own model, put back when the run ends
+    const live = () => current.current === mine && !mine.left;
+    let local:ReturnType<typeof createLocalRoundtable>;
+    try { local=createLocalRoundtable(defaultRoundtableModel(),()=>mine.stopped); }
+    catch(e){ current.current=null; Alert.alert('Roundtable',(e as Error).message); return; }
     setWorking(true);
     setSession(from);
     keepScreenOn(true, 'roundtable'); // several model turns in a row: don't let the phone sleep and pause it
     try {
-      const done = await advance(from, { ask: askModel, shouldStop: () => mine.stopped, onUpdate: (s) => { if (live()) setSession(s); }, useModel: (id) => ensureTextModel(id ?? myModel), illustrate: (turn, sess) => illustrateScene(turn, sess, askModel) });
+      useRoundtables.getState().save(from);
+      const done = await advance(from, { ask: local.ask, shouldStop: () => mine.stopped, onUpdate: (s) => { useRoundtables.getState().save(s); if (live()) setSession(s); }, useModel: local.useModel, modelUsed: local.modelUsed, illustrate: (turn, sess) => illustrateScene(turn, sess, local.ask) });
       if (live()) keep(done); else useRoundtables.getState().save(done); // a run that was left still keeps what it wrote, without touching the screen
-    } finally { if (live()) { setWorking(false); keepScreenOn(false, 'roundtable'); } }
+    } finally {
+      try { await local.restore(); } catch(e) { if(live())Alert.alert('Roundtable model restoration',(e as Error).message); }
+      if (current.current===mine) { current.current=null; setWorking(false); keepScreenOn(false, 'roundtable'); }
+    }
   };
-  const leave = () => { halt(); current.current = null; setWorking(false); keepScreenOn(false, 'roundtable'); setSession(null); };
+  const leave = () => {
+    if(current.current){ current.current.stopped=true; current.current.left=true; }
+    setWorking(false); keepScreenOn(false, 'roundtable'); setSession(null);
+  };
 
   return (
     <SafeAreaView style={styles.fill} edges={['top']}>
       <ScreenHeader title={session ? formatById(session.formatId)?.label ?? 'Roundtable' : 'Roundtable'} onBack={session ? leave : undefined} />
       {session
-        ? <RunView session={session} working={working} styles={styles} onRun={(s) => void run(s)} onStop={halt} onLeave={leave}
+        ? <RunView session={session} working={working} styles={styles} onRun={(s) => { run(s); }} onStop={halt} onLeave={leave}
           onSend={(text) => { const next = playerSays(session, text); keep(next); void run(next); }} />
-        : <SetupView styles={styles} onStart={(s) => void run(s)} onOpen={setSession} />}
+        : <SetupView styles={styles} initialTopic={route?.params?.topic} onStart={(s) => { run(s); }} onOpen={setSession} />}
     </SafeAreaView>
   );
 };

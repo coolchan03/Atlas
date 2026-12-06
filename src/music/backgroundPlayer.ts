@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { AppState } from 'react-native';
 import { AudioContext, AudioManager } from 'react-native-audio-api';
 import { create } from 'zustand';
@@ -55,7 +56,7 @@ class InstrumentalBackgroundPlayer {
         // Do not auto-resume into a phone call after interruption ends.
       });
       if (interruption) this.removingListeners.push(() => interruption.remove());
-    } catch { /* older audio API, normal playback still works */ }
+    } catch (skippedError) { /* older audio API, normal playback still works */ logIgnored('backgroundPlayer.ts line 58')(skippedError); }
     this.removingListeners.push(removeSpeech, unsubscribeVolume, () => app.remove());
   }
 
@@ -77,7 +78,7 @@ class InstrumentalBackgroundPlayer {
       if (this.context.state === 'suspended') await this.context.resume();
     } catch {
       // Android route-change recovery: never reuse an irrecoverably suspended AudioContext.
-      try { await this.context.close(); } catch { /* old output route died */ }
+      try { await this.context.close(); } catch (skippedError) { /* old output route died */ logIgnored('backgroundPlayer.ts line 80')(skippedError); }
       this.context = new AudioContext();
       if (this.context.state === 'suspended') await this.context.resume();
       this.currentPath = '';
@@ -129,7 +130,7 @@ class InstrumentalBackgroundPlayer {
           oldGain.gain.setValueAtTime(oldGain.gain.value, now);
           oldGain.gain.linearRampToValueAtTime(0, now + fade);
           old.stop(now + fade + 0.02);
-        } catch { try { old.stop(); } catch { /* ended */ } }
+        } catch { try { old.stop(); } catch (skippedError) { /* ended */ logIgnored('backgroundPlayer.ts line 132')(skippedError); } }
       }
       useMusicPlayback.setState({ current: track, playing: true, paused: false, error: null, loading: null });
     } catch (error: any) {
@@ -153,7 +154,7 @@ class InstrumentalBackgroundPlayer {
     const duration = state.current?.seconds || this.currentBuffer?.duration || 0;
     const elapsed = (this.context?.currentTime || 0) - this.startedAt;
     this.pauseOffset = playbackOffset(elapsed, duration);
-    try { this.source.stop(); } catch { /* already stopped */ }
+    try { this.source.stop(); } catch (skippedError) { /* already stopped */ logIgnored('backgroundPlayer.ts line 156')(skippedError); }
     this.source = null;
     this.gain = null;
     useMusicPlayback.setState({ playing: false, paused: true });
@@ -167,7 +168,7 @@ class InstrumentalBackgroundPlayer {
 
   stop(): void {
     ++this.operation;
-    try { this.source?.stop(); } catch { /* ended */ }
+    try { this.source?.stop(); } catch (skippedError) { /* ended */ logIgnored('backgroundPlayer.ts line 170')(skippedError); }
     this.source = null;
     this.gain = null;
     this.pauseOffset = 0;

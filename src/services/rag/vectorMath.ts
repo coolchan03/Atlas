@@ -51,11 +51,13 @@ const lengthOf = (v: ArrayLike<number>): number => {
  * for as long as the vector is kept (a project's vectors are searched many times in a row), so a search does one pass over each vector, not
  * two. Gives the same numbers as cosineSimilarity.
  */
-export function cosineScorer(query: ArrayLike<number>): (vec: ArrayLike<number>) => number {
+export function cosineScorer(query: ArrayLike<number>,rejectEmpty=false): (vec: ArrayLike<number>) => number {
   const qLen = lengthOf(query);
   return (vec) => {
+    if(vec.length!==query.length||!Number.isFinite(qLen))return Number.NaN;
     const denom = qLen * lengthOf(vec);
-    if (denom === 0) return 0;
+    if(!Number.isFinite(denom))return Number.NaN;
+    if(denom===0)return rejectEmpty?Number.NaN:0;
     let dot = 0;
     const n = Math.min(query.length, vec.length);
     for (let i = 0; i < n; i++) dot += query[i] * vec[i];

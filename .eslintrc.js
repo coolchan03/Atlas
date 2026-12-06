@@ -79,6 +79,16 @@ module.exports = {
       // packing). The rule exists to catch a mistyped `&&`; here every use is a real mask or shift.
       files: [
         'src/atlasVoice/jingles.ts',
+        'src/atlasVoice/wavTrim.ts',
+        'src/atlasVoice/podcastAudio.ts',
+        'src/music/midiImport.ts',
+        'src/topics/tint.ts',
+        'src/learning/examCompare.ts',
+        '__tests__/helpers/buildSf2.ts',
+        '__tests__/unit/learning/zipDirectory.test.ts',
+        '__tests__/unit/services/recordingIntegrity.test.ts',
+        '__tests__/unit/services/nearbySyncEverything.test.ts',
+        '__tests__/integration/nearbyProjectDocs.test.ts',
         'src/atlasVoice/readAloud.ts',
         'src/knowledge/storage.ts',
         'src/language/lessons.ts',

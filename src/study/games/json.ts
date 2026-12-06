@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /**
  * Tolerant JSON extraction for small on-phone models: strips code fences and
  * chatter, takes the outermost object or array, and repairs trailing commas and
@@ -19,7 +20,7 @@ export function parseJsonLoose<T = any>(raw: string): T | null {
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'")
     .replace(/,\s*([}\]])/g, '$1');
-  try { return JSON.parse(text) as T; } catch { /* try a repair below */ }
+  try { return JSON.parse(text) as T; } catch (skippedError) { /* try a repair below */ logIgnored('json.ts line 22')(skippedError); }
   // Common small-model mistake: unquoted keys.
   try { return JSON.parse(text.replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":')) as T; } catch { return null; }
 }

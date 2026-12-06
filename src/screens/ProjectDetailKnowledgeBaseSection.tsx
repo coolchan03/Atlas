@@ -2,6 +2,7 @@ import { OfficialStandardButton } from '../components/OfficialStandardButton';
 import { DocRoleLine } from '../components/DocRoleLine';
 import { SourceRulesBox } from '../components/SourceRulesBox';
 import { CaseFileCard } from '../components/CaseFileCard';
+import { ProjectDocumentComparison } from '../components/ProjectDocumentComparison';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, TouchableOpacity, Switch, ActivityIndicator, ScrollView, Platform } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -32,6 +33,8 @@ export interface KBSectionProps {
 export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colors, styles, setAlertState, onNavigateToKb, onDocumentPress }) => {
   const [kbDocs, setKbDocs] = useState<RagDocument[]>([]);
   const citeBooks = useProjectStore((s) => s.projects.find((p) => p.id === projectId)?.citeBooks);
+  const verifiedAnswers = useProjectStore(s => s.projects.find(p => p.id === projectId)?.verifiedAnswers);
+  const protectedProject = useProjectStore(s => !!s.projects.find(p => p.id === projectId)?.pinVerifier);
   const [indexingFile, setIndexingFile] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
   const isPickingRef = useRef(false);
@@ -134,8 +137,13 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
         </View>
       )}
 
+      <View style={styles.kbIndexing}>
+        <Switch value={!!verifiedAnswers} onValueChange={v => useProjectStore.getState().updateProject(projectId, { verifiedAnswers: v })} accessibilityLabel="Verified answer mode" testID="verified-answer-switch" />
+        <Text style={styles.kbIndexingText}>Verified answer mode: request source-only factual answers and flag missing or invalid citations. Citation checks are not proof of accuracy.</Text>
+      </View>
       {kbDocs.length > 0 && <SourceRulesBox projectId={projectId} names={kbDocs.map((d) => d.name)} />}
       {kbDocs.length > 0 && <CaseFileCard projectId={projectId} names={kbDocs.map((d) => d.name)} />}
+      {!protectedProject && <ProjectDocumentComparison projectId={projectId} docs={kbDocs} />}
 
       {kbDocs.length === 0 && !indexingFile ? (
         <View style={styles.emptyState}>

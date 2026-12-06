@@ -7,6 +7,9 @@ import { lockedChatsNotOpen, exportBackup, importBackup, checkBackup } from '../
 import { exportProject, exportableProjects, importProject } from '../atlasTools/projectExport';
 import { lastBackupText, useBackupReminder } from '../atlasTools/backupReminder';
 import { NearbySyncSettings } from '../components/settings/NearbySyncSettings';
+import {ScopedBackupSection} from '../components/settings/ScopedBackupSection';
+import { AutomaticBackupSection } from '../components/settings/AutomaticBackupSection';
+import { HistoryImportSection } from '../components/settings/HistoryImportSection';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
@@ -173,6 +176,9 @@ export const BackupScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
+        <AutomaticBackupSection/>
+        <ScopedBackupSection/>
+        <HistoryImportSection/>
         <NearbySyncSettings />
       </ScrollView>
 

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Space that is safe to give back: caches Atlas rebuilds by itself. Nothing here is a model, a document, a saved question, a chat
  * or a backup. Sizes come from the files on disk, are computed one folder at a time, and a folder that a running job may still be
@@ -64,7 +65,7 @@ export async function clearCaches(items: CacheItem[]): Promise<number> {
   let freed = 0;
   for (const item of items) {
     if (!item.path.startsWith(root) || item.path.includes('..') || !classifyCacheName(item.path.slice(root.length).split('/')[0])) continue;
-    try { await RNFS.unlink(item.path); freed += item.bytes; } catch { /* left in place; the next scan shows it again */ }
+    try { await RNFS.unlink(item.path); freed += item.bytes; } catch (skippedError) { /* left in place; the next scan shows it again */ logIgnored('cacheCleanup.ts line 67')(skippedError); }
   }
   return freed;
 }

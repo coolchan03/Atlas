@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /**
  * iOS image-download retry — the ONE retry path that is genuinely UI-coupled (it pops
  * alerts and resumes finalization), so the image DownloadProvider delegates it back
@@ -51,7 +52,7 @@ async function retryIosImageDownload(entry: DownloadEntry, setAlertState: (s: Al
   }
   // Cancel the stale native row so it doesn't accumulate in the native DB across
   // retries. proceedWithDownload starts a fresh row.
-  await backgroundDownloadService.cancelDownload(entry.downloadId).catch(() => {});
+  await backgroundDownloadService.cancelDownload(entry.downloadId).catch(logIgnored('backgroundDownloadService.cancelDownload(entry.downloadId)'));
   const modelId = entry.modelId.replace('image:', '');
   const appState = useAppStore.getState();
   const deps = {
@@ -80,9 +81,7 @@ async function tryResumeImageFinalization(
   try {
     const activeRows = await backgroundDownloadService.getActiveDownloads();
     nativeMainStatus = activeRows.find(row => row.downloadId === item.downloadId)?.status;
-  } catch {
-    // Best-effort native state check only.
-  }
+  } catch (skippedError) { /* Best-effort native state check only. */ logIgnored('retryHandlers.ts line 84')(skippedError); }
   if (item.status === 'processing' || hasAllBytes || nativeMainStatus === 'completed') {
     await resumeImageFinalization(entry, setAlertState);
     return true;

@@ -330,6 +330,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
     )}
 
     {!!sources?.length && <CitationChips cites={sources} testID="reply-sources" />}
+    {!isUser && !isStreaming && !!message.generationMeta?.sourceAudit && <Text style={styles.generationMetaText} testID="source-audit">{message.generationMeta.sourceAudit}</Text>}
 
     {!!lessonsUsed?.length && (
       <View style={styles.toolStatusRow} testID="lessons-used">
@@ -366,6 +367,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   onCheckAnswer,
   onCheckSources,
   onDelete,
+  onBranch,
+  onCompareBranch,
   onSaveToProject,
   onGenerateImage,
   showActions = true,
@@ -434,12 +437,16 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     if (pinned) { usePins.getState().remove(message.id); return; }
     const chat = useChatStore.getState();
     const conversation = chat.conversations.find((c: { id: string }) => c.id === chat.activeConversationId);
-    usePins.getState().add({ id: message.id, text: displayContent, role: message.role, conversationId: conversation?.id ?? null, conversationTitle: conversation?.title ?? 'Chat' });
-    triggerHaptic('notificationSuccess');
+    try {
+      usePins.getState().add({ id: message.id, text: displayContent, role: message.role, conversationId: conversation?.id ?? null, conversationTitle: conversation?.title ?? 'Chat' });
+      triggerHaptic('notificationSuccess');
+    } catch (error) { Alert.alert('Cannot pin reply', (error as Error).message); }
   };
   const handleAsk = () => {
     setShowActionMenu(false);
-    useQuoteDraft.getState().set(quoteForAsk(displayContent));
+    const chat = useChatStore.getState();
+    const conversation = chat.conversations.find(c => c.id === chat.activeConversationId);
+    if (conversation?.messages.some(m => m.id === message.id)) useQuoteDraft.getState().set(quoteForAsk(displayContent), conversation.id);
   };
   const handleWhy = () => {
     setShowActionMenu(false);
@@ -464,6 +471,22 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     require('../../utils/navigationRef').navigationRef.navigate('Presentations', { slides: made.slides, name: made.name });
   };
 
+  const handleBranch = () => { setShowActionMenu(false); onBranch?.(message); };
+  const handleCompareBranch = () => { setShowActionMenu(false); onCompareBranch?.(); };
+
+  const handleArtifact = () => {
+    setShowActionMenu(false);
+    const chat = useChatStore.getState().getActiveConversation();
+    if (!chat || !chat.messages.some(m => m.id === message.id && m.content === message.content)) return;
+    try {
+      const id = require('../../artifacts/store').useArtifacts.getState().create({
+        title: (chat.title || 'Atlas reply').trim().slice(0, 100), format: 'markdown', text: displayContent,
+        source: { conversationId: chat.id, messageId: message.id },
+      });
+      Alert.alert('Saved to artifacts', 'A separate local copy is saved. Open Artifacts from Workspace or Search to edit and export it.');
+      return id;
+    } catch (error) { Alert.alert('Cannot save artifact', (error as Error).message); }
+  };
   const handleSaveToProject = () => {
     setShowActionMenu(false);
     onSaveToProject?.(message);
@@ -581,7 +604,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         onRetry={handleRetry}
         onDelete={handleDelete}
         onSaveToProject={handleSaveToProject}
-        extras={{ pinned, onPin: handlePin, onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onWhy: isStreaming ? undefined : handleWhy, onAsk: isStreaming ? undefined : handleAsk }}
+        extras={{ pinned, onPin: handlePin, onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onWhy: isStreaming ? undefined : handleWhy, onAsk: isStreaming ? undefined : handleAsk, onBranch: onBranch ? handleBranch : undefined, onCompareBranch: onCompareBranch ? handleCompareBranch : undefined, onArtifact: !isUser && !isStreaming && message.role === 'assistant' ? handleArtifact : undefined }}
         onGenerateImage={handleGenerateImage}
         onSpeak={handleSpeak}
         onSelectText={handleSelectText}

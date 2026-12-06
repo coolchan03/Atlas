@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-params -- The confirmation helper takes its parts as separate arguments. */
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Clipboard, Linking, Modal, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -81,7 +82,7 @@ export const MyModelsScreen: React.FC = () => {
 
   const move = async (m: DownloadedModel, toSd: boolean) => {
     if (m.id === activeId) {
-      try { const { activeModelService } = require('../services/activeModelService'); await activeModelService.unloadTextModel(true); } catch { /* not loaded */ }
+      try { const { activeModelService } = require('../services/activeModelService'); await activeModelService.unloadTextModel(true); } catch (skippedError) { /* not loaded */ logIgnored('MyModelsScreen.tsx line 84')(skippedError); }
     }
     const target = toSd ? await sdCard() : undefined;
     if (toSd && !target) { setAlertState(showAlert('No SD card', 'Insert an SD card (set up as portable storage) and try again.')); return; }

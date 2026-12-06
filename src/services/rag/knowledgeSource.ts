@@ -19,3 +19,6 @@ export function knowledgeSource(projectId: string): Pick<typeof ragDatabase, 'ge
     ? (protectedVault as unknown as Pick<typeof ragDatabase, 'getEmbeddingsByProject' | 'getChunksByProject'>)
     : ragDatabase;
 }
+
+/** Detect a lock even if a project was immediately unlocked again while a search yielded. */
+export const knowledgeReadEpoch=():number=>protectedVault.readEpoch?.()??0;

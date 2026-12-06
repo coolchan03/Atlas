@@ -109,10 +109,12 @@ import { ListeningScreen } from '../language/ListeningScreen';
 import { CallScreen } from '../language/CallScreen';
 import { CrosswordScreen } from '../language/CrosswordScreen';
 import { SearchScreen } from '../search/SearchScreen';
+import { ArtifactsScreen } from '../screens/ArtifactsScreen';
 import { SkillsScreen } from '../skills/SkillsScreen';
 import { ScheduleScreen } from '../schedule/ScheduleScreen';
 import { PinsScreen } from '../pins/PinsScreen';
 import { TopicsScreen, TopicBoardScreen, TopicSquareScreen } from '../topics/TopicScreens';
+import { VacationGameScreen } from '../vacation/VacationGameScreen';
 import { ShareScreen } from '../share/ShareScreen';
 import { WordSearchScreen } from '../language/WordSearchScreen';
 import { WordBookScreen } from '../language/WordBookScreen';
@@ -135,7 +137,7 @@ const TabBarIcon: React.FC<{ name: string; focused: boolean }> = ({ name, focuse
   useEffect(() => {
     scale.value = withSpring(focused ? 1.1 : 1, { damping: 15, stiffness: 150 });
 
-  }, [focused]);
+  }, [focused, scale]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -243,9 +245,7 @@ const MainTabs: React.FC = () => {
           tabBarStyle: barStyle,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textMuted,
-          tabBarIcon: ({ focused }) => (
-            <TabBarIcon name={route.name} focused={focused} />
-          ),
+          tabBarIcon: ({ focused }) => renderTabBarIcon(route.name, focused),
           tabBarLabelStyle: {
             fontSize: 11,
             fontWeight: '500' as const,
@@ -293,6 +293,11 @@ const MainTabs: React.FC = () => {
 
 // Root Navigator — SpotlightTourProvider wraps entire stack so all screens
 // (both tab screens and RootStack screens) can use useSpotlightTour()
+/** The tab bar icon element, built outside the navigator so it is not a component created during render. */
+function renderTabBarIcon(name: string, focused: boolean) {
+  return <TabBarIcon name={name} focused={focused} />;
+}
+
 export const AppNavigator: React.FC = () => {
   const { colors, isDark } = useTheme();
   const hasCompletedOnboarding = useAppStore((s) => s.hasCompletedOnboarding);
@@ -380,6 +385,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="DailyBrief" component={DailyBriefScreen} />
         <RootStack.Screen name="KnowledgeBase" component={KnowledgeBaseScreen} />
         <RootStack.Screen name="ProjectDocument" component={ProjectDocumentScreen} />
+        <RootStack.Screen name="Artifacts" component={ArtifactsScreen} />
         <RootStack.Screen name="Recorder" component={RecorderScreen} />
         <RootStack.Screen name="RecordingDetail" component={RecordingDetailScreen} />
         <RootStack.Screen name="Language" component={LanguageScreen} />
@@ -393,6 +399,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Pins" component={PinsScreen} />
         <RootStack.Screen name="Topics" component={TopicsScreen} />
         <RootStack.Screen name="TopicBoard" component={TopicBoardScreen} />
+        <RootStack.Screen name="VacationGame" component={VacationGameScreen} />
         <RootStack.Screen name="TopicSquare" component={TopicSquareScreen} />
         <RootStack.Screen name="Share" component={ShareScreen} />
         <RootStack.Screen name="WordSearch" component={WordSearchScreen} />

@@ -3,7 +3,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { zip } from 'react-native-zip-archive';
 import { ATLAS_REPO } from '../constants';
 import { importZipFromPath, MANIFEST_NAME, type PackManifest, type PackResult } from './packImport';
-import { packsForTier, type TierId } from './emergencyTiers';
+import { missingTierSubjects, packsForTier, type TierId } from './emergencyTiers';
 const ATLAS_LIBRARY_PROJECT = 'Atlas - Library';
 
 export interface AtlasPack { name: string; label: string; size: number; url: string; updated: string }
@@ -27,7 +27,7 @@ export async function listAtlasPacks(): Promise<AtlasPack[]> {
   if (!r.ok) throw new Error(`GitHub: HTTP ${r.status}`);
   const j: any = await r.json();
   return (j.assets || [])
-    .filter((a: any) => /\.zip$/i.test(a.name))
+    .filter((a: any) => /^\d{2}_[A-Za-z0-9_-]+\.zip$/.test(a.name) && Number.isSafeInteger(a.size) && a.size > 0 && typeof a.browser_download_url === 'string' && a.browser_download_url.startsWith('https://github.com/'))
     .map((a: any) => {
       const key = a.name.replace(/\.zip$/i, '');
       return { name: a.name, label: LABELS[key] || key.replace(/_/g, ' '), size: a.size, url: a.browser_download_url, updated: a.updated_at };
@@ -45,6 +45,7 @@ export function atlasLibraryProjectId(): string {
 }
 
 async function downloadPack(pack: AtlasPack, toFile: string, onProgress: (msg: string, frac?: number) => void): Promise<void> {
+  if (!/^\d{2}_[A-Za-z0-9_-]+\.zip$/.test(pack.name)) throw new Error('Invalid pack filename.');
   const { promise } = RNFS.downloadFile({
     fromUrl: pack.url,
     toFile,
@@ -52,14 +53,16 @@ async function downloadPack(pack: AtlasPack, toFile: string, onProgress: (msg: s
     progress: (p: any) => onProgress(`Downloading ${Math.round((p.bytesWritten / Math.max(1, p.contentLength)) * 100)}%`, p.bytesWritten / Math.max(1, p.contentLength)),
   } as any);
   const res = await promise;
-  if (res.statusCode && res.statusCode >= 400) throw new Error(`Download failed (HTTP ${res.statusCode})`);
+  if (res.statusCode && res.statusCode !== 200) throw new Error(`Download failed (HTTP ${res.statusCode})`);
+  const bytes = Number((await RNFS.stat(toFile)).size);
+  if (!Number.isSafeInteger(bytes) || bytes !== pack.size) throw new Error('Downloaded archive size does not match the published pack.');
 }
 
 /** Download a pack and add every book part to the "Atlas - Library" project. */
 export async function installAtlasPack(pack: AtlasPack, onProgress: (msg: string, frac?: number) => void): Promise<PackResult> {
   const tmp = `${RNFS.CachesDirectoryPath}/${pack.name}`;
-  await downloadPack(pack, tmp, onProgress);
   try {
+    await downloadPack(pack, tmp, onProgress);
     return await importZipFromPath(atlasLibraryProjectId(), { path: tmp, name: pack.name }, { onProgress: (m) => onProgress(m) });
   } finally {
     RNFS.unlink(tmp).catch(() => undefined);
@@ -73,7 +76,8 @@ export async function installAtlasPack(pack: AtlasPack, onProgress: (msg: string
  */
 export async function saveTierToDrive(tier: TierId, packs: AtlasPack[], onProgress: (msg: string, frac?: number) => void): Promise<string | null> {
   const chosen = packsForTier(tier, packs);
-  if (!chosen.length) throw new Error('No packs of that size are published yet.');
+  const missing = missingTierSubjects(tier, packs);
+  if (!chosen.length || missing.length) throw new Error(`This emergency tier is not fully published. Missing subjects: ${missing.join(', ') || 'all'}.`);
   const stage = `${RNFS.CachesDirectoryPath}/atlas-bundle-${tier}`;
   const out = `${RNFS.CachesDirectoryPath}/Atlas-Emergency-${tier}.zip`;
   await RNFS.unlink(stage).catch(() => undefined);

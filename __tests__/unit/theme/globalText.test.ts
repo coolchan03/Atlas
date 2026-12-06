@@ -52,6 +52,7 @@ describe('global text appearance', () => {
   });
 
   it('patches the real React Native Text and TextInput modules in a normal run', () => {
+    // eslint-disable-next-line @react-native/no-deep-imports -- the test patches this exact module instance
     const textMod = require('react-native/Libraries/Text/Text');
     const before = textMod.default;
     installTextAppearance();

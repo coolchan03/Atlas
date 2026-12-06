@@ -241,11 +241,14 @@ export async function splitAgent(agentId: string, name: string, keywords: string
 /** Findings an expert would use to answer, expert's own first, each labelled with how far to trust it and where it came from. */
 export async function expertContext(agentId: string, question: string, limit = 5): Promise<{ text: string; findings: Finding[] }> {
   const findings = await searchFindings({ agentId, text: question, limit: limit * 2, status: ['approved', 'provisional', 'needs-review', 'conflicted'] });
+  const days = require('../learning/knowledgeReviewPrefs').useKnowledgeReviewPrefs.getState().days;
+  const { reviewIsDue } = require('../learning/knowledgeFreshness') as typeof import('../learning/knowledgeFreshness');
+  const reviewAdjusted: Finding[] = findings.map(f => f.status === 'approved' && reviewIsDue(f.updatedAt, days) ? { ...f, status: 'needs-review' } : f);
   const order: Record<string, number> = { approved: 0, provisional: 1, 'needs-review': 2, conflicted: 3 };
-  const top = findings.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9)).slice(0, limit);
+  const top = reviewAdjusted.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9)).slice(0, limit);
   const lines = top.map((f, i) => {
     const cite = f.evidence.map((e) => `${f.documentTitle ?? e.sourceId}${e.page ? `, page ${e.page}` : ''}`).join('; ') || 'no citation';
-    const label = f.status === 'approved' ? 'reviewed' : f.status === 'conflicted' ? 'CONFLICTS with other findings' : 'provisional, not yet reviewed';
+    const label = f.status === 'approved' ? 'reviewed' : f.status === 'conflicted' ? 'CONFLICTS with other findings' : f.status === 'needs-review' ? 'needs review; verify with current sources' : 'provisional, not yet reviewed';
     return `[${i + 1}] (${label}) ${f.finding} (source: ${cite})`;
   });
   return { text: lines.join('\n'), findings: top };

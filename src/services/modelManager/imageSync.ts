@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import RNFS from 'react-native-fs';
 import { unzip } from 'react-native-zip-archive';
 import { ONNXImageModel, PersistedDownloadInfo } from '../../types';
@@ -61,7 +62,7 @@ async function recoverZipDownload(opts: {
       modelId: metadata.modelId.replace('image:', ''),
     });
   }
-  await RNFS.unlink(zipPath).catch(() => {});
+  await RNFS.unlink(zipPath).catch(logIgnored('RNFS.unlink(zipPath)'));
 
   if (metadata.imageModelBackend === 'coreml') {
     return resolveCoreMLModelDir(modelDir);

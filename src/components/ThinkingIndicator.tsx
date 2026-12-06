@@ -48,7 +48,7 @@ export const ThinkingIndicator: React.FC<ThinkingIndicatorProps> = ({
       sequence3.stop();
     };
 
-  }, []);
+  }, [dot1Anim, dot2Anim, dot3Anim]);
 
   return (
     <View style={styles.thinkingContainer}>

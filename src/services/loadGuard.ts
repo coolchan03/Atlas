@@ -221,6 +221,10 @@ export async function recordLoadFailure(failure: Omit<FailureRecord, 'at'>): Pro
   await persist();
 }
 
+/** Automatic routing is deliberately stricter than a manual retry. */
+export function hasRecentModelCrash(modelPath: string): boolean {
+  return Object.values(state.crashes).some(record => record.modelPath === modelPath && Date.now() - record.lastAt < CRASH_TTL_MS);
+}
 export function isQuarantined(config: LoadConfig): boolean {
   const record = crashFor(config);
   return !!record && Date.now() - record.lastAt < CRASH_TTL_MS;

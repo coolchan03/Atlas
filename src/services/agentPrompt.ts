@@ -1,9 +1,11 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * The system prompt a chat really runs with: the active agent's prompt plus everything layered on
  * it (project notes, low-battery note, AI style, About you, phone-call mode, project-file rules).
  * A service on purpose: it reads half the stores, so it cannot live inside one of them.
  */
 import { useAgentStore, agentPromptWithLessons } from '../stores/agentStore';
+import { memoryNotesForPrompt } from './memoryPrompt';
 import { lowPowerActive, heatLimited, batteryLimited, LOW_POWER_NOTE, HEAT_NOTE } from '../atlasTools/lowPowerState';
 
 function lowPowerNote(): string {
@@ -13,10 +15,11 @@ function lowPowerNote(): string {
 }
 
 /** The system prompt for a chat: the active agent's, plus project notes underneath. */
-export function resolveAgentPrompt(projectPrompt: string | undefined, fallback: string): string {
+import type { PromptContext } from './memoryPrompt';
+export function resolveAgentPrompt(projectPrompt: string | undefined, fallback: string, context: PromptContext = {}): string {
   const { activeAgentId, agents } = useAgentStore.getState();
   const chatState = require('../stores/chatStore').useChatStore.getState();
-  const currentChat = chatState.conversations.find((c: any) => c.id === chatState.activeConversationId);
+  const currentChat = chatState.conversations.find((c: any) => c.id === (context.conversationId ?? chatState.activeConversationId));
   // A chat can select its own agent instead of inheriting whichever agent was most recently active globally.
   const agent = agents.find((a) => a.id === (currentChat?.agentId || activeAgentId));
   const lp = lowPowerNote();
@@ -33,12 +36,8 @@ export function resolveAgentPrompt(projectPrompt: string | undefined, fallback: 
   // Settings > Appearance & AI style applies to every agent and project. It comes before
   // the phone-call note so call mode can still keep spoken answers short.
   let style = '';
-  try { style = require('./aiStyle').aiStyleNote(require('../stores/appStore').useAppStore.getState().settings?.aiStyle); } catch { /* no settings yet */ }
-  let about = '';
-  try {
-    const me = require('../stores/aboutMeStore');
-    about = me.aboutMeNote(me.useAboutMe.getState().about, me.useAboutMe.getState().memories, require('../stores/appStore').useAppStore.getState().settings?.userName || '');
-  } catch { /* nothing saved yet */ }
+  try { style = require('./aiStyle').aiStyleNote(require('../stores/appStore').useAppStore.getState().settings?.aiStyle); } catch (skippedError) { /* no settings yet */ logIgnored('agentPrompt.ts line 38')(skippedError); }
+  const { about, agentMemories } = memoryNotesForPrompt(context, { chat: currentChat, project: currentProject, agent });
   // Models update shared project files far too rarely unless told when to: say it plainly in project chats.
   const projectFiles = currentProject
     ? '\n\nPROJECT FILES: this chat belongs to a project whose documents every chat in it shares. Update the project documents without being asked:\n- After completing a task or subtask: append a brief note to "Current Progress" (mode "append").\n- After making a decision: record it in "Decisions" (mode "append").\n- After learning something the next chat will need: add it to the relevant document (mode "append" or "replace").\nDo this at the end of each substantive response. Tell the user in one short line what you saved. Read search_knowledge_base before answering questions about the project.'
@@ -46,6 +45,6 @@ export function resolveAgentPrompt(projectPrompt: string | undefined, fallback: 
   // This is a lower-priority hint only, not a replacement for an agent's persona or sampling settings.
   const tone = require('./chatTone').chatToneNote(currentChat?.tonePreset, agent?.temperature !== undefined);
   if (!agent || !agent.systemPrompt.trim()) return tone + (projectPrompt?.trim() || fallback) + lp + about + style + phoneNote + projectGuard + projectFiles;
-  return tone + agentPromptWithLessons(agent) + (projectPrompt?.trim() ? `\n\nProject notes:\n${projectPrompt.trim()}` : '') + lp + about + style + phoneNote + projectGuard + projectFiles;
+  return tone + agentPromptWithLessons(agent, agentMemories) + (projectPrompt?.trim() ? `\n\nProject notes:\n${projectPrompt.trim()}` : '') + lp + about + style + phoneNote + projectGuard + projectFiles;
 }
 

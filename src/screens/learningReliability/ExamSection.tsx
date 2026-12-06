@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { sampleNote } from '../../learning/confidence';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -111,7 +112,7 @@ export const ExamSection: React.FC<{ onChanged: () => void }> = ({ onChanged }) 
       <TextInput testID="exam-forbid" value={forbid} onChangeText={setForbid} placeholder="Must not say (optional, separate with commas)" placeholderTextColor={colors.textMuted} style={field} />
       <View style={s.row}>
         <TouchableOpacity onPress={add} style={[s.button, { borderColor: colors.primary }]} accessibilityRole="button" testID="exam-add"><Text style={{ color: colors.primary }}>Add question</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => void judgeQuestions()} disabled={running} style={[s.button, { borderColor: running ? colors.border : colors.primary }]} accessibilityRole="button" testID="exam-judge-write"><Text style={{ color: running ? colors.textMuted : colors.primary }}>Judge writes application questions</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => judgeQuestions().catch(logIgnored('judgeQuestions()'))} disabled={running} style={[s.button, { borderColor: running ? colors.border : colors.primary }]} accessibilityRole="button" testID="exam-judge-write"><Text style={{ color: running ? colors.textMuted : colors.primary }}>Judge writes application questions</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => run()} disabled={running || !items.length} style={[s.button, { borderColor: running || !items.length ? colors.border : colors.primary }]} accessibilityRole="button" testID="exam-run">
           {running ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: items.length ? colors.primary : colors.textMuted }}>Run the exam</Text>}
         </TouchableOpacity>

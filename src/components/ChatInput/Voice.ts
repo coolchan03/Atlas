@@ -11,6 +11,7 @@ import { ensureWhisperForTranscription } from './ensureWhisperForTranscription';
 import { listenWithSystemSpeech, systemSpeechStatus, SpeechCancelled, type SystemSpeechSession } from '../../services/systemSpeech';
 import { CALL_END_OF_SPEECH } from '../../atlasVoice/endOfSpeech';
 import logger from '../../utils/logger';
+import { VoiceTurnGate, type VoiceTurn } from './voiceTurn';
 
 interface UseVoiceInputParams {
   conversationId?: string | null;
@@ -22,7 +23,18 @@ interface UseVoiceInputParams {
 }
 
 export function useVoiceInput({ conversationId, onTranscript, onAudioAttachment, onAutoSend }: UseVoiceInputParams) {
-  const recordingConversationIdRef = useRef<string | null>(null);
+  const turnGate = useRef(new VoiceTurnGate()).current;
+  const currentConversation = useRef(conversationId ?? null);
+  currentConversation.current = conversationId ?? null;
+  const captureReady = useRef(false);
+  const stopping = useRef<VoiceTurn|null>(null);
+  const fileTurn=useRef<VoiceTurn|null>(null);
+  const currentMode = () => useUiModeStore.getState().interfaceMode;
+  const validTurn = (turn:VoiceTurn|null) => turnGate.matches(turn,currentConversation.current,currentMode());
+  const finishTurn = (turn:VoiceTurn|null) => {
+    if(!turnGate.finish(turn))return;
+    captureReady.current=false;stopping.current=null;fileTurn.current=null;
+  };
   const onTranscriptRef = useRef(onTranscript);
   onTranscriptRef.current = onTranscript;
   const onAudioAttachmentRef = useRef(onAudioAttachment);
@@ -101,193 +113,128 @@ export function useVoiceInput({ conversationId, onTranscript, onAudioAttachment,
     setTimeout(() => setDirectError(null), 3000);
   };
 
-  const deliverSystemTranscript = (text: string) => {
-    if (recordingConversationIdRef.current && recordingConversationIdRef.current !== conversationId) return;
+  const deliverSystemTranscript = (text: string, turn:VoiceTurn) => {
+    if (!validTurn(turn)) return;
     const outcome = resolveTranscription(true, text);
     if (!outcome.dispatch) { showVoiceError(outcome.message); return; }
     if (onAutoSendRef.current && isInAudioInterfaceMode()) onAutoSendRef.current(outcome.text);
     else onTranscriptRef.current(outcome.text);
   };
 
-  const startSystemRecording = async () => {
+  const startSystemRecording = async (turn:VoiceTurn) => {
     setIsSystemRecording(true);
     setSystemPartial('');
     try {
-      const session = await listenWithSystemSpeech({ onPartial: setSystemPartial, endSilenceMs: CALL_END_OF_SPEECH.silenceMs }); // a call ends a turn on a short pause
+      const session = await listenWithSystemSpeech({ onPartial: text=>{if(validTurn(turn))setSystemPartial(text);}, endSilenceMs: CALL_END_OF_SPEECH.silenceMs, shouldContinue:()=>validTurn(turn) });
+      if(!validTurn(turn)){session.cancel();return;}
       systemSessionRef.current = session;
-      deliverSystemTranscript(await session.result);
+      captureReady.current=true;
+      deliverSystemTranscript(await session.result,turn);
     } catch (err) {
-      if (!(err instanceof SpeechCancelled)) {
+      if (validTurn(turn) && !(err instanceof SpeechCancelled)) {
         logger.error('[Voice] Phone speech recognizer error:', err);
         showVoiceError(err instanceof Error ? err.message : 'Speech recognition failed');
       }
     } finally {
-      systemSessionRef.current = null;
-      setIsSystemRecording(false);
-      setSystemPartial('');
-      recordingConversationIdRef.current = null;
+      if(turnGate.owns(turn)){
+        systemSessionRef.current = null;
+        setIsSystemRecording(false);
+        setSystemPartial('');
+        finishTurn(turn);
+      }
     }
   };
 
   const startRecording = async () => {
-    recordingConversationIdRef.current = conversationId || null;
+    const turn=turnGate.begin(currentConversation.current,currentMode());
+    if(!turn)return;
+    captureReady.current=false;
     setDirectError(null);
     // Stop any TTS playback before recording — mic and speaker shouldn't overlap.
     // No-op without the voice feature.
     callHook(HOOKS.audioStop);
 
     if (usesSystemSpeech()) {
-      await startSystemRecording();
+      await startSystemRecording(turn);
       return;
     }
 
-    if (supportsDirectAudio()) {
-      try {
-        setIsDirectRecording(true);
+    const direct=supportsDirectAudio();
+    if(direct||shouldUseFilePath()){
+      fileTurn.current=turn;
+      const setRecording=direct?setIsDirectRecording:setIsAudioModeRecording;
+      try{
+        setRecording(true);
         await audioRecorderService.startRecording();
-      } catch (err) {
-        setIsDirectRecording(false);
-        const msg = err instanceof Error ? err.message : 'Recording failed';
-        logger.error('[Voice] Direct audio recording error:', err);
-        setDirectError(msg);
+        if(validTurn(turn))captureReady.current=true;
+      }catch(err){
+        if(!turnGate.owns(turn))return;
+        finishTurn(turn);setRecording(false);
+        setDirectError(err instanceof Error?err.message:'Recording failed');
       }
       return;
     }
-
-    if (shouldUseFilePath()) {
-      try {
-        setIsAudioModeRecording(true);
-        await audioRecorderService.startRecording();
-      } catch (err) {
-        setIsAudioModeRecording(false);
-        const msg = err instanceof Error ? err.message : 'Recording failed';
-        logger.error('[Voice] Audio mode recording error:', err);
-        setDirectError(msg);
-      }
-      return;
-    }
-
-    await startWhisperRecording();
+    const ready=await startWhisperRecording();
+    if(!validTurn(turn))return;
+    if(ready)captureReady.current=true;
+    else finishTurn(turn);
   };
 
   // Transcribe a just-recorded file, toggling the transcribing flag around the work.
   // whisperReady tracks whether the MODEL loaded — a throw from transcribeFile after a
   // successful load is a transcription miss (not a load failure), so whisperReady stays
   // true and the user gets "couldn't hear that", not "couldn't load the voice model".
-  const transcribeRecordedFile = async (path: string, errLabel: string): Promise<{ whisperReady: boolean; transcript: string }> => {
+  const transcribeRecordedFile = async (path: string, errLabel: string,turn:VoiceTurn): Promise<{ whisperReady: boolean; transcript: string }> => {
     let whisperReady = false;
     let transcript = '';
     if (downloadedModelId) {
       setIsTranscribingFile(true);
       try {
         whisperReady = await ensureWhisper();
-        if (whisperReady) transcript = await whisperService.transcribeFile(path);
+        if (whisperReady&&validTurn(turn)) transcript = await whisperService.transcribeFile(path);
       } catch (err) { logger.error(errLabel, err); }
-      setIsTranscribingFile(false);
+      if(turnGate.owns(turn))setIsTranscribingFile(false);
     }
     return { whisperReady, transcript };
   };
 
-  // Direct-audio model: after stopping, transcribe and either auto-send (Audio Mode) or
-  // attach the transcript (Chat mode). In ANY mode we send a TRANSCRIPT, never raw audio.
-  const stopDirectRecording = async () => {
-    try {
-      const { path, durationSeconds } = await audioRecorderService.stopRecording();
-      setIsDirectRecording(false);
-      if (!recordingConversationIdRef.current || recordingConversationIdRef.current === conversationId) {
-        const format = audioRecorderService.getFormat();
-        // In Audio Mode, transcribe FIRST, then auto-send with the text.
-        // Sending audio with EMPTY text made the intent router classify on "" — so a
-        // voice request like "draw a dog" always routed to the text model (image gen
-        // needs the transcribed prompt, which never reached routing). We still attach
-        // the audio so multimodal text models get the original speech; the text is what
-        // lets routing pick image vs text.
-        if (onAutoSendRef.current && isInAudioInterfaceMode()) {
-          const { whisperReady, transcript } = await transcribeRecordedFile(path, '[Voice] transcription error:');
-          // NEVER dispatch an empty transcript — that misroutes to the text model.
-          const outcome = resolveTranscription(whisperReady, transcript);
-          if (outcome.dispatch) {
-            onAutoSendRef.current(outcome.text, { uri: path, format, durationSeconds });
-          } else {
-            setDirectError(outcome.message);
-            setTimeout(() => setDirectError(null), 3000);
-          }
-        } else {
-          // CHAT mode: STT is dictation-into-the-input-box on EVERY engine — the SAME behavior a non-audio
-          // (llama) model's hold-to-talk has. Transcribe the recording and drop the text into the composer
-          // for the user to review/edit/send; do NOT build a voice-note attachment (that was the litert-only
-          // divergence). Voice/Audio interface mode still attaches audio above. `durationSeconds`/`format`
-          // are unused here now (no attachment) — the temp recording file is transient.
-          const { whisperReady, transcript } = await transcribeRecordedFile(path, '[Voice] chat-mode dictation transcription error:');
-          const outcome = resolveTranscription(whisperReady, transcript);
-          if (outcome.dispatch) {
-            onTranscriptRef.current(outcome.text);
-          } else {
-            setDirectError(outcome.message);
-            setTimeout(() => setDirectError(null), 3000);
-          }
-        }
-      }
-      recordingConversationIdRef.current = null;
-    } catch (err) {
-      setIsDirectRecording(false);
-      logger.error('[Voice] Failed to stop direct recording:', err);
-    }
-  };
-
-  // Audio Mode with a Whisper model: stop, transcribe the file, then auto-send or attach.
-  const stopAudioModeRecording = async () => {
-    try {
-      const { path, durationSeconds } = await audioRecorderService.stopRecording();
-      setIsAudioModeRecording(false);
-      if (recordingConversationIdRef.current && recordingConversationIdRef.current !== conversationId) {
-        recordingConversationIdRef.current = null;
-        return;
-      }
+  // Both file-recording modes use the same transcription and ownership checks.
+  const stopRecordedFile = async (turn:VoiceTurn) => {
+    try{
       setIsTranscribingFile(true);
-      let whisperReady = false;
-      let transcript = '';
-      try {
-        whisperReady = await ensureWhisper();
-        if (whisperReady) transcript = await whisperService.transcribeFile(path);
-      } catch (transcribeErr) {
-        logger.error('[Voice] File transcription error:', transcribeErr);
+      const {path,durationSeconds}=await audioRecorderService.stopRecording();
+      if(!validTurn(turn))return;
+      setIsDirectRecording(false);setIsAudioModeRecording(false);
+      const {whisperReady,transcript}=await transcribeRecordedFile(path,'[Voice] File transcription error:',turn);
+      if(!validTurn(turn))return;
+      const result=resolveTranscription(whisperReady,transcript);
+      if(!result.dispatch){showVoiceError(result.message);return;}
+      const audio={uri:path,format:audioRecorderService.getFormat(),durationSeconds};
+      if(turn.mode==='audio'&&onAutoSendRef.current)onAutoSendRef.current(result.text,audio);
+      else{
+        if(turn.mode==='audio'&&!isDirectRecording)onAudioAttachmentRef.current?.({...audio,transcription:result.text});
+        onTranscriptRef.current(result.text);
       }
-      setIsTranscribingFile(false);
-      recordingConversationIdRef.current = null;
-      // NEVER dispatch an empty transcript — that misroutes to the text model.
-      const outcome = resolveTranscription(whisperReady, transcript);
-      if (outcome.dispatch) {
-        if (onAutoSendRef.current) {
-          onAutoSendRef.current(outcome.text, { uri: path, format: 'wav', durationSeconds });
-        } else {
-          onAudioAttachmentRef.current?.({ uri: path, format: 'wav', durationSeconds, transcription: outcome.text });
-          onTranscriptRef.current(outcome.text);
-        }
-      } else {
-        setDirectError(outcome.message);
-        setTimeout(() => setDirectError(null), 3000);
+    }catch(err){if(validTurn(turn))showVoiceError(err instanceof Error?err.message:'Recording failed.');}
+    finally{
+      if(turnGate.owns(turn)){
+        setIsDirectRecording(false);setIsAudioModeRecording(false);setIsTranscribingFile(false);finishTurn(turn);
       }
-    } catch (err) {
-      setIsAudioModeRecording(false);
-      setIsTranscribingFile(false);
-      logger.error('[Voice] Failed to stop audio mode recording:', err);
     }
   };
 
   const stopRecording = async () => {
+    const turn=turnGate.current();
+    if(!validTurn(turn)||stopping.current===turn)return;
+    if(!captureReady.current){cancelRecording();return;}
+    stopping.current=turn;
     if (systemSessionRef.current) {
       systemSessionRef.current.stop();
       return;
     }
 
-    if (isDirectRecording) {
-      await stopDirectRecording();
-      return;
-    }
-
-    if (isAudioModeRecording) {
-      await stopAudioModeRecording();
+    if(isDirectRecording||isAudioModeRecording){
+      await stopRecordedFile(turn!);
       return;
     }
 
@@ -295,25 +242,12 @@ export function useVoiceInput({ conversationId, onTranscript, onAudioAttachment,
   };
 
   const cancelRecording = () => {
-    if (systemSessionRef.current) {
-      systemSessionRef.current.cancel();
-      return;
-    }
-    if (isDirectRecording) {
-      audioRecorderService.cancelRecording();
-      setIsDirectRecording(false);
-      recordingConversationIdRef.current = null;
-      return;
-    }
-    if (isAudioModeRecording) {
-      audioRecorderService.cancelRecording();
-      setIsAudioModeRecording(false);
-      recordingConversationIdRef.current = null;
-      return;
-    }
-    stopWhisperRecording();
+    turnGate.cancel();captureReady.current=false;stopping.current=null;fileTurn.current=null;
+    const session=systemSessionRef.current;systemSessionRef.current=null;session?.cancel();
+    audioRecorderService.cancelRecording();
     clearResult();
-    recordingConversationIdRef.current = null;
+    setIsDirectRecording(false);setIsAudioModeRecording(false);setIsSystemRecording(false);
+    setIsTranscribingFile(false);setSystemPartial('');
   };
 
   // Register this recorder's concrete intents with the single recording-controller
@@ -327,32 +261,38 @@ export function useVoiceInput({ conversationId, onTranscript, onAudioAttachment,
   const cancelRef = useRef(cancelRecording);
   cancelRef.current = cancelRecording;
   useEffect(() => {
-    return recordingController.registerHandlers({
+    const gate = turnGate;
+    const unregister=recordingController.registerHandlers({
       start: () => startRef.current(),
       stop: () => stopRef.current(),
       cancel: () => cancelRef.current(),
     });
-  }, []);
+    return ()=>{if(gate.current())cancelRef.current();unregister();};
+  }, [turnGate]);
   useEffect(() => {
     recordingController.setPhase(isRecording ? 'recording' : isTranscribing ? 'transcribing' : 'idle');
   }, [isRecording, isTranscribing]);
 
   useEffect(() => {
-    if (recordingConversationIdRef.current && recordingConversationIdRef.current !== conversationId) {
-      clearResult();
-      recordingConversationIdRef.current = null;
-    }
-  }, [conversationId, clearResult]);
+    if (turnGate.current()&&!validTurn(turnGate.current())) cancelRef.current();
+  }, [conversationId, turnGate]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>useUiModeStore.subscribe(s=>{const turn=turnGate.current();if(turn&&turn.mode!==s.interfaceMode)cancelRef.current();}),[turnGate]);
 
   useEffect(() => {
     if (finalResult) {
-      if (!recordingConversationIdRef.current || recordingConversationIdRef.current === conversationId) {
-        onTranscriptRef.current(finalResult);
-      }
+      const turn=turnGate.current();
+      if(fileTurn.current||systemSessionRef.current)return;
+      if (validTurn(turn)&&!fileTurn.current&&!systemSessionRef.current) onTranscriptRef.current(finalResult);
       clearResult();
-      recordingConversationIdRef.current = null;
+      finishTurn(turn);
     }
-  }, [finalResult, clearResult, conversationId]);
+  }, [finalResult, clearResult, conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>{
+    const turn=turnGate.current();
+    if(!turn||!captureReady.current||isRecording||isTranscribing||isModelLoading||finalResult)return;
+    if(fileTurn.current===turn)return;
+    if(!systemSessionRef.current)finishTurn(turn);
+  },[isRecording,isTranscribing,isModelLoading,finalResult,error]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
     isRecording,

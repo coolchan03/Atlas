@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /**
  * The rest of Atlas for offline sync: settings, the language course, study, the daily
  * briefing, maps, survival notes, checklists, the offline library list, voices and
@@ -15,6 +16,7 @@ import { keepConflictCopy } from './conflictCopies';
 import { DEVICE_SETTING, keepThisDevice } from '../../atlasTools/deviceSettings';
 import { mergeExercises } from './exerciseMerge';
 import { LIST_STORES, listIds, mergeListStore, type Baseline } from './listMerge';
+import { livePinScope, publicPinStorage } from '../../pins/privacy';
 
 const STAMPS = 'atlas-sync-store-stamps-v1';
 /** @public Reached by name through require() (tests, other modules): the export is used. */
@@ -172,7 +174,7 @@ async function readBaseline(): Promise<Baseline> {
 /** Remembers which items both phones have now, so a later merge can tell a deleted item from a new one. */
 async function saveBaseline(key: string, raw: string | null): Promise<void> {
   if (!LIST_STORES.has(key) || !raw) return;
-  try { await AsyncStorage.setItem(BASELINE, JSON.stringify({ ...(await readBaseline()), ...listIds(key, raw) })); } catch { /* the next sync merges without it */ }
+  try { await AsyncStorage.setItem(BASELINE, JSON.stringify({ ...(await readBaseline()), ...listIds(key, raw) })); } catch (skippedError) { /* the next sync merges without it */ logIgnored('stores.ts line 176')(skippedError); }
 }
 
 async function readStamps(): Promise<Stamps> {
@@ -186,7 +188,8 @@ export async function localStores(now = Date.now()): Promise<StoreSnapshot> {
   const keys = syncedStoreKeys();
   for (const [key, raw] of await AsyncStorage.multiGet(keys)) {
     if (raw == null) continue;
-    const value = shareable(key, raw);
+    const filtered = key === 'atlas-pins' ? publicPinStorage(raw, livePinScope()) : raw;
+    const value = filtered === null ? null : shareable(key, filtered);
     if (value == null) continue;
     const hash = sha256(value);
     if (stamps[key]?.hash !== hash) stamps[key] = { hash, changedAt: now };

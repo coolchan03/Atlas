@@ -93,3 +93,26 @@ it('warns before creating a voice from a sample that is too poor to clone well',
   rtl.act(() => { buttons.find((b) => b.text === 'Create anyway')!.onPress!(); });
   expect(useVoiceProfiles.getState().profiles).toMatchObject([{ name: 'Mom' }]);
 });
+
+it('combines selected same-speaker recordings and creates a voice using the new reference',async()=>{
+ const combine=jest.fn(async()=>({id:'ref-mix',seconds:12}));
+ const {rtl,view,useCloneReferences,useVoiceProfiles}=open({model:true,sample:true,native:{combineVoiceReferences:combine}});
+ await rtl.act(async()=>{
+   await useCloneReferences.persist.rehydrate();await useVoiceProfiles.persist.rehydrate();
+   useCloneReferences.setState({references:[
+     {id:'ref-1',name:'First',seconds:8,createdAt:'2026-01-01'},
+     {id:'ref-2',name:'Second',seconds:7,createdAt:'2026-01-02'}
+   ]});
+ });
+ await rtl.waitFor(()=>expect(view.getByTestId('voice-combine-samples')).toBeTruthy());
+ await rtl.act(async()=>{rtl.fireEvent(view.getByTestId('voice-clone-consent'),'valueChange',true);});
+ await rtl.act(async()=>{rtl.fireEvent.press(view.getByTestId('voice-combine-toggle'));});
+ rtl.fireEvent.press(view.getByTestId('voice-combine-ref-1'));
+ rtl.fireEvent.press(view.getByTestId('voice-combine-ref-2'));
+ await rtl.act(async()=>{rtl.fireEvent.press(view.getByTestId('voice-combine-create'));});
+ expect(combine).toHaveBeenCalledWith(['ref-1','ref-2']);
+ expect(useCloneReferences.getState().references[0]).toMatchObject({id:'ref-mix',sourceIds:['ref-1','ref-2']});
+ rtl.fireEvent.changeText(view.getByTestId('voice-clone-name'),'Combined voice');
+ await rtl.act(async()=>{rtl.fireEvent.press(view.getByTestId('voice-clone-create'));});
+ expect(useVoiceProfiles.getState().profiles[0]).toMatchObject({name:'Combined voice',referenceId:'ref-mix'});
+});

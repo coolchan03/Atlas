@@ -24,13 +24,15 @@ export interface VaultEmbeddingRow {
 export type NewVaultDoc = Pick<VaultDoc, 'name' | 'path' | 'size' | 'chunks' | 'text'>;
 
 const open = new Map<string, VaultDoc[]>();
+let lockEpoch=0;
 let seq = 0;
 /** Vault documents get negative ids so they can never collide with rag.db row ids. */
 export const newVaultDocId = (): number => -(Date.now() * 1000 + (seq++ % 1000));
 export const isVaultDocId = (id: number): boolean => id < 0;
 
 const dir = () => `${RNFS.DocumentDirectoryPath}/atlas-protected-docs`;
-const filePath = (projectId: string) => `${dir()}/${projectId.replace(/[^A-Za-z0-9_-]/g, '_')}.vault`;
+const fileKey=(projectId:string)=>projectId.replace(/[^A-Za-z0-9_-]/g,'_');
+const filePath = (projectId: string) => `${dir()}/${fileKey(projectId)}.vault`;
 const itemId = (projectId: string) => `${projectId.replace(/[^A-Za-z0-9_-]/g, '_')}-docs`;
 
 const native = () => {
@@ -41,6 +43,7 @@ const native = () => {
     encryptProtectedItem(kind: string, id: string, plain: string, pin: string, verifier: string): Promise<string>;
     decryptProtectedItem(kind: string, id: string, blob: string, pin: string, verifier: string): Promise<string>;
     removeProtectedItemKey(kind: string, id: string, pin: string, verifier: string): Promise<boolean>;
+    commitProtectedVaultFile?(key:string,blob:string):Promise<boolean>;
   };
 };
 
@@ -62,13 +65,14 @@ function credentials(projectId: string): { pin: string; verifier: string } {
 
 const round = (v: number[]) => v.map(x => Math.round(x * 1e5) / 1e5);
 
-async function writeFile(projectId: string, docs: VaultDoc[], key: { pin: string; verifier: string }): Promise<void> {
-  const { pin, verifier } = key;
+async function writeFile(projectId: string, docs: VaultDoc[], key: { pin: string; verifier: string; mayCommit?:()=>boolean }): Promise<void> {
+  const { pin, verifier, mayCommit=()=>true } = key;
   const plain = JSON.stringify({ v: 1, docs: docs.map(d => ({ ...d, chunks: d.chunks.map(c => ({ ...c, embedding: round(c.embedding) })) })) });
   const blob = await native().encryptProtectedItem('project', itemId(projectId), plain, pin, verifier);
-  await RNFS.mkdir(dir());
-  await RNFS.writeFile(filePath(projectId), blob, 'utf8');
-  if (await RNFS.readFile(filePath(projectId), 'utf8') !== blob) throw new Error('Could not verify the protected document write.');
+  const api=native();
+  if(!api.commitProtectedVaultFile)throw new Error('Update Atlas to safely save encrypted document changes.');
+  if(!mayCommit())throw new Error('The project locked while preparing the document change.');
+  if(!await api.commitProtectedVaultFile(fileKey(projectId),blob))throw new Error('Could not commit the encrypted document vault.');
 }
 
 async function readFile(projectId: string, pin: string, verifier: string): Promise<VaultDoc[]> {
@@ -80,6 +84,17 @@ async function readFile(projectId: string, pin: string, verifier: string): Promi
   return parsed.docs as VaultDoc[];
 }
 
+/** A close while encryption or disk I/O is pending must never re-expose the decrypted vault. */
+async function commitOpenVault(projectId:string,{previous,next}:{previous:VaultDoc[];next:VaultDoc[]},key:{pin:string;verifier:string}) {
+  const stillOpen=()=>open.get(projectId)===previous && require('./protectionState').unlockedProjectPin(projectId)===key.pin;
+  await writeFile(projectId,next,{...key,mayCommit:stillOpen});
+  if(stillOpen())open.set(projectId,next);
+}
+function nextTimestamp(previous:string):string {
+  const prior=Date.parse(previous);
+  return new Date(Math.max(Date.now(),Number.isFinite(prior)?prior+1:0)).toISOString();
+}
+
 const asRag = (projectId: string, d: VaultDoc): RagDocument => ({
   id: d.id, project_id: projectId, name: d.name, path: d.path, size: d.size, created_at: d.createdAt, enabled: d.enabled,
 });
@@ -89,16 +104,18 @@ export const protectedVault = {
 
   /** Decrypts the project's documents into memory. Called when the project is unlocked. */
   async open(projectId: string, pin: string, verifier: string): Promise<void> {
+    const epoch=lockEpoch;
     await serial(async () => {
       const docs = await readFile(projectId, pin, verifier);
       // The project may have re-locked while the file was being decrypted: keep nothing in memory then.
       const { unlockedProjectPin } = require('./protectionState');
-      if (unlockedProjectPin(projectId) === pin) open.set(projectId, docs);
+      if (lockEpoch===epoch && unlockedProjectPin(projectId) === pin) open.set(projectId, docs);
     });
   },
 
   /** Forgets every decrypted document (the encrypted files stay). Called when projects re-lock. */
-  closeAll(): void { open.clear(); },
+  closeAll(): void { lockEpoch++;open.clear(); },
+  readEpoch():number{return lockEpoch;},
 
   list(projectId: string): RagDocument[] {
     return (open.get(projectId) ?? []).map(d => asRag(projectId, d)).sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -113,6 +130,13 @@ export const protectedVault = {
     return undefined;
   },
 
+  /** Explicit document reading is independent of whether AI retrieval is enabled. */
+  readText(projectId:string,docId:number):string {
+    const doc=open.get(projectId)?.find(d=>d.id===docId);
+    if(!doc)throw new Error('Document is unavailable in this project.');
+    return doc.text??[...doc.chunks].sort((a,b)=>a.position-b.position).map(c=>c.content).join('\n');
+  },
+
   ownerOf(docId: number): string | undefined {
     for (const [pid, docs] of open) if (docs.some(d => d.id === docId)) return pid;
     return undefined;
@@ -125,9 +149,24 @@ export const protectedVault = {
       if (!docs) throw new Error('This project\'s documents are not open. Lock and unlock the project, then try again.');
       const added: VaultDoc = { ...doc, id: newVaultDocId(), createdAt: new Date().toISOString(), enabled: 1 };
       const next = [...docs, added];
-      await writeFile(projectId, next, { pin, verifier }); // on disk first, then in memory
-      open.set(projectId, next);
+      await commitOpenVault(projectId,{previous:docs,next},{pin,verifier});
       return added.id;
+    });
+  },
+
+  /** Replace one document without exposing plaintext, changing its ID, or re-enabling it. */
+  async replaceDocument(projectId:string,expected:RagDocument,doc:NewVaultDoc):Promise<number>{
+    return serial(async()=>{
+      const key=credentials(projectId);
+      const docs=open.get(projectId);
+      const current=docs?.find(d=>d.id===expected.id);
+      if(!docs||!current||expected.project_id!==projectId||current.path!==expected.path||current.name!==expected.name||current.createdAt!==expected.created_at||current.size!==expected.size)
+        throw new Error('The original document changed or the project locked before replacement.');
+      if(docs.some(d=>d.id!==current.id&&(d.name===doc.name||d.path===doc.path)))throw new Error('Another document already has this name or path.');
+      if(!doc.chunks.length)throw new Error('The replacement has no indexed passages.');
+      const updated:VaultDoc={...doc,id:current.id,createdAt:nextTimestamp(current.createdAt),enabled:current.enabled};
+      await commitOpenVault(projectId,{previous:docs,next:docs.map(d=>d.id===current.id?updated:d)},key);
+      return current.id;
     });
   },
 
@@ -136,9 +175,9 @@ export const protectedVault = {
       const projectId = protectedVault.ownerOf(docId);
       if (!projectId) throw new Error('Unlock this project first.');
       const { pin, verifier } = credentials(projectId);
-      const next = open.get(projectId)!.map(d => (d.id === docId ? { ...d, enabled: enabled ? 1 : 0 } : d));
-      await writeFile(projectId, next, { pin, verifier });
-      open.set(projectId, next);
+      const docs=open.get(projectId)!;
+      const next = docs.map(d => (d.id === docId ? { ...d, enabled: enabled ? 1 : 0 } : d));
+      await commitOpenVault(projectId,{previous:docs,next},{pin,verifier});
     });
   },
 
@@ -151,8 +190,7 @@ export const protectedVault = {
       const docs = open.get(projectId)!;
       const gone = docs.find(d => d.id === docId);
       const next = docs.filter(d => d.id !== docId);
-      await writeFile(projectId, next, { pin, verifier });
-      open.set(projectId, next);
+      await commitOpenVault(projectId,{previous:docs,next},{pin,verifier});
       return gone;
     });
   },

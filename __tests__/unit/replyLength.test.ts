@@ -3,13 +3,14 @@ import { buildCompletionParams } from '../../src/services/llmHelpers';
 
 describe('automatic reply length', () => {
   it('follows the memory window within limits', () => {
-    expect(autoReplyTokens(2048)).toBe(1024); // never below 1K
+    expect(autoReplyTokens(512)).toBe(204); // small context windows still reserve space for instructions and input
+    expect(autoReplyTokens(2048)).toBe(819);
     expect(autoReplyTokens(4096)).toBe(1638);
     expect(autoReplyTokens(16384)).toBe(6553);
     expect(autoReplyTokens(65536)).toBe(8192); // never above 8K
   });
   it('never asks for more than the prompt guard will keep free', () => {
-    for (const ctx of [4096, 8192, 16384, 32768]) {
+    for (const ctx of [256, 512, 1024, 2048, 4096, 8192, 16384, 32768]) {
       expect(contextOutputReserve(ctx, autoReplyTokens(ctx))).toBe(autoReplyTokens(ctx));
     }
   });

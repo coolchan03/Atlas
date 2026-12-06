@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { Dispatch, SetStateAction } from 'react';
 import { showAlert, AlertState } from '../../components';
 import { Message } from '../../types';
@@ -58,7 +59,7 @@ export async function handleRetryMessageFn(
   try {
     const residents = modelResidencyManager.getResidents().map(r => `${r.type}:${r.sizeMB}MB`).join(',');
     logger.log(`[MEM-SM] resend: residents=[${residents}] availMB=${Math.round(hardwareService.getAvailableMemoryGB() * 1024)} totalMB=${Math.round(hardwareService.getTotalMemoryGB() * 1024)}`);
-  } catch { /* diagnostics only */ }
+  } catch (skippedError) { /* diagnostics only */ logIgnored('useChatMessageHandlers.ts line 62')(skippedError); }
   logger.log(`[RESEND-SM] retry msg role=${message.role} id=${message.id} hasActiveModel=${p.hasActiveModel} conv=${p.activeConversationId} totalMsgs=${msgs.length}`);
   // No model loaded (e.g. user ejected all models): tell them, don't silently
   // no-op. Mirrors the send path's "No Model Selected" alert (handleSendFn).
@@ -104,7 +105,7 @@ export function handleDeleteConversationFn(
     'Are you sure you want to delete this conversation? This will also delete all images generated in this chat.',
     [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => { executeDeleteConversationFn(genDeps).catch(() => {}); } },
+      { text: 'Delete', style: 'destructive', onPress: () => { executeDeleteConversationFn(genDeps).catch(logIgnored('executeDeleteConversationFn(genDeps)')); } },
     ],
   ));
 }

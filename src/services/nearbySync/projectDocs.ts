@@ -1,3 +1,4 @@
+import { hasControlCharacter } from '../../utils/controlCharacters';
 /**
  * Project documents of any size across paired phones, for textbooks that are far bigger than the 25 MB the
  * all-in-one sync message can hold. The snapshot lists the documents a phone has (`docs`); the other phone sends
@@ -19,7 +20,7 @@ const MAX_TEXT_CHUNKS = 200_000;
 const DIGEST = /^[a-f0-9]{64}$/;
 const ROOT = () => `${RNFS.DocumentDirectoryPath}/atlas-project-files`;
 const safeId = (id: unknown): id is string => typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
-const safeName = (name: unknown): name is string => typeof name === 'string' && name.length > 0 && name.length <= 200 && name !== '.' && name !== '..' && !/[\\/\x00-\x1f:]/.test(name);
+const safeName = (name: unknown): name is string => typeof name === 'string' && name.length > 0 && name.length <= 200 && name !== '.' && name !== '..' && !(hasControlCharacter(name) || /[\\/:]/.test(name));
 
 interface DocMeta { projectId: string; name: string; size: number; enabled: boolean; createdAt: string; /** SHA-256 of the file's bytes: two revisions with the same name and length are different documents. */ sha256?: string }
 export interface DocTextBatch { kind: 'doctext'; key: string; index: number; total: number; chunks: { content: string; position: number }[] }

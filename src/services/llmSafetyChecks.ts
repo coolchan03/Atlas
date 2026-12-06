@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { LlamaContext } from 'llama.rn';
 import RNFS from 'react-native-fs';
 import logger from '../utils/logger';
@@ -55,9 +56,7 @@ export async function validateModelFile(modelPath: string): Promise<{ valid: boo
         const version = decodeLittleEndianUint32(versionBytes);
         if (version !== null) logger.log(`[LLM] GGUF version: ${version}`);
       }
-    } catch (_e) {
-      // Non-critical, just skip
-    }
+    } catch (_e) { /* Non-critical, just skip */ logIgnored('llmSafetyChecks.ts line 58')(_e); }
     // Log the model filename for easier identification
     const filename = modelPath.split('/').pop() || modelPath;
     logger.log(`[LLM] Model filename: ${filename}`);

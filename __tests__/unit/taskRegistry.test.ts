@@ -1,4 +1,4 @@
-import { canStartNow, displayTitle, progressPercent, trackTask, useTasks } from '../../src/tasks/taskRegistry';
+import { canStartNow, displayTitle, portableTask, progressPercent, trackTask, useTasks } from '../../src/tasks/taskRegistry';
 
 const reset = () => useTasks.setState({ tasks: [] });
 beforeEach(reset);
@@ -57,4 +57,39 @@ describe('UX-13 task registry', () => {
     useTasks.setState({ tasks: [{ ...t, id: 'ghost' }] });
     expect(useTasks.getState().retry('ghost')).toBe(false); // no live runner (the app restarted)
   });
+});
+
+it('actually waits for heavy work and starts the next queued operation after completion', async () => {
+  const order: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const first = trackTask({ type: 'zip', title: 'First' }, async () => { order.push('first'); await gate; });
+  const second = trackTask({ type: 'index', title: 'Second' }, async () => { order.push('second'); });
+  const third = trackTask({ type: 'audio', title: 'Third' }, async () => { order.push('third'); });
+  await Promise.resolve();
+  expect(order).toEqual(['first']);
+  release();
+  await Promise.all([first, second, third]);
+  expect(order).toEqual(['first', 'second', 'third']);
+});
+it('never executes a heavy task cancelled before admission', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const first = trackTask({ type: 'zip', title: 'First' }, async () => { await gate; });
+  const work = jest.fn(async () => 'wrong');
+  const next = trackTask({ type: 'index', title: 'Next' }, work);
+  useTasks.getState().cancel(useTasks.getState().tasks.find(t => t.title === 'Next')!.id);
+  expect(await next).toBeUndefined();
+  expect(work).not.toHaveBeenCalled();
+  release(); await first;
+});
+it('redacts protected job metadata and rejects invalid progress values', () => {
+  const id = useTasks.getState().start({ type: 'import', title: 'Client name', protectedScope: true, scopeLabel: 'Secret project' });
+  useTasks.getState().update(id, { stage: 'Secret path', checkpoint: 'Secret checkpoint' });
+  useTasks.getState().fail(id, 'Secret error');
+  const task = portableTask(useTasks.getState().tasks[0]);
+  expect(JSON.stringify(task)).not.toMatch(/Secret|Client name/);
+  expect(progressPercent({ completed: -1, total: 5 })).toBe(0);
+  expect(progressPercent({ completed: NaN, total: 5 })).toBeNull();
+  expect(progressPercent({ completed: 1, total: Infinity })).toBeNull();
 });

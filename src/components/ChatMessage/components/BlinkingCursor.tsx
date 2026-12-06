@@ -25,7 +25,7 @@ export function BlinkingCursor() {
       false,
     );
 
-  }, [reducedMotion]);
+  }, [reducedMotion, opacity]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
     <Animated.Text

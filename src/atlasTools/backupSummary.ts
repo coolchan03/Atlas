@@ -3,6 +3,7 @@
  * Pure, so it is tested without a device.
  */
 import { EXCLUDED_BACKUP_KEYS, RESTORABLE_STORE_KEYS } from './backupKeys';
+import {BACKUP_SCOPES,isBackupScope} from './backupScopes';
 
 const state = (items: Record<string, unknown>, key: string): Record<string, any> | null => {
   const raw = items[key];
@@ -14,9 +15,10 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 export interface BackupReport { lines: string[]; restorable: number; skipped: string[]; problems: string[] }
 
-export function describeBackup(data: { version?: number; items?: Record<string, unknown>; projectFiles?: Array<{ size?: number }> }): BackupReport {
+export function describeBackup(data: { version?: number; scope?:unknown; items?: Record<string, unknown>; projectFiles?: Array<{ size?: number }> }): BackupReport {
   const items = data.items ?? {};
   const lines: string[] = [];
+  if(isBackupScope(data.scope))lines.push(`selective backup: ${BACKUP_SCOPES[data.scope].label}`);
   const add = (n: number, one: string, many?: string) => { if (n) lines.push(plural(n, one, many)); };
   add(count(state(items, 'local-llm-chat-storage')?.conversations), 'chat');
   add(count(state(items, 'local-llm-project-storage')?.projects), 'project');
@@ -40,7 +42,7 @@ export function describeBackup(data: { version?: number; items?: Record<string, 
 
 export const formatBackupReport = (r: BackupReport): string => [
   r.lines.length ? `Holds ${r.lines.join(', ')}.` : 'Holds no chats, projects or courses.',
-  `${plural(r.restorable, 'part')} would be restored${r.skipped.length ? `; ${r.skipped.length} left out on purpose (keys, locks and device settings)` : ''}.`,
+  `${plural(r.restorable, 'part')} would be restored${r.skipped.length ? ["; ", String(r.skipped.length), " left out on purpose (keys, locks and device settings)"].join("") : ''}.`,
   ...r.problems,
   'Nothing was changed on this phone.',
 ].join('\n\n');

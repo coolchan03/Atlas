@@ -102,6 +102,8 @@ type AppSettings = {
   safeModelLoading?: boolean;
   /** A model used for writing in the background (lessons, music, the briefing); the chat model is used when none is chosen. */
   backgroundModelId?: string;
+  /** Opt-in measured routing for unstructured local background jobs only. */
+  autoBackgroundModel?: boolean;
   /** CPU only: false turns off llama.cpp's ARM-optimized repacked weight kernels (a diagnostic for a model that writes noise on the CPU). Default on. */
   cpuRepack?: boolean;
   /** Send only the tools a message could need (on unless set to false): a faster first reply. */
@@ -254,6 +256,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   temperature: 0.7,
   maxTokens: 1024,
   maxTokensMode: 'auto',
+  autoBackgroundModel: false,
   topP: 0.9,
   repeatPenalty: 1.1,
   contextLength: 4096,
@@ -271,7 +274,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   imageUseOpenCL: true,
   imageBackendMode: 'auto',
   imageAccelerationAutoMigrated: true,
-  imageAllowCpuFallback: false,
+  // The Windows app sets this: a PC's CPU makes a small Stable Diffusion picture in under a minute, unlike a phone's.
+  imageAllowCpuFallback: (globalThis as any).__ATLAS_IMAGE_CPU_FALLBACK__ === true,
   enhanceImagePrompts: false,
   enableGpu: Platform.OS === 'ios',
   inferenceBackend: Platform.OS === 'ios' ? INFERENCE_BACKENDS.METAL : INFERENCE_BACKENDS.AUTO,

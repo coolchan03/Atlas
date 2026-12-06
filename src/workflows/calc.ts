@@ -105,6 +105,7 @@ export type Calculation = { ok: true; names: string[]; evaluate: (vars: Record<s
 /** Checks an expression and gives back the names it uses and a function that works it out. Never throws. */
 export function compileCalc(source: string): Calculation {
   try {
+    if (source.length > 2000) throw new Error('Calculation is too long. Split it into smaller steps.');
     const { run, names } = parse(source);
     return {
       ok: true, names,

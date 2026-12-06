@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   NativeEventEmitter,
@@ -70,7 +71,7 @@ export const PedometerScreen: React.FC = () => {
   const stopCounting = useCallback(() => {
     subRef.current?.remove();
     subRef.current = null;
-    Native?.stopPedometer().catch(() => {});
+    Native?.stopPedometer().catch(logIgnored('Native?.stopPedometer()'));
   }, []);
 
   useEffect(() => {

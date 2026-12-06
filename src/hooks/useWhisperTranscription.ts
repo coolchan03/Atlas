@@ -7,7 +7,7 @@ import logger from '../utils/logger';
 /** Safely call a state setter only if the component is still mounted. */
 const useMountedRef = () => {
   const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   return mounted;
 };
 
@@ -32,7 +32,7 @@ export interface UseWhisperTranscriptionResult {
   finalResult: string;
   error: string | null;
   recordingTime: number;
-  startRecording: () => Promise<void>;
+  startRecording: () => Promise<boolean>;
   stopRecording: () => Promise<void>;
   clearResult: () => void;
 }
@@ -50,6 +50,8 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
   // and aborts the continuation if it changed — otherwise releasing/cancelling the mic DURING the load
   // would still activate a recording that no stop event can reach (a ghost session). (#558 CodeRabbit)
   const startNonce = useRef(0);
+  const sessionNonce=useRef(0);
+  const ownsSession=useRef(false);
   const mountedRef = useMountedRef();
   const transcribingStartTime = useRef<number | null>(null);
   const pendingResult = useRef<string | null>(null);
@@ -61,7 +63,9 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
   // session stayed live for minutes with whisper pinned resident (B11). The
   // mountedRef only flips a flag; it never told the native session to stop.
   useEffect(() => () => {
-    if (whisperService.isCurrentlyTranscribing()) {
+    startNonce.current++;
+    sessionNonce.current++;
+    if (ownsSession.current || whisperService.isCurrentlyTranscribing()) {
       whisperService.forceReset();
     }
   }, []);
@@ -96,10 +100,11 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
     const remaining = Math.max(0, MIN_TRANSCRIBING_TIME - elapsed);
 
     if (remaining > 0) {
+      const session=sessionNonce.current;
       // Store result and wait for minimum time
       pendingResult.current = text;
       setTimeout(() => {
-        if (!mountedRef.current) return;
+        if (!mountedRef.current||session!==sessionNonce.current) return;
         if (!isCancelled.current && pendingResult.current !== null) {
           setFinalResult(pendingResult.current);
           pendingResult.current = null;
@@ -116,7 +121,7 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
       setPartialResult('');
       transcribingStartTime.current = null;
     }
-  }, []);
+  }, [mountedRef]);
 
   // Extra recording time after user releases button (ms)
   // Whisper needs trailing audio/silence to properly process speech
@@ -127,7 +132,7 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
     logger.log('[Whisper] stopRecording called');
 
     // Supersede any in-flight start still awaiting model load — it must not resurrect a recording.
-    startNonce.current++;
+    const stopNonce=++startNonce.current;
     // Immediately update UI to show "Transcribing..." state
     // But keep recording in background for better accuracy
     if (mountedRef.current) setIsRecording(false);
@@ -141,6 +146,7 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
       await new Promise<void>(resolve => setTimeout(() => resolve(), TRAILING_RECORD_TIME));
 
       // Check if cancelled or unmounted during the wait
+      if (stopNonce!==startNonce.current)return;
       if (isCancelled.current || !mountedRef.current) {
         logger.log('[Whisper] Cancelled/unmounted during trailing capture');
         whisperService.forceReset();
@@ -150,8 +156,9 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
       // Now actually stop the transcription
       await whisperService.stopTranscription();
       // Haptic feedback
-      if (mountedRef.current) Vibration.vibrate(30);
+      if (stopNonce === startNonce.current && mountedRef.current) Vibration.vibrate(30);
     } catch (err) {
+      if (stopNonce !== startNonce.current) return;
       logger.error('[Whisper] Stop error:', err);
       // Force reset on error
       whisperService.forceReset();
@@ -161,19 +168,23 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
         transcribingStartTime.current = null;
       }
     }
-  }, []);
+  }, [mountedRef]);
 
   const clearResult = useCallback(() => {
     setFinalResult('');
     setPartialResult('');
     setIsTranscribing(false);
+    setIsRecording(false);
+    sessionNonce.current++;
     isCancelled.current = true;
     startNonce.current++; // supersede an in-flight start awaiting model load (no ghost recording)
     pendingResult.current = null;
     transcribingStartTime.current = null;
     // Also ensure recording is stopped
-    if (whisperService.isCurrentlyTranscribing()) {
-      whisperService.stopTranscription();
+    if (ownsSession.current||whisperService.isCurrentlyTranscribing()) {
+      ownsSession.current=false;
+      // Force-reset cancels an in-flight start as well as an active recorder.
+      whisperService.forceReset();
     }
   }, []);
 
@@ -188,7 +199,7 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
     // double-tap must be ONE clean recording, so ignore the extra start.
     if (isRecording || whisperService.isCurrentlyTranscribing()) {
       logger.log('[Whisper] Already recording — ignoring redundant start (no second session)');
-      return;
+      return false;
     }
 
     // Capture this start's intent BEFORE the async model-load gap. If stop/cancel bumps the nonce while
@@ -208,14 +219,16 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
       }
       if (startNonce.current !== currentNonce || !mountedRef.current) {
         logger.log('[Whisper] Start superseded during model load (stopped/cancelled) — aborting, no ghost recording');
-        return;
+        return false;
       }
       if (!ready) {
         setError("Couldn't load the voice model - free some memory and try again");
-        return;
+        return false;
       }
     }
 
+    const session=++sessionNonce.current;
+    ownsSession.current=true;
     // Haptic feedback to indicate recording started
     Vibration.vibrate(50);
 
@@ -232,7 +245,7 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
       await whisperService.startRealtimeTranscription((result) => {
         logger.log('[Whisper] Transcription result:', result.isCapturing, result.text?.slice(0, 50));
 
-        if (isCancelled.current || !mountedRef.current) return;
+        if (session!==sessionNonce.current || isCancelled.current || !mountedRef.current) return;
 
         setRecordingTime(result.recordingTime);
 
@@ -248,6 +261,7 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
             setPartialResult(cleaned);
           }
         } else {
+          ownsSession.current=false;
           // Recording finished - haptic feedback
           if (mountedRef.current) Vibration.vibrate(30);
           if (mountedRef.current) setIsRecording(false);
@@ -261,7 +275,10 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
           }
         }
       });
+      return session===sessionNonce.current&&!isCancelled.current;
     } catch (err) {
+      if(session!==sessionNonce.current)return false;
+      ownsSession.current=false;
       logger.error('[Whisper] Recording error:', err);
       // Force reset whisper service state
       whisperService.forceReset();
@@ -273,8 +290,9 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
         // Error haptic
         Vibration.vibrate([0, 50, 50, 50]);
       }
+      return false;
     }
-  }, [ensureModelReady, isRecording, stopRecording, finalizeTranscription]);
+  }, [ensureModelReady, isRecording, finalizeTranscription, mountedRef]);
 
   return {
     isRecording,

@@ -100,6 +100,7 @@ class ContextCompactionService {
       const recentTokenBudget = Math.max(0, Math.floor(ctxLength * PROMPT_BUDGET_RATIO) - summaryTokenBudget - systemTokens);
 
       const nonSystem = allMessages.filter(m => m.role !== 'system');
+      if (recentTokenBudget === 0 && nonSystem.length) throw new Error('The system instructions leave no room for your message. Shorten them or choose a larger context.');
       logger.log(`[ContextCompaction] ${nonSystem.length} messages, ctx=${ctxLength}, summaryBudget=${summaryTokenBudget}, recentBudget=${recentTokenBudget}`);
 
       // Walk backwards — keep recent messages that fit in the recent budget
@@ -129,6 +130,7 @@ class ContextCompactionService {
         logger.log('[ContextCompaction] No old messages to summarize');
         return [
           { id: 'system', role: 'system', content: systemPrompt, timestamp: 0 },
+          ...(previousSummary?.trim() ? [{ id: 'compaction-summary', role: 'assistant' as const, content: `[Previous conversation summary]\n${previousSummary}`, timestamp: 0 }] : []),
           ...recentMessages,
         ];
       }
@@ -136,7 +138,7 @@ class ContextCompactionService {
       // Try to summarize old messages via LLM
       let summary: string | undefined;
       try {
-        summary = await this.summarizeMessages({ oldMessages, previousSummary, summaryTokenBudget });
+        summary = (await this.summarizeMessages({ oldMessages, previousSummary, summaryTokenBudget })).trim();
       } catch (e) {
         logger.warn('[ContextCompaction] Summarization failed, falling back to trim-only:', e);
       }
@@ -154,11 +156,12 @@ class ContextCompactionService {
         { id: 'system', role: 'system', content: systemPrompt, timestamp: 0 },
       ];
 
-      if (summary) {
+      const usableSummary = summary?.trim() || previousSummary?.trim();
+      if (usableSummary) {
         result.push({
           id: 'compaction-summary',
           role: 'assistant',
-          content: `[Previous conversation summary]\n${summary}`,
+          content: `[Previous conversation summary]\n${usableSummary}`,
           timestamp: 0,
         });
       }
@@ -190,13 +193,13 @@ class ContextCompactionService {
     const ctxLength = llmService.getPerformanceSettings().contextLength || 2048;
     const instructionOverhead = SUMMARIZER_INSTRUCTION_OVERHEAD_TOKENS;
     const inputBudget = ctxLength - summaryTokenBudget - instructionOverhead;
-    const inputCharBudget = inputBudget * CHARS_PER_TOKEN_ESTIMATE;
+    const inputCharBudget = Math.max(0, inputBudget * CHARS_PER_TOKEN_ESTIMATE);
+    if (inputCharBudget === 0) throw new Error('Not enough context to summarize safely.');
 
     // Keep the previous summary whole; trim the oldest part of the new transcript instead.
-    let transcriptInput = preamble + transcript;
+    const transcriptInput = `${preamble}${transcript}`;
     if (transcriptInput.length > inputCharBudget) {
-      const room = Math.max(1000, inputCharBudget - preamble.length);
-      transcriptInput = preamble.slice(0, Math.max(0, inputCharBudget - room)) + transcript.slice(-room);
+      throw new Error('Too many messages to summarize safely in one pass. Use a larger context or compact more often.');
     }
 
     const summaryMessages: Message[] = [

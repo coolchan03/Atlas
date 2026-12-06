@@ -16,7 +16,7 @@ export type RootStackParamList = {
   Learning: { agentId?: string } | undefined;
   TeachList: undefined;
   /** `job`: a job to open at once (a skill run in steps). */
-  Workflows: { job?: string } | undefined;
+  Workflows: { job?: string; sharedText?: string; sharedFile?: SharedFile } | undefined;
   Sensors: undefined;
   CallSetup: undefined;
   CpaPrep: undefined;
@@ -33,7 +33,7 @@ export type RootStackParamList = {
   Formula: undefined;
   AskNotes: undefined;
   TeachBack: undefined;
-  Roundtable: undefined;
+  Roundtable: { topic?: string } | undefined;
   PhotoStudio: undefined;
   Trail: undefined;
   Currency: undefined;
@@ -53,14 +53,16 @@ export type RootStackParamList = {
   ModelTest: { modelId: string };
   ProjectChats: { projectId: string };
   KnowledgeBase: { projectId: string };
-  ProjectDocument: { projectId: string; docId?: number; name?: string };
+  ProjectDocument: { projectId: string; docId?: number; name?: string; template?: 'research-notebook'; readOnly?:boolean };
   Recorder: undefined;
   Search: undefined;
+  Artifacts: { artifactId?: string; draft?: { title: string; text: string } } | undefined;
   Share: { text?: string; file?: SharedFile };
   Skills: undefined;
   Schedule: undefined;
   Topics: { projectId?: string; topic?: string } | undefined;
   TopicBoard: { courseId: string };
+  VacationGame: { language: string; mode: 'match' | 'picture' };
   TopicSquare: { courseId: string; key: string };
   Language: undefined;
   Lesson: { unitId: string; mode?: 'speed' | 'review' | 'checkpoint' | 'exam'; part?: number; parts?: number; key?: string; level?: number };

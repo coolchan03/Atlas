@@ -2,7 +2,13 @@
 import { installNativeBoundary, requireRTL } from '../harness/nativeBoundary';
 
 let mockHold: Promise<void> | null = null;
-jest.mock('../../src/atlasTools/models', () => ({ ensureTextModel: async () => undefined }));
+jest.mock('../../src/roundtable/localModel', () => ({
+  defaultRoundtableModel: () => 'test-model',
+  createLocalRoundtable: () => ({
+    ask: (system: string, user: string) => require('../../src/services/llm').llmService.generateResponse([{content:system},{content:user}]),
+    useModel: async () => undefined, modelUsed: () => 'test-model', restore: async () => undefined,
+  }),
+}));
 jest.mock('../../src/services/llmJobQueue', () => ({ runBackgroundJob: (fn: () => Promise<unknown>) => fn() }));
 jest.mock('../../src/services/llm', () => ({
   llmService: {

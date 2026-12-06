@@ -1,4 +1,5 @@
-import { courseRecoverable, useTrash } from '../trash/trash';
+import { logIgnored } from '../utils/logIgnored';
+import { requestCourseDeletion } from './courseDeletion';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,7 +31,8 @@ import { CoursePodcastCard } from './CoursePodcastCard';
 import { matchExam, type ExamCode } from '../cpa/blueprints';
 import { setupCpaExam } from '../cpa/setup';
 import { ensureExamCourse } from '../cpa/course';
-import { AHEAD_CHOICES, aheadFor, prepareAhead, useBatch, usePrepare } from './prepare';
+import { AHEAD_CHOICES, aheadFor, prepareAhead, useBatch } from './prepare';
+import { AheadStatus } from './AheadStatus';
 import { keepMissed } from './review';
 import { useLayoutClass } from '../hooks/useLayoutClass';
 import { ResizableSplit } from '../components/ResizableSplit';
@@ -82,14 +84,21 @@ function ByChapterToggle({ show, on, onToggle }: { show: boolean; on: boolean; o
 }
 
 /** A subject that names a known exam ("CFA level 1", "Series 7"): its folder and board come from the layout Atlas already knows, with any files added to that folder. */
-async function buildKnownExam(code: ExamCode, files: PickedFile[], setStep: (s: string) => void): Promise<string | null> {
+async function buildKnownExam(args: { code: ExamCode; request: CourseRequest; online: boolean; files: PickedFile[]; setStep: (s: string) => void }): Promise<string | null> {
+  const { code, request, online, files, setStep } = args;
   const projectId = setupCpaExam(code);
   if (files.length && projectId) {
     const result = await addFilesToProject({ projectId, files, onProgress: setStep });
     if (result.failed.length) Alert.alert('Some files could not be added', result.failed.map((f) => `${f.name}: ${f.reason}`).join('\n'));
   }
   setStep('Making the board from the exam layout...');
-  return ensureExamCourse(code);
+  const id = ensureExamCourse(code);
+  // The exam's own layout is the plan; sources found online for it are attached, so its squares are taught from published material too.
+  if (id && online) {
+    try { const sources = await findSources(request.topic, request.goal, setStep); if (sources.length) useTopics.getState().addSources(id, sources); }
+    catch (skippedError) { logIgnored('TopicScreens.tsx buildKnownExam')(skippedError); }
+  }
+  return id;
 }
 
 /** Everything that happens between "Make my course" and the board: sources found online, files added to the project, then the plan (by chapter when the book has them). */
@@ -97,7 +106,7 @@ async function buildCourse(args: { request: CourseRequest; online: boolean; file
   const { request, online, files, byChapter, setStep } = args;
   // A named exam gets its known layout, unless the person chose a project of their own for this course.
   const known = args.projectId ? null : matchExam(request.topic);
-  const examBoard = known ? await buildKnownExam(known, files, setStep) : null;
+  const examBoard = known ? await buildKnownExam({ code: known, request, online, files, setStep }) : null;
   if (examBoard) return examBoard;
   let sources = online ? await findSources(request.topic, request.goal, setStep) : [];
   let projectId = args.projectId;
@@ -158,7 +167,7 @@ export const TopicsScreen: React.FC = () => {
       if (id) navigation.navigate('TopicBoard', { courseId: id });
     } catch (e: any) { Alert.alert('Could not open that course', String(e?.message || e)); }
   };
-  const confirmDelete = (c: Course) => undo.remove(c.title, () => { if (courseRecoverable(c)) useTrash.getState().add({ kind: 'course', originalId: c.id, title: c.title, payload: c }); remove(c.id); }, () => { useTopics.setState((s) => ({ courses: [c, ...s.courses] })); useTrash.getState().discard(useTrash.getState().items.find((i) => i.kind === 'course' && i.originalId === c.id)?.id ?? ''); });
+  const confirmDelete = (c: Course) => requestCourseDeletion(c,undo,remove);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
@@ -317,7 +326,6 @@ export const TopicBoardScreen: React.FC = () => {
   const course = useTopics((s) => s.courses.find((c) => c.id === courseId));
   const { twoPane } = useLayoutClass();
   const [picked, setPicked] = useState<string | null>(null);
-  const prep = usePrepare();
   const writingNow = useBatch((b) => b.courseId === courseId && !!b.working); // while "write now" runs, its own line is the only count shown
   const doneCount = course ? Object.keys(course.progress).length : 0;
   React.useEffect(() => { if (course) void prepareAhead(courseId); }, [courseId, doneCount, course?.difficulty, course?.prepareAhead]); // eslint-disable-line react-hooks/exhaustive-deps -- write ahead when the board opens, a square is finished, or the setting or difficulty changes
@@ -347,12 +355,7 @@ export const TopicBoardScreen: React.FC = () => {
         <WriteNowPanel course={course} />
         <CoursePodcastCard course={course} />
         <AddSquarePanel course={course} currentKey={spaces[current]?.key} /><ChangeBoardPanel course={course} />
-        {prep.courseId === course.id && !!prep.working && !writingNow && (
-          <Text style={[styles.meta, { color: colors.textMuted }]} testID="course-ahead-status">Writing "{friendlyTitle(course.squares.find((q) => q.key === prep.working)?.title ?? 'the next lesson')}" ({prep.ready + 1} of {prep.total}). Opening a lesson yourself goes first.</Text>
-        )}
-        {prep.courseId === course.id && !prep.working && !!prep.error && (
-          <Text style={[styles.meta, { color: colors.textMuted }]} testID="course-ahead-error">Could not write ahead ({prep.error}). Each lesson is written when you open it.</Text>
-        )}
+        {!writingNow && <AheadStatus course={course} />}
         <Fold title="Sources, exam match, questions and sharing" testID="course-tools">
         <SourcesCard course={course} />
         <CourseShareTools course={course} />

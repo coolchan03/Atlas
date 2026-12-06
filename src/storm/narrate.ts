@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * The storm risk in plain words. The level and the numbers come from risk.ts; the AI writes two sentences about them, and the
  * sentences are checked: no number that is not in the facts, nothing that calls a calm day dangerous, nothing that calms a warning.
@@ -24,9 +25,7 @@ function narrationFits(text: string, risk: StormRisk): boolean {
   for (const n of t.match(/\d+(?:\.\d+)?/g) ?? []) if (!allowed.has(n) && !allowed.has(String(Number(n)))) return false;
   const alarming = /\b(storm|danger\w*|severe|shelter|violent)\b/i.test(t);
   const soothing = /\b(no need to worry|nothing to worry|safe|clear skies|all clear)\b/i.test(t);
-  if (risk.level === 'calm' && alarming) return false;
-  if ((risk.level === 'warning' || risk.level === 'storm') && soothing) return false;
-  return true;
+  return !((risk.level === 'calm' && alarming) || ((risk.level === 'warning' || risk.level === 'storm') && soothing));
 }
 
 /** Two sentences in plain words about the risk, or the fixed advice when the AI's words do not fit. */
@@ -35,6 +34,6 @@ export async function narrateStorm(risk: StormRisk, ask: typeof askShaped = askS
   try {
     const out = (await ask(SYSTEM, `${stormFacts(risk)}\n\nTwo sentences:`, { label: 'Explaining the pressure', maxTokens: 120 })).trim();
     if (narrationFits(out, risk)) return { text: out, fromAi: true };
-  } catch { /* the fixed advice below */ }
+  } catch (skippedError) { /* the fixed advice below */ logIgnored('narrate.ts line 38')(skippedError); }
   return { text: ADVICE[risk.level], fromAi: false };
 }

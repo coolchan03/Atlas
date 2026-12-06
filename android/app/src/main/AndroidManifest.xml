@@ -38,11 +38,15 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Android 13+ needs this to SHOW the ongoing download notification (requested at runtime). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Scheduled tasks: set their alarms again after a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!-- For reading and creating calendar events -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
@@ -147,6 +151,10 @@
 
 <!-- Scheduled tasks: the alarm that shows a notification, and the reboot hook that sets the alarms again -->
       <receiver android:name=".atlasdevice.TaskAlarmReceiver" android:exported="false" />
+      <receiver android:name=".atlasdevice.AtlasSmsAlarmReceiver" android:exported="false" />
+      <receiver android:name=".atlasdevice.AtlasIncomingSmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">
+          <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED" /></intent-filter>
+      </receiver>
       <receiver android:name=".atlasdevice.TaskAlarmBootReceiver" android:exported="true">
           <intent-filter>
               <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -179,6 +187,10 @@
               android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
               android:value="User-started on-device AI model loading and inference that must continue when the app is backgrounded or the display turns off." />
       </service>
+      <service android:name=".atlasdevice.AtlasStormService" android:exported="false" android:foregroundServiceType="specialUse">
+          <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started local barometer monitoring and pressure change alerts." />
+      </service>
+      <service android:name=".atlasdevice.AtlasTrailService" android:exported="false" android:foregroundServiceType="location" />
       <!-- Background audio: plays pre-rendered WAV files (daily briefing, episodes) when
            the app is backgrounded. mediaPlayback is the standard Android FGS type for this. -->
       <service

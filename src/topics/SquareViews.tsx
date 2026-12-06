@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -503,7 +504,7 @@ function DictationView({ content, onDone }: ViewProps<'dictation'>) {
   const [right, setRight] = useState(0);
   const sentence = content.sentences[i];
   const last = i === content.sentences.length - 1;
-  const play = () => { try { require('../atlasVoice/tts').speakIn(sentence, content.lang, { messageId: 'dictation' }); } catch { /* no voice on this phone */ } };
+  const play = () => { try { require('../atlasVoice/tts').speakIn(sentence, content.lang, { messageId: 'dictation' }); } catch (skippedError) { /* no voice on this phone */ logIgnored('SquareViews.tsx line 506')(skippedError); } };
   React.useEffect(play, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   const checkAnswer = () => {
     const ok = answersMatch(typed, sentence);

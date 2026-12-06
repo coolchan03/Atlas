@@ -1,3 +1,4 @@
+import { replaceControlCharacters, stripControlCharacters } from '../utils/controlCharacters';
 /**
  * Saves text as a Word document (.docx): headings, paragraphs, bullet lists, bold, italic, code and simple tables. A .docx is a zip of a
  * few XML files, written here directly (no library), so what goes into the XML is tested without a phone. The zip itself is made by the
@@ -6,7 +7,7 @@
 import RNFS from 'react-native-fs';
 import { zip } from 'react-native-zip-archive';
 
-const xml = (text: string): string => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c as '&']).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+const xml = (text: string): string => stripControlCharacters(text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c as '&']), [9, 10, 13]);
 
 interface Run { text: string; bold?: boolean; italic?: boolean; code?: boolean; size?: number }
 const run = ({ text, bold, italic, code, size }: Run): string => {
@@ -61,7 +62,7 @@ export function docxParts(title: string, markdown: string): Record<string, strin
 }
 
 /** A file name safe on every phone. */
-export const docxName = (title: string): string => `${(title || 'Atlas').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Atlas'}.docx`;
+export const docxName = (title: string): string => `${replaceControlCharacters(title || 'Atlas', ' ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Atlas'}.docx`;
 
 /** Writes the document into the app's cache and returns its path (share it, then delete it). */
 export async function writeDocx(title: string, markdown: string): Promise<string> {

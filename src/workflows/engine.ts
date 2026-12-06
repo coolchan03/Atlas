@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * A small engine for multi-step jobs. A workflow is a fixed list of steps; the person sees each step and approves
  * the ones that matter. Four kinds of step:
@@ -9,11 +10,11 @@
  * holds no screen code; a screen shows `waiting` and sends the person's answers back.
  */
 export interface Question { id: string; text: string; options?: string[]; answer?: string }
-type Step<C> =
+type Step<C> = (
   | { kind: 'code'; id: string; title: string; run: (ctx: C) => Partial<C> | Promise<Partial<C>> }
   | { kind: 'model'; id: string; title: string; run: (ctx: C, ask: Ask) => Partial<C> | Promise<Partial<C>> }
   | { kind: 'ask'; id: string; title: string; questions: (ctx: C) => Question[]; apply: (ctx: C, answers: Record<string, string>) => Partial<C> }
-  | { kind: 'confirm'; id: string; title: string; summary: (ctx: C) => string };
+  | { kind: 'confirm'; id: string; title: string; summary: (ctx: C) => string }) & { when?: (ctx: C) => boolean };
 export type Ask = (system: string, user: string) => Promise<string>;
 /** What a run needs from outside: the model, and where to save the state after each step. */
 export interface Deps<C> { ask: Ask; save?: (r: Run<C>) => void }
@@ -29,7 +30,7 @@ interface WorkflowInput<C> {
   /** Offer the person's finished recordings as the source of the text. */
   fromRecording?: boolean;
   /** Offer to fill the text from a photo: `read` turns the picture into the text (a list of what it shows). */
-  fromPhoto?: { label: string; read: (uri: string, mime: string | undefined) => Promise<string>; /** The id of the extra field the reading goes into, when it is not the main text. */ field?: string };
+  fromPhoto?: { label: string; read: (uri: string, mime: string | undefined) => Promise<string>; /** The id of the extra field the reading goes into, when it is not the main text. */ field?: string; /** Join separate photo records without changing their boundaries. */ separator?: string };
   make: (text: string, fields: Record<string, string>) => C;
 }
 export interface Workflow<C> { id: string; title: string; summary: string; input: WorkflowInput<C>; steps: Step<C>[] }
@@ -62,6 +63,11 @@ export async function advance<C>(workflow: Workflow<C>, run: Run<C>, deps: Deps<
   while (state.step < workflow.steps.length) {
     const step = workflow.steps[state.step];
     try {
+      if (step.when && !step.when(state.ctx)) {
+        state = { ...state, step: state.step + 1, log: [...state.log, `${step.title}: skipped (condition not met)`] };
+        save(state);
+        continue;
+      }
       if (step.kind === 'ask') {
         const questions = step.questions(state.ctx);
         if (questions.length) { state = { ...state, status: 'waiting', waiting: { kind: 'ask', stepId: step.id, title: step.title, questions } }; save(state); return state; }
@@ -110,7 +116,7 @@ export function extractJson(text: string): unknown {
   for (const { open, at } of starts) {
     const close = open === '{' ? '}' : ']';
     for (let end = cleaned.lastIndexOf(close); end > at; end = cleaned.lastIndexOf(close, end - 1)) {
-      try { return JSON.parse(cleaned.slice(at, end + 1)); } catch { /* try a shorter slice */ }
+      try { return JSON.parse(cleaned.slice(at, end + 1)); } catch (skippedError) { /* try a shorter slice */ logIgnored('engine.ts line 118')(skippedError); }
     }
   }
   return null;

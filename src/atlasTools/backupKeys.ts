@@ -11,11 +11,13 @@ export const RESTORABLE_STORE_KEYS = new Set([
   'atlas-study-progress', 'atlas-checklists', 'atlas-skills', 'atlas-custom-helpers', 'atlas-schedule', 'atlas-topics', 'atlas-pins',
   // Language course: levels, stars, streak, written lessons, saved words and review schedule.
   'atlas-language',
+  // Trip word lists written for the vacation games: the words and their pictures, per language.
+  'atlas-vacation',
   // Practice questions and review dates (textbook question banks), exam prep, study plan, About me, Home widgets, call choices.
   'atlas-exercises', 'atlas-cpa-prep', 'atlas-study-plan', 'atlas-about-me', 'atlas-custom-home-shortcuts-v1', 'atlas-call-prefs',
   'atlas-pressure-log', 'atlas-journal', 'atlas-trips', 'atlas-capsules', 'atlas-trails', 'atlas-memory-choice-v1', 'atlas-ask-later', 'atlas-roundtable',
   // Which documents are the official standard, what each is for (teach or reference) and what the first pages of each showed (tax kind and year): the documents come back in an encrypted backup, so these must too.
-  'atlas-official-docs',
+  'atlas-official-docs', 'atlas-saved-prompts', 'atlas-knowledge-review-policy',
 ]);
 
 /**
@@ -27,16 +29,24 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-case-file': 'the results of web checks on court decisions, which are a day\'s search and are run again when needed',
   'atlas-read-resume': 'how far recently read documents got on this phone',
   'atlas-drug-labels': 'FDA drug labels seen on this phone: public text that is looked up again when needed',
+  'atlas-automatic-backup': 'device-bound folder permission and automatic backup schedule; password lives in Keychain',
+  'atlas-research-libraries': 'which research libraries (large read-only collections) are installed on this phone: they are installed again from their own zip, and a project keeps the names of the ones it uses',
   'atlas-backup-reminder': 'when this phone last reminded about a backup',
   'atlas-pane-ratios': 'how this phone or tablet splits its screen',
   'atlas-table-fit': 'whether tables are fitted to this phone\'s screen width or scrolled sideways',
   'atlas-home-hidden': 'which Home suggestions were swiped away on this phone',
+  'atlas-overnight-plan': 'the overnight plan and how far its steps got: a run is stopped when the app closes, and its finished work is already in the courses and Long runs that are backed up',
+  'atlas-coverage-verdicts': 'whether each exam topic was found in this phone\'s documents: a cache of on-device checks, run again when the exam is matched',
   'atlas-trash': 'recently deleted items kept on this phone for a few days',
   'atlas-tasks': 'running and failed jobs of this phone, which cannot continue on another phone',
   'atlas-reading-prefs': 'how this phone shows lessons: text size, line spacing and font',
   'atlas-currency': 'the last currency rates fetched and the rates typed in on this phone',
   'atlas-radio': 'the AI radio\'s theme and choices on this phone',
   'atlas-translator': 'the Translator\'s chosen languages and recent translations on this phone',
+  'atlas-artifacts': 'local drafts and their revisions may contain confidential material; export individual files explicitly',
+  'atlas-command-palette': 'local navigation preferences and recent screens',
+  'atlas-model-routing': 'configured downloaded model IDs belong to this device',
+  'atlas-generation-profiles': 'profiles belong to exact local model IDs and device-specific context limits',
   'atlas-model-speed': 'measured speed of this phone\'s models',
   'atlas-accel-record': 'what each model measured on each accelerator on this phone (hardware-bound)',
   'atlas-spec-benefit': 'whether MTP made each model faster on this phone (hardware-bound)',
@@ -44,7 +54,7 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-storage-prefs': 'this phone\'s storage choices',
   'atlas-tuned-models': 'settings tuned for this phone\'s hardware',
   'atlas-instrumental-library-v1': 'points at audio files that exist only on this phone',
-  'atlas-long-runs': 'where a long run got to, and the paths of files on this phone: the run is carried on from this phone, and its results are in its chat, which is backed up',
+  'atlas-long-runs': 'device-bound Long Run state and file paths; private runs have no ordinary chat copy and cannot be restored from another phone',
   'atlas-workflows': 'finished runs can hold bank statements and other private papers',
   'atlas-search-settings': 'holds a search API key',
   'atlas-recordings': 'synced record by record with its audio',

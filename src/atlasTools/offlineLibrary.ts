@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { NativeModules } from 'react-native';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -68,7 +69,7 @@ export async function libraryToolAnswer(query: string): Promise<string> {
         const a = await readArticle(h.uri, h.path, 1800);
         parts.push(`[${h.library}: ${a.title}]\n${a.text}`);
         continue;
-      } catch { /* fall through to the snippet */ }
+      } catch (skippedError) { /* fall through to the snippet */ logIgnored('offlineLibrary.ts line 71')(skippedError); }
     }
     parts.push(`[${h.library}: ${h.title}] ${h.snippet}`);
   }

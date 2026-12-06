@@ -77,7 +77,7 @@ export interface TitledPoem extends PoemCheck { title: string }
 export function checkTitledPoem(raw: string, form: Form): TitledPoem {
   const text = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```[a-z]*/gi, '');
   const rows = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const title = (rows[0] ?? '').replace(/^title\s*[:\-]\s*/i, '').replace(/["“”*_#]/g, '').replace(/[.,;:!?]+$/, '').trim();
+  const title = (rows[0] ?? '').replace(/^title\s*[:-]\s*/i, '').replace(/["“”*_#]/g, '').replace(/[.,;:!?]+$/, '').trim();
   const check = checkPoem(rows.slice(1).join('\n'), form);
   const problems = [...check.problems];
   const words = title ? title.split(/\s+/).length : 0;

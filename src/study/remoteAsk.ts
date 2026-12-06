@@ -7,6 +7,7 @@
 import { useAppStore, useRemoteServerStore } from '../stores';
 import { providerRegistry } from '../services/providers';
 import logger from '../utils/logger';
+import {localBackgroundOnly} from '../services/backgroundWork';
 
 /** Lessons are long: even if chat is set to short answers, leave room for a whole lesson. */
 const MIN_TOKENS = 4000;
@@ -19,7 +20,7 @@ export function remoteActive(): boolean {
 }
 
 export async function askRemote(system: string, user: string, onToken?: (token: string) => void): Promise<string | null> {
-  if (!remoteActive()) return null;
+  if (localBackgroundOnly() || !remoteActive()) return null;
   const provider = providerRegistry.getProvider(useRemoteServerStore.getState().activeServerId as string);
   if (!provider) return null;
   const s = useAppStore.getState().settings;

@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { initLlama, LlamaContext } from 'llama.rn';
 import { Platform } from 'react-native';
 import RNFS from 'react-native-fs';
@@ -7,10 +8,11 @@ import { modelResidencyManager } from '../modelResidency';
 const EMBEDDING_MODEL_FILENAME = 'all-MiniLM-L6-v2-Q8_0.gguf';
 const EMBEDDING_DIMENSION = 384;
 const EMBEDDING_CTX_SIZE = 512;
+const EMBEDDING_PARALLEL = 2;
 /** Residency key for the embedding model so it's accounted for in the RAM budget. */
 const EMBEDDING_RESIDENT_KEY = 'embedding';
 /** Approx resident footprint: ~25MB Q8 weights + working set + 512-ctx KV. */
-const EMBEDDING_RESIDENT_MB = 90;
+const EMBEDDING_RESIDENT_MB = 110;
 /** Bound the native init so a stalled load can't hold the global load lock. */
 const EMBEDDING_LOAD_TIMEOUT_MS = 30000;
 
@@ -34,9 +36,20 @@ function withTimeout<T>(promise: Promise<T>, opts: { ms: number; message: string
   });
 }
 
+function validateVector(vector:unknown):number[]{
+  if(!Array.isArray(vector)||vector.length!==EMBEDDING_DIMENSION||!vector.every(v=>typeof v==='number'&&Number.isFinite(v)))throw new Error('Embedding engine returned an invalid vector.');
+  return vector;
+}
+
 class EmbeddingService {
   private context: LlamaContext | null = null;
   private loading: Promise<void> | null = null;
+  private operations:Promise<unknown>=Promise.resolve();
+  private schedule<T>(fn:()=>Promise<T>):Promise<T>{
+    const run=this.operations.then(fn);
+    this.operations=run.catch(()=>undefined);
+    return run;
+  }
 
   async load(): Promise<void> {
     if (this.context) return;
@@ -64,8 +77,10 @@ class EmbeddingService {
           model: modelPath,
           embedding: true,
           n_gpu_layers: 0,
-          n_ctx: EMBEDDING_CTX_SIZE,
-          n_batch: EMBEDDING_CTX_SIZE,
+          // llama.rn divides the context between native parallel slots.
+          n_ctx: EMBEDDING_CTX_SIZE*EMBEDDING_PARALLEL,
+          n_batch: EMBEDDING_CTX_SIZE*EMBEDDING_PARALLEL,
+          n_parallel: EMBEDDING_PARALLEL,
           n_threads: 2,
           use_mlock: false,
           use_mmap: true,
@@ -73,7 +88,7 @@ class EmbeddingService {
         {
           ms: EMBEDDING_LOAD_TIMEOUT_MS,
           message: 'Embedding model load timed out',
-          onOrphan: (orphan) => { (orphan as LlamaContext)?.release?.().catch(() => {}); },
+          onOrphan: (orphan) => { (orphan as LlamaContext)?.release?.().catch(logIgnored('orphan as LlamaContext)?.release?.()')); },
         },
       );
       // Register WHILE still holding the global load lock, so the embedding model's
@@ -106,36 +121,72 @@ class EmbeddingService {
     return destPath;
   }
 
-  async embed(text: string): Promise<number[]> {
+  embed(text:string):Promise<number[]>{return this.schedule(()=>this.embedOne(text));}
+
+  private async embedOne(text: string): Promise<number[]> {
     if (!this.context) throw new Error('Embedding model not loaded. Call load() first.');
     try {
       const result = await (this.context as any).embedding(text);
-      // [WIRE] embedding dim + a sample (not the whole vector) so fixtures match the real model's dimensionality.
-      logger.log(`[WIRE-EMBED] ${JSON.stringify({ dim: result?.embedding?.length, sample: result?.embedding?.slice?.(0, 8) })}`);
-      return result.embedding;
+      // Never persist embedding values derived from private document content.
+      logger.log(`[WIRE-EMBED] dimension ${result?.embedding?.length ?? 0}`);
+      return validateVector(result.embedding);
     } catch (error: any) {
       const msg = error?.message || String(error) || '';
       logger.error('[Embedding] Native error during embedding:', msg);
       // Attempt recovery by reloading the embedding model
       if (msg.includes('ggml') || msg.includes('abort') || msg.includes('alloc') || msg.includes('OOM')) {
         try {
-          await this.unload();
-        } catch { /* ignore cleanup errors */ }
+          await this.releaseContext();
+        } catch (skippedError) { /* ignore cleanup errors */ logIgnored('embedding.ts line 140')(skippedError); }
         throw new Error(`Embedding failed (native error). Model has been unloaded for safety. (${msg})`);
       }
       throw error;
     }
   }
 
-  async embedBatch(texts: string[]): Promise<number[][]> {
-    const results: number[][] = [];
-    for (const text of texts) {
-      results.push(await this.embed(text));
-    }
-    return results;
+  embedBatch(texts:string[]):Promise<number[][]>{return this.schedule(()=>this.embedBatchNow(texts));}
+
+  // Owns native parallel mode for its entire lifetime, including release on failure.
+  private async embedBatchNow(texts:string[]):Promise<number[][]>{
+    if(!texts.length)return [];
+    const context=this.context;
+    if(!context)throw new Error('Embedding model not loaded. Call load() first.');
+    // Deduplicate within this request only (never persist private document strings or vectors).
+    const unique=[...new Set(texts)];
+    const parallel=context.parallel;
+    const vectors:number[][]=[];
+    if(unique.length>1&&typeof parallel?.enable==='function'&&typeof parallel?.embedding==='function'&&typeof parallel?.disable==='function'){
+      try{
+        await parallel.enable({n_parallel:EMBEDDING_PARALLEL,n_batch:EMBEDDING_CTX_SIZE*EMBEDDING_PARALLEL});
+      }catch{
+        // A build that cannot enable parallel mode can still use the ordinary API, if safely disabled.
+        try{await parallel.disable();}catch(e){await this.releaseContext();throw e;}
+        for(const text of unique)vectors.push(await this.embedOne(text));
+        return texts.map(text=>vectors[unique.indexOf(text)].slice());
+      }
+      try{
+        for(let i=0;i<unique.length;i+=EMBEDDING_PARALLEL){
+          const group=unique.slice(i,i+EMBEDDING_PARALLEL);
+          const pending=Promise.all(group.map(async text=>{
+            const request=await parallel.embedding(text);
+            return validateVector((await request.promise).embedding);
+          }));
+          const queued=await withTimeout(pending,{ms:60000,message:'Native embedding batch timed out',onOrphan:()=>undefined});
+          vectors.push(...queued);
+        }
+        await parallel.disable();
+      }catch(error){
+        try{await parallel.disable();}catch (skippedError) { /* release even if disabling fails */ logIgnored('embedding.ts line 179')(skippedError); }
+        await this.releaseContext();throw error;
+      }
+    }else for(const text of unique)vectors.push(await this.embedOne(text));
+    const byText=new Map(unique.map((text,i)=>[text,vectors[i]]));
+    return texts.map(text=>byText.get(text)!.slice());
   }
 
-  async unload(): Promise<void> {
+  unload():Promise<void>{return this.schedule(()=>this.releaseContext());}
+
+  private async releaseContext(): Promise<void> {
     if (this.context) {
       try {
         await this.context.release();

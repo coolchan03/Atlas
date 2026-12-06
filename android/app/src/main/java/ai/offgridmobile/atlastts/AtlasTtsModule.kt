@@ -541,11 +541,18 @@ class AtlasTtsModule(private val ctx: ReactApplicationContext) : ReactContextBas
                 val output = neural.synthesize(chunks(text, 380), neuralSid, rate) { false }
                     ?: throw IllegalStateException("Voice generation unavailable")
                 val generated = (System.nanoTime() - began) / 1_000_000_000.0
+                require(output.first.isNotEmpty() && output.second > 0) { "The voice generated no usable audio" }
                 val audio = output.first.size.toDouble() / output.second
+                val quality = GeneratedSpeechDiagnostics.analyze(output.first, output.second)
                 promise.resolve(Arguments.createMap().apply {
                     putDouble("synthesisSeconds", generated)
                     putDouble("audioSeconds", audio)
-                    putDouble("realTimeFactor", if (audio > 0.0) generated / audio else 0.0)
+                    putDouble("realTimeFactor", generated / audio)
+                    putDouble("peakPercent", quality.peakPercent)
+                    putDouble("clippedPercent", quality.clippedPercent)
+                    putDouble("quietPercent", quality.quietPercent)
+                    putDouble("longestQuietSeconds", quality.longestQuietSeconds)
+                    putDouble("abruptJumpPercent", quality.abruptJumpPercent)
                 })
             } catch (e: Throwable) { promise.reject("VOICE_BENCHMARK", e.message ?: e.toString()) }
         }.start()
@@ -606,6 +613,35 @@ class AtlasTtsModule(private val ctx: ReactApplicationContext) : ReactContextBas
             if (activeReferenceId == id) { neural.setReference(null); activeReferenceId = "" }
             promise.resolve(true)
         } catch (e: Throwable) { promise.reject("VOICE_REFERENCE_DELETE", e.message ?: e.toString()) }
+    }
+
+    /** Create a new reference containing excerpts from each selected local recording. */
+    @ReactMethod
+    fun combineVoiceReferences(ids: ReadableArray, promise: Promise) {
+        // Copy bridge data before the worker thread starts.
+        val selected = try {
+            require(ids.size() in 2..4) { "Choose two to four recordings" }
+            (0 until ids.size()).map { ids.getString(it) ?: throw IllegalArgumentException("Missing reference") }
+                .also { require(it.distinct().size == it.size) { "Choose different recordings" } }
+        } catch (e: Exception) { promise.reject("VOICE_REFERENCE_MIX", e.message, e); return }
+        Thread {
+            try {
+                val inputs = selected.map { id ->
+                    val file = referenceFile(id)
+                    require(file.isFile && file.length() in 44L..VoiceCloneWav.MAX_BYTES.toLong()) { "A reference is missing or invalid" }
+                    VoiceCloneWav.decode(file.readBytes())
+                }
+                val combined = VoiceReferenceMixer.combine(inputs)
+                val encoded = VoiceReferenceCoach.encodeWav(combined)
+                val id = java.util.UUID.randomUUID().toString()
+                val target = referenceFile(id)
+                try { target.writeBytes(encoded) } catch (e: Throwable) { target.delete(); throw e }
+                promise.resolve(Arguments.createMap().apply {
+                    putString("id", id)
+                    putDouble("seconds", combined.seconds)
+                })
+            } catch (e: Throwable) { promise.reject("VOICE_REFERENCE_MIX", e.message ?: e.toString()) }
+        }.start()
     }
 
     @ReactMethod

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import { Platform, NativeModules } from 'react-native';
 import DeviceInfo from 'react-native-device-info';
 import { getBackendDevicesInfo } from 'llama.rn';
@@ -139,9 +140,7 @@ class HardwareService {
       const meminfo = await RNFS.readFile('/proc/meminfo', 'utf8');
       const match = /MemAvailable:\s+(\d+)\s*kB/.exec(meminfo);
       if (match) return Number.parseInt(match[1], 10) * 1024;
-    } catch {
-      /* /proc unreadable — fall back to the DeviceInfo estimate */
-    }
+    } catch (skippedError) { /* /proc unreadable — fall back to the DeviceInfo estimate */ logIgnored('hardware.ts line 142')(skippedError); }
     return null;
   }
   async refreshMemoryInfo(): Promise<DeviceInfoType> {
@@ -379,9 +378,7 @@ class HardwareService {
     try {
       const localDream = getLocalDreamModule();
       if (localDream?.getSoCModel) return await localDream.getSoCModel();
-    } catch {
-      /* native module unavailable */
-    }
+    } catch (skippedError) { /* native module unavailable */ logIgnored('hardware.ts line 382')(skippedError); }
     return '';
   }
   private classifySmNumber(
@@ -421,6 +418,9 @@ class HardwareService {
   }
   async getImageModelRecommendation(): Promise<ImageModelRecommendation> {
     if (this.cachedImageRecommendation) return this.cachedImageRecommendation;
+    // The Windows app has no phone chip to read: it says which stable-diffusion.cpp checkpoints suit this PC (web/src/native/imageCatalog.ts).
+    const desktopRec = (globalThis as any).__ATLAS_IMAGE_RECOMMENDATION__;
+    if (typeof desktopRec === 'function') return (this.cachedImageRecommendation = desktopRec());
     const socInfo = await this.getSoCInfo();
     const ramGB = this.getTotalMemoryGB();
     let rec: ImageModelRecommendation;
@@ -477,7 +477,7 @@ class HardwareService {
         const cpuinfo = await RNFS.readFile('/proc/cpuinfo', 'utf8');
         cores = cpuinfo.match(/^processor\s*:/gm)?.length ?? 4;
         fast = countFastCores(cpuinfo);
-      } catch { /* keep the defaults */ }
+      } catch (skippedError) { /* keep the defaults */ logIgnored('hardware.ts line 480')(skippedError); }
     }
     if (fast !== null && fast >= 2 && fast < cores) return fast;
     return cores <= 4 ? cores : Math.floor(cores * 0.8);

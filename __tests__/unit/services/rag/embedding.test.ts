@@ -42,7 +42,8 @@ describe('EmbeddingService', () => {
       expect(mockInitLlama).toHaveBeenCalledWith(expect.objectContaining({
         embedding: true,
         n_gpu_layers: 0,
-        n_ctx: 512,
+        n_ctx: 1024,
+        n_parallel: 2,
       }));
       expect(embeddingService.isLoaded()).toBe(true);
     });
@@ -201,5 +202,22 @@ describe('EmbeddingService', () => {
       await embeddingService.unload();
       expect(embeddingService.isLoaded()).toBe(false);
     });
+  });
+});
+
+describe('native queued embedding batches',()=>{
+  beforeEach(()=>{
+    (embeddingService as any).context=null;(embeddingService as any).loading=null;modelResidencyManager._reset();
+    mockExists.mockResolvedValue(true);mockRelease.mockResolvedValue(undefined);
+  });
+  it('uses actual native parallel slots in bounded groups and restores order, deduplicating identical inputs',async()=>{
+    const enable=jest.fn(async()=>undefined),disable=jest.fn(async()=>undefined);
+    const embedding=jest.fn(async(text:string)=>({requestId:1,promise:Promise.resolve({embedding:new Array(384).fill(text.length)})}));
+    mockInitLlama.mockResolvedValue({parallel:{enable,disable,embedding},embedding:mockEmbedding,release:mockRelease} as any);
+    await embeddingService.load();
+    const result=await embeddingService.embedBatch(['aa','b','aa','ccc']);
+    expect(result.map(v=>v[0])).toEqual([2,1,2,3]);expect(embedding).toHaveBeenCalledTimes(3);
+    expect(enable).toHaveBeenCalledWith({n_parallel:2,n_batch:1024});expect(disable).toHaveBeenCalledTimes(1);
+    await embeddingService.unload();
   });
 });

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Atlas study mode (NotebookLM-style) for one project's documents. Everything is
  * generated on the phone with the loaded model, and every item points back to the
@@ -5,6 +6,7 @@
  */
 import logger from '../utils/logger';
 import { backgroundModelId, scheduleChatModelRestore, useBackgroundModelNow } from './backgroundModel';
+import { automaticBackgroundEnabled, workloadForBackground } from './backgroundAutoRoute';
 import { ragService } from '../services/rag';
 import { askRemote } from './remoteAsk';
 import { runBackgroundJob } from '../services/llmJobQueue';
@@ -102,7 +104,9 @@ async function ask(system: string, user: string, { progress, label = 'Writing a 
   // A shaped answer (a grammar, a length) and private text are always written by the phone's own engine: a server cannot be held to a grammar.
   const remote = shape ? null : await (progress ? askRemote(system, user, (token) => progress('writing', token)) : askRemote(system, user));
   if (remote !== null) return remote.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-  const onBackground = !!backgroundModelId();
+  const automatic = !shape && automaticBackgroundEnabled();
+  // Explicitly shaped local calls (extraction, private accounting) must not be rerouted.
+  const onBackground = !shape && (!!backgroundModelId() || automatic);
   if (!onBackground) try { await callHook(HOOKS.ensureTextModel, null); } catch (error) {
     // The usual load can fail while speech or image models hold the memory (a chat frees it first, which is why starting
     // a chat used to make this work). Free the memory and load the model once before giving up.
@@ -112,7 +116,10 @@ async function ask(system: string, user: string, { progress, label = 'Writing a 
   return runBackgroundJob(async () => {
   // The chosen background model is loaded here, once any chat reply has finished (never while one is being written).
   if (onBackground) {
-    try { await useBackgroundModelNow(); } catch (e) {
+    try {
+      const workload = automatic ? workloadForBackground(system.length + user.length, require('../stores/appStore').useAppStore.getState().settings.maxTokens) : undefined;
+      if (!await useBackgroundModelNow(workload)) await callHook(HOOKS.ensureTextModel, null);
+    } catch (e) {
       // The background model could not be loaded (memory held by speech or images, a load error): the usual route to a loaded model takes over.
       logger.warn(`[AI] the background model could not be loaded, using the chat model: ${String((e as Error)?.message || e)}`);
       try { await callHook(HOOKS.ensureTextModel, null); } catch (error) { try { await require('../atlasTools/models').forceLoadTextModel(); } catch { throw error; } }
@@ -139,7 +146,7 @@ async function ask(system: string, user: string, { progress, label = 'Writing a 
   try {
     const perf = llmService.getPerformanceStats();
     logger.log(`[AI] background call (${purpose}): prompt ${system.length + user.length} chars, first word after ${perf.lastTimeToFirstToken.toFixed(1)} s, ${perf.lastTokenCount} tokens at ${perf.lastDecodeTokensPerSecond.toFixed(1)} tok/s, ${((Date.now() - asked) / 1000).toFixed(1)} s in all, reply ${out.length} chars${reuseNote()}`);
-  } catch { /* the line is a convenience */ }
+  } catch (skippedError) { /* the line is a convenience */ logIgnored('engine.ts line 148')(skippedError); }
   return out.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
   }, { label }).finally(() => { if (onBackground) scheduleChatModelRestore(); }); // also after a failure: the chat model comes back
 }
@@ -236,7 +243,7 @@ export async function generate(projectId: string, kind: StudyResult['kind'], top
       `You write formula sheets for students. ${GROUND}`,
       `${S}${about}Write a formula sheet from the sources. Group it under short markdown headings by topic. For every formula, equation, rule, constant or key number the sources contain, give: the formula on its own line inside backticks, what each symbol means, when to use it, and a tiny worked example only if the sources give the numbers. Keep each entry to a few lines. If the sources contain no formulas, say that in one line at the top and list the key rules, definitions and numbers instead.`,
     );
-    return { ...base, title: `Formula sheet${topic.trim() ? `: ${topic.trim()}` : ''}`, text: t };
+    return { ...base, title: `Formula sheet${topic.trim() ? [": ", String(topic.trim())].join("") : ''}`, text: t };
   }
   if (kind === 'outline') {
     const t = await ask(`You make mind-map outlines. ${GROUND}`, `${S}${about}Make a mind-map style outline: one main topic, 3-6 branches, 2-4 short points under each branch (nested markdown bullets). Cite sources.`);
@@ -367,7 +374,7 @@ export function podcastContextWarning(): string | null {
     const { llmService } = require('../services/llm');
     const ctx = Number(llmService.getPerformanceSettings?.()?.contextLength) || 0;
     if (ctx && ctx < 3000) return `The model's context is ${ctx} tokens. Raise it to at least 4096 in the text model settings so each part can read its sources.`;
-  } catch { /* no model yet */ }
+  } catch (skippedError) { /* no model yet */ logIgnored('engine.ts line 376')(skippedError); }
   return null;
 }
 
@@ -404,9 +411,9 @@ async function researchSources(query: string, startN: number, onStep: (m: string
       try {
         const a = await readArticle(h.uri, h.path, 900);
         out.push({ n: startN + out.length, doc: `${h.library}: ${a.title}`, part: 1, text: a.text.replace(/\s+/g, ' ').slice(0, 800), origin: 'library' });
-      } catch { /* skip */ }
+      } catch (skippedError) { /* skip */ logIgnored('engine.ts line 413')(skippedError); }
     }
-  } catch { /* no library */ }
+  } catch (skippedError) { /* no library */ logIgnored('engine.ts line 415')(skippedError); }
   try {
     const { offGridOn } = require('../atlasTools/offGridState');
     if (!offGridOn()) {
@@ -418,7 +425,7 @@ async function researchSources(query: string, startN: number, onStep: (m: string
         out.push({ n: startN + out.length, doc: w.title, part: 1, text: w.snippet.slice(0, 600), origin: 'web', url: w.url });
       }
     }
-  } catch { /* offline */ }
+  } catch (skippedError) { /* offline */ logIgnored('engine.ts line 427')(skippedError); }
   return out;
 }
 
@@ -522,7 +529,7 @@ async function writeOutlinedEpisode(
     const cast = opts.castFor?.(i) ?? cfg.cast;
     const t = await ask(
       'You write natural spoken scripts from sources. Say ONLY what the sources say: never add names, numbers, dates, places or quotes that are not in them. Never tell the listener what to feel or think about the subject. Never mention source numbers.',
-      `SOURCES:\n${sourceBlock(part.sources)}\n\nEpisode: "${title}". Style: ${cfg.style}. Cast: ${cast}.\nThis item: ${part.topic}\n${where}\n${recap ? `Last lines so far:\n${recap}\n` : ''}${covered ? `Already covered (do not repeat or retell these):\n${covered}\n` : ''}${opts.rules ? `${opts.rules}\n` : ''}${howMany}, exactly in this format:\n${cfg.fmt}`,
+      `SOURCES:\n${sourceBlock(part.sources)}\n\nEpisode: "${title}". Style: ${cfg.style}. Cast: ${cast}.\nThis item: ${part.topic}\n${where}\n${recap ? ["Last lines so far:\n", String(recap), "\n"].join("") : ''}${covered ? ["Already covered (do not repeat or retell these):\n", String(covered), "\n"].join("") : ''}${opts.rules ? ["", String(opts.rules), "\n"].join("") : ''}${howMany}, exactly in this format:\n${cfg.fmt}`,
     );
     const written = withoutRepeats(parseLines(t, cfg.hosts).slice(0, n + 2), lines);
     if (lines.length && written.length) storyStarts.push(lines.length);
@@ -550,12 +557,12 @@ async function writeOutlinedEpisode(
         try {
           const t = await ask(
             'You write natural spoken scripts from sources. Say ONLY what the sources say: never add names, numbers, dates, places or quotes that are not in them. Never tell the listener what to feel or think. Never mention source numbers.',
-            `SOURCES:\n${sourceBlock(part.sources)}\n\nEpisode: "${title}". Style: ${cfg.style}. Cast: ${opts.castFor?.(seg.item) ?? cfg.cast}.\nThis item: ${part.topic}\nThe item was already covered with these lines:\n${seg.lines.map((l) => `${l.host}: ${l.text}`).join('\n')}\n\nGo deeper: write ${missing} MORE lines that continue straight on, adding the background, who is affected and what to watch for, using only details the sources give. Add only facts the lines above have not said; if the sources hold nothing more, write fewer lines. Do not repeat or greet.${opts.rules ? `\n${opts.rules}` : ''}\nExactly this format:\n${cfg.fmt}`,
+            `SOURCES:\n${sourceBlock(part.sources)}\n\nEpisode: "${title}". Style: ${cfg.style}. Cast: ${opts.castFor?.(seg.item) ?? cfg.cast}.\nThis item: ${part.topic}\nThe item was already covered with these lines:\n${seg.lines.map((l) => ["", String(l.host), ": ", String(l.text)].join("")).join('\n')}\n\nGo deeper: write ${missing} MORE lines that continue straight on, adding the background, who is affected and what to watch for, using only details the sources give. Add only facts the lines above have not said; if the sources hold nothing more, write fewer lines. Do not repeat or greet.${opts.rules ? ["\n", String(opts.rules)].join("") : ''}\nExactly this format:\n${cfg.fmt}`,
           );
           // Against everything written so far, in every story, not only the first pass: a deepening pass repeated the one before it.
           const more = withoutRepeats(parseLines(t, cfg.hosts).slice(0, missing + 1), segments.flatMap((s) => s.lines));
           if (more.length) seg.lines.push(...more);
-        } catch { /* the story keeps the lines it has */ }
+        } catch (skippedError) { /* the story keeps the lines it has */ logIgnored('engine.ts line 564')(skippedError); }
       }
     }
     // Put the script back together in order (the story starts move with the added lines).
@@ -590,11 +597,11 @@ export async function writeEpisode(sources: Source[], opts: PodcastOptions, onSt
   for (let from = 1; from <= nSeg; from += PLAN_BATCH) {
     const to = Math.min(nSeg, from + PLAN_BATCH - 1);
     const batchList = Array.from({ length: to - from + 1 }, (_, i) => `SEGMENT ${from + i}: one-line topic`).join('\n');
-    const so_far = topics.length ? `Parts planned so far (do not repeat them):\n${topics.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n` : '';
+    const so_far = topics.length ? `Parts planned so far (do not repeat them):\n${topics.map((t, i) => ["", String(i + 1), ". ", String(t)].join("")).join('\n')}\n` : '';
     const ending = to === nSeg ? (nSeg > 1 ? `The last part (${nSeg}) is the wrap-up with key takeaways.\n` : '') : 'More parts follow after these.\n';
     const plan = await ask(
       'You plan podcast episodes based only on the given sources.',
-      `${S}${ask0}Style: ${style}. Length: about ${minutes} minutes, in ${nSeg} parts.\n${format.plan ? `${format.plan}\n` : ''}${so_far}${ending}Reply exactly:\n${from === 1 ? 'TITLE: catchy episode title\n' : ''}${batchList}`,
+      `${S}${ask0}Style: ${style}. Length: about ${minutes} minutes, in ${nSeg} parts.\n${format.plan ? ["", String(format.plan), "\n"].join("") : ''}${so_far}${ending}Reply exactly:\n${from === 1 ? 'TITLE: catchy episode title\n' : ''}${batchList}`,
     );
     const P = plan.replace(/\*\*|__/g, '');
     if (from === 1 && !title) title = (P.match(/TITLE\s*:\s*(.+)/i)?.[1] || opts.prompt || 'Episode').replace(/["*]/g, '').trim();
@@ -625,15 +632,15 @@ export async function writeEpisode(sources: Source[], opts: PodcastOptions, onSt
         const merged = mergeEpisodeSources(episodeSources, await opts.sourcesFor(topics[i]));
         episodeSources = merged.all;
         if (merged.part.length) partSources = merged.part;
-      } catch { /* keep the base sources */ }
+      } catch (skippedError) { /* keep the base sources */ logIgnored('engine.ts line 634')(skippedError); }
     }
     const PS = `SOURCES:\n${sourceBlock(partSources)}\n\n`;
-    const outline = topics.length > 3 ? `Episode outline (for context, write only the part below):\n${topics.map((t, k) => `${k + 1}. ${t}`).join('\n')}\n` : '';
+    const outline = topics.length > 3 ? `Episode outline (for context, write only the part below):\n${topics.map((t, k) => ["", String(k + 1), ". ", String(t)].join("")).join('\n')}\n` : '';
     const recap = lines.slice(-4).map((l) => `${l.host}: ${l.text}`).join('\n');
     const where = topics.length === 1 ? 'This is the WHOLE episode: A welcomes listeners and introduces the title, the topic is covered, then a short wrap-up and goodbye.' : i === 0 ? 'This is the START: A welcomes listeners and introduces the episode title.' : i === topics.length - 1 ? 'This is the LAST part: finish the topic, then wrap up with a short summary and goodbye.' : 'This is the MIDDLE: continue naturally from the last lines.';
     const t = await ask(
       'You write natural podcast scripts. Facts must come only from the sources. Never mention source numbers in the script.',
-      `${PS}Episode: "${title}". Style: ${style}. Cast: ${cast}.\n${outline}This part is about: ${topics[i]}\n${where}\n${opts.funFacts ? 'End this part with one short fun fact related to it, introduced as a fun fact. Use only facts you are sure are true.\n' : ''}${format.write ? `${format.write}\n` : ''}${recap ? `Last lines so far:\n${recap}\n` : ''}Write about 10 lines (each 1-3 sentences), one line each, exactly in this format:\n${fmt}`,
+      `${PS}Episode: "${title}". Style: ${style}. Cast: ${cast}.\n${outline}This part is about: ${topics[i]}\n${where}\n${opts.funFacts ? 'End this part with one short fun fact related to it, introduced as a fun fact. Use only facts you are sure are true.\n' : ''}${format.write ? ["", String(format.write), "\n"].join("") : ''}${recap ? ["Last lines so far:\n", String(recap), "\n"].join("") : ''}Write about 10 lines (each 1-3 sentences), one line each, exactly in this format:\n${fmt}`,
     );
     lines.push(...parse(t));
   }
@@ -647,7 +654,7 @@ export async function writeEpisode(sources: Source[], opts: PodcastOptions, onSt
         `Episode: "${title}". Style: ${style}. Cast: ${cast}.\nThe episode ends here. Write a short wrap-up in about 4 lines: a one-sentence summary of what was covered, then a goodbye.\nLast lines so far:\n${recap}\nExactly this format:\n${fmt}`,
       );
       lines.push(...parse(t));
-    } catch { /* the episode is still complete enough without it */ }
+    } catch (skippedError) { /* the episode is still complete enough without it */ logIgnored('engine.ts line 656')(skippedError); }
   }
   if (lines.length < 4) throw new Error('The model did not write the conversation in the expected format. Try again or use a bigger model.');
   return { kind: 'podcast', createdAt: Date.now(), topic: opts.prompt, title, sources: episodeSources.slice(0, 60), podcast: lines, hosts };

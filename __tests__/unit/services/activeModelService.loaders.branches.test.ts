@@ -27,6 +27,7 @@ jest.mock('../../../src/services/litert', () => ({
 jest.mock('../../../src/services/localDreamGenerator', () => ({
   localDreamGeneratorService: { loadModel: jest.fn(), unloadModel: jest.fn() },
 }));
+jest.mock('../../../src/services/modelWarmUp', () => ({ warmUpTextModel: jest.fn(), hasWarmupHeadroom: jest.fn(async () => true) }));
 jest.mock('../../../src/services/modelManager', () => ({
   modelManager: { saveModelWithMmproj: jest.fn(), clearMmProjLink: jest.fn() },
 }));
@@ -51,7 +52,6 @@ import { llmService } from '../../../src/services/llm';
 import { localDreamGeneratorService } from '../../../src/services/localDreamGenerator';
 import { modelManager } from '../../../src/services/modelManager';
 import { useAppStore } from '../../../src/stores';
-import logger from '../../../src/utils/logger';
 
 const mockedRNFS = RNFS as jest.Mocked<typeof RNFS>;
 const mockedLiteRT = liteRTService as jest.Mocked<typeof liteRTService>;
@@ -137,20 +137,16 @@ describe('doLoadTextModel — mmproj clear branch', () => {
     expect(loaded.cacheType).toBe('f16');
   });
 
-  it('logs a warning but continues when unloading the previous llama model fails', async () => {
+  it('does not initialize a replacement when the previous llama model fails to unload', async () => {
     mockedLlm.unloadModel.mockRejectedValue(new Error('unload boom'));
-    mockedLlm.loadModel.mockResolvedValue(undefined);
-    (mockedLlm.getMultimodalSupport as jest.Mock).mockReturnValue(null);
-    mockedRNFS.exists.mockResolvedValue(false);
-    mockedRNFS.readDir.mockResolvedValue([]);
     const ctx = makeTextCtx({ loadedTextModelId: 'old-model' });
     mockedGetState.mockReturnValue(ctx.store);
-
-    await doLoadTextModel(ctx);
-
-    expect(logger.warn).toHaveBeenCalledWith('[engines] text engine unload during switch failed, continuing:', expect.any(Error));
-    expect(ctx.onError).toHaveBeenCalled(); // reset before reassignment
-    expect(ctx.onLoaded).toHaveBeenCalled();
+    try {
+      await expect(doLoadTextModel(ctx)).rejects.toThrow('unload boom');
+      expect(mockedLlm.loadModel).not.toHaveBeenCalled();
+      expect(ctx.onLoaded).not.toHaveBeenCalled();
+      expect(ctx.onFinally).toHaveBeenCalledTimes(1);
+    } finally { mockedLlm.unloadModel.mockResolvedValue(undefined); }
   });
 });
 
@@ -174,32 +170,51 @@ describe('doLoadLiteRTModel branches', () => {
     expect(mockedLiteRT.loadModel).toHaveBeenCalled();
   });
 
-  it('unloads previous litert model (warn on failure) and shows GPU->CPU toast at high context', async () => {
+  it('refuses a replacement when the previous LiteRT engine fails to unload', async () => {
     mockedLiteRT.unloadModel.mockRejectedValue(new Error('lt unload'));
+    const ctx = liteCtx({ loadedTextModelId: 'prev' });
+    mockedGetState.mockReturnValue(ctx.store);
+    try {
+      await expect(doLoadTextModel(ctx)).rejects.toThrow('lt unload');
+      expect(mockedLiteRT.loadModel).not.toHaveBeenCalled();
+      expect(ctx.onLoaded).not.toHaveBeenCalled();
+    } finally { mockedLiteRT.unloadModel.mockResolvedValue(undefined); }
+  });
+
+  it('shows GPU-to-CPU fallback after releasing the old model', async () => {
+    mockedLiteRT.unloadModel.mockResolvedValue(undefined);
     mockedLiteRT.loadModel.mockResolvedValue(undefined);
-    mockedLiteRT.getActiveBackend.mockReturnValue('cpu'); // != preferred 'gpu'
+    mockedLiteRT.getActiveBackend.mockReturnValue('cpu');
     const ctx = liteCtx({
       loadedTextModelId: 'prev',
       store: { settings: { ...makeStore().settings, liteRTBackend: 'gpu', liteRTMaxTokens: 16384 } },
     });
     mockedGetState.mockReturnValue(ctx.store);
-
     await doLoadTextModel(ctx);
-
-    expect(logger.warn).toHaveBeenCalledWith('[engines] text engine unload during switch failed, continuing:', expect.any(Error));
-    expect(ctx.onError).toHaveBeenCalled();
     expect(ToastAndroid.showWithGravity).toHaveBeenCalled();
+    expect(ctx.onLoaded).toHaveBeenCalledWith('model-1');
   });
 
   it('runs warmup when active backend is gpu/npu', async () => {
     mockedLiteRT.loadModel.mockResolvedValue(undefined);
     mockedLiteRT.getActiveBackend.mockReturnValue('npu');
     (mockedLiteRT.warmup as jest.Mock).mockResolvedValue(undefined);
-    const ctx = liteCtx({ store: { settings: { ...makeStore().settings, liteRTBackend: 'npu' } } });
+    const ctx = liteCtx({ store: { settings: { ...makeStore().settings, liteRTBackend: 'npu', warmUpAfterLoad: true } } });
+    mockedGetState.mockReturnValue(ctx.store);
 
     await doLoadTextModel(ctx);
 
     expect(mockedLiteRT.warmup).toHaveBeenCalled();
+    expect(ctx.onLoaded).toHaveBeenCalledWith('model-1');
+  });
+
+  it('skips optional accelerator warmup when disabled', async () => {
+    mockedLiteRT.loadModel.mockResolvedValue(undefined);
+    mockedLiteRT.getActiveBackend.mockReturnValue('npu');
+    const ctx = liteCtx({ store: { settings: { ...makeStore().settings, liteRTBackend: 'npu', warmUpAfterLoad: false } } });
+    mockedGetState.mockReturnValue(ctx.store);
+    await doLoadTextModel(ctx);
+    expect(mockedLiteRT.warmup).not.toHaveBeenCalled();
     expect(ctx.onLoaded).toHaveBeenCalledWith('model-1');
   });
 

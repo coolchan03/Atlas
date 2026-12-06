@@ -29,6 +29,9 @@ import kotlin.math.sqrt
 class AtlasDeviceModule(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx), SensorEventListener {
     override fun getName(): String = "AtlasDevice"
 
+    @ReactMethod
+    fun readGnuCashBook(uri: String, promise: Promise) = GnuCashImport.read(ctx, uri, promise)
+
     /** Keep the display awake only while Atlas is actively doing foreground AI work. */
     @ReactMethod
     fun setKeepScreenOn(enabled: Boolean, promise: Promise) {
@@ -592,6 +595,19 @@ class AtlasDeviceModule(private val ctx: ReactApplicationContext) : ReactContext
             cipher.updateAAD("$kind:$id:$verifier:v1".toByteArray(Charsets.UTF_8))
             promise.resolve(String(cipher.doFinal(bytes.copyOfRange(12, bytes.size)), Charsets.UTF_8))
         } catch (e: Exception) { promise.reject("PROTECTED_DECRYPT", "Incorrect PIN or damaged protected item", e) }
+    }
+
+    /** An encrypted document vault is never overwritten in place, even on a full disk. */
+    @ReactMethod
+    fun commitProtectedVaultFile(key: String, blob: String, promise: Promise) {
+        try {
+            ProtectedVaultFile.write(File(ctx.filesDir,"atlas-protected-docs"),key,blob) { stage,target ->
+                android.system.Os.rename(stage.absolutePath,target.absolutePath)
+            }
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("PROTECTED_VAULT_WRITE","Could not commit encrypted document vault; the previous file was preserved",e)
+        }
     }
 
     @ReactMethod

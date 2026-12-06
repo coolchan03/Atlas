@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /* eslint-disable max-lines -- cohesive native-bridge service; splitting it would scatter tightly-coupled session state. */
 /**
  * LiteRTService — JS bridge to the native LiteRTModule (Android).
@@ -14,6 +15,7 @@ import { buildFeature } from './buildCapabilities';
 import { NativeModules, NativeEventEmitter, EmitterSubscription } from 'react-native';
 import { recordSpeed } from '../atlasTools/speed';
 import logger from '../utils/logger';
+import { nativeLoadGate } from './nativeLoadGate';
 import { summarizeSession, runCompaction } from './liteRTCompaction';
 
 const TAG = '[LiteRTService]';
@@ -340,7 +342,7 @@ class LiteRTService {
             const native = JSON.parse(benchmarkJson) as Record<string, number>;
             nativePrefillCount = native.prefillTokenCount ?? 0;
             nativeDecodeCount = native.decodeTokenCount ?? jsDecodeTokenCount;
-          } catch { /* use JS fallback counts */ }
+          } catch (skippedError) { /* use JS fallback counts */ logIgnored('litert.ts line 344')(skippedError); }
         }
 
         // Accumulate into cumulative context usage.
@@ -498,7 +500,7 @@ class LiteRTService {
   // unloadModel — expensive: closes Conversation + Engine
   // ---------------------------------------------------------------------------
 
-  async unloadModel(): Promise<void> {
+  async unloadModel(requireSuccess = false): Promise<void> {
     if (!this.isAvailable()) return;
     logger.log(TAG, 'unloadModel');
     this.clearSubscriptions();
@@ -512,7 +514,9 @@ class LiteRTService {
     try {
       await LiteRTModule.unloadModel();
     } catch (e) {
-      logger.log(TAG, `unloadModel — error (ignored): ${String(e)}`);
+      logger.log(TAG, `unloadModel — error: ${String(e)}`);
+      nativeLoadGate.block('Native LiteRT cleanup failed. Restart Atlas before loading another model.');
+      if (requireSuccess) throw e;
     } finally {
       this.loaded = false;
       this.loadedModelPath = null;

@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import RNFS from 'react-native-fs';
 import { extractImageModelZip } from '../../utils/imageZipExtractor';
 import { modelManager, backgroundDownloadService } from '../../services';
@@ -63,10 +64,7 @@ async function validateZipArtifact(zipPath: string, expectedBytes: number): Prom
     if (!header.startsWith('PK')) {
       return false;
     }
-  } catch {
-    // RNFS.read() can be flaky on some bridges. Size validation is the stronger
-    // signal here, so treat header-read failure as inconclusive rather than fatal.
-  }
+  } catch (skippedError) { /* RNFS.read() can be flaky on some bridges. Size validation is the stronger */ /* signal here, so treat header-read failure as inconclusive rather than fatal. */ logIgnored('imageDownloadResume.ts line 67')(skippedError); }
 
   return true;
 }
@@ -74,9 +72,7 @@ async function validateZipArtifact(zipPath: string, expectedBytes: number): Prom
 async function cleanupInvalidArtifact(path: string): Promise<void> {
   try {
     await RNFS.unlink(path);
-  } catch {
-    // Best-effort cleanup only.
-  }
+  } catch (skippedError) { /* Best-effort cleanup only. */ logIgnored('imageDownloadResume.ts line 78')(skippedError); }
 }
 
 /** The completed bytes are unrecoverable — the native staging was purged (iOS temp reaping on builds
@@ -143,16 +139,16 @@ async function resumeZipDownload(ctx: ResumeCtx): Promise<void> {
 
   if (zipValid) {
     if (!(await RNFS.exists(modelDir))) await RNFS.mkdir(modelDir);
-    await RNFS.writeFile(`${modelDir}/_zip_name`, entry.fileName, 'utf8').catch(() => {});
+    await RNFS.writeFile(`${modelDir}/_zip_name`, entry.fileName, 'utf8').catch(logIgnored('/_zip_name, entry.fileName, utf8)'));
     try {
       await extractImageModelZip(zipPath, modelDir);
       await ensureImageExtractionComplete({ backend: metadata.imageModelBackend, modelDir, zipPath, modelId });
     } catch (error) {
-      await RNFS.unlink(modelDir).catch(() => {});
+      await RNFS.unlink(modelDir).catch(logIgnored('RNFS.unlink(modelDir)'));
       throw error;
     }
-    await RNFS.writeFile(`${modelDir}/_ready`, '', 'utf8').catch(() => {});
-    await RNFS.unlink(zipPath).catch(() => {});
+    await RNFS.writeFile(`${modelDir}/_ready`, '', 'utf8').catch(logIgnored('/_ready, , utf8)'));
+    await RNFS.unlink(zipPath).catch(logIgnored('RNFS.unlink(zipPath)'));
     logger.log(`[ImageDownload] resumeImageDownload zip - zip found, unzipping ${modelId}`);
     await registerAndNotify(deps, { imageModel: await buildModel(modelDir), modelName: metadata.imageModelName });
     return;
@@ -177,16 +173,16 @@ async function resumeZipDownload(ctx: ResumeCtx): Promise<void> {
     }
   }
   if (!(await RNFS.exists(modelDir))) await RNFS.mkdir(modelDir);
-  await RNFS.writeFile(`${modelDir}/_zip_name`, entry.fileName, 'utf8').catch(() => {});
+  await RNFS.writeFile(`${modelDir}/_zip_name`, entry.fileName, 'utf8').catch(logIgnored('/_zip_name, entry.fileName, utf8)'));
   try {
     await extractImageModelZip(zipPath, modelDir);
     await ensureImageExtractionComplete({ backend: metadata.imageModelBackend, modelDir, zipPath, modelId });
   } catch (error) {
-    await RNFS.unlink(modelDir).catch(() => {});
+    await RNFS.unlink(modelDir).catch(logIgnored('RNFS.unlink(modelDir)'));
     throw error;
   }
-  await RNFS.writeFile(`${modelDir}/_ready`, '', 'utf8').catch(() => {});
-  await RNFS.unlink(zipPath).catch(() => {});
+  await RNFS.writeFile(`${modelDir}/_ready`, '', 'utf8').catch(logIgnored('/_ready, , utf8)'));
+  await RNFS.unlink(zipPath).catch(logIgnored('RNFS.unlink(zipPath)'));
   logger.log(`[ImageDownload] resumeImageDownload zip - moved from WorkManager, unzipping ${modelId}`);
   await registerAndNotify(deps, { imageModel: await buildModel(modelDir), modelName: metadata.imageModelName });
 }
@@ -225,7 +221,7 @@ export async function resumeImageDownload(entry: DownloadEntry, deps: ImageDownl
   logger.log(`[ImageDownload] resumeImageDownload modelId=${modelId} downloadId=${entry.downloadId}`);
 
   let metadata: Record<string, any> | null = null;
-  try { metadata = entry.metadataJson ? JSON.parse(entry.metadataJson) : null; } catch { /* ignore */ }
+  try { metadata = entry.metadataJson ? JSON.parse(entry.metadataJson) : null; } catch (skippedError) { /* ignore */ logIgnored('imageDownloadResume.ts line 229')(skippedError); }
 
   if (!metadata?.imageDownloadType) {
     logger.warn(`[ImageDownload] resumeImageDownload no metadata for ${modelId} - marking failed`);

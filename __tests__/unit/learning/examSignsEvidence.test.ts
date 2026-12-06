@@ -54,6 +54,19 @@ const metricsOf = (partial: Partial<ExamMetrics>): ExamMetrics => ({
 describe('evidence-supported correctness is separate from correctness', () => {
   const answerer = (text: (id: string) => string, sourceCount = 2, passages?: string[]) => async (i: ExamItem) => ({ text: text(i.id), sourceCount, passages });
 
+  it('a judge-approved paraphrase without citations earns accuracy but no supported accuracy', async () => {
+    const m = await runExam({ items, mode: 'sources', answer: answerer(() => 'Sales revenue.'), judge: async () => 'yes' });
+    expect(m.accuracy).toBe(1);
+    expect(m.supportedAccuracy).toBe(0);
+    expect(m.unsupportedCorrect).toBe(3);
+  });
+
+  it('does not credit a cited passage that is empty', async () => {
+    const m = await runExam({ items, mode: 'sources', answer: answerer(() => 'Turnover [1].', 1, ['']) });
+    expect(m.accuracy).toBe(1);
+    expect(m.supportedAccuracy).toBe(0);
+  });
+
   it('a right answer with no citation is counted as unsupported, not as successful source use', async () => {
     const m = await runExam({ items, mode: 'sources', answer: answerer(() => 'The answer is turnover.') });
     expect(m.accuracy).toBe(1); // factually right

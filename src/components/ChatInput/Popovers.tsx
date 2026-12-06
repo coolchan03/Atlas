@@ -166,6 +166,7 @@ interface QuickSettingsPopoverProps {
   supportsToolCalling: boolean;
   enabledToolCount: number;
   onToolsPress?: () => void;
+  onSavedPrompts?: () => void;
 }
 
 function getImageModeBadge(mode: ImageModeState, colors: any) {
@@ -195,7 +196,7 @@ function getToolsStyle(supported: boolean, count: number, colors: any) {
 export const QuickSettingsPopover: React.FC<QuickSettingsPopoverProps> = ({
   visible, onClose, anchorY, anchorX, anchorTop,
   imageMode, onImageModeToggle, imageModelLoaded, supportsThinking,
-  supportsToolCalling, enabledToolCount, onToolsPress,
+  supportsToolCalling, enabledToolCount, onToolsPress, onSavedPrompts,
 }) => {
   const { colors } = useTheme();
   const { settings, updateSettings } = useAppStore();
@@ -260,6 +261,12 @@ export const QuickSettingsPopover: React.FC<QuickSettingsPopoverProps> = ({
         </TouchableOpacity>
 
         {AudioRow && <AudioRow styles={popoverStyles} onClose={onClose} />}
+        {onSavedPrompts && <TouchableOpacity testID="quick-saved-prompts" style={popoverStyles.row} onPress={() => {
+          Keyboard.dismiss(); onClose(); setTimeout(onSavedPrompts, TOOLS_OPEN_DELAY_MS);
+        }}>
+          <Icon name="bookmark" size={16} color={colors.text} />
+          <Text style={[popoverStyles.rowLabel, { color: colors.text }]}>Saved prompts</Text>
+        </TouchableOpacity>}
 
         <TouchableOpacity
           testID="quick-tools"

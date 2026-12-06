@@ -9,4 +9,18 @@ export function quoteForAsk(text: string, max = 400): string {
 }
 
 /** The quote waiting to be put in the message box; the box takes it and clears it. */
-export const useQuoteDraft = create<{ text: string; set: (text: string) => void }>((set) => ({ text: '', set: (text) => set({ text }) }));
+interface QuoteDraft {
+  text: string;
+  conversationId: string | null;
+  set: (text: string, conversationId?: string | null) => void;
+  take: (conversationId?: string | null) => string;
+}
+export const useQuoteDraft = create<QuoteDraft>((set, get) => ({
+  text: '', conversationId: null,
+  set: (text, conversationId = null) => set({ text, conversationId }),
+  take: (conversationId = null) => {
+    const draft = get();
+    set({ text: '', conversationId: null });
+    return draft.conversationId === conversationId ? draft.text : '';
+  },
+}));

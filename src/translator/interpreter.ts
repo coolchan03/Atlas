@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Owns a live interpreting session: the microphone, the AI and the voice. The screen only shows `state()` and sends taps (start, stop,
  * type a line), so no interpreting logic lives in the view.
@@ -122,7 +123,7 @@ export function createInterpreter(opts: InterpreterOptions): Interpreter {
     },
     stop: () => {
       run += 1;
-      try { listening?.cancel(); } catch { /* already finished */ }
+      try { listening?.cancel(); } catch (skippedError) { /* already finished */ logIgnored('interpreter.ts line 125')(skippedError); }
       listening = null;
       stopSpeech();
       holdScreenOnly('translator', false);

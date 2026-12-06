@@ -251,8 +251,22 @@ export class LearningKnowledgeDb {
     // report was never archived (older data) still counts for its topic.
     const scoped = subjectId !== undefined;
     const sql = `SELECT c.id, c.claim_text, c.status FROM atlas_claims c ${scoped ? 'LEFT JOIN atlas_report_archive r ON r.id = c.report_id' : ''}
-      WHERE c.topic = ? AND c.status NOT IN ('rejected','superseded') ${scoped ? 'AND (r.id IS NULL OR r.subject_id = ?)' : ''} ORDER BY c.created_at DESC LIMIT ?`;
+      WHERE c.topic = ? AND c.status NOT IN ('rejected','superseded') ${scoped ? 'AND (r.id IS NULL OR r.subject_id = ?)' : ''} ORDER BY c.created_at DESC, c.rowid DESC LIMIT ?`;
     return (this.sql(sql, scoped ? [topic, subjectId as string, limit] : [topic, limit]).rows ?? [])
+      .map((r) => ({ id: String((r as any).id), text: String((r as any).claim_text), status: (r as any).status as ClaimStatus }));
+  }
+
+  /**
+   * Claims on the topic that share a distinctive word with the given text, however old. A new claim is compared with these too,
+   * so an old conflict is still found when the topic has more recent claims than `knownClaims` reads. Bounded by `limit`.
+   */
+  knownClaimsSharing(topic: string, text: string, limit = 2000): Array<{ id: string; text: string; status: ClaimStatus }> {
+    const words = [...new Set(text.toLowerCase().match(/[a-z]{5,}/g) ?? [])].slice(0, 40);
+    if (!words.length) return [];
+    const like = words.map(() => 'c.claim_text LIKE ?').join(' OR ');
+    const sql = `SELECT c.id, c.claim_text, c.status FROM atlas_claims c
+      WHERE c.topic = ? AND c.status NOT IN ('rejected','superseded') AND (${like}) ORDER BY c.created_at DESC, c.rowid DESC LIMIT ?`;
+    return (this.sql(sql, [topic, ...words.map((w) => `%${w}%`), limit]).rows ?? [])
       .map((r) => ({ id: String((r as any).id), text: String((r as any).claim_text), status: (r as any).status as ClaimStatus }));
   }
 

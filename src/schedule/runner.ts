@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Runs scheduled tasks. While Atlas is running (in front, or in the background and not closed) the due ones run when it comes to the
  * front and once a minute (a task that was due while the phone was away runs once, on
@@ -5,12 +6,21 @@
  */
 import { AppState, NativeModules, Platform } from 'react-native';
 import { useSchedule, type ScheduledTask } from './store';
-import { isDue } from './due';
+import { isDue, latestOccurrence } from './due';
+import { conditionBlock, currentConditionState, type ConditionState } from './conditions';
+import { useAuthStore } from '../stores/authStore';
+import { dependencyBlock } from './dependencies';
 import { startAlarmSync, syncAlarms } from './alarms';
 import { saveBriefingAudio } from '../atlasTools/briefAudio';
 
 const RETRY_AFTER_MS = 15 * 60_000;
 let busy = false;
+interface RunOptions {guard?:()=>Promise<boolean>;conditionState?:ConditionState;headless?:boolean;maxRuns?:number}
+const permitted=async(options:RunOptions)=>{
+  if(!useAuthStore.persist.hasHydrated())await useAuthStore.persist.rehydrate();
+  const auth=useAuthStore.getState();
+  return useAuthStore.persist.hasHydrated()&&(!auth.isEnabled||(!auth.isLocked&&!options.headless))&&(!options.guard||await options.guard());
+};
 
 function whatToAsk(task: ScheduledTask): { system: string; user: string } {
   const { useSkills } = require('../skills/skillsStore');
@@ -25,26 +35,33 @@ function whatToAsk(task: ScheduledTask): { system: string; user: string } {
   };
 }
 
-async function keepAsChat(task: ScheduledTask, answer: string): Promise<string> {
+async function keepAsChat(task: ScheduledTask, answer: string, headless = false): Promise<string> {
   const { useChatStore, useAppStore } = require('../stores');
   const app = useAppStore.getState();
   const modelId = app.activeModelId ?? app.loadedTextModelId ?? app.downloadedModels[0]?.id ?? '';
   const title = `${task.name} - ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
   const chat = useChatStore.getState();
+  const previous = chat.activeConversationId;
   const id = chat.createConversation(modelId, title);
   chat.addMessage(id, { role: 'user', content: task.prompt });
   chat.addMessage(id, { role: 'assistant', content: answer });
+  if(headless) chat.setActiveConversation(previous);
   return id;
 }
 
 /** Keeps the phone from stopping Atlas while a task is being written (the same foreground notice the chat uses), then lets go. */
 async function whileAwake<T>(label: string, job: () => Promise<T>): Promise<T> {
   const device = Platform.OS === 'android' ? NativeModules.AtlasDevice : undefined;
-  try { await device?.setAiWorkActive?.(true, label); } catch { /* the task still runs while the app is in front */ }
-  try { return await job(); } finally { try { await device?.setAiWorkActive?.(false, null); } catch { /* already stopped */ } }
+  try { await device?.setAiWorkActive?.(true, label); } catch (skippedError) { /* the task still runs while the app is in front */ logIgnored('runner.ts line 54')(skippedError); }
+  try { return await job(); } finally { try { await device?.setAiWorkActive?.(false, null); } catch (skippedError) { /* already stopped */ logIgnored('runner.ts line 55')(skippedError); } }
 }
 
-async function doTask(task: ScheduledTask): Promise<{ chatId?: string; warning?: string }> {
+async function doTask(task: ScheduledTask, options:RunOptions): Promise<{ chatId?: string; warning?: string }> {
+  if(!await permitted(options))throw new Error('Background task deferred.');
+  if (task.kind === 'overnight') {
+    const { runOvernightPlan } = require('../overnight/scheduled') as typeof import('../overnight/scheduled');
+    return runOvernightPlan(task.plan);
+  }
   if (task.kind === 'briefing') {
     const { makeBriefing, todaysBrief } = require('../atlasTools/dailyBrief');
     if (!todaysBrief()) {
@@ -64,20 +81,30 @@ async function doTask(task: ScheduledTask): Promise<{ chatId?: string; warning?:
   const { system, user } = whatToAsk(task);
   const answer: string = await askModel(system, user);
   if (!answer.trim()) throw new Error('The AI gave an empty answer.');
-  return { chatId: await keepAsChat(task, answer.trim()) };
+  if(!await permitted(options))throw new Error('Background task deferred.');
+  return { chatId: await keepAsChat(task, answer.trim(), options.headless) };
 }
 
 /** Runs one task now (also "Run now"). Records the result or the error on the task. Returns an error message or null. */
-export async function runTask(id: string, scheduledFor = Date.now()): Promise<string | null> {
+export async function runTask(id: string, scheduledFor = Date.now(), attemptedAt = scheduledFor): Promise<string|null> {
+  return executeTask(id,{scheduledFor,attemptedAt},{});
+}
+async function executeTask(id:string,{scheduledFor,attemptedAt}:{scheduledFor:number;attemptedAt:number},options:RunOptions):Promise<string|null> {
+  if(!await permitted(options))return 'Unlock Atlas to run this task.';
   const { tasks, update } = useSchedule.getState();
   const task = tasks.find((t) => t.id === id);
   if (!task || busy) return busy ? 'Another scheduled task is running.' : 'Task not found.';
+  const blocked = conditionBlock(task.condition, options.conditionState??currentConditionState()) ?? dependencyBlock(task, tasks);
+  if (blocked) return blocked;
+  const prerequisiteRun = tasks.find(t => t.id === task.afterTaskId)?.lastRunAt;
   busy = true;
-  update(id, { lastTriedAt: scheduledFor });
+  update(id, { lastTriedAt: attemptedAt });
   try {
-    const { chatId, warning } = await whileAwake(`Running: ${task.name}`, () => doTask(task));
+    const { chatId, warning } = await (options.headless?doTask(task,options):whileAwake(`Running: ${task.name}`, () => doTask(task,options)));
+    const current = useSchedule.getState().tasks.find(t => t.id === id);
     update(id, {
       lastRunAt: scheduledFor, lastError: warning,
+      ...(current?.afterTaskId === task.afterTaskId && task.afterTaskId ? { lastDependencyRunAt: prerequisiteRun } : {}),
       ...(chatId ? { lastChatId: chatId, resultSeen: false } : {}),
       ...(task.repeat === 'once' ? { enabled: false } : {}),
     });
@@ -90,10 +117,24 @@ export async function runTask(id: string, scheduledFor = Date.now()): Promise<st
 }
 
 /** Runs every task that is due, one after another. A task that failed is tried again after a while, not at once. */
-export async function runDueTasks(now = Date.now()): Promise<void> {
-  if (busy) return;
-  const due = useSchedule.getState().tasks.filter((t) => isDue(t, now) && (t.lastTriedAt ?? 0) < now - RETRY_AFTER_MS);
-  for (const task of due) await runTask(task.id, now);
+export async function runDueTasks(now = Date.now(),options:RunOptions={}): Promise<void> {
+  if(busy)return;
+  if(!useSchedule.persist.hasHydrated())await useSchedule.persist.rehydrate();
+  if(!useSchedule.persist.hasHydrated()||!await permitted(options)||busy)return;
+  let ran=0;
+  const ids = useSchedule.getState().tasks.map(t => t.id);
+  for (const id of ids) {
+    const task = useSchedule.getState().tasks.find(t => t.id === id);
+    if (!task || !isDue(task, now) || (task.lastTriedAt ?? 0) >= now - RETRY_AFTER_MS) continue;
+    if (!await permitted(options))break;
+    if (conditionBlock(task.condition, options.conditionState??currentConditionState())) continue;
+    if (dependencyBlock(task, useSchedule.getState().tasks)) continue;
+    const occurrence = latestOccurrence(task, now);
+    if (occurrence !== null) {
+      await executeTask(id,{scheduledFor:occurrence,attemptedAt:now},options);
+      if(++ran>=(options.maxRuns??Infinity))break;
+    }
+  }
 }
 
 /** Starts checking for due tasks while Atlas is open. Returns the stop function. */

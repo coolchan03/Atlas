@@ -8,12 +8,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  * The result is shown on the model card; nothing is switched off by it (the person chose to attach it).
  */
 interface Side { decode: number; samples: number }
-export interface SpecRecord { on: Side; off: Side; /** When speculative decoding was left off because it was slower (ms since 1970). */ offSince?: number }
+export interface SpecRecord { on: Side; off: Side; acceptance?:{drafted:number;accepted:number;replies:number}; /** When speculative decoding was left off because it was slower (ms since 1970). */ offSince?: number }
 
 interface SpecState {
   byModel: Record<string, SpecRecord>;
   record: (modelId: string, drafting: boolean, decode: number) => void;
   forget: (modelId: string) => void;
+  recordAcceptance:(modelId:string,drafted:unknown,accepted:unknown)=>void;
   /** Should this model's speculative decoding be left off for this load? Marks the time it was first left off, and lets it be tried again later. */
   decide: (modelId: string, now?: number) => { off: boolean; note?: string };
 }
@@ -29,6 +30,13 @@ export const useSpecBenefit = create<SpecState>()(persist((set) => ({
     const cur = st.byModel[modelId] ?? empty();
     const next: SpecRecord = drafting ? { ...cur, on: fold(cur.on, decode) } : { ...cur, off: fold(cur.off, decode) };
     return { byModel: { ...st.byModel, [modelId]: next } };
+  }),
+  recordAcceptance:(modelId,drafted,accepted)=>set(st=>{
+    if(!modelId||typeof drafted!=='number'||typeof accepted!=='number'||!Number.isSafeInteger(drafted)||!Number.isSafeInteger(accepted)||drafted<=0||accepted<0||accepted>drafted||drafted>1_000_000)return st;
+    const current=st.byModel[modelId]??empty();
+    const a=current.acceptance??{drafted:0,accepted:0,replies:0};
+    const scale=a.drafted>10_000_000?0.5:1;
+    return {byModel:{...st.byModel,[modelId]:{...current,acceptance:{drafted:Math.floor(a.drafted*scale)+drafted,accepted:Math.floor(a.accepted*scale)+accepted,replies:a.replies+1}}}};
   }),
   forget: (modelId) => set((st) => { const { [modelId]: _drop, ...rest } = st.byModel; return { byModel: rest }; }),
   decide: (modelId, now = Date.now()) => {
@@ -68,9 +76,8 @@ export function specVerdict(r: SpecRecord | undefined): SpecVerdict {
 
 /** One plain sentence for the model card, or null while there is not enough to say. */
 export function describeSpec(modelId: string, record: SpecRecord | undefined = useSpecBenefit.getState().byModel[modelId]): string | null {
-  const v = specVerdict(record);
-  if (v.kind === 'unknown') return null;
-  if (v.kind === 'helps') return `Measured on this phone: replies are written about ${v.percent}% faster with it.`;
-  if (v.kind === 'hurts') return `Measured on this phone: replies are written about ${v.percent}% slower with it. Turning it off may be faster.`;
-  return 'Measured on this phone: no clear difference in speed with it.';
+  const v=specVerdict(record),a=record?.acceptance;
+  const measured=v.kind==='unknown'?'':v.kind==='helps'?`Measured on this phone: replies are written about ${v.percent}% faster with it.`:v.kind==='hurts'?`Measured on this phone: replies are written about ${v.percent}% slower with it. Turning it off may be faster.`:'Measured on this phone: no clear difference in speed with it.';
+  const acceptance=a&&a.drafted>0?`Native draft acceptance: ${Math.round(100*a.accepted/a.drafted)}% (${a.accepted.toLocaleString()} of ${a.drafted.toLocaleString()} tokens).`:'';
+  return [measured,acceptance].filter(Boolean).join(' ')||null;
 }

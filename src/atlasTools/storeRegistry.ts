@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Every persisted app store by its storage key, so backup restore and offline sync can load
  * new data into the running app right away (otherwise the in-memory store would write its old
@@ -31,6 +32,7 @@ const STORES: Record<string, () => any> = {
   'atlas-capsules': () => require('../capsule/store').useCapsules,
   'atlas-trails': () => require('../trail/store').useTrails,
   'atlas-language': () => require('../language/store').useLanguage,
+  'atlas-vacation': () => require('../vacation/store').useVacation,
   'atlas-recordings': () => require('../atlasRecorder/store').useRecordings,
   'atlas-about-me': () => require('../stores/aboutMeStore').useAboutMe,
   'atlas-skills': () => require('../skills/skillsStore').useSkills,
@@ -38,6 +40,8 @@ const STORES: Record<string, () => any> = {
   'atlas-schedule': () => require('../schedule/store').useSchedule,
   'atlas-topics': () => require('../topics/store').useTopics,
   'atlas-pins': () => require('../pins/store').usePins,
+  'atlas-saved-prompts': () => require('../prompts/store').usePromptLibrary,
+  'atlas-knowledge-review-policy': () => require('../learning/knowledgeReviewPrefs').useKnowledgeReviewPrefs,
   'atlas-exercises': () => require('../study/exercises').useExerciseStore,
   'atlas-ask-later': () => require('../topics/askLater').useAskLater,
   'atlas-roundtable': () => require('../roundtable/store').useRoundtables,
@@ -53,7 +57,7 @@ const STORES: Record<string, () => any> = {
 /** Loads the given stores from storage again (unknown keys and missing stores are skipped). */
 export async function rehydrateStores(keys: Iterable<string>): Promise<void> {
   for (const key of keys) {
-    try { await STORES[key]?.()?.persist?.rehydrate?.(); } catch { /* store not present in this build */ }
+    try { await STORES[key]?.()?.persist?.rehydrate?.(); } catch (skippedError) { /* store not present in this build */ logIgnored('storeRegistry.ts line 58')(skippedError); }
   }
 }
 

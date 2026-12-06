@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * The sound of a radio song. A small model is shown the whole list of styles and instruments in Music Studio and the description of the
  * song, and answers with one line of JSON: a style and up to four instruments. Code checks every name against the lists (a name that is
@@ -48,7 +49,7 @@ function parseSound(raw: string): { style: StyleMood | null; instruments: Voice[
     const s = typeof parsed.style === 'string' ? parsed.style.trim().toLowerCase().replace(/[^a-z0-9]/g, '') : '';
     style = isStyleMood(s) ? s : null;
     names = Array.isArray(parsed.instruments) ? parsed.instruments : [];
-  } catch { /* an answer that is not JSON gives nothing usable */ }
+  } catch (skippedError) { /* an answer that is not JSON gives nothing usable */ logIgnored('sound.ts line 51')(skippedError); }
   const instruments = [...new Set(names.map((n) => String(n).trim().toLowerCase()).filter((n) => instrumentById(n)))].slice(0, MAX_INSTRUMENTS) as Voice[];
   return { style, instruments };
 }

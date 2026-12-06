@@ -12,6 +12,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { InputField, Workflow } from './engine';
 import { compileCalc, readNumber, showNumber } from './calc';
+import { TEXT_OPERATIONS, runTextTool, type TextOperation } from './textTools';
 import { digestText, fitsWhole } from './longText';
 import { relevantReferences } from '../skills/selectSkills';
 import { currentStepBudget, STEP_SYSTEM, stepPrompt } from './stepPrompt';
@@ -25,7 +26,7 @@ export const useCustomHelpers = create<State>()(persist((set) => ({
   remove: (id) => set((s) => ({ helpers: s.helpers.filter((x) => x.id !== id) })),
 }), { name: 'atlas-custom-helpers', storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ helpers: s.helpers }) }));
 
-type ParsedStep = { kind: 'ask' | 'ai'; text: string; options?: string[] } | { kind: 'calc'; text: string; label: string; expression: string };
+type ParsedStep = ({ kind: 'ask' | 'ai'; text: string; options?: string[] } | { kind: 'calc'; text: string; label: string; expression: string } | { kind: 'text'; text: string; label: string; operation: TextOperation; fields: string[] }) & { condition?: { field: string; equals: string } };
 export interface ParsedSteps { fields: InputField[]; steps: ParsedStep[]; errors: string[] }
 
 const choices = (v: string): string[] => v.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 8);
@@ -33,11 +34,21 @@ const choices = (v: string): string[] => v.split(',').map((x) => x.trim()).filte
 /** Reads the step lines. Anything that is not a step is reported, so a typo is never silently dropped. Pure. */
 export function parseSteps(source: string): ParsedSteps {
   const out: ParsedSteps = { fields: [], steps: [], errors: [] };
+  if (source.length > 32_000) return { ...out, errors: ['Helper instructions are too long.'] };
   source.split(/\n+/).map((l) => l.trim()).filter(Boolean).forEach((line, i) => {
+    const conditional = /^when:\s*([^|]+)\|([^|]+)\|\s*ai:\s*(.+)$/i.exec(line);
+    if (conditional) {
+      const field = out.fields.find(f => f.label.toLowerCase() === conditional[1].trim().toLowerCase());
+      const equals = conditional[2].trim();
+      if (!field || !equals || !conditional[3].trim()) { out.errors.push(`Line ${i + 1}: choose an earlier field, a value, and an AI instruction.`); return; }
+      if (field.options && !field.options.some(v => v.toLowerCase() === equals.toLowerCase())) { out.errors.push(`Line ${i + 1}: condition must match a field choice.`); return; }
+      out.steps.push({ kind: 'ai', text: conditional[3].trim().slice(0, 600), condition: { field: field.id, equals } });
+      return;
+    }
     // A plain numbered line ("1. Do this", "Step 2: Do that") is an instruction for the AI, so a helper can be written as just its steps.
     const numbered = /^(?:step\s*)?\d{1,2}\s*[.):-]\s*(.+)$/i.exec(line);
-    const m = numbered ? ['', 'ai', numbered[1]] : /^(field|ask|ai|calc)\s*:\s*(.+)$/i.exec(line);
-    if (!m) { out.errors.push(`Line ${i + 1} must be a numbered step ("1. Do this") or start with field:, ask:, ai: or calc:`); return; }
+    const m = numbered ? ['', 'ai', numbered[1]] : /^(field|ask|ai|calc|text)\s*:\s*(.+)$/i.exec(line);
+    if (!m) { out.errors.push(`Line ${i + 1} must be a numbered step ("1. Do this") or start with field:, ask:, ai:, calc:, text: or when:`); return; }
     const kind = m[1].toLowerCase();
     const [head, rest] = m[2].split('|').map((x) => x.trim());
     if (kind === 'field') out.fields.push({ id: `f${out.fields.length}`, label: head.slice(0, 60), placeholder: head.slice(0, 60), ...(rest ? { options: choices(rest) } : {}) });
@@ -46,10 +57,23 @@ export function parseSteps(source: string): ParsedSteps {
       if (options.length < 2) out.errors.push(`Line ${i + 1}: an ask: step needs two or more choices after a |`);
       else out.steps.push({ kind: 'ask', text: head.slice(0, 200), options });
     } else if (kind === 'calc') parseCalcLine(m[2], i + 1, out);
+    else if (kind === 'text') {
+      parseTextLine(m[2], i + 1, out);
+    }
     else out.steps.push({ kind: 'ai', text: m[2].slice(0, 600) });
   });
-  if (!out.steps.some((s) => s.kind === 'ai' || s.kind === 'calc')) out.errors.push('Add at least one ai: or calc: step.');
+  if (!out.steps.some((s) => s.kind === 'ai' || s.kind === 'calc' || s.kind === 'text')) out.errors.push('Add at least one ai: or calc: step (or a text: tool).');
   return out;
+}
+
+function parseTextLine(rest: string, lineNo: number, out: ParsedSteps): void {
+  const [label, name, ...fieldNames] = rest.split('|').map(x => x.trim());
+  const operation = name?.toLowerCase() as TextOperation;
+  const fields = fieldNames.map(n => out.fields.find(f => f.label.toLowerCase() === n.toLowerCase())?.id);
+  if (!label || !TEXT_OPERATIONS.includes(operation) || fields.some(f => !f) || (operation === 'compare' ? fields.length !== 2 : fields.length > 1)) {
+    out.errors.push(`Line ${lineNo}: use text: Label | ${TEXT_OPERATIONS.join(', ')}. Compare needs two earlier fields after |.`); return;
+  }
+  out.steps.push({ kind: 'text', text: label, label, operation, fields: fields as string[] });
 }
 
 /** "calc: Total | {Price} * {Qty}": a label and an expression; every {Name} must be a field or a calc written above it. */
@@ -71,11 +95,14 @@ interface Ctx { /** The text of a long input, read in parts and written down as 
 /** Turns a written helper into a workflow the engine can run. */
 export function toWorkflow(h: CustomHelper): Workflow<Ctx> {
   const parsed = parseSteps(h.steps);
-  const steps: Workflow<Ctx>['steps'] = parsed.steps.map((s, i) => (s.kind === 'calc'
+  if (parsed.errors.length) throw new Error(parsed.errors.join(' '));
+  const steps: Workflow<Ctx>['steps'] = parsed.steps.map((s, i) => (s.kind === 'text'
+    ? { kind: 'code' as const, id: `text${i}`, title: s.label, run: (ctx: Ctx) => ({ outputs: [...ctx.outputs, `${s.label}:\n${runTextTool(s.operation, s.fields.length ? ctx.fields[s.fields[0]] ?? '' : ctx.text, s.fields.length === 2 ? ctx.fields[s.fields[1]] ?? '' : undefined)}`] }) }
+    : s.kind === 'calc'
     ? calcStep(s, i, parsed.fields)
     : s.kind === 'ask'
     ? { kind: 'ask' as const, id: `ask${i}`, title: s.text, questions: () => [{ id: 'q', text: s.text, options: s.options }], apply: (ctx, a) => ({ answers: [...ctx.answers, `${s.text} ${a.q ?? ''}`] }) }
-    : { kind: 'model' as const, id: `ai${i}`, title: s.text.slice(0, 50), run: async (ctx, ask) => {
+    : { kind: 'model' as const, id: `ai${i}`, title: s.text.slice(0, 50), ...(s.condition ? { when: (ctx: Ctx) => (ctx.fields[s.condition!.field] ?? '').trim().toLowerCase() === s.condition!.equals.toLowerCase() } : {}), run: async (ctx, ask) => {
       const known = [...ctx.fieldLabels.map((label, k) => `${label}: ${ctx.fields[`f${k}`] ?? ''}`), ...ctx.answers, ...ctx.calcs].filter(Boolean).join('\n');
       // A text too long for one prompt is read in parts first (once); every step then works from the notes.
       const budget = currentStepBudget();
@@ -91,7 +118,7 @@ export function toWorkflow(h: CustomHelper): Workflow<Ctx> {
     input: { help: h.help || 'Paste or type what this helper should work on.', minChars: parsed.steps.some((x) => x.kind === 'ai') ? 1 : 0, fields: parsed.fields,
       make: (t, f) => ({ text: t, fields: f, fieldLabels: parsed.fields.map((x) => x.label), answers: [], outputs: [], calcs: [], values: {} }) },
     steps: [...steps,
-      { kind: 'confirm', id: 'review', title: 'Review', summary: (ctx) => [ctx.calcs.join('\n'), ctx.outputs[ctx.outputs.length - 1]].filter(Boolean).join('\n\n') },
+      { kind: 'confirm', id: 'review', title: 'Review', summary: (ctx) => [ctx.calcs.join('\n'), ...(parsed.steps.some(s => s.kind === 'text') ? ctx.outputs : ctx.outputs.slice(-1))].filter(Boolean).join('\n\n') },
       { kind: 'code', id: 'note', title: 'Make the note', run: (ctx) => ({ note: noteFor(h.title, ctx) }) }],
   };
 }

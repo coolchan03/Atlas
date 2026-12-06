@@ -126,7 +126,7 @@ describe('manager sheet residency — RAM chip + per-row eject (agreed design 20
 
     // The surface that carried "In Memory": the chat's ModelSelectorModal (mounted the way the
     // sibling memory suite does — with a resident live, the section rendered here on HEAD).
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+     
     const { ModelSelectorModal } = require('../../../src/components/ModelSelectorModal');
     const picker = rtl.render(React.createElement(ModelSelectorModal, {
       visible: true, onClose: () => {}, onSelectModel: () => {}, onUnloadModel: () => {}, isLoading: false,

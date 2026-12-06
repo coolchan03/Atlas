@@ -20,7 +20,7 @@ export function installRealSqlite(): void {
  */
 export function doMockRealSqlite(): void {
   jest.doMock('@op-engineering/op-sqlite', () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+     
     const { DatabaseSync } = require('node:sqlite');
 
     const wrap = (db: any) => ({

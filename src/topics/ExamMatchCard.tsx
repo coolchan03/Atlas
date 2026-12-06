@@ -6,7 +6,8 @@ import { Button, Card } from '../components';
 import { ragService } from '../services/rag';
 import { useExerciseStore } from '../study/exercises';
 import { EXAMS, type ExamCode } from '../cpa/blueprints';
-import { matchExam, summarize, type MatchRow } from './examMatch';
+import { matchExam, summarize, type MatchRow, type Verdict } from './examMatch';
+import { judgeExam } from './coverageVerdicts';
 import { useTopics, type Course } from './store';
 
 /**
@@ -18,18 +19,33 @@ export function ExamMatchCard({ course: shown }: { course: Course }) {
   const [code, setCode] = useState<ExamCode | null>(null);
   const [rows, setRows] = useState<MatchRow[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState<{ done: number; total: number } | null>(null);
+  const [judgeError, setJudgeError] = useState('');
   const run = async (next: ExamCode) => {
     // Always the board as it is now: lessons just added must count.
     const course = useTopics.getState().courses.find((c) => c.id === shown.id) ?? shown;
-    setCode(next); setRows(null); setBusy(true);
+    setCode(next); setRows(null); setBusy(true); setJudgeError('');
     try {
       const { exercises, progress } = useExerciseStore.getState();
       const passages: string[] = [];
       for (const doc of course.projectId ? await ragService.getDocumentsInScope(course.projectId) : []) {
         for (const chunk of await ragService.getDocumentChunks(doc.id)) passages.push(String(chunk.content));
       }
-      setRows(matchExam({ code: next, course, passages, exercises: Object.values(exercises), progress }));
-    } finally { setBusy(false); }
+      const args = { code: next, course, passages, exercises: Object.values(exercises), progress };
+      // The keyword check shows at once; the model then reads the topics the keywords did not find, and its verdicts replace them.
+      const quick = matchExam(args);
+      setRows(quick);
+      if (course.projectId) {
+        const toJudge = quick.filter((r) => r.inBooks !== 'found').map((r) => r.topic);
+        try {
+          const judged: Record<string, Verdict> = await judgeExam(course.projectId, toJudge, { onProgress: (done, total) => setChecking({ done, total }) });
+          setRows(matchExam({ ...args, judged }));
+        } catch (e) {
+          // The keyword result stays on screen; the reason is shown, so the list is not silently incomplete.
+          setJudgeError(e instanceof Error ? e.message : 'The books could not be checked.');
+        }
+      }
+    } finally { setBusy(false); setChecking(null); }
   };
   const course = shown;
   const sum = rows ? summarize(rows) : null;
@@ -55,6 +71,8 @@ export function ExamMatchCard({ course: shown }: { course: Course }) {
         </ScrollView>
       )}
       {busy && <ActivityIndicator color={colors.primary} />}
+      {!!judgeError && <Text style={[styles.small, { color: colors.error }]} testID="exam-match-judge-error">The model could not check the topics ({judgeError}). These results use the keyword check only.</Text>}
+      {!!checking && <Text style={[styles.small, { color: colors.textSecondary }]} testID="exam-match-checking">Checking topic {checking.done} of {checking.total} against your books...</Text>}
       {sum && rows && (
         <View testID="exam-match-result">
           <Text style={{ color: colors.text }} testID="exam-match-summary">

@@ -1,3 +1,4 @@
+import { isBranchableText } from '../../services/chatBranchPolicy';
 /* eslint-disable max-lines-per-function, complexity -- Existing chat orchestrator coordinates many native model and UI lifecycles. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWideLayout } from '../../hooks/useWideLayout';
@@ -27,10 +28,13 @@ import { useChatScreen } from './useChatScreen';
 import { LongRunActivity } from '../../longrun/LongRunActivity';
 import { useLongRuns } from '../../longrun/store';
 import { MessageRenderer } from './MessageRenderer';
+import { useChatBranchActions } from './useChatBranchActions';
+import { BranchComparisonSheet } from './BranchComparisonSheet';
 import { NoModelScreen, ChatHeader } from './ChatScreenComponents';
 import { ChatModalSection } from './ChatModalSection';
 import { ChatPinGate } from '../../components/ChatPinGate';
 import { ChatMessageArea } from './ChatMessageArea';
+import { TabletDocumentPane } from '../../components/TabletDocumentPane';
 import { ModelsManagerSheet, ModelRowType } from '../../components/models/ModelsManagerSheet';
 import { WhisperPickerSheet } from '../../components/models/WhisperPickerSheet';
 import { VoiceModelsSheet } from '../../components/models/VoiceModelsSheet';
@@ -52,6 +56,8 @@ export const ChatScreen: React.FC = () => {
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const chat = useChatScreen();
+  const branchBusy = chat.isStreaming || chat.isThinking || chat.isGeneratingForThisConversation || chat.isClassifying || chat.isGeneratingImage || !!chat.researchStatus;
+  const branches = useChatBranchActions({ chatId: chat.activeConversationId, busy: branchBusy, openChat: id => rootNavigation.navigate('Chat', { conversationId: id }) });
   const longRun = useLongRuns((s) => s.jobs.find((j) => j.conversationId === chat.activeConversationId && (j.status === 'running' || j.status === 'paused' || !!j.activity)));
   // Deleting the open chat from its header menu leaves the screen instead of showing a deleted chat.
   const chatOptions = useChatOptions({ onDeleted: () => { if (rootNavigation.canGoBack()) rootNavigation.goBack(); } });
@@ -292,6 +298,8 @@ export const ChatScreen: React.FC = () => {
       onRetry={chat.handleRetryMessage}
       onEdit={chat.handleEditMessage}
       onDelete={chat.handleDeleteMessage}
+      onBranch={!branchBusy && chat.activeConversation && isBranchableText(item) ? branches.request : undefined}
+      onCompareBranch={!branchBusy && chat.activeConversation?.branchOrigin?.role === 'user' ? branches.compare : undefined}
       onCheckAnswer={chat.handleCheckAnswer}
       onCheckSources={(m) => { if (chat.activeConversation) void addSourceCheckNote(chat.activeConversation.id, m.content, chat.activeConversation.projectId); }}
       onSaveToProject={chat.activeProject && !chat.activeConversation?.isPrivate &&
@@ -347,6 +355,7 @@ export const ChatScreen: React.FC = () => {
         />
         <WhisperPickerSheet visible={whisperOpen} onClose={() => setWhisperOpen(false)} />
         <VoiceModelsSheet visible={voiceOpen} onClose={() => setVoiceOpen(false)} />
+        <TabletDocumentPane projectId={chat.activeConversation?.isPrivate || chat.activeConversation?.pinVerifier ? undefined : chat.activeProject?.id}>
         <View style={[flexOne.fill, wide.column]}>
         <ChatMessageArea
           flatListRef={flatListRef}
@@ -359,6 +368,7 @@ export const ChatScreen: React.FC = () => {
           chatSpotlight={chatSpotlight}
         />
         </View>
+        </TabletDocumentPane>
         <ChatModalSection
           styles={styles} colors={colors}
           onOpenModels={() => { chat.setShowSettingsPanel(false); setTimeout(() => setModelsManagerOpen(true), 250); }}
@@ -399,6 +409,7 @@ export const ChatScreen: React.FC = () => {
       {alertEl}
       <SharePromptSheet visible={sharePromptVisible} onClose={() => setSharePromptVisible(false)} />
       {chatOptions.element}
+      {branches.comparisonId && branches.comparisonId === chat.activeConversationId && <BranchComparisonSheet id={branches.comparisonId} onClose={branches.closeComparison} />}
       <ChatPinGate conversationId={chat.activeConversationId} />
     </SafeAreaView>
   );

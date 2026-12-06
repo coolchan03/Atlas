@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * A short, plain-text summary of this phone and how Atlas is running on it, to copy and paste when something is slow or
  * broken: no chats, no file names, no keys, nothing personal. The text builder is pure (tested); the gatherer reads the app.
@@ -71,7 +72,7 @@ export async function gatherDiagnostics(): Promise<string> {
   const perf = await safe(() => llmService.getPerformanceSettings(), null as any);
   const speed = active ? useSpeedStats.getState().byModel[active.id] : undefined;
   let loadSeconds: number | undefined;
-  try { const ms = require('../services/activeModelService/runtimeInfo').getTextRuntimeInfo(active?.id ?? null, false)?.loadDurationMs; if (ms) loadSeconds = ms / 1000; } catch { /* not loaded yet */ }
+  try { const ms = require('../services/activeModelService/runtimeInfo').getTextRuntimeInfo(active?.id ?? null, false)?.loadDurationMs; if (ms) loadSeconds = ms / 1000; } catch (skippedError) { /* not loaded yet */ logIgnored('diagnostics.ts line 74')(skippedError); }
   const g = await gpuInfo;
 
   return formatDiagnostics({

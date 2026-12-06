@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 /**
  * Project learning games: every game is built from the selected project's own
  * documents (the same grounded sources Study uses), and every item cites the
@@ -161,7 +162,7 @@ async function jeopardyBoard(sources: Source[], topic: string, onStep: (m: strin
         value: [100, 200, 300][k] ?? 100, clue: str(x?.clue, 200), answer: str(x?.answer, 60), src: srcList(x?.src, nums(sources)),
       })).filter((x: any) => x.clue && x.answer).slice(0, 3);
       if (clues.length) board.push({ name, clues });
-    } catch { /* skip a failed category */ }
+    } catch (skippedError) { /* skip a failed category */ logIgnored('generate.ts line 164')(skippedError); }
   }
   if (board.length < 2) throw new Error('Not enough quiz-board clues were written. Try again.');
   return board;

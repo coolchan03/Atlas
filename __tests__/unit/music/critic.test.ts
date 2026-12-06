@@ -76,7 +76,7 @@ describe('finishing a tune', () => {
 });
 
 describe('reading the plan back from a finished tune', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+   
   const { inferPlan, scoreToText } = require('../../../src/music/theory');
   const { parseAgentScore } = require('../../../src/music/agentScore');
 

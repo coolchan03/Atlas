@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * The journal page for a walk. The facts (distance, time, climbing) are written in code from the recorded route; the AI adds a few
  * sentences of story from them and your own note. Sentences with a number that is not in the facts are thrown away, so the page
@@ -33,6 +34,6 @@ export async function trailPage(name: string, stats: TrailStats, opts: { note?: 
   try {
     const story = (await ask(SYSTEM, `Facts: ${facts}\nWalker's note: ${note.trim().slice(0, 600) || '(none)'}\n\nJournal entry:`, { label: 'Writing the trail journal', maxTokens: 220 })).trim();
     if (story.length >= 30 && numbersFit(story, `${facts} ${note}`)) return `${facts}\n\n${story}`;
-  } catch { /* the facts alone */ }
+  } catch (skippedError) { /* the facts alone */ logIgnored('page.ts line 36')(skippedError); }
   return facts;
 }

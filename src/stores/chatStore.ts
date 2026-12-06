@@ -10,6 +10,7 @@ import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import type { PersistStorage, StorageValue } from 'zustand/middleware';
 import { enforceForageSafety } from '../utils/forageSafety'; import { finishForCall, forCall } from './callText';
 import { registerChatStore } from './storeRefs';
+import { auditProjectReply } from '../study/sourceAudit';
 
 /** Field ID replies get the code-enforced foraging safety net. */
 function isFieldIdConversation(conv: Conversation | undefined): boolean {
@@ -170,9 +171,7 @@ export const useChatStore = create<ChatState>()(
       streamingForConversationId: null,
       isStreaming: false,
       isThinking: false,
-
       // Preserve the existing four-argument API until chat callers migrate to options.
-
       createConversation: (modelId, title, projectId, privateChat = false) => {
         const project = projectId ? require('./projectStore').useProjectStore.getState().getProject(projectId) : undefined; const protectedProject = !!project?.pinVerifier;
         if (protectedProject && !require('./protectedProjectStorage').isProtectedProjectUnlocked(projectId)) {
@@ -268,6 +267,7 @@ export const useChatStore = create<ChatState>()(
           throw new Error('Unlock this protected project to move a chat into it.');
         }
         if (into && conv?.isPrivate) throw new Error('Temporary private chats are not saved, so they cannot join a protected project.');
+        if (into) require('../pins/privacy').assertNoLivePinCopies(conversationId, 'chat');
         set((state) => ({
           conversations: state.conversations.map((c) =>
             c.id !== conversationId
@@ -420,12 +420,13 @@ export const useChatStore = create<ChatState>()(
         const reasoningContent = parsed.reasoning ?? undefined;
         const sanitizedMessage = finishForCall(isFieldIdConversation(get().conversations.find((c) => c.id === conversationId)) ? enforceForageSafety(parsed.answer) : parsed.answer);
         if (streamingForConversationId === conversationId && (sanitizedMessage || reasoningContent)) {
+          const meta = auditProjectReply(get().conversations.find(c => c.id === conversationId)?.projectId, sanitizedMessage, generationMeta);
           addMessage(conversationId, {
             role: 'assistant',
             content: sanitizedMessage,
             reasoningContent,
             generationTimeMs,
-            generationMeta,
+            generationMeta: meta,
           });
         }
         set({
@@ -495,5 +496,4 @@ export const useChatStore = create<ChatState>()(
   )
 );
 
-// The persist adapter and the vaults under this store reach it through this handle (no import cycle).
-registerChatStore(useChatStore);
+registerChatStore(useChatStore); // Persist adapters and vaults use this handle to avoid import cycles.

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /** Makes a project for each exam you set up (the four CPA sections at once, the others one at a time), each with its own documents and its own checklist. Safe to run again: nothing is duplicated. */
 import { useProjectStore } from '../stores/projectStore';
 import { CPA_EXAMS, examFolder, examLabel, type ExamCode } from './blueprints';
@@ -112,7 +113,7 @@ export function gatherCpaProjects(): number {
     const project = id ? store.projects.find((p) => p.id === id) : undefined;
     if (!id || !project || id === folderId || project.parentId || project.pinVerifier || project.protectedBlob) continue;
     if (examFolder(code as ExamCode).name !== CPA_PROJECT_NAME) continue;
-    try { store.updateProject(id, { parentId: folderId }); moved += 1; handled.push(id); } catch { /* would loop or locked: leave it */ }
+    try { store.updateProject(id, { parentId: folderId }); moved += 1; handled.push(id); } catch (skippedError) { /* would loop or locked: leave it */ logIgnored('setup.ts line 115')(skippedError); }
   }
   if (handled.length) useCpa.getState().markGathered(handled);
   return moved;

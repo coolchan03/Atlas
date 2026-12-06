@@ -5,6 +5,7 @@ import { NativeModules, Platform } from 'react-native';
 import { voiceReferenceName } from './cloneRouting';
 import { useAtlasVoiceStore } from './store';
 import { selectVoice } from './neural';
+import {selectedVoiceSources} from './multiSampleSelection';
 
 /** Metadata only. Reference WAV samples remain private in the app's Android files directory. */
 export interface VoiceReference {
@@ -12,6 +13,8 @@ export interface VoiceReference {
   name: string;
   seconds: number;
   createdAt: string;
+  /** Combined references are independent private copies of excerpts from these recordings. */
+  sourceIds?: string[];
 }
 interface CloneStore {
   references: VoiceReference[];
@@ -43,6 +46,17 @@ export async function importCloneReference(uri: string, name: string): Promise<V
   return { ...reference, sourceSeconds: result.sourceSeconds ?? result.seconds };
 }
 
+/** Combine authorized recordings into one model-compatible prompt, not a new trained model. */
+export async function combineCloneReferences(ids:string[],name:string):Promise<VoiceReference> {
+  const selected=selectedVoiceSources(ids,useCloneReferences.getState().references);
+  if(Platform.OS!=='android'||!NativeModules.AtlasTts?.combineVoiceReferences)throw new Error('Combining recordings requires the updated Android build.');
+  const result:{id:string;seconds:number}=await NativeModules.AtlasTts.combineVoiceReferences(selected);
+  if(!result?.id||!Number.isFinite(result.seconds)||result.seconds<3||result.seconds>12)throw new Error('Combined recording could not be saved.');
+  const reference:VoiceReference={id:result.id,name:voiceReferenceName(name.trim()||'Combined recordings'),seconds:result.seconds,createdAt:new Date().toISOString(),sourceIds:selected};
+  useCloneReferences.getState().add(reference);
+  return reference;
+}
+
 export async function deleteCloneReference(id: string): Promise<void> {
   if (!NativeModules.AtlasTts?.deleteVoiceReference) throw new Error('Voice reference storage unavailable.');
   // Stop using the active recording before deleting it; no hidden fallback to stale audio.
@@ -72,7 +86,7 @@ export async function improveCloneReference(id: string): Promise<VoiceReference>
   const result: { id: string; seconds: number } = await NativeModules.AtlasTts.improveVoiceReference(id);
   if (!result?.id || !Number.isFinite(result.seconds)) throw new Error('Audio improvement could not be saved');
   const reference: VoiceReference = { id: result.id, name: voiceReferenceName(`${original.name} (improved)`),
-    seconds: result.seconds, createdAt: new Date().toISOString() };
+    seconds: result.seconds, createdAt: new Date().toISOString(), ...(original.sourceIds?.length?{sourceIds:[...original.sourceIds]}:{}) };
   useCloneReferences.getState().add(reference);
   return reference;
 }

@@ -3,7 +3,7 @@ import { Alert } from 'react-native';
 import { pick, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
 import { audioRecorderService } from '../services/audioRecorderService';
 import {
-  analyzeCloneReference, improveCloneReference, importCloneReference, useCloneReferences, type VoiceReference, type VoiceReferenceQuality,
+  analyzeCloneReference, combineCloneReferences, improveCloneReference, importCloneReference, useCloneReferences, type VoiceReference, type VoiceReferenceQuality,
 } from './cloneStore';
 
 /** Recordings made in the app may run up to three minutes; the clearest 12 seconds are kept. */
@@ -94,5 +94,14 @@ export function useVoiceSample(name: string, onError: (e: unknown) => void) {
       Alert.alert('Improved copy saved', 'A trimmed, evened-out copy was saved next to your original. Try both before choosing.');
     } catch (e) { onError(e); } finally { setBusy(false); }
   };
-  return { references, selected, quality, recording, recordSeconds, busy, choose, startRecording, stopRecording, chooseFile, check, improve };
+  const combine=async(ids:string[])=>{
+    if(busy||recording)return;
+    setBusy(true);setQuality(null);
+    try {
+      const copy=await combineCloneReferences(ids,name);
+      setChosenId(copy.id);
+      Alert.alert('Combined sample saved','The new reference includes speech from each selected recording. Preview it before creating your voice. The original recordings are unchanged.');
+    }catch(e){onError(e);}finally{setBusy(false);}
+  };
+  return { references, selected, quality, recording, recordSeconds, busy, choose, startRecording, stopRecording, chooseFile, check, improve, combine };
 }

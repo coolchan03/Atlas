@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 
 /**
  * Remote Model Capabilities
@@ -119,9 +120,7 @@ export async function fetchRemoteModelInfo(
 
     const data = await response.json();
     return extractOllamaCapabilities(data);
-  } catch {
-    // Timeout, network error, parse error
-  }
+  } catch (skippedError) { /* Timeout, network error, parse error */ logIgnored('remoteModelCapabilities.ts line 122')(skippedError); }
 
   return { contextLength: 4096, supportsVision: false };
 }
@@ -192,9 +191,7 @@ export async function fetchLmStudioModelInfo(
       // merely flaked (timeout/network) during discovery.
       acceptsThinkingKwarg: true,
     };
-  } catch {
-    // Timeout, network error, parse error
-  }
+  } catch (skippedError) { /* Timeout, network error, parse error */ logIgnored('remoteModelCapabilities.ts line 195')(skippedError); }
 
   return { contextLength: 4096, supportsVision: false };
 }
@@ -262,7 +259,7 @@ async function probeLmStudioThinking(endpoint: string, modelId: string, apiKey?:
         const chunk = JSON.parse(line.slice(6));
         const delta = chunk?.choices?.[0]?.delta;
         if (delta && deltaHasThinking(delta)) return true;
-      } catch { /* skip malformed lines */ }
+      } catch (skippedError) { /* skip malformed lines */ logIgnored('remoteModelCapabilities.ts line 265')(skippedError); }
     }
 
     return false;

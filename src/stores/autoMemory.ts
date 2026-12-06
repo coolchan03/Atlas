@@ -75,8 +75,9 @@ function isProtectedConversation(conv: Conversation): boolean {
   if (conv.isPrivate || conv.pinVerifier || conv.protectedBlob) return true;
   if (!conv.projectId) return false;
   try {
-    return !!require('./storeRefs').projectStoreRef().getState().getProject?.(conv.projectId)?.pinVerifier;
-  } catch { return false; }
+    const project = require('./storeRefs').projectStoreRef().getState().getProject?.(conv.projectId);
+    return !project || !!project.pinVerifier || !!project.protectedBlob;
+  } catch { return true; }
 }
 
 /** Entry point for the chat store: scans one saved user message unless its chat or project is protected. @public */

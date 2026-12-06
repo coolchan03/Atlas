@@ -1,3 +1,4 @@
+import { logIgnored } from './logIgnored';
 import DeviceInfo from 'react-native-device-info';
 import packageJson from '../../package.json';
 
@@ -10,6 +11,6 @@ export function appVersionLabel(): string {
   try {
     const installed = DeviceInfo.getVersion?.();
     if (installed) return installed;
-  } catch { /* fall back */ }
+  } catch (skippedError) { /* fall back */ logIgnored('appVersion.ts line 13')(skippedError); }
   return packageJson.version;
 }

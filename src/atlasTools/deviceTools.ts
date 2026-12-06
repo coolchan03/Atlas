@@ -1,3 +1,4 @@
+import { hasControlCharacter } from '../utils/controlCharacters';
 import { Alert, NativeModules, PermissionsAndroid } from 'react-native';
 import RNFS from 'react-native-fs';
 
@@ -28,7 +29,7 @@ async function resolvePath(p?: string): Promise<string> {
   let path = p.trim().replace(/^file:\/\//, '');
   // Encoded or alternative separators and dot segments are refused before any check, so they cannot slip past the containment test.
   try { if (/%/.test(path)) path = decodeURIComponent(path); } catch { throw new Error('Invalid path.'); }
-  if (/[\\\u0000-\u001f\u2215\u2216\uff0f\uff3c]/.test(path)) throw new Error('Invalid characters in path.');
+  if ((hasControlCharacter(path) || /[\\\u2215\u2216\uff0f\uff3c]/.test(path))) throw new Error('Invalid characters in path.');
   if (path.split('/').some((seg) => seg === '..')) throw new Error('Paths with .. are not allowed.');
   if (!path.startsWith('/')) path = `${ws}/${path}`;
   path = path.replace(/\/+/g, '/');
@@ -218,24 +219,21 @@ export async function draftMessage(kind: string, body: string, who: { to?: strin
 }
 
 /** Agent memory: facts the user wants the active agent to remember (stored on the phone). */
-export async function rememberFact(fact: string): Promise<string> {
+export async function rememberFact(fact: string, projectId?: string): Promise<string> {
+  const clean = fact.trim().slice(0, 600);
+  if (!clean) return 'Not saved: the remembered fact is empty.';
+  const scope = require('../services/memoryWriteScope').resolveMemoryWriteScope(projectId);
+  if (!scope.allowed) return 'Not saved: this is a private chat, protected project, or unavailable conversation context. Use an ordinary saved chat to remember a fact.';
   const { useAgentStore } = require('../stores/agentStore');
   const st = useAgentStore.getState();
-  const agent = st.agents.find((a: any) => a.id === st.activeAgentId);
-  try {
-    const { useChatStore } = require('../stores/chatStore');
-    const cs = useChatStore.getState();
-    if (cs.conversations.find((c: any) => c.id === cs.activeConversationId)?.isPrivate) {
-      return 'Not saved: this is a private chat, so nothing from it is remembered. (Tell the user they can say it again in a normal chat if they want it remembered.)';
-    }
-  } catch { /* ignore */ }
+  const agent = st.agents.find((a: any) => a.id === (scope.agentId || st.activeAgentId));
   // No agent is the default for new chats: keep the fact with the user's "About you" notes so every chat has it.
   if (!agent) {
     const { useAboutMe } = require('../stores/aboutMeStore');
-    return useAboutMe.getState().addMemory(fact) === 'exists' ? 'Already remembered.' : `Remembered: ${fact.trim()}`;
+    return useAboutMe.getState().addMemory(clean) === 'exists' ? 'Already remembered.' : `Remembered: ${clean}`;
   }
   const memories: string[] = agent.memories || [];
-  if (memories.some((m) => m.toLowerCase() === fact.toLowerCase())) return 'Already remembered.';
-  st.updateAgent(agent.id, { memories: [...memories, fact.trim()].slice(-100) });
-  return `Remembered: ${fact.trim()}`;
+  if (memories.some((m) => m.toLowerCase() === clean.toLowerCase())) return 'Already remembered.';
+  st.updateAgent(agent.id, { memories: [...memories, clean].slice(-100) });
+  return `Remembered: ${clean}`;
 }

@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * The line that tells the AI roughly where the user is. It comes from the phone's last GPS reading and the built-in city list,
  * never leaves the phone (the AI runs on it), and holds only a city and country, not coordinates. Switched on by default;
@@ -37,5 +38,5 @@ export async function refreshLastFix(): Promise<void> {
     const fresh = await NativeModules.AtlasDevice?.lastLocation?.();
     const current = useMaps.getState().lastFix;
     if (fresh && (!current || fresh.time > current.time)) useMaps.getState().setFix(fresh);
-  } catch { /* no permission yet: the note stays empty */ }
+  } catch (skippedError) { /* no permission yet: the note stays empty */ logIgnored('locationNote.ts line 40')(skippedError); }
 }

@@ -1,3 +1,4 @@
+import { logIgnored } from '../../../utils/logIgnored';
 /**
  * Text (GGUF) download provider. Wraps the proven text bridge — modelManager +
  * backgroundDownloadService + downloadStore + appStore — under the uniform
@@ -127,7 +128,7 @@ export const textProvider: DownloadProvider = {
       await backgroundDownloadService.retryDownload(entry.downloadId);
       if (entry.mmProjDownloadId && entry.mmProjStatus === 'failed') {
         useDownloadStore.getState().setStatus(entry.mmProjDownloadId, 'pending');
-        await backgroundDownloadService.retryDownload(entry.mmProjDownloadId).catch(() => {});
+        await backgroundDownloadService.retryDownload(entry.mmProjDownloadId).catch(logIgnored('backgroundDownloadService.retryDownload(entry.mmProjDownloadId)'));
         modelManager.resetMmProjForRetry(entry.downloadId);
       }
       reattach(entry.downloadId);

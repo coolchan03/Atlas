@@ -55,6 +55,7 @@ beforeAll(async () => {
   (NativeModules as any).AtlasDevice = {
     encryptProtectedItem: async (_k: string, _i: string, plain: string) => enc(plain),
     decryptProtectedItem: async (_k: string, _i: string, blob: string) => dec(blob),
+    commitProtectedVaultFile: async(key:string,blob:string)=>{mockFiles.set(`/docs/atlas-protected-docs/${key}.vault`,blob);return true;},
   };
   useProjectStore.setState({ projects: [{ id: 'therapy', name: 'Therapy', description: '', systemPrompt: 'Be kind.',
     pinVerifier: 'pin:v1:123456', protectedBlob: enc('{}'), createdAt: 'x', updatedAt: 'x' } as any] });

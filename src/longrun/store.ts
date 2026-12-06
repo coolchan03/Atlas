@@ -1,10 +1,12 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { longRunStorage } from './encryptedStorage';
+import { LONG_RUN_STORAGE_KEY, registerLongRunReader } from './protection';
+export { assertNoLongRunCopies } from './protection';
 import type { LongJob } from './types';
 
 export const MAX_LONG_RUNS = 20;
-const STORAGE_KEY = 'atlas-long-runs';
+
 
 /** Read-only projection for screens; only service.ts writes to it. */
 interface LongRunsState { jobs: LongJob[]; put: (job: LongJob) => void; remove: (id: string) => void }
@@ -17,19 +19,11 @@ export const useLongRuns = create<LongRunsState>()(persist((set) => ({
   put: (job) => set((s) => ({ jobs: s.jobs.some((j) => j.id === job.id) ? s.jobs.map((j) => j.id === job.id ? job : j) : [job, ...s.jobs] })),
   remove: (id) => set((s) => ({ jobs: s.jobs.filter((j) => j.id !== id) })),
 }), {
-  name: STORAGE_KEY,
-  storage: createJSONStorage(() => AsyncStorage),
+  name: LONG_RUN_STORAGE_KEY,
+  storage: createJSONStorage(() => longRunStorage),
   partialize: (s) => ({ jobs: s.jobs }),
   merge: (saved, current) => ({ ...current, jobs: ((saved as Partial<LongRunsState> | undefined)?.jobs ?? []).map(asPaused) }),
 }));
 
-/** Long Run keeps a separate plaintext task record. Refuse PIN protection while it exists. */
-export async function assertNoLongRunCopies(id: string, kind: 'chat' | 'project'): Promise<void> {
-  const matches = (j: LongJob) => kind === 'chat' ? j.conversationId === id : j.sourceProjectIds?.includes(id);
-  // Check both the live store and disk, including protection requests before hydration.
-  const saved = await AsyncStorage.getItem(STORAGE_KEY);
-  const persisted = saved ? JSON.parse(saved)?.state?.jobs ?? [] : [];
-  if (useLongRuns.getState().jobs.some(matches) || persisted.some(matches)) {
-    throw new Error('Long Run keeps separate unencrypted task records and reports. Remove the associated Long Run and secure any exported reports before applying PIN protection.');
-  }
-}
+// The guard can read the live store without importing it or starting hydration.
+registerLongRunReader(() => useLongRuns.getState().jobs);

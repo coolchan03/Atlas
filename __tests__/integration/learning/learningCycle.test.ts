@@ -69,6 +69,28 @@ it('learns a subject: claims with their passages, separate gates, mastery, proce
   expect(store.getState().get(AGENT).checkpoint).toBeUndefined();
 });
 
+it('a question the judge did not rule on is never approved into the bank', async () => {
+  mockReplies = (system, user) => {
+    if (system.startsWith('You are the judge. You check that study questions')) return '1: APPROVE'; // reply cut off before question 2
+    return happyModel()(system, user);
+  };
+  const { engine, store } = load();
+  await engine.startLearning(AGENT);
+  expect(events(store)).toContain('Judge: 1 approved, 0 rejected, 1 without a ruling');
+});
+
+it('a question off the topic is blocked even when the judge approves it, and cannot be appealed', async () => {
+  mockReplies = (system, user) => {
+    if (system.startsWith('You plan how to become an expert')) return 'Q: Which colour is the rented van?\nQ: How long should water be boiled to make it safe?';
+    if (system.startsWith('You are the judge. You check that study questions')) return '1: APPROVE\n2: APPROVE';
+    return happyModel()(system, user);
+  };
+  const { engine, store } = load();
+  await engine.startLearning(AGENT);
+  expect(events(store)).toContain('Judge: 1 approved, 0 rejected, 1 blocked by checks');
+  expect(events(store).some((t: string) => /^Learner appeals/.test(t))).toBe(false);
+});
+
 it('a failed factual gate disputes the report even with a perfect overall score, and the mistake is remembered', async () => {
   mockReplies = happyModel('FACTS 2 | CITES 9 | CLEAR 10');
   const { engine, store, db, mastery, memory } = load();

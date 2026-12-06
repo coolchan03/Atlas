@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * Short right / wrong sounds for the language games, played as tones (no sound files): a
  * bright rising chime when right, a soft low buzz when wrong. Can be turned off on the board.
@@ -30,5 +31,5 @@ export function playFeedback(right: boolean): void {
     const t = ctx.currentTime ?? 0;
     if (right) { tone([660, t, 0.12], 'sine'); tone([990, t + 0.1, 0.18], 'sine'); }
     else { tone([196, t, 0.18], 'triangle'); tone([156, t + 0.15, 0.25], 'triangle'); }
-  } catch { /* no audio output (or tests): stay silent */ }
+  } catch (skippedError) { /* no audio output (or tests): stay silent */ logIgnored('sounds.ts line 33')(skippedError); }
 }

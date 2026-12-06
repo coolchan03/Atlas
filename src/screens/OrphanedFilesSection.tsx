@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -37,9 +38,7 @@ export const OrphanedFilesSection: React.FC<Props> = ({ onStorageChange }) => {
     try {
       const orphaned = await modelManager.getOrphanedFiles();
       setOrphanedFiles(orphaned);
-    } catch (_error) {
-      // Silently fail — non-critical background scan
-    } finally {
+    } catch (_error) { /* Silently fail — non-critical background scan */ logIgnored('OrphanedFilesSection.tsx line 41')(_error); } finally {
       setIsScanning(false);
     }
   }, []);
@@ -74,7 +73,7 @@ export const OrphanedFilesSection: React.FC<Props> = ({ onStorageChange }) => {
               style: 'destructive',
               onPress: () => {
                 setAlertState(hideAlert());
-                performDelete(file).catch(() => {});
+                performDelete(file).catch(logIgnored('performDelete(file)'));
               },
             },
           ],
@@ -103,9 +102,7 @@ export const OrphanedFilesSection: React.FC<Props> = ({ onStorageChange }) => {
                 for (const file of orphanedFiles) {
                   try {
                     await modelManager.deleteOrphanedFile(file.path);
-                  } catch (_err) {
-                    // continue with remaining files
-                  }
+                  } catch (_err) { /* continue with remaining files */ logIgnored('OrphanedFilesSection.tsx line 107')(_err); }
                 }
                 setOrphanedFiles([]);
                 onStorageChange();

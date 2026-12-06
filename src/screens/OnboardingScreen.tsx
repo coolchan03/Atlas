@@ -89,7 +89,7 @@ const SlideContent: React.FC<{
         withTiming(0, { duration: 400, easing: ease }),
       );
     }
-  }, [isActive]);
+  }, [isActive, keywordOpacity, keywordTranslateY, titleOpacity, titleTranslateY, descOpacity, descTranslateY, lineWidth]);
 
   const keywordStyle = useAnimatedStyle(() => ({
     opacity: keywordOpacity.value,

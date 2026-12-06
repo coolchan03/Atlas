@@ -164,6 +164,37 @@ describe('resuming and the sleep timer', () => {
     expect(Object.keys(a.store)).toHaveLength(0);
   });
 
+  it('preserves bookmarks when switching away and reopening text; jumping to the top clears the bookmark', async () => {
+    const a = reader();
+    a.r.load(longText);
+    a.r.play();
+    await a.done(); await a.done();
+    a.r.pause();
+    a.r.load('A different document.');
+    a.r.load(longText);
+    expect(a.r.useReader.getState()).toMatchObject({index:2,resumedAt:2});
+    a.r.jump(-100);
+    a.r.load(longText);
+    expect(a.r.useReader.getState()).toMatchObject({index:0,resumedAt:0});
+  });
+
+  it('finishes the last part without a phantom paused state or stale sleep timer', async () => {
+    jest.useFakeTimers({doNotFake:['setImmediate','nextTick']});
+    try {
+      const a=reader();
+      a.r.load('First and final part.');
+      a.r.play(); a.r.setSleep(1);
+      jest.advanceTimersByTime(60000);
+      await a.done();
+      expect(a.r.useReader.getState()).toMatchObject({status:'idle',index:0,sleepAt:0});
+      expect(Object.keys(a.store)).toHaveLength(0);
+      a.r.load('Next.\n\nAnother part.');
+      a.r.play(); await a.done();
+      expect(a.r.useReader.getState()).toMatchObject({status:'reading',index:1,sleepAt:0});
+      a.r.stop();
+    } finally { jest.useRealTimers(); }
+  });
+
   it('pauses at the end of the part being read when the sleep timer runs out, keeping the place', async () => {
     jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
     try {

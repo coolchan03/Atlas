@@ -62,3 +62,22 @@ it('stops between scanned pages when the person presses stop, and adds nothing',
   await expect(pagedChunksWithScans('/x.pdf', { gate: async () => ++calls < 2 })).rejects.toBeInstanceOf(IndexStopped);
   expect(calls).toBe(2);
 });
+
+it('can explicitly read scans in a mixed PDF whose first pages are text', async () => {
+  const text = 'A page with a real text layer. '.repeat(10);
+  mockPages.push(text, text, text, '');
+  const { pagedChunksWithScans } = require('../../../../src/services/rag/pageChunks');
+  const r = await pagedChunksWithScans('/x.pdf', {readMixedScans:true});
+  expect(r.ocrPages).toEqual([4]);
+  expect(r.inspectedPages).toBe(4);
+  expect(r.totalPages).toBe(4);
+  expect(r.truncated).toBe(false);
+});
+it('honors cancellation on ordinary text pages, not just scanned pages', async () => {
+  mockPages.push(...Array(5).fill('A page with a real text layer. '.repeat(10)));
+  const { pagedChunksWithScans } = require('../../../../src/services/rag/pageChunks');
+  const { IndexStopped } = require('../../../../src/services/rag/indexControl');
+  let calls=0;
+  await expect(pagedChunksWithScans('/x.pdf',{gate:async()=>++calls<3})).rejects.toBeInstanceOf(IndexStopped);
+  expect(calls).toBe(3);
+});

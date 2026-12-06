@@ -17,25 +17,24 @@ export interface PortableCrypto {
 
 export const isSealedBackup = (text: string): boolean => text.startsWith(SEALED_V1) || text.startsWith(SEALED_V2);
 
-/** The end of the slice that starts at `from`: never between the two halves of one character (an emoji would be damaged). */
-function sliceEnd(text: string, from: number): number {
-  const end = Math.min(text.length, from + SLICE_CHARS);
-  if (end >= text.length) return end;
-  const last = text.charCodeAt(end - 1);
-  return last >= 0xd800 && last <= 0xdbff ? end - 1 : end;
-}
-
-export async function sealBackup(text: string, password: string, crypto: PortableCrypto): Promise<string> {
-  if (text.length <= SLICE_CHARS) return crypto.encryptPortableBackup(text, password);
-  // Only where each slice starts is kept; a slice's text is cut out when its turn comes, so the text is never held twice over.
-  const starts: number[] = [];
-  for (let from = 0; from < text.length; from = sliceEnd(text, from)) starts.push(from);
-  const sealed: string[] = [];
-  for (let i = 0; i < starts.length; i += 1) {
-    const end = i + 1 < starts.length ? starts[i + 1] : text.length;
-    sealed.push(await crypto.encryptPortableBackup(`${i + 1}/${starts.length}\n${text.slice(starts[i], end)}`, password));
+interface BackupSink { write:(text:string,first:boolean)=>Promise<void>; password?:string; crypto?:PortableCrypto }
+/** Write each piece immediately. Never accumulate the encrypted or encoded archive in JS memory. */
+export async function writeBackupPieces(pieces:Iterable<string>,total:number,sink:BackupSink):Promise<void>{
+  if(!Number.isSafeInteger(total)||total<1)throw new Error('Invalid backup piece count.');
+  let i=0;
+  for(const piece of pieces){
+    i++;
+    if(i>total||piece.length>SLICE_CHARS)throw new Error('Backup changed while it was prepared.');
+    let output=piece;
+    if(sink.password){
+      if(!sink.crypto)throw new Error('Portable encryption is unavailable.');
+      const plain=total===1?piece:`${i}/${total}\n${piece}`;
+      const encrypted=await sink.crypto.encryptPortableBackup(plain,sink.password);
+      output=total===1?encrypted:(i===1?SEALED_V2:'\n')+encrypted;
+    }
+    await sink.write(output,i===1);
   }
-  return SEALED_V2 + sealed.join('\n');
+  if(i!==total)throw new Error('Backup changed while it was prepared.');
 }
 
 export async function openBackup(sealed: string, password: string, crypto: PortableCrypto): Promise<string> {

@@ -14,6 +14,7 @@ import { parseCustomTheme, ACCENTS, SKINS, CHAT_LAYOUTS, FONT_CHOICES, PALETTES,
 import { NavBarSettings } from '../components/NavBarSettings';
 import { AI_LENGTHS, AI_LEVELS, AI_TONES, type AiStyle } from '../services/aiStyle';
 import { ABOUT_FIELDS, useAboutMe } from '../stores/aboutMeStore';
+import { MemoryManager } from '../components/MemoryManager';
 import { useUnits } from '../atlasTools/units';
 import { useMaps } from '../atlasMaps/maps';
 const literalStyles = StyleSheet.create({
@@ -72,9 +73,7 @@ export const AppearanceScreen: React.FC = () => {
   const appearance: Appearance = settings.appearance ?? {};
   const ai: AiStyle = settings.aiStyle ?? {};
   const about = useAboutMe(st => st.about);
-  const memories = useAboutMe(st => st.memories);
   const setAbout = useAboutMe(st => st.setField);
-  const removeMemory = useAboutMe(st => st.removeMemory);
   const setLook = (patch: Partial<Appearance>) => updateSettings({ appearance: { ...appearance, ...patch } });
   const [themeText, setThemeText] = React.useState('');
   const [themeMsg, setThemeMsg] = React.useState('');
@@ -275,16 +274,7 @@ export const AppearanceScreen: React.FC = () => {
               placeholder={f.placeholder} placeholderTextColor={colors.textMuted} multiline={f.multiline} style={styles.input} />
           </View>
         ))}
-        {memories.length > 0 && (
-          <View>
-            <Text style={styles.label}>Things the assistant remembered</Text>
-            {memories.map((m, i) => (
-              <TouchableOpacity key={`${i}-${m}`} onPress={() => removeMemory(i)} accessibilityLabel={`Forget: ${m}`}>
-                <Text style={styles.note}>{m}  (tap to forget)</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
+        <MemoryManager />
         <Text style={styles.label}>Always remember (standing instructions)</Text>
         <TextInput testID="ai-custom" value={ai.custom ?? ''} onChangeText={custom => setAi({ custom: custom.slice(0, 1200) })}
           placeholder="e.g. Use metric units. I am studying nursing. Call me Sam."

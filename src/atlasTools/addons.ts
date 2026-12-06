@@ -10,6 +10,7 @@ import { addLibraryFile, removeLibraryFile, useOfflineLibrary } from './offlineL
 export interface Addon { id: string; name: string; what: string; dir: string; prefix: string; approx: string }
 
 export const ADDONS: Addon[] = [
+  { id: 'wikipedia-maxi', name: 'Wikipedia (full, with pictures)', what: 'Complete English Wikipedia with illustrations; very large download', dir: 'wikipedia', prefix: 'wikipedia_en_all_maxi_', approx: '100+ GB' },
   { id: 'wikimed', name: 'WikiMed (medical Wikipedia)', what: 'Diseases, drugs, anatomy, first aid - with pictures', dir: 'wikipedia', prefix: 'wikipedia_en_medicine_maxi_', approx: '~2 GB' },
   { id: 'wikem', name: 'WikEM emergency medicine', what: 'Emergency doctor reference', dir: 'other', prefix: 'wikem_en_all_maxi_', approx: '~40 MB' },
   { id: 'postdisaster', name: 'Post-disaster survival', what: 'Survival and disaster collection', dir: 'other', prefix: 'zimgit-post-disaster_en_', approx: '~600 MB' },
@@ -111,13 +112,14 @@ export async function installedAddonPath(a: Addon): Promise<string | null> {
     const dir = `${base}/zim`;
     if (!(await RNFS.exists(dir))) continue;
     const files = await RNFS.readDir(dir);
-    const f = files.find((x: any) => x.name.startsWith(a.prefix) && x.name.endsWith('.zim'));
+    const f = files.filter((x: any) => x.name.startsWith(a.prefix) && x.name.endsWith('.zim')).sort((x: any,y: any)=>zimStamp(y.name)-zimStamp(x.name))[0];
     if (f) return f.path;
   }
   return null;
 }
 
 export async function downloadAddon(a: Addon): Promise<void> {
+  if (useAddonDownloads.getState().jobs[a.id] !== undefined) throw new Error('This add-on is already downloading.');
   const { file } = await resolveAddon(a);
   await RNFS.mkdir(addonDir());
   const target = `${addonDir()}/${file}`;
@@ -137,12 +139,19 @@ export async function downloadAddon(a: Addon): Promise<void> {
   st.set((s) => ({ jobs: { ...s.jobs, [a.id]: jobId }, progress: { ...s.progress, [a.id]: 0 } }));
   try {
     const res = await promise;
-    if (res.statusCode && res.statusCode >= 400) throw new Error(`Download failed (HTTP ${res.statusCode})`);
-    // Remove an older version of the same add-on, then put the new file in place.
+    if (res.statusCode && res.statusCode !== 200) throw new Error(`Download failed (HTTP ${res.statusCode})`);
+    const bytes = Number((await RNFS.stat(part)).size);
+    if (!Number.isSafeInteger(bytes) || bytes < 80 || (res.bytesWritten > 0 && bytes !== res.bytesWritten)) throw new Error('Downloaded ZIM is incomplete.');
+    // Open the new ZIM successfully before deleting an older usable copy.
     const old = await installedAddonPath(a);
-    if (old) { await removeLibraryFile(old); await RNFS.unlink(old).catch(() => undefined); }
+    if (old === target && await RNFS.exists(target)) {
+      await RNFS.unlink(part);
+      await addLibraryFile(target);
+      return;
+    }
     await RNFS.moveFile(part, target);
-    await addLibraryFile(target);
+    try { await addLibraryFile(target); } catch (e) { await RNFS.unlink(target).catch(() => undefined); throw e; }
+    if (old && old !== target) { await removeLibraryFile(old); await RNFS.unlink(old).catch(() => undefined); }
   } catch (e) {
     await RNFS.unlink(part).catch(() => undefined); // don't leave a huge half-download behind
     throw e;

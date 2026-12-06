@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { Keyboard, BackHandler } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -244,15 +245,15 @@ export function useTextModels(setAlertState: (s: AlertState) => void) {
     try {
       await modelManager.cancelBackgroundDownload(entry.downloadId);
       if (entry.mmProjDownloadId) {
-        await modelManager.cancelBackgroundDownload(entry.mmProjDownloadId).catch(() => {});
+        await modelManager.cancelBackgroundDownload(entry.mmProjDownloadId).catch(logIgnored('modelManager.cancelBackgroundDownload(entry.mmProjDownloadId)'));
       }
-    } catch { /* ignore cancel errors */ }
+    } catch (skippedError) { /* ignore cancel errors */ logIgnored('useTextModels.ts line 250')(skippedError); }
   };
 
   const handleDeleteModel = async (modelId: string) => {
     const model = downloadedModels.find(m => m.id === modelId);
     if (!model) return;
-    if (activeModelId === model.id) await activeModelService.unloadTextModel().catch(() => {});
+    if (activeModelId === model.id) await activeModelService.unloadTextModel().catch(logIgnored('activeModelId === model.id) await activeModelService.unloadTextModel()'));
     await modelManager.deleteModel(model.id);
     removeDownloadedModel(model.id);
   };

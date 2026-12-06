@@ -1,3 +1,4 @@
+import { useLatest } from '../hooks/useLatest';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import {
   View,
@@ -199,6 +200,9 @@ export const AppSheet: React.FC<AppSheetProps> = ({
   // Track whether we should animate on next onShow
   const pendingAnimateIn = useRef(false);
 
+  // Read through a ref: the open path changes modalVisible itself, and must not re-run because of it.
+  const modalVisibleNow = useLatest(modalVisible);
+
   useEffect(() => {
     if (visible) {
       pendingAnimateIn.current = true;
@@ -228,13 +232,13 @@ export const AppSheet: React.FC<AppSheetProps> = ({
       }
       setModalVisible(true);
 
-    } else if (modalVisible) {
+    } else if (modalVisibleNow.current) {
       animateOut(() => {
         setModalVisible(false);
         onClosedRef.current?.();
       });
     }
-  }, [visible]);
+  }, [visible, animateOut, modalVisibleNow]);
 
   // Track keyboard height so the sheet lifts above the keyboard
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 // ActiveModelService — THE ONLY PLACE models should be loaded/unloaded from.
 import { buildFeature } from '../buildCapabilities';
 import { llmService } from '../llm';
@@ -28,7 +29,7 @@ import {
   getCurrentlyLoadedMemoryGB as _getCurrentlyLoadedMemoryGB,
 } from './memory';
 import { doLoadTextModel, doLoadImageModel, checkImageModelCanLoad } from './loaders';
-import { warmUpTextModel } from '../modelWarmUp';
+import { nativeLoadGate } from '../nativeLoadGate';
 import {
   getResourceUsage as _getResourceUsage,
   syncWithNativeState as _syncWithNativeState,
@@ -109,7 +110,7 @@ class ActiveModelService {
    * loadTextModel — the "second loader" seen only for LiteRT models.
    */
   private isTextModelCurrent(modelId: string): boolean {
-    if (this.loadedTextModelId !== modelId) return false;
+    if (this.loadingState.text || this.loadedTextModelId !== modelId) return false;
     const model = useAppStore.getState().downloadedModels.find(m => m.id === modelId);
     return model?.engine === 'litert'
       ? liteRTService.isModelLoaded()
@@ -119,12 +120,12 @@ class ActiveModelService {
   async loadTextModel(
     modelId: string,
     timeoutMs: number = 120000,
-    opts?: { override?: boolean },
+    opts?: { override?: boolean; preserveSelection?: boolean },
   ): Promise<void> {
     // Fast path — model already loaded (no lock; just sync the store).
     if (this.isTextModelCurrent(modelId)) {
       const store = useAppStore.getState();
-      if (store.activeModelId !== modelId) {
+      if (!opts?.preserveSelection && store.activeModelId !== modelId) {
         store.setActiveModelId(modelId);
       }
       return;
@@ -138,12 +139,13 @@ class ActiveModelService {
   private async doLoadTextModelLocked(
     modelId: string,
     timeoutMs: number,
-    opts?: { override?: boolean },
+    opts?: { override?: boolean; preserveSelection?: boolean },
   ): Promise<void> {
-    // Re-check after acquiring — a queued call may have loaded it already.
+    nativeLoadGate.assertIdle();
+    // Re-check after acquiring the lock: a queued call may have loaded it already.
     if (this.isTextModelCurrent(modelId)) {
       const store = useAppStore.getState();
-      if (store.activeModelId !== modelId) {
+      if (!opts?.preserveSelection && store.activeModelId !== modelId) {
         store.setActiveModelId(modelId);
       }
       return;
@@ -187,7 +189,7 @@ class ActiveModelService {
     this.textLoadPromise = doLoadTextModel({
       model,
       modelId,
-      store: loadStore,
+      store: loadStore, preserveSelection: opts?.preserveSelection,
       timeoutMs,
       override: !!opts?.override || modelResidencyManager.hasSessionOverride(modelId),
       loadedTextModelId: this.loadedTextModelId,
@@ -195,7 +197,6 @@ class ActiveModelService {
         recordTextLoadDuration(id, Date.now() - loadStartedAt);
         this.setLoadedText(id);
         useAppStore.getState().setTextModelEvicted(false); // loaded → clear any prior eviction
-        void warmUpTextModel(); // optional, silent, GPU only
         modelResidencyManager.register(
           { key: 'text', type: 'text', modelId, sizeMB: textSizeMB, dirtyMemory: textIsDirty },
           () => this.doUnloadTextModelLocked(true), // eviction keeps the selection
@@ -244,7 +245,11 @@ class ActiveModelService {
     this.loadingState.text = true;
     this.notifyListeners();
     try {
-      if (isNativeLoaded) await getActiveEngineService()?.unloadModel();
+      if (isNativeLoaded) {
+        const engine = getActiveEngineService();
+        if (engine === liteRTService) await liteRTService.unloadModel(true);
+        else await engine?.unloadModel();
+      }
       this.setLoadedText(null);
       // Eviction (keepSelection) keeps the selection & flags "tap to continue"; user unload clears both.
       if (keepSelection) { if (isNativeLoaded) useAppStore.getState().setTextModelEvicted(true); }
@@ -396,17 +401,13 @@ class ActiveModelService {
       try {
         await this.unloadTextModel(keepSelection);
         results.textUnloaded = true;
-      } catch {
-        /* partial */
-      }
+      } catch (skippedError) { /* partial */ logIgnored('index.ts line 403')(skippedError); }
     }
     if (hasImageModel) {
       try {
         await this.unloadImageModel(keepSelection);
         results.imageUnloaded = true;
-      } catch {
-        /* partial */
-      }
+      } catch (skippedError) { /* partial */ logIgnored('index.ts line 411')(skippedError); }
     }
     return results;
   }
@@ -421,15 +422,10 @@ class ActiveModelService {
     const remote = useRemoteServerStore.getState();
     const hasRemote = !!(remote.activeRemoteTextModelId || remote.activeRemoteImageModelId);
     logger.log(`[MODEL-SM] ejectAll → start hasRemote=${hasRemote}`);
-    // Eject = EVICT from RAM, KEEP the selection. The user's chosen models stay
-    // selected (the rows still show them) and reload on demand — ejecting frees
-    // memory, it does not un-choose the model. (Clearing selection here is what
-    // turned the rows into "Unknown"/"—" after an eject.)
+    // Evict from RAM but keep the chosen models selected for on-demand reload.
     const results = await this.unloadAllModels(true);
     let count = (results.textUnloaded ? 1 : 0) + (results.imageUnloaded ? 1 : 0);
-    // Eject means ALL, not just text+image: free every remaining resident (sidecars — whisper/tts/embedding),
-    // which unloadAllModels does not touch. Their real unload runs; they lazy-reload on next use. Previously
-    // these leaked and kept charging the memory budget after the user ejected everything (DEV-B1).
+    // Evict sidecars too: they are not covered by unloadAllModels.
     for (const r of modelResidencyManager.getResidents()) {
       const ejected = await modelResidencyManager.evictByKey(r.key);
       logger.log(`[MODEL-SM] ejectAll → sidecar ${r.type} (${r.key}) evicted=${ejected}`);

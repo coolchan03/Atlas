@@ -82,7 +82,7 @@ it('shows a word\'s meaning when it is tapped', async () => {
   useLanguage.setState({ glossary: { 'es-ES': { coche: 'car' } } });
   const screen = render(<Tappable text="El coche es rojo." />);
   fireEvent.press(screen.getByLabelText('Meaning of coche'));
-  expect(await screen.findByText(/= car/)).toBeTruthy();
+  expect(await screen.findByText(/[=] car/)).toBeTruthy();
 });
 
 it('shows how to conjugate a tapped verb, offline for Spanish', async () => {
@@ -106,7 +106,7 @@ it('says a tapped word aloud and saves it to My words', async () => {
   useLanguage.setState({ glossary: { 'es-ES': { coche: 'car' } }, myWords: {} });
   const screen = render(<Tappable text="El coche es rojo." />);
   fireEvent.press(screen.getByLabelText('Meaning of coche'));
-  await screen.findByText(/= car/);
+  await screen.findByText(/[=] car/);
   fireEvent.press(screen.getByTestId('word-save'));
   expect(useLanguage.getState().myWords['es-ES']).toEqual([{ en: 'car', t: 'coche' }]);
   expect(screen.getByLabelText('Saved to My words')).toBeTruthy();

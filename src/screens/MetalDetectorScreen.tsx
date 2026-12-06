@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -67,8 +68,8 @@ export const MetalDetectorScreen: React.FC = () => {
       const fraction = Math.min(1, e.magnitude / 150);
       Animated.timing(barAnim, { toValue: fraction, duration: 100, useNativeDriver: false }).start();
     });
-    Native.startMagnetometer().catch(() => {});
-    return () => { sub.remove(); Native.stopMagnetometer().catch(() => {}); };
+    Native.startMagnetometer().catch(logIgnored('Native.startMagnetometer()'));
+    return () => { sub.remove(); Native.stopMagnetometer().catch(logIgnored('Native.stopMagnetometer()')); };
   }, [barAnim]);
 
   if (!Native) {

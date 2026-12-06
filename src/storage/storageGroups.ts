@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * One list of everything Atlas keeps on the phone, for the Storage screen. Each kind of thing (models, voices,
  * voice samples, maps, recordings) answers for itself through the service that owns it, so the screen never knows
@@ -84,7 +85,7 @@ const PROVIDERS: Provider[] = [textModels, imageModels, voices, voiceSamples, ma
 export async function loadStorageGroups(): Promise<StorageGroup[]> {
   const groups: StorageGroup[] = [];
   for (const provider of PROVIDERS) {
-    try { groups.push(await provider()); } catch { /* this kind of storage is not in this build */ }
+    try { groups.push(await provider()); } catch (skippedError) { /* this kind of storage is not in this build */ logIgnored('storageGroups.ts line 87')(skippedError); }
   }
   const total = (g: StorageGroup) => g.items.reduce((sum, i) => sum + i.bytes, 0);
   return groups.filter((g) => g.items.length > 0).sort((a, b) => total(b) - total(a));

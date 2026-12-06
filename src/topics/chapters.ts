@@ -133,10 +133,11 @@ function chaptersWithReviews(chapters: Chapter[], label: string, make: (c: Chapt
   const out: Square[] = [];
   const short = label.slice(0, 28); // so the range and "review exam" always fit in a title
   // An exam sits in the unit of the chapter it follows, so it is not a chapter of its own in the board's lists.
-  const exam = (title: string, unit: string, covers: string): Square => ({
-    format: 'quiz', title: title.slice(0, 60), unit, checkpoint: true,
-    focus: `A bigger exam over ${covers}: harder mixed questions that join the chapters together, like a real exam`,
+  const exam = (e: { title: string; unit: string; covers: string; topics: string[] }): Square => ({
+    format: 'quiz', title: e.title.slice(0, 60), unit: e.unit, checkpoint: true, covers: e.topics.slice(0, 12),
+    focus: `A bigger exam over ${e.covers}: harder mixed questions that join the chapters together, like a real exam`,
   });
+  const topicOf = (c: Chapter) => c.title || chapterName(c);
   let unit = label;
   chapters.forEach((c, i) => {
     const squares = make(c);
@@ -145,10 +146,11 @@ function chaptersWithReviews(chapters: Chapter[], label: string, make: (c: Chapt
     const done = i + 1;
     if (done % REVIEW_EVERY === 0 && done < chapters.length) {
       const first = chapters[done - REVIEW_EVERY];
-      out.push(exam(`${short}: chapters ${first.number}-${c.number} review exam`, unit, `chapters ${first.number} to ${c.number} of ${label}`));
+      const covered = chapters.slice(done - REVIEW_EVERY, done).map(topicOf);
+      out.push(exam({ title: `${short}: chapters ${first.number}-${c.number} review exam`, unit, covers: `chapters ${first.number} to ${c.number} of ${label}`, topics: covered }));
     }
   });
-  if (chapters.length >= 2) out.push(exam(`${short}: final exam`, unit, `every chapter of ${label}`));
+  if (chapters.length >= 2) out.push(exam({ title: `${short}: final exam`, unit, covers: `every chapter of ${label}`, topics: chapters.map(topicOf) }));
   return out;
 }
 

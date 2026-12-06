@@ -43,6 +43,7 @@ import { useNearbyPairingIntent } from './src/services/nearbySync/useNearbyPairi
 import { startShareIntake, flushShare } from './src/share/shareIntake';
 import { UndoBar } from './src/chats/UndoBar';
 import { startScheduler } from './src/schedule/runner';
+import { startAutomaticBackup } from './src/atlasTools/automaticBackup';
 import { refreshLastFix, refreshNearbyPOI } from './src/atlasMaps/locationNote';
 import { navigationRef } from './src/utils/navigationRef';
 import { startAppLinks, flushAppLink } from './src/navigation/appLinks';
@@ -112,6 +113,7 @@ function App() {
   useEffect(() => startShareIntake(), []);
   useEffect(() => startAppLinks(), []);
   useEffect(() => startScheduler(), []);
+  useEffect(() => startAutomaticBackup(), []);
   // Battery and heat watching run while the app is mounted and stop with it (they used to start on import and could never be stopped).
   useEffect(() => {
     startLowPowerMonitor();

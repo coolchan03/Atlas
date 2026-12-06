@@ -40,6 +40,29 @@ describe('end of speech', () => {
     expect(out).toContain('end');
   });
 
+  it('recognizes a short word entirely inside the initial calibration', () => {
+    const d = new EndOfSpeechDetector(0);
+    const out = feed(d, [0.11, 0.12, 0.004, 0.004, ...Array(15).fill(0.004)], 100);
+    expect(out.filter((v) => v === 'end')).toHaveLength(1);
+  });
+
+  it('recognizes speech that ends just after loud initial samples', () => {
+    const d = new EndOfSpeechDetector(0);
+    expect(feed(d, [...Array(4).fill(0.12), ...Array(18).fill(0.004)], 100)).toContain('end');
+  });
+
+  it('does not treat a single calibration spike as speech', () => {
+    const d = new EndOfSpeechDetector(0);
+    expect(feed(d, [0.2, ...Array(18).fill(0.004)], 100)).not.toContain('end');
+  });
+
+  it('ignores invalid meter readings', () => {
+    const d = new EndOfSpeechDetector(0);
+    expect(d.push(NaN, 0)).toBe('none');
+    expect(d.push(Infinity, 100)).toBe('none');
+    expect(d.levels).toBe(0);
+  });
+
   it('ends the turn in a room with a steady hum', () => {
     const d = new EndOfSpeechDetector(0);
     const out = feed(d, [...Array(4).fill(0.03), ...Array(8).fill(0.2), ...Array(15).fill(0.03)], 100);

@@ -72,6 +72,43 @@ describe('RagDatabase', () => {
     });
   });
 
+  describe('replaceIndexedDocument',()=>{
+    const before={id:42,project_id:'p1',name:'original.pdf',path:'/original.pdf',size:100,created_at:'2026-01-01',enabled:0};
+    const replacement={name:'new.pdf',path:'/new.pdf',size:200,chunks:[{content:'replacement',position:0,embedding:new Float32Array([1,2]).buffer}]};
+    function setup(fail=false, conflict=false) {
+      mockExecuteSync.mockImplementation((sql:string)=>{
+        if(sql.includes('FROM rag_documents WHERE id ='))return {rows:[before]};
+        if(sql.includes('FROM rag_documents WHERE project_id ='))return {rows:conflict?[before,{...before,id:43,name:'new.pdf'}]:[before]};
+        if(fail&&sql.includes('INSERT INTO rag_embeddings'))throw new Error('disk full');
+        return {rows:[],insertId:10,rowsAffected:1};
+      });
+    }
+    it('replaces passages and vectors atomically while retaining the document ID and enabled setting',async()=>{
+      await ragDatabase.ensureReady();mockExecuteSync.mockClear();setup();
+      ragDatabase.replaceIndexedDocument(before,replacement);
+      const sql=mockExecuteSync.mock.calls.map(c=>c[0]);
+      expect(sql[0]).toBe('BEGIN');expect(sql[sql.length-1]).toBe('COMMIT');
+      const update=mockExecuteSync.mock.calls.find(c=>c[0].startsWith('UPDATE rag_documents'))!;
+      expect(update[0]).not.toContain('enabled');
+      expect(update[1]).toEqual(['new.pdf','/new.pdf',200,expect.any(String),42]);
+      expect(mockExecuteSync).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO rag_embeddings'),[10,42,replacement.chunks[0].embedding]);
+    });
+    it('rolls back when writing the replacement fails',async()=>{
+      await ragDatabase.ensureReady();mockExecuteSync.mockClear();setup(true);
+      expect(()=>ragDatabase.replaceIndexedDocument(before,replacement)).toThrow('disk full');
+      const sql=mockExecuteSync.mock.calls.map(c=>c[0]);
+      expect(sql[sql.length-1]).toBe('ROLLBACK');expect(sql).not.toContain('COMMIT');
+    });
+    it('checks the exact original and rejects a duplicate name before deleting anything',async()=>{
+      await ragDatabase.ensureReady();mockExecuteSync.mockClear();setup(false,true);
+      expect(()=>ragDatabase.replaceIndexedDocument(before,replacement)).toThrow('already');
+      expect(mockExecuteSync.mock.calls.some(c=>c[0].startsWith('DELETE'))).toBe(false);
+      mockExecuteSync.mockClear();setup();
+      expect(()=>ragDatabase.replaceIndexedDocument({...before,path:'/stale'},replacement)).toThrow('changed');
+      expect(mockExecuteSync.mock.calls.some(c=>c[0].startsWith('DELETE'))).toBe(false);
+    });
+  });
+
   describe('insertChunks', () => {
     it('inserts each chunk and returns rowids', async () => {
       await ragDatabase.ensureReady();

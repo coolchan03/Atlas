@@ -6,7 +6,9 @@
 export type SearchKind = 'screen' | 'chat' | 'project' | 'model';
 export interface SearchHit { kind: SearchKind; id: string; title: string; detail?: string; route: string; params?: object; icon: string; score: number }
 
-interface Destination { title: string; route: string; params?: object; icon: string; keywords: string }
+import type {RootStackParamList} from '../navigation/types';
+
+interface Destination { title: string; route: keyof RootStackParamList; params?: object; icon: string; keywords: string }
 
 /** Screens and settings pages, with the words people use for them. */
 const DESTINATIONS: Destination[] = [
@@ -31,7 +33,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Music studio', route: 'MusicStudio', icon: 'music', keywords: 'compose instrumental background music tune' },
   { title: 'Compass', route: 'Compass', icon: 'compass', keywords: 'direction north sensor' },
   { title: 'Emergency mode', route: 'Emergency', icon: 'alert-triangle', keywords: 'sos survival first aid help flashlight' },
-  { title: 'Offline library', route: 'OfflineLibrary', icon: 'book-open', keywords: 'wikipedia books packs offline reference' },
+  { title: 'Offline library', route: 'OfflineLibrary', icon: 'book-open', keywords: 'wikipedia zim kiwix books packs offline reference emergency knowledge download' },
   { title: 'Survival manual', route: 'SurvivalManual', icon: 'life-buoy', keywords: 'first aid water shelter fire guide' },
   { title: 'Phrase trainer', route: 'Phrases', icon: 'globe', keywords: 'travel phrases translate' },
   { title: 'Ask a document', route: 'AskDocument', icon: 'file-text', keywords: 'pdf file question answer long document read summarise summarize contract report ask' },
@@ -53,11 +55,29 @@ const DESTINATIONS: Destination[] = [
   { title: 'Knowledge base', route: 'Knowledge', icon: 'book-open', keywords: 'documents pdf notes ask my files practice questions' },
   { title: 'Planner', route: 'Planner', icon: 'calendar', keywords: 'exam dates study schedule day by day plan' },
   { title: 'Multi-step helpers', route: 'Workflows', icon: 'list', keywords: 'helper workflow steps bank statement recipe split bill calculator reply writer' },
-  { title: 'Scheduled tasks', route: 'Schedule', icon: 'clock', keywords: 'schedule remind later repeat daily task alarm' },
+  { title: 'Scheduled tasks', route: 'Schedule', icon: 'clock', keywords: 'schedule remind later repeat daily task alarm automatic background messages outgoing incoming' },
   { title: 'Atlas tools', route: 'AtlasHub', icon: 'compass', keywords: 'hub maps phrases compass off-grid emergency survival' },
   { title: 'Sensors', route: 'Sensors', icon: 'cpu', keywords: 'gps pressure light motion accelerometer sensors phone' },
   { title: 'Tools', route: 'Tools', icon: 'tool', keywords: 'web search calculator tools enable' },
-  { title: 'About Atlas', route: 'About', icon: 'info', keywords: 'version build licence' },
+  { title: 'Task center', route: 'TaskCenter', icon: 'activity', keywords: 'running tasks download jobs status cancel' },
+  { title: 'Teach the AI', route: 'TeachList', icon: 'book', keywords: 'learning teach expert training subject' },
+  { title: 'Learning reliability', route: 'LearningReliability', icon: 'check-circle', keywords: 'mistakes evidence knowledge graph reviews accuracy' },
+  { title: 'Artifacts', route: 'Artifacts', icon: 'folder', keywords: 'files documents export word markdown csv generated artifact' },
+  { title: 'Backup and restore', route: 'Backup', icon: 'save', keywords: 'backup restore data transfer cloud scheduled encrypted password history import' },
+  { title: 'About Atlas', route: 'About', icon: 'info', keywords: 'version build licence update release' },
+  { title: 'Voice lab', route: 'VoiceLab', icon: 'mic', keywords: 'voice clone sample recording reference speaker neural expressive tts' },
+  { title: 'Voice call settings', route: 'CallSetup', icon: 'phone', keywords: 'hands free call video camera microphone speech recognition interruption' },
+  { title: 'AI background settings', route: 'BackgroundSettings', icon: 'activity', keywords: 'background model tasks download battery power performance routing' },
+  { title: 'Assistant access', route: 'AssistantAccess', icon: 'shield', keywords: 'permissions files notifications calendar contacts storage assistant' },
+  { title: 'Self check', route: 'SelfCheck', icon: 'check-circle', keywords: 'diagnostics troubleshoot test errors status model download problem' },
+  { title: 'Drug reference', route: 'DrugReference', icon: 'heart', keywords: 'medicine medication drug label fda pharmacy prescribing' },
+  { title: 'CPA exam preparation', route: 'CpaPrep', icon: 'book-open', keywords: 'accounting cpa exam regulation tax far reg tcp aud practice' },
+  { title: 'Rubric and marking', route: 'Rubric', icon: 'check-square', keywords: 'grade essay marking feedback assignment assessment' },
+  { title: 'Saved pins', route: 'Pins', icon: 'bookmark', keywords: 'pin bookmark save answer collection favourite' },
+  { title: 'AI learning history', route: 'Learning', icon: 'book', keywords: 'teach learning training history reports evidence past sessions' },
+  { title: 'Noise meter', route: 'NoiseMeter', icon: 'volume-2', keywords: 'sound decibel noise loudness microphone' },
+  { title: 'Metal detector', route: 'MetalDetector', icon: 'compass', keywords: 'magnet magnetic field magnetometer metal sensor' },
+  { title: 'Pedometer', route: 'Pedometer', icon: 'activity', keywords: 'steps walking step count exercise fitness sensor' },
 ];
 
 /** The screens the search can open, for the AI that picks one (askWhere.ts). */
@@ -74,7 +94,7 @@ function rank(text: string, q: string, words: string[]): number {
 }
 
 export interface SearchData {
-  conversations: { id: string; title: string; messages: { role: string; content: string; isSystemInfo?: boolean }[]; pinVerifier?: string; isPrivate?: boolean; updatedAt?: string }[];
+  conversations: { id: string; title: string; messages: { role: string; content: string; isSystemInfo?: boolean }[]; pinVerifier?: string; protectedBlob?: unknown; projectId?: string; isPrivate?: boolean; updatedAt?: string }[];
   projects: { id: string; name: string; description: string; course?: string; pinVerifier?: string; protectedBlob?: unknown }[];
   models: { id: string; name: string }[];
 }
@@ -94,6 +114,14 @@ function projectHit(p: SearchData['projects'][number], q: string, words: string[
   return { kind: 'project', id: p.id, title: p.name, detail: locked ? undefined : p.description || undefined, route: 'ProjectDetail', params: { projectId: p.id }, icon: 'folder', score };
 }
 
+/** A chat filed under a locked project is private even when the chat itself has no PIN. */
+export function canSearchChat(c: SearchData['conversations'][number], projects: SearchData['projects']): boolean {
+  if (c.pinVerifier || c.protectedBlob || c.isPrivate) return false;
+  if (!c.projectId) return true;
+  const p = projects.find(project => project.id === c.projectId);
+  return !!p && !p.pinVerifier && !p.protectedBlob && p.course !== 'language';
+}
+
 export function searchEverything(query: string, data: SearchData, limit = 6): SearchHit[] {
   const q = norm(query.trim());
   if (q.length < 2) return [];
@@ -105,7 +133,7 @@ export function searchEverything(query: string, data: SearchData, limit = 6): Se
     if (score) hits.push({ kind: 'screen', id: d.route, title: d.title, route: d.route, params: d.params, icon: d.icon, score });
   }
   for (const c of data.conversations) {
-    if (c.pinVerifier || c.isPrivate) continue;
+    if (!canSearchChat(c, data.projects)) continue;
     const byTitle = rank(c.title, q, words);
     const said = c.messages.find((m) => (m.role === 'user' || m.role === 'assistant') && !m.isSystemInfo && norm(m.content).includes(q));
     if (byTitle || said) {

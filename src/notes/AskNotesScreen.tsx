@@ -37,7 +37,7 @@ export const AskNotesScreen: React.FC = () => {
     } catch (e) { setError(String((e as Error)?.message || e)); }
     setProgress(null);
   };
-  React.useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { void load(); }, []);  
 
   const ask = async () => {
     const q = question.trim();

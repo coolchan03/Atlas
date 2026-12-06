@@ -1,3 +1,4 @@
+import { logIgnored } from '../../utils/logIgnored';
 import { randomNumber, rollDice } from './randomTool';
 import { Platform } from 'react-native';
 import { runStudyTool } from '../../study/studyTools';
@@ -44,6 +45,8 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     return 'Off-grid mode is on, so internet tools are off. Answer from the offline library and what you know, and say the answer was not checked online.';
   }
   if (call.name === 'ask_specialist') return require('../agentConsult').consultSpecialist(call.arguments ?? {}, call.signal);
+  // Research-library tools (library_search, library_read ...) live in their own module.
+  if (call.name.startsWith('library_')) return (await import('../researchLibrary/tools')).runLibraryTool(call.name, call.arguments, call.context?.projectId);
   switch (call.name) {
     case 'web_search': {
       const q = requireString(call, 'query');
@@ -168,7 +171,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
         const { NativeModules } = require('react-native');
         const fresh = await NativeModules.AtlasDevice?.lastLocation?.();
         if (fresh && (!fix || fresh.time > fix.time)) fix = fresh;
-      } catch { /* no permission yet */ }
+      } catch (skippedError) { /* no permission yet */ logIgnored('handlers.ts line 171')(skippedError); }
       const imperial = M.useMaps.getState().imperial;
       const places = M.useMaps.getState().waypoints;
       if (!fix) return `No GPS position yet. Ask the user to open the Maps screen (Home > Maps) and allow location; GPS works without internet.${places.length ? ` Saved places: ${places.map((w: any) => `${w.name} (${M.fmtCoord(w.lat, w.lon)})`).join('; ')}` : ''}`;
@@ -186,7 +189,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     case 'remember': {
       const f = requireString(call, 'fact');
       if (!f) throw new Error('Missing required parameter: fact');
-      return DT.rememberFact(f);
+      return call.context?.projectId ? DT.rememberFact(f, call.context.projectId) : DT.rememberFact(f);
     }
     case 'read_url': {
       const url = requireString(call, 'url');

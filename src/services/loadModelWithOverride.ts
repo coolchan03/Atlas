@@ -1,3 +1,4 @@
+import { logIgnored } from '../utils/logIgnored';
 /**
  * loadModelWithOverride — the SINGLE way any screen loads a model with the inline
  * "Load Anyway" memory-override flow.
@@ -38,7 +39,7 @@ async function freeMemory(): Promise<void> {
   try {
     const { activeModelService } = require('./activeModelService');
     await activeModelService.unloadAllModels(true);
-  } catch { /* the load itself will say what is wrong */ }
+  } catch (skippedError) { /* the load itself will say what is wrong */ logIgnored('loadModelWithOverride.ts line 41')(skippedError); }
 }
 
 export async function loadModelWithOverride(

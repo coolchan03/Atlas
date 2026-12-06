@@ -2,21 +2,13 @@
  * Lets the AI make a scheduled task from what you say ("remind me every morning at 7 to read me the news"). The model fills in
  * the fields; this checks them and saves the task, and returns the sentence the model tells you. Pure apart from the store.
  */
-import { describeTiming, nextTimeOfDay, type Repeat } from './due';
+import { describeTiming, nextTimeOfDay, parseClock, type Repeat } from './due';
 import { useSchedule } from './store';
 
 const REPEATS: Repeat[] = ['once', 'daily', 'weekdays', 'weekly'];
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
-/** "07:30", "7:30", "7am", "7 pm", "19" -> hour and minute, or null. */
-export function parseClock(text: string): { hour: number; minute: number } | null {
-  const m = /^\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*$/i.exec(text);
-  if (!m) return null;
-  let hour = Number(m[1]);
-  const minute = Number(m[2] ?? 0);
-  if (m[3]) { hour %= 12; if (m[3].toLowerCase() === 'pm') hour += 12; }
-  return hour < 24 && minute < 60 ? { hour, minute } : null;
-}
+export { parseClock } from './due';
 
 export function createScheduledTask(args: Record<string, unknown>, now = Date.now()): string {
   const clock = parseClock(String(args.time ?? ''));

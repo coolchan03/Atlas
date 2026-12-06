@@ -17,7 +17,10 @@ export interface EndOfSpeechOptions {
 export const CALL_END_OF_SPEECH: EndOfSpeechOptions = { silenceMs: 1000, noSpeechMs: 15000, maxTurnMs: 60000 };
 
 export class EndOfSpeechDetector {
-  private heardAt = 0;
+  private heard = false;
+  private earlyPeak = 0;
+  private earlyLoudSamples = 0;
+  private earlyLoudAt = 0;
   private lastLoud = 0;
   private floor = 0.01;
   private samples = 0;
@@ -29,8 +32,13 @@ export class EndOfSpeechDetector {
 
   /** Feed one loudness sample (0..1). Returns 'end' / 'nothing' once, then 'none' forever. */
   push(rms: number, now: number): SpeechVerdict {
-    if (this.decided) return 'none';
+    if (this.decided || !Number.isFinite(rms) || rms < 0 || rms > 1) return 'none';
     this.levels++;
+    // Keep evidence from calibration: a brief word may end before the floor is established.
+    if (this.samples < 4) {
+      this.earlyPeak = Math.max(this.earlyPeak, rms);
+      if (rms >= 0.02) { this.earlyLoudSamples++; this.earlyLoudAt = now; }
+    }
     // The room's noise floor. The first samples seed it (the quietest one, so a person who starts talking at once
     // does not become "the noise"); after that it follows the room down quickly and up slowly, on quiet samples only.
     if (this.samples < 4) {
@@ -38,18 +46,25 @@ export class EndOfSpeechDetector {
       this.samples++;
       return 'none';
     }
+    // Recognize a short opening word when the first quiet frame reveals the noise floor.
+    // A single spike or steady loud background during calibration is not sufficient.
+    if (!this.heard && now - this.startedAt <= 1500 && this.earlyLoudSamples >= 2 &&
+        this.earlyPeak > Math.max(0.02, Math.min(this.floor, rms) * 3)) {
+      this.heard = true;
+      this.lastLoud = this.earlyLoudAt;
+    }
     const loud = rms > Math.max(0.012, Math.min(this.floor, 0.03) * 3);
     if (loud) {
-      if (!this.heardAt) this.heardAt = now;
+      this.heard = true;
       this.lastLoud = now;
     } else {
       this.floor = Math.max(0.003, rms < this.floor ? (this.floor + rms) / 2 : this.floor * 0.98 + rms * 0.02);
     }
-    if ((this.heardAt && now - this.lastLoud > this.opts.silenceMs) || now - this.startedAt > this.opts.maxTurnMs) {
+    if ((this.heard && now - this.lastLoud > this.opts.silenceMs) || now - this.startedAt > this.opts.maxTurnMs) {
       this.decided = true;
       return 'end';
     }
-    if (!this.heardAt && now - this.startedAt > this.opts.noSpeechMs) {
+    if (!this.heard && now - this.startedAt > this.opts.noSpeechMs) {
       this.decided = true;
       return 'nothing';
     }
