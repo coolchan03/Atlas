@@ -88,6 +88,7 @@ export type RootStackParamList = {
   SelfCheck: undefined;
   DrugReference: undefined;
   Browser: { url?: string } | undefined;
+  AgentActivity: undefined;
   LearningReliability: undefined;
   Pins: undefined;
   Backup: undefined;

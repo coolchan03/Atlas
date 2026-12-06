@@ -3,6 +3,7 @@
  * With `tests`, it runs many cases in one call and reports each one as PASS or FAIL.
  */
 import { codeSandbox, SandboxResult } from './codeSandbox';
+import { withActivity } from '../agentActivity';
 
 export const MAX_TEST_CASES = 20;
 
@@ -33,7 +34,20 @@ async function runTestCases(raw: unknown): Promise<string> {
   return lines.join('\n');
 }
 
-export async function runSandboxTool(args: Record<string, unknown>): Promise<string> {
+/** One line for the activity log: the first line of the program, or how many test cases. */
+function codeSummary(args: Record<string, unknown>): string {
+  if (args.tests !== undefined && args.tests !== '') {
+    try { const n = (JSON.parse(String(args.tests)) as unknown[]).length; return `${n} test case${n === 1 ? '' : 's'}`; } catch { return 'test cases'; }
+  }
+  const first = String(args.code ?? '').split('\n').find((l) => l.trim()) ?? '';
+  return first.trim().slice(0, 120) || '(empty program)';
+}
+
+export function runSandboxTool(args: Record<string, unknown>): Promise<string> {
+  return withActivity({ area: 'code', tool: 'run_code', summary: codeSummary(args), run: () => dispatchSandboxTool(args), failed: (r) => r.startsWith('The code failed.') });
+}
+
+async function dispatchSandboxTool(args: Record<string, unknown>): Promise<string> {
   if (args.tests !== undefined && args.tests !== '') return runTestCases(args.tests);
   const code = String(args.code ?? '');
   if (!code.trim()) throw new Error('Missing required parameter: code');

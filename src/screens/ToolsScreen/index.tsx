@@ -59,6 +59,11 @@ export const ToolsScreen: React.FC = () => {
           <Icon name="arrow-left" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{conv ? 'Tools for this chat' : 'Default tools'}</Text>
+        <View style={styles.headerFill} />
+        <TouchableOpacity accessibilityLabel="Agent activity" onPress={() => navigation.navigate('AgentActivity')}
+          style={styles.headerActivity} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }} testID="tools-activity">
+          <Icon name="activity" size={20} color={colors.text} />
+        </TouchableOpacity>
       </View>
 
       <ScrollView style={styles.container} contentContainerStyle={[styles.contentContainer, wide.column]}>
@@ -157,6 +162,8 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   backBtn: {
     marginRight: SPACING.md,
   },
+  headerFill: { flex: 1 },
+  headerActivity: { padding: SPACING.sm },
   headerTitle: {
     ...TYPOGRAPHY.h2,
     fontSize: 18,
