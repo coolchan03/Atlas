@@ -10,6 +10,25 @@ const MAX_LINES = 3000;
 const MAX_LINE_CHARS = 700;
 const FILE_CAP_BYTES = 1_000_000;
 const FLUSH_MS = 4000;
+/** The log keeps the last half hour across app closures and restarts: older lines are dropped on load and on trim. */
+export const RETAIN_MS = 30 * 60_000;
+const STAMP = /^(?:===== session start )?(\d{4}-\d{2}-\d{2}T[\d:.]+Z)/;
+
+/**
+ * Keeps the lines of a log text written within the last RETAIN_MS. A line without a timestamp (the rest of a multi-line message)
+ * follows the line before it. Exported so the rule is tested on its own.
+ */
+export function keepRecent(text: string, now: number = Date.now()): string {
+  const cutoff = now - RETAIN_MS;
+  let keep = false;
+  const out: string[] = [];
+  for (const line of text.split('\n')) {
+    const m = STAMP.exec(line);
+    if (m) keep = Date.parse(m[1]) >= cutoff;
+    if (keep) out.push(line);
+  }
+  return out.join('\n');
+}
 
 const ring: AppLogLine[] = [];
 let pending: string[] = [];
@@ -55,7 +74,7 @@ async function writeNow(): Promise<void> {
     const stat = await RNFS.stat(path).catch(() => null);
     if (stat && Number(stat.size) > FILE_CAP_BYTES) {
       const text = await RNFS.readFile(path, 'utf8').catch(() => '');
-      await RNFS.writeFile(path, text.slice(-Math.floor(FILE_CAP_BYTES / 2)), 'utf8').catch(() => undefined);
+      await RNFS.writeFile(path, keepRecent(text), 'utf8').catch(() => undefined);
     }
   } catch { /* the file is a convenience: the memory copy still works */ }
 }
@@ -91,7 +110,10 @@ async function readPrevious(path: string): Promise<void> {
     const RNFS = require('react-native-fs');
     if (!(await RNFS.exists(path))) return;
     const text: string = await RNFS.readFile(path, 'utf8');
-    previousSession = text.slice(-60_000);
+    const recent = keepRecent(text);
+    // Drop the closed-out lines from the file too, so it only ever holds the last half hour.
+    if (recent.length !== text.length) await RNFS.writeFile(path, recent, 'utf8').catch(() => undefined);
+    previousSession = recent.slice(-FILE_CAP_BYTES);
   } catch { previousSession = ''; }
 }
 export const previousSessionLog = (): string => previousSession;
