@@ -1,4 +1,5 @@
 import { INFERENCE_BACKENDS, type InferenceBackend } from '../types';
+import { cpuOnlyQuantOf } from './cpuOnlyQuants';
 
 /** Hardware candidates, ordered before the CPU fallback appended by LLMService in Auto mode. */
 export type TextAccelerator = 'htp' | 'vulkan' | 'opencl';
@@ -19,6 +20,8 @@ export function acceleratorCandidates(
   modelPath: string,
   vision: boolean,
 ): TextAccelerator[] {
+  // A CPU-only quantization has no GPU or NPU kernel: no accelerator is a candidate (the CPU is appended by the caller).
+  if (cpuOnlyQuantOf(modelPath)) return [];
   const result: TextAccelerator[] = [];
   const eligibleHtpQuant = /(?:^|[-_.])(q4_0|q8_0)(?:[-_.]|$)/i.test(
     modelPath.split('/').pop() ?? modelPath,

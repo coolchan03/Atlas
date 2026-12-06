@@ -9,7 +9,8 @@ import { Platform } from 'react-native';
 import { vulkanEngine, describeVulkanStatus } from './vulkanEngine';
 import { modelLayerTotal, effectiveOffloadedLayers, embeddedMtpLayers } from './gpuOffload';
 import { fastestBackend, setBackendProvider, useSpeedStats, useTuned, withModelMemory } from '../atlasTools/speed';
-import { acceleratorCandidates, preferMeasured, requireGpuLayers } from './acceleratorSelection';
+import { acceleratorCandidates, preferMeasured, requireGpuLayers, isExplicitAndroidAccelerator } from './acceleratorSelection';
+import { cpuOnlyQuantOf, cpuOnlyNote } from './cpuOnlyQuants';
 import type { InferenceBackend } from '../types';
 import RNFS from 'react-native-fs';
 import { Message, INFERENCE_BACKENDS } from '../types';
@@ -299,6 +300,15 @@ class LLMService {
           const id = loadingId; // not activeModelId: that still names the previous model until this load finishes
           if (id) candidates = preferMeasured(candidates, useTuned.getState().accelerator[id] ?? fastestBackend(useSpeedStats.getState().byConfig, id)?.backend);
         } catch { /* no speed history: keep the default order */ }
+      }
+      // A CPU-only quantization (Q1_0, Q2_0, PQ2_0, PTQ1_0 ...) has no GPU or NPU kernel in the engine. An explicit GPU or NPU choice
+      // fails with the reason; Automatic (and any other choice) runs on the CPU and says so on the load report.
+      const cpuOnly = cpuOnlyQuantOf(modelPath);
+      if (cpuOnly && candidates.some(c => c !== INFERENCE_BACKENDS.CPU)) {
+        const explicitAccelerator = candidates.find(c => isExplicitAndroidAccelerator(c));
+        if (explicitAccelerator) throw new Error(`${cpuOnly} has no ${String(explicitAccelerator).toUpperCase()} kernel yet. Choose Automatic or CPU for this model.`);
+        candidates = [INFERENCE_BACKENDS.CPU];
+        notes.push(cpuOnlyNote(cpuOnly));
       }
       // Only Auto may try a different engine. Explicit NPU, GPU, and Vulkan
       // selections fail visibly rather than silently running on CPU.
