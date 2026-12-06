@@ -121,9 +121,9 @@ jobs:
         run: node node_modules/llama.rn/install/download-native-artifacts.js
       - name: Apply audited native dependency patches
         run: ./node_modules/.bin/patch-package
-      - name: Apply the llama.rn patch (Prism Q1_0 family, rc.13)
-        # Plain patch(1): patch-package rejects this one on a fresh install (it stopped on the llama.rn vendor tree).
-        run: patch -p1 --forward < patches-manual/llama.rn-0.13.0-rc.13.patch
+      - name: Apply the llama.rn patches (Prism Q1_0 family, MoE cache options)
+        # Plain patch(1) through scripts/apply-llama-patches.sh: patch-package rejects these on a fresh install.
+        run: scripts/apply-llama-patches.sh
       - name: Reconciled feature contract gate
         run: |
           node scripts/release/check-reconciled-release.cjs
