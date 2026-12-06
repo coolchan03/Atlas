@@ -58,7 +58,7 @@ function Stepper({ label, value, onChange, testID }: { label: string; value: num
 
 /** Tasks the AI runs for you at a time you choose, while Atlas is open: a daily briefing, a plan, anything you can ask. */
 /** Overnight plans are made on the Task center screen (their steps are chosen there), so they are shown but not edited here. */
-const taskLabel = (t: ScheduledTask) => (t.kind === 'briefing' ? 'Daily briefing' : t.kind === 'overnight' ? 'Overnight plan' : 'Ask the AI');
+const taskLabel = (t: ScheduledTask) => (t.kind === 'briefing' ? 'Daily briefing' : t.kind === 'overnight' ? 'Overnight plan' : t.kind === 'routine' ? 'Routine' : t.kind === 'watch' ? 'Watching a page' : 'Ask the AI');
 
 export const ScheduleScreen: React.FC = () => {
   const navigation = useNavigation<any>();

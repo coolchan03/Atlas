@@ -1,0 +1,79 @@
+/**
+ * Two kinds of scheduled task. A routine runs its steps in order, each given the answer before it, and keeps one chat.
+ * A watch reads a page and tells the person only when its text changed. Fakes the model (the device boundary) and the
+ * hidden WebView (the native page), as the other tests do.
+ */
+import { installNativeBoundary, requireRTL } from '../../harness/nativeBoundary';
+
+let mockPageText = 'Price 10';
+
+jest.mock('react-native-webview', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const FakeWebView = React.forwardRef((props: any, ref: any) => {
+    React.useImperativeHandle(ref, () => ({
+      injectJavaScript: (script: string) => {
+        const requestId = /var REQ = "([^"]+)"/.exec(script)?.[1];
+        const reply = (body: object) => setTimeout(() => props.onMessage?.({ nativeEvent: { data: JSON.stringify({ atlas: 'browser', requestId, ...body }) } }), 0);
+        if (script.startsWith('window.location.href')) return setTimeout(() => props.onLoadEnd?.({ nativeEvent: { url: 'https://shop.example.com/item' } }), 0);
+        if (script.includes('post({ ok: true, snapshot')) {
+          return reply({ ok: true, snapshot: { url: 'https://shop.example.com/item', title: 'Item', text: mockPageText, elements: [] } });
+        }
+        return undefined;
+      },
+    }));
+    return React.createElement(View, { testID: props.testID });
+  });
+  return { __esModule: true, default: FakeWebView, WebView: FakeWebView };
+});
+
+const daily = { repeat: 'daily' as const, hour: 7, minute: 0 };
+
+it('a routine runs its steps in order, each given the answer before it, and keeps the whole run as one chat', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const engine = require('../../../src/study/engine');
+  const askModel = jest.spyOn(engine, 'askModel').mockImplementation(((_s: string, user: string) =>
+    Promise.resolve(user.includes('Step 2 of 2') ? 'Drafted the note.' : 'Three headlines.')) as never);
+  const { useSchedule } = require('../../../src/schedule/store');
+  const { useChatStore } = require('../../../src/stores');
+  const { runTask } = require('../../../src/schedule/runner');
+  const id = useSchedule.getState().add({ name: 'Morning', kind: 'routine', prompt: 'Summarize news\nDraft a note', steps: ['Summarize news', 'Draft a note'], ...daily });
+
+  expect(await runTask(id)).toBeNull();
+  expect(askModel).toHaveBeenCalledTimes(2);
+  expect(askModel.mock.calls[1][1]).toContain('What the previous step gave:\nThree headlines.');
+  const chats = useChatStore.getState().conversations;
+  const kept = chats[0].messages.map((m: { content: string }) => m.content).join('\n');
+  expect(kept).toContain('## 1. Summarize news');
+  expect(kept).toContain('Drafted the note.');
+});
+
+it('a watch tells the person only when the page text changed', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const engine = require('../../../src/study/engine');
+  const askModel = jest.spyOn(engine, 'askModel').mockResolvedValue('The price fell to 8.');
+  const { useSchedule } = require('../../../src/schedule/store');
+  const { useChatStore } = require('../../../src/stores');
+  const { runTask } = require('../../../src/schedule/runner');
+  const { HeadlessBrowserHost } = require('../../../src/components/HeadlessBrowserHost');
+  rtl.render(React.createElement(HeadlessBrowserHost));
+  const id = useSchedule.getState().add({ name: 'Price', kind: 'watch', prompt: 'Say what the new price is', url: 'https://shop.example.com/item', ...daily });
+  const chatCount = () => useChatStore.getState().conversations.length;
+
+  mockPageText = 'Price 10';
+  expect(await runTask(id)).toBeNull();
+  expect(chatCount()).toBe(1);
+  expect(askModel).not.toHaveBeenCalled();
+
+  expect(await runTask(id)).toBeNull();
+  expect(chatCount()).toBe(1);
+
+  mockPageText = 'Price 8';
+  expect(await runTask(id)).toBeNull();
+  expect(askModel).toHaveBeenCalledTimes(1);
+  expect(askModel.mock.calls[0][1]).toContain('Now:\nPrice 8');
+  expect(chatCount()).toBe(2);
+});
