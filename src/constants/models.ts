@@ -145,13 +145,19 @@ export const MODEL_ORGS = [
 ];
 
 // Quantization levels and their properties
+// Order matters: extractQuantization takes the first key whose name appears in the file name,
+// so the longer names (PTQ1_0, PQ2_0) come before the names they contain (Q1_0, Q2_0).
 export const QUANTIZATION_INFO: Record<string, {
   bitsPerWeight: number;
   quality: string;
   description: string;
   recommended: boolean;
 }> = {
-  'Q2_K': { bitsPerWeight: 2.625, quality: 'Low', description: 'Extreme compression, noticeable quality loss', recommended: false },
+  'PTQ1_0': { bitsPerWeight: 1.75, quality: 'Low', description: 'Ternary Bonsai (PrismML) 1.75-bit', recommended: false },
+  'PQ2_0': { bitsPerWeight: 2.125, quality: 'Medium', description: 'PrismML 2-bit (Ternary Bonsai)', recommended: false },
+  'Q1_0': { bitsPerWeight: 1.125, quality: 'Low', description: '1-bit (PrismML)', recommended: false },
+  'Q2_0': { bitsPerWeight: 2.125, quality: 'Medium', description: '2-bit (PrismML)', recommended: false },
+  'Q2_K':{ bitsPerWeight: 2.625, quality: 'Low', description: 'Extreme compression, noticeable quality loss', recommended: false },
   'Q3_K_S': { bitsPerWeight: 3.4375, quality: 'Low-Medium', description: 'High compression, some quality loss', recommended: false },
   'Q3_K_M': { bitsPerWeight: 3.4375, quality: 'Medium', description: 'Good compression with acceptable quality', recommended: false },
   'Q4_0': { bitsPerWeight: 4, quality: 'Medium', description: 'Basic 4-bit quantization', recommended: false },
