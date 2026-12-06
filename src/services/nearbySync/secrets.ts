@@ -1,6 +1,6 @@
 import { logIgnored } from '../../utils/logIgnored';
 /**
- * API keys for offline sync: remote AI servers' keys and web search keys. They live in each
+ * API keys for offline sync: remote AI servers' keys, web search keys and the GitHub token. They live in each
  * phone's secure keychain, never in app storage, so they travel separately here, inside the
  * same end-to-end encrypted message between paired devices only. On arrival they go straight
  * back into the keychain. The newer key wins (noticed by a key changing, tracked by a one-way
@@ -9,9 +9,11 @@ import { logIgnored } from '../../utils/logIgnored';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Keychain from 'react-native-keychain';
 import { sha256 } from 'js-sha256';
+import { loadGitHubToken, saveGitHubToken } from '../github/githubToken';
 
 const STAMPS = 'atlas-sync-secret-stamps-v1';
 const SEARCH = ['exa', 'parallel', 'tavily'] as const;
+const GITHUB = 'github:token';
 const ID = /^[\w.-]{1,160}$/;
 
 interface SecretEntry { key: string; changedAt: number }
@@ -29,6 +31,8 @@ async function readKeys(): Promise<Record<string, string>> {
     const key = await getApiKeyImpl(server.id).catch(() => null);
     if (key) out[`server:${server.id}`] = key;
   }
+  const github = await loadGitHubToken();
+  if (github) out[GITHUB] = github;
   for (const p of SEARCH) {
     try {
       const found = await Keychain.getGenericPassword({ service: searchService(p) });
@@ -77,6 +81,8 @@ export async function applySecrets(remote: unknown): Promise<string[]> {
     } else if (kind === 'search' && (SEARCH as readonly string[]).includes(id)) {
       const { useSearchSettings } = require('../tools/webSearchProviders');
       useSearchSettings.getState().setKey(id, entry.key);
+    } else if (name === GITHUB) {
+      await saveGitHubToken(entry.key);
     } else continue;
     stamps[name] = { hash: sha256(entry.key), changedAt: entry.changedAt };
     changed.push(name);

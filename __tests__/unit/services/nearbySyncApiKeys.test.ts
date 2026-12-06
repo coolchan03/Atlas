@@ -44,3 +44,13 @@ it('keeps a key changed more recently on this phone', async () => {
   expect(await applySecrets(fromA)).toEqual([]);
   expect(mockChain.get('ai.offgridmobile.servers.srv-1')).toBe('sk-new');
 });
+
+it('sends the GitHub token to the other phone\'s keychain', async () => {
+  await phone({ 'ai.offgridmobile.github': 'ghp-from-a' });
+  const fromA = await localSecrets(1000);
+  expect(Object.keys(fromA)).toEqual(['github:token']);
+
+  await phone({});
+  expect(await applySecrets(fromA)).toEqual(['github:token']);
+  expect(mockChain.get('ai.offgridmobile.github')).toBe('ghp-from-a');
+});
