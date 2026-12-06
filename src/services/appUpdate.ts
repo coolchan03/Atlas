@@ -24,10 +24,25 @@ export const buildFromTag = (tag: string | undefined): number | null => {
 /** The release text without the install blurb, so "What is new" shows only what changed. */
 const whatIsNew = (body: unknown): string => String(body ?? '').replace(/^Install this APK[^\n]*\n?/i, '').trim();
 
-export function updateFromRelease(release: any, currentBuild: number | null): UpdateInfo | null {
+/**
+ * The APK for this phone's CPU type. A release holds one APK per CPU type: the 64-bit ARM build is Atlas-<build>.apk, the others
+ * carry their CPU type in the name (Atlas-<build>-x86_64.apk). The first CPU type the phone runs that has a build wins, and a
+ * build for any other CPU type is never picked: installing it would fail or run the wrong code.
+ */
+export function apkForAbis(assets: any[], abis: string[]): any | null {
+  for (const abi of abis) {
+    const name = abi === 'arm64-v8a' ? /^Atlas-\d+(-arm64-v8a)?\.apk$/i : new RegExp(`-${abi}\\.apk$`, 'i');
+    const apk = assets.find((a: any) => name.test(a?.name ?? '') && a?.browser_download_url);
+    if (apk) return apk;
+  }
+  return null;
+}
+
+/** The update a release offers for this phone's CPU types, or null when it is not newer, has no APK for this CPU, or is not an Atlas build. */
+export function updateFromRelease(release: any, currentBuild: number | null, abis: string[]): UpdateInfo | null {
   const build = buildFromTag(release?.tag_name);
   if (build === null || currentBuild === null || build <= currentBuild || release?.draft || release?.prerelease) return null;
-  const apk = (release.assets ?? []).find((a: any) => /\.apk$/i.test(a?.name ?? '') && a?.browser_download_url);
+  const apk = apkForAbis(release.assets ?? [], abis);
   if (!apk) return null;
   return { build, tag: release.tag_name, name: release.name || `Atlas build ${build}`, apkUrl: apk.browser_download_url, size: Number(apk.size) || 0, notes: whatIsNew(release.body) };
 }
@@ -42,6 +57,14 @@ export interface UpdateCheck { current: number | null; update: UpdateInfo | null
 interface PlatformUpdater { check(): Promise<UpdateCheck>; install(update: UpdateInfo, onProgress: (fraction: number) => void): Promise<'started' | 'needs-permission'> }
 const platformUpdater = (): PlatformUpdater | undefined => (globalThis as { __ATLAS_UPDATER__?: PlatformUpdater }).__ATLAS_UPDATER__;
 
+/** The CPU types this phone runs apps for, most preferred first. Empty when the device cannot say, so no APK is offered. */
+export async function deviceAbis(): Promise<string[]> {
+  try {
+    const list = await (NativeModules.AtlasDevice as { supportedAbis?: () => Promise<string[]> } | undefined)?.supportedAbis?.();
+    return Array.isArray(list) ? list : [];
+  } catch (skippedError) { logIgnored('appUpdate.ts deviceAbis')(skippedError); return []; }
+}
+
 /** Asks GitHub for the latest published build. Throws with a readable message when it cannot be reached. */
 export async function checkForUpdate(): Promise<UpdateCheck> {
   const own = platformUpdater();
@@ -50,7 +73,7 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
   const r = await fetch(`https://api.github.com/repos/${ATLAS_REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
   if (r.status === 404) return { current, update: null };
   if (!r.ok) throw new Error(`GitHub answered HTTP ${r.status}`);
-  return { current, update: updateFromRelease(await r.json(), current) };
+  return { current, update: updateFromRelease(await r.json(), current, await deviceAbis()) };
 }
 
 /** Downloads the APK into the cache and starts Android's installer. Resolves 'started', or 'needs-permission' when Android first needs the install setting turned on. */

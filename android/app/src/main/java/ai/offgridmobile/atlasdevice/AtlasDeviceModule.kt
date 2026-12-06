@@ -29,6 +29,14 @@ import kotlin.math.sqrt
 class AtlasDeviceModule(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx), SensorEventListener {
     override fun getName(): String = "AtlasDevice"
 
+    /** The CPU types this phone runs apps for, most preferred first (Build.SUPPORTED_ABIS). An update picks its own build by this. */
+    @ReactMethod
+    fun supportedAbis(promise: Promise) {
+        val list = Arguments.createArray()
+        Build.SUPPORTED_ABIS.forEach { list.pushString(it) }
+        promise.resolve(list)
+    }
+
     @ReactMethod
     fun readGnuCashBook(uri: String, promise: Promise) = GnuCashImport.read(ctx, uri, promise)
 

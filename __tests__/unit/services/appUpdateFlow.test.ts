@@ -6,7 +6,7 @@ function load(o: { os?: string; installApk?: unknown; version?: string; offGrid?
   const boundary = installNativeBoundary({ fs: true });
   const rn = require('react-native');
   rn.Platform.OS = o.os ?? 'android';
-  rn.NativeModules.AtlasDevice = o.installApk === null ? undefined : { installApk: o.installApk ?? jest.fn(async () => 'started') };
+  rn.NativeModules.AtlasDevice = o.installApk === null ? undefined : { installApk: o.installApk ?? jest.fn(async () => 'started'), supportedAbis: async () => ARM };
   const memory = new Map<string, string>();
   const storage = { getItem: async (k: string) => memory.get(k) ?? null, setItem: async (k: string, v: string) => { memory.set(k, v); }, removeItem: async (k: string) => { memory.delete(k); } };
   jest.doMock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: storage }));
@@ -17,7 +17,8 @@ function load(o: { os?: string; installApk?: unknown; version?: string; offGrid?
   if (o.checkUpdates === false) useAppStore.getState().updateSettings({ checkUpdates: false } as never);
   return { mod, storage, boundary, rn, RNFS: require('react-native-fs') };
 }
-const release = (over: Record<string, unknown> = {}) => ({ tag_name: 'atlas-120', name: 'Atlas 120', body: 'Install this APK on your phone\nFixed things.', draft: false, prerelease: false, assets: [{ name: 'Atlas.apk', browser_download_url: 'https://x/a.apk', size: 1000 }], ...over });
+const ARM = ['arm64-v8a'];
+const release = (over: Record<string, unknown> = {}) => ({ tag_name: 'atlas-120', name: 'Atlas 120', body: 'Install this APK on your phone\nFixed things.', draft: false, prerelease: false, assets: [{ name: 'Atlas-120.apk', browser_download_url: 'https://x/a.apk', size: 1000 }], ...over });
 const fetchOf = (status: number, body: unknown) => { (global as any).fetch = jest.fn(async () => ({ status, ok: status < 400, json: async () => body })); };
 
 describe('reading versions and releases', () => {
@@ -34,17 +35,17 @@ describe('reading versions and releases', () => {
 
   it('offers only a newer, published release with an APK', () => {
     const { mod } = load();
-    expect(mod.updateFromRelease(release(), 100)).toMatchObject({ build: 120, apkUrl: 'https://x/a.apk', size: 1000, notes: 'Fixed things.' });
-    expect(mod.updateFromRelease(release({ name: '' }), 100).name).toBe('Atlas build 120');
-    expect(mod.updateFromRelease(release(), 120)).toBeNull();
-    expect(mod.updateFromRelease(release(), null)).toBeNull();
-    expect(mod.updateFromRelease(release({ draft: true }), 100)).toBeNull();
-    expect(mod.updateFromRelease(release({ prerelease: true }), 100)).toBeNull();
-    expect(mod.updateFromRelease(release({ tag_name: 'other' }), 100)).toBeNull();
-    expect(mod.updateFromRelease(release({ assets: [] }), 100)).toBeNull();
-    expect(mod.updateFromRelease(release({ assets: undefined }), 100)).toBeNull();
-    expect(mod.updateFromRelease(release({ assets: [{ name: 'a.apk' }] }), 100)).toBeNull();
-    expect(mod.updateFromRelease(null, 100)).toBeNull();
+    expect(mod.updateFromRelease(release(), 100, ARM)).toMatchObject({ build: 120, apkUrl: 'https://x/a.apk', size: 1000, notes: 'Fixed things.' });
+    expect(mod.updateFromRelease(release({ name: '' }), 100, ARM).name).toBe('Atlas build 120');
+    expect(mod.updateFromRelease(release(), 120, ARM)).toBeNull();
+    expect(mod.updateFromRelease(release(), null, ARM)).toBeNull();
+    expect(mod.updateFromRelease(release({ draft: true }), 100, ARM)).toBeNull();
+    expect(mod.updateFromRelease(release({ prerelease: true }), 100, ARM)).toBeNull();
+    expect(mod.updateFromRelease(release({ tag_name: 'other' }), 100, ARM)).toBeNull();
+    expect(mod.updateFromRelease(release({ assets: [] }), 100, ARM)).toBeNull();
+    expect(mod.updateFromRelease(release({ assets: undefined }), 100, ARM)).toBeNull();
+    expect(mod.updateFromRelease(release({ assets: [{ name: 'a.apk' }] }), 100, ARM)).toBeNull();
+    expect(mod.updateFromRelease(null, 100, ARM)).toBeNull();
   });
 
   it('asks GitHub for the latest build, and reports errors readably', async () => {
