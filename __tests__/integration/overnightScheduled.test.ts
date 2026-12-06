@@ -16,7 +16,7 @@ function load() {
 }
 
 test('a scheduled plan that is due runs its steps and records that it ran', async () => {
-  const { useSchedule, runTask, overnight, scheduled } = load();
+  const { useSchedule, overnight, scheduled } = load();
   await overnight.useOvernight.persist.rehydrate();
   const briefing = jest.fn(async () => undefined);
   const plan = [{ kind: 'briefing' as const }];

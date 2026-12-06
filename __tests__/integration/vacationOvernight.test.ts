@@ -1,12 +1,12 @@
 /** An overnight plan with a trip language writes the words through the model once, and keeps them. Only the model is faked. */
 import { installNativeBoundary } from '../harness/nativeBoundary';
 
-const mockAskModel = jest.fn(async () => 'Here you go: ' + JSON.stringify([
+const mockAskModel = jest.fn(async () => `Here you go: ${JSON.stringify([
   { en: 'Hello', t: 'Hola', emoji: '👋' },
   { en: 'Water', t: 'Agua', emoji: '💧' },
   { en: 'Water', t: 'Agua again', emoji: '💧' },
   { en: 'Bread', t: 'Pan', emoji: 'bread' },
-]));
+])}`);
 jest.mock('../../src/study/engine', () => ({ askModel: (...args: unknown[]) => (mockAskModel as (...a: unknown[]) => unknown)(...args), gatherSources: jest.fn(async () => []) }));
 
 function load() {
