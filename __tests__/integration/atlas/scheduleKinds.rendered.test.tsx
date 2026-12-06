@@ -91,3 +91,32 @@ it('editing a routine in Scheduled tasks saves the steps the person typed, and t
   fireEvent.press(view.getByTestId('task-save'));
   expect(useSchedule.getState().tasks.find((t: { id: string }) => t.id === id).steps).toEqual(['Find news', 'Write a summary']);
 });
+
+it('creates a routine and a watch from the Scheduled tasks screen', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { fireEvent } = rtl;
+  const { useSchedule } = require('../../../src/schedule/store');
+  const { ScheduleScreen } = require('../../../src/schedule/ScheduleScreen');
+  const view = rtl.render(React.createElement(ScheduleScreen));
+
+  fireEvent.press(view.getByTestId('task-new'));
+  fireEvent.press(view.getByTestId('task-kind-routine'));
+  fireEvent.changeText(view.getByTestId('task-name'), 'Evening');
+  fireEvent.changeText(view.getByTestId('task-prompt'), 'Check the calendar\nSummarize tomorrow');
+  fireEvent.press(view.getByTestId('task-save'));
+  const routine = useSchedule.getState().tasks.find((t: { name: string }) => t.name === 'Evening');
+  expect(routine.kind).toBe('routine');
+  expect(routine.steps).toEqual(['Check the calendar', 'Summarize tomorrow']);
+
+  fireEvent.press(view.getByTestId('task-new'));
+  fireEvent.press(view.getByTestId('task-kind-watch'));
+  fireEvent.changeText(view.getByTestId('task-name'), 'Shoes');
+  expect(view.getByTestId('task-save').props.accessibilityState?.disabled ?? view.getByTestId('task-save').props.disabled).toBeTruthy();
+  fireEvent.changeText(view.getByTestId('task-url'), 'shop.example.com/shoes');
+  fireEvent.press(view.getByTestId('task-save'));
+  const watch = useSchedule.getState().tasks.find((t: { name: string }) => t.name === 'Shoes');
+  expect(watch.kind).toBe('watch');
+  expect(watch.url).toBe('https://shop.example.com/shoes');
+});

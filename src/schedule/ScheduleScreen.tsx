@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { stepsFrom } from './createFromTool';
+import { normalizeBrowseUrl } from '../services/browser/browserService';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -33,12 +34,17 @@ const IDEAS: { name: string; kind: TaskKind; prompt: string; repeat: Repeat; hou
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-type Draft = { id?: string; name: string; kind: TaskKind; prompt: string; repeat: Repeat; hour: number; minute: number; weekday: number; saveAudio?: boolean; condition?: RunCondition; afterTaskId?: string };
+type Draft = { id?: string; name: string; kind: TaskKind; prompt: string; url?: string; repeat: Repeat; hour: number; minute: number; weekday: number; saveAudio?: boolean; condition?: RunCondition; afterTaskId?: string };
 /** What the text box asks for, by kind. A routine's steps are one per line; a watch's text says what to tell the person. */
 const PROMPT_HINT: Partial<Record<TaskKind, string>> = {
   prompt: 'What should the AI do? Start with /skill-name to use a skill, e.g. "/summarize the top tech news"',
   routine: 'The steps, one per line. Each step gets the answer of the step before.',
   watch: 'What to tell you when the page changes, e.g. "the new price" (optional)',
+};
+/** Whether the text is a web address the browser may open (https, not a private network). */
+const webAddressOk = (raw: string | undefined): boolean => {
+  if (!raw?.trim()) return false;
+  try { normalizeBrowseUrl(raw); return true; } catch { return false; }
 };
 const blank = (): Draft => ({ name: '', kind: 'prompt', prompt: '', repeat: 'daily', hour: 8, minute: 0, weekday: 1 });
 
@@ -80,6 +86,7 @@ export const ScheduleScreen: React.FC = () => {
       name: draft.name.trim() || (draft.kind === 'briefing' ? 'Daily briefing' : 'Scheduled task'),
       kind: draft.kind, prompt: draft.kind === 'briefing' ? '' : draft.prompt.trim(),
       steps: draft.kind === 'routine' ? stepsFrom(draft.prompt) : undefined,
+      url: draft.kind === 'watch' ? normalizeBrowseUrl(draft.url ?? '') : undefined,
       condition: draft.condition, afterTaskId: draft.afterTaskId,
       repeat: draft.repeat, hour: draft.hour, minute: draft.minute,
       weekday: draft.repeat === 'weekly' ? draft.weekday : undefined,
@@ -91,7 +98,7 @@ export const ScheduleScreen: React.FC = () => {
     setDraft(null);
     if (alarmsAvailable()) void askForNotifications();
   };
-  const canSave = !!draft && (draft.kind === 'briefing' || draft.kind === 'watch' || !!draft.prompt.trim()) &&
+  const canSave = !!draft && (draft.kind === 'briefing' || (draft.kind === 'watch' ? webAddressOk(draft.url) : !!draft.prompt.trim())) &&
     (draft.afterTaskId === undefined || dependencyChoice(draft.id, draft.afterTaskId, tasks));
   const runNow = async (t: ScheduledTask) => {
     setBusy(t.id);
@@ -108,7 +115,7 @@ export const ScheduleScreen: React.FC = () => {
   const confirmDelete = (t: ScheduledTask) => Alert.alert('Delete this task?', t.name, [
     { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => remove(t.id) },
   ]);
-  const edit = (t: ScheduledTask) => setDraft({ id: t.id, name: t.name, kind: t.kind, prompt: t.prompt, repeat: t.repeat, hour: t.hour, minute: t.minute, weekday: t.weekday ?? 1, saveAudio: t.saveAudio, condition: t.condition, afterTaskId: t.afterTaskId });
+  const edit = (t: ScheduledTask) => setDraft({ id: t.id, name: t.name, kind: t.kind, prompt: t.prompt, url: t.url, repeat: t.repeat, hour: t.hour, minute: t.minute, weekday: t.weekday ?? 1, saveAudio: t.saveAudio, condition: t.condition, afterTaskId: t.afterTaskId });
   const bump = (field: 'hour' | 'minute', by: number) => setDraft((d) => {
     if (!d) return d;
     return field === 'hour' ? { ...d, hour: (d.hour + by + 24) % 24 } : { ...d, minute: (d.minute + by * 5 + 60) % 60 };
@@ -175,7 +182,13 @@ export const ScheduleScreen: React.FC = () => {
             <View style={styles.chips}>
               <Chip label="Ask the AI" on={draft.kind === 'prompt'} onPress={() => setDraft({ ...draft, kind: 'prompt' })} testID="task-kind-prompt" />
               <Chip label="Daily briefing" on={draft.kind === 'briefing'} onPress={() => setDraft({ ...draft, kind: 'briefing' })} testID="task-kind-briefing" />
+              <Chip label="Routine of steps" on={draft.kind === 'routine'} onPress={() => setDraft({ ...draft, kind: 'routine' })} testID="task-kind-routine" />
+              <Chip label="Watch a page" on={draft.kind === 'watch'} onPress={() => setDraft({ ...draft, kind: 'watch' })} testID="task-kind-watch" />
             </View>
+            {draft.kind === 'watch' && (
+              <TextInput value={draft.url ?? ''} onChangeText={(url) => setDraft({ ...draft, url })} placeholder="The web address to watch" placeholderTextColor={colors.textMuted}
+                autoCapitalize="none" autoCorrect={false} keyboardType="url" style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="task-url" />
+            )}
             {draft.kind === 'briefing' && (
               <View style={styles.chips}>
                 <Chip label="Also save it as an audio file" on={!!draft.saveAudio} onPress={() => setDraft({ ...draft, saveAudio: !draft.saveAudio })} testID="task-save-audio" />
