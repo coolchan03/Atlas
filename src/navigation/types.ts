@@ -87,6 +87,7 @@ export type RootStackParamList = {
   VoiceLab: undefined;
   SelfCheck: undefined;
   DrugReference: undefined;
+  Browser: { url?: string } | undefined;
   LearningReliability: undefined;
   Pins: undefined;
   Backup: undefined;

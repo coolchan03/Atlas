@@ -1,0 +1,192 @@
+/**
+ * The one owner of the in-app browser. The browser screen attaches its WebView as a bridge;
+ * the model's browse_* tools drive the page through here. Nothing here is reactive state:
+ * the screen only displays what it is told.
+ */
+import { PageCommand, PageReply, pageScript } from './pageScript';
+import { PageElement, PageSnapshot, capText, isPasswordField, riskReason } from './pageSnapshot';
+import { forceHttps, isBlockedUrl } from '../tools/urlSafety';
+
+/** The device boundary: the WebView the browser screen provides. */
+export interface BrowserBridge {
+  load(url: string): void;
+  run(script: string): void;
+}
+
+export type Confirm = (title: string, message: string, ok?: string) => Promise<boolean>;
+
+export const BROWSER_TIMEOUTS = { load: 30_000, reply: 10_000 };
+
+const NOT_OPEN = 'The browser is not open. Use browse_open with a web address to open it.';
+
+/** A web address the browser may open: https (http is upgraded), never a private network. */
+export function normalizeBrowseUrl(raw: string): string {
+  const trimmed = raw.trim();
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  const url = forceHttps(withScheme);
+  if (!/^https:\/\//i.test(url)) throw new Error('Only web addresses (http or https) can be opened.');
+  if (isBlockedUrl(url)) throw new Error('That address is on a private network, so the browser cannot open it.');
+  return url;
+}
+
+/** How the person and the model name an element: its label when it has one, else its number. */
+const nameOf = (el: PageElement, id: number): string => (el.label ? `"${el.label}"` : `[${id}]`);
+
+const hostOf = (url: string): string => url.replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
+
+class BrowserService {
+  private bridge: BrowserBridge | null = null;
+  private queued: string | null = null;
+  private loadWaiters: Array<() => void> = [];
+  private replies = new Map<string, (reply: PageReply) => void>();
+  private seq = 0;
+  /** The numbered elements the model was last shown. Numbers only mean something for this page. */
+  private last: PageSnapshot | null = null;
+  private currentUrl = '';
+
+  attach(bridge: BrowserBridge): void {
+    this.bridge = bridge;
+    if (this.queued) {
+      const url = this.queued;
+      this.queued = null;
+      bridge.load(url);
+    }
+  }
+
+  detach(bridge: BrowserBridge): void {
+    if (this.bridge !== bridge) return;
+    this.bridge = null;
+    this.last = null;
+  }
+
+  /** Called by the WebView when a page has finished loading. */
+  pageLoaded(url: string): void {
+    this.currentUrl = url;
+    this.last = null;
+    const waiters = this.loadWaiters;
+    this.loadWaiters = [];
+    waiters.forEach((w) => w());
+  }
+
+  /** Called by the WebView with each message a page script posts. */
+  receive(raw: string): void {
+    let reply: PageReply;
+    try { reply = JSON.parse(raw) as PageReply; } catch { return; }
+    if (reply.atlas !== 'browser' || !reply.requestId) return;
+    const done = this.replies.get(reply.requestId);
+    if (done) {
+      this.replies.delete(reply.requestId);
+      done(reply);
+    }
+  }
+
+  async open(url: string, requestOpen: (url: string) => void): Promise<PageSnapshot> {
+    if (!this.bridge) {
+      this.queued = url;
+      try { requestOpen(url); } catch (e) { this.queued = null; throw e; }
+    }
+    const loaded = this.waitForLoad();
+    if (this.bridge) this.bridge.load(url);
+    await loaded;
+    return this.snapshot();
+  }
+
+  async read(): Promise<PageSnapshot> {
+    return this.snapshot();
+  }
+
+  async click(id: number, confirm: Confirm): Promise<string> {
+    const el = this.elementFor(id);
+    const name = nameOf(el, id);
+    const risk = riskReason(el, 'click');
+    if (risk && !(await this.allow(confirm, risk))) return 'The person did not allow it. Nothing was pressed.';
+    this.failIfNotDone(await this.ask({ op: 'click', id }), name);
+    return `Pressed ${name}. Call browse_read to see the page now.`;
+  }
+
+  async type(target: { id: number; text: string; submit: boolean }, confirm: Confirm): Promise<string> {
+    const { id, text, submit } = target;
+    const el = this.elementFor(id);
+    const name = nameOf(el, id);
+    if (isPasswordField(el)) return 'That is a password field. The person types passwords in the browser window themselves. Ask them to type it, then carry on.';
+    const risk = submit ? riskReason(el, 'submit') : null;
+    if (risk && !(await this.allow(confirm, risk))) return 'The person did not allow it. Nothing was typed or sent.';
+    this.failIfNotDone(await this.ask({ op: 'type', id, text, submit }), name);
+    return submit
+      ? `Typed into ${name} and sent the form. Call browse_read to see the result.`
+      : `Typed into ${name}. Carry on with the next field, or call browse_read to see the page.`;
+  }
+
+  /** Test seam: drop everything back to a closed browser. */
+  reset(): void {
+    this.bridge = null;
+    this.queued = null;
+    this.loadWaiters = [];
+    this.replies.clear();
+    this.last = null;
+    this.currentUrl = '';
+  }
+
+  private async snapshot(): Promise<PageSnapshot> {
+    const reply = await this.ask({ op: 'snapshot' });
+    if (!reply.snapshot) throw new Error('The page did not answer. Call browse_read again.');
+    const snap: PageSnapshot = {
+      url: reply.snapshot.url || this.currentUrl,
+      title: reply.snapshot.title,
+      text: capText(reply.snapshot.text),
+      elements: reply.snapshot.elements as PageElement[],
+    };
+    this.last = snap;
+    this.currentUrl = snap.url;
+    return snap;
+  }
+
+  private async ask(cmd: PageCommand): Promise<PageReply> {
+    const bridge = this.bridge;
+    if (!bridge) throw new Error(NOT_OPEN);
+    const requestId = `b${++this.seq}`;
+    return new Promise<PageReply>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.replies.delete(requestId);
+        reject(new Error('The page did not answer in time. It may still be loading: call browse_read.'));
+      }, BROWSER_TIMEOUTS.reply);
+      this.replies.set(requestId, (reply) => { clearTimeout(timer); resolve(reply); });
+      bridge.run(pageScript(requestId, cmd));
+    });
+  }
+
+  private waitForLoad(): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.loadWaiters = this.loadWaiters.filter((w) => w !== done);
+        reject(new Error('The page did not finish loading in time. Check the address and try again.'));
+      }, BROWSER_TIMEOUTS.load);
+      const done = () => { clearTimeout(timer); resolve(); };
+      this.loadWaiters.push(done);
+    });
+  }
+
+  private elementFor(id: number): PageElement {
+    if (!this.last) throw new Error('Read the page first with browse_read: the numbers belong to the page you last read.');
+    const el = this.last.elements.find((e) => e.id === id);
+    if (!el) throw new Error(`There is no [${id}] on this page. Read the page again with browse_read.`);
+    return el;
+  }
+
+  private failIfNotDone(reply: PageReply, name: string): void {
+    if (reply.ok) return;
+    if (reply.error === 'stale') throw new Error('The page changed, so that number is gone. Call browse_read to see the page again.');
+    if (reply.error === 'password') throw new Error('That is a password field. The person types passwords in the browser window themselves.');
+    throw new Error(`The page did not accept ${name}.`);
+  }
+
+  private allow(confirm: Confirm, risk: string): Promise<boolean> {
+    return confirm(
+      'Let Atlas continue?',
+      `Atlas wants to ${risk} on ${hostOf(this.currentUrl) || 'the page you are on'}.\n\nOnly allow this if you asked for it.`,
+      'Allow',
+    );
+  }
+}
+
+export const browserService = new BrowserService();

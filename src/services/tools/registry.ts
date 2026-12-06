@@ -405,6 +405,31 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       },
     },
   },
+  {
+    id: 'browse_open', name: 'browse_open', displayName: 'Browse websites', icon: 'globe',
+    description: "Open a web page in Atlas's browser so you can read it and act on it: fill in a form, press a button, follow a link. The person sees the page and can log in to a site there themselves; you never see their password. Returns the page text and a numbered list of what you can use. Use it when the person asks you to do something on a website.",
+    requiresNetwork: true,
+    parameters: { url: { type: 'string', description: 'The web address, e.g. https://example.com/form', required: true } },
+  },
+  {
+    id: 'browse_read', name: 'browse_read', displayName: 'Read the browser page', icon: 'file-text',
+    description: 'Read the page open in Atlas\'s browser: its text and its numbered buttons, links and fields. Call it after a page changes. The numbers belong to the page you last read.',
+    parameters: {},
+  },
+  {
+    id: 'browse_click', name: 'browse_click', displayName: 'Press in the browser', icon: 'mouse-pointer',
+    description: 'Press a numbered button or link on the open page. Pressing something that sends, buys, pays, deletes or submits a form is shown to the person first, and only happens if they say yes.',
+    parameters: { id: { type: 'number', description: 'The number of the button or link, from the page you read', required: true } },
+  },
+  {
+    id: 'browse_type', name: 'browse_type', displayName: 'Type in the browser', icon: 'edit-3',
+    description: 'Type text into a numbered field on the open page. submit="true" also sends the form, and the person is asked first. Never type a password: ask the person to type it into the browser window themselves.',
+    parameters: {
+      id: { type: 'number', description: 'The number of the field, from the page you read', required: true },
+      text: { type: 'string', description: 'The text to type', required: true },
+      submit: { type: 'string', description: 'true to send the form after typing (the person is asked first)', enum: ['true', 'false'] },
+    },
+  },
 ];
 
 export function getToolsAsOpenAISchema(enabledToolIds: string[]) {

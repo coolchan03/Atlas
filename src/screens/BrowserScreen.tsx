@@ -1,0 +1,104 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import WebView, { WebViewMessageEvent, WebViewNavigation } from 'react-native-webview';
+import Icon from 'react-native-vector-icons/Feather';
+import { useTheme } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { browserService, normalizeBrowseUrl, BrowserBridge } from '../services/browser/browserService';
+
+const START_PAGE = 'about:blank';
+const loadScript = (url: string) => `window.location.href = ${JSON.stringify(url)}; true;`;
+
+/**
+ * The browser Atlas can use for you. The person sees and drives it too: log in to a site here
+ * yourself (cookies are kept, so the login stays), and Atlas acts on the page only when asked.
+ */
+export const BrowserScreen: React.FC = () => {
+  const { colors } = useTheme();
+  const webRef = useRef<any>(null);
+  const [address, setAddress] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    const bridge: BrowserBridge = {
+      load: (url) => webRef.current?.injectJavaScript(loadScript(url)),
+      run: (script) => webRef.current?.injectJavaScript(script),
+    };
+    browserService.attach(bridge);
+    return () => browserService.detach(bridge);
+  }, []);
+
+  const goTo = () => {
+    try {
+      const url = normalizeBrowseUrl(address);
+      setNote('');
+      webRef.current?.injectJavaScript(loadScript(url));
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : 'That is not a web address.');
+    }
+  };
+
+  const onNavigation = (nav: WebViewNavigation) => {
+    if (nav.url && nav.url !== START_PAGE) setAddress(nav.url);
+  };
+
+  const onMessage = (event: WebViewMessageEvent) => browserService.receive(event.nativeEvent.data);
+
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="browser-screen">
+      <ScreenHeader title="Browser" />
+      <Text style={[styles.description, { color: colors.textSecondary }]}>
+        Log in to a site here yourself. Atlas never sees your password. When Atlas works on a page it asks you first before it sends, buys, pays or deletes anything.
+      </Text>
+      <View style={[styles.bar, { borderColor: colors.border }]}>
+        <TextInput
+          value={address}
+          onChangeText={setAddress}
+          placeholder="Web address"
+          placeholderTextColor={colors.textSecondary}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          returnKeyType="go"
+          onSubmitEditing={goTo}
+          style={[styles.input, { color: colors.text }]}
+          accessibilityLabel="Web address"
+          testID="browser-address"
+        />
+        <TouchableOpacity onPress={goTo} accessibilityRole="button" accessibilityLabel="Open address" style={styles.go} testID="browser-go">
+          <Icon name="arrow-right" size={20} color={colors.primary} />
+        </TouchableOpacity>
+      </View>
+      {note ? <Text style={[styles.description, { color: colors.error }]} testID="browser-note">{note}</Text> : null}
+      {loading && <ActivityIndicator style={styles.spinner} color={colors.primary} />}
+      <WebView
+        ref={webRef}
+        source={{ uri: START_PAGE }}
+        style={styles.web}
+        javaScriptEnabled
+        domStorageEnabled
+        incognito={false}
+        sharedCookiesEnabled
+        thirdPartyCookiesEnabled
+        onLoadStart={() => setLoading(true)}
+        onLoadEnd={(e) => { setLoading(false); browserService.pageLoaded(e.nativeEvent.url); }}
+        onNavigationStateChange={onNavigation}
+        onMessage={onMessage}
+        testID="browser-web"
+      />
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  description: { ...TYPOGRAPHY.bodySmall, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm },
+  bar: { flexDirection: 'row', alignItems: 'center', marginHorizontal: SPACING.lg, borderWidth: 1, paddingLeft: SPACING.md },
+  input: { flex: 1, paddingVertical: SPACING.sm, ...TYPOGRAPHY.body },
+  go: { padding: SPACING.md },
+  spinner: { marginVertical: SPACING.xs },
+  web: { flex: 1 },
+});

@@ -1,0 +1,98 @@
+/**
+ * The JavaScript the browser runs in a page: read the page into numbered elements,
+ * or do one action on one of those numbers. Each script reports back once with its requestId.
+ */
+import { MAX_SNAPSHOT_ELEMENTS } from './pageSnapshot';
+
+export type PageCommand =
+  | { op: 'snapshot' }
+  | { op: 'click'; id: number }
+  | { op: 'type'; id: number; text: string; submit: boolean };
+
+/** What a page sends back, parsed by browserService. */
+export interface PageReply {
+  atlas?: 'browser';
+  requestId?: string;
+  ok?: boolean;
+  error?: 'stale' | 'password' | 'failed';
+  snapshot?: { url: string; title: string; text: string; elements: Array<{ id: number; kind: string; label: string; inputType?: string; value?: string }> };
+}
+
+const HELPERS = `
+  function post(o) { o.atlas = 'browser'; o.requestId = REQ; window.ReactNativeWebView.postMessage(JSON.stringify(o)); }
+  function clean(s) { return String(s || '').replace(/\\s+/g, ' ').trim().slice(0, 80); }
+  function visible(el) { var r = el.getClientRects(); return r && r.length > 0 && getComputedStyle(el).visibility !== 'hidden'; }
+  function labelOf(el) {
+    var lab = el.labels && el.labels[0] ? el.labels[0].innerText : '';
+    return clean(el.getAttribute('aria-label') || el.innerText || lab || el.getAttribute('placeholder') || el.getAttribute('title') || el.value || el.name);
+  }
+  function kindOf(el) {
+    var t = el.tagName;
+    if (t === 'A' || el.getAttribute('role') === 'link') return 'link';
+    if (t === 'BUTTON' || el.getAttribute('role') === 'button') return 'button';
+    if (t === 'INPUT') {
+      var it = (el.type || 'text').toLowerCase();
+      if (['submit', 'button', 'reset', 'image'].indexOf(it) >= 0) return 'button';
+      if (it === 'checkbox' || it === 'radio') return 'choice';
+    }
+    return 'field';
+  }
+  function byId(id) { return document.querySelector('[data-atlas-id="' + id + '"]'); }
+`;
+
+const SNAPSHOT_BODY = (max: number) => `
+  document.querySelectorAll('[data-atlas-id]').forEach(function (e) { e.removeAttribute('data-atlas-id'); });
+  var nodes = document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link]');
+  var elements = [];
+  for (var i = 0; i < nodes.length && elements.length < ${max}; i++) {
+    var el = nodes[i];
+    if (!visible(el)) continue;
+    var id = elements.length + 1;
+    el.setAttribute('data-atlas-id', String(id));
+    var item = { id: id, kind: kindOf(el), label: labelOf(el) };
+    if (el.tagName === 'INPUT' || el.tagName === 'BUTTON') item.inputType = (el.type || 'text').toLowerCase();
+    if (item.kind === 'field' && item.inputType !== 'password' && el.value) item.value = clean(el.value);
+    elements.push(item);
+  }
+  post({ ok: true, snapshot: {
+    url: location.href, title: document.title,
+    text: (document.body ? document.body.innerText : '').slice(0, 20000), elements: elements
+  } });
+`;
+
+const CLICK_BODY = (id: number) => `
+  var el = byId(${JSON.stringify(id)});
+  if (!el) { post({ ok: false, error: 'stale' }); }
+  else { el.scrollIntoView({ block: 'center' }); el.click(); post({ ok: true }); }
+`;
+
+const TYPE_BODY = (id: number, text: string, submit: boolean) => `
+  var el = byId(${JSON.stringify(id)});
+  if (!el) { post({ ok: false, error: 'stale' }); }
+  else if ((el.type || '').toLowerCase() === 'password') { post({ ok: false, error: 'password' }); }
+  else {
+    el.focus();
+    var proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    var setter = Object.getOwnPropertyDescriptor(proto, 'value');
+    if (setter && setter.set) setter.set.call(el, ${JSON.stringify(text)}); else el.value = ${JSON.stringify(text)};
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    if (${submit ? 'true' : 'false'}) {
+      if (el.form) { if (el.form.requestSubmit) el.form.requestSubmit(); else el.form.submit(); }
+      else el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+    }
+    post({ ok: true });
+  }
+`;
+
+/** The script for one command. requestId ties the page's reply to the call that asked for it. */
+export function pageScript(requestId: string, cmd: PageCommand): string {
+  const body = cmd.op === 'snapshot' ? SNAPSHOT_BODY(MAX_SNAPSHOT_ELEMENTS)
+    : cmd.op === 'click' ? CLICK_BODY(cmd.id)
+      : TYPE_BODY(cmd.id, cmd.text, cmd.submit);
+  return `(function () {
+    var REQ = ${JSON.stringify(requestId)};
+    ${HELPERS}
+    try { ${body} } catch (e) { post({ ok: false, error: 'failed' }); }
+  })(); true;`;
+}
