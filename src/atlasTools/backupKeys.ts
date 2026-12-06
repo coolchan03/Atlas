@@ -15,6 +15,8 @@ export const RESTORABLE_STORE_KEYS = new Set([
   'atlas-test-suites',
   // Sites the person let Atlas act on without asking each time.
   'atlas-site-grants',
+  // GitHub repos the person let Atlas use (the token itself is in the Keychain and is not backed up).
+  'atlas-github',
   // Trip word lists written for the vacation games: the words and their pictures, per language.
   'atlas-vacation',
   // Practice questions and review dates (textbook question banks), exam prep, study plan, About me, Home widgets, call choices.
