@@ -2,6 +2,7 @@ import { Alert } from 'react-native';
 import { modelManager } from '../../services';
 import { showAlert, AlertState } from '../../components/CustomAlert';
 import { DownloadedModel } from '../../types';
+import { parseShard } from '../../services/ggufShards';
 
 export type GgufFileRef = { uri: string; name: string; size: number };
 
@@ -44,11 +45,50 @@ export function getErrorMessage(error: unknown): string {
   return 'Unknown error';
 }
 
+/**
+ * A complete multi-shard GGUF set (name-00001-of-00004.gguf ... name-00004-of-00004.gguf), in shard order.
+ * Returns null when the selection is anything else.
+ */
+export function orderedShardSet<T extends { name: string | null }>(files: T[]): Array<T & { name: string }> | null {
+  if (files.length < 2) return null;
+  const parsed = files.map(f => ({ file: f, info: parseShard(f.name ?? '') }));
+  if (parsed.some(p => !p.info)) return null;
+  const { group, total } = parsed[0].info!;
+  if (parsed.some(p => p.info!.group !== group || p.info!.total !== total)) return null;
+  if (new Set(parsed.map(p => p.info!.index)).size !== total || files.length !== total) return null;
+  return parsed
+    .sort((a, b) => a.info!.index - b.info!.index)
+    .map(p => ({ ...p.file, name: p.file.name ?? '' }));
+}
+
+async function importShardSet(
+  shards: Array<{ uri: string; name: string; size: number | null }>,
+  deps: GgufImportDeps,
+): Promise<void> {
+  const { setAlertState, setImportProgress, addDownloadedModel } = deps;
+  const [first, ...rest] = shards;
+  const model = await modelManager.importLocalModel({
+    sourceUri: first.uri,
+    fileName: first.name,
+    sourceSize: first.size,
+    siblingShards: rest.map(s => ({ uri: s.uri, fileName: s.name, size: s.size })),
+    onProgress: p => setImportProgress(p),
+  });
+  addDownloadedModel(model);
+  setAlertState(showAlert('Success', `${model.name} imported (${shards.length} parts).`));
+}
+
 export async function importGgufFiles(
   files: Array<{ uri: string; name: string | null; size: number | null }>,
   deps: GgufImportDeps,
 ): Promise<void> {
   const { setAlertState, setImportProgress, addDownloadedModel } = deps;
+
+  const shardSet = orderedShardSet(files);
+  if (shardSet) {
+    await importShardSet(shardSet, deps);
+    return;
+  }
 
   if (files.length === 1) {
     const resolvedFileName = files[0].name ?? 'unknown';

@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import { pick, types, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
 import { showAlert, AlertState } from '../../components/CustomAlert';
 import { useAppStore } from '../../stores';
-import { importGgufFiles, getErrorMessage } from './importHelpers';
+import { importGgufFiles, getErrorMessage, orderedShardSet } from './importHelpers';
 import { inspectNativeImageFile, importNativeImageFile } from './nativeImageImport';
 
 /**
@@ -17,7 +17,8 @@ export async function quickImportModel(deps: {
     const result = await pick({ type: [types.allFiles], allowMultiSelection: true });
     if (!result?.length) return false;
     const files = result.map((f) => ({ ...f, name: (f.name?.trim() || decodeURIComponent(f.uri.split('/').pop() ?? '') || 'unknown').split('/').pop() || 'unknown' }));
-    const ok = files.length <= 2 && (files.every((f) => f.name.toLowerCase().endsWith('.gguf')) || (files.length === 1 && /\.(litertlm|safetensors?)$/i.test(files[0].name)));
+    const isShardSet = orderedShardSet(files) !== null;
+    const ok = (files.length <= 2 || isShardSet) && (files.every((f) => f.name.toLowerCase().endsWith('.gguf')) || (files.length === 1 && /\.(litertlm|safetensors?)$/i.test(files[0].name)));
     if (!ok) {
       deps.setAlertState(showAlert('Pick a model file', 'Choose .safetensors for image models, .gguf for image or language models, .litertlm, or two language GGUFs (model and mmproj). Image-model ZIP packages remain in the Models tab.'));
       return false;

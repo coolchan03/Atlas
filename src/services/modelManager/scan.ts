@@ -3,6 +3,8 @@ import { unzip } from 'react-native-zip-archive';
 import { DownloadedModel, LlamaDownloadedModel, LiteRTDownloadedModel, ModelFile, ONNXImageModel, ModelEngine } from '../../types';
 import { buildDownloadedModel, persistDownloadedModel, loadDownloadedModels, saveModelsList } from './storage';
 import { copyFileWithProgress } from './copyFile';
+import { copySiblingShards } from './siblingShards';
+import { resolveUri } from './uri';
 import { resolveCoreMLModelDir } from '../../utils/coreMLModelUtils';
 import { resolveImageModelDir, validateImageModelDir } from '../../utils/imageModelIntegrity';
 // Single source of truth for projector detection + model↔projector matching (see src/services/mmproj.ts).
@@ -397,16 +399,10 @@ export interface ImportLocalModelOpts {
   mmProjSourceUri?: string;
   mmProjFileName?: string;
   mmProjSourceSize?: number | null;
+  /** The other shards of a multi-shard GGUF (the first shard is sourceUri). They are copied next to it so llama.cpp finds them. */
+  siblingShards?: Array<{ uri: string; fileName: string; size?: number | null }>;
 }
 
-function resolveUri(uri: string): string {
-  // Android content:// URIs are passed directly to RNFS.copyFile — no cache copy needed.
-  // iOS file:// URIs need decoding (%20 → space) so RNFS can find the file on disk.
-  if (uri.startsWith('content://')) {
-    return uri;
-  }
-  return decodeURIComponent(uri);
-}
 
 
 export async function importLocalModel(opts: ImportLocalModelOpts): Promise<DownloadedModel> { // NOSONAR
@@ -440,11 +436,14 @@ export async function importLocalModel(opts: ImportLocalModelOpts): Promise<Down
     });
   }
 
+  // Other shards of a multi-shard GGUF: copied beside the first one, so the whole set loads from the first shard's path.
+  const siblings = await copySiblingShards(opts.siblingShards, modelsDir, onProgress);
+
   const quantMatch = fileName.match(/[_-](Q\d+[_\w]*|f16|f32)/i);
   const quantization = quantMatch ? quantMatch[1].toUpperCase() : 'Unknown';
   const modelName = fileName.replace(/\.gguf$/i, '').replace(/\.litertlm$/i, '').replace(/[_-]Q\d+.*/i, '');
   const destStat = await RNFS.stat(destPath);
-  const fileSize = parseSizeInt(destStat.size);
+  const fileSize = parseSizeInt(destStat.size) + siblings.bytes;
 
   const pseudoFile: ModelFile = { name: fileName, size: fileSize, quantization, downloadUrl: '' };
   const baseModel = await buildDownloadedModel({ modelId: 'local_import', file: pseudoFile, resolvedLocalPath: destPath });
@@ -463,7 +462,11 @@ export async function importLocalModel(opts: ImportLocalModelOpts): Promise<Down
     return liteRTModel;
   }
 
-  const llamaModel: LlamaDownloadedModel = { ...baseModel, ...baseFields, engine: 'llama' };
+  const llamaModel: LlamaDownloadedModel = {
+    ...baseModel, ...baseFields, engine: 'llama',
+    // buildDownloadedModel sizes the first shard alone; fileSize is the whole set (no siblings: the same file).
+    shardFileNames: siblings.fileNames, fileSize,
+  };
 
   // Copy mmproj and link it to the model: progress 0.5→1
   if (mmProjFileName && resolvedMmProjSource) {

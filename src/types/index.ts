@@ -71,6 +71,8 @@ export interface LlamaDownloadedModel extends DownloadedModelBase {
   mmProjPath?: string;
   mmProjFileName?: string;
   mmProjFileSize?: number;
+  /** Atlas: the other shards of a multi-shard GGUF, stored beside the model file (filePath is the first shard). */
+  shardFileNames?: string[];
   /** Atlas: the user attached this vision file themselves (keep it even if the names don't match). */
   mmProjManual?: boolean;
   /** Atlas: an MTP (multi-token prediction / draft) file the user attached; the engine drafts tokens with it to speed up replies. */

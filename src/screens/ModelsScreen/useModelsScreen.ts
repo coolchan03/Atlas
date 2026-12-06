@@ -18,7 +18,7 @@ import { initialFilterState } from './constants';
 import { getDirectorySize } from './utils';
 import { useTextModels } from './useTextModels';
 import { useImageModels } from './useImageModels';
-import { importGgufFiles, getErrorMessage } from './importHelpers';
+import { importGgufFiles, getErrorMessage, orderedShardSet } from './importHelpers';
 import { inspectNativeImageFile, importNativeImageFile } from './nativeImageImport';
 import { importVoiceAt, isVoiceArchive, selectVoice } from '../../atlasVoice/neural';
 import { isPickerStuck } from '../../utils/pickerErrorUtils';
@@ -234,7 +234,7 @@ export function useModelsScreen() {
         return;
       }
 
-      await importGgufFiles(resolvedFiles.slice(0, 2), { setAlertState, setImportProgress, addDownloadedModel });
+      await importGgufFiles(orderedShardSet(resolvedFiles) ? resolvedFiles : resolvedFiles.slice(0, 2), { setAlertState, setImportProgress, addDownloadedModel });
     } catch (error: unknown) {
       if (isErrorWithCode(error) && error.code === errorCodes.OPERATION_CANCELED) return;
       if (isPickerStuck(error)) {

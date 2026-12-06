@@ -143,6 +143,11 @@ class ModelManager {
       throw new Error('Invalid mmproj path: outside app directory');
     }
     await RNFS.unlink(model.filePath).catch((e) => { if (model.storage !== 'sd') throw e; }); // SD card may be out
+    // The other shards of a multi-shard model sit beside the first one; remove them with it.
+    for (const shard of llamaModel?.shardFileNames ?? []) {
+      const shardPath = `${model.filePath.slice(0, model.filePath.lastIndexOf('/'))}/${shard}`;
+      if (allowed(shardPath)) await RNFS.unlink(shardPath).catch(() => {});
+    }
 
     // Only delete mmproj if no other models reference it
     if (llamaModel?.mmProjPath) {
