@@ -1,0 +1,44 @@
+/**
+ * The code playground: the model writes a program, the app runs it, and the model reads the
+ * output or the error. Fakes only the WebView: the injected runner really runs in the test.
+ */
+import { installNativeBoundary, requireRTL } from '../../harness/nativeBoundary';
+
+jest.mock('react-native-webview', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const FakeWebView = React.forwardRef((props: any, ref: any) => {
+    React.useImperativeHandle(ref, () => ({
+      injectJavaScript: (script: string) => {
+        const win = { ReactNativeWebView: { postMessage: (raw: string) => setTimeout(() => props.onMessage?.({ nativeEvent: { data: raw } }), 0) } };
+        new Function('window', script)(win);
+      },
+    }));
+    React.useEffect(() => { setTimeout(() => props.onLoadEnd?.({ nativeEvent: { url: 'about:blank' } }), 0); }, []);
+    return React.createElement(View, { testID: props.testID });
+  });
+  return { __esModule: true, default: FakeWebView, WebView: FakeWebView };
+});
+
+it('runs the code the model writes and tells it what went wrong', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { CodeSandboxHost } = require('../../../src/components/CodeSandboxHost');
+  const { runSandboxTool } = require('../../../src/services/sandbox/sandboxTools');
+
+  rtl.render(React.createElement(CodeSandboxHost));
+
+  let out = '';
+  await rtl.act(async () => { out = await runSandboxTool({ code: "console.log('total', [1, 2, 3].reduce((a, b) => a + b, 0)); await null; return 'done';" }); });
+  expect(out).toContain('total 6');
+  expect(out).toContain('=> done');
+
+  await rtl.act(async () => { out = await runSandboxTool({ code: 'const x = ;' }); });
+  expect(out).toContain('The code failed.');
+  expect(out).toContain('SyntaxError');
+
+  await rtl.act(async () => { out = await runSandboxTool({ code: "console.log('before'); throw new Error('boom');" }); });
+  expect(out).toContain('before');
+  expect(out).toContain('Error: boom');
+});

@@ -42,6 +42,12 @@ jest.mock('react-native-webview', () => {
   return { __esModule: true, default: FakeWebView, WebView: FakeWebView };
 });
 
+type AlertButton = { text: string; onPress?: () => void };
+/** Presses the named button on the alert the app shows (args: title, message, buttons). */
+const pressButton = (args: unknown[], label: string) => {
+  (args[2] as AlertButton[]).find((b) => b.text === label)?.onPress?.();
+};
+
 it('reads a checkout page, asks before pressing Place order, and never types into a password field', async () => {
   installNativeBoundary({ fs: true });
   const rtl = requireRTL();
@@ -59,8 +65,8 @@ it('reads a checkout page, asks before pressing Place order, and never types int
   expect(result).toContain('[3] button: Place order');
   expect(result).toContain('password field');
 
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title: string, _msg: string, buttons: Array<{ text: string; onPress?: () => void }>) => {
-    buttons.find((b) => b.text === 'Deny')?.onPress?.();
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((...args: unknown[]) => {
+    pressButton(args, 'Deny');
   });
   await rtl.act(async () => { result = await runBrowserTool('browse_click', { id: 3 }); });
   expect(alert.mock.calls[0][0]).toBe('Let Atlas continue?');
@@ -68,8 +74,8 @@ it('reads a checkout page, asks before pressing Place order, and never types int
   expect(result).toContain('did not allow');
   expect(mockClicked).toHaveLength(0);
 
-  alert.mockImplementation((_t: string, _m: string, buttons: Array<{ text: string; onPress?: () => void }>) => {
-    buttons.find((b) => b.text === 'Allow')?.onPress?.();
+  alert.mockImplementation((...args: unknown[]) => {
+    pressButton(args, 'Allow');
   });
   await rtl.act(async () => { result = await runBrowserTool('browse_click', { id: 3 }); });
   expect(mockClicked).toHaveLength(1);

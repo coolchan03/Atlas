@@ -42,6 +42,7 @@ import { startTextAppearance } from './src/theme/globalText';
 import { useNearbyPairingIntent } from './src/services/nearbySync/useNearbyPairingIntent';
 import { startShareIntake, flushShare } from './src/share/shareIntake';
 import { UndoBar } from './src/chats/UndoBar';
+import { CodeSandboxHost } from './src/components/CodeSandboxHost';
 import { startScheduler } from './src/schedule/runner';
 import { startAutomaticBackup } from './src/atlasTools/automaticBackup';
 import { refreshLastFix, refreshNearbyPOI } from './src/atlasMaps/locationNote';
@@ -435,6 +436,7 @@ function App() {
           <AppNavigator />
         </NavigationContainer>
         <UndoBar />
+        <CodeSandboxHost />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

@@ -406,6 +406,11 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    id: 'run_code', name: 'run_code', displayName: 'Run code', icon: 'terminal',
+    description: "Run JavaScript in an isolated playground on the phone and see its output or error, so you can test code before you give it to the person: write it, run it, read the error, fix it, run it again. console.log output and the final value are returned. The playground has no internet and cannot reach the person's files or Atlas itself, and a program that runs past 5 seconds is stopped.",
+    parameters: { code: { type: 'string', description: 'The JavaScript to run (may use await)', required: true } },
+  },
+  {
     id: 'browse_open', name: 'browse_open', displayName: 'Browse websites', icon: 'globe',
     description: "Open a web page in Atlas's browser so you can read it and act on it: fill in a form, press a button, follow a link. The person sees the page and can log in to a site there themselves; you never see their password. Returns the page text and a numbered list of what you can use. Use it when the person asks you to do something on a website.",
     requiresNetwork: true,
