@@ -530,6 +530,13 @@ jest.mock('react-native-screens', () => {
 // SafeAreaProviderCompat reads. The old hand-rolled mock omitted the contexts, so a real
 // NavigationContainer could not mount (useContext(undefined)).
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+// The WebView is native: a plain View stands in for it (the browser tests fake its page themselves).
+jest.mock('react-native-webview', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const WebView = React.forwardRef((props: { testID?: string }) => React.createElement(View, { testID: props.testID }));
+  return { __esModule: true, default: WebView, WebView };
+});
 
 // ============================================================================
 // Global Test Utilities
