@@ -1,17 +1,19 @@
 /**
- * Load guard: survives a native crash during a model load.
+ * Load guard: survives a native crash during a model load or while a reply is written.
  *
  * A native abort (SIGSEGV in a GPU driver, an out-of-memory kill by Android) takes the whole process down, so
  * nothing in JS can catch it. What can be done is to write a breadcrumb BEFORE each dangerous native step and
  * remove it when the step is over. If the next launch finds a breadcrumb still there, the process died during
- * that step: the exact configuration (model + accelerator + MTP + vision) is remembered as a crash, and the
- * next load of the same configuration steps down to a safer one instead of crashing again.
+ * that step: the exact configuration (model + accelerator + MTP + vision + KV cache type + flash attention) is
+ * remembered as a crash, and the next load of the same configuration steps down to a safer one instead of
+ * crashing again. The cache and flash steps come before the accelerator is given up.
  *
  * Nothing here deletes a model, an attachment or a setting. It only records what happened and decides how much
- * optional machinery (picture file, MTP drafting, GPU/NPU) to switch on for the next load.
+ * optional machinery (picture file, MTP drafting, cache and flash settings, GPU/NPU) to switch on for the next load.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import logger from '../utils/logger';
+import { flushAppLog } from '../utils/appLog';
 import { __resetExitReasonsForTests, explainExit, isBenignExit, noteLastExit } from './exitReasons';
 
 const STORAGE_KEY = '@atlas/loadGuard.v1';
@@ -20,7 +22,7 @@ const CRASH_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_CRASH_RECORDS = 40;
 const MAX_FAILURES = 12;
 
-export type LoadStage = 'check' | 'init' | 'draft' | 'vision' | 'output-check' | 'vulkan';
+export type LoadStage = 'check' | 'init' | 'draft' | 'vision' | 'output-check' | 'vulkan' | 'reply';
 
 const STAGE_LABEL: Record<LoadStage, string> = {
   check: 'checking the file',
@@ -29,14 +31,25 @@ const STAGE_LABEL: Record<LoadStage, string> = {
   vision: 'starting the picture (vision) file',
   'output-check': 'testing the first reply',
   vulkan: 'starting the Vulkan GPU engine',
+  reply: 'writing a reply',
 };
 
-/** The parts of a load that can change whether it crashes. Context length is NOT part of it (shrinking it is a remedy). */
+/** The KV cache type the guard falls back to: the one every backend accepts, and the one that uses the most memory. */
+const SAFE_CACHE = 'f16';
+
+/**
+ * The parts of a load that can change whether it crashes. Context length is NOT part of it (shrinking it is a remedy).
+ * `cache` and `flash` are optional: a configuration recorded before they were tracked is matched without them.
+ */
 export interface LoadConfig {
   modelPath: string;
   backend: string;
   mtp: boolean;
   vision: boolean;
+  /** The KV cache type in use (f16, q8_0, q4_0). */
+  cache?: string;
+  /** Whether flash attention is on. */
+  flash?: boolean;
 }
 
 interface Breadcrumb extends LoadConfig {
@@ -80,8 +93,20 @@ let writeChain: Promise<void> = Promise.resolve();
 export function loadSignature(c: LoadConfig): string {
   // Vulkan is text-only, so crash keys must match the configuration used natively.
   const textOnly = c.backend.toLowerCase() === 'vulkan';
-  return `${c.modelPath}|${c.backend}|mtp:${!textOnly && c.mtp ? 1 : 0}|vision:${!textOnly && c.vision ? 1 : 0}`;
+  const memory = c.cache === undefined && c.flash === undefined ? '' : `|kv:${c.cache ?? '-'}|flash:${c.flash === undefined ? '-' : c.flash ? 1 : 0}`;
+  return `${c.modelPath}|${c.backend}|mtp:${!textOnly && c.mtp ? 1 : 0}|vision:${!textOnly && c.vision ? 1 : 0}${memory}`;
 }
+
+/** The cache and flash settings of a configuration in words, for notes and the log. Empty when neither was recorded. */
+export function describeMemory(c: Pick<LoadConfig, 'cache' | 'flash'>): string {
+  const parts: string[] = [];
+  if (c.cache !== undefined) parts.push(`${c.cache} cache`);
+  if (c.flash !== undefined) parts.push(`flash attention ${c.flash ? 'on' : 'off'}`);
+  return parts.length ? ` with ${parts.join(' and ')}` : '';
+}
+
+/** A quantized cache or flash attention: the settings a model that runs fine on the safe ones can still crash on. */
+const isRiskyMemory = (c: LoadConfig): boolean => c.flash === true || (c.cache !== undefined && c.cache !== SAFE_CACHE);
 
 function persist(): Promise<void> {
   // Serialized so two quick breadcrumbs cannot land out of order; the caller awaits it before the native call.
@@ -100,7 +125,7 @@ function prune(now: number): void {
 }
 
 /**
- * Read the saved record once per process. If the previous process left a breadcrumb, it died mid-load:
+ * Read the saved record once per process. If the previous process left a breadcrumb, it died mid-step:
  * turn it into a crash record. Safe to call from anywhere, any number of times.
  */
 export function recoverFromPreviousRun(now: number = Date.now()): Promise<CrashRecord | null> {
@@ -119,8 +144,8 @@ export function recoverFromPreviousRun(now: number = Date.now()): Promise<CrashR
       let crumb = state.inFlight;
       let exitNote: string | undefined;
       if (crumb) {
-        // The system's own record of how that run ended. A load cut short because the person closed the app says nothing about the model, so it
-        // is not recorded as a crash (and the next load is not made more careful for it). No record, or one from before the load began: as before.
+        // The system's own record of how that run ended. A load or reply cut short because the person closed the app says nothing about the model, so it
+        // is not recorded as a crash (and the next load is not made more careful for it). No record, or one from before the step began: as before.
         const exit = await noteLastExit().catch(() => null);
         if (exit && exit.at >= crumb.startedAt) {
           if (isBenignExit(exit)) {
@@ -136,12 +161,13 @@ export function recoverFromPreviousRun(now: number = Date.now()): Promise<CrashR
         const prev = state.crashes[signature];
         recovered = {
           modelPath: crumb.modelPath, backend: crumb.backend, mtp: crumb.mtp, vision: crumb.vision, signature,
+          cache: crumb.cache, flash: crumb.flash,
           stage: crumb.stage, count: (prev?.count ?? 0) + 1, lastAt: now,
           contextLength: crumb.contextLength, gpuLayers: crumb.gpuLayers, exitReason: exitNote,
         };
         state.crashes[signature] = recovered;
         state.inFlight = null;
-        logger.error(`[LOAD-GUARD] the previous run ended while ${STAGE_LABEL[crumb.stage]} (${crumb.backend}, MTP ${crumb.mtp ? 'on' : 'off'}, pictures ${crumb.vision ? 'on' : 'off'}): recorded as a crash${exitNote ? `; the system says ${exitNote}` : ''}`);
+        logger.error(`[LOAD-GUARD] the previous run ended while ${STAGE_LABEL[crumb.stage]} (${crumb.backend}${describeMemory(crumb)}, MTP ${crumb.mtp ? 'on' : 'off'}, pictures ${crumb.vision ? 'on' : 'off'}${crumb.contextLength ? `, context ${crumb.contextLength}` : ''}): recorded as a crash${exitNote ? `; the system says ${exitNote}` : ''}`);
       }
       prune(now);
       if (crumb) await persist();
@@ -154,6 +180,8 @@ export function recoverFromPreviousRun(now: number = Date.now()): Promise<CrashR
 export async function enterStage(config: LoadConfig & { stage: LoadStage; contextLength?: number; gpuLayers?: number }): Promise<void> {
   await recoverFromPreviousRun();
   state.inFlight = { ...config, startedAt: Date.now() };
+  // The rolling app log is written out first, so the lines just before a crash are on the phone when the next launch reads them.
+  await flushAppLog();
   await persist();
 }
 
@@ -191,6 +219,9 @@ export interface LoadPlan {
   backend: string;
   mtp: boolean;
   vision: boolean;
+  /** The KV cache type and flash attention to load with: the requested ones, unless a step-down changed them. */
+  cache?: string;
+  flash?: boolean;
   /** True when nothing safer than the requested configuration is left and that one has crashed before. */
   blocked: boolean;
   /** Plain-language notes on what was switched off and why, for the UI and the report. */
@@ -199,16 +230,17 @@ export interface LoadPlan {
 
 /**
  * Pick how much to switch on. Steps, each only taken while the one before has crashed this phone:
- *   as requested  →  same accelerator without MTP/pictures  →  CPU without MTP/pictures.
+ *   as requested  →  same accelerator without MTP/pictures  →  safe cache and flash off  →  CPU without MTP/pictures.
  * An accelerator the user chose explicitly is never swapped silently: that case is `blocked` so the caller can say so.
  */
 export function planLoad(requested: LoadConfig, opts: { explicitBackend: boolean; cpuBackend: string }): LoadPlan {
   const notes: string[] = [];
   const { cpuBackend } = opts;
-  if (!isQuarantined(requested)) return { backend: requested.backend, mtp: requested.mtp, vision: requested.vision, blocked: false, notes };
+  const plan = (c: LoadConfig, blocked: boolean): LoadPlan => ({ backend: c.backend, mtp: c.mtp, vision: c.vision, cache: c.cache, flash: c.flash, blocked, notes });
+  if (!isQuarantined(requested)) return plan(requested, false);
 
   const crash = state.crashes[loadSignature(requested)];
-  const why = `Atlas closed while ${STAGE_LABEL[crash.stage]} last time`;
+  const why = `Atlas closed while ${STAGE_LABEL[crash.stage]}${describeMemory(crash)} last time`;
   const optional = requested.mtp || requested.vision;
   const dropped = [requested.mtp ? 'MTP drafting' : '', requested.vision ? 'the picture file' : ''].filter(Boolean).join(' and ');
 
@@ -216,20 +248,29 @@ export function planLoad(requested: LoadConfig, opts: { explicitBackend: boolean
     const lean = { ...requested, mtp: false, vision: false };
     if (!isQuarantined(lean)) {
       notes.push(`${why}, so this load leaves out ${dropped}. Your files and settings are untouched. To try them again, use Settings → Safe Model Loading → Forget crash history.`);
-      return { backend: lean.backend, mtp: false, vision: false, blocked: false, notes };
+      return plan(lean, false);
+    }
+  }
+  // The cache and flash settings are the cheapest thing to change and the likeliest cause, so they go before the accelerator is given up.
+  if (isRiskyMemory(requested)) {
+    const safe = { ...requested, mtp: false, vision: false, cache: SAFE_CACHE, flash: false };
+    if (!isQuarantined(safe)) {
+      notes.push(`${why}, so this load uses an f16 cache with flash attention off${optional ? ` and leaves out ${dropped}` : ''}. Your files and settings are untouched. To try them again, use Settings → Safe Model Loading → Forget crash history.`);
+      return plan(safe, false);
     }
   }
   if (requested.backend !== cpuBackend) {
     const cpu = { ...requested, backend: cpuBackend, mtp: false, vision: false };
     if (!opts.explicitBackend && !isQuarantined(cpu)) {
       notes.push(`${why} on the ${requested.backend.toUpperCase()}, so this load uses the CPU${optional ? ` without ${dropped}` : ''}.`);
-      return { backend: cpuBackend, mtp: false, vision: false, blocked: false, notes };
+      return plan(cpu, false);
     }
     notes.push(`${why} on the ${requested.backend.toUpperCase()}. Choose Automatic or CPU for this model, or turn on Safe Model Loading, then try again.`);
-    return { backend: requested.backend, mtp: false, vision: false, blocked: true, notes };
+    return plan({ ...requested, mtp: false, vision: false }, true);
   }
-  notes.push(`${why} even on the CPU with nothing extra switched on, so Atlas will not try this exact file again automatically. The file may be damaged or unsupported by this build. Re-download it, or choose another model. You can retry from Settings → Safe Model Loading → Forget crash history.`);
-  return { backend: requested.backend, mtp: false, vision: false, blocked: true, notes };
+  const tried = isRiskyMemory(requested) ? 'with an f16 cache and flash attention off' : 'with nothing extra switched on';
+  notes.push(`${why} even on the CPU ${tried}, so Atlas will not try this exact file again automatically. The file may be damaged or unsupported by this build. Re-download it, or choose another model. You can retry from Settings → Safe Model Loading → Forget crash history.`);
+  return plan({ ...requested, mtp: false, vision: false }, true);
 }
 
 /** Everything a settings screen needs to explain the situation without showing raw logs. */
@@ -240,7 +281,7 @@ export function describeLoadHealth(): { crashes: CrashRecord[]; lastFailure: Fai
   let summary = 'No model load has crashed Atlas recently.';
   if (crashes.length) {
     const c = crashes[0];
-    summary = `Atlas closed while ${STAGE_LABEL[c.stage]} for ${name(c.modelPath)} (${c.backend}${c.mtp ? ', MTP' : ''}${c.vision ? ', pictures' : ''}). That setup is now loaded more carefully.${c.exitReason ? ` The system says ${c.exitReason}.` : ''}`;
+    summary = `Atlas closed while ${STAGE_LABEL[c.stage]}${describeMemory(c)} for ${name(c.modelPath)} (${c.backend}${c.mtp ? ', MTP' : ''}${c.vision ? ', pictures' : ''}). That setup is now loaded more carefully.${c.exitReason ? ` The system says ${c.exitReason}.` : ''}`;
   } else if (lastFailure) {
     summary = `The last load of ${name(lastFailure.modelPath)} failed while ${STAGE_LABEL[lastFailure.stage]}: ${lastFailure.message}`;
   }

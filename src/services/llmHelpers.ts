@@ -90,6 +90,16 @@ export function effectiveCacheType(backend: string | undefined, requested: strin
   return backendForcesF16Cache(backend) || modelForcesF16Cache(modelPath) ? 'f16' : (requested || 'q4_0');
 }
 
+/**
+ * The KV cache type and flash attention a load really uses. The same rules buildModelParams applies, so the crash guard
+ * records and compares what is actually loaded (a setting the backend overrides is recorded as the override).
+ */
+export function loadMemoryFor(backend: string | undefined, settings: { cacheType?: string; flashAttn?: boolean }, modelPath?: string): { cache: string; flash: boolean } {
+  const flash = !(settings.flashAttn === false || backendForcesF16Cache(backend));
+  const requested = settings.cacheType || (flash ? 'q4_0' : 'f16');
+  return { cache: effectiveCacheType(backend, requested, modelPath), flash };
+}
+
 export function buildModelParams(
   modelPath: string,
   settings: { nThreads?: number; nBatch?: number; contextLength?: number; flashAttn?: boolean; enableGpu?: boolean; gpuLayers?: number; cacheType?: string; inferenceBackend?: string; cpuRepack?: boolean },

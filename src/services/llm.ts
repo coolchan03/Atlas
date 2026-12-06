@@ -25,7 +25,7 @@ import {
   buildCompletionParams, buildThinkingCompletionParams, supportsNativeThinking,
   getMaxContextForDevice, getGpuLayersForDevice, BYTES_PER_GB,
   validateModelFile, checkMemoryForModel, safeCompletion, resolveSafeContext,
-  describeGpuFallback, isTruncatedResult, mtpParams,
+  describeGpuFallback, isTruncatedResult, mtpParams, loadMemoryFor,
 } from './llmHelpers';
 import { awaitMemoryReclaim, effectiveAvailableMB } from './memoryBudget';
 import { modelResidencyManager } from './modelResidency';
@@ -82,6 +82,8 @@ class LLMService {
   private visionIdleTimer: ReturnType<typeof setTimeout> | null = null;
   private performanceStats: LLMPerformanceStats = { lastTokensPerSecond: 0, lastDecodeTokensPerSecond: 0, lastTimeToFirstToken: 0, lastGenerationTime: 0, lastTokenCount: 0 };
   private currentSettings: LLMPerformanceSettings = { nThreads: Platform.OS === 'android' ? 6 : 4, nBatch: 512, contextLength: 2048 };
+  /** The KV cache type and flash attention the loaded model really uses (the crash guard keys on them). */
+  private loadedMemory: { cache?: string; flash?: boolean } = {};
   private gpuEnabled: boolean = false;
   private gpuReason: string = '';
   private gpuDevices: string[] = [];
@@ -106,7 +108,8 @@ class LLMService {
   private hashString(value: string): string { return hashString(value); }
   private ensureSessionCacheDir(): Promise<void> { return ensureSessionCacheDir(this.sessionCacheDir); }
   private getSessionPath(promptHash: string): string { return getSessionPath(this.sessionCacheDir, promptHash); }
-  private async validateAndPrepareModel(modelPath: string, override: boolean = false, backendOverride?: InferenceBackend): Promise<{ fileSize: number; memCheck: Awaited<ReturnType<typeof checkMemoryForModel>>; params: ReturnType<typeof buildModelParams> }> {
+  private async validateAndPrepareModel(modelPath: string, load: { override?: boolean; backendOverride?: InferenceBackend; memoryOverride?: { cacheType: string; flashAttn: boolean } } = {}): Promise<{ fileSize: number; memCheck: Awaited<ReturnType<typeof checkMemoryForModel>>; params: ReturnType<typeof buildModelParams> }> {
+    const { override = false, backendOverride, memoryOverride } = load;
     logger.log(`[LLM] validateAndPrepareModel: ${modelPath}`);
     if (!await RNFS.exists(modelPath)) throw new Error(`Model file not found at: ${modelPath}`);
     const validation = await validateModelFile(modelPath);
@@ -131,7 +134,8 @@ class LLMService {
     const contextLength = rawSettings.contextMode === 'auto'
       ? getMaxContextForDevice((await hardwareService.getDeviceInfo()).totalMemory)
       : rawSettings.contextLength;
-    const settings = { ...rawSettings, inferenceBackend: backend, contextLength };
+    // A step-down chosen by the load guard (an f16 cache, flash attention off) replaces the cache and flash settings for this load only.
+    const settings = { ...rawSettings, inferenceBackend: backend, contextLength, ...(memoryOverride ?? {}) };
     logger.log(`[LLM] User settings: threads=${settings.nThreads}, batch=${settings.nBatch}, ctx=${settings.contextLength}, gpu=${settings.enableGpu}, flashAttn=${settings.flashAttn}, cache=${settings.cacheType}`);
     const recommendedThreads = await hardwareService.getRecommendedThreadCount();
     // nThreads === 0 is the "auto" sentinel — substitute the hardware-recommended count.
@@ -305,8 +309,9 @@ class LLMService {
           const draftCandidate = wantsMtp && opts?.draftPath && await RNFS.exists(opts.draftPath) ? opts.draftPath : undefined;
           const embeddedCandidate = wantsMtp && !!opts?.embeddedMtp;
           // A configuration that killed the app last time is not repeated: leave out the optional parts, then the accelerator.
+          const memory = loadMemoryFor(backend, settings, modelPath);
           const plan = planLoad(
-            { modelPath, backend, mtp: !!draftCandidate || embeddedCandidate, vision: !!mmProjPath },
+            { modelPath, backend, mtp: !!draftCandidate || embeddedCandidate, vision: !!mmProjPath, cache: memory.cache, flash: memory.flash },
             { explicitBackend: !auto, cpuBackend: INFERENCE_BACKENDS.CPU },
           );
           notes.push(...plan.notes);
@@ -319,11 +324,13 @@ class LLMService {
           const embeddedOn = plan.mtp && embeddedCandidate;
           const draftOn = !!draftFile || embeddedOn;
           attempt = { mtp: draftOn, vision: !!attemptMmProj };
-          const { fileSize, memCheck, params } = await this.validateAndPrepareModel(
-            modelPath, opts?.override, backend,
-          );
+          const { fileSize, memCheck, params } = await this.validateAndPrepareModel(modelPath, {
+            override: opts?.override, backendOverride: backend,
+            memoryOverride: plan.cache !== undefined && plan.flash !== undefined ? { cacheType: plan.cache, flashAttn: plan.flash } : undefined,
+          });
           const { baseParams, nThreads, nBatch, ctxLen, nGpuLayers } = params;
           this.currentSettings = { nThreads, nBatch, contextLength: ctxLen };
+          this.loadedMemory = { cache: plan.cache, flash: plan.flash };
           logger.log(`[LLM] Trying ${backend}: ctx=${ctxLen}, file=${(fileSize / (1024 * 1024)).toFixed(0)}MB, RAM=${memCheck.availableMB.toFixed(0)}MB`);
           let mtpStarted = false;
           let mtpLayersMissing = false;
@@ -750,6 +757,20 @@ class LLMService {
   }
   isModelLoaded(): boolean { return this.context !== null || this.vulkanLoaded; }
   getLoadedModelPath(): string | null { return this.currentModelPath; }
+  /**
+   * Runs one native reply inside a breadcrumb: a crash while writing it is kept with the model and the cache and flash settings in use,
+   * and the next load of that model steps those down (see loadGuard.planLoad). A reply that ends in JS, success or error, clears it.
+   */
+  private async inReplyStage<T>(run: () => Promise<T>): Promise<T> {
+    const modelPath = this.currentModelPath;
+    if (!modelPath) return run();
+    await enterStage({
+      modelPath, backend: this.selectedBackend, mtp: this.mtpActive, vision: this.multimodalInitialized,
+      cache: this.loadedMemory.cache, flash: this.loadedMemory.flash, stage: 'reply', contextLength: this.currentSettings.contextLength,
+    });
+    try { return await run(); } finally { await leaveStage(); }
+  }
+
   async generateResponse(messages: Message[], options?: { onStream?: StreamCallback; onComplete?: CompleteCallback; disableThinking?: boolean }): Promise<string> {
     const { onStream, onComplete, ...opts } = options ?? {};
     if (this.vulkanLoaded) {
@@ -807,7 +828,7 @@ class LLMService {
       if (!hasImages && this.shouldPrime(oaiMessages)) await primeFirstWord(ctx, completionParams);
       const noiseWatch = createNoiseWatch();
       let noise = '';
-      const completionResult = await safeCompletion(ctx, () => ctx.completion(completionParams, (data: any) => {
+      const completionResult = await this.inReplyStage(() => safeCompletion(ctx, () => ctx.completion(completionParams, (data: any) => {
         if (!this.isGenerating || !data.token || noise) return;
         if (!firstReceived) { firstReceived = true; firstTokenMs = Date.now() - startTime; logger.log('[LLM] First token received'); }
         tokenCount++;
@@ -822,7 +843,7 @@ class LLMService {
         noise = noiseWatch.check(fullContent, tokenCount);
         if (noise) { logger.error(`[LLM][OUTPUT-CHECK] reply stopped: ${noise}`); void ctx.stopCompletion().catch(() => undefined); return; }
         onStream?.({ reasoningContent, content });
-      }), 'generateResponse');
+      }), 'generateResponse'));
       const cr = completionResult as any;
       logger.log(`[LLM] Native completion finished: content=${!!(cr?.content || cr?.text)}, reasoning=${!!cr?.reasoning_content}, toolCalls=${Array.isArray(cr?.tool_calls) ? cr.tool_calls.length : 0}`);
       this.performanceStats = recordGenerationStats(startTime, firstTokenMs, tokenCount);
@@ -963,10 +984,10 @@ class LLMService {
       const ctx = this.context;
       const maxParams = { messages: oaiMessages, ...buildCompletionParams(settings, { disableCtxShift: this.shouldDisableCtxShift(), modelPath: this.currentModelPath, contextLength: this.currentSettings.contextLength }), n_predict: maxTokens, ...(extra.grammar ? { grammar: extra.grammar } : {}) };
       if (!extra.grammar && this.shouldPrime(oaiMessages)) await primeFirstWord(ctx, maxParams);
-      const completionWork = safeCompletion(ctx, () => ctx.completion(
+      const completionWork = this.inReplyStage(() => safeCompletion(ctx, () => ctx.completion(
         maxParams,
         (data) => { if (this.isGenerating && data.token) { fullResponse += data.token; extra.onToken?.(data.token); } },
-      ), 'generateWithMaxTokens');
+      ), 'generateWithMaxTokens'));
       this.activeCompletionPromise = completionWork.then(() => { }, () => { });
       const result = await completionWork;
       // Preserve the native prefill/decode timings for the existing model tester.
