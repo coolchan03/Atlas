@@ -1,7 +1,6 @@
 /** The browse_* tools the model calls. Each one delegates to browserService; this file only shapes arguments and replies. */
 import { navigationRef } from '../../utils/navigationRef';
-import { Alert } from 'react-native';
-import { CONFIRM_TIMEOUT_MS } from '../../atlasTools/deviceTools';
+import { askChoice } from '../confirmChoice';
 import { browserService, normalizeBrowseUrl, Decision } from './browserService';
 import { formatSnapshot } from './pageSnapshot';
 import { withActivity } from '../agentActivity';
@@ -19,21 +18,9 @@ function browserSummary(name: string, args: Record<string, unknown>): string {
   return 'read the page';
 }
 
-/**
- * Asks the person about one press or entry. No answer in two minutes counts as no. "Always on this site" is only offered
- * when the press is routine (see browserService).
- */
+/** The browser's question: may this press or entry go ahead, and may the site be remembered. */
 function askPerson(title: string, message: string, options: { allowSite: boolean }): Promise<Decision> {
-  return new Promise<Decision>((resolve) => {
-    const timer = setTimeout(() => resolve('deny'), CONFIRM_TIMEOUT_MS);
-    const answer = (d: Decision) => { clearTimeout(timer); resolve(d); };
-    const buttons = [
-      { text: 'Deny', style: 'cancel' as const, onPress: () => answer('deny') },
-      { text: 'Allow', onPress: () => answer('once') },
-      ...(options.allowSite ? [{ text: 'Always on this site', onPress: () => answer('site') }] : []),
-    ];
-    Alert.alert(title, message, buttons, { cancelable: true, onDismiss: () => answer('deny') });
-  });
+  return askChoice(title, message, { allowAlways: options.allowSite });
 }
 
 export function runBrowserTool(name: string, args: Record<string, unknown>): Promise<string> {

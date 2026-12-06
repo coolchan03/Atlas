@@ -15,8 +15,8 @@ export interface BrowserBridge {
   run(script: string): void;
 }
 
-/** The person's answer: no, yes this once, or yes and from now on on this site. */
-export type Decision = 'deny' | 'once' | 'site';
+export type { Decision } from '../confirmChoice';
+import type { Decision } from '../confirmChoice';
 export type Confirm = (title: string, message: string, options: { allowSite: boolean }) => Promise<Decision>;
 
 /** How long an element is outlined before Atlas presses or types into it, so the person can see it. */
