@@ -9,8 +9,18 @@ export type Decision = 'deny' | 'once' | 'site';
 
 export function askChoice(title: string, message: string, options: { allowAlways: boolean; alwaysLabel?: string }): Promise<Decision> {
   return new Promise<Decision>((resolve) => {
-    const timer = setTimeout(() => resolve('deny'), CONFIRM_TIMEOUT_MS);
-    const answer = (d: Decision) => { clearTimeout(timer); resolve(d); };
+    let settled = false;
+    const answer = (d: Decision) => {
+      if (settled) {
+        // The dialog outlived its wait: the action already counted as no. Say so, instead of a tap that silently does nothing.
+        if (d !== 'deny') Alert.alert('Too late', 'Atlas stopped waiting for that answer, so nothing was done. Ask again if you still want it.');
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      resolve(d);
+    };
+    const timer = setTimeout(() => answer('deny'), CONFIRM_TIMEOUT_MS);
     const buttons = [
       { text: 'Deny', style: 'cancel' as const, onPress: () => answer('deny') },
       { text: 'Allow', onPress: () => answer('once') },
