@@ -369,7 +369,7 @@ jobs:
           OFFGRID_UPLOAD_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -o pipefail
-          ./gradlew assembleRelease --profile -PatlasMinify=${{ inputs.minify_trial == true && 'true' || 'false' }} -PatlasQnnChip=${{ inputs.qnn_chip }} -PatlasBuild=${{ github.run_number }} -PatlasRequireReleaseSigning=true -PatlasVulkanEnabled=${{ steps.abis.outputs.multiarch == 'true' && 'false' || 'true' }} -PatlasNoNpu=${{ steps.abis.outputs.multiarch }} -PreactNativeArchitectures=${{ steps.abis.outputs.abis }} --no-daemon 2>&1 | tee ../gradle.log || {
+          ./gradlew assembleRelease --profile -PatlasMinify=${{ inputs.minify_trial == true && 'true' || 'false' }} -PatlasQnnChip=${{ inputs.qnn_chip }} -PatlasBuild=${{ github.run_number }} -PatlasRequireReleaseSigning=true -PatlasVulkanEnabled=${{ steps.abis.outputs.multiarch == 'true' && 'false' || 'true' }} -PatlasNoNpu=${{ steps.abis.outputs.multiarch }} -PrnllamaBuildFromSource=true -PreactNativeArchitectures=${{ steps.abis.outputs.abis }} --no-daemon 2>&1 | tee ../gradle.log || {
             grep -E "^e: |error:|What went wrong|Could not|Execution failed|Unresolved|Duplicate|Manifest merger|Attribute |Suggestion|> Task .*FAILED|Caused by" ../gradle.log | grep -v "^w: " | head -40 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           }
@@ -403,7 +403,7 @@ jobs:
           grep -q 'lib/arm64-v8a/libatlas_sdcli_opencl.so' apk-contents.txt
           node scripts/verify-vulkan-apk.cjs
           node scripts/verify-16kb-alignment.cjs
-          node -e "const p=require('./node_modules/llama.rn/package.json'); if(p.version!=='0.13.0-rc.9') { console.error('Unexpected llama.rn version:',p.version); process.exit(1) } console.log('Verified llama.rn',p.version)"
+          node -e "const p=require('./node_modules/llama.rn/package.json'); if(p.version!=='0.13.0-rc.13') { console.error('Unexpected llama.rn version:',p.version); process.exit(1) } console.log('Verified llama.rn',p.version)"
           echo "Verified Atlas release contains the ARM64 llama.rn and llama.kt Vulkan native runtimes."
           fi
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/$(ls "$ANDROID_SDK_ROOT/build-tools" | sort -V | tail -1)/apksigner"
