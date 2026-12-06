@@ -31,7 +31,6 @@ const daily = { repeat: 'daily' as const, hour: 7, minute: 0 };
 
 it('a routine runs its steps in order, each given the answer before it, and keeps the whole run as one chat', async () => {
   installNativeBoundary({ fs: true });
-  const rtl = requireRTL();
   const engine = require('../../../src/study/engine');
   const askModel = jest.spyOn(engine, 'askModel').mockImplementation(((_s: string, user: string) =>
     Promise.resolve(user.includes('Step 2 of 2') ? 'Drafted the note.' : 'Three headlines.')) as never);
