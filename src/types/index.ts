@@ -30,6 +30,8 @@ export interface ModelFile {
   quantization: string;
   downloadUrl: string;
   sha256?: string;
+  // Multi-shard GGUF: every shard path in order (name is the first shard, the one llama.cpp loads).
+  shards?: Array<{ name: string; size: number; downloadUrl: string }>;
   // Companion mmproj for vision models
   mmProjFile?: {
     name: string;

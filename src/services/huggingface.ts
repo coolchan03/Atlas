@@ -2,6 +2,7 @@ import { HFModelSearchResult, ModelInfo, ModelFile, ModelCredibility } from '../
 import { HF_API, QUANTIZATION_INFO, LMSTUDIO_AUTHORS, OFFICIAL_MODEL_AUTHORS, VERIFIED_QUANTIZERS } from '../constants';
 import { looksLikeVisionModel } from '../utils/visionModel';
 import { isMMProjFile, pickMmProjForDownload } from './mmproj';
+import { groupShardedFiles } from './ggufShards';
 
 class HuggingFaceService {
   private baseUrl = HF_API.baseUrl;
@@ -38,15 +39,14 @@ class HuggingFaceService {
       const allGguf = files.filter(f => f.type === 'file' && f.path.endsWith('.gguf'));
       const mmProjFiles = allGguf.filter(f => this.isMMProjFile(f.path));
       const modelFiles = allGguf.filter(f => !this.isMMProjFile(f.path));
-      return modelFiles
-        .map(file => ({
-          name: file.path,
-          size: file.lfs?.size || file.size || 0,
-          quantization: this.extractQuantization(file.path),
-          downloadUrl: this.getDownloadUrl(modelId, file.path),
-          mmProjFile: this.findMatchingMMProj(file.path, mmProjFiles, modelId),
-        }))
-        .sort((a, b) => a.size - b.size);
+      const listed = modelFiles.map(file => ({
+        name: file.path,
+        size: file.lfs?.size || file.size || 0,
+        quantization: this.extractQuantization(file.path),
+        downloadUrl: this.getDownloadUrl(modelId, file.path),
+        mmProjFile: this.findMatchingMMProj(file.path, mmProjFiles, modelId),
+      }));
+      return groupShardedFiles(listed).sort((a, b) => a.size - b.size);
     } catch {
       return this.getModelFilesFromSiblings(modelId);
     }
@@ -59,9 +59,8 @@ class HuggingFaceService {
     const mmProjFiles = allGguf.filter(f => this.isMMProjFile(f.rfilename));
     const modelFiles = allGguf.filter(f => !this.isMMProjFile(f.rfilename));
     const mmProjForMatch = mmProjFiles.map(f => ({ path: f.rfilename, size: f.size, lfs: f.lfs }));
-    return modelFiles
-      .map(file => ({ ...this.transformFileInfo(modelId, file), mmProjFile: this.findMatchingMMProj(file.rfilename, mmProjForMatch, modelId) }))
-      .sort((a, b) => a.size - b.size);
+    const listed = modelFiles.map(file => ({ ...this.transformFileInfo(modelId, file), mmProjFile: this.findMatchingMMProj(file.rfilename, mmProjForMatch, modelId) }));
+    return groupShardedFiles(listed).sort((a, b) => a.size - b.size);
   }
 
   getDownloadUrl(modelId: string, fileName: string, revision: string = 'main'): string {
