@@ -14,7 +14,8 @@ export interface PageReply {
   atlas?: 'browser';
   requestId?: string;
   ok?: boolean;
-  error?: 'stale' | 'password' | 'failed';
+  /** 'stopped' is set by the app itself when the person presses Stop; a page never sends it. */
+  error?: 'stale' | 'password' | 'failed' | 'stopped';
   snapshot?: { url: string; title: string; text: string; elements: Array<{ id: number; kind: string; label: string; inputType?: string; value?: string }> };
 }
 
@@ -96,3 +97,6 @@ export function pageScript(requestId: string, cmd: PageCommand): string {
     try { ${body} } catch (e) { post({ ok: false, error: 'failed' }); }
   })(); true;`;
 }
+
+/** The script that moves a WebView to `url`. Shared by the browser the person sees and the hidden one. */
+export const loadPageScript = (url: string): string => `window.location.href = ${JSON.stringify(url)}; true;`;

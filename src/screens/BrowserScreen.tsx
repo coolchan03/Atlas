@@ -7,9 +7,9 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { browserService, normalizeBrowseUrl, BrowserBridge } from '../services/browser/browserService';
+import { loadPageScript } from '../services/browser/pageScript';
 
 const START_PAGE = 'about:blank';
-const loadScript = (url: string) => `window.location.href = ${JSON.stringify(url)}; true;`;
 
 /**
  * The browser Atlas can use for you. The person sees and drives it too: log in to a site here
@@ -24,7 +24,7 @@ export const BrowserScreen: React.FC = () => {
 
   useEffect(() => {
     const bridge: BrowserBridge = {
-      load: (url) => webRef.current?.injectJavaScript(loadScript(url)),
+      load: (url) => webRef.current?.injectJavaScript(loadPageScript(url)),
       run: (script) => webRef.current?.injectJavaScript(script),
     };
     browserService.attach(bridge);
@@ -35,7 +35,7 @@ export const BrowserScreen: React.FC = () => {
     try {
       const url = normalizeBrowseUrl(address);
       setNote('');
-      webRef.current?.injectJavaScript(loadScript(url));
+      webRef.current?.injectJavaScript(loadPageScript(url));
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'That is not a web address.');
     }

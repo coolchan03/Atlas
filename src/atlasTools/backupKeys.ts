@@ -11,6 +11,8 @@ export const RESTORABLE_STORE_KEYS = new Set([
   'atlas-study-progress', 'atlas-checklists', 'atlas-skills', 'atlas-custom-helpers', 'atlas-schedule', 'atlas-topics', 'atlas-pins',
   // Language course: levels, stars, streak, written lessons, saved words and review schedule.
   'atlas-language',
+  // Playground test suites the agent saved for re-running.
+  'atlas-test-suites',
   // Trip word lists written for the vacation games: the words and their pictures, per language.
   'atlas-vacation',
   // Practice questions and review dates (textbook question banks), exam prep, study plan, About me, Home widgets, call choices.

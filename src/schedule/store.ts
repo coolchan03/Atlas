@@ -18,6 +18,8 @@ export interface ScheduledTask {
   kind: TaskKind;
   /** What the AI is asked (a prompt task). Starting with /skill-name uses that skill. */
   prompt: string;
+  /** A web page read (text only, nothing pressed) before the AI is asked. */
+  url?: string;
   repeat: Repeat;
   hour: number;
   minute: number;

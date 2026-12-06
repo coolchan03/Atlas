@@ -295,6 +295,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       weekday: { type: 'string', description: 'For weekly: monday ... sunday' },
       kind: { type: 'string', description: 'briefing for the daily news briefing, otherwise prompt', enum: ['prompt', 'briefing'] },
       name: { type: 'string', description: 'Short name (optional)' },
+      url: { type: 'string', description: 'A web page to read first, when the task is about a website (text only; nothing is pressed). Atlas must be open at the time.' },
     },
   },
   {
@@ -412,7 +413,14 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       code: { type: 'string', description: 'The JavaScript to run (may use await). Leave empty when passing tests.' },
       input: { type: 'string', description: 'Text the program reads as input' },
       tests: { type: 'string', description: 'JSON list of up to 20 cases: [{"name":"...","code":"...","input":"..."}]' },
+      save_as: { type: 'string', description: 'With tests: a name to save these cases under, so they can be run again later' },
+      suite: { type: 'string', description: 'The name of a saved suite to run again (instead of code or tests)' },
     },
+  },
+  {
+    id: 'check_page', name: 'check_page', displayName: 'Check a web page', icon: 'eye',
+    description: 'Load a web page you wrote (complete HTML with its CSS and JavaScript) in the playground with no internet, and report any errors it throws and the text a person would see. Use it before you give a page to the person: write it, check it, fix what it reports, check again.',
+    parameters: { html: { type: 'string', description: 'The complete HTML document to load', required: true } },
   },
   {
     id: 'browse_open', name: 'browse_open', displayName: 'Browse websites', icon: 'globe',

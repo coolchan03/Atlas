@@ -1,10 +1,10 @@
 import React, { useSyncExternalStore } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { agentActivity, ActivityEntry, ActivityStatus } from '../services/agentActivity';
+import { agentActivity, ActivityEntry, ActivityStatus, formatActivity } from '../services/agentActivity';
 
 /** The name the person sees for each tool. */
 const LABEL: Record<string, string> = {
@@ -13,6 +13,8 @@ const LABEL: Record<string, string> = {
   browse_click: 'Pressed a button',
   browse_type: 'Typed into a field',
   run_code: 'Ran code',
+  check_page: 'Checked a page',
+  scheduled_read: 'Read a page for a schedule',
 };
 
 const STATUS_TEXT: Record<ActivityStatus, string> = { done: 'Done', declined: 'You said no', failed: 'Failed' };
@@ -26,9 +28,14 @@ export const AgentActivityScreen: React.FC = () => {
       <ScreenHeader
         title="Agent activity"
         right={entries.length > 0 ? (
-          <TouchableOpacity onPress={() => agentActivity.clear()} accessibilityRole="button" accessibilityLabel="Clear activity" testID="activity-clear">
-            <Text style={{ color: colors.primary, ...TYPOGRAPHY.bodySmall }}>Clear</Text>
-          </TouchableOpacity>
+          <View style={styles.actions}>
+            <TouchableOpacity onPress={() => Share.share({ title: 'Atlas agent activity', message: formatActivity(entries) })} accessibilityRole="button" accessibilityLabel="Export activity" testID="activity-export">
+              <Text style={[styles.action, { color: colors.primary }]}>Export</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => agentActivity.clear()} accessibilityRole="button" accessibilityLabel="Clear activity" testID="activity-clear">
+              <Text style={[styles.action, { color: colors.primary }]}>Clear</Text>
+            </TouchableOpacity>
+          </View>
         ) : undefined}
       />
       <Text style={[styles.description, { color: colors.textSecondary }]}>
@@ -68,4 +75,6 @@ const styles = StyleSheet.create({
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { ...TYPOGRAPHY.h3 },
   meta: { ...TYPOGRAPHY.meta },
+  actions: { flexDirection: 'row', gap: SPACING.lg },
+  action: { ...TYPOGRAPHY.bodySmall },
 });

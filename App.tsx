@@ -43,6 +43,8 @@ import { useNearbyPairingIntent } from './src/services/nearbySync/useNearbyPairi
 import { startShareIntake, flushShare } from './src/share/shareIntake';
 import { UndoBar } from './src/chats/UndoBar';
 import { CodeSandboxHost } from './src/components/CodeSandboxHost';
+import { HeadlessBrowserHost } from './src/components/HeadlessBrowserHost';
+import { AgentStatusBanner } from './src/components/AgentStatusBanner';
 import { startScheduler } from './src/schedule/runner';
 import { startAutomaticBackup } from './src/atlasTools/automaticBackup';
 import { refreshLastFix, refreshNearbyPOI } from './src/atlasMaps/locationNote';
@@ -437,6 +439,8 @@ function App() {
         </NavigationContainer>
         <UndoBar />
         <CodeSandboxHost />
+        <HeadlessBrowserHost />
+        <AgentStatusBanner />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

@@ -1,3 +1,4 @@
+/* eslint-disable no-new-func -- the fake WebView evaluates the injected script, as the device does */
 /**
  * The activity screen shows what the agent did in the playground: each run, its outcome, and nothing typed.
  * Fakes only the WebView, as the playground test does.

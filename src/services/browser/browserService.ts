@@ -6,6 +6,7 @@
 import { PageCommand, PageReply, pageScript } from './pageScript';
 import { PageElement, PageSnapshot, capText, isPasswordField, riskReason } from './pageSnapshot';
 import { forceHttps, isBlockedUrl } from '../tools/urlSafety';
+import { agentActivity, STOPPED_MESSAGE } from '../agentActivity';
 
 /** The device boundary: the WebView the browser screen provides. */
 export interface BrowserBridge {
@@ -34,15 +35,27 @@ const nameOf = (el: PageElement, id: number): string => (el.label ? `"${el.label
 
 const hostOf = (url: string): string => url.replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
 
-class BrowserService {
+interface LoadWaiter { resolve: () => void; reject: (e: Error) => void }
+
+export class BrowserService {
   private bridge: BrowserBridge | null = null;
   private queued: string | null = null;
-  private loadWaiters: Array<() => void> = [];
+  private loadWaiters: LoadWaiter[] = [];
   private replies = new Map<string, (reply: PageReply) => void>();
   private seq = 0;
   /** The numbered elements the model was last shown. Numbers only mean something for this page. */
   private last: PageSnapshot | null = null;
   private currentUrl = '';
+
+  constructor() {
+    // Pressing Stop ends whatever this browser is waiting for.
+    agentActivity.onStop(() => this.cancelPending());
+  }
+
+  /** Whether a WebView is attached right now (the browser screen, or the hidden one). */
+  isReady(): boolean {
+    return this.bridge !== null;
+  }
 
   attach(bridge: BrowserBridge): void {
     this.bridge = bridge;
@@ -65,7 +78,7 @@ class BrowserService {
     this.last = null;
     const waiters = this.loadWaiters;
     this.loadWaiters = [];
-    waiters.forEach((w) => w());
+    waiters.forEach((w) => w.resolve());
   }
 
   /** Called by the WebView with each message a page script posts. */
@@ -150,19 +163,36 @@ class BrowserService {
         this.replies.delete(requestId);
         reject(new Error('The page did not answer in time. It may still be loading: call browse_read.'));
       }, BROWSER_TIMEOUTS.reply);
-      this.replies.set(requestId, (reply) => { clearTimeout(timer); resolve(reply); });
+      this.replies.set(requestId, (reply) => {
+        clearTimeout(timer);
+        if (reply.error === 'stopped') reject(new Error(STOPPED_MESSAGE));
+        else resolve(reply);
+      });
       bridge.run(pageScript(requestId, cmd));
     });
   }
 
+  /** Ends every command and page load in progress, as a Stop does. */
+  private cancelPending(): void {
+    const replies = [...this.replies.values()];
+    this.replies.clear();
+    replies.forEach((cb) => cb({ ok: false, error: 'stopped' }));
+    const waiters = this.loadWaiters;
+    this.loadWaiters = [];
+    waiters.forEach((w) => w.reject(new Error(STOPPED_MESSAGE)));
+  }
+
   private waitForLoad(): Promise<void> {
     return new Promise<void>((resolve, reject) => {
+      const waiter: LoadWaiter = {
+        resolve: () => { clearTimeout(timer); resolve(); },
+        reject: (e) => { clearTimeout(timer); reject(e); },
+      };
       const timer = setTimeout(() => {
-        this.loadWaiters = this.loadWaiters.filter((w) => w !== done);
+        this.loadWaiters = this.loadWaiters.filter((w) => w !== waiter);
         reject(new Error('The page did not finish loading in time. Check the address and try again.'));
       }, BROWSER_TIMEOUTS.load);
-      const done = () => { clearTimeout(timer); resolve(); };
-      this.loadWaiters.push(done);
+      this.loadWaiters.push(waiter);
     });
   }
 
@@ -189,4 +219,7 @@ class BrowserService {
   }
 }
 
+/** The browser the person sees. */
 export const browserService = new BrowserService();
+/** A second, hidden browser for scheduled reads that run while no browser screen is open. Reads only. */
+export const headlessBrowser = new BrowserService();

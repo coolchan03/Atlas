@@ -1,3 +1,4 @@
+/* eslint-disable no-new-func -- the fake WebView evaluates the injected script, as the device does */
 /**
  * The code playground: the model writes a program, the app runs it, and the model reads the
  * output or the error. Fakes only the WebView: the injected runner really runs in the test.
@@ -58,4 +59,18 @@ it('runs the code the model writes and tells it what went wrong', async () => {
   expect(out).toContain('FAIL wrong: Error: Expected "b" but got "a" (letters)');
   expect(out).toContain('PASS reads input');
   expect(out).toContain('2 of 3 passed.');
+
+  // Saved suites: a named set of cases runs again later without being typed again.
+  await rtl.act(async () => {
+    out = await runSandboxTool({ tests: JSON.stringify([{ name: 'adds', code: 'assertEqual(1 + 1, 2)' }]), save_as: 'Math basics' });
+  });
+  expect(out).toContain('PASS adds');
+  await rtl.act(async () => { out = await runSandboxTool({ suite: 'Math basics' }); });
+  expect(out).toContain('1 of 1 passed.');
+  await rtl.act(async () => { out = await runSandboxTool({ suite: 'Missing' }).catch((e: Error) => e.message); });
+  expect(out).toContain('There is no saved suite called "Missing".');
+
+  // A checked page's runner script must at least be valid JavaScript before it is sent to the page.
+  const { checkPageScript } = require('../../../src/services/sandbox/sandboxPage');
+  expect(() => new Function(checkPageScript('r1', '<p>hi</p>'))).not.toThrow();
 });

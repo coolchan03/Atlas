@@ -18,6 +18,8 @@ export const SANDBOX_LIMITS = {
   waitMs: 7_000,
   /** The most output text returned to the model. */
   maxOutputChars: 4_000,
+  /** The longest web page a check may load. */
+  maxPageChars: 60_000,
 };
 
 /** What the page posts back once per run. */
@@ -69,5 +71,52 @@ export function runnerScript(requestId: string, code: string, input = ''): strin
         clearTimeout(timer);
         finish(false, e && e.name ? e.name + ': ' + e.message : String(e));
       });
+  })(); true;`;
+}
+
+/**
+ * Injected ahead of a page under test. It reports the page's uncaught errors, unhandled promise rejections and
+ * console.error calls, then its visible text once it has loaded. It only talks to its parent frame.
+ */
+const PAGE_REPORTER = `<script>(function () {
+  function send(kind, text) { parent.postMessage({ atlasPage: kind, text: String(text) }, '*'); }
+  window.addEventListener('error', function (e) { send('error', e.message); });
+  window.addEventListener('unhandledrejection', function (e) { send('error', e.reason); });
+  var logError = console.error;
+  console.error = function () { send('error', Array.prototype.map.call(arguments, String).join(' ')); logError.apply(console, arguments); };
+  window.addEventListener('load', function () {
+    setTimeout(function () { send('done', (document.body ? document.body.innerText : '').replace(/\\s+/g, ' ').trim().slice(0, 1500)); }, 300);
+  });
+})();</script>`;
+
+/** The script that loads `html` in a sandboxed frame and reports its errors and visible text under `requestId`. */
+export function checkPageScript(requestId: string, html: string): string {
+  return `(function () {
+    var REQ = ${JSON.stringify(requestId)};
+    var PAGE = ${JSON.stringify(PAGE_REPORTER + html)};
+    var problems = [];
+    var text = '';
+    var finished = false;
+    var timer = null;
+    var frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.style.cssText = 'display:none';
+    function post(o) { o.atlas = 'sandbox'; o.requestId = REQ; window.ReactNativeWebView.postMessage(JSON.stringify(o)); }
+    function finish() {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      window.removeEventListener('message', onMessage);
+      post({ ok: problems.length === 0, output: text, error: problems.length ? problems.join('\\n') : undefined });
+    }
+    function onMessage(ev) {
+      if (ev.source !== frame.contentWindow || !ev.data || !ev.data.atlasPage) return;
+      if (ev.data.atlasPage === 'error') problems.push(String(ev.data.text).slice(0, 300));
+      if (ev.data.atlasPage === 'done') { text = String(ev.data.text || ''); finish(); }
+    }
+    window.addEventListener('message', onMessage);
+    timer = setTimeout(function () { problems.push('The page did not finish loading within 6 seconds.'); finish(); }, 6000);
+    frame.srcdoc = PAGE;
+    document.body.appendChild(frame);
   })(); true;`;
 }
