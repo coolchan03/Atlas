@@ -48,6 +48,10 @@ export const touchesWorkflow = (path: string): boolean => path.trim().startsWith
 /** Whether Atlas may merge a pull request from this head branch: only the branches it opened itself. */
 export const isAtlasBranch = (branch: string): boolean => branch.startsWith(ATLAS_BRANCH_PREFIX);
 
+/** Whether a pull request is one Atlas opened: a branch under atlas/ in this same repo, not a fork's branch with that name. */
+export const isAtlasPullRequest = (pr: { head: { ref: string; repo?: { full_name: string } | null } }, full: string): boolean =>
+  isAtlasBranch(pr.head.ref) && pr.head.repo?.full_name?.toLowerCase() === full.toLowerCase();
+
 /** A branch name for a new change, made from a short label and the time, so it never clashes with an old one. */
 export function newBranchName(label: string, now = Date.now()): string {
   const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'change';

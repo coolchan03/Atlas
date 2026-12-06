@@ -65,7 +65,9 @@ export async function listDirectory(c: Conn, path: string, ref?: string): Promis
 export interface FileContent { text: string; sha: string; size: number }
 export async function readFile(c: Conn, path: string, ref?: string): Promise<FileContent> {
   const data = await call<{ type: string; content?: string; sha: string; size: number }>({ token: c.token, method: 'GET', path: `${repoPath(c)}/contents/${encodeRefPath(path)}${refQuery(ref)}` });
-  if (data.type !== 'file' || typeof data.content !== 'string') throw new GitHubError('That path is a folder, or GitHub did not return its text. Use github_list to see what is in it.', 400);
+  if (data.type !== 'file') throw new GitHubError('That path is a folder. Use github_list to see what is in it.', 400);
+  // GitHub returns no content for a file over 1 MB; an empty answer for a non-empty file must not read as an empty file.
+  if (typeof data.content !== 'string' || (data.content === '' && data.size > 0)) throw new GitHubError('That file is too large for Atlas to read. Check it on GitHub instead.', 413);
   return { text: decodeUtf8Base64(data.content), sha: data.sha, size: data.size };
 }
 
@@ -108,7 +110,7 @@ export async function putFile(c: Conn, input: PutFile): Promise<string> {
   return data.commit.html_url;
 }
 
-export interface PullRequest { number: number; title: string; html_url: string; state?: string; head: { ref: string }; base?: { ref: string } }
+export interface PullRequest { number: number; title: string; html_url: string; state?: string; head: { ref: string; repo?: { full_name: string } | null }; base?: { ref: string } }
 export const openPullRequest = (c: Conn, input: { head: string; base: string; title: string; body: string }) =>
   call<PullRequest>({ token: c.token, method: 'POST', path: `${repoPath(c)}/pulls`, body: input });
 export const listPullRequests = (c: Conn) => call<PullRequest[]>({ token: c.token, method: 'GET', path: `${repoPath(c)}/pulls?state=open&per_page=20` });

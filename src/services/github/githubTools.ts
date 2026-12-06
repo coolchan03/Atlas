@@ -9,7 +9,7 @@ import { useGitHubRepos } from './githubRepos';
 import { loadGitHubToken } from './githubToken';
 import * as api from './githubApi';
 import {
-  branchWriteProblem, isAllowedRepo, isAtlasBranch, newBranchName, parseRepo, pathProblem, touchesWorkflow,
+  branchWriteProblem, isAllowedRepo, isAtlasBranch, isAtlasPullRequest, newBranchName, parseRepo, pathProblem, touchesWorkflow,
 } from './githubPolicy';
 
 /** The most text of a file returned to the model in one read. */
@@ -31,10 +31,12 @@ async function connect(repoArg: unknown): Promise<api.Conn> {
   return { token, owner: parsed.owner, repo: parsed.repo };
 }
 
-/** Stops the action unless the person says yes now. "Deny" and dismissing both count as no. */
-async function confirm(title: string, message: string): Promise<void> {
-  const decision = await askChoice(title, message, { allowAlways: false });
-  if (decision === 'deny') throw new Error('The person did not allow this. Do not try again unless they ask you to.');
+/** What the model is told when the person says no. Starts the way the activity log recognises a decline. */
+const DECLINED = 'The person did not allow it. Nothing was changed on GitHub. Do not try again unless they ask you to.';
+
+/** Asks the person before a change. "Deny" and dismissing both count as no. */
+async function allowed(title: string, message: string): Promise<boolean> {
+  return (await askChoice(title, message, { allowAlways: false })) !== 'deny';
 }
 
 const text = (args: Record<string, unknown>, key: string): string => String(args[key] ?? '').trim();
@@ -69,10 +71,11 @@ async function writeFile(args: Record<string, unknown>): Promise<string> {
   const branchProblem = branchWriteProblem(branch, info.default_branch);
   if (branchProblem) throw new Error(branchProblem);
   const workflowNote = touchesWorkflow(path) ? ' This changes a GitHub workflow file, which can run code on GitHub.' : '';
-  await confirm(
+  const yes = await allowed(
     'Change a file on GitHub?',
     `Write ${body.length} characters to ${path} in ${c.owner}/${c.repo}, on branch ${branch} (made if it is new). The default branch ${info.default_branch} is not touched.${workflowNote}`,
   );
+  if (!yes) return DECLINED;
   await api.ensureBranch(c, branch, info.default_branch);
   const sha = await api.fileShaOnBranch(c, path, branch);
   const url = await api.putFile(c, { path, text: body, message, branch, sha });
@@ -85,7 +88,7 @@ async function openPr(args: Record<string, unknown>): Promise<string> {
   if (!isAtlasBranch(branch)) throw new Error('Atlas opens pull requests only from its own atlas/ branches.');
   const title = text(args, 'title') || branch;
   const info = await api.getRepo(c);
-  await confirm('Open a pull request?', `Open "${title}" on GitHub, from ${branch} into ${info.default_branch} in ${c.owner}/${c.repo}.`);
+  if (!(await allowed('Open a pull request?', `Open "${title}" on GitHub, from ${branch} into ${info.default_branch} in ${c.owner}/${c.repo}.`))) return DECLINED;
   const pr = await api.openPullRequest(c, { head: branch, base: info.default_branch, title, body: text(args, 'body') || 'Opened by Atlas.' });
   return `Opened pull request #${pr.number}: ${pr.html_url}. Merge it with github_merge_pr only when the person asks.`;
 }
@@ -95,8 +98,8 @@ async function mergePr(args: Record<string, unknown>): Promise<string> {
   const number = Number(args.number);
   if (!Number.isInteger(number) || number < 1) throw new Error('Give the pull request number.');
   const pr = await api.getPullRequest(c, number);
-  if (!isAtlasBranch(pr.head.ref)) throw new Error(`Atlas merges only pull requests it opened from its own atlas/ branches. #${number} comes from ${pr.head.ref}.`);
-  await confirm('Merge this pull request?', `Merge #${number} "${pr.title}" into ${pr.base?.ref ?? 'the default branch'} in ${c.owner}/${c.repo}.`);
+  if (!isAtlasPullRequest(pr, `${c.owner}/${c.repo}`)) throw new Error(`Atlas merges only pull requests it opened from its own atlas/ branches in this repo. #${number} comes from ${pr.head.ref}.`);
+  if (!(await allowed('Merge this pull request?', `Merge #${number} "${pr.title}" into ${pr.base?.ref ?? 'the default branch'} in ${c.owner}/${c.repo}.`))) return DECLINED;
   const result = await api.mergePullRequest(c, number);
   return result.merged ? `Merged #${number}.` : `GitHub did not merge #${number}: ${result.message}`;
 }
@@ -106,8 +109,9 @@ async function runWorkflow(args: Record<string, unknown>): Promise<string> {
   const workflow = text(args, 'workflow');
   const ref = text(args, 'ref');
   if (!workflow || !ref) throw new Error('Give the workflow file or id, and the branch to run it on.');
-  const inputs = Object.fromEntries(Object.entries((args.inputs ?? {}) as Record<string, unknown>).map(([k, v]) => [k, String(v)]));
-  await confirm('Start a GitHub workflow?', `Start ${workflow} on ${ref} in ${c.owner}/${c.repo}. It runs on GitHub, and what it does depends on the workflow.`);
+  const raw = args.inputs;
+  const inputs = Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).map(([k, v]) => [k, String(v)]));
+  if (!(await allowed('Start a GitHub workflow?', `Start ${workflow} on ${ref} in ${c.owner}/${c.repo}. It runs on GitHub, and what it does depends on the workflow.`))) return DECLINED;
   await api.runWorkflow(c, { workflow, ref, inputs });
   return `Started ${workflow} on ${ref}. Check it with github_runs.`;
 }

@@ -88,7 +88,7 @@ it('asks the person before Atlas writes a file, and writes only after a yes', as
   expect(alert.mock.calls[0][0]).toBe('Change a file on GitHub?');
   expect(alert.mock.calls[0][1]).toContain('default branch main is not touched');
   pressButton(alert.mock.calls[0], 'Deny');
-  await expect(denied).rejects.toThrow('did not allow this');
+  expect(await denied).toContain('The person did not allow it');
   expect(calls.some((c) => c.startsWith('PUT'))).toBe(false);
 
   alert.mockClear();
