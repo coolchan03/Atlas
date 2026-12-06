@@ -16,6 +16,7 @@ import {
 import { HTP_ENABLED } from '../config/featureFlags';
 import { BYTES_PER_GB } from '../utils/contextLimits';
 import { resolveReplyTokens } from './contextWindow';
+import { isStorageBackedModelName } from './llmSafetyChecks';
 export { BYTES_PER_GB, getMaxContextForDevice } from '../utils/contextLimits';
 
 const RESPONSE_RESERVE = 512;
@@ -25,6 +26,8 @@ const DEFAULT_GPU_LAYERS = Platform.OS === 'ios' ? 99 : 0;
 function getOptimalThreadCount(): number { return DEFAULT_THREADS; }
 function getOptimalBatchSize(): number { return DEFAULT_BATCH; }
 const REPACKABLE_QUANTS = ['q4_0', 'iq4_nl'];
+/** Device cache (MiB) for the experts of a storage-backed MoE model: the most used experts stay on the device, the rest are paged from storage. */
+const MOE_CACHE_MB = 256;
 /** Detect repackable quant formats where disabling mmap improves inference speed. */
 export function shouldDisableMmap(modelPath: string): boolean {
   if (Platform.OS !== 'android') return false;
@@ -121,10 +124,13 @@ export function buildModelParams(
   // OpenCL init on affected Adreno devices can fail when cache_type_k/v are passed.
   // effectiveCacheType coerces OpenCL/HTP to f16 (single source shared with the UI).
   const cacheType = effectiveCacheType(backend, requestedCache, modelPath);
+  const storageBacked = isStorageBackedModelName(modelPath.split('/').pop() ?? modelPath);
   return {
     baseParams: {
       model: modelPath, use_mlock: false, n_batch: nBatch, n_ubatch: nBatch, n_threads: nThreads,
-      use_mmap: !shouldDisableMmap(modelPath), vocab_only: false, flash_attn_type,
+      // A storage-backed (MoE) model stays mmap'd: its experts are paged in from storage on demand, and a full load would need the whole file in RAM.
+      use_mmap: storageBacked || !shouldDisableMmap(modelPath), vocab_only: false, flash_attn_type,
+      ...(storageBacked ? { moe_cache_mb: MOE_CACHE_MB, moe_cache_cpu_share: 0 } : {}),
       // Do NOT force kv_unified — let llama.cpp pick it per architecture. Forcing
       // `true` (a marginal single-seq perf tweak) hung gemma3n (gemma-4 E2B/E4B):
       // its interleaved sliding-window + heterogeneous KV layers froze building the
