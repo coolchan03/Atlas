@@ -27,7 +27,7 @@ type Kind = typeof KINDS[number];
 const MAX_STEPS = 10;
 
 /** The steps of a routine, one per line; a leading number or bullet is dropped. */
-function stepsFrom(raw: unknown): string[] {
+export function stepsFrom(raw: unknown): string[] {
   return String(raw ?? '').split('\n').map((line) => line.replace(/^\s*(\d+[.)]|[-*])\s*/, '').trim()).filter(Boolean).slice(0, MAX_STEPS);
 }
 

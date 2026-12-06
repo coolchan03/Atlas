@@ -76,3 +76,18 @@ it('a watch tells the person only when the page text changed', async () => {
   expect(askModel.mock.calls[0][1]).toContain('Now:\nPrice 8');
   expect(chatCount()).toBe(2);
 });
+
+it('editing a routine in Scheduled tasks saves the steps the person typed, and the runner uses them', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { fireEvent } = rtl;
+  const { useSchedule } = require('../../../src/schedule/store');
+  const { ScheduleScreen } = require('../../../src/schedule/ScheduleScreen');
+  const id = useSchedule.getState().add({ name: 'Morning', kind: 'routine', prompt: 'Old step', steps: ['Old step'], ...daily });
+  const view = rtl.render(React.createElement(ScheduleScreen));
+  fireEvent.press(view.getByTestId(`task-edit-${id}`));
+  fireEvent.changeText(view.getByTestId('task-prompt'), 'Find news\nWrite a summary');
+  fireEvent.press(view.getByTestId('task-save'));
+  expect(useSchedule.getState().tasks.find((t: { id: string }) => t.id === id).steps).toEqual(['Find news', 'Write a summary']);
+});

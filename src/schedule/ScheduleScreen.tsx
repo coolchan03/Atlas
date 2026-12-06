@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { stepsFrom } from './createFromTool';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -33,6 +34,12 @@ const IDEAS: { name: string; kind: TaskKind; prompt: string; repeat: Repeat; hou
 const pad = (n: number) => String(n).padStart(2, '0');
 
 type Draft = { id?: string; name: string; kind: TaskKind; prompt: string; repeat: Repeat; hour: number; minute: number; weekday: number; saveAudio?: boolean; condition?: RunCondition; afterTaskId?: string };
+/** What the text box asks for, by kind. A routine's steps are one per line; a watch's text says what to tell the person. */
+const PROMPT_HINT: Partial<Record<TaskKind, string>> = {
+  prompt: 'What should the AI do? Start with /skill-name to use a skill, e.g. "/summarize the top tech news"',
+  routine: 'The steps, one per line. Each step gets the answer of the step before.',
+  watch: 'What to tell you when the page changes, e.g. "the new price" (optional)',
+};
 const blank = (): Draft => ({ name: '', kind: 'prompt', prompt: '', repeat: 'daily', hour: 8, minute: 0, weekday: 1 });
 
 function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
@@ -72,6 +79,7 @@ export const ScheduleScreen: React.FC = () => {
     const fields = {
       name: draft.name.trim() || (draft.kind === 'briefing' ? 'Daily briefing' : 'Scheduled task'),
       kind: draft.kind, prompt: draft.kind === 'briefing' ? '' : draft.prompt.trim(),
+      steps: draft.kind === 'routine' ? stepsFrom(draft.prompt) : undefined,
       condition: draft.condition, afterTaskId: draft.afterTaskId,
       repeat: draft.repeat, hour: draft.hour, minute: draft.minute,
       weekday: draft.repeat === 'weekly' ? draft.weekday : undefined,
@@ -83,7 +91,7 @@ export const ScheduleScreen: React.FC = () => {
     setDraft(null);
     if (alarmsAvailable()) void askForNotifications();
   };
-  const canSave = !!draft && (draft.kind === 'briefing' || !!draft.prompt.trim()) &&
+  const canSave = !!draft && (draft.kind === 'briefing' || draft.kind === 'watch' || !!draft.prompt.trim()) &&
     (draft.afterTaskId === undefined || dependencyChoice(draft.id, draft.afterTaskId, tasks));
   const runNow = async (t: ScheduledTask) => {
     setBusy(t.id);
@@ -173,9 +181,9 @@ export const ScheduleScreen: React.FC = () => {
                 <Chip label="Also save it as an audio file" on={!!draft.saveAudio} onPress={() => setDraft({ ...draft, saveAudio: !draft.saveAudio })} testID="task-save-audio" />
               </View>
             )}
-            {draft.kind === 'prompt' && (
+            {(draft.kind === 'prompt' || draft.kind === 'routine' || draft.kind === 'watch') && (
               <TextInput value={draft.prompt} onChangeText={(prompt) => setDraft({ ...draft, prompt })} multiline testID="task-prompt"
-                placeholder={'What should the AI do? Start with /skill-name to use a skill, e.g. "/summarize the top tech news"'} placeholderTextColor={colors.textMuted}
+                placeholder={PROMPT_HINT[draft.kind]} placeholderTextColor={colors.textMuted}
                 style={[styles.input, styles.multi, { color: colors.text, borderColor: colors.border }]} />
             )}
             <View style={styles.chips}>
