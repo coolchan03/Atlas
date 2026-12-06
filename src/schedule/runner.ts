@@ -81,6 +81,7 @@ async function runRoutine(task: ScheduledTask, options: RunOptions): Promise<Tas
   const { askModel } = require('../study/engine');
   const { system } = whatToAsk(task);
   const steps = task.steps ?? [];
+  if (steps.length === 0) throw new Error('This routine has no steps. Edit it, or ask Atlas to set it up again.');
   const page = await readScheduledPage(task);
   const sections: string[] = [];
   let previous = '';
