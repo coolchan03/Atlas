@@ -41,4 +41,21 @@ it('runs the code the model writes and tells it what went wrong', async () => {
   await rtl.act(async () => { out = await runSandboxTool({ code: "console.log('before'); throw new Error('boom');" }); });
   expect(out).toContain('before');
   expect(out).toContain('Error: boom');
+
+  await rtl.act(async () => { out = await runSandboxTool({ code: "return input.toUpperCase();", input: 'pine' }); });
+  expect(out).toContain('=> PINE');
+
+  await rtl.act(async () => {
+    out = await runSandboxTool({
+      tests: JSON.stringify([
+        { name: 'sum', code: 'assertEqual(2 + 2, 4)' },
+        { name: 'wrong', code: "assertEqual('a', 'b', 'letters')" },
+        { name: 'reads input', code: 'assert(input.length === 3, "length")', input: 'abc' },
+      ]),
+    });
+  });
+  expect(out).toContain('PASS sum');
+  expect(out).toContain('FAIL wrong: Error: Expected "b" but got "a" (letters)');
+  expect(out).toContain('PASS reads input');
+  expect(out).toContain('2 of 3 passed.');
 });

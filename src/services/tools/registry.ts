@@ -407,8 +407,12 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   },
   {
     id: 'run_code', name: 'run_code', displayName: 'Run code', icon: 'terminal',
-    description: "Run JavaScript in an isolated playground on the phone and see its output or error, so you can test code before you give it to the person: write it, run it, read the error, fix it, run it again. console.log output and the final value are returned. The playground has no internet and cannot reach the person's files or Atlas itself, and a program that runs past 5 seconds is stopped.",
-    parameters: { code: { type: 'string', description: 'The JavaScript to run (may use await)', required: true } },
+    description: "Run JavaScript in an isolated playground on the phone to test code before you give it to the person: write it, run it, read the error, fix it, run it again. console.log output and the final value come back. Inside the program you have input (the text passed in), and assert(condition, message) and assertEqual(actual, expected) to check results. To test many cases at once, pass tests: a JSON list of {name, code, input}, and each case is reported PASS or FAIL. The playground has no internet and cannot reach the person's files or Atlas itself; a program that runs past 5 seconds is stopped.",
+    parameters: {
+      code: { type: 'string', description: 'The JavaScript to run (may use await). Leave empty when passing tests.' },
+      input: { type: 'string', description: 'Text the program reads as input' },
+      tests: { type: 'string', description: 'JSON list of up to 20 cases: [{"name":"...","code":"...","input":"..."}]' },
+    },
   },
   {
     id: 'browse_open', name: 'browse_open', displayName: 'Browse websites', icon: 'globe',

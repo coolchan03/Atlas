@@ -30,10 +30,11 @@ export interface SandboxReply {
 }
 
 /** The script injected into the page to run `code`, reporting once under `requestId`. */
-export function runnerScript(requestId: string, code: string): string {
+export function runnerScript(requestId: string, code: string, input = ''): string {
   return `(function () {
     var REQ = ${JSON.stringify(requestId)};
     var CODE = ${JSON.stringify(code)};
+    var INPUT = ${JSON.stringify(input)};
     var LIMIT = ${SANDBOX_LIMITS.maxOutputChars};
     var out = [];
     var size = 0;
@@ -45,6 +46,11 @@ export function runnerScript(requestId: string, code: string): string {
     function add(line) { if (size < LIMIT) { out.push(line); size += line.length; } }
     function logLine() { add(Array.prototype.map.call(arguments, fmt).join(' ')); }
     var fakeConsole = { log: logLine, info: logLine, warn: logLine, error: logLine, debug: logLine };
+    function assert(cond, msg) { if (!cond) throw new Error('Assertion failed' + (msg ? ': ' + msg : '')); }
+    function assertEqual(actual, expected, msg) {
+      var a = JSON.stringify(actual), e = JSON.stringify(expected);
+      if (a !== e) throw new Error('Expected ' + e + ' but got ' + a + (msg ? ' (' + msg + ')' : ''));
+    }
     var finished = false;
     function finish(ok, err) {
       if (finished) return;
@@ -54,7 +60,7 @@ export function runnerScript(requestId: string, code: string): string {
     var timer = setTimeout(function () { finish(false, 'The code ran for more than ${SANDBOX_LIMITS.runMs / 1000} seconds and was stopped.'); }, ${SANDBOX_LIMITS.runMs});
     var AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
     Promise.resolve()
-      .then(function () { return new AsyncFunction('console', CODE)(fakeConsole); })
+      .then(function () { return new AsyncFunction('console', 'input', 'assert', 'assertEqual', CODE)(fakeConsole, INPUT, assert, assertEqual); })
       .then(function (value) {
         clearTimeout(timer);
         if (value !== undefined) add('=> ' + fmt(value));

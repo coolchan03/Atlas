@@ -57,16 +57,16 @@ class CodeSandbox {
   }
 
   /** Runs one program. Calls queue up, so each run starts with a clean page. */
-  run(code: string): Promise<SandboxResult> {
+  run(code: string, input = ''): Promise<SandboxResult> {
     if (code.length > SANDBOX_LIMITS.maxCodeChars) {
       return Promise.reject(new Error(`The code is too long (over ${SANDBOX_LIMITS.maxCodeChars} characters). Split it into smaller programs.`));
     }
-    const next = this.queue.then(() => this.runOne(code));
+    const next = this.queue.then(() => this.runOne(code, input));
     this.queue = next.catch(() => undefined);
     return next;
   }
 
-  private async runOne(code: string): Promise<SandboxResult> {
+  private async runOne(code: string, input: string): Promise<SandboxResult> {
     await this.waitReady();
     const bridge = this.bridge;
     if (!bridge) throw new Error('The code playground is not ready yet. Try again in a moment.');
@@ -82,7 +82,7 @@ class CodeSandbox {
         clearTimeout(timer);
         resolve({ ok: reply.ok === true, output: reply.output ?? '', error: reply.error });
       });
-      bridge.run(runnerScript(requestId, code));
+      bridge.run(runnerScript(requestId, code, input));
     });
   }
 
