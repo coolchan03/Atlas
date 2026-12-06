@@ -46,6 +46,12 @@ export async function startModelDownload(
   file: ModelFile,
   opts: StartModelDownloadOpts = {},
 ): Promise<void> {
+  // A split model needs every part; this download would fetch only the first one, which will not load.
+  // Refuse it up front with the way forward, instead of a file that fails at load time.
+  if (file.shards && file.shards.length > 1) {
+    opts.onError?.(new Error(`${file.name} is split into ${file.shards.length} parts. Downloading split models is not supported yet: download every part, then pick all of them together under Import.`));
+    return;
+  }
   const modelKey = makeModelKey(modelId, file.name);
   // Duplicate-start guard: a download already active for this logical file (rapid
   // double-tap, race after retry) is a no-op. add() also enforces this; checking
