@@ -1,5 +1,6 @@
 /* eslint-disable max-params, complexity -- Generation orchestrator retains the legacy routing and retry interfaces. */
 /* eslint-disable max-lines -- cohesive generation-action orchestrator (send/regenerate/dispatch/route share the same GenerationDeps + session state); splitting it would scatter tightly-coupled turn logic. */
+import { deleteChatWithUndo } from '../../chats/undoDelete';
 import { profileFor, sourceContext } from '../../standards/profiles';
 import { followUpQuery } from '../../services/rag/followUp';
 import { officialDocumentNames } from '../../standards/authority';
@@ -24,7 +25,7 @@ import { generationSession } from '../../services/generationSession';
 import { APP_CONFIG } from '../../constants';
 import {
   llmService, intentClassifier, generationService, imageGenerationService,
-  onnxImageGeneratorService, ImageGenerationState, buildToolSystemPromptHint,
+  ImageGenerationState, buildToolSystemPromptHint,
   contextCompactionService, ragService, retrievalService,
 } from '../../services';
 import { getToolExtensions } from '../../services/tools/extensions';
@@ -769,9 +770,9 @@ export async function executeDeleteConversationFn(
   if (!deps.activeConversationId) return;
   deps.setAlertState(hideAlert());
   if (deps.isStreaming) { await llmService.stopGeneration(); deps.clearStreamingMessage(); }
-  for (const id of deps.removeImagesByConversationId(deps.activeConversationId)) await onnxImageGeneratorService.deleteGeneratedImage(id);
   contextCompactionService.clearSummary(deps.activeConversationId);
-  deps.deleteConversation(deps.activeConversationId);
+  // Through the undo service: the chat goes to the trash (recoverable) and its images are removed only when the Undo window closes.
+  deleteChatWithUndo(deps.activeConversationId);
   deps.setActiveConversation(null);
   deps.navigation.goBack();
 }

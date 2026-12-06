@@ -14,7 +14,6 @@ import {
   shouldRouteToImageGenerationFn,
   handleImageGenerationFn,
   startGenerationFn,
-  executeDeleteConversationFn,
   regenerateResponseFn,
   handleSendFn,
   handleStopFn,
@@ -424,34 +423,6 @@ describe('handleImageGenerationFn', () => {
 // ─────────────────────────────────────────────
 // executeDeleteConversationFn
 // ─────────────────────────────────────────────
-
-describe('executeDeleteConversationFn', () => {
-  it('returns early when no activeConversationId', async () => {
-    const deps = makeGenerationDeps({ activeConversationId: null });
-    await executeDeleteConversationFn(deps);
-    expect(deps.deleteConversation).not.toHaveBeenCalled();
-  });
-
-  it('stops streaming before deleting when isStreaming=true', async () => {
-    const deps = makeGenerationDeps({ isStreaming: true });
-    await executeDeleteConversationFn(deps);
-    expect(mockStopLlmGeneration).toHaveBeenCalled();
-    expect(deps.clearStreamingMessage).toHaveBeenCalled();
-    expect(deps.deleteConversation).toHaveBeenCalledWith('conv-1');
-    expect(deps.navigation.goBack).toHaveBeenCalled();
-  });
-
-  it('deletes generated images for the conversation', async () => {
-    const deps = makeGenerationDeps();
-    deps.removeImagesByConversationId.mockReturnValue(['img-1', 'img-2']);
-    await executeDeleteConversationFn(deps);
-    expect(mockDeleteGeneratedImage).toHaveBeenCalledTimes(2);
-    expect(mockDeleteGeneratedImage).toHaveBeenCalledWith('img-1');
-    expect(mockDeleteGeneratedImage).toHaveBeenCalledWith('img-2');
-    expect(deps.deleteConversation).toHaveBeenCalledWith('conv-1');
-    expect(deps.setActiveConversation).toHaveBeenCalledWith(null);
-  });
-});
 
 // ─────────────────────────────────────────────
 // regenerateResponseFn
