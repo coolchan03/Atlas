@@ -37,7 +37,7 @@
     "@testing-library/react-native": "^13.3.3",
     "@types/react-native-vector-icons": "^6.4.18",
     "js-sha256": "^0.11.0",
-    "llama.rn": "0.13.0-rc.9",
+    "llama.rn": "0.13.0-rc.13",
     "node-html-parser": "^7.1.0",
     "patch-package": "^8.0.1",
     "promise": "^8.3.0",
@@ -119,6 +119,6 @@
     "xml2js": "^0.6.2"
   },
   "allowScripts": {
-    "llama.rn@0.13.0-rc.9": true
+    "llama.rn@0.13.0-rc.13": true
   }
 }
