@@ -6,7 +6,7 @@
  */
 
 export type ActivityStatus = 'done' | 'declined' | 'failed';
-export type ActivityArea = 'browser' | 'code';
+export type ActivityArea = 'browser' | 'code' | 'github';
 
 export interface ActivityEntry {
   id: number;

@@ -1,4 +1,5 @@
 import { ToolDefinition } from './types';
+import { GITHUB_TOOL_SPECS } from '../github/githubToolSpecs';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   {
@@ -423,6 +424,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     description: 'Load a web page you wrote (complete HTML with its CSS and JavaScript) in the playground with no internet, and report any errors it throws and the text a person would see. Use it before you give a page to the person: write it, check it, fix what it reports, check again.',
     parameters: { html: { type: 'string', description: 'The complete HTML document to load', required: true } },
   },
+  ...GITHUB_TOOL_SPECS,
   {
     id: 'browse_open', name: 'browse_open', displayName: 'Browse websites', icon: 'globe',
     description: "Open a web page in Atlas's browser so you can read it and act on it: fill in a form, press a button, follow a link. The person sees the page and can log in to a site there themselves; you never see their password. Returns the page text and a numbered list of what you can use. Use it when the person asks you to do something on a website.",

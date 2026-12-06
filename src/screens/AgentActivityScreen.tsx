@@ -17,6 +17,16 @@ const LABEL: Record<string, string> = {
   run_code: 'Ran code',
   check_page: 'Checked a page',
   scheduled_read: 'Read a page for a schedule',
+  github_repos: 'Listed GitHub repos',
+  github_list: 'Listed a GitHub folder',
+  github_read: 'Read a GitHub file',
+  github_write: 'Changed a GitHub file',
+  github_prs: 'Listed pull requests',
+  github_open_pr: 'Opened a pull request',
+  github_merge_pr: 'Merged a pull request',
+  github_workflows: 'Listed workflows',
+  github_run_workflow: 'Started a workflow',
+  github_runs: 'Checked workflow runs',
 };
 
 const STATUS_TEXT: Record<ActivityStatus, string> = { done: 'Done', declined: 'You said no', failed: 'Failed' };
