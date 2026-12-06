@@ -14,11 +14,17 @@ export const MAX_SUITE_NAME = 40;
 interface State {
   suites: Record<string, SuiteCase[]>;
   save: (name: string, cases: SuiteCase[]) => void;
+  remove: (name: string) => void;
 }
 
 export const useTestSuites = create<State>()(persist((set) => ({
   suites: {},
   save: (name, cases) => set((s) => ({ suites: { ...s.suites, [name]: cases } })),
+  remove: (name) => set((s) => {
+    const next = { ...s.suites };
+    delete next[name];
+    return { suites: next };
+  }),
 }), {
   name: 'atlas-test-suites',
   storage: createJSONStorage(() => AsyncStorage),

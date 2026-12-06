@@ -8,6 +8,7 @@ const STORES: Record<string, () => any> = {
   'local-llm-chat-storage': () => require('../stores/chatStore').useChatStore,
   'remote-servers': () => require('../stores/remoteServerStore').useRemoteServerStore,
   'atlas-test-suites': () => require('../services/sandbox/testSuites').useTestSuites,
+  'atlas-site-grants': () => require('../services/browser/siteGrants').useSiteGrants,
   'local-llm-whisper-storage': () => require('../stores/whisperStore').useWhisperStore,
   'local-llm-app-storage': () => require('../stores/appStore').useAppStore,
   'local-llm-project-storage': () => require('../stores/projectStore').useProjectStore,

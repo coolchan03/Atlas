@@ -4,7 +4,8 @@
  * the screen only displays what it is told.
  */
 import { PageCommand, PageReply, pageScript } from './pageScript';
-import { PageElement, PageSnapshot, capText, isPasswordField, riskReason } from './pageSnapshot';
+import { PageElement, PageSnapshot, capText, isPasswordField, isSensitive, riskReason } from './pageSnapshot';
+import { isGranted, useSiteGrants } from './siteGrants';
 import { forceHttps, isBlockedUrl } from '../tools/urlSafety';
 import { agentActivity, STOPPED_MESSAGE } from '../agentActivity';
 
@@ -14,7 +15,13 @@ export interface BrowserBridge {
   run(script: string): void;
 }
 
-export type Confirm = (title: string, message: string, ok?: string) => Promise<boolean>;
+/** The person's answer: no, yes this once, or yes and from now on on this site. */
+export type Decision = 'deny' | 'once' | 'site';
+export type Confirm = (title: string, message: string, options: { allowSite: boolean }) => Promise<Decision>;
+
+/** How long an element is outlined before Atlas presses or types into it, so the person can see it. */
+export const HIGHLIGHT_MS = 400;
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export const BROWSER_TIMEOUTS = { load: 30_000, reply: 10_000 };
 
@@ -111,8 +118,7 @@ export class BrowserService {
   async click(id: number, confirm: Confirm): Promise<string> {
     const el = this.elementFor(id);
     const name = nameOf(el, id);
-    const risk = riskReason(el, 'click');
-    if (risk && !(await this.allow(confirm, risk))) return 'The person did not allow it. Nothing was pressed.';
+    if (!(await this.review({ id, el, action: 'click', risk: riskReason(el, 'click') }, confirm))) return 'The person did not allow it. Nothing was pressed.';
     this.failIfNotDone(await this.ask({ op: 'click', id }), name);
     return `Pressed ${name}. Call browse_read to see the page now.`;
   }
@@ -122,12 +128,42 @@ export class BrowserService {
     const el = this.elementFor(id);
     const name = nameOf(el, id);
     if (isPasswordField(el)) return 'That is a password field. The person types passwords in the browser window themselves. Ask them to type it, then carry on.';
-    const risk = submit ? riskReason(el, 'submit') : null;
-    if (risk && !(await this.allow(confirm, risk))) return 'The person did not allow it. Nothing was typed or sent.';
+    const action = submit ? 'submit' : 'click';
+    if (!(await this.review({ id, el, action, risk: submit ? riskReason(el, 'submit') : null }, confirm))) return 'The person did not allow it. Nothing was typed or sent.';
     this.failIfNotDone(await this.ask({ op: 'type', id, text, submit }), name);
     return submit
       ? `Typed into ${name} and sent the form. Call browse_read to see the result.`
       : `Typed into ${name}. Carry on with the next field, or call browse_read to see the page.`;
+  }
+
+  /**
+   * Shows the element first, then decides whether Atlas may act on it. The outline stays on while the person decides,
+   * and is removed once the decision is made.
+   */
+  private async review(press: { id: number; el: PageElement; action: 'click' | 'submit'; risk: string | null }, confirm: Confirm): Promise<boolean> {
+    const { id, el, action, risk } = press;
+    await this.ask({ op: 'highlight', id });
+    await pause(HIGHLIGHT_MS);
+    try {
+      return risk ? await this.allowed({ el, action, risk }, confirm) : true;
+    } finally {
+      await this.ask({ op: 'clear' }).catch(() => undefined);
+    }
+  }
+
+  /** Whether the person lets this press through: a routine press on a granted site does, anything else asks. */
+  private async allowed(press: { el: PageElement; action: 'click' | 'submit'; risk: string }, confirm: Confirm): Promise<boolean> {
+    const { el, action, risk } = press;
+    const host = hostOf(this.currentUrl);
+    const sensitive = isSensitive(el, action);
+    if (!sensitive && isGranted(host)) return true;
+    const decision = await confirm(
+      'Let Atlas continue?',
+      `Atlas wants to ${risk} on ${host || 'the page you are on'}.\n\nOnly allow this if you asked for it.`,
+      { allowSite: !sensitive && host !== '' },
+    );
+    if (decision === 'site' && !sensitive && host) useSiteGrants.getState().grant(host);
+    return decision !== 'deny';
   }
 
   /** Test seam: drop everything back to a closed browser. */
@@ -208,14 +244,6 @@ export class BrowserService {
     if (reply.error === 'stale') throw new Error('The page changed, so that number is gone. Call browse_read to see the page again.');
     if (reply.error === 'password') throw new Error('That is a password field. The person types passwords in the browser window themselves.');
     throw new Error(`The page did not accept ${name}.`);
-  }
-
-  private allow(confirm: Confirm, risk: string): Promise<boolean> {
-    return confirm(
-      'Let Atlas continue?',
-      `Atlas wants to ${risk} on ${hostOf(this.currentUrl) || 'the page you are on'}.\n\nOnly allow this if you asked for it.`,
-      'Allow',
-    );
   }
 }
 

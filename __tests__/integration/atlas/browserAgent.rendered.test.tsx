@@ -11,6 +11,7 @@ jest.mock('@react-navigation/native', () => ({
 
 const mockClicked: string[] = [];
 const mockTyped: string[] = [];
+const mockHighlights: string[] = [];
 
 jest.mock('react-native-webview', () => {
   const React = require('react');
@@ -23,6 +24,7 @@ jest.mock('react-native-webview', () => {
       { id: 1, kind: 'field', label: 'Email', inputType: 'email', value: '' },
       { id: 2, kind: 'field', label: 'Card password', inputType: 'password' },
       { id: 3, kind: 'button', inputType: 'submit', label: 'Place order' },
+      { id: 4, kind: 'button', inputType: 'submit', label: 'Save changes' },
     ],
   };
   const FakeWebView = React.forwardRef((props: any, ref: any) => {
@@ -32,6 +34,8 @@ jest.mock('react-native-webview', () => {
         const reply = (body: object) => setTimeout(() => props.onMessage?.({ nativeEvent: { data: JSON.stringify({ atlas: 'browser', requestId, ...body }) } }), 0);
         if (script.startsWith('window.location.href')) return setTimeout(() => props.onLoadEnd?.({ nativeEvent: { url: mockPage.url } }), 0);
         if (script.includes('post({ ok: true, snapshot')) return reply({ ok: true, snapshot: mockPage });
+        if (script.includes("setAttribute('data-atlas-highlight'")) { mockHighlights.push('on'); return reply({ ok: true }); }
+        if (script.includes('[data-atlas-highlight]')) return reply({ ok: true });
         if (script.includes('el.click()')) { mockClicked.push(script); return reply({ ok: true }); }
         if (script.includes('setter.set')) { mockTyped.push(script); return reply({ ok: true }); }
         return undefined;
@@ -90,3 +94,51 @@ it('reads a checkout page, asks before pressing Place order, and never types int
   expect(mockTyped).toHaveLength(1);
   alert.mockRestore();
 });
+
+/** Presses the button with the given label on the alert, and returns the labels the alert offered. */
+const alertLabels = (args: unknown[]) => (args[2] as AlertButton[]).map((b) => b.text);
+
+it('a routine press on a site the person allows goes through without asking again; purchases still ask', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { Alert } = require('react-native');
+  const { BrowserScreen } = require('../../../src/screens/BrowserScreen');
+  const { runBrowserTool } = require('../../../src/services/browser/browserTools');
+
+  const view = rtl.render(React.createElement(BrowserScreen));
+  let result = '';
+  await rtl.act(async () => { result = await runBrowserTool('browse_open', { url: 'shop.example.com/checkout' }); });
+  expect(result).toContain('[4] button: Save changes');
+
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((...args: unknown[]) => { pressButton(args, 'Always on this site'); });
+  const clicksBefore = mockClicked.length;
+  await rtl.act(async () => { result = await runBrowserTool('browse_click', { id: 4 }); });
+  expect(alertLabels(alert.mock.calls[0])).toEqual(['Deny', 'Allow', 'Always on this site']);
+  expect(result).toContain('Pressed "Save changes"');
+
+  // Now granted: the next routine press goes straight through.
+  alert.mockClear();
+  await rtl.act(async () => { result = await runBrowserTool('browse_click', { id: 4 }); });
+  expect(alert).not.toHaveBeenCalled();
+  expect(mockClicked.length).toBe(clicksBefore + 2);
+  expect(view.getByTestId('browser-sites')).toBeTruthy();
+
+  // A purchase on the same site still asks, and does not offer "always".
+  alert.mockImplementation((...args: unknown[]) => { pressButton(args, 'Deny'); });
+  await rtl.act(async () => { result = await runBrowserTool('browse_click', { id: 3 }); });
+  expect(alertLabels(alert.mock.calls[0])).toEqual(['Deny', 'Allow']);
+  expect(result).toContain('did not allow');
+
+  // Every press is shown first: outlined on the page before anything is pressed.
+  expect(mockHighlights.length).toBeGreaterThanOrEqual(3);
+
+  // Removing the site makes routine presses ask again.
+  await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('revoke-shop.example.com')); });
+  alert.mockClear();
+  alert.mockImplementation((...args: unknown[]) => { pressButton(args, 'Deny'); });
+  await rtl.act(async () => { result = await runBrowserTool('browse_click', { id: 4 }); });
+  expect(alert).toHaveBeenCalledTimes(1);
+  alert.mockRestore();
+});
+

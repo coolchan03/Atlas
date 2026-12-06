@@ -53,6 +53,15 @@ function parseCases(raw: unknown): SuiteCase[] {
   return parsed.map((c, i) => ({ name: c.name || `test ${i + 1}`, code: String(c.code ?? ''), input: String(c.input ?? '') }));
 }
 
+/** The text a program reads as input: the file it names (read the way read_file reads it), else the input given. */
+async function inputFor(args: Record<string, unknown>): Promise<string> {
+  if (args.file === undefined || args.file === '') return String(args.input ?? '');
+  const { readFile } = require('../../atlasTools/deviceTools') as typeof import('../../atlasTools/deviceTools');
+  const text = await readFile(String(args.file));
+  if (/^(File not found|Could not read this file)/.test(text)) throw new Error(text);
+  return text;
+}
+
 async function dispatchRunCode(args: Record<string, unknown>): Promise<string> {
   if (args.suite !== undefined && args.suite !== '') {
     const name = String(args.suite);
@@ -73,7 +82,7 @@ async function dispatchRunCode(args: Record<string, unknown>): Promise<string> {
   }
   const code = String(args.code ?? '');
   if (!code.trim()) throw new Error('Missing required parameter: code');
-  return describeRun(await codeSandbox.run(code, String(args.input ?? '')));
+  return describeRun(await codeSandbox.run(code, await inputFor(args)));
 }
 
 export function runSandboxTool(args: Record<string, unknown>): Promise<string> {
@@ -97,4 +106,9 @@ export function runCheckPageTool(args: Record<string, unknown>): Promise<string>
   const html = String(args.html ?? '');
   if (!html.trim()) return Promise.reject(new Error('Missing required parameter: html'));
   return withActivity({ area: 'code', tool: 'check_page', summary: pageSummary(html), run: () => dispatchCheckPage(html), failed: isPageFailure });
+}
+
+/** Runs a saved suite by name, as run_code does. The activity screen uses it for its Run button. */
+export function runSavedSuite(name: string): Promise<string> {
+  return runSandboxTool({ suite: name });
 }

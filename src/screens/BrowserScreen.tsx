@@ -8,6 +8,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { browserService, normalizeBrowseUrl, BrowserBridge } from '../services/browser/browserService';
 import { loadPageScript } from '../services/browser/pageScript';
+import { useSiteGrants } from '../services/browser/siteGrants';
 
 const START_PAGE = 'about:blank';
 
@@ -21,6 +22,9 @@ export const BrowserScreen: React.FC = () => {
   const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState('');
+  // Select the stored object, not a fresh array: a new array on every read would re-render forever.
+  const sites = Object.keys(useSiteGrants((st) => st.sites));
+  const revoke = useSiteGrants((st) => st.revoke);
 
   useEffect(() => {
     const bridge: BrowserBridge = {
@@ -73,6 +77,21 @@ export const BrowserScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
       {note ? <Text style={[styles.description, { color: colors.error }]} testID="browser-note">{note}</Text> : null}
+      {sites.length > 0 && (
+        <View style={[styles.sites, { borderColor: colors.border }]} testID="browser-sites">
+          <Text style={[styles.description, { color: colors.textSecondary }]}>
+            Atlas acts on these sites without asking, for routine presses. Purchases, payments, deletes and sends always ask.
+          </Text>
+          {sites.map((host) => (
+            <View key={host} style={styles.siteRow}>
+              <Text style={[styles.siteHost, { color: colors.text }]}>{host}</Text>
+              <TouchableOpacity onPress={() => revoke(host)} accessibilityRole="button" accessibilityLabel={`Stop allowing ${host}`} testID={`revoke-${host}`}>
+                <Text style={[styles.action, { color: colors.primary }]}>Remove</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+      )}
       {loading && <ActivityIndicator style={styles.spinner} color={colors.primary} />}
       <WebView
         ref={webRef}
@@ -100,5 +119,9 @@ const styles = StyleSheet.create({
   input: { flex: 1, paddingVertical: SPACING.sm, ...TYPOGRAPHY.body },
   go: { padding: SPACING.md },
   spinner: { marginVertical: SPACING.xs },
+  sites: { marginHorizontal: SPACING.lg, borderWidth: 1, paddingBottom: SPACING.sm },
+  siteRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs },
+  siteHost: { ...TYPOGRAPHY.bodySmall },
+  action: { ...TYPOGRAPHY.bodySmall },
   web: { flex: 1 },
 });

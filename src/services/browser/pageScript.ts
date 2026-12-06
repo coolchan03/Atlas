@@ -7,7 +7,10 @@ import { MAX_SNAPSHOT_ELEMENTS } from './pageSnapshot';
 export type PageCommand =
   | { op: 'snapshot' }
   | { op: 'click'; id: number }
-  | { op: 'type'; id: number; text: string; submit: boolean };
+  | { op: 'type'; id: number; text: string; submit: boolean }
+  /** Outlines an element so the person can see what is about to be pressed or typed into. */
+  | { op: 'highlight'; id: number }
+  | { op: 'clear' };
 
 /** What a page sends back, parsed by browserService. */
 export interface PageReply {
@@ -86,11 +89,36 @@ const TYPE_BODY = (id: number, text: string, submit: boolean) => `
   }
 `;
 
+const HIGHLIGHT_BODY = (id: number) => `
+  var el = byId(${JSON.stringify(id)});
+  if (!el) { post({ ok: false, error: 'stale' }); }
+  else {
+    el.scrollIntoView({ block: 'center' });
+    el.setAttribute('data-atlas-highlight', '1');
+    el.style.outline = '3px solid #10b981';
+    el.style.outlineOffset = '2px';
+    post({ ok: true });
+  }
+`;
+
+const CLEAR_BODY = `
+  document.querySelectorAll('[data-atlas-highlight]').forEach(function (e) {
+    e.style.outline = ''; e.style.outlineOffset = ''; e.removeAttribute('data-atlas-highlight');
+  });
+  post({ ok: true });
+`;
+
+function bodyOf(cmd: PageCommand): string {
+  if (cmd.op === 'snapshot') return SNAPSHOT_BODY(MAX_SNAPSHOT_ELEMENTS);
+  if (cmd.op === 'click') return CLICK_BODY(cmd.id);
+  if (cmd.op === 'type') return TYPE_BODY(cmd.id, cmd.text, cmd.submit);
+  if (cmd.op === 'highlight') return HIGHLIGHT_BODY(cmd.id);
+  return CLEAR_BODY;
+}
+
 /** The script for one command. requestId ties the page's reply to the call that asked for it. */
 export function pageScript(requestId: string, cmd: PageCommand): string {
-  const body = cmd.op === 'snapshot' ? SNAPSHOT_BODY(MAX_SNAPSHOT_ELEMENTS)
-    : cmd.op === 'click' ? CLICK_BODY(cmd.id)
-      : TYPE_BODY(cmd.id, cmd.text, cmd.submit);
+  const body = bodyOf(cmd);
   return `(function () {
     var REQ = ${JSON.stringify(requestId)};
     ${HELPERS}

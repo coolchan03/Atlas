@@ -1,10 +1,12 @@
-import React, { useSyncExternalStore } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { agentActivity, ActivityEntry, ActivityStatus, formatActivity } from '../services/agentActivity';
+import { runSavedSuite } from '../services/sandbox/sandboxTools';
+import { useTestSuites } from '../services/sandbox/testSuites';
 
 /** The name the person sees for each tool. */
 const LABEL: Record<string, string> = {
@@ -42,12 +44,48 @@ export const AgentActivityScreen: React.FC = () => {
         Every step the agent takes in the browser and the code playground, newest first. Text you type into a page is not shown.
       </Text>
       <ScrollView contentContainerStyle={styles.list}>
+        <SuitesSection />
         {entries.length === 0 && (
           <Text style={[styles.description, { color: colors.textSecondary }]} testID="activity-empty">Nothing yet. When the agent opens a page or runs code, it shows here.</Text>
         )}
         {entries.map((e) => <ActivityRow key={e.id} entry={e} />)}
       </ScrollView>
     </SafeAreaView>
+  );
+};
+
+/** The test suites the agent saved. Run goes through the playground, so it is logged like any other run. */
+const SuitesSection: React.FC = () => {
+  const { colors } = useTheme();
+  // Select the stored object, not a fresh array: a new array on every read would re-render forever.
+  const names = Object.keys(useTestSuites((st) => st.suites));
+  const [results, setResults] = useState<Record<string, string>>({});
+  if (names.length === 0) return null;
+  const run = (name: string) => {
+    runSavedSuite(name)
+      .then((text) => setResults((r) => ({ ...r, [name]: text })))
+      .catch((e: Error) => setResults((r) => ({ ...r, [name]: e.message })));
+  };
+  return (
+    <View style={[styles.row, { borderColor: colors.border }]} testID="activity-suites">
+      <Text style={[styles.title, { color: colors.text }]}>Saved test suites</Text>
+      {names.map((name) => (
+        <View key={name} style={styles.suite} testID={`suite-${name}`}>
+          <View style={styles.rowTop}>
+            <Text style={[styles.description, { color: colors.text }]}>{name}</Text>
+            <View style={styles.actions}>
+              <TouchableOpacity onPress={() => run(name)} accessibilityRole="button" accessibilityLabel={`Run suite ${name}`} testID={`suite-run-${name}`}>
+                <Text style={[styles.action, { color: colors.primary }]}>Run</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => useTestSuites.getState().remove(name)} accessibilityRole="button" accessibilityLabel={`Delete suite ${name}`} testID={`suite-delete-${name}`}>
+                <Text style={[styles.action, { color: colors.primary }]}>Delete</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+          {results[name] ? <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`suite-result-${name}`}>{results[name]}</Text> : null}
+        </View>
+      ))}
+    </View>
   );
 };
 
@@ -76,5 +114,6 @@ const styles = StyleSheet.create({
   title: { ...TYPOGRAPHY.h3 },
   meta: { ...TYPOGRAPHY.meta },
   actions: { flexDirection: 'row', gap: SPACING.lg },
+  suite: { gap: SPACING.xs, paddingTop: SPACING.xs },
   action: { ...TYPOGRAPHY.bodySmall },
 });

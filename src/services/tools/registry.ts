@@ -415,6 +415,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       tests: { type: 'string', description: 'JSON list of up to 20 cases: [{"name":"...","code":"...","input":"..."}]' },
       save_as: { type: 'string', description: 'With tests: a name to save these cases under, so they can be run again later' },
       suite: { type: 'string', description: 'The name of a saved suite to run again (instead of code or tests)' },
+      file: { type: 'string', description: 'A file in the Atlas workspace to read as the program\'s input (the same files read_file can read)' },
     },
   },
   {

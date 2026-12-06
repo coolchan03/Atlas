@@ -32,6 +32,15 @@ const RISKY_LABEL = /\b(buy|purchase|pay|payment|checkout|check out|order|place 
 
 export const isPasswordField = (el: PageElement): boolean => el.inputType === 'password';
 
+/** Presses that spend money, send something to someone, or remove it. A site grant never covers these. */
+const SENSITIVE_LABEL = /\b(buy|purchase|pay|payment|checkout|check out|order|place order|send|delete|remove|transfer|donate|subscribe|book)\b/i;
+
+/** Whether pressing this needs a yes every time, whatever the site grant says. A form submit always does: its button is not known from here. */
+export function isSensitive(el: PageElement, action: 'click' | 'submit'): boolean {
+  if (action === 'submit') return true;
+  return el.kind !== 'field' && SENSITIVE_LABEL.test(el.label);
+}
+
 /**
  * Why an action on this element needs the person's yes, or null when it does not.
  * A submit (pressing Enter in a form, or a submit button) always needs it: that is what sends the form.
