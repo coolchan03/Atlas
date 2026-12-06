@@ -27,6 +27,7 @@ import {
   validateModelFile, checkMemoryForModel, safeCompletion, resolveSafeContext,
   describeGpuFallback, isTruncatedResult, mtpParams, loadMemoryFor,
 } from './llmHelpers';
+import { residentWeightBytes } from './llmSafetyChecks';
 import { awaitMemoryReclaim, effectiveAvailableMB } from './memoryBudget';
 import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 import { modelResidencyManager } from './modelResidency';
@@ -146,6 +147,8 @@ class LLMService {
     logger.log(`[LLM] Resolved params: threads=${params.nThreads}, batch=${params.nBatch}, ctx=${params.ctxLen}, gpuLayers=${params.nGpuLayers}`);
     const fileStat = await RNFS.stat(modelPath);
     const fileSize = typeof fileStat.size === 'string' ? Number.parseInt(fileStat.size, 10) : fileStat.size;
+    // Storage-backed (MoE) models only keep their resident part in RAM; the rest is paged from storage.
+    const residentBytes = residentWeightBytes(modelPath, fileSize);
     // Use the EFFECTIVE cache type, not the raw setting: OpenCL/HTP coerce the KV cache
     // to f16 (see buildModelParams), so keying off settings.cacheType alone would let the
     // guard use the cheaper quantized estimate and approve a context that then OOMs.
@@ -163,12 +166,12 @@ class LLMService {
       });
       return { ...raw, available: availableMB * 1024 * 1024 };
     };
-    let memCheck = await checkMemoryForModel({ modelFileSize: fileSize, contextLength: params.ctxLen, getAvailableMemory: getMem, quantizedCache });
+    let memCheck = await checkMemoryForModel({ modelFileSize: residentBytes, contextLength: params.ctxLen, getAvailableMemory: getMem, quantizedCache });
     if (!memCheck.safe) {
       // Don't just warn and load into a near-certain native allocator crash (the iOS
       // metal_buffer_type_alloc_buffer / Android litert OOM clusters). Reduce context
       // to the largest size that fits; only block when the weights alone can't fit.
-      const downgrade = await resolveSafeContext({ fileSize, requestedCtx: params.ctxLen, quantizedCache, override, getAvailableMemory: getMem });
+      const downgrade = await resolveSafeContext({ fileSize: residentBytes, requestedCtx: params.ctxLen, quantizedCache, override, getAvailableMemory: getMem });
       params.ctxLen = downgrade.ctxLen;
       memCheck = downgrade.memCheck;
     }

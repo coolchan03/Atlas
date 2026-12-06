@@ -214,3 +214,20 @@ export async function safeCompletion<T>(
     throw error;
   }
 }
+
+/**
+ * A mixture-of-experts model names its active size in the file name (Qwen4-35B-A3B: 3B active of 35B total).
+ * Its experts are paged in from storage on demand, so the memory gate counts only the part that stays resident.
+ */
+const ACTIVE_PARAMS_IN_NAME = /(^|[-_.\s])A\d+(\.\d+)?B([-_.\s]|$)/i;
+export const STORAGE_RESIDENT_FRACTION = 0.2;
+
+export function isStorageBackedModelName(fileName: string): boolean {
+  return ACTIVE_PARAMS_IN_NAME.test(fileName) || /(^|[-_.\s])moe([-_.\s]|$)/i.test(fileName);
+}
+
+/** Bytes the memory gate should count as resident for a model file. Dense models: the whole file. */
+export function residentWeightBytes(modelPath: string, fileSize: number): number {
+  const fileName = modelPath.split('/').pop() ?? modelPath;
+  return isStorageBackedModelName(fileName) ? Math.round(fileSize * STORAGE_RESIDENT_FRACTION) : fileSize;
+}
