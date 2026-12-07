@@ -49,7 +49,7 @@ const HEURISTICS: MessageHeuristic[] = [
   },
   {
     patterns: [/network connection lost\.?\s*waiting to resume/i, /network lost/i],
-    message: 'Network connection lost - waiting to resume...',
+    message: 'Network connection lost - waiting to resume…',
   },
   {
     patterns: [/http\s*5\d\d/i, /server.*unavailable/i, /service unavailable/i, /bad gateway/i],
@@ -116,14 +116,14 @@ export function getUserFacingDownloadMessage(message?: string, code?: string): s
 }
 
 export function getDownloadStatusLabel(status: string, reasonCode?: string, reason?: string): string {
-  if (status === 'retrying') return 'Retrying connection...';
+  if (status === 'retrying') return 'Retrying connection…';
   if (status === 'waiting_for_network') return 'Waiting for network';
   if (status === 'pending') {
     // If a network-loss reason came along with a 'pending' status (worker is
     // queued waiting for connectivity), show that more specific copy.
     const candidate = reason ?? reasonCode;
     if (candidate && /network.*lost.*waiting to resume/i.test(candidate)) {
-      return 'Network connection lost - waiting to resume...';
+      return 'Network connection lost - waiting to resume…';
     }
     return 'Queued';
   }

@@ -90,7 +90,7 @@ export async function saveTierToDrive(tier: TierId, packs: AtlasPack[], onProgre
     const manifest: PackManifest = { tier, created: new Date().toISOString(), packs: [] };
     for (const p of chosen) manifest.packs.push({ name: p.name, size: Number((await RNFS.stat(`${stage}/${p.name}`)).size) });
     await RNFS.writeFile(`${stage}/${MANIFEST_NAME}`, JSON.stringify(manifest), 'utf8');
-    onProgress('Putting the packs into one file...');
+    onProgress('Putting the packs into one file…');
     await RNFS.unlink(out).catch(() => undefined);
     await zip(stage, out);
     const { saveDocuments } = require('@react-native-documents/picker');

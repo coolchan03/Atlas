@@ -38,7 +38,7 @@ export const FormulaScreen: React.FC = () => {
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
         <TextInput value={request} onChangeText={setRequest} testID="formula-request" placeholder="What should it work out? For example: total of the amounts that are paid" placeholderTextColor={colors.textMuted}
           style={[styles.line, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
-        <Button title={busy ? 'Writing...' : 'Write the formula'} onPress={() => { void write(); }} disabled={busy || !request.trim() || !grid.length} testID="formula-write" />
+        <Button title={busy ? 'Writing…' : 'Write the formula'} onPress={() => { void write(); }} disabled={busy || !request.trim() || !grid.length} testID="formula-write" />
         {!!note && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="formula-note">{note}</Text>}
         {!!result && (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: result.ok ? colors.primary : colors.error }]}>

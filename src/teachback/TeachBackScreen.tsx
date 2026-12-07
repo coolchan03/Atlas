@@ -43,7 +43,7 @@ export const TeachBackScreen: React.FC = () => {
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
         <TextInput value={explanation} onChangeText={setExplanation} multiline testID="teachback-explain" placeholder="Now explain it in your own words" placeholderTextColor={colors.textMuted}
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
-        <Button title={busy ? 'Checking...' : 'Check my explanation'} onPress={() => { void run(); }} disabled={busy || source.trim().length < 80 || explanation.trim().length < 10} testID="teachback-check" />
+        <Button title={busy ? 'Checking…' : 'Check my explanation'} onPress={() => { void run(); }} disabled={busy || source.trim().length < 80 || explanation.trim().length < 10} testID="teachback-check" />
         {!!error && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="teachback-error">{error}</Text>}
         {checks && (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>

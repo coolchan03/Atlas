@@ -405,7 +405,7 @@ describe('PassphraseSetupScreen', () => {
     );
   });
 
-  it('shows "Saving..." button text while submitting', async () => {
+  it('shows "Saving…" button text while submitting', async () => {
     // Make setPassphrase hang to observe loading state
     let resolveSetPassphrase: (value: boolean) => void;
     mockSetPassphrase.mockImplementation(
@@ -431,7 +431,7 @@ describe('PassphraseSetupScreen', () => {
     });
 
     // During submission, button text changes
-    expect(queryByText('Saving...')).toBeTruthy();
+    expect(queryByText('Saving…')).toBeTruthy();
 
     // Resolve
     await act(async () => {

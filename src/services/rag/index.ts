@@ -87,10 +87,10 @@ async function readAndChunk(args:ReadChunkArgs) {
   const hasText = !!attachment?.textContent;
   if (!hasText && !isPdf) throw new Error('Could not extract text from document');
   const source = { uri: attachment?.uri ?? filePath, textContent: attachment?.textContent ?? '' };
-  onProgress?.({ stage: 'chunking', message: 'Splitting into chunks...' });
+  onProgress?.({ stage: 'chunking', message: 'Splitting into chunks…' });
   // Anything that is not a PDF (or a PDF the phone cannot read by page) is chunked from the whole text.
   const checkpoint=isPdf&&args.projectId&&!args.privateSource?await openOcrCheckpoint(args.projectId,source.uri||filePath):undefined;
-  const paged = isPdf ? await pagedChunksWithScans(source.uri || filePath, { checkpoint,gate, readMixedScans: args.readMixedScans, onPage: (page,total) => onProgress?.({stage:'extracting', message:`Reading page ${page} of ${total}`}), onOcr: (page, done) => onProgress?.({ stage: 'extracting', message: `Reading scanned page ${page} from its picture (${done} so far)...` }) }) : null;
+  const paged = isPdf ? await pagedChunksWithScans(source.uri || filePath, { checkpoint,gate, readMixedScans: args.readMixedScans, onPage: (page,total) => onProgress?.({stage:'extracting', message:`Reading page ${page} of ${total}`}), onOcr: (page, done) => onProgress?.({ stage: 'extracting', message: `Reading scanned page ${page} from its picture (${done} so far)…` }) }) : null;
   if(isPdf&&!paged&&!hasText)throw new Error('No PDF text is available. Load a compatible vision model and add the same PDF again to continue scanned-page reading.');
   validateCoverage(args,paged,source.textContent);
   // Marked only once the document is really read (a stopped scan leaves no mark behind). A scan is recognised from its first pages.
@@ -147,7 +147,7 @@ class RagService {
       throw new Error(`Document "${fileName}" is already in the knowledge base`);
     }
 
-    onProgress?.({ stage: 'extracting', message: `Extracting text from ${fileName}...` });
+    onProgress?.({ stage: 'extracting', message: `Extracting text from ${fileName}…` });
     // Extract full document text for RAG — don't truncate based on context window
     // A whole textbook is about 1.5 to 3 million characters; the old 500,000 cut most of one off.
     const RAG_MAX_CHARS = 3_000_000;
@@ -178,13 +178,13 @@ class RagService {
       if (source.uri && source.uri !== filePath) await removeOwnCopy(source.uri);
       throw new Error(`Document "${fileName}" has the same content as "${twin}", which is already in the knowledge base`);
     }
-    onProgress?.({ stage: 'indexing', message: 'Indexing chunks...' });
+    onProgress?.({ stage: 'indexing', message: 'Indexing chunks…' });
     // The extractor saves a durable local copy. Index that path rather than a
     // picker/cache path that can disappear before the next backup.
     const docId = ragDatabase.insertDocument({ projectId, name: fileName, path: source.uri || filePath, size: fileSize, contentHash: hash });
     const rowIds = ragDatabase.insertChunks(docId, chunks);
 
-    onProgress?.({ stage: 'embedding', message: 'Generating embeddings...' });
+    onProgress?.({ stage: 'embedding', message: 'Generating embeddings…' });
     try {
       await embeddingService.load();
       const done = await this.embedInSlices(docId, chunks.map((c, i) => ({ id: rowIds[i], content: c.content })), {onProgress, shouldContinue: params.gate});

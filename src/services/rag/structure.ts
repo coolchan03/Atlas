@@ -9,7 +9,7 @@ const MARKERS: RegExp[] = [
   /^(?:\u00a7{1,2}\s*\d[\w.\-()]*)(?=[.\s:\u2014-]|$)/,
   /^(?:Section|Sec\.)\s+\d[\w.\-()]*/i,
   /^(?:ARTICLE|Article)\s+[IVXLC\d]+\b/,
-  /^(?:CHAPTER|Chapter|PART|Part|RULE|Rule|STANDARD|Standard)\s+[\dIVXLC]+[\w.\-]*/,
+  /^(?:CHAPTER|Chapter|PART|Part|RULE|Rule|STANDARD|Standard)\s+[\dIVXLC]+[\w.-]*/,
   /^\d+(?:\.\d+){1,4}[.)]?\s+[A-Z\u00a7(]/,
   /^(?:Q:|Q\.|Question\s*\d*\s*[:.])/i,
 ];

@@ -114,7 +114,7 @@ export const NetworkSection: React.FC<{
       {isCheckingNetwork && !hasServers && (
         <View style={styles.scanningRow}>
           <ActivityIndicator size="small" color={colors.textSecondary} />
-          <Text style={styles.scanningText}>Scanning your network...</Text>
+          <Text style={styles.scanningText}>Scanning your network…</Text>
         </View>
       )}
 

@@ -182,7 +182,7 @@ export const ImageModelTestScreen: React.FC = () => {
       if (imageGenerationService.getState().isGenerating || await localDreamGeneratorService.isGenerating()) {
         throw new Error('An image is already being generated. Finish or cancel it first.');
       }
-      update('files', 'run', 'Checking model family and attached components...');
+      update('files', 'run', 'Checking model family and attached components…');
       if (!isRunnableNativeModel(model)) {
         throw new Error(`Unsupported architecture: ${imageFamilyDisplay(model.nativeImageFamily)}`);
       }
@@ -198,7 +198,7 @@ export const ImageModelTestScreen: React.FC = () => {
         }; upscaler ${includeUpscaler ? 'on' : 'off'}.`);
       if (cancelRequested.current) return;
 
-      update('ram', 'run', 'Checking available RAM...');
+      update('ram', 'run', 'Checking available RAM…');
       const mem = await activeModelService.checkMemoryForModel(model.id, 'image');
       if (!mem.canLoad && !force) { setCanForce(true); throw new Error('The model exceeds the safe memory budget. Free RAM, choose a smaller model, or tap Load anyway.'); }
       update('ram', !mem.canLoad || mem.severity === 'warning' ? 'warn' : 'ok', `${!mem.canLoad ? 'Forced. ' : '' 
@@ -206,7 +206,7 @@ export const ImageModelTestScreen: React.FC = () => {
         mem.availableMemoryGB.toFixed(1)} GB usable.`);
       if (cancelRequested.current) return;
 
-      update('engine', 'run', 'Selecting and checking image accelerator...');
+      update('engine', 'run', 'Selecting and checking image accelerator…');
       const imageDecision = await selectImageAccelerator(
         model.backend || 'mnn', { mode: imageComputeMode(useAppStore.getState().settings) }, {
           vulkan: () => localDreamGeneratorService.getNativeImageGpuDiagnostics(),
@@ -216,7 +216,7 @@ export const ImageModelTestScreen: React.FC = () => {
         },
       );
       if (cancelRequested.current) return;
-      update('engine', 'run', `${imageDecision.note}. Loading model...`);
+      update('engine', 'run', `${imageDecision.note}. Loading model…`);
       const t0 = Date.now();
       await activeModelService.loadImageModel(model.id, undefined, force ? { override: true } : undefined);
       if (cancelRequested.current) return;
@@ -227,7 +227,7 @@ export const ImageModelTestScreen: React.FC = () => {
         } selected in ${((Date.now() - t0) / 1000).toFixed(1) 
         }s. Loading alone does not prove that the checkpoint will render.`);
 
-      update('diffusion', 'run', 'Initializing diffusion. The first step may take several minutes...');
+      update('diffusion', 'run', 'Initializing diffusion. The first step may take several minutes…');
       generating.current = true;
       const image = await localDreamGeneratorService.generateImage({
         ...cfg, prompt: SMILE, seed: 42,
@@ -248,7 +248,7 @@ export const ImageModelTestScreen: React.FC = () => {
       if (!image?.imagePath) throw new Error('Diffusion finished without creating an image.');
       update('diffusion', 'ok', `${cfg.steps} diffusion steps requested and PNG output returned.`);
 
-      update('output', 'run', 'Checking the generated image...');
+      update('output', 'run', 'Checking the generated image…');
       const filePath = image.imagePath.replace(/^file:\/\//, '');
       if (!await RNFS.exists(filePath)) throw new Error('The engine reported success, but the image file is missing.');
       const info = await RNFS.stat(filePath);
@@ -284,7 +284,7 @@ export const ImageModelTestScreen: React.FC = () => {
   };
   const stop = async () => {
     cancelRequested.current = true;
-    update('diffusion', 'warn', 'Cancellation requested...');
+    update('diffusion', 'warn', 'Cancellation requested…');
     if (generating.current) await localDreamGeneratorService.cancelGeneration().catch(logIgnored('enerating.current) await localDreamGeneratorService.cancelGeneration()'));
   };
 
@@ -344,7 +344,7 @@ export const ImageModelTestScreen: React.FC = () => {
               <TouchableOpacity disabled={running || probingGpu} onPress={checkGpu}
                 style={[bordered(colors.primary), literalStyles.s13]}>
                 <Text style={[{ color: colors.primary }, literalStyles.s14]}>
-                  {probingGpu ? 'Checking Vulkan hardware...' : 'Check GPU without loading Anima'}
+                  {probingGpu ? 'Checking Vulkan hardware…' : 'Check GPU without loading Anima'}
                 </Text>
               </TouchableOpacity>
               {gpuDiagnostic && (

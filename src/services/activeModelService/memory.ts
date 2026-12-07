@@ -127,8 +127,7 @@ function textEstimateNote(model: DownloadedModel, budgetGB: number): string {
   const choices = loadAlternatives(e, budgetGB);
   return `
 
-${describeEstimate(e)}${choices.length ? `
-You can: ${choices.join(' ')}` : ''}`;
+${describeEstimate(e)}${choices.length ? '\nYou can: '.concat(String(choices.join(' '))) : ''}`;
 }
 
 // ---------------------------------------------------------------------------

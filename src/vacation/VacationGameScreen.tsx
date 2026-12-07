@@ -36,7 +36,7 @@ function MatchGame({ words, shuffle = shuffleRandom }: { words: VacationWord[]; 
   const [round, setRound] = useState<MatchState>(() => startMatch(words, ROUND, shuffle));
   const tap = (side: MatchSide, id: number) => setRound((s) => tapTile(s, side, id));
   const status = matchDone(round)
-    ? `All ${round.emojis.length} matched${round.wrong ? `, with ${round.wrong} wrong` : ''}.`
+    ? `All ${round.emojis.length} matched${round.wrong ? ', with '.concat(String(round.wrong), ' wrong') : ''}.`
     : round.last === 'wrong' ? 'Not a pair. Try again.' : `Matched ${round.matched.length} of ${round.emojis.length}.`;
   const tile = (side: MatchSide, id: number, label: string) => {
     const done = round.matched.includes(id);

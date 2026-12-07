@@ -67,7 +67,7 @@ export function guideText(guide: string | undefined, entries: GuideEntry[]): str
   const g = guide?.trim();
   if (!g) return '';
   const read = entries.map((e) => `${e.name}: ${LABEL[e.use]}`).join('; ');
-  return `How the user told you to use their documents (follow it): ${g.slice(0, 1500)}${read ? ` In short: ${read}.` : ''}`;
+  return `How the user told you to use their documents (follow it): ${g.slice(0, 1500)}${read ? ' In short: '.concat(String(read), '.') : ''}`;
 }
 
 /** True when the guide makes one set of sources win over another: a document it calls the newest against ones it does not. Null when the guide does not decide. */

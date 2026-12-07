@@ -558,12 +558,12 @@ describe('GalleryScreen', () => {
     };
 
     const { getByText } = render(<GalleryScreen />);
-    expect(getByText('Generating...')).toBeTruthy();
+    expect(getByText('Generating…')).toBeTruthy();
     expect(getByText('A beautiful landscape')).toBeTruthy();
     expect(getByText('5/20')).toBeTruthy();
   });
 
-  it('shows "Refining..." when preview path exists', () => {
+  it('shows "Refining…" when preview path exists', () => {
     mockImageGenState = {
       isGenerating: true,
       prompt: 'A landscape',
@@ -572,7 +572,7 @@ describe('GalleryScreen', () => {
     };
 
     const { getByText } = render(<GalleryScreen />);
-    expect(getByText('Refining...')).toBeTruthy();
+    expect(getByText('Refining…')).toBeTruthy();
   });
 
   it('cancel generation button calls cancelGeneration', () => {

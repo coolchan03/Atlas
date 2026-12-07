@@ -123,7 +123,7 @@ export function weatherSpoken(w: WeatherData, units: Units = { imperial: false, 
     `The weather today is ${w.description}, with a high of ${fmtTemp(w.tempMaxC, units.temp)} and a low of ${fmtTemp(w.tempMinC, units.temp)}.`,
     w.precipProbPct > 10 ? `There is a ${w.precipProbPct}% chance of rain.` : '',
     w.windKph > 20 ? `Wind could reach ${fmtWind(w.windKph, units.imperial)}.` : '',
-    `The highest UV index today is ${Math.round(w.uvMax * 10) / 10}${w.uvMax >= 3 ? `, which is ${w.uvWarning.toLowerCase().replace(' uv', '')}: ${uvAdvice(w.uvMax).toLowerCase()}` : ', so no sun protection is needed'}`.replace(/\.?$/, '.'),
+    `The highest UV index today is ${Math.round(w.uvMax * 10) / 10}${w.uvMax >= 3 ? ', which is '.concat(String(w.uvWarning.toLowerCase().replace(' uv', '')), ': ', String(uvAdvice(w.uvMax).toLowerCase())) : ', so no sun protection is needed'}`.replace(/\.?$/, '.'),
     dressAdvice(w),
     w.tomorrow ? `Tomorrow looks ${w.tomorrow.description}, around ${fmtTemp(w.tomorrow.tempMaxC, units.temp)}.` : '',
   ];

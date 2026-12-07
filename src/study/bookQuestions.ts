@@ -155,5 +155,5 @@ export async function projectQuestionBank(projectId: string | undefined): Promis
 export function bookQuestionsPrompt(found: BookQuestion[]): string {
   if (!found.length) return '';
   return `QUESTIONS FROM THE LEARNER'S OWN TEXTBOOK on this topic. Use these first, in the book's own words and numbers, and say they are from the textbook; write new questions only to fill what these do not cover. Where the book printed an answer, that is the correct answer. Where it did not, work the answer out carefully.\n${
-    found.map((q, i) => `${i + 1}. [${q.source}] ${q.question}${q.answer ? ` (book's answer: ${q.answer})` : ''}`).join('\n')}\n`;
+    found.map((q, i) => String(i + 1).concat('. [', String(q.source), '] ', String(q.question), String(q.answer ? ' (book\'s answer: '.concat(String(q.answer), ')') : ''))).join('\n')}\n`;
 }

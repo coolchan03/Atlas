@@ -204,7 +204,7 @@ export function pickStories(perInterest: Headline[][], budget: number): { intere
 export function screenPrompt(headlines: string[], avoid: string[]): { system: string; user: string } {
   return {
     system: 'You screen news headlines for a listener. Answer only with numbers.',
-    user: `The listener does NOT want any story about: ${avoid.join(', ')}.\nBe strict. A story counts if it is about the topic in any way, even when the word is never used (for sports: any team, player, coach, game, score, league, transfer or season; for politics: any politician, party, election or government fight).\n\nHeadlines:\n${headlines.map((h, i) => `${i + 1}. ${h}`).join('\n')}\n\nReply with the numbers of the headlines to LEFT OUT, separated by commas, or NONE.`,
+    user: `The listener does NOT want any story about: ${avoid.join(', ')}.\nBe strict. A story counts if it is about the topic in any way, even when the word is never used (for sports: any team, player, coach, game, score, league, transfer or season; for politics: any politician, party, election or government fight).\n\nHeadlines:\n${headlines.map((h, i) => String(i + 1).concat('. ', String(h))).join('\n')}\n\nReply with the numbers of the headlines to LEFT OUT, separated by commas, or NONE.`,
   };
 }
 

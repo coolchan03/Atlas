@@ -34,7 +34,7 @@ const wait = (ms: number): Promise<boolean> => new Promise((resolve) => {
 
 function report(event: StationEvent): void {
   const set = useRadioRun.setState;
-  if (event.kind === 'preparing') set({ line: `${event.what}...` });
+  if (event.kind === 'preparing') set({ line: `${event.what}…` });
   else if (event.kind === 'break') set({ line: 'Break: the next song is being made', onBreak: true, title: '', poem: null, poemTitle: null, reading: false, about: describeShow(event.show) });
   else if (event.kind === 'playing') set((s) => ({ line: 'Playing', onBreak: false, title: event.title, about: describeShow(event.show), poem: event.poem, poemTitle: event.poemTitle, reading: false, kept: false, problem: null, songs: s.songs + 1 }));
   else if (event.kind === 'poem') set({ reading: true });
@@ -67,7 +67,7 @@ export function startRadio(): void {
   const library = useMusicLibrary.getState();
   const hadLoop = library.loop;
   library.setLoop(true); // a song is one short pass that repeats until its time is up
-  useRadioRun.setState({ ...EMPTY_RUN, on: true, line: 'Starting the station...' });
+  useRadioRun.setState({ ...EMPTY_RUN, on: true, line: 'Starting the station…' });
   const { set: _set, ...settings } = useRadioSettings.getState();
   running = runStation(settings, deps(), () => stopRequested).finally(() => { running = null; endSleep(); useMusicLibrary.getState().setLoop(hadLoop); });
 }

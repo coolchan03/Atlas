@@ -155,7 +155,7 @@ export const SurvivalManualScreen: React.FC = () => {
     const plainMd = c.md.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/[#*>_`]/g, '');
     const i = plainMd.toLowerCase().indexOf(s);
     if (i < 0) return '';
-    return `...${plainMd.slice(Math.max(0, i - 50), i + s.length + 70).replace(/\s+/g, ' ').trim()}...`;
+    return `...${plainMd.slice(Math.max(0, i - 50), i + s.length + 70).replace(/\s+/g, ' ').trim()}…`;
   };
 
   const mdStyles = useMemo(() => ({

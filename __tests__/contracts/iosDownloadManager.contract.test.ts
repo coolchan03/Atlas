@@ -116,7 +116,7 @@ describe('iOS DownloadManagerModule Contract (parity with Android)', () => {
         fileName: 'sd21-coreml.zip',
         modelId: 'coreml_sd21',
         title: 'Downloading SD 2.1 (Core ML)',
-        description: 'Model download in progress...',
+        description: 'Model download in progress…',
         totalBytes: 2_500_000_000,
       });
 

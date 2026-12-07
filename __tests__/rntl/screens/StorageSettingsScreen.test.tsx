@@ -571,7 +571,7 @@ describe('StorageSettingsScreen', () => {
 
     const result = render(<StorageSettingsScreen />);
 
-    // While scanning, "Scanning..." should appear
+    // While scanning, "Scanning…" should appear
     expect(result.getByText(/Scanning/)).toBeTruthy();
 
     // Resolve to complete scanning

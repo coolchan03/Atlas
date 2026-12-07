@@ -36,7 +36,7 @@ export function CitedFold({ passages, content, projectId }: { passages: Passage[
   useEffect(() => { setVerdicts(null); }, [lineKey]);
   if (!passages.length) return null;
   const sources = passages.filter((p, i) => passages.findIndex((q) => q.source === p.source && q.where === p.where) === i);
-  const label = (p: Passage) => `${p.source}${p.where ? `, ${p.where}` : ''}`;
+  const label = (p: Passage) => `${p.source}${p.where ? ', '.concat(String(p.where)) : ''}`;
   const check = async (lines: string[]) => { setChecking(true); try { setVerdicts(await verifyLines(lines, { projectId, search: appSearch() ?? undefined })); } finally { setChecking(false); } };
   const openPage = async (p: Passage) => {
     const key = label(p);
@@ -69,7 +69,7 @@ export function CitedFold({ passages, content, projectId }: { passages: Passage[
               {!!verdicts?.[i] && <Text style={[styles.meta, { color: verdicts[i].status === 'unverified' || verdicts[i].status === 'offline' ? colors.error : colors.primary }]} testID={`line-verdict-${i}`}>{verdictText(verdicts[i])}</Text>}
             </View>
           ))}
-          <TouchableOpacity onPress={() => check(unbacked)} disabled={checking} accessibilityRole="button" testID="square-check-lines"><Text style={{ color: colors.primary }}>{checking ? 'Checking...' : 'Check these lines'}</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => check(unbacked)} disabled={checking} accessibilityRole="button" testID="square-check-lines"><Text style={{ color: colors.primary }}>{checking ? 'Checking…' : 'Check these lines'}</Text></TouchableOpacity>
         </View>
       )}
       <TouchableOpacity onPress={() => setOpen((v) => !v)} accessibilityRole="button" testID="square-cited-toggle">

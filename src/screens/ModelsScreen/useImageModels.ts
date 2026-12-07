@@ -181,7 +181,7 @@ export function useImageModels(setAlertState: (s: AlertState) => void) {
   }, [availableHFModels, backendFilter, styleFilter, sdVersionFilter, downloadedImageModels, imageSearchQuery, imageRec, isRecommendedModel, showRecommendedOnly]);
 
   const hasActiveImageFilters = backendFilter !== 'all' || styleFilter !== 'all' || sdVersionFilter !== 'all';
-  const imageRecommendation = imageRec?.bannerText ?? 'Loading recommendation...';
+  const imageRecommendation = imageRec?.bannerText ?? 'Loading recommendation…';
 
   const handleDownloadImageModel = (modelInfo: ImageModelDescriptor) =>
     downloadImageModel(modelInfo, makeDeps());

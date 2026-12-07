@@ -18,7 +18,7 @@ describe('what a call button says while it gets ready', () => {
     const { prepareCallModel, useCallLaunch, clearCallLaunch, load } = setup({ loaded: false });
     const { lines, off } = seen(useCallLaunch);
     await prepareCallModel('m1', 'w1');
-    expect(lines).toEqual(['Loading Qwen 3B... (this can take up to a minute)', 'Starting the call...']);
+    expect(lines).toEqual(['Loading Qwen 3B... (this can take up to a minute)', 'Starting the call…']);
     expect(useCallLaunch.getState().widgetId).toBe('w1');
     expect(load).toHaveBeenCalledWith('m1');
     clearCallLaunch(); off();
@@ -29,7 +29,7 @@ describe('what a call button says while it gets ready', () => {
     const { prepareCallModel, useCallLaunch } = setup({ loaded: true });
     const { lines, off } = seen(useCallLaunch);
     await prepareCallModel('m1');
-    expect(lines).toEqual(['Starting the call...', 'Starting the call...']);
+    expect(lines).toEqual(['Starting the call…', 'Starting the call…']);
     off();
   });
 
@@ -37,7 +37,7 @@ describe('what a call button says while it gets ready', () => {
     const { prepareCallModel, useCallLaunch, load } = setup({ loaded: true, busyFor: 2 });
     const { lines, off } = seen(useCallLaunch);
     await prepareCallModel('m1');
-    expect(lines[0]).toBe('Qwen 3B is busy writing an answer. Waiting for it to finish...');
+    expect(lines[0]).toBe('Qwen 3B is busy writing an answer. Waiting for it to finish…');
     expect(load).toHaveBeenCalledTimes(1);
     off();
   });

@@ -14,7 +14,7 @@ import { ChatMessage } from '../../../src/components/ChatMessage';
 import { createMessage } from '../../utils/factories';
 
 describe('thinking label — UI red-flow (assert what the user sees; currently RED)', () => {
-  it('shows "Thinking..." while reasoning is still streaming on the separate channel', () => {
+  it('shows "Thinking…" while reasoning is still streaming on the separate channel', () => {
     // Exact mid-stream separate-channel shape (no answer yet, reasoning arriving, still streaming).
     const streaming = createMessage({
       role: 'assistant',
@@ -26,7 +26,7 @@ describe('thinking label — UI red-flow (assert what the user sees; currently R
     const { queryByText } = render(<ChatMessage message={streaming} />);
 
     // Correct: the header reflects the in-progress state. Today it reads "Thought process".
-    expect(queryByText('Thinking...')).not.toBeNull();
+    expect(queryByText('Thinking…')).not.toBeNull();
     expect(queryByText('Thought process')).toBeNull();
   });
 });

@@ -60,7 +60,7 @@ const ImageGpuSection: React.FC = () => {
         <TouchableOpacity style={[styles.toggleRow, styles.clearCacheRow]}
           onPress={handleClearCache} disabled={clearing}>
           <Text style={styles.clearCacheText}>
-            {clearing ? 'Clearing...' : 'Clear GPU Cache'}
+            {clearing ? 'Clearing…' : 'Clear GPU Cache'}
           </Text>
         </TouchableOpacity>
       )}

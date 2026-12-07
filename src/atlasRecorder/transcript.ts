@@ -54,7 +54,7 @@ export function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   const mm = h ? String(m).padStart(2, '0') : String(m);
-  return `${h ? `${h}:` : ''}${mm}:${String(sec).padStart(2, '0')}`;
+  return `${h ? String(h).concat(':') : ''}${mm}:${String(sec).padStart(2, '0')}`;
 }
 
 /** Plain-text transcript for saving to a project or sharing. */

@@ -200,7 +200,7 @@ export function cycleMarkdown(r: CycleReport): string {
     '## What was learned', r.summary || '(no summary)', ''];
   if (r.followUps.length) L.push('## Follow-up questions', ...r.followUps.map((q) => `- ${q}`), '');
   if (r.knowledgeGaps.length) L.push('## Knowledge gaps', ...r.knowledgeGaps.map((q) => `- ${q}`), '');
-  if (r.errors.length) L.push('## Errors', ...r.errors.map((e) => `- ${e.at}: ${e.message}${e.retries ? ` (${e.retries} retries)` : ''}`), '');
+  if (r.errors.length) L.push('## Errors', ...r.errors.map((e) => `- ${e.at}: ${e.message}${e.retries ? ' ('.concat(String(e.retries), ' retries)') : ''}`), '');
   return L.join('\n');
 }
 

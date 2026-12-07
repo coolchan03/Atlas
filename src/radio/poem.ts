@@ -102,7 +102,7 @@ export function poemForVoice(lines: string[], form: Form, title?: string): strin
  */
 /** Each line may end in the words it was given (see `pickRhymeGroups`). */
 export function poemGrammar(groups: string[][]): string {
-  return grammarFor(groups.map((words) => `(${words.map((w) => `"${w}"`).join(' | ')})`));
+  return grammarFor(groups.map((words) => `(${words.map((w) => '"'.concat(String(w), '"')).join(' | ')})`));
 }
 
 /** One rule per line: 4 to 9 plain words, then the line's end (a word or a choice of words), then an optional mark. */

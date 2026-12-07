@@ -58,7 +58,7 @@ export const TimeCapsuleScreen: React.FC = () => {
               <>
                 <Text style={{ color: colors.text, ...TYPOGRAPHY.body }} testID={`capsule-letter-${c.id}`}>{c.letter}</Text>
                 {c.summary ? <Text style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }} testID={`capsule-summary-${c.id}`}>{c.summary}</Text>
-                  : <Button title={busy === c.id ? 'Writing...' : 'Look back on that time'} variant="outline" onPress={() => { void read(c.id, c.sealedAt, c.opensAt); }} disabled={busy === c.id} testID={`capsule-lookback-${c.id}`} />}
+                  : <Button title={busy === c.id ? 'Writing…' : 'Look back on that time'} variant="outline" onPress={() => { void read(c.id, c.sealedAt, c.opensAt); }} disabled={busy === c.id} testID={`capsule-lookback-${c.id}`} />}
               </>
             ) : <Text style={{ color: colors.text, ...TYPOGRAPHY.body }} testID={`capsule-shut-${c.id}`}>{`Shut. Opens on ${dateText(c.opensAt)}.`}</Text>}
             <Button title="Delete" variant="outline" onPress={() => remove(c.id)} testID={`capsule-delete-${c.id}`} />

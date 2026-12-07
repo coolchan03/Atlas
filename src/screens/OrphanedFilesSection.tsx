@@ -136,7 +136,7 @@ export const OrphanedFilesSection: React.FC<Props> = ({ onStorageChange }) => {
 
         {orphanedFiles.length === 0 ? (
           <Text style={styles.emptyText}>
-            {isScanning ? 'Scanning...' : 'No orphaned files found'}
+            {isScanning ? 'Scanning…' : 'No orphaned files found'}
           </Text>
         ) : (
           <>

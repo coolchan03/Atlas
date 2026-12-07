@@ -103,7 +103,7 @@ export function toWorkflow(h: CustomHelper): Workflow<Ctx> {
     : s.kind === 'ask'
     ? { kind: 'ask' as const, id: `ask${i}`, title: s.text, questions: () => [{ id: 'q', text: s.text, options: s.options }], apply: (ctx, a) => ({ answers: [...ctx.answers, `${s.text} ${a.q ?? ''}`] }) }
     : { kind: 'model' as const, id: `ai${i}`, title: s.text.slice(0, 50), ...(s.condition ? { when: (ctx: Ctx) => (ctx.fields[s.condition!.field] ?? '').trim().toLowerCase() === s.condition!.equals.toLowerCase() } : {}), run: async (ctx, ask) => {
-      const known = [...ctx.fieldLabels.map((label, k) => `${label}: ${ctx.fields[`f${k}`] ?? ''}`), ...ctx.answers, ...ctx.calcs].filter(Boolean).join('\n');
+      const known = [...ctx.fieldLabels.map((label, k) => `${label}: ${ctx.fields['f'.concat(String(k))] ?? ''}`), ...ctx.answers, ...ctx.calcs].filter(Boolean).join('\n');
       // A text too long for one prompt is read in parts first (once); every step then works from the notes.
       const budget = currentStepBudget();
       const digest = ctx.digest ?? (fitsWhole(ctx.text, budget) ? undefined : await digestText(jobOf(h.title, parsed.steps), ctx.text, { budget, ask: (system, user) => ask(system, user) }));

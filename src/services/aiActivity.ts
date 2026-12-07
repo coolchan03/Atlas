@@ -25,7 +25,7 @@ export const aiActivity = {
 /** The one line that says what the AI is doing. Pure. */
 export function describeNow(i: { job: string | null; chat: boolean; waiting: number; seconds?: number; detail?: string }): string {
   const more = i.waiting > 0 ? ` (${i.waiting} more waiting)` : '';
-  if (i.job) return `${i.job}${i.detail ? `: ${i.detail}` : ''}${i.seconds && i.seconds >= 5 ? `, ${i.seconds} s so far` : ''}${more}`;
+  if (i.job) return `${i.job}${i.detail ? ': '.concat(String(i.detail)) : ''}${i.seconds && i.seconds >= 5 ? ', '.concat(String(i.seconds), ' s so far') : ''}${more}`;
   if (i.chat) return `Answering a chat${more}`;
   return i.waiting > 0 ? `Waiting for the chat to finish${more}` : 'Idle';
 }

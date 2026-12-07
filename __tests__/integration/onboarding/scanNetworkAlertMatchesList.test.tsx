@@ -121,7 +121,7 @@ describe('Scan Network — alert matches the rendered list (device state-mismatc
 
     const ui = render(<ModelDownloadScreen navigation={navigation} />);
 
-    // Wait for the "Analyzing your device..." init to finish and the network section to render. With an
+    // Wait for the "Analyzing your device…" init to finish and the network section to render. With an
     // empty store the mount auto-check settles immediately, so "Scan Network" is pressable.
     await waitFor(() => { expect(ui.queryByText('Scan Network')).not.toBeNull(); }, { timeout: 5000 });
 

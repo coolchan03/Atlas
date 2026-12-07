@@ -65,12 +65,12 @@ export function recoveryStep(s: CallSnapshot, cycles: number, cooldownMs: number
 
 /** What the screen says about a microphone that did not start: still trying, or stopped and waiting for the person. */
 export const micFailureNote = (cycles: number): string => (cycles < MAX_RECOVERY_CYCLES
-  ? 'The microphone did not start. Trying again shortly...'
+  ? 'The microphone did not start. Trying again shortly…'
   : 'The microphone could not start after several tries. Tap the button to try again, or check that no other app is using it.');
 
 /** One line for the call log when the phase changes: what it was, what it is, and how long the last phase lasted. */
 export function describePhaseChange(change: { prev: CallPhase; next: CallPhase }, sinceMs: number, extra = ''): string {
-  return `[CALL-STATE] ${change.prev} -> ${change.next} after ${(Math.max(0, sinceMs) / 1000).toFixed(1)} s${extra ? ` (${extra})` : ''}`;
+  return `[CALL-STATE] ${change.prev} -> ${change.next} after ${(Math.max(0, sinceMs) / 1000).toFixed(1)} s${extra ? ' ('.concat(String(extra), ')') : ''}`;
 }
 
 /** How long a stage may last before the call notes it as a stall (muted and paused are the person's own choices and never stall). */

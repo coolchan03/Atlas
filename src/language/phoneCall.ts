@@ -77,7 +77,7 @@ export function callMessages(system: string, turns: Turn[]) {
 export function hintMessages(system: string, turns: Turn[], language: string) {
   return [
     { id: 'sys', role: 'system' as const, content: `${system} Now you are the teacher, not the caller: suggest what the learner could say next.`, timestamp: 0 },
-    { id: 'u', role: 'user' as const, content: `The call so far:\n${turns.map((t) => `${t.who === 'me' ? 'Learner' : 'Caller'}: ${t.text}`).join('\n') || '(the caller just answered)'}\n\nReply with exactly two lines. Line 1: one short sentence the learner could say next, in ${language}. Line 2: its English meaning. Nothing else.`, timestamp: 0 },
+    { id: 'u', role: 'user' as const, content: `The call so far:\n${turns.map((t) => String(t.who === 'me' ? 'Learner' : 'Caller').concat(': ', String(t.text))).join('\n') || '(the caller just answered)'}\n\nReply with exactly two lines. Line 1: one short sentence the learner could say next, in ${language}. Line 2: its English meaning. Nothing else.`, timestamp: 0 },
   ];
 }
 

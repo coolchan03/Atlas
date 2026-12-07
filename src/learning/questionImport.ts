@@ -67,7 +67,7 @@ export function withoutRepeats(items: NormalizedQuestion[], existing: string[]):
  */
 export function questionText(item: NormalizedQuestion): string {
   if (!item.options || item.options.length < 2) return item.question;
-  return `${item.question}\nChoices:\n${item.options.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`).join('\n')}`;
+  return `${item.question}\nChoices:\n${item.options.map((o, i) => String(String.fromCharCode(65 + i)).concat(') ', String(o))).join('\n')}`;
 }
 
 /** The answer key an exam scores against: each line of the answer is a fact, and its other wordings count too. */

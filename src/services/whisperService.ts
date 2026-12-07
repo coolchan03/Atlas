@@ -56,7 +56,7 @@ class WhisperService {
     await this.ensureModelsDirExists();
     const destPath = this.getModelPath(modelId);
     if (await RNFS.exists(destPath)) return destPath;
-    logger.log(`[Whisper] Downloading ${model.name} via background download service...`);
+    logger.log(`[Whisper] Downloading ${model.name} via background download service…`);
     const fileName = `ggml-${modelId}.bin`;
     // Seed progress until native reports the actual download size.
     const totalBytes = model.size * 1024 * 1024;
@@ -272,7 +272,7 @@ class WhisperService {
       await new Promise<void>(resolve => setTimeout(resolve, 100));
     }
 
-    logger.log('[WhisperService] Requesting permissions...');
+    logger.log('[WhisperService] Requesting permissions…');
     assertCurrent();
     const hasPermission = await this.requestPermissions();
     assertCurrent();
@@ -333,7 +333,7 @@ class WhisperService {
         throw new Error('Whisper context was released before transcription could start');
       }
 
-      logger.log('[WhisperService] Calling transcribeRealtime...');
+      logger.log('[WhisperService] Calling transcribeRealtime…');
       // Use the transcribeRealtime API
       const { stop, subscribe } = await this.context.transcribeRealtime({
         language: options?.language || this.defaultLanguage(),

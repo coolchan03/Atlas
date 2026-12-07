@@ -357,7 +357,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   {
     id: 'ask_specialist', name: 'ask_specialist', displayName: 'Ask another agent', icon: 'users',
     description: "Ask another agent who knows the subject better (a chef for cooking, an accountant for tax and bookkeeping, a repair helper for fixing things) and pass their answer on. The user is asked to approve each time. Use it for a question that clearly belongs to one of them; answer everything else yourself.",
-    describe: () => { const roster = require('../agentConsult').specialistRoster(); return `Ask another agent who knows the subject better and pass their answer on. The user is asked to approve each time. Use it for a question that clearly belongs to one of them; answer everything else yourself.${roster ? ` Agents you can ask: ${roster}.` : ''}`; },
+    describe: () => { const roster = require('../agentConsult').specialistRoster(); return `Ask another agent who knows the subject better and pass their answer on. The user is asked to approve each time. Use it for a question that clearly belongs to one of them; answer everything else yourself.${roster ? ' Agents you can ask: '.concat(String(roster), '.') : ''}`; },
     parameters: {
       question: { type: 'string', description: 'The question, written so it makes sense on its own (the other agent does not see this chat)', required: true },
       agent: { type: 'string', description: 'The name of the agent to ask, when you know which one fits' },

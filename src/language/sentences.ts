@@ -34,7 +34,7 @@ export async function topUpSentences(unitId: string, kept: Item[], onStep: (m: s
   if (!llmService.isModelLoaded?.() || llmService.isCurrentlyGenerating?.()) return kept;
   toppedUp.add(`${code}:${unitId}`);
   const unit = unitById(unitId)!;
-  onStep('Adding example sentences...');
+  onStep('Adding example sentences…');
   const more = await writeSentences(llmService, { words: kept, level: levelGuide(unit.level), name: langName(code), code });
   if (!more.length) return kept;
   const items = [...kept, ...more];

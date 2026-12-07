@@ -43,12 +43,12 @@ export function ScoreEditorScreen({ route }: { route: { params: { scorePath?: st
     </TouchableOpacity>
   );
   const run = async (label: string, work: () => Promise<void>) => { setBusy(label); try { await work(); } catch (e: any) { Alert.alert('Not done', whatToTry(e)); } finally { setBusy(''); } };
-  const save = (play: boolean) => run(play ? 'Making the sound...' : 'Saving...', async () => {
+  const save = (play: boolean) => run(play ? 'Making the sound…' : 'Saving…', async () => {
     if (!score.notes.length) throw new Error('Add some notes first: tap a square to place one.');
     const track = await saveInstrumental(score, { mood: 'focus', seconds: Math.max(10, Math.min(120, Math.ceil(score.notes.reduce((m, n) => Math.max(m, n.beat + n.length), 0) * 60 / score.bpm) + 2)), by: 'Score editor' });
     if (play) await instrumentalPlayer.play(track);
   });
-  const exportMidi = () => run('Writing the MIDI file...', async () => {
+  const exportMidi = () => run('Writing the MIDI file…', async () => {
     const path = `${RNFS.CachesDirectoryPath}/${(score.title || 'tune').replace(/[^\w-]+/g, '_').slice(0, 40)}.mid`;
     await RNFS.writeFile(path, toBase64(toMidi(score)), 'base64');
     await shareItem({ title: score.title, file: path });

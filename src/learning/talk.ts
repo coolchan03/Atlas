@@ -26,6 +26,6 @@ export function startTalkChat(agentId: string): TalkChat {
   const topic = cfg.topic.trim();
   return {
     conversationId, projectId,
-    starter: `You are the AI that has been learning${topic ? ` about: ${topic}` : ''}. For each question, call learned_knowledge first. If it has nothing relevant, check the connected sources with your tools, and say which source each part of your answer came from, or that you could not find it. My question: `,
+    starter: `You are the AI that has been learning${topic ? ' about: '.concat(String(topic)) : ''}. For each question, call learned_knowledge first. If it has nothing relevant, check the connected sources with your tools, and say which source each part of your answer came from, or that you could not find it. My question: `,
   };
 }

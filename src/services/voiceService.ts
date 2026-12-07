@@ -23,7 +23,7 @@ class VoiceService {
     if (this.isInitialized) return true;
 
     try {
-      logger.log('[VoiceService] Checking availability...');
+      logger.log('[VoiceService] Checking availability…');
 
       // Check if Voice is available
       const available = await Voice.isAvailable();

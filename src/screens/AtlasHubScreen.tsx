@@ -45,7 +45,7 @@ export const AtlasHubScreen: React.FC = () => {
   const [busy, setBusy] = useState(false);
 
   const tiles = [
-    { label: 'Emergency', sub: 'Bleeding, CPR, burns, water...', icon: 'alert-octagon', color: '#B91C1C', to: 'Emergency' },
+    { label: 'Emergency', sub: 'Bleeding, CPR, burns, water…', icon: 'alert-octagon', color: '#B91C1C', to: 'Emergency' },
     { label: 'Survival Manual', sub: 'Water, fire, shelter, food, plants', icon: 'book-open', color: '#3F6212', to: 'SurvivalManual' },
     { label: 'Maps', sub: 'Offline maps, GPS, saved places', icon: 'map', color: '#0F766E', to: 'Maps' },
     { label: 'Phrases', sub: 'Show or speak in 10+ languages', icon: 'globe', color: '#1D4ED8', to: 'Phrases' },
@@ -76,7 +76,7 @@ export const AtlasHubScreen: React.FC = () => {
     setBusy(true);
     try {
       const r = await installAtlasStarter(setMsg);
-      setMsg(`Done: ${r.added} documents added${r.skipped ? `, ${r.skipped} already there` : ''}. Chats in the "Atlas - Emergency" project can quote them.`);
+      setMsg(`Done: ${r.added} documents added${r.skipped ? ', '.concat(String(r.skipped), ' already there') : ''}. Chats in the "Atlas - Emergency" project can quote them.`);
     } catch (e: any) { setMsg(`Could not add them: ${String(e?.message || e)}`); } finally { setBusy(false); }
   };
 
@@ -121,7 +121,7 @@ export const AtlasHubScreen: React.FC = () => {
           style={[literalStyles.s13, { backgroundColor: colors.surface }, literalStyles.s17]}>
           <Icon name="download" size={20} color={colors.primary} />
           <View style={literalStyles.s15}>
-            <Text style={[{ color: colors.text }, literalStyles.s16]}>{busy ? 'Adding...' : 'Give the AI the emergency cards'}</Text>
+            <Text style={[{ color: colors.text }, literalStyles.s16]}>{busy ? 'Adding…' : 'Give the AI the emergency cards'}</Text>
             <Text style={[{ color: colors.textSecondary }, literalStyles.s6]}>{msg ?? 'Creates the "Atlas - Emergency" project with all cards and the Survival Manual so answers can quote them. Takes a minute.'}</Text>
           </View>
         </TouchableOpacity>

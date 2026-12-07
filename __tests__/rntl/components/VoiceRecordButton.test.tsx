@@ -367,8 +367,8 @@ describe('VoiceRecordButton', () => {
         />
       );
 
-      // asSendButton transcribing state does NOT show "Transcribing..." text
-      expect(queryByText('Transcribing...')).toBeNull();
+      // asSendButton transcribing state does NOT show "Transcribing…" text
+      expect(queryByText('Transcribing…')).toBeNull();
       expect(toJSON()).toBeTruthy();
     });
 
@@ -442,7 +442,7 @@ describe('VoiceRecordButton', () => {
       // the component shows recording UI (not transcribing state)
       const treeStr = JSON.stringify(toJSON());
       expect(treeStr).toContain('square');
-      expect(queryByText('Transcribing...')).toBeNull();
+      expect(queryByText('Transcribing…')).toBeNull();
     });
 
     it('does not show loading indicator view when not model loading', () => {

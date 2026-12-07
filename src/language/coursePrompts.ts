@@ -20,7 +20,7 @@ const msgs = (system: string, user: string): Msg[] => [
 export function vocabPrompt({ unit, language, level, code, extra = '' }: { unit: Unit; language: string; level: LevelGuide; code: string; extra?: string }): Msg[] {
   return msgs(
     `You are a careful ${language} teacher. ${methodFor(level, language)} Translate exactly, using the most common everyday wording.`,
-    `Translate each English item into ${language}.${extra}\nReply with ONLY a JSON array, one object per item in the same order: {"en": English, "t": ${language} translation${romanField(code)}}.\n${unit.items.map((x, i) => `${i + 1}. ${x}`).join('\n')}`,
+    `Translate each English item into ${language}.${extra}\nReply with ONLY a JSON array, one object per item in the same order: {"en": English, "t": ${language} translation${romanField(code)}}.\n${unit.items.map((x, i) => String(i + 1).concat('. ', String(x))).join('\n')}`,
   );
 }
 
@@ -29,7 +29,7 @@ export function unitPrompt({ unit, language, level, code, known }: { unit: Unit;
   const kind = unit.kind === 'grammar' ? 'grammar point' : 'theme';
   return msgs(
     `You are an experienced ${language} teacher writing one lesson of a course. ${methodFor(level, language)}`,
-    `Lesson ${kind}: ${unit.goal}.\nWrite ${level.items} different example sentences in ${language} that teach it, from easiest to hardest, each at most ${level.maxWords} words, each with its natural English meaning.${known.length ? `\nWords the learner knows (reuse some): ${known.slice(0, 60).join(', ')}.` : ''}\nAlso write a "tip": ${unit.kind === 'grammar' ? 'the rule in two or three plain English sentences with one short example' : 'two or three plain English sentences of useful context for this theme'}.\nReply with ONLY JSON: {"tip": "...", "items": [{"en": "English", "t": "${language}"${romanField(code)}}]}`,
+    `Lesson ${kind}: ${unit.goal}.\nWrite ${level.items} different example sentences in ${language} that teach it, from easiest to hardest, each at most ${level.maxWords} words, each with its natural English meaning.${known.length ? '\nWords the learner knows (reuse some): '.concat(String(known.slice(0, 60).join(', ')), '.') : ''}\nAlso write a "tip": ${unit.kind === 'grammar' ? 'the rule in two or three plain English sentences with one short example' : 'two or three plain English sentences of useful context for this theme'}.\nReply with ONLY JSON: {"tip": "...", "items": [{"en": "English", "t": "${language}"${romanField(code)}}]}`,
   );
 }
 
@@ -77,6 +77,6 @@ export function listeningPrompt(o: { kind: 'story' | 'podcast'; language: string
     : '{"title": "...", "parts": [{"lines": [{"speaker": "Ana", "t": "one sentence in TARGET", "en": "English"}, {"speaker": "Leo", "t": "...", "en": "..."}], "question": {"q": "a question in English", "options": ["...", "...", "..."], "answer": 1}}], "vocab": [{"t": "word in TARGET", "en": "meaning"}]}';
   return msgs(
     `You write ${language} listening and reading practice. ${methodFor(level, language)}`,
-    `Write a ${kind === 'story' ? 'short story' : 'short podcast conversation between two friends, Ana and Leo,'} in ${language}${topic.trim() ? ` about ${topic.trim()}` : ''}, in ${storyParts(level)} parts.\n${follow}${known.length ? `The learner knows these words; use them often: ${known.slice(0, 80).join(', ')}.\n` : ''}After each part ask one question that checks understanding. Then list up to 10 words from it that are NOT in the known list, with their English meaning.\nReply with ONLY JSON like this (TARGET = ${language}):\n${shape}`,
+    `Write a ${kind === 'story' ? 'short story' : 'short podcast conversation between two friends, Ana and Leo,'} in ${language}${topic.trim() ? ' about '.concat(String(topic.trim())) : ''}, in ${storyParts(level)} parts.\n${follow}${known.length ? 'The learner knows these words; use them often: '.concat(String(known.slice(0, 80).join(', ')), '.\n') : ''}After each part ask one question that checks understanding. Then list up to 10 words from it that are NOT in the known list, with their English meaning.\nReply with ONLY JSON like this (TARGET = ${language}):\n${shape}`,
   );
 }

@@ -149,7 +149,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onUnlock }) => {
             />
 
             <Button
-              title={isVerifying ? 'Verifying...' : 'Unlock'}
+              title={isVerifying ? 'Verifying…' : 'Unlock'}
               onPress={handleUnlock}
               disabled={isVerifying || !passphrase.trim()}
               style={styles.unlockButton}

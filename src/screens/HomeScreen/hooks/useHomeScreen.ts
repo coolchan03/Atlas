@@ -154,7 +154,7 @@ export const useHomeScreen = (navigation: HomeScreenNavigationProp) => {
     const doEjectAll = async () => {
       setAlertState(hideAlert());
       setIsEjecting(true);
-      setLoadingState({ isLoading: true, type: 'text', modelName: 'Ejecting models...' });
+      setLoadingState({ isLoading: true, type: 'text', modelName: 'Ejecting models…' });
       // Let the overlay render before blocking the bridge
       await new Promise<void>(resolve =>
         InteractionManager.runAfterInteractions(() => setTimeout(resolve, 350))

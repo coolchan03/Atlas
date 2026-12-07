@@ -46,7 +46,7 @@ export function AppUpdateCard() {
     }
   };
 
-  const label = state === 'checking' ? 'Checking...' : state === 'latest' ? 'You have the latest build.' : state === 'available' && update ? `${update.name} is available (${mb(update.size)}).` : state === 'downloading' ? `Downloading ${Math.round(fraction * 100)}%` : state === 'error' ? message : 'Not checked yet.';
+  const label = state === 'checking' ? 'Checking…' : state === 'latest' ? 'You have the latest build.' : state === 'available' && update ? `${update.name} is available (${mb(update.size)}).` : state === 'downloading' ? `Downloading ${Math.round(fraction * 100)}%` : state === 'error' ? message : 'Not checked yet.';
   return (
     <View style={styles.card} testID="app-update-card">
       <Text style={styles.title}>App updates</Text>

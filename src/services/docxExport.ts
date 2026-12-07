@@ -21,8 +21,8 @@ export const DOCUMENT_LOOKS: Record<DocumentStyle, DocumentLook> = {
 interface Run { text: string; bold?: boolean; italic?: boolean; code?: boolean; size?: number; font?: string; color?: string }
 const run = ({ text, bold, italic, code, size, font, color }: Run): string => {
   const family = code ? 'Courier New' : font;
-  const props = `${family ? `<w:rFonts w:ascii="${family}" w:hAnsi="${family}"/>` : ''}${bold ? '<w:b/>' : ''}${italic ? '<w:i/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${size ? `<w:sz w:val="${size}"/>` : ''}`;
-  return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${xml(text)}</w:t></w:r>`;
+  const props = `${family ? '<w:rFonts w:ascii="'.concat(String(family), '" w:hAnsi="', String(family), '"/>') : ''}${bold ? '<w:b/>' : ''}${italic ? '<w:i/>' : ''}${color ? '<w:color w:val="'.concat(String(color), '"/>') : ''}${size ? '<w:sz w:val="'.concat(String(size), '"/>') : ''}`;
+  return `<w:r>${props ? '<w:rPr>'.concat(String(props), '</w:rPr>') : ''}<w:t xml:space="preserve">${xml(text)}</w:t></w:r>`;
 };
 
 /** **bold**, *italic* and `code` inside a line, as runs. */
@@ -41,7 +41,7 @@ function inline(text: string, base: Omit<Run, 'text'> = {}): string {
   return out.join('');
 }
 
-const para = (runs: string, props = ''): string => `<w:p>${props ? `<w:pPr>${props}</w:pPr>` : ''}${runs}</w:p>`;
+const para = (runs: string, props = ''): string => `<w:p>${props ? '<w:pPr>'.concat(String(props), '</w:pPr>') : ''}${runs}</w:p>`;
 const HEADING_SIZE: Record<number, number> = { 1: 36, 2: 30, 3: 26 };
 
 /** One line of markdown as a Word paragraph, in the look of the document style. */

@@ -39,9 +39,9 @@ export function callStatus(p: {
 }): { status: string; icon: string } {
   if (p.speakingKey) return { status: `${p.callerName} is speaking... talk or tap to interrupt`, icon: 'volume-x' };
   if (p.isGenerating) return { status: 'Thinking... tap to stop', icon: 'pause' };
-  if (p.isTranscribing) return { status: 'Writing down what you said...', icon: 'mic' };
+  if (p.isTranscribing) return { status: 'Writing down what you said…', icon: 'mic' };
   if (p.isRecording) return { status: 'Listening... it answers when you stop talking', icon: 'square' };
-  if (p.isModelLoading) return { status: 'Loading speech model...', icon: 'mic' };
+  if (p.isModelLoading) return { status: 'Loading speech model…', icon: 'mic' };
   if (p.muted) return { status: 'Muted', icon: 'mic' };
   if (p.voiceAvailable === false) return { status: 'Nothing on this phone can write down speech yet. Download a speech model (Whisper) in Models, then call again.', icon: 'mic' };
   return { status: p.handsFree ? 'Tap to talk. It listens again after each answer.' : 'Tap to talk.', icon: 'mic' };
@@ -145,7 +145,7 @@ export function AtlasAudioInput(props: any) {
         latest.current.onCancelRecording?.();
         // A quiet stretch is not a reason to stop listening (that felt like being muted): listen again a few times, then pause.
         quietTurns.current += 1;
-        if (quietTurns.current < MAX_QUIET_TURNS) { setNote('Still listening...'); setFailedStarts(0); }
+        if (quietTurns.current < MAX_QUIET_TURNS) { setNote('Still listening…'); setFailedStarts(0); }
         else { quietTurns.current = 0; setPaused(true); setNote('Paused after a long quiet. Tap the button when you want to talk.'); }
       }
     });

@@ -23,7 +23,7 @@ describe('reading the title the AI gives', () => {
 
 const conv = (over: Record<string, unknown> = {}): any => ({
   id: 'c1', title: 'How do I bake', titleAuto: true, modelId: 'm', createdAt: '', updatedAt: '',
-  messages: [{ id: '1', role: 'user', content: 'How do I bake sourdough bread?', timestamp: 1 }, { id: '2', role: 'assistant', content: 'Start with a starter...', timestamp: 2 }], ...over,
+  messages: [{ id: '1', role: 'user', content: 'How do I bake sourdough bread?', timestamp: 1 }, { id: '2', role: 'assistant', content: 'Start with a starter…', timestamp: 2 }], ...over,
 });
 
 describe('which chats the AI names', () => {

@@ -143,7 +143,7 @@ export function classifyIn(profile: SourceProfile, name: string): Classified | n
 function labelIn(profile: SourceProfile | 'federal-tax', name: string): string {
   if (profile === 'federal-tax') return taxLabel(name);
   const c = classifyIn(profile, name);
-  return c ? `${c.type.label}${c.date ? `, ${c.date}` : c.year ? `, ${c.year}` : ''}${c.type.edition ? '' : ' (true as of its date)'}` : '';
+  return c ? `${c.type.label}${c.date ? ', '.concat(String(c.date)) : c.year ? ', '.concat(String(c.year)) : ''}${c.type.edition ? '' : ' (true as of its date)'}` : '';
 }
 
 /** Documents a newer edition of the same work replaces: for tax the tax rules; for others the series of an edition type with an earlier year. */

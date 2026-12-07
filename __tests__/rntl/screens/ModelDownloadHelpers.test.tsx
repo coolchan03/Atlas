@@ -109,7 +109,7 @@ describe('NetworkSection', () => {
     const { getByText } = render(
       <NetworkSection {...defaultNetworkProps} isCheckingNetwork={true} />,
     );
-    expect(getByText('Scanning your network...')).toBeTruthy();
+    expect(getByText('Scanning your network…')).toBeTruthy();
   });
 
   it('does NOT show scanning spinner when servers exist even if isCheckingNetwork=true', () => {
@@ -120,7 +120,7 @@ describe('NetworkSection', () => {
         servers={[mockServer]}
       />,
     );
-    expect(queryByText('Scanning your network...')).toBeNull();
+    expect(queryByText('Scanning your network…')).toBeNull();
   });
 
   it('shows server cards when servers provided', () => {

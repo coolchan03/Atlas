@@ -46,7 +46,7 @@ export function getStatusText(status: string): string {
   if (status === 'running') return 'Downloading…';
   if (status === 'pending') return 'Queued';
   if (status === 'paused') return 'Paused';
-  if (status === 'retrying') return 'Retrying connection...';
+  if (status === 'retrying') return 'Retrying connection…';
   if (status === 'waiting_for_network') return 'Waiting for network';
   if (status === 'failed') return 'Needs attention';
   if (status === 'unknown') return 'Stuck - Remove & retry';

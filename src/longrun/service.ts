@@ -231,7 +231,7 @@ function openRunChat(modelId: string, instruction: string, { docs, folder }: { d
   const conversationId = chat.createConversation(modelId, `Long run: ${instruction.trim().slice(0, 40)}`);
   const where = folder ? ` from ${folder}` : '';
   chat.addMessage(conversationId, { role: 'user', content: `${instruction.trim()}\n\n${docs.length} documents${where}: ${docs.slice(0, 8).map(d => d.name).join(', ')}${docs.length > 8 ? ', ...' : ''}` });
-  const progressMessageId = chat.addMessage(conversationId, { role: 'assistant', content: 'Starting the long run...' }).id;
+  const progressMessageId = chat.addMessage(conversationId, { role: 'assistant', content: 'Starting the long run…' }).id;
   return { conversationId, progressMessageId };
 }
 
@@ -365,7 +365,7 @@ export async function projectDocuments(projectId: string): Promise<Array<{ name:
 async function freeName(dir: string, ext: string): Promise<string> {
   const day = new Date().toISOString().slice(0, 10);
   for (let n = 1; ; n += 1) {
-    const name = `${REPORT_NAME} ${day}${n > 1 ? ` (${n})` : ''}`;
+    const name = `${REPORT_NAME} ${day}${n > 1 ? ' ('.concat(String(n), ')') : ''}`;
     if (!(await RNFS.exists(`${dir}/${name}.${ext}`)) && !(await RNFS.exists(`${dir}/${name}.docx`))) return name;
   }
 }

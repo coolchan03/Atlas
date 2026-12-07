@@ -42,7 +42,7 @@ export async function injectLibraryContext(turn: { projectId: string | undefined
     const used = fitEvidence(found, evidenceBudget(contextTokens).evidence);
     if (!used.length) return `${prompt}\n\nThe project's research libraries (${ctxs.map((c) => c.manifest.name).join(', ')}) had no passage for this question. Say that nothing was found in them rather than answering from memory as if it were from them.`;
     const intro = ctxs.map((c) => evidenceInstructions(c.manifest.name, c.manifest.guide, c.profile)).filter((v, i, a) => a.indexOf(v) === i).join('\n');
-    const sources: TurnSource[] = used.map((e) => ({ title: `${e.reference}${e.locator ? ` ${e.locator}` : ''}`, quote: e.text.replace(/\s+/g, ' ').slice(0, 200), library: { libraryId: e.libraryId, documentId: e.documentId, locator: e.locator, checksum: e.checksum } }));
+    const sources: TurnSource[] = used.map((e) => ({ title: `${e.reference}${e.locator ? ' '.concat(String(e.locator)) : ''}`, quote: e.text.replace(/\s+/g, ' ').slice(0, 200), library: { libraryId: e.libraryId, documentId: e.documentId, locator: e.locator, checksum: e.checksum } }));
     setTurnSources([...turnSources(), ...sources]);
     return `${prompt}\n\n${intro}\n\n${formatEvidence(used)}`;
   } catch (e) {

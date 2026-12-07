@@ -57,7 +57,7 @@ function parseDrum(parts: string[]): MusicNote | null {
 function tooFewMessage(raw: string, usable: number, dropped: number): string {
   const said = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/\s+/g, ' ').trim().slice(0, 70);
   const detail = [`${usable} usable`, dropped ? `${dropped} lines it wrote could not be read` : ''].filter(Boolean).join(', ');
-  return `The composer did not write enough playable notes (${usable || dropped ? detail : `${detail}; it replied "${said}"`}).`;
+  return `The composer did not write enough playable notes (${usable || dropped ? detail : String(detail).concat('; it replied "', String(said), '"')}).`;
 }
 
 /** The tune in a reply, checked line by line. Throws a readable message when there is not enough good music to play. */

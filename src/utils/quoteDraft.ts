@@ -4,8 +4,8 @@ import { create } from 'zustand';
 export function quoteForAsk(text: string, max = 400): string {
   const clean = text.trim();
   if (!clean) return '';
-  const cut = clean.length > max ? `${clean.slice(0, max).replace(/\s+\S*$/, '')}...` : clean;
-  return `${cut.split('\n').map((l) => `> ${l}`.trimEnd()).join('\n')}\n\n`;
+  const cut = clean.length > max ? `${clean.slice(0, max).replace(/\s+\S*$/, '')}…` : clean;
+  return `${cut.split('\n').map((l) => '> '.concat(String(l)).trimEnd()).join('\n')}\n\n`;
 }
 
 /** The quote waiting to be put in the message box; the box takes it and clears it. */

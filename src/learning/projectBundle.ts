@@ -87,7 +87,7 @@ export async function writeProjectBundle(projectId: string, dir: string, db: Lea
   // The claims of these learners' reports, and older claims whose report was never archived but whose topic is one of theirs.
   const topics = [...new Set(subjects.map((s) => s.topic).filter(Boolean))];
   const claimIds = new Set(ids.length ? rows(db, `SELECT c.id FROM atlas_claims c LEFT JOIN atlas_report_archive r ON r.id = c.report_id
-    WHERE r.subject_id IN (${marks(ids.length)}) ${topics.length ? `OR (r.id IS NULL AND c.topic IN (${marks(topics.length)}))` : ''}`, [...ids, ...topics]).map((r) => String(r.id)) : []);
+    WHERE r.subject_id IN (${marks(ids.length)}) ${topics.length ? 'OR (r.id IS NULL AND c.topic IN ('.concat(String(marks(topics.length)), '))') : ''}`, [...ids, ...topics]).map((r) => String(r.id)) : []);
   const records = exportLedger(db, { statuses: [...ALL_STATUSES], includePassages: true, scope: { claimIds, subjectIds: new Set(ids) } });
   const reports = ids.length ? rows(db, `SELECT * FROM atlas_report_archive WHERE subject_id IN (${marks(ids.length)}) ORDER BY id`, ids) : [];
   const cards = (await Promise.all(subjects.map((s) => loadCards(s.topic, s.agentId).catch(() => [])))).flat();

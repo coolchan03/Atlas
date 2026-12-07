@@ -65,7 +65,7 @@ class EmbeddingService {
 
   private async doLoad(): Promise<void> {
     const modelPath = await this.ensureModelCopied();
-    logger.log('[Embedding] Loading embedding model...');
+    logger.log('[Embedding] Loading embedding model…');
     // Load through the residency manager's global lock so this small RAG model
     // never initializes alongside another model load (the single load gateway).
     // The init is bounded by a timeout so a stalled native load (the

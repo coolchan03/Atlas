@@ -110,7 +110,7 @@ const AtlasMapView: any = hasNativeMap ? requireNativeComponent('AtlasMapView') 
 
 /** A message telling someone exactly where you are (works by SMS with no internet). */
 function locationText(h: { lat: number; lon: number; accuracy: number }, imperial: boolean): string {
-  const acc = h.accuracy > 0 ? ` (within about ${imperial ? `${Math.round(h.accuracy * 3.28084)} ft` : `${Math.round(h.accuracy)} m`})` : '';
+  const acc = h.accuracy > 0 ? ` (within about ${imperial ? String(Math.round(h.accuracy * 3.28084)).concat(' ft') : String(Math.round(h.accuracy)).concat(' m')})` : '';
   const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return `My location at ${time}: ${h.lat.toFixed(5)}, ${h.lon.toFixed(5)}${acc}. Map: https://maps.google.com/?q=${h.lat.toFixed(5)},${h.lon.toFixed(5)}`;
 }
@@ -204,8 +204,8 @@ export const MapsScreen: React.FC = () => {
           <Text selectable style={[{ color: colors.text }, literalStyles.s9]}>{fmtCoord(here.lat, here.lon)}</Text>
           <Text style={[{ color: colors.textSecondary }, literalStyles.s10]}>
             {fix ? `Accuracy ±${fmtDistance(here.accuracy, imperial)}` : 'Last known position (waiting for a new fix)'}
-            {here.altitude > -99999 ? ` · Altitude ${imperial ? `${Math.round(here.altitude * 3.28084)} ft` : `${Math.round(here.altitude)} m`}` : ''}
-            {here.speed > 0.5 ? ` · ${imperial ? `${(here.speed * 2.23694).toFixed(0)} mph` : `${(here.speed * 3.6).toFixed(0)} km/h`}` : ''}
+            {here.altitude > -99999 ? ` · Altitude ${imperial ? String(Math.round(here.altitude * 3.28084)).concat(' ft') : String(Math.round(here.altitude)).concat(' m')}` : ''}
+            {here.speed > 0.5 ? ` · ${imperial ? String((here.speed * 2.23694).toFixed(0)).concat(' mph') : String((here.speed * 3.6).toFixed(0)).concat(' km/h')}` : ''}
           </Text>
           <View style={literalStyles.s11}>
             <TouchableOpacity onPress={() => Linking.openURL(`sms:?body=${encodeURIComponent(locationText(here, imperial))}`).catch(() => Alert.alert('No texting app found'))}

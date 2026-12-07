@@ -20,7 +20,7 @@ export const QueueRow: React.FC<QueueRowProps> = ({ queueCount, queuedTexts, onC
         <Text style={styles.queueBadgeText}>{queueCount} queued</Text>
         {preview ? (
           <Text style={styles.queuePreview} numberOfLines={1}>
-            {preview.length > 40 ? `${preview.substring(0, 40)}...` : preview}
+            {preview.length > 40 ? `${preview.substring(0, 40)}…` : preview}
           </Text>
         ) : null}
       </View>

@@ -431,7 +431,7 @@ export function agentPromptWithLessons(agent: Agent, selectedMemories?: string[]
   const base = fillUserName(agent.systemPrompt.trim());
   let p = lessons ? `${base}\n\nLessons learned from practice (follow these):\n${lessons}` : base;
   const memories: string[] = selectedMemories ?? require('../services/memoryPrompt').defaultAgentMemories(agent);
-  if (memories.length) p += `\n\nWhat you know about the user (they asked you to remember):\n${memories.map((m: string) => `- ${m}`).join('\n')}`;
+  if (memories.length) p += `\n\nWhat you know about the user (they asked you to remember):\n${memories.map((m: string) => '- '.concat(String(m))).join('\n')}`;
   return p;
 }
 

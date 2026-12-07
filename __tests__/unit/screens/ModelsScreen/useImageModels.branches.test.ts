@@ -205,7 +205,7 @@ describe('recommendation effect → backendFilter', () => {
     let resolveRec!: (v: any) => void;
     mockGetImageModelRecommendation.mockReturnValue(new Promise(r => { resolveRec = r; }));
     const { result } = renderHook(() => useImageModels(setAlertState));
-    expect(result.current.imageRecommendation).toBe('Loading recommendation...');
+    expect(result.current.imageRecommendation).toBe('Loading recommendation…');
     await act(async () => { resolveRec({ recommendedBackend: 'all', bannerText: 'Recommended X' }); });
     await waitFor(() => expect(result.current.imageRecommendation).toBe('Recommended X'));
   });

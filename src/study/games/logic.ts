@@ -117,7 +117,7 @@ export function buildPairs(terms: LearningTerm[], pairs = 6, seed = 1): PairCard
   const chosen = terms.slice(0, pairs);
   const cards: PairCard[] = chosen.flatMap((t, i) => [
     { id: i * 2, pair: i, text: t.answer, kind: 'term' as const },
-    { id: i * 2 + 1, pair: i, text: t.clue.length > 70 ? `${t.clue.slice(0, 67)}...` : t.clue, kind: 'clue' as const },
+    { id: i * 2 + 1, pair: i, text: t.clue.length > 70 ? `${t.clue.slice(0, 67)}…` : t.clue, kind: 'clue' as const },
   ]);
   return shuffle(cards, seed);
 }

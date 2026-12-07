@@ -954,7 +954,7 @@ describe('generationService', () => {
       mockedProviderRegistry.getProvider.mockReturnValue(mockRemoteProvider as any);
 
       mockRemoteProvider.generate.mockImplementation(async (_msgs: any, _opts: any, callbacks: any) => {
-        callbacks.onReasoning('Thinking...');
+        callbacks.onReasoning('Thinking…');
         callbacks.onToken('Response');
         callbacks.onComplete({ content: 'Response' });
       });
@@ -1575,8 +1575,8 @@ describe('generationService', () => {
       (generationService as any).abortRequested = false;
       (generationService as any).reasoningBuffer = '';
       const handlers = (generationService as any).buildToolLoopHandlers();
-      handlers.onStream({ reasoningContent: 'thinking...' });
-      expect((generationService as any).reasoningBuffer).toBe('thinking...');
+      handlers.onStream({ reasoningContent: 'thinking…' });
+      expect((generationService as any).reasoningBuffer).toBe('thinking…');
     });
   });
 

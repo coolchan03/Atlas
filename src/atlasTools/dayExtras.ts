@@ -20,7 +20,7 @@ export function packForTomorrow(o: { today: DayForecast; tomorrow?: DayForecast;
   if (!wet && !cold) return '';
   const drop = Math.round(units.temp === 'f' ? dropC * 9 / 5 : dropC);
   const items = [wet ? (/snow/i.test(tomorrow.description) ? 'something for snow' : 'an umbrella') : '', cold ? 'a warmer jacket' : ''].filter(Boolean);
-  return `Pack for tomorrow: ${items.join(' and ')}${cold ? ` (it will be ${drop} degrees colder)` : ''}.`;
+  return `Pack for tomorrow: ${items.join(' and ')}${cold ? ' (it will be '.concat(String(drop), ' degrees colder)') : ''}.`;
 }
 
 /** Birthdays and anniversaries among today's calendar events, as "Today is Sam's birthday." (the rest of the events are listed separately). */
@@ -64,5 +64,5 @@ export function weeklyDigest(items: Array<{ at: number; project: string }>, now:
   for (const i of week) counts.set(i.project, (counts.get(i.project) ?? 0) + 1);
   const [top, topCount] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
   const days = new Set(week.map((i) => dayKey(i.at))).size;
-  return `Last week you made ${week.length} study item${week.length === 1 ? '' : 's'} on ${days} day${days === 1 ? '' : 's'}${counts.size > 1 ? `, most of them in ${top} (${topCount})` : ` in ${top}`}.`;
+  return `Last week you made ${week.length} study item${week.length === 1 ? '' : 's'} on ${days} day${days === 1 ? '' : 's'}${counts.size > 1 ? ', most of them in '.concat(String(top), ' (', String(topCount), ')') : ' in '.concat(String(top))}.`;
 }

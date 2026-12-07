@@ -95,7 +95,7 @@ function speakableStreamingAnswer(streamingMessage: string, streamingReasoning: 
 function deriveTitle(currentTitle: string, role: string, content: string): string {
   if (currentTitle !== 'New Conversation' || role !== 'user') return currentTitle;
   const truncated = content.slice(0, 50);
-  return content.length > 50 ? `${truncated}...` : truncated;
+  return content.length > 50 ? `${truncated}…` : truncated;
 }
 
 /** Map over conversations, applying `updater` only to the one matching `conversationId`. */

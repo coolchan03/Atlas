@@ -34,7 +34,7 @@ export const summarize = (results: CheckResult[]): string => {
   const fail = results.filter((r) => r.status === 'fail').length;
   const pass = results.filter((r) => r.status === 'pass').length;
   const skip = results.filter((r) => r.status === 'skip').length;
-  return fail ? `${fail} failed, ${pass} passed${skip ? `, ${skip} skipped` : ''}.` : `All good: ${pass} passed${skip ? `, ${skip} skipped (not available on this phone or switched off)` : ''}.`;
+  return fail ? `${fail} failed, ${pass} passed${skip ? ', '.concat(String(skip), ' skipped') : ''}.` : `All good: ${pass} passed${skip ? ', '.concat(String(skip), ' skipped (not available on this phone or switched off)') : ''}.`;
 };
 
 const pass = (detail: string): CheckOutcome => ({ status: 'pass', detail });

@@ -300,7 +300,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
       {indexingFile && (
         <View style={styles.indexingBanner}>
           <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={styles.indexingText}>{control.paused ? 'Pause asked: waits at the next page or embedding batch. ' : ''}{/^(Adding|Copying|Unpacking|Reading|Embedding)/.test(indexingFile) ? indexingFile : `Indexing ${indexingFile}...`}</Text>
+          <Text style={styles.indexingText}>{control.paused ? 'Pause asked: waits at the next page or embedding batch. ' : ''}{/^(Adding|Copying|Unpacking|Reading|Embedding)/.test(indexingFile) ? indexingFile : `Indexing ${indexingFile}…`}</Text>
           <TouchableOpacity onPress={control.paused ? control.resume : control.pause} accessibilityRole="button" testID="kb-pause"><Text style={{ color: colors.primary }}>{control.paused ? 'Resume' : 'Pause'}</Text></TouchableOpacity>
           <TouchableOpacity onPress={control.stop} accessibilityRole="button" testID="kb-stop"><Text style={{ color: colors.error }}>Stop</Text></TouchableOpacity>
         </View>

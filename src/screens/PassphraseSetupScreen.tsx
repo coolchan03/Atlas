@@ -183,7 +183,7 @@ export const PassphraseSetupScreen: React.FC<PassphraseSetupScreenProps> = ({
 
           <Button
             title={(() => {
-              if (isSubmitting) return 'Saving...';
+              if (isSubmitting) return 'Saving…';
               return isChanging ? 'Change Passphrase' : 'Enable Lock';
             })()}
             onPress={handleSubmit}

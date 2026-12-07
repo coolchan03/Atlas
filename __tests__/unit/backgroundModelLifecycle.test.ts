@@ -7,7 +7,7 @@ jest.mock('../../src/services/llm', () => ({ llmService: { isCurrentlyGenerating
 
 import { useAppStore } from '../../src/stores/appStore';
 import { createDownloadedModel } from '../utils/factories';
-import { useBackgroundModelNow as switchToBackgroundModel, scheduleChatModelRestore } from '../../src/study/backgroundModel'; // aliased: the hooks lint rule reads "use..." as a React hook
+import { useBackgroundModelNow as switchToBackgroundModel, scheduleChatModelRestore } from '../../src/study/backgroundModel'; // aliased: the hooks lint rule reads "use…" as a React hook
 
 const { ensureTextModel } = require('../../src/atlasTools/models') as { ensureTextModel: jest.Mock };
 const { llmService } = require('../../src/services/llm') as { llmService: { isCurrentlyGenerating: jest.Mock } };

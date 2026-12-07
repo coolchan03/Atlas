@@ -1046,12 +1046,12 @@ describe('ChatScreen', () => {
       expect(getByText('No Model Selected')).toBeTruthy();
     });
 
-    it('shows "Type a message..." placeholder when model is selected', () => {
+    it('shows "Type a message…" placeholder when model is selected', () => {
       setupFullChat();
 
       const { getByTestId } = renderChatScreen();
       const input = getByTestId('chat-text-input');
-      expect(input.props.placeholder).toBe('Type a message...');
+      expect(input.props.placeholder).toBe('Type a message…');
     });
 
     it('shows chat input when model is selected', () => {
@@ -1453,7 +1453,7 @@ describe('ChatScreen', () => {
         ...mockImageGenState,
         isGenerating: true,
         progress: { step: 5, totalSteps: 20 },
-        status: 'Generating...',
+        status: 'Generating…',
       };
       (imageGenerationService.getState as jest.Mock).mockReturnValue(generatingState);
       (imageGenerationService.subscribe as jest.Mock).mockImplementation((cb) => {
@@ -1464,7 +1464,7 @@ describe('ChatScreen', () => {
       const { getByText } = renderChatScreen();
       expect(getByText('Generating Image')).toBeTruthy();
       expect(getByText('5/20')).toBeTruthy();
-      expect(getByText('Generating...')).toBeTruthy();
+      expect(getByText('Generating…')).toBeTruthy();
     });
 
     it('shows "Refining Image" when preview is available', () => {
@@ -1792,7 +1792,7 @@ describe('ChatScreen', () => {
 
       const { getByTestId } = renderChatScreen();
       const input = getByTestId('chat-text-input');
-      expect(input.props.placeholder).toBe('Type a message or add an image...');
+      expect(input.props.placeholder).toBe('Type a message or add an image…');
     });
   });
 
@@ -1824,7 +1824,7 @@ describe('ChatScreen', () => {
     }
 
     it('retries a user message - deletes subsequent messages', async () => {
-      const { userMsg, assistantMsg, conversationId, getByTestId } = setupRetryEditChat('Tell me a joke', 'Why did the chicken...');
+      const { userMsg, assistantMsg, conversationId, getByTestId } = setupRetryEditChat('Tell me a joke', 'Why did the chicken…');
 
       await act(async () => {
         fireEvent.press(getByTestId(`retry-${userMsg.id}`));
@@ -1837,7 +1837,7 @@ describe('ChatScreen', () => {
     });
 
     it('retries an assistant message by finding previous user message', async () => {
-      const { assistantMsg, conversationId, getByTestId } = setupRetryEditChat('Tell me a joke', 'Why did the chicken...');
+      const { assistantMsg, conversationId, getByTestId } = setupRetryEditChat('Tell me a joke', 'Why did the chicken…');
 
       await act(async () => {
         fireEvent.press(getByTestId(`retry-${assistantMsg.id}`));
@@ -3024,7 +3024,7 @@ describe('ChatScreen', () => {
 
       // Model loading is deferred to send, so opening the chat must NOT show the
       // "Loading <model>…" bar — nothing loads until the user sends a message.
-      expect(queryByText(`Loading ${model.name}...`)).toBeNull();
+      expect(queryByText(`Loading ${model.name}…`)).toBeNull();
     });
   });
 
@@ -4165,7 +4165,7 @@ describe('ChatScreen', () => {
 
       // Input placeholder should reflect vision support
       const input = getByTestId('chat-text-input');
-      expect(input.props.placeholder).toBe('Type a message or add an image...');
+      expect(input.props.placeholder).toBe('Type a message or add an image…');
     });
   });
 

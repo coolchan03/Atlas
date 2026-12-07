@@ -1205,7 +1205,7 @@ describe('ModelsScreen', () => {
 
       await waitFor(() => {
         // Image tab has its own search input
-        expect(getByPlaceholderText('Search models...')).toBeTruthy();
+        expect(getByPlaceholderText('Search models…')).toBeTruthy();
       });
     });
 

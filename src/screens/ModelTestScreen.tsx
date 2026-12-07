@@ -128,7 +128,7 @@ const TextModelTestScreen: React.FC = () => {
         throw new Error('A chat answer is still being written. Wait for it to finish, then test again.');
       }
       // 1. Memory
-      set('fit', 'run', 'Checking...');
+      set('fit', 'run', 'Checking…');
       const mem = await activeModelService.checkMemoryForModel(model.id, 'text');
       const total = hardwareService.getTotalMemoryGB();
       const need = `needs about ${mem.requiredMemoryGB.toFixed(1)} GB; ${mem.availableMemoryGB.toFixed(1)} GB usable of ${total.toFixed(0)} GB`;
@@ -146,7 +146,7 @@ const TextModelTestScreen: React.FC = () => {
       if (cancelled.current) return;
 
       // 3. Writing speed
-      set('speed', 'run', 'Writing a short paragraph...');
+      set('speed', 'run', 'Writing a short paragraph…');
       const keptOutLen = useSpeedStats.getState().byModel[model.id]?.outLen || 0; // the test paragraph isn't a typical answer
       let sample = '';
       if (isLite) {
@@ -165,7 +165,7 @@ const TextModelTestScreen: React.FC = () => {
       if (cancelled.current) return;
 
       // 4. Reading speed (prompt processing)
-      set('read', 'run', 'Reading a long passage...');
+      set('read', 'run', 'Reading a long passage…');
       try {
         let readTps = 0;
         if (isLite) {
@@ -183,7 +183,7 @@ const TextModelTestScreen: React.FC = () => {
         }
         const pageSec = readTps > 0 ? 500 / readTps : 0; // ~500 tokens per page
         set('read', readTps > 0 && readTps < 40 ? 'warn' : 'ok', readTps > 0
-          ? `About ${Math.round(readTps)} pieces per second - roughly ${pageSec < 1 ? 'under a second' : `${pageSec.toFixed(0)} s`} per page of a document.`
+          ? `About ${Math.round(readTps)} pieces per second - roughly ${pageSec < 1 ? 'under a second' : String(pageSec.toFixed(0)).concat(' s')} per page of a document.`
           : 'Done (speed not reported by this engine).');
       } catch (e: any) { set('read', 'warn', `Could not measure: ${e?.message || e}`); }
       if (cancelled.current) return;
@@ -192,7 +192,7 @@ const TextModelTestScreen: React.FC = () => {
       const maxCtx = useAppStore.getState().modelMaxContext;
       const usedCtx = isLite ? liteRTService.getContextUsage().max : llmService.getPerformanceSettings().contextLength;
       const kWords = (n: number) => `${(n / 1024).toFixed(0)}K (about ${Math.round((n * 0.75) / 1000)} thousand words)`;
-      set('ctx', 'ok', `Running with ${usedCtx ? kWords(usedCtx) : 'unknown'}${!isLite && maxCtx ? `; the model can go up to ${kWords(maxCtx)}` : ''}. Change it in Chat settings > Memory size. Bigger uses more RAM and gets slower.`);
+      set('ctx', 'ok', `Running with ${usedCtx ? kWords(usedCtx) : 'unknown'}${!isLite && maxCtx ? '; the model can go up to '.concat(String(kWords(maxCtx))) : ''}. Change it in Chat settings > Memory size. Bigger uses more RAM and gets slower.`);
 
       // 6. Acceleration
       if (isLite) {
@@ -208,11 +208,11 @@ const TextModelTestScreen: React.FC = () => {
         try { hasNpu = (await hardwareService.getAccelerationCapability()).hasNpu; } catch (skippedError) { /* unknown */ logIgnored('ModelTestScreen.tsx line 207')(skippedError); }
         const npuFormat = /(?:^|[-_.])(q4_0|q8_0)(?:[-_.]|$)/i.test(model.fileName || '');
         const fileQuant = (model.fileName || '').match(/(?:^|[-_.])(i?q\d[\w]*?|f16|bf16)(?=\.gguf$|$)/i)?.[1]?.toUpperCase();
-        if (hasNpu && !npuFormat && !llmService.supportsVision()) setFaster(`This phone has an NPU, but this file's format${fileQuant ? ` (${fileQuant})` : ''} cannot use it. Download the file ending in Q4_0.gguf (or Q8_0) of the same model to run it on the NPU, usually much faster.`);
+        if (hasNpu && !npuFormat && !llmService.supportsVision()) setFaster(`This phone has an NPU, but this file's format${fileQuant ? ' ('.concat(String(fileQuant), ')') : ''} cannot use it. Download the file ending in Q4_0.gguf (or Q8_0) of the same model to run it on the NPU, usually much faster.`);
         const quant = /q4_k/i.test(model.fileName || '') ? ' Q4_K GPU performance depends on native backend support.' : '';
         const note = llmService.getBackendFallbackNotice();
         if (llmService.isCpuForFileType()) set('accel', 'warn', 'CPU fallback: this model quantization is not eligible for the selected accelerator. OpenCL and Hexagon support different formats.');
-        else set('accel', g.gpu ? 'ok' : 'warn', g.gpu ? `GPU (${g.gpuBackend || 'on'}), ${describeOffload(g.gpuLayers, g.totalLayers ?? -1)} on the accelerator.${g.reasonNoGPU ? ` ${g.reasonNoGPU}.` : ''}${quant}` : `CPU only.${note ? ` ${note}` : ' Turn on the GPU in Settings > Text generation.'}${quant}`);
+        else set('accel', g.gpu ? 'ok' : 'warn', g.gpu ? `GPU (${g.gpuBackend || 'on'}), ${describeOffload(g.gpuLayers, g.totalLayers ?? -1)} on the accelerator.${g.reasonNoGPU ? ' '.concat(String(g.reasonNoGPU), '.') : ''}${quant}` : `CPU only.${note ? ' '.concat(String(note)) : ' Turn on the GPU in Settings > Text generation.'}${quant}`);
       }
 
       // 7. Abilities
@@ -227,7 +227,7 @@ const TextModelTestScreen: React.FC = () => {
 
       const q = estimateReply(model.id, 40);
       const doc = estimateReply(model.id, 3000);
-      const timing = q ? `\n\nA normal answer takes about ${fmtSec(q.totalSec)} (first words after ${fmtSec(q.firstWordsSec)}).${doc ? ` With a 6-page document attached, first words come after about ${fmtSec(doc.firstWordsSec)}.` : ''} Thinking makes answers take 2-4 times longer.` : '';
+      const timing = q ? `\n\nA normal answer takes about ${fmtSec(q.totalSec)} (first words after ${fmtSec(q.firstWordsSec)}).${doc ? ' With a 6-page document attached, first words come after about '.concat(String(fmtSec(doc.firstWordsSec)), '.') : ''} Thinking makes answers take 2-4 times longer.` : '';
       setVerdict(ok
         ? { good: tps >= 3, text: (tps >= 3 ? 'This model works well on this device.' : 'This model works, but answers will be slow. A smaller model will feel much faster.') + timing }
         : { good: false, text: 'This model had a problem. See the red line above.' });
@@ -254,7 +254,7 @@ const TextModelTestScreen: React.FC = () => {
   const runVulkan = async () => {
     if (!model || vulkanBusy || running || model.engine !== 'llama') return;
     setVulkanBusy(true);
-    setVulkanResult('Checking Vulkan GPU availability...');
+    setVulkanResult('Checking Vulkan GPU availability…');
     try {
       const runtime = await vulkanEngine.runtimeStatus();
       if (runtime.status !== 'ok') throw new Error(describeVulkanStatus(runtime));
@@ -348,7 +348,7 @@ const TextModelTestScreen: React.FC = () => {
                 <Text style={[{ color: colors.text }, literalStyles.s14]}>Vulkan GPU test</Text>
                 <Text style={[{ color: colors.textSecondary }, literalStyles.s15]}>Loads this model with your accelerator layer limit on the Vulkan engine and reports the layers actually placed on the GPU. This unloads the active text model to save memory.</Text>
                 <TouchableOpacity onPress={runVulkan} disabled={running || vulkanBusy} style={[literalStyles.s16, { backgroundColor: colors.primary }, literalStyles.s17]}>
-                  <Text style={[buttonText, { color: WHITE }]}>{vulkanBusy ? 'Testing Vulkan...' : 'Test Vulkan GPU'}</Text>
+                  <Text style={[buttonText, { color: WHITE }]}>{vulkanBusy ? 'Testing Vulkan…' : 'Test Vulkan GPU'}</Text>
                 </TouchableOpacity>
                 {!!vulkanResult && <Text style={[{ color: colors.textSecondary }, literalStyles.s8]}>{vulkanResult}</Text>}
               </View>

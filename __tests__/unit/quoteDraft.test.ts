@@ -7,7 +7,7 @@ describe('quoting a reply into a question', () => {
   it('cuts a long reply at a word and says so', () => {
     const q = quoteForAsk('word '.repeat(200), 50);
     expect(q.length).toBeLessThan(70);
-    expect(q).toMatch(/\.\.\.\n\n$/);
+    expect(q).toMatch(/…\n\n$/);
   });
   it('gives nothing for an empty reply', () => expect(quoteForAsk('  ')).toBe(''));
 });

@@ -18,7 +18,7 @@ export function SoundfontCard() {
     try { await job(); } catch (e) { Alert.alert('Could not add the instruments', String((e as Error)?.message || e)); } finally { setBusy(''); }
   };
   const download = (choice: (typeof SOUNDFONT_CHOICES)[number]) => run('Downloading…', () => downloadSoundfont(choice, (share) => setBusy(`Downloading ${choice.name} ${Math.round(share * 100)}%...`)));
-  const pick = () => run('Reading the file...', pickAndInstallSoundfont);
+  const pick = () => run('Reading the file…', pickAndInstallSoundfont);
   const button = (label: string, onPress: () => void, testID: string) => (
     <TouchableOpacity onPress={onPress} disabled={!!busy} accessibilityRole="button" testID={testID} style={[styles.btn, { borderColor: colors.border }]}>
       <Text style={{ color: busy ? colors.textMuted : colors.primary }}>{label}</Text>

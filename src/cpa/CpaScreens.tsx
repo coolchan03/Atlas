@@ -81,7 +81,7 @@ const ExamCard: React.FC<{ code: ExamCode; onOpen: () => void }> = ({ code, onOp
       <Card style={styles.card}>
         <Text style={[styles.title, { color: colors.text }]}>{info.group === 'cpa' ? `${info.code}: ` : ''}{info.name}</Text>
         <Text style={{ color: colors.textSecondary }}>
-          {status.exam ? `${status.board ? `Board ${courseProgress(status.board).done} of ${courseProgress(status.board).total} · ` : ''}${status.understood} of ${status.rows.length} topics understood · ${status.covered} ticked · ${status.questions} practice questions` : info.group === 'cpa' ? 'Not set up yet' : 'Tap to set up'}
+          {status.exam ? `${status.board ? 'Board '.concat(String(courseProgress(status.board).done), ' of ', String(courseProgress(status.board).total), ' · ') : ''}${status.understood} of ${status.rows.length} topics understood · ${status.covered} ticked · ${status.questions} practice questions` : info.group === 'cpa' ? 'Not set up yet' : 'Tap to set up'}
         </Text>
       </Card>
     </TouchableOpacity>
@@ -197,7 +197,7 @@ export const CpaExamScreen: React.FC = () => {
 
         <QuestionImport topics={topics} onAdded={() => setMessage('')} onConfirm={(items) => {
           const r = addToPractice(items, { projectId, examCode: code }, topics);
-          return `${r.added} questions added to ${code} practice${r.repeats ? `, ${r.repeats} skipped because they were already there` : ''}.`;
+          return `${r.added} questions added to ${code} practice${r.repeats ? ', '.concat(String(r.repeats), ' skipped because they were already there') : ''}.`;
         }} />
 
         <View style={styles.row}>
@@ -230,7 +230,7 @@ export const CpaExamScreen: React.FC = () => {
             <Text style={[styles.small, { color: colors.textSecondary }]}>Paste the exam's current official content outline and topics. A line ending in a colon starts an area; each line after it is a topic. Topics you ticked that keep their name stay ticked.</Text>
             <TextInput value={outline} onChangeText={setOutline} multiline placeholder={'Area I: Taxes:\nBasis\nCapital gains\nArea II: Entities:\nS corporations'} placeholderTextColor={colors.textMuted}
               style={[styles.input, styles.tall, { color: colors.text, borderColor: colors.border }]} testID="cpa-outline-text" />
-            <Button title={outlineBusy ? 'Reading the file...' : 'Read an outline from a file (PDF or text)'} variant="outline" disabled={outlineBusy} testID="cpa-outline-file"
+            <Button title={outlineBusy ? 'Reading the file…' : 'Read an outline from a file (PDF or text)'} variant="outline" disabled={outlineBusy} testID="cpa-outline-file"
               onPress={async () => {
                 setOutlineBusy(true);
                 try {

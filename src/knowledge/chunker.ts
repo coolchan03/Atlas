@@ -123,7 +123,7 @@ export class Chunker {
     const ordinal = this.ordinal++;
     const chunk: ChunkRecord = {
       schemaVersion: SCHEMA_VERSION,
-      chunkId: `ch-${sha256Text(`${this.doc.sourceHash}:${ordinal}:${text}`).slice(0, 24)}`,
+      chunkId: `ch-${sha256Text(String(this.doc.sourceHash).concat(':', String(ordinal), ':', String(text))).slice(0, 24)}`,
       sourceId: this.doc.sourceId, sourceHash: this.doc.sourceHash, ordinal,
       page: Math.min(...pages), pageEnd: Math.max(...pages),
       ...(this.sectionFor() ? { section: this.sectionFor() } : {}),

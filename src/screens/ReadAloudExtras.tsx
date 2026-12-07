@@ -21,7 +21,7 @@ export const ReadAloudExtras: React.FC<{ text: string; title: string; canSave: b
     setSaving(true); setSaved(''); setError('');
     try {
       const r = await saveReadingAsAudio(text, title);
-      setSaved(`Saved to ${r.path}${r.savedChars < r.totalChars ? `. Only the first ${r.savedChars.toLocaleString()} of ${r.totalChars.toLocaleString()} characters fit in one file.` : ''}`);
+      setSaved(`Saved to ${r.path}${r.savedChars < r.totalChars ? '. Only the first '.concat(String(r.savedChars.toLocaleString()), ' of ', String(r.totalChars.toLocaleString()), ' characters fit in one file.') : ''}`);
     } catch (e) { setError((e as Error)?.message || 'Could not save the audio'); }
     finally { setSaving(false); }
   };

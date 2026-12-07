@@ -223,7 +223,7 @@ export const LearningScreen: React.FC = () => {
             multiline
           />
           <TouchableOpacity onPress={refine} disabled={running || refining || cfg.topic.trim().length < 3} testID="learning-refine" accessibilityRole="button">
-            <Text style={[styles.smallBtnText, { color: cfg.topic.trim().length < 3 ? colors.textMuted : colors.primary }]}>{refining ? 'Refining...' : 'Refine with AI'}</Text>
+            <Text style={[styles.smallBtnText, { color: cfg.topic.trim().length < 3 ? colors.textMuted : colors.primary }]}>{refining ? 'Refining…' : 'Refine with AI'}</Text>
           </TouchableOpacity>
           {!!suggestion && (
             <View testID="learning-suggestion" style={styles.row}>
@@ -342,7 +342,7 @@ export const LearningScreen: React.FC = () => {
         <View style={styles.grow}>{foldHead('reports', 'Reports it wrote')}</View>
         {!folded.reports && (st?.reportLog ?? []).length > 0 && (
           <TouchableOpacity onPress={shareReports} disabled={sharing} style={styles.smallBtn} testID="share-reports" accessibilityRole="button">
-            <Text style={styles.smallBtnText}>{sharing ? 'Sharing...' : 'Share reports'}</Text>
+            <Text style={styles.smallBtnText}>{sharing ? 'Sharing…' : 'Share reports'}</Text>
           </TouchableOpacity>
         )}
       </View>

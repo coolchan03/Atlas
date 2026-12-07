@@ -87,7 +87,7 @@ export function FeynmanGame({ result, projectId, onOpenSource }: GameProps) {
       <Title>Explain: {concept}</Title>
       <TextInput value={text} onChangeText={setText} multiline placeholder="Start explaining..." placeholderTextColor={colors.textMuted}
         style={[{ color: colors.text, backgroundColor: colors.surface }, literalStyles.s4]} />
-      <GameButton label={busy ? 'Checking...' : 'Check my explanation'} disabled={busy || text.trim().split(/\s+/).length < 8} onPress={submit} />
+      <GameButton label={busy ? 'Checking…' : 'Check my explanation'} disabled={busy || text.trim().split(/\s+/).length < 8} onPress={submit} />
       {busy && <Busy label="Comparing with your documents..." />}
       {!!error && <Text style={{ color: BAD }}>{error}</Text>}
       {grade && (
@@ -186,7 +186,7 @@ export function LevelsGame({ result, projectId }: GameProps) {
           </TouchableOpacity>
         ))}
       </View>
-      {busy && <Busy label={`Rewriting for ${LEVELS[level]}...`} />}
+      {busy && <Busy label={`Rewriting for ${LEVELS[level]}…`} />}
       {!!error && <Text style={{ color: BAD }}>{error}</Text>}
       {!!texts[level] && <Card><MarkdownText>{texts[level]}</MarkdownText></Card>}
     </View>
@@ -220,7 +220,7 @@ export function MnemonicGame({ result, projectId }: GameProps) {
       <Banner>Type a list you need to remember (steps, names, parts), in order. You get an acronym, a sentence, a rhyme and a story.</Banner>
       <TextInput value={list} onChangeText={setList} multiline placeholder={'e.g.\nAirway\nBreathing\nCirculation'} placeholderTextColor={colors.textMuted}
         style={[{ color: colors.text, backgroundColor: colors.surface }, literalStyles.s16]} />
-      <GameButton label={busy ? 'Making...' : 'Make mnemonics'} onPress={make} disabled={busy} />
+      <GameButton label={busy ? 'Making…' : 'Make mnemonics'} onPress={make} disabled={busy} />
       {!!error && <Text style={{ color: BAD }}>{error}</Text>}
       {results.map((r, i) => (
         <Card key={i}>

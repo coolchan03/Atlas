@@ -7,7 +7,7 @@ import { saveReportToProject } from '../../../src/services/researchReportStorage
 import { useProjectStore } from '../../../src/stores/projectStore';
 import { useChatStore } from '../../../src/stores/chatStore';
 
-const reply = { id: 'm1', role: 'assistant' as const, content: 'Findings...', timestamp: 1 };
+const reply = { id: 'm1', role: 'assistant' as const, content: 'Findings…', timestamp: 1 };
 
 describe('saveReportToProject privacy', () => {
   beforeEach(() => {

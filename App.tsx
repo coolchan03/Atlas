@@ -274,7 +274,7 @@ function App() {
     })().catch((error) => {
       logger.error('[App] Download-state recovery failed:', error);
     });
-  }, [setDownloadedModels, setDownloadedImageModels]);
+  }, [setDownloadedModels, setDownloadedImageModels, reattachTextDownloadRecovery]);
 
   const initializeApp = useCallback(async () => {
     try {

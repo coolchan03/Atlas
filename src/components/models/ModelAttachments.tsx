@@ -47,7 +47,7 @@ interface Props {
 export function runtimeLine(kind: AttachmentKind, report: LoadReport | null, speed?: string | null): string | null {
   if (!report) return null;
   const part = kind === 'vision' ? report.vision : report.mtp;
-  if (part.loaded) return `${part.estimatedMB > 0 ? `Running now, using about ${part.estimatedMB} MB.` : 'Running now.'}${kind === 'vision' || !speed ? '' : ` ${speed}`}`;
+  if (part.loaded) return `${part.estimatedMB > 0 ? 'Running now, using about '.concat(String(part.estimatedMB), ' MB.') : 'Running now.'}${kind === 'vision' || !speed ? '' : ' '.concat(String(speed))}`;
   if (part.skippedBecause) return `Not running: ${part.skippedBecause}.`;
   return null;
 }
@@ -85,8 +85,8 @@ export const ModelAttachments: React.FC<Props> = ({ model, loaded, busy, onAdd, 
     const sizeMB = sizeBytes ? Math.round(sizeBytes / (1024 * 1024)) : 0;
     const summary = {
       none: 'None attached.',
-      enabled: `On${mb ? `, about ${mb} MB while running` : ''}.`,
-      disabled: `Off. Kept on the phone${sizeMB ? ` (${sizeMB} MB)` : ''}; not started, so it uses no memory.`,
+      enabled: `On${mb ? ', about '.concat(String(mb), ' MB while running') : ''}.`,
+      disabled: `Off. Kept on the phone${sizeMB ? ' ('.concat(String(sizeMB), ' MB)') : ''}; not started, so it uses no memory.`,
       archived: 'Archived. Kept on the phone, not used.',
     }[status];
     const action = (a: { label: string; id: string; onPress: () => void; danger?: boolean }) => (
@@ -116,7 +116,7 @@ export const ModelAttachments: React.FC<Props> = ({ model, loaded, busy, onAdd, 
   const mtpReport = report?.mtp;
   return (
     <View testID={`attachments-${model.id}`}>
-      <TouchableOpacity style={styles.button} disabled={busy || checking} onPress={() => check().catch(logIgnored('check()'))} testID={`compatibility-${model.id}`}><Text style={styles.buttonText}>{checking ? 'Checking files...' : 'Check model and attachment compatibility'}</Text></TouchableOpacity>
+      <TouchableOpacity style={styles.button} disabled={busy || checking} onPress={() => check().catch(logIgnored('check()'))} testID={`compatibility-${model.id}`}><Text style={styles.buttonText}>{checking ? 'Checking files…' : 'Check model and attachment compatibility'}</Text></TouchableOpacity>
       {!!compatibility && <Text selectable style={styles.note}>{compatibility}</Text>}
       {row('vision')}
       {row('draft')}
@@ -125,7 +125,7 @@ export const ModelAttachments: React.FC<Props> = ({ model, loaded, busy, onAdd, 
           <Text style={styles.title}>MTP built into the model</Text>
           <Text style={styles.note}>
             {model.embeddedMtp ? 'On.' : 'Off.'} The layers live inside the model file, so this switch only turns drafting on or off.
-            {mtpReport && mtpReport.kind === 'embedded' ? ` ${mtpReport.loaded ? 'Running now.' : `Not running: ${mtpReport.skippedBecause ?? 'it did not start'}.`}` : ''}
+            {mtpReport && mtpReport.kind === 'embedded' ? ` ${mtpReport.loaded ? 'Running now.' : 'Not running: '.concat(String(mtpReport.skippedBecause ?? 'it did not start'), '.')}` : ''}
             {' '}It helps only if replies actually get faster; Find the best settings measures that.
           </Text>
           <View style={styles.actions}>

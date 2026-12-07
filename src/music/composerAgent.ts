@@ -139,7 +139,7 @@ export function cleanTitle(raw: string): string {
 /** Asks the model for a name for a finished tune (one short reply). Returns the title, or '' to keep the one the tune has. */
 async function nameTune(o: { request: string; style: StyleMood; plan: HarmonyPlan; bpm: number; instruments: string }, ask: Ask): Promise<string> {
   try {
-    const about = `Style: ${styleLabel(o.style)}. ${harmonyLabel(o.plan)}, about ${Math.round(o.bpm)} beats per minute. Played by ${o.instruments}.${o.request.trim() ? ` The request was: "${o.request.trim().slice(0, 160)}".` : ''}`;
+    const about = `Style: ${styleLabel(o.style)}. ${harmonyLabel(o.plan)}, about ${Math.round(o.bpm)} beats per minute. Played by ${o.instruments}.${o.request.trim() ? ' The request was: "'.concat(String(o.request.trim().slice(0, 160)), '".') : ''}`;
     const title = cleanTitle(await ask(NAMER_SYSTEM, `${about}\nGive it a title.`));
     const run = runOf(ask);
     if (run) markLast(run, { stage: 'title', outcome: title ? 'accepted' : 'rejected', reason: title ? undefined : 'not a usable title' });
@@ -189,7 +189,7 @@ async function writeScore(brief: { text: string; plan: HarmonyPlan }, ask: Ask, 
       acceptScore(runOf(ask));
       const instruments = [...report.instruments, ...report.drums.map((d) => `${d} drum`)].join(', ');
       const total = Object.values(fixed.changed).reduce((a, b) => a + b, 0);
-      return { score: report.score, instruments, note: `Written by the composer with ${instruments}, in ${harmonyLabel(brief.plan)}${total ? `; ${total} note${total === 1 ? '' : 's'} adjusted to fit the key and chords` : ''}${rewrote ? '; rewritten once after a listening check' : ''}. Quality check: ${critique.score}/100.` };
+      return { score: report.score, instruments, note: `Written by the composer with ${instruments}, in ${harmonyLabel(brief.plan)}${total ? '; '.concat(String(total), ' note', String(total === 1 ? '' : 's'), ' adjusted to fit the key and chords') : ''}${rewrote ? '; rewritten once after a listening check' : ''}. Quality check: ${critique.score}/100.` };
     } catch (e: any) {
       problem = String(e?.message || e);
       { const run = runOf(ask); if (run) markLast(run, { stage: 'score', outcome: 'rejected', reason: problem }); }

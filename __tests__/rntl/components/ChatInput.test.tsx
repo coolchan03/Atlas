@@ -271,10 +271,10 @@ describe('ChatInput', () => {
 
     it('uses custom placeholder when provided', () => {
       const { getByPlaceholderText } = render(
-        <ChatInput {...defaultProps} placeholder="Ask anything..." />
+        <ChatInput {...defaultProps} placeholder="Ask anything…" />
       );
 
-      expect(getByPlaceholderText('Ask anything...')).toBeTruthy();
+      expect(getByPlaceholderText('Ask anything…')).toBeTruthy();
     });
 
     it('handles multiline input', () => {

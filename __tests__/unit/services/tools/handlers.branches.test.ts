@@ -52,7 +52,7 @@ describe('Tool Handlers — branch coverage', () => {
     afterEach(() => { (globalThis as any).fetch = originalFetch; });
 
     it('parses title via the <a><span> fallback and snippet via </span> form', async () => {
-      // No class="...title..." attribute, so the first titleMatch regex misses
+      // No class="...title…" attribute, so the first titleMatch regex misses
       // and the <a href><span> alternate matches. snippet uses </span> close form.
       const html = `<html><body>
         <div class="result-wrapper">

@@ -39,7 +39,7 @@ export function modelNotReadyAlert(
       return {
         title: 'Not Enough Memory',
         message:
-          `${detail ? `${detail}\n\n` : ''}` +
+          `${detail ? String(detail).concat('\n\n') : ''}` +
           'Close other apps to free up memory, then tap Retry. You can also unload other models from the Home screen.',
       };
     case 'load-in-progress':

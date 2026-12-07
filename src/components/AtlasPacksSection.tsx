@@ -101,7 +101,7 @@ export function AtlasPacksSection() {
       </View>
       <Text style={styles.bodyTop}>{TIERS.find((t) => t.id === tier)!.blurb}</Text>
       <Text style={styles.size} testID="tier-size">
-        {packs === null ? 'Looking up the packs...' : `${ready}/${tierPacks.length} packs current, ${mb(tierBytes(tier, packs ?? []))}`}
+        {packs === null ? 'Looking up the packs…' : `${ready}/${tierPacks.length} packs current, ${mb(tierBytes(tier, packs ?? []))}`}
       </Text>
       {!!missing.length && <Text style={styles.error}>Incomplete published tier: missing subject {missing.join(', ')}.</Text>}
       <View style={styles.wrap}>

@@ -104,7 +104,7 @@ async function runStep(model: LlamaDownloadedModel, setting: SweepSetting, scan:
 }
 
 const describeStep = (step: SweepStep): string => (step.ok
-  ? `  works: "${step.check?.text.trim().slice(0, 60)}" at ${step.check?.tokensPerSecond} tok/s, first word after ${step.check?.firstTokenMs} ms${step.note ? ` (${step.note})` : ''}`
+  ? `  works: "${step.check?.text.trim().slice(0, 60)}" at ${step.check?.tokensPerSecond} tok/s, first word after ${step.check?.firstTokenMs} ms${step.note ? ' ('.concat(String(step.note), ')') : ''}`
   : `  FAILED: ${step.error}`);
 
 /** Size and SHA-256 of a file against the checksum the person gave, else the published values Atlas knows. A minute or two on a 7 GB model. */
@@ -146,7 +146,7 @@ export async function runModelSweep(model: LlamaDownloadedModel, opts: { layers?
     // The checksum or Hugging Face link the person gave (read from the page's small pointer; needs the internet only for a link).
     const given = opts.expected ? await resolveExpected(opts.expected) : null;
     if (given && 'error' in given) files.push(`Checksum you gave: ${given.error}`);
-    say('Checking the model file against its published checksum (a minute or two)...');
+    say('Checking the model file against its published checksum (a minute or two)…');
     files.push(await checkFile(model.filePath, 'Model file', given && !('error' in given) ? given : undefined));
     say(`  ${files[0]}`);
     if (model.mmProjPath && await RNFS.exists(model.mmProjPath)) files.push(await checkFile(model.mmProjPath, 'Picture file'));
@@ -179,11 +179,11 @@ function formatSweepReport(model: Pick<LlamaDownloadedModel, 'fileName'>, parts:
   const { steps, vision, files = [] } = parts;
   const lines = [`Test for ${model.fileName}`, ...files.map((f) => `- ${f}`), 'Each step: 2,048-token context, batch 128 unless stated, f16 KV cache, MTP off.'];
   for (const s of steps) {
-    lines.push(`- ${s.setting.label}: ${s.ok ? 'OK' : 'FAILED'} (load ${s.loadSeconds}s)${s.note ? ` [${s.note}]` : ''}${s.error ? ` - ${s.error}` : ''}`);
+    lines.push(`- ${s.setting.label}: ${s.ok ? 'OK' : 'FAILED'} (load ${s.loadSeconds}s)${s.note ? ' ['.concat(String(s.note), ']') : ''}${s.error ? ' - '.concat(String(s.error)) : ''}`);
     if (s.check) lines.push(formatOutputReport(s.check, {}).split('\n').map((l) => `    ${l}`).join('\n'));
     if (s.scan) lines.push('    Prompt length scan (how long a prompt must be before the first word is right):', ...s.scan.map((l) => `      ${l}`));
   }
-  if (vision) lines.push(`- Picture check: ${vision.ok ? 'OK' : 'FAILED'}${vision.error ? ` - ${vision.error}` : ''}${vision.reply ? ` (reply: ${JSON.stringify(vision.reply)})` : ''}`);
+  if (vision) lines.push(`- Picture check: ${vision.ok ? 'OK' : 'FAILED'}${vision.error ? ' - '.concat(String(vision.error)) : ''}${vision.reply ? ' (reply: '.concat(String(JSON.stringify(vision.reply)), ')') : ''}`);
   const working = steps.filter((s) => s.ok && s.setting.backend === 'opencl');
   const cpuWorking = steps.filter((s) => s.ok && s.setting.backend === 'cpu');
   lines.push(cpuWorking.length ? `Working CPU settings: ${cpuWorking.map((s) => s.setting.label).join('; ')}` : 'No CPU setting produced correct text either.');

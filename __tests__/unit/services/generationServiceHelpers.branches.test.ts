@@ -241,8 +241,8 @@ describe('runLiteRTResponseImpl — streaming callbacks', () => {
   it('onReasoning accumulates into the reasoning buffer and schedules a flush', async () => {
     chatStoreMock();
     mockedLiteRT.sendMessage.mockImplementation((_t: any, cbs: any) => {
-      cbs.onReasoning('thinking...');
-      cbs.onComplete('', 'thinking...', null);
+      cbs.onReasoning('thinking…');
+      cbs.onComplete('', 'thinking…', null);
       return Promise.resolve();
     });
 
@@ -252,7 +252,7 @@ describe('runLiteRTResponseImpl — streaming callbacks', () => {
       messages: [{ id: '1', timestamp: 0, role: 'user' as const, content: 'hi' }],
     });
 
-    expect(svc.reasoningBuffer).toBe('thinking...');
+    expect(svc.reasoningBuffer).toBe('thinking…');
     expect(svc.flushTimer).not.toBeNull();
   });
 

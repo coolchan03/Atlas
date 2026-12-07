@@ -170,10 +170,10 @@ async function createRepo(args: Record<string, unknown>): Promise<string> {
   const token = await loadGitHubToken();
   if (!token) throw new Error('GitHub is not connected. Ask the person to add a token in Settings > GitHub.');
   const description = text(args, 'description').slice(0, 200);
-  if (!(await allowed('Create a private repo?', `Make a new PRIVATE repo named ${name} on your GitHub account${description ? ` ("${description}")` : ''}, with a README. It is added to the repos Atlas may use.`))) return DECLINED;
+  if (!(await allowed('Create a private repo?', `Make a new PRIVATE repo named ${name} on your GitHub account${description ? ' ("'.concat(String(description), '")') : ''}, with a README. It is added to the repos Atlas may use.`))) return DECLINED;
   const made = await api.createPrivateRepo(token, name, description);
   const problem = useGitHubRepos.getState().add(made.full_name);
-  return `Created ${made.full_name} (private): ${made.html_url}.${problem ? ` It was not added to the list: ${problem}` : ' It is on the list Atlas may use.'}`;
+  return `Created ${made.full_name} (private): ${made.html_url}.${problem ? ' It was not added to the list: '.concat(String(problem)) : ' It is on the list Atlas may use.'}`;
 }
 
 async function status(args: Record<string, unknown>): Promise<string> {

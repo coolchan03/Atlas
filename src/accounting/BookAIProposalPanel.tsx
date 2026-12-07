@@ -74,7 +74,7 @@ export function BookAIProposalPanel({book,transactionId,disabled,runWork,onQueue
       <Text style={{color:colors.textSecondary}}>Use the phone's local model to suggest a description, memo, reclassification, or balanced new journal. Supply the facts, dates and amounts. Choose a transaction above for corrections; leave it unselected to draft a new journal. Atlas will not write the file without review and Save As.</Text>
       <TextInput value={query} onChangeText={v=>{setQuery(v);clear();}} editable={!disabled} maxLength={100} style={style} accessibilityLabel="AI account filter" placeholder="Optional account-name filter" placeholderTextColor={colors.textMuted}/>
       <TextInput value={request} onChangeText={v=>{setRequest(v);clear();}} editable={!disabled} maxLength={2000} multiline style={style} accessibilityLabel="Bookkeeping request" placeholder="Describe the correction or journal entry" placeholderTextColor={colors.textMuted}/>
-      <Button title={working?'Generating local draft...':'Generate local proposal'} disabled={disabled||working||!request.trim()} onPress={()=>{generate();}} testID="gnucash-ai-generate"/>
+      <Button title={working?'Generating local draft…':'Generate local proposal'} disabled={disabled||working||!request.trim()} onPress={()=>{generate();}} testID="gnucash-ai-generate"/>
       {!!error&&<Text style={{color:colors.error}}>{error}</Text>}
       {!!notice&&<Text style={{color:colors.textSecondary}}>{notice}</Text>}
       {renderProposal()}

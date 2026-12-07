@@ -22,7 +22,7 @@ export function LiveCameraPanel({supportsVision,onClose,canObserve=true,canSpeak
   const [scene,setScene]=useState('');
   const activity=useRef({canObserve,canSpeak,comment});
   activity.current={canObserve,canSpeak,comment};
-  const [status,setStatus]=useState('Requesting camera permission...');
+  const [status,setStatus]=useState('Requesting camera permission…');
   const [permission,setPermission]=useState(false);
   const [foreground,setForeground]=useState(AppState.currentState==='active');
   useEffect(()=>{
@@ -35,7 +35,7 @@ export function LiveCameraPanel({supportsVision,onClose,canObserve=true,canSpeak
     void PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA).then(result=>{
       if(cancelled)return;
       const granted=result===PermissionsAndroid.RESULTS.GRANTED;
-      setPermission(granted);setStatus(granted?'Starting camera...':'Camera permission was not granted.');
+      setPermission(granted);setStatus(granted?'Starting camera…':'Camera permission was not granted.');
     }).catch(()=>{if(!cancelled)setStatus('Camera permission unavailable.');});
     return()=>{cancelled=true;setPermission(false);};
   },[remote,locked,supportsVision]);
@@ -48,7 +48,7 @@ export function LiveCameraPanel({supportsVision,onClose,canObserve=true,canSpeak
   useEffect(()=>{
     if(!session)return;
     let alive=true;
-    const poll=()=>{void liveCameraStatus(session).then(s=>{if(alive)setStatus(s==='ready'?'Live camera - local only':s==='starting'?'Starting camera...':s);}).catch(()=>{if(alive)setStatus('Camera unavailable');});};
+    const poll=()=>{void liveCameraStatus(session).then(s=>{if(alive)setStatus(s==='ready'?'Live camera - local only':s==='starting'?'Starting camera…':s);}).catch(()=>{if(alive)setStatus('Camera unavailable');});};
     poll();const timer=setInterval(poll,1000);
     return()=>{alive=false;clearInterval(timer);};
   },[session]);

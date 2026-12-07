@@ -152,7 +152,7 @@ export const RemoteServersScreen: React.FC = () => {
               ) : (
                 <Icon name="wifi" size={20} color={theme.colors.text} />
               )}
-              <Text style={styles.scanButtonText}>{isScanning ? 'Scanning...' : 'Scan Network'}</Text>
+              <Text style={styles.scanButtonText}>{isScanning ? 'Scanning…' : 'Scan Network'}</Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -166,7 +166,7 @@ export const RemoteServersScreen: React.FC = () => {
               else if (health?.isHealthy === false) statusColor = styles.statusDotInactive;
 
               let statusText = 'Unknown';
-              if (isTesting) statusText = 'Testing...';
+              if (isTesting) statusText = 'Testing…';
               else if (health?.isHealthy === true) statusText = 'Connected';
               else if (health?.isHealthy === false) statusText = 'Offline';
 
@@ -228,7 +228,7 @@ export const RemoteServersScreen: React.FC = () => {
               ) : (
                 <Icon name="wifi" size={20} color={theme.colors.text} />
               )}
-              <Text style={styles.scanButtonText}>{isScanning ? 'Scanning...' : 'Scan Network'}</Text>
+              <Text style={styles.scanButtonText}>{isScanning ? 'Scanning…' : 'Scan Network'}</Text>
             </TouchableOpacity>
           </>
         )}

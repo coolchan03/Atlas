@@ -24,7 +24,7 @@ export const useVoiceRecording = (): UseVoiceRecordingResult => {
 
   useEffect(() => {
     const initVoice = async () => {
-      logger.log('[Voice] Starting initialization...');
+      logger.log('[Voice] Starting initialization…');
 
       const hasPermission = await voiceService.requestPermissions();
       logger.log('[Voice] Permission granted:', hasPermission);

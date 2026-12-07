@@ -17,11 +17,11 @@ const breathe = (): Promise<void> => new Promise((resolve) => setTimeout(resolve
 
 export async function saveInstrumental(score: MusicScore, o: { mood: MusicMood; seconds: number; /** Who wrote it, kept in the score file. */ by?: string; /** Told what is being done, in words, as each step starts. */ onStep?: (message: string) => void }): Promise<InstrumentalTrack> {
   const step = async (message: string) => { o.onStep?.(message); await breathe(); };
-  await step('Getting the instruments ready...');
+  await step('Getting the instruments ready…');
   const sound = await prepareInstruments();
-  await step(`Playing all ${score.notes.length} notes into a recording on ${sound.note} (a few seconds)...`);
+  await step(`Playing all ${score.notes.length} notes into a recording on ${sound.note} (a few seconds)…`);
   const pcm = renderMusic(score, { preset: 'band', seconds: o.seconds });
-  await step('Saving the recording to this phone...');
+  await step('Saving the recording to this phone…');
   const dir = `${RNFS.DocumentDirectoryPath}/atlas-compositions`;
   await RNFS.mkdir(dir);
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -43,7 +43,7 @@ export async function saveInstrumental(score: MusicScore, o: { mood: MusicMood; 
 /** Makes a background sound (white noise, rain...) and keeps it in the same library as the tunes, so it plays, loops and is shared the same way. */
 export async function saveAmbient(kind: AmbientKind, seconds: number, onStep?: (message: string) => void): Promise<InstrumentalTrack> {
   const label = AMBIENT.find((a) => a.id === kind)?.label ?? kind;
-  onStep?.(`Making ${label.toLowerCase()} (${seconds} seconds)...`);
+  onStep?.(`Making ${label.toLowerCase()} (${seconds} seconds)…`);
   await breathe();
   const pcm = makeAmbient(kind, seconds);
   const dir = `${RNFS.DocumentDirectoryPath}/atlas-compositions`;

@@ -22,10 +22,10 @@ it('shows step-by-step progress while the briefing is being made', async () => {
   const screen = renderScreen();
   fireEvent.press(screen.getByTestId('brief-make'));
   await waitFor(() => expect(screen.getByTestId('brief-progress')).toBeTruthy());
-  act(() => { mockStep!('Checking news: United States...'); });
-  act(() => { mockStep!('Reading story 1 of 3: Senate passes funding bill...'); });
-  expect(screen.getByText('Reading story 1 of 3: Senate passes funding bill...')).toBeTruthy();
-  expect(screen.getByText('Checking news: United States...')).toBeTruthy(); // finished step stays listed
+  act(() => { mockStep!('Checking news: United States…'); });
+  act(() => { mockStep!('Reading story 1 of 3: Senate passes funding bill…'); });
+  expect(screen.getByText('Reading story 1 of 3: Senate passes funding bill…')).toBeTruthy();
+  expect(screen.getByText('Checking news: United States…')).toBeTruthy(); // finished step stays listed
   expect(screen.queryByTestId('brief-make')).toBeNull();
   await act(async () => { mockResolve!({ createdAt: 1, title: 'x', kind: 'podcast', topic: '', sources: [] }); });
   await waitFor(() => expect(screen.queryByTestId('brief-progress')).toBeNull());
@@ -169,7 +169,7 @@ describe('Preview a fun fact (rendered)', () => {
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const screen = renderScreen();
     await act(async () => { fireEvent.press(screen.getByTestId('brief-fact-preview')); });
-    expect(screen.getByText('Looking...')).toBeTruthy();
+    expect(screen.getByText('Looking…')).toBeTruthy();
     await act(async () => { fireEvent.press(screen.getByTestId('brief-fact-preview')); });
     expect(attempt).toHaveBeenCalledTimes(1);
     await act(async () => { finish({ kind: 'none', why: 'nothing-suitable', tried: [] }); });

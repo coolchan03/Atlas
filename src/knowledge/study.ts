@@ -69,7 +69,7 @@ interface Checkpoint { sourceId: string; next: number; findings: number; updated
 
 async function findingsForChunk(chunk: ChunkRecord, ctx: { agentName: string; ask: Ask; handle: CycleHandle }): Promise<RawFinding[]> {
   const { agentName, ask, handle } = ctx;
-  const where = `page ${chunk.page}${chunk.pageEnd > chunk.page ? `-${chunk.pageEnd}` : ''}${chunk.section ? `, ${chunk.section}` : ''}`;
+  const where = `page ${chunk.page}${chunk.pageEnd > chunk.page ? '-'.concat(String(chunk.pageEnd)) : ''}${chunk.section ? ', '.concat(String(chunk.section)) : ''}`;
   const user = `Passage (${where}):\n"""\n${chunk.text}\n"""`;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -104,7 +104,7 @@ async function fileFinding(ctx: { handle: CycleHandle; chunk: ChunkRecord; title
     documentTitle: title,
     evidence: [{
       sourceId: chunk.sourceId, sourceHash: chunk.sourceHash, page: chunk.page, chunkId: chunk.chunkId,
-      locator: `page ${chunk.page}${chunk.section ? `, ${chunk.section}` : ''}`, ...(found ? { quote } : {}),
+      locator: `page ${chunk.page}${chunk.section ? ', '.concat(String(chunk.section)) : ''}`, ...(found ? { quote } : {}),
     }],
   };
   const { recordId, duplicate, corroborated } = await addFinding(handle, input);
@@ -229,8 +229,8 @@ export async function studyDocument(sourceId: string, opts: StudyOptions = {}): 
 /** What was learned, in plain words and from the findings themselves (no model call, so it cannot embellish them). @public */
 export function summarise(title: string, findings: string[], run: { chunksThisRun: number; chunksTotal: number; pages: number | undefined; unreadable: number[]; done: boolean }): string {
   const { chunksThisRun, chunksTotal, pages, unreadable, done } = run;
-  const parts = [`${done ? 'Studied' : 'Studied part of'} "${title}": ${chunksThisRun} section${chunksThisRun === 1 ? '' : 's'} this run${pages ? ` of a ${pages}-page document (${chunksTotal} sections in all)` : ''}.`];
-  parts.push(findings.length ? `Filed ${findings.length} new finding${findings.length === 1 ? '' : 's'}, for example: ${findings.slice(0, 3).map((f) => `"${f}"`).join(' ')}` : 'No new findings were filed.');
+  const parts = [`${done ? 'Studied' : 'Studied part of'} "${title}": ${chunksThisRun} section${chunksThisRun === 1 ? '' : 's'} this run${pages ? ' of a '.concat(String(pages), '-page document (', String(chunksTotal), ' sections in all)') : ''}.`];
+  parts.push(findings.length ? `Filed ${findings.length} new finding${findings.length === 1 ? '' : 's'}, for example: ${findings.slice(0, 3).map((f) => '"'.concat(String(f), '"')).join(' ')}` : 'No new findings were filed.');
   if (unreadable.length) parts.push(`${unreadable.length} page${unreadable.length === 1 ? ' has' : 's have'} no readable text (scans?) and were not studied: pages ${unreadable.slice(0, 12).join(', ')}${unreadable.length > 12 ? ', ...' : ''}. Load a vision model before adding the PDF to read scanned pages.`);
   return parts.join(' ');
 }

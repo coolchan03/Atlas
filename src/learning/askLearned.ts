@@ -79,8 +79,8 @@ export async function askLearned(question: string, projectId?: string): Promise<
   if (hits.length) {
     const lines = hits.map((h, i) => {
       let sources = '';
-      try { sources = learningKnowledgeDb.getClaimSources(h.id).slice(0, 3).map((s) => `${s.title}${s.locator ? `, ${s.locator}` : ''}`).join('; '); } catch (skippedError) { /* sources unavailable */ logIgnored('askLearned.ts line 81')(skippedError); }
-      return `[${i + 1}] (${LABEL[h.status] ?? h.status}${h.years.length ? `, year ${h.years.join(' and ')}` : ''}) ${h.claim}${sources ? ` (learned from: ${sources})` : ''}`;
+      try { sources = learningKnowledgeDb.getClaimSources(h.id).slice(0, 3).map((s) => `${s.title}${s.locator ? ', '.concat(String(s.locator)) : ''}`).join('; '); } catch (skippedError) { /* sources unavailable */ logIgnored('askLearned.ts line 81')(skippedError); }
+      return `[${i + 1}] (${LABEL[h.status] ?? h.status}${h.years.length ? ', year '.concat(String(h.years.join(' and '))) : ''}) ${h.claim}${sources ? ' (learned from: '.concat(String(sources), ')') : ''}`;
     });
     const spread = new Set(hits.flatMap((h) => h.years)).size > 1 ? ' These claims are for different years: say which year each one applies to, and do not give one year\'s figure as another\'s.' : '';
     return `What was learned that bears on this question:\n${lines.join('\n')}${spread}\nThese were learned by reading sources and are not proven unless they say "checked by you". Say they are what was learned, name the source, and if they do not fully answer the question, check the connected sources too.`;

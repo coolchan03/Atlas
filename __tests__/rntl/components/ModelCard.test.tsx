@@ -525,7 +525,7 @@ describe('ModelCard', () => {
           isRepairingVision={true}
         />
       );
-      expect(getByText('Repairing...')).toBeTruthy();
+      expect(getByText('Repairing…')).toBeTruthy();
       expect(queryByText('Needs repair')).toBeNull();
     });
   });

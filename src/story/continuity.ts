@@ -44,5 +44,5 @@ export function parseContinuity(reply: string): ContinuityReport {
 /** What the person is told: the problems first, or that nothing was found. */
 export function continuityText(report: ContinuityReport): string {
   if (report.problems.length === 0) return 'No contradictions found with the story so far. Check the chapter yourself before you save it.';
-  return `Possible continuity problems (check each before saving):\n${report.problems.map((p) => `- ${p}`).join('\n')}`;
+  return `Possible continuity problems (check each before saving):\n${report.problems.map((p) => '- '.concat(String(p))).join('\n')}`;
 }

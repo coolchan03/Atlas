@@ -24,8 +24,8 @@ const BUSY_WAIT_MS = 60_000;
 
 /** The sentence for a model that is not ready, or '' when it is (pure, for tests). */
 function modelNotice(o: { name: string; busy: boolean; loaded: boolean }): string {
-  if (o.busy) return `${o.name} is busy writing an answer. Waiting for it to finish...`;
-  return o.loaded ? 'Starting the call...' : `Loading ${o.name}... (this can take up to a minute)`;
+  if (o.busy) return `${o.name} is busy writing an answer. Waiting for it to finish…`;
+  return o.loaded ? 'Starting the call…' : `Loading ${o.name}... (this can take up to a minute)`;
 }
 
 /** Makes the call's model ready, saying what is happening on the way. Clears the status when it ends or fails; the caller clears it after the call opens. */
@@ -38,6 +38,6 @@ export async function prepareCallModel(modelId: string, widgetId?: string): Prom
     }
     say(modelNotice({ name, busy: false, loaded: activeModelService.getLoadedModelIds().textModelId === modelId }), widgetId);
     await activeModelService.loadTextModel(modelId);
-    say('Starting the call...', widgetId);
+    say('Starting the call…', widgetId);
   } catch (error) { clearCallLaunch(); throw error; }
 }

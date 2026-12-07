@@ -40,8 +40,8 @@ export function passagesFor<T extends { text: string }>(excerpts: T[] | undefine
 
 export const outlinePart = 'FIRST write only the outline of this lesson: the headings of its sections and, for each, one line on what it teaches. Do not write the sections yet.';
 export const sectionsPart = (group: Outline[], all: Outline[]): string =>
-  `The lesson has these sections, in order: ${all.map((s) => `"${s.heading}"`).join(', ')}. Now write ONLY ${group.length === 1 ? 'this section' : 'these sections'}: ${group.map((s) => `"${s.heading}" (${s.focus || 'what the heading says'})`).join('; ')}. Do not repeat what the other sections cover.`;
-export const finishPart = (all: Outline[]): string => `The sections of this lesson are written: ${all.map((s) => `"${s.heading}"`).join(', ')}. Now write ONLY what goes with them: the common mistakes, one check question and the key points. Do not write the sections again.`;
+  `The lesson has these sections, in order: ${all.map((s) => '"'.concat(String(s.heading), '"')).join(', ')}. Now write ONLY ${group.length === 1 ? 'this section' : 'these sections'}: ${group.map((s) => '"'.concat(String(s.heading), '" (', String(s.focus || 'what the heading says'), ')')).join('; ')}. Do not repeat what the other sections cover.`;
+export const finishPart = (all: Outline[]): string => `The sections of this lesson are written: ${all.map((s) => '"'.concat(String(s.heading), '"')).join(', ')}. Now write ONLY what goes with them: the common mistakes, one check question and the key points. Do not write the sections again.`;
 
 export function parseFinish(raw: string): Pick<Extract<SquareContent, { kind: 'lesson' }>, 'keyPoints' | 'commonMistakes' | 'quickCheck'> | null {
   const j = parseJsonLoose<{ keyPoints?: unknown; commonMistakes?: unknown; quickCheck?: { q?: unknown; a?: unknown } }>(raw);

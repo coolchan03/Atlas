@@ -18,6 +18,7 @@ export function normalizeText(input: string): { text: string; notes: string[] } 
   const before = t;
   for (const [bad, good] of MOJIBAKE) t = t.split(bad).join(good);
   if (t !== before) notes.push('repaired text encoding errors (for example curly quotes read as three odd characters)');
+  // eslint-disable-next-line no-control-regex -- stripping control characters is the point of this line
   const noControl = t.replace(/[\u0000-\u0008\u000B\u000E-\u001F\u007F]/g, '');
   if (noControl !== t) notes.push('removed control characters');
   // Line-end hyphens are left alone: "trans-/fer" and "well-/known" look the same, and joining the second would change the text.
@@ -54,7 +55,7 @@ function tableToMarkdown(html: string): string {
   const width = Math.max(0, ...rows.map((r) => r.length));
   if (!rows.length || !width) return '';
   const pad = (r: string[]) => `| ${[...r, ...Array(width - r.length).fill('')].join(' | ')} |`;
-  return `\n\n${[pad(rows[0]), `| ${Array(width).fill('---').join(' | ')} |`, ...rows.slice(1).map(pad)].join('\n')}\n\n`;
+  return `\n\n${[pad(rows[0]), '| '.concat(String(Array(width).fill('---').join(' | ')), ' |'), ...rows.slice(1).map(pad)].join('\n')}\n\n`;
 }
 
 /** A web page as Markdown: headings, lists, tables and links kept; scripts, styles and navigation (nav, header, footer, aside, forms) dropped and reported. */
@@ -112,6 +113,7 @@ export function convertForIndexing(fileName: string, input: string): Converted {
   return { text: h.text, format: base.format, notes: [...base.notes, ...n.notes, ...h.notes] };
 }
 
+/* eslint-disable no-bitwise -- cyrb53 is bit arithmetic by design */
 /** A 53-bit hash of text (cyrb53), as hex. For spotting the same content under another name; not a security hash. */
 export function contentHash(text: string): string {
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
@@ -123,3 +125,4 @@ export function contentHash(text: string): string {
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
 }
+/* eslint-enable no-bitwise */

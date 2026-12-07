@@ -92,7 +92,7 @@ async function buildKnownExam(args: { code: ExamCode; request: CourseRequest; on
     const result = await addFilesToProject({ projectId, files, onProgress: setStep });
     if (result.failed.length) Alert.alert('Some files could not be added', result.failed.map((f) => `${f.name}: ${f.reason}`).join('\n'));
   }
-  setStep('Making the board from the exam layout...');
+  setStep('Making the board from the exam layout…');
   const id = ensureExamCourse(code);
   // The exam's own layout is the plan; sources found online for it are attached, so its squares are taught from published material too.
   if (id && online) {
@@ -117,7 +117,7 @@ async function buildCourse(args: { request: CourseRequest; online: boolean; file
     sources = [...sources, ...(await outlineSources(files.filter((f) => result.added.includes(f.name))))].slice(0, MAX_SOURCES);
     if (result.failed.length) Alert.alert('Some files could not be added', result.failed.map((f) => `${f.name}: ${f.reason}`).join('\n'));
   }
-  setStep('Designing your board...');
+  setStep('Designing your board…');
   // With a textbook in the project, one unit per chapter (each tested); if its chapters cannot be found the AI plans the course.
   return (byChapter && projectId ? await createChapterCourse(request, sources, projectId) : null) ?? await createCourse(request, sources, projectId);
 }
@@ -142,13 +142,13 @@ export const TopicsScreen: React.FC = () => {
   const [byChapter, setByChapter] = useState(true);
   const offGrid = useOffGrid((st) => st.on);
   const [files, setFiles] = useState<PickedFile[]>([]);
-  const [step, setStep] = useState('Designing your board...');
+  const [step, setStep] = useState('Designing your board…');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const make = async () => {
     if (!(await confirmIfSmallModel())) return;
-    setBusy(true); setError(null); setStep('Designing your board...');
+    setBusy(true); setError(null); setStep('Designing your board…');
     try {
       const id = await buildCourse({ request: { topic: topic.trim(), goal: goal.trim(), level, how: how.trim(), minutes }, online, files, projectId: given.projectId, byChapter, setStep });
       setForm(false); setTopic(''); setGoal(''); setHow(''); setFiles([]);

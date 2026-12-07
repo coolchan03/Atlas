@@ -286,7 +286,7 @@ describe('ChatStore Streaming Integration', () => {
       const chatStore = useChatStore.getState();
 
       chatStore.startStreaming(conversationId);
-      chatStore.appendToStreamingMessage('Streaming...');
+      chatStore.appendToStreamingMessage('Streaming…');
 
       // Add a user message (shouldn't happen in normal flow, but test it)
       chatStore.addMessage(conversationId, {
@@ -300,7 +300,7 @@ describe('ChatStore Streaming Integration', () => {
       expect(conversation?.messages[0].content).toBe('User interruption');
 
       // Streaming state should be unaffected
-      expect(state.streamingMessage).toBe('Streaming...');
+      expect(state.streamingMessage).toBe('Streaming…');
     });
   });
 

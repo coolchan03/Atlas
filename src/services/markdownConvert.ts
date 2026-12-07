@@ -41,7 +41,7 @@ export function htmlToMarkdown(html: string): string {
   // Code is set aside first: after decoding, "a < b" must not look like a tag to the tag-stripping below.
   const kept: string[] = [];
   const keep = (text: string) => { kept.push(text); return `@@KEEP${kept.length - 1}@@`; };
-  s = s.replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi, (_, code) => `\n\n${keep(`\`\`\`\n${decodeEntities(code.replace(/<[^>]+>/g, ''))}\n\`\`\``)}\n\n`);
+  s = s.replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi, (_, code) => `\n\n${keep('```\n'.concat(String(decodeEntities(code.replace(/<[^>]+>/g, ''))), '\n```'))}\n\n`);
   s = s
     .replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, n, t) => `\n\n${'#'.repeat(Number(n))} ${t.replace(/<[^>]+>/g, '').trim()}\n\n`)
     .replace(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href, t) => { const label = t.replace(/<[^>]+>/g, '').trim(); return /^https?:/i.test(href) && label ? `[${label}](${href})` : label; })
@@ -147,7 +147,7 @@ const emphasise = ([before, text, after]: string[], bold: boolean, italic: boole
 
 // ------------------------------------------------------------------ PowerPoint / Excel
 export const slideMarkdown = (n: number, slide: { title: string; paragraphs: string[]; notes?: string }): string =>
-  [`## Slide ${n}${slide.title ? `: ${slide.title}` : ''}`, ...slide.paragraphs.filter(Boolean).map((p) => `- ${p}`), ...(slide.notes ? ['', `Notes: ${slide.notes}`] : [])].join('\n');
+  [`## Slide ${n}${slide.title ? ': '.concat(String(slide.title)) : ''}`, ...slide.paragraphs.filter(Boolean).map((p) => `- ${p}`), ...(slide.notes ? ['', `Notes: ${slide.notes}`] : [])].join('\n');
 
 export const sheetMarkdown = (name: string, rows: string[][]): string => `## Sheet: ${name}\n\n${tableMarkdown(rows)}`;
 

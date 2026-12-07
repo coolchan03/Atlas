@@ -55,7 +55,7 @@ export const instrumentById = (id: string): InstrumentInfo | undefined => INSTRU
 /** The instrument list as the composer agent reads it: one line per family. */
 export function instrumentsForPrompt(): string {
   const families = [...new Set(INSTRUMENTS.map((i) => i.family))];
-  const lines = families.map((f) => `${f}: ${INSTRUMENTS.filter((i) => i.family === f).map((i) => `${i.id} (${i.label}, ${i.range[0]}-${i.range[1]}${i.part === 'bass' ? ', bass part' : ''})`).join('; ')}`);
-  lines.push(`drums: ${DRUM_KINDS.map((d) => `${d} (${DRUM_LABELS[d]})`).join('; ')}`);
+  const lines = families.map((f) => `${f}: ${INSTRUMENTS.filter((i) => i.family === f).map((i) => String(i.id).concat(' (', String(i.label), ', ', String(i.range[0]), '-', String(i.range[1]), String(i.part === 'bass' ? ', bass part' : ''), ')')).join('; ')}`);
+  lines.push(`drums: ${DRUM_KINDS.map((d) => String(d).concat(' (', String(DRUM_LABELS[d]), ')')).join('; ')}`);
   return lines.join('\n');
 }

@@ -9,6 +9,6 @@ export async function tutorNote(checks: PointCheck[], ask: typeof askShaped = as
   const missed = checks.filter((c) => !c.covered);
   if (!missed.length) return 'You covered every key point. Try explaining it to someone else, or without looking at the source.';
   const got = checks.filter((c) => c.covered).map((c) => `- ${c.point}`).join('\n') || '(none)';
-  const out = (await ask(SYSTEM, `Points the student covered:\n${got}\n\nPoints missed:\n${missed.map((c) => `- ${c.point}`).join('\n')}\n\nTutor:`, { label: 'Writing tutor feedback', maxTokens: 160 })).trim();
+  const out = (await ask(SYSTEM, `Points the student covered:\n${got}\n\nPoints missed:\n${missed.map((c) => '- '.concat(String(c.point))).join('\n')}\n\nTutor:`, { label: 'Writing tutor feedback', maxTokens: 160 })).trim();
   return out.length >= 20 ? out : `Look again at this point and try once more: ${missed[0].point}`;
 }

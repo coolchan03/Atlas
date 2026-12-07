@@ -41,7 +41,7 @@ export function useVoiceCreation({ model, reference, name, rate, onError }: Inpu
   const tryIt = () => {
     if (!reference) return;
     stopSpeech();
-    return working('Loading the voice. The first time can take a minute...', () =>
+    return working('Loading the voice. The first time can take a minute…', () =>
       previewProfile({ name: voiceName, voiceId: model, sid: 0, rate, referenceId: reference.id }));
   };
 
@@ -84,7 +84,7 @@ export function useVoiceCreation({ model, reference, name, rate, onError }: Inpu
   const speedTest = (text = 'Hello. I am going to read a sentence. I think it sounds natural.') => {
     if (!reference) return;
     stopSpeech();
-    return working('Measuring generation speed on this phone...', async () => {
+    return working('Measuring generation speed on this phone…', async () => {
       try {
         await loadVoiceForSpeech(model, 0, reference.id);
         const result: { synthesisSeconds: number; audioSeconds: number; realTimeFactor: number; peakPercent?: number; clippedPercent?: number; quietPercent?: number; longestQuietSeconds?: number; abruptJumpPercent?: number } =

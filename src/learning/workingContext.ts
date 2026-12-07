@@ -51,7 +51,7 @@ export function buildWorkingContext(input: { question: string; topic: string; no
     .filter((x) => x.s > MIN_RELEVANCE)
     .sort((a, b) => b.s - a.s);
   ranked.forEach(({ n }, i) => {
-    const line = `Note ${i + 1} (${LABEL[n.status] ?? n.status}${n.source ? `; ${n.source}` : ''}): ${n.text}`;
+    const line = `Note ${i + 1} (${LABEL[n.status] ?? n.status}${n.source ? '; '.concat(String(n.source)) : ''}): ${n.text}`;
     const cost = approxTokens(line) + 1;
     if (cost > room) { omitted += 1; return; }
     room -= cost; lines.push(line); usedNotes.push(n.id);
@@ -63,7 +63,7 @@ export function buildWorkingContext(input: { question: string; topic: string; no
     .filter((x) => x.s > MIN_RELEVANCE)
     .sort((a, b) => b.s - a.s);
   for (const { p } of passages) {
-    const head = `Source (${p.source}${p.where ? `, ${p.where}` : ''}): `;
+    const head = `Source (${p.source}${p.where ? ', '.concat(String(p.where)) : ''}): `;
     const space = room - approxTokens(head) - 1;
     if (space < 40) { omitted += 1; continue; }
     const body = p.text.length > space * 4 ? `${p.text.slice(0, space * 4 - 1)}…` : p.text;

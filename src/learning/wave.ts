@@ -16,7 +16,7 @@ export function waveReports(log: LearnReport[] | undefined, bank: BankItem[], ro
 const verdict = (r: LearnReport): string => {
   if (r.status === 'waiting') return 'not judged yet';
   const gates = r.gates ? `, facts ${r.gates.facts}, citations ${r.gates.citations}` : '';
-  return `${r.status === 'pass' ? 'PASS' : 'FAIL'}${r.score !== undefined ? ` ${r.score}/10` : ''}${gates}${r.verificationStatus === 'disputed' ? ', disputed' : ''}`;
+  return `${r.status === 'pass' ? 'PASS' : 'FAIL'}${r.score !== undefined ? ' '.concat(String(r.score), '/10') : ''}${gates}${r.verificationStatus === 'disputed' ? ', disputed' : ''}`;
 };
 
 /** One line per report: the question, how it was judged and the start of its answer. `exclude` leaves out the reports being judged right now. */

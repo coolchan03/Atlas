@@ -76,7 +76,7 @@ function MakeMusic() {
     const track = await saveInstrumental(next, { mood, seconds, by, onStep: setStatus });
     setSelected(track.id);
     setScore(next);
-    setStatus('Starting the player...');
+    setStatus('Starting the player…');
     await play(track); // Crossfades if another track is playing; navigation does not stop it.
   };
   /** Makes a track: the tune for this style, energy and variant, played by the style's band. */
@@ -84,7 +84,7 @@ function MakeMusic() {
     if (busy) return;
     const useMood = next.mood ?? mood; const useVariant = next.variant ?? variant;
     setBusy(true);
-    setStatus(`Writing a ${STYLES[useMood].label} tune...`);
+    setStatus(`Writing a ${STYLES[useMood].label} tune…`);
     try { await saveScore(composeStyled(prompt, useMood, { variant: useVariant, energy })); }
     catch (error: any) { Alert.alert('Could not make the music', whatToTry(error)); }
     finally { setBusy(false); setStatus(''); }
@@ -93,12 +93,12 @@ function MakeMusic() {
   const askComposer = async () => {
     if (busy) return;
     setBusy(true);
-    setStatus('Asking the AI composer to write the score (this can take a minute or two)...');
+    setStatus('Asking the AI composer to write the score (this can take a minute or two)…');
     try {
-      const composed = await composeMusic(`${prompt} ${STYLES[mood].label}`.trim(), { seconds: duration, style: mood, instruments, onProgress: (detail) => setStatus(`${detail[0].toUpperCase()}${detail.slice(1)}...`) });
-      setStatus(composed.via === 'composer' ? 'The composer wrote the score. Checking it against the key and chords...' : 'The AI could not write a usable score; using the built-in composer...');
+      const composed = await composeMusic(`${prompt} ${STYLES[mood].label}`.trim(), { seconds: duration, style: mood, instruments, onProgress: (detail) => setStatus(`${detail[0].toUpperCase()}${detail.slice(1)}…`) });
+      setStatus(composed.via === 'composer' ? 'The composer wrote the score. Checking it against the key and chords…' : 'The AI could not write a usable score; using the built-in composer…');
       await saveScore(composed.score, composed.via === 'composer' ? 'Atlas composer' : 'built-in composer');
-      if (composed.via === 'built-in') Alert.alert('Made with the built-in composer', `${composed.note}${composed.diagnostics?.fallbackReason ? `\n\nWhy: ${composed.diagnostics.fallbackReason}` : ''}`);
+      if (composed.via === 'built-in') Alert.alert('Made with the built-in composer', `${composed.note}${composed.diagnostics?.fallbackReason ? '\n\nWhy: '.concat(String(composed.diagnostics.fallbackReason)) : ''}`);
     } catch (error: any) { Alert.alert('Could not make the music', whatToTry(error)); }
     finally { setBusy(false); setStatus(''); }
   };
@@ -108,7 +108,7 @@ function MakeMusic() {
     try {
       const [file] = await pickFiles({ type: [types.allFiles], allowMultiSelection: false });
       if (!file) return;
-      setBusy(true); setStatus('Reading the MIDI file...');
+      setBusy(true); setStatus('Reading the MIDI file…');
       const local = await resolvePickedFileUri(file.uri, file.name || 'tune.mid');
       const imported = fromMidi(fromBase64(await RNFS.readFile(local.replace(/^file:\/\//, ''), 'base64')), file.name || '');
       await saveScore(imported, 'imported MIDI file', scoreSeconds(imported));
@@ -120,7 +120,7 @@ function MakeMusic() {
   const extendTune = async (track: InstrumentalTrack) => {
     if (busy) return;
     setBusy(true);
-    setStatus(`Asking the AI composer for a next section of "${track.title}" (this can take a minute or two)...`);
+    setStatus(`Asking the AI composer for a next section of "${track.title}" (this can take a minute or two)…`);
     try {
       const saved = JSON.parse(await RNFS.readFile(track.scorePath, 'utf8'));
       if (!Array.isArray(saved?.notes) || !saved.notes.length) throw new Error('This track has no notes to continue.');
@@ -134,14 +134,14 @@ function MakeMusic() {
   const makeVariation = async (track: InstrumentalTrack) => {
     if (busy) return;
     setBusy(true);
-    setStatus(`Asking the AI composer for a variation of "${track.title}" (this can take a minute or two)...`);
+    setStatus(`Asking the AI composer for a variation of "${track.title}" (this can take a minute or two)…`);
     try {
       const saved = JSON.parse(await RNFS.readFile(track.scorePath, 'utf8'));
       if (!Array.isArray(saved?.notes) || !saved.notes.length) throw new Error('This track has no notes to vary (background sounds cannot be varied).');
       const style = (STYLES[track.mood as StyleMood] ? track.mood : mood) as StyleMood;
       const composed = await composeVariation(saved as MusicScore, { mood: style, seconds: track.seconds });
       await saveScore(composed.score, composed.via === 'composer' ? 'Atlas composer' : 'built-in composer', scoreSeconds(composed.score));
-      if (composed.via === 'built-in') Alert.alert('Made with the built-in composer', `${composed.note}${composed.diagnostics?.fallbackReason ? `\n\nWhy: ${composed.diagnostics.fallbackReason}` : ''}`);
+      if (composed.via === 'built-in') Alert.alert('Made with the built-in composer', `${composed.note}${composed.diagnostics?.fallbackReason ? '\n\nWhy: '.concat(String(composed.diagnostics.fallbackReason)) : ''}`);
     } catch (error: any) { Alert.alert('Could not make a variation', whatToTry(error)); }
     finally { setBusy(false); setStatus(''); }
   };
@@ -153,7 +153,7 @@ function MakeMusic() {
       const track = await saveAmbient(kind, 90, setStatus);
       setSelected(track.id);
       useMusicLibrary.getState().setLoop(true);
-      setStatus('Starting the player...');
+      setStatus('Starting the player…');
       await play(track);
     } catch (error: any) { Alert.alert('Could not make the sound', whatToTry(error)); }
     finally { setBusy(false); setStatus(''); }

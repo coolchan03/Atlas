@@ -27,7 +27,7 @@ export const FlashcardsCard: React.FC<{ rec: Recording }> = ({ rec }) => {
     try {
       const { result, cut } = await cardsFromTranscript(text, rec.title, { onProgress: (d, t) => setProgress(`Passage ${d} of ${t}`), stopped: () => stop.current });
       useStudyStore.getState().add(projectId, result);
-      setNote(`${result.cards?.length ?? 0} flashcards made${cut ? ` from the first ${MAX_CHUNKS} passages` : ''}.`);
+      setNote(`${result.cards?.length ?? 0} flashcards made${cut ? ' from the first '.concat(String(MAX_CHUNKS), ' passages') : ''}.`);
       navigation.navigate('Study', { projectId, openAt: result.createdAt });
     } catch (e) { setNote((e as Error)?.message || 'Could not make the flashcards'); }
     finally { setProgress(''); }

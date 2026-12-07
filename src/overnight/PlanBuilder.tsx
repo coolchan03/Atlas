@@ -71,10 +71,10 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
 /** The line that names a step in the plan. */
 function describeItem(item: PlanItem): string {
   switch (item.kind) {
-    case 'briefing': return `Today's briefing${item.notBefore ? `, not before ${item.notBefore}` : ''}`;
-    case 'course': return `Levels of ${useTopics.getState().courses.find((c) => c.id === item.courseId)?.title ?? 'a course'}${item.limit?.count ? `, ${item.limit.count} this run` : ''}`;
-    case 'longrun': return `Long run${item.limit?.minutes ? `, up to ${item.limit.minutes} min` : ''}`;
-    case 'summaries': return `Summaries of ${useProjectStore.getState().projects.find((p) => p.id === item.projectId)?.name ?? 'a project'}${item.limit?.minutes ? `, up to ${item.limit.minutes} min` : ''}`;
+    case 'briefing': return `Today's briefing${item.notBefore ? ', not before '.concat(String(item.notBefore)) : ''}`;
+    case 'course': return `Levels of ${useTopics.getState().courses.find((c) => c.id === item.courseId)?.title ?? 'a course'}${item.limit?.count ? ', '.concat(String(item.limit.count), ' this run') : ''}`;
+    case 'longrun': return `Long run${item.limit?.minutes ? ', up to '.concat(String(item.limit.minutes), ' min') : ''}`;
+    case 'summaries': return `Summaries of ${useProjectStore.getState().projects.find((p) => p.id === item.projectId)?.name ?? 'a project'}${item.limit?.minutes ? ', up to '.concat(String(item.limit.minutes), ' min') : ''}`;
     case 'vacation': return `Trip words: ${item.language}`;
   }
 }

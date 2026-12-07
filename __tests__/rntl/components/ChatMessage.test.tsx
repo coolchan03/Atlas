@@ -125,7 +125,7 @@ describe('ChatMessage', () => {
   // ============================================================================
   describe('streaming state', () => {
     it('shows streaming cursor when isStreaming is true', () => {
-      const message = createAssistantMessage('Generating...');
+      const message = createAssistantMessage('Generating…');
 
       const { getByTestId } = render(
         <ChatMessage message={message} isStreaming={true} />
@@ -212,17 +212,17 @@ describe('ChatMessage', () => {
 
     it('shows Thinking... header when thinking is incomplete', () => {
       const message = createAssistantMessage(
-        '<think>Thinking in progress...'
+        '<think>Thinking in progress…'
       );
 
       const { getByTestId, getAllByText } = render(
         <ChatMessage message={message} isStreaming={true} />
       );
 
-      // Thinking block exists and shows "Thinking..." in the title
+      // Thinking block exists and shows "Thinking…" in the title
       expect(getByTestId('thinking-block')).toBeTruthy();
-      // At least one element shows "Thinking..." (may be multiple due to indicator)
-      expect(getAllByText('Thinking...').length).toBeGreaterThan(0);
+      // At least one element shows "Thinking…" (may be multiple due to indicator)
+      expect(getAllByText('Thinking…').length).toBeGreaterThan(0);
     });
 
     it('shows thinking indicator when message.isThinking is true', () => {
@@ -240,7 +240,7 @@ describe('ChatMessage', () => {
     });
 
     it('handles unclosed think tag gracefully', () => {
-      const message = createAssistantMessage('<think>Still thinking about this...');
+      const message = createAssistantMessage('<think>Still thinking about this…');
 
       // Should not crash
       const { getByTestId } = render(
@@ -523,7 +523,7 @@ describe('ChatMessage', () => {
     });
 
     it('does not show action menu during streaming', () => {
-      const message = createAssistantMessage('Streaming...');
+      const message = createAssistantMessage('Streaming…');
 
       const { getByTestId, queryByTestId } = render(
         <ChatMessage message={message} showActions={true} isStreaming={true} />

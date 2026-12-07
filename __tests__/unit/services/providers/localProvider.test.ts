@@ -192,8 +192,8 @@ describe('LocalProvider', () => {
       (llmService.isModelLoaded as jest.Mock).mockReturnValue(true);
       (llmService.generateResponse as jest.Mock).mockImplementation(
         async (_msgs, { onStream, onComplete } = {}) => {
-          onStream?.({ content: 'token', reasoningContent: 'thinking...' });
-          onComplete?.({ content: 'token', reasoningContent: 'thinking...' });
+          onStream?.({ content: 'token', reasoningContent: 'thinking…' });
+          onComplete?.({ content: 'token', reasoningContent: 'thinking…' });
         }
       );
       (llmService.getGpuInfo as jest.Mock).mockReturnValue({ gpu: false, gpuBackend: 'CPU', gpuLayers: 0 });
@@ -202,7 +202,7 @@ describe('LocalProvider', () => {
       const onReasoning = jest.fn();
       await localProvider.generate([], {}, { onToken: jest.fn(), onComplete: jest.fn(), onError: jest.fn(), onReasoning });
 
-      expect(onReasoning).toHaveBeenCalledWith('thinking...');
+      expect(onReasoning).toHaveBeenCalledWith('thinking…');
     });
 
     it('calls onReasoning during tool generation when callback provided', async () => {

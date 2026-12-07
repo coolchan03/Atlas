@@ -51,7 +51,7 @@ export const QuestionImport: React.FC<{ subjectId?: string; onAdded: () => void;
     if (!found) return;
     if (onConfirm) { Alert.alert('Added', onConfirm(found)); setFound(null); setSource(''); onAdded(); return; }
     const outcome = addImportedQuestions(subjectId, found, target);
-    Alert.alert('Added', `${outcome.study} to study, ${outcome.exam} to the exam${outcome.repeats ? `, ${outcome.repeats} skipped because they were already there` : ''}.`);
+    Alert.alert('Added', `${outcome.study} to study, ${outcome.exam} to the exam${outcome.repeats ? ', '.concat(String(outcome.repeats), ' skipped because they were already there') : ''}.`);
     setFound(null); setSource(''); onAdded();
   };
   const split = found ? divide(found, target) : null;

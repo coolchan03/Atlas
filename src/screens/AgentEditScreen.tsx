@@ -283,7 +283,7 @@ export const AgentEditScreen: React.FC = () => {
             style={[styles.input, styles.textArea]}
             value={formData.systemPrompt}
             onChangeText={(text) => setFormData({ ...formData, systemPrompt: text })}
-            placeholder="Enter the instructions or context for the AI..."
+            placeholder="Enter the instructions or context for the AI…"
             placeholderTextColor={colors.textMuted}
             multiline
             textAlignVertical="top"

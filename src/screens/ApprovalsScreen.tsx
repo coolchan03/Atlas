@@ -31,7 +31,7 @@ export const ApprovalsScreen: React.FC = () => {
             <Text style={[styles.title, { color: colors.text }]}>{item.title}</Text>
             <Text style={[styles.body, { color: colors.text }]}>{item.body}</Text>
             <View style={styles.actions}>
-              <TouchableOpacity onPress={() => void approve(item)} accessibilityRole="button" testID={`approval-approve-${item.id}`}>
+              <TouchableOpacity onPress={() => approve(item)} accessibilityRole="button" testID={`approval-approve-${item.id}`}>
                 <Text style={[styles.action, { color: colors.primary }]}>Approve</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => remove(item.id)} accessibilityRole="button" testID={`approval-dismiss-${item.id}`}>

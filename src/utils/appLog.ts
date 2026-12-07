@@ -43,7 +43,7 @@ const show = (a: unknown): string => {
   if (typeof a === 'string') return a;
   if (a instanceof Error) return `${a.name}: ${a.message}`;
   let visited = 0;
-  try { return JSON.stringify(a, (_k, v) => (++visited > 300 ? undefined : typeof v === 'string' && v.length > 200 ? `${v.slice(0, 200)}...` : v)) ?? String(a); } catch { return String(a); }
+  try { return JSON.stringify(a, (_k, v) => (++visited > 300 ? undefined : typeof v === 'string' && v.length > 200 ? `${v.slice(0, 200)}…` : v)) ?? String(a); } catch { return String(a); }
 };
 
 /** What a person said or dictated is not kept in the log: the line keeps its label and the words are left out. */

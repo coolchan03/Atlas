@@ -296,8 +296,8 @@ async function storyItem({ h, interest, deep, n }: { h: Headline; interest: stri
   const outletName = namesOutlet(n) ? h.source : undefined;
   const named = !!outletName;
   return {
-    topic: `${h.title}${outletName ? ` (${outletName})` : ''} - ${interest}`,
-    sources: [{ n, doc: outletName || 'News', part: 1, text: `${storyHeader(h, named)}\n${detail.text || h.desc || ''}${thin ? `\n${HEADLINE_ONLY_NOTE}` : ''}`.slice(0, 1800), origin: 'web', url: detail.url || h.url }],
+    topic: `${h.title}${outletName ? ' ('.concat(String(outletName), ')') : ''} - ${interest}`,
+    sources: [{ n, doc: outletName || 'News', part: 1, text: `${storyHeader(h, named)}\n${detail.text || h.desc || ''}${thin ? '\n'.concat(String(HEADLINE_ONLY_NOTE)) : ''}`.slice(0, 1800), origin: 'web', url: detail.url || h.url }],
   };
 }
 
@@ -352,13 +352,13 @@ async function gatherStories(o: { interests: string[]; minutes: number; deep: bo
   const { interests, minutes, deep, avoid } = o;
   const budget = storyBudget(minutes, deep);
   const topics = interests.slice(0, 8);
-  onStep(`Checking the news (${topics.length} topic${topics.length === 1 ? '' : 's'})...`);
+  onStep(`Checking the news (${topics.length} topic${topics.length === 1 ? '' : 's'})…`);
   // Every topic's feeds are fetched at once; stories told twice are dropped below.
   const perInterest: Headline[][] = (await Promise.all(topics.map((topic) =>
     headlines({ topic, interests, seen: [], want: Math.ceil((budget * 2) / topics.length) + 2 }))))
     .map((hs) => hs.filter((h) => !avoided(h, avoid)));
   if (avoid.length) {
-    onStep('Checking the headlines against your topics to avoid...');
+    onStep('Checking the headlines against your topics to avoid…');
     const flat = perInterest.flatMap((list, interest) => list.map((h) => ({ interest, h })));
     const dropped = await aiScreen(flat.map(({ h }) => h.title), avoid);
     const gone = new Set([...dropped].map((i) => flat[i].h));
@@ -386,7 +386,7 @@ async function gatherStories(o: { interests: string[]; minutes: number; deep: bo
   const BATCH = 5;
   for (let from = 0; from < picked.length; from += BATCH) {
     const batch = picked.slice(from, from + BATCH);
-    onStep(`Reading stories ${from + 1}-${from + batch.length} of ${picked.length}...`);
+    onStep(`Reading stories ${from + 1}-${from + batch.length} of ${picked.length}…`);
     await Promise.all(batch.map(async (pick, k) => {
       outline[from + k] = await storyItem({ h: pick.headline, interest: interests[pick.interest], deep, n: from + k + 1 });
     }));
@@ -466,7 +466,7 @@ export async function makeBriefing(onStep: (m: string) => void, voicesAvailable:
   // 3. Fun facts come from the offline library when available, falling back to Wikipedia when online.
   const gotNews = outline.length > 0;
   if (p.funFacts || !gotNews) {
-    onStep(gotNews ? 'Finding a fun fact...' : 'No news - making an offline edition from your library...');
+    onStep(gotNews ? 'Finding a fun fact…' : 'No news - making an offline edition from your library…');
     outline.push(...await libraryItems(interests, gotNews, outline.length + 1));
   }
   if (!outline.length) {
@@ -479,7 +479,7 @@ export async function makeBriefing(onStep: (m: string) => void, voicesAvailable:
   if (!offline && calendarFlights.length) {
     const { fetchFlightStatus } = require('./calendarBrief');
     for (const flight of calendarFlights) {
-      onStep(`Checking flight ${flight.raw} status...`);
+      onStep(`Checking flight ${flight.raw} status…`);
       try {
         const statusText: string | null = await fetchFlightStatus(flight.raw);
         if (statusText) {
@@ -500,8 +500,8 @@ export async function makeBriefing(onStep: (m: string) => void, voicesAvailable:
   const r = await writeEpisode([], {
     title: `${gotNews ? 'Daily briefing' : 'Offline edition'} - ${date}`,
     prompt: gotNews
-      ? `A daily news briefing for ${date} on: ${interests.join(', ')}. Each item is one real story: summarize it in your own words in two to four sentences (what happened, who is involved); do not say which outlet reported it unless the item names one. Never read an article aloud or quote it, and report only what its source says.${weatherLine ? ` At the start, briefly mention the weather: ${weatherLine}` : ''}${calendarNote ? ` The listener has these plans today: ${calendarNote}${calendarFlights.length ? ' Live flight status is included in the sources - read it and report the current status (on time, delayed, gate, etc.) when covering their flight.' : ''} Mention their travel naturally when relevant.` : ''}`
-      : `An "offline edition" for ${date}: there is no live news today, so share interesting things from the library about: ${interests.join(', ')}.${weatherLine ? ` Briefly mention the weather: ${weatherLine}` : ''}${calendarNote ? ` Mention the listener's plans: ${calendarNote}` : ''}`,
+      ? `A daily news briefing for ${date} on: ${interests.join(', ')}. Each item is one real story: summarize it in your own words in two to four sentences (what happened, who is involved); do not say which outlet reported it unless the item names one. Never read an article aloud or quote it, and report only what its source says.${weatherLine ? ' At the start, briefly mention the weather: '.concat(String(weatherLine)) : ''}${calendarNote ? ' The listener has these plans today: '.concat(String(calendarNote), String(calendarFlights.length ? ' Live flight status is included in the sources - read it and report the current status (on time, delayed, gate, etc.) when covering their flight.' : ''), ' Mention their travel naturally when relevant.') : ''}`
+      : `An "offline edition" for ${date}: there is no live news today, so share interesting things from the library about: ${interests.join(', ')}.${weatherLine ? ' Briefly mention the weather: '.concat(String(weatherLine)) : ''}${calendarNote ? ' Mention the listener\'s plans: '.concat(String(calendarNote)) : ''}`,
     minutes: p.minutes,
     hosts: withExperts ? 3 : voicesAvailable >= 2 ? p.hosts : 1,
     rules,
@@ -529,7 +529,7 @@ export async function makeBriefing(onStep: (m: string) => void, voicesAvailable:
     // What the quality check found, kept for "What just happened": stories told from a headline alone, teasers taken out, and the fun fact's page.
     const thin = outline.filter((o) => o.sources.some((x) => x.text.includes(HEADLINE_ONLY_NOTE))).map((o) => o.topic.split(' - ')[0]);
     const fact = outline.find((o) => o.always)?.sources[0]?.doc;
-    noteBriefTrace(`[BRIEF] made in ${Math.round((Date.now() - startedAt) / 1000)} s; ${r.storyStarts?.length ?? 0} stories, ${r.podcast.length} lines; ${thin.length ? `told from the headline alone: ${thin.join('; ')}` : 'every story had detail'}; ${clean.removed} teaser line${clean.removed === 1 ? '' : 's'} taken out${fact ? `; fun fact from ${fact}` : ''}`);
+    noteBriefTrace(`[BRIEF] made in ${Math.round((Date.now() - startedAt) / 1000)} s; ${r.storyStarts?.length ?? 0} stories, ${r.podcast.length} lines; ${thin.length ? 'told from the headline alone: '.concat(String(thin.join('; '))) : 'every story had detail'}; ${clean.removed} teaser line${clean.removed === 1 ? '' : 's'} taken out${fact ? '; fun fact from '.concat(String(fact)) : ''}`);
   }
   const opening = [gotNews ? greetingLine() : '', weatherSaid, packSaid, calendarSpoken(calendarCtx, { birthdays: nudgeOn('birthdays'), day: evening ? 'tomorrow' : 'today' }), yourDay(evening ? 'tomorrow' : 'today')].filter(Boolean);
   if (r.podcast) r.podcast = [...opening.map((text) => ({ host: 'A' as const, text })), ...r.podcast];

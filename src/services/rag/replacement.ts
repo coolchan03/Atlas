@@ -62,7 +62,7 @@ export async function replaceIndexedFile(request:ReplacementRequest,deps:Replace
     if(existing.some(d=>d.id!==previous.id&&(d.path===filePath||d.name===fileName)))throw new Error('Another document already has this name or file path.');
     await checkGate(request.gate);
     checkMode(projectId,encrypted);
-    onProgress?.({stage:'extracting',message:encrypted?'Reading protected replacement...':`Extracting text from ${fileName}...`});
+    onProgress?.({stage:'extracting',message:encrypted?'Reading protected replacement…':`Extracting text from ${fileName}…`});
     const attachment=await documentService.processDocumentFromPath(filePath,fileName,3_000_000);
     copy=attachment?.uri;
     checkMode(projectId,encrypted);
@@ -98,7 +98,7 @@ export async function indexProtectedFile(request:ReplacementRequest,deps:Replace
     const existing=protectedVault.list(projectId);
     if(!request.replaceExisting&&existing.some(d=>d.path===filePath||d.name===fileName))throw new Error('Document is already in the protected knowledge base.');
     await checkGate(request.gate);
-    onProgress?.({stage:'extracting',message:'Reading protected document...'});
+    onProgress?.({stage:'extracting',message:'Reading protected document…'});
     const attachment=await documentService.processDocumentFromPath(filePath,fileName,3_000_000);
     copy=attachment?.uri;
     checkMode(projectId,true);
@@ -108,7 +108,7 @@ export async function indexProtectedFile(request:ReplacementRequest,deps:Replace
     await checkGate(request.gate);
     checkMode(projectId,true);
     const chunks=prepared.map(c=>({...c,embedding:Array.from(new Float32Array(c.embedding))}));
-    onProgress?.({stage:'indexing',message:'Encrypting...'});
+    onProgress?.({stage:'indexing',message:'Encrypting…'});
     const id=await protectedVault.addDocument(projectId,{name:fileName,path:filePath,size:fileSize,chunks});
     onProgress?.({stage:'done',message:result.note?`Done. ${result.note}`:'Done'});
     return id;

@@ -37,7 +37,7 @@ export const LiveChatCard: React.FC = () => {
           <Text style={{ color: colors.primary }}>Stop</Text>
         </TouchableOpacity>
       </View>
-      <Text style={{ color: colors.textSecondary }} testID="live-chat-text">{text ? liveTail(text) : 'Starting the reply...'}</Text>
+      <Text style={{ color: colors.textSecondary }} testID="live-chat-text">{text ? liveTail(text) : 'Starting the reply…'}</Text>
     </View>
   );
 };

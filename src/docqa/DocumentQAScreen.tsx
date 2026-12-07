@@ -29,10 +29,10 @@ export const DocumentQAScreen: React.FC = () => {
   const [open, setOpen] = React.useState<string | null>(null);
 
   const openFile = async (uri: string, name: string) => {
-    setProgress('Opening the document...'); setDoc(null); setAsked([]);
+    setProgress('Opening the document…'); setDoc(null); setAsked([]);
     const text = await documentService.textFromPicked(uri, name, MAX_CHARS);
     if (text.trim().length < 200) throw new Error('There is hardly any text in that file to ask about.');
-    const index = await buildIndex(text, (done, total) => setProgress(`Reading the document: ${done} of ${total} passages...`));
+    const index = await buildIndex(text, (done, total) => setProgress(`Reading the document: ${done} of ${total} passages…`));
     setDoc({ name, text, index });
   };
   const choose = async () => {
@@ -80,7 +80,7 @@ export const DocumentQAScreen: React.FC = () => {
             <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }}>{doc.index.passages.length} passages ready.</Text>
             <TextInput value={question} onChangeText={setQuestion} multiline testID="docqa-question" placeholder="Ask something about it, or ask for a summary" placeholderTextColor={colors.textMuted}
               style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
-            <Button title={busy ? 'Looking...' : 'Ask'} onPress={() => { void ask(); }} disabled={busy || !question.trim()} testID="docqa-ask" />
+            <Button title={busy ? 'Looking…' : 'Ask'} onPress={() => { void ask(); }} disabled={busy || !question.trim()} testID="docqa-ask" />
           </>
         )}
         {asked.map((a, n) => (

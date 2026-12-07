@@ -50,7 +50,7 @@ export async function importZipPack(projectId: string, onProgress: (msg: string)
   if (!files?.length) return null;
   const f = files[0];
   if (!/\.zip$/i.test(f.name || '')) throw new Error(`"${f.name || 'That file'}" does not end in .zip. Pick a .zip file.`);
-  onProgress('Copying the pack...');
+  onProgress('Copying the pack…');
   const local = await resolvePickedFileUri(f.uri, f.name || 'atlas-pack.zip');
   const localPath = local.replace(/^file:\/\//, '');
   // On iOS the picker may return the original file. Only clean up our Android content-URI copy.
@@ -65,7 +65,7 @@ export async function importZipFromPath(projectId: string, file: { path: string;
   const { onProgress, shouldStop = () => false } = hooks;
   const target = `${RNFS.DocumentDirectoryPath}/atlas_packs/${name.replace(/\.zip$/i, '').replace(/[^A-Za-z0-9._-]/g, '_')}`;
   await RNFS.mkdir(target);
-  onProgress('Unpacking...');
+  onProgress('Unpacking…');
   try { await safeUnzip(local.replace(/^file:\/\//, ''), target); } catch (e: any) {
     throw new Error(`${name} could not be unpacked. The file may be incomplete (a copy that was cut off). Copy it again from the original. (${String(e?.message || e).slice(0, 80)})`);
   }

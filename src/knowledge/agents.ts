@@ -247,7 +247,7 @@ export async function expertContext(agentId: string, question: string, limit = 5
   const order: Record<string, number> = { approved: 0, provisional: 1, 'needs-review': 2, conflicted: 3 };
   const top = reviewAdjusted.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9)).slice(0, limit);
   const lines = top.map((f, i) => {
-    const cite = f.evidence.map((e) => `${f.documentTitle ?? e.sourceId}${e.page ? `, page ${e.page}` : ''}`).join('; ') || 'no citation';
+    const cite = f.evidence.map((e) => `${f.documentTitle ?? e.sourceId}${e.page ? ', page '.concat(String(e.page)) : ''}`).join('; ') || 'no citation';
     const label = f.status === 'approved' ? 'reviewed' : f.status === 'conflicted' ? 'CONFLICTS with other findings' : f.status === 'needs-review' ? 'needs review; verify with current sources' : 'provisional, not yet reviewed';
     return `[${i + 1}] (${label}) ${f.finding} (source: ${cite})`;
   });

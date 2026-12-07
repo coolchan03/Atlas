@@ -126,7 +126,7 @@ export async function scanPromptLengths(context: LlamaContext, isGemma4: boolean
   const lines: string[] = [];
   for (const size of sizes) {
     const check = await runOutputCheck(context, { isGemma4, fillerTokens: size });
-    lines.push(`about ${size ? size + 14 : 14} tokens: ${check.ok ? 'OK' : `FAILED - ${check.reason}`}`);
+    lines.push(`about ${size ? size + 14 : 14} tokens: ${check.ok ? 'OK' : 'FAILED - '.concat(String(check.reason))}`);
   }
   return lines;
 }
@@ -203,9 +203,9 @@ export async function runOutputCheck(context: LlamaContext, opts: { isGemma4: bo
 /** Multi-line report for the log and for "Copy diagnostics": setup, what came back, the token ids. */
 export function formatOutputReport(check: OutputCheck, setup: Record<string, string | number | undefined>): string {
   const lines = Object.entries(setup).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `  ${k}: ${v}`);
-  const ids = check.tokens.map((t) => `${t.id ?? '?'}${typeof t.topProbability === 'number' ? `(${t.topProbability < 0.001 ? t.topProbability.toExponential(1) : t.topProbability.toFixed(2)})` : ''}`).join(' ');
+  const ids = check.tokens.map((t) => `${t.id ?? '?'}${typeof t.topProbability === 'number' ? '('.concat(String(t.topProbability < 0.001 ? t.topProbability.toExponential(1) : t.topProbability.toFixed(2)), ')') : ''}`).join(' ');
   return [
-    `Output check: ${check.ok ? 'PASSED' : 'FAILED'}${check.reason ? ` - ${check.reason}` : ''}${check.warning ? ` (warning: ${check.warning})` : ''}`,
+    `Output check: ${check.ok ? 'PASSED' : 'FAILED'}${check.reason ? ' - '.concat(String(check.reason)) : ''}${check.warning ? ' (warning: '.concat(String(check.warning), ')') : ''}`,
     ...lines,
     `  reply: ${JSON.stringify(check.text.slice(0, 200))}`,
     `  sampled token ids (top probability): ${ids || 'none'}`,
@@ -246,7 +246,7 @@ export async function describeVerdicts(onlyFile?: string): Promise<string[]> {
   // With a file name, only that model's checks: the list also remembers every model ever tried, which made a report about one model talk about others.
   return Object.entries(all).filter(([key]) => !onlyFile || key.split('|')[0] === onlyFile).map(([key, v]) => {
     const [model, size, backend, layers, build, variant] = key.split('|');
-    return `${model} (${Math.round(Number(size) / 1048576)} MB), ${backend}, ${layers} GPU layers${variant ? `, ${variant}` : ''}, llama.rn ${build}: ${v.ok ? (v.primed ? 'wrote real text with the first-word workaround' : 'wrote real text') : `FAILED - ${v.reason}`}`;
+    return `${model} (${Math.round(Number(size) / 1048576)} MB), ${backend}, ${layers} GPU layers${variant ? ', '.concat(String(variant)) : ''}, llama.rn ${build}: ${v.ok ? (v.primed ? 'wrote real text with the first-word workaround' : 'wrote real text') : 'FAILED - '.concat(String(v.reason))}`;
   });
 }
 
@@ -295,7 +295,7 @@ export function createNoiseWatch(every = 16): { check: (textSoFar: string, token
 
 /** What a finished chat reply that turned out to be noise means to the person, and what to do. A reply like this is never shown or saved as an answer. */
 export function describeBadReply(backend: string, reason: string): string {
-  const where = backend === 'cpu' ? 'on the CPU' : `on the ${BACKEND_NAMES[backend] ?? `${backend} accelerator`}`;
+  const where = backend === 'cpu' ? 'on the CPU' : `on the ${BACKEND_NAMES[backend] ?? String(backend).concat(' accelerator')}`;
   const advice = backend === 'cpu'
     ? 'The file on this phone may be damaged or this model build may not be supported by this version of Atlas. Open Settings > About > Test GPU on this model to check the file, or try another copy of the model.'
     : 'Choose CPU or Automatic for this model, or open Settings > About > Test GPU on this model to see which setting works.';

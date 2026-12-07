@@ -67,12 +67,12 @@ export const ChatContextSection: React.FC = () => {
   };
   /** Turns every Word, PowerPoint, Excel, PDF, web page and CSV file in the workspace into a .md file in its Converted folder. */
   const convertWorkspace = async () => {
-    setConverting('Converting...');
+    setConverting('Converting…');
     try {
       const { workspaceDir } = require('../../atlasTools/deviceTools');
       const { convertFolderToMarkdown } = require('../../services/convertFolder');
       const dir = await workspaceDir();
-      const r = await convertFolderToMarkdown(dir, (done: number, total: number) => setConverting(`Converting ${done} of ${total}...`));
+      const r = await convertFolderToMarkdown(dir, (done: number, total: number) => setConverting(`Converting ${done} of ${total}…`));
       const failed = r.failed.length ? `\n\n${r.failed.length} could not be read: ${r.failed.map((f: { name: string }) => f.name).join(', ')}` : '';
       Alert.alert('Markdown files', r.converted.length ? `${r.converted.length} converted, saved in ${dir}/Converted${failed}` : `Nothing to convert. Put Word, PowerPoint, Excel, PDF, web page or CSV files in ${dir} first.${failed}`);
     } catch (e: any) { Alert.alert('Could not convert', whatToTry(e)); }

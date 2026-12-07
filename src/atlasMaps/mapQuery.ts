@@ -52,7 +52,7 @@ export async function describeMaps(): Promise<string> {
     const b = await boundsOf(m.path);
     const area = b ? `covers latitude ${b.minLat.toFixed(2)} to ${b.maxLat.toFixed(2)}, longitude ${b.minLon.toFixed(2)} to ${b.maxLon.toFixed(2)}` : 'coverage could not be read';
     const inside = b && here && covers(b, here.lat, here.lon) ? ' The user is inside this map.' : '';
-    lines.push(`${m.name} (${m.source}${m.sizeBytes ? `, ${mb(m.sizeBytes)}` : ''}${state.current === m.path ? ', open on the Maps screen' : ''}): ${area}.${inside}`);
+    lines.push(`${m.name} (${m.source}${m.sizeBytes ? ', '.concat(String(mb(m.sizeBytes))) : ''}${state.current === m.path ? ', open on the Maps screen' : ''}): ${area}.${inside}`);
   }
   return lines.join('\n');
 }
@@ -84,7 +84,7 @@ export async function placesNear(search: PlaceSearch = {}): Promise<string> {
   let found: MapPlace[];
   try { found = await native().mapPlaces(chosen.path, at.lat, at.lon, radiusM, query, limit); }
   catch (e: any) { return `The map "${chosen.name}" could not be searched: ${String(e?.message || e)}`; }
-  const scope = `${query ? `"${query}" ` : 'named places '}within ${Math.round(radiusM / 1000)} km, from the map "${chosen.name}"`;
+  const scope = `${query ? '"'.concat(String(query), '" ') : 'named places '}within ${Math.round(radiusM / 1000)} km, from the map "${chosen.name}"`;
   if (!found?.length) return `Nothing found for ${scope}. The map only lists what OpenStreetMap volunteers named, so a missing place is not proof it does not exist.`;
   return `${found.length} result${found.length === 1 ? '' : 's'} for ${scope}, nearest first:\n${formatPlaces(found, at, state.imperial)}`;
 }

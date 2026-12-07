@@ -41,7 +41,7 @@ it('cuts very long text, and says so when no model is downloaded', () => {
   useAppStore.setState({ downloadedModels: [], activeModelId: null });
   mockParams = { text: 'a'.repeat(9000) };
   const screen = render(<ShareScreen />);
-  expect(String(screen.getByTestId('share-preview').props.children).length).toBe(6003);
+  expect(String(screen.getByTestId('share-preview').props.children).length).toBe(6001);
   fireEvent.press(screen.getByTestId('share-ask'));
   expect(alert).toHaveBeenCalledWith('No model yet', expect.any(String));
   expect(mockNav.replace).not.toHaveBeenCalled();

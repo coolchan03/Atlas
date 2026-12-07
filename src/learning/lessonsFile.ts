@@ -31,7 +31,7 @@ function reportBlock(r: ReportRow): string[] {
     '',
     r.text.trim(),
     ...(r.why ? ['', `Judge: ${r.why}`] : []),
-    ...(r.sourceList?.length ? ['', '**Sources**', '', ...r.sourceList.map((s) => `${s.n}. ${s.title} (${s.kind})${s.url ? ` ${s.url}` : ''}`)]
+    ...(r.sourceList?.length ? ['', '**Sources**', '', ...r.sourceList.map((s) => `${s.n}. ${s.title} (${s.kind})${s.url ? ' '.concat(String(s.url)) : ''}`)]
       : r.sources ? ['', '<details><summary>Sources it had</summary>', '', r.sources.trim(), '', '</details>'] : []),
     '',
   ];

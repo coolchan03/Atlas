@@ -53,7 +53,7 @@ export function CameraPanel({ shared }: { shared?: { uri: string; mime: string }
             {choices.others.length ? ' Use one that can:' : ' Download a model with a vision file (the eye icon in My models) to translate pictures.'}
           </Text>
           {choices.others.map((m) => (
-            <Button key={m.id} title={switching === m.id ? `Loading ${m.name}...` : `Use ${m.name}`} variant="outline" size="small" disabled={switching !== null} onPress={() => switchTo(m.id)} testID={`translator-use-${m.id}`} />
+            <Button key={m.id} title={switching === m.id ? `Loading ${m.name}…` : `Use ${m.name}`} variant="outline" size="small" disabled={switching !== null} onPress={() => switchTo(m.id)} testID={`translator-use-${m.id}`} />
           ))}
         </View>
       )}

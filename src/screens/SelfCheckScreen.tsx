@@ -34,7 +34,7 @@ export const SelfCheckScreen: React.FC<{ checks?: Check[] }> = ({ checks }) => {
       <ScreenHeader title="Self-check" />
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>Tries the pieces studying depends on, on this phone: the model, the search of your documents, reading scans, looking things up online, the voice, the lock-screen controls and free space. Nothing is changed or sent anywhere except one test search.</Text>
-        <Button title={running ? 'Checking...' : 'Run the checks'} onPress={run} disabled={running} testID="selfcheck-run" />
+        <Button title={running ? 'Checking…' : 'Run the checks'} onPress={run} disabled={running} testID="selfcheck-run" />
         {running && <ActivityIndicator color={colors.primary} />}
         {done && <Text style={[styles.summary, { color: colors.text }]} testID="selfcheck-summary">{summarize(results)}</Text>}
         {results.map((r) => (

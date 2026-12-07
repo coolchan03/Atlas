@@ -177,7 +177,7 @@ export function recoverFromPreviousRun(now: number = Date.now()): Promise<CrashR
         };
         state.crashes[signature] = recovered;
         state.inFlight = null;
-        logger.error(`[LOAD-GUARD] the previous run ended while ${STAGE_LABEL[crumb.stage]} (${crumb.backend}${describeMemory(crumb)}, MTP ${crumb.mtp ? 'on' : 'off'}, pictures ${crumb.vision ? 'on' : 'off'}${crumb.contextLength ? `, context ${crumb.contextLength}` : ''}): recorded as a crash${exitNote ? `; the system says ${exitNote}` : ''}`);
+        logger.error(`[LOAD-GUARD] the previous run ended while ${STAGE_LABEL[crumb.stage]} (${crumb.backend}${describeMemory(crumb)}, MTP ${crumb.mtp ? 'on' : 'off'}, pictures ${crumb.vision ? 'on' : 'off'}${crumb.contextLength ? ', context '.concat(String(crumb.contextLength)) : ''}): recorded as a crash${exitNote ? '; the system says '.concat(String(exitNote)) : ''}`);
       }
       prune(now);
       if (crumb) await persist();
@@ -270,14 +270,14 @@ export function planLoad(requested: LoadConfig, opts: { explicitBackend: boolean
   if (isRiskyMemory(requested)) {
     const safe = { ...requested, mtp: false, vision: false, cache: SAFE_CACHE, flash: false };
     if (!isQuarantined(safe)) {
-      notes.push(`${why}, so this load uses an f16 cache with flash attention off${optional ? ` and leaves out ${dropped}` : ''}. Your files and settings are untouched. To try them again, use Settings → Safe Model Loading → Forget crash history.`);
+      notes.push(`${why}, so this load uses an f16 cache with flash attention off${optional ? ' and leaves out '.concat(String(dropped)) : ''}. Your files and settings are untouched. To try them again, use Settings → Safe Model Loading → Forget crash history.`);
       return plan(safe, false);
     }
   }
   if (requested.backend !== cpuBackend) {
     const cpu = { ...requested, backend: cpuBackend, mtp: false, vision: false };
     if (!opts.explicitBackend && !isQuarantined(cpu)) {
-      notes.push(`${why} on the ${requested.backend.toUpperCase()}, so this load uses the CPU${optional ? ` without ${dropped}` : ''}.`);
+      notes.push(`${why} on the ${requested.backend.toUpperCase()}, so this load uses the CPU${optional ? ' without '.concat(String(dropped)) : ''}.`);
       return plan(cpu, false);
     }
     notes.push(`${why} on the ${requested.backend.toUpperCase()}. Choose Automatic or CPU for this model, or turn on Safe Model Loading, then try again.`);
@@ -296,7 +296,7 @@ export function describeLoadHealth(): { crashes: CrashRecord[]; lastFailure: Fai
   let summary = 'No model load has crashed Atlas recently.';
   if (crashes.length) {
     const c = crashes[0];
-    summary = `Atlas closed while ${STAGE_LABEL[c.stage]}${describeMemory(c)} for ${name(c.modelPath)} (${c.backend}${c.mtp ? ', MTP' : ''}${c.vision ? ', pictures' : ''}). That setup is now loaded more carefully.${c.exitReason ? ` The system says ${c.exitReason}.` : ''}`;
+    summary = `Atlas closed while ${STAGE_LABEL[c.stage]}${describeMemory(c)} for ${name(c.modelPath)} (${c.backend}${c.mtp ? ', MTP' : ''}${c.vision ? ', pictures' : ''}). That setup is now loaded more carefully.${c.exitReason ? ' The system says '.concat(String(c.exitReason), '.') : ''}`;
   } else if (lastFailure) {
     summary = `The last load of ${name(lastFailure.modelPath)} failed while ${STAGE_LABEL[lastFailure.stage]}: ${lastFailure.message}`;
   }

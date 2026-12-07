@@ -61,7 +61,7 @@ const filled = (r: JournalRow) => r.account.trim() && (r.debit.trim() || r.credi
 /** The entry as lines for marking: the debits first, then the credits with "to" before the account, with the amounts typed. */
 export function journalToText(rows: JournalRow[]): string {
   const lines = rows.filter(filled);
-  const side = (r: JournalRow, amount: string, debit: boolean) => `${debit ? '' : '    '}${debit ? 'Dr.' : 'Cr.'} ${r.account.trim()}${/\d/.test(amount) ? ` ${amount.trim()}` : ''}`;
+  const side = (r: JournalRow, amount: string, debit: boolean) => `${debit ? '' : '    '}${debit ? 'Dr.' : 'Cr.'} ${r.account.trim()}${/\d/.test(amount) ? ' '.concat(String(amount.trim())) : ''}`;
   const debits = lines.filter((r) => r.debit.trim()).map((r) => side(r, r.debit, true));
   const credits = lines.filter((r) => r.credit.trim()).map((r) => side(r, r.credit, false));
   return [...debits, ...credits].join('\n');

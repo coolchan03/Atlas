@@ -142,7 +142,7 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
       // Continue recording for a bit longer to capture trailing audio
       // This helps Whisper process the speech more accurately
       // User sees "Transcribing..." during this time
-      logger.log('[Whisper] Capturing trailing audio for', TRAILING_RECORD_TIME, 'ms...');
+      logger.log('[Whisper] Capturing trailing audio for', TRAILING_RECORD_TIME, 'ms…');
       await new Promise<void>(resolve => setTimeout(() => resolve(), TRAILING_RECORD_TIME));
 
       // Check if cancelled or unmounted during the wait
@@ -207,7 +207,7 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
     const currentNonce = ++startNonce.current;
 
     if (!whisperService.isModelLoaded()) {
-      logger.log('[Whisper] Model not loaded, ensuring readiness (blocked → free generation model → retry)...');
+      logger.log('[Whisper] Model not loaded, ensuring readiness (blocked → free generation model → retry)…');
       // Route through the SAME recovery the file path uses: a 'blocked' single-model refusal frees the
       // resident generation model and retries. Never call loadModel() directly here — a 'blocked' return
       // is not a throw, so it would dead-end into startRealtimeTranscription → 'No Whisper model loaded'.
@@ -240,7 +240,7 @@ export const useWhisperTranscription = ({ ensureModelReady }: UseWhisperTranscri
       setIsRecording(true);
       setIsTranscribing(true);
 
-      logger.log('[Whisper] Starting realtime transcription...');
+      logger.log('[Whisper] Starting realtime transcription…');
 
       await whisperService.startRealtimeTranscription((result) => {
         logger.log('[Whisper] Transcription result:', result.isCapturing, result.text?.slice(0, 50));

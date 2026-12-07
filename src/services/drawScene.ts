@@ -19,7 +19,7 @@ const cleanLine = (t: string): string => t.replace(/<think>[\s\S]*?<\/think>/gi,
 export async function pictureDescription(text: string, ask: Ask, known?: string): Promise<string> {
   return cleanLine(await ask(
     'You write one-sentence picture descriptions for an image generator. Only things that can be seen: the place, the light, objects, people and what they are doing. No names, no words or writing in the picture.',
-    `Scene:\n${text}\n${known ? `\nWhat is known:\n${known}\n` : ''}\nWrite the picture description in at most 30 words.`,
+    `Scene:\n${text}\n${known ? '\nWhat is known:\n'.concat(String(known), '\n') : ''}\nWrite the picture description in at most 30 words.`,
   ));
 }
 

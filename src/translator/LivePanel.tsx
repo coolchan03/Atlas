@@ -11,7 +11,7 @@ import { useTranslator } from './store';
 import { useMissingVoice } from './useMissingVoice';
 import { hasMultilingualWhisper } from '../language/listenTurn';
 
-const PHASE_TEXT: Record<InterpreterState['phase'], string> = { idle: 'Stopped', listening: 'Listening...', transcribing: 'Writing down what was said...', translating: 'Translating...', speaking: 'Speaking...' };
+const PHASE_TEXT: Record<InterpreterState['phase'], string> = { idle: 'Stopped', listening: 'Listening…', transcribing: 'Writing down what was said…', translating: 'Translating…', speaking: 'Speaking…' };
 
 /**
  * Interpreter mode (one way: someone speaks the first language, it is spoken in the second) and conversation mode (both ways, two people

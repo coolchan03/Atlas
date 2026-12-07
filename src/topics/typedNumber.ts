@@ -29,7 +29,7 @@ export function parseTypedNumber(text: string, unit = ''): number | null {
   const plain = PLAIN.exec(t);
   let value: number;
   if (ten && ten[1] && /\d/.test(ten[1])) value = Number(ten[1].replace(/[, ]/g, '')) * 10 ** Number(ten[2]);
-  else if (plain && plain[1] && /\d/.test(plain[1])) value = Number(`${plain[1].replace(/[, ]/g, '')}${plain[2] === undefined ? '' : `e${plain[2]}`}`);
+  else if (plain && plain[1] && /\d/.test(plain[1])) value = Number(`${plain[1].replace(/[, ]/g, '')}${plain[2] === undefined ? '' : 'e'.concat(String(plain[2]))}`);
   else return null;
   if (!Number.isFinite(value)) return null;
   return negative && value !== 0 ? -value : value;

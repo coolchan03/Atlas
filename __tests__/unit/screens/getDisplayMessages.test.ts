@@ -24,16 +24,16 @@ describe('getDisplayMessages', () => {
     const last = out[out.length - 1] as any;
     expect(last.id).toBe('thinking');
     expect(last.isThinking).toBe(true);
-    expect(last.content).toBe('Loading Qwen3.5-0.8B...');
+    expect(last.content).toBe('Loading Qwen3.5-0.8B…');
   });
 
-  it('falls back to "Loading model..." when the name is unknown', () => {
+  it('falls back to "Loading model…" when the name is unknown', () => {
     const out = getDisplayMessages(msgs, {
       ...base(),
       isModelLoading: true,
       isGeneratingForThisConversation: true,
     });
-    expect((out[out.length - 1] as any).content).toBe('Loading model...');
+    expect((out[out.length - 1] as any).content).toBe('Loading model…');
   });
 
   it('does NOT show the loading bubble when the load is not for this conversation', () => {

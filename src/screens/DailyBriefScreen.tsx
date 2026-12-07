@@ -353,7 +353,7 @@ export const DailyBriefScreen: React.FC = () => {
               setPreviewing(false);
               Alert.alert(result.kind === 'found' ? `A fun fact about ${result.fact.topic}` : 'No fun fact found', result.kind === 'found' ? `From ${result.fact.page}\n\n${result.fact.text}` : noFunFactMessage(result));
             }}>
-              <Text style={styles.link}>{previewing ? 'Looking...' : 'Preview a fun fact (press again for another)'}</Text>
+              <Text style={styles.link}>{previewing ? 'Looking…' : 'Preview a fun fact (press again for another)'}</Text>
             </TouchableOpacity>
           )}
           <View style={styles.switchRow}>

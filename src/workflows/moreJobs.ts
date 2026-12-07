@@ -44,8 +44,8 @@ export const budget: Workflow<BudgetCtx> = {
       const j = await askJson(ask, 'You help people trim a household budget. Reply with JSON only: {"ideas":["up to 4 specific, realistic ways to spend less, naming the line they come from"]}. Use only the lines given; never invent costs.', ctx.lines.map((l) => `${l.name}: ${cents(l.cents)}`).join('\n'));
       return { trims: list(j.ideas, (s) => text(s, 200) || null, 4) };
     } },
-    { kind: 'confirm', id: 'review', title: 'Review', summary: (ctx) => `Income ${cents(ctx.income)}\n${ctx.lines.map((l) => `- ${l.name}: ${cents(l.cents)}`).join('\n')}\nSpending ${cents(ctx.lines.reduce((n, l) => n + l.cents, 0))}\n${(ctx.leftover ?? 0) >= 0 ? `Left over: ${cents(ctx.leftover ?? 0)}` : `Over budget by ${cents(-(ctx.leftover ?? 0))}`}\n\nIdeas:\n${(ctx.trims ?? []).map((t) => `- ${t}`).join('\n') || '- None'}` },
-    { kind: 'code', id: 'note', title: 'Make the note', run: (ctx) => ({ note: `# Monthly budget\n\nIncome: ${cents(ctx.income)}\n\n${section('Spending', ctx.lines.map((l) => `- ${l.name}: ${cents(l.cents)}`))}Left over: ${cents(ctx.leftover ?? 0)}\n\n${section('Ways to spend less', (ctx.trims ?? []).map((t) => `- ${t}`))}` }) },
+    { kind: 'confirm', id: 'review', title: 'Review', summary: (ctx) => `Income ${cents(ctx.income)}\n${ctx.lines.map((l) => '- '.concat(String(l.name), ': ', String(cents(l.cents)))).join('\n')}\nSpending ${cents(ctx.lines.reduce((n, l) => n + l.cents, 0))}\n${(ctx.leftover ?? 0) >= 0 ? 'Left over: '.concat(String(cents(ctx.leftover ?? 0))) : 'Over budget by '.concat(String(cents(-(ctx.leftover ?? 0))))}\n\nIdeas:\n${(ctx.trims ?? []).map((t) => '- '.concat(String(t))).join('\n') || '- None'}` },
+    { kind: 'code', id: 'note', title: 'Make the note', run: (ctx) => ({ note: `# Monthly budget\n\nIncome: ${cents(ctx.income)}\n\n${section('Spending', ctx.lines.map((l) => '- '.concat(String(l.name), ': ', String(cents(l.cents)))))}Left over: ${cents(ctx.leftover ?? 0)}\n\n${section('Ways to spend less', (ctx.trims ?? []).map((t) => '- '.concat(String(t))))}` }) },
   ],
 };
 
@@ -72,8 +72,8 @@ export const studyPlan: Workflow<StudyPlanCtx> = {
       if (ctx.topics.length < 2) throw new Error('List at least two topics.');
       return { plan: spreadTopics(ctx.topics, ctx.days) };
     } },
-    { kind: 'confirm', id: 'review', title: 'Review', summary: (ctx) => `${(ctx.plan ?? []).map((d) => `Day ${d.day}: ${d.topics.join('; ')}`).join('\n')  }\n\nAbout ${ctx.perDay} minutes a day.` },
-    { kind: 'code', id: 'note', title: 'Make the checklist', run: (ctx) => ({ note: `# Study plan (${ctx.days} days, about ${ctx.perDay} minutes a day)\n\n${(ctx.plan ?? []).map((d) => `## Day ${d.day}\n${d.topics.map((t) => `- [ ] ${t}`).join('\n')}\n`).join('\n')}` }) },
+    { kind: 'confirm', id: 'review', title: 'Review', summary: (ctx) => `${(ctx.plan ?? []).map((d) => 'Day '.concat(String(d.day), ': ', String(d.topics.join('; ')))).join('\n')  }\n\nAbout ${ctx.perDay} minutes a day.` },
+    { kind: 'code', id: 'note', title: 'Make the checklist', run: (ctx) => ({ note: `# Study plan (${ctx.days} days, about ${ctx.perDay} minutes a day)\n\n${(ctx.plan ?? []).map((d) => '## Day '.concat(String(d.day), '\n', String(d.topics.map((t) => '- [ ] '.concat(String(t))).join('\n')), '\n')).join('\n')}` }) },
   ],
 };
 
@@ -106,7 +106,7 @@ export const mealWeek: Workflow<MealWeekCtx> = {
     make: (t, f) => ({ likes: t, diners: Number(f.diners) || 2, avoid: f.avoid ?? '', pantry: (f.pantry ?? '').split(/[,\n;]+/).map((x) => x.trim()).filter(Boolean).slice(0, 40) }) },
   steps: [
     { kind: 'model', id: 'plan', title: 'Plan seven dinners', run: async (ctx, ask) => {
-      const j = await askJson(ask, `You plan simple home dinners for ${ctx.diners} people. Reply with JSON only: {"dinners":[{"meal":"","items":["each ingredient to buy or use"]}]} with exactly 7 dinners that reuse ingredients across the week. Never include: ${ctx.avoid || 'nothing in particular'}. Cook meat to a safe temperature.${ctx.pantry.length ? ` The person already has: ${ctx.pantry.join(', ')}. Use those first, and list as items only what they would still need to buy besides those.` : ''}`, ctx.likes);
+      const j = await askJson(ask, `You plan simple home dinners for ${ctx.diners} people. Reply with JSON only: {"dinners":[{"meal":"","items":["each ingredient to buy or use"]}]} with exactly 7 dinners that reuse ingredients across the week. Never include: ${ctx.avoid || 'nothing in particular'}. Cook meat to a safe temperature.${ctx.pantry.length ? ' The person already has: '.concat(String(ctx.pantry.join(', ')), '. Use those first, and list as items only what they would still need to buy besides those.') : ''}`, ctx.likes);
       const dinners = list(j.dinners, (d): Dinner | null => (text(d?.meal, 80) ? { day: '', meal: text(d.meal, 80), items: list(d?.items, (x) => text(x, 60) || null, 15) } : null), 7).map((d, i) => ({ ...d, day: DAYS[i % 7] }));
       if (dinners.length < 3) throw new Error('Too few dinners came back. Try again.');
       const avoid = ctx.avoid.toLowerCase().split(/[,;\n]+/).map((x) => x.trim()).filter((x) => x.length > 2);
@@ -115,8 +115,8 @@ export const mealWeek: Workflow<MealWeekCtx> = {
       // What is already on hand never goes on the shopping list, whatever the AI listed.
       return { dinners, shopping: ctx.pantry.length ? missingItems(ctx.pantry, mergeShopping(dinners)) : mergeShopping(dinners) };
     } },
-    { kind: 'confirm', id: 'review', title: 'Review', summary: (ctx) => `${(ctx.dinners ?? []).map((d) => `${d.day}: ${d.meal}`).join('\n')}\n\n${ctx.pantry.length ? `Already on hand: ${ctx.pantry.join(', ')}\n\n` : ''}Shopping list (${ctx.shopping?.length ?? 0} items):\n${(ctx.shopping ?? []).map((s) => `- ${s}`).join('\n')}` },
-    { kind: 'code', id: 'note', title: 'Make the list', run: (ctx) => ({ note: `# Dinners for the week (${ctx.diners} people)\n\n${section('Dinners', (ctx.dinners ?? []).map((d) => `- ${d.day}: ${d.meal}`))}${section('Shopping list', (ctx.shopping ?? []).map((s) => `- [ ] ${s}`))}` }) },
+    { kind: 'confirm', id: 'review', title: 'Review', summary: (ctx) => `${(ctx.dinners ?? []).map((d) => String(d.day).concat(': ', String(d.meal))).join('\n')}\n\n${ctx.pantry.length ? 'Already on hand: '.concat(String(ctx.pantry.join(', ')), '\n\n') : ''}Shopping list (${ctx.shopping?.length ?? 0} items):\n${(ctx.shopping ?? []).map((s) => '- '.concat(String(s))).join('\n')}` },
+    { kind: 'code', id: 'note', title: 'Make the list', run: (ctx) => ({ note: `# Dinners for the week (${ctx.diners} people)\n\n${section('Dinners', (ctx.dinners ?? []).map((d) => '- '.concat(String(d.day), ': ', String(d.meal))))}${section('Shopping list', (ctx.shopping ?? []).map((s) => '- [ ] '.concat(String(s))))}` }) },
   ],
 };
 
@@ -144,7 +144,7 @@ export const decision: Workflow<DecisionCtx> = {
       const ranked = scoreOptions(options);
       return { options: ranked, winner: ranked[0].name };
     } },
-    { kind: 'confirm', id: 'review', title: 'Review', summary: (ctx) => `${(ctx.options ?? []).map((o) => `${o.name}: ${o.score} points\n${o.pros.map((p) => `  + ${p.text} (${p.weight})`).join('\n')}\n${o.cons.map((c) => `  - ${c.text} (${c.weight})`).join('\n')}`).join('\n\n')}\n\nHighest total: ${ctx.winner}. This is a way to see your reasoning, not a verdict: change a weight if it does not match how you feel.` },
-    { kind: 'code', id: 'note', title: 'Make the note', run: (ctx) => ({ note: `# Decision: ${ctx.question.slice(0, 80)}\n\n${(ctx.options ?? []).map((o) => `## ${o.name} (${o.score} points)\n${o.pros.map((p) => `- Pro (${p.weight}): ${p.text}`).join('\n')}\n${o.cons.map((c) => `- Con (${c.weight}): ${c.text}`).join('\n')}\n`).join('\n')}` }) },
+    { kind: 'confirm', id: 'review', title: 'Review', summary: (ctx) => `${(ctx.options ?? []).map((o) => String(o.name).concat(': ', String(o.score), ' points\n', String(o.pros.map((p) => '  + '.concat(String(p.text), ' (', String(p.weight), ')')).join('\n')), '\n', String(o.cons.map((c) => '  - '.concat(String(c.text), ' (', String(c.weight), ')')).join('\n')))).join('\n\n')}\n\nHighest total: ${ctx.winner}. This is a way to see your reasoning, not a verdict: change a weight if it does not match how you feel.` },
+    { kind: 'code', id: 'note', title: 'Make the note', run: (ctx) => ({ note: `# Decision: ${ctx.question.slice(0, 80)}\n\n${(ctx.options ?? []).map((o) => '## '.concat(String(o.name), ' (', String(o.score), ' points)\n', String(o.pros.map((p) => '- Pro ('.concat(String(p.weight), '): ', String(p.text))).join('\n')), '\n', String(o.cons.map((c) => '- Con ('.concat(String(c.weight), '): ', String(c.text))).join('\n')), '\n')).join('\n')}` }) },
   ],
 };

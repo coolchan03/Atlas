@@ -86,7 +86,7 @@ export const REWRITE_BELOW = 75;
 
 /** What the model is told when a tune is sent back: what is wrong, and to keep what is fine. */
 export function rewriteRequest(brief: string, c: Critique): string {
-  return `${brief}\n\nYour last score was playable but weak. Fix these, and keep everything that was already good:\n${c.issues.map((i, n) => `${n + 1}. ${i}`).join('\n')}\nReply with the whole score again, using only TITLE, BPM, NOTE and DRUM lines.`;
+  return `${brief}\n\nYour last score was playable but weak. Fix these, and keep everything that was already good:\n${c.issues.map((i, n) => String(n + 1).concat('. ', String(i))).join('\n')}\nReply with the whole score again, using only TITLE, BPM, NOTE and DRUM lines.`;
 }
 
 /**

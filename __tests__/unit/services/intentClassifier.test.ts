@@ -1048,8 +1048,8 @@ describe('IntentClassifier', () => {
       // Should always restore the original model after classifying
       expect(mockActiveModelService.loadTextModel).toHaveBeenCalledWith('original-model');
       expect(onStatusChange).toHaveBeenCalledWith(expect.stringContaining('Loading'));
-      expect(onStatusChange).toHaveBeenCalledWith('Analyzing request...');
-      expect(onStatusChange).toHaveBeenCalledWith('Restoring text model...');
+      expect(onStatusChange).toHaveBeenCalledWith('Analyzing request…');
+      expect(onStatusChange).toHaveBeenCalledWith('Restoring text model…');
     });
 
     test('should not swap model when classifier model path matches current', async () => {

@@ -74,16 +74,16 @@ export async function importLibraryZip(onProgress: (msg: string) => void): Promi
   if (!files?.length) return null;
   const f = files[0];
   if (!/\.zip$/i.test(f.name || '')) throw new Error(`"${f.name || 'That file'}" does not end in .zip. Pick the library's .zip file.`);
-  onProgress('Copying the library...');
+  onProgress('Copying the library…');
   const local = await resolvePickedFileUri(f.uri, f.name || 'library.zip');
   const staging = `${RNFS.CachesDirectoryPath}/library_staging_${Date.now()}`;
   try {
     await RNFS.mkdir(staging);
-    onProgress('Unpacking...');
+    onProgress('Unpacking…');
     await safeUnzip(local.replace(/^file:\/\//, ''), staging);
     const root = await findRoot(staging);
     if (!root) throw new Error(`There is no ${MANIFEST_FILE} in this zip, so it is not a research library.`);
-    onProgress('Checking...');
+    onProgress('Checking…');
     return await installLibraryFolder(root);
   } finally {
     try { await RNFS.unlink(local.replace(/^file:\/\//, '')); } catch { /* copy may be the original */ }

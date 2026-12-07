@@ -30,7 +30,7 @@ export const PhotoFill: React.FC<Props> = ({ label, read, onText }) => {
     <View style={styles.box}>
       <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>{label}</Text>
       <View style={styles.row}>
-        <Button title={busy ? 'Reading...' : 'Take a photo'} variant="outline" size="small" onPress={() => { void pick('camera'); }} disabled={busy} testID="workflow-photo-camera" />
+        <Button title={busy ? 'Reading…' : 'Take a photo'} variant="outline" size="small" onPress={() => { void pick('camera'); }} disabled={busy} testID="workflow-photo-camera" />
         <Button title="Choose a picture" variant="outline" size="small" onPress={() => { void pick('library'); }} disabled={busy} testID="workflow-photo-library" />
       </View>
       {!!error && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="workflow-photo-error">{error}</Text>}

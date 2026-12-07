@@ -87,12 +87,12 @@ describe('batch2 getDisplayMessages — thinking -> streaming -> done transition
   it('case7: reasoning-only content also produces a streaming bubble', () => {
     const out = getDisplayMessages([userMsg], {
       ...baseStreaming,
-      streamingReasoningContent: 'Let me think...',
+      streamingReasoningContent: 'Let me think…',
       isStreamingForThisConversation: true,
     });
     const bubble = out[1] as any;
     expect(bubble.id).toBe('streaming');
-    expect(bubble.reasoningContent).toBe('Let me think...');
+    expect(bubble.reasoningContent).toBe('Let me think…');
   });
 
   // Case 8: when generation finishes, the finalized assistant message is a REAL stored

@@ -122,7 +122,7 @@ export const SensorsScreen: React.FC = () => {
               const info = SENSOR_INFO[s.type];
               const value = values[s.type];
               const bars = axisBars(s.type, value);
-              const waiting = silent.includes(s.type) ? (NEEDS_PERMISSION.has(s.type) ? 'Needs a permission Atlas does not ask for here' : 'No reading (permission needed or the phone does not report it)') : 'Waiting for a reading...';
+              const waiting = silent.includes(s.type) ? (NEEDS_PERMISSION.has(s.type) ? 'Needs a permission Atlas does not ask for here' : 'No reading (permission needed or the phone does not report it)') : 'Waiting for a reading…';
               return (
                 <Card key={s.type} style={styles.card} testID={`sensor-${s.type}`}>
                   <View style={styles.head}>

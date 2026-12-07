@@ -103,10 +103,10 @@ function keepListening(code: string, piece: Listening): void {
 async function writeListening(o: { kind: Listening['kind']; topic: string; outline?: string; pieceId?: string }, onStep: (m: string) => void): Promise<Listening> {
   const { language: code, level } = useLanguage.getState();
   const name = langName(code);
-  onStep('Loading the language model...');
+  onStep('Loading the language model…');
   const llm = await model();
   const known = languageService.knownItems(code);
-  onStep(o.kind === 'story' ? `Writing a story in ${name}...` : `Writing a podcast in ${name}...`);
+  onStep(o.kind === 'story' ? `Writing a story in ${name}…` : `Writing a podcast in ${name}…`);
   const raw: string = await llm.generateResponse(
     listeningPrompt({ kind: o.kind, language: name, level: levelGuide(level), topic: o.topic, known: known.map((x) => x.t), outline: o.outline }), { disableThinking: true });
   const parsed = parseListening(raw, o.kind, knownSet(known));
@@ -249,11 +249,11 @@ export const languageService = {
     if (unit.builtIn) return builtInWords(unit, code);
     const kept = content[code]?.[unitId];
     if (kept?.length) return unit.items.length ? topUpSentences(unitId, kept, onStep) : kept;
-    onStep('Loading the language model...');
+    onStep('Loading the language model…');
     const llm = await model();
     const name = langName(code);
     const level = levelGuide(unit.level);
-    onStep(`Writing the ${unit.title} lesson in ${name}...`);
+    onStep(`Writing the ${unit.title} lesson in ${name}…`);
     let items: Item[] | null = null;
     let tip = '';
     if (unit.items.length) {
@@ -319,7 +319,7 @@ export const languageService = {
     const total = units.length + pieces.length;
     preparing = { stop: false };
     const job = preparing;
-    usePrepareLive.setState({ level, done: 0, total, step: 'Loading the language model...', error: null });
+    usePrepareLive.setState({ level, done: 0, total, step: 'Loading the language model…', error: null });
     let failed = 0;
     try {
       const tasks: [string, () => Promise<unknown>][] = [
@@ -445,7 +445,7 @@ export const languageService = {
     }
     let outline = premade.outline;
     if (id === REAL_NEWS) {
-      onStep('Getting today\'s headlines...');
+      onStep('Getting today\'s headlines…');
       const { latestHeadlines } = require('../atlasTools/dailyBrief');
       const heads: { title: string }[] = await latestHeadlines('world', 4).catch(() => []);
       if (!heads.length) throw new Error('No headlines right now. Check the internet connection, or pick made-up or historical news.');

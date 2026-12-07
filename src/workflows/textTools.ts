@@ -36,7 +36,7 @@ export function runTextTool(operation: TextOperation, text: string, after?: stri
       if (after === undefined) throw new Error('Compare requires before and after text.');
       const a = lines(text), b = lines(after);
       const removed = subtract(a, b), added = subtract(b, a);
-      return bounded(`Exact nonempty trimmed line comparison (order ignored):\nRemoved: ${removed.length}\n${removed.map(l => `- ${l}`).join('\n')}\nAdded: ${added.length}\n${added.map(l => `+ ${l}`).join('\n')}`);
+      return bounded(`Exact nonempty trimmed line comparison (order ignored):\nRemoved: ${removed.length}\n${removed.map(l => '- '.concat(String(l))).join('\n')}\nAdded: ${added.length}\n${added.map(l => '+ '.concat(String(l))).join('\n')}`);
     }
     default: throw new Error('Unknown text tool.');
   }

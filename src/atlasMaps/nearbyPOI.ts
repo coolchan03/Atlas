@@ -68,7 +68,7 @@ const kmText = (m: number) => m < 10000 ? `${(m / 1000).toFixed(1)} km` : `${Mat
 /** Formats a list of POIs into a short AI-context sentence. Returns '' for empty input. */
 function formatPOINote(pois: POI[]): string {
   if (!pois.length) return '';
-  return `Nearby places: ${pois.map((p) => `${p.name} ${p.kind} (${kmText(p.distanceM)} ${p.direction})`).join(', ')}.`;
+  return `Nearby places: ${pois.map((p) => String(p.name).concat(' ', String(p.kind), ' (', String(kmText(p.distanceM)), ' ', String(p.direction), ')')).join(', ')}.`;
 }
 
 // In-memory cache; survives for 10 minutes.

@@ -298,7 +298,7 @@ class DocumentService {
     }
 
     const preview = attachment.textContent.substring(0, maxLength).replaceAll('\n', ' ');
-    return preview.length < attachment.textContent.length ? `${preview  }...` : preview;
+    return preview.length < attachment.textContent.length ? `${preview  }…` : preview;
   }
 
   /**

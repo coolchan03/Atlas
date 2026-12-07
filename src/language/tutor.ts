@@ -12,9 +12,7 @@ Guidelines:
 - Explain corrections briefly
 - Adjust your complexity based on the user's apparent level
 - Encourage the user and make learning fun
-- When the user writes in English, respond in ${language} and encourage them to try in ${language}${level ? `
-- ${methodFor(levelGuide(level), language)}
-- Keep each reply short (two to four sentences) and end with a question so the user practises replying` : ''}`;
+- When the user writes in English, respond in ${language} and encourage them to try in ${language}${level ? '\n- '.concat(String(methodFor(levelGuide(level), language)), '\n- Keep each reply short (two to four sentences) and end with a question so the user practises replying') : ''}`;
 
 const LEVELED_TAIL = /^\n- You teach [^\n]*\n- Keep each reply short \(two to four sentences\) and end with a question so the user practises replying$/;
 

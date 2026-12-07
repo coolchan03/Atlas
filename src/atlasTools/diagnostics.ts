@@ -31,16 +31,16 @@ export function formatDiagnostics(d: DiagnosticsInput): string {
     `Settings: backend ${d.settings.backend}, threads ${d.settings.threads}, context ${d.settings.context}, GPU layers ${d.settings.gpuLayers}, flash attention ${d.settings.flashAttn ? 'on' : 'off'}, KV cache ${d.settings.cache}, warm-up ${d.settings.warmUp ? 'on' : 'off'}`,
   ];
   if (d.model) {
-    lines.push(`Model: ${d.model.name} (${d.model.engine}${d.model.quant ? `, ${d.model.quant}` : ''}, ${Math.round(d.model.sizeMB)} MB)${d.model.loadSeconds != null ? `, loaded in ${num(d.model.loadSeconds)} s` : ''}`);
+    lines.push(`Model: ${d.model.name} (${d.model.engine}${d.model.quant ? ', '.concat(String(d.model.quant)) : ''}, ${Math.round(d.model.sizeMB)} MB)${d.model.loadSeconds != null ? ', loaded in '.concat(String(num(d.model.loadSeconds)), ' s') : ''}`);
     lines.push(d.running
-      ? `Running on: ${d.running.backend}${d.running.gpu ? ` (GPU layers ${d.running.layers})` : ''}${d.running.threads ? `, ${d.running.threads} threads` : ''}`
+      ? `Running on: ${d.running.backend}${d.running.gpu ? ' (GPU layers '.concat(String(d.running.layers), ')') : ''}${d.running.threads ? ', '.concat(String(d.running.threads), ' threads') : ''}`
       : 'Running on: model not loaded');
-    lines.push(d.speed ? `Speed: writes ${num(d.speed.decode)} tok/s, reads ${d.speed.prefill ? `${Math.round(d.speed.prefill)} tok/s` : 'not measured'} (${d.speed.replies} replies)${d.tuned ? ', settings tuned' : ''}` : 'Speed: not measured yet');
+    lines.push(d.speed ? `Speed: writes ${num(d.speed.decode)} tok/s, reads ${d.speed.prefill ? String(Math.round(d.speed.prefill)).concat(' tok/s') : 'not measured'} (${d.speed.replies} replies)${d.tuned ? ', settings tuned' : ''}` : 'Speed: not measured yet');
   } else {
     lines.push('Model: none selected');
   }
   if (d.llamaRn) lines.push(`llama.rn: ${d.llamaRn}`);
-  if (d.model) lines.push(d.gpuChecks?.length ? `First-reply checks for this model:\n${d.gpuChecks.map((c) => `  ${c}`).join('\n')}` : 'First-reply checks for this model: none yet.');
+  if (d.model) lines.push(d.gpuChecks?.length ? `First-reply checks for this model:\n${d.gpuChecks.map((c) => '  '.concat(String(c))).join('\n')}` : 'First-reply checks for this model: none yet.');
   lines.push(`Last call: ${d.lastCall ?? 'none yet'}`);
   if (d.callTrace?.length) lines.push(`Call trace (newest 12):\n${d.callTrace.slice(-12).join('\n')}`);
   return lines.join('\n');

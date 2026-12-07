@@ -799,7 +799,7 @@ describe('OpenAICompatibleProvider', () => {
       await provider.loadModel('test-model');
       const mockStream = httpClient.createStreamingRequest as jest.Mock;
       mockStream.mockImplementation((_url, _req, onEvent) => {
-        onEvent({ data: '{"choices":[{"delta":{"reasoning_content":"thinking..."},"finish_reason":null}]}' });
+        onEvent({ data: '{"choices":[{"delta":{"reasoning_content":"thinking…"},"finish_reason":null}]}' });
         onEvent({ data: '{"choices":[{"delta":{"content":"done"},"finish_reason":"stop"}]}' });
         return Promise.resolve();
       });

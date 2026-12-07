@@ -11,7 +11,7 @@ const st = StyleSheet.create({
   small: { fontSize: 12 }, detail: { marginTop: 4, marginBottom: 6 }, link: { textDecorationLine: 'underline' }, top4: { marginTop: 4 },
 });
 
-const label = (c: CheckedCitation, i: number) => `${i + 1} ${c.url ? hostOf(c.url) : `${c.title}${c.page ? ` p. ${c.page}` : ''}`}`.slice(0, 34);
+const label = (c: CheckedCitation, i: number) => `${i + 1} ${c.url ? hostOf(c.url) : String(c.title).concat(String(c.page ? ' p. '.concat(String(c.page)) : ''))}`.slice(0, 34);
 
 /** Numbered source chips. Tap one to see where it is from and the quote, and whether the quote was found in the source. */
 export const CitationChips: React.FC<{ cites: CheckedCitation[]; testID?: string }> = ({ cites, testID }) => {

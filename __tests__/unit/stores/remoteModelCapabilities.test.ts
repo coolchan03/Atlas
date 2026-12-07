@@ -109,7 +109,7 @@ describe('fetchRemoteModelInfo', () => {
       ok: true,
       json: async () => ({
         model_info: {},
-        template: '{{- if .Think }}...',
+        template: '{{- if .Think }}…',
       }),
     } as any);
     const result = await fetchRemoteModelInfo('http://localhost:11434', 'qwen-thinking');
@@ -528,7 +528,7 @@ describe('fetchLmStudioModelInfo — probeLmStudioThinking SSE branches', () => 
       .mockResolvedValueOnce(modelResponse('m2'))
       .mockResolvedValueOnce({
         ok: true,
-        text: async () => 'data: {"choices":[{"delta":{"reasoning_content":"thinking..."}}]}\ndata: [DONE]\n',
+        text: async () => 'data: {"choices":[{"delta":{"reasoning_content":"thinking…"}}]}\ndata: [DONE]\n',
       } as any);
     const result = await fetchLmStudioModelInfo('http://localhost:1234', 'm2');
     expect(result.supportsThinking).toBe(true);

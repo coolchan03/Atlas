@@ -181,10 +181,10 @@ async function dispatchTool(call: ToolCall): Promise<string> {
       } catch (skippedError) { /* no permission yet */ logIgnored('handlers.ts line 171')(skippedError); }
       const imperial = M.useMaps.getState().imperial;
       const places = M.useMaps.getState().waypoints;
-      if (!fix) return `No GPS position yet. Ask the user to open the Maps screen (Home > Maps) and allow location; GPS works without internet.${places.length ? ` Saved places: ${places.map((w: any) => `${w.name} (${M.fmtCoord(w.lat, w.lon)})`).join('; ')}` : ''}`;
+      if (!fix) return `No GPS position yet. Ask the user to open the Maps screen (Home > Maps) and allow location; GPS works without internet.${places.length ? ' Saved places: '.concat(String(places.map((w: any) => String(w.name).concat(' (', String(M.fmtCoord(w.lat, w.lon)), ')')).join('; '))) : ''}`;
       const age = Math.round((Date.now() - fix.time) / 60000);
-      const lines = ['Known: the coordinates, the saved places below, and the nearest large cities (a built-in list, not every town). Do not name airports, roads or landmarks you were not given; for a small town, say the user is near the closest city.', `Position: ${M.fmtCoord(fix.lat, fix.lon)} (decimal ${fix.lat.toFixed(6)}, ${fix.lon.toFixed(6)}), accuracy about ${M.fmtDistance(fix.accuracy, imperial)}, ${age <= 1 ? 'just now' : `${age} minutes ago`}.`];
-      if (fix.altitude > -99999) lines.push(`Altitude: ${imperial ? `${Math.round(fix.altitude * 3.28084)} ft` : `${Math.round(fix.altitude)} m`}.`);
+      const lines = ['Known: the coordinates, the saved places below, and the nearest large cities (a built-in list, not every town). Do not name airports, roads or landmarks you were not given; for a small town, say the user is near the closest city.', `Position: ${M.fmtCoord(fix.lat, fix.lon)} (decimal ${fix.lat.toFixed(6)}, ${fix.lon.toFixed(6)}), accuracy about ${M.fmtDistance(fix.accuracy, imperial)}, ${age <= 1 ? 'just now' : String(age).concat(' minutes ago')}.`];
+      if (fix.altitude > -99999) lines.push(`Altitude: ${imperial ? String(Math.round(fix.altitude * 3.28084)).concat(' ft') : String(Math.round(fix.altitude)).concat(' m')}.`);
       const spot = require('../../atlasMaps/whereAmI').describePlace(fix.lat, fix.lon);
       if (spot) lines.push(`Nearest cities: the user is ${spot.sentence}.`);
       for (const w of places.slice(0, 20)) {
@@ -225,8 +225,8 @@ async function handleWebSearch(query: string): Promise<string> {
   }
   return `Results from ${provider}:\n\n${results
     .map((r, i) => {
-      const heading = r.url ? `[${r.title}](${r.url})` : r.title;
-      return `${i + 1}. ${heading}\n   ${r.snippet}`;
+      const heading = r.url ? '['.concat(String(r.title), '](', String(r.url), ')') : r.title;
+      return String(i + 1).concat('. ', String(heading), '\n   ', String(r.snippet));
     })
     .join('\n\n')}`;
 }

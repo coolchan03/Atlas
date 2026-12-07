@@ -66,6 +66,6 @@ export function workLine(w: Work, now = Date.now()): string {
     const speed = secs >= 5 && words >= 5 ? `, about ${(words / secs).toFixed(1)} words a second` : '';
     return `Writing (${time}): about ${words} words so far${speed}.`;
   }
-  if (w.phase === 'waiting') return `Working (${time})...`;
+  if (w.phase === 'waiting') return `Working (${time})…`;
   return '';
 }

@@ -8,7 +8,7 @@ interface ThinkingIndicatorProps {
 }
 
 export const ThinkingIndicator: React.FC<ThinkingIndicatorProps> = ({
-  text = 'Thinking...',
+  text = 'Thinking…',
   textStyle
 }) => {
   const { colors } = useTheme();

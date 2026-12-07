@@ -13,7 +13,7 @@ export function conversationToText(conversation: Pick<Conversation, 'title' | 'm
       const images = m.attachments?.filter(a => a.type === 'image').length ?? 0;
       const note = images ? `\n_(${images} image${images > 1 ? 's' : ''} not included)_` : '';
       const src = sourceLines(m);
-      return `**${m.role === 'user' ? 'You' : 'Atlas'}:** ${m.content.trim()}${note}${src.length ? `\n\nSources:\n${src.join('\n')}` : ''}`;
+      return `**${m.role === 'user' ? 'You' : 'Atlas'}:** ${m.content.trim()}${note}${src.length ? '\n\nSources:\n'.concat(String(src.join('\n'))) : ''}`;
     });
   return `# ${conversation.title.trim() || 'Chat'}\n\n${turns.join('\n\n')}\n`;
 }
@@ -26,7 +26,7 @@ export function conversationToPlainText(conversation: Pick<Conversation, 'title'
       const images = m.attachments?.filter(a => a.type === 'image').length ?? 0;
       const note = images ? `\n(${images} image${images > 1 ? 's' : ''} not included)` : '';
       const src = sourceLines(m);
-      return `${m.role === 'user' ? 'You' : 'Atlas'}: ${m.content.trim()}${note}${src.length ? `\nSources: ${src.join('; ')}` : ''}`;
+      return `${m.role === 'user' ? 'You' : 'Atlas'}: ${m.content.trim()}${note}${src.length ? '\nSources: '.concat(String(src.join('; '))) : ''}`;
     });
   return `${conversation.title.trim() || 'Chat'}\n\n${turns.join('\n\n')}\n`;
 }

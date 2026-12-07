@@ -174,7 +174,7 @@ export async function discoverLANServers(onLog?: (msg: string) => void): Promise
     subnetsToScan = [base];
   }
 
-  log(`Scanning ${subnetsToScan.length} subnet(s): ${subnetsToScan.map(s => `${s}.0/24`).join(', ')} | ${subnetsToScan.length * 254 * PROVIDERS.length} total probes | batch size: ${BATCH_SIZE} | timeout: ${TIMEOUT_MS}ms`);
+  log(`Scanning ${subnetsToScan.length} subnet(s): ${subnetsToScan.map(s => String(s).concat('.0/24')).join(', ')} | ${subnetsToScan.length * 254 * PROVIDERS.length} total probes | batch size: ${BATCH_SIZE} | timeout: ${TIMEOUT_MS}ms`);
 
   try {
     const discovered: DiscoveredServer[] = [];
@@ -192,7 +192,7 @@ export async function discoverLANServers(onLog?: (msg: string) => void): Promise
 
     await Promise.all(subnetsToScan.map(async (base) => {
       for (const provider of PROVIDERS) {
-        log(`Probing ${base}.1-254 for ${provider.name} on port ${provider.port}...`);
+        log(`Probing ${base}.1-254 for ${provider.name} on port ${provider.port}…`);
         const tasks = Array.from({ length: 254 }, (_, i) => {
           const target = `${base}.${i + 1}`;
           return () => probe(target, provider.port, provider.probePath).then(recordIfFound(target, provider));

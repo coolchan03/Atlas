@@ -379,7 +379,7 @@ export async function findSources(topic: string, goal: string, onStep: (m: strin
   if (offGridOn()) throw new Error('Off-grid mode is on, so Atlas will not look online. Turn it off, or add your own notes instead.');
   const { searchWeb } = require('../services/tools/webSearchProviders');
   const { braveSearch, readPage } = require('../services/tools/handlers');
-  onStep('Searching the web...');
+  onStep('Searching the web…');
   const found: Candidate[] = [];
   for (const query of [`${topic} beginner guide`, `${topic} explained tutorial`]) {
     try {
@@ -389,7 +389,7 @@ export async function findSources(topic: string, goal: string, onStep: (m: strin
   }
   if (!found.length) throw new Error('Could not find anything online. Check the internet connection, or add your own notes instead.');
   const candidates = found.slice(0, 10);
-  onStep('Choosing the best sources...');
+  onStep('Choosing the best sources…');
   let picks: number[] = [];
   try {
     const prompt = pickPrompt({ topic, goal, found: candidates });
@@ -402,13 +402,13 @@ export async function findSources(topic: string, goal: string, onStep: (m: strin
   for (const i of order) {
     if (sources.length >= 4) break;
     const c = candidates[i];
-    onStep(`Reading ${c.title.slice(0, 40)}...`);
+    onStep(`Reading ${c.title.slice(0, 40)}…`);
     let page: string | null = null;
     try { page = await readPage(c.url, 6000); } catch (e) { lastError = String((e as Error)?.message || e); }
     const text = pageOrSnippet(c, page);
     if (text) sources.push(makeSource({ title: c.title, kind: 'web', url: c.url, text }, `src-${Date.now()}-${sources.length}`));
   }
-  if (!sources.length) throw new Error(`The pages found could not be read${lastError ? ` (${lastError.slice(0, 80)})` : ''}. Check the internet connection, try a different topic wording, or add your own notes instead.`);
+  if (!sources.length) throw new Error(`The pages found could not be read${lastError ? ' ('.concat(String(lastError.slice(0, 80)), ')') : ''}. Check the internet connection, try a different topic wording, or add your own notes instead.`);
   return sources;
 }
 

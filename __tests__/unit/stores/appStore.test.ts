@@ -543,8 +543,8 @@ describe('appStore', () => {
     it('setImageGenerationStatus updates status text', () => {
       const { setImageGenerationStatus } = useAppStore.getState();
 
-      setImageGenerationStatus('Encoding prompt...');
-      expect(getAppState().imageGenerationStatus).toBe('Encoding prompt...');
+      setImageGenerationStatus('Encoding prompt…');
+      expect(getAppState().imageGenerationStatus).toBe('Encoding prompt…');
 
       setImageGenerationStatus(null);
       expect(getAppState().imageGenerationStatus).toBeNull();
@@ -1124,11 +1124,11 @@ describe('appStore', () => {
 
       // Start generation
       setIsGeneratingImage(true);
-      setImageGenerationStatus('Loading model...');
+      setImageGenerationStatus('Loading model…');
       expect(getAppState().isGeneratingImage).toBe(true);
 
       // Progress updates
-      setImageGenerationStatus('Generating image...');
+      setImageGenerationStatus('Generating image…');
       setImageGenerationProgress({ step: 1, totalSteps: 20 });
       setImageGenerationProgress({ step: 10, totalSteps: 20 });
       expect(getAppState().imageGenerationProgress?.step).toBe(10);

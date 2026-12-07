@@ -38,7 +38,7 @@ function SkillRow({ skill, installed, colors, onAdd, onRemove }: { skill: Parsed
       {!!installed?.needs.length && <Text style={[styles.warn, { color: colors.error }]}>Expects {installed.needs.join(', ')}, which Atlas cannot run: only its instructions are followed.</Text>}
       {open && (
         <View>
-          <Text style={[styles.instructions, { color: colors.text, borderColor: colors.border }]} selectable>{skill.body.slice(0, 3000)}{skill.body.length > 3000 ? '\n...' : ''}</Text>
+          <Text style={[styles.instructions, { color: colors.text, borderColor: colors.border }]} selectable>{skill.body.slice(0, 3000)}{skill.body.length > 3000 ? '\n…' : ''}</Text>
           {!!installed && <TouchableOpacity onPress={onRemove} testID={`skill-remove-${skill.name}`} accessibilityLabel={`Remove ${skill.name}`}><Text style={{ color: colors.error }}>Remove this skill</Text></TouchableOpacity>}
         </View>
       )}
@@ -104,7 +104,7 @@ export const SkillsScreen: React.FC = () => {
             <Text style={[styles.meta, { color: colors.textSecondary }]}>{pending.description}</Text>
             {!!pending.needs.length && <Text style={[styles.warn, { color: colors.error }]}>Expects {pending.needs.join(', ')}, which Atlas cannot run.</Text>}
             {!!pending.resources?.length && <Text style={[styles.meta, { color: colors.textSecondary }]} testID="skill-resources">Comes with {pending.resources.length} reference file{pending.resources.length === 1 ? '' : 's'}: {pending.resources.map((r) => r.name).join(', ')}.</Text>}
-            <Text style={[styles.instructions, { color: colors.text, borderColor: colors.border }]}>{pending.body.slice(0, 1200)}{pending.body.length > 1200 ? '\n...' : ''}</Text>
+            <Text style={[styles.instructions, { color: colors.text, borderColor: colors.border }]}>{pending.body.slice(0, 1200)}{pending.body.length > 1200 ? '\n…' : ''}</Text>
             <View style={styles.actions}>
               <Button title="Add skill" onPress={() => { add(pending); setPending(null); setPasted(''); setAdding(false); }} testID="skill-add" />
               <Button title="Cancel" variant="ghost" onPress={() => setPending(null)} testID="skill-cancel" />
@@ -131,7 +131,7 @@ export const SkillsScreen: React.FC = () => {
             <View style={styles.form}>
               <Button title="Choose a SKILL.md, a zip, or several files" onPress={() => preview(pickSkill)} testID="skill-choose" />
               <Text style={[styles.meta, { color: colors.textMuted }]}>Or paste the text of a SKILL.md:</Text>
-              <TextInput value={pasted} onChangeText={setPasted} multiline placeholder={'---\nname: my-skill\ndescription: When to use it\n---\nWhat to do...'} placeholderTextColor={colors.textMuted}
+              <TextInput value={pasted} onChangeText={setPasted} multiline placeholder={'---\nname: my-skill\ndescription: When to use it\n---\nWhat to do…'} placeholderTextColor={colors.textMuted}
                 style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="skill-paste" autoCapitalize="none" />
               <Button title="Preview" variant="outline" disabled={!pasted.trim()} onPress={() => preview(() => parseSkill(pasted))} testID="skill-preview-button" />
             </View>

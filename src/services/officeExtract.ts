@@ -31,7 +31,7 @@ async function pptx(dir: string): Promise<string> {
     const t = tidy((await RNFS.readFile(f.path, 'utf8')).replace(/<\/a:p>/g, '\n'));
     const notesPath = `${dir}/ppt/notesSlides/notesSlide${num(f.name)}.xml`;
     const notes = tidy((await read(notesPath)).replace(/<\/a:p>/g, '\n')).replace(/^\d+\s*$/m, '').trim();
-    out.push(`--- Slide ${num(f.name)} ---\n${t}${notes ? `\n(Notes: ${notes})` : ''}`);
+    out.push(`--- Slide ${num(f.name)} ---\n${t}${notes ? '\n(Notes: '.concat(String(notes), ')') : ''}`);
   }
   return out.join('\n\n');
 }

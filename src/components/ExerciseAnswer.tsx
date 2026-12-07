@@ -15,7 +15,7 @@ export const Answer: React.FC<{ ex: Exercise; value: any; onChange: (v: any) => 
     case 'mcq': return <View>{ex.choices.map((c, i) => choose({ label: c, on: value === i, press: () => onChange(i), key: String(i) }))}</View>;
     case 'truefalse': return <View>{[true, false].map((b) => choose({ label: b ? 'True' : 'False', on: value === b, press: () => onChange(b), key: String(b) }))}</View>;
     case 'fill': case 'calc': case 'short':
-      return <TextInput testID="practice-input" value={value ?? ''} onChangeText={onChange} multiline={ex.kind === 'short'} placeholder={ex.kind === 'calc' ? `Number${ex.unit ? ` (${ex.unit})` : ''}` : 'Your answer'} placeholderTextColor={colors.textMuted} keyboardType={ex.kind === 'calc' ? 'numeric' : 'default'} style={box(verdict?.correct)} />;
+      return <TextInput testID="practice-input" value={value ?? ''} onChangeText={onChange} multiline={ex.kind === 'short'} placeholder={ex.kind === 'calc' ? `Number${ex.unit ? ' ('.concat(String(ex.unit), ')') : ''}` : 'Your answer'} placeholderTextColor={colors.textMuted} keyboardType={ex.kind === 'calc' ? 'numeric' : 'default'} style={box(verdict?.correct)} />;
     case 'order': {
       const picked: string[] = value ?? [];
       const rest = [...ex.items].sort();

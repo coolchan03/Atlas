@@ -34,7 +34,7 @@ const pathFor = (key: string, i: number, line: CastLine) => {
   const profile = profileForKey(line.voice, useVoiceProfiles.getState().profiles);
   // A different downloaded TTS model can use identical speaker names with different audio, and a changed or re-recorded profile must not reuse an old file.
   const voice = profile ? profileCacheKey(profile) : `${neuralVoice || 'system'}|${line.voice ?? ''}`;
-  return `${dir(key)}/${i}-${sha256(`${voice}|${line.voice ? 1 : line.pitch}|${rate}|${line.text}`).slice(0, 12)}.wav`;
+  return `${dir(key)}/${i}-${sha256(String(voice).concat('|', String(line.voice ? 1 : line.pitch), '|', String(rate), '|', String(line.text))).slice(0, 12)}.wav`;
 };
 
 /** The voice and pitch for each host: chosen or automatic voices, or pitch alone with one voice. */
@@ -120,7 +120,7 @@ function render(ref: { key: string; items: CastLine[]; i: number }, urgent = fal
           () => synthesizeLineToFile(items[i].text, { voice: profile ? '' : items[i].voice ?? '', path, pitch: items[i].voice ? 1 : items[i].pitch }),
         );
         const saved = await trimRenderedLine(out);
-        podNote('log', `[POD] line ${i}: rendered in ${((Date.now() - t0) / 1000).toFixed(1)}s (${items[i].text.length} chars, voice "${items[i].voice ?? ''}")${saved ? `, ${saved.toFixed(2)}s of silence trimmed` : ''}`);
+        podNote('log', `[POD] line ${i}: rendered in ${((Date.now() - t0) / 1000).toFixed(1)}s (${items[i].text.length} chars, voice "${items[i].voice ?? ''}")${saved ? ', '.concat(String(saved.toFixed(2)), 's of silence trimmed') : ''}`);
         return out;
       } catch (e: any) {
         podNote('warn', `[POD] could not render line ${i}: ${e?.message ?? e}`);
@@ -354,7 +354,7 @@ export async function nativeEpisodeQueue(
   if (tunes) await addJingle('outro');
   podNote('log', `[POD] queue of ${paths.length} files from line ${first}: intro ${!!tunes && (tunes.intro ?? first === 0)}, outro ${!!tunes}, story pause ${tunes?.pauseSeconds ?? 0}s`);
 
-  noteBriefTrace(`[POD] queue: ${paths.map((x, i) => (lineAtIndex.has(i) ? `line ${lineAtIndex.get(i)}` : /_jingles\/(\w+)/.exec(x)?.[1] ?? 'file')).join(', ')}`);
+  noteBriefTrace(`[POD] queue: ${paths.map((x, i) => (lineAtIndex.has(i) ? 'line '.concat(String(lineAtIndex.get(i))) : /_jingles\/(\w+)/.exec(x)?.[1] ?? 'file')).join(', ')}`);
   return { paths, lineAtIndex };
 }
 

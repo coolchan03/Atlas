@@ -36,7 +36,7 @@ export async function standardsCheck(topic: string, search: Search): Promise<str
   }
   const lines = pages.map((p, i) => {
     const asu = asuNumbers(`${p.title} ${p.snippet ?? ''}`)[0];
-    return `${i + 1}. ${p.title}${asu ? ` (ASU ${asu})` : ''}\n   ${p.url}\n   ${(p.snippet ?? '').slice(0, 300)}`;
+    return `${i + 1}. ${p.title}${asu ? ' (ASU '.concat(String(asu), ')') : ''}\n   ${p.url}\n   ${(p.snippet ?? '').slice(0, 300)}`;
   });
   return `Pages from the standard-setters themselves about "${topic}", newest first:\n\n${lines.join('\n\n')}\n\nThe standard overrules a textbook that predates it. If a page above is newer than the textbook and says something different, say: what the textbook says, what the standard says, the ASU number and its effective date, and quote the passage. If the snippet does not show the change, open the page with read_url before saying anything. Never give an ASU number or date that is not on one of these pages.`;
 }

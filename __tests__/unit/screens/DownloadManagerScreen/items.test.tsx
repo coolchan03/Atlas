@@ -9,7 +9,7 @@ describe('DownloadManagerScreen/items helpers', () => {
 
   it('maps active download statuses to display text', () => {
     expect(getStatusText('running')).toBe('Downloading…');
-    expect(getStatusText('retrying')).toBe('Retrying connection...');
+    expect(getStatusText('retrying')).toBe('Retrying connection…');
     expect(getStatusText('waiting_for_network')).toBe('Waiting for network');
     expect(getStatusText('failed')).toBe('Needs attention');
   });

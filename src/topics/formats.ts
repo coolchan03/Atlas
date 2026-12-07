@@ -104,12 +104,12 @@ What the learner wants to be able to do: ${r.goal || '(not said: choose a sensib
 Their level now: ${r.level}
 How they like to learn: ${r.how || '(not said: choose what suits this subject best)'}
 Each sitting should take about ${r.minutes} minutes.
-${sources.length ? `The learner has gathered this material; build the course around what it covers, in a sensible order:\n${sources.map((x) => `- ${x.title}: ${x.text.slice(0, 220).replace(/\s+/g, ' ')}`).join('\n')}\n` : ''}
+${sources.length ? 'The learner has gathered this material; build the course around what it covers, in a sensible order:\n'.concat(String(sources.map((x) => '- '.concat(String(x.title), ': ', String(x.text.slice(0, 220).replace(/\s+/g, ' ')))).join('\n')), '\n') : ''}
 
 Every square is one sitting, and has a format chosen to suit the subject and the learner:
 ${menu}
 
-${subjectAdvice(r.topic) ? `${subjectAdvice(r.topic)}\n` : ''}Choose the formats yourself. Teach the way this subject is really learned: for example accounting needs worked examples and practice with numbers; coding needs short explanations with code and practice tasks; history suits timelines (put in order) and scenarios; a language-like subject needs flashcards and match. Mix formats so it does not feel the same every square; start with a lesson, put a quiz or practice after every one or two lessons, and finish with a quiz that covers everything.
+${subjectAdvice(r.topic) ? String(subjectAdvice(r.topic)).concat('\n') : ''}Choose the formats yourself. Teach the way this subject is really learned: for example accounting needs worked examples and practice with numbers; coding needs short explanations with code and practice tasks; history suits timelines (put in order) and scenarios; a language-like subject needs flashcards and match. Mix formats so it does not feel the same every square; start with a lesson, put a quiz or practice after every one or two lessons, and finish with a quiz that covers everything.
 Use 12 to 30 squares in 2 to 6 units for a narrow topic. When the subject is a whole school or university subject (for example algebra, biology, accounting, English), cover EVERY major part of it from the basics up: use 30 to 60 squares in 6 to 10 units. Order from the basics up, sized to the goal. Use many different formats across the course (at least five), not just lessons and quizzes.
 
 Reply with ONLY this JSON:
@@ -196,11 +196,11 @@ const SHAPES: Record<SquareFormat, string> = {
 
 export function contentMessages(r: SquareRequest) {
   return {
-    system: `You are an expert teacher of ${r.topic}. ${r.style ? `Teaching style: ${r.style}.` : ''} Write exactly what is asked, accurately, at the learner's level. Write maths and science in plain text with symbols (², √, ÷, ×, π, fractions as a/b). Reply with ONLY JSON.${subjectAdvice(r.topic) ? ` ${subjectAdvice(r.topic)}` : ''}`,
-    user: `Course: ${r.courseTitle}. Learner level: ${r.level}.${r.how ? ` They like to learn: ${r.how}.` : ''}
-${r.before.length ? `Squares already done: ${r.before.slice(-8).join('; ')}.\n` : ''}Write the next square: "${r.square.title}" (${r.square.format}). It covers: ${r.square.focus}.${r.square.checkpoint ? ' This is a check, not new teaching: draw only on what it covers (above) and on what came before it, and cover all of it.' : ''}
+    system: `You are an expert teacher of ${r.topic}. ${r.style ? 'Teaching style: '.concat(String(r.style), '.') : ''} Write exactly what is asked, accurately, at the learner's level. Write maths and science in plain text with symbols (², √, ÷, ×, π, fractions as a/b). Reply with ONLY JSON.${subjectAdvice(r.topic) ? ' '.concat(String(subjectAdvice(r.topic))) : ''}`,
+    user: `Course: ${r.courseTitle}. Learner level: ${r.level}.${r.how ? ' They like to learn: '.concat(String(r.how), '.') : ''}
+${r.before.length ? 'Squares already done: '.concat(String(r.before.slice(-8).join('; ')), '.\n') : ''}Write the next square: "${r.square.title}" (${r.square.format}). It covers: ${r.square.focus}.${r.square.checkpoint ? ' This is a check, not new teaching: draw only on what it covers (above) and on what came before it, and cover all of it.' : ''}
 It should take about ${r.minutes} minutes. Do not repeat earlier squares.
-${difficultyNote(r.difficulty)}${r.square.format === 'lesson' ? readingNote(r.difficulty) + LESSON_STYLE : ''}${r.square.format === 'practice' ? ASSIGNMENT_NOTE : ''}${standardsNote(`${r.topic} ${r.courseTitle} ${r.square.title}`)}${r.standardsFlags ?? ''}${r.bookQuestions ?? ''}${r.excerpts?.length ? `Use these passages from the learner's own sources for the facts they cover, and do not name the source in the text (it is shown separately as a link). Where they say nothing, teach from what you know.\n${authorityNote(r.excerpts)}${r.excerpts.map((e) => `[${e.source}${e.role === 'reference' ? ` (REFERENCE: ${e.label ?? 'standard'})` : e.label && e.label !== 'textbook' ? ` (${e.label})` : ''}] ${e.text}`).join('\n')}\n` : ''}${r.retry?.length ? `The learner got these wrong earlier. Include a new question on the same idea as each one, in different words and with different numbers; do not repeat the wording:\n${r.retry.map((q) => `- ${q}`).join('\n')}\n` : ''}${r.rewrite ? `${r.rewrite}\n` : ''}${r.square.remedial ? 'The learner struggled with this before: explain it again in a different way, in simpler words, with a new example.\n' : ''}${r.part ? `${r.part}\n` : ''}Reply with ONLY JSON in this shape: ${r.shape ?? SHAPES[r.square.format]}`,
+${difficultyNote(r.difficulty)}${r.square.format === 'lesson' ? readingNote(r.difficulty) + LESSON_STYLE : ''}${r.square.format === 'practice' ? ASSIGNMENT_NOTE : ''}${standardsNote(String(r.topic).concat(' ', String(r.courseTitle), ' ', String(r.square.title)))}${r.standardsFlags ?? ''}${r.bookQuestions ?? ''}${r.excerpts?.length ? 'Use these passages from the learner\'s own sources for the facts they cover, and do not name the source in the text (it is shown separately as a link). Where they say nothing, teach from what you know.\n'.concat(String(authorityNote(r.excerpts)), String(r.excerpts.map((e) => '['.concat(String(e.source), String(e.role === 'reference' ? ' (REFERENCE: '.concat(String(e.label ?? 'standard'), ')') : e.label && e.label !== 'textbook' ? ' ('.concat(String(e.label), ')') : ''), '] ', String(e.text))).join('\n')), '\n') : ''}${r.retry?.length ? 'The learner got these wrong earlier. Include a new question on the same idea as each one, in different words and with different numbers; do not repeat the wording:\n'.concat(String(r.retry.map((q) => '- '.concat(String(q))).join('\n')), '\n') : ''}${r.rewrite ? String(r.rewrite).concat('\n') : ''}${r.square.remedial ? 'The learner struggled with this before: explain it again in a different way, in simpler words, with a new example.\n' : ''}${r.part ? String(r.part).concat('\n') : ''}Reply with ONLY JSON in this shape: ${r.shape ?? SHAPES[r.square.format]}`,
   };
 }
 
@@ -221,7 +221,7 @@ export function tidy(v: unknown, max: number): string {
   const cut = t.slice(0, max);
   const sentence = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! '));
   if (sentence > max * 0.5) return cut.slice(0, sentence + 1);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 1)).trim()}...`;
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 1)).trim()}…`;
 }
 
 /** Text that must be whole to make sense (a question, an answer choice): null when it is longer than allowed, so the caller drops it instead of showing it cut off. @public */
@@ -424,8 +424,8 @@ ${difficultyNote(r.difficulty)}The other sections of this reading are: ${r.other
 
 Section: "${r.heading}"
 What the section says now:
-${r.text}${r.example ? `\n\nIts example (kept as it is; do not include it):\n${r.example}` : ''}
-${r.excerpts ? `\nUse these passages from the learner's own sources for the facts they cover, and do not name the source:\n${r.excerpts}\n` : ''}
+${r.text}${r.example ? '\n\nIts example (kept as it is; do not include it):\n'.concat(String(r.example)) : ''}
+${r.excerpts ? '\nUse these passages from the learner\'s own sources for the facts they cover, and do not name the source:\n'.concat(String(r.excerpts), '\n') : ''}
 Write this section again IN DEPTH, as it would appear in a textbook: 4 to 7 paragraphs, each of 3 to 5 sentences, separated by a blank line. Explain what each idea is, why it matters, how it works step by step, the rules and the exceptions, and how it connects to the other ideas. Define every term the first time it appears and put it in **double asterisks**. Use "- " lines or a Markdown table where a list or comparison is clearer. Say only what is true; do not invent figures, dates or quotations, and never name a book, document or website.`,
   };
 }

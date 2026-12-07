@@ -27,7 +27,7 @@ export const ChartCard: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
   const pct = shares(spec.type === 'pie' ? spec.values : spec.values.map(() => 1));
   const max = Math.max(...spec.values.map(Math.abs), 1);
   let angle = -Math.PI / 2; const total = spec.values.reduce((s, v) => s + v, 0);
-  const fmt = (v: number) => `${v}${spec.unit ? ` ${spec.unit}` : ''}`;
+  const fmt = (v: number) => `${v}${spec.unit ? ' '.concat(String(spec.unit)) : ''}`;
   return (
     <View testID="chart-card" style={[st.card, { borderColor: colors.border }]}>
       {!!spec.title && <Text style={[st.title, { color: colors.text }]}>{spec.title}</Text>}

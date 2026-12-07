@@ -8,7 +8,7 @@ function rng(seed: number) {
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-const describe = (e: Element) => `${e.name} (${e.symbol}), atomic number ${e.number}, ${e.group === null ? 'f-block' : `group ${e.group}`}, period ${e.period}, ${e.category}`;
+const describe = (e: Element) => `${e.name} (${e.symbol}), atomic number ${e.number}, ${e.group === null ? 'f-block' : 'group '.concat(String(e.group))}, period ${e.period}, ${e.category}`;
 const COMMON = ELEMENTS.filter((e) => e.number <= 56 || [74, 78, 79, 80, 82, 92].includes(e.number)); // the ones a first course meets
 
 /** Question kinds, each with exactly one right element. */

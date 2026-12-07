@@ -57,7 +57,7 @@ function examLines(history: ExamResult[]): string[] {
     if ((m.ungraded ?? 0) > 0) lines.push(`${MODE_NAME[mode]}: check failed inference or unusable answer keys for the ungraded items.`);
     if (graded <= 0) { lines.push(`${MODE_NAME[mode]}: no question could be graded`); continue; }
     const backed = m.supportedAccuracy !== undefined && mode !== 'baseline' ? `, ${pct(m.supportedAccuracy)} counting only answers backed by their sources` : '';
-    lines.push(`${MODE_NAME[mode]}: ${pct(m.accuracy)} of ${plural(graded, 'graded question')}${backed}${m.ungraded ? ` (${m.ungraded} could not be graded)` : ''}`);
+    lines.push(`${MODE_NAME[mode]}: ${pct(m.accuracy)} of ${plural(graded, 'graded question')}${backed}${m.ungraded ? ' ('.concat(String(m.ungraded), ' could not be graded)') : ''}`);
   }
   return lines.length ? lines : ['No exam taken yet.'];
 }

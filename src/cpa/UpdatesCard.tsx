@@ -36,7 +36,7 @@ export function UpdatesCard({ code }: { code: ExamCode }) {
     <Card style={styles.card} testID="cpa-updates">
       <Text style={[styles.title, { color: colors.text }]}>What changed since your books?</Text>
       <Text style={{ color: colors.textSecondary }}>Looks on the standard-setters' own sites (FASB, IRS, SEC) for pages newer than your newest book, on the topics that change. It lists what those sites show, with links, and does not judge what a change means.</Text>
-      <Button title={busy ? 'Looking...' : 'Check for updates'} variant="outline" onPress={run} disabled={busy} testID="cpa-updates-run" />
+      <Button title={busy ? 'Looking…' : 'Check for updates'} variant="outline" onPress={run} disabled={busy} testID="cpa-updates-run" />
       {busy && <ActivityIndicator color={colors.primary} />}
       {!!note && <Text style={{ color: colors.textMuted }} testID="cpa-updates-note">{note}</Text>}
       {digest && (

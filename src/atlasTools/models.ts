@@ -18,7 +18,7 @@ export async function ensureTextModel(modelId?: string | null, onStatus?: (s: st
   const exists = st.downloadedModels.some((m) => m.id === target);
   if (!exists) throw new Error('That model is no longer downloaded.');
   const name = st.downloadedModels.find((m) => m.id === target)?.name || target;
-  onStatus?.(`Loading ${name}...`);
+  onStatus?.(`Loading ${name}…`);
   const { activeModelService } = require('../services/activeModelService');
   if (opts?.preserveSelection) await activeModelService.loadTextModel(target, undefined, { preserveSelection: true });
   else await activeModelService.loadTextModel(target);
@@ -35,10 +35,10 @@ export async function forceLoadTextModel(onStatus?: (s: string) => void): Promis
     ? st.activeModelId : st.downloadedModels[0]?.id;
   if (!target) throw new Error('No text model is downloaded. Download one in the Models tab first.');
   const { activeModelService } = require('../services/activeModelService');
-  onStatus?.('Freeing memory...');
+  onStatus?.('Freeing memory…');
   await activeModelService.unloadAllModels(true).catch((e: unknown) => logger.warn(`[Atlas] unload before force load: ${String(e)}`));
   const name = st.downloadedModels.find((m) => m.id === target)?.name || target;
-  onStatus?.(`Loading ${name}...`);
+  onStatus?.(`Loading ${name}…`);
   await activeModelService.loadTextModel(target);
 }
 

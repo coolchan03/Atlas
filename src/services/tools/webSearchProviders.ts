@@ -95,7 +95,7 @@ async function timed(url: string, init: RequestInit = {}, ms = 12000): Promise<R
 const decode = (s: string) =>
   s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&nbsp;/g, ' ');
 const strip = (s: string) => decode(s.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
-const cut = (s: string, n = 600) => (s.length > n ? `${s.slice(0, n)}...` : s);
+const cut = (s: string, n = 600) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
 async function searxng(q: string, n: number): Promise<WebResult[]> {
   const base = useSearchSettings.getState().searxngUrl;

@@ -153,7 +153,7 @@ export const ScheduleScreen: React.FC = () => {
               {!!t.lastRunAt && <Text style={[styles.meta, { color: colors.textMuted }]}>Last ran {new Date(t.lastRunAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>}
               {!!t.lastError && <Text style={[styles.meta, { color: colors.error }]} testID={`task-error-${t.id}`}>Last try failed: {t.lastError}</Text>}
               <View style={styles.actions}>
-                <TouchableOpacity onPress={() => runNow(t)} disabled={busy !== null} testID={`task-run-${t.id}`}><Text style={{ color: colors.primary }}>{busy === t.id ? 'Running...' : 'Run now'}</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => runNow(t)} disabled={busy !== null} testID={`task-run-${t.id}`}><Text style={{ color: colors.primary }}>{busy === t.id ? 'Running…' : 'Run now'}</Text></TouchableOpacity>
                 {(!!t.lastChatId || t.kind === 'briefing') && <TouchableOpacity onPress={() => open(t)} testID={`task-open-${t.id}`}><Text style={{ color: colors.primary }}>{t.kind === 'briefing' ? 'Open briefing' : 'Open the last answer'}</Text></TouchableOpacity>}
                 {t.kind !== 'overnight' && <TouchableOpacity onPress={() => edit(t)} testID={`task-edit-${t.id}`}><Text style={{ color: colors.primary }}>Edit</Text></TouchableOpacity>}
                 <TouchableOpacity onPress={() => confirmDelete(t)} testID={`task-delete-${t.id}`}><Text style={{ color: colors.error }}>Delete</Text></TouchableOpacity>

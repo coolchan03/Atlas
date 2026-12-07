@@ -94,7 +94,7 @@ class ImageGenerationService {
     // transition logs one line so one repro reads as a linear state machine and a
     // silent stall/flash is never undiagnosable again.
     if ('phase' in partial && this.state.phase !== prevPhase) {
-      logger.log(`[IMG-SM] phase ${prevPhase} → ${this.state.phase}${this.state.status ? ` (${this.state.status})` : ''}${this.state.error ? ` error=${this.state.error}` : ''}`);
+      logger.log(`[IMG-SM] phase ${prevPhase} → ${this.state.phase}${this.state.status ? ' ('.concat(String(this.state.status), ')') : ''}${this.state.error ? ' error='.concat(String(this.state.error)) : ''}`);
     }
     this.notifyListeners();
     // appStore mirror is a one-way PROJECTION of phase (the UI reads it). Computed
@@ -221,7 +221,7 @@ class ImageGenerationService {
 
     this.updateState({
       phase: 'enhancing', prompt: params.prompt, conversationId: params.conversationId || null,
-      status: 'Loading text model to enhance prompt...', previewPath: null,
+      status: 'Loading text model to enhance prompt…', previewPath: null,
       progress: { step: 0, totalSteps: steps }, error: null, result: null,
     });
 
@@ -245,7 +245,7 @@ class ImageGenerationService {
   private _createEnhancementMessage(conversationId?: string): string | null {
     if (!conversationId) return null;
     return useChatStore.getState().addMessage(conversationId, {
-      role: 'assistant', content: 'Enhancing your prompt...', isThinking: true,
+      role: 'assistant', content: 'Enhancing your prompt…', isThinking: true,
     }).id;
   }
 
@@ -259,7 +259,7 @@ class ImageGenerationService {
     const contextMessages = params.conversationId ? getConversationContext(params.conversationId) : [];
     const tempMessageId = this._createEnhancementMessage(params.conversationId);
     try {
-      logger.log('[ImageGen] 📤 Calling generateStandalone for enhancement (active engine)...');
+      logger.log('[ImageGen] 📤 Calling generateStandalone for enhancement (active engine)…');
       let streamed = '';
       const onEnhanceToken = (token: string) => {
         if (!this._isRequestCurrent(requestEpoch)) return;
@@ -304,7 +304,7 @@ class ImageGenerationService {
 
     this.updateState({
       phase: 'enhancing', prompt: params.prompt, conversationId: params.conversationId || null,
-      status: 'Enhancing prompt with AI...', previewPath: null,
+      status: 'Enhancing prompt with AI…', previewPath: null,
       progress: { step: 0, totalSteps: steps }, error: null, result: null,
     });
     return this._streamEnhancedPrompt(params, requestEpoch);
@@ -321,7 +321,7 @@ class ImageGenerationService {
       return false;
     }
     try {
-      this.updateState({ phase: 'loading', status: `Loading ${activeImageModel.name}...` });
+      this.updateState({ phase: 'loading', status: `Loading ${activeImageModel.name}…` });
       await activeModelService.loadImageModel(activeImageModelId, undefined, opts.override ? { override: true } : undefined);
       return true;
     } catch (error: any) {
@@ -379,13 +379,13 @@ class ImageGenerationService {
         logger.warn('[ImageGen] Failed to check for OpenCL kernel cache:', error);
       }
     }
-    let warmupStatus = 'Optimizing GPU for your device (~120s, one-time)...';
+    let warmupStatus = 'Optimizing GPU for your device (~120s, one-time)…';
     if (runtimeModel.backend === 'sdcpp') {
       // Native Vulkan first run is not OpenCL kernel warmup. Avoid false ETAs.
-      warmupStatus = 'Preparing native image model and checking Vulkan GPU...';
+      warmupStatus = 'Preparing native image model and checking Vulkan GPU…';
     }
-    if (runtimeModel.backend === 'qnn') warmupStatus = 'Preparing NPU image model (one-time)...';
-    else if (Platform.OS === 'ios') warmupStatus = 'Preparing Core ML image model (one-time)...';
+    if (runtimeModel.backend === 'qnn') warmupStatus = 'Preparing NPU image model (one-time)…';
+    else if (Platform.OS === 'ios') warmupStatus = 'Preparing Core ML image model (one-time)…';
     return { runtimeModel, isFirstRun, warmupStatus };
   }
 
@@ -404,7 +404,7 @@ class ImageGenerationService {
         const displayStep = Math.min(preview.step, steps);
         this.updateState({
           previewPath: `file://${preview.previewPath}?t=${Date.now()}`,
-          status: `Refining image (${displayStep}/${steps})...`,
+          status: `Refining image (${displayStep}/${steps})…`,
         });
       },
     };
@@ -429,7 +429,7 @@ class ImageGenerationService {
     const { runtimeModel, isFirstRun, warmupStatus } = await this._getImageWarmupState(activeImageModel, useOpenCL);
     if (!this._isRequestCurrent(requestEpoch)) return null;
 
-    this.updateState({ phase: 'generating', status: isFirstRun ? warmupStatus : 'Starting image generation...' });
+    this.updateState({ phase: 'generating', status: isFirstRun ? warmupStatus : 'Starting image generation…' });
     const startTime = Date.now();
     const handlers = this._imageProgressHandlers({ steps, isFirstRun, warmupStatus, requestEpoch });
     try {
@@ -454,7 +454,7 @@ class ImageGenerationService {
         const why = `${label(computeBackend)} failed (${message.slice(0, 160)})`;
         logger.warn(`[ImageGen] ${why}; trying ${label(next.computeBackend)}`);
         // The failed attempt's picture is gone (the next run clears it), so do not keep showing it.
-        this.updateState({ status: `${why}. Trying ${label(next.computeBackend)}...`, previewPath: null, progress: { step: 0, totalSteps: steps } });
+        this.updateState({ status: `${why}. Trying ${label(next.computeBackend)}…`, previewPath: null, progress: { step: 0, totalSteps: steps } });
         return this._runGenerationAndSave({
           ...opts, useOpenCL: next.useOpenCL, computeBackend: next.computeBackend,
           fallbacks: later, fallbackNotes: [...(opts.fallbackNotes ?? []), why],
@@ -516,7 +516,7 @@ class ImageGenerationService {
     // before the image model loads.
     this.updateState({
       phase: 'loading', prompt: params.prompt, conversationId: params.conversationId || null,
-      status: 'Preparing image generation...', previewPath: null,
+      status: 'Preparing image generation…', previewPath: null,
       progress: { step: 0, totalSteps: steps }, error: null, result: null,
     });
 

@@ -279,7 +279,7 @@ describe('DocumentService', () => {
       const preview = documentService.getPreview(attachment);
 
       expect(preview.length).toBeLessThanOrEqual(104); // 100 + '...'
-      expect(preview.endsWith('...')).toBe(true);
+      expect(preview.endsWith('…')).toBe(true);
     });
 
     it('returns full content when shorter than maxLength', () => {

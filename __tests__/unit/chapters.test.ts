@@ -41,7 +41,7 @@ describe('naming a chapter for what it is about', () => {
   });
 
   it('asks the AI for one subject per chapter and reads the answer strictly', () => {
-    const chapters = [{ number: 1, title: 'Assume the county...', size: 5000, lead: 'Cash is received' }, { number: 2, title: 'Debts', size: 5000 }];
+    const chapters = [{ number: 1, title: 'Assume the county…', size: 5000, lead: 'Cash is received' }, { number: 2, title: 'Debts', size: 5000 }];
     expect(subjectPrompt(chapters).user).toContain('JSON array of 2 strings');
     expect(parseSubjects('Sure: ["Cash", "2. Liabilities"]', 2)).toEqual(['Cash', 'Liabilities']);
     expect(parseSubjects('["Cash"]', 2)).toBeNull();

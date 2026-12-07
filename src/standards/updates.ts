@@ -113,5 +113,5 @@ export async function addSource(url: string, deps: AddDeps): Promise<string> {
   const name = savedName(text, url);
   await deps.save(name, `Source: ${url}\nFetched: ${(deps.now ?? new Date()).toISOString().slice(0, 10)}\n\n${text}`);
   const stale = [...res.retired([...deps.held, name])].filter((n) => deps.held.includes(n));
-  return `Added "${name}" to the project.${stale.length ? ` It is a newer edition, so these are no longer used in answers: ${stale.join('; ')}.` : ''} If the type shown under it is wrong, the user can tap it to change it. The page may be cut off if it was long.`;
+  return `Added "${name}" to the project.${stale.length ? ' It is a newer edition, so these are no longer used in answers: '.concat(String(stale.join('; ')), '.') : ''} If the type shown under it is wrong, the user can tap it to change it. The page may be cut off if it was long.`;
 }

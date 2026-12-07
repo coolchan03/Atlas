@@ -26,5 +26,5 @@ export function checkDraft(rubric: Criterion[], draft: string, minShare = 0.5): 
 
 export const rubricSummary = (r: CriterionResult[]): string => {
   const open = r.filter((x) => !x.covered);
-  return open.length ? `${open.length} of ${r.length} criteria look unaddressed:\n${open.map((x) => `- #${x.id} ${x.text} (missing: ${x.missing.join(', ')})`).join('\n')}\nThis checks wording only, not quality.` : `All ${r.length} criteria are mentioned in the draft. This checks wording only, not quality.`;
+  return open.length ? `${open.length} of ${r.length} criteria look unaddressed:\n${open.map((x) => '- #'.concat(String(x.id), ' ', String(x.text), ' (missing: ', String(x.missing.join(', ')), ')')).join('\n')}\nThis checks wording only, not quality.` : `All ${r.length} criteria are mentioned in the draft. This checks wording only, not quality.`;
 };

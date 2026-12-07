@@ -14,7 +14,7 @@ export async function pastedGitHubCode(messageText: string, conversationId: stri
     const code = await fetchPastedLink(link);
     if (code.files.length) folders.set(conversationId, [...(folders.get(conversationId) ?? []), code.id]);
     else await deletePastedCode(code.id);
-    text += codeForPrompt(code, `${link.owner}/${link.repo}${link.path ? `/${link.path}` : ''}`);
+    text += codeForPrompt(code, `${link.owner}/${link.repo}${link.path ? '/'.concat(String(link.path)) : ''}`);
   }
   return text;
 }

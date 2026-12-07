@@ -33,8 +33,8 @@ describe('lesson text', () => {
 
 describe('where in a source', () => {
   it('names the page of a PDF passage and the part of other files, and the paragraph of a note', () => {
-    expect(chunkPlace('(p. 214) A lease is...', 3)).toEqual({ where: 'page 214', text: 'A lease is...' });
-    expect(chunkPlace('A lease is...', 3)).toEqual({ where: 'part 4', text: 'A lease is...' });
+    expect(chunkPlace('(p. 214) A lease is…', 3)).toEqual({ where: 'page 214', text: 'A lease is…' });
+    expect(chunkPlace('A lease is…', 3)).toEqual({ where: 'part 4', text: 'A lease is…' });
     const note = makeSource({ title: 'Notes', kind: 'note', text: `${'Intro to something else entirely. '.repeat(20)}\n\nA lease transfers the right to use an asset. The lessee records a right-of-use asset.` }, 'n');
     expect(relevantExcerpts([note], 'lease right-of-use asset')[0].where).toBe('paragraph 2');
   });

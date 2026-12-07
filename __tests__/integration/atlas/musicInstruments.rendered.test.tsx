@@ -23,7 +23,7 @@ it('shows each step while a track is made, and what the player is doing', async 
   const seen = new Set<string>();
   const watch = setInterval(() => { try { const t = view.getByTestId('music-status'); seen.add(JSON.stringify(t.findByType(require('react-native').Text).props.children)); } catch { /* not showing */ } }, 5);
   await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId('music-quick')); });
-  await rtl.waitFor(() => expect(view.getByText('Starting the player...')).toBeTruthy(), { timeout: 20000 });
+  await rtl.waitFor(() => expect(view.getByText('Starting the player…')).toBeTruthy(), { timeout: 20000 });
   expect(view.getByText('Reading the recording of "x"...')).toBeTruthy(); // the player's own step
   clearInterval(watch);
   expect([...seen].some((s) => /Writing all|Playing all \d+ notes into a recording on the built-in synthesiser/.test(s) || /Saving the recording/.test(s) || /Getting the instruments/.test(s))).toBe(true);

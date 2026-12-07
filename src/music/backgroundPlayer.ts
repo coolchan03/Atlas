@@ -93,7 +93,7 @@ class InstrumentalBackgroundPlayer {
     this.setupObservers();
     const request = ++this.operation;
     try {
-      useMusicPlayback.setState({ loading: 'Opening the audio output...', error: null });
+      useMusicPlayback.setState({ loading: 'Opening the audio output…', error: null });
       const ctx = await this.ensureContext();
       const cached = this.currentPath === track.path && this.currentBuffer;
       if (!cached) useMusicPlayback.setState({ loading: `Reading the recording of "${track.title}"...` });

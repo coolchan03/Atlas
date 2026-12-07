@@ -496,7 +496,7 @@ async function condenseLongMessage(text: string, deps: GenerationDeps): Promise<
         { id: 'rip-s', role: 'system', content: system, timestamp: Date.now() },
         { id: 'rip-u', role: 'user', content: user, timestamp: Date.now() },
       ] as any, 220),
-      onProgress: (done, total) => deps.setResearchStatus?.(done < total ? `Reading your long message in parts: ${done + 1} of ${total}...` : null),
+      onProgress: (done, total) => deps.setResearchStatus?.(done < total ? `Reading your long message in parts: ${done + 1} of ${total}…` : null),
     });
     deps.setResearchStatus?.(null);
     return out ?? text;

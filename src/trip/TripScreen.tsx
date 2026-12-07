@@ -99,7 +99,7 @@ export const TripScreen: React.FC = () => {
                 style={[styles.input, styles.grow, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
               <Button title={busy ? '...' : 'Add'} variant="outline" onPress={() => { const text = phrase.trim(); setPhrase(''); void translateAll([text]); }} disabled={busy || !phrase.trim()} testID="trip-phrase-add" />
             </View>
-            {trip.phrases.length === 0 && <Button title={busy ? 'Translating...' : 'Add the basics'} variant="outline" onPress={() => { void translateAll(BASIC_PHRASES); }} disabled={busy} testID="trip-basics" />}
+            {trip.phrases.length === 0 && <Button title={busy ? 'Translating…' : 'Add the basics'} variant="outline" onPress={() => { void translateAll(BASIC_PHRASES); }} disabled={busy} testID="trip-basics" />}
             {!!note && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="trip-note">{note}</Text>}
 
             <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }}>PACKING ({trip.packing.filter((p) => p.done).length} OF {trip.packing.length})</Text>

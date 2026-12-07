@@ -56,9 +56,9 @@ export const CurrencyScreen: React.FC = () => {
           {value !== null && rate === null && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.body }} testID="currency-no-rate">{Object.keys(rates).length ? `There is no rate for ${from} to ${to}: type your own below.` : 'No rates yet. Update them (needs the internet once) or type your own rate below.'}</Text>}
         </View>
         <Text style={{ color: age !== null && age > STALE_DAYS ? colors.error : colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="currency-date">
-          {date ? `Rates are from ${date} (European Central Bank)${age !== null && age > STALE_DAYS ? `, ${age} days old: update them before relying on them` : ''}.` : 'The rates are not on this phone yet.'}
+          {date ? `Rates are from ${date} (European Central Bank)${age !== null && age > STALE_DAYS ? ', '.concat(String(age), ' days old: update them before relying on them') : ''}.` : 'The rates are not on this phone yet.'}
         </Text>
-        <Button title={busy ? 'Updating...' : 'Update the rates'} variant="outline" onPress={() => { void refresh(); }} disabled={busy} testID="currency-update" />
+        <Button title={busy ? 'Updating…' : 'Update the rates'} variant="outline" onPress={() => { void refresh(); }} disabled={busy} testID="currency-update" />
         {!!error && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="currency-error">{error}</Text>}
         <Text style={{ color: colors.text, ...TYPOGRAPHY.body }}>Your own rate for {from} to {to}</Text>
         <TextInput value={typedRate ? String(typedRate) : ''} onChangeText={(v) => setOwn(pair, readNumber(v))} keyboardType="decimal-pad" testID="currency-own"

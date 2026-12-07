@@ -122,7 +122,7 @@ export async function fetchFlightStatus(flightNumber: string): Promise<string | 
   const id = flightNumber.toUpperCase().replace(/\s+/g, '');
   const urls = [
     `https://www.flightaware.com/live/flight/${id}`,
-    `https://www.bing.com/search?q=${encodeURIComponent(`${id} flight status`)}`,
+    `https://www.bing.com/search?q=${encodeURIComponent(String(id).concat(' flight status'))}`,
   ];
   for (const url of urls) {
     try {
@@ -167,5 +167,5 @@ export function calendarSpoken(ctx: CalendarContext | null | undefined, opts: { 
   const shown = events.slice(0, 6).map(say);
   const more = events.length > 6 ? `, and ${events.length - 6} more` : '';
   const list = shown.length > 1 ? `${shown.slice(0, -1).join(', ')}, and ${shown[shown.length - 1]}` : shown[0];
-  return `${special ? `${special} ` : ''}On your calendar ${day}: ${list}${more}.`;
+  return `${special ? String(special).concat(' ') : ''}On your calendar ${day}: ${list}${more}.`;
 }

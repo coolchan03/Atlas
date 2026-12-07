@@ -36,7 +36,7 @@ const PLAIN: Record<string, string> = {
   OTHER: 'the system ended it for another reason',
 };
 
-export const explainExit = (r: ExitReason): string => `${PLAIN[r.reason] ?? `the system reported ${r.reason || 'an unknown reason'}`}${r.description ? ` (${r.description})` : ''}`;
+export const explainExit = (r: ExitReason): string => `${PLAIN[r.reason] ?? 'the system reported '.concat(String(r.reason || 'an unknown reason'))}${r.description ? ' ('.concat(String(r.description), ')') : ''}`;
 
 /**
  * Endings that say nothing about the model: the person (or a permission change) chose them. A model load cut short by one of these was not a model
@@ -70,7 +70,7 @@ export function noteLastExit(): Promise<ExitReason | null> {
   if (!noted) {
     noted = readExitInfo(1).then((info) => {
       const last = info.reasons[0] ?? null;
-      if (last) logger.log(`[EXIT] the previous run ended: ${explainExit(last)}${last.rssKb ? `; it held about ${Math.round(last.rssKb / 1024)} MB` : ''}`);
+      if (last) logger.log(`[EXIT] the previous run ended: ${explainExit(last)}${last.rssKb ? '; it held about '.concat(String(Math.round(last.rssKb / 1024)), ' MB') : ''}`);
       return last;
     });
   }

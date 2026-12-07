@@ -27,7 +27,7 @@ export async function importCourseFile(projectId?: string): Promise<string | nul
 export async function saveStudyGuide(course: Course): Promise<boolean> {
   const dir = `${RNFS.DocumentDirectoryPath}/atlas-exports`;
   await RNFS.mkdir(dir);
-  const path = `${dir}/${safeFileName(`${course.title} study guide`, '.html')}`;
+  const path = `${dir}/${safeFileName(String(course.title).concat(' study guide'), '.html')}`;
   await RNFS.writeFile(path, studyGuideHtml(course), 'utf8');
   return shareItem({ title: `${course.title} study guide`, file: path });
 }

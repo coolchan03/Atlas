@@ -97,7 +97,7 @@ export async function answerFromPassages(question: string, index: DocIndex, opts
   const used: number[] = []; let block = '';
   for (const i of near) {
     const label = labelOf(i);
-    const piece = `[${i + 1}]${label ? ` (${label})` : ''} ${index.passages[i]}\n\n`;
+    const piece = `[${i + 1}]${label ? ' ('.concat(String(label), ')') : ''} ${index.passages[i]}\n\n`;
     if (block.length + piece.length > room && used.length) break;
     block += piece; used.push(i + 1);
   }

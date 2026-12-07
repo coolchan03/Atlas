@@ -33,7 +33,7 @@ export function ThinkingBlock({
         </View>
         <View style={styles.thinkingHeaderTextContainer}>
           <Text testID="thinking-block-title" style={styles.thinkingHeaderText}>
-            {parsedContent.thinkingLabel || (parsedContent.isThinkingComplete ? 'Thought process' : 'Thinking...')}
+            {parsedContent.thinkingLabel || (parsedContent.isThinkingComplete ? 'Thought process' : 'Thinking…')}
           </Text>
           {!showThinking && !!parsedContent.thinking && (
             <Text style={styles.thinkingPreview} numberOfLines={2} ellipsizeMode="tail">

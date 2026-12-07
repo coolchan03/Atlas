@@ -314,7 +314,7 @@ function linearEquation(r: () => number, id: string): Exercise {
 function quadraticRoots(r: () => number, id: string): Exercise {
   const p = int(r, -6, 8); let q = int(r, -6, 8); if (q === p) q += 1;
   const sum = p + q; const prod = p * q;
-  return calc(id, MATH, { prompt: `Find the larger root of x^2 ${sum === 0 ? '' : `${-sum < 0 ? '-' : '+'} ${Math.abs(sum)}x `}${prod < 0 ? '-' : '+'} ${Math.abs(prod)} = 0`, answer: Math.max(p, q), explain: `It factors as (x - ${p})(x - ${q}) = 0, so the roots are ${p} and ${q}.`, tolerance: 0.001 });
+  return calc(id, MATH, { prompt: `Find the larger root of x^2 ${sum === 0 ? '' : String(-sum < 0 ? '-' : '+').concat(' ', String(Math.abs(sum)), 'x ')}${prod < 0 ? '-' : '+'} ${Math.abs(prod)} = 0`, answer: Math.max(p, q), explain: `It factors as (x - ${p})(x - ${q}) = 0, so the roots are ${p} and ${q}.`, tolerance: 0.001 });
 }
 function systemEquations(r: () => number, id: string): Exercise {
   const x = int(r, -5, 8); const y = int(r, -5, 8); const a1 = int(r, 1, 4); const b1 = int(r, 1, 4); const a2 = int(r, 1, 4); let b2 = -int(r, 1, 4);
@@ -400,7 +400,7 @@ function idealGas(r: () => number, id: string): Exercise {
 const FORMULAS = ['H2O', 'CO2', 'NaCl', 'CaCO3', 'C6H12O6', 'H2SO4', 'Ca(OH)2', 'NH3', 'Mg(NO3)2', 'Al2O3', 'C2H5OH', 'KMnO4'];
 function molarMassDrill(r: () => number, id: string): Exercise {
   const f = pick(r, FORMULAS); const m = molarMass(f);
-  return calc(id, SCI, { prompt: `What is the molar mass of ${f}? (g/mol, 1 decimal; use the periodic table)`, answer: r2(m.mass), explain: `Add the atomic masses of each atom: ${Object.entries(m.counts).map(([e, c]) => `${c} x ${e}`).join(', ')}.`, tolerance: 0.15, unit: 'g/mol' });
+  return calc(id, SCI, { prompt: `What is the molar mass of ${f}? (g/mol, 1 decimal; use the periodic table)`, answer: r2(m.mass), explain: `Add the atomic masses of each atom: ${Object.entries(m.counts).map(([e, c]) => String(c).concat(' x ', String(e))).join(', ')}.`, tolerance: 0.15, unit: 'g/mol' });
 }
 function molesFromGrams(r: () => number, id: string): Exercise {
   const f = pick(r, FORMULAS); const g = int(r, 5, 200); const m = molarMass(f).mass;

@@ -477,7 +477,7 @@ export function PodcastQuizGame({ result, projectId, onOpenSource }: GameProps) 
           {!!lines[q.line ?? 0] && (
             <Card><Text style={[{ color: colors.textMuted }, literalStyles.s19]}>The part that answers it:</Text><Text style={{ color: colors.text }}>{lines[q.line ?? 0].text}</Text></Card>
           )}
-          <GameButton label={replaying ? 'Playing...' : 'Replay that part'} kind="plain" disabled={replaying} onPress={replay} />
+          <GameButton label={replaying ? 'Playing…' : 'Replay that part'} kind="plain" disabled={replaying} onPress={replay} />
           <GameButton label="Next question" onPress={() => { stop(); setAnswered(false); setI((x) => x + 1); }} />
         </View>
       )}

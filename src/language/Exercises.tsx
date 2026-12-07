@@ -174,7 +174,7 @@ export function ExerciseView({ ex, lang, langName, attempt, onPick, onMatched, o
     <View>
       <Text style={styles.prompt}>Type this in {langName}</Text>
       <Text style={styles.big}>{ex.item.en}</Text>
-      <Typed attempt={attempt} onPick={onPick} placeholder={`In ${langName}...`} />
+      <Typed attempt={attempt} onPick={onPick} placeholder={`In ${langName}…`} />
     </View>
   );
   if (ex.kind === 'dictation') return (

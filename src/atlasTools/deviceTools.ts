@@ -64,7 +64,7 @@ export async function listFiles(path?: string): Promise<string> {
   if (!(await RNFS.exists(dir))) return `Folder not found: ${dir}`;
   const items = (await RNFS.readDir(dir)).sort((a: any, b: any) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name));
   if (!items.length) return `${dir} is empty.`;
-  return `${dir}\n${items.slice(0, 200).map((it: any) => (it.isDirectory() ? `[folder] ${it.name}/` : `${it.name} (${kb(Number(it.size))})`)).join('\n')}`;
+  return `${dir}\n${items.slice(0, 200).map((it: any) => (it.isDirectory() ? '[folder] '.concat(String(it.name), '/') : String(it.name).concat(' (', String(kb(Number(it.size))), ')'))).join('\n')}`;
 }
 
 /** Last time the assistant read one of your files (used to double-check web requests after it). */
@@ -112,7 +112,7 @@ export async function writeFile(path: string, content: string, append = false): 
   const exists = await RNFS.exists(p);
   const ok = await confirm(
     append ? 'Add to file?' : exists ? 'Replace file?' : 'Create file?',
-    `${p}\n\n${content.slice(0, 400)}${content.length > 400 ? '\n...' : ''}`,
+    `${p}\n\n${content.slice(0, 400)}${content.length > 400 ? '\n…' : ''}`,
     append ? 'Add' : exists ? 'Replace' : 'Create',
   );
   if (!ok) return 'The user declined, or did not answer in time. Nothing was written.';
@@ -144,7 +144,7 @@ async function tryOpenPreview(path: string): Promise<string> {
     return 'The file is saved and a preview was requested.';
   } catch (e: any) {
     const why = String(e?.message ?? e ?? '').trim().slice(0, 160);
-    return `The file is saved, but the preview did not open${why ? ` (${why})` : ''}. Open it from the Files screen.`;
+    return `The file is saved, but the preview did not open${why ? ' ('.concat(String(why), ')') : ''}. Open it from the Files screen.`;
   }
 }
 
@@ -167,7 +167,7 @@ export async function calendarEvents(daysAhead = 7, daysBack = 0): Promise<strin
   const ev: any[] = await Native.calendarEvents(start, end);
   if (!ev.length) return 'No events in that period.';
   const f = (ms: number, allDay: boolean) => new Date(ms).toLocaleString(undefined, allDay ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  return ev.map((e) => `- ${f(e.begin, e.allDay)}${e.allDay ? ' (all day)' : ` to ${new Date(e.end).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`}: ${e.title}${e.location ? ` @ ${e.location}` : ''}`).join('\n');
+  return ev.map((e) => `- ${f(e.begin, e.allDay)}${e.allDay ? ' (all day)' : ' to '.concat(String(new Date(e.end).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })))}: ${e.title}${e.location ? ' @ '.concat(String(e.location)) : ''}`).join('\n');
 }
 
 export async function addCalendarEvent(title: string, start: string, more: { end?: string; location?: string; description?: string } = {}): Promise<string> {
@@ -180,7 +180,7 @@ export async function addCalendarEvent(title: string, start: string, more: { end
 }
 
 /** Pure: the repeat rule for a daily event, ending on a day (YYYY-MM-DD) when one is given. */
-export const dailyRule = (until?: string): string => `FREQ=DAILY${until && /^\d{4}-\d{2}-\d{2}$/.test(until) ? `;UNTIL=${until.replace(/-/g, '')}T235959Z` : ''}`;
+export const dailyRule = (until?: string): string => `FREQ=DAILY${until && /^\d{4}-\d{2}-\d{2}$/.test(until) ? ';UNTIL='.concat(String(until.replace(/-/g, '')), 'T235959Z') : ''}`;
 
 /**
  * Opens the calendar app with a daily study reminder filled in (19:00 by default, repeating until the exam day when there is one).

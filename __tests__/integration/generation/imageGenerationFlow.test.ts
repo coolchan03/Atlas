@@ -1726,7 +1726,7 @@ describe('Image Generation Flow Integration', () => {
       await imageGenerationService.generateImage({ prompt: 'test' });
       unsub();
 
-      // Should include the "Generating image (5/20)..." status from else branch
+      // Should include the "Generating image (5/20)…" status from else branch
       expect(statusUpdates.some(s => s?.includes('Generating image'))).toBe(true);
     });
   });

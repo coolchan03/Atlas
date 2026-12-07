@@ -34,8 +34,8 @@ describe('parseThinkingContent', () => {
     });
 
     it('returns incomplete thinking when only <think> tag present', () => {
-      const result = parseThinkingContent('<think>Still thinking...');
-      expect(result.thinking).toBe('Still thinking...');
+      const result = parseThinkingContent('<think>Still thinking…');
+      expect(result.thinking).toBe('Still thinking…');
       expect(result.response).toBe('');
       expect(result.isThinkingComplete).toBe(false);
     });
@@ -100,9 +100,9 @@ describe('parseThinkingContent', () => {
     });
 
     it('returns in-progress thinking when only analysis marker present', () => {
-      const content = '<|channel|>analysis<|message|>Still reasoning...';
+      const content = '<|channel|>analysis<|message|>Still reasoning…';
       const result = parseThinkingContent(content);
-      expect(result.thinking).toBe('Still reasoning...');
+      expect(result.thinking).toBe('Still reasoning…');
       expect(result.response).toBe('');
       expect(result.isThinkingComplete).toBe(false);
     });

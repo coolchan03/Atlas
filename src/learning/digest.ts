@@ -12,8 +12,8 @@ export function digestLines(d: SubjectDigest): string[] {
   const facts = Object.values(d.facts).reduce((a, b) => a + b, 0);
   if (!reports && !facts && !d.replaced) return [];
   const lines: string[] = [];
-  if (reports) lines.push(`${n(reports, 'new report')}: ${d.reports.pass.toLocaleString()} passed the judge, ${d.reports.fail.toLocaleString()} did not${d.reports.waiting ? `, ${d.reports.waiting.toLocaleString()} not judged yet` : ''}.`);
-  if (facts) lines.push(`${n(facts, 'new fact')} saved${d.facts.verified ? `, ${d.facts.verified.toLocaleString()} of them verified` : ''}.`);
+  if (reports) lines.push(`${n(reports, 'new report')}: ${d.reports.pass.toLocaleString()} passed the judge, ${d.reports.fail.toLocaleString()} did not${d.reports.waiting ? ', '.concat(String(d.reports.waiting.toLocaleString()), ' not judged yet') : ''}.`);
+  if (facts) lines.push(`${n(facts, 'new fact')} saved${d.facts.verified ? ', '.concat(String(d.facts.verified.toLocaleString()), ' of them verified') : ''}.`);
   if (d.replaced) lines.push(`${n(d.replaced, 'older fact')} replaced because a higher or newer source said otherwise.`);
   if (d.open) lines.push(`${n(d.open, 'disagreement')} between sources still open.`);
   if (d.sources.length) lines.push(`Sources used most: ${d.sources.join('; ')}.`);

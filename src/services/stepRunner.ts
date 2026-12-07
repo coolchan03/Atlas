@@ -115,7 +115,7 @@ export async function workThroughSteps(goal: string, deps: FlowDeps): Promise<{ 
     run: async (step, earlier) => {
       if (step.tool) return deps.tool(step.tool, step.args ?? {}); // an enabled tool, with the plan's own arguments
       const carried = earlier.filter((r) => r.ok).map((r) => `Step ${r.n}: ${r.output}`).join('\n');
-      return deps.ask('Do this one step of a larger task. Reply with the result only.', `OVERALL REQUEST: ${goal}\n${carried ? `\nEARLIER RESULTS:\n${carried}\n` : ''}\nTHIS STEP: ${step.title}`);
+      return deps.ask('Do this one step of a larger task. Reply with the result only.', `OVERALL REQUEST: ${goal}\n${carried ? '\nEARLIER RESULTS:\n'.concat(String(carried), '\n') : ''}\nTHIS STEP: ${step.title}`);
     },
   });
   const f = finalPrompt(goal, results, { planned: plan.length, stopped });

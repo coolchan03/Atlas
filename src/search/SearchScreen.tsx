@@ -65,7 +65,7 @@ export const SearchScreen: React.FC = () => {
           <TouchableOpacity onPress={() => { void askAi(); }} disabled={asking} style={styles.row} accessibilityRole="button" testID="search-ask-ai">
             <Icon name="compass" size={18} color={colors.primary} />
             <View style={styles.rowText}>
-              <Text style={[styles.title, { color: colors.primary }]}>{asking ? 'Looking...' : 'Find it by meaning'}</Text>
+              <Text style={[styles.title, { color: colors.primary }]}>{asking ? 'Looking…' : 'Find it by meaning'}</Text>
               <Text style={[styles.detail, { color: colors.textMuted }]}>Say what you want in your own words. It only points to a screen.</Text>
             </View>
           </TouchableOpacity>

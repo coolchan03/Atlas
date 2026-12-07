@@ -28,7 +28,7 @@ export function locationNote(now = Date.now()): string {
   const place = describePlace(fix.lat, fix.lon);
   if (!place) return '';
   const poiNote = getCachedPOINote();
-  return `\n\nThe user's phone GPS (read ${ago(now - fix.time)}) puts them ${place.sentence}. Use this when they ask where they are or what is near; only large cities are known, so for a small town say they are near the closest city, and do not name airports, roads or landmarks you were not given.${poiNote ? ` ${poiNote}` : ''}`;
+  return `\n\nThe user's phone GPS (read ${ago(now - fix.time)}) puts them ${place.sentence}. Use this when they ask where they are or what is near; only large cities are known, so for a small town say they are near the closest city, and do not name airports, roads or landmarks you were not given.${poiNote ? ' '.concat(String(poiNote)) : ''}`;
 }
 
 /** Reads the phone's last known position (only if location was already allowed) and keeps it for the note above. */

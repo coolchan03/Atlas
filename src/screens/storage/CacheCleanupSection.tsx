@@ -19,7 +19,7 @@ export const CacheCleanupSection: React.FC<{ onChanged?: () => void }> = ({ onCh
   useEffect(() => { void scan(); }, [scan]);
   const chosen = (items ?? []).filter((i) => picked[i.id]);
   const total = chosen.reduce((n, i) => n + i.bytes, 0);
-  const run = () => Alert.alert(`Free ${formatBytes(total)}?`, `${chosen.map((i) => `${i.label} (${formatBytes(i.bytes)}): ${i.rebuild}`).join('\n')}\n\nYour models, documents, chats and backups are not touched. This cannot be undone, but all of it is rebuilt when needed.`, [
+  const run = () => Alert.alert(`Free ${formatBytes(total)}?`, `${chosen.map((i) => String(i.label).concat(' (', String(formatBytes(i.bytes)), '): ', String(i.rebuild))).join('\n')}\n\nYour models, documents, chats and backups are not touched. This cannot be undone, but all of it is rebuilt when needed.`, [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Free space', onPress: async () => { const freed = await clearCaches(chosen); setMessage(`Freed ${formatBytes(freed)}.`); await scan(); onChanged?.(); } },
   ]);

@@ -263,7 +263,7 @@ export function topicScores(exercises: Exercise[], progress: Record<string, Prog
 
 /** The prompt the model gets to write exercises. The model writes; check() decides what is right. */
 export function exercisePrompt(chunks: SourceChunk[], kinds: Exercise['kind'][], count: number): string {
-  const material = chunks.map((c, i) => `[${i + 1}] (${c.doc}${c.page ? `, p. ${c.page}` : ''}${c.section ? `, ${c.section}` : ''})\n${c.text}`).join('\n\n');
+  const material = chunks.map((c, i) => `[${i + 1}] (${c.doc}${c.page ? ', p. '.concat(String(c.page)) : ''}${c.section ? ', '.concat(String(c.section)) : ''})\n${c.text}`).join('\n\n');
   return `Write ${count} study exercises using ONLY this material. Output a JSON array and nothing else. Each exercise: {"kind":one of ${kinds.join('|')},"prompt":string,"explain":string,"source":{"quote":"an exact sentence copied from the material"}} plus the fields for its kind:
 mcq: choices[], answer (index). truefalse: answer (boolean). fill: answers[]. calc: answer (number), tolerance, unit. order: items[] in the correct order. match: pairs [[term,definition],...]. table: rows [{label,options[] (account choices),account,amount,group}] and optional totals [{name,groups[],equals[]}]. short: keyTerms[]. testlet: stem, items[] (exercises).
 Never invent facts, numbers or quotes that are not in the material. If the material does not support a question, leave it out.
@@ -276,13 +276,13 @@ ${material}`;
 export function answerText(ex: Exercise): string {
   switch (ex.kind) {
     case 'mcq': return ex.choices[ex.answer];
-    case 'truefalse': return `${ex.answer ? 'True' : 'False'}${ex.why ? `. ${ex.why}` : ''}`;
+    case 'truefalse': return `${ex.answer ? 'True' : 'False'}${ex.why ? '. '.concat(String(ex.why)) : ''}`;
     case 'fill': return ex.answers[0];
-    case 'calc': return `${ex.answer}${ex.unit ? ` ${ex.unit}` : ''}`;
+    case 'calc': return `${ex.answer}${ex.unit ? ' '.concat(String(ex.unit)) : ''}`;
     case 'order': return ex.items.join(' > ');
     case 'match': return ex.pairs.map(([a, b]) => `${a} = ${b}`).join('; ');
     case 'short': return ex.keyTerms.join(', ');
-    case 'table': return ex.rows.map((r) => `${r.account ?? r.label}${r.amount !== undefined ? `: ${r.amount}` : ''}`).join('; ');
+    case 'table': return ex.rows.map((r) => `${r.account ?? r.label}${r.amount !== undefined ? ': '.concat(String(r.amount)) : ''}`).join('; ');
     case 'testlet': return ex.items.map((i, n) => `${n + 1}. ${answerText(i)}`).join('  ');
   }
 }

@@ -16,7 +16,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 /** One line for one run: right answers, outdated figures, unsupported citations, speed and memory. */
 function describeResult(r: ExamResult): string {
   const m = r.metrics;
-  return `${EXAM_MODE_LABEL[r.mode]}: ${pct(m.accuracy)} credit (${m.correct} of ${m.total} fully right${m.mostlyRight ? `, ${m.mostlyRight} mostly right` : ''}), ${m.outdatedAnswers} out of date, ${m.unsupportedCitations} unsupported citations, ${m.averageSeconds.toFixed(1)}s each${m.memoryMB ? `, ${Math.round(m.memoryMB)} MB` : ''}${sampleNote(m.total) ? `. ${sampleNote(m.total)}` : ''}${m.ungraded ? `. ${m.ungraded} not graded` : ''}`;
+  return `${EXAM_MODE_LABEL[r.mode]}: ${pct(m.accuracy)} credit (${m.correct} of ${m.total} fully right${m.mostlyRight ? ', '.concat(String(m.mostlyRight), ' mostly right') : ''}), ${m.outdatedAnswers} out of date, ${m.unsupportedCitations} unsupported citations, ${m.averageSeconds.toFixed(1)}s each${m.memoryMB ? ', '.concat(String(Math.round(m.memoryMB)), ' MB') : ''}${sampleNote(m.total) ? '. '.concat(String(sampleNote(m.total))) : ''}${m.ungraded ? '. '.concat(String(m.ungraded), ' not graded') : ''}`;
 }
 
 /** Why questions did not pass in one run, in plain words ("2 × The model failed to answer..."). Empty when everything passed or the run predates reasons. */
@@ -73,7 +73,7 @@ export const ExamSection: React.FC<{ onChanged: () => void }> = ({ onChanged }) 
     setRunning(true);
     try {
       const r = await judgeWritesQuestions(subject, setStatus);
-      Alert.alert('Application questions', r.added ? `${r.added} new question${r.added === 1 ? '' : 's'} added with hidden answer keys.${r.familiar ? ` ${r.familiar} dropped for only restating what was learned.` : ''}` : 'No new question came back that was not just a repeat. Try again after more is learned.');
+      Alert.alert('Application questions', r.added ? `${r.added} new question${r.added === 1 ? '' : 's'} added with hidden answer keys.${r.familiar ? ' '.concat(String(r.familiar), ' dropped for only restating what was learned.') : ''}` : 'No new question came back that was not just a repeat. Try again after more is learned.');
     } catch (e: any) { Alert.alert('Application questions', whatToTry(e)); } finally { setRunning(false); setStatus(''); setVersion((v) => v + 1); onChanged(); }
   };
   const field = [s.input, { color: colors.text, borderColor: colors.border }];

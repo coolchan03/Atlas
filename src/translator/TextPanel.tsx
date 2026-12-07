@@ -48,7 +48,7 @@ export function TextPanel() {
         <TouchableOpacity onPress={async () => { try { const pasted = await Clipboard.getString(); if (pasted) setText(pasted); } catch (skippedError) { /* nothing to paste */ logIgnored('TextPanel.tsx line 47')(skippedError); } }} accessibilityRole="button" accessibilityLabel="Paste" testID="translator-paste"><Text style={{ color: colors.primary, ...TYPOGRAPHY.bodySmall }}>Paste</Text></TouchableOpacity>
         {!!text && <TouchableOpacity onPress={() => { setText(''); setResult(''); setError(null); }} accessibilityRole="button" accessibilityLabel="Clear the text" testID="translator-clear-input"><Text style={{ color: colors.primary, ...TYPOGRAPHY.bodySmall }}>Clear</Text></TouchableOpacity>}
       </View>
-      <Button title={busy ? 'Translating...' : 'Translate'} onPress={translate} disabled={busy || !text.trim()} testID="translator-go" />
+      <Button title={busy ? 'Translating…' : 'Translate'} onPress={translate} disabled={busy || !text.trim()} testID="translator-go" />
       {busy && <ActivityIndicator color={colors.primary} />}
       {!!error && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="translator-error">{error}</Text>}
       {!!voiceNote && <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="translator-voice-note">{voiceNote}</Text>}

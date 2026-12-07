@@ -25,7 +25,7 @@ export async function answerInSteps(message: string, hooks: StepsHooks): Promise
     if (!s.active) return;
     const total = s.items.length;
     const at = s.items.findIndex((i) => i.state === 'running');
-    hooks.onStatus(at < 0 ? 'Doing this in steps...' : `Doing this in steps (${at + 1} of ${total}): ${s.items[at].note ?? s.items[at].label}`);
+    hooks.onStatus(at < 0 ? 'Doing this in steps…' : `Doing this in steps (${at + 1} of ${total}): ${s.items[at].note ?? s.items[at].label}`);
   });
   try {
     const done = await workInSteps(jobOf(message), message);

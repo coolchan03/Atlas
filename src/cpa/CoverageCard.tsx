@@ -20,7 +20,7 @@ export function CoverageCard({ code }: { code: ExamCode }) {
     <Card style={styles.card} testID="cpa-coverage">
       <Text style={[styles.title, { color: colors.text }]}>Do your documents cover it?</Text>
       <Text style={{ color: colors.textSecondary }}>Checks every topic on the checklist against the textbooks and notes in your folder. A topic with nothing behind it would be written from the AI's own memory.</Text>
-      <Button title={busy ? 'Checking...' : 'Check coverage'} variant="outline" onPress={run} disabled={busy} testID="cpa-coverage-run" />
+      <Button title={busy ? 'Checking…' : 'Check coverage'} variant="outline" onPress={run} disabled={busy} testID="cpa-coverage-run" />
       {busy && <ActivityIndicator color={colors.primary} />}
       {rows && (
         <View style={styles.list} testID="cpa-coverage-result">

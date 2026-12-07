@@ -51,7 +51,7 @@ export function coverageView(course: Pick<Course, 'bookChapters' | 'squares' | '
   return {
     books: [...byBook.entries()].map(([doc, n]) => ({ doc, chapters: n })), units,
     objectives: map ? describeMap(map) : [], gaps: map ? map.gaps.map((g) => g.name) : [],
-    unmatched: map ? map.unmapped.map((c) => `${c.doc.replace(/\.[A-Za-z0-9]{2,4}$/, '')} ch. ${c.number}${c.title ? `: ${c.title}` : ''}`) : [], caveats,
+    unmatched: map ? map.unmapped.map((c) => `${c.doc.replace(/\.[A-Za-z0-9]{2,4}$/, '')} ch. ${c.number}${c.title ? ': '.concat(String(c.title)) : ''}`) : [], caveats,
   };
 }
 

@@ -404,7 +404,7 @@ export function mergeEpisodeSources(all: Source[], fresh: Source[]): { all: Sour
 async function researchSources(query: string, startN: number, onStep: (m: string) => void): Promise<Source[]> {
   const out: Source[] = [];
   try {
-    onStep('Researching the offline library...');
+    onStep('Researching the offline library…');
     const { searchLibrary, readArticle } = require('../atlasTools/offlineLibrary');
     const hits = await searchLibrary(query, 3);
     for (const h of hits.slice(0, 2)) {
@@ -417,7 +417,7 @@ async function researchSources(query: string, startN: number, onStep: (m: string
   try {
     const { offGridOn } = require('../atlasTools/offGridState');
     if (!offGridOn()) {
-      onStep('Researching the web...');
+      onStep('Researching the web…');
       const { searchWeb } = require('../services/tools/webSearchProviders');
       const r = await searchWeb(query, (q: string) => require('../services/tools/braveSearch').braveSearch(q));
       for (const w of r.results.slice(0, 3)) {
@@ -435,7 +435,7 @@ async function researchSources(query: string, startN: number, onStep: (m: string
  */
 export async function generatePodcast(projectId: string, opts: PodcastOptions, onStep: (m: string) => void = () => undefined): Promise<StudyResult> {
   if (!learningActivitiesEnabled(projectId)) throw new Error('Enable Learning Activities in Project Settings before generating a podcast.');
-  onStep('Reading your sources...');
+  onStep('Reading your sources…');
   // With extra research on, leave room in the model's memory for the research sources.
   let sources = await gatherSources(projectId, opts.prompt, { share: opts.research ? 0.6 : 1 });
   if (opts.research) {
@@ -514,7 +514,7 @@ async function writeOutlinedEpisode(
     // Once the length is reached only the items marked `always` (a fun fact) are still written.
     if (finished && !outline[i].always) continue;
     // Only the number: an outline item is often a headline, which would spoil the show.
-    onStep(`Writing part ${i + 1} of ${outline.length}...`);
+    onStep(`Writing part ${i + 1} of ${outline.length}…`);
     const part = outline[i];
     part.sources.forEach((x) => all.push(x));
     const n = itemLines(opts, part.sources);
@@ -556,7 +556,7 @@ async function writeOutlinedEpisode(
         // A story can only be deepened as far as its source goes: a headline with a sentence of detail told again and again is where the repeats came from.
         const room = Math.floor(part.sources.reduce((k, x) => k + x.text.length, 0) / 90) - seg.lines.length;
         if (room < 2) continue;
-        onStep(`Adding more detail to story ${segments.indexOf(seg) + 1}...`);
+        onStep(`Adding more detail to story ${segments.indexOf(seg) + 1}…`);
         const missing = Math.min(room, Math.max(2, Math.min(6, Math.ceil((opts.targetWords - wordCount()) / 20 / Math.max(1, segments.length)))));
         try {
           const t = await ask(
@@ -592,7 +592,7 @@ export async function writeEpisode(sources: Source[], opts: PodcastOptions, onSt
   const style = format.style;
 
   if (opts.outline?.length) return writeOutlinedEpisode(opts.outline, opts, { cast, fmt, style, hosts, onStep });
-  onStep('Planning the episode...');
+  onStep('Planning the episode…');
   const ask0 = opts.prompt ? `The listener asked for: ${opts.prompt}\n` : 'Pick the most interesting angle in these sources yourself.\n';
   // Short episodes are planned in one call. Long ones are planned a dozen parts at a time, each
   // call seeing the parts so far, so a 60-minute episode has a real outline instead of repeats.
@@ -628,7 +628,7 @@ export async function writeEpisode(sources: Source[], opts: PodcastOptions, onSt
   let stoppedEarly = false;
   for (let i = 0; i < topics.length; i++) {
     if (opts.shouldStop?.() && lines.length >= 4) { stoppedEarly = true; break; } // keep what is written
-    onStep(`Writing part ${i + 1} of ${topics.length}...`);
+    onStep(`Writing part ${i + 1} of ${topics.length}…`);
     // Long episodes: each part reads passages found for its own topic.
     let partSources = sources;
     if (opts.sourcesFor && topics.length > PLAN_BATCH / 2) {
@@ -650,7 +650,7 @@ export async function writeEpisode(sources: Source[], opts: PodcastOptions, onSt
   }
   if (stoppedEarly) {
     // Ended by the person: close the episode properly instead of cutting off mid-topic.
-    onStep('Writing the ending...');
+    onStep('Writing the ending…');
     try {
       const recap = lines.slice(-4).map((l) => `${l.host}: ${l.text}`).join('\n');
       const t = await ask(

@@ -92,5 +92,5 @@ export function findActionItems(utterances: Utterance[], names: Record<number, s
 /** The list as plain text, to share or keep. */
 export function actionItemsText(title: string, items: ActionItem[]): string {
   const day = (t: number) => new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-  return `Action items: ${title}\n\n${items.map((a) => `- [ ] ${a.text} (${a.owner}${a.due ? `, by ${day(a.due)}` : ''})`).join('\n')}\n`;
+  return `Action items: ${title}\n\n${items.map((a) => '- [ ] '.concat(String(a.text), ' (', String(a.owner), String(a.due ? ', by '.concat(String(day(a.due))) : ''), ')')).join('\n')}\n`;
 }

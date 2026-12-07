@@ -20,7 +20,7 @@ export function enabledToolsFor(conversation: { enabledTools?: string[] } | unde
 /** A short record of what each step did, kept under the answer so the person can check it. */
 export function stepSummary(results: StepResult[]): string {
   if (!results.length) return '';
-  return results.map((r) => `${r.ok ? '✓' : '✗'} ${r.n}. ${r.title}${r.ok ? '' : ` (failed: ${r.error})`}`).join('\n');
+  return results.map((r) => `${r.ok ? '✓' : '✗'} ${r.n}. ${r.title}${r.ok ? '' : ' (failed: '.concat(String(r.error), ')')}`).join('\n');
 }
 
 /**
@@ -58,7 +58,7 @@ export async function runStepsInChat(conversationId: string, text: string): Prom
     if (outcome) {
       saveUser();
       const summary = stepSummary(outcome.results);
-      chat.addMessage(conversationId, { role: 'assistant', content: `${outcome.answer}${summary ? `\n\n---\nSteps:\n${summary}` : ''}` });
+      chat.addMessage(conversationId, { role: 'assistant', content: `${outcome.answer}${summary ? '\n\n---\nSteps:\n'.concat(String(summary)) : ''}` });
       return true;
     }
     if (saved || stoppedByPerson) { saveUser(); chat.addMessage(conversationId, { role: 'assistant', content: 'Stopped. Nothing from the unfinished steps was used.' }); return true; }

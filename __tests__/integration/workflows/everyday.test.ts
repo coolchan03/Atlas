@@ -31,7 +31,7 @@ it('reads a bill, shows it, and schedules a reminder ahead of the due date', asy
   const { useSchedule } = require('../../../src/schedule/store');
   useSchedule.setState({ tasks: [] });
   const ask = jest.fn(async () => 'Here: {"vendor":"City Power","amount":"$142.60","due":"2999-06-15","kind":"bill"}');
-  let run = await advance(bill, newRun(bill, 'b1', { text: 'City Power invoice...', reminderDays: 3 }), { ask });
+  let run = await advance(bill, newRun(bill, 'b1', { text: 'City Power invoice…', reminderDays: 3 }), { ask });
   expect(run.waiting?.summary).toMatch(/Bill from City Power, 142.60, due 2999-06-15/);
   run = await approve(bill, run, { ask });
   expect(run.ctx.reminded).toBe(true);

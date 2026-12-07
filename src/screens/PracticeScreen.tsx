@@ -63,7 +63,7 @@ export const PracticeScreen: React.FC = () => {
     try {
       if (!projectId) throw new Error('Questions are made from the documents in a project. Organize your study in a project first, or import your own question bank.');
       const r = await generatePractice(projectId, forTopic, { level: level ?? undefined, examCode });
-      setNote(`${r.added} questions added${r.dropped ? `, ${r.dropped} skipped (${r.reasons.join(', ')})` : ''}.`);
+      setNote(`${r.added} questions added${r.dropped ? ', '.concat(String(r.dropped), ' skipped (', String(r.reasons.join(', ')), ')') : ''}.`);
       const fresh = useExerciseStore.getState();
       queueUp(practiceSet(Object.values(fresh.exercises).filter((e) => inScope(e) && (!level || e.level === level)), fresh.progress, { topic: forTopic.trim() || undefined }));
     } catch (e: any) { Alert.alert('Could not make questions', whatToTry(e)); } finally { setBusy(false); }
@@ -100,7 +100,7 @@ export const PracticeScreen: React.FC = () => {
   const reviewMisses = () => { if (result) { queueUp(result.wrong.map((id) => exercises[id]).filter(Boolean)); setResult(null); } };
   const startSession = (minutes: number) => { const plan = planSession(all, progress, minutes); if (plan.set.length) queueUp(plan.set); setNote(plan.note); };
   const startCards = () => { const missed = missedExercises(all, progress); if (missed.length) setCards(missed); else setNote('Nothing missed yet, so no flashcards.'); };
-  const confirmClear = () => Alert.alert('Clear practice history?', `This deletes the saved practice questions, scores and notes for ${examCode ? `${examCode} only` : 'this project only'}. Nothing else is touched.`, [
+  const confirmClear = () => Alert.alert('Clear practice history?', `This deletes the saved practice questions, scores and notes for ${examCode ? String(examCode).concat(' only') : 'this project only'}. Nothing else is touched.`, [
     { text: 'Cancel', style: 'cancel' }, { text: 'Clear', style: 'destructive', onPress: () => { if (examCode) clearExam(examCode); else if (projectId) clearProject(projectId); setNote('Practice history cleared.'); } },
   ]);
 
@@ -126,7 +126,7 @@ export const PracticeScreen: React.FC = () => {
             <TouchableOpacity onPress={() => setAdding((v) => !v)} accessibilityRole="button" testID="practice-add"><Text style={{ color: colors.primary }}>{adding ? 'Hide' : 'Add your own questions or files'}</Text></TouchableOpacity>
             {adding && (
               <View>
-                <QuestionImport topics={checklistTopics} onAdded={() => undefined} onConfirm={(items) => { const r = addToPractice(items, { projectId, examCode }, checklistTopics); return `${r.added} questions added${r.repeats ? `, ${r.repeats} skipped because they were already there` : ''}.`; }} />
+                <QuestionImport topics={checklistTopics} onAdded={() => undefined} onConfirm={(items) => { const r = addToPractice(items, { projectId, examCode }, checklistTopics); return `${r.added} questions added${r.repeats ? ', '.concat(String(r.repeats), ' skipped because they were already there') : ''}.`; }} />
                 {!!projectId && (                <TouchableOpacity onPress={() => { pickAndAddFiles(projectId, setNote).then((r) => { if (r) setNote(summarize(r)); }).catch((e: any) => showError('Could not add those', e)); }} accessibilityRole="button" testID="practice-add-files">
                   <Text style={{ color: colors.primary }}>Add files to this project (textbooks, notes)</Text>
                 </TouchableOpacity>)}

@@ -430,7 +430,7 @@ export function improvementSummary(history: ExamResult[]): string {
   const backed = memory.metrics.supportedAccuracy ?? memory.metrics.accuracy;
   const backedDelta = backed - base.metrics.accuracy;
   if (delta > 0 && backedDelta <= 0) return `The answers with sources and stored memory were right more often (${pct(memory.metrics.accuracy)} against ${pct(base.metrics.accuracy)}), but ${memory.metrics.unsupportedCorrect ?? 'several'} of the right answers cited nothing they were given, so this does not show the sources or memory helped. Counting only answers backed by a source it is ${pct(backed)}.`;
-  if (backedDelta > 0) return `With sources and stored memory the answers were right ${pct(memory.metrics.accuracy)} of the time, against ${pct(base.metrics.accuracy)} for the model alone (${Math.round(delta * 100)} points better on ${memory.metrics.total} questions)${backed < memory.metrics.accuracy ? `; ${pct(backed)} were backed by a cited source` : ''}.`;
+  if (backedDelta > 0) return `With sources and stored memory the answers were right ${pct(memory.metrics.accuracy)} of the time, against ${pct(base.metrics.accuracy)} for the model alone (${Math.round(delta * 100)} points better on ${memory.metrics.total} questions)${backed < memory.metrics.accuracy ? '; '.concat(String(pct(backed)), ' were backed by a cited source') : ''}.`;
   return `No measured improvement: ${pct(memory.metrics.accuracy)} with sources and stored memory against ${pct(base.metrics.accuracy)} for the model alone.`;
 }
 

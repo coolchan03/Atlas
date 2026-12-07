@@ -40,7 +40,7 @@ export function formatEvidence(items: Evidence[]): string {
   return items.map((e, i) => {
     const facts = [e.kind, ...Object.values(e.facets), e.edition && `edition ${e.edition}`, e.published && `published ${e.published}`].filter(Boolean).join(', ');
     const status = e.statusVerified ? 'status verified' : 'current status not verified';
-    return `[${i + 1}] ${e.reference}${e.locator ? ` ${e.locator}` : ''} - ${e.title}\n(${facts}${periodLine(e)}; ${status})\n${e.text}`;
+    return `[${i + 1}] ${e.reference}${e.locator ? ' '.concat(String(e.locator)) : ''} - ${e.title}\n(${facts}${periodLine(e)}; ${status})\n${e.text}`;
   }).join('\n\n');
 }
 

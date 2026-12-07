@@ -32,7 +32,7 @@ function scopeOf(args: Args): SearchScope {
 }
 const idOf = (c: LibraryContext, d: { id: string }): string => `${c.id}:${d.id}`;
 const evidenceList = (items: Array<{ ctxId: string; e: Evidence }>): string =>
-  items.map(({ ctxId, e }, i) => `${formatEvidence([e]).replace(/^\[1\]/, `[${i + 1}]`)}\nid: ${ctxId}:${e.documentId}`).join('\n\n');
+  items.map(({ ctxId, e }, i) => `${formatEvidence([e]).replace(/^\[1\]/, '['.concat(String(i + 1), ']'))}\nid: ${ctxId}:${e.documentId}`).join('\n\n');
 const describe = (d: LibraryDocument): string => [d.kind, d.edition && `edition ${d.edition}`, d.published && `published ${d.published}`].filter(Boolean).join(', ');
 const appliesText = (a: 'yes' | 'no' | 'unknown'): string => ({ yes: 'applies', no: 'does not apply', unknown: 'applicability not stated' })[a];
 
@@ -76,13 +76,13 @@ const related: Handler = async (ctxs, args) => {
   return r.related.map((x) => {
     const other = x.document?.reference ?? '?';
     const sentence = x.direction === 'from' ? `this document ${x.link.kind} ${other}` : `${other} ${x.link.kind} this document`;
-    return `${sentence}${x.link.note ? ` (${x.link.note})` : ''}${x.document ? `; id: ${idOf(t.ctx, x.document)}` : ''}`;
+    return `${sentence}${x.link.note ? ' ('.concat(String(x.link.note), ')') : ''}${x.document ? '; id: '.concat(String(idOf(t.ctx, x.document))) : ''}`;
   }).join('\n');
 };
 const status: Handler = async (ctxs, args) => {
   const t = resolveDoc(ctxs, args);
   const s = await documentStatus(t.ctx, t.docId);
-  const later = s.laterTreatment.map((l) => `Later: ${l.kind} ${l.reference ?? ''}${l.note ? ` (${l.note})` : ''}`);
+  const later = s.laterTreatment.map((l) => `Later: ${l.kind} ${l.reference ?? ''}${l.note ? ' ('.concat(String(l.note), ')') : ''}`);
   return [s.statement, s.recordedStatus ? `Recorded status: ${s.recordedStatus}` : '', ...later].filter(Boolean).join('\n');
 };
 

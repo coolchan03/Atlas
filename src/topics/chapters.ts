@@ -85,7 +85,7 @@ export function shortSubject(title: string): string {
 
 /** The prompt that asks the AI for each chapter's subject, and a strict reader of its answer. */
 export function subjectPrompt(chapters: Chapter[]): { system: string; user: string } {
-  const list = chapters.map((c, i) => `${i + 1}. ${c.title || '(untitled)'}${c.lead ? ` — starts: ${c.lead.slice(0, 160)}` : ''}`).join('\n');
+  const list = chapters.map((c, i) => `${i + 1}. ${c.title || '(untitled)'}${c.lead ? ' — starts: '.concat(String(c.lead.slice(0, 160))) : ''}`).join('\n');
   return {
     system: 'You name the chapters of a textbook by their main subject. Reply with ONLY JSON.',
     user: `For each chapter below give the main subject in one to three words, like a table of contents entry: "Cash", "Liabilities", "Governmental funds", "Photosynthesis". Not a sentence, no chapter number.\n${list}\n\nReply with ONLY a JSON array of ${chapters.length} strings, in the same order.`,

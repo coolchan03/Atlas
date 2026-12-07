@@ -62,7 +62,7 @@ export async function readInParts(o: ReadInPartsOptions): Promise<string | null>
   const skipped = parts.length - read.length;
   return [
     head,
-    `[Atlas read the rest of this long message in ${read.length} parts and kept these notes${skipped > 0 ? `; ${skipped} more parts were too much to read` : ''}.]`,
+    `[Atlas read the rest of this long message in ${read.length} parts and kept these notes${skipped > 0 ? '; '.concat(String(skipped), ' more parts were too much to read') : ''}.]`,
     notes.length ? notes.join('\n') : '(Nothing in the middle of the message mattered for the request.)',
     '[The end of the message:]',
     tail,

@@ -34,6 +34,6 @@ export async function findImages(query: string, fetcher: typeof fetch = fetch): 
 /** Markdown for the tutor to show: each picture with its credit, plus a warning that matches are not guaranteed. */
 export function imagesMarkdown(images: FoundImage[]): string {
   if (!images.length) return 'No freely licensed pictures were found for that. Try other words.';
-  const items = images.map((i) => `![${i.title}](${i.thumb})\n${i.title}${i.description ? `: ${i.description}` : ''}\nBy ${i.author ?? 'unknown'}, ${i.license}. ${i.page}`);
+  const items = images.map((i) => `![${i.title}](${i.thumb})\n${i.title}${i.description ? ': '.concat(String(i.description)) : ''}\nBy ${i.author ?? 'unknown'}, ${i.license}. ${i.page}`);
   return `${items.join('\n\n')}\n\nThese are search matches from Wikimedia Commons, not checked against your question. Look at each one before relying on it.`;
 }

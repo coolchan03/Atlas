@@ -18,7 +18,7 @@ export interface AiStatusInput {
 export interface AiStatusLines { model: string; runningOn: string | null; now: string }
 
 export function aiStatusLines(i: AiStatusInput): AiStatusLines {
-  const model = !i.model ? 'No model selected' : i.model.loaded ? `${i.model.name}${i.model.detail ? ` (${i.model.detail})` : ''}` : `${i.model.name} is selected but not loaded yet`;
+  const model = !i.model ? 'No model selected' : i.model.loaded ? `${i.model.name}${i.model.detail ? ' ('.concat(String(i.model.detail), ')') : ''}` : `${i.model.name} is selected but not loaded yet`;
   return { model, runningOn: i.model?.loaded ? i.runningOn : null, now: describeNow({ job: i.job, detail: i.detail, chat: i.chat, waiting: i.waiting, seconds: i.seconds }) };
 }
 

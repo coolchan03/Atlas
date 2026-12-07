@@ -80,7 +80,7 @@ export async function mcQuestions(sources: Source[], spec: { count: number; topi
   const { count, topic, extra = '' } = spec;
   const raw = await askJson<any>(
     `You write multiple-choice questions from documents. ${GROUND}`,
-    `SOURCES:\n${sourceBlock(sources)}\n\n${topic ? `Focus: ${topic}\n` : ''}Write ${count} questions. Mix easy, medium and hard (difficulty 1-3). ${extra}\nJSON: {"questions":[{"q":"","options":["right answer","wrong","wrong","wrong"],"answer":0,"why":"one sentence","src":[1],"difficulty":1}]}`,
+    `SOURCES:\n${sourceBlock(sources)}\n\n${topic ? 'Focus: '.concat(String(topic), '\n') : ''}Write ${count} questions. Mix easy, medium and hard (difficulty 1-3). ${extra}\nJSON: {"questions":[{"q":"","options":["right answer","wrong","wrong","wrong"],"answer":0,"why":"one sentence","src":[1],"difficulty":1}]}`,
   );
   const list: any[] = Array.isArray(raw) ? raw : raw?.questions ?? [];
   const out: McQuestion[] = [];
@@ -104,7 +104,7 @@ export async function mcQuestions(sources: Source[], spec: { count: number; topi
 export async function statements(sources: Source[], count: number, topic: string): Promise<Statement[]> {
   const raw = await askJson<any>(
     `You write true/false statements from documents. ${GROUND} Make about half false by changing exactly one fact.`,
-    `SOURCES:\n${sourceBlock(sources)}\n\n${topic ? `Focus: ${topic}\n` : ''}Write ${count} statements.\nJSON: {"statements":[{"text":"","true":false,"fix":"the correct fact","src":[1]}]}`,
+    `SOURCES:\n${sourceBlock(sources)}\n\n${topic ? 'Focus: '.concat(String(topic), '\n') : ''}Write ${count} statements.\nJSON: {"statements":[{"text":"","true":false,"fix":"the correct fact","src":[1]}]}`,
   );
   const list: any[] = Array.isArray(raw) ? raw : raw?.statements ?? [];
   const out = list.map((x) => ({
@@ -118,7 +118,7 @@ export async function statements(sources: Source[], count: number, topic: string
 async function orderItems(sources: Source[], topic: string): Promise<{ kind: string; items: OrderItem[] }> {
   const raw = await askJson<any>(
     `You make ordering exercises from documents: either dated events or the steps of a procedure. ${GROUND}`,
-    `SOURCES:\n${sourceBlock(sources)}\n\n${topic ? `Focus: ${topic}\n` : ''}Pick 5-8 events with dates, OR 5-8 steps of one procedure, that the sources put in a clear order.\nJSON: {"kind":"dates or steps","title":"what is being ordered","items":[{"text":"","order":1,"label":"1969 or Step 1","src":[1]}]}`,
+    `SOURCES:\n${sourceBlock(sources)}\n\n${topic ? 'Focus: '.concat(String(topic), '\n') : ''}Pick 5-8 events with dates, OR 5-8 steps of one procedure, that the sources put in a clear order.\nJSON: {"kind":"dates or steps","title":"what is being ordered","items":[{"text":"","order":1,"label":"1969 or Step 1","src":[1]}]}`,
   );
   const items: OrderItem[] = (raw?.items ?? []).map((x: any, i: number) => ({
     text: str(x?.text, 160), order: Number(x?.order) || i + 1, label: str(x?.label, 30), src: srcList(x?.src, nums(sources)),
@@ -131,7 +131,7 @@ async function orderItems(sources: Source[], topic: string): Promise<{ kind: str
 async function sortData(sources: Source[], topic: string): Promise<SortData> {
   const raw = await askJson<any>(
     `You make category-sorting exercises from documents. ${GROUND}`,
-    `SOURCES:\n${sourceBlock(sources)}\n\n${topic ? `Focus: ${topic}\n` : ''}Choose 2-4 categories the sources clearly distinguish and 8-14 items that each belong to exactly one.\nJSON: {"buckets":["Category A","Category B"],"items":[{"text":"","bucket":0,"why":"one sentence","src":[1]}]}`,
+    `SOURCES:\n${sourceBlock(sources)}\n\n${topic ? 'Focus: '.concat(String(topic), '\n') : ''}Choose 2-4 categories the sources clearly distinguish and 8-14 items that each belong to exactly one.\nJSON: {"buckets":["Category A","Category B"],"items":[{"text":"","bucket":0,"why":"one sentence","src":[1]}]}`,
   );
   const buckets: string[] = (raw?.buckets ?? []).map((b: unknown) => str(b, 40)).filter(Boolean).slice(0, 4);
   const items = (raw?.items ?? []).map((x: any) => ({
@@ -142,17 +142,17 @@ async function sortData(sources: Source[], topic: string): Promise<SortData> {
 }
 
 async function jeopardyBoard(sources: Source[], topic: string, onStep: (m: string) => void): Promise<JeopardyCategory[]> {
-  onStep('Choosing categories...');
+  onStep('Choosing categories…');
   const cats = await askJson<any>(
     `You pick quiz categories from documents. ${GROUND}`,
-    `SOURCES:\n${sourceBlock(sources)}\n\n${topic ? `Focus: ${topic}\n` : ''}Name 4 short quiz categories (2-3 words each) that these sources cover well.\nJSON: {"categories":["",""]}`,
+    `SOURCES:\n${sourceBlock(sources)}\n\n${topic ? 'Focus: '.concat(String(topic), '\n') : ''}Name 4 short quiz categories (2-3 words each) that these sources cover well.\nJSON: {"categories":["",""]}`,
   );
   const names: string[] = (cats?.categories ?? cats ?? []).map((c: unknown) => str(c, 30)).filter(Boolean).slice(0, 4);
   if (names.length < 2) throw new Error('The model did not choose categories. Try again.');
   const board: JeopardyCategory[] = [];
   // One small call per category keeps each answer inside a phone model's context.
   for (const [i, name] of names.entries()) {
-    onStep(`Writing clues ${i + 1} of ${names.length}...`);
+    onStep(`Writing clues ${i + 1} of ${names.length}…`);
     try {
       const raw = await askJson<any>(
         `You write quiz-show clues from documents. ${GROUND}`,
@@ -172,7 +172,7 @@ async function palace(sources: Source[], terms: LearningTerm[]): Promise<PalaceS
   const chosen = terms.slice(0, ROOMS.length);
   const raw = await askJson<any>(
     'You build memory palaces: one vivid, funny, concrete image per term that links the room and the meaning.',
-    `Rooms in order: ${ROOMS.slice(0, chosen.length).join(', ')}.\nTerms with meanings:\n${chosen.map((t) => `${t.answer}: ${t.clue}`).join('\n')}\nGive one image sentence per term, same order.\nJSON: {"stations":[{"room":"","term":"","image":"one vivid sentence"}]}`,
+    `Rooms in order: ${ROOMS.slice(0, chosen.length).join(', ')}.\nTerms with meanings:\n${chosen.map((t) => String(t.answer).concat(': ', String(t.clue))).join('\n')}\nGive one image sentence per term, same order.\nJSON: {"stations":[{"room":"","term":"","image":"one vivid sentence"}]}`,
   );
   const list: any[] = raw?.stations ?? [];
   return chosen.map((t, i) => ({
@@ -185,7 +185,7 @@ async function palace(sources: Source[], terms: LearningTerm[]): Promise<PalaceS
 async function conceptMap(sources: Source[], topic: string): Promise<ConceptMap> {
   const raw = await askJson<any>(
     `You draw concept maps from documents. ${GROUND}`,
-    `SOURCES:\n${sourceBlock(sources)}\n\n${topic ? `Focus: ${topic}\n` : ''}Pick 6-10 key ideas (1-3 words) and 6-14 labelled links between them (labels like "causes", "part of", "prevents", "needs").\nJSON: {"nodes":[{"id":"n1","label":""}],"edges":[{"from":"n1","to":"n2","label":"causes","src":[1]}]}`,
+    `SOURCES:\n${sourceBlock(sources)}\n\n${topic ? 'Focus: '.concat(String(topic), '\n') : ''}Pick 6-10 key ideas (1-3 words) and 6-14 labelled links between them (labels like "causes", "part of", "prevents", "needs").\nJSON: {"nodes":[{"id":"n1","label":""}],"edges":[{"from":"n1","to":"n2","label":"causes","src":[1]}]}`,
   );
   const nodes: MapNode[] = (raw?.nodes ?? []).map((n: any, i: number) => ({ id: str(n?.id, 20) || `n${i + 1}`, label: str(n?.label, 32) }))
     .filter((n: MapNode) => n.label).slice(0, 12);
@@ -232,7 +232,7 @@ export async function generateGame(projectId: string, type: GameType, req: { top
   if (type === 'podcastquiz') {
     const pod = latestPodcast(projectId);
     if (!pod) throw new Error('Make a podcast episode in this project first, then quiz yourself on it.');
-    onStep('Writing questions about the episode...');
+    onStep('Writing questions about the episode…');
     const script = pod.podcast!.map((l, i) => `(${i}) ${l.host}: ${l.text}`).join('\n');
     const raw = await askJson<any>(
       'You write quiz questions about a podcast script. Use only what the hosts say.',
@@ -249,7 +249,7 @@ export async function generateGame(projectId: string, type: GameType, req: { top
     return make(pod.sources, { questions: qs, podcastAt: pod.createdAt, lines: pod.podcast, hosts: pod.hosts }, `Podcast quiz: ${pod.title || 'episode'}`);
   }
 
-  onStep('Reading your project documents...');
+  onStep('Reading your project documents…');
   const sources = await sourcesOrThrow(projectId, topic);
 
   if (type === 'daily') {
@@ -257,7 +257,7 @@ export async function generateGame(projectId: string, type: GameType, req: { top
     return make(sources, { day: new Date().toISOString().slice(0, 10) });
   }
   if (['pairs', 'hangman', 'cloze', 'feynman', 'palace', 'scramble'].includes(type)) {
-    onStep('Finding key terms in your documents...');
+    onStep('Finding key terms in your documents…');
     const terms = await termsFromSources(sources, topic, type === 'pairs' ? 4 : 3);
     if (type === 'pairs') return make(sources, { terms, cards: buildPairs(terms, Math.min(8, terms.length), Date.now()) });
     if (type === 'hangman') return make(sources, { terms });
@@ -268,7 +268,7 @@ export async function generateGame(projectId: string, type: GameType, req: { top
     }
     if (type === 'feynman') return make(sources, { terms, concepts: terms.map((t) => t.answer) });
     if (type === 'palace') {
-      onStep('Building your memory palace...');
+      onStep('Building your memory palace…');
       return make(sources, { terms, stations: await palace(sources, terms) });
     }
     const items: ClozeItem[] = buildCloze(terms, sources, { max: 10, seed: Date.now() });
@@ -276,25 +276,25 @@ export async function generateGame(projectId: string, type: GameType, req: { top
     return make(sources, { terms, items });
   }
   if (type === 'truefalse') {
-    onStep('Writing statements...');
+    onStep('Writing statements…');
     return make(sources, { statements: await statements(sources, 14, topic) });
   }
   if (type === 'timeline') {
-    onStep('Finding events and steps...');
+    onStep('Finding events and steps…');
     return make(sources, await orderItems(sources, topic));
   }
   if (type === 'sort') {
-    onStep('Choosing categories...');
+    onStep('Choosing categories…');
     return make(sources, await sortData(sources, topic));
   }
   if (type === 'jeopardy') return make(sources, { board: await jeopardyBoard(sources, topic, onStep) });
   if (type === 'boss') {
-    onStep('Summoning the boss...');
+    onStep('Summoning the boss…');
     const questions = await mcQuestions(sources, { count: 9, topic });
     return make(sources, { questions: questions.sort((a, b) => (a.difficulty ?? 2) - (b.difficulty ?? 2)), boss: Math.floor(Math.random() * 6) });
   }
   if (type === 'ladder') {
-    onStep('Writing the ladder questions...');
+    onStep('Writing the ladder questions…');
     // 10 rungs plus 2 spares for the Skip lifeline.
     const questions = await mcQuestions(sources, { count: 12, topic });
     if (questions.length < 6) throw new Error('The model did not write enough questions for a ladder. Try again.');
@@ -302,23 +302,23 @@ export async function generateGame(projectId: string, type: GameType, req: { top
     return make(sources, { questions: ordered, spares: questions.slice(10) });
   }
   if (type === 'mistake') {
-    onStep('Writing statements with mistakes...');
+    onStep('Writing statements with mistakes…');
     const items = buildFixItems(await statements(sources, 16, topic), Date.now());
     if (items.length < 3) throw new Error('The model did not write enough false statements with corrections. Try again or use a bigger model.');
     return make(sources, { items });
   }
   if (type === 'exam') {
-    onStep('Writing multiple-choice questions...');
+    onStep('Writing multiple-choice questions…');
     const mc = await mcQuestions(sources, { count: 10, topic });
-    onStep('Writing true/false questions...');
+    onStep('Writing true/false questions…');
     const tf = await statements(sources, 6, topic).catch(() => [] as Statement[]);
-    onStep('Finding fill-the-blank sentences...');
+    onStep('Finding fill-the-blank sentences…');
     const terms = await termsFromSources(sources, topic, 1).catch(() => [] as LearningTerm[]);
     const cloze = terms.length ? buildCloze(terms, sources, { max: 4, seed: Date.now() }) : [];
     return make(sources, { mc, tf, cloze, minutes: Math.max(5, Math.round((mc.length + tf.length + cloze.length) * 0.75)) });
   }
   if (type === 'conceptmap') {
-    onStep('Drawing the concept map...');
+    onStep('Drawing the concept map…');
     return make(sources, await conceptMap(sources, topic));
   }
   // Live (conversation) games only need the sources up front.
@@ -356,7 +356,7 @@ export async function explainAtLevel(sources: Source[], topic: string, level: nu
 export async function makeMnemonics(items: string[]): Promise<{ acronym: string; sentence: string; rhyme: string; story: string }> {
   const raw = await askJson<any>(
     'You make memory aids (mnemonics) for lists.',
-    `List to remember, in order:\n${items.map((x, i) => `${i + 1}. ${x}`).join('\n')}\nMake: an acronym from the first letters, a memorable sentence whose words start with those letters in order, a short rhyme, and a 2-3 sentence silly story.\nJSON: {"acronym":"","sentence":"","rhyme":"","story":""}`,
+    `List to remember, in order:\n${items.map((x, i) => String(i + 1).concat('. ', String(x))).join('\n')}\nMake: an acronym from the first letters, a memorable sentence whose words start with those letters in order, a short rhyme, and a 2-3 sentence silly story.\nJSON: {"acronym":"","sentence":"","rhyme":"","story":""}`,
   );
   return { acronym: str(raw?.acronym, 30), sentence: str(raw?.sentence, 200), rhyme: str(raw?.rhyme, 300), story: str(raw?.story, 500) };
 }

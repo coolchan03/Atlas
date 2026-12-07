@@ -337,7 +337,7 @@ export const ModelInfoBadges: React.FC<ModelInfoBadgesProps> = ({
       )}
       {isVisionModel && needsRepair && (
         <View style={styles.warningBadge}>
-          <Text style={styles.warningText}>{isRepairingVision ? 'Repairing...' : 'Needs repair'}</Text>
+          <Text style={styles.warningText}>{isRepairingVision ? 'Repairing…' : 'Needs repair'}</Text>
         </View>
       )}
       {!isCompatible && (

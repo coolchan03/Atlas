@@ -274,7 +274,7 @@ export const ImageModelsTab: React.FC<Props> = ({
         <View style={[styles.searchContainer, styles.searchContainerNoPadding]}>
           <TextInput
             style={styles.searchInput}
-            placeholder="Search models..."
+            placeholder="Search models…"
             placeholderTextColor={colors.textMuted}
             value={imageSearchQuery}
             onChangeText={setImageSearchQuery}

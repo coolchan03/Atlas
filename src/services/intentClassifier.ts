@@ -290,13 +290,13 @@ Answer:`;
         originalModelId = activeInfo.text.model?.id || null;
 
         logger.log('[IntentClassifier] Swapping to classifier model:', opts.classifierModel.name);
-        opts.onStatusChange?.(`Loading ${opts.classifierModel.name}...`);
+        opts.onStatusChange?.(`Loading ${opts.classifierModel.name}…`);
         // Use activeModelService singleton to load - prevents duplicate loads
         await activeModelService.loadTextModel(opts.classifierModel.id);
       }
     }
 
-    opts.onStatusChange?.('Analyzing request...');
+    opts.onStatusChange?.('Analyzing request…');
 
     // Ensure a model is loaded
     if (!llmService.isModelLoaded()) {
@@ -327,7 +327,7 @@ Answer:`;
       // Restore the original text model after classifying. The residency
       // manager handles fitting it back into memory (evicting as needed).
       if (needsModelSwap && originalModelId) {
-        opts.onStatusChange?.('Restoring text model...');
+        opts.onStatusChange?.('Restoring text model…');
         await activeModelService.loadTextModel(originalModelId);
       }
     }

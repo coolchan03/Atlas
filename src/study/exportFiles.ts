@@ -16,14 +16,14 @@ export function safeFileName(title: string, extension: string): string {
   return `${base}.${extension}`;
 }
 
-const sourceLine = (s: Source) => `[${s.n}] ${s.doc}, part ${s.part}${s.url ? ` (${s.url})` : ''}`;
+const sourceLine = (s: Source) => `[${s.n}] ${s.doc}, part ${s.part}${s.url ? ' ('.concat(String(s.url), ')') : ''}`;
 
 /** The text of a study guide, formula sheet, answer or outline with the sources it used at the end. */
 export function studyMarkdown(r: StudyResult, heading: string): string {
   const body = (r.text ?? '').trim();
   const used = new Set([...body.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])));
   const list = r.sources.filter((s) => used.has(s.n));
-  const sources = list.length ? `\n\n## Sources\n\n${list.map((s) => `- ${sourceLine(s)}`).join('\n')}` : '';
+  const sources = list.length ? `\n\n## Sources\n\n${list.map((s) => '- '.concat(String(sourceLine(s)))).join('\n')}` : '';
   const topic = r.topic ? `\n\n_Topic: ${r.topic}_` : '';
   return `# ${heading}${topic}\n\n${body}${sources}\n`;
 }
@@ -45,7 +45,7 @@ export function briefingSummary(r: StudyResult, heading: string): string {
   const out = [`# ${heading} - summary`, ''];
   groups.forEach((list, topic) => {
     out.push(`## ${topic}`, '');
-    for (const h of list) out.push(`- ${h.title}${h.source ? ` (${h.source}${h.date ? `, ${new Date(h.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''})` : ''}${h.url ? ` ${h.url}` : ''}`);
+    for (const h of list) out.push(`- ${h.title}${h.source ? ' ('.concat(String(h.source), String(h.date ? ', '.concat(String(new Date(h.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))) : ''), ')') : ''}${h.url ? ' '.concat(String(h.url)) : ''}`);
     out.push('');
   });
   return out.join('\n');

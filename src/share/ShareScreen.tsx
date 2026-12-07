@@ -47,7 +47,7 @@ export const ShareScreen: React.FC = () => {
   const { modelId: textModelId } = useActiveTextModel();
   const activeModelId = useAppStore((s) => s.activeModelId);
   const downloaded = useAppStore((s) => s.downloadedModels);
-  const kept = text.length > MAX_CHARS ? `${text.slice(0, MAX_CHARS)}...` : text;
+  const kept = text.length > MAX_CHARS ? `${text.slice(0, MAX_CHARS)}…` : text;
 
   const start = (prompt: (t: string) => string) => {
     const modelId = textModelId || activeModelId || downloaded[0]?.id;
@@ -77,7 +77,7 @@ export const ShareScreen: React.FC = () => {
           </TouchableOpacity>
         ) : (
           <Text style={[styles.preview, { color: colors.textSecondary, borderColor: colors.border, backgroundColor: colors.surface }]} numberOfLines={12} testID="share-preview">
-            {file && !hasText ? fileError || 'Reading the file...' : kept}
+            {file && !hasText ? fileError || 'Reading the file…' : kept}
           </Text>
         )}
         {kind === 'document' && (

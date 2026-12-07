@@ -56,7 +56,7 @@ describe('a standard-like file name is not enough on its own', () => {
   const { isOfficialDocumentName, documentStanding } = require('../../../src/standards/authority');
   beforeEach(() => useOfficialDocs.setState({ names: [], refused: [], studyMaterial: [], tax: {}, roles: {} }));
 
-  const book = `FASB ASC 842 Leases: A Practical Guide\nSeventh Edition\nISBN 978-1-23456-789-0\nCopyright 2023 by John Wiley & Sons\nLearning Objectives\nAfter reading this chapter you will be able to...`;
+  const book = `FASB ASC 842 Leases: A Practical Guide\nSeventh Edition\nISBN 978-1-23456-789-0\nCopyright 2023 by John Wiley & Sons\nLearning Objectives\nAfter reading this chapter you will be able to…`;
   const standard = `Financial Accounting Standards Board\nAccounting Standards Update No. 2016-02\nLeases (Topic 842)\nAmendments to the FASB Accounting Standards Codification`;
 
   it('recognises the first pages of a published book, and not those of a standard', () => {

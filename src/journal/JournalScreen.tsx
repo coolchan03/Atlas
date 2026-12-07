@@ -59,7 +59,7 @@ export const JournalScreen: React.FC = () => {
         </View>
         {!!note && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="journal-note">{note}</Text>}
 
-        <Button title={busy ? 'Writing...' : 'Look back on the week'} variant="outline" onPress={() => { void review(); }} disabled={busy} testID="journal-review" />
+        <Button title={busy ? 'Writing…' : 'Look back on the week'} variant="outline" onPress={() => { void review(); }} disabled={busy} testID="journal-review" />
         {!!summary && <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}><Text style={{ color: colors.text, ...TYPOGRAPHY.body }} testID="journal-summary">{summary}</Text></View>}
 
         {entries.length > 0 && <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.meta }}>EARLIER PAGES</Text>}

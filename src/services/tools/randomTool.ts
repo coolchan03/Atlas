@@ -86,7 +86,7 @@ export function randomNumber(args: RandomArgs): string {
   } else {
     for (let i = 0; i < count; i += 1) out.push(uniformInt(min, max, rng));
   }
-  return `${out.join(', ')} (${count === 1 ? 'one number' : `${count} numbers`} from ${min} to ${max}${unique ? ', all different' : ''}; ${note})`;
+  return `${out.join(', ')} (${count === 1 ? 'one number' : String(count).concat(' numbers')} from ${min} to ${max}${unique ? ', all different' : ''}; ${note})`;
 }
 
 export interface DiceArgs { sides?: unknown; count?: unknown; modifier?: unknown; seed?: unknown }
@@ -103,6 +103,6 @@ export function rollDice(args: DiceArgs): string {
   const rolls = Array.from({ length: count }, () => uniformInt(1, sides, rng));
   const sum = rolls.reduce((a, b) => a + b, 0);
   const total = sum + modifier;
-  const label = `${count}d${sides}${modifier ? (modifier > 0 ? `+${modifier}` : String(modifier)) : ''}`;
-  return `${label}: rolls ${rolls.join(', ')}${modifier ? `, modifier ${modifier > 0 ? '+' : ''}${modifier}` : ''}, total ${total} (${note})`;
+  const label = `${count}d${sides}${modifier ? (modifier > 0 ? '+'.concat(String(modifier)) : String(modifier)) : ''}`;
+  return `${label}: rolls ${rolls.join(', ')}${modifier ? ', modifier '.concat(String(modifier > 0 ? '+' : ''), String(modifier)) : ''}, total ${total} (${note})`;
 }

@@ -30,7 +30,7 @@ export function readMeeting(reply: string): { summary: string; actions: ActionIt
 }
 
 const markdown = (ctx: MeetingCtx): string =>
-  `# ${ctx.title}\n\n## Summary\n${ctx.summary}\n\n## Action items\n${(ctx.actions ?? []).map((a) => `- [ ] ${a.text}${a.due ? ` (by ${a.due})` : ''}`).join('\n') || '- None found'}\n`;
+  `# ${ctx.title}\n\n## Summary\n${ctx.summary}\n\n## Action items\n${(ctx.actions ?? []).map((a) => '- [ ] '.concat(String(a.text), String(a.due ? ' (by '.concat(String(a.due), ')') : ''))).join('\n') || '- None found'}\n`;
 
 /** A reminder at 9:00 local time on a day, as a scheduled task. Used by both jobs. */
 function scheduleReminder(name: string, prompt: string, day: string): void {
@@ -57,7 +57,7 @@ export const meeting: Workflow<MeetingCtx> = {
       ctx.transcript.slice(0, 12000),
     )) },
     { kind: 'confirm', id: 'approve', title: 'Approve', summary: (ctx) =>
-      `${ctx.summary}\n\nAction items:\n${(ctx.actions ?? []).map((a) => `- ${a.text}${a.due ? ` (by ${a.due})` : ''}`).join('\n') || '- None found'}\n\nApprove to make the note${(ctx.actions ?? []).some((a) => a.due) ? ' and set a reminder for each dated item' : ''}.` },
+      `${ctx.summary}\n\nAction items:\n${(ctx.actions ?? []).map((a) => '- '.concat(String(a.text), String(a.due ? ' (by '.concat(String(a.due), ')') : ''))).join('\n') || '- None found'}\n\nApprove to make the note${(ctx.actions ?? []).some((a) => a.due) ? ' and set a reminder for each dated item' : ''}.` },
     { kind: 'code', id: 'save', title: 'Make the note and reminders', run: (ctx) => {
       const dated = (ctx.actions ?? []).filter((a) => a.due);
       dated.forEach((a) => scheduleReminder(`Follow up: ${a.text.slice(0, 40)}`, `Remind me: ${a.text}. It is due ${a.due}.`, a.due!));
@@ -91,14 +91,14 @@ export const bill: Workflow<BillCtx> = {
       ctx.text.slice(0, 8000),
     )) },
     { kind: 'confirm', id: 'approve', title: 'Approve', summary: (ctx) =>
-      `${ctx.kind === 'warranty' ? 'Warranty' : 'Bill'} from ${ctx.vendor}${ctx.kind === 'bill' ? `, ${(ctx.cents! / 100).toFixed(2)}` : ''}, ${ctx.kind === 'warranty' ? 'expires' : 'due'} ${ctx.due}.\n\nApprove to be reminded ${ctx.reminderDays} day${ctx.reminderDays === 1 ? '' : 's'} before.` },
+      `${ctx.kind === 'warranty' ? 'Warranty' : 'Bill'} from ${ctx.vendor}${ctx.kind === 'bill' ? ', '.concat(String((ctx.cents! / 100).toFixed(2))) : ''}, ${ctx.kind === 'warranty' ? 'expires' : 'due'} ${ctx.due}.\n\nApprove to be reminded ${ctx.reminderDays} day${ctx.reminderDays === 1 ? '' : 's'} before.` },
     { kind: 'code', id: 'remind', title: 'Set the reminder', run: (ctx) => {
       const due = new Date(`${ctx.due}T00:00:00`);
       const remind = new Date(due.getTime() - ctx.reminderDays * 864e5);
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const day = (remind < today ? due : remind);
       const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-      scheduleReminder(`${ctx.vendor} ${ctx.kind}`, `Remind me: the ${ctx.vendor} ${ctx.kind === 'warranty' ? 'warranty expires' : `bill${ctx.cents ? ` of ${(ctx.cents / 100).toFixed(2)}` : ''} is due`} on ${ctx.due}.`, iso);
+      scheduleReminder(`${ctx.vendor} ${ctx.kind}`, `Remind me: the ${ctx.vendor} ${ctx.kind === 'warranty' ? 'warranty expires' : 'bill'.concat(String(ctx.cents ? ' of '.concat(String((ctx.cents / 100).toFixed(2))) : ''), ' is due')} on ${ctx.due}.`, iso);
       return { reminded: true };
     } },
   ],

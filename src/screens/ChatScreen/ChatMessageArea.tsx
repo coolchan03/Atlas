@@ -103,7 +103,7 @@ const ModelStatusBar: React.FC<{ loading: boolean; classifying: boolean; modelNa
     return (
       <View style={styles.classifyingBar}>
         <ActivityIndicator size="small" color={colors.primary} />
-        <Text style={styles.classifyingText}>{modelName ? `Loading ${modelName}...` : 'Loading model...'}</Text>
+        <Text style={styles.classifyingText}>{modelName ? `Loading ${modelName}…` : 'Loading model…'}</Text>
       </View>
     );
   }

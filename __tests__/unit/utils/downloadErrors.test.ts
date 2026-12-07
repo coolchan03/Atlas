@@ -21,7 +21,7 @@ describe('downloadErrors', () => {
 
   it('maps pending network labels through the helper', () => {
     expect(getDownloadStatusLabel('pending', 'Network connection lost. Waiting to resume.')).toBe(
-      'Network connection lost - waiting to resume...',
+      'Network connection lost - waiting to resume…',
     );
   });
 

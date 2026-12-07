@@ -17,11 +17,11 @@ import { Tappable } from './Tappable';
 import { speakVaried } from './voices';
 
 const STATUS: Record<CallState['phase'], string> = {
-  ringing: 'Ringing...',
+  ringing: 'Ringing…',
   speaking: 'Talking... tap the microphone to interrupt',
-  thinking: 'Thinking...',
+  thinking: 'Thinking…',
   listening: 'Listening... talk, and it sends when you pause',
-  transcribing: 'Writing down what you said...',
+  transcribing: 'Writing down what you said…',
   idle: 'Tap the microphone to speak',
   ended: 'Call ended',
 };

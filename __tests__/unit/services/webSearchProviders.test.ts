@@ -56,7 +56,7 @@ describe('web search providers', () => {
     state({ provider: 'searxng', searxngUrl: 'https://s.example' });
     fetchMock.mockResolvedValue(ok({ results: [{ title: 'T', url: 'https://t.org', content: 'c'.repeat(700) }, { url: 'https://u.org' }] }));
     const r = await searchWeb('q', brave);
-    expect(r.results).toHaveLength(2); expect(r.results[0].snippet.endsWith('...')).toBe(true); expect(r.results[1].title).toBe('https://u.org');
+    expect(r.results).toHaveLength(2); expect(r.results[0].snippet.endsWith('…')).toBe(true); expect(r.results[1].title).toBe('https://u.org');
     expect(brave).not.toHaveBeenCalled();
     for (const [p, msg] of [['exa', /No Exa API key/], ['parallel', /No Parallel API key/], ['tavily', /No Tavily API key/]] as const) { state({ provider: p }); expect((await searchWeb('q', brave)).notes[0]).toMatch(msg); }
   });

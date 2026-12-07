@@ -289,8 +289,8 @@ describe('chatStore', () => {
       addMessage(convId, { role: 'user', content: longContent });
 
       const title = getChatState().conversations[0].title;
-      expect(title.length).toBeLessThanOrEqual(53); // 50 + '...'
-      expect(title.endsWith('...')).toBe(true);
+      expect(title.length).toBeLessThanOrEqual(51); // 50 + '…'
+      expect(title.endsWith('…')).toBe(true);
     });
 
     it('does not update title from assistant messages', () => {
@@ -833,7 +833,7 @@ describe('chatStore', () => {
 
       const title = getChatState().conversations[0].title;
       expect(title).toBe(content);
-      expect(title.endsWith('...')).toBe(false);
+      expect(title.endsWith('…')).toBe(false);
     });
 
     it('adds ellipsis for 51 char message', () => {
@@ -844,8 +844,8 @@ describe('chatStore', () => {
       store.addMessage(convId, { role: 'user', content });
 
       const title = getChatState().conversations[0].title;
-      expect(title.endsWith('...')).toBe(true);
-      expect(title.length).toBe(53); // 50 + '...'
+      expect(title.endsWith('…')).toBe(true);
+      expect(title.length).toBe(51); // 50 + '…'
     });
 
     it('does not update title from second user message', () => {
@@ -902,7 +902,7 @@ describe('chatStore', () => {
     it('sets isThinking flag to true', () => {
       const store = useChatStore.getState();
       const convId = store.createConversation('test-model');
-      const msg = store.addMessage(convId, { role: 'assistant', content: 'Thinking...' });
+      const msg = store.addMessage(convId, { role: 'assistant', content: 'Thinking…' });
 
       store.updateMessageThinking(convId, msg.id, true);
 
@@ -1141,7 +1141,7 @@ describe('chatStore', () => {
       const store = useChatStore.getState();
       const convId = store.createConversation('test-model');
       store.startStreaming(convId);
-      store.appendToStreamingMessage('In progress...');
+      store.appendToStreamingMessage('In progress…');
 
       // Access the persist options
       const options = (useChatStore as any).persist?.getOptions?.();

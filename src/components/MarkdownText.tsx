@@ -52,7 +52,7 @@ function fixTables(text: string): string {
     const divider = line.includes('|') && cells.length >= 1 && cells.every((c) => SEPARATOR_CELL.test(c)) && /[\u2014\u2013\u2212\u2012\u2015-]/.test(line);
     if (divider) {
       const indent = line.match(/^\s*/)?.[0] ?? '';
-      const fixed = `${indent}| ${cells.map((c) => `${c.trim().startsWith(':') ? ':' : ''}---${c.trim().endsWith(':') ? ':' : ''}`).join(' | ')} |`;
+      const fixed = `${indent}| ${cells.map((c) => String(c.trim().startsWith(':') ? ':' : '').concat('---', String(c.trim().endsWith(':') ? ':' : ''))).join(' | ')} |`;
       // The header row above it starts the table: a blank line before it, unless the text above is already part of the table.
       const header = out.length - 1;
       if (header >= 0 && isTableLine(out[header]) && header >= 1 && out[header - 1].trim() !== '' && !isTableLine(out[header - 1])) out.splice(header, 0, '');

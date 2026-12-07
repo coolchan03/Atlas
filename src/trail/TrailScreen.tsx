@@ -165,7 +165,7 @@ export const TrailScreen: React.FC = () => {
                 <>
                   <TextInput value={notes[t.id] ?? ''} onChangeText={(v) => setNotes((n) => ({ ...n, [t.id]: v }))} placeholder="How was it? (optional)" placeholderTextColor={colors.textMuted} testID={`trail-note-${t.id}`}
                     style={[styles.line, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]} />
-                  <Button title={busy === t.id ? 'Writing...' : 'Write a journal page'} variant="outline" size="small" disabled={busy === t.id || t.points.length < 2} onPress={() => { void writePage(t); }} testID={`trail-write-${t.id}`} />
+                  <Button title={busy === t.id ? 'Writing…' : 'Write a journal page'} variant="outline" size="small" disabled={busy === t.id || t.points.length < 2} onPress={() => { void writePage(t); }} testID={`trail-write-${t.id}`} />
                 </>
               )}
             </View>

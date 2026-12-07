@@ -61,7 +61,7 @@ export const CaseFileCard: React.FC<{ projectId: string; names: string[] }> = ({
                           : `Checked ${day(found.at)}: no warning words in ${found.results} results. This is a web search, not a citator.`}
                       </Text>
                     )}
-                    <Button title={busy === d ? 'Checking...' : found ? 'Check again' : 'Is it still good law?'} size="small" variant="outline" disabled={!!busy} onPress={() => { void check(d); }} testID={`case-check-btn-${d}`} />
+                    <Button title={busy === d ? 'Checking…' : found ? 'Check again' : 'Is it still good law?'} size="small" variant="outline" disabled={!!busy} onPress={() => { void check(d); }} testID={`case-check-btn-${d}`} />
                   </>
                 )}
               </View>

@@ -44,10 +44,10 @@ export async function lookupDrug(name: string, fetchFn?: typeof fetch): Promise<
 
 /** A label as text for the AI: the names, then each section (cut to a length a small model can use). */
 function labelForAi(l: DrugLabel, perSection = 1200): string {
-  const head = `${l.brand || l.generic}${l.brand && l.generic ? ` (${l.generic})` : ''}${l.manufacturer ? `, ${l.manufacturer}` : ''}${l.type ? `, ${l.type}` : ''}${l.updated ? `, label revised ${l.updated}` : ''}`;
+  const head = `${l.brand || l.generic}${l.brand && l.generic ? ' ('.concat(String(l.generic), ')') : ''}${l.manufacturer ? ', '.concat(String(l.manufacturer)) : ''}${l.type ? ', '.concat(String(l.type)) : ''}${l.updated ? ', label revised '.concat(String(l.updated)) : ''}`;
   const parts = DRUG_SECTIONS.filter((s) => l.sections[s.key]).map((s) => {
     const t = l.sections[s.key]!;
-    return `${s.title}: ${t.length > perSection ? `${t.slice(0, perSection)}... (cut)` : t}`;
+    return `${s.title}: ${t.length > perSection ? String(t.slice(0, perSection)).concat('... (cut)') : t}`;
   });
   return `${head}\n${parts.join('\n')}`;
 }

@@ -66,7 +66,7 @@ export const KnowledgeScreen: React.FC = () => {
       const picked = await pick({ mode: 'open', type: [types.pdf, types.plainText, 'application/epub+zip', 'text/markdown'], allowMultiSelection: true });
       const resolved = await Promise.all(picked.map(async (f) => ({ uri: await resolvePickedFileUri(f.uri, f.name || 'document.pdf'), name: f.name || 'document.pdf' })));
       const r = await addPdfs(resolved);
-      setNotice(`${r.added} added${r.duplicates ? `, ${r.duplicates} already here` : ''}${r.failed.length ? `. Could not read: ${r.failed.join('; ')}` : ''}.`);
+      setNotice(`${r.added} added${r.duplicates ? ', '.concat(String(r.duplicates), ' already here') : ''}${r.failed.length ? '. Could not read: '.concat(String(r.failed.join('; '))) : ''}.`);
     } catch (skippedError) { /* the picker was closed */ logIgnored('KnowledgeScreen.tsx line 69')(skippedError); }
   };
   const study = (id: string) => startStudy(id).catch((e) => setNotice(String(e?.message || e)));
@@ -165,7 +165,7 @@ export const KnowledgeScreen: React.FC = () => {
                 {d.unreadablePages.length > 0 && <Text style={s.meta}>{d.unreadablePages.length} pages have no readable text (scans) and were not studied.</Text>}
                 {!!d.error && <Text style={s.meta}>{d.error}</Text>}
                 <View style={rowGap}>
-                  {d.status !== 'done' && <Button title={status.running === d.sourceId ? 'Studying...' : d.progress.chunksStudied ? 'Resume' : 'Study'} disabled={!!status.running} onPress={() => study(d.sourceId)} testID={`doc-study-${d.sourceId}`} />}
+                  {d.status !== 'done' && <Button title={status.running === d.sourceId ? 'Studying…' : d.progress.chunksStudied ? 'Resume' : 'Study'} disabled={!!status.running} onPress={() => study(d.sourceId)} testID={`doc-study-${d.sourceId}`} />}
                   <Button title="Remove" variant="outline" onPress={() => Alert.alert('Remove this source?', 'The file, its text and the knowledge that rests only on it are deleted.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => deleteDocument(d.sourceId).then((n) => setNotice(`Removed. ${n} findings erased.`)) }])} />
                 </View>
               </View>
@@ -184,7 +184,7 @@ export const KnowledgeScreen: React.FC = () => {
               <View key={f.recordId} style={s.card} testID={`finding-${f.recordId}`}>
                 <Text style={[s.meta, { color: f.status === 'approved' ? colors.primary : colors.textMuted }]}>{STATUS_LABEL[f.status] ?? f.status}</Text>
                 <Text style={s.text}>{f.finding}</Text>
-                <Text style={s.meta}>{f.evidence.map((e) => `${f.documentTitle ?? e.sourceId}${e.page ? `, page ${e.page}` : ''}`).join('; ') || 'no citation'}</Text>
+                <Text style={s.meta}>{f.evidence.map((e) => `${f.documentTitle ?? e.sourceId}${e.page ? ', page '.concat(String(e.page)) : ''}`).join('; ') || 'no citation'}</Text>
                 {!!f.uncertainty && <Text style={s.meta}>Unclear: {f.uncertainty}</Text>}
                 {f.status !== 'approved' && f.status !== 'rejected' && (
                   <View style={rowGap}>

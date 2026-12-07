@@ -78,9 +78,9 @@ export function pickPrompt(ask: { topic: string; goal: string; found: Candidate[
   const { topic, goal, found, keep = 4 } = ask;
   return {
     system: 'You choose good learning sources. Answer only with numbers.',
-    user: `A learner wants to study: ${topic}${goal ? ` (goal: ${goal})` : ''}.
+    user: `A learner wants to study: ${topic}${goal ? ' (goal: '.concat(String(goal), ')') : ''}.
 Pick the ${keep} search results that look most useful and trustworthy for learning it: prefer documentation, universities, textbooks, established educational sites and clear explainers; avoid ads, shops, forums and thin pages.
-${found.map((c, i) => `${i + 1}. ${c.title} - ${c.snippet.slice(0, 160)} (${c.url})`).join('\n')}
+${found.map((c, i) => String(i + 1).concat('. ', String(c.title), ' - ', String(c.snippet.slice(0, 160)), ' (', String(c.url), ')')).join('\n')}
 Reply with the numbers of the ${keep} best, separated by commas.`,
   };
 }

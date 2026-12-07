@@ -15,7 +15,7 @@ const hm = (ms: number) => { const m = minutes(ms); return m >= 60 ? `${Math.flo
 
 /** The facts of a walk as sentences, from the numbers. Pure. */
 function trailFacts(name: string, s: TrailStats, imperial = false): string {
-  const parts = [`${name}.`, `Distance ${fmtDistance(s.distanceM, imperial)}, in ${hm(s.durationMs)}${s.movingMs ? ` (${hm(s.movingMs)} moving)` : ''}.`];
+  const parts = [`${name}.`, `Distance ${fmtDistance(s.distanceM, imperial)}, in ${hm(s.durationMs)}${s.movingMs ? ' ('.concat(String(hm(s.movingMs)), ' moving)') : ''}.`];
   if (s.climbM >= 3 || s.descentM >= 3) parts.push(`Climbed ${fmtDistance(s.climbM, imperial)} and descended ${fmtDistance(s.descentM, imperial)}.`);
   if (s.highestM !== null) parts.push(`Highest point ${fmtDistance(s.highestM, imperial)} above sea level.`);
   return parts.join(' ');

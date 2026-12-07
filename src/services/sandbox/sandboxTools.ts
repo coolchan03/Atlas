@@ -68,7 +68,7 @@ async function dispatchRunCode(args: Record<string, unknown>): Promise<string> {
     const cases = findSuite(name);
     if (!cases) {
       const saved = Object.keys(useTestSuites.getState().suites);
-      throw new Error(`There is no saved suite called "${name}".${saved.length ? ` Saved suites: ${saved.join(', ')}.` : ' No suites are saved yet.'}`);
+      throw new Error(`There is no saved suite called "${name}".${saved.length ? ' Saved suites: '.concat(String(saved.join(', ')), '.') : ' No suites are saved yet.'}`);
     }
     return runTestCases(cases);
   }

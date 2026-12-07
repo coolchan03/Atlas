@@ -116,7 +116,7 @@ export const PracticeHome: React.FC<HomeProps> = (p) => (
       ))}
     </View>
     <TextInput testID="practice-topic" value={p.topic} onChangeText={p.setTopic} placeholder="Topic or chapter (optional)" placeholderTextColor={p.colors.textMuted} style={[st.input, st.top8, { borderColor: p.colors.border, color: p.colors.text }]} />
-    <Button title={p.busy ? 'Writing questions...' : 'Make questions from my documents'} onPress={p.onMake} loading={p.busy} disabled={p.busy} testID="practice-make" style={st.top10} />
+    <Button title={p.busy ? 'Writing questions…' : 'Make questions from my documents'} onPress={p.onMake} loading={p.busy} disabled={p.busy} testID="practice-make" style={st.top10} />
     <Text style={[st.small12, st.top10, { color: p.colors.textMuted }]}>Quick session: questions that fit the time, missed and due ones first.</Text>
     <View style={st.wrap}>
       {SESSION_MINUTES.map((m) => <Button key={m} title={`${m} min`} variant="outline" onPress={() => p.onSession(m)} testID={`practice-session-${m}`} style={st.top8} />)}

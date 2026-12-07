@@ -92,7 +92,7 @@ export function fallbackReasonOf(run: ComposeRun, note = ''): string {
 
 /** A few plain lines for the log screen or a report: the model, what was asked, what came back and what was decided. */
 export function describeRun(run: ComposeRun): string {
-  const head = `[MUSIC-RUN] ${run.via === 'composer' ? 'AI-written' : run.via === 'built-in' ? 'built-in composer' : 'unfinished'}; model ${run.model || 'unknown'}${run.writingSpeed ? ` (${run.writingSpeed.toFixed(1)} tok/s)` : ''}; style ${run.style}; ${((run.totalMs ?? 0) / 1000).toFixed(0)} s in all`;
-  const lines = run.attempts.map((a, i) => `  ${i + 1}. ${a.stage}: ${a.outcome}${a.reason ? ` (${a.reason})` : ''}; prompt ${a.promptChars} chars, reply ${a.replyChars} chars in ${(a.ms / 1000).toFixed(0)} s${a.replyHead ? `; began "${a.replyHead}"` : ''}`);
+  const head = `[MUSIC-RUN] ${run.via === 'composer' ? 'AI-written' : run.via === 'built-in' ? 'built-in composer' : 'unfinished'}; model ${run.model || 'unknown'}${run.writingSpeed ? ' ('.concat(String(run.writingSpeed.toFixed(1)), ' tok/s)') : ''}; style ${run.style}; ${((run.totalMs ?? 0) / 1000).toFixed(0)} s in all`;
+  const lines = run.attempts.map((a, i) => `  ${i + 1}. ${a.stage}: ${a.outcome}${a.reason ? ' ('.concat(String(a.reason), ')') : ''}; prompt ${a.promptChars} chars, reply ${a.replyChars} chars in ${(a.ms / 1000).toFixed(0)} s${a.replyHead ? '; began "'.concat(String(a.replyHead), '"') : ''}`);
   return [head, ...lines, ...(run.fallbackReason ? [`  Why built-in: ${run.fallbackReason}`] : [])].join('\n');
 }

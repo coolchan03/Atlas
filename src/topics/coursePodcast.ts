@@ -17,7 +17,7 @@ function courseSources(course: Course): Source[] {
     const c = course.content[sq.key];
     if (c?.kind !== 'lesson') continue;
     const text = [
-      ...c.sections.map((s) => `${s.heading}. ${s.text}${s.example ? ` For example: ${s.example}` : ''}`),
+      ...c.sections.map((s) => `${s.heading}. ${s.text}${s.example ? ' For example: '.concat(String(s.example)) : ''}`),
       c.keyPoints.length ? `Key points: ${c.keyPoints.join('; ')}` : '',
     ].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
     if (text) out.push({ n: out.length + 1, doc: sq.title, part: out.length + 1, text: text.slice(0, 1400) });

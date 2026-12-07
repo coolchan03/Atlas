@@ -77,7 +77,7 @@ export const LessonScreen: React.FC = () => {
   const guide = levelGuide(unit?.level ?? useLanguage.getState().level);
   const title = parts > 1 && !mode ? `${lessonTitle(unitId)} ${part}/${parts}` : lessonTitle(unitId, mode);
   const [exercises, setExercises] = useState<Exercise[] | null>(null);
-  const [step, setStep] = useState('Getting the words ready...');
+  const [step, setStep] = useState('Getting the words ready…');
   const [error, setError] = useState<string | null>(null);
   const [i, setI] = useState(0);
   const [right, setRight] = useState(0);

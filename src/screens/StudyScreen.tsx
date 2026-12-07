@@ -334,7 +334,7 @@ export const StudyScreen: React.FC = () => {
               resolve(result);
             };
             const unP = nativePlayer.onProgress((fileIdx) => {
-              noteBriefTrace(`[POD] playing file ${fileIdx + 1} of ${queue.paths.length}${queue.lineAtIndex.has(fileIdx) ? ` (line ${queue.lineAtIndex.get(fileIdx)})` : ' (a tune or pause)'}`);
+              noteBriefTrace(`[POD] playing file ${fileIdx + 1} of ${queue.paths.length}${queue.lineAtIndex.has(fileIdx) ? ' (line '.concat(String(queue.lineAtIndex.get(fileIdx)), ')') : ' (a tune or pause)'}`);
               const lineIdx = queue.lineAtIndex.get(fileIdx);
               if (lineIdx !== undefined) onLine(lineIdx);
             });
@@ -417,7 +417,7 @@ export const StudyScreen: React.FC = () => {
     void saveVideo(title, slides);
   };
   const stageText = (p: VideoProgress) => (p.stage === 'voice' ? 'Recording the voice' : p.stage === 'audio' ? 'Encoding the sound' : 'Drawing the slides');
-  const textHeading = (r: StudyResult) => r.title || `${KINDS.find((k) => k.kind === r.kind)?.label || 'Answer'}${r.topic ? `: ${r.topic}` : ''}`;
+  const textHeading = (r: StudyResult) => r.title || `${KINDS.find((k) => k.kind === r.kind)?.label || 'Answer'}${r.topic ? ': '.concat(String(r.topic)) : ''}`;
   const shareText = async (r: StudyResult) => {
     await shareItem({ title: textHeading(r), text: studyMarkdown(r, textHeading(r)) });
   };
@@ -473,7 +473,7 @@ export const StudyScreen: React.FC = () => {
     const v = view;
     return (
       <SafeAreaView style={[literalStyles.s13, { backgroundColor: colors.background }]} edges={['top']}>
-        {header(v.title || `${KINDS.find((k) => k.kind === v.kind)?.label || 'Answer'}${v.topic ? `: ${v.topic}` : ''}`, () => { halt(); if (openAt) navigation.goBack(); else setView(null); })}
+        {header(v.title || `${KINDS.find((k) => k.kind === v.kind)?.label || 'Answer'}${v.topic ? ': '.concat(String(v.topic)) : ''}`, () => { halt(); if (openAt) navigation.goBack(); else setView(null); })}
         <ScrollView contentContainerStyle={literalStyles.s14}>
           {!!v.text && (
             <View style={card}>
@@ -668,14 +668,14 @@ export const StudyScreen: React.FC = () => {
         <TextInput value={topic} onChangeText={setTopic} placeholder="Topic or question (optional): e.g. treating burns"
           placeholderTextColor={colors.textMuted} style={[{ backgroundColor: colors.surface, color: colors.text }, literalStyles.s42]} />
         <TouchableOpacity onPress={() => run('answer')} disabled={!!busy} style={[{ backgroundColor: colors.primary }, literalStyles.s43]}>
-          <Text style={literalStyles.s44}>{busy === 'Answering' ? 'Answering...' : 'Ask with sources'}</Text>
+          <Text style={literalStyles.s44}>{busy === 'Answering' ? 'Answering…' : 'Ask with sources'}</Text>
         </TouchableOpacity>
         <View style={literalStyles.s45}>
           {KINDS.filter(k => learningEnabled || !['quiz','podcast','crossword','wordsearch','match','practice','plan','rubric'].includes(k.kind)).map((k) => (
             <View key={k.kind} style={[{ width: width >= 700 ? WIDTH_33_3 : WIDTH_50 }, literalStyles.s46]}>
               <TouchableOpacity disabled={!!busy} onPress={() => run(k.kind)} style={[card, literalStyles.s47]} testID={`study-kind-${k.kind}`}>
                 <Icon name={k.icon} size={20} color={colors.primary} />
-                <Text style={[{ color: colors.text }, literalStyles.s48]}>{busy === k.label ? 'Making...' : k.label}</Text>
+                <Text style={[{ color: colors.text }, literalStyles.s48]}>{busy === k.label ? 'Making…' : k.label}</Text>
                 <Text style={[{ color: colors.textSecondary }, literalStyles.s3]}>{k.desc}</Text>
               </TouchableOpacity>
             </View>
@@ -696,7 +696,7 @@ export const StudyScreen: React.FC = () => {
                 <View key={g.type} style={[{ width: width >= 700 ? WIDTH_33_3 : WIDTH_50 }, literalStyles.s46]}>
                   <TouchableOpacity disabled={!!busy} onPress={() => runGame(g.type)} accessibilityRole="button" accessibilityLabel={`${g.label}. ${g.desc}`} style={[card, literalStyles.s47]}>
                     <Icon name={g.icon} size={20} color={colors.primary} />
-                    <Text style={[{ color: colors.text }, literalStyles.s48]}>{busy === g.label ? 'Making...' : g.label}</Text>
+                    <Text style={[{ color: colors.text }, literalStyles.s48]}>{busy === g.label ? 'Making…' : g.label}</Text>
                     <Text style={[{ color: colors.textSecondary }, literalStyles.s3]}>{g.desc}</Text>
                   </TouchableOpacity>
                 </View>
@@ -720,7 +720,7 @@ export const StudyScreen: React.FC = () => {
           <TouchableOpacity key={r.createdAt} style={[card, literalStyles.s31]} onPress={() => { setFlipped({}); setPicked({}); setResumeAt(0); setView(r); }}>
             <Icon name={(r.kind === 'game' ? PROJECT_GAMES.find((g) => g.type === r.game?.type)?.icon : KINDS.find((k) => k.kind === r.kind)?.icon) || 'message-circle'} size={18} color={colors.primary} />
             <View style={literalStyles.s57}>
-              <Text style={[{ color: colors.text }, literalStyles.s54]}>{r.title ? `${r.kind === 'podcast' ? '🎙 ' : ''}${r.title}` : `${KINDS.find((k) => k.kind === r.kind)?.label || 'Answer'}${r.topic ? `: ${r.topic}` : ''}`}</Text>
+              <Text style={[{ color: colors.text }, literalStyles.s54]}>{r.title ? `${r.kind === 'podcast' ? '🎙 ' : ''}${r.title}` : `${KINDS.find((k) => k.kind === r.kind)?.label || 'Answer'}${r.topic ? ': '.concat(String(r.topic)) : ''}`}</Text>
               <Text style={[{ color: colors.textMuted }, literalStyles.s3]}>{new Date(r.createdAt).toLocaleString()}</Text>
             </View>
             <TouchableOpacity accessibilityLabel="Delete" onPress={() => remove(projectId, r.createdAt)} style={literalStyles.s58}><Icon name="trash-2" size={16} color={colors.textMuted} /></TouchableOpacity>

@@ -35,6 +35,6 @@ export function mapObjectives(objectives: Objective[], chapters: ChapterRef[]): 
 /** One line per objective for a board note: which books cover it, or that none does. */
 export function describeMap(map: ChapterMap): string[] {
   return map.links.map((l) => (l.chapters.length
-    ? `${l.objective.name}: ${l.books.length} book${l.books.length === 1 ? '' : 's'} (${l.chapters.map((c) => `${c.doc.replace(/\.[A-Za-z0-9]{2,4}$/, '')} ch. ${c.number}`).join(', ')})`
+    ? `${l.objective.name}: ${l.books.length} book${l.books.length === 1 ? '' : 's'} (${l.chapters.map((c) => String(c.doc.replace(/\.[A-Za-z0-9]{2,4}$/, '')).concat(' ch. ', String(c.number))).join(', ')})`
     : `${l.objective.name}: no chapter in your books matches this`));
 }

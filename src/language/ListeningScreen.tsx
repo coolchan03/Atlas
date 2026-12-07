@@ -115,7 +115,7 @@ function PartCard({ piece, part, podcast, state, on }: {
   return (
           <Card title={`Part ${part + 1} of ${piece.parts.length}`} testID="listening-part"
             headerRight={<TouchableOpacity onPress={on.play} accessibilityLabel={playing ? 'Stop' : 'Play'}><Icon name={playing ? 'square' : 'volume-2'} size={22} color={colors.primary} /></TouchableOpacity>}>
-            {podcast && !showText && <Text style={styles.body} testID="listening-audio-only">{playing ? 'Listening...' : 'Tap the speaker to hear it again.'}</Text>}
+            {podcast && !showText && <Text style={styles.body} testID="listening-audio-only">{playing ? 'Listening…' : 'Tap the speaker to hear it again.'}</Text>}
             {showText && cur.lines.map((l, i) => (
               <View key={i} style={styles.line}>
                 {!!l.speaker && <Text style={styles.speaker}>{l.speaker}</Text>}

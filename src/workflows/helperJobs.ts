@@ -45,8 +45,8 @@ export const repair: Workflow<RepairCtx> = {
       return { warnings, callPro: ctx.callPro || warnings.length > 0 };
     } },
     { kind: 'confirm', id: 'review', title: 'Review',
-      summary: (ctx) => `${ctx.warnings?.length ? `Safety first:\n- ${ctx.warnings.join('\n- ')}\n\n` : ''}Likely causes:\n${(ctx.causes ?? []).map((c, i) => `${i + 1}. ${c.cause}${c.check ? ` (check: ${c.check})` : ''}`).join('\n')}\n\nTry, in order:\n${(ctx.steps ?? []).map((s, i) => `${i + 1}. ${s}`).join('\n')}\n\nStop and call someone if:\n${(ctx.stopIf ?? []).map((s) => `- ${s}`).join('\n') || '- Anything feels unsafe.'}${ctx.callPro ? '\n\nThis one is probably best left to a professional.' : ''}` },
-    { kind: 'code', id: 'note', title: 'Make the checklist', run: (ctx) => ({ note: `# Repair: ${ctx.text.slice(0, 60)}\n\n${section('Safety', (ctx.warnings ?? []).map((w) => `- ${w}`))}${section('Likely causes', (ctx.causes ?? []).map((c) => `- ${c.cause}${c.check ? `: ${c.check}` : ''}`))}${section('Steps to try', (ctx.steps ?? []).map((s) => `- [ ] ${s}`))}${section('Stop and call someone if', (ctx.stopIf ?? []).map((s) => `- ${s}`))}` }) },
+      summary: (ctx) => `${ctx.warnings?.length ? 'Safety first:\n- '.concat(String(ctx.warnings.join('\n- ')), '\n\n') : ''}Likely causes:\n${(ctx.causes ?? []).map((c, i) => String(i + 1).concat('. ', String(c.cause), String(c.check ? ' (check: '.concat(String(c.check), ')') : ''))).join('\n')}\n\nTry, in order:\n${(ctx.steps ?? []).map((s, i) => String(i + 1).concat('. ', String(s))).join('\n')}\n\nStop and call someone if:\n${(ctx.stopIf ?? []).map((s) => '- '.concat(String(s))).join('\n') || '- Anything feels unsafe.'}${ctx.callPro ? '\n\nThis one is probably best left to a professional.' : ''}` },
+    { kind: 'code', id: 'note', title: 'Make the checklist', run: (ctx) => ({ note: `# Repair: ${ctx.text.slice(0, 60)}\n\n${section('Safety', (ctx.warnings ?? []).map((w) => '- '.concat(String(w))))}${section('Likely causes', (ctx.causes ?? []).map((c) => '- '.concat(String(c.cause), String(c.check ? ': '.concat(String(c.check)) : ''))))}${section('Steps to try', (ctx.steps ?? []).map((s) => '- [ ] '.concat(String(s))))}${section('Stop and call someone if', (ctx.stopIf ?? []).map((s) => '- '.concat(String(s))))}` }) },
   ],
 };
 
@@ -84,7 +84,7 @@ export const cook: Workflow<CookCtx> = {
       return { ideas };
     } },
     { kind: 'ask', id: 'pick', title: 'Pick one',
-      questions: (ctx) => [{ id: 'pick', text: (ctx.ideas ?? []).map((r) => `${r.name} (${r.minutes} min)${r.missing.length ? `, you would also need: ${r.missing.join(', ')}` : ', uses only what you have'}`).join('\n'), options: (ctx.ideas ?? []).map((r) => r.name) }],
+      questions: (ctx) => [{ id: 'pick', text: (ctx.ideas ?? []).map((r) => `${r.name} (${r.minutes} min)${r.missing.length ? ', you would also need: '.concat(String(r.missing.join(', '))) : ', uses only what you have'}`).join('\n'), options: (ctx.ideas ?? []).map((r) => r.name) }],
       apply: (ctx, a) => ({ chosen: a.pick ?? ctx.ideas?.[0]?.name }) },
     { kind: 'model', id: 'recipe', title: 'Write the recipe', run: async (ctx, ask) => {
       const j = await askJson(ask, `Write the recipe. Reply with JSON only: {"ingredients":[{"item":"","amount":"for ${ctx.diners} people"}],"steps":["short, numbered by order"]}. Keep it to what the person has plus salt, pepper, oil and water where you can. Never include: ${ctx.avoid || 'nothing in particular'}.`, `Recipe: ${ctx.chosen}. On hand: ${ctx.items.join(', ')}`);
@@ -99,8 +99,8 @@ export const cook: Workflow<CookCtx> = {
       return { toBuy: missingItems(ctx.items, (ctx.ingredients ?? []).map((i) => i.item)) };
     } },
     { kind: 'confirm', id: 'review', title: 'Review',
-      summary: (ctx) => `${ctx.chosen} for ${ctx.diners}\n\n${(ctx.ingredients ?? []).map((i) => `- ${i.amount ? `${i.amount} ` : ''}${i.item}`).join('\n')}\n\n${(ctx.steps ?? []).map((s, i) => `${i + 1}. ${s}`).join('\n')}\n\n${ctx.toBuy?.length ? `You would need to get: ${ctx.toBuy.join(', ')}.` : 'Everything is in your kitchen (plus salt, pepper, oil and water).'}` },
-    { kind: 'code', id: 'note', title: 'Make the recipe card', run: (ctx) => ({ note: `# ${ctx.chosen}\nFor ${ctx.diners} people\n\n${section('Ingredients', (ctx.ingredients ?? []).map((i) => `- ${i.amount ? `${i.amount} ` : ''}${i.item}`))}${section('Method', (ctx.steps ?? []).map((s, i) => `${i + 1}. ${s}`))}${section('To buy', (ctx.toBuy ?? []).map((i) => `- ${i}`))}` }) },
+      summary: (ctx) => `${ctx.chosen} for ${ctx.diners}\n\n${(ctx.ingredients ?? []).map((i) => '- '.concat(String(i.amount ? String(i.amount).concat(' ') : ''), String(i.item))).join('\n')}\n\n${(ctx.steps ?? []).map((s, i) => String(i + 1).concat('. ', String(s))).join('\n')}\n\n${ctx.toBuy?.length ? 'You would need to get: '.concat(String(ctx.toBuy.join(', ')), '.') : 'Everything is in your kitchen (plus salt, pepper, oil and water).'}` },
+    { kind: 'code', id: 'note', title: 'Make the recipe card', run: (ctx) => ({ note: `# ${ctx.chosen}\nFor ${ctx.diners} people\n\n${section('Ingredients', (ctx.ingredients ?? []).map((i) => '- '.concat(String(i.amount ? String(i.amount).concat(' ') : ''), String(i.item))))}${section('Method', (ctx.steps ?? []).map((s, i) => String(i + 1).concat('. ', String(s))))}${section('To buy', (ctx.toBuy ?? []).map((i) => '- '.concat(String(i))))}` }) },
   ],
 };
 
@@ -121,7 +121,7 @@ export const explain: Workflow<ExplainCtx> = {
       summary: (ctx) => {
         const all = [...(ctx.todo ?? []), ...(ctx.dates ?? []), ...(ctx.amounts ?? [])];
         const bad = all.filter((c) => !c.verified).length;
-        return `${ctx.what}${ctx.urgent ? ' (looks time-sensitive)' : ''}\n\n${ctx.plain}\n\nWhat to do:\n${(ctx.todo ?? []).map((c) => `- ${c.text}${c.verified ? '' : ' [not found in your text]'}`).join('\n') || '- Nothing asked of you.'}\n${(ctx.dates ?? []).map((c) => `Date: ${c.text}${c.verified ? '' : ' [not found in your text]'}`).join('\n')}\n${(ctx.amounts ?? []).map((c) => `Amount: ${c.text}${c.verified ? '' : ' [not found in your text]'}`).join('\n')}${bad ? `\n\n${bad} point${bad === 1 ? '' : 's'} could not be matched to your text. Check those against the original.` : ''}`;
+        return `${ctx.what}${ctx.urgent ? ' (looks time-sensitive)' : ''}\n\n${ctx.plain}\n\nWhat to do:\n${(ctx.todo ?? []).map((c) => '- '.concat(String(c.text), String(c.verified ? '' : ' [not found in your text]'))).join('\n') || '- Nothing asked of you.'}\n${(ctx.dates ?? []).map((c) => 'Date: '.concat(String(c.text), String(c.verified ? '' : ' [not found in your text]'))).join('\n')}\n${(ctx.amounts ?? []).map((c) => 'Amount: '.concat(String(c.text), String(c.verified ? '' : ' [not found in your text]'))).join('\n')}${bad ? '\n\n'.concat(String(bad), ' point', String(bad === 1 ? '' : 's'), ' could not be matched to your text. Check those against the original.') : ''}`;
       } },
     { kind: 'code', id: 'note', title: 'Make the note', run: (ctx) => {
       const todo = claimLines(ctx.todo ?? []); const dates = claimLines(ctx.dates ?? []); const amounts = claimLines(ctx.amounts ?? []);
@@ -144,14 +144,14 @@ export const writing: Workflow<WritingCtx> = {
     ], make: (t, f) => ({ text: t, mode: f.mode || 'Clearer', sample: f.sample ?? '' }) },
   steps: [
     { kind: 'model', id: 'rewrite', title: 'Rewrite', run: async (ctx, ask) => {
-      const j = await askJson(ask, `Rewrite the person's text to be ${ctx.mode.toLowerCase()}. Keep every number, date, name and fact exactly. Do not add anything. ${ctx.sample ? 'Match the style of the sample. ' : ''}Reply with JSON only: {"rewrite":""}.`, `${ctx.sample ? `Sample of their style:\n${ctx.sample.slice(0, 1500)}\n\n` : ''}Text:\n${ctx.text}`);
+      const j = await askJson(ask, `Rewrite the person's text to be ${ctx.mode.toLowerCase()}. Keep every number, date, name and fact exactly. Do not add anything. ${ctx.sample ? 'Match the style of the sample. ' : ''}Reply with JSON only: {"rewrite":""}.`, `${ctx.sample ? 'Sample of their style:\n'.concat(String(ctx.sample.slice(0, 1500)), '\n\n') : ''}Text:\n${ctx.text}`);
       const rewrite = text(j.rewrite, 6000);
       if (!rewrite) throw new Error('No rewrite came back. Try again.');
       return { rewrite };
     } },
     { kind: 'code', id: 'check', title: 'Check nothing was lost', run: (ctx) => ({ lost: lostNumbers(ctx.text, ctx.rewrite ?? '') }) },
     { kind: 'confirm', id: 'review', title: 'Review',
-      summary: (ctx) => `${ctx.rewrite}\n\n${ctx.mode === 'Shorter' ? `Length: ${ctx.text.length} to ${(ctx.rewrite ?? '').length} characters.\n` : ''}${ctx.lost?.length ? `Numbers from your text that are missing: ${ctx.lost.join(', ')}. Check before using it.` : 'Every number from your text is still there.'}` },
+      summary: (ctx) => `${ctx.rewrite}\n\n${ctx.mode === 'Shorter' ? 'Length: '.concat(String(ctx.text.length), ' to ', String((ctx.rewrite ?? '').length), ' characters.\n') : ''}${ctx.lost?.length ? 'Numbers from your text that are missing: '.concat(String(ctx.lost.join(', ')), '. Check before using it.') : 'Every number from your text is still there.'}` },
     { kind: 'code', id: 'note', title: 'Keep the result', run: (ctx) => ({ note: ctx.rewrite ?? '' }) },
   ],
 };
@@ -170,8 +170,8 @@ export const howItWorks: Workflow<HowCtx> = {
       return { summary: text(j.summary, 600), parts: claims(j.parts, ctx.text), watch: list(j.watch_out, (w) => text(w) || null, 6) };
     } },
     { kind: 'confirm', id: 'review', title: 'Review',
-      summary: (ctx) => `${ctx.summary}\n\n${(ctx.parts ?? []).map((p) => `${p.verified ? `"${p.quote}"` : '(not a quote from your text)'}: ${p.text}`).join('\n')}${ctx.watch?.length ? `\n\nWatch out:\n${ctx.watch.map((w) => `- ${w}`).join('\n')}` : ''}` },
-    { kind: 'code', id: 'note', title: 'Make the note', run: (ctx) => ({ note: `# How it works\n\n${ctx.summary}\n\n${section('Part by part', (ctx.parts ?? []).filter((p) => p.verified).map((p) => `- \`${p.quote}\`: ${p.text}`))}${section('Watch out', (ctx.watch ?? []).map((w) => `- ${w}`))}` }) },
+      summary: (ctx) => `${ctx.summary}\n\n${(ctx.parts ?? []).map((p) => String(p.verified ? '"'.concat(String(p.quote), '"') : '(not a quote from your text)').concat(': ', String(p.text))).join('\n')}${ctx.watch?.length ? '\n\nWatch out:\n'.concat(String(ctx.watch.map((w) => '- '.concat(String(w))).join('\n'))) : ''}` },
+    { kind: 'code', id: 'note', title: 'Make the note', run: (ctx) => ({ note: `# How it works\n\n${ctx.summary}\n\n${section('Part by part', (ctx.parts ?? []).filter((p) => p.verified).map((p) => '- `'.concat(String(p.quote), '`: ', String(p.text))))}${section('Watch out', (ctx.watch ?? []).map((w) => '- '.concat(String(w))))}` }) },
   ],
 };
 
@@ -191,7 +191,7 @@ export const contract: Workflow<ContractCtx> = {
     { kind: 'confirm', id: 'review', title: 'Review',
       summary: (ctx) => {
         const parts: Array<[string, Claim[] | undefined]> = [['Dates', ctx.dates], ['Fees', ctx.fees], ['Renewal', ctx.renewal], ['Cancellation', ctx.cancel], ['Unusual', ctx.unusual]];
-        const body = parts.map(([title, items]) => `${title}:\n${(items ?? []).map((c) => `- ${c.text}${c.verified ? '' : ' [clause not found in your text]'}`).join('\n') || '- Nothing found'}`).join('\n\n');
+        const body = parts.map(([title, items]) => `${title}:\n${(items ?? []).map((c) => '- '.concat(String(c.text), String(c.verified ? '' : ' [clause not found in your text]'))).join('\n') || '- Nothing found'}`).join('\n\n');
         return `${body}\n\nThis is a summary to help you read the contract. It is not legal advice. Have a lawyer check anything important.`;
       } },
     { kind: 'code', id: 'note', title: 'Make the summary', run: (ctx) => {

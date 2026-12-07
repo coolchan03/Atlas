@@ -30,7 +30,7 @@ export function getDisplayMessages(
   if (streaming.isModelLoading && streaming.isGeneratingForThisConversation && !streamingMessage) {
     return [
       ...allMessages,
-      { id: 'thinking', role: 'assistant' as const, content: streaming.loadingModelName ? `Loading ${streaming.loadingModelName}...` : 'Loading model...', timestamp: Date.now(), isThinking: true },
+      { id: 'thinking', role: 'assistant' as const, content: streaming.loadingModelName ? `Loading ${streaming.loadingModelName}…` : 'Loading model…', timestamp: Date.now(), isThinking: true },
     ];
   }
   if (isThinking && isStreamingForThisConversation) {
@@ -70,7 +70,7 @@ export function getPlaceholderText({
   supportsVision,
   imageOnly,
 }: PlaceholderTextOptions): string {
-  if (!hasModel) return isModelLoading ? 'Loading model...' : 'Load a model to use chat';
-  if (imageOnly) return 'Describe an image...';
-  return supportsVision ? 'Type a message or add an image...' : 'Type a message...';
+  if (!hasModel) return isModelLoading ? 'Loading model…' : 'Load a model to use chat';
+  if (imageOnly) return 'Describe an image…';
+  return supportsVision ? 'Type a message or add an image…' : 'Type a message…';
 }

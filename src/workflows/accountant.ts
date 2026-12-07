@@ -88,7 +88,7 @@ export const accountant: Workflow<AccountantCtx> = {
     { kind: 'model', id: 'suggest', title: 'Suggest categories', run: async (ctx, ask) => ({ rows: await suggest(ctx.rows!, ask, { rules: ctx.rules, reviewNew: !!ctx.scope }) }) },
     { kind: 'ask', id: 'clarify', title: 'Check the unsure ones',
       questions: (ctx) => (ctx.rows ?? []).flatMap((r, i): Question[] => (r.category && r.confident ? [] : [{
-        id: String(i), text: `${r.date}  ${r.description}  ${r.cents < 0 ? '-' : ''}${Math.abs(r.cents / 100).toFixed(2)}${r.category ? `  (suggested: ${r.category})` : ''}`, options: [...CATEGORIES],
+        id: String(i), text: `${r.date}  ${r.description}  ${r.cents < 0 ? '-' : ''}${Math.abs(r.cents / 100).toFixed(2)}${r.category ? '  (suggested: '.concat(String(r.category), ')') : ''}`, options: [...CATEGORIES],
       }])),
       apply: (ctx, answers) => {
         const rules = { ...ctx.rules };

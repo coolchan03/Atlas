@@ -32,7 +32,7 @@ const AskBox: React.FC<{ job: LongJob; onError: (m: string) => void }> = ({ job,
     <View style={{ gap: SPACING.sm }}>
       <TextInput value={question} onChangeText={setQuestion} testID="longrun-ask-input" placeholder="Ask about these results" placeholderTextColor={colors.textMuted}
         style={[styles.askInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]} />
-      <Button title={busy ? 'Looking...' : 'Ask'} size="small" variant="outline" onPress={() => { void ask(); }} disabled={busy || !question.trim()} testID="longrun-ask" />
+      <Button title={busy ? 'Looking…' : 'Ask'} size="small" variant="outline" onPress={() => { void ask(); }} disabled={busy || !question.trim()} testID="longrun-ask" />
       {!!answer && <Text selectable style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }} testID="longrun-answer">{answer}</Text>}
     </View>
   );
@@ -102,13 +102,13 @@ export const LongRunScreen: React.FC = () => {
   };
 
   const loadFolder = async (open: () => Promise<FolderListing | null>) => {
-    setError(null); setBusy('Looking through the folder...');
+    setError(null); setBusy('Looking through the folder…');
     try { const found = await open(); if (found) setFolder(found); } catch (e: any) { setError(String(e?.message || e)); }
     setBusy(null);
   };
 
   const fromProject = async (projectId: string) => {
-    setError(null); setBusy('Opening the project documents...');
+    setError(null); setBusy('Opening the project documents…');
     try {
       const found = await projectDocuments(projectId);
       if (!found.length) setError('There are no documents in that project (or it is locked).');
@@ -121,7 +121,7 @@ export const LongRunScreen: React.FC = () => {
 
   const start = async (draft = false) => {
     if (busy) return;
-    setError(null); setBusy('Preparing long run...');
+    setError(null); setBusy('Preparing long run…');
     try {
       const all: LongDoc[] = [...docs, ...(folder?.files ?? []).map((f) => ({ name: f.name, path: f.path, size: f.size }))];
       const options = { folder: folder?.dir, privateRun, pauseOnPowerPressure: powerPause };

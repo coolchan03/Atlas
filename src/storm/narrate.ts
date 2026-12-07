@@ -13,7 +13,7 @@ const num = (n: number | null) => (n === null ? 'not known' : `${n >= 0 ? '+' : 
 
 /** The facts the AI is shown. Pure. */
 function stormFacts(risk: StormRisk): string {
-  return `Risk level: ${LEVEL_NAME[risk.level]}\nPressure change over 3 hours: ${num(risk.change3h)}\nPressure change over the last hour: ${num(risk.change1h)}\nPressure now: ${risk.hpa === null ? 'not known' : `${risk.hpa} hPa`}`;
+  return `Risk level: ${LEVEL_NAME[risk.level]}\nPressure change over 3 hours: ${num(risk.change3h)}\nPressure change over the last hour: ${num(risk.change1h)}\nPressure now: ${risk.hpa === null ? 'not known' : String(risk.hpa).concat(' hPa')}`;
 }
 
 /** True when the sentences keep to the facts and agree with the level. Pure. */

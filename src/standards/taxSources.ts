@@ -145,7 +145,7 @@ export function supersededEditions(names: string[]): Set<string> {
 /** A short label for a document in a prompt, such as "IRS publication, 2024 edition", or '' for ordinary documents. */
 export function taxLabel(name: string): string {
   const c = classifyTaxSource(name);
-  return c ? `${c.kind === 'court' && c.detail ? c.detail : c.label}${c.year ? `, ${c.year}` : ''}` : '';
+  return c ? `${c.kind === 'court' && c.detail ? c.detail : c.label}${c.year ? ', '.concat(String(c.year)) : ''}` : '';
 }
 
 /** The order of authority and the rule for editions, to put in a prompt when the project holds tax material. A project can replace it with its own rules (sourceRules). */
@@ -165,5 +165,5 @@ export function yearNotes(question: string, sourceNames: string[]): string {
   if (!asked.length) return '';
   const off = [...new Set(sourceNames)].map((n) => ({ n, c: classifyTaxSource(n) })).filter((x): x is { n: string; c: TaxSource } => !!x.c?.year && x.c.kind !== 'court' && x.c.kind !== 'publicLaw' && !asked.includes(x.c.year));
   if (!off.length) return '';
-  return `The question is about tax year ${asked.join(' and ')}. ${off.map((x) => `${x.n} is for ${x.c.year}`).join('; ')}: do not give figures from a different year as the answer. Say which year each figure is for, and that it may differ.`;
+  return `The question is about tax year ${asked.join(' and ')}. ${off.map((x) => String(x.n).concat(' is for ', String(x.c.year))).join('; ')}: do not give figures from a different year as the answer. Say which year each figure is for, and that it may differ.`;
 }

@@ -13,9 +13,9 @@ import type { Exercise } from './lessons';
 export function exerciseContext(ex: Exercise | undefined, langName: string, tip: string): string {
   if (!ex) return `I am learning ${langName}.`;
   const what = ex.kind === 'match'
-    ? `matching these ${langName} words to English: ${ex.pairs.map((p) => `${p.t} = ${p.en}`).join('; ')}`
+    ? `matching these ${langName} words to English: ${ex.pairs.map((p) => String(p.t).concat(' = ', String(p.en))).join('; ')}`
     : `a "${ex.kind}" exercise about "${ex.item.en}" (in ${langName}: "${ex.item.t}")`;
-  return `I am learning ${langName} and I am doing ${what}.${tip ? `\nThe lesson's rule: ${tip}` : ''}`;
+  return `I am learning ${langName} and I am doing ${what}.${tip ? '\nThe lesson\'s rule: '.concat(String(tip)) : ''}`;
 }
 
 /** Help button sheet: ask the AI tutor about the exercise in front of you. */

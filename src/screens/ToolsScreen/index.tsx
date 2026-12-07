@@ -73,7 +73,7 @@ export const ToolsScreen: React.FC = () => {
           <Text style={styles.toolDescription}>
             {!conv ? 'New chats start with these tools, unless their agent has its own (Agents -> edit -> Tools).'
               : source === 'chat' ? 'This chat has its own tools. Other chats are not changed.'
-                : `Using ${source === 'agent' ? `${agentName ?? 'the agent'}'s default tools` : 'the default tools'}. Changing one here changes this chat only.`}
+                : `Using ${source === 'agent' ? String(agentName ?? 'the agent').concat('\'s default tools') : 'the default tools'}. Changing one here changes this chat only.`}
           </Text>
           {source === 'chat' && (
             <TouchableOpacity onPress={() => resetChatTools(conv!.id)} testID="tools-reset">

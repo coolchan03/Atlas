@@ -30,9 +30,9 @@ export const AskNotesScreen: React.FC = () => {
     setError(null); setAsked([]);
     const passages = collectNotes();
     if (!passages.length) { setNotes(null); setError('There is nothing to ask yet: write a journal page, have a chat or make a recording first.'); return; }
-    setProgress('Reading your notes...');
+    setProgress('Reading your notes…');
     try {
-      const index = await indexPassages(passages.map((p) => p.text), (d, t) => setProgress(`Reading your notes: ${d} of ${t}...`), known);
+      const index = await indexPassages(passages.map((p) => p.text), (d, t) => setProgress(`Reading your notes: ${d} of ${t}…`), known);
       setNotes({ passages, index });
     } catch (e) { setError(String((e as Error)?.message || e)); }
     setProgress(null);
@@ -64,7 +64,7 @@ export const AskNotesScreen: React.FC = () => {
             <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="notes-count">{notes.passages.length} passages ready.</Text>
             <TextInput value={question} onChangeText={setQuestion} multiline testID="notes-question" placeholder="What did I decide about the trip? When did I last feel stressed?" placeholderTextColor={colors.textMuted}
               style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
-            <Button title={busy ? 'Looking...' : 'Ask'} onPress={() => { void ask(); }} disabled={busy || !question.trim()} testID="notes-ask" />
+            <Button title={busy ? 'Looking…' : 'Ask'} onPress={() => { void ask(); }} disabled={busy || !question.trim()} testID="notes-ask" />
           </>
         )}
         <Button title="Read my notes again" variant="outline" onPress={() => { void load(); }} disabled={!!progress} testID="notes-reload" />

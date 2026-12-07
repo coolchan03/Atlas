@@ -71,7 +71,7 @@ export function LedgerReview(p: Props) {
     {p.limit < Math.max(p.report.rows.length, p.register.length) && <Button title="Show more rows" variant="outline" disabled={p.disabled} onPress={p.more} />}
     <Text style={{ color: colors.textSecondary }}>Ask local AI about this report. It receives a bounded excerpt, not the entire book. The figures above are computed by code.</Text>
     <TextInput multiline value={question} onChangeText={setQuestion} editable={!p.disabled} maxLength={500} accessibilityLabel="Question about company book" style={[styles.input, { borderColor: colors.border, color: colors.text }]} />
-    <Button title={asking ? 'Reviewing...' : 'Ask about the book locally'} disabled={p.disabled || asking || !question.trim()} onPress={() => ask().catch(logIgnored('ask()'))} testID="gnucash-ask-local" />
+    <Button title={asking ? 'Reviewing…' : 'Ask about the book locally'} disabled={p.disabled || asking || !question.trim()} onPress={() => ask().catch(logIgnored('ask()'))} testID="gnucash-ask-local" />
     {!!answer && <Text selectable style={{ color: colors.text }}>{answer}</Text>}
   </View>;
 }

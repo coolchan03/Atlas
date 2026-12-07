@@ -20,7 +20,7 @@ const ClearGPUCacheButton: React.FC = () => {
       disabled={clearing}
     >
       <Text style={[styles.settingDescription, { color: colors.primary }]}>
-        {clearing ? 'Clearing...' : 'Clear GPU Cache'}
+        {clearing ? 'Clearing…' : 'Clear GPU Cache'}
       </Text>
     </TouchableOpacity>
   );

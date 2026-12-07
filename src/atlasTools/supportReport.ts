@@ -7,7 +7,7 @@ import { logIgnored } from '../utils/logIgnored';
 import { appLogLines, previousSessionLog, type AppLogLine } from '../utils/appLog';
 
 const MAX_CHARS = 220_000;
-const stamp = (l: AppLogLine): string => `${new Date(l.at).toISOString().slice(11, 19)} ${l.level === 'log' ? '' : `${l.level.toUpperCase()} `}${l.message}`;
+const stamp = (l: AppLogLine): string => `${new Date(l.at).toISOString().slice(11, 19)} ${l.level === 'log' ? '' : String(l.level.toUpperCase()).concat(' ')}${l.message}`;
 
 export function formatSupportReport(parts: { diagnostics: string; state?: string; briefing: string[]; lines: AppLogLine[]; previous: string; now: number }): string {
   const problems = parts.lines.filter((l) => l.level !== 'log').slice(-60);
@@ -38,7 +38,7 @@ function describeState(): string {
     const { useThermal } = require('./thermalState');
     const { useOffGrid } = require('./offGridState');
     const low = useLowPower.getState();
-    return `battery ${low.battery ?? '?'}%${low.charging ? ' (charging)' : ''}; low-battery mode ${low.enabled ? `on at ${low.threshold}%${low.active ? ', ACTIVE now' : ', not active'}` : 'off'}; heat guard ${low.heatGuard ? 'on' : 'off'}; phone heat level ${useThermal.getState().level ?? 'unknown'}${useThermal.getState().hot ? ' (hot)' : ''}; off-grid mode ${useOffGrid.getState().on ? 'on' : 'off'}`;
+    return `battery ${low.battery ?? '?'}%${low.charging ? ' (charging)' : ''}; low-battery mode ${low.enabled ? 'on at '.concat(String(low.threshold), '%', String(low.active ? ', ACTIVE now' : ', not active')) : 'off'}; heat guard ${low.heatGuard ? 'on' : 'off'}; phone heat level ${useThermal.getState().level ?? 'unknown'}${useThermal.getState().hot ? ' (hot)' : ''}; off-grid mode ${useOffGrid.getState().on ? 'on' : 'off'}`;
   });
   part('Models', () => {
     const { useSpeedStats, useTuned } = require('./speed');
@@ -47,7 +47,7 @@ function describeState(): string {
     return `\n${(app.downloadedModels as Array<Record<string, any>>).map((m) => {
       const sp = speeds[m.id];
       const mem = tuned.memory[m.id];
-      return `  ${m.id === app.activeModelId ? '* ' : '  '}${m.name} | ${m.engine ?? 'llama'}${m.quantization ? `, ${m.quantization}` : ''} | ${Math.round((m.fileSize ?? 0) / 1048576)} MB | ${sp ? `writes ${sp.decode.toFixed(1)}, reads ${Math.round(sp.prefill)} tok/s, ${sp.samples} replies` : 'no speed yet'} | ${tuned.at[m.id] ? `tested${tuned.accelerator[m.id] ? ` (${tuned.accelerator[m.id]})` : ''}${mem ? `, kept ${JSON.stringify({ ...mem, from: undefined })}` : ''}` : 'not tested'}`;
+      return '  '.concat(String(m.id === app.activeModelId ? '* ' : '  '), String(m.name), ' | ', String(m.engine ?? 'llama'), String(m.quantization ? ', '.concat(String(m.quantization)) : ''), ' | ', String(Math.round((m.fileSize ?? 0) / 1048576)), ' MB | ', String(sp ? 'writes '.concat(String(sp.decode.toFixed(1)), ', reads ', String(Math.round(sp.prefill)), ' tok/s, ', String(sp.samples), ' replies') : 'no speed yet'), ' | ', String(tuned.at[m.id] ? 'tested'.concat(String(tuned.accelerator[m.id] ? ' ('.concat(String(tuned.accelerator[m.id]), ')') : ''), String(mem ? ', kept '.concat(String(JSON.stringify({ ...mem, from: undefined }))) : '')) : 'not tested'));
     }).join('\n')}`;
   });
   part('Generation', () => { const s = app.settings; return `temperature ${s.temperature}, top-p ${s.topP}, max answer ${s.maxTokens} tokens, context ${s.contextMode === 'auto' ? 'automatic' : s.contextLength}, batch ${s.nBatch}, threads ${s.nThreads || 'auto'}, backend ${s.inferenceBackend}, cache ${s.cacheType}, flash attention ${s.flashAttn ? 'on' : 'off'}`; });
@@ -57,7 +57,7 @@ function describeState(): string {
     const { screenAwakeReasons } = require('./runtimePower');
     const { isLearning } = require('../learning/engine');
     const w = currentWork();
-    return `${w.phase === 'idle' ? 'no lesson call' : `lesson call ${w.phase}`}; learning ${isLearning() ? 'running' : 'idle'}; screen-on reasons: ${screenAwakeReasons().join(', ') || 'none'}`;
+    return `${w.phase === 'idle' ? 'no lesson call' : 'lesson call '.concat(String(w.phase))}; learning ${isLearning() ? 'running' : 'idle'}; screen-on reasons: ${screenAwakeReasons().join(', ') || 'none'}`;
   });
   return out.join('\n');
 }

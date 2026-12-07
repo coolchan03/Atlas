@@ -67,7 +67,7 @@ export function appSearch(): Search | null {
 
 export const verdictText = (v: LineVerdict): string => {
   switch (v.status) {
-    case 'backed': return `Backed by ${v.source}${v.where ? `, ${v.where}` : ''}`;
+    case 'backed': return `Backed by ${v.source}${v.where ? ', '.concat(String(v.where)) : ''}`;
     case 'found-online': return `Found at ${v.source ?? 'an official site'}`;
     case 'offline': return 'Could not check: no internet, or off-grid mode is on';
     default: return 'Still not verified: treat it as the AI\'s own knowledge';

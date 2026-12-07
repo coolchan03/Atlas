@@ -39,7 +39,7 @@ export function apaReference(c: Citation): string {
 }
 
 /** In-text APA citation: (Author, year, p. N). */
-export const apaInText = (c: Citation): string => `(${c.author ? c.author.split(',')[0] : c.title}, ${c.year || 'n.d.'}${c.page ? `, p. ${c.page}` : ''})`;
+export const apaInText = (c: Citation): string => `(${c.author ? c.author.split(',')[0] : c.title}, ${c.year || 'n.d.'}${c.page ? ', p. '.concat(String(c.page)) : ''})`;
 
 /** A line to put under an answer saying how well it is backed. */
 export function sourceStatus(cites: CheckedCitation[]): string {
