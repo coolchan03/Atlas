@@ -49,13 +49,16 @@ export function startMusicControls(player: ControlledPlayer, native: MusicNative
   const sync = () => {
     const state = player.getState();
     const n = musicNotification(state);
-    const key = JSON.stringify([n, n && state.playing && keepInBackground()]);
+    // Held in the foreground while a track is loaded (playing OR paused): once paused, the app could be frozen or killed, and then the
+    // notification's Play button has nothing to reach. Let go only when there is no music or background play is switched off.
+    const hold = !!n && keepInBackground();
+    const key = JSON.stringify([n, hold]);
     if (key === last) return;
     last = key;
     if (n) {
       claimMedia('music');
       native.show(n.title, n.text, n.playing);
-      native.keepAlive?.(n.playing && keepInBackground());
+      native.keepAlive?.(hold);
       stopTimer();
       if (n.playing) timer = setInterval(pushProgress, PROGRESS_TICK_MS);
       pushProgress();

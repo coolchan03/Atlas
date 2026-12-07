@@ -32,6 +32,10 @@ it('shows the track with looping and live, and moves the seek bar while it plays
 
   useMusicPlayback.setState({ playing: false, paused: true });
   expect(native.show).toHaveBeenLastCalledWith('Ocean', 'Atlas Music Studio · Looping · Live', false);
+  // Paused, the app stays in the foreground so the notification's Play button still reaches it.
+  expect(native.keepAlive).toHaveBeenLastCalledWith(true);
+
+  useMusicLibrary.setState({ background: false });
   expect(native.keepAlive).toHaveBeenLastCalledWith(false);
   jest.useRealTimers();
 });
