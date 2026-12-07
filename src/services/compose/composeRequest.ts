@@ -3,7 +3,6 @@
  * message); the editor answers once. One request is open at a time: a new one replaces an unanswered one, which then gets null.
  * Null also means the person cancelled, or the app could not open the editor.
  */
-import { navigationRef } from '../../utils/navigationRef';
 
 export interface ComposeRequest {
   title: string;
@@ -19,6 +18,8 @@ export function requestCompose(request: ComposeRequest): Promise<ComposeResult |
   open?.answer(null);
   return new Promise((answer) => {
     open = { request, answer };
+    // Loaded here, not at import: every chat screen imports this module, and only opening the editor needs navigation.
+    const { navigationRef } = require('../../utils/navigationRef') as typeof import('../../utils/navigationRef');
     if (!navigationRef.isReady()) { finishCompose(null); return; }
     navigationRef.navigate('Compose' as never);
   });

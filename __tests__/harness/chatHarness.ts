@@ -399,10 +399,22 @@ export async function setupChatScreen(opts: ChatHarnessOptions) {
       else boundary.litert.scriptTurn(scripted as { content?: string });
       await this.openActionMenu('user', via);
       const view = this.view!;
-      rtl.fireEvent.press(view.getByTestId('action-edit'));
-      const input = await rtl.waitFor(() => view.getByPlaceholderText('Enter message...'));
-      rtl.fireEvent.changeText(input, newText);
-      rtl.fireEvent.press(view.getByText('SAVE & RESEND'));
+      // Edit opens the full-screen editor as its own screen: mount the real ComposeScreen when it is navigated to.
+      const { navigationRef } = require('../../src/utils/navigationRef');
+      const { ComposeScreen } = require('../../src/screens/ComposeScreen');
+      let opened = false;
+      const isReady = jest.spyOn(navigationRef, 'isReady').mockReturnValue(true);
+      const navigate = jest.spyOn(navigationRef, 'navigate').mockImplementation(() => { opened = true; });
+      try {
+        rtl.fireEvent.press(view.getByTestId('action-edit'));
+        await rtl.waitFor(() => { if (!opened) throw new Error('editor not opened'); });
+      } finally {
+        isReady.mockRestore();
+        navigate.mockRestore();
+      }
+      const editor = rtl.render(require('react').createElement(ComposeScreen));
+      rtl.fireEvent.changeText(editor.getByTestId('compose-input'), newText);
+      rtl.fireEvent.press(editor.getByTestId('compose-done'));
     },
   };
 }

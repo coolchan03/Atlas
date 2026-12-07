@@ -1,6 +1,6 @@
 /**
  * HAPPY-PATH (UI, BEHAVIORAL) — editing a message the way a user does: long-press the user bubble, tap
- * Edit, change the text, tap "SAVE & RESEND"; the edited message re-runs generation and the new answer
+ * Edit, change the text, tap Done in the full-screen editor; the edited message re-runs generation and the new answer
  * renders.
  *
  * Real ChatScreen + real action menu + real edit handler + real generation; only native LiteRT faked. Entry
@@ -9,6 +9,7 @@
 import { setupChatScreen } from '../../harness/chatHarness';
 
 jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: () => {}, goBack: () => {}, setOptions: () => {}, addListener: () => () => {} }),
   useRoute: () => require('../../harness/chatHarness').routeHolder,
   useFocusEffect: () => {},
@@ -18,7 +19,7 @@ jest.mock('@react-navigation/native', () => ({
 describe('happy — edit a message via the real action menu (heavy entry point)', () => {
   // The action menu opens TWO ways — long-press the bubble AND the 3-dots '•••' button. Both are real
   // user entry points, so the edit flow is validated through each.
-  it.each(['longpress', 'dots'] as const)('%s → Edit → change text → SAVE & RESEND re-runs generation', async (via) => {
+  it.each(['longpress', 'dots'] as const)('%s → Edit → change text → Done re-runs generation', async (via) => {
     const h = await setupChatScreen({ engine: 'litert' });
     h.render();
 
