@@ -47,6 +47,7 @@ import { HeadlessBrowserHost } from './src/components/HeadlessBrowserHost';
 import { AgentStatusBanner } from './src/components/AgentStatusBanner';
 import { startScheduler } from './src/schedule/runner';
 import { startWidgetSync } from './src/widgets/sync';
+import { startNextUpWidget } from './src/widgets/nextUp';
 import { sweepOldScratch } from './src/services/cacheCleanup';
 import { logIgnored } from './src/utils/logIgnored';
 import { startAutomaticBackup } from './src/atlasTools/automaticBackup';
@@ -119,7 +120,7 @@ function App() {
   useEffect(() => startShareIntake(), []);
   useEffect(() => startAppLinks(), []);
   useEffect(() => startScheduler(), []);
-  useEffect(() => { startWidgetSync(); }, []);
+  useEffect(() => { startNextUpWidget(); startWidgetSync(); }, []);
   useEffect(() => { sweepOldScratch().catch(logIgnored('App.tsx startup scratch sweep')); }, []);
   useEffect(() => startAutomaticBackup(), []);
   // Battery and heat watching run while the app is mounted and stop with it (they used to start on import and could never be stopped).
