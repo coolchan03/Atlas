@@ -34,6 +34,7 @@ export const GENRES: Genre[] = [
   { id: 'spooky', label: 'spooky', style: 'halloween', tags: ['haunted', 'ghost', 'spooky', 'horror', 'night', 'dark'] },
   { id: 'cinematic', label: 'cinematic', style: 'film', tags: ['epic', 'movie', 'hero', 'adventure', 'dramatic'] },
   // Every other Music Studio style is a genre too, so the radio can play anything the studio can make.
+  { id: 'cute', label: 'cute and happy', style: 'cute', tags: ['cute', 'happy', 'bouncy', 'sweet', 'playful', 'bright'] },
   { id: 'focus', label: 'focus music', style: 'focus', calm: true, tags: ['focus', 'study', 'work', 'quiet', 'desk'] },
   { id: 'vaporwave', label: 'vaporwave', style: 'vaporwave', calm: true, tags: ['vaporwave', 'mall', 'retro', 'dream', 'pastel'] },
   { id: 'eerie', label: 'eerie ambient', style: 'eerie', tags: ['eerie', 'fog', 'creepy', 'dark', 'haunted', 'mist'] },
