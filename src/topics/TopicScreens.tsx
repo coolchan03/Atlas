@@ -16,6 +16,7 @@ import { courseProgress, useTopics, type Course } from './store';
 import { friendlyTitle } from './chapters';
 import { createChapterCourse, createCourse, findSources, squareContent, type Rewrite } from './service';
 import { importCourseFile } from './courseFiles';
+import { confirmIfSmallModel } from './modelSize';
 import { MAX_SOURCES, makeSource, outlineSources, sourceQuestions, type CourseSource } from './sources';
 import { addFilesToProject, pickAndAddFiles, pickFiles, projectForSubject, summarize, type PickedFile } from '../learning/documents';
 import { ProjectChips } from '../components/ProjectChips';
@@ -100,7 +101,6 @@ async function buildKnownExam(args: { code: ExamCode; request: CourseRequest; on
   }
   return id;
 }
-
 /** Everything that happens between "Make my course" and the board: sources found online, files added to the project, then the plan (by chapter when the book has them). */
 async function buildCourse(args: { request: CourseRequest; online: boolean; files: PickedFile[]; projectId?: string; byChapter: boolean; setStep: (s: string) => void }): Promise<string> {
   const { request, online, files, byChapter, setStep } = args;
@@ -147,6 +147,7 @@ export const TopicsScreen: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const make = async () => {
+    if (!(await confirmIfSmallModel())) return;
     setBusy(true); setError(null); setStep('Designing your board...');
     try {
       const id = await buildCourse({ request: { topic: topic.trim(), goal: goal.trim(), level, how: how.trim(), minutes }, online, files, projectId: given.projectId, byChapter, setStep });
