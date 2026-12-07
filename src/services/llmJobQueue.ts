@@ -52,11 +52,31 @@ export async function yieldToChat(): Promise<boolean> {
  * Runs one background model job at a time. A job must be a single model call (with the work to prepare it), so that asking again after a chat reply
  * stopped it repeats nothing but that call: every caller today wraps exactly that.
  */
+/**
+ * Pause and resume for the background AI queue. A paused queue starts no new job (a job already running finishes its current call).
+ * Resuming lets the waiting jobs go on in their order.
+ */
+let queuePaused = false;
+const queueWaiters = new Set<() => void>();
+export const backgroundQueue = {
+  isPaused: (): boolean => queuePaused,
+  pause(): void { queuePaused = true; },
+  resume(): void {
+    queuePaused = false;
+    for (const wake of [...queueWaiters]) wake();
+    queueWaiters.clear();
+  },
+};
+async function waitWhilePaused(): Promise<void> {
+  while (queuePaused) await new Promise<void>((wake) => queueWaiters.add(wake));
+}
+
 export function runBackgroundJob<T>(job: () => Promise<T>, opts: { maxWaitMs?: number; shouldStop?: () => boolean; /** Said in the Task center while this job runs, e.g. "Writing a briefing script". */ label?: string } = {}): Promise<T> {
   aiActivity.queued();
   let began = false;
   const run = tail.then(async () => {
     for (let attempt = 0; ; attempt += 1) {
+      await waitWhilePaused();
       // After a chat reply stopped this job, it waits for that reply however long a slow model takes (up to 15 minutes), instead of failing at the usual limit.
       await waitForChat(attempt > 0 ? Math.max(opts.maxWaitMs ?? 120_000, AFTER_CHAT_WAIT_MS) : opts.maxWaitMs ?? 120_000, opts.shouldStop);
       const mark = preemptions;

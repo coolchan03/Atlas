@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
@@ -10,6 +10,7 @@ import { displayTitle, isActive, progressPercent, useTasks, type Task } from './
 import { readAiStatus } from './aiStatus';
 import { useAiActivity } from '../services/aiActivity';
 import { LongRunTasks } from './LongRunTasks';
+import { backgroundQueue } from '../services/llmJobQueue';
 import { OvernightCard } from '../overnight/OvernightCard';
 
 const LABEL: Record<Task['status'], string> = { queued: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', interrupted: 'Interrupted' };
@@ -50,6 +51,7 @@ export const TaskCenterScreen: React.FC = () => {
       <ScreenHeader title="Task center" />
       <ScrollView contentContainerStyle={styles.body}>
         <AiNowCard />
+        <BackgroundQueueControl />
         <OvernightCard onPlayVacation={(language, mode) => navigation.navigate('VacationGame', { language, mode })} />
         <LongRunTasks />
         {tasks.length === 0 && <Text style={{ color: colors.textSecondary }} testID="tasks-empty">Nothing is running. Imports, downloads and other long jobs appear here while they work, and stay here if they fail.</Text>}
@@ -77,6 +79,26 @@ export const TaskCenterScreen: React.FC = () => {
         })}
       </ScrollView>
     </SafeAreaView>
+  );
+};
+
+/** Pause and resume the background AI queue: a paused queue starts no new job until it is resumed. */
+const BackgroundQueueControl: React.FC = () => {
+  const { colors } = useTheme();
+  const [paused, setPaused] = useState(() => backgroundQueue.isPaused());
+  const toggle = () => {
+    if (paused) backgroundQueue.resume(); else backgroundQueue.pause();
+    setPaused(backgroundQueue.isPaused());
+  };
+  return (
+    <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="background-queue">
+      <View style={styles.row}>
+        <Text style={[styles.title, { color: colors.text }]}>{paused ? 'Background AI is paused' : 'Background AI is running'}</Text>
+        <TouchableOpacity onPress={toggle} accessibilityRole="button" accessibilityLabel={paused ? 'Resume background AI' : 'Pause background AI'} testID="background-queue-toggle" style={[styles.action, { borderColor: colors.border }]}>
+          <Text style={{ color: colors.primary }}>{paused ? 'Resume' : 'Pause'}</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 };
 
