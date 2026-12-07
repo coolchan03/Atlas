@@ -3,6 +3,17 @@ import { ToolDefinition } from './types';
 
 export const DRAFT_TOOL_SPECS: ToolDefinition[] = [
   {
+    id: 'check_continuity',
+    name: 'check_continuity',
+    displayName: 'Check story continuity',
+    icon: 'git-merge',
+    description:
+      'Check a new story chapter against the story documents in this chat\'s project before it is saved: characters, places and timeline. Returns the problems it finds (or none). Call it before saving a chapter to the project, and tell the person what it found.',
+    parameters: {
+      chapter: { type: 'string', description: 'The full text of the new chapter', required: true },
+    },
+  },
+  {
     id: 'morning_digest',
     name: 'morning_digest',
     displayName: "What's blocking",
