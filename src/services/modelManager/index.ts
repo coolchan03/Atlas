@@ -473,6 +473,7 @@ class ModelManager {
   /** Atlas: Enable or Disable an attached picture/MTP file. Disabled keeps the file but the engine never starts it. */
   async setAttachmentEnabled(modelId: string, kind: AttachmentKind, enabled: boolean): Promise<void> {
     await this.changeLlama(modelId, m => applyEnabled(m, kind, enabled));
+    if (!enabled) await this.letGoLoadedVision(modelId, kind);
     // Switching MTP on by hand is the person overruling a measured slowdown: the measuring starts over, so the new replies decide.
     if (enabled && kind === 'draft') useSpecBenefit.getState().forget(modelId);
   }
@@ -480,6 +481,14 @@ class ModelManager {
   /** Atlas: Detach. The model forgets the file; the file stays on the phone and is not attached again by the folder scan. */
   async detachAttachment(modelId: string, kind: AttachmentKind): Promise<void> {
     await this.changeLlama(modelId, m => applyDetach(m, kind));
+    await this.letGoLoadedVision(modelId, kind);
+  }
+
+  /** A picture file that comes off (detached or switched off) must stop working in the model that is running, not only in the saved record. */
+  private async letGoLoadedVision(modelId: string, kind: AttachmentKind): Promise<void> {
+    if (kind !== 'vision' || useAppStore.getState().loadedTextModelId !== modelId) return;
+    const { llmService } = require('../llm') as typeof import('../llm');
+    await llmService.dropVision();
   }
 
   /** Atlas: Archive. Set the file aside for later; it stays on the phone and is not used. */

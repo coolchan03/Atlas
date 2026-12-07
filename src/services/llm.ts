@@ -650,6 +650,24 @@ class LLMService {
     this.visionIdleTimer = setTimeout(() => { void this.releaseIdleVision(); }, VISION_IDLE_MS);
   }
 
+  /**
+   * The picture file is let go now: the person detached it or switched it off for the model that is running. The record change alone
+   * does not touch the running context, so the picture stays usable until this releases it. Text keeps working; a picture is refused
+   * until a picture file is attached again. A reply being written is waited for, never cut.
+   */
+  async dropVision(): Promise<void> {
+    this.clearPendingVision();
+    if (this.isGenerating) { setTimeout(() => { void this.dropVision(); }, 1000); return; }
+    if (!this.context || !this.multimodalInitialized) {
+      if (this.multimodalSupport) this.multimodalSupport = { ...this.multimodalSupport, vision: false };
+      return;
+    }
+    try { await this.context.releaseMultimodal(); } catch (e) { logger.warn('[LLM] vision file could not be released:', e); }
+    this.multimodalInitialized = false;
+    this.multimodalSupport = { vision: false, audio: this.multimodalSupport?.audio ?? false };
+    logger.log('[LLM] picture file released: the loaded model no longer takes pictures');
+  }
+
   private async releaseIdleVision(): Promise<void> {
     if (this.visionIdleTimer) { clearTimeout(this.visionIdleTimer); this.visionIdleTimer = null; }
     if (!this.pendingProjector || !this.multimodalInitialized || !this.context) return;
