@@ -15,6 +15,7 @@ import { isResearchNotebook } from '../services/notebookEntries';
 import { NotebookEntryEditor } from '../components/NotebookEntryEditor';
 import type { RootStackParamList } from '../navigation/types';
 import { createStyles } from './ProjectDocumentScreen.styles';
+import { DocumentDictationBar } from '../components/DocumentDictationBar';
 
 type RouteProps = RouteProp<RootStackParamList, 'ProjectDocument'>;
 
@@ -68,6 +69,7 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
   const [loadError, setLoadError] = useState('');
   const [retry, setRetry] = useState(0);
   const [preview, setPreview] = useState(false);
+
   const [entryOpen, setEntryOpen] = useState(false);
 
   useEffect(() => {
@@ -128,6 +130,7 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
             <Text style={styles.label}>Text</Text>
             <Button title={preview ? 'Edit text' : 'Preview'} size="small" variant="ghost" onPress={() => setPreview(v => !v)} testID="project-doc-preview" />
           </View>
+          <DocumentDictationBar projectId={projectId} text={text} saving={saving} onDictated={setText} />
           {isResearchNotebook(text) && <Button title="Add research entry" variant="outline" size="small" disabled={saving} onPress={()=>setEntryOpen(true)} testID="project-doc-add-research-entry"/>}
           {entryOpen && <NotebookEntryEditor projectId={projectId} documentId={docId} text={text} onAdd={next=>{setText(next);setEntryOpen(false);}} onClose={()=>setEntryOpen(false)}/>}
           {preview ? <DocumentReadView text={text} initialFormatted />
