@@ -7,7 +7,7 @@ import type { RunCondition } from './conditions';
 import { dependencyChoice } from './dependencies';
 import type { LegacyOvernightPlan, PlanItem } from '../overnight/plan';
 
-export type TaskKind = 'prompt' | 'briefing' | 'overnight' | 'routine' | 'watch';
+export type TaskKind = 'prompt' | 'briefing' | 'overnight' | 'routine' | 'watch' | 'github';
 
 /** The steps of an overnight plan to run at the scheduled time, in order. Tasks saved before ordering hold the old shape, which still runs. */
 export type OvernightPlanChoice = PlanItem[] | LegacyOvernightPlan;
@@ -34,7 +34,7 @@ export interface ScheduledTask {
   lastDependencyRunAt?: number;
   /** A routine runs these steps in order, each one given the answer before it. */
   steps?: string[];
-  /** A watch keeps the page text it saw last, to tell whether it changed. */
+  /** A watch keeps the page text it saw last, to tell whether it changed. A GitHub watch keeps its last snapshot here too (digest/githubWatch.ts). */
   lastText?: string;
   /** A briefing task also makes the briefing as one audio file, so it is ready to play or share. */
   saveAudio?: boolean;

@@ -96,6 +96,22 @@ async function runRoutine(task: ScheduledTask, options: RunOptions): Promise<Tas
   return { chatId: await keepAsChat(task, sections.join('\n\n'), options.headless) };
 }
 
+/** A GitHub watch: the first run remembers what is open; later runs tell the person what is new (a pull request or a failed check). */
+async function runGitHubWatch(task: ScheduledTask, options: RunOptions): Promise<TaskResult> {
+  const { githubBlockers } = require('../digest/gather');
+  const { useGitHubRepos } = require('../services/github/githubRepos');
+  const { readSnapshot, snapshotText, newGitHubItems, githubWatchText } = require('../digest/githubWatch');
+  const skipped: string[] = [];
+  const now = await githubBlockers(useGitHubRepos.getState().repos, skipped);
+  const snapshot = { pullRequests: now.pullRequests, failedRuns: now.failedRuns };
+  const before = readSnapshot(task.lastText);
+  const fresh = newGitHubItems(before, snapshot);
+  const text = githubWatchText(fresh);
+  if (!text) return { lastText: snapshotText(snapshot) };
+  const skippedNote = skipped.length ? `\n\nNot checked: ${skipped.join('; ')}` : '';
+  return { chatId: await keepAsChat(task, text + skippedNote, options.headless), lastText: snapshotText(snapshot) };
+}
+
 /** A watch: reads the page and compares its text with the last check. Only a change makes a chat (and so a notification). */
 async function runWatch(task: ScheduledTask, options: RunOptions): Promise<TaskResult> {
   const url = task.url ?? '';
@@ -128,6 +144,7 @@ async function doTask(task: ScheduledTask, options:RunOptions): Promise<TaskResu
   }
   if (task.kind === 'routine') return runRoutine(task, options);
   if (task.kind === 'watch') return runWatch(task, options);
+  if (task.kind === 'github') return runGitHubWatch(task, options);
   if (task.kind === 'briefing') {
     const { makeBriefing, todaysBrief } = require('../atlasTools/dailyBrief');
     if (!todaysBrief()) {

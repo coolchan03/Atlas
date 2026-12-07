@@ -295,7 +295,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       time: { type: 'string', description: 'Time of day, like 07:30 or 7am', required: true },
       repeat: { type: 'string', description: 'once, daily, weekdays or weekly', enum: ['once', 'daily', 'weekdays', 'weekly'], required: true },
       weekday: { type: 'string', description: 'For weekly: monday ... sunday' },
-      kind: { type: 'string', description: 'briefing for the daily news briefing; routine for several steps run in order; watch to tell the person when a web page changes; otherwise prompt', enum: ['prompt', 'briefing', 'routine', 'watch'] },
+      kind: { type: 'string', description: 'briefing for the daily news briefing; routine for several steps run in order; watch to tell the person when a web page changes; github to tell the person about new pull requests and failed checks on the listed repos; otherwise prompt', enum: ['prompt', 'briefing', 'routine', 'watch', 'github'] },
       steps: { type: 'string', description: 'For a routine: the steps in order, one per line. Each step is given the answer of the step before.' },
       name: { type: 'string', description: 'Short name (optional)' },
       url: { type: 'string', description: 'A web page to read first, when the task is about a website (text only; nothing is pressed). Atlas must be open at the time.' },

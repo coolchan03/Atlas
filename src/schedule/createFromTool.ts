@@ -4,6 +4,7 @@
  */
 import { describeTiming, nextTimeOfDay, parseClock, type Repeat } from './due';
 import { useSchedule } from './store';
+import { useGitHubRepos } from '../services/github/githubRepos';
 import { normalizeBrowseUrl } from '../services/browser/browserService';
 
 const REPEATS: Repeat[] = ['once', 'daily', 'weekdays', 'weekly'];
@@ -22,7 +23,7 @@ function readsNote(url: string | undefined): string {
   return url ? ` It reads ${url} first, text only, and does not press anything there.` : '';
 }
 
-const KINDS = ['prompt', 'briefing', 'routine', 'watch'] as const;
+const KINDS = ['prompt', 'briefing', 'routine', 'watch', 'github'] as const;
 type Kind = typeof KINDS[number];
 const MAX_STEPS = 10;
 
@@ -43,11 +44,13 @@ function taskProblem(d: Draft): string | null {
   if (d.kind === 'routine' && d.steps.length === 0) return 'A routine needs its steps, one per line.';
   if (d.kind === 'watch' && !d.url) return 'A watch needs the web page to watch.';
   if (d.kind === 'prompt' && !d.prompt) return 'Say what the task should do.';
+  if (d.kind === 'github' && useGitHubRepos.getState().repos.length === 0) return 'Add a GitHub repo in Settings first, so there is something to watch.';
   return null;
 }
 
 function defaultName(d: Draft): string {
   if (d.kind === 'briefing') return 'Daily briefing';
+  if (d.kind === 'github') return 'GitHub pull requests and checks';
   if (d.kind === 'watch') return `Watch ${(d.url ?? '').replace(/^https?:\/\//, '').slice(0, 40)}`;
   if (d.kind === 'routine') return `Routine: ${d.steps[0] ?? ''}`.slice(0, 40);
   return d.prompt.slice(0, 40);
@@ -70,6 +73,6 @@ export function createScheduledTask(args: Record<string, unknown>, now = Date.no
   const stored = d.kind === 'routine' ? d.steps.join('\n') : d.kind === 'briefing' ? '' : d.prompt;
   useSchedule.getState().add({ name, kind: d.kind, prompt: stored, url: d.url, ...(d.kind === 'routine' ? { steps: d.steps } : {}), ...timing });
   // Only the saving is reported here. Whether a notification will really appear is checked separately (see notificationNote).
-  const note = d.kind === 'watch' ? ` It checks ${d.url} and tells you when it changes.` : readsNote(d.url);
+  const note = d.kind === 'github' ? ' It tells you about new pull requests and failed checks on your listed repos.' : d.kind === 'watch' ? ` It checks ${d.url} and tells you when it changes.` : readsNote(d.url);
   return `Saved the schedule "${name}": ${describeTiming({ ...timing, createdAt: now }).toLowerCase()}.${note} It can be seen or changed in Settings > Scheduled tasks.`;
 }

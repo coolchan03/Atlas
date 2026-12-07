@@ -23,7 +23,7 @@ function remindersToday(now: number): string[] {
     .map((t) => t.name);
 }
 
-async function githubBlockers(repos: string[], skipped: string[]): Promise<Pick<DigestInput, 'pullRequests' | 'failedRuns'>> {
+export async function githubBlockers(repos: string[], skipped: string[]): Promise<Pick<DigestInput, 'pullRequests' | 'failedRuns'>> {
   const pullRequests: string[] = [];
   const failedRuns: string[] = [];
   const token = await loadGitHubToken();
