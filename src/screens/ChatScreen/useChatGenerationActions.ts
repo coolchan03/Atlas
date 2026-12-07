@@ -16,6 +16,7 @@ import { LIBRARY_TOOL_IDS } from '../../services/researchLibrary/tools';
 import { chartNote } from '../../study/chart';
 import { skillsNote } from '../../skills/selectSkills';
 import { approvedSkillFor } from '../../skills/skillMeaning';
+import { pastedGitHubCode, forgetPastedCode } from './pasteCodeTurn';
 import type { Skill } from '../../skills/skillsStore';
 import { learnedNote } from '../../learning/learnedNote';
 import { setTurnSources, sourcesFromChunks } from '../../services/rag/turnSources';
@@ -532,7 +533,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
   }
   const conversation = useChatStore.getState().conversations.find(c => c.id === targetConversationId);
   const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, skillsFor(conversation?.agentId), agentSkillNames(conversation?.agentId)) });
-  const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText);
+  const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText) + await pastedGitHubCode(messageText, targetConversationId);
   let researchMessage = messageText;
   let usedOfflineProjectEvidence = false;
   if (deps.researchMode) {
@@ -818,6 +819,7 @@ export async function executeDeleteConversationFn(
   contextCompactionService.clearSummary(deps.activeConversationId);
   // Through the undo service: the chat goes to the trash (recoverable) and its images are removed only when the Undo window closes.
   deleteChatWithUndo(deps.activeConversationId);
+  void forgetPastedCode(deps.activeConversationId).catch(() => undefined);
   deps.setActiveConversation(null);
   deps.navigation.goBack();
 }
@@ -863,7 +865,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const messagesUpToUser = messages.slice(0, messages.findIndex((m: Message) => m.id === userMessage.id) + 1)
     .map(m => m.id === userMessage.id ? { ...m, content: messageText } : m);
   const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, skillsFor(conversation?.agentId), agentSkillNames(conversation?.agentId)) });
-  const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText);
+  const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText) + await pastedGitHubCode(messageText, targetConversationId);
   const isRemote = !!useRemoteServerStore.getState().activeRemoteTextModelId;
   const activeTools = enabledTools;
   const basePrompt = await injectRagContext(conversation?.projectId, followUpQuery(messageText, conversation?.messages), rawPrompt, enabledTools);

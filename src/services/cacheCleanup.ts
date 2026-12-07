@@ -18,7 +18,7 @@ export interface CacheItem {
 }
 
 /** Scratch files made by finished import, export and video jobs. They are never needed again once the job is done. */
-export const SCRATCH_PREFIX = /^(office_|epub-|skill-import-|atlas-video-|atlas-presentation-)/;
+export const SCRATCH_PREFIX = /^(office_|epub-|skill-import-|atlas-video-|atlas-presentation-|gh-paste-)/;
 /** Scratch files older than this are removed on startup. */
 export const SCRATCH_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
