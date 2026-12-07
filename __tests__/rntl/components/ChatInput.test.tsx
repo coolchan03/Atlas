@@ -15,6 +15,11 @@ import { Keyboard, Platform } from 'react-native';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import { ChatInput } from '../../../src/components/ChatInput';
 
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ goBack: () => {}, navigate: () => {} }),
+}));
+
 // Mock image picker
 jest.mock('react-native-image-picker', () => ({
   launchImageLibrary: jest.fn(),
@@ -169,6 +174,27 @@ describe('ChatInput', () => {
   // ============================================================================
   // Basic Input
   // ============================================================================
+  describe('full-screen editor', () => {
+    it('opens the editor with the typed text and writes the edited text back', async () => {
+      const { navigationRef } = require('../../../src/utils/navigationRef');
+      const { ComposeScreen } = require('../../../src/screens/ComposeScreen');
+      const navigate = jest.spyOn(navigationRef, 'navigate').mockImplementation(() => undefined);
+      jest.spyOn(navigationRef, 'isReady').mockReturnValue(true);
+      const { getByTestId } = render(<ChatInput {...defaultProps} />);
+      fireEvent.changeText(getByTestId('chat-input'), 'Draft');
+      fireEvent.press(getByTestId('composer-expand'));
+      expect(navigate).toHaveBeenCalledWith('Compose');
+
+      const editor = render(<ComposeScreen />);
+      expect(editor.getByTestId('compose-input').props.value).toBe('Draft');
+      fireEvent.changeText(editor.getByTestId('compose-input'), 'Draft, longer now');
+      fireEvent.press(editor.getByTestId('compose-done'));
+
+      await waitFor(() => expect(getByTestId('chat-input').props.value).toBe('Draft, longer now'));
+      jest.restoreAllMocks();
+    });
+  });
+
   describe('basic input', () => {
     it('renders text input', () => {
       const { getByTestId } = render(<ChatInput {...defaultProps} />);

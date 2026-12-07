@@ -3,6 +3,7 @@ import { useQuoteDraft } from '../../utils/quoteDraft';
 import { SavedPromptsSheet } from '../../prompts/SavedPromptsSheet';
 import { insertSavedPrompt } from '../../prompts/policy';
 import { RewriteButton } from '../RewriteButton';
+import { requestCompose } from '../../services/compose/composeRequest';
 import { View, TextInput, TouchableOpacity, StyleSheet, Platform, ActionSheetIOS } from 'react-native';
 import { SkillSuggestions } from './SkillSuggestions';
 import Icon from 'react-native-vector-icons/Feather';
@@ -322,6 +323,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   // Inline Chat↔Audio toggle (empty slot → null).
   const pillIconsExpandedWidth = computePillIconsWidth();
+  // Opens the full-screen editor with what is typed so far; Done writes it back, Cancel keeps it as it was.
+  const expandComposer = async () => {
+    const result = await requestCompose({ title: 'Write message', initial: message });
+    if (result) setMessage(result.text);
+  };
 
   const actionButton = canSend ? (
     <TouchableOpacity accessibilityLabel="Send"
@@ -386,6 +392,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 returnKeyType="default"
               />
               {hasText && !disabled && <RewriteButton text={message} onResult={setMessage} colors={colors} />}
+              {!disabled && (
+                <TouchableOpacity testID="composer-expand" accessibilityRole="button" accessibilityLabel="Open full-screen editor" onPress={expandComposer} style={styles.pillIconButton}>
+                  <Icon name="maximize-2" size={18} color={colors.primary} />
+                </TouchableOpacity>
+              )}
               <ComposerIconsRow
                 pillIconsExpandedWidth={pillIconsExpandedWidth}
                 attachTriggerRef={attachPicker.triggerRef}
