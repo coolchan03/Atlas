@@ -35,6 +35,7 @@ import { isTextDocument } from '../services/rag/textDocument';
 import type { RagDocument } from '../services/rag';
 import { RootStackParamList } from '../navigation/types';
 import { isPickerStuck } from '../utils/pickerErrorUtils';
+import { EmptyState } from '../components/EmptyState';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'KnowledgeBase'>;
@@ -335,12 +336,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
         </View>
       ) : kbDocs.length === 0 ? (
         <View style={styles.centered}>
-          <Icon name="file-text" size={40} color={colors.textMuted} />
-          <Text style={styles.emptyText}>No documents yet</Text>
-          <Text style={styles.emptySubtext}>Add files to build your knowledge base</Text>
-          <TouchableOpacity style={styles.addFirstButton} onPress={handleAddDocument} disabled={isPicking}>
-            <Text style={styles.addFirstButtonText}>Add Document</Text>
-          </TouchableOpacity>
+          <EmptyState icon="file-text" title="No documents yet" body="Add a PDF, Word or text file. Atlas reads it on this phone and answers from it." action={{ label: 'Add Document', onPress: handleAddDocument, disabled: isPicking }} testID="kb-empty" />
         </View>
       ) : (
         <FlatList

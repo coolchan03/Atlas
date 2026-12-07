@@ -32,7 +32,7 @@ export function ModelChips({ value, onChange, colors, emptyLabel = 'Current mode
           </TouchableOpacity>
         );
       })}
-      {models.length === 0 && <Text style={[{ color: colors.textMuted }, literalStyles.s5]}>No models downloaded yet.</Text>}
+      {models.length === 0 && <Text style={[{ color: colors.textMuted }, literalStyles.s5]}>No models downloaded yet. Open Models and download one to start chatting.</Text>}
     </ScrollView>
   );
 }

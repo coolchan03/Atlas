@@ -149,6 +149,7 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
         <View style={styles.emptyState}>
           <Icon name="file-text" size={24} color={colors.textMuted} />
           <Text style={styles.emptyStateText}>No documents added</Text>
+          <Text style={styles.emptyStateText}>Add a file, and this project's chats will answer from it.</Text>
         </View>
       ) : (
         <ScrollView style={styles.sectionList} nestedScrollEnabled>

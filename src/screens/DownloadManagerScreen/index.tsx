@@ -147,6 +147,7 @@ export const DownloadManagerScreen: React.FC = () => {
                   <Text style={styles.emptyText}>
                     {activeFilter === 'all' ? 'No models downloaded yet' : `No ${FILTERS.find(f => f.id === activeFilter)?.label ?? ''} models`}
                   </Text>
+                  <Text style={styles.emptyText}>{activeFilter === 'all' ? 'Open Models to pick one. Small models run on any phone.' : 'Pick the Models tab and download one from this group.'}</Text>
                 </Card>
               )}
             </View>
