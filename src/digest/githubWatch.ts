@@ -26,6 +26,17 @@ export function newGitHubItems(before: GitHubSnapshot | null, now: GitHubSnapsho
   };
 }
 
+/**
+ * The snapshot to keep after a run. A repo that could not be reached this time keeps the items it had before, so it is not announced
+ * again as new when it comes back. `skipped` is the list gather.ts returns ("owner/repo (reason)" or a note about the token).
+ */
+export function keepUnreachable(before: GitHubSnapshot | null, now: GitHubSnapshot, skipped: string[]): GitHubSnapshot {
+  if (!before) return now;
+  const repos = skipped.map((s) => s.split(' ')[0]).filter((r) => /^[^/\s]+\/[^/\s]+$/.test(r));
+  const kept = (items: string[], fresh: string[]) => [...fresh, ...items.filter((i) => repos.some((r) => i.startsWith(`${r} `)) && !fresh.includes(i))];
+  return { pullRequests: kept(before.pullRequests, now.pullRequests), failedRuns: kept(before.failedRuns, now.failedRuns) };
+}
+
 /** The message for the chat, or null when nothing is new. */
 export function githubWatchText(fresh: GitHubSnapshot): string | null {
   const lines: string[] = [];

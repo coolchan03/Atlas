@@ -3,7 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { useChatStore } from '../stores';
-import { llmService } from '../services/llm';
+import { handleStopFn } from '../screens/ChatScreen/useChatGenerationActions';
 import { SPACING, TYPOGRAPHY } from '../constants';
 
 /** How much of the reply is shown: the newest part, so the words being written now are always on screen. */
@@ -19,7 +19,7 @@ export function liveTail(text: string, max = LIVE_TAIL_CHARS): string {
 
 /**
  * A chat reply being written right now, shown in the Task center: which chat it is, the newest words as they come, and Stop.
- * Reads the chat store only (a projection); Stop asks the one model service to stop, the same as Stop in the chat.
+ * Reads the chat store only (a projection); Stop is the chat's own stop, so the reply, research and read-aloud all stop the same way.
  */
 export const LiveChatCard: React.FC = () => {
   const { colors } = useTheme();
@@ -33,7 +33,7 @@ export const LiveChatCard: React.FC = () => {
       <View style={styles.row}>
         <Icon name="message-circle" size={18} color={colors.primary} />
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title || 'Chat reply'}</Text>
-        <TouchableOpacity onPress={() => { void llmService.stopGeneration(); }} accessibilityRole="button" accessibilityLabel="Stop this reply" testID="live-chat-stop" style={[styles.action, { borderColor: colors.border }]}>
+        <TouchableOpacity onPress={() => { void handleStopFn({ isGeneratingImage: false }); }} accessibilityRole="button" accessibilityLabel="Stop this reply" testID="live-chat-stop" style={[styles.action, { borderColor: colors.border }]}>
           <Text style={{ color: colors.primary }}>Stop</Text>
         </TouchableOpacity>
       </View>

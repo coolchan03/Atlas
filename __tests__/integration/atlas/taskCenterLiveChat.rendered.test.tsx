@@ -15,8 +15,8 @@ it('shows the newest words of a reply being written, and Stop stops it', () => {
   const React = require('react');
   const { TaskCenterScreen } = require('../../../src/tasks/TaskCenterScreen');
   const { useChatStore } = require('../../../src/stores');
-  const { llmService } = require('../../../src/services/llm');
-  const stop = jest.spyOn(llmService, 'stopGeneration').mockResolvedValue(undefined);
+  const { generationService } = require('../../../src/services/generationService');
+  const stop = jest.spyOn(generationService, 'stopGeneration').mockResolvedValue(undefined);
 
   const id = useChatStore.getState().createConversation('m1', 'Trip plan');
   useChatStore.setState({ isStreaming: true, streamingForConversationId: id, streamingMessage: 'Day one starts at the harbour with coffee.' });

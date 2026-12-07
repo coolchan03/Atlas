@@ -100,13 +100,14 @@ async function runRoutine(task: ScheduledTask, options: RunOptions): Promise<Tas
 async function runGitHubWatch(task: ScheduledTask, options: RunOptions): Promise<TaskResult> {
   const { githubBlockers } = require('../digest/gather');
   const { useGitHubRepos } = require('../services/github/githubRepos');
-  const { readSnapshot, snapshotText, newGitHubItems, githubWatchText } = require('../digest/githubWatch');
+  const { readSnapshot, snapshotText, newGitHubItems, githubWatchText, keepUnreachable } = require('../digest/githubWatch');
   const skipped: string[] = [];
   const now = await githubBlockers(useGitHubRepos.getState().repos, skipped);
-  const snapshot = { pullRequests: now.pullRequests, failedRuns: now.failedRuns };
   const before = readSnapshot(task.lastText);
-  const fresh = newGitHubItems(before, snapshot);
-  const text = githubWatchText(fresh);
+  // Without a token nothing was looked at: keep the old snapshot, so connecting later does not announce everything as new.
+  if (skipped.some((s) => /has no token saved/.test(s))) return {};
+  const snapshot = keepUnreachable(before, { pullRequests: now.pullRequests, failedRuns: now.failedRuns }, skipped);
+  const text = githubWatchText(newGitHubItems(before, snapshot));
   if (!text) return { lastText: snapshotText(snapshot) };
   const skippedNote = skipped.length ? `\n\nNot checked: ${skipped.join('; ')}` : '';
   return { chatId: await keepAsChat(task, text + skippedNote, options.headless), lastText: snapshotText(snapshot) };

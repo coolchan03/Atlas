@@ -1,6 +1,6 @@
 /**
  * Skills matched by meaning, and asked about before they are used. A skill that shares words with the message is used as before, with no
- * question. Otherwise the on-device embedding model compares the message with each skill's name and description; a close match is put
+ * question. Otherwise, when the on-device embedding model is already loaded, it compares the message with each skill's name and description; a close match is put
  * to the person ("Use the skill X for this?") and only a yes adds its instructions. With no embedding model, or nothing close, nothing
  * is suggested. Pure parts (cosine, the threshold) are tested on their own; the embedding model is the device boundary.
  */
@@ -37,8 +37,9 @@ async function vectorFor(s: Skill): Promise<number[]> {
 export async function skillByMeaning(message: string, skills: Skill[]): Promise<Skill | undefined> {
   const candidates = skills.filter((s) => s.enabled && s.description?.trim());
   if (candidates.length === 0 || message.trim().split(/\s+/).length < 2) return undefined;
+  // Only when the embedding model is already in memory (retrieval loads it): loading it here would slow every chat turn.
+  if (!embeddingService.isLoaded()) return undefined;
   try {
-    if (!embeddingService.isLoaded()) await embeddingService.load();
     const query = await embeddingService.embed(message);
     let best: Skill | undefined;
     let bestScore = MEANING_MIN;

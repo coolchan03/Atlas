@@ -43,3 +43,27 @@ it('tells the person about a new pull request once, and stays quiet after', asyn
   expect(await runTask(id)).toBeNull();
   expect(useChatStore.getState().conversations.length).toBe(countAfterNews);
 });
+
+it('does not announce pull requests again when a repo could not be reached for a run', async () => {
+  const Keychain = require('react-native-keychain');
+  Keychain.getGenericPassword.mockResolvedValue({ username: 'github', password: 'ghp_test' });
+  pulls = [{ number: 11, title: 'Fix typo', html_url: 'x', head: { ref: 'atlas/typo' } }];
+  fakeGitHub();
+  const { useGitHubRepos } = require('../../../src/services/github/githubRepos');
+  const { useSchedule } = require('../../../src/schedule/store');
+  const { runTask } = require('../../../src/schedule/runner');
+  const { useChatStore } = require('../../../src/stores');
+  useGitHubRepos.getState().add('octo/hello');
+  useSchedule.getState().add({ name: 'Watch 2', kind: 'github', prompt: '', repeat: 'daily', hour: 9, minute: 0, enabled: true, createdAt: Date.now() });
+  const id = useSchedule.getState().tasks.at(-1).id;
+  expect(await runTask(id)).toBeNull(); // baseline: #11 is already open
+  const before = useChatStore.getState().conversations.length;
+
+  (global as unknown as { fetch: unknown }).fetch = jest.fn(async () => ({ status: 500, ok: false, text: async () => '{}' }));
+  expect(await runTask(id)).toBeNull(); // unreachable this time: nothing new, nothing announced
+  expect(useChatStore.getState().conversations.length).toBe(before);
+
+  fakeGitHub();
+  expect(await runTask(id)).toBeNull(); // back again: #11 is still not new
+  expect(useChatStore.getState().conversations.length).toBe(before);
+});

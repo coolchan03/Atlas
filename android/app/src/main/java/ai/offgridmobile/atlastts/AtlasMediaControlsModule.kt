@@ -179,7 +179,7 @@ class AtlasMediaControlsModule(private val ctx: ReactApplicationContext) : React
         private const val CHANNEL = "atlas_read_aloud_controls"
         const val NOTIFICATION_ID = 7421
         /** The dark emerald the notification is coloured with (the Atlas accent, darkened so the white text reads). */
-        private const val BACKGROUND = 0xFF0F3D33.toInt()
+        private val BACKGROUND: Int = 0xFF0F3D33.toInt()
         /** The media notification last built, so the foreground service can show the same one. */
         @Volatile var currentNotification: Notification? = null
     }
