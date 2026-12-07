@@ -31,6 +31,7 @@ export const RESTORABLE_STORE_KEYS = new Set([
  * in RESTORABLE_STORE_KEYS, handled by sync itself (recordings, voices), or listed here, so a new store cannot be forgotten.
  */
 export const NOT_BACKED_UP: Record<string, string> = {
+  'atlas-live-alerts': 'the last GitHub check, which is taken again on the next check; the live alerts switch goes back to off after a restore',
   'atlas-episode-audio': 'where the last briefing audio file is in this phone\'s cache, which is not part of a backup',
   'atlas-case-file': 'the results of web checks on court decisions, which are a day\'s search and are run again when needed',
   'atlas-read-resume': 'how far recently read documents got on this phone',
