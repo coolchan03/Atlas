@@ -4,6 +4,7 @@ import { agentProjectFolder } from './agentFolder';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { encryptedChatStorage } from './encryptedChatStorage';
 import { Message, Conversation, GenerationMeta } from '../types';
+import { restoreMessagesInConv, nextUpdatedAt } from './chatRestore';
 import { stripStreamingControlTokens, parseModelOutput } from '../utils/messageContent';
 import { generateId } from '../utils/generateId';
 import { callHook, HOOKS } from '../bootstrap/hookRegistry';
@@ -55,14 +56,6 @@ export function skipUnchangedChatWrites(inner: PersistStorage<PersistedChats>): 
       last = null;
     }),
   };
-}
-
-function nextUpdatedAt(previousUpdatedAt?: string): string {
-  const now = Date.now();
-  if (!previousUpdatedAt) return new Date(now).toISOString();
-  const previousTime = Date.parse(previousUpdatedAt);
-  const nextTime = Number.isNaN(previousTime) ? now : Math.max(now, previousTime + 1);
-  return new Date(nextTime).toISOString();
 }
 
 /** Update a single message inside a conversation's messages array. */
@@ -147,6 +140,7 @@ interface ChatState {
   updateMessageAudio: (conversationId: string, messageId: string, audio: { audioPath?: string; waveformData?: number[]; audioDurationSeconds?: number; isGeneratingAudio?: boolean; isAudioModeMessage?: boolean }) => void;
   deleteMessage: (conversationId: string, messageId: string) => void;
   deleteMessagesAfter: (conversationId: string, messageId: string) => void;
+  restoreMessages: (conversationId: string, messages: Message[], index: number) => void;
   startStreaming: (conversationId: string) => void;
   setStreamingMessage: (content: string) => void;
   appendToStreamingMessage: (token: string) => void;
@@ -351,6 +345,8 @@ export const useChatStore = create<ChatState>()(
           })),
         }));
       },
+
+      restoreMessages: (conversationId, messages, index) => set((state) => ({ conversations: mapConversation(state.conversations, conversationId, (conv) => restoreMessagesInConv(conv, messages, index)) })),
 
       deleteMessagesAfter: (conversationId, messageId) => {
         set((state) => ({

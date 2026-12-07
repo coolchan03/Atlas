@@ -1,3 +1,4 @@
+import { deleteMessageWithUndo, editAndResendWithUndo } from './chatUndoActions';
 import { logIgnored } from '../../utils/logIgnored';
 /* eslint-disable max-lines-per-function -- Chat hook owns the existing shared model/session lifecycle. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -412,6 +413,7 @@ export const useChatScreen = () => {
   };
 
 
+    // Resending an edit replaces the text and drops the replies after it: remember both so Undo can put them back.
   return {
     isModelLoading, loadingModel, supportsVision,
     showProjectSelector, setShowProjectSelector,
@@ -455,13 +457,10 @@ export const useChatScreen = () => {
       // Not while Deep Research gathers sources: the turn it is building would lose its question.
       if (!activeConversationId || isStreaming || isGeneratingImage || researchStatus) return;
       const chatId = activeConversationId;
-      Alert.alert('Delete message?', 'Remove this message from the conversation? This cannot be undone.', [
+      const doDelete = () => { deleteMessage(chatId, message.id); contextCompactionService.clearSummary(chatId); void llmService.clearKVCache(false).catch(() => undefined); };
+      Alert.alert('Delete message?', 'Remove this message from the conversation?', [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => {
-          deleteMessage(chatId, message.id);
-          contextCompactionService.clearSummary(chatId);
-          void llmService.clearKVCache(false).catch(() => undefined);
-        } },
+        { text: 'Delete', style: 'destructive', onPress: () => deleteMessageWithUndo(chatId, message, doDelete) },
       ]);
     },
     handleCopyMessage: (_content: string) => { },
@@ -470,7 +469,7 @@ export const useChatScreen = () => {
     handleEditMessage: (message: Message, newContent: string, opts?: { resend?: boolean }) =>
       (opts?.resend === false && activeConversationId
         ? Promise.resolve(updateMessageContent(activeConversationId, message.id, newContent)) // fix the text only: keep the rest of the chat
-        : handleEditMessageFn(genDeps, { message, newContent, activeConversationId, hasActiveModel, activeConversation, updateMessageContent, deleteMessagesAfter, setDebugInfo })),
+        : editAndResendWithUndo({ chatId: activeConversationId ?? null, message, doEdit: () => handleEditMessageFn(genDeps, { message, newContent, activeConversationId, hasActiveModel, activeConversation, updateMessageContent, deleteMessagesAfter, setDebugInfo }) })),
     handleSelectProject: (project: Project | null) => {
       setPendingProjectId(project?.id);
       if (!activeConversationId) {
