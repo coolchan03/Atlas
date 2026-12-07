@@ -9,8 +9,9 @@ import { canSearchChat, searchEverything, type SearchHit, type SearchKind } from
 import { commandHits } from './commandPalette';
 import { useCommandPalette } from '../stores/commandPaletteStore';
 import { askWhere } from './askWhere';
+import { searchDocuments } from './documentSearch';
 
-const HEADINGS: Record<SearchKind, string> = { screen: 'Screens and settings', chat: 'Chats', project: 'Projects', model: 'Models' };
+const HEADINGS: Record<SearchKind, string> = { screen: 'Screens and settings', chat: 'Chats', project: 'Projects', model: 'Models', document: 'Documents' };
 
 /** One box that finds chats (and what was said in them), projects, models, and every screen and settings page. */
 export const SearchScreen: React.FC = () => {
@@ -25,7 +26,7 @@ export const SearchScreen: React.FC = () => {
   const recent = useCommandPalette(s => s.recent);
   const commandMode = !query.trim() || query.trimStart().startsWith('>');
   const hits = useMemo(
-    () => commandMode ? commandHits(query, favorites, recent) : searchEverything(query, { conversations, projects, models: models.map((m) => ({ id: m.id, name: m.name })) }),
+    () => commandMode ? commandHits(query, favorites, recent) : [...searchEverything(query, { conversations, projects, models: models.map((m) => ({ id: m.id, name: m.name })) }), ...searchDocuments(query, projects)],
     [query, commandMode, favorites, recent, conversations, projects, models],
   );
   const [suggested, setSuggested] = useState<{ query: string; hits: SearchHit[] } | null>(null);

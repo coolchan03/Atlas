@@ -3,7 +3,7 @@
  * pages (found by their name or by what people call them: "dark mode", "delete files", "PIN"). Pure, so ranking is tested
  * without a device. Locked chats and the hidden course project are never searched.
  */
-export type SearchKind = 'screen' | 'chat' | 'project' | 'model';
+export type SearchKind = 'screen' | 'chat' | 'project' | 'model' | 'document';
 export interface SearchHit { kind: SearchKind; id: string; title: string; detail?: string; route: string; params?: object; icon: string; score: number }
 
 import type {RootStackParamList} from '../navigation/types';
@@ -119,7 +119,12 @@ export function canSearchChat(c: SearchData['conversations'][number], projects: 
   if (c.pinVerifier || c.protectedBlob || c.isPrivate) return false;
   if (!c.projectId) return true;
   const p = projects.find(project => project.id === c.projectId);
-  return !!p && !p.pinVerifier && !p.protectedBlob && p.course !== 'language';
+  return !!p && canSearchProject(p);
+}
+
+/** Locked projects and the hidden language course are never searched, by name or by their documents. */
+export function canSearchProject(p: SearchData['projects'][number]): boolean {
+  return !p.pinVerifier && !p.protectedBlob && p.course !== 'language';
 }
 
 export function searchEverything(query: string, data: SearchData, limit = 6): SearchHit[] {
