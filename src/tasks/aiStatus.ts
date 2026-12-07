@@ -9,6 +9,8 @@ export interface AiStatusInput {
   model: { name: string; detail: string; loaded: boolean } | null;
   runningOn: string | null;
   job: string | null;
+  /** What the running job is doing now (see aiActivity.step). */
+  detail?: string;
   chat: boolean;
   waiting: number;
   seconds?: number;
@@ -17,7 +19,7 @@ export interface AiStatusLines { model: string; runningOn: string | null; now: s
 
 export function aiStatusLines(i: AiStatusInput): AiStatusLines {
   const model = !i.model ? 'No model selected' : i.model.loaded ? `${i.model.name}${i.model.detail ? ` (${i.model.detail})` : ''}` : `${i.model.name} is selected but not loaded yet`;
-  return { model, runningOn: i.model?.loaded ? i.runningOn : null, now: describeNow({ job: i.job, chat: i.chat, waiting: i.waiting, seconds: i.seconds }) };
+  return { model, runningOn: i.model?.loaded ? i.runningOn : null, now: describeNow({ job: i.job, detail: i.detail, chat: i.chat, waiting: i.waiting, seconds: i.seconds }) };
 }
 
 const gb = (bytes: number): string => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -44,7 +46,7 @@ export function readAiStatus(): AiStatusLines {
     chat = !!llmService.isCurrentlyGenerating?.();
   } catch (skippedError) { /* leave out what cannot be read */ logIgnored('aiStatus.ts line 44')(skippedError); }
   const { running, waiting } = require('../services/aiActivity').useAiActivity.getState();
-  return aiStatusLines({ model, runningOn, job: running?.label ?? null, chat, waiting, seconds: running ? Math.round((Date.now() - running.since) / 1000) : undefined });
+  return aiStatusLines({ model, runningOn, job: running?.label ?? null, detail: running?.detail, chat, waiting, seconds: running ? Math.round((Date.now() - running.since) / 1000) : undefined });
 }
 
 /** The name of the model that is loaded, to record on a job that uses the AI; undefined when none is. */

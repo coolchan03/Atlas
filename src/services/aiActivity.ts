@@ -5,7 +5,7 @@
  */
 import { create } from 'zustand';
 
-interface Activity { running: { label: string; since: number } | null; waiting: number }
+interface Activity { running: { label: string; since: number; detail?: string } | null; waiting: number }
 
 export const useAiActivity = create<Activity>(() => ({ running: null, waiting: 0 }));
 
@@ -14,6 +14,8 @@ export const aiActivity = {
   queued: () => useAiActivity.setState((s) => ({ waiting: s.waiting + 1 })),
   /** A queued job reached the front and began (first try only: a retry after a chat reply was never "waiting" again). */
   began: (label: string, firstTry: boolean) => useAiActivity.setState((s) => ({ waiting: firstTry ? Math.max(0, s.waiting - 1) : s.waiting, running: { label, since: Date.now() } })),
+  /** What the running job is doing right now, in plain words (e.g. "asking the model for the melody, question 2 of 4"). Replaces the last step. */
+  step: (detail: string) => useAiActivity.setState((s) => (s.running ? { running: { ...s.running, detail } } : {})),
   /** The job stopped running (finished, failed, or was stopped for a chat reply and will start again). */
   ended: () => useAiActivity.setState({ running: null }),
   /** A queued job left without ever running (it gave up waiting for a chat reply, or was stopped). */
@@ -21,9 +23,9 @@ export const aiActivity = {
 };
 
 /** The one line that says what the AI is doing. Pure. */
-export function describeNow(i: { job: string | null; chat: boolean; waiting: number; seconds?: number }): string {
+export function describeNow(i: { job: string | null; chat: boolean; waiting: number; seconds?: number; detail?: string }): string {
   const more = i.waiting > 0 ? ` (${i.waiting} more waiting)` : '';
-  if (i.job) return `${i.job}${i.seconds && i.seconds >= 5 ? `, ${i.seconds} s so far` : ''}${more}`;
+  if (i.job) return `${i.job}${i.detail ? `: ${i.detail}` : ''}${i.seconds && i.seconds >= 5 ? `, ${i.seconds} s so far` : ''}${more}`;
   if (i.chat) return `Answering a chat${more}`;
   return i.waiting > 0 ? `Waiting for the chat to finish${more}` : 'Idle';
 }

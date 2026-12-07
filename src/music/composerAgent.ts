@@ -16,6 +16,7 @@ import { REWRITE_BELOW, critiqueScore, finishScore, rewriteRequest } from './cri
 import { instrumentsOf, styleFromText, styleLabel } from './simple';
 import type { MusicScore } from './types';
 import logger from '../utils/logger';
+import { aiActivity } from '../services/aiActivity';
 import { SLOW_WRITER_TPS, activeWritingSpeed } from '../atlasTools/speed';
 import { melodySystemPrompt, parseMelody, scoreFromMelody } from './melodyFallback';
 import { describeRun, finishRun, markLast, recordAttempt, startRun, type ComposeRun, type ComposeStage } from './composeTrace';
@@ -85,7 +86,7 @@ DRUM hat 0.5 0.3`;
 /** "D Dorian" for the note. */
 const harmonyLabel = (plan: HarmonyPlan): string => planText(plan).split('.')[0].replace('KEY: ', '');
 
-export interface ComposeOptions { seconds?: number; /** Instrument ids the person chose; the composer uses these (and drums only if the style needs them). */ instruments?: string[]; /** Replaces the model call (tests, and callers that already hold a model). */ ask?: (system: string, user: string) => Promise<string>; style?: StyleMood }
+export interface ComposeOptions { /** Told what the composer is doing, in plain words, as it goes (the Music Studio shows it). */ onProgress?: (detail: string) => void; seconds?: number; /** Instrument ids the person chose; the composer uses these (and drums only if the style needs them). */ instruments?: string[]; /** Replaces the model call (tests, and callers that already hold a model). */ ask?: (system: string, user: string) => Promise<string>; style?: StyleMood }
 export interface Composed { score: MusicScore; via: 'composer' | 'built-in'; instruments: string; style: StyleMood; note: string; /** What happened while the AI tried: the model, each question and answer, and why a built-in result was used. */ diagnostics?: ComposeRun }
 
 /** A question to the model that also carries the record of this tune's attempt (see composeTrace.ts). */
@@ -193,6 +194,7 @@ async function writeScore(brief: { text: string; plan: HarmonyPlan }, ask: Ask, 
       problem = String(e?.message || e);
       { const run = runOf(ask); if (run) markLast(run, { stage: 'score', outcome: 'rejected', reason: problem }); }
       logger.warn(`[MUSIC] composer attempt ${attempt + 1} unusable: ${problem}; reply began: ${raw.slice(0, 160).replace(/\s+/g, ' ')}`);
+      if (attempt === 0) aiActivity.step('the score did not fit the key or the format, asking the model once more');
       if (/no model|could not be loaded|failed to load/i.test(problem)) break; // no point asking again
     }
   }
@@ -245,12 +247,26 @@ async function withScreenOn<T>(work: () => Promise<T>): Promise<T> {
 }
 
 /** Times each question to the model, so the log says where the minutes went. */
-function timed(ask: (system: string, user: string) => Promise<string>, run?: ComposeRun): Ask {
+const STAGE_WORDS: Record<ComposeStage, string> = { title: 'naming the tune', melody: 'writing the melody', score: 'writing the score' };
+
+/** Where the composer's detail goes: the Task center and the screen that asked (when it listens). */
+export function progressSink(options: ComposeOptions): (detail: string) => void {
+  return (detail) => {
+    aiActivity.step(detail);
+    options.onProgress?.(detail);
+  };
+}
+
+function timed(ask: (system: string, user: string) => Promise<string>, run?: ComposeRun, say: (detail: string) => void = () => undefined): Ask {
+  let questions = 0;
   const wrapped: Ask = async (system, user) => {
     const at = Date.now();
     const stage: ComposeStage = system === NAMER_SYSTEM ? 'title' : system === melodySystemPrompt() ? 'melody' : 'score';
+    questions += 1;
+    say(`${STAGE_WORDS[stage]}, question ${questions}, the model is answering`);
     try {
       const reply = await ask(system, user);
+      say(`${STAGE_WORDS[stage]}: answer of ${reply.length} characters in ${((Date.now() - at) / 1000).toFixed(0)} s, checking it`);
       logger.log(`[MUSIC] the model answered in ${((Date.now() - at) / 1000).toFixed(0)} s: ${reply.length} characters for a prompt of ${system.length + user.length}`);
       if (run) recordAttempt(run, { stage, prompt: system + user, reply, ms: Date.now() - at });
       return reply;
@@ -278,7 +294,9 @@ async function composeMusicNow(request: string, options: ComposeOptions, run?: C
   const seconds = clampSeconds(options.seconds);
   const style = options.style ?? styleFromText(request) ?? 'focus';
   const brief = composerBrief(request, style, { seconds, instruments: options.instruments });
-  const ask = timed(options.ask ?? askModelDefault, run);
+  const say = progressSink(options);
+  say(`planning the ${styleLabel(style)} tune: ${brief.bpm} BPM, ${brief.bars} bars, ${harmonyLabel(brief.plan)}`);
+  const ask = timed(options.ask ?? askModelDefault, run, say);
   // A slow writer (a big model on this phone) needs minutes for a whole score, and up to four questions: it is asked for the melody alone,
   // one short question, and the app builds the rest. The built-in composer takes over if that cannot be read.
   const speed = activeWritingSpeed();
@@ -303,6 +321,7 @@ async function composeMusicNow(request: string, options: ComposeOptions, run?: C
     if (melodyOnly) return melodyOnly;
     // Even here the tune gets a name of its own: the AI's, else a random one for the style (never the request text as a title).
     const named = noModel ? '' : await nameTune({ request, style, plan: brief.plan, bpm: specFor(style).bpm, instruments: instrumentsOf(style) }, ask);
+    say('the model could not write a usable tune, so the built-in composer is making one');
     const built = { ...composeStyled(request, style), title: `${named || randomTitle(style, specFor(style).group)} (${specFor(style).label})` };
     return { score: built, via: 'built-in', instruments: instrumentsOf(style), style, note: `The composer could not write a usable score (${String(e?.message || e)}), so the built-in ${styleLabel(style)} composer made this tune with ${instrumentsOf(style)}.` };
   }

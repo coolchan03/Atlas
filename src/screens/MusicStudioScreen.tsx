@@ -99,7 +99,7 @@ function MakeMusic() {
     setBusy(true);
     setStatus('Asking the AI composer to write the score (this can take a minute or two)...');
     try {
-      const composed = await composeMusic(`${prompt} ${STYLES[mood].label}`.trim(), { seconds: duration, style: mood, instruments });
+      const composed = await composeMusic(`${prompt} ${STYLES[mood].label}`.trim(), { seconds: duration, style: mood, instruments, onProgress: (detail) => setStatus(`${detail[0].toUpperCase()}${detail.slice(1)}...`) });
       setStatus(composed.via === 'composer' ? 'The composer wrote the score. Checking it against the key and chords...' : 'The AI could not write a usable score; using the built-in composer...');
       await saveScore(composed.score, composed.via === 'composer' ? 'Atlas composer' : 'built-in composer');
       if (composed.via === 'built-in') Alert.alert('Made with the built-in composer', `${composed.note}${composed.diagnostics?.fallbackReason ? `\n\nWhy: ${composed.diagnostics.fallbackReason}` : ''}`);
