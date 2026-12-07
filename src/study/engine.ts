@@ -544,9 +544,13 @@ async function writeOutlinedEpisode(
   // Fewer stories than the length needs, or a model that wrote short: go back over the stories, in order, and add depth
   // (background, who is affected, what to watch for, from the same sources) until the script reaches the length chosen.
   if (opts.targetWords) {
-    for (let pass = 0; pass < 2 && wordCount() < opts.targetWords * 0.9; pass++) {
+    // Each deepening call re-reads the item's sources, so the calls are capped: one pass over the stories, in order, and at most about
+    // one extra call per four minutes of the episode. A 20-minute briefing used to make a call for every story twice over.
+    let deepenCalls = Math.max(2, Math.ceil((opts.minutes ?? 6) / 4));
+    for (let pass = 0; pass < 1 && wordCount() < opts.targetWords * 0.9; pass++) {
       for (const seg of segments) {
-        if (opts.shouldStop?.() || wordCount() >= opts.targetWords * 0.95) break;
+        if (opts.shouldStop?.() || wordCount() >= opts.targetWords * 0.95 || deepenCalls <= 0) break;
+        deepenCalls -= 1;
         const part = outline[seg.item];
         if (part.always) continue;
         // A story can only be deepened as far as its source goes: a headline with a sentence of detail told again and again is where the repeats came from.

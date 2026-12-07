@@ -419,6 +419,7 @@ const briefingRules = (avoid: string[], gotNews: boolean): string | undefined =>
 /** Builds today's briefing from real, current stories and saves it. */
 export async function makeBriefing(onStep: (m: string) => void, voicesAvailable: number): Promise<StudyResult> {
   clearBriefTrace();
+  const startedAt = Date.now();
   const p = useBriefPrefs.getState();
   const interests = await wantedInterests(p.interests, p.avoid ?? []);
   let offline = false;
@@ -526,7 +527,7 @@ export async function makeBriefing(onStep: (m: string) => void, voicesAvailable:
     // What the quality check found, kept for "What just happened": stories told from a headline alone, teasers taken out, and the fun fact's page.
     const thin = outline.filter((o) => o.sources.some((x) => x.text.includes(HEADLINE_ONLY_NOTE))).map((o) => o.topic.split(' - ')[0]);
     const fact = outline.find((o) => o.always)?.sources[0]?.doc;
-    noteBriefTrace(`[BRIEF] ${r.storyStarts?.length ?? 0} stories, ${r.podcast.length} lines; ${thin.length ? `told from the headline alone: ${thin.join('; ')}` : 'every story had detail'}; ${clean.removed} teaser line${clean.removed === 1 ? '' : 's'} taken out${fact ? `; fun fact from ${fact}` : ''}`);
+    noteBriefTrace(`[BRIEF] made in ${Math.round((Date.now() - startedAt) / 1000)} s; ${r.storyStarts?.length ?? 0} stories, ${r.podcast.length} lines; ${thin.length ? `told from the headline alone: ${thin.join('; ')}` : 'every story had detail'}; ${clean.removed} teaser line${clean.removed === 1 ? '' : 's'} taken out${fact ? `; fun fact from ${fact}` : ''}`);
   }
   const opening = [gotNews ? greetingLine() : '', weatherSaid, packSaid, calendarSpoken(calendarCtx, { birthdays: nudgeOn('birthdays'), day: evening ? 'tomorrow' : 'today' }), yourDay(evening ? 'tomorrow' : 'today')].filter(Boolean);
   if (r.podcast) r.podcast = [...opening.map((text) => ({ host: 'A' as const, text })), ...r.podcast];
