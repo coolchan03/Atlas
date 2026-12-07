@@ -424,6 +424,10 @@ export async function makeBriefing(onStep: (m: string) => void, voicesAvailable:
   const interests = await wantedInterests(p.interests, p.avoid ?? []);
   let offline = false;
   try { offline = require('./offGrid').offGridOn(); } catch (skippedError) { /* ignore */ logIgnored('dailyBrief.ts line 424')(skippedError); }
+  const avoid = p.avoid ?? [];
+  // The news does not wait for the calendar or the weather (they do not depend on it): it is read while they are read, and awaited below.
+  const news = offline ? null : gatherStories({ interests, minutes: p.minutes, deep: p.deep, avoid }, onStep);
+  news?.catch(() => undefined); // a failure is raised where the news is awaited, not as an unhandled error here
 
   // Read today's calendar events for flight/travel context (best-effort).
   let calendarNote = '';
@@ -457,9 +461,7 @@ export async function makeBriefing(onStep: (m: string) => void, voicesAvailable:
     } catch (skippedError) { /* weather is optional */ logIgnored('dailyBrief.ts line 455')(skippedError); }
   }
 
-  const avoid = p.avoid ?? [];
-  const { outline, stories } = offline ? { outline: [] as OutlineItem[], stories: [] as Picked[] }
-    : await gatherStories({ interests, minutes: p.minutes, deep: p.deep, avoid }, onStep);
+  const { outline, stories } = news ? await news : { outline: [] as OutlineItem[], stories: [] as Picked[] };
 
   // 3. Fun facts come from the offline library when available, falling back to Wikipedia when online.
   const gotNews = outline.length > 0;
