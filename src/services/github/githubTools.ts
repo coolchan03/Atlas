@@ -120,6 +120,7 @@ async function runWorkflow(args: Record<string, unknown>): Promise<string> {
 function githubSummary(name: string, args: Record<string, unknown>): string {
   const repo = String(args.repo ?? '?');
   if (name === 'github_repos') return 'listed repos';
+  if (name === 'github_create_repo') return `created a private repo ${String(args.name ?? '?')}`;
   if (name === 'github_write') return `wrote ${String(args.path ?? '?')} in ${repo}`;
   if (name === 'github_read' || name === 'github_list') return `${repo} ${String(args.path ?? '')}`.trim();
   if (name === 'github_open_pr') return `opened a pull request in ${repo}`;
@@ -152,6 +153,41 @@ async function runList(args: Record<string, unknown>): Promise<string> {
   return runs.slice(0, 10).map((r) => `${r.name} on ${r.head_branch}: ${r.conclusion ?? r.status} (${r.created_at}) ${r.html_url}`).join('\n');
 }
 
+const REPO_NEW_NAME = /^[A-Za-z0-9._-]{1,100}$/;
+
+async function accountRepos(): Promise<string> {
+  const token = await loadGitHubToken();
+  if (!token) throw new Error('GitHub is not connected. Ask the person to add a token in Settings > GitHub.');
+  const listed = new Set(useGitHubRepos.getState().repos.map((r) => r.toLowerCase()));
+  const repos = await api.listAccountRepos(token);
+  if (repos.length === 0) return 'No repos on this account.';
+  return repos.slice(0, MAX_LIST_ITEMS).map((r) => `${r.full_name} (${r.private ? 'private' : 'public'}${listed.has(r.full_name.toLowerCase()) ? ', listed for Atlas' : ''})`).join('\n');
+}
+
+async function createRepo(args: Record<string, unknown>): Promise<string> {
+  const name = text(args, 'name');
+  if (!REPO_NEW_NAME.test(name) || name === '.' || name === '..') throw new Error('Give the new repo a name with letters, numbers, dots, dashes or underscores.');
+  const token = await loadGitHubToken();
+  if (!token) throw new Error('GitHub is not connected. Ask the person to add a token in Settings > GitHub.');
+  const description = text(args, 'description').slice(0, 200);
+  if (!(await allowed('Create a private repo?', `Make a new PRIVATE repo named ${name} on your GitHub account${description ? ` ("${description}")` : ''}, with a README. It is added to the repos Atlas may use.`))) return DECLINED;
+  const made = await api.createPrivateRepo(token, name, description);
+  const problem = useGitHubRepos.getState().add(made.full_name);
+  return `Created ${made.full_name} (private): ${made.html_url}.${problem ? ` It was not added to the list: ${problem}` : ' It is on the list Atlas may use.'}`;
+}
+
+async function status(args: Record<string, unknown>): Promise<string> {
+  const c = await connect(args.repo);
+  const [runs, prs] = await Promise.all([api.listRuns(c), api.listPullRequests(c)]);
+  const latest = runs[0];
+  const failed = runs.filter((r) => r.conclusion === 'failure').length;
+  const lines = latest
+    ? [`Latest run: ${latest.name} on ${latest.head_branch}: ${latest.conclusion ?? latest.status} (${latest.created_at}) ${latest.html_url}`, `Failed among the last ${runs.length}: ${failed}`]
+    : ['No workflow runs yet.'];
+  lines.push(`Open pull requests: ${prs.length}`);
+  return lines.join('\n');
+}
+
 async function dispatchGitHubTool(name: string, args: Record<string, unknown>): Promise<string> {
   switch (name) {
     case 'github_repos': return listRepos();
@@ -164,6 +200,9 @@ async function dispatchGitHubTool(name: string, args: Record<string, unknown>): 
     case 'github_workflows': return workflowList(args);
     case 'github_run_workflow': return runWorkflow(args);
     case 'github_runs': return runList(args);
+    case 'github_account_repos': return accountRepos();
+    case 'github_create_repo': return createRepo(args);
+    case 'github_status': return status(args);
     default: throw new Error(`Atlas has no GitHub tool named ${name}.`);
   }
 }

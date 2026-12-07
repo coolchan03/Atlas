@@ -28,6 +28,9 @@ const LABEL: Record<string, string> = {
   github_workflows: 'Listed workflows',
   github_run_workflow: 'Started a workflow',
   github_runs: 'Checked workflow runs',
+  github_account_repos: 'Listed your GitHub repos',
+  github_create_repo: 'Created a private repo',
+  github_status: 'Checked repo status',
 };
 
 const STATUS_TEXT: Record<ActivityStatus, string> = { done: 'Done', declined: 'You said no', failed: 'Failed' };

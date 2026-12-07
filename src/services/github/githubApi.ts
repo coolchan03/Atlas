@@ -132,3 +132,12 @@ export async function listRuns(c: Conn, branch?: string): Promise<WorkflowRun[]>
   const query = branch ? `&branch=${encodeURIComponent(branch)}` : '';
   return (await call<{ workflow_runs: WorkflowRun[] }>({ token: c.token, method: 'GET', path: `${repoPath(c)}/actions/runs?per_page=10${query}` })).workflow_runs;
 }
+
+/** The repos the account can see (its own and its organizations'), most recently pushed first. Used to pick which ones to list. */
+export interface AccountRepo { full_name: string; private: boolean; default_branch: string; pushed_at: string | null }
+export const listAccountRepos = (token: string) =>
+  call<AccountRepo[]>({ token, method: 'GET', path: '/user/repos?per_page=50&sort=pushed&affiliation=owner,collaborator,organization_member' });
+
+/** Makes a new PRIVATE repo in the account. Public repos are never made from here. */
+export const createPrivateRepo = (token: string, name: string, description: string) =>
+  call<{ full_name: string; html_url: string; default_branch: string }>({ token, method: 'POST', path: '/user/repos', body: { name, description, private: true, auto_init: true } });

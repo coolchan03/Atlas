@@ -236,4 +236,39 @@ export const GITHUB_TOOL_SPECS: ToolDefinition[] = [
       },
     },
   },
+  {
+    id: 'github_account_repos',
+    name: 'github_account_repos',
+    displayName: 'List the account repos',
+    icon: 'list',
+    description:
+      'List the repos the person can reach on GitHub (their own and their organizations), so you can say which ones exist before they list one. Listing a repo in Settings is still up to the person.',
+    requiresNetwork: true,
+    parameters: {},
+  },
+  {
+    id: 'github_create_repo',
+    name: 'github_create_repo',
+    displayName: 'Create a private repo',
+    icon: 'plus-square',
+    description:
+      "Create a new PRIVATE repo on the person's GitHub account with a README, and add it to the repos Atlas may use. Asks the person first. Only when they ask for a new repo.",
+    requiresNetwork: true,
+    parameters: {
+      name: { type: 'string', description: 'The new repo name, letters, numbers, dots, dashes and underscores', required: true },
+      description: { type: 'string', description: 'A short description. Optional.', required: false },
+    },
+  },
+  {
+    id: 'github_status',
+    name: 'github_status',
+    displayName: 'Repo status',
+    icon: 'activity',
+    description:
+      'Say how an allowed repo is doing on GitHub: the latest workflow run (for example the APK build) and whether it failed, and how many pull requests are open.',
+    requiresNetwork: true,
+    parameters: {
+      repo: { type: 'string', description: 'The repo as owner/name, from github_repos.', required: true },
+    },
+  },
 ];
