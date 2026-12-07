@@ -46,6 +46,7 @@ import { CodeSandboxHost } from './src/components/CodeSandboxHost';
 import { HeadlessBrowserHost } from './src/components/HeadlessBrowserHost';
 import { AgentStatusBanner } from './src/components/AgentStatusBanner';
 import { startScheduler } from './src/schedule/runner';
+import { startWidgetSync } from './src/widgets/sync';
 import { startAutomaticBackup } from './src/atlasTools/automaticBackup';
 import { refreshLastFix, refreshNearbyPOI } from './src/atlasMaps/locationNote';
 import { navigationRef } from './src/utils/navigationRef';
@@ -116,6 +117,7 @@ function App() {
   useEffect(() => startShareIntake(), []);
   useEffect(() => startAppLinks(), []);
   useEffect(() => startScheduler(), []);
+  useEffect(() => { startWidgetSync(); }, []);
   useEffect(() => startAutomaticBackup(), []);
   // Battery and heat watching run while the app is mounted and stop with it (they used to start on import and could never be stopped).
   useEffect(() => {
