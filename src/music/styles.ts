@@ -16,7 +16,7 @@ export type StyleMood =
   | 'thanksgiving' | 'halloween' | 'christmas' | 'newyear' | 'valentines' | 'easter' | 'july4' | 'stpatricks' | 'lunarnewyear' | 'cincodemayo'
   | 'italian' | 'frenchcafe' | 'tiki' | 'tavern' | 'shanty' | 'carnival'
   | 'twenties' | 'fifties' | 'surf' | 'disco' | 'retro80s' | 'pop' | 'rock' | 'funk' | 'reggae' | 'country' | 'blues' | 'classical' | 'lullaby' | 'march' | 'edm' | 'hiphop'
-  | 'metal' | 'ska' | 'techno' | 'house' | 'trap' | 'soul' | 'gospel' | 'flamenco' | 'tango' | 'waltz' | 'bluegrass' | 'cyberpunk' | 'fantasy' | 'afrobeat' | 'dreampop' | 'ocean' | 'sunrise';
+  | 'metal' | 'ska' | 'techno' | 'house' | 'trap' | 'soul' | 'gospel' | 'flamenco' | 'tango' | 'waltz' | 'bluegrass' | 'cyberpunk' | 'fantasy' | 'afrobeat' | 'dreampop' | 'ocean' | 'sunrise' | 'cute';
 
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
@@ -35,6 +35,7 @@ const SEVENTH = [0, 2, 4, 6];
 const NINTH = [0, 2, 4, 6, 8];
 
 export const STYLES: Record<StyleMood, StyleSpec> = {
+  cute: { label: 'Cute and happy', group: 'Moods and genres', sound: 'keys', bpm: 126, beatsPerBar: 4, scale: MAJOR, progression: [0, 4, 5, 3, 0, 4, 5, 0], chord: TRIAD, tune: 'arp', density: 12, swing: 0.06, bass: 'pulse', perc: 'soft', padGain: 0.14 },
   focus: { label: 'Focus', group: 'Moods and genres', sound: 'band', bpm: 84, beatsPerBar: 4, scale: MAJOR, progression: [0, 4, 5, 3, 0, 5, 3, 4], chord: TRIAD, tune: 'sparse', density: 2, swing: 0, bass: 'root', perc: 'none', padGain: 0.14 },
   film: { label: 'Cinematic', group: 'Moods and genres', sound: 'band', bpm: 76, beatsPerBar: 4, scale: MINOR, progression: [0, 5, 3, 4, 0, 3, 5, 4], chord: TRIAD, tune: 'sparse', density: 2, swing: 0, bass: 'drone', perc: 'soft', padGain: 0.2 },
   electro: { label: 'Electronic', group: 'Moods and genres', sound: 'band', bpm: 118, beatsPerBar: 4, scale: DORIAN, progression: [0, 5, 3, 4, 0, 5, 6, 4], chord: SEVENTH, tune: 'arp', density: 8, swing: 0, bass: 'pulse', perc: 'four', padGain: 0.12 },
@@ -111,7 +112,7 @@ export const isStyleMood = (mood: string): mood is StyleMood => mood in STYLES;
 /** How each style plays its chords, where it differs from the bar length. */
 const COMP: Partial<Record<StyleMood, StyleSpec['comp']>> = {
   focus: 'sustain', film: 'sustain', electro: 'stabs', jazz: 'swingcomp', lofi: 'swingcomp', noir: 'swingcomp', blues: 'swingcomp', bossa: 'bossa', funk: 'stabs', disco: 'stabs', edm: 'stabs', reggae: 'offbeat',
-  rock: 'eighths', surf: 'eighths', summer: 'eighths', pop: 'arp', retro80s: 'arp', chiptune: 'arp', spring: 'arp', newyear: 'arp', classical: 'alberti',
+  rock: 'eighths', surf: 'eighths', summer: 'eighths', pop: 'arp', retro80s: 'arp', chiptune: 'arp', cute: 'arp', spring: 'arp', newyear: 'arp', classical: 'alberti',
   country: 'strum', campfire: 'strum', western: 'strum', thanksgiving: 'strum', frenchcafe: 'oompah', march: 'oompah', fifties: 'strum', tiki: 'offbeat', cincodemayo: 'jig',
   metal: 'eighths', ska: 'offbeat', techno: 'stabs', house: 'stabs', trap: 'sustain', soul: 'swingcomp', gospel: 'sustain', flamenco: 'strum', tango: 'stabs', bluegrass: 'strum', afrobeat: 'stabs', dreampop: 'arp', cyberpunk: 'stabs', sunrise: 'arp', fantasy: 'arp', ocean: 'sustain',
 };
@@ -127,7 +128,7 @@ const BAND: Partial<Record<StyleMood, StyleSpec['band']>> = {
   edm: { melody: 'saw', pad: 'saw', bass: 'bass' }, pop: { melody: 'piano', pad: 'pad', bass: 'bass' }, classical: { melody: 'piano', pad: 'piano', bass: 'bass' },
   twenties: { melody: 'piano', pad: 'piano', bass: 'bass' }, fifties: { melody: 'epiano', pad: 'piano', bass: 'bass' }, italian: { melody: 'pluck', pad: 'pluck', bass: 'bass' },
   cincodemayo: { melody: 'pluck', pad: 'pluck', bass: 'bass' }, christmas: { melody: 'bell', pad: 'pad', bass: 'bass' }, winter: { melody: 'bell', pad: 'pad', bass: 'bass' },
-  halloween: { melody: 'bell', pad: 'pad', bass: 'bass' }, chiptune: { melody: 'saw', pad: 'saw', bass: 'bass' }, summer: { melody: 'saw', pad: 'epiano', bass: 'bass' },
+  halloween: { melody: 'bell', pad: 'pad', bass: 'bass' }, chiptune: { melody: 'saw', pad: 'saw', bass: 'bass' }, cute: { melody: 'marimba', pad: 'pad', bass: 'bass' }, summer: { melody: 'saw', pad: 'epiano', bass: 'bass' },
   march: { melody: 'organ', pad: 'organ', bass: 'bass' }, carnival: { melody: 'bell', pad: 'organ', bass: 'bass' },
   metal: { melody: 'driven', pad: 'driven', bass: 'bass' }, ska: { melody: 'pluck', pad: 'organ', bass: 'bass' }, techno: { melody: 'saw', pad: 'saw', bass: 'bass' }, house: { melody: 'saw', pad: 'epiano', bass: 'bass' },
   trap: { melody: 'bell', pad: 'pad', bass: 'bass' }, soul: { melody: 'epiano', pad: 'organ', bass: 'bass' }, gospel: { melody: 'organ', pad: 'organ', bass: 'bass' }, flamenco: { melody: 'pluck', pad: 'pluck', bass: 'bass' },

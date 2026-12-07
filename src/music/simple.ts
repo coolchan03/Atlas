@@ -13,7 +13,7 @@ const WORDS: Array<[StyleMood, RegExp]> = [
   ['jazz', /\b(jazz|swing|bebop|sax|saxophone|speakeasy)\b/i], ['bossa', /\b(bossa|samba)\b/i], ['blues', /\bblues\b/i], ['lofi', /\b(lo-?fi|chill ?hop|study beats)\b/i],
   ['noir', /\b(noir|detective|mystery)\b/i], ['classical', /\b(classical|baroque|orchestra|mozart|sonata)\b/i], ['lullaby', /\b(lullaby|sleep|bedtime|baby)\b/i],
   ['rock', /\b(rock|guitar solo)\b/i], ['funk', /\bfunk/i], ['disco', /\bdisco\b/i], ['reggae', /\breggae\b/i], ['country', /\bcountry\b/i], ['hiphop', /\b(hip ?hop|boom bap|rap beat)\b/i],
-  ['edm', /\b(edm|dance|club)\b/i], ['electro', /\b(electronic|synth|electro)\b/i], ['retro80s', /\b(80s|eighties|synthwave)\b/i], ['chiptune', /\b(8-?bit|chiptune|video ?game|arcade)\b/i],
+  ['edm', /\b(edm|dance|club)\b/i], ['electro', /\b(electronic|synth|electro)\b/i], ['retro80s', /\b(80s|eighties|synthwave)\b/i], ['chiptune', /\b(8-?bit|chiptune|video ?game|arcade)\b/i], ['cute', /\b(cute|happy|bouncy|bubbly|kawaii|boba|sweet)\b/i],
   ['christmas', /\b(christmas|xmas|holiday season)\b/i], ['halloween', /\b(halloween|spooky|haunted)\b/i], ['italian', /\b(italian|pizzeria|trattoria)\b/i], ['frenchcafe', /\b(french|paris|cafe|café)\b/i],
   ['tavern', /\b(tavern|medieval|renaissance)\b/i], ['shanty', /\b(pirate|shanty|sailor)\b/i], ['western', /\b(western|cowboy|saloon)\b/i], ['campfire', /\b(campfire|folk|acoustic)\b/i],
   ['rain', /\b(rain|rainy|storm)\b/i], ['spa', /\b(spa|relax|calm|meditat|yoga|massage)\b/i], ['space', /\b(space|galaxy|cosmic|sci-?fi)\b/i], ['film', /\b(cinematic|epic|film|trailer|movie)\b/i],

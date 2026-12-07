@@ -22,6 +22,7 @@ const FLAVOR: Record<string, { adjectives: string[]; nouns: string[] }> = {
   rain: { adjectives: ['Gray', 'Soft', 'Steady', 'Gentle'], nouns: ['Raindrops', 'Umbrella', 'Puddles', 'Downpour', 'Windowpane', 'Drizzle'] },
   spa: { adjectives: ['Calm', 'Peaceful', 'Floating', 'Serene'], nouns: ['Retreat', 'Breath', 'Stillwater', 'Bamboo', 'Stones', 'Sunrise'] },
   campfire: { adjectives: ['Crackling', 'Starlit', 'Smoky', 'Open-Air'], nouns: ['Embers', 'Campsite', 'Trail', 'Sing-Along', 'Pines', 'Lakeshore'] },
+  cute: { adjectives: ['Bubbly', 'Sunny', 'Little', 'Happy', 'Sprinkle'], nouns: ['Date', 'Bounce', 'Parade', 'Sticker', 'Picnic', 'Dance'] },
   chiptune: { adjectives: ['Pixel', 'Bonus', 'Level', 'Hidden', 'High-Score'], nouns: ['Quest', 'Dungeon', 'Cartridge', 'Warp Zone', 'Boss Stage', 'Arcade'] },
   western: { adjectives: ['Dusty', 'Lone', 'Desert', 'Sundown'], nouns: ['Trail', 'Saloon', 'Canyon', 'Showdown', 'Ranch', 'Drifter'] },
   winter: { adjectives: ['Frosted', 'Snowy', 'White', 'Silent'], nouns: ['Sleigh Ride', 'Snowfall', 'Fireside', 'Icicle', 'Lodge', 'Cocoa'] },
