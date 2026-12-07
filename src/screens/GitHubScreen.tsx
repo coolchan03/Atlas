@@ -8,6 +8,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { useGitHubRepos } from '../services/github/githubRepos';
 import { loadGitHubToken, saveGitHubToken } from '../services/github/githubToken';
 import { getUser, GitHubError } from '../services/github/githubApi';
+import { useLiveAlerts, checkLiveAlertsOnce } from '../digest/liveAlerts';
 
 const RULES = 'Atlas uses only the repos listed here. It changes files only on branches it makes, named atlas/, and never on the default branch. It merges only pull requests it opened. Every change asks you first.';
 
@@ -33,6 +34,7 @@ export const GitHubScreen: React.FC = () => {
   const [tokenInput, setTokenInput] = useState('');
   const [repoInput, setRepoInput] = useState('');
   const [note, setNote] = useState('');
+  const liveOn = useLiveAlerts((st) => st.enabled);
 
   useEffect(() => {
     loadGitHubToken().then((t) => setConnected(!!t));
@@ -146,6 +148,14 @@ export const GitHubScreen: React.FC = () => {
           </View>
         ))}
 
+        <Text style={[styles.section, { color: colors.text }]}>Live alerts</Text>
+        <Text style={[styles.meta, { color: colors.textSecondary }]}>While Atlas is open, it checks the repos every five minutes and tells you about a new pull request or a failed check.</Text>
+        <TouchableOpacity onPress={() => useLiveAlerts.getState().setEnabled(!liveOn)} testID="github-live-toggle" accessibilityRole="switch" accessibilityState={{ checked: liveOn }}>
+          <Text style={[styles.action, { color: colors.primary }]}>{liveOn ? 'Turn off live alerts' : 'Turn on live alerts'}</Text>
+        </TouchableOpacity>
+        {liveOn ? <TouchableOpacity onPress={() => { void checkLiveAlertsOnce(); }} testID="github-live-check">
+          <Text style={[styles.action, { color: colors.primary }]}>Check now</Text>
+        </TouchableOpacity> : null}
         {note ? <Text style={[styles.meta, { color: colors.text }]} testID="github-note">{note}</Text> : null}
       </ScrollView>
     </SafeAreaView>
