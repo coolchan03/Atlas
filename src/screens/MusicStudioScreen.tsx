@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -8,7 +8,7 @@ import { RadioPanel } from '../radio/RadioPanel';
 import { useTheme } from '../theme';
 import { useMusicLibrary, deleteInstrumentalTrack, type InstrumentalTrack } from '../music/library';
 import { instrumentalPlayer, useMusicPlayback } from '../music/backgroundPlayer';
-import { PlaybackSeekBar } from '../music/PlaybackSeekBar';
+import { PlaybackSeekBar, usePlaybackPosition } from '../music/PlaybackSeekBar';
 import { shareItem } from '../utils/shareItem';
 import { STYLES, composeStyled, type Energy, type StyleMood } from '../music/styles';
 import { POPULAR, styleFromText } from '../music/simple';
@@ -60,18 +60,13 @@ function MakeMusic() {
   const [selected, setSelected] = useState('');
   // What the system is doing right now, in words, from the first tap until the sound is playing.
   const [status, setStatus] = useState('');
-  const [position, setPosition] = useState(0);
   const tracks = useMusicLibrary((s) => s.tracks);
   const looping = useMusicLibrary((s) => s.loop);
   const volume = useMusicLibrary((s) => s.volume);
   const playback = useMusicPlayback();
   const activeTrack = tracks.find((t) => t.id === selected) || tracks.find((t) => t.id === playback.current?.id) || null;
   const playing = playback.playing;
-  useEffect(() => {
-    if (!playing) return undefined;
-    const timer = setInterval(() => setPosition(instrumentalPlayer.position()), 500);
-    return () => clearInterval(timer);
-  }, [playing]);
+  const position = usePlaybackPosition(playing);
   const play = async (track: InstrumentalTrack) => {
     try { await instrumentalPlayer.play(track); }
     catch (error: any) { Alert.alert('Playback failed', String(error?.message || error)); }
@@ -216,7 +211,7 @@ function MakeMusic() {
           <Text style={[styles.title, { color: colors.text }]}>Now playing</Text>
           <Text style={{ color: colors.textSecondary }}>{playback.current?.title || 'Choose or make a track'}</Text>
           <Text style={[styles.small, { color: colors.textSecondary }]} testID="music-player-state">{playerStateText(playback, looping)}</Text>
-          {!!playback.current && <PlaybackSeekBar position={position} duration={playback.current.seconds ?? 0} onSeek={(s) => { instrumentalPlayer.seek(s); setPosition(s); }} />}
+          {!!playback.current && <PlaybackSeekBar position={position} duration={playback.current.seconds ?? 0} onSeek={(s) => instrumentalPlayer.seek(s)} />}
           <View style={styles.options}>
             <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={() => instrumentalPlayer.previous().catch((e) => Alert.alert('Playback', String(e)))} accessibilityLabel="Previous instrumental" testID="music-previous"><Icon name="skip-back" size={18} color={colors.primary} /></TouchableOpacity>
             <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={togglePlayer} disabled={!activeTrack} accessibilityLabel={playing ? 'Pause instrumental' : 'Play instrumental'} testID="music-play-pause"><Icon name={playing ? 'pause' : 'play'} size={18} color={colors.primary} /></TouchableOpacity>

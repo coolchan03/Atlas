@@ -37,3 +37,18 @@ it('says Live, not a bar, for a track with no length', () => {
   expect(view.queryByTestId('music-seek-slider')).toBeNull();
   expect(view.getByTestId('music-seek-live')).toBeTruthy();
 });
+
+it('home music widget shows the seek bar and says when the track is looping or live', () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { MusicPlayerWidget } = require('../../../src/screens/HomeScreen/MusicPlayerWidget');
+  const { useMusicPlayback } = require('../../../src/music/backgroundPlayer');
+  const { useMusicLibrary } = require('../../../src/music/library');
+  useMusicLibrary.setState({ loop: true });
+  useMusicPlayback.setState({ current: { id: 'h1', title: 'Rain', seconds: 90 }, playing: true, paused: false, loading: null, error: null });
+
+  const view = rtl.render(React.createElement(MusicPlayerWidget, { openStudio: jest.fn() }));
+  expect(view.getByText('Playing, looping')).toBeTruthy();
+  expect(view.getByTestId('music-seek-slider')).toBeTruthy();
+});

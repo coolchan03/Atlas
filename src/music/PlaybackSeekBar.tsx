@@ -1,8 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { instrumentalPlayer } from './backgroundPlayer';
 import { StyleSheet, Text, View } from 'react-native';
 import Slider from '@react-native-community/slider';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+
+/** Where the playing track is, in seconds, refreshed twice a second while it plays (0 when nothing plays). Shared by every player view. */
+export function usePlaybackPosition(playing: boolean): number {
+  const [position, setPosition] = useState(0);
+  useEffect(() => {
+    if (!playing) return undefined;
+    const timer = setInterval(() => setPosition(instrumentalPlayer.position()), 500);
+    return () => clearInterval(timer);
+  }, [playing]);
+  return position;
+}
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 

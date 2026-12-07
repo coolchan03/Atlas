@@ -5,12 +5,16 @@ import { useTheme } from '../../theme';
 import { instrumentalPlayer, useMusicPlayback } from '../../music/backgroundPlayer';
 import { useMusicLibrary } from '../../music/library';
 import { widgetStyles as w } from './widgetStyles';
+import { PlaybackSeekBar, usePlaybackPosition } from '../../music/PlaybackSeekBar';
+import { useMusicLibrary as useLibrary } from '../../music/library';
 
 /** Functional in-app widget; audio graph survives Home -> Chat -> Studio navigation. */
 export function MusicPlayerWidget({ openStudio }: { openStudio: () => void }) {
   const { colors } = useTheme();
   const playback = useMusicPlayback();
   const tracks = useMusicLibrary((s) => s.tracks);
+  const looping = useLibrary((s) => s.loop);
+  const position = usePlaybackPosition(playback.playing);
   const toggle = async () => {
     try {
       if (playback.playing) instrumentalPlayer.pause();
@@ -24,7 +28,8 @@ export function MusicPlayerWidget({ openStudio }: { openStudio: () => void }) {
   return (
     <View testID="home-music-player-widget" style={[w.card, { borderColor: colors.border }]}>
       <Text style={[w.title, { color: colors.text }]} numberOfLines={1}>{playback.current?.title || 'Instrumental music'}</Text>
-      <Text style={[w.detail, { color: colors.textSecondary }]}>{playback.playing ? 'Playing' : playback.paused ? 'Paused' : `${tracks.length} saved track${tracks.length === 1 ? '' : 's'}`}</Text>
+      <Text style={[w.detail, { color: colors.textSecondary }]}>{playback.playing ? `Playing${looping ? ', looping' : ''}` : playback.paused ? 'Paused' : `${tracks.length} saved track${tracks.length === 1 ? '' : 's'}`}</Text>
+      {!!playback.current && <PlaybackSeekBar position={position} duration={playback.current.seconds ?? 0} onSeek={(s) => instrumentalPlayer.seek(s)} />}
       <View style={w.actions}>
         <TouchableOpacity testID="widget-music-toggle" onPress={toggle} accessibilityLabel={playback.playing ? 'Pause music' : 'Play music'}><Icon name={playback.playing ? 'pause-circle' : 'play-circle'} size={29} color={colors.primary}/></TouchableOpacity>
         <TouchableOpacity testID="widget-music-next" onPress={next} disabled={!tracks.length} accessibilityLabel="Next instrumental"><Icon name="skip-forward" size={23} color={tracks.length ? colors.text : colors.textMuted}/></TouchableOpacity>

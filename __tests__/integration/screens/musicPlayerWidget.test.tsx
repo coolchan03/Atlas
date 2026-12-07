@@ -44,7 +44,7 @@ describe('the music widget on Home', () => {
     await paused.press('widget-music-toggle');
     expect(paused.player.resume).toHaveBeenCalled();
     const playing = await setup({ tracks: 1, current: true, playing: true });
-    expect(playing.view.getByText('Playing')).toBeTruthy();
+    expect(playing.view.getByText('Playing, looping')).toBeTruthy(); // looping is on by default
     await playing.press('widget-music-toggle');
     expect(playing.player.pause).toHaveBeenCalled();
   });
