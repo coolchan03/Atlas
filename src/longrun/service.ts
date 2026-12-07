@@ -373,7 +373,8 @@ async function freeName(dir: string, ext: string): Promise<string> {
 /** Writes the report as a Word file and a Markdown copy into `dir`. Returns the Word file's path. */
 async function writeReport(job: LongJob, dir: string): Promise<string> {
   const name = await freeName(dir, 'docx');
-  const cached: string = await require('../services/docxExport').writeDocx(REPORT_NAME, reportMarkdown(job));
+  // A report is written by a background run, so it has no one to ask: it uses the professional look.
+  const cached: string = await require('../services/docxExport').writeDocx(REPORT_NAME, reportMarkdown(job), 'professional');
   await RNFS.copyFile(cached, `${dir}/${name}.docx`);
   await RNFS.writeFile(`${dir}/${name}.md`, reportMarkdown(job), 'utf8');
   return `${dir}/${name}.docx`;

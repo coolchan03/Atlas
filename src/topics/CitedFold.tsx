@@ -4,6 +4,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { quotedSentence, lessonMarkdown, lessonText, spokenLesson, unbackedLines } from './citations';
 import { writeDocx } from '../services/docxExport';
+import { chooseDocumentLook } from '../services/documentLook';
 import { shareItem } from '../utils/shareItem';
 import { appSearch, verdictText, verifyLines, type LineVerdict } from './verifyLines';
 import { sourcePage } from './service';
@@ -104,7 +105,11 @@ export function RewriteRow({ show, onPick, content, title }: { show: boolean; on
   const reading = useReadAloud((s) => s.status === 'reading' && s.title === title);
   if (!show) return null;
   const saveWord = async () => {
-    try { await shareItem({ title: title ?? 'Lesson', file: await writeDocx(title ?? 'Lesson', lessonMarkdown(content)) }); }
+    try {
+      const look = await chooseDocumentLook();
+      if (!look) return;
+      await shareItem({ title: title ?? 'Lesson', file: await writeDocx(title ?? 'Lesson', lessonMarkdown(content), look) });
+    }
     catch (e: any) { Alert.alert('Could not save the Word document', String(e?.message || e)); }
   };
   const toggle = () => { if (reading) readAloud.stop(); else { readAloud.load(spokenLesson(content), title ?? 'Lesson'); readAloud.play(); } };

@@ -8,6 +8,7 @@ import {DocumentReadView} from '../components/DocumentReadView';
 import {useArtifacts} from '../artifacts/store';
 import {exportArtifact} from '../artifacts/export';
 import type {DocumentStyle} from '../services/docxExport';
+import {chooseDocumentLook} from '../services/documentLook';
 import {RevisionComparison} from '../artifacts/RevisionComparison';
 import {isPublicPinSource,livePinScope} from '../pins/privacy';
 import type {Artifact, ArtifactFormat} from '../artifacts/model';
@@ -96,12 +97,8 @@ function ArtifactEditor({artifact,close,draft}:{artifact?:Artifact;close:()=>voi
   /** Word exports ask which look to use first: plain, professional or pretty. */
   const runExport=async(word:boolean)=>{
     if(!word) return exportWith(false);
-    Alert.alert('Look of the document',undefined,[
-      {text:'Plain',onPress:()=>exportWith(true,'plain')},
-      {text:'Professional',onPress:()=>exportWith(true,'professional')},
-      {text:'Pretty',onPress:()=>exportWith(true,'pretty')},
-      {text:'Cancel',style:'cancel'},
-    ]);
+    const look=await chooseDocumentLook();
+    if(look) await exportWith(true,look);
   };
   return <KeyboardAvoidingView style={s.flex} behavior={Platform.OS==='ios'?'padding':undefined}>
     <View style={s.bar}><TouchableOpacity onPress={back} accessibilityRole="button"><Text style={{color:colors.primary}}>Back</Text></TouchableOpacity>
