@@ -9,9 +9,19 @@ import { zip } from 'react-native-zip-archive';
 
 const xml = (text: string): string => stripControlCharacters(text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c as '&']), [9, 10, 13]);
 
-interface Run { text: string; bold?: boolean; italic?: boolean; code?: boolean; size?: number }
-const run = ({ text, bold, italic, code, size }: Run): string => {
-  const props = `${bold ? '<w:b/>' : ''}${italic ? '<w:i/>' : ''}${code ? '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/>' : ''}${size ? `<w:sz w:val="${size}"/>` : ''}`;
+/** How a document looks: the same markdown, set in different type. "plain" is what Atlas always made. */
+export type DocumentStyle = 'plain' | 'professional' | 'pretty';
+export interface DocumentLook { font?: string; headingColor?: string; titleColor?: string; ruleColor?: string }
+export const DOCUMENT_LOOKS: Record<DocumentStyle, DocumentLook> = {
+  plain: {},
+  professional: { font: 'Calibri', headingColor: '1F3864', titleColor: '1F3864', ruleColor: '1F3864' },
+  pretty: { font: 'Georgia', headingColor: '0F766E', titleColor: '134E4A', ruleColor: '34D399' },
+};
+
+interface Run { text: string; bold?: boolean; italic?: boolean; code?: boolean; size?: number; font?: string; color?: string }
+const run = ({ text, bold, italic, code, size, font, color }: Run): string => {
+  const family = code ? 'Courier New' : font;
+  const props = `${family ? `<w:rFonts w:ascii="${family}" w:hAnsi="${family}"/>` : ''}${bold ? '<w:b/>' : ''}${italic ? '<w:i/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${size ? `<w:sz w:val="${size}"/>` : ''}`;
   return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${xml(text)}</w:t></w:r>`;
 };
 
@@ -34,26 +44,31 @@ function inline(text: string, base: Omit<Run, 'text'> = {}): string {
 const para = (runs: string, props = ''): string => `<w:p>${props ? `<w:pPr>${props}</w:pPr>` : ''}${runs}</w:p>`;
 const HEADING_SIZE: Record<number, number> = { 1: 36, 2: 30, 3: 26 };
 
-/** One line of markdown as a Word paragraph. */
-export function paragraphFor(line: string): string {
+/** One line of markdown as a Word paragraph, in the look of the document style. */
+export function paragraphFor(line: string, style: DocumentStyle = 'plain'): string {
+  const look = DOCUMENT_LOOKS[style];
+  const body = { font: look.font };
   const heading = /^(#{1,3})\s+(.*)$/.exec(line);
-  if (heading) return para(inline(heading[2], { bold: true, size: HEADING_SIZE[heading[1].length] }), '<w:spacing w:before="240" w:after="80"/>');
+  if (heading) return para(inline(heading[2], { ...body, bold: true, size: HEADING_SIZE[heading[1].length], color: look.headingColor }), '<w:spacing w:before="240" w:after="80"/>');
   const bullet = /^\s*[-*•]\s+(.*)$/.exec(line);
-  if (bullet) return para(run({ text: '• ' }) + inline(bullet[1]), '<w:ind w:left="540" w:hanging="270"/>');
+  if (bullet) return para(run({ ...body, text: '• ' }) + inline(bullet[1], body), '<w:ind w:left="540" w:hanging="270"/>');
   const numbered = /^\s*(\d{1,3})[.)]\s+(.*)$/.exec(line);
-  if (numbered) return para(run({ text: `${numbered[1]}. ` }) + inline(numbered[2]), '<w:ind w:left="540" w:hanging="360"/>');
+  if (numbered) return para(run({ ...body, text: `${numbered[1]}. ` }) + inline(numbered[2], body), '<w:ind w:left="540" w:hanging="360"/>');
   if (/^\s*\|.*\|\s*$/.test(line)) {
     const cells = line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
     if (cells.every((c) => /^:?-{2,}:?$/.test(c))) return ''; // the separator row of a table
     return para(cells.map((c, i) => (i ? '<w:r><w:tab/></w:r>' : '') + inline(c)).join(''), '<w:tabs><w:tab w:val="left" w:pos="2400"/><w:tab w:val="left" w:pos="4800"/><w:tab w:val="left" w:pos="7200"/></w:tabs>');
   }
   if (!line.trim()) return para('');
-  return para(inline(line.trimEnd()), '<w:spacing w:after="120"/>');
+  return para(inline(line.trimEnd(), body), '<w:spacing w:after="120"/>');
 }
 
 /** The files of a .docx for a title and some markdown text, by path inside the zip. */
-export function docxParts(title: string, markdown: string): Record<string, string> {
-  const body = [para(run({ text: title || 'Atlas', bold: true, size: 44 })), ...markdown.split('\n').map(paragraphFor)].filter(Boolean).join('');
+export function docxParts(title: string, markdown: string, style: DocumentStyle = 'plain'): Record<string, string> {
+  const look = DOCUMENT_LOOKS[style];
+  const rule = look.ruleColor ? `<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="6" w:color="${look.ruleColor}"/></w:pBdr><w:spacing w:after="240"/>` : '';
+  const titleBlock = para(run({ text: title || 'Atlas', bold: true, size: 44, font: look.font, color: look.titleColor }), rule);
+  const body = [titleBlock, ...markdown.split('\n').map((line) => paragraphFor(line, style))].filter(Boolean).join('');
   return {
     '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
     '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
@@ -65,12 +80,12 @@ export function docxParts(title: string, markdown: string): Record<string, strin
 export const docxName = (title: string): string => `${replaceControlCharacters(title || 'Atlas', ' ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Atlas'}.docx`;
 
 /** Writes the document into the app's cache and returns its path (share it, then delete it). */
-export async function writeDocx(title: string, markdown: string): Promise<string> {
+export async function writeDocx(title: string, markdown: string, style: DocumentStyle = 'plain'): Promise<string> {
   const stamp = `${Date.now()}`;
   const temp = `${RNFS.CachesDirectoryPath}/docx-${stamp}`;
   const target = `${RNFS.CachesDirectoryPath}/${docxName(title)}`;
   try {
-    for (const [file, content] of Object.entries(docxParts(title, markdown))) {
+    for (const [file, content] of Object.entries(docxParts(title, markdown, style))) {
       const absolute = `${temp}/${file}`;
       await RNFS.mkdir(absolute.slice(0, absolute.lastIndexOf('/')));
       await RNFS.writeFile(absolute, content, 'utf8');

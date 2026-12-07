@@ -7,6 +7,7 @@ import {Button} from '../components/Button';
 import {DocumentReadView} from '../components/DocumentReadView';
 import {useArtifacts} from '../artifacts/store';
 import {exportArtifact} from '../artifacts/export';
+import type {DocumentStyle} from '../services/docxExport';
 import {RevisionComparison} from '../artifacts/RevisionComparison';
 import {isPublicPinSource,livePinScope} from '../pins/privacy';
 import type {Artifact, ArtifactFormat} from '../artifacts/model';
@@ -85,12 +86,22 @@ function ArtifactEditor({artifact,close,draft}:{artifact?:Artifact;close:()=>voi
     const load=()=>{setVersion(id);setText(revision.text);setSavedText(revision.text);setTitle(artifact!.title);setSavedTitle(artifact!.title);setPreview(true);};
     if(dirty) Alert.alert('Replace unsaved edits?','The selected version will load into your editor. Save to make a new revision.',[{text:'Cancel',style:'cancel'},{text:'Load',onPress:load}]); else load();
   };
-  const runExport=async(word:boolean)=>{
+  const exportWith=async(word:boolean,look:DocumentStyle='plain')=>{
     if(!artifact || busy || dirty) return;
     setBusy(true);
-    try{ const path=await exportArtifact(artifact,version,word); Alert.alert('Export saved',`${path}\n\nThis is a separate copy. Remove it manually if you later protect the source chat.`); }
+    try{ const path=await exportArtifact(artifact,version,{word,look}); Alert.alert('Export saved',`${path}\n\nThis is a separate copy. Remove it manually if you later protect the source chat.`); }
     catch(e){Alert.alert('Export failed',(e as Error).message);}
     finally{setBusy(false);}
+  };
+  /** Word exports ask which look to use first: plain, professional or pretty. */
+  const runExport=async(word:boolean)=>{
+    if(!word) return exportWith(false);
+    Alert.alert('Look of the document',undefined,[
+      {text:'Plain',onPress:()=>exportWith(true,'plain')},
+      {text:'Professional',onPress:()=>exportWith(true,'professional')},
+      {text:'Pretty',onPress:()=>exportWith(true,'pretty')},
+      {text:'Cancel',style:'cancel'},
+    ]);
   };
   return <KeyboardAvoidingView style={s.flex} behavior={Platform.OS==='ios'?'padding':undefined}>
     <View style={s.bar}><TouchableOpacity onPress={back} accessibilityRole="button"><Text style={{color:colors.primary}}>Back</Text></TouchableOpacity>
