@@ -7,6 +7,7 @@ import { useTopics } from '../topics/store';
 import { missingAll } from '../topics/prepare';
 import { useLongRuns } from '../longrun/store';
 import { useProjectStore } from '../stores/projectStore';
+import { PlanTextEditor } from './PlanTextEditor';
 import { addItem, itemKey, limitText, moveItem, parseLimit, removeItem, replaceItem, type PlanItem } from './plan';
 
 /** What the person has put in the plan, in the order it runs. Each item can be moved, limited, or given a start time. */
@@ -16,6 +17,7 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
   const pausedRuns = useLongRuns((s) => s.jobs).filter((j) => j.status === 'paused');
   const projects = useProjectStore((s) => s.projects);
   const [language, setLanguage] = useState('');
+  const [asText, setAsText] = useState(false);
   const has = (item: PlanItem) => items.some((x) => itemKey(x) === itemKey(item));
   const add = (item: PlanItem) => onChange(addItem(items, item));
   const addLanguage = () => {
@@ -23,6 +25,12 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
     setLanguage('');
   };
   const edit = (index: number, next: PlanItem) => onChange(replaceItem(items, index, next));
+  if (asText) return (
+    <View style={styles.stack}>
+      <Button title="Back to the steps" variant="outline" onPress={() => setAsText(false)} testID="plan-text-close" />
+      <PlanTextEditor items={items} onChange={onChange} disabled={disabled} />
+    </View>
+  );
   const addButton = (title: string, item: PlanItem, testID: string) => (
     <Button key={testID} title={has(item) ? `Added: ${title}` : `Add: ${title}`} variant={has(item) ? 'primary' : 'outline'} disabled={disabled} onPress={() => add(item)} testID={testID} />
   );
@@ -47,6 +55,7 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
         </View>
       ))}
       {!disabled && <>
+        <Button title="Edit as text" variant="outline" onPress={() => setAsText(true)} testID="plan-text-open" />
         <Text style={[styles.meta, { color: colors.textMuted }]}>Add a step:</Text>
         {addButton("Today's briefing (news)", { kind: 'briefing' }, 'overnight-add-briefing')}
         {courses.map((c) => addButton(`levels of ${c.title} (${missingAll(c).length})`, { kind: 'course', courseId: c.id }, `overnight-add-course-${c.id}`))}

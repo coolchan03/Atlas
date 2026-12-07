@@ -34,14 +34,14 @@ it('asks first, then makes a private repo and lists it; a no makes nothing', asy
   const denied = runGitHubTool('github_create_repo', { name: 'notes-app' });
   await new Promise((r) => setTimeout(r, 10));
   expect(alert.mock.calls[0][0]).toBe('Create a private repo?');
-  alert.mock.calls[0][2][0].onPress?.();
+  (alert.mock.calls[0] as any[])[2][0].onPress?.();
   expect(await denied).toContain('The person did not allow it');
   expect(calls.some((c) => c.method === 'POST')).toBe(false);
 
   alert.mockClear();
   const allowed = runGitHubTool('github_create_repo', { name: 'notes-app', description: 'Notes' });
   await new Promise((r) => setTimeout(r, 10));
-  alert.mock.calls[0][2][1].onPress?.();
+  (alert.mock.calls[0] as any[])[2][1].onPress?.();
   expect(await allowed).toContain('Created octo/notes-app (private)');
   const post = calls.find((c) => c.method === 'POST');
   expect(post?.body).toMatchObject({ name: 'notes-app', private: true });
