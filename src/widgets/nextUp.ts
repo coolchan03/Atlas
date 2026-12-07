@@ -25,13 +25,17 @@ export function nextUpContent(tasks: ScheduledTask[], now: number): WidgetConten
   return normalizeWidget({ title: lines.length ? 'Next up' : 'Nothing scheduled', lines });
 }
 
-let started = false;
-/** Keeps the widget showing the next tasks: on every schedule change, and every 15 minutes. Safe to call more than once. */
-export function startNextUpWidget(): void {
-  if (started) return;
-  started = true;
+let stopWriter: (() => void) | null = null;
+/**
+ * Keeps the widget showing the next tasks: on every schedule change, and every 15 minutes. Returns a function that stops it.
+ * Calling it again while running returns the same stop function.
+ */
+export function startNextUpWidget(): () => void {
+  if (stopWriter) return stopWriter;
   const refresh = () => useWidgetContent.getState().setContent(nextUpContent(useSchedule.getState().tasks, Date.now()));
   refresh();
-  useSchedule.subscribe((st, prev) => { if (st.tasks !== prev.tasks) refresh(); });
-  setInterval(refresh, REFRESH_MS);
+  const unsubscribe = useSchedule.subscribe((st, prev) => { if (st.tasks !== prev.tasks) refresh(); });
+  const timer = setInterval(refresh, REFRESH_MS);
+  stopWriter = () => { unsubscribe(); clearInterval(timer); stopWriter = null; };
+  return stopWriter;
 }

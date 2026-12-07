@@ -28,8 +28,9 @@ describe('next-up widget', () => {
   });
 
   it('keeps the widget current when the schedule changes', () => {
-    startNextUpWidget();
+    const stop = startNextUpWidget();
     useSchedule.setState({ tasks: [task({ id: 'b', name: 'Call the bank', hour: 10, minute: 0 })] });
     expect(useWidgetContent.getState().content.lines).toEqual(['10:00 Call the bank']);
+    stop();
   });
 });
