@@ -81,9 +81,10 @@ export function relevantReferences(message: string, resources: Array<{ name: str
 
 /** The note added under the chat's instructions, or '' when no skill applies. */
 /** `limits` is the model's context size, or that and the skills the chosen agent specialises in. */
-export function skillsNote(message: string, skills: Skill[], limits: number | { contextTokens: number; specialist?: string[] }): string {
-  const { contextTokens, specialist = [] } = typeof limits === 'number' ? { contextTokens: limits } : limits;
-  const skill = pickSkill(message, skills, specialist);
+export function skillsNote(message: string, skills: Skill[], limits: number | { contextTokens: number; specialist?: string[]; approved?: Skill }): string {
+  const { contextTokens, specialist = [], approved } = typeof limits === 'number' ? { contextTokens: limits } : limits;
+  // A skill the person said yes to (matched by meaning) counts when no keyword picked one.
+  const skill = pickSkill(message, skills, specialist) ?? approved;
   if (!skill) return '';
   const room = skillBudgetChars(contextTokens);
   const files = skill.resources ?? [];

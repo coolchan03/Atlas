@@ -15,6 +15,8 @@ import { injectLibraryContext } from '../../services/researchLibrary/chatContext
 import { LIBRARY_TOOL_IDS } from '../../services/researchLibrary/tools';
 import { chartNote } from '../../study/chart';
 import { skillsNote } from '../../skills/selectSkills';
+import { approvedSkillFor } from '../../skills/skillMeaning';
+import type { Skill } from '../../skills/skillsStore';
 import { learnedNote } from '../../learning/learnedNote';
 import { setTurnSources, sourcesFromChunks } from '../../services/rag/turnSources';
 import { needsReadingInParts, readInParts } from '../../services/readInParts';
@@ -440,7 +442,8 @@ const applyGemma4ThinkToken = (prompt: string, model: DownloadedModel | null | u
   return prepend ? `<|think|>\n${prompt}` : prompt;
 };
 
-function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageText: string): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean } {
+function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { text: string; approved?: Skill }): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean } {
+  const messageText = turn.text;
   const project = conversation?.projectId ? useProjectStore.getState().getProject(conversation.projectId) : null;
   const { activeServerId, activeRemoteTextModelId } = useRemoteServerStore.getState();
   // Native tool-calling of the ACTIVE LOCAL engine (llama Jinja support / LiteRT loaded), resolved
@@ -473,7 +476,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, messageT
     + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
     + locationNote()
     + learnedNote(messageText)
-    + skillsNote(messageText, skillsFor(conversation?.agentId), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: agentSkillNames(conversation?.agentId) })
+    + skillsNote(messageText, skillsFor(conversation?.agentId), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: agentSkillNames(conversation?.agentId), approved: turn.approved })
     + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
   return { enabledTools, rawPrompt, localToolSupport };
 }
@@ -528,7 +531,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     return;
   }
   const conversation = useChatStore.getState().conversations.find(c => c.id === targetConversationId);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, messageText);
+  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, skillsFor(conversation?.agentId), agentSkillNames(conversation?.agentId)) });
   const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText);
   let researchMessage = messageText;
   let usedOfflineProjectEvidence = false;
@@ -859,7 +862,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const messages = (conversation?.messages || []).filter((m: Message) => !m.isSystemInfo);
   const messagesUpToUser = messages.slice(0, messages.findIndex((m: Message) => m.id === userMessage.id) + 1)
     .map(m => m.id === userMessage.id ? { ...m, content: messageText } : m);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, messageText);
+  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, skillsFor(conversation?.agentId), agentSkillNames(conversation?.agentId)) });
   const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText);
   const isRemote = !!useRemoteServerStore.getState().activeRemoteTextModelId;
   const activeTools = enabledTools;
