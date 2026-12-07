@@ -1,0 +1,86 @@
+/**
+ * Changes Atlas made to files, kept so the person can take them back. Before a file is changed, the text it had is saved in a
+ * file of its own; undoing puts that text back, or removes the file when Atlas created it. Only the list is in app storage.
+ */
+import RNFS from 'react-native-fs';
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { localUniqueId } from '../../utils/uniqueId';
+
+export interface UndoEntry {
+  id: string;
+  at: number;
+  /** The file that changed, as an absolute path. */
+  path: string;
+  /** What Atlas did, for the list: "Created", "Replaced", "Added to". */
+  note: string;
+  /** Whether the file existed before the change. False means undo removes it. */
+  existed: boolean;
+}
+
+/** Longest text kept for undo. A bigger change is saved without a way back, and the reply says so. */
+export const MAX_UNDO_CHARS = 1_000_000;
+const MAX_ENTRIES = 30;
+const DIR = `${RNFS.DocumentDirectoryPath}/atlas-undo`;
+
+interface UndoState {
+  entries: UndoEntry[];
+  add: (entry: UndoEntry) => UndoEntry[];
+  remove: (id: string) => void;
+}
+
+export const useUndoLog = create<UndoState>()(persist((set, get) => ({
+  entries: [],
+  /** Adds a change to the top of the list, and returns the entries pushed out (their backups can go). */
+  add: (entry) => {
+    const all = [entry, ...get().entries];
+    set({ entries: all.slice(0, MAX_ENTRIES) });
+    return all.slice(MAX_ENTRIES);
+  },
+  remove: (id) => set((s) => ({ entries: s.entries.filter((e) => e.id !== id) })),
+}), {
+  name: 'atlas-undo',
+  storage: createJSONStorage(() => AsyncStorage),
+  partialize: (s) => ({ entries: s.entries }),
+}));
+
+const backupPath = (id: string) => `${DIR}/${id}.txt`;
+
+async function dropBackup(id: string): Promise<void> {
+  try { if (await RNFS.exists(backupPath(id))) await RNFS.unlink(backupPath(id)); } catch { /* a leftover file is harmless */ }
+}
+
+/**
+ * Saves what the file says now, before the change. Returns the entry, or null when the change cannot be undone (the file is too big
+ * to keep, or could not be read). The caller should then say the change cannot be taken back.
+ */
+export async function rememberBeforeChange(path: string, note: string): Promise<UndoEntry | null> {
+  const id = localUniqueId('undo');
+  const existed = await RNFS.exists(path);
+  if (existed) {
+    let text: string;
+    try { text = await RNFS.readFile(path, 'utf8'); } catch { return null; }
+    if (text.length > MAX_UNDO_CHARS) return null;
+    await RNFS.mkdir(DIR);
+    await RNFS.writeFile(backupPath(id), text, 'utf8');
+  }
+  const entry: UndoEntry = { id, at: Date.now(), path, note, existed };
+  for (const old of useUndoLog.getState().add(entry)) await dropBackup(old.id);
+  return entry;
+}
+
+/** Puts the file back the way it was before the change, and drops that change from the list. */
+export async function undoChange(id: string): Promise<string> {
+  const entry = useUndoLog.getState().entries.find((e) => e.id === id);
+  if (!entry) return 'That change is no longer in the list.';
+  if (entry.existed) {
+    if (!(await RNFS.exists(backupPath(id)))) return 'The saved text for that change is gone, so it cannot be undone.';
+    await RNFS.writeFile(entry.path, await RNFS.readFile(backupPath(id), 'utf8'), 'utf8');
+  } else if (await RNFS.exists(entry.path)) {
+    await RNFS.unlink(entry.path);
+  }
+  await dropBackup(id);
+  useUndoLog.getState().remove(id);
+  return `Undone: ${entry.path}`;
+}

@@ -41,6 +41,7 @@ const STORES: Record<string, () => any> = {
   'atlas-skills': () => require('../skills/skillsStore').useSkills,
   'atlas-custom-helpers': () => require('../workflows/customHelpers').useCustomHelpers,
   'atlas-schedule': () => require('../schedule/store').useSchedule,
+  'atlas-undo': () => require('../services/undo/undoLog').useUndoLog,
   'atlas-approvals': () => require('../services/approvals/approvalQueue').useApprovalQueue,
   'atlas-autofill': () => require('../services/browser/autofillProfile').useAutofillProfile,
   'atlas-topics': () => require('../topics/store').useTopics,

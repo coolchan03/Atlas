@@ -1,6 +1,7 @@
 import { hasControlCharacter } from '../utils/controlCharacters';
 import { Alert, NativeModules, PermissionsAndroid } from 'react-native';
 import RNFS from 'react-native-fs';
+import { rememberBeforeChange } from '../services/undo/undoLog';
 
 /**
  * Atlas assistant tools: files, web pages, calendar, memory.
@@ -115,10 +116,11 @@ export async function writeFile(path: string, content: string, append = false): 
     append ? 'Add' : exists ? 'Replace' : 'Create',
   );
   if (!ok) return 'The user declined, or did not answer in time. Nothing was written.';
+  const change = await rememberBeforeChange(p, append ? 'Added to' : exists ? 'Replaced' : 'Created');
   await RNFS.mkdir(p.substring(0, p.lastIndexOf('/')));
   if (append && exists) await RNFS.appendFile(p, content, 'utf8');
   else await RNFS.writeFile(p, content, 'utf8');
-  return `Saved ${p} (${content.length} characters).`;
+  return `Saved ${p} (${content.length} characters). ${change ? 'The person can undo this in Agent activity.' : 'This change is too big to undo.'}`;
 }
 
 export async function createWebPage(name: string, html: string): Promise<string> {

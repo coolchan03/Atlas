@@ -7,6 +7,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { agentActivity, ActivityEntry, ActivityStatus, formatActivity } from '../services/agentActivity';
 import { runSavedSuite } from '../services/sandbox/sandboxTools';
 import { useTestSuites } from '../services/sandbox/testSuites';
+import { undoChange, useUndoLog } from '../services/undo/undoLog';
 
 /** The name the person sees for each tool. */
 const LABEL: Record<string, string> = {
@@ -55,12 +56,42 @@ export const AgentActivityScreen: React.FC = () => {
       </Text>
       <ScrollView contentContainerStyle={styles.list}>
         <SuitesSection />
+        <ChangesSection />
         {entries.length === 0 && (
           <Text style={[styles.description, { color: colors.textSecondary }]} testID="activity-empty">Nothing yet. When the agent opens a page or runs code, it shows here.</Text>
         )}
         {entries.map((e) => <ActivityRow key={e.id} entry={e} />)}
       </ScrollView>
     </SafeAreaView>
+  );
+};
+
+/** The files the agent changed, newest first. Undo puts back the text the file had before that change. */
+const ChangesSection: React.FC = () => {
+  const { colors } = useTheme();
+  const entries = useUndoLog((st) => st.entries);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  if (entries.length === 0) return null;
+  const undo = (id: string) => {
+    undoChange(id)
+      .then((text) => setNotes((n) => ({ ...n, [id]: text })))
+      .catch((e: Error) => setNotes((n) => ({ ...n, [id]: e.message })));
+  };
+  return (
+    <View style={[styles.row, { borderColor: colors.border }]} testID="activity-changes">
+      <Text style={[styles.title, { color: colors.text }]}>Files Atlas changed</Text>
+      {entries.map((e) => (
+        <View key={e.id} style={styles.suite} testID={`change-${e.id}`}>
+          <View style={styles.rowTop}>
+            <Text style={[styles.description, { color: colors.text }]} numberOfLines={2}>{`${e.note}: ${e.path}`}</Text>
+            <TouchableOpacity onPress={() => undo(e.id)} accessibilityRole="button" accessibilityLabel={`Undo change to ${e.path}`} testID={`undo-${e.id}`}>
+              <Text style={[styles.action, { color: colors.primary }]}>Undo</Text>
+            </TouchableOpacity>
+          </View>
+          {notes[e.id] ? <Text style={[styles.meta, { color: colors.textSecondary }]}>{notes[e.id]}</Text> : null}
+        </View>
+      ))}
+    </View>
   );
 };
 
