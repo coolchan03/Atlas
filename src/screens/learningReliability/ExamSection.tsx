@@ -9,6 +9,7 @@ import { exams, judgeWritesQuestions, runExamNow } from '../../learning/engine';
 import { BENCHMARK_VERSION, EXAM_MODE_LABEL, REASON_LABEL, attemptsFor, dueRetests, parseExpected, reasonCounts, type ExamResult } from '../../learning/exams';
 import { sectionStyles as s } from './sectionStyles';
 import { QuestionImport } from './QuestionImport';
+import { whatToTry } from '../../utils/whatToTry';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -66,14 +67,14 @@ export const ExamSection: React.FC<{ onChanged: () => void }> = ({ onChanged }) 
     try {
       const ran = await runExamNow(subject, setStatus, only);
       if (ran.some((m) => m.items.some((i) => i.reason === 'stopped'))) Alert.alert('The exam stopped early', 'Five answers in a row earned nothing, so the rest were not asked: asking more only repeats the failure. Try a larger model for the learner, let it study the subject again (it re-studies questions it keeps missing), or check that the answer keys use wordings the model would use.');
-    } catch (e: any) { Alert.alert('Exam', String(e?.message || e)); } finally { setRunning(false); setStatus(''); setVersion((v) => v + 1); onChanged(); }
+    } catch (e: any) { Alert.alert('Exam', whatToTry(e)); } finally { setRunning(false); setStatus(''); setVersion((v) => v + 1); onChanged(); }
   };
   const judgeQuestions = async () => {
     setRunning(true);
     try {
       const r = await judgeWritesQuestions(subject, setStatus);
       Alert.alert('Application questions', r.added ? `${r.added} new question${r.added === 1 ? '' : 's'} added with hidden answer keys.${r.familiar ? ` ${r.familiar} dropped for only restating what was learned.` : ''}` : 'No new question came back that was not just a repeat. Try again after more is learned.');
-    } catch (e: any) { Alert.alert('Application questions', String(e?.message || e)); } finally { setRunning(false); setStatus(''); setVersion((v) => v + 1); onChanged(); }
+    } catch (e: any) { Alert.alert('Application questions', whatToTry(e)); } finally { setRunning(false); setStatus(''); setVersion((v) => v + 1); onChanged(); }
   };
   const field = [s.input, { color: colors.text, borderColor: colors.border }];
   return (

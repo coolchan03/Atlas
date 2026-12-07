@@ -29,6 +29,7 @@ import { QuestionImport } from './learningReliability/QuestionImport';
 import { ProjectZip } from './learningReliability/ProjectZip';
 import { HistoricalReportsPanel } from './learningReliability/HistoricalReportsPanel';
 import { phaseOf } from '../learning/phase';
+import { whatToTry } from '../utils/whatToTry';
 const literalStyles = StyleSheet.create({
   s1: { marginTop: 0 },
   s2: { fontWeight: '700' },
@@ -129,7 +130,7 @@ export const LearningScreen: React.FC = () => {
   const addDocuments = async (from: 'files' | 'folder' | 'pick-folder') => {
     const projectId = cfg.projectId || projectForSubject(expertName(agentId));
     if (!cfg.projectId) setConfig(agentId, { projectId });
-    setDocStatus('Starting...');
+    setDocStatus('Starting…');
     try {
       if (from === 'files') {
         const r = await pickAndAddFiles(projectId, setDocStatus);
@@ -141,7 +142,7 @@ export const LearningScreen: React.FC = () => {
         const { dir, result } = await addWorkspaceFolder(projectId, setDocStatus);
         Alert.alert('Documents', `${summarize(result)}\n\nFolder read: ${dir}`);
       }
-    } catch (e: any) { Alert.alert('Could not add documents', String(e?.message || e)); }
+    } catch (e: any) { Alert.alert('Could not add documents', whatToTry(e)); }
     setDocStatus('');
   };
 
@@ -170,7 +171,7 @@ export const LearningScreen: React.FC = () => {
     try {
       const project = projects.find((p) => p.id === cfg.projectId)?.name;
       setSuggestion(await refineTask(cfg.topic, (s, u) => require('../study/engine').askModel(s, u), { project }));
-    } catch (e: any) { Alert.alert('Could not refine the task', String(e?.message || e)); } finally { setRefining(false); }
+    } catch (e: any) { Alert.alert('Could not refine the task', whatToTry(e)); } finally { setRefining(false); }
   };
   const askReport = () => {
     const r = askAsReport(agentId, newQ);
@@ -182,9 +183,9 @@ export const LearningScreen: React.FC = () => {
     try {
       const chat = startTalkChat(agentId);
       navigation.navigate('Chat', { conversationId: chat.conversationId, ...(chat.projectId ? { projectId: chat.projectId } : {}), starter: chat.starter });
-    } catch (e: any) { Alert.alert('Could not start the chat', String(e?.message || e)); }
+    } catch (e: any) { Alert.alert('Could not start the chat', whatToTry(e)); }
   };
-  const start = () => { setRunning(true); setStatusText('Starting...'); startLearning(agentId).catch((e) => setStatusText(String(e?.message || e))).finally(() => setRunning(false)); };
+  const start = () => { setRunning(true); setStatusText('Starting…'); startLearning(agentId).catch((e) => setStatusText(String(e?.message || e))).finally(() => setRunning(false)); };
 
   const settings = (
     <View>
@@ -280,7 +281,7 @@ export const LearningScreen: React.FC = () => {
 
       <View style={styles.statusBox}>
         <Text style={[styles.phase, { color: phase.phase === 'blocked' ? colors.error : phase.phase === 'idle' || phase.phase === 'paused' ? colors.textMuted : colors.primary }]} testID="learn-phase">{phase.label}</Text>
-        <Text style={styles.statusText}>{running || !/^(Idle|Stopped|Running|Starting...)$/.test(statusText) ? statusText : 'Idle'}</Text>
+        <Text style={styles.statusText}>{running || !/^(Idle|Stopped|Running|Starting…)$/.test(statusText) ? statusText : 'Idle'}</Text>
         <Text style={styles.counts} testID="learn-load">
           {(() => { const l = learningLoad(); return `Context ${l.contextTokens} tokens · room for stored knowledge ~${l.knowledgeTokens}${l.pressure ? ' (halved: saving power)' : ''}${l.knowledgeTokens < 2000 && !l.pressure ? '. A larger context length in Chat settings gives it more room.' : ''}`; })()}
         </Text>
@@ -504,7 +505,7 @@ export const LearningScreen: React.FC = () => {
           <SessionReviewSheet visible={reviewing} proposal={sessionProposal(agentId)} canSaveAnswers={!!cfg.projectId}
             onClose={() => setReviewing(false)}
             onDiscard={() => { discardSession(agentId); setReviewing(false); Alert.alert('Done', 'The session was thrown away. Nothing was kept.'); }}
-            onKeep={async (approved) => { setReviewing(false); try { Alert.alert('Done', await keepSession(agentId, approved)); } catch (e: any) { Alert.alert('Could not keep it', String(e?.message || e)); } }} />
+            onKeep={async (approved) => { setReviewing(false); try { Alert.alert('Done', await keepSession(agentId, approved)); } catch (e: any) { Alert.alert('Could not keep it', whatToTry(e)); } }} />
         </View>
       )}
 

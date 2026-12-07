@@ -8,6 +8,7 @@ import { useAppStore } from '../stores/appStore';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { whatToTry } from '../utils/whatToTry';
 
 const SCREENS = [
   { key: 'Home', label: 'Home screen' },
@@ -43,7 +44,7 @@ export const BackgroundSettingsScreen: React.FC = () => {
     } catch (e: any) {
       const { isErrorWithCode, errorCodes } = require('@react-native-documents/picker');
       if (!isErrorWithCode(e) || e.code !== errorCodes.OPERATION_CANCELED) {
-        Alert.alert('Could not pick image', String(e?.message ?? e));
+        Alert.alert('Could not pick image', whatToTry(e));
       }
     }
   };

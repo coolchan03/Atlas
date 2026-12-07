@@ -128,7 +128,7 @@ export function getDownloadStatusLabel(status: string, reasonCode?: string, reas
     return 'Queued';
   }
   if (status === 'failed') return toUserMessage(reason, reasonCode);
-  if (status === 'running' || status === 'downloading') return 'Downloading...';
+  if (status === 'running' || status === 'downloading') return 'Downloading…';
   return toUserMessage(reason, reasonCode);
 }
 

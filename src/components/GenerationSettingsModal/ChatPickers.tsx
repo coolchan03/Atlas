@@ -8,6 +8,7 @@ import { useProjectStore } from '../../stores/projectStore';
 import { useVoiceProfiles } from '../../atlasVoice/profiles';
 import { CHAT_TONES, type ChatTonePreset } from '../../services/chatTone';
 import type { Conversation } from '../../types';
+import { whatToTry } from '../../utils/whatToTry';
 
 type Option = { id: string; label: string };
 
@@ -38,7 +39,7 @@ export const ChatPickers: React.FC<{ conv: Conversation }> = ({ conv }) => {
   const voices = useVoiceProfiles((s) => s.profiles);
   const { setConversationAgent, setConversationProject, setConversationVoiceProfile, setConversationTone } = useChatStore.getState();
   const moveToProject = (id: string) => {
-    try { setConversationProject(conv.id, id || null); } catch (e: any) { Alert.alert('Cannot move chat', String(e?.message || e)); }
+    try { setConversationProject(conv.id, id || null); } catch (e: any) { Alert.alert('Cannot move chat', whatToTry(e)); }
   };
   return (
     <>

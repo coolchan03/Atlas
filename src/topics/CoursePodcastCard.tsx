@@ -10,6 +10,7 @@ import { listVoices, keepScreenOn } from '../atlasVoice/tts';
 import { modelSpeed, podcastContextWarning } from '../study/engine';
 import { coursePodcastProject, makeCoursePodcast, writtenLessons } from './coursePodcast';
 import type { Course } from './store';
+import { whatToTry } from '../utils/whatToTry';
 
 /** "Make a podcast" for a course: the same options as Study mode, written from the lessons that are already on the board. */
 export function CoursePodcastCard({ course }: { course: Course }) {
@@ -26,13 +27,13 @@ export function CoursePodcastCard({ course }: { course: Course }) {
   const make = async () => {
     stop.current = false;
     setOpen(false);
-    setBusy('Starting...');
+    setBusy('Starting…');
     keepScreenOn(true, 'course-podcast'); // a long episode: don't let the phone sleep and pause it
     try {
       const r = await makeCoursePodcast(course, { ...choices, hosts: voiceCount >= 2 ? choices.hosts : 1 }, { onStep: setBusy, shouldStop: () => stop.current });
       navigation.navigate('Study', { projectId: coursePodcastProject(course.id), openAt: r.createdAt });
     } catch (e: any) {
-      Alert.alert('Could not make the podcast', String(e?.message || e));
+      Alert.alert('Could not make the podcast', whatToTry(e));
     } finally { setBusy(null); keepScreenOn(false, 'course-podcast'); }
   };
 

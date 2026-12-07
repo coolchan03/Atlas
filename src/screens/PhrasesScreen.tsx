@@ -10,6 +10,7 @@ import { PHRASES_EN, PHRASE_LANGUAGES, Phrase } from '../phrases/data';
 import { speakIn, stop, onMissingLanguage } from '../atlasVoice/tts';
 import { ensureTextModel } from '../atlasTools/models';
 import { completeSmallTask } from '../services/engines';
+import { whatToTry } from '../utils/whatToTry';
 const BACKGROUNDCOLOR_111 = '#111';
 const COLOR_FFF = '#fff';
 const COLOR_CCC = '#ccc';
@@ -91,7 +92,7 @@ export const PhrasesScreen: React.FC = () => {
       const lines = out.replace(/<think>[\s\S]*?<\/think>/g, '').trim().split('\n').map((l) => l.trim()).filter(Boolean);
       setShown({ text: lines[0] || '', roman: /^(ja|zh|ar|hi|ru)/.test(code) ? lines[1] : undefined, en: `${custom.trim()} (translated by the AI - may contain mistakes)` });
     } catch (e: any) {
-      Alert.alert('Could not translate', String(e?.message || e));
+      Alert.alert('Could not translate', whatToTry(e));
     } finally { setBusy(false); }
   };
 

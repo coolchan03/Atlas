@@ -20,7 +20,7 @@ export const Readout: React.FC<{
       <View style={styles.readout}>
         <Text style={[styles.degrees, { color: ink }]}>{heading === null ? '--' : `${Math.round(heading)}°`}</Text>
         <View style={styles.side}>
-          <Text style={[styles.cardinal, { color: ink }]}>{heading === null ? 'Starting...' : name}</Text>
+          <Text style={[styles.cardinal, { color: ink }]}>{heading === null ? 'Starting…' : name}</Text>
           {!!city && <Text style={[styles.place, { color: ink }]}>{city}</Text>}
         </View>
       </View>

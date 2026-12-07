@@ -5,6 +5,7 @@ import qrcode from 'qrcode-generator';
 import { nearbyAvailable, nearbySync, qrScanAvailable, scanPairingCode } from '../../services/nearbySync';
 import type { NearbyStatus } from '../../services/nearbySync';
 import { useTheme } from '../../theme';
+import { whatToTry } from '../../utils/whatToTry';
 
 /** Scannable pairing invitation. Its short-lived key must never be logged. */
 function AtlasPairingQr({ value }: { value: string }) {
@@ -38,13 +39,13 @@ export function NearbySyncSettings() {
     try {
       await nearbySync.setEnabled(next);
       if (!next) setInvitation('');
-    } catch (e) { Alert.alert('Sync unavailable', String(e)); }
+    } catch (e) { Alert.alert('Sync unavailable', whatToTry(e)); }
     finally { setWorking(false); }
   };
   const onInvite = async () => {
     setWorking(true);
     try { setInvitation(await nearbySync.createInvitation()); }
-    catch (e) { Alert.alert('Pairing error', String(e)); }
+    catch (e) { Alert.alert('Pairing error', whatToTry(e)); }
     finally { setWorking(false); }
   };
   const onPair = async (value: string) => {
@@ -57,7 +58,7 @@ export function NearbySyncSettings() {
       await nearbySync.joinInvitation(value);
       setPaste('');
       Alert.alert('Paired', 'Atlas will sync when both devices are open on the same local network.');
-    } catch (e) { Alert.alert('Pairing failed', String(e)); }
+    } catch (e) { Alert.alert('Pairing failed', whatToTry(e)); }
     finally { setWorking(false); }
   };
   const onScan = async () => {
@@ -69,13 +70,13 @@ export function NearbySyncSettings() {
   const manualSync = async (peer: string) => {
     setWorking(true);
     try { await nearbySync.syncPeer(peer); Alert.alert('Synced', 'Changes were exchanged securely.'); }
-    catch (e) { Alert.alert('Could not sync', String(e)); }
+    catch (e) { Alert.alert('Could not sync', whatToTry(e)); }
     finally { setWorking(false); }
   };
   const forget = (peer: string) => Alert.alert('Unpair device?', 'This revokes access to future sync. Existing files remain on both devices.', [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Unpair', style: 'destructive', onPress: () =>
-      nearbySync.unpair(peer).catch(e => Alert.alert('Could not unpair', String(e))) },
+      nearbySync.unpair(peer).catch(e => Alert.alert('Could not unpair', whatToTry(e))) },
   ]);
   if (!nearbyAvailable) return null;
   return (
@@ -99,7 +100,7 @@ export function NearbySyncSettings() {
             <Text style={[styles.description, { color: colors.textSecondary }]}>Off by default. Enable on both trusted devices to synchronize API keys securely.</Text>
           </View>
           <Switch testID="nearby-secrets-toggle" disabled={working} value={status.shareSecrets}
-            onValueChange={(enabled) => { void nearbySync.setShareSecrets(enabled).catch(e => Alert.alert('Could not change credential sharing', String(e))); }} />
+            onValueChange={(enabled) => { void nearbySync.setShareSecrets(enabled).catch(e => Alert.alert('Could not change credential sharing', whatToTry(e))); }} />
         </View>
         <Pressable testID="nearby-pair-button" style={[styles.button, { backgroundColor: colors.primary }]} disabled={working} onPress={onInvite}>
           <Text style={styles.buttonText}>Show pairing QR code</Text>

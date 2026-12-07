@@ -39,7 +39,7 @@ import { useLayoutClass } from '../hooks/useLayoutClass';
 import { ResizableSplit } from '../components/ResizableSplit';
 import { useOffGrid } from '../atlasTools/offGrid';
 import { UndoRow, useUndo } from '../components/UndoRow';
-
+import { whatToTry } from '../utils/whatToTry';
 /** The board's colored band is chosen by a square's kind; each format borrows one so formats read apart at a glance. */
 const BOARD_KIND: Record<SquareFormat, SpaceKind> = {
   lesson: 'lesson', quiz: 'speed', cards: 'story', match: 'wordsearch', order: 'podcast', practice: 'call',
@@ -166,7 +166,7 @@ export const TopicsScreen: React.FC = () => {
     try {
       const id = await importCourseFile(given.projectId);
       if (id) navigation.navigate('TopicBoard', { courseId: id });
-    } catch (e: any) { Alert.alert('Could not open that course', String(e?.message || e)); }
+    } catch (e: any) { Alert.alert('Could not open that course', whatToTry(e)); }
   };
   const confirmDelete = (c: Course) => requestCourseDeletion(c,undo,remove);
 

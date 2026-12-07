@@ -38,7 +38,7 @@ export function WorkspaceOrganizer({onClose}:{onClose:()=>void}) {
       <ScrollView contentContainerStyle={s.body}>
         <Text style={{color:colors.textSecondary}}>Select files in Atlas's workspace. A new folder will contain verified copies grouped by file type. Originals and existing folders are not changed.</Text>
         {!!error&&<Text style={{color:colors.error}}>{error}</Text>}
-        {busy&&<Text style={{color:colors.text}}>Working...</Text>}
+        {busy&&<Text style={{color:colors.text}}>Working…</Text>}
         {result?<Text selectable style={{color:colors.text}}>{result}</Text>:review?<>
           {organizePlan(chosen).map(f=><Text key={f.name} style={{color:colors.text}}>{f.name} - {f.category}</Text>)}
           <Button title="Copy selected files" disabled={busy} testID="organize-confirm" onPress={()=>Alert.alert('Create organized copies?',`Copy ${chosen.length} files into a new folder? Originals are kept.`,[{text:'Cancel',style:'cancel'},{text:'Copy',onPress:start}])}/>

@@ -26,6 +26,7 @@ import { MakePanel, type MakeChoices, type Maker } from '../music/MakePanel';
 import { TrackList } from '../music/TrackList';
 import { AMBIENT, type AmbientKind } from '../music/ambient';
 import { SPACING } from '../constants';
+import { whatToTry } from '../utils/whatToTry';
 
 
 /** The two halves of Music Studio: making a track, and the AI radio. */
@@ -69,7 +70,7 @@ function MakeMusic() {
   const position = usePlaybackPosition(playing);
   const play = async (track: InstrumentalTrack) => {
     try { await instrumentalPlayer.play(track); }
-    catch (error: any) { Alert.alert('Playback failed', String(error?.message || error)); }
+    catch (error: any) { Alert.alert('Playback failed', whatToTry(error)); }
   };
   const saveScore = async (next: MusicScore, by?: string, seconds = duration): Promise<void> => {
     const track = await saveInstrumental(next, { mood, seconds, by, onStep: setStatus });
@@ -85,7 +86,7 @@ function MakeMusic() {
     setBusy(true);
     setStatus(`Writing a ${STYLES[useMood].label} tune...`);
     try { await saveScore(composeStyled(prompt, useMood, { variant: useVariant, energy })); }
-    catch (error: any) { Alert.alert('Could not make the music', String(error?.message || error)); }
+    catch (error: any) { Alert.alert('Could not make the music', whatToTry(error)); }
     finally { setBusy(false); setStatus(''); }
   };
   /** The hidden composer writes the tune with the on-phone AI and a long list of instruments; the built-in composer steps in if it cannot. */
@@ -98,7 +99,7 @@ function MakeMusic() {
       setStatus(composed.via === 'composer' ? 'The composer wrote the score. Checking it against the key and chords...' : 'The AI could not write a usable score; using the built-in composer...');
       await saveScore(composed.score, composed.via === 'composer' ? 'Atlas composer' : 'built-in composer');
       if (composed.via === 'built-in') Alert.alert('Made with the built-in composer', `${composed.note}${composed.diagnostics?.fallbackReason ? `\n\nWhy: ${composed.diagnostics.fallbackReason}` : ''}`);
-    } catch (error: any) { Alert.alert('Could not make the music', String(error?.message || error)); }
+    } catch (error: any) { Alert.alert('Could not make the music', whatToTry(error)); }
     finally { setBusy(false); setStatus(''); }
   };
   /** Brings in a standard MIDI file: it becomes a saved track that can be played, edited, varied and extended like any other. */
@@ -112,7 +113,7 @@ function MakeMusic() {
       const imported = fromMidi(fromBase64(await RNFS.readFile(local.replace(/^file:\/\//, ''), 'base64')), file.name || '');
       await saveScore(imported, 'imported MIDI file', scoreSeconds(imported));
     } catch (error: any) {
-      if (!/cancel/i.test(String(error?.message || error)) && error?.code !== 'OPERATION_CANCELED') Alert.alert('Could not bring in the MIDI file', String(error?.message || error));
+      if (!/cancel/i.test(whatToTry(error)) && error?.code !== 'OPERATION_CANCELED') Alert.alert('Could not bring in the MIDI file', whatToTry(error));
     } finally { setBusy(false); setStatus(''); }
   };
   /** A saved tune followed by a new contrasting section, saved as a new track. */
@@ -126,7 +127,7 @@ function MakeMusic() {
       const style = (STYLES[track.mood as StyleMood] ? track.mood : mood) as StyleMood;
       const composed = await composeContinuation(saved as MusicScore, { mood: style });
       await saveScore(composed.score, 'Atlas composer', scoreSeconds(composed.score));
-    } catch (error: any) { Alert.alert('Could not extend the tune', String(error?.message || error)); }
+    } catch (error: any) { Alert.alert('Could not extend the tune', whatToTry(error)); }
     finally { setBusy(false); setStatus(''); }
   };
   /** A variation of a saved tune: same key and chords, a new melody, written by the composer from the saved score. */
@@ -141,7 +142,7 @@ function MakeMusic() {
       const composed = await composeVariation(saved as MusicScore, { mood: style, seconds: track.seconds });
       await saveScore(composed.score, composed.via === 'composer' ? 'Atlas composer' : 'built-in composer', scoreSeconds(composed.score));
       if (composed.via === 'built-in') Alert.alert('Made with the built-in composer', `${composed.note}${composed.diagnostics?.fallbackReason ? `\n\nWhy: ${composed.diagnostics.fallbackReason}` : ''}`);
-    } catch (error: any) { Alert.alert('Could not make a variation', String(error?.message || error)); }
+    } catch (error: any) { Alert.alert('Could not make a variation', whatToTry(error)); }
     finally { setBusy(false); setStatus(''); }
   };
   /** Makes a background sound (white noise, rain...) and plays it on a loop. */
@@ -154,7 +155,7 @@ function MakeMusic() {
       useMusicLibrary.getState().setLoop(true);
       setStatus('Starting the player...');
       await play(track);
-    } catch (error: any) { Alert.alert('Could not make the sound', String(error?.message || error)); }
+    } catch (error: any) { Alert.alert('Could not make the sound', whatToTry(error)); }
     finally { setBusy(false); setStatus(''); }
   };
   const another = () => { setVariant(variant + 1); return make({ variant: variant + 1 }); };
@@ -171,7 +172,7 @@ function MakeMusic() {
   const togglePlayer = async () => {
     if (playback.playing) { instrumentalPlayer.pause(); return; }
     if (playback.paused && playback.current?.id === activeTrack?.id) {
-      try { await instrumentalPlayer.resume(); } catch (e: any) { Alert.alert('Could not resume', String(e?.message || e)); }
+      try { await instrumentalPlayer.resume(); } catch (e: any) { Alert.alert('Could not resume', whatToTry(e)); }
       return;
     }
     if (activeTrack) await play(activeTrack);
@@ -181,7 +182,7 @@ function MakeMusic() {
     { text: 'Cancel' },
     { text: 'Delete', style: 'destructive', onPress: () => {
       if (playback.current?.id === track.id) instrumentalPlayer.stop();
-      deleteInstrumentalTrack(track).catch((e) => Alert.alert('Could not delete', String(e?.message || e)));
+      deleteInstrumentalTrack(track).catch((e) => Alert.alert('Could not delete', whatToTry(e)));
       if (selected === track.id) setSelected('');
     } },
   ]);
@@ -213,9 +214,9 @@ function MakeMusic() {
           <Text style={[styles.small, { color: colors.textSecondary }]} testID="music-player-state">{playerStateText(playback, looping)}</Text>
           {!!playback.current && <PlaybackSeekBar position={position} duration={playback.current.seconds ?? 0} onSeek={(s) => instrumentalPlayer.seek(s)} />}
           <View style={styles.options}>
-            <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={() => instrumentalPlayer.previous().catch((e) => Alert.alert('Playback', String(e)))} accessibilityLabel="Previous instrumental" testID="music-previous"><Icon name="skip-back" size={18} color={colors.primary} /></TouchableOpacity>
+            <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={() => instrumentalPlayer.previous().catch((e) => Alert.alert('Playback', whatToTry(e)))} accessibilityLabel="Previous instrumental" testID="music-previous"><Icon name="skip-back" size={18} color={colors.primary} /></TouchableOpacity>
             <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={togglePlayer} disabled={!activeTrack} accessibilityLabel={playing ? 'Pause instrumental' : 'Play instrumental'} testID="music-play-pause"><Icon name={playing ? 'pause' : 'play'} size={18} color={colors.primary} /></TouchableOpacity>
-            <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={() => instrumentalPlayer.next().catch((e) => Alert.alert('Playback', String(e)))} accessibilityLabel="Next instrumental" testID="music-next"><Icon name="skip-forward" size={18} color={colors.primary} /></TouchableOpacity>
+            <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={() => instrumentalPlayer.next().catch((e) => Alert.alert('Playback', whatToTry(e)))} accessibilityLabel="Next instrumental" testID="music-next"><Icon name="skip-forward" size={18} color={colors.primary} /></TouchableOpacity>
             <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={() => instrumentalPlayer.stop()} accessibilityLabel="Stop instrumental" testID="music-stop"><Icon name="square" size={18} color={colors.primary} /></TouchableOpacity>
           </View>
         </View>

@@ -31,6 +31,7 @@ import { EpisodeAudioButtons } from './EpisodeAudioButtons';
 import { speakAndWait, stop, listVoices, TtsVoice, keepScreenOn } from '../atlasVoice/tts';
 import { useAtlasVoiceStore } from '../atlasVoice/store';
 import { cancelVideoExport, exportSlidesVideo, openVideo, shareVideo, videoExportAvailable, VideoExportCancelled, type SavedVideo, type VideoProgress } from '../services/videoExport';
+import { whatToTry } from '../utils/whatToTry';
 const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = 'rgba(0,0,0,0.5)';
 const FONTWEIGHT_400 = '400';
 const FONTWEIGHT_600 = '600';
@@ -253,7 +254,7 @@ export const StudyScreen: React.FC = () => {
       setResumeAt(0);
       setView(r);
     } catch (e: any) {
-      Alert.alert('Could not make the episode', String(e?.message || e));
+      Alert.alert('Could not make the episode', whatToTry(e));
     } finally { setBusy(null); keepScreenOn(false, 'study'); }
   };
 
@@ -269,7 +270,7 @@ export const StudyScreen: React.FC = () => {
       setResumeAt(0);
       setView(r);
     } catch (e: any) {
-      Alert.alert('Could not make the game', String(e?.message || e));
+      Alert.alert('Could not make the game', whatToTry(e));
     } finally { setBusy(null); keepScreenOn(false, 'study'); }
   };
 
@@ -287,7 +288,7 @@ export const StudyScreen: React.FC = () => {
       setFlipped({}); setPicked({}); setResumeAt(0);
       setView(r);
     } catch (e: any) {
-      Alert.alert('Could not make it', String(e?.message || e));
+      Alert.alert('Could not make it', whatToTry(e));
     } finally { setBusy(null); }
   };
 
@@ -360,7 +361,7 @@ export const StudyScreen: React.FC = () => {
         });
       }
     } catch (e: any) {
-      Alert.alert('Playback stopped', String(e?.message || e));
+      Alert.alert('Playback stopped', whatToTry(e));
     }
     if (playToken.current !== my) return; // a newer play (seek) took over
     runningRef.current = false;
@@ -402,7 +403,7 @@ export const StudyScreen: React.FC = () => {
     try {
       setSavedVideo(await exportSlidesVideo(title, slides, setExporting));
     } catch (e: any) {
-      if (!(e instanceof VideoExportCancelled)) Alert.alert('Could not save the video', String(e?.message || e));
+      if (!(e instanceof VideoExportCancelled)) Alert.alert('Could not save the video', whatToTry(e));
     } finally { setExporting(null); keepScreenOn(false, 'study'); }
   };
   const askSaveVideo = (title: string, slides: NonNullable<StudyResult['slides']>) => {
@@ -424,21 +425,21 @@ export const StudyScreen: React.FC = () => {
     try {
       const name = await saveMarkdown(safeFileName(textHeading(r), 'md'), studyMarkdown(r, textHeading(r)));
       if (name) Alert.alert('Saved', name);
-    } catch (e: any) { Alert.alert('Could not save the file', String(e?.message || e)); }
+    } catch (e: any) { Alert.alert('Could not save the file', whatToTry(e)); }
   };
   const saveBriefing = async (r: StudyResult, what: 'transcript' | 'summary') => {
     try {
       const h = textHeading(r);
       const name = await saveMarkdown(safeFileName(what === 'summary' ? `${h} summary` : h, 'md'), what === 'summary' ? briefingSummary(r, h) : briefingTranscript(r, h));
       if (name) Alert.alert('Saved', name);
-    } catch (e: any) { Alert.alert('Could not save the file', String(e?.message || e)); }
+    } catch (e: any) { Alert.alert('Could not save the file', whatToTry(e)); }
   };
   const savePowerPoint = async (r: StudyResult) => {
     try {
       const title = r.title || r.topic || 'Atlas slides';
       const name = await savePptx(safeFileName(title, 'pptx'), title, deckSlides(title, r.topic && r.topic !== title ? r.topic : '', { slides: r.slides ?? [], sources: r.sources }));
       if (name) Alert.alert('Saved', name);
-    } catch (e: any) { Alert.alert('Could not save the PowerPoint', String(e?.message || e)); }
+    } catch (e: any) { Alert.alert('Could not save the PowerPoint', whatToTry(e)); }
   };
   const openSource = (s: Source) => setSrc(s);
   const card = { backgroundColor: colors.surface, borderRadius: 10, padding: 14, marginBottom: 10 };

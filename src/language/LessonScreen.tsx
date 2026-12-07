@@ -200,7 +200,7 @@ function LessonWaiting({ error, step, onRetry, onFailed }: { error: string | nul
   const styles = useThemedStyles(createStyles);
   const [loading, setLoading] = useState<string | null>(null);
   const forceLoad = () => {
-    setLoading('Loading...');
+    setLoading('Loading…');
     languageService.forceLoadModel(setLoading).then(() => { setLoading(null); onRetry(); })
       .catch((e) => { setLoading(null); onFailed(String(e?.message || e)); });
   };

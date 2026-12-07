@@ -3,6 +3,7 @@ import { Alert, Linking } from 'react-native';
 import { useAuthStore } from '../../stores';
 import logger from '../../utils/logger';
 import { nearbySync } from './index';
+import { whatToTry } from '../../utils/whatToTry';
 
 /** Android camera QR deep-link: always ask the user before trusting a new peer. */
 export function useNearbyPairingIntent(): void {
@@ -23,7 +24,7 @@ export function useNearbyPairingIntent(): void {
             }
             nearbySync.joinInvitation(link).then(() =>
               Alert.alert('Device paired', 'Offline sync runs while both apps are open on the same local network.')
-            ).catch(error => { lastLink = ''; Alert.alert('Pairing failed', String(error)); });
+            ).catch(error => { lastLink = ''; Alert.alert('Pairing failed', whatToTry(error)); });
           } },
         ]);
     };

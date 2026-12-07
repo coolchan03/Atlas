@@ -147,7 +147,7 @@ jest.mock('../../../src/components', () => ({
             <Text>Download</Text>
           </TouchableOpacity>
         )}
-        {isDownloading && <Text testID={`${testID}-downloading`}>Downloading...</Text>}
+        {isDownloading && <Text testID={`${testID}-downloading`}>Downloading…</Text>}
       </View>
     );
   },

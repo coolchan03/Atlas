@@ -32,7 +32,7 @@ export const ProjectZip: React.FC<{ projectId: string }> = ({ projectId }) => {
   });
   const button = ({ label, kind, onPress, testID }: { label: string; kind: 'export' | 'import'; onPress: () => void; testID: string }) => (
     <TouchableOpacity onPress={onPress} disabled={!!busy} accessibilityRole="button" testID={testID} style={[s.button, { borderColor: colors.primary }]}>
-      <Text style={{ color: busy ? colors.textMuted : colors.primary }}>{busy === kind ? 'Working...' : label}</Text>
+      <Text style={{ color: busy ? colors.textMuted : colors.primary }}>{busy === kind ? 'Working…' : label}</Text>
     </TouchableOpacity>
   );
   return (

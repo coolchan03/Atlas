@@ -6,6 +6,7 @@ import type { ThemeColors } from '../theme';
 import { listAtlasPacks, installAtlasPack, saveTierToDrive, atlasLibraryProjectId, AtlasPack } from '../atlasTools/atlasPacks';
 import { importZipPack } from '../atlasTools/packImport';
 import { TIERS, missingTierSubjects, packsForTier, tierBytes, type TierId } from '../atlasTools/emergencyTiers';
+import { whatToTry } from '../utils/whatToTry';
 
 const KEY = 'atlas-installed-packs';
 const mb = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
@@ -33,7 +34,7 @@ export function AtlasPacksSection() {
   const install = async (p: AtlasPack, batch = false): Promise<boolean> => {
     if (!batch && running.current) return false;
     if (!batch) running.current = true;
-    setBusy({ name: p.name, msg: 'Starting...' });
+    setBusy({ name: p.name, msg: 'Starting…' });
     try {
       const r = await installAtlasPack(p, (msg) => setBusy({ name: p.name, msg }));
       if (!r.failed.length) {
@@ -45,7 +46,7 @@ export function AtlasPacksSection() {
       if (!batch) Alert.alert(r.failed.length ? 'Pack partially added' : 'Pack added', `${r.added} added, ${r.skipped} already there${r.failed.length ? [", ", String(r.failed.length), " could not be added"].join("") : ''}. Chat in the "Atlas - Library" project (Atlas agent) or use Study there.`);
       return !r.failed.length;
     } catch (e: any) {
-      if (!batch) Alert.alert('Could not add the pack', String(e?.message || e));
+      if (!batch) Alert.alert('Could not add the pack', whatToTry(e));
       return false;
     } finally { if (!batch) { running.current = false; setBusy(null); } }
   };
@@ -68,20 +69,20 @@ export function AtlasPacksSection() {
   const toDrive = async () => {
     if(running.current||missing.length||!tierPacks.length)return;
     running.current=true;
-    setBusy({ name: `tier-${tier}`, msg: 'Starting...' });
+    setBusy({ name: `tier-${tier}`, msg: 'Starting…' });
     try {
       const saved = await saveTierToDrive(tier, packs ?? [], (msg) => setBusy({ name: `tier-${tier}`, msg }));
       if (saved) Alert.alert('Saved', `${saved} is on your drive. To use it on any phone with Atlas: Import from a drive (below).`);
-    } catch (e: any) { Alert.alert('Could not save the package', String(e?.message || e)); } finally { running.current=false;setBusy(null); }
+    } catch (e: any) { Alert.alert('Could not save the package', whatToTry(e)); } finally { running.current=false;setBusy(null); }
   };
   const fromDrive = async () => {
     if(running.current)return;
     running.current=true;
-    setBusy({ name: 'import', msg: 'Starting...' });
+    setBusy({ name: 'import', msg: 'Starting…' });
     try {
       const r = await importZipPack(atlasLibraryProjectId(), (msg) => setBusy({ name: 'import', msg }));
       if (r) Alert.alert('Added from the drive', `${r.added} added, ${r.skipped} already there${r.failed.length ? [", ", String(r.failed.length), " could not be added"].join("") : ''}.`);
-    } catch (e: any) { Alert.alert('Could not add from the drive', String(e?.message || e)); } finally { running.current=false;setBusy(null); }
+    } catch (e: any) { Alert.alert('Could not add from the drive', whatToTry(e)); } finally { running.current=false;setBusy(null); }
   };
 
   return (

@@ -138,7 +138,7 @@ const TextModelTestScreen: React.FC = () => {
       if (cancelled.current) return;
 
       // 2. Load
-      set('load', 'run', before === model.id ? 'Already loaded' : 'Loading... (can take a minute)');
+      set('load', 'run', before === model.id ? 'Already loaded' : 'Loading… (can take a minute)');
       const t0 = Date.now();
       await activeModelService.loadTextModel(model.id, undefined, force ? { override: true } : undefined);
       const loadS = (Date.now() - t0) / 1000;

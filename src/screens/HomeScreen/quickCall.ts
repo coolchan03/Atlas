@@ -8,6 +8,7 @@ import { clearCallLaunch, prepareCallModel } from './callLaunch';
 import { instrumentalPlayer } from '../../music/backgroundPlayer';
 import { useAtlasVoiceStore } from '../../atlasVoice/store';
 import { ttsAvailable } from '../../atlasVoice/tts';
+import { whatToTry } from '../../utils/whatToTry';
 
 export interface CallChoice { agentId?: string; modelId?: string; projectId?: string; voiceProfileId?: string }
 
@@ -41,5 +42,5 @@ export async function startCall(navigate: (screen: string, params: { conversatio
     useUiModeStore.getState().setInterfaceMode('audio');
     navigate('Chat', { conversationId: id });
     return true;
-  } catch (e: any) { Alert.alert('Could not start the call', String(e?.message || e)); return false; } finally { clearCallLaunch(); }
+  } catch (e: any) { Alert.alert('Could not start the call', whatToTry(e)); return false; } finally { clearCallLaunch(); }
 }

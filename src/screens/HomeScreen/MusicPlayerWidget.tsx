@@ -7,6 +7,7 @@ import { useMusicLibrary } from '../../music/library';
 import { widgetStyles as w } from './widgetStyles';
 import { PlaybackSeekBar, usePlaybackPosition } from '../../music/PlaybackSeekBar';
 import { useMusicLibrary as useLibrary } from '../../music/library';
+import { whatToTry } from '../../utils/whatToTry';
 
 /** Functional in-app widget; audio graph survives Home -> Chat -> Studio navigation. */
 export function MusicPlayerWidget({ openStudio }: { openStudio: () => void }) {
@@ -22,9 +23,9 @@ export function MusicPlayerWidget({ openStudio }: { openStudio: () => void }) {
       else if (playback.current) await instrumentalPlayer.play(playback.current);
       else if (tracks.length) await instrumentalPlayer.play(tracks[0]);
       else openStudio();
-    } catch (e: any) { Alert.alert('Music playback', String(e?.message || e)); }
+    } catch (e: any) { Alert.alert('Music playback', whatToTry(e)); }
   };
-  const next = () => instrumentalPlayer.next().catch((e: any) => Alert.alert('Music playback', String(e?.message || e)));
+  const next = () => instrumentalPlayer.next().catch((e: any) => Alert.alert('Music playback', whatToTry(e)));
   return (
     <View testID="home-music-player-widget" style={[w.card, { borderColor: colors.border }]}>
       <Text style={[w.title, { color: colors.text }]} numberOfLines={1}>{playback.current?.title || 'Instrumental music'}</Text>

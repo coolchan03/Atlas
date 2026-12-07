@@ -13,6 +13,7 @@ import {RevisionComparison} from '../artifacts/RevisionComparison';
 import {isPublicPinSource,livePinScope} from '../pins/privacy';
 import type {Artifact, ArtifactFormat} from '../artifacts/model';
 import type {RootStackParamList} from '../navigation/types';
+import { whatToTry } from '../utils/whatToTry';
 
 const FORMATS: ArtifactFormat[] = ['markdown','text','csv','html'];
 
@@ -35,7 +36,7 @@ function shareArtifact(artifact:Artifact,version:string) {
     const latest=useArtifacts.getState().artifacts.find(a=>a.id===artifact.id);
     const revision=latest?.revisions.find(r=>r.id===version);
     if(!latest||!revision||(latest.source&&!isPublicPinSource(latest.source.conversationId,livePinScope()))){Alert.alert('Cannot share','This revision or its original source is unavailable or protected.');return;}
-    Share.share({title:latest.title,message:revision.text}).catch(e=>Alert.alert('Share failed',String(e.message||e)));
+    Share.share({title:latest.title,message:revision.text}).catch(e=>Alert.alert('Share failed',whatToTry(e)));
   }}]);
 }
 function ArtifactHistoryActions({artifact,version,expected,busy,dirty,restore}:{artifact:Artifact;version:string;expected:string;busy:boolean;dirty:boolean;restore:()=>void}) {

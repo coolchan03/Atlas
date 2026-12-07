@@ -8,6 +8,7 @@ import { useTheme } from '../theme';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { AddonsSection } from '../components/AddonsSection';
 import { AtlasPacksSection } from '../components/AtlasPacksSection';
+import { whatToTry } from '../utils/whatToTry';
 import {
   useOfflineLibrary, addLibraryFile, removeLibraryFile, searchLibrary, readArticle, libraryAvailable, LibraryHit,
 } from '../atlasTools/offlineLibrary';
@@ -66,14 +67,14 @@ export const OfflineLibraryScreen: React.FC = () => {
         try { await addLibraryFile(f.uri); } catch (e: any) { Alert.alert('Could not open', `${f.name}: ${e?.message || e}`); }
       }
     } catch (e: any) {
-      if (!(isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED)) Alert.alert('Error', String(e?.message || e));
+      if (!(isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED)) Alert.alert('Error', whatToTry(e));
     } finally { setBusy(false); }
   };
 
   const doSearch = async () => {
     if (!q.trim()) return;
     setBusy(true); setArticle(null);
-    try { setHits(await searchLibrary(q.trim(), 10)); } catch (e: any) { Alert.alert('Search failed', String(e?.message || e)); } finally { setBusy(false); }
+    try { setHits(await searchLibrary(q.trim(), 10)); } catch (e: any) { Alert.alert('Search failed', whatToTry(e)); } finally { setBusy(false); }
   };
 
   // System Back closes an open article first, like the header arrow, instead of leaving the screen.
@@ -151,7 +152,7 @@ export const OfflineLibraryScreen: React.FC = () => {
               {hits?.length === 0 && <Text style={[{ color: colors.textSecondary }, literalStyles.s24]}>No results.</Text>}
               {hits?.map((h, i) => (
                 <TouchableOpacity key={`${h.uri}-${h.path}-${i}`} style={[literalStyles.s25, { borderBottomColor: colors.border }]}
-                  onPress={async () => { setBusy(true); try { setArticle(await readArticle(h.uri, h.path, 60000)); } catch (e: any) { Alert.alert('Could not open', String(e?.message || e)); } finally { setBusy(false); } }}>
+                  onPress={async () => { setBusy(true); try { setArticle(await readArticle(h.uri, h.path, 60000)); } catch (e: any) { Alert.alert('Could not open', whatToTry(e)); } finally { setBusy(false); } }}>
                   <Text style={[{ color: colors.text }, literalStyles.s26]}>{h.title}</Text>
                   <Text style={[{ color: colors.textMuted }, literalStyles.s17]}>{h.library}</Text>
                   {!!h.snippet && <Text style={[{ color: colors.textSecondary }, literalStyles.s27]} numberOfLines={2}>{h.snippet.replace(/<[^>]+>/g, '')}</Text>}

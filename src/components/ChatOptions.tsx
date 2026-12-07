@@ -18,6 +18,7 @@ import { chatContextFor } from '../chats/chatContext';
 import type { Conversation } from '../types';
 import { conversationToPlainText, conversationToText, hasShareableTurns } from '../utils/chatExport';
 import { safeFileName, saveMarkdown, saveText } from '../study/exportFiles';
+import { whatToTry } from '../utils/whatToTry';
 
 
 /** `onDeleted` runs after a chat is deleted (an open chat uses it to leave the screen). */
@@ -49,7 +50,7 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
       if (pinAction === 'remove') await permanentlyUnprotectChat(pinTarget.id, newPin);
       else await protectChat(pinTarget.id, newPin);
       closePin();
-    } catch (e: any) { Alert.alert('PIN update failed', String(e?.message ?? e)); }
+    } catch (e: any) { Alert.alert('PIN update failed', whatToTry(e)); }
     finally { setPinBusy(false); }
   };
 
@@ -101,11 +102,11 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
             })}
             {hasShareableTurns(menuTarget) && menuAction('download', 'Save as Markdown', () => finishMenu(() => {
               saveMarkdown(safeFileName(menuTarget.title || 'Chat', 'md'), conversationToText(menuTarget))
-                .catch((e) => Alert.alert('Could not save', String(e?.message || e)));
+                .catch((e) => Alert.alert('Could not save', whatToTry(e)));
             }))}
             {hasShareableTurns(menuTarget) && menuAction('file-text', 'Save as text file', () => finishMenu(() => {
               saveText(safeFileName(menuTarget.title || 'Chat', 'txt'), conversationToPlainText(menuTarget))
-                .catch((e) => Alert.alert('Could not save', String(e?.message || e)));
+                .catch((e) => Alert.alert('Could not save', whatToTry(e)));
             }))}
             {hasShareableTurns(menuTarget) && menuAction('share-2', 'Share to an app', () => finishMenu(() => {
               void shareItem({ title: menuTarget.title, text: conversationToText(menuTarget) });

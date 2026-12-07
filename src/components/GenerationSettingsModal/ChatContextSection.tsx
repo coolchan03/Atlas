@@ -13,6 +13,7 @@ import { useChatPrefs } from '../../atlasTools/chatPrefs';
 import { useAgentStore } from '../../stores/agentStore';
 import { MemoryReviewCard } from '../MemoryReviewCard';
 import { ChatPickers } from './ChatPickers';
+import { whatToTry } from '../../utils/whatToTry';
 
 /** Chat settings: this chat's own instructions, and compressing older messages so long chats keep going. */
 export const ChatContextSection: React.FC = () => {
@@ -62,7 +63,7 @@ export const ChatContextSection: React.FC = () => {
     try {
       const did = await contextCompactionService.compactNow(convId, 4);
       Alert.alert(did ? 'Chat compressed' : 'Nothing to compress', did ? 'Older messages were summarized. They stay on screen, but the AI now reads the short summary instead, so the chat can go on much longer.' : 'This chat is still short.');
-    } catch (e: any) { Alert.alert('Could not compress', String(e?.message || e)); } finally { setBusy(false); }
+    } catch (e: any) { Alert.alert('Could not compress', whatToTry(e)); } finally { setBusy(false); }
   };
   /** Turns every Word, PowerPoint, Excel, PDF, web page and CSV file in the workspace into a .md file in its Converted folder. */
   const convertWorkspace = async () => {
@@ -74,7 +75,7 @@ export const ChatContextSection: React.FC = () => {
       const r = await convertFolderToMarkdown(dir, (done: number, total: number) => setConverting(`Converting ${done} of ${total}...`));
       const failed = r.failed.length ? `\n\n${r.failed.length} could not be read: ${r.failed.map((f: { name: string }) => f.name).join(', ')}` : '';
       Alert.alert('Markdown files', r.converted.length ? `${r.converted.length} converted, saved in ${dir}/Converted${failed}` : `Nothing to convert. Put Word, PowerPoint, Excel, PDF, web page or CSV files in ${dir} first.${failed}`);
-    } catch (e: any) { Alert.alert('Could not convert', String(e?.message || e)); }
+    } catch (e: any) { Alert.alert('Could not convert', whatToTry(e)); }
     setConverting('');
   };
 

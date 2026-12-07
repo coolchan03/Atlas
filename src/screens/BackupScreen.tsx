@@ -13,6 +13,7 @@ import { HistoryImportSection } from '../components/settings/HistoryImportSectio
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { whatToTry } from '../utils/whatToTry';
 
 export const BackupScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -60,7 +61,7 @@ export const BackupScreen: React.FC = () => {
       );
       setBackupPassword('');
       setBackupPasswordAction(null);
-    } catch (e: any) { Alert.alert('Encrypted backup failed', String(e?.message ?? e)); }
+    } catch (e: any) { Alert.alert('Encrypted backup failed', whatToTry(e)); }
     finally { setBackupBusy(false); }
   };
 
@@ -84,7 +85,7 @@ export const BackupScreen: React.FC = () => {
                   const name = await exportBackup();
                   if (name) Alert.alert('Backup saved', `Saved as ${name}. Keep a copy somewhere else too (PC, cloud, SD card). Plain JSON backups do not include project documents, private chats or models. Use Encrypted backup for project files.`);
                 } catch (e: any) {
-                  if (!/cancel/i.test(String(e?.message || e))) Alert.alert('Backup failed', String(e?.message || e));
+                  if (!/cancel/i.test(whatToTry(e))) Alert.alert('Backup failed', whatToTry(e));
                 }
               } },
             ]);
@@ -142,7 +143,7 @@ export const BackupScreen: React.FC = () => {
               { text: 'Encrypted file', onPress: () => { setBackupPassword(''); setBackupPasswordAction('check'); } },
               { text: 'Plain file', onPress: async () => {
                 try { const report = await checkBackup(); if (report) Alert.alert('Backup checked', report); }
-                catch (e: any) { if (!/cancel/i.test(String(e?.message || e))) Alert.alert('Could not check it', String(e?.message || e)); }
+                catch (e: any) { if (!/cancel/i.test(whatToTry(e))) Alert.alert('Could not check it', whatToTry(e)); }
               } },
             ]);
           }}>
@@ -162,7 +163,7 @@ export const BackupScreen: React.FC = () => {
                   const n = await importBackup();
                   if (n) Alert.alert('Restored', `${n} items restored. Close the app completely and open it again to finish.`);
                 } catch (e: any) {
-                  if (!/cancel/i.test(String(e?.message || e))) Alert.alert('Restore failed', String(e?.message || e));
+                  if (!/cancel/i.test(whatToTry(e))) Alert.alert('Restore failed', whatToTry(e));
                 }
               } },
             ]);

@@ -5,6 +5,7 @@ import { useTheme } from '../../theme';
 import { Card } from '../../components';
 import { TYPOGRAPHY, SPACING } from '../../constants';
 import { loadStorageGroups, type StorageGroup, type StorageItem } from '../../storage/storageGroups';
+import { whatToTry } from '../../utils/whatToTry';
 
 const size = (bytes: number): string => {
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
@@ -22,7 +23,7 @@ export const StorageItemsSection: React.FC = () => {
 
   const confirmDelete = (item: StorageItem) => Alert.alert(`Delete ${item.name}?`, item.warning ?? 'This cannot be undone.', [
     { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: () => { item.remove().then(refresh).catch((e) => Alert.alert('Could not delete', String(e?.message || e))); } },
+    { text: 'Delete', style: 'destructive', onPress: () => { item.remove().then(refresh).catch((e) => Alert.alert('Could not delete', whatToTry(e))); } },
   ]);
 
   if (groups === null) return null;

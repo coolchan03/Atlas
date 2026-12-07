@@ -16,6 +16,7 @@ import { NotebookEntryEditor } from '../components/NotebookEntryEditor';
 import type { RootStackParamList } from '../navigation/types';
 import { createStyles } from './ProjectDocumentScreen.styles';
 import { DocumentDictationBar } from '../components/DocumentDictationBar';
+import { whatToTry } from '../utils/whatToTry';
 
 type RouteProps = RouteProp<RootStackParamList, 'ProjectDocument'>;
 
@@ -94,7 +95,7 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
         createOnly: docId === undefined, expectedText: docId === undefined ? undefined : original.text });
       navigation.goBack();
     } catch (e: any) {
-      Alert.alert('Could not save', String(e?.message || e));
+      Alert.alert('Could not save', whatToTry(e));
     } finally { savingRef.current = false; setSaving(false); }
   };
   const back = () => {

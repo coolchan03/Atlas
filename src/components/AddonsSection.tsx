@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, ActivityIndicator, Alert, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
 import { ADDONS, Addon, useAddonDownloads, downloadAddon, cancelAddon, deleteAddon, installedAddonPath, newerVersionOf, resolveAddon } from '../atlasTools/addons';
+import { whatToTry } from '../utils/whatToTry';
 const literalStyles = StyleSheet.create({
   s1: { borderRadius: 10, padding: 14, marginBottom: 12 },
   s2: { fontSize: 15, fontWeight: '600' },
@@ -43,10 +44,10 @@ export function AddonsSection() {
       const r = await resolveAddon(a);
       Alert.alert(`Download ${a.name}?`, `${r.file}\nSize: ${r.size || a.approx}\nUse Wi-Fi. You can keep using the app while it downloads (keep the app open).`, [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Download', onPress: () => { void downloadAddon(a).then(refresh).catch((e) => { if (!/abort|stop|cancel/i.test(String(e?.message))) Alert.alert('Download failed', String(e?.message || e)); return refresh(); }); } },
+        { text: 'Download', onPress: () => { void downloadAddon(a).then(refresh).catch((e) => { if (!/abort|stop|cancel/i.test(String(e?.message))) Alert.alert('Download failed', whatToTry(e)); return refresh(); }); } },
       ]);
     } catch (e: any) {
-      Alert.alert('Could not reach the Kiwix server', String(e?.message || e));
+      Alert.alert('Could not reach the Kiwix server', whatToTry(e));
     }
   };
 

@@ -30,6 +30,7 @@ import { needsVisionRepair } from '../../utils/visionRepair';
 import { checkAnswerPrompt } from '../../services/checkAnswer';
 import { showCodeCheck } from '../../study/verifyCalc';
 import { toggleChatTool, toolsForConversation } from '../../services/tools/chatTools';
+import { whatToTry } from '../../utils/whatToTry';
 import {
   isSuspiciousRecoveredImageModel,
   isSuspiciousRecoveredTextModel,
@@ -450,7 +451,7 @@ export const useChatScreen = () => {
         const filename = await saveReportToProject(activeProject.id, activeConversationId, message);
         Alert.alert('Saved to project', `${filename  } has been indexed in the project knowledge base.`);
       } catch (e: any) {
-        Alert.alert('Could not save report', String(e?.message ?? e));
+        Alert.alert('Could not save report', whatToTry(e));
       }
     },
     handleDeleteMessage: (message: Message) => {

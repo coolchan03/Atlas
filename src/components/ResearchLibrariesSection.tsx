@@ -39,7 +39,7 @@ export function ResearchLibrariesSection({ projectId }: { projectId: string }) {
 
   const toggle = (id: string) => updateProject(projectId, { researchLibraryIds: attached.includes(id) ? attached.filter((x) => x !== id) : [...attached, id] });
   const add = async () => {
-    setBusy('Starting...');
+    setBusy('Starting…');
     try {
       const lib = await importLibraryZip(setBusy);
       if (lib) { toggle(lib.id); Alert.alert('Library installed', `${lib.name} is installed and switched on for this project.`); }

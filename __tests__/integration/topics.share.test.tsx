@@ -76,5 +76,5 @@ it('sends a course as a file and opens it on another phone without the progress'
   const Alert = require('react-native').Alert;
   const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   rtl.fireEvent.press(list.getByTestId('course-import'));
-  await rtl.waitFor(() => expect(spy).toHaveBeenCalledWith('Could not open that course', 'That is not an Atlas course file.'));
+  await rtl.waitFor(() => expect(spy).toHaveBeenCalledWith('Could not open that course', expect.stringContaining('That is not an Atlas course file.')));
 });

@@ -28,6 +28,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { CoverageCard } from './CoverageCard';
 import { WeakBoardCard } from './WeakBoardCard';
 import { UpdatesCard } from './UpdatesCard';
+import { whatToTry } from '../utils/whatToTry';
 
 /** How many of an exam's topics are understood, from the practice results. */
 function useExamStatus(code: ExamCode) {
@@ -240,7 +241,7 @@ export const CpaExamScreen: React.FC = () => {
                   const areasFound = await outlineFromText(text, (s, u) => require('../study/engine').askModel(s, u));
                   if (!areasFound.length) { Alert.alert('That is not an outline', 'Atlas did not find a list of areas and topics in that file. If it is a textbook or study pack, add it to the exam\'s project instead: the checklist stays as it is.'); return; }
                   setOutline(outlineToText(areasFound)); // shown for you to check before it is used
-                } catch (e: any) { if (!/cancel/i.test(String(e?.message || e))) Alert.alert('Could not read that file', String(e?.message || e)); }
+                } catch (e: any) { if (!/cancel/i.test(whatToTry(e))) Alert.alert('Could not read that file', whatToTry(e)); }
                 finally { setOutlineBusy(false); }
               }} />
             <Button title="Use this outline" onPress={() => { const areasIn = parseOutline(outline); if (!areasIn.length) { Alert.alert('No topics found', 'Write each area on a line ending with a colon, then its topics underneath.'); return; } replaceOutline(code, areasIn); setEditing(false); setOutline(''); }} testID="cpa-outline-apply" />

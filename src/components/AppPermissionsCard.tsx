@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Linking, PermissionsAndroid, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
+import { whatToTry } from '../utils/whatToTry';
 
 /** Every dangerous permission explicitly declared in android/app/src/main/AndroidManifest.xml. */
 export const ASSISTANT_PERMISSIONS = [
@@ -46,7 +47,7 @@ export function AppPermissionsCard() {
     try {
       const result = await PermissionsAndroid.request(permission as any);
       if (result !== PermissionsAndroid.RESULTS.GRANTED) Alert.alert('Permission not granted', 'You can review this in Android app settings.');
-    } catch (e: any) { Alert.alert('Permission unavailable', String(e?.message || e)); }
+    } catch (e: any) { Alert.alert('Permission unavailable', whatToTry(e)); }
     await refresh();
   };
   return (

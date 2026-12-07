@@ -148,7 +148,7 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
                 </View>
                 <View style={{ flex: look.textFlex, alignItems: look.textAlign }}>
                   <Text style={[staticStyles.h7, { fontSize, color: colors.text }]}>{item.label}</Text>
-                  {(!tiles || (item.widget && launchingId === item.widget.id)) && <Text style={[staticStyles.h8, { color: colors.textSecondary, fontSize: look.hint }]} testID={item.widget && launchingId === item.widget.id ? 'widget-launch-status' : undefined}>{item.widget && launchingId === item.widget.id ? (launchStatus ?? 'Starting...') : item.hint}</Text>}
+                  {(!tiles || (item.widget && launchingId === item.widget.id)) && <Text style={[staticStyles.h8, { color: colors.textSecondary, fontSize: look.hint }]} testID={item.widget && launchingId === item.widget.id ? 'widget-launch-status' : undefined}>{item.widget && launchingId === item.widget.id ? (launchStatus ?? 'Starting…') : item.hint}</Text>}
                 </View>
                 {!tiles && !editing && <Icon name="chevron-right" size={simple ? 23 : 19} color={colors.textMuted} />}
                 {editing && (

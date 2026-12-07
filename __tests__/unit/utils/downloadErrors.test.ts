@@ -30,8 +30,8 @@ describe('downloadErrors', () => {
   });
 
   it('maps running and downloading statuses', () => {
-    expect(getDownloadStatusLabel('running')).toBe('Downloading...');
-    expect(getDownloadStatusLabel('downloading')).toBe('Downloading...');
+    expect(getDownloadStatusLabel('running')).toBe('Downloading…');
+    expect(getDownloadStatusLabel('downloading')).toBe('Downloading…');
   });
 
   it('falls through to toUserMessage for unhandled statuses like processing', () => {

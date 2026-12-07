@@ -17,6 +17,7 @@ import { ABOUT_FIELDS, useAboutMe } from '../stores/aboutMeStore';
 import { MemoryManager } from '../components/MemoryManager';
 import { useUnits } from '../atlasTools/units';
 import { useMaps } from '../atlasMaps/maps';
+import { whatToTry } from '../utils/whatToTry';
 const literalStyles = StyleSheet.create({
   s1: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 90 },
 });
@@ -90,7 +91,7 @@ export const AppearanceScreen: React.FC = () => {
       const done = local[0];
       if (done?.status !== 'success') throw new Error('Could not keep a copy of that picture.');
       setLook({ backgroundImage: { uri: done.localUri, dim: appearance.backgroundImage?.dim ?? 0.45 } });
-    } catch (e: any) { if (!isErrorWithCode(e) || e.code !== errorCodes.OPERATION_CANCELED) Alert.alert('Could not use that picture', String(e?.message || e)); }
+    } catch (e: any) { if (!isErrorWithCode(e) || e.code !== errorCodes.OPERATION_CANCELED) Alert.alert('Could not use that picture', whatToTry(e)); }
   };
   const units = useUnits();
   const setImperial = useMaps((s) => s.setImperial);

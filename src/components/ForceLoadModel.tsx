@@ -22,7 +22,7 @@ export const ForceLoadModel: React.FC<{ testID?: string }> = ({ testID = 'force-
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const run = () => {
-    setBusy(true); setStatus('Starting...');
+    setBusy(true); setStatus('Starting…');
     forceLoadTextModel(setStatus).then(() => setStatus('The AI model is loaded.')).catch((e) => setStatus(String(e?.message || e))).finally(() => setBusy(false));
   };
   return (

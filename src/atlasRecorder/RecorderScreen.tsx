@@ -11,6 +11,7 @@ import { useRecordings, useRecorderLive } from './store';
 import { recorderService } from './recorderService';
 import { clock } from './transcript';
 import { createStyles } from './RecorderScreen.styles';
+import { whatToTry } from '../utils/whatToTry';
 
 /** Seconds since the recording started, updated every second while recording. */
 function useElapsed(startedAt: number, running: boolean): number {
@@ -23,7 +24,7 @@ function useElapsed(startedAt: number, running: boolean): number {
   return running ? Math.max(0, (now - startedAt) / 1000) : 0;
 }
 
-const fail = (title: string) => (e: any) => Alert.alert(title, String(e?.message || e));
+const fail = (title: string) => (e: any) => Alert.alert(title, whatToTry(e));
 
 /**
  * Recorder: records a conversation with a visible indicator, then writes a transcript on

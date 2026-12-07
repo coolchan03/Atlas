@@ -14,9 +14,10 @@ import { useRecordings, useRecorderLive } from './store';
 import { recorderService } from './recorderService';
 import { clock, speakerName } from './transcript';
 import { createStyles } from './RecordingDetailScreen.styles';
+import { whatToTry } from '../utils/whatToTry';
 
 const PEOPLE = [0, 2, 3, 4, 5, 6];
-const fail = (title: string) => (e: any) => Alert.alert(title, String(e?.message || e));
+const fail = (title: string) => (e: any) => Alert.alert(title, whatToTry(e));
 
 /** One recording's transcript: who said what, speaker names, corrections, and saving it to a project. */
 export const RecordingDetailScreen: React.FC = () => {

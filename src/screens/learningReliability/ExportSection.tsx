@@ -3,6 +3,7 @@ import { Alert, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../theme';
 import { exportKnowledgeFile, exportTrainingFiles } from '../../learning/exportFiles';
 import { sectionStyles as s } from './sectionStyles';
+import { whatToTry } from '../../utils/whatToTry';
 
 /** Save what Atlas learned as portable files: knowledge for other apps, and a training dataset. Nothing is uploaded or trained. */
 export const ExportSection: React.FC = () => {
@@ -11,7 +12,7 @@ export const ExportSection: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const run = async (job: () => Promise<string>) => {
     setBusy(true);
-    try { Alert.alert('Saved', await job()); } catch (e: any) { Alert.alert('Could not export', String(e?.message || e)); } finally { setBusy(false); }
+    try { Alert.alert('Saved', await job()); } catch (e: any) { Alert.alert('Could not export', whatToTry(e)); } finally { setBusy(false); }
   };
   const button = (label: string, testID: string, job: () => Promise<string>) => (
     <TouchableOpacity onPress={() => run(job)} disabled={busy} style={[s.button, { borderColor: colors.primary }]} accessibilityRole="button" testID={testID}>

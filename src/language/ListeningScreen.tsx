@@ -40,7 +40,7 @@ export const ListeningScreen: React.FC = () => {
   const [english, setEnglish] = useState(false);
 
   const load = (job: (onStep: (m: string) => void) => Promise<Listening>) => {
-    setError(null); setStep('Starting...');
+    setError(null); setStep('Starting…');
     job(setStep)
       .then((p) => { setPiece(p); setPart(0); setPicked(null); })
       .catch((e) => setError(String(e?.message || e)))
@@ -170,12 +170,12 @@ function PieceWaiting({ step, error, onRetry, onSkip }: { step: string | null; e
   const styles = useThemedStyles(createStyles);
   const [loading, setLoading] = useState<string | null>(null);
   const forceLoad = () => {
-    setLoading('Loading...');
+    setLoading('Loading…');
     languageService.forceLoadModel(setLoading).then(() => { setLoading(null); onRetry(); }).catch((e) => setLoading(String(e?.message || e)));
   };
   return (
     <View style={styles.content}>
-      {!error ? <View style={styles.progressRow}><ActivityIndicator color={colors.primary} /><Text style={styles.body}>{step ?? 'Starting...'}</Text></View> : (
+      {!error ? <View style={styles.progressRow}><ActivityIndicator color={colors.primary} /><Text style={styles.body}>{step ?? 'Starting…'}</Text></View> : (
         <>
           <Text style={styles.error} testID="listening-error">{error}</Text>
           <Button title="Try again" onPress={onRetry} />

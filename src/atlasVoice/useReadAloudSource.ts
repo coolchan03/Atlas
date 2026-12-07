@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { pick, types, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
 import { documentService } from '../services/documentService';
 import { readAloud, useReadAloud } from './readAloud';
+import { whatToTry } from '../utils/whatToTry';
 
 /** The longest document opened for reading (about seven hours of speech). */
 const MAX_CHARS = 400_000;
@@ -32,7 +33,7 @@ export function useReadAloudSource() {
       readAloud.stop();
       setDocument({ title: name, text: body });
     } catch (e: any) {
-      if (!(isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED)) Alert.alert('Could not open the file', String(e?.message || e));
+      if (!(isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED)) Alert.alert('Could not open the file', whatToTry(e));
     } finally { setOpening(false); }
   };
 

@@ -12,6 +12,7 @@ import { useTheme } from '../theme';
 import { useAgentStore } from '../stores/agentStore';
 import { learningKnowledgeDb, type ReliabilityClaim, type ReliabilitySnapshot } from '../learning/knowledgeDb';
 import type { ClaimStatus } from '../learning/evidenceGate';
+import { whatToTry } from '../utils/whatToTry';
 
 /** Human-facing evidence ledger, deliberately not a self-certifying learning loop. */
 export function LearningReliabilityScreen() {
@@ -39,7 +40,7 @@ export function LearningReliabilityScreen() {
         status: raw?.status as ClaimStatus, agentId: null, citations: evidence.length, sourcePassages: evidence.filter(s => s.passage.trim()).length,
         updatedAt: String(raw?.updated_at ?? '') };
       setFocusedClaim(claim); setSelected(id); setSources(evidence); setReason('');
-    } catch (e: any) { Alert.alert('Cannot open evidence', String(e?.message || e)); }
+    } catch (e: any) { Alert.alert('Cannot open evidence', whatToTry(e)); }
   };
   const review = (claim: ReliabilityClaim, status: ClaimStatus) => {
     if (!reason.trim()) { Alert.alert('Review reason required', 'Explain what you verified, disputed or corrected.'); return; }
@@ -47,7 +48,7 @@ export function LearningReliabilityScreen() {
       // Only the user's explicit action can approve a status. This is not an autonomous proof.
       learningKnowledgeDb.reviewClaim({ id: claim.id, status, actor: 'device-owner-review', reason });
       setSelected(null); setFocusedClaim(null); setReason(''); setSources([]); refresh();
-    } catch (e: any) { Alert.alert('Review not saved', String(e?.message || e)); }
+    } catch (e: any) { Alert.alert('Review not saved', whatToTry(e)); }
   };
   const displayedClaims = focusedClaim ? [focusedClaim, ...(snapshot?.recent ?? []).filter(c => c.id !== focusedClaim.id)] : snapshot?.recent ?? [];
   const stat = (status: keyof ReliabilitySnapshot['counts'], label: string) => (

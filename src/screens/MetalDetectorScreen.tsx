@@ -104,7 +104,7 @@ export const MetalDetectorScreen: React.FC = () => {
           {mag ? `${magnitude.toFixed(1)}` : '--'}
         </Text>
         <Text style={[{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }, literalStyles.s9]}>
-          {mag ? 'µT total field' : 'Starting...'}
+          {mag ? 'µT total field' : 'Starting…'}
         </Text>
         {delta !== null && (
           <Text style={[{ color: colors.text, ...TYPOGRAPHY.body }, literalStyles.s10]}>

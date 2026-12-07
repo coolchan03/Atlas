@@ -3,6 +3,7 @@ import { StyleSheet, ActivityIndicator, Alert, Modal, Text, TouchableOpacity, Vi
 import Icon from 'react-native-vector-icons/Feather';
 import { ensureTextModel } from '../atlasTools/models';
 import { completeSmallTask } from '../services/engines';
+import { whatToTry } from '../utils/whatToTry';
 const BACKGROUNDCOLOR_RGBA_0_0_0_0_4 = 'rgba(0,0,0,0.4)';
 const literalStyles = StyleSheet.create({
   s1: { paddingHorizontal: 8, justifyContent: 'center' },
@@ -41,7 +42,7 @@ export function RewriteButton({ text, onResult, colors }: { text: string; onResu
       const cleaned = out.replace(/<think>[\s\S]*?<\/think>/gi, '').trim().replace(/^["“](.*)["”]$/s, '$1');
       if (cleaned) onResult(cleaned);
     } catch (e: any) {
-      Alert.alert('Could not rewrite', String(e?.message || e));
+      Alert.alert('Could not rewrite', whatToTry(e));
     } finally { setBusy(false); }
   };
 

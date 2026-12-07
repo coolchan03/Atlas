@@ -39,7 +39,7 @@ function CompareBody({ projectId, docs }: { projectId: string; docs: RagDocument
   return <View style={styles.group}>
     <Text style={{ color: colors.textSecondary }}>Compares indexed passages, figures and dates without changing either document. Local AI review is optional and its quotes must match the source.</Text>
     {picker(true)}{picker(false)}
-    <Button title={busy ? 'Working...' : 'Compare documents'} disabled={busy || before === after || before === undefined || after === undefined} onPress={() => run().catch(logIgnored('run()'))} testID="compare-project-documents" />
+    <Button title={busy ? 'Working…' : 'Compare documents'} disabled={busy || before === after || before === undefined || after === undefined} onPress={() => run().catch(logIgnored('run()'))} testID="compare-project-documents" />
     {!!error && <Text style={{ color: colors.error }}>{error}</Text>}
     {result && <View style={styles.group}>
       <Text style={{ color: colors.text }}>{result.unchanged} unchanged · {result.changes.length} related changes · {result.removed.length} unmatched original · {result.added.length} unmatched revised</Text>

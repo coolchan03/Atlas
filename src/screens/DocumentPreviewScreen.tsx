@@ -19,6 +19,7 @@ import { markdownFileName } from '../services/markdownConvert';
 import { DocumentReadView } from '../components/DocumentReadView';
 import { RootStackParamList } from '../navigation/types';
 import logger from '../utils/logger';
+import { whatToTry } from '../utils/whatToTry';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'DocumentPreview'>;
@@ -194,7 +195,7 @@ export const DocumentPreviewScreen: React.FC = () => {
       const path = `${dir}/${markdownFileName(fileName)}`;
       await RNFS.writeFile(path, content, 'utf8');
       Alert.alert('Saved as Markdown', path);
-    } catch (e: any) { Alert.alert('Could not save the file', String(e?.message || e)); }
+    } catch (e: any) { Alert.alert('Could not save the file', whatToTry(e)); }
   };
 
   const formatFileSize = (bytes: number): string => {

@@ -19,6 +19,7 @@ import { QuestionImport } from './learningReliability/QuestionImport';
 import { addToPractice } from '../cpa/importQuestions';
 import { useCpa } from '../cpa/store';
 import { pickAndAddFiles, summarize } from '../learning/documents';
+import { whatToTry } from '../utils/whatToTry';
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
@@ -65,7 +66,7 @@ export const PracticeScreen: React.FC = () => {
       setNote(`${r.added} questions added${r.dropped ? `, ${r.dropped} skipped (${r.reasons.join(', ')})` : ''}.`);
       const fresh = useExerciseStore.getState();
       queueUp(practiceSet(Object.values(fresh.exercises).filter((e) => inScope(e) && (!level || e.level === level)), fresh.progress, { topic: forTopic.trim() || undefined }));
-    } catch (e: any) { Alert.alert('Could not make questions', String(e?.message || e)); } finally { setBusy(false); }
+    } catch (e: any) { Alert.alert('Could not make questions', whatToTry(e)); } finally { setBusy(false); }
   };
   const make = () => makeFor(topic);
   // Opened from a checklist: a short quiz on that topic, from the questions already there or new ones from the documents.

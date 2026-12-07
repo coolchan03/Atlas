@@ -6,6 +6,7 @@ import { useTheme } from '../theme';
 import type { LongJob } from './types';
 import { unitMessage } from './format';
 import { removePendingLongRunUnit, movePendingLongRunUnit, retryFailedLongRun } from './service';
+import { whatToTry } from '../utils/whatToTry';
 
 export function LongRunPlan({ job }: { job: LongJob }) {
   const { colors } = useTheme();
@@ -15,7 +16,7 @@ export function LongRunPlan({ job }: { job: LongJob }) {
   const remove = (id: string) => {
     Alert.alert('Remove pending document?', 'This removes the document from this run only. The original file is unchanged.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => { void removePendingLongRunUnit(job.id, id).catch(e => Alert.alert('Could not edit run', String(e.message ?? e))); } },
+      { text: 'Remove', style: 'destructive', onPress: () => { void removePendingLongRunUnit(job.id, id).catch(e => Alert.alert('Could not edit run', whatToTry(e))); } },
     ]);
   };
   return (

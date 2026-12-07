@@ -144,7 +144,7 @@ describe('VoiceRecordButton', () => {
         />
       );
 
-      // Audio-mode loading shows the 56px spinner ring (no "Loading..." text)
+      // Audio-mode loading shows the 56px spinner ring (no "Loading…" text)
       expect(getByTestId('voice-loading')).toBeTruthy();
     });
   });
@@ -339,8 +339,8 @@ describe('VoiceRecordButton', () => {
         />
       );
 
-      // asSendButton loading state does NOT show "Loading..." text
-      expect(queryByText('Loading...')).toBeNull();
+      // asSendButton loading state does NOT show "Loading…" text
+      expect(queryByText('Loading…')).toBeNull();
       expect(toJSON()).toBeTruthy();
     });
 
@@ -450,7 +450,7 @@ describe('VoiceRecordButton', () => {
         <VoiceRecordButton {...defaultProps} />
       );
 
-      expect(queryByText('Loading...')).toBeNull();
+      expect(queryByText('Loading…')).toBeNull();
     });
 
     it('prioritizes model loading state over recording', () => {

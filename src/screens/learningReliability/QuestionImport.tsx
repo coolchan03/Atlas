@@ -6,6 +6,7 @@ import { addImportedQuestions } from '../../learning/importService';
 import { divide, normalizeQuestionsReport, type ImportTarget, type NormalizedQuestion } from '../../learning/questionImport';
 import { parseQuestionTable } from '../../learning/questionTable';
 import { sectionStyles as s } from './sectionStyles';
+import { whatToTry } from '../../utils/whatToTry';
 
 const TARGETS: Array<{ id: ImportTarget; label: string; note: string }> = [
   { id: 'study', label: 'Study them', note: 'The learner researches each question and writes reports.' },
@@ -35,7 +36,7 @@ export const QuestionImport: React.FC<{ subjectId?: string; onAdded: () => void;
       if (report?.capped) Alert.alert('Stopped at the safety limit', `Read ${report.piecesRead} of ${report.pieces} parts of the text and found ${items.length} questions. Add these, then import the rest again; nothing was dropped silently.`);
       if (!items.length) Alert.alert('No questions found', 'The AI could not find questions with answers in that text. Each question needs its answer written next to it.');
       setFound(items.length ? items : null);
-    } catch (e: any) { Alert.alert('Could not read the questions', String(e?.message || e)); } finally { setBusy(false); }
+    } catch (e: any) { Alert.alert('Could not read the questions', whatToTry(e)); } finally { setBusy(false); }
   };
   const chooseFile = async () => {
     const { pick, types, isErrorWithCode, errorCodes } = require('@react-native-documents/picker');
@@ -43,7 +44,7 @@ export const QuestionImport: React.FC<{ subjectId?: string; onAdded: () => void;
       const [file] = await pick({ type: [types.allFiles], mode: 'import', allowMultiSelection: false });
       if (file) setSource(await documentService.textFromPicked(file.uri, file.name ?? 'questions.txt', 2000000));
     } catch (e: any) {
-      if (!(isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED)) Alert.alert('Could not open that file', String(e?.message || e));
+      if (!(isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED)) Alert.alert('Could not open that file', whatToTry(e));
     }
   };
   const add = () => {

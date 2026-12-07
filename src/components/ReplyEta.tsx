@@ -58,7 +58,7 @@ export const ReplyEta: React.FC<{ remote?: boolean }> = ({ remote }) => {
 
   let text: string;
   if (!r.est) {
-    text = known ? 'Working...' : 'Timing this model - estimates appear from the next answer.';
+    text = known ? 'Working…' : 'Timing this model - estimates appear from the next answer.';
   } else if (!r.firstAt) {
     const left = r.est.firstWordsSec - elapsed;
     text = left > 1 ? `Reading... first words in about ${fmtSec(left)}` : 'Reading... (taking a little longer than usual)';

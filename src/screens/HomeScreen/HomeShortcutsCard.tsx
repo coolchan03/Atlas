@@ -23,6 +23,7 @@ import { MusicPlayerWidget } from './MusicPlayerWidget';
 import { LearningReliabilityWidget } from './LearningReliabilityWidget';
 import { ReadAloudWidget } from './ReadAloudWidget';
 import { selectResumeConversation, shortcutDestination, useHomeShortcuts, widgetIcon, WIDGET_ICONS, type HomeShortcut, type HomeWidgetAction } from './homeShortcutStore';
+import { whatToTry } from '../../utils/whatToTry';
 
 type Choice = { id: string; label: string };
 type Details = Omit<HomeShortcut, 'id'>;
@@ -144,7 +145,7 @@ export function useShortcutLauncher(navigation: any) {
         return;
       }
       await openChatWidget(shortcut);
-    } catch (error: any) { Alert.alert('Could not open widget', String(error?.message || error)); }
+    } catch (error: any) { Alert.alert('Could not open widget', whatToTry(error)); }
     finally { setLaunchingId(''); clearCallLaunch(); }
   };
   return { launch, launchingId, openScreen };
@@ -227,7 +228,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
           <View key={widget.id} style={[styles.savedRow, { borderTopColor: colors.border }]}>
             <View style={styles.flex}>
               <TouchableOpacity accessibilityRole="button" onPress={() => launch(widget)} testID={`launch-shortcut-${widget.id}`}>
-                <Text style={[styles.widgetTitle, { color: colors.text }]}>{widget.title}{launchingId === widget.id ? ` · ${launchStatus ?? 'Starting...'}` : ''}</Text>
+                <Text style={[styles.widgetTitle, { color: colors.text }]}>{widget.title}{launchingId === widget.id ? ` · ${launchStatus ?? 'Starting…'}` : ''}</Text>
                 <Text style={[styles.small, { color: colors.textSecondary }]}>{inChat(widget.action)
                   ? [widget.action === 'call' ? 'Call' : 'Chat', agent, localModels.find((m) => m.id === widget.modelId)?.name, projects.find((p) => p.id === widget.projectId)?.name,
                     widget.conversationId ? (conversations.find((c) => c.id === widget.conversationId)?.title.slice(0, 22) ?? 'chat removed') : undefined, voice].filter(Boolean).join(' · ')

@@ -12,6 +12,7 @@ import { defaultPresentationSlides, PRESENTATION_TEMPLATES, SLIDE_LAYOUTS, slide
 import { SlidePreview } from '../components/SlidePreview';
 import { templateFonts } from '../services/presentationPreview';
 import { exportPresentation, sharePresentation, type ExportedPresentation, type PresentationFormat } from '../services/presentationExport';
+import { whatToTry } from '../utils/whatToTry';
 
 const DRAFT_KEY = 'atlas-presentation-draft-v1';
 type Layout = PresentationSlide['layout'];
@@ -99,9 +100,9 @@ export const PresentationScreen: React.FC = () => {
       const exported = await exportPresentation(slides, template, name, format);
       setLastExport(exported);
       Alert.alert('Presentation saved', exported.name + ' is in Downloads / Atlas. You can also share it from this screen.',
-        [{ text: 'OK' }, { text: 'Share', onPress: () => sharePresentation(exported).catch(e => Alert.alert('Share failed', String(e?.message ?? e))) }]);
+        [{ text: 'OK' }, { text: 'Share', onPress: () => sharePresentation(exported).catch(e => Alert.alert('Share failed', whatToTry(e))) }]);
     } catch (error: any) {
-      Alert.alert('Export failed', String(error?.message ?? error));
+      Alert.alert('Export failed', whatToTry(error));
     } finally { setBusy(null); }
   };
   const action = (label: string, onPress: () => void, icon: string, disabled = false, emphasized = false) => (
@@ -197,7 +198,7 @@ export const PresentationScreen: React.FC = () => {
             {action('PowerPoint (.pptx)', () => save('pptx'), 'monitor', !!busy || Platform.OS !== 'android', true)}
             {action('PDF (.pdf)', () => save('pdf'), 'file-text', !!busy || Platform.OS !== 'android', true)}
             {lastExport && action('Share last export', () =>
-              sharePresentation(lastExport).catch(e => Alert.alert('Share failed', String(e?.message ?? e))),
+              sharePresentation(lastExport).catch(e => Alert.alert('Share failed', whatToTry(e))),
               'share-2', !!busy)}
           </View>
           {!!busy && <View style={staticStyles.h31}>

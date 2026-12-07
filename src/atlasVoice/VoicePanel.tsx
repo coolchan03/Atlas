@@ -6,6 +6,7 @@ import { speak } from './tts';
 import { VoiceProfilesCard } from './VoiceProfilesCard';
 import { VoiceCloneCard } from './VoiceCloneCard';
 import { voiceCatalog, useNeuralVoices, refreshInstalled, downloadVoice, cancelVoiceDownload, deleteVoice, selectVoice, neuralAvailable } from './neural';
+import { whatToTry } from '../utils/whatToTry';
 
 const RATES = [0.75, 1, 1.25, 1.5];
 
@@ -32,11 +33,11 @@ export function AtlasVoicePanel() {
     try {
       await selectVoice(id, speaker);
       speak(id ? 'Hi. This is how I will sound from now on.' : 'This is the phone voice.', 'voice-test');
-    } catch (e: any) { Alert.alert('Could not use this voice', String(e?.message || e)); } finally { setLoading(null); }
+    } catch (e: any) { Alert.alert('Could not use this voice', whatToTry(e)); } finally { setLoading(null); }
   };
   const get = async (id: string) => {
     try { await downloadVoice(id); await choose(id, 0); }
-    catch (e: any) { if (!/cancel/i.test(String(e?.message))) Alert.alert('Download failed', `${String(e?.message || e)}\n\nYou need internet for the download. After that the voice works offline.`); }
+    catch (e: any) { if (!/cancel/i.test(String(e?.message))) Alert.alert('Download failed', `${whatToTry(e)}\n\nYou need internet for the download. After that the voice works offline.`); }
   };
   const mb = (b: number) => `${Math.round(b / 1e6)} MB`;
   return (
@@ -72,7 +73,7 @@ export function AtlasVoicePanel() {
                     ) : have ? (
                       <View style={styles.actions}>
                         {inUse ? <Text style={{ color: colors.primary }}>In use</Text> : <TouchableOpacity onPress={() => choose(v.id, 0)}><Text style={{ color: colors.primary }}>Use</Text></TouchableOpacity>}
-                        <TouchableOpacity onPress={() => Alert.alert('Delete voice?', v.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { deleteVoice(v.id).catch((e) => Alert.alert('Could not delete', String(e?.message || e))); } }])}>
+                        <TouchableOpacity onPress={() => Alert.alert('Delete voice?', v.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { deleteVoice(v.id).catch((e) => Alert.alert('Could not delete', whatToTry(e))); } }])}>
                           <Text style={{ color: colors.textMuted }}>Delete</Text>
                         </TouchableOpacity>
                       </View>

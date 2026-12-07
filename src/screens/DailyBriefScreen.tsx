@@ -44,12 +44,12 @@ function useBriefingJob(voices: number, onDone: (r: StudyResult) => void) {
   const start = async () => {
     if (step) return;
     started.current = Date.now();
-    setElapsed(0); setDone([]); setError(null); setStep('Starting...');
+    setElapsed(0); setDone([]); setError(null); setStep('Starting…');
     keepScreenOn(true, 'brief');
     try {
       const r = await makeBriefing((m) => setStep((prev) => {
         // Keep the finished steps visible under the current one.
-        if (prev && prev !== 'Starting...' && prev !== m) setDone((d) => [...d, prev].slice(-6));
+        if (prev && prev !== 'Starting…' && prev !== m) setDone((d) => [...d, prev].slice(-6));
         return m;
       }), voices);
       onDone(r);

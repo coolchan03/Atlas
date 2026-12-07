@@ -52,11 +52,11 @@ describe('the music widget on Home', () => {
   it('shows a readable message when playback fails', async () => {
     const play = await setup({ tracks: 1, fails: true });
     await play.press('widget-music-toggle');
-    expect(play.alert).toHaveBeenCalledWith('Music playback', 'no audio');
+    expect(play.alert).toHaveBeenCalledWith('Music playback', expect.stringContaining('no audio'));
     await play.press('widget-music-next');
-    expect(play.alert).toHaveBeenCalledWith('Music playback', 'no next');
+    expect(play.alert).toHaveBeenCalledWith('Music playback', expect.stringContaining('no next'));
     const resume = await setup({ tracks: 1, current: true, paused: true, fails: true });
     await resume.press('widget-music-toggle');
-    expect(resume.alert).toHaveBeenCalledWith('Music playback', 'no audio');
+    expect(resume.alert).toHaveBeenCalledWith('Music playback', expect.stringContaining('no audio'));
   });
 });

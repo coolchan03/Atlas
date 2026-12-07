@@ -79,7 +79,7 @@ function ModelSetup({ canStart, progress, onDownload, onCancel, onImport }: {
       {downloading ? (
         <View style={styles.row}>
           <ActivityIndicator color={colors.primary} />
-          <Text style={[styles.note, styles.flex, { color: colors.textSecondary }]}>{progress >= 0 ? `Downloading ${Math.round(progress * 100)}%` : 'Downloading...'}</Text>
+          <Text style={[styles.note, styles.flex, { color: colors.textSecondary }]}>{progress >= 0 ? `Downloading ${Math.round(progress * 100)}%` : 'Downloading…'}</Text>
           <TouchableOpacity style={styles.action} onPress={onCancel} testID="voice-clone-cancel-download"><Text style={{ color: colors.primary }}>Cancel</Text></TouchableOpacity>
         </View>
       ) : (
@@ -110,7 +110,7 @@ function blocker(f: { available: boolean; consent: boolean; model: string; hasSa
   if (!f.model) return 'Install the Pocket TTS model in step 1 first.';
   if (!f.hasSample) return 'Record or choose a voice sample in step 2 first.';
   if (f.recording) return 'Stop the recording first.';
-  if (f.busy) return 'Working...';
+  if (f.busy) return 'Working…';
   if (!f.name.trim()) return 'Give the voice a name in step 3.';
   return '';
 }

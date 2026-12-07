@@ -41,7 +41,7 @@ export function ScopedBackupSection() {
             <Text style={[s.heading,{color:colors.text}]}>{action==='export'?'Encrypt selection':'Restore selection'}</Text>
             <Text style={{color:colors.textSecondary}}>{BACKUP_SCOPES[scope].label}. Password must have at least 12 characters.</Text>
             <TextInput value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Backup password" placeholderTextColor={colors.textMuted} style={[s.option,{color:colors.text,borderColor:colors.border}]} testID="backup-scope-password"/>
-            <View style={s.row}><Button title="Cancel" variant="outline" disabled={busy} onPress={close}/><Button title={busy?'Working...':'Continue'} disabled={busy||password.length<12} onPress={()=>{void run();}} testID="backup-scope-continue"/></View>
+            <View style={s.row}><Button title="Cancel" variant="outline" disabled={busy} onPress={close}/><Button title={busy?'Working…':'Continue'} disabled={busy||password.length<12} onPress={()=>{void run();}} testID="backup-scope-continue"/></View>
           </View>
         </ScrollView>
       </View>

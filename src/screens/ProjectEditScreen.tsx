@@ -32,6 +32,7 @@ import { projectSettings } from '../configuration/checkpoints';
 import { FolderPicker } from '../components/FolderPicker';
 import { protectProject, permanentlyUnprotectProject } from '../stores/protectedProjectStorage';
 import { PROJECT_TYPES, isStarterInstructions, projectType, type ProjectKind } from '../projects/projectTypes';
+import { whatToTry } from '../utils/whatToTry';
 const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = 'rgba(0,0,0,0.5)';
 const COLOR_FFF = '#fff';
 const literalStyles = StyleSheet.create({
@@ -118,7 +119,7 @@ export const ProjectEditScreen: React.FC = () => {
       if (protectAction === 'protect') await protectProject(existingProject.id, protectPin);
       else await permanentlyUnprotectProject(existingProject.id, protectPin);
       setProtectPin(''); setProtectPin2(''); setProtectAction(null);
-    } catch (e: any) { Alert.alert('Project protection', String(e?.message || e)); }
+    } catch (e: any) { Alert.alert('Project protection', whatToTry(e)); }
     finally { setProtectBusy(false); }
   };
 

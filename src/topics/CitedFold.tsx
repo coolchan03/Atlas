@@ -13,6 +13,7 @@ import { readAloud, useReadAloud } from '../atlasVoice/readAloud';
 import { ttsAvailable } from '../atlasVoice/tts';
 import type { SquareContent } from './formats';
 import type { Rewrite } from './service';
+import { whatToTry } from '../utils/whatToTry';
 
 interface Passage { source: string; url?: string; docId?: number; where?: string; text: string }
 
@@ -110,7 +111,7 @@ export function RewriteRow({ show, onPick, content, title }: { show: boolean; on
       if (!look) return;
       await shareItem({ title: title ?? 'Lesson', file: await writeDocx(title ?? 'Lesson', lessonMarkdown(content), look) });
     }
-    catch (e: any) { Alert.alert('Could not save the Word document', String(e?.message || e)); }
+    catch (e: any) { Alert.alert('Could not save the Word document', whatToTry(e)); }
   };
   const toggle = () => { if (reading) readAloud.stop(); else { readAloud.load(spokenLesson(content), title ?? 'Lesson'); readAloud.play(); } };
   return (
