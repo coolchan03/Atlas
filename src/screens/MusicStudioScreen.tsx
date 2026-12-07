@@ -8,6 +8,7 @@ import { RadioPanel } from '../radio/RadioPanel';
 import { useTheme } from '../theme';
 import { useMusicLibrary, deleteInstrumentalTrack, type InstrumentalTrack } from '../music/library';
 import { instrumentalPlayer, useMusicPlayback } from '../music/backgroundPlayer';
+import { PlaybackSeekBar } from '../music/PlaybackSeekBar';
 import { shareItem } from '../utils/shareItem';
 import { STYLES, composeStyled, type Energy, type StyleMood } from '../music/styles';
 import { POPULAR, styleFromText } from '../music/simple';
@@ -71,7 +72,6 @@ function MakeMusic() {
     const timer = setInterval(() => setPosition(instrumentalPlayer.position()), 500);
     return () => clearInterval(timer);
   }, [playing]);
-  const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const play = async (track: InstrumentalTrack) => {
     try { await instrumentalPlayer.play(track); }
     catch (error: any) { Alert.alert('Playback failed', String(error?.message || error)); }
@@ -215,7 +215,8 @@ function MakeMusic() {
         <View style={[styles.result, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="music-persistent-player">
           <Text style={[styles.title, { color: colors.text }]}>Now playing</Text>
           <Text style={{ color: colors.textSecondary }}>{playback.current?.title || 'Choose or make a track'}</Text>
-          <Text style={[styles.small, { color: colors.textSecondary }]} testID="music-player-state">{playback.error ? 'Could not play it.' : playback.loading ?? (playing ? `Playing ${clock(position)} of ${clock(playback.current?.seconds ?? 0)}` : playback.paused ? 'Paused' : 'Stopped')}</Text>
+          <Text style={[styles.small, { color: colors.textSecondary }]} testID="music-player-state">{playerStateText(playback, looping)}</Text>
+          {!!playback.current && <PlaybackSeekBar position={position} duration={playback.current.seconds ?? 0} onSeek={(s) => { instrumentalPlayer.seek(s); setPosition(s); }} />}
           <View style={styles.options}>
             <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={() => instrumentalPlayer.previous().catch((e) => Alert.alert('Playback', String(e)))} accessibilityLabel="Previous instrumental" testID="music-previous"><Icon name="skip-back" size={18} color={colors.primary} /></TouchableOpacity>
             <TouchableOpacity style={[styles.action, { borderColor: colors.primary }]} onPress={togglePlayer} disabled={!activeTrack} accessibilityLabel={playing ? 'Pause instrumental' : 'Play instrumental'} testID="music-play-pause"><Icon name={playing ? 'pause' : 'play'} size={18} color={colors.primary} /></TouchableOpacity>
@@ -274,6 +275,14 @@ export function MusicStudioScreen({ startOn }: { startOn?: 'radio' } = {}) {
     </SafeAreaView>
   );
 }
+/** What the Now playing card says in words, including that a track is looping. */
+function playerStateText(playback: { error: string | null; loading: string | null; playing: boolean; paused: boolean }, looping: boolean): string {
+  if (playback.error) return 'Could not play it.';
+  if (playback.loading) return playback.loading;
+  if (playback.playing) return looping ? 'Playing, looping' : 'Playing';
+  return playback.paused ? 'Paused' : 'Stopped';
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   modes: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 8 },
