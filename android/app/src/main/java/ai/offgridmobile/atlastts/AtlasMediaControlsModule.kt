@@ -28,6 +28,9 @@ import com.facebook.react.modules.core.DeviceEventManagerModule
 class AtlasMediaControlsModule(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx) {
     private var session: MediaSession? = null
     private var registered = false
+    /** The title and text last shown, so a progress update can rebuild the metadata (which carries the length) without losing them. */
+    private var shownTitle = ""
+    private var shownText = ""
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -38,10 +41,11 @@ class AtlasMediaControlsModule(private val ctx: ReactApplicationContext) : React
 
     override fun getName(): String = "AtlasMediaControls"
 
-    private fun emit(action: String) {
+    private fun emit(action: String, position: Long? = null) {
         try {
             val map = Arguments.createMap()
             map.putString("action", action)
+            if (position != null) map.putDouble("position", position.toDouble())
             ctx.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("AtlasMediaAction", map)
         } catch (_: Exception) {}
     }
@@ -73,14 +77,17 @@ class AtlasMediaControlsModule(private val ctx: ReactApplicationContext) : React
                     override fun onSkipToNext() { emit("next") }
                     override fun onSkipToPrevious() { emit("previous") }
                     override fun onStop() { emit("stop") }
+                    override fun onSeekTo(pos: Long) { emit("seek", pos) }
                 })
                 session = made
             }
+            shownTitle = title
+            shownText = text
             s.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title).putString(MediaMetadata.METADATA_KEY_ARTIST, text).build())
             s.setPlaybackState(
                 PlaybackState.Builder()
-                    .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP)
-                    .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+                    .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP or PlaybackState.ACTION_SEEK_TO)
+                    .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, if (playing) 1f else 0f)
                     .build(),
             )
             s.isActive = true
@@ -96,6 +103,8 @@ class AtlasMediaControlsModule(private val ctx: ReactApplicationContext) : React
                 .addAction(button(android.R.drawable.ic_media_previous, "Previous", "previous", 1))
                 .addAction(if (playing) button(android.R.drawable.ic_media_pause, "Pause", "pause", 2) else button(android.R.drawable.ic_media_play, "Play", "play", 3))
                 .addAction(button(android.R.drawable.ic_media_next, "Next", "next", 4))
+                .setColor(BACKGROUND)
+                .setColorized(true)
                 .setStyle(Notification.MediaStyle().setMediaSession(s.sessionToken).setShowActionsInCompactView(0, 1, 2))
                 .apply { if (open != null) setContentIntent(PendingIntent.getActivity(ctx, 5, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) }
                 .build()
@@ -103,6 +112,30 @@ class AtlasMediaControlsModule(private val ctx: ReactApplicationContext) : React
             nm.notify(NOTIFICATION_ID, notification)
         } catch (_: Exception) {
             // No notification permission, or the phone refused: reading goes on without the lock-screen controls.
+        }
+    }
+
+    /**
+     * Where the track is, for the seek bar: positionMs moves the bar, durationMs is the length (0 = live, so no bar is shown). Called
+     * about once a second while music plays. Contract: TypeScript src/music/musicControls.ts (MusicNative.setProgress).
+     */
+    @ReactMethod
+    fun setProgress(positionMs: Double, durationMs: Double, playing: Boolean) {
+        try {
+            val s = session ?: return
+            val metadata = MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, shownTitle)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, shownText)
+            if (durationMs > 0) metadata.putLong(MediaMetadata.METADATA_KEY_DURATION, durationMs.toLong())
+            s.setMetadata(metadata.build())
+            s.setPlaybackState(
+                PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP or PlaybackState.ACTION_SEEK_TO)
+                    .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, positionMs.toLong(), if (playing) 1f else 0f)
+                    .build(),
+            )
+        } catch (_: Exception) {
+            // The bar stays where it was: the controls still work.
         }
     }
 
@@ -145,6 +178,8 @@ class AtlasMediaControlsModule(private val ctx: ReactApplicationContext) : React
         private const val EXTRA_ACTION = "action"
         private const val CHANNEL = "atlas_read_aloud_controls"
         const val NOTIFICATION_ID = 7421
+        /** The dark emerald the notification is coloured with (the Atlas accent, darkened so the white text reads). */
+        private const val BACKGROUND = 0xFF0F3D33.toInt()
         /** The media notification last built, so the foreground service can show the same one. */
         @Volatile var currentNotification: Notification? = null
     }

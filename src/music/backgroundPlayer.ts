@@ -160,6 +160,16 @@ class InstrumentalBackgroundPlayer {
     useMusicPlayback.setState({ playing: false, paused: true });
   }
 
+  /** Jumps to a point in the track, in seconds: plays from there, or sets where a paused track will start again. */
+  seek(seconds: number): void {
+    const state = useMusicPlayback.getState();
+    if (!state.current) return;
+    const duration = state.current.seconds || this.currentBuffer?.duration || 0;
+    const at = Math.max(0, duration > 0 ? Math.min(seconds, duration - 0.05) : seconds);
+    if (state.playing) void this.play(state.current, at);
+    else this.pauseOffset = at;
+  }
+
   async resume(): Promise<void> {
     const state = useMusicPlayback.getState();
     if (!state.current || state.playing) return;
