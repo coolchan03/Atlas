@@ -17,13 +17,18 @@ export interface CacheItem {
   note?: string;
 }
 
+/** Scratch files made by finished import, export and video jobs. They are never needed again once the job is done. */
+export const SCRATCH_PREFIX = /^(office_|epub-|skill-import-|atlas-video-|atlas-presentation-)/;
+/** Scratch files older than this are removed on startup. */
+export const SCRATCH_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+
 interface Kind { match: RegExp; label: string; rebuild: string; inUseWhileBusy: boolean }
 /** The cache folders Atlas writes, by name. Anything not listed here is never offered. */
 const CACHE_KINDS: Kind[] = [
   { match: /^podcast-audio$/, label: 'Briefing and podcast audio', rebuild: 'Made again the next time you play it.', inUseWhileBusy: true },
   { match: /^updates$/, label: 'Downloaded app updates', rebuild: 'Downloaded again if you update.', inUseWhileBusy: true },
   { match: /^llm-sessions$/, label: 'Saved chat prompt state', rebuild: 'Chats reopen a little slower the first time.', inUseWhileBusy: true },
-  { match: /^(office_|epub-|skill-import-|atlas-video-|atlas-presentation-)/, label: 'Leftover import and export files', rebuild: 'Not needed again. They are scratch files from finished jobs.', inUseWhileBusy: true },
+  { match: SCRATCH_PREFIX, label: 'Leftover import and export files', rebuild: 'Not needed again. They are scratch files from finished jobs.', inUseWhileBusy: true },
 ];
 
 export const classifyCacheName = (name: string): Kind | undefined => CACHE_KINDS.find((k) => k.match.test(name));
@@ -66,6 +71,23 @@ export async function clearCaches(items: CacheItem[]): Promise<number> {
   for (const item of items) {
     if (!item.path.startsWith(root) || item.path.includes('..') || !classifyCacheName(item.path.slice(root.length).split('/')[0])) continue;
     try { await RNFS.unlink(item.path); freed += item.bytes; } catch (skippedError) { /* left in place; the next scan shows it again */ logIgnored('cacheCleanup.ts line 67')(skippedError); }
+  }
+  return freed;
+}
+
+/**
+ * Removes scratch files from finished jobs that are older than SCRATCH_MAX_AGE_MS. Runs at startup. Skipped while any job is
+ * running, since that job may still be writing one. Returns the bytes freed.
+ */
+export async function sweepOldScratch(now: number = Date.now()): Promise<number> {
+  if (useTasks.getState().tasks.some(isActive)) return 0;
+  const top = await RNFS.readDir(RNFS.CachesDirectoryPath).catch(() => []);
+  let freed = 0;
+  for (const f of top) {
+    const modified = f.mtime ? new Date(f.mtime).getTime() : 0;
+    if (!SCRATCH_PREFIX.test(f.name) || !modified || now - modified < SCRATCH_MAX_AGE_MS) continue;
+    const bytes = f.isDirectory() ? await sizeOf(f.path) : Number(f.size) || 0;
+    try { await RNFS.unlink(f.path); freed += bytes; } catch (skippedError) { logIgnored('cacheCleanup.ts sweepOldScratch')(skippedError); }
   }
   return freed;
 }
