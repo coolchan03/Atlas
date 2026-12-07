@@ -3,6 +3,15 @@ import { ToolDefinition } from './types';
 
 export const DRAFT_TOOL_SPECS: ToolDefinition[] = [
   {
+    id: 'morning_digest',
+    name: 'morning_digest',
+    displayName: "What's blocking",
+    icon: 'alert-circle',
+    description:
+      "List what is waiting on the person right now: failed GitHub checks, open pull requests on their listed repos, drafts waiting in Approvals, and reminders still due today. Use it when they ask what's blocking them, what's next, or what needs them.",
+    parameters: {},
+  },
+  {
     id: 'queue_for_approval',
     name: 'queue_for_approval',
     displayName: 'Prepare a draft for approval',
