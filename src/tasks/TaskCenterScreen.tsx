@@ -11,6 +11,7 @@ import { readAiStatus } from './aiStatus';
 import { useAiActivity } from '../services/aiActivity';
 import { LongRunTasks } from './LongRunTasks';
 import { backgroundQueue } from '../services/llmJobQueue';
+import { LiveChatCard } from './LiveChatCard';
 import { OvernightCard } from '../overnight/OvernightCard';
 
 const LABEL: Record<Task['status'], string> = { queued: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', interrupted: 'Interrupted' };
@@ -51,6 +52,7 @@ export const TaskCenterScreen: React.FC = () => {
       <ScreenHeader title="Task center" />
       <ScrollView contentContainerStyle={styles.body}>
         <AiNowCard />
+        <LiveChatCard />
         <BackgroundQueueControl />
         <OvernightCard onPlayVacation={(language, mode) => navigation.navigate('VacationGame', { language, mode })} />
         <LongRunTasks />
