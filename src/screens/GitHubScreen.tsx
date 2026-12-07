@@ -11,6 +11,16 @@ import { getUser, GitHubError } from '../services/github/githubApi';
 
 const RULES = 'Atlas uses only the repos listed here. It changes files only on branches it makes, named atlas/, and never on the default branch. It merges only pull requests it opened. Every change asks you first.';
 
+/** The listed repos grouped by owner, so each owner reads as a folder with its repos inside. Pure. */
+export function reposByOwner(repos: string[]): Array<{ owner: string; repos: string[] }> {
+  const groups = new Map<string, string[]>();
+  for (const full of repos) {
+    const owner = full.split('/')[0] ?? full;
+    groups.set(owner, [...(groups.get(owner) ?? []), full]);
+  }
+  return [...groups.entries()].map(([owner, list]) => ({ owner, repos: list }));
+}
+
 const errorText = (e: unknown): string => (e instanceof GitHubError || e instanceof Error ? e.message : 'Something went wrong.');
 
 export const GitHubScreen: React.FC = () => {
@@ -122,12 +132,17 @@ export const GitHubScreen: React.FC = () => {
         </View>
         {repos.length === 0 ? (
           <Text style={[styles.meta, { color: colors.textSecondary }]}>No repos yet.</Text>
-        ) : repos.map((full) => (
-          <View key={full} style={[styles.repoRow, { borderColor: colors.border }]} testID={`github-repo-${full}`}>
-            <Text style={[styles.repoName, { color: colors.text }]}>{full}</Text>
-            <TouchableOpacity onPress={() => removeRepo(full)} accessibilityRole="button" accessibilityLabel={`Remove ${full}`} testID={`github-repo-remove-${full}`}>
-              <Icon name="x" size={18} color={colors.textSecondary} />
-            </TouchableOpacity>
+        ) : reposByOwner(repos).map(({ owner, repos: list }) => (
+          <View key={owner} testID={`github-owner-${owner}`} style={styles.owner}>
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>{`${owner}/`}</Text>
+            {list.map((full) => (
+              <View key={full} style={[styles.repoRow, { borderColor: colors.border }]} testID={`github-repo-${full}`}>
+                <Text style={[styles.repoName, { color: colors.text }]}>{full.slice(owner.length + 1)}</Text>
+                <TouchableOpacity onPress={() => removeRepo(full)} accessibilityRole="button" accessibilityLabel={`Remove ${full}`} testID={`github-repo-remove-${full}`}>
+                  <Icon name="x" size={18} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+            ))}
           </View>
         ))}
 
@@ -149,6 +164,7 @@ const styles = StyleSheet.create({
   addRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   addField: { flex: 1 },
   addButton: { padding: SPACING.sm },
+  owner: { gap: SPACING.xs },
   repoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, padding: SPACING.md },
   repoName: { ...TYPOGRAPHY.body },
 });
