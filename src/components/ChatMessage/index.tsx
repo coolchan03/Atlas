@@ -31,6 +31,7 @@ import { usePins } from '../../pins/store';
 import { slidesFromReply } from '../../presentations/replySlides';
 import { useStepProgress } from '../../workflows/stepProgress';
 import { StepProgressList } from '../../workflows/StepProgressList';
+import { requestCompose } from '../../services/compose/composeRequest';
 
 function getToolIcon(toolName?: string): string {
   switch (toolName) {
@@ -385,8 +386,6 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   const interfaceMode = useUiModeStore((s) => s.interfaceMode);
   const [showActionMenu, setShowActionMenu] = useState(false);
   const [showSelectText, setShowSelectText] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [editedContent, setEditedContent] = useState(message.content);
   const [showThinking, setShowThinking] = useState(!!isStreaming);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
 
@@ -492,28 +491,20 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     onSaveToProject?.(message);
   };
 
-  const handleEdit = () => {
-    setEditedContent(message.content);
+  /** Edit opens the full-screen editor with this message's text. Done sends it again (your message) or only keeps it (a reply). */
+  const handleEdit = async () => {
     setShowActionMenu(false);
-    setTimeout(() => setIsEditing(true), 350);
+    const result = await requestCompose({ title: 'Edit message', initial: message.content, offerSaveOnly: isUser });
+    if (!result) return;
+    const resend = isUser && result.resend;
+    if (result.text === message.content) return;
+    if (resend) onEdit?.(message, result.text); else onEdit?.(message, result.text, { resend: false });
   };
 
   const handleSelectText = () => {
     setShowActionMenu(false);
     // Let the action sheet finish closing before opening the select-text sheet.
     setTimeout(() => setShowSelectText(true), 350);
-  };
-
-  /** `resend` false only fixes the text: the conversation after it is kept and nothing is sent again. */
-  const handleSaveEdit = (resend = true) => {
-    const trimmed = editedContent.trim();
-    if (trimmed !== message.content) { if (resend) onEdit?.(message, trimmed); else onEdit?.(message, trimmed, { resend: false }); }
-    setIsEditing(false);
-  };
-
-  const handleCancelEdit = () => {
-    setEditedContent(message.content);
-    setIsEditing(false);
   };
 
   const handleLongPress = () => {
@@ -580,12 +571,9 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
       {animateEntry ? <AnimatedEntry index={0}>{messageBody}</AnimatedEntry> : messageBody}
 
       <MessageOverlays
-        message={message}
         styles={styles}
-        colors={colors}
         showActionMenu={showActionMenu}
         showSelectText={showSelectText}
-        isEditing={isEditing}
         isUser={isUser}
         canEdit={!!onEdit}
         canRetry={!!onRetry}
@@ -598,7 +586,6 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         alertState={alertState}
         onCloseActionMenu={() => setShowActionMenu(false)}
         onCloseSelectText={() => setShowSelectText(false)}
-        onChangeEditText={setEditedContent}
         onCopy={handleCopy}
         onEdit={handleEdit}
         onRetry={handleRetry}
@@ -608,9 +595,6 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         onGenerateImage={handleGenerateImage}
         onSpeak={handleSpeak}
         onSelectText={handleSelectText}
-        onSaveEditOnly={isUser ? () => handleSaveEdit(false) : undefined}
-        onSaveEdit={() => handleSaveEdit(!isUser ? false : true)}
-        onCancelEdit={handleCancelEdit}
         onCloseAlert={() => setAlertState(hideAlert())}
       />
     </>

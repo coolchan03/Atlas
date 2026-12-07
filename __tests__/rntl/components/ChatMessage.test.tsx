@@ -11,7 +11,7 @@
  */
 
 import React from 'react';
-import { render, fireEvent, act } from '@testing-library/react-native';
+import { render, fireEvent, act, waitFor } from '@testing-library/react-native';
 import { ChatMessage } from '../../../src/components/ChatMessage';
 import {
   createMessage,
@@ -995,119 +995,64 @@ describe('ChatMessage', () => {
   // ============================================================================
   // Edit flow (covers lines 220-236: handleEdit, handleSaveEdit, handleCancelEdit)
   // ============================================================================
-  describe('edit flow', () => {
-    it('opens edit sheet when edit action is pressed', () => {
-      jest.useFakeTimers();
-      const onEdit = jest.fn();
+  describe('edit flow (full-screen editor)', () => {
+    const { navigationRef } = require('../../../src/utils/navigationRef');
+    const { ComposeScreen } = require('../../../src/screens/ComposeScreen');
+    let navigate: jest.SpyInstance;
+
+    beforeEach(() => {
+      jest.spyOn(navigationRef, 'isReady').mockReturnValue(true);
+      navigate = jest.spyOn(navigationRef, 'navigate').mockImplementation(() => undefined);
+    });
+    afterEach(() => { jest.restoreAllMocks(); });
+
+    // Long-press the message, then choose Edit. The editor opens as its own screen.
+    const openEditor = (onEdit: jest.Mock, message: ReturnType<typeof createUserMessage>) => {
+      const screen = render(<ChatMessage message={message} onEdit={onEdit} showActions={true} />);
+      fireEvent(screen.getByTestId('user-message'), 'longPress');
+      fireEvent.press(screen.getByTestId('action-edit'));
+      expect(navigate).toHaveBeenCalledWith('Compose');
+      return render(<ComposeScreen />);
+    };
+
+    it('opens the editor with the message text in it', () => {
       const message = createUserMessage('Original text');
+      const editor = openEditor(jest.fn(), message);
 
-      const { getByTestId, getByText } = render(
-        <ChatMessage message={message} onEdit={onEdit} showActions={true} />
-      );
-
-      // Open action menu
-      fireEvent(getByTestId('user-message'), 'longPress');
-
-      // Press edit
-      fireEvent.press(getByTestId('action-edit'));
-
-      // handleEdit sets a setTimeout of 350ms before opening edit sheet
-      act(() => {
-        jest.advanceTimersByTime(400);
-      });
-
-      // Edit sheet should now be visible with title and buttons
-      expect(getByText('EDIT MESSAGE')).toBeTruthy();
-      expect(getByText('CANCEL')).toBeTruthy();
-      expect(getByText('SAVE & RESEND')).toBeTruthy();
-
-      jest.useRealTimers();
+      expect(editor.getByText('Edit message')).toBeTruthy();
+      expect(editor.getByTestId('compose-input').props.value).toBe('Original text');
     });
 
-    it('calls onEdit with new content when save is pressed', () => {
-      jest.useFakeTimers();
+    it('sends the edited text back to onEdit when Send again is pressed', async () => {
       const onEdit = jest.fn();
       const message = createUserMessage('Original text');
+      const editor = openEditor(onEdit, message);
 
-      const { getByTestId, getByText, getByPlaceholderText } = render(
-        <ChatMessage message={message} onEdit={onEdit} showActions={true} />
-      );
+      fireEvent.changeText(editor.getByTestId('compose-input'), 'Updated text');
+      fireEvent.press(editor.getByTestId('compose-done'));
 
-      // Open action menu and press edit
-      fireEvent(getByTestId('user-message'), 'longPress');
-      fireEvent.press(getByTestId('action-edit'));
-
-      // Advance timer inside act() so state update is applied
-      act(() => {
-        jest.advanceTimersByTime(400);
-      });
-
-      // Edit sheet should now show SAVE & RESEND
-      expect(getByText('SAVE & RESEND')).toBeTruthy();
-
-      // Change text in the edit input
-      const editInput = getByPlaceholderText('Enter message...');
-      fireEvent.changeText(editInput, 'Updated text');
-
-      // Press SAVE & RESEND (handleSaveEdit)
-      fireEvent.press(getByText('SAVE & RESEND'));
-
-      // onEdit should be called with the updated content
-      expect(onEdit).toHaveBeenCalledWith(message, 'Updated text');
-
-      jest.useRealTimers();
+      await waitFor(() => expect(onEdit).toHaveBeenCalledWith(message, 'Updated text'));
     });
 
-    it('does not call onEdit when content is unchanged', () => {
-      jest.useFakeTimers();
+    it('does not call onEdit when the text is unchanged', async () => {
       const onEdit = jest.fn();
-      const message = createUserMessage('Original text');
+      const editor = openEditor(onEdit, createUserMessage('Original text'));
 
-      const { getByTestId, getByText } = render(
-        <ChatMessage message={message} onEdit={onEdit} showActions={true} />
-      );
+      fireEvent.press(editor.getByTestId('compose-done'));
 
-      // Open action menu and press edit
-      fireEvent(getByTestId('user-message'), 'longPress');
-      fireEvent.press(getByTestId('action-edit'));
-
-      act(() => {
-        jest.advanceTimersByTime(400);
-      });
-
-      // Press SAVE & RESEND without changing content
-      fireEvent.press(getByText('SAVE & RESEND'));
-
-      // onEdit should NOT have been called since content is unchanged
+      await waitFor(() => expect(navigate).toHaveBeenCalled());
       expect(onEdit).not.toHaveBeenCalled();
-
-      jest.useRealTimers();
     });
 
-    it('cancels edit when cancel is pressed', () => {
-      jest.useFakeTimers();
+    it('leaves the message alone when the editor is cancelled', async () => {
       const onEdit = jest.fn();
-      const message = createUserMessage('Original text');
+      const editor = openEditor(onEdit, createUserMessage('Original text'));
 
-      const { getByTestId, getByText } = render(
-        <ChatMessage message={message} onEdit={onEdit} showActions={true} />
-      );
+      fireEvent.changeText(editor.getByTestId('compose-input'), 'Half-typed');
+      fireEvent.press(editor.getByTestId('compose-cancel'));
 
-      // Open action menu and press edit
-      fireEvent(getByTestId('user-message'), 'longPress');
-      fireEvent.press(getByTestId('action-edit'));
-
-      act(() => {
-        jest.advanceTimersByTime(400);
-      });
-
-      // Press CANCEL (handleCancelEdit)
-      fireEvent.press(getByText('CANCEL'));
-
-      // onEdit should NOT have been called
+      await waitFor(() => expect(navigate).toHaveBeenCalled());
       expect(onEdit).not.toHaveBeenCalled();
-
-      jest.useRealTimers();
     });
   });
 
@@ -1621,19 +1566,22 @@ describe('chat layout', () => {
 });
 
 describe('ChatMessage: fixing an old message without resending', () => {
-  it('SAVE keeps the conversation after it and says not to resend', () => {
-    jest.useFakeTimers();
+  const { navigationRef } = require('../../../src/utils/navigationRef');
+  const { ComposeScreen } = require('../../../src/screens/ComposeScreen');
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  it('Save only keeps the conversation after it and does not resend', async () => {
+    jest.spyOn(navigationRef, 'isReady').mockReturnValue(true);
+    jest.spyOn(navigationRef, 'navigate').mockImplementation(() => undefined);
     const onEdit = jest.fn();
-    const { getByTestId, getByText, getByPlaceholderText } = render(
-      <ChatMessage message={createUserMessage('Original text')} onEdit={onEdit} showActions={true} />,
-    );
-    fireEvent(getByTestId('user-message'), 'longPress');
-    fireEvent.press(getByTestId('action-edit'));
-    act(() => { jest.advanceTimersByTime(400); });
-    fireEvent.changeText(getByPlaceholderText('Enter message...'), 'Fixed text');
-    fireEvent.press(getByText('SAVE'));
-    expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ content: 'Original text' }), 'Fixed text', { resend: false });
-    jest.useRealTimers();
+    const message = createUserMessage('Original text');
+    const chat = render(<ChatMessage message={message} onEdit={onEdit} showActions={true} />);
+    fireEvent(chat.getByTestId('user-message'), 'longPress');
+    fireEvent.press(chat.getByTestId('action-edit'));
+    const editor = render(<ComposeScreen />);
+    fireEvent.changeText(editor.getByTestId('compose-input'), 'Fixed text');
+    fireEvent.press(editor.getByTestId('compose-save-only'));
+    await waitFor(() => expect(onEdit).toHaveBeenCalledWith(message, 'Fixed text', { resend: false }));
   });
 });
 

@@ -1,19 +1,14 @@
 import React from 'react';
-import { useTheme } from '../../../theme';
 import { CustomAlert, AlertState } from '../../CustomAlert';
-import { ActionMenuSheet, EditSheet, SelectTextSheet } from './ActionMenuSheet';
+import { ActionMenuSheet, SelectTextSheet } from './ActionMenuSheet';
 import { createStyles } from '../styles';
-import type { Message } from '../../../types';
 
 // The action sheets + alert overlays for a message. Split out of ChatMessage so the
 // several visibility / capability decisions live here, not in ChatMessage's body.
 interface MessageOverlaysProps {
-  message: Message;
   styles: ReturnType<typeof createStyles>;
-  colors: ReturnType<typeof useTheme>['colors'];
   showActionMenu: boolean;
   showSelectText: boolean;
-  isEditing: boolean;
   isUser: boolean;
   canEdit: boolean;
   canRetry: boolean;
@@ -26,7 +21,6 @@ interface MessageOverlaysProps {
   alertState: AlertState;
   onCloseActionMenu: () => void;
   onCloseSelectText: () => void;
-  onChangeEditText: (text: string) => void;
   onCopy: () => void;
   onEdit: () => void;
   onRetry: () => void;
@@ -35,18 +29,15 @@ interface MessageOverlaysProps {
   onGenerateImage: () => void;
   onSpeak: () => void;
   onSelectText: () => void;
-  onSaveEdit: () => void;
-  onSaveEditOnly?: () => void;
-  onCancelEdit: () => void;
   onCloseAlert: () => void;
   extras?: { pinned: boolean; onPin: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void; onBranch?: () => void; onCompareBranch?: () => void; onArtifact?: () => void };
 }
 
 export const MessageOverlays: React.FC<MessageOverlaysProps> = ({
-  message, styles, colors, showActionMenu, showSelectText, isEditing, isUser,
+  styles, showActionMenu, showSelectText, isUser,
   canEdit, canRetry, canDelete, canSaveToProject, canGenerateImage, canSpeak, showSelectTextAction, displayContent,
-  alertState, onCloseActionMenu, onCloseSelectText, onChangeEditText, onCopy, onEdit,
-  onRetry, onDelete, onSaveToProject, onGenerateImage, onSpeak, onSelectText, onSaveEdit, onSaveEditOnly, onCancelEdit, onCloseAlert, extras,
+  alertState, onCloseActionMenu, onCloseSelectText, onCopy, onEdit,
+  onRetry, onDelete, onSaveToProject, onGenerateImage, onSpeak, onSelectText, onCloseAlert, extras,
 }) => (
   <>
     <ActionMenuSheet
@@ -75,17 +66,6 @@ export const MessageOverlays: React.FC<MessageOverlaysProps> = ({
       onClose={onCloseSelectText}
       content={displayContent}
       styles={styles}
-    />
-    <EditSheet
-      visible={isEditing}
-      onClose={onCancelEdit}
-      defaultValue={message.content}
-      onChangeText={onChangeEditText}
-      onSave={onSaveEdit}
-      onSaveOnly={onSaveEditOnly}
-      onCancel={onCancelEdit}
-      styles={styles}
-      colors={colors}
     />
     <CustomAlert visible={alertState.visible} title={alertState.title}
       message={alertState.message} buttons={alertState.buttons} onClose={onCloseAlert} />

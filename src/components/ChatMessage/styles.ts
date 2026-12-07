@@ -1,4 +1,3 @@
-import { Dimensions } from 'react-native';
 import type { ThemeColors, ThemeShadows } from '../../theme';
 import { TYPOGRAPHY, SPACING, FONTS } from '../../constants';
 
@@ -347,10 +346,6 @@ const createActionStyles = (colors: ThemeColors) => ({
     ...TYPOGRAPHY.body,
     color: colors.text,
   },
-  editSheetContent: {
-    paddingHorizontal: SPACING.lg,
-    paddingBottom: SPACING.xl,
-  },
   selectTextContent: {
     paddingHorizontal: SPACING.lg,
     paddingBottom: SPACING.xl,
@@ -372,50 +367,6 @@ const createActionStyles = (colors: ThemeColors) => ({
     ...TYPOGRAPHY.body,
     fontFamily: FONTS.mono,
     color: colors.text,
-  },
-  editInput: {
-    ...TYPOGRAPHY.body,
-    fontFamily: FONTS.mono,
-    backgroundColor: colors.surface,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: SPACING.md,
-    color: colors.text,
-    // Long messages need room: about half the screen, scrolling inside.
-    minHeight: 160,
-    maxHeight: Math.max(300, Math.round(Dimensions.get('window').height * 0.5)),
-    textAlignVertical: 'top' as const,
-  },
-  editActions: {
-    flexDirection: 'row' as const,
-    gap: SPACING.sm,
-    marginTop: SPACING.lg,
-  },
-  editButton: {
-    flex: 1,
-    paddingVertical: SPACING.md,
-    borderRadius: 4,
-    alignItems: 'center' as const,
-    borderWidth: 1,
-  },
-  editButtonCancel: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-  },
-  editButtonSave: {
-    backgroundColor: 'transparent' as const,
-    borderColor: colors.primary,
-  },
-  editButtonText: {
-    ...TYPOGRAPHY.label,
-    fontFamily: FONTS.mono,
-    color: colors.textSecondary,
-    letterSpacing: 1,
-  },
-  editButtonTextSave: {
-    color: colors.primary,
-    fontWeight: '600' as const,
   },
 });
 

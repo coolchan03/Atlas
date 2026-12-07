@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TextInput, ScrollView } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../../theme';
 import { AppSheet } from '../../AppSheet';
@@ -235,76 +235,3 @@ export function SelectTextSheet({ visible, onClose, content, styles }: SelectTex
   );
 }
 
-interface EditSheetProps {
-  visible: boolean;
-  onClose: () => void;
-  defaultValue: string;
-  onChangeText: (text: string) => void;
-  onSave: () => void;
-  /** Save the change but keep the conversation after this message and do not ask again. */
-  onSaveOnly?: () => void;
-  onCancel: () => void;
-  styles: any;
-  colors: any;
-}
-
-export function EditSheet({
-  visible,
-  onClose,
-  defaultValue,
-  onChangeText,
-  onSave,
-  onSaveOnly,
-  onCancel,
-  styles,
-  colors,
-}: EditSheetProps) {
-  return (
-    <AppSheet
-      visible={visible}
-      onClose={onClose}
-      title="EDIT MESSAGE"
-      enableDynamicSizing
-    >
-      <View style={styles.editSheetContent}>
-        <TextInput
-          style={styles.editInput}
-          defaultValue={defaultValue}
-          onChangeText={onChangeText}
-          multiline
-          autoFocus
-          placeholder="Enter message..."
-          placeholderTextColor={colors.textMuted}
-          textAlignVertical="top"
-          scrollEnabled
-        />
-        <View style={styles.editActions}>
-          <AnimatedPressable
-            hapticType="selection"
-            style={[styles.editButton, styles.editButtonCancel]}
-            onPress={onCancel}
-          >
-            <Text style={styles.editButtonText}>CANCEL</Text>
-          </AnimatedPressable>
-          {!!onSaveOnly && (
-            <AnimatedPressable
-              hapticType="selection"
-              style={[styles.editButton, styles.editButtonCancel]}
-              onPress={onSaveOnly}
-              testID="edit-save-only"
-            >
-              <Text style={styles.editButtonText}>SAVE</Text>
-            </AnimatedPressable>
-          )}
-          <AnimatedPressable
-            hapticType="impactMedium"
-            style={[styles.editButton, styles.editButtonSave]}
-            onPress={onSave}
-          >
-            <Text style={[styles.editButtonText, styles.editButtonTextSave]}>SAVE & RESEND</Text>
-          </AnimatedPressable>
-        </View>
-      </View>
-    </AppSheet>
-  );
-}

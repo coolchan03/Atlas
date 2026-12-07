@@ -85,6 +85,7 @@ export type RootStackParamList = {
   Appearance: undefined;
   Presentations: { slides?: import('../services/presentationTemplates').PresentationSlide[]; name?: string } | undefined;
   MusicStudio: undefined;
+  Compose: undefined;
   ScoreEditor: { scorePath?: string; score?: import('../music/types').MusicScore };
   ReadAloud: undefined;
   VoiceLab: undefined;
