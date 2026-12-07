@@ -4,6 +4,7 @@ import { SavedPromptsSheet } from '../../prompts/SavedPromptsSheet';
 import { insertSavedPrompt } from '../../prompts/policy';
 import { RewriteButton } from '../RewriteButton';
 import { View, TextInput, TouchableOpacity, StyleSheet, Platform, ActionSheetIOS } from 'react-native';
+import { SkillSuggestions } from './SkillSuggestions';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../../theme';
 import { ImageModeState, MediaAttachment } from '../../types';
@@ -362,6 +363,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         queuedTexts={queuedTexts}
         onClearQueue={onClearQueue}
       />
+      <SkillSuggestions message={message} onPick={setMessage} />
       <View style={styles.mainRow}>
         <View style={styles.pill}>
           {isRecording ? (

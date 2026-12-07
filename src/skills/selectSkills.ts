@@ -96,3 +96,14 @@ export function skillsNote(message: string, skills: Skill[], limits: number | { 
   const hint = skill.body.length > bodyRoom && skillSteps(skill.body).length >= 2 ? `\n[This skill is long. To do the whole job, call work_in_steps with skill "${skill.name}" and the job in the user's words.]` : '';
   return `\n\nSKILL "${skill.name}" (instructions the user installed; follow them for this request):\n${body}${references}${hint}`;
 }
+
+/** The skills that match a "/prefix" the person is typing, for the chips above the composer. Empty unless the message is only "/" plus letters. */
+export function skillSuggestions(message: string, skills: Skill[], limit = 5): Skill[] {
+  const m = /^\/([a-z0-9-]*)$/i.exec(message);
+  if (!m) return [];
+  const prefix = m[1].toLowerCase();
+  return skills
+    .filter((s) => s.enabled && s.userInvocable && s.name.startsWith(prefix))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, limit);
+}
