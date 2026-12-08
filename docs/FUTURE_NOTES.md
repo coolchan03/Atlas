@@ -41,6 +41,27 @@ Requests from the product owner that are not built yet. Each item says what was 
 - **Handwriting for non-Latin scripts.** For languages such as Japanese, the person draws the character on screen. The app checks both the shape and the stroke order, and says whether it was written correctly. Current status: not built.
 - **Language picker as a dropdown.** Replace the horizontal scrolling row with a dropdown. Order the languages by progress, with the furthest along first. Current status: still a horizontal row.
 
+## Resume and CV
+
+- **Fill "about me" from a resume or CV.** Import a resume or CV, and the app fills the personal profile from it. Current status: not built. A screen called Autofill exists, but it has not been checked against this request.
+- **Help improve a resume or CV.** The app reviews an existing resume and suggests specific changes. Current status: not built.
+- **One resume per job, tuned for applicant tracking software.** For each job posting, the app writes a resume that matches the posting's wording and keeps the layout simple enough for scanning software. Current status: not built.
+
+## Tools that let a model work like a person
+
+Tools already in the app (partly or fully): read and search the project's documents, web search and page reading, calendar reading, reminders and scheduled tasks, a code sandbox, GitHub reads and pull requests, checklists, weather, maps, camera and photo reading, and CSV conversion.
+
+Ideas not yet built:
+
+- **Ask the person a question.** The model pauses and asks one clear question when it cannot go on without an answer, instead of guessing.
+- **Ask for approval before a risky step.** Deleting, sending, paying or publishing waits for a yes from the person.
+- **Create and edit calendar events.** Not only read them.
+- **Draft messages and email.** The model writes a draft; nothing is sent until the person approves it.
+- **Spreadsheet read and write.** Edit real spreadsheet files, not only convert them.
+- **Clipboard and share sheet.** Take text from other apps and hand results back to them.
+- **Reading a page the person is looking at.** Summarize or answer questions about a web page or document on screen.
+- **Step-by-step plans with progress.** The model writes a plan, ticks off steps as it does them, and shows the person where it is.
+
 ## Open questions
 
 - Which of the two learning modes should the vacation mode live in?
