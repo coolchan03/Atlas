@@ -22,6 +22,7 @@ import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { useProjectStore, useChatStore } from '../stores';
+import { deleteProjectWithUndo } from '../projects/undoProjectDelete';
 import { Project } from '../types';
 import { listRows, type Row } from '../stores/projectTree';
 import { RootStackParamList, MainTabParamList } from '../navigation/types';
@@ -37,7 +38,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const { colors } = useTheme();
   const wide = useWideLayout();
   const styles = useThemedStyles(createStyles);
-  const { projects: everyProject, deleteProject, updateProject } = useProjectStore();
+  const { projects: everyProject, updateProject } = useProjectStore();
   // Learn a language has its own tab and screen: its chats are reached from there.
   const projects = everyProject.filter((p) => p.course !== 'language');
   const { conversations } = useChatStore();
@@ -68,7 +69,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           style: 'destructive',
           onPress: () => {
             setAlertState(hideAlert());
-            deleteProject(project.id);
+            deleteProjectWithUndo(project.id);
           },
         },
       ]
@@ -103,7 +104,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           index={index}
           trigger={focusTrigger}
           style={[styles.projectItem, { marginLeft: row.depth * SPACING.lg }]}
-          onPress={() => (row.folder ? toggleFolder(item.id) : handleProjectPress(item))}
+          onPress={() => handleProjectPress(item)}
           testID={`project-row-${item.id}`}
         >
           <View style={styles.projectIcon}>
@@ -137,8 +138,8 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             <Icon name="star" size={16} color={item.isPinned ? colors.primary : colors.textMuted} />
           </TouchableOpacity>
           {row.folder ? (
-            <TouchableOpacity onPress={() => handleProjectPress(item)} hitSlop={10} accessibilityLabel={`Open ${item.name} itself (${inside} inside)`} testID={`open-folder-${item.id}`}>
-              <Icon name="chevron-right" size={14} color={colors.textMuted} />
+            <TouchableOpacity onPress={() => toggleFolder(item.id)} hitSlop={10} accessibilityLabel={`${row.open ? 'Hide' : 'Show'} what is inside ${item.name} (${inside} inside)`} testID={`toggle-folder-${item.id}`}>
+              <Icon name={row.open ? 'chevron-down' : 'chevron-right'} size={14} color={colors.textMuted} />
             </TouchableOpacity>
           ) : <Icon name="chevron-right" size={14} color={colors.textMuted} />}
         </AnimatedListItem>

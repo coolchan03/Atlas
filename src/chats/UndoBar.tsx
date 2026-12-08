@@ -5,6 +5,7 @@ import { useThemedStyles } from '../theme';
 import { createStyles } from './UndoBar.styles';
 import { subscribeUndo, undoableChat, undoDeleteChat } from './undoDelete';
 import { subscribeUndoMerge, undoableMerge, undoMerge } from './undoMerge';
+import { subscribeProjectUndo, undoableProjectName, undoDeleteProject } from '../projects/undoProjectDelete';
 
 /** "Chat deleted. Undo" for a few seconds after a chat is deleted. Mounted once, above every screen. */
 export const UndoBar: React.FC = () => {
@@ -12,8 +13,18 @@ export const UndoBar: React.FC = () => {
   const insets = useSafeAreaInsets();
   const [chat, setChat] = useState(undoableChat());
   const [merged, setMerged] = useState(undoableMerge());
+  const [project, setProject] = useState(undoableProjectName());
+  useEffect(() => subscribeProjectUndo(() => setProject(undoableProjectName())), []);
   useEffect(() => subscribeUndo(() => setChat(undoableChat())), []);
   useEffect(() => subscribeUndoMerge(() => setMerged(undoableMerge())), []);
+  if (!chat && project) {
+    return (
+      <View style={[styles.bar, { bottom: insets.bottom + 72 }]} testID="undo-project-bar">
+        <Text style={styles.text} numberOfLines={1}>{`Project "${project}" deleted`}</Text>
+        <TouchableOpacity onPress={undoDeleteProject} testID="undo-project" accessibilityLabel="Undo project delete"><Text style={styles.undo}>UNDO</Text></TouchableOpacity>
+      </View>
+    );
+  }
   if (!chat && merged) {
     return (
       <View style={[styles.bar, { bottom: insets.bottom + 72 }]} testID="undo-merge-bar">

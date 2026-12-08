@@ -17,6 +17,8 @@ import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from
 import { useTheme, useThemedStyles } from '../theme';
 import { createStyles } from './ProjectDetailScreen.styles';
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
+import { deleteProjectWithUndo } from '../projects/undoProjectDelete';
+import { GitHubRepoSection } from '../components/GitHubRepoSection';
 import { isChatUnlocked } from '../stores/encryptedChatStorage';
 import { isProtectedProjectUnlocked } from '../stores/protectedProjectStorage';
 import { Conversation } from '../types';
@@ -53,7 +55,7 @@ export const ProjectDetailScreen: React.FC = () => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
-  const { getProject, deleteProject } = useProjectStore();
+  const { getProject } = useProjectStore();
   const { conversations, setActiveConversation, createConversation } = useChatStore();
   const hideLocked = useChatPrefs(s => s.hideLockedChats);
   const vaultOpen = useVaultSession(s => s.open);
@@ -102,7 +104,7 @@ export const ProjectDetailScreen: React.FC = () => {
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
-            deleteProject(projectId);
+            deleteProjectWithUndo(projectId);
             navigation.goBack();
           },
         },
@@ -232,6 +234,7 @@ export const ProjectDetailScreen: React.FC = () => {
         <Icon name="chevron-right" size={18} color={colors.textMuted} />
       </TouchableOpacity>
 
+      {project && (project.githubFolder || project.githubRepo) ? <GitHubRepoSection project={project} /> : null}
       <FolderContents projectId={projectId} onOpen={(id) => navigation.push('ProjectDetail', { projectId: id })} onNew={(parentId) => navigation.navigate('ProjectEdit', { parentId })} />
 
       <View style={styles.sectionsContainer}>

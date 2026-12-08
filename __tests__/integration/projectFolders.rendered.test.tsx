@@ -20,14 +20,17 @@ it('shows a folder as one row that opens to FAR, AUD and REG, and opens a projec
   expect(view.getByText('CPA Study')).toBeTruthy();
   expect(view.getByText('Cooking')).toBeTruthy();
   expect(view.queryByText('FAR: Financial Accounting')).toBeNull(); // closed
+  // Tapping anywhere on the folder row opens the folder's project; it does not expand the list.
   rtl.fireEvent.press(view.getByTestId(`project-row-${folder.id}`));
+  expect((global as any).__navigate).toHaveBeenCalledWith('ProjectDetail', { projectId: folder.id });
+  expect(view.queryByText('FAR: Financial Accounting')).toBeNull();
+  // Only the caret opens and closes the list.
+  rtl.fireEvent.press(view.getByTestId(`toggle-folder-${folder.id}`));
   expect(view.getByText('FAR: Financial Accounting')).toBeTruthy();
   expect(view.getByText('AUD: Auditing')).toBeTruthy();
   rtl.fireEvent.press(view.getByTestId(`project-row-${far.id}`));
   expect((global as any).__navigate).toHaveBeenCalledWith('ProjectDetail', { projectId: far.id });
-  rtl.fireEvent.press(view.getByTestId(`open-folder-${folder.id}`));
-  expect((global as any).__navigate).toHaveBeenCalledWith('ProjectDetail', { projectId: folder.id });
-  rtl.fireEvent.press(view.getByTestId(`project-row-${folder.id}`));
+  rtl.fireEvent.press(view.getByTestId(`toggle-folder-${folder.id}`));
   expect(view.queryByText('FAR: Financial Accounting')).toBeNull(); // closed again
 });
 

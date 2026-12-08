@@ -24,7 +24,10 @@ interface ProjectState {
   // Actions
   createProject: (project: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>) => Project;
   updateProject: (id: string, updates: Partial<Omit<Project, 'id' | 'createdAt'>>) => void;
-  deleteProject: (id: string) => void;
+  /** Deletes the project. `keepDocuments` leaves its knowledge-base documents in place until the caller removes them (for Undo). */
+  deleteProject: (id: string, opts?: { keepDocuments?: boolean }) => void;
+  /** Puts back a project deleted with deleteProject, and the folders that were inside it. */
+  restoreProject: (project: Project, childIds: string[]) => void;
   getProject: (id: string) => Project | undefined;
   duplicateProject: (id: string) => Project | null;
 }
@@ -124,12 +127,12 @@ export const useProjectStore = create<ProjectState>()(
         }));
       },
 
-      deleteProject: (id) => {
+      deleteProject: (id, opts) => {
         const selected = get().projects.find(p => p.id === id);
         if (selected?.pinVerifier && !isProtectedProjectUnlocked(id)) {
           throw new Error('Unlock this protected project before deleting it.');
         }
-        ragService.deleteProjectDocuments(id).catch((err) => logger.error(`Failed to delete RAG documents for project ${id}`, err));
+        if (!opts?.keepDocuments) ragService.deleteProjectDocuments(id).catch((err) => logger.error(`Failed to delete RAG documents for project ${id}`, err));
         // Cascade: unfile the project's chats so none is left pointing at a project that
         // no longer exists (a dangling projectId isn't re-filable and still tripped the
         // KB-tool injection). The project store owns "what happens on delete" (like RAG
@@ -138,6 +141,13 @@ export const useProjectStore = create<ProjectState>()(
         // The projects inside a deleted folder move up to the folder around it (or to the top), and are not deleted. The documents kept in the folder itself go with it (the screen says so first).
         set((state) => ({
           projects: state.projects.filter((project) => project.id !== id).map((project) => (project.parentId === id ? { ...project, parentId: selected?.parentId } : project)),
+        }));
+      },
+
+      restoreProject: (project, childIds) => {
+        set((state) => ({
+          projects: [...state.projects.filter((p) => p.id !== project.id), project]
+            .map((p) => (childIds.includes(p.id) ? { ...p, parentId: project.id } : p)),
         }));
       },
 
