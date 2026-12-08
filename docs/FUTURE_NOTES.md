@@ -203,6 +203,87 @@ Roles on the PC are the executor. OpenClaw supplies tools, skills and chat chann
 - Local models make mistakes on arithmetic and on long documents. Code and spreadsheets do the numbers.
 - Autonomous coding is only as good as the repo's tests. A repo without tests needs tests first.
 
+## More automation ideas
+
+### Coding extras
+
+- **Bug triage from device logs.** Pull the dev log from the phone, find the failing trace, write a red test that reproduces it, and propose the fix with the trace attached.
+- **Rules from review comments.** Collect the recurring Gemini, Codecov and SonarCloud comments into a per-repo rules list, and check new diffs against it before a person sees them.
+- **Native parity checker.** Diff the Swift and Kotlin module contracts on each build and report any method, event or payload that exists on only one side.
+- **Size and speed budgets.** Track APK size, bundle size and startup time on every build. Flag a change that crosses a budget before it merges.
+- **Docs drift check.** Compare README and docs claims against the code and open a fix when they disagree.
+- **Changelog from commits.** Write release notes from merged commits and check them against the built artifact.
+- **Learning from rejections.** When a change is rejected, the reason is saved as a rule for that repo, in the same way as Street Advisory's feedback ledger.
+
+### Accounting extras
+
+- **Cash-flow forecast.** Project cash position from open invoices, recurring bills and expected payments. Show a range, not one number.
+- **Tax-period summaries.** Sales tax or VAT totals per period, built from the categorized ledger, with a check that totals match the bank.
+- **Expense policy check.** Flag expenses that break the user's own rules, such as a missing receipt or a split that avoids a limit.
+- **Contractor payments.** Track payments per contractor through the year and flag anyone who crosses a reporting threshold.
+
+### Research and learning extras
+
+- **Source decay monitor.** Check each cited URL on a schedule. If a page moves or disappears, find the archived copy or flag the claim.
+- **Replication runs.** For a paper with code, rerun it in a sandbox and report whether the numbers match.
+
+### Writing extras
+
+- **Reader role.** Read the draft as a target reader would and report where they get confused, bored or lost.
+- **Index generation.** Build an index for books and long reports from tagged terms, then check the page and section links.
+
+### Across everything
+
+- **Job inbox.** Requests from email, chat or a form become tasks in a triage queue. The user decides which ones become roles.
+- **Weekly review.** Each week a role summarizes what every role did, what is stalled, and what cost time or money.
+- **Cost ledger per role.** Track model time and spending per role, so the user can see which roles are worth running.
+
+## Statistics, valuation and scam checks
+
+These are high-stakes areas. The app should teach the method, show the assumptions, test the result against data it has not seen, and state the uncertainty. It should not promise returns or tell a user what to buy.
+
+### Learned valuation models (cars and other goods)
+
+- **What a model can do.** A model can write and run code that fits a regression or a gradient-boosted model, tests it on held-out data, and reports error ranges. It cannot learn a valuation from nothing. It needs labeled data.
+- **Data sources.** The user's own sales records, auction results where the terms allow it, VIN decoding through the free NHTSA vPIC API for make, model, year and trim, and licensed valuation data. Scraping listings needs a check of each site's terms first.
+- **Features.** Make, model, trim, year, mileage, condition, damage type and severity (coded from a fixed list), location and regional price adjustment, sale channel, and days on the market.
+- **Process.** Clean the data, split it by time (train on older sales, test on newer ones), fit a few simple models, and keep the one that predicts best on the test set. Report the median error and the range, not just an average.
+- **Output.** A value range with the main drivers and the data it came from. Flag when the car is outside the training data, such as a rare trim or a region with few sales.
+- **Discovery.** The model can try several candidate features and keep the ones that help on held-out data. Each kept feature is logged with its test result, so a person can check the reasoning.
+
+### Stock intrinsic value
+
+- **Methods.** Discounted cash flow, owner earnings, comparable companies, and a margin of safety. The method is explained step by step.
+- **Sensitivity.** Show how the value changes when growth, discount rate and margin change. A single number with no range is not useful.
+- **Backtesting.** Test any strategy on past data it did not see, with trading costs, no look-ahead, and survivorship-free data. Compare it to a simple index benchmark.
+- **Honest limit.** No model reliably beats the market over time, and most retail trading loses money after costs. The app's job is to show whether a claimed edge survives a fair test, not to promise one.
+
+### Cryptocurrency
+
+- **Explain the mechanics.** Supply schedules, token unlocks, liquidity pools, staking, and who holds the supply (on-chain data from public explorers).
+- **Profit is not promised.** The app explains what would have to be true for a price to rise, and what could make it fall, using the same valuation discipline as stocks.
+- **Risk first.** Position size limits, how much a person could lose, and tax treatment in the user's country.
+
+### Scam and risk screen (priority)
+
+This is the most useful part for most users. Output a risk score with the specific red flags and the evidence for each one. Use "matches these warning signs" language, not "this is a scam," unless the evidence is conclusive.
+
+- **Promise red flags.** Guaranteed or unusually high returns, pressure to act fast, referral bonuses, and "limited spots."
+- **Team red flags.** Anonymous team with no verifiable history, fake or stolen photos, and impersonation of known people or companies.
+- **Contract red flags (for tokens).** Owner can mint more or freeze transfers, the contract cannot be sold after buying (honeypot), liquidity is not locked, and a few wallets hold most of the supply.
+- **Market red flags.** Coordinated volume with little real trading (wash trading), a price spike followed by a drop, and large unlocks ahead.
+- **Money-flow red flags.** Returns that can only be paid from new deposits, which is the math of a Ponzi scheme.
+- **Wallet red flags.** Any request to share a seed phrase, approve an unlimited token spend, or connect a wallet to an unknown site. The app blocks these with a clear warning before the user does anything.
+- **Data sources.** Public block explorers, contract verification status, and public token-security scanners. Check each source's reliability before trusting it.
+
+### Guardrails for this area
+
+- Not financial, tax or legal advice. The app says so where it gives a result.
+- No promised returns, no buy or sell signals sold as certainties, and no personal recommendation unless a licensed adviser is involved and the rules allow it.
+- Every number shows its inputs and its uncertainty.
+- Each model is tested on data it did not train on, and its results are kept in the audit log.
+- Check the local rules before offering any of this to other people. Investment advice is regulated in many places.
+
 ## Open questions
 
 - Which of the two learning modes should the vacation mode live in?
