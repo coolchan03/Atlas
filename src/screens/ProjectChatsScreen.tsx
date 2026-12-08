@@ -18,6 +18,8 @@ import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
+import { AddExistingChatSheet } from '../components/AddExistingChatSheet';
+import { whatToTry } from '../utils/whatToTry';
 import { isChatUnlocked } from '../stores/encryptedChatStorage';
 import { Conversation } from '../types';
 import { RootStackParamList } from '../navigation/types';
@@ -157,7 +159,8 @@ export const ProjectChatsScreen: React.FC = () => {
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
 
   const { getProject } = useProjectStore();
-  const { conversations, setActiveConversation, createConversation } = useChatStore();
+  const { conversations, setActiveConversation, createConversation, setConversationProject } = useChatStore();
+  const [addOpen, setAddOpen] = useState(false);
   const hideLocked = useChatPrefs(s => s.hideLockedChats);
   const vaultOpen = useVaultSession(s => s.open);
   const { downloadedModels, activeModelId } = useAppStore();
@@ -171,6 +174,21 @@ export const ProjectChatsScreen: React.FC = () => {
   const projectChats = visibleConversations(conversations, hideLocked, vaultOpen)
     .filter((c) => c.projectId === projectId)
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
+  // Chats that are not in this project yet. Private and locked chats are never offered; the same visibility rules apply as in the list.
+  const addCandidates = visibleConversations(conversations, hideLocked, vaultOpen)
+    .filter((c) => c.projectId !== projectId && !c.isPrivate && !c.pinVerifier)
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .map((c) => ({ id: c.id, title: c.title || 'Chat', projectName: c.projectId ? (getProject(c.projectId)?.name ?? null) : null }));
+
+  const addChatToProject = (chatId: string) => {
+    try {
+      setConversationProject(chatId, projectId);
+      setAddOpen(false);
+    } catch (e: any) {
+      setAlertState(showAlert('Cannot add chat', whatToTry(e)));
+    }
+  };
 
   const handleChatPress = (conversation: Conversation) => {
     setActiveConversation(conversation.id);
@@ -237,6 +255,9 @@ export const ProjectChatsScreen: React.FC = () => {
             {project?.name || 'Chats'}
           </Text>
         </View>
+        <TouchableOpacity accessibilityLabel="Add an existing chat" testID="add-existing-chat" onPress={() => setAddOpen(true)} style={styles.addButton}>
+          <Icon name="folder-plus" size={20} color={colors.primary} />
+        </TouchableOpacity>
         <TouchableOpacity accessibilityLabel="New chat" onPress={handleNewChat} style={styles.addButton} disabled={!hasModels}>
           <Icon name="plus" size={20} color={hasModels ? colors.primary : colors.textMuted} />
         </TouchableOpacity>
@@ -273,6 +294,7 @@ export const ProjectChatsScreen: React.FC = () => {
         />
       )}
       <CustomAlert {...alertState} onClose={() => setAlertState(hideAlert())} />
+      <AddExistingChatSheet visible={addOpen} candidates={addCandidates} onPick={addChatToProject} onClose={() => setAddOpen(false)} />
       {chatOptions.element}
     </SafeAreaView>
   );
