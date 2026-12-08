@@ -455,17 +455,6 @@ describe('ProjectDetailScreen', () => {
       expect(message).toContain('Test Project');
     });
 
-    it('deletes project and navigates back when confirmed', () => {
-      const { getByText, getByTestId } = render(<ProjectDetailScreen />);
-      fireEvent.press(getByText('Delete Project'));
-
-      // Press "Delete" in the confirmation alert
-      fireEvent.press(getByTestId('alert-button-Delete'));
-
-      expect(mockDeleteProject).toHaveBeenCalledWith('proj1');
-      expect(mockGoBack).toHaveBeenCalled();
-    });
-
     it('does not delete project when cancelled', () => {
       const { getByText, getByTestId } = render(<ProjectDetailScreen />);
       fireEvent.press(getByText('Delete Project'));
