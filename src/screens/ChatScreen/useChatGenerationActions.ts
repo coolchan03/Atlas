@@ -48,6 +48,7 @@ import { useChatStore, useProjectStore, useRemoteServerStore, useAppStore } from
 import { callHook, HOOKS } from '../../bootstrap/hookRegistry';
 import { Message, MediaAttachment, Project, DownloadedModel, RemoteModel, CacheType } from '../../types';
 import logger from '../../utils/logger';
+import { useOfflineSendQueue } from '../../services/chat/offlineSendQueue';
 import { buildDeepResearchBrief, cancelDeepResearch, ResearchCancelledError } from '../../services/deepResearch';
 import { answerInSteps } from '../../workflows/answerInSteps';
 import { cancelWorkInSteps, StepsCancelledError } from '../../workflows/autoSteps';
@@ -775,7 +776,16 @@ export type SendCall = { text: string; attachments?: MediaAttachment[]; imageMod
 export async function handleSendFn(deps: GenerationDeps, call: SendCall): Promise<void> {
   const { text, attachments, imageMode = 'auto', startGeneration } = call;
   abortPreload(); // user acted — stop background warming so it can't block them
-  if (!deps.hasActiveModel) { deps.setAlertState(showAlert('No Model Selected', 'Please select a model first.')); return; }
+  if (!deps.hasActiveModel) {
+    // A text message in an open chat is kept and sent once a model is selected (see services/chat/offlineSendQueue).
+    if (!attachments?.length && deps.activeConversationId) {
+      useOfflineSendQueue.getState().add(deps.activeConversationId, text);
+      deps.setAlertState(showAlert('Saved to send later', 'No model is selected. This message sends when you choose one.'));
+      return;
+    }
+    deps.setAlertState(showAlert('No Model Selected', 'Please select a model first.'));
+    return;
+  }
   // Vision gate (shared with resend): never send an image to a model that can't do vision.
   if (blockedImageForNonVisionModel(deps, attachments)) return;
   callHook(HOOKS.audioStop); // stop stale TTS on the new turn (not a streaming-flag effect — see useChatScreen)

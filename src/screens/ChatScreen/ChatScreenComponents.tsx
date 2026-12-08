@@ -117,13 +117,14 @@ export const ChatHeader: React.FC<{
   navigation: any;
   onOpenModels: () => void;
   onOpenChatOptions?: () => void;
+  onOpenSearch?: () => void;
   setShowSettingsPanel: (v: boolean) => void;
   researchMode?: boolean;
   setShowProjectSelector: (v: boolean) => void;
   isRemote?: boolean;
   modelRuntimeLabel?: string;
   modelRuntimeState?: 'none' | 'selected' | 'loading' | 'loaded' | 'evicted' | 'remote';
-}> = ({ styles, colors, activeConversation, navigation, onOpenModels, onOpenChatOptions, setShowSettingsPanel, researchMode, isRemote, modelRuntimeLabel, modelRuntimeState }) => (
+}> = ({ styles, colors, activeConversation, navigation, onOpenModels, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode, isRemote, modelRuntimeLabel, modelRuntimeState }) => (
   <View style={styles.header}>
     <View style={styles.headerRow}>
       <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
@@ -161,6 +162,11 @@ export const ChatHeader: React.FC<{
         </View>
       </View>
       <View style={styles.headerActions} testID="chat-header-actions">
+        {onOpenSearch && (
+          <TouchableOpacity accessibilityLabel="Find in this chat" testID="chat-search-open" style={styles.iconButton} onPress={onOpenSearch}>
+            <Icon name="search" size={19} color={colors.textSecondary} />
+          </TouchableOpacity>
+        )}
         {activeConversation && !activeConversation.isPrivate && onOpenChatOptions && (
           <TouchableOpacity accessibilityLabel="Chat options and privacy" testID="chat-more-options"
             style={styles.iconButton} onPress={onOpenChatOptions}>

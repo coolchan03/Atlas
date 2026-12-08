@@ -1,6 +1,9 @@
 import { isBranchableText } from '../../services/chatBranchPolicy';
 /* eslint-disable max-lines-per-function, complexity -- Existing chat orchestrator coordinates many native model and UI lifecycles. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useOfflineSendQueue } from '../../services/chat/offlineSendQueue';
+import { useChatStore } from '../../stores';
+import { logIgnored } from '../../utils/logIgnored';
 import { useWideLayout } from '../../hooks/useWideLayout';
 import { isProtectedProjectUnlocked } from '../../stores/protectedProjectStorage';
 import { FlatList, Keyboard, InteractionManager, Platform, StyleSheet, View } from 'react-native';
@@ -34,6 +37,8 @@ import { NoModelScreen, ChatHeader } from './ChatScreenComponents';
 import { ChatModalSection } from './ChatModalSection';
 import { ChatPinGate } from '../../components/ChatPinGate';
 import { ChatMessageArea } from './ChatMessageArea';
+import { ChatSearchBar } from './ChatSearchBar';
+import { messageMatches, stepMatch } from './chatSearch';
 import { TabletDocumentPane } from '../../components/TabletDocumentPane';
 import { ModelsManagerSheet, ModelRowType } from '../../components/models/ModelsManagerSheet';
 import { WhisperPickerSheet } from '../../components/models/WhisperPickerSheet';
@@ -56,6 +61,39 @@ export const ChatScreen: React.FC = () => {
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const chat = useChatScreen();
+  // Find in this chat: the matches are positions in the list as shown; the list jumps to the current one.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [matchIndex, setMatchIndex] = useState(0);
+  const matches = useMemo(() => messageMatches(chat.displayMessages, searchQuery), [chat.displayMessages, searchQuery]);
+  const currentMatch = Math.min(matchIndex, Math.max(0, matches.length - 1));
+  // Keyed on the positions, not the array: a streaming reply changes the messages, and must not pull the list back to a match.
+  const matchKey = matches.join(',');
+  useEffect(() => { setMatchIndex(0); }, [searchQuery]);
+  useEffect(() => {
+    if (!searchOpen || matches.length === 0) return;
+    flatListRef.current?.scrollToIndex({ index: matches[currentMatch], viewPosition: 0.5, animated: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- matchKey stands for matches
+  }, [searchOpen, matchKey, currentMatch]);
+  // Messages queued while no model was selected go out one at a time, in order, once a model is selected. A send that
+  // is still running holds the next one back, so two queued messages never start at the same time.
+  const queuedHere = useOfflineSendQueue((s) => s.items.some((i) => i.conversationId === chat.activeConversationId));
+  const flushingQueue = useRef(false);
+  const [queueTick, setQueueTick] = useState(0);
+  useEffect(() => {
+    // Queued messages for a chat that was deleted are dropped. Only once the chats are loaded, or every queued message would go.
+    if (!useChatStore.persist.hasHydrated()) return;
+    useOfflineSendQueue.getState().keepOnly(new Set(useChatStore.getState().conversations.map((c) => c.id)));
+  }, []);
+  useEffect(() => {
+    if (flushingQueue.current || !chat.hasActiveModel || chat.isStreaming || !chat.activeConversationId || !queuedHere) return;
+    const next = useOfflineSendQueue.getState().takeFor(chat.activeConversationId);
+    if (!next) return;
+    flushingQueue.current = true;
+    Promise.resolve(chat.handleSend(next.text))
+      .catch(logIgnored('chat.handleSend(queued message)'))
+      .finally(() => { flushingQueue.current = false; setQueueTick((t) => t + 1); });
+  }, [chat.hasActiveModel, chat.isStreaming, chat.activeConversationId, queuedHere, queueTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const branchBusy = chat.isStreaming || chat.isThinking || chat.isGeneratingForThisConversation || chat.isClassifying || chat.isGeneratingImage || !!chat.researchStatus;
   const branches = useChatBranchActions({ chatId: chat.activeConversationId, busy: branchBusy, openChat: id => rootNavigation.navigate('Chat', { conversationId: id }) });
   const longRun = useLongRuns((s) => s.jobs.find((j) => j.conversationId === chat.activeConversationId && (j.status === 'running' || j.status === 'paused' || !!j.activity)));
@@ -326,6 +364,7 @@ export const ChatScreen: React.FC = () => {
           navigation={chat.navigation}
           onOpenModels={() => setModelsManagerOpen(true)}
           onOpenChatOptions={() => chat.activeConversation && chatOptions.open(chat.activeConversation)}
+          onOpenSearch={chat.activeConversation ? () => setSearchOpen(true) : undefined}
           setShowSettingsPanel={chat.setShowSettingsPanel}
           researchMode={chat.researchMode}
           setShowProjectSelector={chat.setShowProjectSelector}
@@ -357,6 +396,17 @@ export const ChatScreen: React.FC = () => {
         <VoiceModelsSheet visible={voiceOpen} onClose={() => setVoiceOpen(false)} />
         <TabletDocumentPane projectId={chat.activeConversation?.isPrivate || chat.activeConversation?.pinVerifier ? undefined : chat.activeProject?.id}>
         <View style={[flexOne.fill, wide.column]}>
+        {searchOpen && (
+          <ChatSearchBar
+            query={searchQuery}
+            onChangeQuery={setSearchQuery}
+            position={matches.length ? currentMatch + 1 : 0}
+            count={matches.length}
+            onPrevious={() => setMatchIndex((i) => stepMatch(i, matches.length, -1))}
+            onNext={() => setMatchIndex((i) => stepMatch(i, matches.length, 1))}
+            onClose={() => { setSearchOpen(false); setSearchQuery(''); }}
+          />
+        )}
         <ChatMessageArea
           flatListRef={flatListRef}
           isNearBottomRef={isNearBottomRef}

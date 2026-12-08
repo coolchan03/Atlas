@@ -172,6 +172,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
           style={[staticStyles.messageList, !isListReady && hiddenStyle.hidden]}
           data={chat.displayMessages}
           renderItem={renderItem}
+          onScrollToIndexFailed={(info) => flatListRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true })}
           keyExtractor={(item) => item.id}
           extraData={interfaceMode}
           contentContainerStyle={styles.messageList}

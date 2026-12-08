@@ -680,8 +680,23 @@ describe('handleSendFn', () => {
     expect(setPendingMessage).toHaveBeenCalledWith('tell me a joke', undefined);
   });
 
-  it('shows alert when no activeModel', async () => {
-    const deps = makeGenerationDeps({ activeModel: undefined, hasActiveModel: false });
+  it('keeps a text message sent with no model, to send once a model is selected', async () => {
+    const { useOfflineSendQueue } = require('../../../src/services/chat/offlineSendQueue');
+    useOfflineSendQueue.setState({ items: [] });
+    const deps = makeGenerationDeps({ activeModel: undefined, hasActiveModel: false, activeConversationId: 'conv-queue' });
+    await handleSendFn(deps, {
+      text: 'hello',
+      imageMode: 'auto',
+      startGeneration: jest.fn(),
+      setDebugInfo: jest.fn(),
+    });
+    expect(deps.setAlertState).toHaveBeenCalledWith(expect.objectContaining({ title: 'Saved to send later' }));
+    expect(useOfflineSendQueue.getState().items).toEqual([expect.objectContaining({ conversationId: 'conv-queue', text: 'hello' })]);
+    useOfflineSendQueue.setState({ items: [] });
+  });
+
+  it('shows alert when no activeModel and there is no open chat to keep the message in', async () => {
+    const deps = makeGenerationDeps({ activeModel: undefined, hasActiveModel: false, activeConversationId: null });
     await handleSendFn(deps, {
       text: 'hello',
       imageMode: 'auto',
