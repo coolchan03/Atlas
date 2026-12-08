@@ -62,6 +62,50 @@ Ideas not yet built:
 - **Reading a page the person is looking at.** Summarize or answer questions about a web page or document on screen.
 - **Step-by-step plans with progress.** The model writes a plan, ticks off steps as it does them, and shows the person where it is.
 
+## Approved tool ideas
+
+Approved by the product owner (not built yet): ask the person a question; ask for approval before a risky step; create and edit calendar events; draft messages and email (nothing sent without approval); spreadsheet read and write; clipboard and share sheet; reading the page or document on screen; step-by-step plans with progress.
+
+## Whole jobs done by the app
+
+Ideas for giving the app a role it can run end to end, with a person checking the work:
+
+- **Role profiles.** A role has a goal, a set of allowed tools, a memory, a schedule, and a report it writes. Examples: research assistant, inbox triage, bookkeeping and receipt filing, customer-support drafts, content scheduling, coding agent for a repo.
+- **Task queue.** Work is split into tasks that run in order, can be paused, and show what is done and what is waiting.
+- **Approval gates.** Anything that spends money, deletes, sends, publishes or changes a shared system waits for a yes.
+- **Audit log.** Every action the role took, with the tool used, the input and the result, so the person can review the day.
+- **Limits.** Time, number of actions and spending limits per role, with a stop button.
+- **Hand-off.** The role writes a short summary for the person when it finishes or gets stuck, with the next question to answer.
+
+Constraints to keep in mind: on-device models are slower and less reliable than hosted ones, so a role may need a hosted model for long tasks. Anything that touches the outside world needs an approval gate first.
+
+## OpenClaw
+
+OpenClaw is a free, MIT-licensed, self-hosted AI agent. It runs on the person's own machine and connects an LLM to apps and chat services (WhatsApp, Telegram, Slack, Discord). Its code is public, and its skill marketplace is a known risk. Options, in order of risk:
+
+1. **Run OpenClaw on the person's own computer and connect the app to it.** The app sends tasks to it and shows the results. Lowest effort, and no code is copied. This is the first option to try.
+2. **Copy the ideas, not the code.** Take the skill format and the chat-gateway idea, and build them in the app's own code.
+3. **Use its code directly.** Possible under the MIT license, with attribution. Needs a security review first, because the default setup has known risks.
+
+Recommendation: start with option 1. Check the license and the security notes before any code is copied.
+
+## Platforms
+
+- **Android.** The most complete target. Widgets, notifications and background work are available. This is where the app is tested most.
+- **iOS.** Background work is strictly limited by the system, so long roles can only run while the app is open, or need a hosted model. Widgets need native code. App Store rules limit running downloaded code.
+- **Web.** No practical on-device model for most phones or laptops. The web version would be a client for a model running on a home server or a hosted service. Storage and file access are limited.
+- **Windows.** A desktop app. Larger on-device models are possible with a graphics card. Full file access, system tray, and running OpenClaw on the same machine are possible. This would be new work; no Windows build exists.
+
+## Interface
+
+Ideas for a more professional look on tablets and desktops:
+
+- **Side rail.** A narrow strip of icon buttons on the left: new chat, search, projects, recent chats, and a coding mode switch. Clicking a project opens its chats beside it.
+- **Two or three panes.** Chat on the left, the document or code preview on the right. The wide layout currently only centers one column.
+- **Command palette.** A keyboard shortcut opens a search box for any action: start a new chat, switch project, change to coding mode.
+- **Keyboard shortcuts** for the common actions on desktop.
+- **Two looks.** The design guide asks for a terminal style. A quieter, more standard look may suit a professional app better. Decide which one to ship, or offer both as themes.
+
 ## Open questions
 
 - Which of the two learning modes should the vacation mode live in?
