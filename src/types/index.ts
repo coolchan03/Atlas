@@ -433,6 +433,10 @@ export interface Project {
   /** Research libraries (large read-only collections that arrive pre-indexed) this project searches; see services/researchLibrary. */
   researchLibraryIds?: string[];
   isPinned?: boolean;
+  /** The GitHub repo (owner/name) this project stands for. Set on the project inside the GitHub folder, one per saved repo. */
+  githubRepo?: string;
+  /** The GitHub folder: it holds one project per saved repo, kept in step with the saved list (see services/github/githubProjects.ts). */
+  githubFolder?: boolean;
   /** Present only on explicitly protected projects; a salted PIN verifier. */
   pinVerifier?: string;
   /** Encrypted project metadata. Its knowledge-base documents live in an encrypted vault file (protectedProjectVault). */
