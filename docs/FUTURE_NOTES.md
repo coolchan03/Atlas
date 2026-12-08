@@ -91,10 +91,17 @@ Recommendation: start with option 1. Check the license and the security notes be
 
 ## Platforms
 
-- **Android.** The most complete target. Widgets, notifications and background work are available. This is where the app is tested most.
-- **iOS.** Background work is strictly limited by the system, so long roles can only run while the app is open, or need a hosted model. Widgets need native code. App Store rules limit running downloaded code.
+- **Windows (worker).** The strongest place for long-running jobs. Background services, a job queue that survives reboots, full file access, larger local models with a graphics card, and OpenClaw on the same machine. Street Advisory already targets Windows, so this is the natural home for roles. Limits still apply: UAC, Defender and sandboxing can block actions, and risky actions still need a yes.
+- **Android (remote control and light roles).** Best as the front end: assign roles, watch progress, approve risky steps and read summaries. Short, private roles can run on the phone's local model. Long background work is limited by Doze, app standby and scoped storage, so it should not be the main worker.
+- **iOS.** Background work is strictly limited by the system, so long roles only run while the app is open, or they need a hosted model or a Windows worker. Widgets need native code. App Store rules limit running downloaded code.
 - **Web.** No practical on-device model for most phones or laptops. The web version would be a client for a model running on a home server or a hosted service. Storage and file access are limited.
-- **Windows.** A desktop app. Larger on-device models are possible with a graphics card. Full file access, system tray, and running OpenClaw on the same machine are possible. This would be new work; no Windows build exists.
+
+### Windows worker and phone split
+
+- The phone pairs with the PC once (see "Foundations"). After that it sends a role to the PC, and the PC runs it as a Windows service.
+- The PC keeps the job queue, the audit log and the model. The phone holds a read-only copy of the summaries and sends approvals back.
+- If the phone is offline, the PC keeps running and queues any approval it needs. A risky step waits until the phone answers or a timeout stops it.
+- OpenClaw can run on the PC, with the phone as one of its chat channels, or the phone can call OpenClaw's gateway directly over the paired link.
 
 ## Interface
 
@@ -105,6 +112,96 @@ Ideas for a more professional look on tablets and desktops:
 - **Command palette.** A keyboard shortcut opens a search box for any action: start a new chat, switch project, change to coding mode.
 - **Keyboard shortcuts** for the common actions on desktop.
 - **Two looks.** The design guide asks for a terminal style. A quieter, more standard look may suit a professional app better. Decide which one to ship, or offer both as themes.
+
+## Foundations for whole-job roles
+
+- **Secure pairing.** Pair the phone and PC with a code, encrypt the link, and keep it working off the home network (through a private overlay network or a relay the user controls).
+- **Role runner on the PC.** A Windows service with a job queue, pause and resume, and crash recovery. It restarts after a reboot and continues from the last finished step.
+- **One approval policy.** Each role has an allowlist of tools and a list of actions that always need a yes (sending, deleting, spending, publishing, changing shared systems). The same rules apply everywhere.
+- **Prompt-injection defense.** Roles that read web pages, email or repo files will meet text written to hijack them. Anything fetched is data, never instructions. Tool calls that come from fetched text are blocked or sent for approval.
+- **Secrets vault.** API keys and logins live in one encrypted store. A role gets only the keys its tools need, and keys never go into prompts or logs.
+
+## Quality for whole-job roles
+
+- **Reviewer step.** A second agent checks the work against the goal before a result is marked done. This is the learner and reviewer split from Street Advisory.
+- **Graded checks per model and role.** A model must pass the role's test set before the role runs on it. A weak model gets a warning, not a silent failure.
+- **Sources and citations.** Each claim a role produces links to the page or file it came from, so a long job can be audited.
+
+## Operations for long roles
+
+- **Audit log and daily summary.** Every action, its input, its result, and a readable end-of-day summary.
+- **Kill switch and limits.** Hard caps on time, action count and spending, with one button that stops everything.
+- **Notifications and hand-offs.** A push when a role needs a decision or finishes, with the question stated plainly.
+- **Sync and backup.** Projects, roles and logs sync between phone and PC, encrypted, with a restore path.
+
+## Product features for roles
+
+- **Document workspace.** Read and write Word, PDF and spreadsheet files. Most jobs end in one of these, so this is needed before export is.
+- **Model routing.** Short, private tasks use the phone's local model. Long jobs use the PC's larger model. Hosted models only when the user allows them.
+
+## Automation by area
+
+Ideas for automating real work. The rule for every area: the model classifies, drafts and explains. Code does the math, the file moves and the checks. Nothing irreversible happens without a yes.
+
+### Accounting
+
+- **Receipt capture.** Photo to structured record (vendor, date, amount, tax, category). Each receipt is matched to a bank line, and missing receipts are listed.
+- **Bank import and categorizing.** Import CSV, OFX or QIF. Rules categorize most lines. Unknown lines go to a review queue, and each answer teaches a rule.
+- **Reconciliation.** Match invoices to payments, list overdue items, and draft reminder emails for approval.
+- **Invoices from time or projects.** Generate numbered PDF invoices from logged time or project records. The total is computed in code, never by the model.
+- **Month-end checklist.** A dated role that runs the close steps in order and stops at each step that needs a human check.
+- **Tax-year folder.** Collect and index the year's documents, build the summary sheet, and flag gaps. It never files anything.
+- **Guardrails.** Read-only bank access by default. Double-entry entries must balance, and a test suite checks that. Every change is logged and reversible. An accountant reviews the output before it's used.
+
+### Research and learning
+
+- **Literature review with citations.** Search, remove duplicates, read, extract claims with quotes and page numbers, and build a table of where sources agree or contradict.
+- **Claim check.** Each claim in a draft is tagged supported, unsupported or unclear, with the source quote beside it.
+- **Learning path.** From a goal, build a prerequisite map, a weekly plan and checkpoints. Checkpoints use the graded-exam format.
+- **Spaced review cards.** Generate flashcards from the material you read, schedule them, and grade the answers.
+- **Watch list.** Track topics and sources. The digest shows only what changed since the last run.
+- **Reading queue.** Turn a PDF into structured notes with quotes and page numbers, linked to the project.
+
+### Writing (books and reports)
+
+- **Book pipeline.** Outline, then chapter briefs, then drafts, then a continuity check (Atlas already has one for stories), then a revision pass, then a timeline and name check across all chapters.
+- **Report from data.** Each number in the report links to the file and cell it came from. A figure check recomputes every number before the report is marked done.
+- **Style rules per project.** A voice guide with banned words and a lint step that flags them. The repo's brand guide can be loaded as one of these rules.
+- **Drafts with history.** Versioned drafts, a diff view, and reviewer comments that stay attached to the text they refer to.
+- **Export.** Word, EPUB and PDF, with a check that the table of contents and page references match.
+
+### Coding
+
+This is the area to build toward first. The long-term goal is to run all of your coding through roles like this.
+
+- **Repo rules file.** Each repo has a rules file (line limits, lint rules, commit style, test commands). Every coding role loads it before it does anything. Rules the model breaks are caught by the tools, not by hope.
+- **Work in a separate worktree.** Each task gets its own git worktree and branch. The main checkout is never touched by a role.
+- **Test-first loop.** The role writes a failing test, makes it pass, then runs the repo's own gate commands (lint, typecheck, tests) and saves the output to the audit log.
+- **Review before a PR.** A second agent reviews the diff against the rules file. Opening a PR is an approval step, matching this repo's rule that PRs are only opened when asked.
+- **Sandboxed builds.** Builds and tests run in a disposable environment on the PC, with only allowlisted network hosts and no personal secrets in the environment.
+- **Dependency gate.** A new package, a lockfile change or a new permission needs a yes. The role lists what changed and why.
+- **Refactor jobs.** Large changes are split into slices. Each slice is green and committed before the next starts. Splitting files over the line limit is a standard job.
+- **Review loop.** After a PR is open, the role watches review comments and CI, fixes what is valid, replies to each comment, and asks before doing anything larger.
+- **Per-repo memory.** Decisions, past failures and "do not do this again" notes are stored per repo and loaded into the next task.
+- **Build on the PC, drive from the phone.** Android builds (Gradle) and release steps run on the PC. The phone starts them, watches the progress and approves the publish.
+- **Multi-repo tasks.** A change that spans the app and its submodule is planned as one job with one checklist.
+
+### The OpenClaw coding path
+
+Roles on the PC are the executor. OpenClaw supplies tools, skills and chat channels, and the phone is the approval surface. The reviewer, ledgers and approval policy come from Street Advisory's design.
+
+- **Phase 1: one repo, one role, manual approval.** Every commit and PR needs a yes. This shows whether the role is worth trusting.
+- **Phase 2: unattended low-risk work.** Docs, test additions, lint fixes and dependency patch updates run without a yes, but are reviewed in the morning summary. Anything else still needs a yes.
+- **Phase 3: several roles on one repo.** A planner, an implementer and a reviewer, each with its own tools and limits.
+- **Measure before trusting.** Build a benchmark from your own past tasks in each repo, and only move a role to the next phase when it passes.
+- **Hosted model for hard tasks.** Local models are weaker at complex code. The router sends hard coding tasks to a hosted model when the user allows it.
+- **Skill review.** OpenClaw skills are a known risk. Only install skills you have read, and pin their versions.
+
+### Limits to keep in mind
+
+- Accounting output needs a qualified accountant's review before it's used for tax, and this is not tax or legal advice.
+- Local models make mistakes on arithmetic and on long documents. Code and spreadsheets do the numbers.
+- Autonomous coding is only as good as the repo's tests. A repo without tests needs tests first.
 
 ## Open questions
 
