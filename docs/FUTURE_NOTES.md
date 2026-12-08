@@ -276,13 +276,15 @@ This is the most useful part for most users. Output a risk score with the specif
 - **Wallet red flags.** Any request to share a seed phrase, approve an unlimited token spend, or connect a wallet to an unknown site. The app blocks these with a clear warning before the user does anything.
 - **Data sources.** Public block explorers, contract verification status, and public token-security scanners. Check each source's reliability before trusting it.
 
-### Guardrails for this area
+### Advice design
 
-- Not financial, tax or legal advice. The app says so where it gives a result.
-- No promised returns, no buy or sell signals sold as certainties, and no personal recommendation unless a licensed adviser is involved and the rules allow it.
-- Every number shows its inputs and its uncertainty.
-- Each model is tested on data it did not train on, and its results are kept in the audit log.
-- Check the local rules before offering any of this to other people. Investment advice is regulated in many places.
+- **Direct answers.** Give a specific call, value or recommendation, with the reasoning and the inputs shown. No disclaimer text in place of an answer.
+- **Confidence on every call.** Each call carries a confidence level and the evidence behind it.
+- **Scored against outcomes.** Every call is stored with its confidence and later checked against what happened (backtests, paper trades, sale prices for valuations). A model only learns to advise well when its calls are scored. Without scoring it learns to sound sure.
+- **Track record visible.** The user can see every past call, its confidence and its result.
+- **No guaranteed outcomes.** The app never presents a call as certain or promises a return. That is a factual rule about the output, not a disclaimer.
+- **Every number shows its inputs.** A value without its assumptions is not shown.
+- **Selling advice to others.** Investment advice is licensed in many places. Check the local rules before offering any of this to other people. Personal use is a separate question.
 
 ## Open questions
 
