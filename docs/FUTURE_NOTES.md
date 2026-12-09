@@ -18,7 +18,7 @@ Requests from the product owner that are not built yet. Each item says what was 
 
 ## Music
 
-- **Better loops.** Every song the composer writes should sound better when it loops.
+- **Better loops.** Test: the opening key and the opening motif must come back near the end of the piece, so the ending sounds connected to the start. Check each generated song for this and for a clean seam where the loop joins. A song that fails is regenerated or marked as not loop-ready.
 - **Does the music maker still use the LLM?** Yes, partly. The model writes the tune in a checked format. If the tune has too few good notes, the built-in composer is used instead. Current status: working as described, with no change to looping yet.
 
 ## Radio and poems
@@ -225,7 +225,7 @@ Roles on the PC are the executor. OpenClaw supplies tools, skills and chat chann
 ### Writing extras
 
 - **Reader role.** Read the draft as a target reader would and report where they get confused, bored or lost.
-- **Index generation.** Build an index for books and long reports from tagged terms, then check the page and section links.
+- **Learning from books.** Read a book chapter by chapter and keep notes with page references, key ideas and examples. Questions are generated from the text and checked against it. An index for the book is built from the same notes, and its page and section links are checked.
 
 ## Statistics, valuation and scam checks
 
