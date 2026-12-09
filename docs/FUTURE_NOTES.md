@@ -38,7 +38,7 @@ Requests from the product owner that are not built yet. Each item says what was 
 
 - **Vacation mode.** The person tells the app about a trip: the dates, the places, what they will do, and how much time they can study each day, week or month. The app then prepares them for the trip. Example: a trip to Germany on Saturday, flying into Frankfurt, visiting the Christmas markets, drinking mulled wine, and taking the train to Munich. The app should teach basic German, phrases for arriving and leaving, local culture, and facts about the Christmas markets. Current status: a basic version exists in the form of two word games, `src/vacation/`, built from a trip prompt. It does not include trip dates, study targets, culture notes or travel phrases.
 - **PowerPoints for each language lesson.** Current status: not built.
-- **Handwriting for non-Latin scripts.** For languages such as Japanese, the person draws the character on screen. The app checks both the shape and the stroke order, and says whether it was written correctly. Current status: not built.
+- **Handwriting check for non-Latin scripts (OCR only).** The person writes a character on screen and the app reads it with OCR to say whether it was recognized. No stroke-order checking.
 - **Language picker as a dropdown.** Replace the horizontal scrolling row with a dropdown. Order the languages by progress, with the furthest along first. Current status: still a horizontal row.
 
 ## Resume and CV
@@ -59,12 +59,11 @@ Ideas not yet built:
 - **Draft messages and email.** The model writes a draft; nothing is sent until the person approves it.
 - **Spreadsheet read and write.** Edit real spreadsheet files, not only convert them.
 - **Clipboard and share sheet.** Take text from other apps and hand results back to them.
-- **Reading a page the person is looking at.** Summarize or answer questions about a web page or document on screen.
 - **Step-by-step plans with progress.** The model writes a plan, ticks off steps as it does them, and shows the person where it is.
 
 ## Approved tool ideas
 
-Approved by the product owner (not built yet): ask the person a question; ask for approval before a risky step; create and edit calendar events; draft messages and email (nothing sent without approval); spreadsheet read and write; clipboard and share sheet; reading the page or document on screen; step-by-step plans with progress.
+Approved by the product owner (not built yet): ask the person a question; ask for approval before a risky step; create and edit calendar events; draft messages and email (nothing sent without approval); spreadsheet read and write; clipboard and share sheet; step-by-step plans with progress.
 
 ## Whole jobs done by the app
 
@@ -147,7 +146,8 @@ Ideas for automating real work. The rule for every area: the model classifies, d
 
 - **Receipt capture.** Photo to structured record (vendor, date, amount, tax, category). Each receipt is matched to a bank line, and missing receipts are listed.
 - **Bank import and categorizing.** Import CSV, OFX or QIF. Rules categorize most lines. Unknown lines go to a review queue, and each answer teaches a rule.
-- **Reconciliation.** Match invoices to payments, list overdue items, and draft reminder emails for approval.
+- **Direct bank connection (later).** Planned for the user's own accounting software, not built into this app. Until then, bank data comes in through file import.
+- **Reconciliation.**
 - **Invoices from time or projects.** Generate numbered PDF invoices from logged time or project records. The total is computed in code, never by the model.
 - **Month-end checklist.** A dated role that runs the close steps in order and stops at each step that needs a human check.
 - **Tax-year folder.** Collect and index the year's documents, build the summary sheet, and flag gaps. It never files anything.
@@ -341,18 +341,11 @@ Ideas from a pasted list. Each one notes what it needs and what limits it. Ideas
 - **Stitching and knitting guides.** Step-by-step patterns, stitch diagrams and emergency repair guides for clothes and gear. Diagrams should be drawn from a checked source.
 
 ### Offline knowledge
-- **Offline copy of public reference sites** (Wikipedia, Reddit-style forums) with a download plan by topic and size. Check each site's licence and terms before storing copies.
+- **Generated offline social feed.** The model invents a set of communities, posts, comments and threads, like an offline Reddit, and stores them on the device. Every item is labeled as generated fiction, never as a real post or a real person. Useful for reading practice, language tutoring and testing the reader and summary tools.
 
 ### Native sensor and math modules
 - **Native modules in C++, Rust, Kotlin or Swift** for sensor fusion and signal math. Each module needs one typed contract that both Android and iOS satisfy, and tests that run on both (the platform rule in CLAUDE.md).
-- **Acoustic and vibration diagnostics.** Record 3 seconds from the microphone or accelerometer, run an FFT, and pass the dominant peaks and harmonic ratios to the model with a field guide. Useful for pumps, generators and engines. Needs a reference library of known signatures and a clear "no match" answer.
-- **Stroboscopic RPM.** Measure RPM by pulsing the torch or reading camera brightness flicker. Accuracy depends on the frame rate and the phone. Report the measured RPM with a range.
-- **Pedestrian dead reckoning.** Combine step counts, stride estimates, compass heading and barometer changes into a path stored in SQLite. Drift grows with time, so show the uncertainty.
-- **Natural-language backtracking.** The model reads the stored path and gives plain directions back to a start point (turns, paces, floors). It should say how far off the path could be.
-- **Dead-zone pathfinder.** Log cellular signal strength against GPS and steps to find a spot where signal was last seen. Needs a downloaded map for the chosen area and carrier. Signal readings are not exposed the same way on every phone, so check what each device allows.
-- **Data over sound (FSK modem).** Send short text, coordinates or alerts through the speaker and microphone. Works over a radio or across a room. Low data rate; keep messages short.
-- **Optical Morse beacon.** Send messages by torch and read them by camera. Include a Morse creator and decoder in the app.
-- **Animated QR fountain codes.** Split a file into many frames shown in a loop. Another phone scans them to rebuild the file. Keep a normal QR option too.
+- **Morse mode.** Send and read Morse with the flashlight or as audio, with an encoder and decoder built into the app.
 
 ### Camera and vision
 - **Split-screen identification comparison.** After the vision model identifies a plant, mushroom, track or part, show a side-by-side card with look-alikes from the offline library. Safety: for mushrooms and plants, the app must never say an item is safe to eat from a photo. It shows the look-alikes and the checks to make, and says a person with expertise must confirm.
@@ -360,9 +353,7 @@ Ideas from a pasted list. Each one notes what it needs and what limits it. Ideas
 - **Photo of a paper map or schematic to an offline overlay.** Run OCR and perspective correction, then anchor two known GPS points onto the image.
 
 ### Device and network
-- **Backpack node.** A stronger device on the same local network hosts the larger model, and lighter phones send it requests. Needs pairing (see the sync notes) and a clear RAM and battery display on each device.
 - **Model pre-staging.** Warm up the vision or speech model when the user opens the camera tab or plugs in headphones, so it is ready before the first send.
-- **Nearby device presence.** Limits: Android apps cannot read Wi-Fi probe frames without special hardware and modes, so that part is not feasible on a normal phone. Bluetooth advertisements are readable with permission, but identifying "familiar" devices raises privacy and legal questions. Treat this as a research item, not a plan.
 
 ### Calculators in retrieval
 - **Verified calculators for field use.** Dosage by weight, solar panel sizing, radio line-of-sight (Fresnel zone), and navigation drift. The model calls a fixed formula instead of computing the number itself. Safety: dosage calculators must show the source and the limits, and must not replace medical advice.
