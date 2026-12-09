@@ -330,7 +330,7 @@ Ideas from a pasted list. Each one notes what it needs and what limits it. Ideas
 ### Offline knowledge
 - **Generated offline social feed.** The model invents a set of communities, posts, comments and threads, like an offline Reddit, and stores them on the device. Every item is labeled as generated fiction, never as a real post or a real person. Useful for reading practice, language tutoring and testing the reader and summary tools.
 
-### Native sensor and math modules
+### Signals and communication
 - **Morse mode.** Send and read Morse with the flashlight or as audio, with an encoder and decoder built into the app.
 
 ### Camera and vision
