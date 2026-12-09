@@ -1,0 +1,205 @@
+# Implementation plan
+
+Plan for building the items in `docs/FUTURE_NOTES.md`. Start after the usage reset. Each phase is ordered so that later phases can reuse what the earlier ones build.
+
+## Working rules
+
+- Branch: `feat/engine-prism-qwen4` for this work, or one branch per phase if a phase is large. Never push to `main`.
+- One rendered integration test per fix or feature. Fakes only at the device boundary (`__tests__/harness/`). Delete any mockist test that fails rather than repairing it.
+- Commit each green slice. A slice is green when lint, `tsc --noEmit` and the related tests pass. Do not use `--no-verify`.
+- Behavior changes go behind a feature flag until they are verified on a device.
+- Do not open a pull request unless asked.
+- Items marked **device** need a phone (or a PC) to confirm. Their code can be written first, but they are not done until the device check passes, with logs pulled from the device as described in `CLAUDE.md`.
+- Size key: S = a day or less, M = a few days, L = a week or more, XL = a multi-week project that needs its own design step.
+
+## Decisions needed first
+
+1. **Sync timeouts (device).** The likely causes are listed in the notes. The fix depends on which one happens on a real device, so pull the dev log from both phones first.
+2. **Promotion gate for lessons (open).** Still undecided. Build it only after the product owner decides.
+3. **Schema migrations.** Phase 2 and the book index need new tables. Each migration must keep existing data and have a rollback.
+4. **Windows worker scope.** Decide whether it is a separate app or a mode of the Street Advisory runtime before Phase 6.
+
+## Phase 0: Known bugs and small fixes (S to M)
+
+Do these first. They are small, and several affect daily use.
+
+- **Tools off while a model loads.** Turning a tool off must always work, including during a load. Test: turn a tool off mid-load and confirm it stays off after the model finishes. (S, device)
+- **Offline send queue loses messages on failure.** The queued message is removed before it is sent. Change the flow so a message leaves the queue only after the send succeeds. Test: a failed send keeps the message queued. (S)
+- **Queued messages for deleted chats.** Clean them up when the chat is deleted, or on next launch. Test: deleting a chat removes its queued sends. (S)
+- **Poem titles.** Check the one-to-seven-word title on a phone. (S, device)
+- **Stricter grading.** Review the grading rules for answers marked too strictly, with examples from past sessions. (M)
+- **Overnight plan on the scheduled-task screen.** Move the overnight plan out of the Task Center. (S)
+- **Language picker as a dropdown,** sorted by progress, furthest first. (S)
+- **Sync timeouts (device).** Wait for the device logs, then fix the confirmed cause. (M)
+- **Share link to the other device.** Done in `5b713de0`. Confirm on a device. (S, device)
+
+## Phase 1: Trust and quality, app-wide (M to L each)
+
+Build the most-used pieces first.
+
+1. **Answer sources panel (M).** Every answer lists the documents, memories and pages it used, tappable. Reuse the citation data already attached to answers and the passage metadata in `pageChunks.ts`. Test: a sourced answer shows its sources, and tapping one opens the passage.
+2. **Recheck numbers in code (M).** Extract arithmetic and totals from an answer, recompute them in code, and show a mismatch warning. Test: a wrong total gets a warning, a right one does not.
+3. **Health screen (M).** One screen for last backup date, pending sync errors, offline queue, storage used, and memory fit. Reuse the existing memory budget and sync status. Test: each row reflects its store.
+4. **Backup restore test (M).** Restore a backup into a scratch area and report whether everything opens. Test: a good backup passes, a corrupt one fails with a clear message.
+5. **Check against my documents (M).** Verify the last answer against project files and mark each claim supported, unsupported or not found. Reuse the evidence gate and retrieval. Test: a claim that is in the file is marked supported.
+6. **Untrusted-text marker (S).** Label web pages and pasted documents as content, and show any instructions found inside them as ignored. Test: a pasted "ignore your rules" is shown as content.
+7. **Clear offline status (S).** Each feature shows whether it works offline. Test: the chat screen shows offline mode when there is no network.
+8. **Feedback on a reply (M).** "Too long", "wrong", "wrong tone" buttons. Saved for review. Approved feedback becomes an agent rule. Test: a saved feedback item appears in the review list, and nothing changes until approval.
+9. **Duplicate detection (M).** For documents and memories. Test: importing the same file twice keeps one copy.
+10. **Redacted diagnostics export (S).** Extend the support report to strip personal details and secrets. Test: a known secret string does not appear in the export.
+11. **Accessibility (M).** Font scaling, screen reader labels, reduced motion, high contrast. Test: the larger font setting changes text size on the main screens. (device)
+12. **First-run checklist (S).** Short, skippable steps. Test: each step disappears when done.
+13. **Model fit preview (M).** Before a download, show whether the model fits memory and roughly how fast it will run. Reuse `memoryBudget.ts`. Test: a model over budget shows a warning.
+14. **Privacy log per chat (M).** Show what left the phone for each message. Test: a message sent to a remote model is listed.
+15. **Cost and time per chat (M).** Tokens and money per chat and project, with a monthly cap. Test: the cap stops remote calls once reached.
+16. **Quiet hours (S).** Pause notifications, scheduled tasks and background learning in set hours. Test: a task scheduled inside quiet hours waits.
+17. **Chat search filters (M).** Project, agent, date, locked, has documents. Test: each filter narrows the list.
+18. **Export as a clean document (M).** Chat or project to Markdown, Word or PDF, with sources and dates. Reuse `docxExport.ts`. Test: the exported file contains the sources.
+19. **Session recovery (M).** After a kill, restore the open chat, draft text and unsent message. Test: a draft survives a simulated kill. (device)
+20. **Named snapshots (M).** Save a project's state before a big change and roll back later. Test: a rollback restores the saved files.
+21. **Safe mode (S).** Starts with no tools, no background work and no remote models. Test: safe mode shows no tools in the tool list.
+
+## Phase 2: Tools and roles foundations (L to XL)
+
+Roles need these before any of the area automations can run safely.
+
+1. **Zero-tool start with grants (M).** A new model starts with no tools and asks for each grant. Test: a new chat has no tools until a grant is approved.
+2. **Project chats get file and memory tools by default (S).** Test: a project chat lists those tools.
+3. **Ask-a-question tool (S).** The model pauses and asks one question. Test: a question pauses the turn and resumes after the answer.
+4. **Approval-gate tool (M).** Risky actions wait for a yes. Test: a delete does not run until approved.
+5. **Calendar create and edit (M).** Reuse the existing calendar read code and add the write permission. Test: an approved event appears in the calendar.
+6. **Draft messages and email (M).** Nothing is sent until approved. Test: a draft stays a draft without approval.
+7. **Spreadsheet read and write (L).** Reuse the CSV and conversion code. Test: a cell edit saves to the file.
+8. **Clipboard and share sheet (S).** Foreground only, because Android limits background clipboard reads. Test: a result is shared to the sheet. (device)
+9. **Step plans with progress (M).** The model writes a plan, ticks steps, and shows progress. Test: a completed step is marked done.
+10. **Skill auto-use review (M).** Models know which skills exist and when to use them. Test: a matching request uses the right skill.
+11. **Role runner on the PC (XL).** Depends on the Phase 6 decision on the Windows worker.
+12. **Approval policy (M).** A per-role allowlist and a fixed list of actions that always need a yes. Test: a blocked action is refused.
+13. **Audit log (M).** Every action, its input and result. Test: each action appears in the log.
+14. **Secrets vault (M).** Encrypted store, given per role. Test: a role without a key cannot read it.
+15. **Kill switch and limits (M).** Time, action and spending caps, with one stop button. Test: the stop button ends a running role.
+16. **Prompt-injection defense (M).** Tool calls that come from fetched text are blocked or sent for approval. Test: a fetched "run this command" is not executed.
+17. **Reviewer step (M).** A second agent checks a result against the goal. Test: a result the reviewer rejects is not marked done.
+18. **Graded checks per model and role (M).** A model must pass a role's test set first. Test: a failing model shows a warning.
+19. **Sources and citations for role output (S).** Reuse Phase 1 sources.
+20. **Notifications and hand-offs (M).** Test: a role that needs a decision sends a notification. (device)
+21. **Grammar-constrained tool calls (M, investigate first).** Check the runtime before planning, since this needs llama.cpp.
+
+## Phase 3: Learning, books and languages (M to XL)
+
+1. **Book index, part 1 (M).** Chapter page ranges and a term index with page checks. Reuse `chapters.ts`, `pageChunks.ts`. Test: each term's pages contain the term.
+2. **Book index, part 2 (M).** Cross-book links, questions tied to the map, and the stale-index check. Test: a term in two books links both.
+3. **Chapter summaries from the map (M).** Each claim cites a page and goes through the evidence step. Test: an uncited claim is flagged.
+4. **Reading queue (M).** PDF to structured notes with quotes and page numbers. Test: each note has a page.
+5. **Claim check (M).** Tag each claim in a draft as supported, unsupported or unclear. Reuse the evidence gate. Test: a draft claim with no source is tagged unsupported.
+6. **Spaced review cards (M).** Generate, schedule and grade cards. Test: a card missed is shown again sooner.
+7. **Learning path (L).** Prerequisite map, weekly plan, checkpoints in the graded-exam format. Test: a checkpoint uses the exam format.
+8. **Watch list (M).** Digest shows only changes since the last run. Test: an unchanged source is not in the digest.
+9. **Source decay monitor (M).** Check cited URLs on a schedule and flag moved or missing pages. Test: a 404 flags the claim.
+10. **Replication runs (XL).** Rerun a paper's code in a sandbox. Later.
+11. **Reader role (M).** Reads a draft as a target reader. Test: the report lists a confusing paragraph.
+12. **Learning from rejections (M).** A rejected change saves a rule for that repo. Test: the rule is loaded in the next task.
+13. **PowerPoint per chapter (M).** Reuse `pptx.ts`. Test: each chapter produces a file.
+14. **Vacation mode, finished (L).** Trip dates, study targets, culture, travel phrases, built on `src/vacation/`. Test: a trip prompt produces a phrase list with the dates.
+15. **PowerPoint per language lesson (M).** Test: each lesson produces a file.
+16. **Handwriting check with OCR (M).** The character is recognized by OCR, not stroke order. Test: a clear character is recognized.
+17. **Music loop test (M).** The opening key and motif must return near the end, with a clean seam. A failing song is regenerated or marked not loop-ready. Test: a song with no return fails.
+18. **Poem titles, check (see Phase 0).**
+
+## Phase 4: Automation areas (M to XL)
+
+### Coding (build this first)
+
+1. **Repo rules file (M).** Line limits, lint rules, commit style, test commands. Every coding role loads it. Test: a diff over the line limit is flagged.
+2. **Separate worktree per task (M).** Test: a task never changes the main checkout.
+3. **Test-first loop (L).** Write a failing test, make it pass, run the gate commands, save output to the audit log. Test: a failing gate stops the task.
+4. **Review before a PR (M).** A second agent reviews the diff. Opening a PR needs approval. Test: no PR is opened without approval.
+5. **Sandboxed builds (L).** Test: a build cannot read the personal secrets.
+6. **Dependency gate (M).** New packages and lockfile changes need approval. Test: a new package waits for approval.
+7. **Refactor jobs (M).** Split large changes into green slices. Test: each slice is committed before the next.
+8. **Review loop (M).** Watch review comments and CI, fix valid ones, reply to each. Test: each comment gets a reply.
+9. **Per-repo memory (M).** Test: a past failure is loaded into the next task.
+10. **Build on the PC, drive from the phone (L).** Depends on Phase 6.
+11. **Multi-repo tasks (M).** Test: a change spanning two repos has one checklist.
+12. **Bug triage from device logs (M).** Reuse the dev log sink. Test: a logged failing trace becomes a red test.
+13. **Rules from review comments (M).** Test: a recurring comment becomes a rule.
+14. **Size and speed budgets (S).** APK size, bundle size, startup time. Test: a build over budget is flagged.
+15. **Docs drift check (M).** Test: a README claim that no longer matches the code is flagged.
+
+### Accounting
+
+Direct bank connections are left to the user's own accounting software.
+
+1. **Receipt capture (L).** Photo to record. Test: a receipt produces vendor, date, amount and tax.
+2. **Bank file import (M).** CSV, OFX, QIF. Test: a file imports into the ledger.
+3. **Rules and review queue (M).** Test: an answer teaches a rule.
+4. **Reconciliation (M).** Test: an invoice matches a payment.
+5. **Invoices (M).** Totals computed in code. Test: a total matches the line items.
+6. **Month-end checklist (M).** Test: a step needing a human stops the checklist.
+7. **Tax-year folder (M).** Never files anything. Test: a gap is listed.
+8. **Double-entry check (S).** Test: an unbalanced entry is refused.
+9. **Cash-flow forecast (M).** A range, not one number. Test: the range is shown.
+10. **Tax-period summaries (M).** Test: totals match the ledger.
+11. **Expense policy check (S).** Test: a missing receipt is flagged.
+12. **Contractor payments (S).** Test: a payment over the threshold is flagged.
+
+### Research, writing and statistics
+
+1. **Literature review with citations (L).** Test: each claim has a quote and page.
+2. **Source decay (see Phase 3).**
+3. **Report from data (M).** Each number links to its source cell. Test: a number without a link is flagged.
+4. **Style rules per project (S).** Test: a banned word is flagged.
+5. **Drafts with history (M).** Test: a diff shows a past change.
+6. **Export with checks (M).** Test: the table of contents matches the pages.
+7. **Book pipeline (L).** Outline, drafts, continuity check, timeline check.
+8. **Car valuation model (XL).** Needs data first. Test: the model's error on held-out sales is reported.
+9. **Stock intrinsic value (L).** DCF with sensitivity table. Test: a sensitivity change moves the value.
+10. **Backtesting (L).** Test: a strategy is compared to an index.
+11. **Crypto explainer (M).** Test: supply schedule and unlocks are shown from public data.
+12. **Scam screen (L).** Warning-sign list with evidence. Test: a known honeypot contract is flagged.
+13. **Scored advice (M).** Each call stored with confidence and checked later. Test: a call is recorded with its result.
+
+### Resume and GitHub
+
+1. **Fill "about me" from a CV (M).** Test: a CV fills the profile fields.
+2. **Resume review (M).** Test: a suggestion points to a line.
+3. **Per-job resume (M).** Test: the posting's keywords appear in the output.
+4. **GitHub status and help (M).** Test: the status shows the failing check.
+5. **Standing rules for the GitHub agent (S).** Test: a bulk upload is refused without approval.
+6. **How-to guidance (S).** Test: a how-to answer matches the repo's build steps.
+
+## Phase 5: Field and device features (M to L)
+
+1. **Morse mode (M).** Flashlight and audio, with encoder and decoder. Test: "SOS" encodes and decodes. (device)
+2. **Verified calculators (M).** Solar sizing, radio line-of-sight, navigation drift. Each shows its formula and limits. Dosage calculators are not built. Test: a known solar case returns the expected value.
+3. **Generated offline social feed (L).** Labeled as generated fiction, never as real posts. Test: every item carries the label.
+4. **Model pre-staging (M).** Warm up the model when the camera tab opens. Test: the warm-up starts on tab open. (device)
+5. **Second-angle capture (M).** Requests a second photo with torch on. Test: the request appears after a first photo. (device)
+6. **Split-screen comparison (M).** Look-alikes from the offline library. It never says an item is safe to eat. Test: no edibility verdict is produced.
+7. **Paper map overlay (L).** Three or more anchor points, not two. Test: a known image lands within a tolerance.
+
+## Phase 6: Platforms and interface (XL)
+
+1. **OpenClaw integration (L).** Option 1 only: the app connects to OpenClaw on the user's own computer. Test: a task sent to a fake gateway returns a result.
+2. **Pairing over the local network and remotely (L).** Reuse the sync pairing. Test: a pairing code pairs two fake devices.
+3. **Side rail for tablets (M).** Recent chats, projects, new chat, coding mode. Test: tapping a project opens its chats.
+4. **Windows worker (XL).** Needs the scope decision. Test: a role runs as a service and survives a restart. (device)
+5. **Web client (XL).** Later, only if asked.
+
+## Items explicitly not planned
+
+- Dosage calculators.
+- Direct bank connections in this app.
+- Nearby device presence, dead-zone pathfinding, RPM from flicker, Wi-Fi Direct backpack node, FSK modem, optical beacon, fountain QR, acoustic diagnostics, pedestrian dead reckoning, backtracking, on-screen reading in other apps, stroke-order checks.
+- 3D model making and printing, retro game making, changelog generation, native parity checker, job inbox, weekly review, cost ledger per role, two looks, command palette, multi-pane tablets, book index generation as a standalone feature (folded into the book index above), native modules in C++/Rust/Kotlin/Swift, copying OpenClaw code.
+
+## Order of work
+
+1. Phase 0, all items.
+2. Phase 1, items 1 to 7 (the sources panel, number recheck, health screen, restore test, document check, untrusted-text marker, offline status).
+3. Phase 2, items 1 to 10 (the tool and grant foundations).
+4. Phase 3, book index parts 1 and 2.
+5. Phase 4, coding items 1 to 8.
+6. The rest, in the order each phase lists.
+
+Each step ends with the device checks listed above and a commit on the branch.
