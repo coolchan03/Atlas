@@ -59,6 +59,11 @@ Build the most-used pieces first.
 20. **Named snapshots (M).** Save a project's state before a big change and roll back later. Test: a rollback restores the saved files.
 21. **Safe mode (S).** Starts with no tools, no background work and no remote models. Test: safe mode shows no tools in the tool list.
 
+Phase 1 also includes these, from the notes:
+
+22. **Compaction rules by project type (M).** Therapy chats are never compacted without an explicit yes. Story and writing projects need a story bible and a running summary first. Test: a therapy chat is not compacted without a yes, and a story without a bible is blocked.
+23. **Overnight chat selection (M).** Overnight runs suggest which chats to compact or select, and the user approves the list. Test: nothing changes before approval.
+
 ## Phase 2: Tools and roles foundations (L to XL)
 
 Roles need these before any of the area automations can run safely.
@@ -84,6 +89,9 @@ Roles need these before any of the area automations can run safely.
 19. **Sources and citations for role output (S).** Reuse Phase 1 sources.
 20. **Notifications and hand-offs (M).** Test: a role that needs a decision sends a notification. (device)
 21. **Grammar-constrained tool calls (M, investigate first).** Check the runtime before planning, since this needs llama.cpp.
+22. **Role profiles (M).** A role has a goal, allowed tools, memory, a schedule and a report. Test: a role without an allowed tool cannot call it.
+23. **Model routing (M).** Short private tasks use the phone model. Long jobs use the PC. Hosted models only when allowed. Test: a long job routes to the PC.
+24. **Document workspace (L).** Read and write Word and PDF files, beyond spreadsheets. Test: a Word edit saves to the file.
 
 ## Phase 3: Learning, books and languages (M to XL)
 
@@ -106,6 +114,7 @@ Roles need these before any of the area automations can run safely.
 17. **Music loop test (M).** The opening key and motif must return near the end, with a clean seam. A failing song is regenerated or marked not loop-ready. Test: a song with no return fails.
 18. **Poem titles, check (see Phase 0).**
 
+
 ## Phase 4: Automation areas (M to XL)
 
 ### Coding (build this first)
@@ -122,6 +131,9 @@ Roles need these before any of the area automations can run safely.
 10. **Build on the PC, drive from the phone (L).** Depends on Phase 6.
 11. **Multi-repo tasks (M).** Test: a change spanning two repos has one checklist.
 12. **Bug triage from device logs (M).** Reuse the dev log sink. Test: a logged failing trace becomes a red test.
+16. **OpenClaw coding phase 2: unattended low-risk work (M).** Docs, test additions, lint fixes and patch-level dependency updates run without a yes, and appear in the morning summary. Test: a risky change still waits for a yes.
+17. **Measure before trusting (M).** A benchmark from the repo's past tasks, and a role moves to the next phase only when it passes. Test: a failing benchmark blocks the phase change.
+18. **Hosted model for hard coding tasks (M).** Test: a hard task uses the hosted model only when the user allows it.
 13. **Rules from review comments (M).** Test: a recurring comment becomes a rule.
 14. **Size and speed budgets (S).** APK size, bundle size, startup time. Test: a build over budget is flagged.
 15. **Docs drift check (M).** Test: a README claim that no longer matches the code is flagged.
@@ -169,6 +181,8 @@ Bank connections are not part of this app. The user is building them into their 
 
 ## Phase 5: Field and device features (M to L)
 
+Also from the notes: stitching and knitting guides (step-by-step, with diagrams from a checked source). Test: each step cites its source.
+
 1. **Morse mode (M).** Flashlight and audio, with encoder and decoder. Test: "SOS" encodes and decodes. (device)
 2. **Verified calculators (M).** Solar sizing, radio line-of-sight, navigation drift. Each shows its formula and limits. Dosage calculators are not built. Test: a known solar case returns the expected value.
 3. **Generated offline social feed (L).** Labeled as generated fiction, never as real posts. Test: every item carries the label.
@@ -185,13 +199,20 @@ Bank connections are not part of this app. The user is building them into their 
 4. **Windows worker via OpenClaw (M).** Integration with OpenClaw on the PC, plus the approval, audit and kill-switch layer. Test: a role started from the phone runs on the PC and survives a restart. (device)
 5. **Web client (M to L).** A thin browser client for the same PC worker. The UI is modest. The real cost is secure remote access: login, TLS, device pairing and rate limits. It is not an easy add-on if it is exposed to the internet. Test: a login is required before any role is shown. Build only when asked.
 
+## Deferred, your decision
+
+Not cut by you. Kept out of the first build until you decide.
+
+- Keyboard shortcuts and a command palette (desktop or tablet use).
+- Two or three panes on tablets.
+- Dosage calculators (medical liability; the other calculators are in Phase 5).
+
 ## Items explicitly not planned
 
-- Dosage calculators.
 - Direct bank connections in this app (the user is building them into their own accounting software).
 - Car valuation model (the user is building it as a separate agent).
 - Nearby device presence, dead-zone pathfinding, RPM from flicker, Wi-Fi Direct backpack node, FSK modem, optical beacon, fountain QR, acoustic diagnostics, pedestrian dead reckoning, backtracking, on-screen reading in other apps, stroke-order checks.
-- 3D model making and printing, retro game making, changelog generation, native parity checker, job inbox, weekly review, cost ledger per role, two looks, command palette, multi-pane tablets, book index generation as a standalone feature (folded into the book index above), native modules in C++/Rust/Kotlin/Swift, copying OpenClaw code.
+- 3D model making and printing, retro game making, changelog generation, native parity checker, job inbox, weekly review, cost ledger per role, two looks, book index generation as a standalone feature (folded into the book index above), native modules in C++/Rust/Kotlin/Swift, copying OpenClaw code.
 
 ## Order of work
 

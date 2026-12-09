@@ -238,6 +238,8 @@ These are high-stakes areas. The app should teach the method, show the assumptio
 
 ### Learned valuation models (cars and other goods)
 
+- **Owner-built.** The owner is building this as a separate agent. It is not part of this app's plan.
+
 - **What a model can do.** A model can write and run code that fits a regression or a gradient-boosted model, tests it on held-out data, and reports error ranges. It cannot learn a valuation from nothing. It needs labeled data.
 - **Data sources.** The user's own sales records, auction results where the terms allow it, VIN decoding through the free NHTSA vPIC API for make, model, year and trim, and licensed valuation data. Scraping listings needs a check of each site's terms first.
 - **Features.** Make, model, trim, year, mileage, condition, damage type and severity (coded from a fixed list), location and regional price adjustment, sale channel, and days on the market.
