@@ -286,6 +286,21 @@ This is the most useful part for most users. Output a risk score with the specif
 - **Every number shows its inputs.** A value without its assumptions is not shown.
 - **Selling advice to others.** Investment advice is licensed in many places. Check the local rules before offering any of this to other people. Personal use is a separate question.
 
+## Requests from the product owner (overnight, projects, sync, code output)
+
+- **Overnight chat selection.** Overnight runs suggest which chats to compact or select, and the user approves the list before anything changes.
+- **Compaction rules by project type.** Therapy chats are never compacted without an explicit yes. Story and writing projects need a story bible (characters, places, timeline, rules of the world) and a running summary before they can be compacted. Other project types define their own required files.
+- **Project files written at setup.** Each project type has a list of files it writes on creation and updates as it goes: a story bible for fiction, a summary and a decision log for work projects. Therapy has no story bible and keeps its own rules file instead.
+- **Sync timeouts.** Current pairing and sync use the local network only, with a fixed port (47839), a 10-minute pairing window, an 8-second connect timeout, a 120-second I/O timeout, and a 5-minute check on message age (so clocks must agree). Likely causes, to confirm on a device: the receiving phone's app is paused, so its JavaScript does not answer within 105 seconds; the stored IP address changes on a new network; a large snapshot takes longer than the timeout on slow Wi-Fi. Next step: pull the dev log from both phones (see CLAUDE.md) and find which of these happened.
+- **Device link.** Done in code on this branch: the pairing view has a share button. The link is short-lived (10 minutes), so it should be sent only to a device you control.
+- **Code and file output stays out of chat context.** When a role creates or edits a file, the file contents go to disk, and the chat keeps only the path, a short summary, and the diff stats. Long code is shown only when the user asks for it. The context budget counts the summary, not the file.
+
+## Coding roles: context rules
+
+- The generated file is written straight to the repo worktree, not echoed back into the conversation.
+- Reads of large files return ranges and symbol lists, not the whole file, unless the role asks for the whole file.
+- Test and build output is saved to the audit log, and only the failing lines are returned to the role.
+
 ## Open questions
 
 - Which of the two learning modes should the vacation mode live in?
