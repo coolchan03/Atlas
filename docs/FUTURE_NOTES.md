@@ -301,6 +301,37 @@ This is the most useful part for most users. Output a risk score with the specif
 - Reads of large files return ranges and symbol lists, not the whole file, unless the role asks for the whole file.
 - Test and build output is saved to the audit log, and only the failing lines are returned to the role.
 
+## Quality features
+
+- **Answer sources panel.** Every answer lists the documents, memories and web pages it used, each one tappable. Citations are consistent across chats.
+- **"Why this answer" view.** Shows the parts of the prompt that shaped the reply: agent instructions, lessons, memories and project notes.
+- **Privacy log per chat.** Shows what left the phone for each message (remote model, web search, synced file) and whether the chat is locked.
+- **Recheck numbers in code.** When an answer has arithmetic or totals, the app recomputes them and warns on a mismatch.
+- **Check against my documents.** A button that verifies the last answer against the project files and marks each claim supported, unsupported or not found.
+- **Untrusted-text marker.** Web pages and pasted documents are labeled as content. Instructions inside them are shown and ignored.
+- **Health screen.** One place for last backup date, pending sync errors, offline queue, storage used, and whether the model fits in memory.
+- **Backup restore test.** Restores a backup into a scratch area and reports whether everything opens.
+- **Clear offline status.** Each feature shows whether it works offline. Queued messages show their state.
+- **Accessibility.** Font scaling, screen reader labels, reduced motion and high contrast.
+- **Feedback on a reply.** "Too long", "wrong" and "wrong tone" buttons. Feedback is saved for review, and approved feedback becomes a rule for that agent.
+- **Duplicate detection.** Documents and memories are checked so the same file or fact is not stored twice.
+- **Redacted diagnostics export.** Builds on the support report and strips personal details and secrets before sharing.
+
+## More app ideas
+
+- **First-run checklist.** Short, skippable steps: pick a model, add a project, pair a second device, set a backup location.
+- **Model fit preview.** Before downloading a model, show whether it fits this phone's memory and roughly how fast it will run.
+- **Cost and time per chat.** For remote models, show tokens and money used per chat and per project, with a monthly cap.
+- **Quiet hours.** Notifications, scheduled tasks and background learning pause during set hours.
+- **Chat search filters.** Filter by project, agent, date, locked status and whether the chat has documents attached.
+- **Export as a clean document.** A chat or project exports to Markdown, Word or PDF with sources and dates intact.
+- **Undo everywhere.** Extend the existing undo to documents, scheduled tasks and settings changes.
+- **Tablet layout with a side rail.** Quick access to recent chats, projects, a new chat and coding mode.
+- **Keyboard shortcuts and a command palette** on tablets and desktop.
+- **Safe mode.** Starts with no tools, no background work and no remote models, for recovering from a bad setting or a crash loop.
+- **Session recovery.** After a crash or app kill, the app restores the open chat, the draft text and any unsent message.
+- **Named snapshots.** Save the state of a project before a big change and roll back to it later.
+
 ## Open questions
 
 - Which of the two learning modes should the vacation mode live in?
