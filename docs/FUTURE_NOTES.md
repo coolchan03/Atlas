@@ -325,7 +325,6 @@ This is the most useful part for most users. Output a risk score with the specif
 - **Quiet hours.** Notifications, scheduled tasks and background learning pause during set hours.
 - **Chat search filters.** Filter by project, agent, date, locked status and whether the chat has documents attached.
 - **Export as a clean document.** A chat or project exports to Markdown, Word or PDF with sources and dates intact.
-- **Undo everywhere.** Extend the existing undo to documents, scheduled tasks and settings changes.
 - **Tablet layout with a side rail.** Quick access to recent chats, projects, a new chat and coding mode.
 - **Keyboard shortcuts and a command palette** on tablets and desktop.
 - **Safe mode.** Starts with no tools, no background work and no remote models, for recovering from a bad setting or a crash loop.
