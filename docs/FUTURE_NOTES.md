@@ -209,10 +209,8 @@ Roles on the PC are the executor. OpenClaw supplies tools, skills and chat chann
 
 - **Bug triage from device logs.** Pull the dev log from the phone, find the failing trace, write a red test that reproduces it, and propose the fix with the trace attached.
 - **Rules from review comments.** Collect the recurring Gemini, Codecov and SonarCloud comments into a per-repo rules list, and check new diffs against it before a person sees them.
-- **Native parity checker.** Diff the Swift and Kotlin module contracts on each build and report any method, event or payload that exists on only one side.
 - **Size and speed budgets.** Track APK size, bundle size and startup time on every build. Flag a change that crosses a budget before it merges.
 - **Docs drift check.** Compare README and docs claims against the code and open a fix when they disagree.
-- **Changelog from commits.** Write release notes from merged commits and check them against the built artifact.
 - **Learning from rejections.** When a change is rejected, the reason is saved as a rule for that repo, in the same way as Street Advisory's feedback ledger.
 
 ### Accounting extras
@@ -231,12 +229,6 @@ Roles on the PC are the executor. OpenClaw supplies tools, skills and chat chann
 
 - **Reader role.** Read the draft as a target reader would and report where they get confused, bored or lost.
 - **Index generation.** Build an index for books and long reports from tagged terms, then check the page and section links.
-
-### Across everything
-
-- **Job inbox.** Requests from email, chat or a form become tasks in a triage queue. The user decides which ones become roles.
-- **Weekly review.** Each week a role summarizes what every role did, what is stalled, and what cost time or money.
-- **Cost ledger per role.** Track model time and spending per role, so the user can see which roles are worth running.
 
 ## Statistics, valuation and scam checks
 
@@ -336,8 +328,6 @@ This is the most useful part for most users. Output a risk score with the specif
 Ideas from a pasted list. Each one notes what it needs and what limits it. Ideas marked "safety" must never give a final yes or no that a person would act on without checking.
 
 ### Creative and makers
-- **3D model creation and 3D printing models.** Generate printable models from a description or photo. Check the mesh for printability (closed, manifold, minimum wall thickness) before export.
-- **Retro game creation** for GBA, DS and similar. Needs a clear format target per console and a legal check on any ROM or asset use.
 - **Stitching and knitting guides.** Step-by-step patterns, stitch diagrams and emergency repair guides for clothes and gear. Diagrams should be drawn from a checked source.
 
 ### Offline knowledge
