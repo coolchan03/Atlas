@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import qrcode from 'qrcode-generator';
 import { nearbyAvailable, nearbySync, qrScanAvailable, scanPairingCode } from '../../services/nearbySync';
@@ -107,7 +107,10 @@ export function NearbySyncSettings() {
         </Pressable>
         {invitation ? <View style={styles.qrWrapper}>
           <AtlasPairingQr value={invitation} />
-          <Text style={[styles.note, { color: colors.textSecondary }]}>On the other device, tap Scan the other device's code. Valid for 10 minutes.</Text>
+          <Text style={[styles.note, { color: colors.textSecondary }]}>On the other device, tap Scan the other device's code, or paste the link. Valid for 10 minutes.</Text>
+          <Pressable testID="nearby-share-link" onPress={() => { void Share.share({ message: invitation, title: 'Atlas pairing link' }).catch(e => Alert.alert('Could not share link', whatToTry(e))); }}>
+            <Text style={{ color: colors.primary }}>Share link to the other device</Text>
+          </Pressable>
           <Pressable onPress={() => setInvitation('')}><Text style={{ color: colors.primary }}>Hide QR code</Text></Pressable>
         </View> : null}
         {qrScanAvailable && (
