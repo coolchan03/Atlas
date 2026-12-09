@@ -331,6 +331,43 @@ This is the most useful part for most users. Output a risk score with the specif
 - **Session recovery.** After a crash or app kill, the app restores the open chat, the draft text and any unsent message.
 - **Named snapshots.** Save the state of a project before a big change and roll back to it later.
 
+## Field, sensor and offline ideas
+
+Ideas from a pasted list. Each one notes what it needs and what limits it. Ideas marked "safety" must never give a final yes or no that a person would act on without checking.
+
+### Creative and makers
+- **3D model creation and 3D printing models.** Generate printable models from a description or photo. Check the mesh for printability (closed, manifold, minimum wall thickness) before export.
+- **Retro game creation** for GBA, DS and similar. Needs a clear format target per console and a legal check on any ROM or asset use.
+- **Stitching and knitting guides.** Step-by-step patterns, stitch diagrams and emergency repair guides for clothes and gear. Diagrams should be drawn from a checked source.
+
+### Offline knowledge
+- **Offline copy of public reference sites** (Wikipedia, Reddit-style forums) with a download plan by topic and size. Check each site's licence and terms before storing copies.
+
+### Native sensor and math modules
+- **Native modules in C++, Rust, Kotlin or Swift** for sensor fusion and signal math. Each module needs one typed contract that both Android and iOS satisfy, and tests that run on both (the platform rule in CLAUDE.md).
+- **Acoustic and vibration diagnostics.** Record 3 seconds from the microphone or accelerometer, run an FFT, and pass the dominant peaks and harmonic ratios to the model with a field guide. Useful for pumps, generators and engines. Needs a reference library of known signatures and a clear "no match" answer.
+- **Stroboscopic RPM.** Measure RPM by pulsing the torch or reading camera brightness flicker. Accuracy depends on the frame rate and the phone. Report the measured RPM with a range.
+- **Pedestrian dead reckoning.** Combine step counts, stride estimates, compass heading and barometer changes into a path stored in SQLite. Drift grows with time, so show the uncertainty.
+- **Natural-language backtracking.** The model reads the stored path and gives plain directions back to a start point (turns, paces, floors). It should say how far off the path could be.
+- **Dead-zone pathfinder.** Log cellular signal strength against GPS and steps to find a spot where signal was last seen. Needs a downloaded map for the chosen area and carrier. Signal readings are not exposed the same way on every phone, so check what each device allows.
+- **Data over sound (FSK modem).** Send short text, coordinates or alerts through the speaker and microphone. Works over a radio or across a room. Low data rate; keep messages short.
+- **Optical Morse beacon.** Send messages by torch and read them by camera. Include a Morse creator and decoder in the app.
+- **Animated QR fountain codes.** Split a file into many frames shown in a loop. Another phone scans them to rebuild the file. Keep a normal QR option too.
+
+### Camera and vision
+- **Split-screen identification comparison.** After the vision model identifies a plant, mushroom, track or part, show a side-by-side card with look-alikes from the offline library. Safety: for mushrooms and plants, the app must never say an item is safe to eat from a photo. It shows the look-alikes and the checks to make, and says a person with expertise must confirm.
+- **Second-angle capture.** The model asks for a second photo of a specific area, with the torch on and macro focus set. Useful for leaves, stems, and serial plates.
+- **Photo of a paper map or schematic to an offline overlay.** Run OCR and perspective correction, then anchor two known GPS points onto the image.
+
+### Device and network
+- **Backpack node.** A stronger device on the same local network hosts the larger model, and lighter phones send it requests. Needs pairing (see the sync notes) and a clear RAM and battery display on each device.
+- **Model pre-staging.** Warm up the vision or speech model when the user opens the camera tab or plugs in headphones, so it is ready before the first send.
+- **Nearby device presence.** Limits: Android apps cannot read Wi-Fi probe frames without special hardware and modes, so that part is not feasible on a normal phone. Bluetooth advertisements are readable with permission, but identifying "familiar" devices raises privacy and legal questions. Treat this as a research item, not a plan.
+
+### Calculators in retrieval
+- **Verified calculators for field use.** Dosage by weight, solar panel sizing, radio line-of-sight (Fresnel zone), and navigation drift. The model calls a fixed formula instead of computing the number itself. Safety: dosage calculators must show the source and the limits, and must not replace medical advice.
+- **Grammar-constrained tool calls.** When the model runs on llama.cpp, a grammar can force valid tool-call JSON, so small models cannot produce broken calls.
+
 ## Open questions
 
 - Which of the two learning modes should the vacation mode live in?
