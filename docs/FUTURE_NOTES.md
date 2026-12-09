@@ -225,7 +225,13 @@ Roles on the PC are the executor. OpenClaw supplies tools, skills and chat chann
 ### Writing extras
 
 - **Reader role.** Read the draft as a target reader would and report where they get confused, bored or lost.
-- **Learning from books.** Read a book chapter by chapter and keep notes with page references, key ideas and examples. Questions are generated from the text and checked against it. An index for the book is built from the same notes, and its page and section links are checked.
+- **Book index, built on what exists.** The app already has page-tagged passages from PDFs (`src/services/rag/pageChunks.ts`), chapter detection (`src/topics/chapters.ts`), printed book questions with their answer keys (`src/study/bookQuestions.ts`), a chapter-to-objective map (`src/cpa/chapterMap.ts`), and keyword search over the passages (SQLite FTS5). What is missing is a map of the book itself. Planned elaboration:
+  - **Chapter page ranges.** Extend the chapter detection so each chapter records its first and last page, not only its size. The page markers already exist.
+  - **Term index.** Build a back-of-book style index of key terms: defined terms, bold or italic terms, and glossary entries. Each term lists the pages where it appears, and the page is checked against the text before it is kept.
+  - **Cross-book links.** A term or chapter that appears in two books is linked, so the same idea across books is found in one place.
+  - **Questions tied to the map.** Each printed question and each generated question gets its chapter and page from the map, and its answer cites that page.
+  - **Chapter summaries from the map.** A short summary per chapter, written from its passages, with each claim pointing to a page. The Judge's evidence check applies.
+  - **Stale index check.** If a book file changes, the index for that book is rebuilt and the entries that point to changed pages are flagged.
 
 ## Statistics, valuation and scam checks
 
