@@ -88,7 +88,7 @@ Recommendation: start with option 1. Check the license and the security notes be
 
 ## Platforms
 
-- **Windows (worker).** The strongest place for long-running jobs. Background services, a job queue that survives reboots, full file access, larger local models with a graphics card, and OpenClaw on the same machine. Street Advisory already targets Windows, so this is the natural home for roles. Limits still apply: UAC, Defender and sandboxing can block actions, and risky actions still need a yes.
+- **Windows (worker).** The strongest place for long-running jobs. OpenClaw already runs on Windows, so this is mainly integration and a policy layer. Background services, a job queue that survives reboots, full file access, larger local models with a graphics card, and OpenClaw on the same machine. Street Advisory already targets Windows, so this is the natural home for roles. Limits still apply: UAC, Defender and sandboxing can block actions, and risky actions still need a yes.
 - **Android (remote control and light roles).** Best as the front end: assign roles, watch progress, approve risky steps and read summaries. Short, private roles can run on the phone's local model. Long background work is limited by Doze, app standby and scoped storage, so it should not be the main worker.
 - **iOS.** Background work is strictly limited by the system, so long roles only run while the app is open, or they need a hosted model or a Windows worker. Widgets need native code. App Store rules limit running downloaded code.
 - **Web.** No practical on-device model for most phones or laptops. The web version would be a client for a model running on a home server or a hosted service. Storage and file access are limited.
@@ -143,7 +143,6 @@ Ideas for automating real work. The rule for every area: the model classifies, d
 
 - **Receipt capture.** Photo to structured record (vendor, date, amount, tax, category). Each receipt is matched to a bank line, and missing receipts are listed.
 - **Bank import and categorizing.** Import CSV, OFX or QIF. Rules categorize most lines. Unknown lines go to a review queue, and each answer teaches a rule.
-- **Direct bank connection (later).** Planned for the user's own accounting software, not built into this app. Until then, bank data comes in through file import.
 - **Reconciliation.**
 - **Invoices from time or projects.** Generate numbered PDF invoices from logged time or project records. The total is computed in code, never by the model.
 - **Month-end checklist.** A dated role that runs the close steps in order and stops at each step that needs a human check.
