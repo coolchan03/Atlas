@@ -83,8 +83,6 @@ Constraints to keep in mind: on-device models are slower and less reliable than 
 OpenClaw is a free, MIT-licensed, self-hosted AI agent. It runs on the person's own machine and connects an LLM to apps and chat services (WhatsApp, Telegram, Slack, Discord). Its code is public, and its skill marketplace is a known risk. Options, in order of risk:
 
 1. **Run OpenClaw on the person's own computer and connect the app to it.** The app sends tasks to it and shows the results. Lowest effort, and no code is copied. This is the first option to try.
-2. **Copy the ideas, not the code.** Take the skill format and the chat-gateway idea, and build them in the app's own code.
-3. **Use its code directly.** Possible under the MIT license, with attribution. Needs a security review first, because the default setup has known risks.
 
 Recommendation: start with option 1. Check the license and the security notes before any code is copied.
 
@@ -110,7 +108,6 @@ Ideas for a more professional look on tablets and desktops:
 - **Two or three panes.** Chat on the left, the document or code preview on the right. The wide layout currently only centers one column.
 - **Command palette.** A keyboard shortcut opens a search box for any action: start a new chat, switch project, change to coding mode.
 - **Keyboard shortcuts** for the common actions on desktop.
-- **Two looks.** The design guide asks for a terminal style. A quieter, more standard look may suit a professional app better. Decide which one to ship, or offer both as themes.
 
 ## Foundations for whole-job roles
 
@@ -334,7 +331,6 @@ Ideas from a pasted list. Each one notes what it needs and what limits it. Ideas
 - **Generated offline social feed.** The model invents a set of communities, posts, comments and threads, like an offline Reddit, and stores them on the device. Every item is labeled as generated fiction, never as a real post or a real person. Useful for reading practice, language tutoring and testing the reader and summary tools.
 
 ### Native sensor and math modules
-- **Native modules in C++, Rust, Kotlin or Swift** for sensor fusion and signal math. Each module needs one typed contract that both Android and iOS satisfy, and tests that run on both (the platform rule in CLAUDE.md).
 - **Morse mode.** Send and read Morse with the flashlight or as audio, with an encoder and decoder built into the app.
 
 ### Camera and vision
