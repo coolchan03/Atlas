@@ -11,22 +11,22 @@ const run = (ctx: ReturnType<typeof context> | undefined, items: ReturnType<type
 
 describe('graded checks per model and role', () => {
   const history: ExamResult[] = [
-    run(context('gemma', 'qwen'), [item('a', true), item('b', false, 'wrong-answer'), item('c', false, 'stopped')]),
-    run(context('gemma', 'gemma'), [item('a', true), item('b', true)]),
-    run(context('qwen', 'gemma'), [item('a', false, 'wrong-answer')]),
-    run(context('gemma', 'qwen'), [item('a', true)], { retest: true }),
-    run(context('gemma', 'qwen'), [item('a', true)], { version: '2' }),
+    run(context('model-a', 'model-b'), [item('a', true), item('b', false, 'wrong-answer'), item('c', false, 'stopped')]),
+    run(context('model-a', 'model-a'), [item('a', true), item('b', true)]),
+    run(context('model-b', 'model-a'), [item('a', false, 'wrong-answer')]),
+    run(context('model-a', 'model-b'), [item('a', true)], { retest: true }),
+    run(context('model-a', 'model-b'), [item('a', true)], { version: '2' }),
     run(undefined, [item('a', true)]),
   ];
 
   it('counts only graded questions of current full runs, as the answering model', () => {
-    expect(passRateFor(history, 'learner', 'gemma')).toEqual({ graded: 4, passed: 3, rate: 0.75 });
-    expect(passRateFor(history, 'learner', 'qwen')).toEqual({ graded: 1, passed: 0, rate: 0 });
+    expect(passRateFor(history, 'learner', 'model-a')).toEqual({ graded: 4, passed: 3, rate: 0.75 });
+    expect(passRateFor(history, 'learner', 'model-b')).toEqual({ graded: 1, passed: 0, rate: 0 });
   });
 
   it('counts the same runs as the judge, by the judge model', () => {
-    expect(passRateFor(history, 'judge', 'gemma')).toEqual({ graded: 3, passed: 2, rate: 2 / 3 });
-    expect(passRateFor(history, 'judge', 'qwen')).toEqual({ graded: 2, passed: 1, rate: 0.5 });
+    expect(passRateFor(history, 'judge', 'model-a')).toEqual({ graded: 3, passed: 2, rate: 2 / 3 });
+    expect(passRateFor(history, 'judge', 'model-b')).toEqual({ graded: 2, passed: 1, rate: 0.5 });
   });
 
   it('says there is no rate yet for a model that was never graded', () => {
