@@ -57,10 +57,10 @@ export function tsCompilerPage(requestId: string, code: string): string {
         return ts.createSourceFile(base, libCache[base], languageVersion, true);
       },
       getDefaultLibFileName: function () { return 'lib.es2020.d.ts'; },
-      writeFile: function (name, text) { if (/\.js$/.test(name)) emitted = text; },
+      writeFile: function (name, text) { if (/\\.js$/.test(name)) emitted = text; },
       getCurrentDirectory: function () { return '/'; },
       getDirectories: function () { return []; },
-      fileExists: function (name) { return files[name] !== undefined || /\.d\.ts$/.test(name); },
+      fileExists: function (name) { return files[name] !== undefined || /\\.d\\.ts$/.test(name); },
       readFile: function (name) { return files[name]; },
       getCanonicalFileName: function (name) { return name; },
       useCaseSensitiveFileNames: function () { return true; },
