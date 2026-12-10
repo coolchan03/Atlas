@@ -1,6 +1,7 @@
 import {
-  checkCells, cellsOf, conjugationExercise, encodeCells, glossOf, verbTable, withConjugation,
+  checkCells, cellsOf, conjugationExercise, encodeCells, glossOf, tabledGlosses, verbTable, withConjugation,
 } from '../../../src/language/conjugationTables';
+import { PERSONS } from '../../../src/language/conjugation';
 import type { Exercise } from '../../../src/language/lessons';
 
 describe('verb tables', () => {
@@ -79,5 +80,27 @@ describe('checking the cells', () => {
 
   it('encodes nothing when every cell is empty', () => {
     expect(encodeCells(['', ' '])).toBe('');
+  });
+});
+
+describe('every kept table is complete', () => {
+  const ENGLISH_PERSONS = ['I', 'You', 'He / she', 'We', 'You (plural)', 'They'];
+  const LANGUAGES: Array<[string, string[]]> = [['de-DE', ENGLISH_PERSONS], ['fr-FR', ENGLISH_PERSONS], ['es-ES', PERSONS]];
+
+  it.each(LANGUAGES)('%s keeps at least 14 verbs', (lang) => {
+    expect(tabledGlosses(lang).length).toBeGreaterThanOrEqual(14);
+  });
+
+  it.each(LANGUAGES)('%s: each table has one row per person, one cell per tense, and no empty form', (lang, persons) => {
+    for (const gloss of tabledGlosses(lang)) {
+      const t = verbTable(gloss, lang);
+      expect(t).not.toBeNull();
+      expect(t!.rows).toEqual(persons);
+      expect(t!.cells).toHaveLength(persons.length);
+      t!.cells.forEach((row) => {
+        expect(row).toHaveLength(t!.columns.length);
+        row.forEach((form) => expect(form.trim()).not.toBe(''));
+      });
+    }
   });
 });
