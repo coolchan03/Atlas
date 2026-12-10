@@ -233,6 +233,10 @@ Each step ends with the device checks listed above and a commit on the branch.
 
 ## Parked (needs device logs, examples or a decision)
 
+- **Check draft is not on chat messages:** the draft tools (claim check, style lint, history, report check, review cards) are on shared project documents only (src/writing/DraftTools.tsx, src/screens/ProjectDocumentScreen.tsx). The chat message action menu has no entry yet. Needs a decision on the menu item and which project sources a chat reply is checked against.
+- **Report figures are typed by hand:** the report check reads `label | shown | refs` and `ref = value` lines (src/writing/reportFigures.ts). No spreadsheet or document source fills the cells. Needs a decision on where the cell values come from.
+- **Resume result card shows only in chat:** the last resume tool result renders under its tool call (src/components/ChatMessage/index.tsx). There is no resume screen to show it on.
+
 - **Offline feed, camera closeup and look-alike card: not wired.** Drafts only. The feed (`src/offlineFeed/`) has no generator call into the local model, no tool, and no navigation entry. The closeup card (`src/photo/CloseupRequestCard.tsx`) is not reached from a `request_closeup` tool call or the camera flow. The look-alike card has no identification source and no offline look-alike lookup. Needs a device check of the torch and the vision model, and a decision on where each screen lives.
 - **Android build and device checks for these drafts:** not run. No Android SDK or JDK 17 here, by user rule. Needs CI and a phone.
 These stopped or were left out. Work continues on other items; they come back only when asked.
