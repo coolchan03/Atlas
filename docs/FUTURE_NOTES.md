@@ -356,3 +356,10 @@ Tools that read the phone's own sensors. Each one says what it can and cannot te
 
 - Which of the two learning modes should the vacation mode live in?
 - Should handwriting checks run on the phone only, or use a model?
+
+## Agents that check each other's work
+
+- **Writer and editor chats.** Two agents run in separate chats on the same project. The writer drafts chapters. The editor reviews each one against the outline and the project's files, and sends back a list of specific problems, such as "chapter 4 skipped the second case" or "chapter 2 says the lease ends in May and chapter 6 says June." The writer answers each point by revising or by saying why not. Both replies are saved to the project.
+- **Checks before opinions.** The editor first runs deterministic checks: outline coverage, names and dates against the story bible, and banned words. Only what those checks can't settle goes to a model review. Each finding names the passage it's about.
+- **Limits.** Rounds are capped, for example three. If the two agents still disagree, the open points go to the user as a short list. A finding that's resolved by a check is closed without a model vote.
+- **Same rules as any role.** Each agent has its own tools and approvals. Neither can change the other's files without going through the normal write approval.
