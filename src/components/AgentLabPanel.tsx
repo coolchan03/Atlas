@@ -6,6 +6,7 @@ import { useTheme } from '../theme';
 import { useAgentStore } from '../stores/agentStore';
 import { useAppStore } from '../stores/appStore';
 import { useAgentLabRunner } from '../learning/useAgentLabRunner';
+import { summarizeGrades, gradeText } from '../learning/gradeSummary';
 
 export function AgentLabPanel({ agentId }: { agentId: string }) {
   const { colors } = useTheme();
@@ -22,6 +23,12 @@ export function AgentLabPanel({ agentId }: { agentId: string }) {
     <TextInput multiline value={question} maxLength={2000} onChangeText={setQuestion} placeholder="Repeatable question" placeholderTextColor={colors.textMuted} style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="lab-question" />
     <TextInput multiline value={expected} maxLength={2000} onChangeText={setExpected} placeholder="Expected facts, one per line" placeholderTextColor={colors.textMuted} style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="lab-facts" />
     <Button title={busy ? 'Testing…' : 'Save and run local test'} disabled={busy || !current || !test.question || !test.expected} onPress={() => run(test).catch(logIgnored('run(test)'))} testID="lab-run" />
+    {!!agent.labRuns?.length && <View style={styles.panel} testID="lab-grades">
+      <Text style={[styles.title, { color: colors.text }]}>Graded checks by model</Text>
+      {summarizeGrades(agent.labRuns, agent.name).map(row => <Text key={row.model} testID={`lab-grade-${row.model}`} accessibilityLabel={`${row.model}: ${gradeText(row)}`} style={{ color: colors.textSecondary }}>
+        {row.model} | {row.role} | {gradeText(row)}
+      </Text>)}
+    </View>}
     {(agent.labRuns ?? []).map(r => <View key={r.id} style={styles.panel}>
       <Text style={{ color: colors.text }}>{new Date(r.at).toLocaleString()} | {r.model} | {r.score === null ? 'Not graded' : `${Math.round(r.score * 100)}%`} | {(r.durationMs / 1000).toFixed(1)}s</Text>
       <Text style={{ color: colors.textSecondary }}>{r.test.question}</Text>
