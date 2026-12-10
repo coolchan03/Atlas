@@ -14,4 +14,9 @@ describe('two or three panes planner', () => {
     expect(planPanes(700, 500, 3).count).toBe(2);
     expect(planPanes(300, 500, 3).count).toBe(1);
   });
+  it('sizes the trailing pane by ratio and keeps both panes at the minimum', () => {
+    expect(planPanes(1200, 800, 2, 0.34).sizes).toEqual([792, 408]);
+    expect(planPanes(1200, 800, 2, 0.9).sizes).toEqual([320, 880]);
+    expect(planPanes(1200, 800, 2, 0.01).sizes).toEqual([880, 320]);
+  });
 });
