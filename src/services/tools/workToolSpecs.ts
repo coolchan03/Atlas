@@ -89,4 +89,14 @@ export const WORK_TOOL_SPECS: ToolDefinition[] = [
       kind: { type: 'string', description: 'feat, fix, chore, docs or test (default feat)' },
     },
   },
+  {
+    id: 'pr_checklist',
+    name: 'pr_checklist',
+    displayName: 'Review diff before a PR',
+    icon: 'check-square',
+    description: 'Run the pre-PR checklist over a unified diff: source changed without a test, emoji or hardcoded colours added to UI code, and console.log left in source. It reports each check. It never opens a PR.',
+    parameters: {
+      diff: { type: 'string', description: 'The unified diff text', required: true },
+    },
+  },
 ];

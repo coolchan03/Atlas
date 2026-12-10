@@ -119,4 +119,17 @@ describe('work tools via the tool dispatcher', () => {
     const bad = await executeToolCall({ name: 'plan_worktree', arguments: { repo_root: '/w', title: 'x', kind: 'nope' } });
     expect(bad.error).toBeDefined();
   });
+
+  it('pr_checklist fails a source change with no test and a console.log, and passes a change with a test', async () => {
+    const srcOnly = [
+      '+++ b/src/feature.ts',
+      '+console.log("debug")',
+    ].join('\n');
+    const bad = await executeToolCall({ name: 'pr_checklist', arguments: { diff: srcOnly } });
+    expect(bad.content).toContain('FAIL tests');
+    expect(bad.content).toContain('FAIL no-console');
+    const withTest = [srcOnly, '+++ b/__tests__/feature.test.ts', '+it("works", () => {});'].join('\n');
+    const good = await executeToolCall({ name: 'pr_checklist', arguments: { diff: withTest } });
+    expect(good.content).toContain('PASS tests');
+  });
 });

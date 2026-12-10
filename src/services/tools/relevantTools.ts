@@ -63,6 +63,7 @@ const TRIGGERS: Record<string, RegExp> = {
   literature_table: /\b(literature|sources? (agree|disagree|conflict)|across (the )?(studies|papers|sources)|contradict\w*|meta-?analysis|claims? (across|from))\b/i,
   replication_plan: /\b(replicat\w*|reproduc\w*|rerun (the )?(code|paper|results)|released code|paper'?s? (code|results|numbers))\b/i,
   plan_worktree: /\b(worktree|separate (branch|checkout|copy)|isolated (branch|checkout)|without touching (the )?main)\b/i,
+  pr_checklist: /\b(pull request|\bPR\b|pre-?pr|review (the |my )?(diff|change|changes|patch)|ready to merge)\b/i,
   read_spreadsheet: /\b(csv|spreadsheet|excel|xlsx|sheet|rows?|columns?)\b/i,
   clipboard_copy: /\b(clipboard|copy)\b/i,
   share_text: /\b(share|share sheet)\b/i,
