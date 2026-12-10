@@ -11,7 +11,7 @@ const READ_TOOLS = new Set([
   'calendar_events', 'my_location', 'learned_knowledge', 'list_maps', 'map_places', 'study_math',
   'study_helpers', 'role_status', 'needs_person', 'check_continuity', 'morning_digest', 'ask_person', 'read_spreadsheet',
   'read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan', 'plan_worktree', 'pr_checklist', 'review_skill', 'triage_log', 'invoice_total', 'check_docs_drift',
-  'check_chapter_budgets', 'export_book', 'lesson_slides', 'check_pass_rates', 'draft_coding_rule', 'step_plan',
+  'check_chapter_budgets', 'export_book', 'lesson_slides', 'check_pass_rates', 'draft_coding_rule', 'step_plan', 'build_gate_plan',
 ]);
 
 const NETWORK_TOOLS = new Set([

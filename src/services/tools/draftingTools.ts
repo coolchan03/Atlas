@@ -10,6 +10,7 @@ import { lessonSlides, LessonPoint } from '../../writing/slideOutline';
 import { passRateGates, RoleResults } from '../../learning/passRateGate';
 import { draftCandidateRule, ReviewComment } from '../../coding/reviewRules';
 import { createStepPlan, setStepState, planProgress, nextPendingStep, StepState } from '../../tasks/stepPlan';
+import { planBuildGate } from '../../coding/buildGate';
 
 export const DRAFTING_TOOL_SPECS: ToolDefinition[] = [
   {
@@ -60,6 +61,18 @@ export const DRAFTING_TOOL_SPECS: ToolDefinition[] = [
     parameters: {
       comment: { type: 'string', description: 'The review comment', required: true },
       path: { type: 'string', description: 'File the comment is about', required: false },
+    },
+  },
+  {
+    id: 'build_gate_plan',
+    name: 'build_gate_plan',
+    displayName: 'Build and test plan',
+    icon: 'terminal',
+    description: 'List the build and test commands, in order, that the PC worker must run before a change is called done. The phone cannot run them; it only writes the plan. Give the project name, the build command (optional), and the test command.',
+    parameters: {
+      project: { type: 'string', description: 'Project name', required: true },
+      build: { type: 'string', description: 'Build command', required: false },
+      test: { type: 'string', description: 'Test command', required: true },
     },
   },
   {
@@ -119,6 +132,14 @@ function ruleTool(args: Record<string, unknown>): string {
   return `Candidate rule (not saved until approved): ${draftCandidateRule(comment).text}`;
 }
 
+function buildGateTool(args: Record<string, unknown>): string {
+  const test = String(args.test ?? '').trim();
+  if (!test) throw new Error('A test command is needed.');
+  const plan = planBuildGate(String(args.project ?? 'project'), { build: args.build ? String(args.build) : undefined, test });
+  return [`Build and test plan for ${plan.project} (run on the PC worker, in order; stop at the first failure):`,
+    ...plan.steps.map((s, i) => `${i + 1}. ${s.name}: ${s.command}`)].join('\n');
+}
+
 function planTool(args: Record<string, unknown>): string {
   const titles = parseJson(args.titles, 'Titles') as string[];
   if (!Array.isArray(titles) || !titles.length) throw new Error('Titles must be a non-empty JSON array.');
@@ -141,5 +162,6 @@ export function runDraftingTool(name: string, args: Record<string, unknown>): st
   if (name === 'check_pass_rates') return passRateTool(args);
   if (name === 'draft_coding_rule') return ruleTool(args);
   if (name === 'step_plan') return planTool(args);
+  if (name === 'build_gate_plan') return buildGateTool(args);
   throw new Error(`Unknown drafting tool: ${name}`);
 }

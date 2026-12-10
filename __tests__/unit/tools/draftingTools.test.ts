@@ -27,4 +27,10 @@ describe('drafting tools', () => {
   it('refuses a list that is not JSON', () => {
     expect(() => runWorkTool('check_pass_rates', { results: 'not json' })).toThrow('Results must be valid JSON.');
   });
+
+  it('writes the build and test steps for the PC worker, in order', () => {
+    const out = runWorkTool('build_gate_plan', { project: 'Atlas', build: 'npm run build', test: 'npm test' });
+    expect(out).toContain('1. build: npm run build');
+    expect(out).toContain('2. test: npm test');
+  });
 });
