@@ -18,7 +18,7 @@ import { protectChat, permanentlyUnprotectChat } from '../stores/encryptedChatSt
 import { deleteChatWithUndo } from '../chats/undoDelete';
 import { chatContextFor } from '../chats/chatContext';
 import type { Conversation } from '../types';
-import { conversationToPlainText, conversationToText, hasShareableTurns } from '../utils/chatExport';
+import { conversationToPlainText, hasShareableTurns } from '../utils/chatExport';
 import { chatDocumentMarkdown, chooseAndWriteWordDocument } from '../services/chatDocument';
 import { safeFileName, saveMarkdown, saveText } from '../study/exportFiles';
 import { whatToTry } from '../utils/whatToTry';
@@ -110,7 +110,7 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
               finishMenu();
             })}
             {hasShareableTurns(menuTarget) && menuAction('download', 'Save as Markdown', () => finishMenu(() => {
-              saveMarkdown(safeFileName(menuTarget.title || 'Chat', 'md'), conversationToText(menuTarget))
+              saveMarkdown(safeFileName(menuTarget.title || 'Chat', 'md'), chatDocumentMarkdown(menuTarget))
                 .catch((e) => Alert.alert('Could not save', whatToTry(e)));
             }))}
             {hasShareableTurns(menuTarget) && menuAction('file-text', 'Save as text file', () => finishMenu(() => {
@@ -123,7 +123,7 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
                 .catch((e) => Alert.alert('Could not save the Word document', whatToTry(e)));
             }))}
             {hasShareableTurns(menuTarget) && menuAction('share-2', 'Share to an app', () => finishMenu(() => {
-              void shareItem({ title: menuTarget.title, text: conversationToText(menuTarget) });
+              void shareItem({ title: menuTarget.title, text: chatDocumentMarkdown(menuTarget) });
             }))}
             {menuAction(menuTarget.pinVerifier ? 'unlock' : 'lock',
               menuTarget.pinVerifier ? 'Remove chat PIN' : 'Set chat PIN', () => finishMenu(() => {

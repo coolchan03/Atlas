@@ -32,6 +32,9 @@ import { ProjectPinGate } from '../components/ProjectPinGate';
 import { useActiveTextModel } from '../hooks/useActiveTextModel';
 import { useTopics } from '../topics/store';
 import { formatChatDate } from '../utils/formatChatDate';
+import { projectDocumentMarkdown } from '../services/chatDocument';
+import { safeFileName, saveMarkdown } from '../study/exportFiles';
+import { whatToTry } from '../utils/whatToTry';
 const COLOR_FFF = '#fff';
 const COLOR_RGBA_255_255_255_0_85 = 'rgba(255,255,255,0.85)';
 const literalStyles = StyleSheet.create({
@@ -93,6 +96,12 @@ export const ProjectDetailScreen: React.FC = () => {
       const newConversationId = createConversation(modelId, undefined, projectId);
       navigation.navigate('Chat', { conversationId: newConversationId, projectId, ...(starter ? { starter } : {}) });
     }
+  };
+
+  const saveProjectMarkdown = () => {
+    const name = project?.name || 'Project';
+    saveMarkdown(safeFileName(name, 'md'), projectDocumentMarkdown(name, projectChats))
+      .catch((e) => setAlertState(showAlert('Could not save', whatToTry(e))));
   };
 
   const handleDeleteProject = () => {
@@ -312,6 +321,17 @@ export const ProjectDetailScreen: React.FC = () => {
         </View>
       </View>
 
+      <View style={styles.footer}>
+        {projectChats.length > 0 && (
+          <Button
+            title="Save chats as Markdown"
+            variant="ghost"
+            size="medium"
+            onPress={saveProjectMarkdown}
+            icon={<Icon name="file-text" size={16} color={colors.primary} />}
+          />
+        )}
+      </View>
       {/* Delete Project Button */}
       <View style={styles.footer}>
         <Button

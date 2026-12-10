@@ -44,6 +44,12 @@ describe('exporting a chat as a Word document', () => {
     expect(text).toContain('When does the lease renew?');
   });
 
+  it('the Markdown copy of a chat carries the sources line and the date', () => {
+    const md = chatDocumentMarkdown(chat);
+    expect(md).toContain('- [1] Lease agreement 2026 (lease.pdf)');
+    expect(md).toContain('2026-11-02');
+  });
+
   it('puts every chat of a project under the project heading', () => {
     const md = projectDocumentMarkdown('Home', [chat]);
     expect(md.startsWith('# Home\n')).toBe(true);
