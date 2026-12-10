@@ -61,6 +61,16 @@ export function holdChange(files: CodedFile[], reasons: string[]): HeldChange {
   return change;
 }
 
+/** Adds changes read back from storage. Ids already held are kept, and the id counter moves past every restored id. */
+export function restoreHeldChanges(changes: HeldChange[]): void {
+  for (const change of changes) {
+    if (held.has(change.id)) continue;
+    held.set(change.id, change);
+    const n = Number(change.id.replace(/^held-/, ''));
+    if (Number.isSafeInteger(n) && n > counter) counter = n;
+  }
+}
+
 export function listHeldChanges(): HeldChange[] {
   return [...held.values()];
 }
