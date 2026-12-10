@@ -35,3 +35,15 @@ it('copies a summary with the version, device and the last call timing', async (
   expect(screen.getByTestId('copy-diagnostics-note').props.children).toMatch(/Copied/);
   copy.mockRestore();
 });
+
+it('leaves a token or key out of the copied text', async () => {
+  const copy = jest.spyOn(Clipboard, 'setString').mockImplementation(() => undefined);
+  rememberCallTiming('Last turn: request with key hf_AbCdEf123456789 failed');
+  const screen = render(<AboutScreen />);
+  fireEvent.press(screen.getByTestId('copy-diagnostics'));
+  await waitFor(() => expect(copy).toHaveBeenCalled());
+  const text = String(copy.mock.calls[0][0]);
+  expect(text).not.toContain('hf_AbCdEf123456789');
+  expect(text).toContain('[redacted]');
+  copy.mockRestore();
+});

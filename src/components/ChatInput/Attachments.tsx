@@ -225,6 +225,7 @@ export const AttachmentPreview: React.FC<AttachmentPreviewProps> = ({ attachment
             </View>
           )}
           <TouchableOpacity
+            accessibilityLabel="Remove attachment"
             testID={`remove-attachment-${attachment.id}`}
             style={styles.removeAttachment}
             onPress={() => onRemove(attachment.id)}
