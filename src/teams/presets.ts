@@ -1,12 +1,15 @@
 import type { Team, TeamCheck, TeamMember } from './types';
 
+/** Omit applied to each member of the check union (plain Omit would merge the union and lose the variant fields). */
+type CheckWithoutId = TeamCheck extends infer C ? (C extends TeamCheck ? Omit<C, 'id'> : never) : never;
+
 /** A starting team. Presets are data: instantiate one to get a team the person can edit or clone. */
 export interface TeamPreset {
   id: string;
   name: string;
   description: string;
   members: Omit<TeamMember, 'id'>[];
-  checks: (Omit<TeamCheck, 'id'>)[];
+  checks: CheckWithoutId[];
   roundLimit: number;
 }
 

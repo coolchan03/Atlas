@@ -90,7 +90,8 @@ function revisePrompt(draft: string, open: Finding[]): string {
 const CHECKS = { id: 'checks', name: 'Checks' };
 
 /** Opens a finding for each new check hit and closes check findings whose check no longer fires. */
-function syncChecks(hits: CheckHit[], findings: Finding[], round: number, newId: () => string): void {
+function syncChecks(sync: { hits: CheckHit[]; findings: Finding[]; round: number; newId: () => string }): void {
+  const { hits, findings, round, newId } = sync;
   const hitKeys = new Set(hits.map((h) => h.key));
   for (const f of findings) {
     if (f.source === 'check' && f.status === 'open' && !hitKeys.has(f.key ?? '')) {
@@ -112,7 +113,8 @@ export async function runTeam({ team, task, call, documents = [] }: RunTeamInput
   let seq = 0;
   const newId = (): string => `f${++seq}`;
   const open = (): Finding[] => findings.filter((f) => f.status === 'open');
-  const say = (round: number, speaker: { id: string; name: string }, kind: TranscriptEntry['kind'], text: string): void => {
+  const say = (line: { round: number; speaker: { id: string; name: string }; kind: TranscriptEntry['kind']; text: string }): void => {
+    const { round, speaker, kind, text } = line;
     transcript.push({ id: `t${transcript.length + 1}`, round, speakerId: speaker.id, speakerName: speaker.name, kind, text });
   };
   const result = (status: TeamRunResult['status'], rounds: number, error?: string): TeamRunResult => ({
@@ -124,13 +126,13 @@ export async function runTeam({ team, task, call, documents = [] }: RunTeamInput
 
   try {
     let draft = (await call(author, draftPrompt(task))).trim();
-    say(0, author, 'draft', draft);
+    say({ round: 0, speaker: author, kind: 'draft', text: draft });
 
     for (let round = 1; round <= limit; round++) {
       // 1. Deterministic checks first. No model vote is needed to close a check finding.
       const hits = runChecks(team.checks, draft, documents);
-      syncChecks(hits, findings, round, newId);
-      if (hits.length > 0) say(round, CHECKS, 'checks', `${hits.length} check ${hits.length === 1 ? 'finding' : 'findings'} on the draft.`);
+      syncChecks({ hits, findings, round, newId });
+      if (hits.length > 0) say({ round, speaker: CHECKS, kind: 'checks', text: `${hits.length} check ${hits.length === 1 ? 'finding' : 'findings'} on the draft.` });
 
       // 2. One reviewer per round, in turn. It confirms model findings it sees resolved, and raises new ones.
       const reviewer = reviewers[(round - 1) % reviewers.length];
@@ -147,7 +149,7 @@ export async function runTeam({ team, task, call, documents = [] }: RunTeamInput
       const summary = verdict.findings.length
         ? verdict.findings.map((n) => `"${n.passage}": ${n.issue}`).join('\n')
         : 'No new findings.';
-      say(round, reviewer, 'review', summary);
+      say({ round, speaker: reviewer, kind: 'review', text: summary });
 
       if (open().length === 0) return result('clean', round);
       if (round === limit) break;
@@ -156,12 +158,12 @@ export async function runTeam({ team, task, call, documents = [] }: RunTeamInput
       const revise = parseRevise(await call(author, revisePrompt(draft, open())));
       for (const r of revise.replies) {
         const f = findings.find((x) => x.id === r.id);
-        if (f) say(round, author, 'reply', `Re "${f.passage}": ${r.reply}`);
+        if (f) say({ round, speaker: author, kind: 'reply', text: `Re "${f.passage}": ${r.reply}` });
       }
       const next = revise.draft?.trim();
       if (next && next !== draft) {
         draft = next;
-        say(round, author, 'revision', draft);
+        say({ round, speaker: author, kind: 'revision', text: draft });
       }
     }
     return result('open', limit);
