@@ -5,6 +5,7 @@
 import { parseReceipt } from '../../accounting/receiptParse';
 import { checkExpense } from '../../accounting/expensePolicy';
 import { contractorReport, ContractorPayment } from '../../accounting/contractorPayments';
+import { triageLog } from '../../diagnostics/logTriage';
 import { reviewSkill } from '../../skills/skillReview';
 import { reviewDiff as prReviewDiff } from '../../coding/prChecklist';
 import { planWorktree, BranchKind } from '../../coding/worktreePlan';
@@ -13,7 +14,7 @@ import { buildLiteratureTable, LiteratureEntry } from '../../researchDraft/liter
 import { listTaxYear, gapSummary, TAX_DOC_KINDS, TaxDoc, TaxDocKind } from '../../accounting/taxYearFolder';
 import { MONTH_END_STEPS, currentStatus, autoStepsBeforeNextCheck } from '../../accounting/monthEndChecklist';
 
-export const WORK_TOOL_IDS = new Set(['read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan', 'plan_worktree', 'pr_checklist', 'review_skill']);
+export const WORK_TOOL_IDS = new Set(['read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan', 'plan_worktree', 'pr_checklist', 'review_skill', 'triage_log']);
 
 const money = (cents: number): string => (cents / 100).toFixed(2);
 
@@ -175,6 +176,13 @@ function reviewSkillTool(text: string): string {
   return reviewSkill(text).map((c) => `${c.ok ? 'PASS' : 'FAIL'} ${c.id}: ${c.reason}`).join('\n');
 }
 
+function triageTool(tail: string): string {
+  const hit = triageLog(tail);
+  if (!hit) return 'No error line found in this log.';
+  const where = hit.file ? ` at ${hit.file}${hit.line ? `:${hit.line}` : ''}` : '';
+  return `First error${where}: ${hit.message}`;
+}
+
 export function runWorkTool(name: string, args: Record<string, unknown>): string {
   const text = typeof args.text === 'string' ? args.text : '';
   if (name === 'read_receipt') return readReceipt(text);
@@ -187,5 +195,6 @@ export function runWorkTool(name: string, args: Record<string, unknown>): string
   if (name === 'plan_worktree') return worktreeTool(args);
   if (name === 'pr_checklist') return prChecklistTool(args);
   if (name === 'review_skill') return reviewSkillTool(text);
+  if (name === 'triage_log') return triageTool(String(args.tail ?? ''));
   throw new Error(`Unknown work tool: ${name}`);
 }

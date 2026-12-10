@@ -109,4 +109,14 @@ export const WORK_TOOL_SPECS: ToolDefinition[] = [
       text: { type: 'string', description: 'The full skill file text', required: true },
     },
   },
+  {
+    id: 'triage_log',
+    name: 'triage_log',
+    displayName: 'Triage a device log',
+    icon: 'alert-triangle',
+    description: 'Find the first error in a pasted log tail and the file and line the stack names, if any. Use the tail from the app debug log (the last session only). Report the error as written; do not invent a cause.',
+    parameters: {
+      tail: { type: 'string', description: 'The log text to read', required: true },
+    },
+  },
 ];

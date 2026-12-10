@@ -140,4 +140,12 @@ describe('work tools via the tool dispatcher', () => {
     expect(r.content).toContain('FAIL trigger');
     expect(r.content).toContain('PASS steps');
   });
+
+  it('triage_log names the first error and the file and line from its stack', async () => {
+    const tail = 'info start\nTypeError: boom\n    at run (src/feature.ts:42:7)\nlater error';
+    const r = await executeToolCall({ name: 'triage_log', arguments: { tail } });
+    expect(r.content).toBe('First error at src/feature.ts:42: TypeError: boom');
+    const none = await executeToolCall({ name: 'triage_log', arguments: { tail: 'all good' } });
+    expect(none.content).toBe('No error line found in this log.');
+  });
 });
