@@ -1,12 +1,14 @@
 /**
  * Compiles TypeScript to JavaScript on the phone. The TypeScript compiler (from its official CDN) runs inside a hidden web view,
  * the same way Python runs in Pyodide. The compiled JavaScript then runs in the JavaScript playground (codeSandbox).
- * This checks syntax and produces the JavaScript. Type errors need a full program check, which this does not do yet.
+ * It runs the full program check (syntax, types and names) and produces the JavaScript when the program is clean.
  * Pure parts (the page builder and message reader) are separate from the single running compile, which is owned here.
  */
 import { agentActivity, STOPPED_MESSAGE } from '../agentActivity';
 
-export const TYPESCRIPT_VERSION = '5.4.5';
+export const TYPESCRIPT_VERSION = '5.9.3';
+/** The compiler's library files (lib.es2020.d.ts and the ones it pulls in) come from the same package. */
+export const TYPESCRIPT_LIB_BASE = `https://cdn.jsdelivr.net/npm/typescript@${TYPESCRIPT_VERSION}/lib/`;
 export const TYPESCRIPT_URL = `https://cdn.jsdelivr.net/npm/typescript@${TYPESCRIPT_VERSION}/lib/typescript.js`;
 /** The first compile downloads the compiler, so it gets a longer wait. */
 export const TYPESCRIPT_WAIT_MS = 120_000;
@@ -14,7 +16,11 @@ export const TYPESCRIPT_WAIT_MS = 120_000;
 /** JSON for a script block: "<" is escaped so program text cannot close the script tag. */
 const scriptJson = (v: string): string => JSON.stringify(v).replace(/</g, '\\u003c');
 
-/** The page that compiles one program. It posts back the JavaScript, or the syntax errors with their line numbers. */
+/**
+ * The page that checks and compiles one program. It runs the compiler's full program check (types, names, and the standard
+ * library), then emits the JavaScript. Library files load on demand from the same package. It posts back the JavaScript, or
+ * every error in the program with its line number.
+ */
 export function tsCompilerPage(requestId: string, code: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <script src="${TYPESCRIPT_URL}"></script>
@@ -22,17 +28,56 @@ export function tsCompilerPage(requestId: string, code: string): string {
 (function () {
   var REQ = ${scriptJson(requestId)};
   var CODE = ${scriptJson(code)};
+  var LIB_BASE = ${scriptJson(TYPESCRIPT_LIB_BASE)};
+  var PROGRAM = 'program.ts';
+  var GLOBALS = 'globals.d.ts';
+  // The playground's console has log, info, warn and error, so the program may use them.
+  var GLOBAL_DECLARATIONS = 'declare var console: { log(...a: any[]): void; info(...a: any[]): void; warn(...a: any[]): void; error(...a: any[]): void; };';
   function post(o) { o.atlas = 'typescript'; o.requestId = REQ; window.ReactNativeWebView.postMessage(JSON.stringify(o)); }
+  function loadLib(name) {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', LIB_BASE + name, false);
+    xhr.send();
+    if (xhr.status !== 200) throw new Error('The TypeScript library ' + name + ' did not download. Check the internet connection, then run it again.');
+    return xhr.responseText;
+  }
   try {
     if (typeof ts === 'undefined') throw new Error('The TypeScript compiler did not download. Check the internet connection, then run it again.');
-    var result = ts.transpileModule(CODE, { reportDiagnostics: true, fileName: 'program.ts',
-      compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None } });
-    var problems = (result.diagnostics || []).map(function (d) {
-      var line = d.start === undefined ? 0 : CODE.slice(0, d.start).split('\\n').length;
-      return { line: line, message: ts.flattenDiagnosticMessageText(d.messageText, '\\n') };
-    });
-    if (problems.length) post({ kind: 'done', ok: false, problems: problems });
-    else post({ kind: 'done', ok: true, js: result.outputText });
+    var options = { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None, noLib: false, strict: true, lib: [], types: [], noEmitOnError: false };
+    var files = {};
+    files[PROGRAM] = CODE;
+    files[GLOBALS] = GLOBAL_DECLARATIONS;
+    var emitted = '';
+    var libCache = {};
+    var host = {
+      getSourceFile: function (name, languageVersion) {
+        if (files[name] !== undefined) return ts.createSourceFile(name, files[name], languageVersion, true);
+        var base = name.split('/').pop();
+        if (libCache[base] === undefined) libCache[base] = loadLib(base);
+        return ts.createSourceFile(base, libCache[base], languageVersion, true);
+      },
+      getDefaultLibFileName: function () { return 'lib.es2020.d.ts'; },
+      writeFile: function (name, text) { if (/\.js$/.test(name)) emitted = text; },
+      getCurrentDirectory: function () { return '/'; },
+      getDirectories: function () { return []; },
+      fileExists: function (name) { return files[name] !== undefined || /\.d\.ts$/.test(name); },
+      readFile: function (name) { return files[name]; },
+      getCanonicalFileName: function (name) { return name; },
+      useCaseSensitiveFileNames: function () { return true; },
+      getNewLine: function () { return '\\n'; }
+    };
+    var program = ts.createProgram([PROGRAM, GLOBALS], options, host);
+    var diagnostics = ts.getPreEmitDiagnostics(program).filter(function (d) { return d.file && d.file.fileName === PROGRAM; });
+    if (diagnostics.length) {
+      var problems = diagnostics.map(function (d) {
+        var at = d.start === undefined ? { line: 0 } : d.file.getLineAndCharacterOfPosition(d.start);
+        return { line: at.line + 1, message: ts.flattenDiagnosticMessageText(d.messageText, '\\n') };
+      });
+      post({ kind: 'done', ok: false, problems: problems });
+    } else {
+      program.emit(undefined, host.writeFile);
+      post({ kind: 'done', ok: true, js: emitted });
+    }
   } catch (e) {
     post({ kind: 'done', ok: false, error: String(e && e.message ? e.message : e) });
   }
