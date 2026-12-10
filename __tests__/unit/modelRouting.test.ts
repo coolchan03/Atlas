@@ -1,6 +1,6 @@
 import { applyLocalRoute, chooseTextModel, normalizeRouting, textRouteIntent } from '../../src/services/modelRouting';
 
-const config = { enabled: true, quickModelId: 'fast', deepModelId: 'large' };
+const config = { enabled: true, quickModelId: 'fast', deepModelId: 'large', allowRemote: false };
 const installed = ['fast', 'large', 'selected'];
 it('routes only clear text requests to explicitly configured installed models', () => {
   expect(textRouteIntent('Please calculate the depreciation')).toBe('deep');
@@ -11,7 +11,7 @@ it('routes only clear text requests to explicitly configured installed models', 
   expect(chooseTextModel(config, {text:'Define accrual',currentId:'fast',installedIds:installed})).toBeUndefined();
   expect(chooseTextModel(config, {text:'Define accrual',currentId:'selected',installedIds:['selected']})).toBeUndefined();
   expect(chooseTextModel({...config, enabled: false}, {text:'Define accrual',currentId:'selected',installedIds:installed})).toBeUndefined();
-  expect(normalizeRouting({ enabled: 'yes', quickModelId: 123 })).toEqual({ enabled:false, quickModelId:null, deepModelId:null });
+  expect(normalizeRouting({ enabled: 'yes', quickModelId: 123 })).toEqual({ enabled:false, quickModelId:null, deepModelId:null, allowRemote:false });
 });
 
 it('commits the route only after native readiness and a still-current request', async () => {
