@@ -246,3 +246,4 @@ These stopped or were left out. Work continues on other items; they come back on
 - **Book index not wired in:** term index, chapter pages and cross-book links are pure functions, not yet used by any screen or the RAG pipeline. PDF extraction drops bold and italic, so term detection is weak on PDFs. Chapter linking uses exact titles only.
 - **Safe mode:** covers tools only; background work and remote models are not gated.
 - **Chapter map and objectives:** cross-book links are not connected to objectives.
+- **Book wiring, not done:** no separate study or question-bank screen is wired; pages and term matches are not shown on lesson or card views. Only the board's chapter fold and quiz questions show them.
