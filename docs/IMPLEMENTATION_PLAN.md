@@ -327,4 +327,6 @@ These stopped or were left out. Work continues on other items; they come back on
 - Stitching and knitting guides, the second-angle photo request, the paper map overlay, and the look-alike comparison are dropped.
 - Keyboard shortcuts and the command palette are for the laptop and tablet layout, and are ported back to Android later.
 - The language picker is a quick vacation basics mode, separate from translation mode. It is not yet built.
-- The learning promotion gate, the interface agent items, and the pane layout are waiting on a decision or a spec.
+- Learning promotion gate: already implemented, removed from the list.
+- Command palette: moved to the laptop layout, removed from the Android list.
+- Interface agent items ("Better loops", "Checks before opinions", "Same rules as any role", "Limits (for teams)"): dropped.
