@@ -274,6 +274,7 @@ export const VoiceRecordButton: React.FC<VoiceRecordButtonProps> = ({
     return (
       <View style={styles.container}>
         <TouchableOpacity
+          accessibilityLabel={buttonState.kind === 'downloading' ? 'Voice input downloading' : 'Voice input unavailable'}
           testID="voice-record-button-unavailable"
           style={styles.buttonWrapper}
           onPress={handleUnavailableTap}
@@ -308,7 +309,7 @@ export const VoiceRecordButton: React.FC<VoiceRecordButtonProps> = ({
         <Animated.View
           style={[styles.buttonWrapper, { transform: [{ scale: isRecording ? pulseAnim : 1 }] }]}
         >
-          <TouchableOpacity accessibilityLabel="Stop"
+          <TouchableOpacity accessibilityLabel={isRecording ? 'Stop recording' : 'Start recording'}
             testID="voice-record-button-audio"
             onPress={handleToggle}
             disabled={disabled}
