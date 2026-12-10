@@ -7,7 +7,7 @@ export const WORK_TOOL_SPECS: ToolDefinition[] = [
     name: 'read_receipt',
     displayName: 'Read receipt',
     icon: 'file-text',
-    description: 'Read the vendor, date, total, tax and category from the text of one receipt (typed or copied from a scan). Fields that cannot be read are listed as missing; ask the person for them. Never guess a total.',
+    description: 'Read the vendor, date, total, tax and category from the text of one receipt (typed or copied from a scan). Fields that cannot be read are listed as missing; ask the person for them. Never guess a total. If the person attached a photo of a receipt, first write out the printed text you can read from the image (vendor, date, each line total, tax, total), then call this tool with that text. Do not guess a field you cannot read.',
     parameters: { text: { type: 'string', description: 'The receipt text', required: true } },
   },
   {
