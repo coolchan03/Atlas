@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { View, FlatList, Text, Keyboard, ActivityIndicator, Platform, StyleSheet } from 'react-native';
+import { ReadableColumn } from '../../components/ReadableColumn';
 import { useUiModeStore } from '../../stores/uiModeStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardVisible } from '../../hooks/useKeyboardVisible';
@@ -168,44 +169,46 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
           );
         })()
       ) : (
-        <FlatList
-          ref={flatListRef}
-          style={[staticStyles.messageList, !isListReady && hiddenStyle.hidden]}
-          data={chat.displayMessages}
-          renderItem={renderItem}
-          onScrollToIndexFailed={(info) => flatListRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true })}
-          keyExtractor={(item) => item.id}
-          extraData={interfaceMode}
-          contentContainerStyle={styles.messageList}
-          onScroll={handleScroll}
-          onContentSizeChange={(_w, h) => {
-            if (!hasScrolledRef.current && h > 0) {
-              // Initial layout: force scroll to bottom regardless of isNearBottom
-              flatListRef.current?.scrollToEnd({ animated: false });
-              hasScrolledRef.current = true;
-              // Reveal after a frame so the scroll position settles
-              requestAnimationFrame(() => {
-                requestAnimationFrame(() => setIsListReady(true));
-              });
-            } else if (isNearBottomRef.current) {
-              flatListRef.current?.scrollToEnd({ animated: false });
-            }
-          }}
-          onLayout={(e) => {
-            const newHeight = e.nativeEvent.layout.height;
-            const prevHeight = flatListHeightRef.current;
-            flatListHeightRef.current = newHeight;
-            if (prevHeight > 0 && newHeight < prevHeight) {
-              setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
-            }
-          }}
-          scrollEventThrottle={16}
-          keyboardDismissMode="on-drag"
-          keyboardShouldPersistTaps="handled"
-          onTouchStart={() => Keyboard.dismiss()}
-          maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 100 }}
-          removeClippedSubviews={Platform.OS !== 'android'}
-        />
+        <ReadableColumn>
+          <FlatList
+            ref={flatListRef}
+            style={[staticStyles.messageList, !isListReady && hiddenStyle.hidden]}
+            data={chat.displayMessages}
+            renderItem={renderItem}
+            onScrollToIndexFailed={(info) => flatListRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true })}
+            keyExtractor={(item) => item.id}
+            extraData={interfaceMode}
+            contentContainerStyle={styles.messageList}
+            onScroll={handleScroll}
+            onContentSizeChange={(_w, h) => {
+              if (!hasScrolledRef.current && h > 0) {
+                // Initial layout: force scroll to bottom regardless of isNearBottom
+                flatListRef.current?.scrollToEnd({ animated: false });
+                hasScrolledRef.current = true;
+                // Reveal after a frame so the scroll position settles
+                requestAnimationFrame(() => {
+                  requestAnimationFrame(() => setIsListReady(true));
+                });
+              } else if (isNearBottomRef.current) {
+                flatListRef.current?.scrollToEnd({ animated: false });
+              }
+            }}
+            onLayout={(e) => {
+              const newHeight = e.nativeEvent.layout.height;
+              const prevHeight = flatListHeightRef.current;
+              flatListHeightRef.current = newHeight;
+              if (prevHeight > 0 && newHeight < prevHeight) {
+                setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
+              }
+            }}
+            scrollEventThrottle={16}
+            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled"
+            onTouchStart={() => Keyboard.dismiss()}
+            maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 100 }}
+            removeClippedSubviews={Platform.OS !== 'android'}
+          />
+        </ReadableColumn>
       )}
       {chat.showScrollToBottom && chat.displayMessages.length > 0 && (
         <Animated.View entering={FadeIn.duration(150)} style={scrollToBottomStyle}>
