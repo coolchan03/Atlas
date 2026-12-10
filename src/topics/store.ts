@@ -22,7 +22,7 @@ export interface Course {
   /** The learner's own material (pages found online, notes, files) the squares are written from. */
   sources: CourseSource[];
   /** Every chapter of every textbook the course was planned from (book, number, title), kept whatever unit it was grouped under, so coverage by book can be shown. */
-  bookChapters?: Array<{ doc: string; number: number; title: string }>;
+  bookChapters?: Array<{ doc: string; number: number; title: string; firstPage?: number; lastPage?: number }>;
   /** The project this course belongs to: its shared documents are material for the squares, and its chats are where the tutor talks. */
   projectId?: string;
   /** Per square: the passages from the learner's own books and sources it was written from, so they can check it. */

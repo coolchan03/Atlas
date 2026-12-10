@@ -161,7 +161,7 @@ export async function createChapterCourse(request: CourseRequest, sources: Cours
   // Several textbooks are taught one at a time, every chapter of each, in the order the books were added.
   if (books.length > 1) {
     const named = await Promise.all(books.map(async (b) => ({ doc: b.doc, chapters: await withSubjects(b.chapters.map((c) => ({ ...c, size: 0 }))) })));
-    const members = books.flatMap((b) => b.chapters.map((c) => ({ doc: b.doc, number: c.number, title: c.title })));
+    const members = books.flatMap((b) => b.chapters.map((c) => ({ doc: b.doc, number: c.number, title: c.title, firstPage: c.firstPage, lastPage: c.lastPage })));
     return useTopics.getState().add(request, bookByBookPlan(named, request.topic), { sources, projectId, bookChapters: members });
   }
   const topics = books.length ? mergeBooks(books) : [];

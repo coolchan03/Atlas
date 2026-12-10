@@ -7,7 +7,7 @@ import { Button } from '../components/Button';
 import { Fold } from '../components/Fold';
 import { Select } from '../components/Select';
 import { unitsOf } from './prepare';
-import { bookLabel, friendlyTitle } from './chapters';
+import { bookLabel, friendlyTitle, pageRange } from './chapters';
 import { FORMATS, type SquareFormat } from './formats';
 import { useTopics, type Course } from './store';
 import { phaseOf, subscribe } from './generationQueue';
@@ -46,6 +46,13 @@ export function ReadingDepthChips({ course }: { course: Course }) {
   );
 }
 
+/** One chapter of a book on the coverage list, with the pages it runs over when the book was read by page. */
+const chapterLine = (c: { title: string; number: number; firstPage?: number; lastPage?: number }): string => {
+  const pages = pageRange(c.firstPage, c.lastPage);
+  const name = c.title ? `${c.title} (chapter ${c.number})` : `Chapter ${c.number}`;
+  return pages ? `${name}, ${pages}` : name;
+};
+
 /** What the course covers: the books and chapters it came from, how far each unit is taught, and (for an exam course) which exam objectives no book matches. */
 export function CoverageFold({ course }: { course: Course }) {
   const { colors } = useTheme();
@@ -56,6 +63,7 @@ export function CoverageFold({ course }: { course: Course }) {
   return (
     <Fold title="What this course covers" testID="course-coverage">
       {view.books.map((b) => line(`${b.doc}: ${b.chapters} chapters kept`, `b:${b.doc}`))}
+      {(course.bookChapters ?? []).map((c, i) => line(chapterLine(c), `ch:${i}`))}
       {view.units.map((u) => line(`${u.unit}: ${STATE_LABEL[u.state]} (${u.written} of ${u.total} written)`, `u:${u.unit}`))}
       {view.objectives.map((o, i) => line(o, `o:${i}`, o.endsWith('matches this') ? colors.error : colors.textSecondary))}
       {!!view.unmatched.length && line(`Chapters that match no exam objective (kept as their own units): ${view.unmatched.join('; ')}`, 'unmatched')}
