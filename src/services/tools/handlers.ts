@@ -59,7 +59,8 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'coding_task') {
     const task = requireString(call, 'task');
     if (!task) throw new Error('Missing required parameter: task');
-    return runCodingTask(task);
+    const remember = typeof call.arguments?.remember === 'string' ? call.arguments.remember : undefined;
+    return runCodingTask(task, { projectId: call.context?.projectId, remember });
   }
   switch (call.name) {
     case 'web_search': {

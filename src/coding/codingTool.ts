@@ -8,6 +8,7 @@ import { completeSmallTask } from '../services/engines';
 import * as DT from '../atlasTools/deviceTools';
 import { runCodingRole, type CodedFile, type CodingDraft } from './codingRole';
 import { loadCodingRules } from './codingRules';
+import { loadCodingMemory, saveCodingNote } from './codingMemory';
 
 export const CODING_TOOL_DEF: ToolDefinition = {
   id: 'coding_task',
@@ -17,6 +18,7 @@ export const CODING_TOOL_DEF: ToolDefinition = {
   icon: 'code',
   parameters: {
     task: { type: 'string', description: 'What to build, in full: the files wanted and what each should do', required: true },
+    remember: { type: 'string', description: 'Optional. A short note to keep for this project, such as a decision or a past failure. Later coding tasks in this project read it.' },
   },
 };
 
@@ -39,15 +41,27 @@ export function parseCodingDraft(text: string): CodingDraft {
   return { files };
 }
 
+export interface CodingTaskOptions {
+  /** The project the task belongs to. Its notes are loaded, and `remember` is saved to them. */
+  projectId?: string;
+  remember?: string;
+}
+
 /** Runs one coding task and returns the chat text: one `path: summary` line per file. */
-export async function runCodingTask(task: string): Promise<string> {
-  const rules = await loadCodingRules(async (path) => {
+export async function runCodingTask(task: string, opts: CodingTaskOptions = {}): Promise<string> {
+  const readText = async (path: string) => {
     const text = await DT.readFile(path);
     return text.startsWith('File not found') ? null : text;
-  });
+  };
+  const projectId = opts.projectId ?? '';
+  // The note is kept even if the model reply fails, so a lesson from a failed task is not lost.
+  if (opts.remember) await saveCodingNote(projectId, opts.remember, (path, line) => DT.writeFile(path, line, true).then(() => undefined));
+  const rules = await loadCodingRules(readText);
+  const memory = await loadCodingMemory(projectId, readText);
   const result = await runCodingRole({
     task,
     rules,
+    memory,
     generate: async (prompt) => {
       const message: Message = { id: `coding-${Date.now()}`, role: 'user', content: `${prompt}\n\n${OUTPUT_FORMAT}`, timestamp: Date.now() };
       return parseCodingDraft(await completeSmallTask([message], 'The model is busy writing a chat answer. Try the coding task again when it finishes.'));

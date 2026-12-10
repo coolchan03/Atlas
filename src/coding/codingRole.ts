@@ -18,6 +18,8 @@ export interface CodingDraft {
 export interface CodingRoleInput {
   task: string;
   rules: string;
+  /** Notes saved for this project by earlier tasks. Empty when there are none. */
+  memory?: string;
   generate: (prompt: string) => Promise<CodingDraft>;
   writeFile: (path: string, content: string) => Promise<void>;
 }
@@ -32,9 +34,10 @@ export interface CodingRoleResult {
 export const MAX_SUMMARY_CHARS = 200;
 
 /** The prompt the coding role sends: the project rules come first, so every task runs under them. */
-export function buildCodingPrompt(task: string, rules: string): string {
+export function buildCodingPrompt(task: string, rules: string, memory = ''): string {
   const rulesBlock = rules.trim() || '(this project has no rules file)';
-  return ['Project rules. Follow every rule:', rulesBlock, '', 'Task:', task.trim()].join('\n');
+  const memoryBlock = memory.trim() ? ['Notes from earlier tasks in this project:', memory.trim(), ''] : [];
+  return ['Project rules. Follow every rule:', rulesBlock, '', ...memoryBlock, 'Task:', task.trim()].join('\n');
 }
 
 function clipSummary(summary: string): string {
@@ -44,7 +47,7 @@ function clipSummary(summary: string): string {
 
 /** Runs one coding task: generate, write every file to disk, then report paths and summaries only. */
 export async function runCodingRole(input: CodingRoleInput): Promise<CodingRoleResult> {
-  const draft = await input.generate(buildCodingPrompt(input.task, input.rules));
+  const draft = await input.generate(buildCodingPrompt(input.task, input.rules, input.memory));
   const paths: string[] = [];
   const lines: string[] = [];
   for (const file of draft.files) {
