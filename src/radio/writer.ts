@@ -9,7 +9,7 @@ import { pickRhymeGroups } from './rhymes';
 import type { AskModel } from './sound';
 
 function poemSystem(lines: number): string {
-  return `You write short poems. Reply with a title of 2 to 5 words on the first line, then the poem: exactly ${lines} lines, and no notes. Each line is a short sentence of 5 to 9 words that makes sense. Lines that should rhyme end in rhyming words. Never repeat a line. The title names what the poem is about.
+  return `You write short poems. Reply with a title of 1 to 7 words on the first line, then the poem: exactly ${lines} lines, and no notes. Each line is a short sentence of 5 to 9 words that makes sense. Lines that should rhyme end in rhyming words. Never repeat a line. The title names what the poem is about.
 Example of a title and four lines:
 The Patient Dog
 The dog sat down beside the door,

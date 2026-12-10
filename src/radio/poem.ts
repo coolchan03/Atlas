@@ -109,5 +109,5 @@ export function poemGrammar(groups: string[][]): string {
 function grammarFor(endings: string[]): string {
   const names = endings.map((_, i) => `line${i}`);
   const rules = endings.map((end, i) => `${names[i]} ::= word (" " word){3,8} " " ${end} [,.!?]? "\\n"`);
-  return [`root ::= title ${names.join(' ')}`, 'title ::= tword (" " tword){0,5} "\\n"', "tword ::= [A-Za-z']{2,12}", ...rules, 'word ::= [A-Za-z\']{1,14} ","?'].join('\n');
+  return [`root ::= title ${names.join(' ')}`, 'title ::= tword (" " tword){0,6} "\\n"', "tword ::= [A-Za-z']{2,12}", ...rules, 'word ::= [A-Za-z\']{1,14} ","?'].join('\n');
 }
