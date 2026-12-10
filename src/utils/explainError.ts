@@ -24,15 +24,24 @@ export function explainError(err: unknown, what = 'That did not work'): ErrorExp
   return { kind: hit.kind, what, cause: hit.cause, next: hit.next, retryable: hit.retryable };
 }
 
-/** Removes what must not leave the phone: tokens and keys, emails, file paths, long digit runs (PINs, phone numbers), coordinates. */
-export function redactDiagnostics(text: string): string {
+/** Removes tokens and keys, emails, file paths and coordinates. Numbers are left as they are. */
+export function redactSecrets(text: string): string {
   return text
     .replace(/\b(bearer|token|api[_-]?key|authorization|password|pin|secret)\b\s*[:=]?\s*(?:bearer\s+|basic\s+)?\S+/gi, '$1 [redacted]')
     .replace(/\b(sk|hf|ghp|gho|xox[abp])[-_][A-Za-z0-9_-]{8,}\b/g, '[redacted]')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]')
     .replace(/(?:file:\/\/)?\/(?:storage|sdcard|data|home|Users|var)\/[^\s"'<>)]*/g, '[path]')
-    .replace(/-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/g, '[location]')
-    .replace(/\b\d{4,}\b/g, '[number]');
+    .replace(/-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/g, '[location]');
+}
+
+/** Removes what must not leave the phone: tokens and keys, emails, file paths, long digit runs (PINs, phone numbers), coordinates. */
+export function redactDiagnostics(text: string): string {
+  return redactSecrets(text).replace(/\b\d{4,}\b/g, '[number]');
+}
+
+/** For shared logs: secrets and coordinates go, and only phone-length numbers (9+ digits); sizes, speeds and short numbers stay. */
+export function redactForSharing(text: string): string {
+  return redactSecrets(text).replace(/\b\d{9,}\b/g, '[number]');
 }
 
 /** The text offered by "Share details": the plain explanation plus the redacted raw message. */
