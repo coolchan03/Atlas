@@ -1,0 +1,87 @@
+import React from 'react';
+import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/Feather';
+import { useTheme, useThemedStyles } from '../theme';
+import type { ThemeColors, ThemeShadows } from '../theme';
+import { TYPOGRAPHY, SPACING } from '../constants';
+import { useTeamStore } from '../teams/store';
+import { TEAM_PRESETS } from '../teams/presets';
+import type { Team } from '../teams/types';
+
+/** Teams: two or more agents that review each other's work in rounds. Start from a preset, or open a team to edit and run it. */
+export const TeamsScreen: React.FC = () => {
+  const navigation = useNavigation<any>();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const teams = useTeamStore((s) => s.teams);
+  const createFromPreset = useTeamStore((s) => s.createFromPreset);
+  const runs = useTeamStore((s) => s.runs);
+
+  const openTeam = (team: Team) => navigation.navigate('TeamDetail', { teamId: team.id });
+
+  const startFromPreset = (presetId: string) => {
+    const team = createFromPreset(presetId);
+    if (team) openTeam(team);
+  };
+
+  const summary = (team: Team): string => {
+    const run = runs[team.id];
+    if (!run) return 'Not run yet';
+    if (run.status === 'error') return `Stopped with an error: ${run.error ?? 'unknown'}`;
+    return run.openFindings.length ? `${run.openFindings.length} open after ${run.rounds} round${run.rounds === 1 ? '' : 's'}` : 'No open findings';
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.title}>Teams</Text>
+        <Text style={styles.help}>
+          A team is two or more agents that talk in rounds on a project. The first member writes. The others review and name
+          each passage they question. Checks run first. Open points after the round limit come back to you.
+        </Text>
+
+        <Text style={styles.sectionTitle}>Your teams</Text>
+        {teams.length === 0 && <Text style={styles.hint}>No teams yet. Start from a preset below.</Text>}
+        {teams.map((team) => (
+          <TouchableOpacity key={team.id} testID={`team-${team.id}`} style={styles.card} onPress={() => openTeam(team)} activeOpacity={0.75}>
+            <View style={styles.cardText}>
+              <Text style={styles.name}>{team.name}</Text>
+              <Text style={styles.desc}>
+                {team.members.length} members, {team.checks.length} checks, up to {team.roundLimit} rounds
+              </Text>
+              <Text style={styles.meta}>{summary(team)}</Text>
+            </View>
+            <Icon name="chevron-right" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+        ))}
+
+        <Text style={styles.sectionTitle}>Start from a preset</Text>
+        {TEAM_PRESETS.map((preset) => (
+          <TouchableOpacity key={preset.id} testID={`preset-${preset.id}`} style={styles.card} onPress={() => startFromPreset(preset.id)} activeOpacity={0.75}>
+            <View style={styles.cardText}>
+              <Text style={styles.name}>{preset.name}</Text>
+              <Text style={styles.desc}>{preset.description}</Text>
+            </View>
+            <Icon name="plus" size={18} color={colors.primary} />
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
+  container: { flex: 1, backgroundColor: colors.background },
+  content: { padding: SPACING.lg, paddingBottom: 120 },
+  title: { ...TYPOGRAPHY.h1, color: colors.text },
+  help: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: SPACING.sm, marginBottom: SPACING.lg, lineHeight: 18 },
+  sectionTitle: { ...TYPOGRAPHY.h3, color: colors.text, marginTop: SPACING.md, marginBottom: SPACING.sm },
+  hint: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginBottom: SPACING.sm },
+  card: { flexDirection: 'row' as const, alignItems: 'center' as const, backgroundColor: colors.surface, borderRadius: 10, padding: SPACING.md, marginBottom: SPACING.md, ...shadows.small },
+  cardText: { flex: 1 },
+  name: { ...TYPOGRAPHY.body, color: colors.text },
+  desc: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: 2 },
+  meta: { ...TYPOGRAPHY.metaSmall, color: colors.textMuted, marginTop: 4 },
+});

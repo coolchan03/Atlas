@@ -1,0 +1,178 @@
+import React, { useState } from 'react';
+import { View, Text, ScrollView, TextInput, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/Feather';
+import { useTheme, useThemedStyles } from '../theme';
+import type { ThemeColors, ThemeShadows } from '../theme';
+import { TYPOGRAPHY, SPACING } from '../constants';
+import { useProjectStore } from '../stores/projectStore';
+import { generateId } from '../utils/generateId';
+import { useTeamStore } from '../teams/store';
+import type { Team, TeamCheck, TeamMember } from '../teams/types';
+import { TeamRunPanel } from './TeamRunPanel';
+
+const splitList = (text: string): string[] => text.split(',').map((s) => s.trim()).filter(Boolean);
+
+/** Edit one team: its name, project, round limit, members, and checks. Changes save as you type. */
+export const TeamDetailScreen: React.FC = () => {
+  const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const teamId: string = route.params?.teamId;
+  const team = useTeamStore((s) => s.teams.find((t) => t.id === teamId));
+  const saveTeam = useTeamStore((s) => s.saveTeam);
+  const cloneTeam = useTeamStore((s) => s.cloneTeam);
+  const deleteTeam = useTeamStore((s) => s.deleteTeam);
+  const projects = useProjectStore((s) => s.projects);
+  const [phrase, setPhrase] = useState('');
+
+  if (!team) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <Text style={styles.hint}>This team no longer exists.</Text>
+      </SafeAreaView>
+    );
+  }
+
+  const update = (patch: Partial<Team>) => saveTeam({ ...team, ...patch });
+  const updateMember = (id: string, patch: Partial<TeamMember>) =>
+    update({ members: team.members.map((m) => (m.id === id ? { ...m, ...patch } : m)) });
+  const updateCheck = (id: string, patch: Partial<TeamCheck>) =>
+    update({ checks: team.checks.map((c) => (c.id === id ? ({ ...c, ...patch } as TeamCheck) : c)) });
+  const removeCheck = (id: string) => update({ checks: team.checks.filter((c) => c.id !== id) });
+
+  const addPhraseCheck = () => {
+    const p = phrase.trim();
+    if (!p) return;
+    update({ checks: [...team.checks, { id: generateId(), kind: 'phrase', name: `Phrase: ${p}`, phrase: p }] });
+    setPhrase('');
+  };
+
+  const copy = () => {
+    const next = cloneTeam(team.id);
+    if (next) navigation.replace('TeamDetail', { teamId: next.id });
+  };
+
+  const remove = () => {
+    deleteTeam(team.id);
+    navigation.goBack();
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text style={styles.label}>Name</Text>
+        <TextInput testID="team-name" style={styles.input} value={team.name} onChangeText={(name) => update({ name })} placeholderTextColor={colors.textMuted} />
+
+        <Text style={styles.label}>Round limit (1 to 10)</Text>
+        <TextInput
+          testID="team-round-limit"
+          style={styles.input}
+          keyboardType="number-pad"
+          value={String(team.roundLimit)}
+          onChangeText={(t) => {
+            const n = parseInt(t, 10);
+            if (n >= 1) update({ roundLimit: Math.min(10, n) });
+          }}
+        />
+
+        <Text style={styles.label}>Project (saves the transcript here)</Text>
+        <View style={styles.chips}>
+          <TouchableOpacity testID="project-none" onPress={() => update({ projectId: undefined })} style={[styles.chip, !team.projectId && styles.chipOn]}>
+            <Text style={styles.chipText}>None</Text>
+          </TouchableOpacity>
+          {projects.map((p) => (
+            <TouchableOpacity key={p.id} testID={`project-${p.id}`} onPress={() => update({ projectId: p.id })} style={[styles.chip, team.projectId === p.id && styles.chipOn]}>
+              <Text style={styles.chipText}>{p.name}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <Text style={styles.section}>Members</Text>
+        <Text style={styles.hint}>The first member writes. The others review in turn. A member with an agent uses that agent's prompt too.</Text>
+        {team.members.map((m, i) => (
+          <View key={m.id} style={styles.card}>
+            <Text style={styles.meta}>{i === 0 ? 'Writes first' : `Reviewer ${i}`}{m.agentId ? ' · uses an agent' : ''}</Text>
+            <TextInput testID={`member-name-${m.id}`} style={styles.input} value={m.name} onChangeText={(name) => updateMember(m.id, { name })} />
+            <TextInput
+              testID={`member-role-${m.id}`}
+              style={[styles.input, styles.multi]}
+              multiline
+              value={m.rolePrompt}
+              onChangeText={(rolePrompt) => updateMember(m.id, { rolePrompt })}
+            />
+            <Text style={styles.meta}>Tools: {m.tools.length ? m.tools.join(', ') : 'none'}</Text>
+          </View>
+        ))}
+
+        <Text style={styles.section}>Checks</Text>
+        <Text style={styles.hint}>Checks run before any reviewer. Lists are comma separated.</Text>
+        {team.checks.map((c) => (
+          <View key={c.id} style={styles.card}>
+            <View style={styles.row}>
+              <Text style={[styles.name, styles.flex]}>{c.name}</Text>
+              <TouchableOpacity testID={`check-remove-${c.id}`} onPress={() => removeCheck(c.id)} accessibilityLabel="Remove check" hitSlop={10}>
+                <Icon name="trash-2" size={18} color={colors.error} />
+              </TouchableOpacity>
+            </View>
+            {c.kind === 'outline' && (
+              <TextInput testID={`check-items-${c.id}`} style={styles.input} value={c.items.join(', ')} placeholder="Outline points" placeholderTextColor={colors.textMuted} onChangeText={(t) => updateCheck(c.id, { items: splitList(t) })} />
+            )}
+            {c.kind === 'banned' && (
+              <TextInput testID={`check-items-${c.id}`} style={styles.input} value={c.words.join(', ')} placeholder="Words to flag" placeholderTextColor={colors.textMuted} onChangeText={(t) => updateCheck(c.id, { words: splitList(t) })} />
+            )}
+            {c.kind === 'documents' && (
+              <TextInput testID={`check-items-${c.id}`} style={styles.input} value={c.required.join(', ')} placeholder="Document names" placeholderTextColor={colors.textMuted} onChangeText={(t) => updateCheck(c.id, { required: splitList(t) })} />
+            )}
+            {c.kind === 'phrase' && (
+              <TextInput testID={`check-items-${c.id}`} style={styles.input} value={c.phrase} placeholder="Phrase to find" placeholderTextColor={colors.textMuted} onChangeText={(phraseText) => updateCheck(c.id, { phrase: phraseText, name: `Phrase: ${phraseText}` })} />
+            )}
+          </View>
+        ))}
+        <View style={styles.row}>
+          <TextInput testID="check-phrase" style={[styles.input, styles.flex]} value={phrase} onChangeText={setPhrase} placeholder="Add a phrase to find" placeholderTextColor={colors.textMuted} />
+          <TouchableOpacity testID="check-add" onPress={addPhraseCheck} style={styles.addBtn} accessibilityLabel="Add phrase check">
+            <Icon name="plus" size={18} color={colors.primary} />
+          </TouchableOpacity>
+        </View>
+
+        <TeamRunPanel team={team} />
+
+        <View style={styles.row}>
+          <TouchableOpacity testID="team-clone" onPress={copy} style={styles.actionBtn}>
+            <Icon name="copy" size={16} color={colors.primary} />
+            <Text style={styles.actionText}>Clone</Text>
+          </TouchableOpacity>
+          <TouchableOpacity testID="team-delete" onPress={remove} style={styles.actionBtn}>
+            <Icon name="trash-2" size={16} color={colors.error} />
+            <Text style={[styles.actionText, { color: colors.error }]}>Delete team</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
+  container: { flex: 1, backgroundColor: colors.background },
+  content: { padding: SPACING.lg, paddingBottom: 120 },
+  label: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginTop: SPACING.md, marginBottom: SPACING.xs },
+  section: { ...TYPOGRAPHY.h2, color: colors.text, marginTop: SPACING.lg },
+  hint: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginBottom: SPACING.sm },
+  input: { ...TYPOGRAPHY.body, color: colors.text, backgroundColor: colors.surface, borderRadius: 8, borderWidth: 1, borderColor: colors.border, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.sm },
+  multi: { minHeight: 90, textAlignVertical: 'top' as const },
+  card: { backgroundColor: colors.surface, borderRadius: 10, padding: SPACING.md, marginBottom: SPACING.md, ...shadows.small },
+  row: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm },
+  flex: { flex: 1 },
+  name: { ...TYPOGRAPHY.body, color: colors.text },
+  meta: { ...TYPOGRAPHY.metaSmall, color: colors.textMuted, marginBottom: SPACING.xs },
+  chips: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.sm },
+  chip: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  chipOn: { borderColor: colors.primary },
+  chipText: { ...TYPOGRAPHY.bodySmall, color: colors.text },
+  addBtn: { padding: SPACING.sm },
+  actionBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs, padding: SPACING.sm },
+  actionText: { ...TYPOGRAPHY.body, color: colors.primary },
+});
