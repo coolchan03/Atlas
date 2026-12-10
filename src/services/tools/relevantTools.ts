@@ -64,6 +64,7 @@ const TRIGGERS: Record<string, RegExp> = {
   replication_plan: /\b(replicat\w*|reproduc\w*|rerun (the )?(code|paper|results)|released code|paper'?s? (code|results|numbers))\b/i,
   plan_worktree: /\b(worktree|separate (branch|checkout|copy)|isolated (branch|checkout)|without touching (the )?main)\b/i,
   pr_checklist: /\b(pull request|\bPR\b|pre-?pr|review (the |my )?(diff|change|changes|patch)|ready to merge)\b/i,
+  review_skill: /\b(skill|SKILL\.md|skill file)\b.{0,40}\b(review|check|lint|good|right|correct|valid)\b|\b(review|check|lint)\b.{0,30}\bskill\b/i,
   read_spreadsheet: /\b(csv|spreadsheet|excel|xlsx|sheet|rows?|columns?)\b/i,
   clipboard_copy: /\b(clipboard|copy)\b/i,
   share_text: /\b(share|share sheet)\b/i,

@@ -132,4 +132,12 @@ describe('work tools via the tool dispatcher', () => {
     const good = await executeToolCall({ name: 'pr_checklist', arguments: { diff: withTest } });
     expect(good.content).toContain('PASS tests');
   });
+
+  it('review_skill reports a missing name and a description with no trigger', async () => {
+    const text = '---\ndescription: Helps with tasks of many kinds and more things here okay\n---\n# Steps\n1. Do it\n';
+    const r = await executeToolCall({ name: 'review_skill', arguments: { text } });
+    expect(r.content).toContain('FAIL name');
+    expect(r.content).toContain('FAIL trigger');
+    expect(r.content).toContain('PASS steps');
+  });
 });

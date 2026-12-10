@@ -99,4 +99,14 @@ export const WORK_TOOL_SPECS: ToolDefinition[] = [
       diff: { type: 'string', description: 'The unified diff text', required: true },
     },
   },
+  {
+    id: 'review_skill',
+    name: 'review_skill',
+    displayName: 'Review a skill',
+    icon: 'file-text',
+    description: 'Check a skill file (its text, with name and description frontmatter) and report each check as pass or fail with the fix. Report each failing check; do not invent a score.',
+    parameters: {
+      text: { type: 'string', description: 'The full skill file text', required: true },
+    },
+  },
 ];
