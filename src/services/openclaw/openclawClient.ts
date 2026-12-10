@@ -13,6 +13,8 @@ export interface OpenClawConnection {
   baseUrl: string;
   /** The gateway's token (gateway.auth.token). Kept on the phone or computer, never sent anywhere else. */
   token: string;
+  /** The OpenClaw agent that gets the task, for example main. Empty means the gateway's default agent. */
+  agent?: string;
 }
 
 export interface ChatMessage { role: 'system' | 'user' | 'assistant'; content: string }
@@ -29,6 +31,12 @@ export function chatUrl(connection: OpenClawConnection): string | null {
 }
 
 /** The request body. Streaming is off: the app waits for one complete answer. */
+/** The model name the gateway reads as the agent: openclaw/<agent>, or openclaw/default when no agent is named. */
+export function modelFor(connection: OpenClawConnection): string {
+  const agent = (connection.agent ?? '').trim();
+  return agent ? `openclaw/${agent}` : OPENCLAW_DEFAULT_MODEL;
+}
+
 export function chatBody(messages: ChatMessage[], model = OPENCLAW_DEFAULT_MODEL): string {
   return JSON.stringify({ model, messages, stream: false });
 }
@@ -67,7 +75,7 @@ export async function askOpenClaw(
   if (!url) return { ok: false, reason: 'bad-address', message: 'The OpenClaw address must start with http:// or https:// and name a computer, for example http://192.168.1.20:18789.' };
   let response: { status: number; text: () => Promise<string> };
   try {
-    response = await transport(url, { method: 'POST', headers: chatHeaders(connection), body: chatBody(messages) });
+    response = await transport(url, { method: 'POST', headers: chatHeaders(connection), body: chatBody(messages, modelFor(connection)) });
   } catch {
     return { ok: false, reason: 'unreachable', message: 'Could not reach OpenClaw. Check that the gateway is running and that this phone is on the same network.' };
   }

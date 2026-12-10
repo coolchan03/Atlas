@@ -14,6 +14,7 @@ export const OpenClawSettings: React.FC = () => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [address, setAddress] = useState('');
+  const [agent, setAgent] = useState('');
   const [token, setToken] = useState('');
   const [tokenSaved, setTokenSaved] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -26,13 +27,14 @@ export const OpenClawSettings: React.FC = () => {
     loadOpenClawConnection().then((c) => {
       if (!live || !c) return;
       setAddress(c.baseUrl);
+      setAgent(c.agent ?? '');
       setTokenSaved(!!c.token);
     });
     return () => { live = false; };
   }, []);
 
   const save = async () => {
-    await saveOpenClawConnection({ baseUrl: address, token: token || (tokenSaved ? await savedToken() : '') });
+    await saveOpenClawConnection({ baseUrl: address, agent, token: token || (tokenSaved ? await savedToken() : '') });
     setTokenSaved(!!token.trim() || tokenSaved);
     setToken('');
     setStatus('Saved.');
@@ -63,6 +65,8 @@ export const OpenClawSettings: React.FC = () => {
       </Text>
       <TextInput value={address} onChangeText={setAddress} placeholder="http://192.168.1.20:18789" placeholderTextColor={colors.textMuted}
         autoCapitalize="none" autoCorrect={false} style={styles.input} accessibilityLabel="OpenClaw address" />
+      <TextInput value={agent} onChangeText={setAgent} placeholder="Agent name (blank for the default agent)" placeholderTextColor={colors.textMuted}
+        autoCapitalize="none" autoCorrect={false} style={styles.input} accessibilityLabel="OpenClaw agent" />
       <TextInput value={token} onChangeText={setToken} secureTextEntry autoCapitalize="none" autoCorrect={false}
         placeholder={tokenSaved ? 'Token saved. Type a new one to replace it.' : 'Gateway token'} placeholderTextColor={colors.textMuted}
         style={styles.input} accessibilityLabel="OpenClaw token" />

@@ -7,6 +7,7 @@ import * as Keychain from 'react-native-keychain';
 import { askOpenClaw, type ChatMessage, type OpenClawConnection, type OpenClawResult } from './openclawClient';
 
 const ADDRESS_KEY = 'atlas-openclaw-address';
+const AGENT_KEY = 'atlas-openclaw-agent';
 const SERVICE = 'ai.offgridmobile.openclaw';
 /** A reply from a model on a computer can take a while; past this the request is reported as unreachable. */
 export const OPENCLAW_TIMEOUT_MS = 120_000;
@@ -14,6 +15,7 @@ export const OPENCLAW_TIMEOUT_MS = 120_000;
 export async function loadOpenClawConnection(): Promise<OpenClawConnection | null> {
   const baseUrl = (await AsyncStorage.getItem(ADDRESS_KEY)) ?? '';
   if (!baseUrl) return null;
+  const agent = (await AsyncStorage.getItem(AGENT_KEY)) ?? '';
   let token = '';
   try {
     const credentials = await Keychain.getGenericPassword({ service: SERVICE });
@@ -21,11 +23,12 @@ export async function loadOpenClawConnection(): Promise<OpenClawConnection | nul
   } catch {
     token = '';
   }
-  return { baseUrl, token };
+  return { baseUrl, token, agent };
 }
 
 export async function saveOpenClawConnection(connection: OpenClawConnection): Promise<void> {
   await AsyncStorage.setItem(ADDRESS_KEY, connection.baseUrl.trim());
+  await AsyncStorage.setItem(AGENT_KEY, (connection.agent ?? '').trim());
   const token = connection.token.trim();
   if (!token) {
     await Keychain.resetGenericPassword({ service: SERVICE });
