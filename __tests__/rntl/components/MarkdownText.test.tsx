@@ -199,3 +199,13 @@ describe('preprocessMarkdown', () => {
     expect(view.UNSAFE_queryAllByType(require('react-native').ScrollView)).toHaveLength(1);
   });
 });
+
+jest.mock('react-native-webview', () => {
+  const { View } = require('react-native');
+  return { __esModule: true, default: (props: any) => <View testID={props.testID} accessibilityHint={props.javaScriptEnabled ? 'scripts on' : 'scripts off'} /> };
+});
+
+it('shows a live preview under an html code block, with scripts off', () => {
+  const screen = render(<MarkdownText>{'```html\n<p>Hello</p>\n```'}</MarkdownText>);
+  expect(screen.getByTestId('code-preview-page').props.accessibilityHint).toBe('scripts off');
+});

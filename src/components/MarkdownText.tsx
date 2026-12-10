@@ -1,4 +1,5 @@
 import { ChartBlock } from './ChartCard';
+import { CodePreview } from './CodePreview';
 import React, { useCallback, useMemo } from 'react';
 import { Clipboard, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Markdown from '@ronradtke/react-native-markdown-display';
@@ -98,6 +99,10 @@ const selectableRules = {
   ),
   fence: (node: any, _children: any, ...[, styles, inheritedStyles = {}]: any[]) => (node.sourceInfo?.trim() === 'chart' ? <View key={node.key}><ChartBlock content={node.content} /></View> : (
     <View key={node.key}>
+      {/* An html or css block also gets a live preview with scripts off, below its text. */}
+      {(node.sourceInfo?.trim() === 'html' || node.sourceInfo?.trim() === 'css') && (
+        <CodePreview language={node.sourceInfo.trim()} code={trimTrailingNewline(node.content)} />
+      )}
       {/* Code keeps its line breaks and indentation, so a wide line scrolls sideways instead of running off the screen. */}
       <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator style={markdownLayout.codeScroll}>
         <Text style={[inheritedStyles, styles.fence, markdownLayout.codeText]} selectable>
