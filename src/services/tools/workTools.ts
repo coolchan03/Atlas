@@ -7,6 +7,7 @@ import { checkExpense } from '../../accounting/expensePolicy';
 import { contractorReport, ContractorPayment } from '../../accounting/contractorPayments';
 import { invoiceTotal } from '../../accounting/invoicePdf';
 import { triageLog } from '../../diagnostics/logTriage';
+import { checkDocsDrift, type Claim, type Fact } from '../../diagnostics/docsDrift';
 import { reviewSkill } from '../../skills/skillReview';
 import { reviewDiff as prReviewDiff } from '../../coding/prChecklist';
 import { planWorktree, BranchKind } from '../../coding/worktreePlan';
@@ -199,6 +200,28 @@ function invoiceTotalTool(raw: unknown): string {
   return `Total: ${invoiceTotal(lines)}`;
 }
 
+/** Parses a JSON list of {key, value} entries (claims also carry where). Each entry needs a key and a value. */
+function parseDocsList(raw: unknown, name: string): Array<{ key: string; value: string; where?: string }> {
+  let list: unknown;
+  try { list = JSON.parse(String(raw ?? '')); } catch { throw new Error(`${name} must be a JSON array.`); }
+  if (!Array.isArray(list)) throw new Error(`${name} must be a JSON array.`);
+  return list.map((item) => {
+    const e = item as Record<string, unknown>;
+    if (typeof e.key !== 'string' || typeof e.value !== 'string') throw new Error(`Each ${name.slice(0, -1)} needs a key and a value.`);
+    return { key: e.key, value: e.value, where: typeof e.where === 'string' ? e.where : undefined };
+  });
+}
+
+function docsDriftTool(args: Record<string, unknown>): string {
+  const claims = parseDocsList(args.claims, 'claims').map((c): Claim => ({ key: c.key, value: c.value, where: c.where ?? 'docs' }));
+  const facts = parseDocsList(args.facts, 'facts').map((f): Fact => ({ key: f.key, value: f.value }));
+  const items = checkDocsDrift(claims, facts);
+  if (!items.length) return 'No drift: every claim matches its source fact.';
+  return items.map((i) => (i.kind === 'mismatch'
+    ? `MISMATCH ${i.key} (${i.where}): docs say "${i.claimed}", source says "${i.actual}"`
+    : `UNVERIFIED ${i.key} (${i.where}): docs say "${i.claimed}", no source fact was given`)).join('\n');
+}
+
 export function runWorkTool(name: string, args: Record<string, unknown>): string {
   const text = typeof args.text === 'string' ? args.text : '';
   if (name === 'read_receipt') return readReceipt(text);
@@ -213,5 +236,6 @@ export function runWorkTool(name: string, args: Record<string, unknown>): string
   if (name === 'review_skill') return reviewSkillTool(text);
   if (name === 'invoice_total') return invoiceTotalTool(args.lines);
   if (name === 'triage_log') return triageTool(String(args.tail ?? ''));
+  if (name === 'check_docs_drift') return docsDriftTool(args);
   throw new Error(`Unknown work tool: ${name}`);
 }

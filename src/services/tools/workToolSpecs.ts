@@ -129,4 +129,15 @@ export const WORK_TOOL_SPECS: ToolDefinition[] = [
       lines: { type: 'string', description: 'JSON array of invoice lines', required: true },
     },
   },
+  {
+    id: 'check_docs_drift',
+    name: 'check_docs_drift',
+    displayName: 'Check docs against code',
+    icon: 'book',
+    description: 'Compare what the docs claim with the facts read from the source. Give claims as a JSON array of {"key","value","where"} (the claim as the docs state it, and where in the docs), and facts as a JSON array of {"key","value"} (the value the source states for the same key). Reports each MISMATCH and each UNVERIFIED claim that has no source fact. Read the facts from the files yourself; do not guess them.',
+    parameters: {
+      claims: { type: 'string', description: 'JSON array of {"key","value","where"} from the docs', required: true },
+      facts: { type: 'string', description: 'JSON array of {"key","value"} from the source files', required: true },
+    },
+  },
 ];
