@@ -290,3 +290,5 @@ These stopped or were left out. Work continues on other items; they come back on
 - Outline coverage is a substring match on each outline point. It does not detect paraphrased coverage; a model review is needed for that.
 - A full run has not been exercised on a device or against a live model. The loop is covered by unit tests with a fake model caller only.
 - Team members beyond the first two are reviewers in turn (round-robin). No test covers three or more members.
+
+- **Push blocked for the agent-teams merge:** `feat/agent-teams` (tip 8e68d45b) and the combined `feat/engine-prism-qwen4` both fail on push with "missing necessary objects", even with --no-thin. Local fsck is clean, and `feat/wire-writing-research` pushed fine. Needs the remote side checked before the team work can be shared.
