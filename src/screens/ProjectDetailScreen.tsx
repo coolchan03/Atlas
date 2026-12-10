@@ -24,6 +24,7 @@ import { isProtectedProjectUnlocked } from '../stores/protectedProjectStorage';
 import { Conversation } from '../types';
 import { RootStackParamList } from '../navigation/types';
 import { KnowledgeBaseSection } from './ProjectDetailKnowledgeBaseSection';
+import { ProjectSnapshotsSection } from './ProjectSnapshotsSection';
 import { FolderContents } from './FolderContents';
 import { isTextDocument } from '../services/rag/textDocument';
 import { LanguageCourseCard } from '../language/LanguageCourseCard';
@@ -236,6 +237,8 @@ export const ProjectDetailScreen: React.FC = () => {
 
       {project && (project.githubFolder || project.githubRepo) ? <GitHubRepoSection project={project} /> : null}
       <FolderContents projectId={projectId} onOpen={(id) => navigation.push('ProjectDetail', { projectId: id })} onNew={(parentId) => navigation.navigate('ProjectEdit', { parentId })} />
+
+      <ProjectSnapshotsSection projectId={projectId} setAlertState={setAlertState} />
 
       <View style={styles.sectionsContainer}>
         {/* Knowledge Base Section */}
