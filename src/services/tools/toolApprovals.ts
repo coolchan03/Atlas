@@ -34,3 +34,10 @@ export function isToolAllowedForChat(chatId: string | undefined, tool: string): 
   if (!chatId) return false;
   return (useToolApprovals.getState().allowedByChat[chatId] ?? []).includes(tool);
 }
+
+/** The Settings switch writes through here: allowed on, or taken back off, for one chat and one tool. */
+export function setToolAllowedForChat(chatId: string, tool: string, allowed: boolean): void {
+  const store = useToolApprovals.getState();
+  if (allowed) store.allowForChat(chatId, tool);
+  else store.revokeForChat(chatId, tool);
+}
