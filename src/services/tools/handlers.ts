@@ -22,6 +22,7 @@ import { evaluateExpression } from '../../utils/arithmetic';
 import { runCodingTask, DEVICE_TEST_RUNNER } from '../../coding/codingTool';
 import { PERSON_TOOL_NAMES } from './personTools';
 import { RESUME_TOOL_IDS, runResumeTool } from '../../resume/resumeTools';
+import { WORK_TOOL_IDS, runWorkTool } from './workTools';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
   const durationMs = Date.now() - start;
@@ -54,6 +55,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'morning_digest') return (await import('../../digest/gather')).morningDigestText();
   if (PERSON_TOOL_NAMES.has(call.name)) return (await import('./personTools')).runPersonTool(call);
   if (RESUME_TOOL_IDS.has(call.name)) return runResumeTool(call.name, call.arguments ?? {});
+  if (WORK_TOOL_IDS.has(call.name)) return runWorkTool(call.name, call.arguments ?? {});
   if (call.name === 'queue_for_approval') return (await import('../approvals/approvalQueue')).queueForApproval(call.arguments ?? {});
   if (call.name === 'run_code') return (await import('../sandbox/sandboxTools')).runSandboxTool(call.arguments ?? {});
   if (call.name === 'check_page') return (await import('../sandbox/sandboxTools')).runCheckPageTool(call.arguments ?? {});
