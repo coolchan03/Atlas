@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SideRail } from '../components/SideRail';
+import { CommandPalette } from '../components/CommandPalette';
 import { navigationRef } from '../utils/navigationRef';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 
@@ -16,6 +17,7 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
         onOpenProjects={() => navigationRef.navigate('Main', { screen: 'ProjectsTab' })}
       />
       <View style={styles.fill}>{children}</View>
+      <CommandPalette />
     </View>
   );
 };
