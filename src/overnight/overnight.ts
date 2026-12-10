@@ -20,7 +20,8 @@ export type OvernightStep = StepBase & (
   | { kind: 'course'; courseId: string; keys: string[] }
   | { kind: 'longrun'; jobId: string }
   | { kind: 'summaries'; projectId: string }
-  | { kind: 'vacation'; language: string });
+  | { kind: 'vacation'; language: string }
+  | { kind: 'compact' });
 
 export type StepState = 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
 export type RunState = 'idle' | 'running' | 'stopping' | 'done' | 'stopped';
@@ -37,6 +38,8 @@ export interface OvernightActions {
   summaries(step: Extract<OvernightStep, { kind: 'summaries' }>): Promise<'done' | 'paused' | 'cancelled'>;
   /** Writes the trip word list of a language, with the model. Returns how many words were new. */
   vacation(step: Extract<OvernightStep, { kind: 'vacation' }>): Promise<number>;
+  /** Suggests the chats to compact and keeps them for approval. Returns how many were suggested; compacts nothing. */
+  compact(): Promise<number>;
   /** Stops whatever the step is doing. A briefing cannot be cut short, so it finishes before the run ends. */
   stopStep(step: OvernightStep): void;
 }
@@ -178,6 +181,10 @@ async function doStep(step: OvernightStep, actions: OvernightActions): Promise<s
   if (step.kind === 'course') {
     const written = await actions.course({ ...step, keys: step.keys.slice(0, step.limit?.count ?? step.keys.length) });
     return `${written} level${written === 1 ? '' : 's'} written.`;
+  }
+  if (step.kind === 'compact') {
+    const suggested = await actions.compact();
+    return suggested ? `${suggested} chat${suggested === 1 ? '' : 's'} waiting for your approval.` : 'No chats need compacting.';
   }
   if (step.kind === 'vacation') {
     const added = await actions.vacation(step);

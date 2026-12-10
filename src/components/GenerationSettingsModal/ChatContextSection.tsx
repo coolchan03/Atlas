@@ -61,7 +61,10 @@ export const ChatContextSection: React.FC = () => {
     if (llmService.isCurrentlyGenerating()) { Alert.alert('Busy', 'Wait for the answer to finish, then try again.'); return; }
     setBusy(true);
     try {
-      const did = await contextCompactionService.compactNow(convId, 4);
+      // Pressing Compress is the explicit yes that a therapy chat needs; the project's own rules still apply.
+      const why = contextCompactionService.refusalReason(convId, true);
+      if (why) { Alert.alert('Not compressed', why); return; }
+      const did = await contextCompactionService.compactNow(convId, 4, true);
       Alert.alert(did ? 'Chat compressed' : 'Nothing to compress', did ? 'Older messages were summarized. They stay on screen, but the AI now reads the short summary instead, so the chat can go on much longer.' : 'This chat is still short.');
     } catch (e: any) { Alert.alert('Could not compress', whatToTry(e)); } finally { setBusy(false); }
   };

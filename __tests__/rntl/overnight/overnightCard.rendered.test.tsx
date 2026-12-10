@@ -22,6 +22,7 @@ const fakes = (): OvernightActions => ({
   longRun: jest.fn(async () => 'done' as const),
   summaries: jest.fn(async () => 'done' as const),
   vacation: jest.fn(async () => 0),
+  compact: jest.fn(async () => 0),
   stopStep: jest.fn(),
 });
 

@@ -60,6 +60,7 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
         {addButton("Today's briefing (news)", { kind: 'briefing' }, 'overnight-add-briefing')}
         {courses.map((c) => addButton(`levels of ${c.title} (${missingAll(c).length})`, { kind: 'course', courseId: c.id }, `overnight-add-course-${c.id}`))}
         {pausedRuns.map((j) => addButton(`Long run, ${j.instruction.slice(0, 40)}`, { kind: 'longrun', jobId: j.id }, `overnight-add-longrun-${j.id}`))}
+        {addButton('suggest chats to compact', { kind: 'compact' }, 'overnight-add-compact')}
         {projects.map((p) => addButton(`summaries of ${p.name}`, { kind: 'summaries', projectId: p.id }, `overnight-add-summaries-${p.id}`))}
         <TextInput value={language} onChangeText={setLanguage} placeholder="Language to learn, e.g. Spanish" placeholderTextColor={colors.textMuted} testID="overnight-language-input" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
         <Button title="Add: trip words for this language" variant="outline" onPress={addLanguage} disabled={!language.trim()} testID="overnight-language-add" />
@@ -76,6 +77,7 @@ function describeItem(item: PlanItem): string {
     case 'longrun': return `Long run${item.limit?.minutes ? ', up to '.concat(String(item.limit.minutes), ' min') : ''}`;
     case 'summaries': return `Summaries of ${useProjectStore.getState().projects.find((p) => p.id === item.projectId)?.name ?? 'a project'}${item.limit?.minutes ? ', up to '.concat(String(item.limit.minutes), ' min') : ''}`;
     case 'vacation': return `Trip words: ${item.language}`;
+    case 'compact': return 'Suggest chats to compact';
   }
 }
 

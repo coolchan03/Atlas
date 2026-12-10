@@ -28,6 +28,7 @@ export function planToText(items: PlanItem[], nameOf: (item: PlanItem) => string
     switch (item.kind) {
       case 'briefing': return item.notBefore ? `briefing at ${item.notBefore}` : 'briefing';
       case 'vacation': return `vacation: ${item.language}`;
+      case 'compact': return `compact: ${nameOf(item)}`;
       default: return `${item.kind}: ${nameOf(item)}${limitSuffix(item.limit)}`;
     }
   }).join('\n');
