@@ -71,6 +71,11 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-recordings': 'synced record by record with its audio',
   'atlas-voice-profiles': 'synced with the voice samples',
   'atlas-voice-reference-metadata-v1': 'synced with the voice samples',
+  'atlas-quiet-hours': 'the quiet-hours window for notifications on this phone',
+  'atlas-reply-feedback': 'feedback on replies waiting for a decision; the excerpts quote private chat text, so they stay on this phone',
+  'atlas-first-run': 'whether the first-run setup was finished or skipped on this phone',
+  'atlas-privacy-log': 'the log of what left this phone for remote servers, kept on this phone for the person to read',
+  'atlas-remote-usage': 'token and cost counts for remote model calls made from this phone',
 };
 // Never export or restore credentials, vault contents, or authentication state.
 export const EXCLUDED_BACKUP_KEYS = /auth|passphrase|lock|vault|keychain|credential|secret|token|api.?key|atlas-search-settings/i;
