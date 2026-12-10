@@ -18,6 +18,8 @@ export interface RoleRunState {
   profile: RoleProfile;
   /** The goal text for each task id, as the person wrote it. */
   goals: Record<string, string>;
+  /** The text a finished step returned, for each task id. */
+  results: Record<string, string>;
   queue: TaskQueue;
   usage: RoleUsageState;
   running: boolean;
@@ -25,9 +27,10 @@ export interface RoleRunState {
   stopReason: string | null;
 }
 
-/** What one step returns: the outcome for the queue, and what the step cost in cents. */
-export interface StepResult { outcome: TaskOutcome; spendCents?: number }
-export type StepExecutor = (goal: string, task: QueueTask) => Promise<StepResult>;
+/** What one step returns: the outcome for the queue, the text it produced, and what the step cost in cents. */
+export interface StepResult { outcome: TaskOutcome; result?: string; spendCents?: number }
+/** Runs one step. The profile tells the executor which tools it may offer the model. */
+export type StepExecutor = (goal: string, task: QueueTask, profile: RoleProfile) => Promise<StepResult>;
 
 export interface RoleStorage { load(): Promise<string | null>; save(value: string): Promise<void> }
 
@@ -90,6 +93,7 @@ export class RoleRunner {
     this.state = {
       profile,
       goals: goalMap,
+      results: {},
       queue: createQueue(ids.map((id) => ({ id, maxAttempts: 3 }))),
       usage: { elapsedMs: 0, actions: 0, spendCents: 0, stopped: false },
       running: false,
@@ -153,8 +157,9 @@ export class RoleRunner {
           if (!verdict.ok) throw new LimitStop(LIMIT_TEXT[verdict.reason]);
           s.usage.actions += 1;
           try {
-            const result = await this.deps.execute(s.goals[task.id] ?? '', task);
+            const result = await this.deps.execute(s.goals[task.id] ?? '', task, s.profile);
             s.usage.spendCents += result.spendCents ?? 0;
+            if (result.result !== undefined) s.results[task.id] = result.result;
             return result.outcome;
           } catch (error) {
             return { kind: 'failed', error: error instanceof Error ? error.message : 'The step failed.' };

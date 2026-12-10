@@ -7,9 +7,12 @@ import { roleRunner, useRoleRunState } from './roleStore';
 import { makeRoleProfile, type RoleProfile } from './roleProfile';
 import type { RoleRunState } from './roleRunner';
 
-export const ROLE_TOOL_IDS = new Set(['start_role', 'role_status', 'answer_role', 'stop_role']);
+export const ROLE_TOOL_IDS = new Set(['start_role', 'role_status', 'answer_role', 'stop_role', 'needs_person']);
 
-/** Tools a role may use when the person does not list any. The runner does not call tools yet; the list is recorded only. */
+/** The role's own hand-off tool: a step calls it to ask the person. Offered to every step; see roleStep.ts. */
+export const ROLE_QUESTION_TOOL = 'needs_person';
+
+/** Tools a role may use when the person does not list any. Only read-class tools are offered to a step (see roleStep.ts). */
 const DEFAULT_ROLE_TOOLS = ['calculator', 'get_current_datetime'];
 const DEFAULT_LIMITS = { maxMinutes: 30, maxActions: 20, maxSpendCents: 100 };
 
@@ -47,7 +50,9 @@ export function roleStatusText(state: RoleRunState | null): string {
   const tasks = s.queue.tasks.map((t) => {
     const goal = s.goals[t.id] ?? '';
     const extra = t.status === 'waiting' && t.question ? ` (asks: ${t.question})` : t.status === 'failed' && t.error ? ` (${t.error})` : '';
-    return `- ${t.id} [${t.status}] ${goal}${extra}`;
+    const kept = s.results?.[t.id];
+    const result = kept ? [`  Result: ${kept}`] : [];
+    return [`- ${t.id} [${t.status}] ${goal}${extra}`, ...result].join('\n');
   });
   const lines = [`Role ${s.profile.name}: ${phase}.`, used, ...tasks];
   if (s.stopReason) lines.push(`Why it stopped: ${s.stopReason}`);
@@ -87,6 +92,9 @@ export async function runRoleTool(name: string, args: Record<string, unknown>): 
     case 'role_status':
       await roleRunner.load();
       return roleStatusText(roleRunner.current());
+    case ROLE_QUESTION_TOOL:
+      // Only a role step can call this; the step reads the question from the call itself and ends there.
+      return 'Recorded. Waiting for the person\'s answer.';
     default:
       throw new Error(`Unknown role tool: ${name}`);
   }
