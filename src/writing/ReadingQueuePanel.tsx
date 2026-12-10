@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { projectReadingQueue, type ProjectReading } from './projectReadingQueue';
+import { ReadingNoteForm } from './ReadingNoteForm';
 
 /** The project's reading queue, shown when the panel opens: how many documents wait to be read and which is next. */
 export function ReadingQueuePanel({ projectId }: { projectId: string }) {
@@ -29,6 +30,9 @@ export function ReadingQueuePanel({ projectId }: { projectId: string }) {
         {`${reading.queue.length} ${reading.queue.length === 1 ? 'document' : 'documents'} to read`}
       </Text>
       {reading.next && <Text style={[styles.note, { color: colors.textSecondary }]} testID="reading-queue-next">{`Next: ${reading.next.title}`}</Text>}
+      {reading.next && reading.next.id.startsWith('doc-') && (
+        <ReadingNoteForm docId={Number(reading.next.id.slice(4))} title={reading.next.title} />
+      )}
     </View>
   );
 }
