@@ -34,7 +34,7 @@ export function TrackList({ tracks, activeId, playingId, busy, onPlay, onShare, 
             <View style={[styles.row, { backgroundColor: colors.surface, borderColor: activeId === t.id ? colors.primary : colors.border }]}>
               <View style={styles.text}>
                 <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{t.title}</Text>
-                <Text style={[styles.meta, { color: colors.textSecondary }]}>{STYLES[t.mood as StyleMood]?.label ?? t.mood} · {t.seconds}s{playingId === t.id ? ' · Playing' : ''}</Text>
+                <Text style={[styles.meta, { color: colors.textSecondary }]}>{STYLES[t.mood as StyleMood]?.label ?? t.mood} · {t.seconds}s{loopLabel(t.loopReady)}{playingId === t.id ? ' · Playing' : ''}</Text>
               </View>
             </View>
           </SwipeRow>
@@ -43,6 +43,9 @@ export function TrackList({ tracks, activeId, playingId, busy, onPlay, onShare, 
     </View>
   );
 }
+
+/** Loop status for the track line. Unchecked tracks (saved before the check existed) show nothing. */
+const loopLabel = (loopReady: boolean | undefined): string => (loopReady === undefined ? '' : loopReady ? ' · Loops' : ' · Does not loop');
 
 const styles = StyleSheet.create({
   list: { gap: SPACING.sm },

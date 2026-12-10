@@ -8,6 +8,7 @@ import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { useTeamStore } from '../teams/store';
 import { TEAM_PRESETS } from '../teams/presets';
+import { MAX_MEMBER_STEPS } from '../teams/memberTurn';
 import type { Team } from '../teams/types';
 
 /** Teams: two or more agents that review each other's work in rounds. Start from a preset, or open a team to edit and run it. */
@@ -49,7 +50,7 @@ export const TeamsScreen: React.FC = () => {
             <View style={styles.cardText}>
               <Text style={styles.name}>{team.name}</Text>
               <Text style={styles.desc}>
-                {team.members.length} members, {team.checks.length} checks, up to {team.roundLimit} rounds
+                {team.members.length} members, {team.checks.length} checks, up to {team.roundLimit} rounds, {MAX_MEMBER_STEPS} tool steps per member turn
               </Text>
               <Text style={styles.meta}>{summary(team)}</Text>
             </View>
