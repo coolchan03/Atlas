@@ -1,14 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '../theme';
+import { PaneLayout } from './PaneLayout';
+import { TWO_PANE_MIN_WIDTH } from '../layout/panePlanner';
 import { useProjectStore } from '../stores/projectStore';
 import { workspaceDocument, workspaceDocuments } from '../services/rag/documentWorkspace';
 import type { RagDocument } from '../services/rag';
 
 const PAGE = 6000;
-export function tabletPaneWidth(width: number, ratio: number): number {
-  return Math.round(Math.max(280, Math.min(width - 560, width * ratio)));
-}
 function Reader({ projectId }: { projectId: string }) {
   const { colors } = useTheme();
   const [docs, setDocs] = useState<RagDocument[]>([]);
@@ -56,7 +55,7 @@ export function TabletDocumentPane({ projectId, children }: { projectId?: string
   const [open, setOpen] = useState(false);
   const [ratio, setRatio] = useState(0.34);
   useEffect(() => { setOpen(false); }, [projectId]);
-  const available = width >= 960 && !!projectId && !protectedProject;
+  const available = width >= TWO_PANE_MIN_WIDTH && !!projectId && !protectedProject;
   return <View style={styles.wrapper}>
     {available && <View style={styles.controls}>
       <TouchableOpacity style={[styles.control, { borderColor: colors.border }]} onPress={() => setOpen(v => !v)} testID="tablet-document-toggle" accessibilityRole="button">
@@ -67,19 +66,18 @@ export function TabletDocumentPane({ projectId, children }: { projectId?: string
         <TouchableOpacity onPress={() => setRatio(r => Math.min(0.45, r + 0.06))} accessibilityLabel="Make document reader wider"><Text style={{ color: colors.primary }}>Wider</Text></TouchableOpacity>
       </>}
     </View>}
-    <View style={styles.split}>
+    <PaneLayout panes={available && open ? 2 : 1} trailingRatio={ratio}>
       <View style={styles.chat}>{children}</View>
-      {available && open && projectId && <View style={[styles.pane, { width: tabletPaneWidth(width, ratio), borderColor: colors.border, backgroundColor: colors.surface }]} testID="tablet-document-reader">
+      {available && open && projectId ? <View style={[styles.pane, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="tablet-document-reader">
         <Reader key={projectId} projectId={projectId} />
-      </View>}
-    </View>
+      </View> : null}
+    </PaneLayout>
   </View>;
 }
 const styles = StyleSheet.create({
   wrapper: { flex: 1, minHeight: 0 },
-  split: { flex: 1, flexDirection: 'row', minHeight: 0 },
   chat: { flex: 1, minWidth: 0 },
-  pane: { borderLeftWidth: 1, minHeight: 0 },
+  pane: { minHeight: 0 },
   reader: { flex: 1 },
   content: { padding: 12, gap: 12 },
   heading: { fontSize: 16, fontWeight: '400' },
