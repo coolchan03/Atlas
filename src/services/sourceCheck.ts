@@ -40,7 +40,7 @@ export function judgeClaim(claim: string, passage: string): 'supported' | 'confl
 }
 
 /** The passages to look in for a claim, each with the name it came from. */
-async function passagesFor(claim: string, projectId: string | undefined): Promise<Array<{ source: string; text: string }>> {
+export async function passagesFor(claim: string, projectId: string | undefined): Promise<Array<{ source: string; text: string }>> {
   if (projectId) {
     const found = await retrievalService.search(projectId, claim, 3);
     return found.chunks.map((c) => ({ source: c.name, text: c.content }));
