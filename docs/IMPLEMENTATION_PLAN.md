@@ -247,3 +247,4 @@ These stopped or were left out. Work continues on other items; they come back on
 - **Safe mode:** covers tools only; background work and remote models are not gated.
 - **Chapter map and objectives:** cross-book links are not connected to objectives.
 - **Book wiring, not done:** no separate study or question-bank screen is wired; pages and term matches are not shown on lesson or card views. Only the board's chapter fold and quiz questions show them.
+- **Tool approvals, not merged:** the gate refuses write, network, send and MCP tools in every chat until an approval screen exists. It must not merge alone. Also parked: approval is per chat only (no per-call yes); the audit log has no screen; the kill switch stops tools and tasks, not the model's token stream; `unit/backupCoverage.test.ts` was already red on the base and is not fixed.
