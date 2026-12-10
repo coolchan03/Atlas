@@ -32,4 +32,12 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   prompt: { ...TYPOGRAPHY.h3, color: colors.text, paddingVertical: SPACING.lg },
   progress: { ...TYPOGRAPHY.label, color: colors.textMuted },
   result: { ...TYPOGRAPHY.h2, color: colors.text, textAlign: 'center' as const, paddingVertical: SPACING.xl },
+  tripTitle: { ...TYPOGRAPHY.h2, color: colors.text, paddingTop: SPACING.md },
+  section: { gap: SPACING.sm, paddingTop: SPACING.md },
+  sectionTitle: { ...TYPOGRAPHY.label, color: colors.textMuted },
+  input: {
+    ...TYPOGRAPHY.body, color: colors.text, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+    borderRadius: 10, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
+  },
+  trip: { padding: SPACING.md, borderRadius: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
 });

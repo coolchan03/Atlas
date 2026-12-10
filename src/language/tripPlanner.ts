@@ -70,7 +70,14 @@ export function seasonFor(startDate: string): Season | null {
   return 'autumn';
 }
 
-const itemsFor = (language: string, keys: PhraseKey[]): PhraseItem[] => {
+/** A date `days` after `now`, as YYYY-MM-DD in local time. */
+export function isoDateAfter(days: number, now: Date = new Date()): string {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+const itemsFor =(language: string, keys: PhraseKey[]): PhraseItem[] => {
   const bank = BANK[language] ?? {};
   return keys.flatMap((key) => {
     const row = bank[key];
