@@ -7,10 +7,10 @@ describe('keyboard shortcuts', () => {
   });
   it('resolves a bound combination to its action', () => {
     expect(resolveShortcut({ key: 'k', metaOrCtrl: true })).toBe('openCommandPalette');
-    expect(resolveShortcut({ key: 'Escape', metaOrCtrl: false })).toBe('closeSheet');
   });
   it('returns null for an unbound combination', () => {
     expect(resolveShortcut({ key: 'k', metaOrCtrl: false })).toBeNull();
+    expect(resolveShortcut({ key: 'Escape', metaOrCtrl: false })).toBeNull();
     expect(Object.keys(SHORTCUTS).length).toBeGreaterThan(0);
   });
 });
