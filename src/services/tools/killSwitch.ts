@@ -1,11 +1,12 @@
 /**
- * Kill switch for tool use. Engaging it aborts every running tool call, cancels every active background task, and makes
- * the gate refuse all tool calls until the person releases it. The state is persisted, so it holds across a restart.
+ * Kill switch for tool use. Engaging it aborts every running tool call, cancels every active background task, clears
+ * the per-chat tool approvals, and makes the gate refuse all tool calls until the person releases it. The state is persisted, so it holds across a restart.
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTasks, isActive } from '../../tasks/taskRegistry';
+import { useToolApprovals } from './toolApprovals';
 
 interface KillSwitchState {
   engaged: boolean;
@@ -22,10 +23,12 @@ export function trackToolAbort(controller: AbortController): () => void {
   return () => { inFlight.delete(controller); };
 }
 
+/** Aborts running calls and background tasks, and takes back every per-chat yes so nothing waits on an approval. */
 function stopRunningWork(): void {
   inFlight.forEach((controller) => controller.abort());
   inFlight.clear();
   useTasks.getState().tasks.filter(isActive).forEach((task) => useTasks.getState().cancel(task.id));
+  useToolApprovals.getState().clearAll();
 }
 
 export const useToolKillSwitch = create<KillSwitchState>()(persist((set) => ({

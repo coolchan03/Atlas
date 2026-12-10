@@ -19,6 +19,7 @@ import { profileFor } from '../../standards/profiles';
 export { braveSearch };
 import { forceHttps, isBlockedUrl } from './urlSafety';
 import { evaluateExpression } from '../../utils/arithmetic';
+import { runCodingTask } from '../../coding/codingTool';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
   const durationMs = Date.now() - start;
@@ -54,6 +55,12 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'check_page') return (await import('../sandbox/sandboxTools')).runCheckPageTool(call.arguments ?? {});
   // Research-library tools (library_search, library_read ...) live in their own module.
   if (call.name.startsWith('library_')) return (await import('../researchLibrary/tools')).runLibraryTool(call.name, call.arguments, call.context?.projectId);
+  // Coding tasks write files into the workspace and reply with paths only (see src/coding/codingTool.ts).
+  if (call.name === 'coding_task') {
+    const task = requireString(call, 'task');
+    if (!task) throw new Error('Missing required parameter: task');
+    return runCodingTask(task);
+  }
   switch (call.name) {
     case 'web_search': {
       const q = requireString(call, 'query');

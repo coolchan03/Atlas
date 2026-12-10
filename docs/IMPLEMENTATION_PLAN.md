@@ -258,3 +258,5 @@ These stopped or were left out. Work continues on other items; they come back on
 - **Navigation drift calculator:** not built. Parked.
 - **Field calculators, rendered test:** formula tests only, no rendered test yet.
 - **Device checks:** torch and level calibration not run on a phone.
+- **Test-first loop not wired to chat:** `runTestFirstLoop` (src/coding/testFirstLoop.ts) has no caller. The coding_task action writes files only. It needs a test command runner on the device and a decision on where the test file is written. Parked.
+- **Coding action has no device run:** the coding_task action is covered by a jest test with the model and file calls faked. Not yet run on a phone, and the model's JSON reply is not checked against a real model. Parked until device logs are pulled.
