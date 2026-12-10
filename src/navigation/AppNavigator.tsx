@@ -74,6 +74,7 @@ import { RoundtableScreen } from '../roundtable/RoundtableScreen';
 import { PhotoStudioScreen } from '../photo/PhotoStudioScreen';
 import { OfflineFeedScreen } from '../offlineFeed/OfflineFeedScreen';
 import { CodingRulesScreen } from '../coding/CodingRulesScreen';
+import { WideNavLayout } from './WideNavLayout';
 import { AccountingImportScreen } from '../accounting/AccountingImportScreen';
 import { TrailScreen } from '../trail/TrailScreen';
 import { CurrencyScreen } from '../currency/CurrencyScreen';
@@ -335,6 +336,7 @@ export const AppNavigator: React.FC = () => {
       motion="fade"
       shape={{ type: 'rectangle', padding: 8 }}
     >
+      <WideNavLayout enabled={hasCompletedOnboarding}>
       <RootStack.Navigator
         initialRouteName={initialRoute}
         screenOptions={{
@@ -473,6 +475,7 @@ export const AppNavigator: React.FC = () => {
           <RootStack.Screen key={s.name} name={s.name as any} component={s.component} />
         ))}
       </RootStack.Navigator>
+      </WideNavLayout>
     </SpotlightTourProvider>
   );
 };
