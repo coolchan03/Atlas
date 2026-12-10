@@ -11,7 +11,7 @@
  */
 
 import React from 'react';
-import { render, fireEvent, act, waitFor } from '@testing-library/react-native';
+import { render, fireEvent, act, waitFor, within } from '@testing-library/react-native';
 import { ChatMessage } from '../../../src/components/ChatMessage';
 import {
   createMessage,
@@ -1686,16 +1686,27 @@ describe('ChatMessage: source numbers for project documents', () => {
   });
 });
 
-describe('ChatMessage: why this reply', () => {
-  it('lists the lessons and numbered excerpts the reply was written from', () => {
-    const alert = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation(() => undefined);
-    const message = { ...createAssistantMessage('The rate is 5% [1].'), generationMeta: { gpu: false, lessonsUsed: ['General'], sources: [{ title: 'Tax guide (part 2)', quote: 'The rate is 5%.' }] } } as any;
-    const { getByTestId } = render(<ChatMessage message={message} showActions={true} />);
+describe('ChatMessage: why this answer', () => {
+  it('opens a sheet with the memories, the numbered sources (chips open the quote) and the settings the reply came from', () => {
+    const message = { ...createAssistantMessage('The rate is 5% [1].'), generationMeta: { gpu: false, cacheType: 'q8_0', modelName: 'Model A', lessonsUsed: ['General'], sources: [{ title: 'Tax guide (part 2)', quote: 'The rate is 5%.' }] } } as any;
+    const { getByTestId, queryByTestId, getByText } = render(<ChatMessage message={message} showActions={true} />);
+    expect(queryByTestId('why-answer')).toBeNull();
     fireEvent(getByTestId('assistant-message'), 'longPress');
     fireEvent.press(getByTestId('action-why'));
-    expect(alert).toHaveBeenCalledWith('Why this reply', expect.stringContaining('1. Tax guide (part 2): "The rate is 5%."'));
-    expect(alert.mock.calls[0][1]).toContain('Lessons used: General');
-    alert.mockRestore();
+    expect(getByTestId('why-answer')).toBeTruthy();
+    const sheet = within(getByTestId('why-answer'));
+    expect(sheet.getByText('General')).toBeTruthy();
+    expect(sheet.getByText('Model A')).toBeTruthy();
+    expect(sheet.getByText('Memory cache: q8_0')).toBeTruthy();
+    fireEvent.press(within(getByTestId('why-answer')).getByTestId('chip-0'));
+    expect(within(getByTestId('why-answer')).getByTestId('chip-detail')).toBeTruthy();
+  });
+  it('says so when nothing was recorded for the reply', () => {
+    const message = createAssistantMessage('Plain reply');
+    const { getByTestId, getByText } = render(<ChatMessage message={message} showActions={true} />);
+    fireEvent(getByTestId('assistant-message'), 'longPress');
+    fireEvent.press(getByTestId('action-why'));
+    expect(getByText('Nothing was recorded about what this reply was written from.')).toBeTruthy();
   });
   it('is not offered on your own message', () => {
     const { getByTestId, queryByTestId } = render(<ChatMessage message={createUserMessage('hi')} showActions={true} />);
