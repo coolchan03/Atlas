@@ -33,6 +33,8 @@ import { slidesFromReply } from '../../presentations/replySlides';
 import { useStepProgress } from '../../workflows/stepProgress';
 import { StepProgressList } from '../../workflows/StepProgressList';
 import { requestCompose } from '../../services/compose/composeRequest';
+import { NumberRecheckNotice } from './NumberRecheckNotice';
+import { ReplyFeedbackBar } from './ReplyFeedbackBar';
 
 function getToolIcon(toolName?: string): string {
   switch (toolName) {
@@ -565,6 +567,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   return (
     <>
       {animateEntry ? <AnimatedEntry index={0}>{messageBody}</AnimatedEntry> : messageBody}
+      {!isUser && !isStreaming ? <NumberRecheckNotice text={displayContent} /> : null}
+      {!isUser && !isStreaming && !message.isSystemInfo ? <ReplyFeedbackBar messageId={message.id} reply={displayContent} /> : null}
 
       <MessageOverlays
         styles={styles}
