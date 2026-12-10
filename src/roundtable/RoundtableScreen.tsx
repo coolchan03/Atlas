@@ -167,6 +167,7 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
             {!!t.modelId && <Text style={styles.hint}>{useAppStore.getState().downloadedModels.find(m=>m.id===t.modelId)?.name ?? t.modelId}</Text>}
             <Text style={styles.text}>{t.text}</Text>
             {!!t.image && <Image source={{ uri: `file://${resolveDocumentPath(t.image)}` }} style={styles.picture} accessibilityLabel={`Picture for ${t.name}'s turn`} testID={`roundtable-picture-${i}`} />}
+            {!!t.reviewed && <Text style={styles.hint} testID={`roundtable-review-${i}`}>{t.reviewed === 'approved' ? 'Checked: approved by the reviewer.' : 'Checked: the reviewer asked for changes.'}</Text>}
           </View>
         );
       })}

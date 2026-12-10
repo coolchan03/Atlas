@@ -28,6 +28,8 @@ export interface Step {
   sentences?: number;
   /** This turn can be drawn when pictures are on, whatever its role (a tutor's example, a memory written up). */
   draws?: boolean;
+  /** A second-pass check: this step's role reviews the latest turn of the role named here. Its reply begins APPROVED, or lists what is still wrong. */
+  reviews?: string;
 }
 
 export interface RoundtableFormat {
