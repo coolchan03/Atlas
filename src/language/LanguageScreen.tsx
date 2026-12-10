@@ -22,6 +22,9 @@ import { languagesByProgress } from './languageOrder';
 import { pieceById } from './library';
 import { speakVaried } from './voices';
 import { ForceLoadModel } from '../components/ForceLoadModel';
+import { CultureNotes } from './CultureNotes';
+import { cultureNotesFor } from './tripCulture';
+import { isoDateAfter, seasonFor } from './tripPlanner';
 
 /**
  * Learn a language: four levels (Basic, Intermediate, Advanced, Fluent), each a board game.
@@ -126,6 +129,9 @@ export const LanguageScreen: React.FC = () => {
           <TouchableOpacity onPress={() => navigation.navigate('Call', {})} testID="language-call" accessibilityLabel="Practice call">
             <Text style={styles.extraOn}>Practice call</Text>
           </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('VacationBasics')} testID="language-vacation" accessibilityLabel="Vacation basics">
+            <Text style={styles.extraOn}>Vacation basics</Text>
+          </TouchableOpacity>
           {languageService.unlocked(MY_WORDS, code) && (
             <TouchableOpacity onPress={() => navigation.navigate('Lesson', { unitId: MY_WORDS })} testID="language-mywords">
               <Text style={styles.extraOn}>My words</Text>
@@ -144,6 +150,7 @@ export const LanguageScreen: React.FC = () => {
             <Icon name={speaking ? 'mic' : 'mic-off'} size={18} color={speaking ? colors.primary : colors.textMuted} />
           </TouchableOpacity>
         </View>
+        <CultureNotes testID="language-culture" notes={cultureNotesFor(code, { season: seasonFor(isoDateAfter(0)) ?? undefined })} />
         <Board spaces={spaces} isDone={isDone} isOpen={isOpen} current={current} onPress={play}
           onFocus={(y) => scroll.current?.scrollTo({ y: Math.max(0, y - SPACING.xl), animated: false })} />
         <Text style={styles.note}>
