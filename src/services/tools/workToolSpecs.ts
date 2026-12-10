@@ -65,4 +65,16 @@ export const WORK_TOOL_SPECS: ToolDefinition[] = [
       entries: { type: 'string', description: 'JSON array of claim entries, each with a quote', required: true },
     },
   },
+  {
+    id: 'replication_plan',
+    name: 'replication_plan',
+    displayName: 'Replication plan',
+    icon: 'repeat',
+    description: 'Plan how to reproduce a paper that has released code: the steps and each reported number to compare against, with the table it came from. Nothing is run; the person reviews the plan first. Give the reported numbers as a JSON array of {"id", "label", "value", "sourceTable" (optional), "sourcePage" (optional number)}.',
+    parameters: {
+      title: { type: 'string', description: 'Paper title', required: true },
+      code_url: { type: 'string', description: 'Link to the released code', required: true },
+      reported_numbers: { type: 'string', description: 'JSON array of reported numbers', required: true },
+    },
+  },
 ];

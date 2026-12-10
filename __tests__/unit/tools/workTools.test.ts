@@ -88,4 +88,22 @@ describe('work tools via the tool dispatcher', () => {
     const bad = await executeToolCall({ name: 'literature_table', arguments: { entries: noQuote } });
     expect(bad.error).toBeDefined();
   });
+
+  it('replication_plan lists steps and marks a number with no source table; nothing is run', async () => {
+    const r = await executeToolCall({
+      name: 'replication_plan',
+      arguments: {
+        title: 'Sleep and recall',
+        code_url: 'https://example.org/code',
+        reported_numbers: JSON.stringify([
+          { id: 'n1', label: 'recall accuracy', value: '76.4', sourceTable: 'Table 2' },
+          { id: 'n2', label: 'effect size', value: '0.3' },
+        ]),
+      },
+    });
+    expect(r.error).toBeUndefined();
+    expect(r.content).toContain('not run yet');
+    expect(r.content).toContain('Compare recall accuracy: 76.4');
+    expect(r.content).toContain('[no source table]');
+  });
 });

@@ -61,6 +61,7 @@ const TRIGGERS: Record<string, RegExp> = {
   month_end_status: /\b(month[- ]end|close the month|close (the )?books|month close|lock the month)\b/i,
   tax_year_gaps: /\b(tax[- ]year|tax (folder|documents?|papers?|return)|missing (tax )?(documents?|forms?)|w-?2|1099|tax season)\b/i,
   literature_table: /\b(literature|sources? (agree|disagree|conflict)|across (the )?(studies|papers|sources)|contradict\w*|meta-?analysis|claims? (across|from))\b/i,
+  replication_plan: /\b(replicat\w*|reproduc\w*|rerun (the )?(code|paper|results)|released code|paper'?s? (code|results|numbers))\b/i,
   read_spreadsheet: /\b(csv|spreadsheet|excel|xlsx|sheet|rows?|columns?)\b/i,
   clipboard_copy: /\b(clipboard|copy)\b/i,
   share_text: /\b(share|share sheet)\b/i,
