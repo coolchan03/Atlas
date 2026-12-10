@@ -104,6 +104,7 @@ import { openAppLink } from './appLinks';
 import { RecorderScreen } from '../atlasRecorder/RecorderScreen';
 import { RecordingDetailScreen } from '../atlasRecorder/RecordingDetailScreen';
 import { LanguageScreen } from '../language/LanguageScreen';
+import { VacationBasicsScreen } from '../language/VacationBasicsScreen';
 import { LessonScreen } from '../language/LessonScreen';
 import { ListeningScreen } from '../language/ListeningScreen';
 import { CallScreen } from '../language/CallScreen';
@@ -383,6 +384,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Recorder" component={RecorderScreen} />
         <RootStack.Screen name="RecordingDetail" component={RecordingDetailScreen} />
         <RootStack.Screen name="Language" component={LanguageScreen} />
+        <RootStack.Screen name="VacationBasics" component={VacationBasicsScreen} />
         <RootStack.Screen name="Lesson" component={LessonScreen} />
         <RootStack.Screen name="Listening" component={ListeningScreen} />
         <RootStack.Screen name="Call" component={CallScreen} />

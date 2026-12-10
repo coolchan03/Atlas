@@ -129,6 +129,9 @@ export const LanguageScreen: React.FC = () => {
           <TouchableOpacity onPress={() => navigation.navigate('Call', {})} testID="language-call" accessibilityLabel="Practice call">
             <Text style={styles.extraOn}>Practice call</Text>
           </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('VacationBasics')} testID="language-vacation" accessibilityLabel="Vacation basics">
+            <Text style={styles.extraOn}>Vacation basics</Text>
+          </TouchableOpacity>
           {languageService.unlocked(MY_WORDS, code) && (
             <TouchableOpacity onPress={() => navigation.navigate('Lesson', { unitId: MY_WORDS })} testID="language-mywords">
               <Text style={styles.extraOn}>My words</Text>

@@ -63,6 +63,7 @@ export type RootStackParamList = {
   TopicBoard: { courseId: string };
   TopicSquare: { courseId: string; key: string };
   Language: undefined;
+  VacationBasics: undefined;
   Lesson: { unitId: string; mode?: 'speed' | 'review' | 'checkpoint' | 'exam'; part?: number; parts?: number; key?: string; level?: number };
   WordSearch: { unitId: string; key?: string };
   Crossword: { unitId: string; key?: string };
