@@ -6,6 +6,26 @@ Built: pure round loop (`src/teams/orchestrator.ts`), deterministic checks (`src
 
 ## Parked
 
+Accounting, research and coding items from docs/WORK_ASSIGNMENTS.md that are not wired yet. Each line says what blocks it.
+
+- **Tax-period summaries (partial, device).** `taxPeriodSummary` is pure and tested, but the ledger is only readable from the encrypted device vault (`src/accounting/vault.ts`) and no tool picks the company. Needs a company picker and the device read.
+- **Invoices from time or projects (partial, decision).** `invoice_total` is wired. No time-entry or project source exists to build lines from. Needs a decision on that source.
+- **Receipt photo capture (device).** `read_receipt` reads typed or copied text. Reading a photo needs an on-device OCR call, which is not chosen.
+- **Reader role (decision).** `buildReaderPrompt` builds the prompt but no model call reads a draft as the target reader. Needs the call path and the report format.
+- **Reading queue (decision).** `src/researchDraft/readingQueue.ts` has no PDF page pipeline feeding it. Needs a PDF reader on the device.
+- **Watch list (decision).** `src/watch/watchDigest.ts` has no store for fingerprints and no fetch. Needs the watch list screen.
+- **Source decay monitor (decision).** `src/services/sourceDecay.ts` has no fetch of cited URLs. Needs a decision on when to fetch and what to store.
+- **Size and speed budgets (decision).** `src/utils/budgets.ts` has no build step that measures the APK, bundle or start time. Needs the CI step.
+- **Docs drift check (decision).** `checkDocsDrift` needs the claims and facts read from the repo. No device path reads them yet.
+- **Refactor jobs (decision).** `planRename` and `planMove` need file contents, and no runner commits each green slice. Needs the file source and the commit runner.
+- **Review loop and multi-repo tasks (decision).** `runReviewLoop` and `runMultiRepo` have no caller. Need GitHub comment reading and a per-repo runner.
+- **Sandboxed builds (decision).** The sandbox in `src/services/sandbox/` runs JS pages only. No build sandbox was found, so the "cannot read personal secrets" test has nothing to run against.
+- **Learning from rejections (decision).** Held coding changes can be dropped, but no rule is saved per repo. Needs the rule format and where it is loaded.
+- **Measure before trusting (decision).** No benchmark set is built from past tasks, so no phase gate runs.
+- **"Built so far" accounting row (docs only).** `docs/FUTURE_NOTES.md` lists the accounting drafts. The row is not wired to any screen. Needs the owner to decide where it appears.
+- **Pre-PR checklist line count (partial).** `pr_checklist` skips the 500-line check because the tool gets a diff, not file sizes.
+- **Duplicate helpers.** `contractorThresholdFlags` (`src/accounting/expensePolicy.ts`) repeats `contractorReport` (`src/accounting/contractorPayments.ts`). Only the report is wired. Remove the duplicate once the tests move.
+
 ## Decisions needed first
 
 1. **Sync timeouts (device).** The likely causes are listed in the notes. The fix depends on which one happens on a real device, so pull the dev log from both phones first.
