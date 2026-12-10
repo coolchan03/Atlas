@@ -35,4 +35,7 @@ it('keeps a note whose quote is on the page, and refuses one that cites the wron
   fireEvent.changeText(screen.getByTestId('reading-note-page'), '2');
   fireEvent.press(screen.getByTestId('reading-note-check'));
   await waitFor(() => expect(screen.getByTestId('reading-note-result').props.children).toBe('Kept on page 2.'));
+  // The kept note is saved and listed under the document, so it is still there after the form clears.
+  expect(screen.getByTestId('reading-note-saved').props.children).toMatch(/^p\. 2: "The deposit is the rent for two months" - deposit amount$/);
+  expect(useReadingQueue.getState().notes).toHaveLength(1);
 });

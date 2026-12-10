@@ -5,9 +5,10 @@ import { Button } from '../components/Button';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { checkDocumentNotes } from '../reading/noteCheck';
 import { ragDatabase } from '../services/rag/database';
+import { useReadingQueue } from '../researchDraft/readingQueueStore';
 
 /** Adds a reading note to the next document: the page, the quote from that page, and the note. The note is kept only if the quote is on that page. */
-export function ReadingNoteForm({ docId, title }: { docId: number; title: string }) {
+export function ReadingNoteForm({ itemId, projectId, docId, title }: { itemId: string; projectId: string; docId: number; title: string }) {
   const { colors } = useTheme();
   const [page, setPage] = useState('');
   const [quote, setQuote] = useState('');
@@ -19,7 +20,14 @@ export function ReadingNoteForm({ docId, title }: { docId: number; title: string
     if (!doc) { setResult('This document is no longer in the project.'); return; }
     const pageNo = Number(page);
     const r = await checkDocumentNotes(doc.path, [{ page: pageNo, quote, note }]);
-    if (r.kept.length) { setResult(`Kept on page ${pageNo}.`); setQuote(''); setNote(''); return; }
+    if (r.kept.length) {
+      const count = useReadingQueue.getState().notes.filter((n) => n.itemId === itemId).length;
+      useReadingQueue.getState().addNote({ id: `${itemId}:${count}`, projectId, itemId, title, page: pageNo, quote: quote.trim(), comment: note.trim(), quoteFound: true });
+      setResult(`Kept on page ${pageNo}.`);
+      setQuote('');
+      setNote('');
+      return;
+    }
     setResult(r.hasPages
       ? `Not kept: the quote is not on page ${pageNo}, or the note is empty.`
       : `Not kept: this document has no readable pages.`);
