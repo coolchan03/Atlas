@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
 import { useChatStore } from '../stores';
 import { duplicateGroups } from './mergeDuplicates';
 import { MergeChatsSheet } from './MergeChatsSheet';
@@ -23,6 +24,6 @@ export const DuplicateChatsBanner: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 8 },
-  text: { flex: 1, fontSize: 13 },
+  banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md, borderWidth: 1, borderRadius: 10, padding: SPACING.md, marginBottom: SPACING.sm },
+  text: { flex: 1, ...TYPOGRAPHY.bodySmall },
 });
