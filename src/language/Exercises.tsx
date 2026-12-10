@@ -6,6 +6,7 @@ import { Choice } from '../components/games/kit';
 import { rng, type Exercise, type Item } from './lessons';
 import { createStyles } from './LessonScreen.styles';
 import { Tappable } from './Tappable';
+import { ConjugationTable } from './ConjugationTable';
 import { speakVaried } from './voices';
 
 /** What the learner has picked so far, and whether the answer was checked. */
@@ -190,6 +191,7 @@ export function ExerciseView({ ex, lang, langName, attempt, onPick, onMatched, o
       <Build ex={ex} attempt={attempt} onPick={onPick} joiner="" />
     </View>
   );
+  if (ex.kind === 'conjugate') return <ConjugationTable ex={ex} langName={langName} attempt={attempt} onPick={onPick} />;
   if (ex.kind === 'truefalse') return (
     <View>
       <Text style={styles.prompt}>True or false?</Text>
