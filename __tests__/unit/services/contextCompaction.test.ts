@@ -60,6 +60,7 @@ beforeEach(() => {
   mockedLlmService.generateWithMaxTokens.mockResolvedValue('Summary of conversation');
   mockedUpdateCompactionState.mockClear();
   (useChatStore.getState as jest.Mock).mockReturnValue({
+    conversations: [],
     updateCompactionState: mockedUpdateCompactionState,
   });
 });
