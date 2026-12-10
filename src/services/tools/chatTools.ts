@@ -16,6 +16,9 @@ type ChatLike = { enabledTools?: string[]; agentId?: string | null; projectId?: 
  */
 export const PROJECT_TOOL_IDS = [...STUDY_TOOL_IDS, 'search_knowledge_base', 'update_project_document', 'check_continuity', 'source_updates', 'add_source', 'case_status'];
 
+/** Project chats also get these by default: reading the project's files and remembering things. Other chats keep their own choice. */
+export const PROJECT_DEFAULT_TOOL_IDS = ['read_file', 'list_files', 'remember'];
+
 /**
  * Permissions in a few switches instead of one per tool. Atlas only sends the model the tools a message could use
  * (relevantTools.ts), so turning a whole group on does not slow replies down.
@@ -42,7 +45,10 @@ export function withGroup(enabled: string[], tools: string[], on: boolean): stri
 
 /** Project chats get the project tools; other chats never do. */
 export function applyProjectScope(tools: string[], inProject: boolean): string[] {
-  if (inProject) return [...tools, ...PROJECT_TOOL_IDS.filter((t) => !tools.includes(t))];
+  if (inProject) {
+    const defaults = [...PROJECT_TOOL_IDS, ...PROJECT_DEFAULT_TOOL_IDS];
+    return [...tools, ...defaults.filter((t) => !tools.includes(t))];
+  }
   return tools.filter((t) => !PROJECT_TOOL_IDS.includes(t));
 }
 
