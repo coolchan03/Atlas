@@ -29,3 +29,15 @@ export function quietNow(now: number = Date.now()): boolean {
   const d = new Date(now);
   return inQuietHours(useQuietHours.getState().quiet, d.getHours() * 60 + d.getMinutes());
 }
+
+/**
+ * When a notification due at `at` may show. Outside the window that is `at` itself; inside it, the moment the window ends.
+ * Local clock arithmetic, so a DST change can move the hold by an hour.
+ */
+export function heldUntilAfterQuiet(q: QuietHours, at: number): number {
+  const d = new Date(at);
+  if (!inQuietHours(q, d.getHours() * 60 + d.getMinutes())) return at;
+  const minutesLeft = (q.endMinute - (d.getHours() * 60 + d.getMinutes()) + 1440) % 1440;
+  const intoMinute = d.getSeconds() * 1000 + d.getMilliseconds();
+  return at - intoMinute + minutesLeft * 60_000;
+}
