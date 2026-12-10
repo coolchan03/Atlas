@@ -17,6 +17,8 @@ import { unitsForLevel } from './curriculum';
 import { useLanguage, usePrepareLive } from './store';
 import { Board } from './Board';
 import { createStyles } from './LanguageScreen.styles';
+import { Select } from '../components/Select';
+import { languagesByProgress } from './languageOrder';
 import { pieceById } from './library';
 import { speakVaried } from './voices';
 import { ForceLoadModel } from '../components/ForceLoadModel';
@@ -31,7 +33,7 @@ export const LanguageScreen: React.FC = () => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const code = useLanguage((s) => s.language);
-  useLanguage((s) => s.progress[s.language]); // re-render when progress changes
+  const progress = useLanguage((s) => s.progress); // re-render when progress changes; also orders the language list
   const xp = useLanguage((s) => s.xp);
   const streak = useLanguage((s) => s.streak.count);
   const level = useLanguage((s) => s.level);
@@ -82,13 +84,8 @@ export const LanguageScreen: React.FC = () => {
         </View>
       </View>
       <ScrollView ref={scroll} contentContainerStyle={styles.scroll}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.langRow}>
-          {LANGUAGES.map((l) => (
-            <TouchableOpacity key={l.code} onPress={() => languageService.setLanguage(l.code)} style={[styles.chip, l.code === code && styles.chipOn]}>
-              <Text style={l.code === code ? styles.chipTextOn : styles.chipText}>{l.name}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        <Select label="Language" value={code} testID="language-select" onChange={(c) => languageService.setLanguage(c)}
+          options={languagesByProgress(LANGUAGES, progress).map((l) => ({ id: l.code, label: l.name, hint: l.native }))} />
         <View style={styles.levels}>
           {LEVELS.map((l) => (
             <TouchableOpacity key={l.id} onPress={() => languageService.setLevel(l.id as LevelId)} accessibilityLabel={`${l.cefr}, ${l.name}`}
