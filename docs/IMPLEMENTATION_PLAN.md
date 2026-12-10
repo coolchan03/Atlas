@@ -305,3 +305,11 @@ These stopped or were left out. Work continues on other items; they come back on
 - **Second-angle capture and torch request (M).** Device-only (the torch and camera flow). Parked until a phone run.
 - **Morse audio tones (M).** Encoder and decoder exist (`src/atlasTools/morse.ts`); no tone or flashlight player. Device-only. Parked.
 - **Split-screen look-alike comparison (M).** Needs an offline look-alike library and a decision on its safety wording before any screen is built. Parked.
+- **Session recovery has no code:** nothing in `src/` restores an interrupted chat or stream after a crash or kill. Needs a decision on what is recovered (draft, partial reply or the running turn).
+- **Android remote control and light roles have no code:** no remote-control module exists in `src/`. Depends on the pairing work in Phase 6 and a scope decision for light roles.
+- **Model pre-staging has no caller:** `decidePreStage` (`src/services/modelPreStaging.ts`) is tested but nothing reads a trigger (camera tab, headphones) or loads the model it picks. Needs the trigger events and a loader decision.
+- **Interface agent items not verified:** "Better loops", "Checks before opinions", "Same rules as any role" and "Limits (for teams)" were not found by name in `src/`. Team round limits exist (`src/teams/types.ts`), the rest needs a spec.
+- **Pane layout not mounted:** `PaneLayout` (`src/components/PaneLayout.tsx`) uses `planPanes`, but no screen requests two or three panes. Needs the first screen that wants a split.
+- **Keyboard shortcuts partly unbound:** `focusComposer` and `closeSheet` have no handler in `src/navigation/shortcutActions.ts`, and the web key listener is the only host. Needs a composer focus ref and sheet-stack close.
+- **Command palette lists three entries:** only new chat, search chats and settings (`src/navigation/shortcutActions.ts`). Screens and projects are not listed yet; needs a decision on which routes are palette entries.
+- **Language picker is a centred panel:** it is not anchored to the From and To buttons (`src/translator/LanguagePicker.tsx`). Anchoring needs measured button positions.

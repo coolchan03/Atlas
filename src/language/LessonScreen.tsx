@@ -12,6 +12,7 @@ import { lessonKey, partItems } from './board';
 import { LESSON_SECONDS } from './pace';
 import { buildLesson, difficultyFor, checkSpoken, checkTyped, repeatMissed, scored, type Exercise } from './lessons';
 import { useLanguage } from './store';
+import { lessonDeckMarkdown, lessonSlides } from './lessonSlides';
 import type { Item } from './lessons';
 import type { LevelId } from './teaching';
 import { ExerciseView, type Attempt } from './Exercises';
@@ -157,7 +158,8 @@ export const LessonScreen: React.FC = () => {
   if (result) {
     return (
       <LessonDone title={title} result={result} summary={summaryText({ mode, right, total: scored(exercises) })}
-        aiMade={languageService.isAiMade(unitId)} onAgain={() => start(true)} onRewrite={rewrite} />
+        aiMade={languageService.isAiMade(unitId)} onAgain={() => start(true)} onRewrite={rewrite}
+        onSlides={() => navigation.navigate('Presentations', lessonSlides(title, lessonDeckMarkdown(exercises)))} />
     );
   }
 
@@ -232,8 +234,8 @@ function LessonTip({ title, grammar, tip, onStart }: { title: string; grammar: b
   );
 }
 
-function LessonDone({ title, result, summary, aiMade, onAgain, onRewrite }: {
-  title: string; result: { stars: number; xp: number; streak: number }; summary: string; aiMade: boolean; onAgain: () => void; onRewrite: () => void;
+function LessonDone({ title, result, summary, aiMade, onAgain, onRewrite, onSlides }: {
+  title: string; result: { stars: number; xp: number; streak: number }; summary: string; aiMade: boolean; onAgain: () => void; onRewrite: () => void; onSlides: () => void;
 }) {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
@@ -246,6 +248,7 @@ function LessonDone({ title, result, summary, aiMade, onAgain, onRewrite }: {
         <Text style={styles.feedback}>{summary} · +{result.xp} XP · {result.streak} day streak</Text>
         <Button title="Back to the board" onPress={() => navigation.goBack()} testID="lesson-back" />
         <Button title="Practice again" variant="outline" onPress={onAgain} />
+        <Button title="Make slides" variant="outline" onPress={onSlides} testID="lesson-slides" />
         {aiMade && (
           <TouchableOpacity onPress={onRewrite}><Text style={styles.meta}>Written by the AI on your phone. Wording looks wrong? Rewrite it.</Text></TouchableOpacity>
         )}
