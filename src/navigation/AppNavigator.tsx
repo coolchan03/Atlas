@@ -99,6 +99,8 @@ import { AgentActivityScreen } from '../screens/AgentActivityScreen';
 import { LearningReliabilityScreen } from '../screens/LearningReliabilityScreen';
 import { LearningListScreen } from '../screens/LearningListScreen';
 import { WorkflowsScreen } from '../workflows/WorkflowsScreen';
+import { TeamsScreen } from '../screens/TeamsScreen';
+import { TeamDetailScreen } from '../screens/TeamDetailScreen';
 import { SensorsScreen } from '../sensors/SensorsScreen';
 import { CallSetupScreen } from '../screens/CallSetupScreen';
 import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
@@ -368,6 +370,8 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="OfflineLibrary" component={OfflineLibraryScreen} />
         <RootStack.Screen name="SurvivalManual" component={SurvivalManualScreen} />
         <RootStack.Screen name="Phrases" component={PhrasesScreen} />
+        <RootStack.Screen name="Teams" component={TeamsScreen} />
+        <RootStack.Screen name="TeamDetail" component={TeamDetailScreen} />
         <RootStack.Screen name="Translator" component={TranslatorScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Radio" component={RadioScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="StormWatch" component={StormWatchScreen} options={{ headerShown: false }} />

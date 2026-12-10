@@ -26,6 +26,8 @@ export type RootStackParamList = {
   OfflineLibrary: undefined;
   SurvivalManual: { chapterId?: string } | undefined;
   Phrases: undefined;
+  Teams: undefined;
+  TeamDetail: { teamId: string };
   Translator: { picture?: SharedFile } | undefined;
   Radio: undefined;
   StormWatch: undefined;
