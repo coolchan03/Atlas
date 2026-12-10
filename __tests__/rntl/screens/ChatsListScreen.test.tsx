@@ -16,6 +16,7 @@ import { Alert } from 'react-native';
 import { useAppStore } from '../../../src/stores/appStore';
 import { useChatStore } from '../../../src/stores/chatStore';
 import { useProjectStore } from '../../../src/stores/projectStore';
+import { useChatPrefs } from '../../../src/atlasTools/chatPrefs';
 import { resetStores } from '../../utils/testHelpers';
 import {
   createConversation,
@@ -506,4 +507,59 @@ describe('ChatsListScreen', () => {
   // ==========================================================================
   // Delete Chat Flow
   // ==========================================================================
+});
+
+describe('ChatsListScreen search filters', () => {
+  beforeEach(() => {
+    resetStores();
+    jest.clearAllMocks();
+    useProjectStore.setState({ projects: [createProject({ id: 'p1', name: 'Road trip' })] } as any);
+    const old = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString();
+    const withDoc = createMessage({ role: 'user', content: 'See attached' });
+    (withDoc as any).attachments = [{ id: 'a1', type: 'document', uri: 'file:///doc.pdf', fileName: 'doc.pdf' }];
+    // The factory does not copy agentId or pinVerifier, so they are added here.
+    useChatStore.setState({
+      conversations: [
+        { ...createConversation({ id: 'trip', title: 'Trip notes', projectId: 'p1' }), agentId: 'phone-assistant' },
+        createConversation({ id: 'plain', title: 'Plain question', updatedAt: old, messages: [withDoc] }),
+        { ...createConversation({ id: 'vault', title: 'Hidden' }), pinVerifier: 'verifier' },
+      ],
+    } as any);
+    useChatPrefs.setState({ hideLockedChats: false } as any);
+  });
+
+  it('each filter narrows the list, and clearing it shows every chat again', () => {
+    const { getByLabelText, getByTestId, queryByText, getByText } = render(<ChatsListScreen />);
+    expect(getByText('Plain question')).toBeTruthy();
+    fireEvent.press(getByLabelText('Search chats'));
+
+    fireEvent.press(getByTestId('chat-filter-project-p1'));
+    fireEvent.press(getByTestId('project-chat-folder-p1'));
+    expect(getByText('Trip notes')).toBeTruthy();
+    expect(queryByText('Plain question')).toBeNull();
+    fireEvent.press(getByTestId('chat-filter-project-p1'));
+
+    fireEvent.press(getByTestId('chat-filter-date-week'));
+    expect(queryByText('Plain question')).toBeNull();
+    expect(getByText('Trip notes')).toBeTruthy();
+    fireEvent.press(getByTestId('chat-filter-date-any'));
+
+    fireEvent.press(getByTestId('chat-filter-documents'));
+    expect(getByText('Plain question')).toBeTruthy();
+    expect(queryByText('Trip notes')).toBeNull();
+    fireEvent.press(getByTestId('chat-filter-documents'));
+
+    fireEvent.press(getByTestId('chat-filter-locked'));
+    expect(getByText('Locked conversation')).toBeTruthy();
+    expect(queryByText('Plain question')).toBeNull();
+    fireEvent.press(getByTestId('chat-filter-locked'));
+
+    fireEvent.press(getByTestId('chat-filter-agent-phone-assistant'));
+    expect(getByText('Trip notes')).toBeTruthy();
+    expect(queryByText('Plain question')).toBeNull();
+    fireEvent.press(getByTestId('chat-filter-agent-phone-assistant'));
+
+    expect(getByText('Plain question')).toBeTruthy();
+    expect(getByText('Trip notes')).toBeTruthy();
+  });
 });

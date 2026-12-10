@@ -13,6 +13,20 @@ import { useAgentStore } from '../../stores/agentStore';
 import { resetChatTools, toggleChatTool, toolSourceFor, toolsForConversation, setChatToolGroup, withGroup, groupIsOn, TOOL_GROUPS, PROJECT_TOOL_IDS } from '../../services/tools/chatTools';
 import type { ThemeColors, ThemeShadows } from '../../theme';
 
+/** The safe mode switch: on, the model gets no tools and the tool list is hidden. */
+const SafeModeRow: React.FC<{ styles: any; colors: ThemeColors; on: boolean; onChange: (v: boolean) => void }> = ({ styles, colors, on, onChange }) => (
+  <View style={styles.toolRow} testID="safe-mode-row">
+    <View style={styles.toolInfo}>
+      <Text style={styles.toolName}>Safe mode</Text>
+      <Text style={styles.toolDescription}>
+        {on ? 'On: no tools are sent to the model, and the tools are hidden until you turn safe mode off.' : 'Turn off every tool and background task for now.'}
+      </Text>
+    </View>
+    <Switch testID="safe-mode-switch" value={on} onValueChange={onChange}
+      trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={on ? colors.primary : colors.textMuted} />
+  </View>
+);
+
 /**
  * Full-page tool picker (replaces the old bottom-sheet drawer). Lists the
  * built-in tools as switches, plus permission groups at the top.
@@ -31,6 +45,7 @@ export const ToolsScreen: React.FC = () => {
   const enabledTools = conv ? toolsForConversation(conv) : appTools || [];
   const source = conv ? toolSourceFor(conv) : null;
   const updateSettings = useAppStore(st => st.updateSettings);
+  const safeMode = !!useAppStore(st => st.settings.safeMode);
 
   const handleToggleTool = (toolId: string) => {
     if (conv) { toggleChatTool(conv.id, toolId); return; }
@@ -82,6 +97,8 @@ export const ToolsScreen: React.FC = () => {
           )}
         </View>
 
+        <SafeModeRow styles={styles} colors={colors} on={safeMode} onChange={(v) => updateSettings({ safeMode: v })} />
+        {!safeMode && (
         <View testID="tool-groups" style={styles.scopeNote}>
           <Text style={styles.toolName}>Permissions in one tap</Text>
           <Text style={styles.toolDescription}>
@@ -109,11 +126,12 @@ export const ToolsScreen: React.FC = () => {
               trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={colors.primary} />
           </View>
         </View>
+        )}
 
-        <WebSearchSettings />
+        {!safeMode && <WebSearchSettings />}
 
 
-        {shownTools.map(tool => {
+        {(safeMode ? [] : shownTools).map(tool => {
           const isEnabled = enabledTools.includes(tool.id);
           return (
             <View key={tool.id} style={styles.toolRow} testID={`tool-picker-row-${tool.id}`}>

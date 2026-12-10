@@ -7,6 +7,7 @@
 import { act } from '@testing-library/react-native';
 import { useAppStore } from '../../src/stores/appStore';
 import { useChatStore } from '../../src/stores/chatStore';
+import { useChatDrafts } from '../../src/chats/draftStore';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useProjectStore } from '../../src/stores/projectStore';
 import { useWhisperStore } from '../../src/stores/whisperStore';
@@ -100,6 +101,9 @@ export const resetStores = (): void => {
     },
     checklistDismissed: false,
   });
+
+  // Reset unsent drafts (kept per chat between launches)
+  useChatDrafts.setState({ drafts: {} });
 
   // Reset chat store
   useChatStore.setState({
