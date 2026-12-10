@@ -180,7 +180,8 @@ function reviewSkillTool(text: string): string {
 function triageTool(tail: string): string {
   const hit = triageLog(tail);
   if (!hit) return 'No error line found in this log.';
-  const where = hit.file ? ` at ${hit.file}${hit.line ? `:${hit.line}` : ''}` : '';
+  const line = hit.line ? `:${hit.line}` : '';
+  const where = hit.file ? ` at ${hit.file}${line}` : '';
   return `First error${where}: ${hit.message}`;
 }
 
