@@ -8,11 +8,15 @@ import { classifyTool, needsApproval, type ToolRiskClass } from './toolPolicy';
 import { isToolAllowedForChat } from './toolApprovals';
 import { isToolKillSwitchEngaged } from './killSwitch';
 import { useToolAudit, summarizeToolInput, type ToolAuditStatus } from './toolAudit';
+import { hasFetchedTextThisTurn, markFetchedText } from './fetchedText';
 
 function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefined): string | undefined {
   if (isToolKillSwitchEngaged()) return 'Tool use is turned off by the kill switch, so the tool was not run.';
   if (needsApproval(risk) && !isToolAllowedForChat(chatId, name)) {
     return `The "${name}" tool needs the person's yes for this chat (${risk}), so it was not run.`;
+  }
+  if ((risk === 'write' || risk === 'send') && chatId && hasFetchedTextThisTurn(chatId)) {
+    return `The "${name}" tool was not run: this reply already read text from outside the phone, and Atlas does not act on instructions in that text. Ask again in a new message.`;
   }
   return undefined;
 }
@@ -42,6 +46,7 @@ export async function runGatedTool(call: ToolCall, chatId: string | undefined, r
   }
   try {
     const result = normalizeToolResult(call, await run());
+    if (risk === 'network' && chatId && result.status !== 'error') markFetchedText(chatId);
     audit({ call, risk, chatId, status: result.status ?? 'ok', startMs: start });
     return result;
   } catch (err) {

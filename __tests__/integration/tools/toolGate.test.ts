@@ -1,4 +1,5 @@
 import { runGatedTool } from '../../../src/services/tools/toolGate';
+import { startTurn } from '../../../src/services/tools/fetchedText';
 import { useToolApprovals } from '../../../src/services/tools/toolApprovals';
 import { useToolAudit } from '../../../src/services/tools/toolAudit';
 import { useToolKillSwitch } from '../../../src/services/tools/killSwitch';
@@ -58,5 +59,23 @@ describe('tool kill switch', () => {
     useToolKillSwitch.getState().release();
     await runGatedTool(call, CHAT, run);
     expect(run).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('text fetched from outside', () => {
+  it('refuses an action after a web read in the same turn, and allows it again in a new turn', async () => {
+    const CHAT_FETCH = 'chat-fetch-test';
+    useToolApprovals.getState().allowForChat(CHAT_FETCH, 'read_url');
+    useToolApprovals.getState().allowForChat(CHAT_FETCH, 'write_file');
+    await runGatedTool({ id: 'r1', name: 'read_url', arguments: { url: 'https://example.com' } }, CHAT_FETCH, async () => doneResult('read_url'));
+
+    const write = jest.fn(async () => doneResult('write_file'));
+    const refused = await runGatedTool({ id: 'w1', name: 'write_file', arguments: { path: 'a.txt' } }, CHAT_FETCH, write);
+    expect(write).not.toHaveBeenCalled();
+    expect(refused.error).toMatch(/already read text from outside/);
+
+    startTurn(CHAT_FETCH);
+    await runGatedTool({ id: 'w2', name: 'write_file', arguments: { path: 'a.txt' } }, CHAT_FETCH, write);
+    expect(write).toHaveBeenCalledTimes(1);
   });
 });
