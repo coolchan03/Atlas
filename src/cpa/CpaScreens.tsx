@@ -24,6 +24,8 @@ import { useCpa, type CpaTopic } from './store';
 import { useTopics, courseProgress } from '../topics/store';
 import { boardCovers, ensureExamCourse } from './course';
 import { refineOutline } from './refine';
+import { cpaTopicInput } from './topicDeckInput';
+import { topicDeck } from '../presentations/topicDeck';
 import { useProjectStore } from '../stores/projectStore';
 import { CoverageCard } from './CoverageCard';
 import { WeakBoardCard } from './WeakBoardCard';
@@ -88,7 +90,7 @@ const ExamCard: React.FC<{ code: ExamCode; onOpen: () => void }> = ({ code, onOp
   );
 };
 
-const TopicRow: React.FC<{ topic: CpaTopic; ticked: boolean; label: string; onTick: () => void; onCheck: () => void; onRemove: () => void }> = ({ topic, ticked, label, onTick, onCheck, onRemove }) => {
+const TopicRow: React.FC<{ topic: CpaTopic; ticked: boolean; label: string; onTick: () => void; onCheck: () => void; onSlides: () => void; onRemove: () => void }> = ({ topic, ticked, label, onTick, onCheck, onSlides, onRemove }) => {
   const { colors } = useTheme();
   return (
     <View style={styles.topic} testID={`cpa-topic-${topic.id}`}>
@@ -101,6 +103,9 @@ const TopicRow: React.FC<{ topic: CpaTopic; ticked: boolean; label: string; onTi
       </View>
       <TouchableOpacity onPress={onCheck} style={[styles.check, { borderColor: colors.primary }]} accessibilityRole="button" accessibilityLabel={`Check my understanding of ${topic.name}`} testID={`cpa-check-${topic.id}`}>
         <Text style={{ color: colors.primary }}>Check</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={onSlides} style={[styles.check, { borderColor: colors.primary }]} accessibilityRole="button" accessibilityLabel={`Make slides for ${topic.name}`} testID={`cpa-slides-${topic.id}`}>
+        <Text style={{ color: colors.primary }}>Slides</Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={onRemove} accessibilityLabel={`Remove ${topic.name}`} hitSlop={8}><Icon name="x" size={16} color={colors.textMuted} /></TouchableOpacity>
     </View>
@@ -215,7 +220,8 @@ export const CpaExamScreen: React.FC = () => {
               <Text style={[styles.area, { color: colors.text }]}>{area} ({done} of {inArea.length})</Text>
               {inArea.map((t) => (
                 <TopicRow key={t.id} topic={t} ticked={t.covered || boardCovers(status.board, t.name)} label={describeEvidence(evidenceOf(t.id))} onTick={() => toggle(code, t.id)}
-                  onCheck={() => navigation.navigate('Practice', { projectId, examCode: code, topic: t.name })} onRemove={() => removeTopic(code, t.id)} />
+                  onCheck={() => navigation.navigate('Practice', { projectId, examCode: code, topic: t.name })}
+                  onSlides={() => navigation.navigate('Presentations', topicDeck(cpaTopicInput(t, status.board?.bookChapters)))} onRemove={() => removeTopic(code, t.id)} />
               ))}
             </View>
           );

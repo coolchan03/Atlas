@@ -47,6 +47,11 @@ it('plays the Health and help unit and moves along the board', async () => {
   expect(useLanguage.getState().progress['es-ES'].help.stars).toBe(3);
   expect(useLanguage.getState().xp).toBeGreaterThanOrEqual(60);
   expect(useLanguage.getState().streak.count).toBe(1);
+  // The finished lesson opens its words as slides in the presentation editor.
+  fireEvent.press(lesson.getByTestId('lesson-slides'));
+  expect(mockNav.navigate).toHaveBeenCalledWith('Presentations', expect.objectContaining({
+    slides: expect.arrayContaining([expect.objectContaining({ layout: 'title' }), expect.objectContaining({ title: 'Review questions' })]),
+  }));
 
   const after = render(<LanguageScreen />);
   expect(after.getByLabelText('Health and help 1/2, done')).toBeTruthy();
