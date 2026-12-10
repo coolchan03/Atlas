@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button, Card, ModelCard } from '../components';
+import { ModelFitNotice } from '../components/ModelFitNotice';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
 import { RemoteServerModal } from '../components/RemoteServerModal';
 import { useTheme, useThemedStyles } from '../theme';
@@ -392,17 +393,19 @@ export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
             const modelKey = makeModelKey(LITERT_PARENT_ID, file.name);
             const progress = downloadProgressFor(storeDownloads[modelKey]);
             return (
-              <LiteRTModelCard
-                key={file.name}
-                file={file}
-                index={index}
-                curatedEntry={getCuratedLiteRTEntry(file.name)}
-                progress={progress}
-                downloaded={downloadedModels.find(d => d.id === `${LITERT_PARENT_ID}/${file.name}`)}
-                totalRamGB={totalRamGB}
-                onDownload={() => handleLiteRTDownload(file)}
-                onCancel={() => handleCancelDownload(LITERT_PARENT_ID, file.name)}
-              />
+              <React.Fragment key={file.name}>
+                <ModelFitNotice sizeBytes={file.size} totalRamMB={totalRamGB * 1024} />
+                <LiteRTModelCard
+                  file={file}
+                  index={index}
+                  curatedEntry={getCuratedLiteRTEntry(file.name)}
+                  progress={progress}
+                  downloaded={downloadedModels.find(d => d.id === `${LITERT_PARENT_ID}/${file.name}`)}
+                  totalRamGB={totalRamGB}
+                  onDownload={() => handleLiteRTDownload(file)}
+                  onCancel={() => handleCancelDownload(LITERT_PARENT_ID, file.name)}
+                />
+              </React.Fragment>
             );
           })}
 
@@ -422,18 +425,20 @@ export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
             const modelKey = makeModelKey(model.id, recFile.name);
             const progress = downloadProgressFor(storeDownloads[modelKey]);
             return (
-              <RecommendedModelCard
-                key={model.id}
-                model={model}
-                recFile={recFile}
-                index={index}
-                progress={progress}
-                downloaded={downloadedModels.find(d => d.id === `${model.id}/${recFile.name}`)}
-                totalRamGB={totalRamGB}
-                isTrending={trendingModelIds.has(model.id)}
-                onDownload={() => handleDownload(model.id, recFile)}
-                onCancel={() => handleCancelDownload(model.id, recFile.name)}
-              />
+              <React.Fragment key={model.id}>
+                <ModelFitNotice sizeBytes={recFile.size} totalRamMB={totalRamGB * 1024} />
+                <RecommendedModelCard
+                  model={model}
+                  recFile={recFile}
+                  index={index}
+                  progress={progress}
+                  downloaded={downloadedModels.find(d => d.id === `${model.id}/${recFile.name}`)}
+                  totalRamGB={totalRamGB}
+                  isTrending={trendingModelIds.has(model.id)}
+                  onDownload={() => handleDownload(model.id, recFile)}
+                  onCancel={() => handleCancelDownload(model.id, recFile.name)}
+                />
+              </React.Fragment>
             );
           })}
 

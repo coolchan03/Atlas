@@ -9,6 +9,8 @@ import React, { useRef, useState } from 'react';
 import { Alert, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { AppSheet } from './AppSheet';
+import { PrivacyLogSheet } from './PrivacyLogSheet';
+import { UsageSheet } from './UsageSheet';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from './CustomAlert';
 import { useTheme } from '../theme';
 import { useChatStore } from '../stores';
@@ -38,6 +40,8 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
   const [newPin, setNewPin] = useState('');
   const [newPin2, setNewPin2] = useState('');
   const [pinBusy, setPinBusy] = useState(false);
+  const [privacyTarget, setPrivacyTarget] = useState<Conversation | null>(null);
+  const [usageTarget, setUsageTarget] = useState<Conversation | null>(null);
 
   const closePin = () => { setPinTarget(null); setNewPin(''); setNewPin2(''); };
   const savePin = async () => {
@@ -84,6 +88,8 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
 
   const element = (
     <>
+      <PrivacyLogSheet visible={!!privacyTarget} conversationId={privacyTarget?.id ?? ''} onClose={() => setPrivacyTarget(null)} />
+      <UsageSheet visible={!!usageTarget} conversationId={usageTarget?.id ?? ''} projectId={usageTarget?.projectId} onClose={() => setUsageTarget(null)} />
       <AppSheet visible={!!menuTarget} title="Chat options" enableDynamicSizing
         onClose={() => setMenuTarget(null)}
         onClosed={() => { const action = afterMenuClose.current; afterMenuClose.current = null; action?.(); }}>
@@ -93,6 +99,8 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
               {menuTarget.pinVerifier ? 'Locked conversation' : menuTarget.title}
             </Text>
             {menuAction('info', 'What this chat uses', () => finishMenu(() => Alert.alert('What this chat uses', chatContextFor(menuTarget).join('\n'))))}
+            {menuAction('shield', 'Privacy log', () => finishMenu(() => setPrivacyTarget(menuTarget)))}
+            {menuAction('bar-chart-2', 'Usage and cost', () => finishMenu(() => setUsageTarget(menuTarget)))}
             {menuAction('edit-2', 'Rename', () => finishMenu(() => {
               setRenameTitle(menuTarget.title); setRenameTarget(menuTarget);
             }))}

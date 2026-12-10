@@ -14,6 +14,8 @@ import { startStallWatchdog } from './generationWatchdog';
 import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 import { maybeScheduleSharePrompt } from '../utils/sharePrompt';
 import { remoteServerManager } from './remoteServerManager';
+import { recordRemoteSend } from './privacyLog';
+import { assertWithinMonthlyCap, recordRemoteUsage } from './remoteUsage';
 import { yieldToChat } from './llmJobQueue';
 import { logIgnored } from '../utils/logIgnored';
 import {
@@ -350,17 +352,31 @@ class GenerationService {
   }
 
   /** Generate a response using a remote provider */
+  /**
+   * Gate and log one remote dispatch. Throws when the monthly cap is reached, before anything is sent.
+   * Returns false when the busy check will refuse the dispatch; such a dispatch never leaves the phone, so it is not logged or counted.
+   */
+  private beginRemoteDispatch(conversationId: string, messages: Message[]): boolean {
+    if (this.state.isGenerating) return false;
+    assertWithinMonthlyCap();
+    recordRemoteSend(conversationId, messages);
+    return true;
+  }
+
   async generateRemoteResponse(
     conversationId: string,
     messages: Message[],
     onFirstToken?: () => void,
   ): Promise<void> {
+    const dispatched = this.beginRemoteDispatch(conversationId, messages);
+    const startedAt = Date.now();
     const provider = this.getCurrentProvider();
     this.activeRemoteProviderAtStart = provider ?? null;
     try {
       return await generateRemoteResponseImpl(this, { conversationId, messages, onFirstToken });
     } finally {
       if (this.activeRemoteProviderAtStart === provider) this.activeRemoteProviderAtStart = null;
+      if (dispatched) recordRemoteUsage(conversationId, messages, startedAt);
     }
   }
 
@@ -370,12 +386,15 @@ class GenerationService {
     messages: Message[],
     options: GenerationWithToolsRequest['options'],
   ): Promise<void> {
+    const dispatched = this.beginRemoteDispatch(conversationId, messages);
+    const startedAt = Date.now();
     const provider = this.getCurrentProvider();
     this.activeRemoteProviderAtStart = provider ?? null;
     try {
       return await generateRemoteWithToolsImpl(this, { conversationId, messages, options });
     } finally {
       if (this.activeRemoteProviderAtStart === provider) this.activeRemoteProviderAtStart = null;
+      if (dispatched) recordRemoteUsage(conversationId, messages, startedAt);
     }
   }
 
