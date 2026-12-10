@@ -233,6 +233,8 @@ Each step ends with the device checks listed above and a commit on the branch.
 
 ## Parked (needs device logs, examples or a decision)
 
+- **Offline feed, camera closeup and look-alike card: not wired.** Drafts only. The feed (`src/offlineFeed/`) has no generator call into the local model, no tool, and no navigation entry. The closeup card (`src/photo/CloseupRequestCard.tsx`) is not reached from a `request_closeup` tool call or the camera flow. The look-alike card has no identification source and no offline look-alike lookup. Needs a device check of the torch and the vision model, and a decision on where each screen lives.
+- **Android build and device checks for these drafts:** not run. No Android SDK or JDK 17 here, by user rule. Needs CI and a phone.
 These stopped or were left out. Work continues on other items; they come back only when asked.
 
 - **Sync timeouts:** needs device logs from both phones.

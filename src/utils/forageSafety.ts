@@ -52,3 +52,6 @@ export function enforceForageSafety(text: string): string {
   }
   return text;
 }
+
+/** True when a name is a fungus (mushroom, toadstool, bolete...). Used by the comparison card. */
+export const isFungusName = (name: string): boolean => FUNGI.test(name);
