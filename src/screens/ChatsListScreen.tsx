@@ -2,6 +2,8 @@ import { logIgnored } from '../utils/logIgnored';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { matchChats } from '../chats/chatSearch';
+import { useChatListFilters } from '../chats/useChatListFilters';
+import { ChatSearchFilters } from '../chats/ChatSearchFilters';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { View, Text, FlatList, TouchableOpacity, Platform, Modal, TextInput, StyleSheet } from 'react-native';
@@ -226,7 +228,8 @@ export const ChatsListScreen: React.FC = () => {
   const settledSearch = useDebouncedValue(searchText, SEARCH_PAUSE_MS);
   // Clearing the box shows the whole list at once; only typing waits for a pause.
   const query = searchText.trim() === '' ? '' : settledSearch.trim().toLocaleLowerCase();
-  const matchingConversations = useMemo(() => matchChats(sortedConversations, query, getProject), [sortedConversations, query, getProject]);
+  const chatFilterState = useChatListFilters(sortedConversations, searchOpen);
+  const matchingConversations = useMemo(() => matchChats(chatFilterState.filtered, query, getProject), [chatFilterState.filtered, query, getProject]);
   const searchExpanded = new Set(expandedProjectIds);
   if (query) for (const chat of matchingConversations) if (chat.projectId && !searchCollapsedIds.includes(chat.projectId)) searchExpanded.add(chat.projectId);
   const chatRows = buildChatListRows(matchingConversations, projects, searchExpanded);
@@ -266,7 +269,7 @@ export const ChatsListScreen: React.FC = () => {
           accessibilityHint="Long press to open or close locked chats">
           <Text style={styles.title}>{showArchived ? 'Archived chats' : vaultOpen && hideLocked ? 'Chats + vault' : 'Chats'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => { setSearchOpen(v => !v); setSearchText(''); setSearchCollapsedIds([]); }}
+        <TouchableOpacity onPress={() => { setSearchOpen(v => !v); setSearchText(''); setSearchCollapsedIds([]); chatFilterState.reset(); }}
           accessibilityLabel={searchOpen ? 'Close chat search' : 'Search chats'} style={staticStyles.h2}>
           <Icon name={searchOpen ? 'x' : 'search'} size={19} color={colors.textMuted} />
         </TouchableOpacity>
@@ -293,6 +296,7 @@ export const ChatsListScreen: React.FC = () => {
           <TextInput autoFocus value={searchText} onChangeText={setSearchText}
             testID="search-chats-input" placeholder="Search chats and projects"
             placeholderTextColor={colors.textMuted} style={[staticStyles.h6, { color: colors.text }]} />
+          <ChatSearchFilters filters={chatFilterState.chatFilters} onChange={chatFilterState.setChatFilters} projects={chatFilterState.choices.projects} agents={chatFilterState.choices.agents} />
         </View>
       )}
       {chatRows.length === 0 ? (
