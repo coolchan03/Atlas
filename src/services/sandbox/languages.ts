@@ -22,15 +22,13 @@ export const SANDBOX_LANGUAGES: SandboxLanguage[] = [
   { id: 'json', name: 'JSON', mode: 'run', note: 'Parsed in the sandbox.' },
   { id: 'python', name: 'Python', mode: 'check', note: 'Checked for syntax on the phone. Not run yet.' },
   { id: 'java', name: 'Java', mode: 'check', note: 'Checked for syntax on the phone. Not compiled or run.' },
-  { id: 'c', name: 'C', mode: 'check', note: 'Checked for syntax on the phone. Not compiled or run.' },
-  { id: 'cpp', name: 'C++', mode: 'check', note: 'Checked for syntax on the phone. Not compiled or run.' },
 ];
 
 const BY_ID = new Map(SANDBOX_LANGUAGES.map((l) => [l.id, l]));
 
 /** The language entry for an id or a common alias ("js", "ts", "c++", "py"), or null when the sandbox does not know it. */
 export function sandboxLanguage(id: string): SandboxLanguage | null {
-  const key = id.trim().toLowerCase().replace(/^c\+\+$/, 'cpp').replace(/^js$/, 'javascript').replace(/^ts$/, 'typescript').replace(/^py$/, 'python');
+  const key = id.trim().toLowerCase().replace(/^js$/, 'javascript').replace(/^ts$/, 'typescript').replace(/^py$/, 'python');
   return BY_ID.get(key) ?? null;
 }
 

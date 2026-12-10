@@ -49,7 +49,7 @@ describe('run_code routes markup and C-family code to the checks', () => {
     expect(await runSandboxTool({ code: '<div>', language: 'html' })).toMatch(/^HTML check: 1 problem/);
   });
 
-  it('checks C without compiling it', async () => {
-    expect(await runSandboxTool({ code: 'int x = 1', language: 'c' })).toMatch(/^C check: 1 problem/);
+  it('checks Java without compiling it', async () => {
+    expect(await runSandboxTool({ code: 'int x = 1', language: 'java' })).toMatch(/^Java check: 1 problem/);
   });
 });

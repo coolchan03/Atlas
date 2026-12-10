@@ -6,12 +6,13 @@ describe('sandbox languages', () => {
     expect(sandboxLanguage('json')?.mode).toBe('run');
     expect(sandboxLanguage('python')?.mode).toBe('check');
     expect(sandboxLanguage('java')?.mode).toBe('check');
+    expect(sandboxLanguage('c')).toBeNull();
   });
 
   it('understands the common short names', () => {
     expect(sandboxLanguage('js')?.id).toBe('javascript');
     expect(sandboxLanguage('TS')?.id).toBe('typescript');
-    expect(sandboxLanguage('c++')?.id).toBe('cpp');
+    expect(sandboxLanguage('c++')).toBeNull();
     expect(sandboxLanguage('py')?.id).toBe('python');
   });
 
@@ -21,7 +22,7 @@ describe('sandbox languages', () => {
 
   it('says plainly what happens to each language', () => {
     expect(sandboxModeText(sandboxLanguage('javascript')!)).toBe('JavaScript: runs in the sandbox.');
-    expect(sandboxModeText(sandboxLanguage('c')!)).toMatch(/^C: Checked for syntax/);
-    expect(SANDBOX_LANGUAGES.length).toBeGreaterThanOrEqual(9);
+    expect(sandboxModeText(sandboxLanguage('java')!)).toMatch(/^Java: Checked for syntax/);
+    expect(SANDBOX_LANGUAGES.length).toBeGreaterThanOrEqual(7);
   });
 });

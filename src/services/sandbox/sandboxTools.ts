@@ -70,7 +70,7 @@ async function inputFor(args: Record<string, unknown>): Promise<string> {
 function checkWithoutRunning(lang: SandboxLanguage, code: string): string | null {
   if (lang.id === 'python') return pythonReport(code);
   if (lang.id === 'html' || lang.id === 'css') return markupReport(lang.id, code);
-  if (lang.id === 'c' || lang.id === 'cpp' || lang.id === 'java') return cFamilyReport(lang.name, code);
+  if (lang.id === 'java') return cFamilyReport(lang.name, code);
   if (lang.mode !== 'run') return `Not run. ${sandboxModeText(lang)}`;
   return null;
 }
