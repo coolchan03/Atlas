@@ -2,6 +2,8 @@
  * Turns a raw failure into something a person can act on: what failed, the likely cause (only when it can be told from the message),
  * a safe next step, and whether trying the same thing again can help. Also makes diagnostics safe to share. Pure.
  */
+import { redactSecrets as maskKnownSecrets } from '../secrets/redaction';
+
 type ErrorKind = 'permission' | 'offline' | 'corrupt-file' | 'unsupported-file' | 'memory' | 'backend' | 'checksum' | 'storage' | 'cancelled' | 'unknown';
 export interface ErrorExplanation { kind: ErrorKind; what: string; cause?: string; next: string; /** True only when the same step is safe and likely to work if repeated. */ retryable: boolean }
 
@@ -39,9 +41,9 @@ export function redactDiagnostics(text: string): string {
   return redactSecrets(text).replace(/\b\d{4,}\b/g, '[number]');
 }
 
-/** For shared logs: secrets and coordinates go, and only phone-length numbers (9+ digits); sizes, speeds and short numbers stay. */
-export function redactForSharing(text: string): string {
-  return redactSecrets(text).replace(/\b\d{9,}\b/g, '[number]');
+/** For shared logs: secrets and coordinates go, and only phone-length numbers (9+ digits); sizes, speeds and short numbers stay. `secrets` are known values to mask as well as key-shaped strings. */
+export function redactForSharing(text: string, secrets: string[] = []): string {
+  return maskKnownSecrets(redactSecrets(text), secrets).replace(/\b\d{9,}\b/g, '[number]');
 }
 
 /** The text offered by "Share details": the plain explanation plus the redacted raw message. */

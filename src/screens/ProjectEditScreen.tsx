@@ -32,6 +32,7 @@ import { projectSettings } from '../configuration/checkpoints';
 import { FolderPicker } from '../components/FolderPicker';
 import { protectProject, permanentlyUnprotectProject } from '../stores/protectedProjectStorage';
 import { PROJECT_TYPES, isStarterInstructions, projectType, type ProjectKind } from '../projects/projectTypes';
+import { writeProjectSetupFiles } from '../projects/projectSetupWriter';
 import { whatToTry } from '../utils/whatToTry';
 const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = 'rgba(0,0,0,0.5)';
 const COLOR_FFF = '#fff';
@@ -141,7 +142,7 @@ export const ProjectEditScreen: React.FC = () => {
         parentId,
       });
     } else {
-      createProject({
+      const created = createProject({
         name: formData.name.trim(),
         description: formData.description.trim(),
         systemPrompt: formData.systemPrompt.trim(),
@@ -151,6 +152,7 @@ export const ProjectEditScreen: React.FC = () => {
         kind,
         ...(parentId ? { parentId } : {}),
       });
+      void writeProjectSetupFiles(created).catch(() => undefined);
     }
 
     navigation.goBack();

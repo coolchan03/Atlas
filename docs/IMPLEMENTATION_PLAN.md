@@ -6,6 +6,11 @@ Built: pure round loop (`src/teams/orchestrator.ts`), deterministic checks (`src
 
 ## Parked
 
+- **Role runner items (task queue, hand-off, notifications and hand-offs, limits, role profiles).** The pure cores are built and tested: `src/tasks/taskQueue.ts`, `src/tasks/handoff.ts`, `src/tasks/roleNotices.ts`, `src/roles/roleLimits.ts`, `src/roles/roleProfile.ts`. Nothing calls them, and no queue store exists to persist them. Needs Phase 2 item 11 (role runner) and the Phase 6 OpenClaw integration first. The notification part needs a device.
+- **Secrets vault (jobs).** `src/secrets/redaction.ts` has the per-tool secret allowlist (`allowedSecretsFor`), but there is no encrypted key store and no role to give keys to. Needs a decision on the store (reuse the protected vault in `src/stores/protectedStudyVault.ts`, or a new keychain-backed store) and the role runner.
+- **Secure pairing.** QR pairing exists (`src/services/nearbySync/index.ts`, native `pair`). "Encrypt the link" and "keep working off the home network" are not specified: needs a decision on the threat model and the relay or overlay network, and a two-phone check on a device.
+- **How-to guidance.** Needs the owner's exact build, push and publish steps (from `docs/FUTURE_NOTES.md`), and a decision on whether it ships as a bundled skill or as prompt text, before it can be tested against the repo's steps.
+
 ## Decisions needed first
 
 1. **Sync timeouts (device).** The likely causes are listed in the notes. The fix depends on which one happens on a real device, so pull the dev log from both phones first.

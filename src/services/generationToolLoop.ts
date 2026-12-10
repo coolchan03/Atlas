@@ -27,6 +27,7 @@ import { parseGemmaNativeToolCalls, parseToolCallsFromText } from './toolCallPar
 import { LIBRARY_TOOL_IDS } from './researchLibrary/tools';
 import { buildDateContext, buildExactTimeNote, nowParts } from './toolLoopTime';
 import { runGatedTool } from './tools/toolGate';
+import { startTurn } from './tools/fetchedText';
 import { trackToolAbort } from './tools/killSwitch';
 export { parseToolCallsFromText };
 const MAX_TOOL_ITERATIONS = 3;
@@ -640,6 +641,7 @@ async function selectEffectiveSchemas(ctx: ToolLoopContext, builtInSchemas: any[
 export interface ToolLoopOutcome { interrupted: boolean }
 
 export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome> {
+  startTurn(ctx.conversationId);
   const chatStore = useChatStore.getState();
   const builtInSchemas = getToolsAsOpenAISchema(ctx.enabledToolIds);
   const extSchemas = getToolExtensions().flatMap(e => e.getOpenAISchemas?.() ?? []);

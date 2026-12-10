@@ -1,4 +1,4 @@
-import { checkGithubWrite, MAX_UPLOAD_BYTES } from '../../../src/services/github/standingRules';
+import { checkGithubWrite, MAX_UPLOAD_BYTES, utf8Bytes } from '../../../src/services/github/standingRules';
 
 describe('standing rules for GitHub writes', () => {
   it('an upload within the cap is allowed, one over it is not', () => {
@@ -10,5 +10,12 @@ describe('standing rules for GitHub writes', () => {
     expect(checkGithubWrite({ kind: 'overwrite', bytes: 10, confirmed: false })).toEqual({ ok: false, reason: 'needs-confirmation' });
     expect(checkGithubWrite({ kind: 'overwrite', bytes: 10, confirmed: true })).toEqual({ ok: true });
     expect(checkGithubWrite({ kind: 'delete' })).toEqual({ ok: false, reason: 'delete-not-allowed' });
+  });
+
+  it('counts the bytes of multi-byte text, not the characters', () => {
+    expect(utf8Bytes('abc')).toBe(3);
+    expect(utf8Bytes('é')).toBe(2);
+    expect(utf8Bytes('€')).toBe(3);
+    expect(utf8Bytes('😀')).toBe(4);
   });
 });

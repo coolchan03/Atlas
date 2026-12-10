@@ -6,6 +6,7 @@ import { logIgnored } from '../utils/logIgnored';
  */
 import { appLogLines, previousSessionLog, type AppLogLine } from '../utils/appLog';
 import { redactForSharing } from '../utils/explainError';
+import { knownSecretValues } from '../secrets/knownSecrets';
 
 const MAX_CHARS = 220_000;
 const stamp = (l: AppLogLine): string => `${new Date(l.at).toISOString().slice(11, 19)} ${l.level === 'log' ? '' : String(l.level.toUpperCase()).concat(' ')}${l.message}`;
@@ -72,7 +73,8 @@ export async function gatherSupportReport(): Promise<string> {
   let state = '';
   try { state = describeState(); } catch { state = ''; }
   // Redacted before it leaves the phone: tokens, keys, emails, file paths, locations and long numbers are replaced.
-  return redactForSharing(formatSupportReport({ diagnostics, state, briefing, lines: appLogLines(), previous: previousSessionLog(), now: Date.now() }));
+  const report = formatSupportReport({ diagnostics, state, briefing, lines: appLogLines(), previous: previousSessionLog(), now: Date.now() });
+  return redactForSharing(report, await knownSecretValues());
 }
 
 /** Saves the report as a text file and opens the phone's share sheet for it. Returns false when it could not be saved or shared. */
