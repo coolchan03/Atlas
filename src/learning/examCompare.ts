@@ -1,5 +1,6 @@
 /** Which questions, which subject, which model and which grading rules a run used. Runs are only compared when all of these match. */
-export interface ExamContext { subjectId: string; questionSet: string; model: string; grading: string }
+/** `model` is the learner's model; `judgeModel` is the judge's (absent in older results). Only `model` decides comparability. */
+export interface ExamContext { subjectId: string; questionSet: string; model: string; grading: string; judgeModel?: string }
 /** All that comparing two runs needs of them (defined here, not imported from exams.ts, so the two modules do not depend on each other). */
 export interface Comparable { context?: ExamContext }
 

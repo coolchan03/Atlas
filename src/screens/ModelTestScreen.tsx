@@ -17,6 +17,8 @@ import type { Message } from '../types';
 import { useSpeedStats, estimateReply, fmtSec, speedHealthLabel } from '../atlasTools/speed';
 import { localUniqueId } from '../utils/uniqueId';
 import { ImageModelTestScreen } from './ImageModelTestScreen';
+import { ModelGradesCard } from '../components/ModelGradesCard';
+import { exams } from '../learning/engine';
 import { isOverridableMemoryError } from '../utils/modelLoadErrors';
 import { cancelTuning, tuneDevice, type TuneOutcome, type TuneProgress } from '../services/deviceTuner';
 const COLOR_FFF = '#fff';
@@ -316,6 +318,7 @@ const TextModelTestScreen: React.FC = () => {
                 </TouchableOpacity>
               )}
             </View>
+            <ModelGradesCard modelId={model.id} history={exams.history(200)} />
             {model.engine === 'llama' && (
               <View style={card} testID="model-tune">
                 <Text style={[{ color: colors.text }, literalStyles.s14]}>Find the best settings</Text>

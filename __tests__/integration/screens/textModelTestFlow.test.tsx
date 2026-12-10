@@ -7,6 +7,8 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 type S = {
+  /** Saved graded exam runs for this model, as learner and as judge. */
+  grades?: boolean;
   model?: Record<string, unknown>; mem?: Record<string, unknown>; generating?: boolean; reply?: string; loadThrows?: string; tps?: number; gpu?: boolean; npu?: boolean; soc?: string;
   readThrows?: boolean; cpuForFile?: boolean; vision?: boolean; lite?: boolean; liteBackend?: string; vulkan?: Record<string, unknown>; tune?: 'ok' | 'fail' | 'cancel' | 'none'; prevActive?: string | null; maxCtx?: number;
 };
@@ -73,6 +75,15 @@ function setup(s: S = {}) {
   const prev = createDownloadedModel({ id: 'prev', name: 'Previous model', filePath: '/models/p.gguf' });
   useAppStore.setState({ downloadedModels: [model, prev], activeModelId: s.prevActive === undefined ? 'prev' : s.prevActive, modelMaxContext: s.maxCtx ?? 32768 });
   (global as any).__textModelId = 'm-t';
+  if (s.grades) {
+    // The learning database is not open under test: the exam history it would return is given here instead.
+    const { exams } = require('../../../src/learning/engine');
+    const { BENCHMARK_VERSION } = require('../../../src/learning/exams');
+    const context = { subjectId: 'tax', questionSet: 'q1', model: 'm-t', judgeModel: 'm-t', grading: `benchmark ${BENCHMARK_VERSION}, with Judge second opinion` };
+    const item = (id: string, correct: boolean, reason?: string) => ({ id, correct, score: correct ? 1 : 0, outdated: false, seconds: 1, ...(reason ? { reason } : {}) });
+    const items = [item('a', true), item('b', false, 'wrong-answer'), item('c', false, 'stopped')];
+    jest.spyOn(exams, 'history').mockReturnValue([{ id: 'r1', version: BENCHMARK_VERSION, mode: 'baseline', at: '2026-12-01T00:00:00Z', metrics: { total: 3, correct: 1, accuracy: 0.5, outdatedAnswers: 0, unsupportedCitations: 0, repeatFailures: 0, averageSeconds: 1, context, items } }]);
+  }
   const { ModelTestScreen } = require('../../../src/screens/ModelTestScreen');
   const view = rtl.render(React.createElement(ModelTestScreen));
   const press = async (label: string | RegExp) => { await rtl.act(async () => { rtl.fireEvent.press(view.getByText(label)); }); await rtl.act(async () => { await new Promise((r) => setImmediate(r)); }); };
@@ -85,6 +96,12 @@ const rtl_press = async (h: ReturnType<typeof setup>, testID: string) => {
 };
 
 describe('the text model test', () => {
+  it('shows how often this model passed the graded checks, as the answering model and as the judge', () => {
+    const { view } = setup({ grades: true });
+    expect(view.getByTestId('model-grades-learner').props.children.join('')).toContain('50% right (1 of 2 questions)');
+    expect(view.getByTestId('model-grades-judge').props.children.join('')).toContain('50% right (1 of 2 questions)');
+  });
+
   it('passes with speeds, memory, abilities and a good verdict, then lets the person switch back', async () => {
     const { view, press, active, useAppStore } = setup({ gpu: true });
     await press('Start test');

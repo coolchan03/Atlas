@@ -29,7 +29,7 @@ export interface ExamItem { id: string; subjectId: string; topic: string; questi
  */
 export type ExamReason = 'correct' | 'wrong-answer' | 'outdated' | 'empty-answer' | 'no-sources' | 'no-approved-memory' | 'invalid-key' | 'inference-failure' | 'stopped';
 /** The reasons that mean a question was not graded, so it says nothing about what was learned. */
-const NOT_GRADED: ExamReason[] = ['invalid-key', 'inference-failure', 'stopped'];
+export const NOT_GRADED: ExamReason[] = ['invalid-key', 'inference-failure', 'stopped'];
 interface ItemResult {
   id: string; correct: boolean; score: number; outdated: boolean; seconds: number;
   /** What the answer earns: 1 when right, the share of facts it held when partly right, 0 when it used a forbidden wording. */
@@ -263,7 +263,7 @@ async function withSecondOpinion(asked: { item: ExamItem; fullAnswer: string; ju
 export const isAccepted = (r: { correct: boolean; credit?: number; outdated: boolean }): boolean => r.correct || (!r.outdated && (r.credit ?? 0) >= ACCEPT_SHARE);
 
 /** Runs every item in one mode. The answerer is the model plus whatever retrieval the mode allows; scoring stays here. */
-export async function runExam(input: { items: ExamItem[]; mode: ExamMode; answer: Answerer; previousFailures?: string[]; now?: () => number; giveUpAfter?: number; judge?: SecondOpinion; model?: string }): Promise<ExamMetrics> {
+export async function runExam(input: { items: ExamItem[]; mode: ExamMode; answer: Answerer; previousFailures?: string[]; now?: () => number; giveUpAfter?: number; judge?: SecondOpinion; model?: string; judgeModel?: string }): Promise<ExamMetrics> {
   const now = input.now ?? Date.now;
   const results: ItemResult[] = [];
   let unsupported = 0;
@@ -303,7 +303,7 @@ export async function runExam(input: { items: ExamItem[]; mode: ExamMode; answer
     total: results.length, ungraded, secondOpinion: !!input.judge, correct, mostlyRight: results.filter((r) => !r.correct && isAccepted(r)).length, accuracy: graded ? earned / graded : 0,
     supportedAccuracy: graded ? supportedCredit / graded : 0,
     ...(sourced ? { supportedCorrect: results.filter((r) => r.evidence === 'supported').length, unsupportedCorrect: results.filter((r) => r.evidence === 'unsupported').length } : {}),
-    context: examContext(input.items, !!input.judge, input.model),
+    context: { ...examContext(input.items, !!input.judge, input.model), ...(input.judgeModel ? { judgeModel: input.judgeModel } : {}) },
     outdatedAnswers: results.filter((r) => r.outdated).length, unsupportedCitations: unsupported,
     repeatFailures: results.filter((r) => !r.correct && !(r.reason && NOT_GRADED.includes(r.reason)) && failed.has(r.id)).length,
     averageSeconds: results.length ? results.reduce((a, r) => a + r.seconds, 0) / results.length : 0, items: results,

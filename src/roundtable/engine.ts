@@ -6,7 +6,11 @@
  */
 import { formatById, type Role, type RoundtableFormat, type Step } from './formats';
 
-export interface Turn { role: string; name: string; text: string; /** Actual local model used for this completed turn. */ modelId?: string; hidden?: boolean; /** A picture drawn for this turn (file path). */ image?: string }
+export interface Turn {
+  role: string; name: string; text: string; /** Actual local model used for this completed turn. */ modelId?: string; hidden?: boolean; /** A picture drawn for this turn (file path). */ image?: string;
+  /** The reviewer's verdict on this turn: approved (it counts as done) or changes asked. Absent when no review was run. */
+  reviewed?: 'approved' | 'changes';
+}
 
 type SessionStatus = 'running' | 'waiting' | 'stopped' | 'done' | 'error';
 
@@ -165,6 +169,7 @@ async function advanceSteps(session: Session, deps: Deps, switchTo: SwitchModel)
         turns: [...s.turns, { role: role.id, name: role.name, text: reply, hidden: step.kind === 'hidden', ...(deps.modelUsed?.() ? { modelId: deps.modelUsed() } : {}) }],
         state: step.kind === 'hidden' ? reply.slice(0, MAX_STATE) : s.state,
       };
+      if (step.reviews) s = { ...s, turns: markReviewed(s.turns, step.reviews, reply) };
       if (step.endsIf && new RegExp(step.endsIf).test(reply)) s = { ...s, cursor: closingIndex(s.steps, s.cursor) };
       if (wantsPicture(s, role, step)) s = await drawLast(s, deps);
       deps.onUpdate?.(s);
@@ -174,6 +179,14 @@ async function advanceSteps(session: Session, deps: Deps, switchTo: SwitchModel)
     }
   }
   return { ...s, status: 'done' };
+}
+
+/** Marks the latest turn of the reviewed role with the reviewer's verdict: a reply that begins APPROVED passes it, anything else asks for changes. Pure. */
+export function markReviewed(turns: Turn[], roleId: string, reply: string): Turn[] {
+  const at = turns.map((t) => t.role).lastIndexOf(roleId);
+  if (at < 0) return turns;
+  const reviewed = /^\s*approved\b/i.test(reply) ? 'approved' : 'changes';
+  return turns.map((t, i) => (i === at ? { ...t, reviewed } : t));
 }
 
 /** Whether the turn just written should be drawn: pictures are on, the turn or its role can be drawn, and it spoke rather than kept notes. */

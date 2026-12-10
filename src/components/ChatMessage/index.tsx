@@ -2,7 +2,7 @@ import { CitationChips } from '../CitationChips';
 import { LessonChips } from '../LessonChips';
 import { sourcesFromSearch, type CheckedCitation } from '../../study/citations';
 import { quoteForAsk, useQuoteDraft } from '../../utils/quoteDraft';
-import { whyThisReply } from '../../study/whyReply';
+import { WhyAnswerSheet } from '../WhyAnswerSheet';
 import { sourcesBefore, citedNumbers, markSources } from '../../study/replySources';
 import React, { useMemo, useState } from 'react';
 import { Alert, View, Text, TouchableOpacity, Clipboard } from 'react-native';
@@ -392,6 +392,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   const [showSelectText, setShowSelectText] = useState(false);
   const [showThinking, setShowThinking] = useState(!!isStreaming);
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
+  const [showWhy, setShowWhy] = useState(false);
 
   const { displayContent, parsedContent: rawParsed } = buildMessageData(message);
   // Source numbers: a reply that cites a search result as [1] shows a small raised 1 and lists the sources under it.
@@ -453,8 +454,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   };
   const handleWhy = () => {
     setShowActionMenu(false);
-    const why = whyThisReply(message.generationMeta);
-    Alert.alert('Why this reply', why || 'Nothing was recorded about what this reply was written from.');
+    setShowWhy(true);
   };
   const handleSources = () => {
     setShowActionMenu(false);
@@ -603,6 +603,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         onSelectText={handleSelectText}
         onCloseAlert={() => setAlertState(hideAlert())}
       />
+      {!isUser && <WhyAnswerSheet visible={showWhy} onClose={() => setShowWhy(false)} meta={message.generationMeta} sources={sources} />}
     </>
   );
 };

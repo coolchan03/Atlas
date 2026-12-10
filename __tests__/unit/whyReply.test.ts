@@ -1,7 +1,13 @@
-import { whyThisReply } from '../../src/study/whyReply';
+import { whyAnswer, hasWhyAnswer } from '../../src/study/whyReply';
 
-it('says what a reply was written from, line by line', () => {
-  expect(whyThisReply({ gpu: false, modelName: 'Gemma 4', lessonsUsed: ['General', 'Tax'], sources: [{ title: 'Guide (part 1)', quote: 'abc' }], routedToolNames: ['web_search'], truncated: true } as any))
-    .toBe('Model: Gemma 4\nLessons used: General and Tax\nDocument excerpts:\n1. Guide (part 1): "abc"\nTools it could use: web_search\nThe reply was cut off at the length limit.');
+it('collects what a reply was written from, for the sheet', () => {
+  const sources = [{ title: 'Guide (part 1)', quote: 'abc', verified: true }];
+  const a = whyAnswer({ gpu: true, gpuBackend: 'Metal', gpuLayers: 20, modelName: 'Model A', lessonsUsed: ['General', 'Tax'], routedToolNames: ['web_search'], truncated: true } as any, sources);
+  expect(a).toEqual({ model: 'Model A', memories: ['General', 'Tax'], sources, tools: ['web_search'], settings: ['Backend: Metal, 20 layers on the GPU'], cutOff: true });
+  expect(hasWhyAnswer(a)).toBe(true);
 });
-it('gives nothing when nothing was recorded', () => { expect(whyThisReply(undefined)).toBe(''); expect(whyThisReply({ gpu: false } as any)).toBe(''); });
+it('has nothing to show when nothing was recorded', () => {
+  const a = whyAnswer(undefined, []);
+  expect(hasWhyAnswer(a)).toBe(false);
+  expect(hasWhyAnswer(whyAnswer({ gpu: false } as any, []))).toBe(true);
+});

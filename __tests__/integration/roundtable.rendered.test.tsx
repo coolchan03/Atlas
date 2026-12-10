@@ -21,6 +21,8 @@ jest.mock('../../src/services/llm', () => ({
       if (/You are Pro/.test(system)) return 'Pro: Cars crowd out people, and the data shows it.';
       if (/You are Con/.test(system)) return 'Con: Shops lose customers who drive in.';
       if (/You are Referee/.test(system)) return 'PLACE: cellar. CARRYING: lamp.';
+      if (/You are a careful writer/.test(system)) return 'The boiler has been broken since Monday. Please fix it this week.';
+      if (/You are a sharp, fair editor/.test(system)) return /Check the final draft/.test(user) ? 'APPROVED. The note says what is wrong and what you need.' : 'Name the day the boiler broke.';
       if (/You are Narrator/.test(system)) return /Set the scene/.test(user) ? 'You stand at a small door. What do you do?' : 'The door opens onto a cellar. What now?';
       return 'ok';
     },
@@ -93,3 +95,19 @@ it('leaving while a turn is being written does not bring the old session back wh
   expect(view.queryByTestId('roundtable-run')).toBeNull(); // still on the setup screen
   expect(view.getByTestId('roundtable-setup')).toBeTruthy();
 }, 30000);
+
+it('a writer and an editor pass a draft back and forth, up to three rounds, and the editor checks the final draft', async () => {
+  const { rtl, view } = mount();
+  rtl.fireEvent.press(view.getByTestId('roundtable-format-writer-editor'));
+  expect(view.getByTestId('roundtable-blurb').props.children).toMatch(/up to three rounds/);
+  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-up'));
+  rtl.fireEvent.press(view.getByTestId('roundtable-rounds-up'));
+  expect(view.getByTestId('roundtable-rounds').props.children).toBe(3);
+  rtl.fireEvent.changeText(view.getByTestId('roundtable-topic'), 'A note to my landlord about the broken boiler');
+  rtl.fireEvent.press(view.getByTestId('roundtable-start'));
+  await rtl.waitFor(() => expect(view.getByText('Checked: approved by the reviewer.')).toBeTruthy(), { timeout: 8000 });
+  expect(view.getByTestId('roundtable-progress').props.children.join('')).toMatch(/8 of 8 steps · finished/);
+  expect(view.getAllByText(/Name the day the boiler broke/)).toHaveLength(3);
+  expect(view.getAllByText(/The boiler has been broken/)).toHaveLength(4);
+}, 30000);
+
