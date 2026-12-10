@@ -7,14 +7,24 @@ import { TYPOGRAPHY, SPACING } from '../constants';
 const PAGE = 12000;
 const PREVIEW_LIMIT = 40000;
 
-/** A bounded offline rendering of extracted text. It is not a pixel-perfect Office/PDF viewer. */
-export function DocumentReadView({ text, initialFormatted = false }: { text: string; initialFormatted?: boolean }) {
+/** The page (of PAGE characters) where a quoted passage starts, or -1 when the text does not contain it. Whitespace in the quote matches any whitespace. */
+export function passagePage(text: string, quote: string): number {
+  const words = quote.trim().split(/\s+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!words.length) return -1;
+  const at = text.search(new RegExp(words.join('\\s+'), 'i'));
+  return at < 0 ? -1 : Math.floor(at / PAGE);
+}
+
+/** A bounded offline rendering of extracted text. It is not a pixel-perfect Office/PDF viewer. `focus` is a quoted passage: the reader opens at its page and says whether it was found. */
+export function DocumentReadView({ text, initialFormatted = false, focus }: { text: string; initialFormatted?: boolean; focus?: string }) {
   const { colors } = useTheme();
   const [formatted, setFormatted] = useState(initialFormatted);
-  const [page, setPage] = useState(0);
+  const focusPage = focus ? passagePage(text, focus) : -1;
+  const [page, setPage] = useState(Math.max(0, focusPage));
   const pages = Math.max(1, Math.ceil(text.length / PAGE));
   const current = Math.min(page, pages - 1);
   return <View style={styles.container}>
+    {!!focus && <Text testID="passage-notice" style={[styles.notice, { color: colors.textSecondary }]}>{focusPage >= 0 ? `Showing the passage the answer quoted, on page ${focusPage + 1} of ${pages}.` : 'The quoted passage is not in this text.'}</Text>}
     <View style={styles.actions}>
       <TouchableOpacity accessibilityRole="button" onPress={() => setFormatted(v => !v)} testID="document-preview-format">
         <Text style={{ color: colors.primary }}>{formatted ? 'Plain text' : 'Formatted preview'}</Text>
