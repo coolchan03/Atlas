@@ -36,6 +36,8 @@ import type { RagDocument } from '../services/rag';
 import { RootStackParamList } from '../navigation/types';
 import { isPickerStuck } from '../utils/pickerErrorUtils';
 import { EmptyState } from '../components/EmptyState';
+import { ReadingQueueCard } from '../researchDraft/ReadingQueueCard';
+import { useReadingQueue } from '../researchDraft/readingQueueStore';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'KnowledgeBase'>;
@@ -135,11 +137,12 @@ export const KnowledgeBaseScreen: React.FC = () => {
         logger.log(`[KnowledgeBase] indexing file ${i + 1}/${files.length}`);
 
         try {
-          await ragService.indexDocument({
+          const docId = await ragService.indexDocument({
             projectId, filePath: pathForDb, fileName, fileSize: file.size || 0, gate, readMixedScans, replacesDocId:replacement?.id,
             onProgress: (p) => { if (/^Reading|^Embedding passages/.test(p.message)) setIndexingFile(p.message); else if (p.stage === 'done' && p.message.length > 5) notes.push(`${fileName}: ${p.message.replace(/^Done\.\s*/, '')}`); },
           });
           logger.log('[KnowledgeBase] indexed successfully');
+          useReadingQueue.getState().queueImported(projectId, docId, fileName);
         } catch (indexErr: any) {
           // The index aborted mid-way and rolled back (ragService.indexDocument is atomic — no
           // half-indexed doc is left behind). Surface it as a persistent, retriable error card on
@@ -310,6 +313,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
 
       {!!describeLibrary(stats) && !indexingFile && <Text style={styles.docSize} testID="kb-library-size">{describeLibrary(stats)}</Text>}
 
+      <ReadingQueueCard projectId={projectId} />
       {indexError && !indexingFile && (
         <View style={styles.errorCard} testID="kb-index-error-card">
           <Icon name="alert-triangle" size={16} color={colors.error} />
