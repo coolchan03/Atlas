@@ -8,6 +8,9 @@ import { completeSmallTask } from '../services/engines';
 import * as DT from '../atlasTools/deviceTools';
 import { runCodingRole, type CodedFile, type CodingDraft } from './codingRole';
 import { loadCodingRules } from './codingRules';
+import { loadCodingMemory, saveCodingNote } from './codingMemory';
+import { findDependencyReasons, holdChange } from './dependencyGate';
+import { runTestFirstLoop, type TestRunResult } from './testFirstLoop';
 
 export const CODING_TOOL_DEF: ToolDefinition = {
   id: 'coding_task',
@@ -17,6 +20,9 @@ export const CODING_TOOL_DEF: ToolDefinition = {
   icon: 'code',
   parameters: {
     task: { type: 'string', description: 'What to build, in full: the files wanted and what each should do', required: true },
+    remember: { type: 'string', description: 'Optional. A short note to keep for this project, such as a decision or a past failure. Later coding tasks in this project read it.' },
+    test_first: { type: 'boolean', description: 'Optional. Write a failing test first, then code until the test command passes (up to 3 tries).' },
+    test_command: { type: 'string', description: 'The test command to run when test_first is on, such as "npx jest path/to/test".' },
   },
 };
 
@@ -39,20 +45,86 @@ export function parseCodingDraft(text: string): CodingDraft {
   return { files };
 }
 
+export interface TestFirstOptions {
+  command: string;
+  /** Runs the test command on the device. Null until a device test runner exists, so test-first stops with a message. */
+  runTests: ((command: string) => Promise<TestRunResult>) | null;
+}
+
+export interface CodingTaskOptions {
+  /** The project the task belongs to. Its notes are loaded, and `remember` is saved to them. */
+  projectId?: string;
+  remember?: string;
+  testFirst?: TestFirstOptions;
+}
+
+/** Test-first tries before the loop stops and reports the last failure. */
+export const TEST_FIRST_ATTEMPTS = 3;
+
+/** Parked: the device has no shell or test runner yet. Until it does, test-first says so and runs nothing. */
+export const DEVICE_TEST_RUNNER: TestFirstOptions['runTests'] = null;
+
+const NO_TEST_RUNNER = 'Test-first is on, but this device has no test runner yet. Nothing was written or run.';
+
 /** Runs one coding task and returns the chat text: one `path: summary` line per file. */
-export async function runCodingTask(task: string): Promise<string> {
-  const rules = await loadCodingRules(async (path) => {
+export async function runCodingTask(task: string, opts: CodingTaskOptions = {}): Promise<string> {
+  const readText = async (path: string) => {
     const text = await DT.readFile(path);
     return text.startsWith('File not found') ? null : text;
-  });
-  const result = await runCodingRole({
-    task,
-    rules,
-    generate: async (prompt) => {
-      const message: Message = { id: `coding-${Date.now()}`, role: 'user', content: `${prompt}\n\n${OUTPUT_FORMAT}`, timestamp: Date.now() };
-      return parseCodingDraft(await completeSmallTask([message], 'The model is busy writing a chat answer. Try the coding task again when it finishes.'));
-    },
-    writeFile: async (path, content) => { await DT.writeFile(path, content, false); },
-  });
-  return result.paths.length ? result.chatMessage : 'No files were written.';
+  };
+  const projectId = opts.projectId ?? '';
+  // The note is kept even if the model reply fails, so a lesson from a failed task is not lost.
+  if (opts.remember) await saveCodingNote(projectId, opts.remember, (path, line) => DT.writeFile(path, line, true).then(() => undefined));
+  const rules = await loadCodingRules(readText);
+  const memory = await loadCodingMemory(projectId, readText);
+
+  let heldMessage: string | null = null;
+  const chatLines: string[] = [];
+  // One model call and its file writes. A held draft stops the run: nothing is written, and the caller returns the held message.
+  const role = async (text: string): Promise<void> => {
+    const result = await runCodingRole({
+      task: text,
+      rules,
+      memory,
+      generate: async (prompt) => {
+        const message: Message = { id: `coding-${Date.now()}`, role: 'user', content: `${prompt}\n\n${OUTPUT_FORMAT}`, timestamp: Date.now() };
+        const draft = parseCodingDraft(await completeSmallTask([message], 'The model is busy writing a chat answer. Try the coding task again when it finishes.'));
+        // A draft that adds a package or changes a lockfile is held, and nothing is written until the user approves.
+        const reasons = await findDependencyReasons(draft.files, readText);
+        if (reasons.length) {
+          const change = holdChange(draft.files, reasons);
+          heldMessage = `Held for your approval (${change.id}): ${reasons.join('; ')}. Nothing was written yet.`;
+          return { files: [] };
+        }
+        return draft;
+      },
+      writeFile: async (path, content) => { await DT.writeFile(path, content, false); },
+    });
+    if (result.paths.length) chatLines.push(result.chatMessage);
+    if (heldMessage) throw new Error('held');
+  };
+
+  try {
+    if (!opts.testFirst) {
+      await role(task);
+    } else {
+      const { command, runTests } = opts.testFirst;
+      if (!runTests) return NO_TEST_RUNNER;
+      if (!command.trim()) return 'Test-first needs a test command.';
+      const run = await runTestFirstLoop({
+        maxAttempts: TEST_FIRST_ATTEMPTS,
+        testCommand: command,
+        writeFailingTest: () => role(`Write only a failing test for this task. Do not change other code.\n${task}`),
+        implement: (_attempt, lastFailure) => role([task, 'Make the failing test pass.', lastFailure ? `The last test run failed with:\n${lastFailure}` : ''].filter(Boolean).join('\n')),
+        runTests,
+      });
+      chatLines.push(run.status === 'passed'
+        ? `Tests passed on attempt ${run.attempts}.`
+        : `Tests still fail after ${run.attempts} attempts. Last failure:\n${run.lastFailure}`);
+    }
+  } catch (error) {
+    if (heldMessage) return heldMessage;
+    throw error;
+  }
+  return chatLines.length ? chatLines.join('\n') : 'No files were written.';
 }

@@ -19,7 +19,7 @@ import { profileFor } from '../../standards/profiles';
 export { braveSearch };
 import { forceHttps, isBlockedUrl } from './urlSafety';
 import { evaluateExpression } from '../../utils/arithmetic';
-import { runCodingTask } from '../../coding/codingTool';
+import { runCodingTask, DEVICE_TEST_RUNNER } from '../../coding/codingTool';
 import { PERSON_TOOL_NAMES } from './personTools';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
@@ -61,7 +61,11 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'coding_task') {
     const task = requireString(call, 'task');
     if (!task) throw new Error('Missing required parameter: task');
-    return runCodingTask(task);
+    const remember = typeof call.arguments?.remember === 'string' ? call.arguments.remember : undefined;
+    const testFirst = call.arguments?.test_first === true
+      ? { command: typeof call.arguments.test_command === 'string' ? call.arguments.test_command : '', runTests: DEVICE_TEST_RUNNER }
+      : undefined;
+    return runCodingTask(task, { projectId: call.context?.projectId, remember, testFirst });
   }
   switch (call.name) {
     case 'web_search': {
