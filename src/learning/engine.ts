@@ -17,13 +17,11 @@
  * In session mode nothing changes until you tap "Keep what it learned".
  */
 import { useAppStore } from '../stores/appStore';
-import { Agent } from '../stores/agentStore';
 import { isNoAgent, learningAgent, setLessons } from './agents';
 import { useLearningStore, newItem, LearnConfig } from './store';
 import { ensureTextModel } from '../atlasTools/models';
 import { learningKnowledgeDb } from './knowledgeDb';
-import { onTask, planStep, resolveQuestion } from './cycleRules';
-import { waveDigest, waveReports, waveTally } from './wave';
+import { planStep, resolveQuestion } from './cycleRules';
 import { conflictReason, isStandaloneClaim } from './claimText';
 import { holdBackgroundWork, holdScreenOnly, refreshPower } from '../atlasTools/runtimePower';
 import { KNOWLEDGE_SHARE, budgetFor, buildWorkingContext } from './workingContext';
@@ -31,12 +29,12 @@ import { applicationPrompt, applicationQuestions, keyFor } from './applicationQu
 import { approvedCards, cardNotes, loadCards } from './knowledgeCards';
 import { progressSections, type ProgressSection } from './progressSummary';
 import { EXAM_MODES, runExam, type Answerer, type ExamMetrics, type SecondOpinion } from './exams';
-import { L, ask, ctl, exams, mastery, memory, modelContextTokens, safely, sleep, status, stepBudget, underPressure } from './engineShared';
-import { numbered, tagged } from './engineParse';
+import { L, ask, ctl, exams, mastery, modelContextTokens, safely, sleep, status, stepBudget, underPressure } from './engineShared';
 import { research } from './engineResearch';
 import { buildBank, degradedTold, saveNote, writeReport } from './engineLearner';
 import { judgeReports } from './engineJudge';
 import { notesBoost, practiceDue } from './enginePractice';
+import { managerReview } from './engineManager';
 export { isLearning } from './engineShared';
 export { onLearningStatus } from './engineShared';
 export { exams } from './engineShared';
@@ -55,59 +53,6 @@ export function learningProgress(agentId: string): ProgressSection[] {
 export function learningLoad(): { contextTokens: number; knowledgeTokens: number; pressure: boolean } {
   const contextTokens = modelContextTokens();
   return { contextTokens, knowledgeTokens: budgetFor(contextTokens, KNOWLEDGE_SHARE, underPressure()), pressure: underPressure() };
-}
-
-// ------------------------------------------------------------------ 3. manager
-/** Every report of the current wave with its verdict, so the manager reviews the whole wave and not the last few log lines. */
-export function waveForManager(agentId: string): string {
-  const st = L().get(agentId);
-  const reports = waveReports(st.reportLog, st.bank, st.round);
-  if (!reports.length) return '';
-  const t = waveTally(reports);
-  return `ALL ${t.total} REPORTS OF THIS WAVE (${t.passed} passed, ${t.failed} failed, ${t.waiting} not judged yet). Review the judge's rulings across all of them: is it consistent from one report to the next, and do the reports agree with each other?\n${waveDigest(reports, { max: 30, answerChars: 140 })}\n\n`;
-}
-
-export async function managerReview(agent: Agent, cfg: LearnConfig): Promise<void> {
-  const st = L().get(agent.id);
-  status('Manager is reviewing the learner and the judge…');
-  const open = st.bank.filter((b) => b.status === 'approved');
-  // Prioritize unresolved and failed questions instead of simply generating more essays.
-  const unresolved = st.bank.filter((b) => b.status === 'uncertain' || b.status === 'failed').slice(-10);
-  const recent = L().events.filter((e) => e.agentId === agent.id && (e.kind === 'judge' || e.kind === 'report')).slice(0, 6).reverse();
-  const currentLessons = cfg.mode === 'keep' ? agent.lessons || '' : st.sessionLessons;
-  // Measured facts, not impressions: what the ledger and the mastery records actually show.
-  const measured = safely(() => {
-    const counts = learningKnowledgeDb.getReliabilitySnapshot().counts;
-    const m = mastery.summary(agent.id);
-    const repeats = memory.repeatFailures(cfg.topic).map((r) => `${r.attempt} (${r.times} times)`);
-    return `Claims: ${counts.candidate} unreviewed, ${counts.disputed} disputed, ${counts.verified} verified.\nOpen conflicts between claims: ${learningKnowledgeDb.openContradictions(20).length}.\nConcepts tracked: ${m.tracked}, due for review: ${m.due}, mastered: ${m.mastered}.\nMistakes repeated: ${repeats.join('; ') || 'none'}.`;
-  }, 'Not available.');
-  const out = await ask(
-    'You are the manager. You make sure the learner and the judge stay on the ORIGINAL task. You catch drift, a judge that is too harsh or too lenient, and gaps in the study plan. You never approve unsafe or unsupported lessons. Prefer resolving contradictions, missing foundations, old rules and repeated failures before creating new topics. Do not treat an LLM judge score as proof.',
-    `ORIGINAL TASK: ${cfg.topic}\n\nMeasured state of what has been learned:\n${measured}\n\n${waveForManager(agent.id)}Unresolved/failed questions (research new evidence before repeating):\n${unresolved.map((b) => '- '.concat(String(b.q), ': ', String(b.reason || b.status))).join('\n') || '(none)'}\n\nOpen questions:\n${numbered(open).slice(0, 1500) || '(none)'}\n\nRejected by the judge:\n${st.bank.filter((b) => b.status === 'rejected').slice(-6).map((b) => '- '.concat(String(b.q), ' (', String(b.reason), ')')).join('\n') || '(none)'}\n\nRecent work:\n${recent.map((e) => String(e.title).concat('\n', String(e.body.slice(0, 450)))).join('\n\n').slice(0, 3200)}\n\nJudge findings:\n${st.pendingFindings.join('\n').slice(0, 1500)}\n\nCurrent lessons:\n${currentLessons || '(none)'}\n\nReply with exactly these parts:\nSTATUS: ON TRACK or DRIFTING, and one sentence why\nDIRECTION: one sentence telling the learner what to focus on next\nJUDGE NOTE: one sentence on how the judge should judge (too harsh, too lenient, or fine)\nDROP: number of an open question that is off the task (one line each, or none)\nADD: a missing question that matters for the task (0-3 lines)\nLESSON: the full lesson list, one per line, at most 12, merged and corrected`,
-    'manager',
-  );
-  const statusLine = tagged(out, 'STATUS')[0] || '';
-  const onTrack = statusLine ? !/DRIFT/i.test(statusLine) : st.onTrack;
-  const direction = tagged(out, 'DIRECTION')[0] || st.direction;
-  const judgeNote = tagged(out, 'JUDGE NOTE')[0] || st.judgeNote;
-  const drops = tagged(out, 'DROP').map((d) => Number(d.match(/\d+/)?.[0])).filter((n) => n >= 1 && n <= open.length);
-  drops.forEach((n) => L().updateItem(agent.id, open[n - 1].id, { status: 'dropped', reason: 'Manager: off the task' }));
-  // The Manager steers the cycle but never replaces the question being studied: a new question must stay on the task.
-  const adds = tagged(out, 'ADD').filter((a) => a.length > 8 && !/^none/i.test(a) && onTask(a, cfg.topic, st.bank)).slice(0, 3);
-  if (adds.length) L().addItems(agent.id, adds.map((q) => newItem(q, st.round, 'approved')));
-  const lessons = tagged(out, 'LESSON').slice(0, 12);
-  // Strategies the Manager suggests are kept as unverified procedural memory, apart from facts.
-  safely(() => lessons.forEach((method) => memory.saveProcedure({ topic: cfg.topic, method, provenance: 'manager suggestion' })), undefined);
-  // Model-generated lessons are suggestions, not independently verified facts.
-  // Retain them in the audit log but do not silently add them to agent instructions.
-  if (lessons.length) L().log({ agentId: agent.id, kind: 'manager', title: 'Unverified lesson suggestions', body: lessons.join('\n') });
-  L().log({
-    agentId: agent.id, kind: 'manager',
-    title: `Manager: ${onTrack === false ? 'drifting, steering back' : 'on track'}`,
-    body: `${statusLine}\nDirection: ${direction || '-'}\nJudge note: ${judgeNote || '-'}${drops.length ? '\nDropped: '.concat(String(drops.map((n) => open[n - 1]?.q).join('; '))) : ''}${adds.length ? '\nAdded: '.concat(String(adds.join('; '))) : ''}\n\nLessons${cfg.mode === 'session' ? ' (this session)' : ''}:\n${lessons.map((l) => '- '.concat(String(l))).join('\n') || '(unchanged)'}`,
-  });
-  L().patch(agent.id, { judgesSinceManager: 0, pendingFindings: [], direction, judgeNote, onTrack });
 }
 
 // ------------------------------------------------------------------ exams
