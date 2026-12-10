@@ -23,7 +23,7 @@ export const PROJECT_TOOL_IDS = [...STUDY_TOOL_IDS, 'search_knowledge_base', 'up
 export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
   { id: 'facts', label: 'Check facts and the web', hint: 'Search the web, open links, know the date and time, use the calculator, look up FDA drug labels, check the latest accounting standards', tools: ['web_search', 'read_url', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'drug_label', 'standards_check'] },
   { id: 'calendar', label: 'Calendar', hint: 'Read your events, and add one (asks first)', tools: ['calendar_events', 'add_calendar_event'] },
-  { id: 'files', label: 'Files', hint: 'List, read, write and open files, build web pages (asks before writing)', tools: ['list_files', 'read_file', 'write_file', 'create_web_page', 'open_file'] },
+  { id: 'files', label: 'Files', hint: 'List, read, write and open files, build web pages (asks before writing)', tools: ['list_files', 'read_file', 'write_file', 'create_web_page', 'open_file', 'coding_task'] },
   { id: 'music', label: 'Make music', hint: 'Ask for a tune and a hidden composer with dozens of instruments writes and plays it (instrumental only)', tools: ['make_music'] },
   { id: 'steps', label: 'Big jobs in steps', hint: 'A request with several parts, or a long text, is split into small steps and done one at a time, so a small model is not overwhelmed', tools: ['work_in_steps'] },
   { id: 'agents', label: 'Ask other agents', hint: 'The assistant can ask a specialist (chef, accountant, repair helper) and pass their answer on. It asks you first, every time', tools: ['ask_specialist'] },

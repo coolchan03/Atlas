@@ -1,6 +1,7 @@
 import { ToolDefinition } from './types';
 import { GITHUB_TOOL_SPECS } from '../github/githubToolSpecs';
 import { DRAFT_TOOL_SPECS } from './draftToolSpecs';
+import { CODING_TOOL_DEF } from '../../coding/codingTool';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   {
@@ -453,6 +454,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       submit: { type: 'string', description: 'true to send the form after typing (the person is asked first)', enum: ['true', 'false'] },
     },
   },
+  CODING_TOOL_DEF,
 ];
 
 export function getToolsAsOpenAISchema(enabledToolIds: string[]) {
