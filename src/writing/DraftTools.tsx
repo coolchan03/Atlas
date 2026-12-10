@@ -3,12 +3,13 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
 import { DraftChecks } from './DraftChecks';
 import { ReaderCheckPanel } from './ReaderCheckPanel';
+import { LinkCheckPanel } from './LinkCheckPanel';
 import { DraftHistoryPanel } from './DraftHistoryPanel';
 import { ReportCheckPanel } from './ReportCheckPanel';
 import { ReviewCardsPanel } from '../learning/ReviewCardsPanel';
 import { SPACING } from '../constants';
 
-type Panel = 'check' | 'history' | 'report' | 'cards' | 'reader';
+type Panel = 'check' | 'history' | 'report' | 'cards' | 'reader' | 'links';
 
 interface Props {
   projectId: string;
@@ -31,9 +32,11 @@ export function DraftTools({ projectId, historyKey, topic, text }: Props) {
         <Button title="Check report" variant="outline" size="small" onPress={() => toggle('report')} testID="draft-open-report" />
         <Button title="Make cards" variant="outline" size="small" onPress={() => toggle('cards')} testID="draft-open-cards" />
         <Button title="Reader check" variant="outline" size="small" onPress={() => toggle('reader')} testID="draft-open-reader" />
+        <Button title="Check links" variant="outline" size="small" onPress={() => toggle('links')} testID="draft-open-links" />
       </View>
       {open === 'check' && <DraftChecks projectId={projectId} text={text} />}
       {open === 'reader' && <ReaderCheckPanel text={text} />}
+      {open === 'links' && <LinkCheckPanel text={text} />}
       {open === 'history' && <DraftHistoryPanel historyKey={historyKey} />}
       {open === 'report' && <ReportCheckPanel />}
       {open === 'cards' && <ReviewCardsPanel subjectId={historyKey} text={text} topic={topic} />}
