@@ -11,3 +11,8 @@ export async function loadCodingRules(readText: (path: string) => Promise<string
   const text = await readText(CODING_RULES_FILE);
   return text ? text.trim() : '';
 }
+
+/** Saves the user's edited rules. The next coding task reads the file again, so the edit applies at once. */
+export async function saveCodingRules(text: string, writeText: (path: string, content: string) => Promise<void>): Promise<void> {
+  await writeText(CODING_RULES_FILE, `${text.trim()}\n`);
+}
