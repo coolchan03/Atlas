@@ -59,6 +59,7 @@ import {
 } from '../screens';
 import { KnowledgeScreen } from '../knowledge/KnowledgeScreen';
 import { BackupScreen } from '../screens/BackupScreen';
+import { HealthScreen } from '../health/HealthScreen';
 import { AssistantAccessScreen } from '../screens/AssistantAccessScreen';
 import { BackgroundSettingsScreen } from '../screens/BackgroundSettingsScreen';
 import { TaskCenterScreen } from '../tasks/TaskCenterScreen';
@@ -421,6 +422,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="SecuritySettings" component={SecuritySettingsScreen} />
         <RootStack.Screen name="Appearance" component={AppearanceScreen} />
         <RootStack.Screen name="Backup" component={BackupScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="Health" component={HealthScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="AssistantAccess" component={AssistantAccessScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="BackgroundSettings" component={BackgroundSettingsScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="TaskCenter" component={TaskCenterScreen} options={{ headerShown: false }} />

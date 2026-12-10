@@ -96,6 +96,7 @@ export type RootStackParamList = {
   LearningReliability: undefined;
   Pins: undefined;
   Backup: undefined;
+  Health: undefined;
   AssistantAccess: undefined;
   BackgroundSettings: undefined;
   TaskCenter: undefined;

@@ -161,6 +161,7 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'lock', title: 'Security', desc: 'Passphrase and app lock', screen: 'SecuritySettings' as const },
                 { icon: 'hard-drive', title: 'Storage', desc: 'Models and data usage', screen: 'StorageSettings' as const },
                 { icon: 'activity', title: 'Self-check', desc: 'Test what works on this phone', screen: 'SelfCheck' as const },
+                { icon: 'heart', title: 'Health', desc: 'Backup, sync, waiting messages, storage and model fit', screen: 'Health' as const },
                 { icon: 'smartphone', title: 'Device Information', desc: 'Hardware and compatibility', screen: 'DeviceInfo' as const },
                 { icon: 'save', title: 'Backup & sync', desc: 'Back up and restore; sync with nearby devices', screen: 'Backup' as const },
                 { icon: 'users', title: 'Assistant settings', desc: 'Reminders and tips, requested Android permissions and assistant device access', screen: 'AssistantAccess' as const },
