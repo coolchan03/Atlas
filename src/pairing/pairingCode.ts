@@ -51,3 +51,20 @@ export function checkPairing(
   if (sameText(normalizeCode(typed), pending.code)) return { verdict: { ok: true }, pending };
   return { verdict: { ok: false, reason: 'mismatch' }, pending: { ...pending, failures: pending.failures + 1 } };
 }
+
+/** Hash of the invitation link, mapped onto the code alphabet. Both phones compute it from the link they hold: equal codes mean the same link. */
+/* eslint-disable no-bitwise -- a 32-bit hash is bitwise by design */
+export function codeForLink(link: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < link.length; i += 1) {
+    h ^= link.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  let code = '';
+  for (let i = 0; i < PAIRING_LENGTH; i += 1) {
+    code += PAIRING_ALPHABET[h % PAIRING_ALPHABET.length];
+    h = (Math.floor(h / PAIRING_ALPHABET.length) ^ Math.imul(h, 0x9e3779b1)) >>> 0;
+  }
+  return code;
+}
+/* eslint-enable no-bitwise */
