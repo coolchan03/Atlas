@@ -6,9 +6,9 @@ import type { Message, RemoteServer } from '../types';
 import { useRemoteServerStore } from '../stores/remoteServerStore';
 import { usePrivacyLogStore, type PrivacyLogEntry } from '../stores/privacyLogStore';
 
-/** The host and port a server endpoint points at, without the scheme or path. */
+/** The host and port a server endpoint points at, without the scheme, path or any user:password part. */
 export function destinationOf(endpoint: string): string {
-  return endpoint.replace(/^[a-z]+:\/\//i, '').split(/[/?#]/)[0];
+  return endpoint.replace(/^[a-z]+:\/\//i, '').replace(/^[^/?#]*@/, '').split(/[/?#]/)[0];
 }
 
 /** Counts of what a dispatch carries. Only counts are kept, never the text. */

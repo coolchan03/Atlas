@@ -42,4 +42,15 @@ describe('privacy log per chat (rendered)', () => {
     expect(other.queryAllByTestId('privacy-log-entry')).toHaveLength(0);
     expect(other.getByText('Nothing has left this phone in this chat.')).toBeTruthy();
   });
+
+  it('never shows a user:password from the endpoint in the log', async () => {
+    await installRemoteModel({ name: 'Home server', endpoint: 'http://user:hunter2@192.168.1.5:8080/v1' });
+    installRemoteStream(SSE);
+
+    await generationService.generateRemoteResponse('chat-creds', [userMessage]);
+
+    const sheet = render(<PrivacyLogSheet visible onClose={() => {}} conversationId="chat-creds" />);
+    expect(sheet.getByText('Sent to Home server (192.168.1.5:8080)')).toBeTruthy();
+    expect(sheet.queryByText(/hunter2/)).toBeNull();
+  });
 });
