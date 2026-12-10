@@ -3,7 +3,9 @@
  * A task is due once for each time it was meant to run: the latest such time that has passed, if the task was
  * created before it and has not run for it yet. Missed runs do not pile up: after being away, a daily task runs once.
  */
-export type Repeat = 'once' | 'daily' | 'weekdays' | 'weekly';
+import { isPaused, type VacationPause } from './vacation';
+
+export type Repeat ='once' | 'daily' | 'weekdays' | 'weekly';
 
 export interface ScheduleTiming {
   repeat: Repeat;
@@ -51,11 +53,12 @@ export function nextOccurrence(t: ScheduleTiming, now: number): number | null {
   return null;
 }
 
-/** True when the task should run now. */
-export function isDue(t: ScheduleTiming & { enabled: boolean }, now: number): boolean {
+/** True when the task should run now. A task whose latest occurrence falls in a vacation pause does not run. */
+export function isDue(t: ScheduleTiming & { enabled: boolean }, now: number, pauses: VacationPause[] = []): boolean {
   if (!t.enabled) return false;
   const occurrence = latestOccurrence(t, now);
-  return occurrence !== null && occurrence >= t.createdAt && (t.lastRunAt ?? 0) < occurrence;
+  if (occurrence === null || occurrence < t.createdAt || (t.lastRunAt ?? 0) >= occurrence) return false;
+  return !isPaused(occurrence, pauses);
 }
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
