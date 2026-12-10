@@ -164,11 +164,8 @@ Bank connections are not part of this app. The user is building them into their 
 5. **Drafts with history (M).** Test: a diff shows a past change.
 6. **Export with checks (M).** Test: the table of contents matches the pages.
 7. **Book pipeline (L).** Outline, drafts, continuity check, timeline check.
-9. **Stock intrinsic value (L).** DCF with sensitivity table. Test: a sensitivity change moves the value.
-10. **Backtesting (L).** Test: a strategy is compared to an index.
-11. **Crypto explainer (M).** Test: supply schedule and unlocks are shown from public data.
-12. **Scam screen (L).** Warning-sign list with evidence. Test: a known honeypot contract is flagged.
-13. **Scored advice (M).** Each call stored with confidence and checked later. Test: a call is recorded with its result.
+
+Stocks, crypto trading and valuation are agents the owner builds, so they are not in this plan. Scam red flags are a frame of mind for agents, not a feature (see the notes). The Phase 2 approval, audit and grant tools are what those agents need.
 
 ### Resume and GitHub
 
@@ -190,6 +187,15 @@ Also from the notes: stitching and knitting guides (step-by-step, with diagrams 
 5. **Second-angle capture (M).** Requests a second photo with torch on. Test: the request appears after a first photo. (device)
 6. **Split-screen comparison (M).** Look-alikes from the offline library. It never says an item is safe to eat. Test: no edibility verdict is produced.
 7. **Paper map overlay (L).** Three or more anchor points, not two. Test: a known image lands within a tolerance.
+
+Sensor tools (from the owner's list). Each reads a phone sensor and shows what it can and cannot tell.
+
+8. **Level (S).** Accelerometer tilt in degrees. Calibrate on a flat surface first. Test: a flat reading shows 0 degrees. (device)
+9. **Compass (S).** Magnetometer heading, corrected for magnetic declination at the current location. Warns near metal and speakers. Test: a known bearing is within a few degrees. (device)
+10. **Step counter (S).** Daily and per-trip counts from the step sensor. Test: a trip counter resets when started. (device)
+11. **Decibel reader (M).** Microphone level in dB(A). Uncalibrated unless checked against a reference meter, so readings show as estimates. Test: a silent room reads below a set floor. (device)
+12. **Metal detector (M).** Uses the magnetometer to flag changes in the magnetic field. A phone finds large ferrous objects at short range only. It is labeled as a magnetic-change detector, not a metal detector. Test: a magnet triggers the alert. (device)
+13. **More sensor tools.** The owner will list the rest.
 
 ## Phase 6: Platforms and interface (M to L)
 

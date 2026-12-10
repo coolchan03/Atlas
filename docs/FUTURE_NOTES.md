@@ -232,7 +232,7 @@ Roles on the PC are the executor. OpenClaw supplies tools, skills and chat chann
   - **Chapter summaries from the map.** A short summary per chapter, written from its passages, with each claim pointing to a page. The Judge's evidence check applies.
   - **Stale index check.** If a book file changes, the index for that book is rebuilt and the entries that point to changed pages are flagged.
 
-## Statistics, valuation and scam checks
+## Advice and scam red flags (agent guidance)
 
 These are high-stakes areas. The app should teach the method, show the assumptions, test the result against data it has not seen, and state the uncertainty. It should not promise returns or tell a user what to buy.
 
@@ -247,22 +247,9 @@ These are high-stakes areas. The app should teach the method, show the assumptio
 - **Output.** A value range with the main drivers and the data it came from. Flag when the car is outside the training data, such as a rare trim or a region with few sales.
 - **Discovery.** The model can try several candidate features and keep the ones that help on held-out data. Each kept feature is logged with its test result, so a person can check the reasoning.
 
-### Stock intrinsic value
+### Scam red flags (frame of mind for agents)
 
-- **Methods.** Discounted cash flow, owner earnings, comparable companies, and a margin of safety. The method is explained step by step.
-- **Sensitivity.** Show how the value changes when growth, discount rate and margin change. A single number with no range is not useful.
-- **Backtesting.** Test any strategy on past data it did not see, with trading costs, no look-ahead, and survivorship-free data. Compare it to a simple index benchmark.
-- **Honest limit.** No model reliably beats the market over time, and most retail trading loses money after costs. The app's job is to show whether a claimed edge survives a fair test, not to promise one.
-
-### Cryptocurrency
-
-- **Explain the mechanics.** Supply schedules, token unlocks, liquidity pools, staking, and who holds the supply (on-chain data from public explorers).
-- **Profit is not promised.** The app explains what would have to be true for a price to rise, and what could make it fall, using the same valuation discipline as stocks.
-- **Risk first.** Position size limits, how much a person could lose, and tax treatment in the user's country.
-
-### Scam and risk screen (priority)
-
-This is the most useful part for most users. Output a risk score with the specific red flags and the evidence for each one. Use "matches these warning signs" language, not "this is a scam," unless the evidence is conclusive.
+This is not a feature. Agents that give financial or crypto guidance should carry these red flags in their frame of mind, and when a red flag matches, they should say which one and what the evidence is. Use "matches these warning signs" language, not "this is a scam," unless the evidence is conclusive.
 
 - **Promise red flags.** Guaranteed or unusually high returns, pressure to act fast, referral bonuses, and "limited spots."
 - **Team red flags.** Anonymous team with no verifiable history, fake or stolen photos, and impersonation of known people or companies.
@@ -351,6 +338,17 @@ Ideas from a pasted list. Each one notes what it needs and what limits it. Ideas
 ### Calculators in retrieval
 - **Verified calculators for field use.** Dosage by weight, solar panel sizing, radio line-of-sight (Fresnel zone), and navigation drift. The model calls a fixed formula instead of computing the number itself. Safety: dosage calculators must show the source and the limits, and must not replace medical advice.
 - **Grammar-constrained tool calls.** When the model runs on llama.cpp, a grammar can force valid tool-call JSON, so small models cannot produce broken calls.
+
+## Sensors
+
+Tools that read the phone's own sensors. Each one says what it can and cannot tell.
+
+- **Level.** Accelerometer tilt in degrees. Calibrate on a flat surface first.
+- **Compass.** Magnetometer heading, corrected for magnetic declination at the current location. Warns near metal and speakers.
+- **Step counter.** Daily and per-trip counts from the step sensor.
+- **Decibel reader.** Microphone level in dB(A). Uncalibrated unless checked against a reference meter, so readings are estimates.
+- **Metal detector.** Uses the magnetometer to flag changes in the magnetic field. A phone finds large iron objects at short range only, so it is labeled as a magnetic-change detector, not a metal detector.
+- **More sensor tools.** The owner will list the rest.
 
 ## Open questions
 
