@@ -10,16 +10,3 @@ export function checkExpense(expense: Expense, policy: ExpensePolicy): PolicyFla
   }
   return flags;
 }
-
-export interface ContractorPayment { contractorId: string; date: string; amount: number }
-export interface ContractorFlag { contractorId: string; total: number }
-
-/** Contractors whose payments in the year reach the reporting threshold. Amounts in cents. */
-export function contractorThresholdFlags(payments: ContractorPayment[], year: string, threshold: number): ContractorFlag[] {
-  const totals = new Map<string, number>();
-  for (const p of payments) {
-    if (!p.date.startsWith(`${year}-`)) continue;
-    totals.set(p.contractorId, (totals.get(p.contractorId) ?? 0) + p.amount);
-  }
-  return [...totals].filter(([, total]) => total >= threshold).map(([contractorId, total]) => ({contractorId, total}));
-}
