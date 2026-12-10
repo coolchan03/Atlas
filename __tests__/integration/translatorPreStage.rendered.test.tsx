@@ -3,7 +3,7 @@ import { requireRTL } from '../harness/nativeBoundary';
 jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }), useRoute: () => ({ params: {} }) }));
 
 // Opening the camera tab warms the selected picture model, if the person turned that on and it was released.
-const picture = { id: 'm2', name: 'LLaVA', fileName: 'l.gguf', filePath: '/m/l.gguf', fileSize: 1, engine: 'llama', mmProjPath: '/m/l-mmproj.gguf' };
+const picture = { id: 'm2', name: 'Picture model', fileName: 'p.gguf', filePath: '/m/p.gguf', fileSize: 1, engine: 'llama', mmProjPath: '/m/p-mmproj.gguf' };
 
 describe('camera tab pre-staging', () => {
   beforeEach(() => {
