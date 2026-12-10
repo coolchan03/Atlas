@@ -292,3 +292,9 @@ These stopped or were left out. Work continues on other items; they come back on
 - Team members beyond the first two are reviewers in turn (round-robin). No test covers three or more members.
 
 - **Push blocked for the agent-teams merge:** `feat/agent-teams` (tip 8e68d45b) and the combined `feat/engine-prism-qwen4` both fail on push with "missing necessary objects", even with --no-thin. Local fsck is clean, and `feat/wire-writing-research` pushed fine. Needs the remote side checked before the team work can be shared.
+- **Torch for closeup photos:** no torch control exists in the app. The closeup card asks the user to turn the torch on by hand; the Take photo button does not switch it on. Parked until a torch module is chosen.
+- **Look-alike and closeup notes unverified on a phone:** the vision prompt asks for one JSON notes line (src/photo/pictureNotes.ts). Parsing is tested with a faked model reply only. Pull the device log before trusting it.
+- **Cash-range card has only the ledger balance:** src/accounting/CashRangeCard.tsx is fed the bank balance with no open receivables, bills or recurring items. Feeding them needs a control-account choice from bookReceivables and bookScheduled. Parked.
+- **Offline feed and coding rules have no hub tile:** both are reached through search only. Parked until the hub layout is decided.
+- **Held coding changes live in memory:** the dependency approval card lists drafts held by src/coding/dependencyGate.ts. They are lost on app restart, and the card sits only on the Coding rules screen. Parked until persistence and a coding-mode entry point are decided.
+- **Side rail coding button not wired:** SideRail accepts an onCodingMode prop, but WideNavLayout does not pass one, since no coding mode screen exists yet. Parked.

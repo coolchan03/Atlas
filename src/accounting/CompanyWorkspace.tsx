@@ -7,6 +7,7 @@ import { Select } from '../components/Select';
 import { accountingAvailable } from './vault';
 import { addCompany, addLedgerAccount, loadAccounting, useAccounting, type LedgerAccount } from './workspace';
 import { BookPanel } from './BookPanel';
+import { navigationRef } from '../utils/navigationRef';
 
 interface Props { fields: Record<string, string>; setField: (id: string, value: string) => void; busy: boolean; onBusy?: (busy: boolean) => void }
 export function CompanyWorkspace({ fields, setField, busy, onBusy }: Props) {
@@ -48,6 +49,7 @@ export function CompanyWorkspace({ fields, setField, busy, onBusy }: Props) {
           <TextInput value={accountName} onChangeText={setAccountName} maxLength={150} placeholder="New bank, cash or credit account" placeholderTextColor={colors.textMuted} style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
           <Select label="Account type" value={type} disabled={disabled} options={[{ id: 'BANK', label: 'Bank' }, { id: 'CASH', label: 'Cash' }, { id: 'CREDIT', label: 'Credit card' }]} onChange={id => setType(id as LedgerAccount['type'])} />
           <TextInput value={currency} onChangeText={setCurrency} maxLength={3} autoCapitalize="characters" accessibilityLabel="Account currency" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+          <Button title="Import statement file" variant="outline" disabled={disabled || !fields.accountId} onPress={() => navigationRef.navigate('AccountingImport', { companyId: company.id, accountId: fields.accountId })} testID="accounting-open-import" />
           <Button title="Add account" variant="outline" disabled={disabled || !accountName.trim()} onPress={() => work(async () => { const id = await addLedgerAccount(company.id, { name: accountName, type, commodity: currency }); setField('accountId', id); setAccountName(''); }).catch(logIgnored('work(async () => { const id = await addL'))} />
           <Text style={{ color: colors.textSecondary }}>Statement year for dates without a year</Text>
           <TextInput value={fields.year ?? String(new Date().getFullYear())} onChangeText={v => setField('year', v)} maxLength={4} keyboardType="number-pad" accessibilityLabel="Statement year" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />

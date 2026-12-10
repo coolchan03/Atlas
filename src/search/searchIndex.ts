@@ -33,6 +33,8 @@ const DESTINATIONS: Destination[] = [
   { title: 'Music studio', route: 'MusicStudio', icon: 'music', keywords: 'compose instrumental background music tune' },
   { title: 'Compass', route: 'Compass', icon: 'compass', keywords: 'direction north sensor' },
   { title: 'Emergency mode', route: 'Emergency', icon: 'alert-triangle', keywords: 'sos survival first aid help flashlight' },
+  { title: 'Offline feed', route: 'OfflineFeed', icon: 'rss', keywords: 'feed posts channels generated offline fiction model' },
+  { title: 'Coding rules', route: 'CodingRules', icon: 'code', keywords: 'coding rules memory project dependencies approve lockfile' },
   { title: 'Offline library', route: 'OfflineLibrary', icon: 'book-open', keywords: 'wikipedia zim kiwix books packs offline reference emergency knowledge download' },
   { title: 'Survival manual', route: 'SurvivalManual', icon: 'life-buoy', keywords: 'first aid water shelter fire guide' },
   { title: 'Phrase trainer', route: 'Phrases', icon: 'globe', keywords: 'travel phrases translate' },
