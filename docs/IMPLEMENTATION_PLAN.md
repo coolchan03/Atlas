@@ -253,3 +253,8 @@ These stopped or were left out. Work continues on other items; they come back on
 
 - **Model routing not wired into chat:** `chooseJobRoute` (src/services/modelRouting.ts) exists and is tested, but no generation path calls it yet. Blocked on picking the call site. Parked.
 - **PDF write for the document workspace:** no PDF writer exists in the app. .docx round-trip works. Parked until a PDF writer is chosen.
+
+- **Morse audio tones:** no tone player built. Parked.
+- **Navigation drift calculator:** not built. Parked.
+- **Field calculators, rendered test:** formula tests only, no rendered test yet.
+- **Device checks:** torch and level calibration not run on a phone.
