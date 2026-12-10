@@ -9,7 +9,7 @@ const READ_TOOLS = new Set([
   'search_knowledge_base', 'search_offline_library', 'library_search', 'library_find_reference',
   'library_read', 'library_versions', 'library_related', 'library_status', 'list_files', 'read_file',
   'calendar_events', 'my_location', 'learned_knowledge', 'list_maps', 'map_places', 'study_math',
-  'study_helpers', 'check_continuity', 'morning_digest', 'ask_person', 'read_spreadsheet',
+  'study_helpers', 'role_status', 'check_continuity', 'morning_digest', 'ask_person', 'read_spreadsheet',
   'read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan', 'plan_worktree', 'pr_checklist', 'review_skill', 'triage_log', 'invoice_total',
 ]);
 

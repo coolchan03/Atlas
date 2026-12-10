@@ -4,11 +4,13 @@ import { DRAFT_TOOL_SPECS } from './draftToolSpecs';
 import { PERSON_TOOL_SPECS } from './personToolSpecs';
 import { RESUME_TOOL_SPECS } from './resumeToolSpecs';
 import { WORK_TOOL_SPECS } from './workToolSpecs';
+import { ROLE_TOOL_SPECS } from './roleToolSpecs';
 import { CODING_TOOL_DEF } from '../../coding/codingTool';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   ...RESUME_TOOL_SPECS,
   ...WORK_TOOL_SPECS,
+  ...ROLE_TOOL_SPECS,
   {
     id: 'web_search',
     name: 'web_search',
