@@ -31,6 +31,9 @@ export const RESTORABLE_STORE_KEYS = new Set([
  * in RESTORABLE_STORE_KEYS, handled by sync itself (recordings, voices), or listed here, so a new store cannot be forgotten.
  */
 export const NOT_BACKED_UP: Record<string, string> = {
+  'atlas-tool-approvals': 'which chats the person allowed to use write, network or send tools; a restore must not grant tool access on another phone, so the person allows it again',
+  'atlas-tool-audit': 'the local log of tool calls on this phone, kept for the person to read here',
+  'atlas-tool-kill-switch': 'whether tool use is switched off on this phone; the switch is a per-device safety control',
   'atlas-offline-sends': 'messages written while no model was selected, waiting to be sent; they are sent on this phone, not restored to another one',
   'atlas-live-alerts': 'the last GitHub check, which is taken again on the next check; the live alerts switch goes back to off after a restore',
   'atlas-episode-audio': 'where the last briefing audio file is in this phone\'s cache, which is not part of a backup',

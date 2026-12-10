@@ -26,6 +26,8 @@ import logger from '../utils/logger';
 import { parseGemmaNativeToolCalls, parseToolCallsFromText } from './toolCallParsing';
 import { LIBRARY_TOOL_IDS } from './researchLibrary/tools';
 import { buildDateContext, buildExactTimeNote, nowParts } from './toolLoopTime';
+import { runGatedTool } from './tools/toolGate';
+import { trackToolAbort } from './tools/killSwitch';
 export { parseToolCallsFromText };
 const MAX_TOOL_ITERATIONS = 3;
 const MAX_TOTAL_TOOL_CALLS = 5;
@@ -87,7 +89,7 @@ export const toolTimeoutFor = (name: string): number => (LONG_TOOL.test(name) ? 
 
 const BUILT_IN_TOOL_IDS = new Set(AVAILABLE_TOOLS.map((t) => t.id));
 
-async function executeToolCallSafely(tc: ToolCall, enabledToolIds?: string[]): Promise<ToolResult> {
+async function executeToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefined, chatId: string): Promise<ToolResult> {
   const exts = getToolExtensions();
   const ext = exts.find(e => e.canHandle(tc.name));
   const start = Date.now();
@@ -97,14 +99,17 @@ async function executeToolCallSafely(tc: ToolCall, enabledToolIds?: string[]): P
     logger.warn(`[ToolLoop] refused "${tc.name}": not enabled for this chat`);
     return toolErrorResult(tc, new Error(`The "${tc.name}" tool is not enabled for this chat, so it was not run.`), start);
   }
+  const controller = new AbortController();
+  const untrack = trackToolAbort(controller);
   try {
-    const controller = new AbortController();
     tc.signal = controller.signal;
-    const raw = await withTimeout(Promise.resolve(ext ? ext.execute(tc) : executeToolCall(tc)), toolTimeoutFor(tc.name), { what: `The "${tc.name}" tool`, onTimeout: () => controller.abort() });
+    const raw = await runGatedTool(tc, chatId, () => withTimeout(Promise.resolve(ext ? ext.execute(tc) : executeToolCall(tc)), toolTimeoutFor(tc.name), { what: `The "${tc.name}" tool`, onTimeout: () => controller.abort() }));
     return normalizeToolResult(tc, raw);
   } catch (err) {
     logger.error(`[ToolLoop] tool "${tc.name}" threw — surfacing as a typed error result`, err);
     return toolErrorResult(tc, err, start);
+  } finally {
+    untrack();
   }
 }
 
@@ -121,7 +126,7 @@ async function executeToolCalls(ctx: ToolLoopContext, toolCalls: import('./tools
     }
     if (ctx.projectId) tc.context = { projectId: ctx.projectId };
     ctx.callbacks?.onToolCallStart?.(tc.name, tc.arguments);
-    const result = await executeToolCallSafely(tc, ctx.enabledToolIds);
+    const result = await executeToolCallSafely(tc, ctx.enabledToolIds, ctx.conversationId);
     ctx.callbacks?.onToolCallComplete?.(tc.name, result);
     const toolResultMsg: Message = {
       id: `tool-result-${Date.now()}-${tc.id || tc.name}`, role: 'tool',
@@ -312,7 +317,7 @@ function buildLiteRTToolCallHandler(ctx: ToolLoopContext, conversationId: string
     // the model (toolResultModelContent) is never empty — a failure/empty is stated
     // explicitly rather than sent as "" or a bare "Error: ...", so the model can't
     // mistake it for a successful answer.
-    const result = await executeToolCallSafely(toolCall, ctx.enabledToolIds);
+    const result = await executeToolCallSafely(toolCall, ctx.enabledToolIds, ctx.conversationId);
     ctx.callbacks?.onToolCallComplete?.(name, result);
     const resultContent = toolResultModelContent(result);
     const toolCallMsg: Message = { id: `tc-${Date.now()}-${name}`, role: 'assistant', content: '',
