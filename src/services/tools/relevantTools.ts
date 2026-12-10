@@ -59,6 +59,7 @@ const TRIGGERS: Record<string, RegExp> = {
   check_expense: /\b(expense|expenses|receipt|reimburs\w*|policy|claim|spent)\b/i,
   contractor_report: /\b(contractor|1099|payee|payments? to|paid (?:a |the )?(?:contractor|freelancer|subcontractor))\b/i,
   month_end_status: /\b(month[- ]end|close the month|close (the )?books|month close|lock the month)\b/i,
+  tax_year_gaps: /\b(tax[- ]year|tax (folder|documents?|papers?|return)|missing (tax )?(documents?|forms?)|w-?2|1099|tax season)\b/i,
   read_spreadsheet: /\b(csv|spreadsheet|excel|xlsx|sheet|rows?|columns?)\b/i,
   clipboard_copy: /\b(clipboard|copy)\b/i,
   share_text: /\b(share|share sheet)\b/i,

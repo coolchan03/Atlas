@@ -59,4 +59,18 @@ describe('work tools via the tool dispatcher', () => {
     const bad = await executeToolCall({ name: 'month_end_status', arguments: { completed: 'nope' } });
     expect(bad.error).toBeDefined();
   });
+
+  it('tax_year_gaps lists the missing kinds for one year and refuses a bad line', async () => {
+    const r = await executeToolCall({
+      name: 'tax_year_gaps',
+      arguments: { year: '2026', files: 'jan.pdf|bank-statement|2026\nw2.pdf|income|2026\nold.pdf|income|2025' },
+    });
+    expect(r.error).toBeUndefined();
+    expect(r.content).toContain('Tax year 2026 is missing:');
+    expect(r.content).toContain('expense-receipt');
+    expect(r.content).not.toContain('income,');
+    expect(r.content).toContain('1 file(s) belong to other years');
+    const bad = await executeToolCall({ name: 'tax_year_gaps', arguments: { year: '2026', files: 'x|bogus|2026' } });
+    expect(bad.error).toBeDefined();
+  });
 });

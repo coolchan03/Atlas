@@ -5,9 +5,10 @@
 import { parseReceipt } from '../../accounting/receiptParse';
 import { checkExpense } from '../../accounting/expensePolicy';
 import { contractorReport, ContractorPayment } from '../../accounting/contractorPayments';
+import { listTaxYear, gapSummary, TAX_DOC_KINDS, TaxDoc, TaxDocKind } from '../../accounting/taxYearFolder';
 import { MONTH_END_STEPS, currentStatus, autoStepsBeforeNextCheck } from '../../accounting/monthEndChecklist';
 
-export const WORK_TOOL_IDS = new Set(['read_receipt', 'check_expense', 'contractor_report', 'month_end_status']);
+export const WORK_TOOL_IDS = new Set(['read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps']);
 
 const money = (cents: number): string => (cents / 100).toFixed(2);
 
@@ -83,11 +84,33 @@ function monthEndTool(args: Record<string, unknown>): string {
   return lines.join('\n');
 }
 
+/** Parses "name|kind|year" lines. A line with an unknown kind or year is refused, so a typo is not counted as a gap. */
+function parseTaxDocs(raw: unknown): TaxDoc[] {
+  return String(raw ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((line) => {
+    const [name, kind, year] = line.split('|').map((part) => part.trim());
+    const yearNumber = Number(year);
+    if (!name || !Number.isInteger(yearNumber) || !(TAX_DOC_KINDS as readonly string[]).includes(kind)) {
+      throw new Error(`Bad file line "${line}". Use name|kind|year.`);
+    }
+    return { name, kind: kind as TaxDocKind, taxYear: yearNumber };
+  });
+}
+
+function taxYearTool(args: Record<string, unknown>): string {
+  const year = Number(args.year);
+  if (!Number.isInteger(year)) throw new Error('Year must be a whole number, e.g. 2026.');
+  const listing = listTaxYear(parseTaxDocs(args.files), year);
+  const lines = [gapSummary(listing)];
+  if (listing.otherYears.length) lines.push(`${listing.otherYears.length} file(s) belong to other years and are not counted.`);
+  return lines.join('\n');
+}
+
 export function runWorkTool(name: string, args: Record<string, unknown>): string {
   const text = typeof args.text === 'string' ? args.text : '';
   if (name === 'read_receipt') return readReceipt(text);
   if (name === 'check_expense') return checkExpenseTool(args);
   if (name === 'contractor_report') return contractorTool(args);
   if (name === 'month_end_status') return monthEndTool(args);
+  if (name === 'tax_year_gaps') return taxYearTool(args);
   throw new Error(`Unknown work tool: ${name}`);
 }

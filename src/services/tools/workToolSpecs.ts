@@ -44,4 +44,15 @@ export const WORK_TOOL_SPECS: ToolDefinition[] = [
       completed: { type: 'string', description: 'Comma-separated ids of finished steps, e.g. import,categorise', required: true },
     },
   },
+  {
+    id: 'tax_year_gaps',
+    name: 'tax_year_gaps',
+    displayName: 'Tax-year folder gaps',
+    icon: 'folder',
+    description: 'List which kinds of tax document are missing for one tax year. Give one line per file as name|kind|year. Kinds: income, expense-receipt, bank-statement, invoice, contractor-form, tax-return. It only lists gaps; it never files or moves anything.',
+    parameters: {
+      year: { type: 'string', description: 'Tax year, e.g. 2026', required: true },
+      files: { type: 'string', description: 'One line per file: name|kind|year', required: true },
+    },
+  },
 ];
