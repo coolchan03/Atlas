@@ -8,7 +8,7 @@ import { unitsForLevel, type Unit } from './curriculum';
 import type { Item } from './lessons';
 import { levelGuide, type LevelId } from './teaching';
 
-export type SpaceKind = 'lesson' | 'story' | 'podcast' | 'speed' | 'wordsearch' | 'review' | 'exam' | 'call' | 'crossword' | 'checkpoint';
+export type SpaceKind = 'lesson' | 'story' | 'podcast' | 'speed' | 'wordsearch' | 'review' | 'exam' | 'call' | 'crossword' | 'checkpoint' | 'intro' | 'trip';
 
 export interface Space {
   /** Progress key: the unit id for a one-lesson unit, "unit:2" for a second part, "story@4" for a special space. */
