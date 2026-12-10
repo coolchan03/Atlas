@@ -64,8 +64,10 @@ export function mergedMessageCount(group: Conversation[], choice: MergeChoice = 
   return mergeGroup(group, choice).messages.length;
 }
 
-/** The chat list with every set of twins merged. `merged` counts the chats that went away. */
-/** Merges every set (or only `only`, one set) with the given choices keyed by the set's first chat id. */
+/**
+ * The chat list with every set of twins merged (or only the sets that contain an id in `only`), using the given choices keyed by
+ * the set's first chat id. `merged` counts the chats that went away.
+ */
 export function mergeAllDuplicates(chats: Conversation[], opts: { only?: string[]; choices?: Record<string, MergeChoice> } = {}): { chats: Conversation[]; merged: number } {
   const groups = duplicateGroups(chats).filter((g) => !opts.only || g.some((c) => opts.only!.includes(c.id)));
   if (!groups.length) return { chats, merged: 0 };
