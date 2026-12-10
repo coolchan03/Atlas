@@ -55,6 +55,8 @@ export function toolSourceFor(conv: ChatLike): 'chat' | 'agent' | 'app' {
 
 /** `appDefaults` lets a caller that already holds the settings pass them in. */
 export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): string[] {
+  // Safe mode: no tools at all, in the tool list and in what a turn sends (both read this function).
+  if (useAppStore.getState().settings.safeMode) return [];
   return applyProjectScope(chosenTools(conv, appDefaults), !!conv?.projectId);
 }
 

@@ -77,6 +77,8 @@ type AppSettings = {
    *  'aggressive' = co-reside with a larger RAM commitment. */
   modelLoadingMode?: 'conservative' | 'balanced' | 'aggressive';
   cacheType: CacheType; showGenerationDetails: boolean; enabledTools: string[]; studyToolsAdded?: boolean; stepsToolAdded?: boolean;
+  /** Safe mode: no tools are sent to the model and the tool list is empty until it is turned off. */
+  safeMode?: boolean;
   thinkingEnabled: boolean;
   /** Chat "Work through steps": a short plan is made and run step by step (see services/stepRunner.ts). Off by default. */
   workThroughSteps?: boolean;
