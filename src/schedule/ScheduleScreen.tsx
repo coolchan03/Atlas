@@ -14,6 +14,7 @@ import { QuickReminderBox } from './QuickReminderBox';
 import { ScheduledSmsSection } from './ScheduledSmsSection';
 import { BackgroundScheduleSection } from './BackgroundScheduleSection';
 import { QuietHoursSection } from './QuietHoursSection';
+import { VacationPauseSection } from './VacationPauseSection';
 import { OvernightCard } from '../overnight/OvernightCard';
 import { askForNotifications, alarmsAvailable } from './alarms';
 import { ScheduleConditionPicker, ScheduleConditionStatus } from './ScheduleConditionControls';
@@ -136,6 +137,7 @@ export const ScheduleScreen: React.FC = () => {
 
         <OvernightCard onPlayVacation={(language, mode) => navigation.navigate('VacationGame', { language, mode })} />
         <QuietHoursSection />
+        <VacationPauseSection />
         <BackgroundScheduleSection />
         <QuickReminderBox />
         <ScheduledSmsSection />
