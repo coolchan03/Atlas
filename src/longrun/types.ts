@@ -39,6 +39,8 @@ export interface LongJob {
   id: string;
   /** Android device-encrypted, local inference only, without ordinary chat or exported copies. */
   privateRun?: boolean;
+  /** Set when routing chose a hosted model for this run. Off means every model call stays on the phone. */
+  routeRemote?: boolean;
   /** Pause between model calls if the configured battery threshold or heat guard is reached. */
   pauseOnPowerPressure?: boolean;
   instruction: string;

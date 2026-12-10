@@ -20,6 +20,9 @@ import type { LongJob, RunDeps } from './types';
 import { flushLongRunStorage, longRunEncryptionAvailable } from './encryptedStorage';
 import { currentPowerPause } from './powerPause';
 import { assertRunnablePlan, reviseLongRunPlan, type LongRunPlanEdit } from './planEdits';
+import { withLocalBackground } from '../services/backgroundWork';
+import { applyLocalRoute, chooseJobRoute } from '../services/modelRouting';
+import { useModelRouting } from '../stores/modelRoutingStore';
 
 /** Runs being driven right now (the engine is alive in this app session), with whether the person asked it to stop. */
 /** The most characters read from one document (about 140 pages). A longer one is cut at this point. */
@@ -35,14 +38,16 @@ let reportTail: Promise<unknown> = Promise.resolve();
  * otherwise the phone's model writes it with a length cap. Both already go through the background job queue, so a chat reply the person
  * asks for in the middle goes first: this must not queue again (a job waiting on its own queue never starts).
  */
-const model = (system: string, user: string, options: { label: string; progress?: import('../study/engine').AskProgress; localOnly?: boolean }): Promise<string> => {
+const model = (system: string, user: string, options: { label: string; progress?: import('../study/engine').AskProgress; localOnly?: boolean; remoteAllowed?: boolean }): Promise<string> => {
   const { label, progress } = options;
   const engine = require('../study/engine');
   const app = useAppStore.getState();
   const selected = app.downloadedModels.find((m) => m.id === app.activeModelId);
-  return !options.localOnly && (require('../study/remoteAsk').remoteActive() || selected?.engine === 'litert')
+  const call = () => !options.localOnly && (require('../study/remoteAsk').remoteActive() || selected?.engine === 'litert')
     ? engine.askModel(system, user, progress)
     : engine.askShaped(system, user, { label, maxTokens: 700, ...(progress ? { progress } : {}) });
+  // A chat's hosted model is used only when routing chose it for this run (allowRemote on). Otherwise the call stays on the phone.
+  return options.remoteAllowed ? call() : withLocalBackground(call);
 };
 
 /** Update a stable result message instead of duplicating it after a crash or retry. */
@@ -109,7 +114,7 @@ async function drive(id: string): Promise<void> {
       const live = useLongRunDraft.getState();
       live.clearDraft(id);
       try {
-        return await model(system, user, { label, localOnly: start.privateRun, progress: (event, chunk) => {
+        return await model(system, user, { label, localOnly: start.privateRun, remoteAllowed: !!start.routeRemote, progress: (event, chunk) => {
           if (!active) return;
           updateActivity(`${event === 'reading' ? 'AI reading' : 'AI writing'}: ${label}`);
           if (event === 'reading') { draft = ''; lastPaint = 0; live.clearDraft(id); return; }
@@ -154,20 +159,38 @@ export type LongDoc = { name: string; text: string; sourceProjectId?: string } |
 
 /** Starts a run over the given documents. Says where its progress is shown. Throws a plain sentence when it cannot start. */
 interface StartOptions { folder?: string; privateRun?: boolean; pauseOnPowerPressure?: boolean; saveDraft?: boolean }
-async function prepareStart(options: StartOptions): Promise<string | undefined> {
+async function prepareStart(options: StartOptions): Promise<RunRoute | undefined> {
   if (!useLongRuns.persist.hasHydrated()) await useLongRuns.persist.rehydrate();
   if (!useLongRuns.persist.hasHydrated()) throw new Error('Long Run storage is unavailable. Existing records have not been changed.');
   if (useLongRuns.getState().jobs.length >= MAX_LONG_RUNS) throw new Error('You have 20 saved long runs. Remove a finished run before starting another.');
   if (options.privateRun && !longRunEncryptionAvailable()) throw new Error('Private runs require Android device encryption.');
-  return options.saveDraft ? undefined : runModelId(options.privateRun);
+  return options.saveDraft ? undefined : runRoute(options.privateRun);
 }
-function runModelId(privateRun?: boolean): string {
+interface RunRoute { modelId: string; remote: boolean }
+/** Where a long run's model is: chooseJobRoute decides, and a hosted model is picked only when allowRemote is on. Private runs never leave the phone. */
+async function runRoute(privateRun?: boolean): Promise<RunRoute> {
   if (privateRun && !longRunEncryptionAvailable()) throw new Error('Private runs require Android device encryption.');
   const app = useAppStore.getState();
-  const remoteId = require('../study/remoteAsk').remoteActive() ? useRemoteServerStore.getState().activeRemoteTextModelId : null;
-  const modelId = (!privateRun && remoteId) || app.activeModelId || app.downloadedModels[0]?.id;
+  const remoteId = !privateRun && require('../study/remoteAsk').remoteActive() ? useRemoteServerStore.getState().activeRemoteTextModelId : null;
+  const route = chooseJobRoute({ job: 'long', config: useModelRouting.getState(), currentId: app.activeModelId, installedIds: app.downloadedModels.map((m) => m.id), remoteId });
+  if (route.kind === 'remote') return { modelId: route.modelId, remote: true };
+  if (route.kind === 'local') {
+    const candidate = app.downloadedModels.find((m) => m.id === route.modelId);
+    if (candidate) {
+      const { activeModelService } = require('../services') as typeof import('../services');
+      const { isModelReady } = require('../services/engines') as typeof import('../services/engines');
+      const outcome = await applyLocalRoute({
+        load: () => activeModelService.loadTextModel(candidate.id, undefined, { preserveSelection: true }),
+        stillCurrent: () => true,
+        ready: () => isModelReady(candidate),
+        select: () => useAppStore.getState().setActiveModelId(candidate.id),
+      });
+      if (outcome === 'switched') return { modelId: candidate.id, remote: false };
+    }
+  }
+  const modelId = app.activeModelId || app.downloadedModels[0]?.id;
   if (!modelId) throw new Error('Set up an AI model first, then start a long run.');
-  return modelId;
+  return { modelId, remote: false };
 }
 
 function assertSources(ids: string[]): void {
@@ -205,12 +228,12 @@ export async function startLongRun(instruction: string, docs: LongDoc[], folderO
   starting = true;
   let inserted = false;
   try {
-    const modelId = await prepareStart(options);
+    const route = await prepareStart(options);
     assertSources(sourceProjectIds);
     const units = await prepareUnits(jobId, docs, { privateRun: options.privateRun });
     assertSources(sourceProjectIds);
-    const { conversationId, progressMessageId } = options.privateRun || !modelId ? { conversationId: '', progressMessageId: '' } : openRunChat(modelId, instruction, { docs, folder: options.folder });
-    const job: LongJob = { id: jobId, instruction: instruction.trim(), units, results: {}, posted: [], status: options.saveDraft ? 'paused' : 'running', savedDraft: options.saveDraft || undefined, note: options.saveDraft ? 'Saved draft. Start when ready.' : undefined, conversationId, progressMessageId, privateRun: options.privateRun, pauseOnPowerPressure: options.pauseOnPowerPressure, startedAt: Date.now(), sourceProjectIds, folder: options.folder };
+    const { conversationId, progressMessageId } = options.privateRun || !route ? { conversationId: '', progressMessageId: '' } : openRunChat(route.modelId, instruction, { docs, folder: options.folder });
+    const job: LongJob = { id: jobId, instruction: instruction.trim(), units, results: {}, posted: [], status: options.saveDraft ? 'paused' : 'running', savedDraft: options.saveDraft || undefined, note: options.saveDraft ? 'Saved draft. Start when ready.' : undefined, conversationId, progressMessageId, privateRun: options.privateRun, routeRemote: route?.remote || undefined, pauseOnPowerPressure: options.pauseOnPowerPressure, startedAt: Date.now(), sourceProjectIds, folder: options.folder };
     put(job);
     inserted = true;
     await flushLongRunStorage();
@@ -268,12 +291,12 @@ async function beginSavedDraft(job: LongJob): Promise<void> {
   try {
     assertRunnablePlan(job);
     assertSources(job.sourceProjectIds ?? []);
-    const modelId = runModelId(job.privateRun);
+    const route = await runRoute(job.privateRun);
     await flushLongRunStorage();
     assertSources(job.sourceProjectIds ?? []);
-    const chat = job.privateRun ? { conversationId: '', progressMessageId: '' } : openRunChat(modelId, job.instruction, { docs: job.units, folder: job.folder });
+    const chat = job.privateRun ? { conversationId: '', progressMessageId: '' } : openRunChat(route.modelId, job.instruction, { docs: job.units, folder: job.folder });
     newChatId = chat.conversationId;
-    const next: LongJob = { ...job, ...chat, savedDraft: undefined, status: 'running', note: undefined, startedAt: Date.now() };
+    const next: LongJob = { ...job, ...chat, routeRemote: route.remote || undefined, savedDraft: undefined, status: 'running', note: undefined, startedAt: Date.now() };
     put(next);
     await flushLongRunStorage();
     driving.set(job.id, { stop: false, cancel: false });
@@ -295,7 +318,13 @@ export function resumeLongRun(id: string): void {
   const job = useLongRuns.getState().jobs.find((j) => j.id === id);
   if (!job || job.status !== 'paused' || driving.has(id) || editing.has(id)) return;
   if (job.savedDraft) { void beginSavedDraft(job); return; }
-  try { runModelId(job.privateRun); assertSources(job.sourceProjectIds ?? []); } catch (error) { put({ ...job, note: (error as Error).message }); return; }
+  try {
+    // The run keeps the route it was started with (job.routeRemote); it only needs a model on the phone or the hosted one it was given.
+    const app = useAppStore.getState();
+    if (!job.routeRemote && !app.activeModelId && !app.downloadedModels[0]) throw new Error('Set up an AI model first, then start a long run.');
+    if (job.privateRun && !longRunEncryptionAvailable()) throw new Error('Private runs require Android device encryption.');
+    assertSources(job.sourceProjectIds ?? []);
+  } catch (error) { put({ ...job, note: (error as Error).message }); return; }
   const unreadable = new Set(job.units.filter((u) => job.results[u.id]?.unreadable).map((u) => u.id));
   put({ ...job, ...(unreadable.size ? { closingPasses: undefined, overview: undefined, conflicts: undefined, glossary: undefined, reportPath: undefined } : {}), status: 'running', note: undefined, results: Object.fromEntries(Object.entries(job.results).filter(([k]) => !unreadable.has(k))), posted: job.posted.filter((k) => !unreadable.has(k) && (!unreadable.size || !['overview', 'conflicts', 'glossary'].includes(k))) });
   driving.set(id, { stop: false, cancel: false });
@@ -431,7 +460,7 @@ export async function askLongRun(id: string, question: string): Promise<string> 
   else {
     const evidence = near.map((c) => `${c.name}:\n${c.content}`).join('\n\n');
     try {
-      answer = (await model('Answer using ONLY the summaries given. Name the document each fact comes from. If they do not cover the question, say so. Never invent facts.', `${evidence}\n\nQuestion: ${q}`, { label: 'Answering from the run', localOnly: job.privateRun })).trim();
+      answer = (await model('Answer using ONLY the summaries given. Name the document each fact comes from. If they do not cover the question, say so. Never invent facts.', `${evidence}\n\nQuestion: ${q}`, { label: 'Answering from the run', localOnly: job.privateRun, remoteAllowed: !!job.routeRemote })).trim();
     } catch (e) { answer = `The AI could not answer: ${String((e as Error)?.message ?? e).slice(0, 160)}`; }
   }
   if (mayWriteRunChat(job)) chat.addMessage(job.conversationId, { role: 'assistant', content: answer });
