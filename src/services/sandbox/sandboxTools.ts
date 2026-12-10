@@ -3,8 +3,10 @@
  * - run_code: runs a program and returns its output, or runs test cases (new, or a saved suite) one by one.
  * - check_page: loads a web page it wrote with no network and reports its errors and visible text.
  */
-import { sandboxLanguage, sandboxModeText } from './languages';
+import { sandboxLanguage, sandboxModeText, type SandboxLanguage } from './languages';
 import { pythonReport } from './pythonCheck';
+import { markupReport } from './markupCheck';
+import { cFamilyReport } from './cFamilyCheck';
 import { codeSandbox, SandboxResult } from './codeSandbox';
 import { MAX_TEST_CASES } from './limits';
 import { SuiteCase, findSuite, saveSuite, useTestSuites } from './testSuites';
@@ -64,6 +66,15 @@ async function inputFor(args: Record<string, unknown>): Promise<string> {
   return text;
 }
 
+/** The report for a language the phone checks but does not run, or null for a language that runs. */
+function checkWithoutRunning(lang: SandboxLanguage, code: string): string | null {
+  if (lang.id === 'python') return pythonReport(code);
+  if (lang.id === 'html' || lang.id === 'css') return markupReport(lang.id, code);
+  if (lang.id === 'c' || lang.id === 'cpp' || lang.id === 'java') return cFamilyReport(lang.name, code);
+  if (lang.mode !== 'run') return `Not run. ${sandboxModeText(lang)}`;
+  return null;
+}
+
 async function dispatchRunCode(args: Record<string, unknown>): Promise<string> {
   if (args.suite !== undefined && args.suite !== '') {
     const name = String(args.suite);
@@ -86,8 +97,8 @@ async function dispatchRunCode(args: Record<string, unknown>): Promise<string> {
   if (!code.trim()) throw new Error('Missing required parameter: code');
   const lang = args.language !== undefined && args.language !== '' ? sandboxLanguage(String(args.language)) : sandboxLanguage('javascript');
   if (!lang) throw new Error(`The sandbox does not know the language "${String(args.language)}".`);
-  if (lang.id === 'python') return pythonReport(code);
-  if (lang.mode !== 'run') return `Not run. ${sandboxModeText(lang)}`;
+  const checked = checkWithoutRunning(lang, code);
+  if (checked !== null) return checked;
   return describeRun(await codeSandbox.run(code, await inputFor(args)));
 }
 

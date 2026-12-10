@@ -21,7 +21,7 @@ describe('sandbox languages', () => {
 
   it('says plainly what happens to each language', () => {
     expect(sandboxModeText(sandboxLanguage('javascript')!)).toBe('JavaScript: runs in the sandbox.');
-    expect(sandboxModeText(sandboxLanguage('c')!)).toMatch(/^C: Needs a compiler/);
+    expect(sandboxModeText(sandboxLanguage('c')!)).toMatch(/^C: Checked for syntax/);
     expect(SANDBOX_LANGUAGES.length).toBeGreaterThanOrEqual(9);
   });
 });

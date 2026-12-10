@@ -1,9 +1,9 @@
 import { runSandboxTool } from '../../../src/services/sandbox/sandboxTools';
 
 describe('run_code by language', () => {
-  it('does not run a language the phone only checks, and says why', async () => {
+  it('checks a language the phone does not run, and says it was not compiled', async () => {
     const out = await runSandboxTool({ code: 'int main() { return 0; }', language: 'c' });
-    expect(out).toMatch(/^Not run\. C: Needs a compiler/);
+    expect(out).toMatch(/^C check: no syntax problems found\. The code was not compiled\./);
   });
 
   it('refuses a language the sandbox does not know', async () => {

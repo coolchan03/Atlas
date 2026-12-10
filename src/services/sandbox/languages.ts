@@ -16,14 +16,14 @@ export interface SandboxLanguage {
 
 export const SANDBOX_LANGUAGES: SandboxLanguage[] = [
   { id: 'javascript', name: 'JavaScript', mode: 'run', note: 'Runs in the sandbox.' },
-  { id: 'typescript', name: 'TypeScript', mode: 'check', note: 'Checked for syntax only. Compile it on the PC worker to run it.' },
-  { id: 'html', name: 'HTML', mode: 'check', note: 'Checked for structure. A visible preview is not built yet.' },
-  { id: 'css', name: 'CSS', mode: 'check', note: 'Checked for structure. A visible preview is not built yet.' },
+  { id: 'typescript', name: 'TypeScript', mode: 'check', note: 'Checked for syntax on the phone. Not compiled or run.' },
+  { id: 'html', name: 'HTML', mode: 'check', note: 'Checked for structure on the phone. A visible preview is not built yet.' },
+  { id: 'css', name: 'CSS', mode: 'check', note: 'Checked for structure on the phone. A visible preview is not built yet.' },
   { id: 'json', name: 'JSON', mode: 'run', note: 'Parsed in the sandbox.' },
   { id: 'python', name: 'Python', mode: 'check', note: 'Checked for syntax on the phone. Not run yet.' },
-  { id: 'java', name: 'Java', mode: 'check', note: 'Needs a compiler the phone does not have. Runs on the PC worker.' },
-  { id: 'c', name: 'C', mode: 'check', note: 'Needs a compiler the phone does not have. Runs on the PC worker.' },
-  { id: 'cpp', name: 'C++', mode: 'check', note: 'Needs a compiler the phone does not have. Runs on the PC worker.' },
+  { id: 'java', name: 'Java', mode: 'check', note: 'Checked for syntax on the phone. Not compiled or run.' },
+  { id: 'c', name: 'C', mode: 'check', note: 'Checked for syntax on the phone. Not compiled or run.' },
+  { id: 'cpp', name: 'C++', mode: 'check', note: 'Checked for syntax on the phone. Not compiled or run.' },
 ];
 
 const BY_ID = new Map(SANDBOX_LANGUAGES.map((l) => [l.id, l]));
