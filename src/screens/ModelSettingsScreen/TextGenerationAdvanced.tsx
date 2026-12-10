@@ -17,6 +17,7 @@ import {
   KvCacheTypeToggle,
   ModelLoadingModeSelector,
   WarmUpToggle,
+  PreStageToggle,
   VisionOnDemandToggle,
   MtpToggle,
   SafeModelLoadingToggle,
@@ -55,6 +56,7 @@ export const TextGenerationAdvanced: React.FC = () => {
       <KvCacheTypeToggle />
       <ModelLoadingModeSelector />
       <WarmUpToggle />
+      <PreStageToggle />
       <VisionOnDemandToggle />
       <MtpToggle />
       <SafeModelLoadingToggle />

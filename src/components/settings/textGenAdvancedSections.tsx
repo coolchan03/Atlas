@@ -310,6 +310,20 @@ export const VisionOnDemandToggle: React.FC = () => {
 
 // ─── Warm-up after load ───────────────────────────────────────────────────────
 
+export const PreStageToggle: React.FC = () => {
+  const { settings, updateSettings } = useAppStore();
+  return (
+    <SegmentedRow<'off' | 'on'>
+      label="Load picture model early"
+      description="When you open the camera translator, load the picture model again if it was released from memory, so the first photo is not slower. Uses the model you already selected; it does not switch models. Skipped when memory is short."
+      options={BOOL_OPTIONS}
+      current={settings.preStageModels ? 'on' : 'off'}
+      onSelect={(id) => updateSettings({ preStageModels: id === 'on' })}
+      testIdFor={(id) => `pre-stage-${id}-button`}
+    />
+  );
+};
+
 export const WarmUpToggle: React.FC = () => {
   const { settings, updateSettings } = useAppStore();
   return (

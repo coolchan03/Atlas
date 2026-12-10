@@ -13,6 +13,7 @@ import { LivePanel } from './LivePanel';
 import { CameraPanel } from './CameraPanel';
 import { useTranslator, type TranslatorMode } from './store';
 import { useWideLayout } from '../hooks/useWideLayout';
+import { preStageForTrigger } from '../services/modelPreStageService';
 
 const MODES: Array<{ id: TranslatorMode; label: string; icon: string }> = [
   { id: 'text', label: 'Text', icon: 'type' },
@@ -27,6 +28,8 @@ export const TranslatorScreen: React.FC = () => {
   const { mode, from, to, set, swap } = useTranslator();
   const shared = (React.useContext(NavigationRouteContext)?.params as { picture?: { uri: string; mime: string } } | undefined)?.picture;
   React.useEffect(() => { if (shared) set({ mode: 'camera' }); }, [shared?.uri]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Opening the camera warms the picture model if it was released (the service decides; see modelPreStageService.ts).
+  React.useEffect(() => { if (mode === 'camera') void preStageForTrigger('cameraTabOpened'); }, [mode]);
   // Wide screens keep the content in a centred column (a tablet gets two panes in text mode, see TextPanel).
   const wide = useWideLayout(1100);
   const [picking, setPicking] = React.useState<'from' | 'to' | null>(null);
