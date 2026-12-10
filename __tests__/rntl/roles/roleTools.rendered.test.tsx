@@ -34,7 +34,9 @@ beforeEach(() => {
 });
 
 test('start a role from the tool, see its status on the card, and stop it', async () => {
-  llmService.generateResponseWithTools.mockResolvedValue({ fullResponse: 'Notes summarised.', toolCalls: [] });
+  llmService.generateResponseWithTools
+    .mockResolvedValueOnce({ fullResponse: 'Notes summarised.', toolCalls: [] })
+    .mockResolvedValue({ fullResponse: 'APPROVED', toolCalls: [] });
   const screen = render(<RoleStatusCard />);
   expect(screen.queryByTestId('role-status')).toBeNull();
 

@@ -37,7 +37,8 @@ test('a started role completes its task through the model and the calculator too
       fullResponse: '',
       toolCalls: [{ id: 'c1', name: 'calculator', arguments: { expression: '2+2' } }],
     })
-    .mockResolvedValueOnce({ fullResponse: 'The sum is 4.', toolCalls: [] });
+    .mockResolvedValueOnce({ fullResponse: 'The sum is 4.', toolCalls: [] })
+    .mockResolvedValueOnce({ fullResponse: 'APPROVED', toolCalls: [] });
 
   const result = await executeToolCall({
     name: 'start_role',
@@ -49,7 +50,7 @@ test('a started role completes its task through the model and the calculator too
   expect(result.content).toMatch(/t1 \[done\] Work out 2\+2/);
   expect(result.content).toMatch(/Result: The sum is 4\./);
   // The step's turn really ran: the model was called twice, and the second call saw the calculator's answer.
-  expect(llmService.generateResponseWithTools).toHaveBeenCalledTimes(2);
+  expect(llmService.generateResponseWithTools).toHaveBeenCalledTimes(3);
   const secondCall = llmService.generateResponseWithTools.mock.calls[1][0] as Array<{ role: string; content: string }>;
   expect(secondCall.some((m) => m.role === 'tool' && m.content.includes('4'))).toBe(true);
 });
@@ -60,7 +61,8 @@ test('a step that calls needs_person waits for the person, then the answer goes 
       fullResponse: '',
       toolCalls: [{ id: 'q1', name: 'needs_person', arguments: { question: 'Which file?' } }],
     })
-    .mockResolvedValueOnce({ fullResponse: 'Summary written.', toolCalls: [] });
+    .mockResolvedValueOnce({ fullResponse: 'Summary written.', toolCalls: [] })
+    .mockResolvedValueOnce({ fullResponse: 'APPROVED', toolCalls: [] });
 
   const started = await executeToolCall({ name: 'start_role', arguments: { tasks: 'Summarise the notes' } });
   expect(started.content).toMatch(/t1 \[waiting\] Summarise the notes \(asks: Which file\?\)/);
@@ -72,4 +74,17 @@ test('a step that calls needs_person waits for the person, then the answer goes 
   expect(answered.content).toMatch(/Result: Summary written\./);
   const resumed = llmService.generateResponseWithTools.mock.calls[1][0] as Array<{ role: string; content: string }>;
   expect(resumed.some((m) => m.role === 'user' && m.content.includes('notes.txt'))).toBe(true);
+});
+
+test('a result the reviewer does not approve is a failed try, not a finished task', async () => {
+  llmService.generateResponseWithTools
+    .mockResolvedValueOnce({ fullResponse: 'Two items.', toolCalls: [] })
+    .mockResolvedValueOnce({ fullResponse: 'REVISE: the list leaves out the third item', toolCalls: [] })
+    // The task is tried again after a rejection; every later reply is the same rejection.
+    .mockResolvedValue({ fullResponse: 'REVISE: the list leaves out the third item', toolCalls: [] });
+
+  const result = await executeToolCall({ name: 'start_role', arguments: { tasks: 'List three items' } });
+
+  expect(result.content).toMatch(/t1 \[failed\] List three items \(Not approved: the list leaves out the third item\)/);
+  expect(result.content).not.toMatch(/\[done\]/);
 });

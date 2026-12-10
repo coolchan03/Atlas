@@ -13,6 +13,7 @@ import type { RoleProfile } from './roleProfile';
 import type { StepExecutor, StepResult } from './roleRunner';
 import { REFACTOR_ROLE_ID, runRefactorStep } from './refactorStep';
 import { readFile } from '../atlasTools/deviceTools';
+import { parseReviewVerdict, reviewPrompt } from './roleReview';
 
 /** Reads a workspace file as text for a refactor. A missing or unreadable file stops the step. */
 async function readWorkspaceText(path: string): Promise<string> {
@@ -31,6 +32,27 @@ const ROLE_SYSTEM = [
 export function allowedStepTools(profile: RoleProfile): string[] {
   const readOnly = profile.tools.filter((t) => classifyTool(t) === 'read' && t !== ROLE_QUESTION_TOOL);
   return [...readOnly, ROLE_QUESTION_TOOL];
+}
+
+/** The reviewer turn: a throwaway conversation with no tools, so the reviewer can only read the result and reply. */
+async function reviewTurn(taskId: string, goal: string, result: string): Promise<string> {
+  const chat = useChatStore.getState();
+  const conversationId = chat.createConversation('role', 'Role review', undefined, true);
+  let reply = '';
+  try {
+    await runToolLoop({
+      conversationId,
+      messages: [{ id: `role-review-${taskId}`, role: 'user', content: reviewPrompt(goal, result), timestamp: Date.now() }],
+      enabledToolIds: [],
+      callbacks: {},
+      isAborted: () => false,
+      onThinkingDone: () => {},
+      onFinalResponse: (content) => { reply = content; },
+    });
+  } finally {
+    chat.deleteConversation(conversationId);
+  }
+  return reply;
 }
 
 /** Builds the executor that runs each step through the chat tool loop. */
@@ -69,6 +91,8 @@ export function makeStepExecutor(): StepExecutor {
     }
     if (seen.question) return { outcome: { kind: 'ask', question: seen.question } };
     if (!seen.answer) return { outcome: { kind: 'failed', error: 'The model gave no answer for this step.' } };
+    const verdict = parseReviewVerdict(await reviewTurn(task.id, goal, seen.answer));
+    if (!verdict.approved) return { outcome: { kind: 'failed', error: `Not approved: ${verdict.reason}` } };
     return { outcome: { kind: 'done' }, result: seen.answer };
   };
 }

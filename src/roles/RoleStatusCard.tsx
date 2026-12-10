@@ -3,6 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { roleStatusText, useRoleStatus } from './roleTools';
+import { RoleQuestionForm } from './RoleQuestionForm';
+import { waitingQuestions } from '../tasks/handoff';
 
 /** Shows the current role's status under a role tool call in chat. The text is the same one the model reads. */
 export function RoleStatusCard() {
@@ -15,6 +17,9 @@ export function RoleStatusCard() {
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       {lines.map((line, i) => (
         <Text key={i} style={[styles.line, { color: colors.textSecondary }]}>{line}</Text>
+      ))}
+      {waitingQuestions(state.queue).map((q) => (
+        <RoleQuestionForm key={q.id} taskId={q.id} question={q.question} />
       ))}
     </View>
   );
