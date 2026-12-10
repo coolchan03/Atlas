@@ -7,6 +7,7 @@ import { sandboxLanguage, sandboxModeText, type SandboxLanguage } from './langua
 import { pythonReport } from './pythonCheck';
 import { markupReport } from './markupCheck';
 import { cFamilyReport } from './cFamilyCheck';
+import { pythonSandbox } from './pythonSandbox';
 import { codeSandbox, SandboxResult } from './codeSandbox';
 import { MAX_TEST_CASES } from './limits';
 import { SuiteCase, findSuite, saveSuite, useTestSuites } from './testSuites';
@@ -68,7 +69,6 @@ async function inputFor(args: Record<string, unknown>): Promise<string> {
 
 /** The report for a language the phone checks but does not run, or null for a language that runs. */
 function checkWithoutRunning(lang: SandboxLanguage, code: string): string | null {
-  if (lang.id === 'python') return pythonReport(code);
   if (lang.id === 'html' || lang.id === 'css') return markupReport(lang.id, code);
   if (lang.id === 'java') return cFamilyReport(lang.name, code);
   if (lang.mode !== 'run') return `Not run. ${sandboxModeText(lang)}`;
@@ -99,6 +99,11 @@ async function dispatchRunCode(args: Record<string, unknown>): Promise<string> {
   if (!lang) throw new Error(`The sandbox does not know the language "${String(args.language)}".`);
   const checked = checkWithoutRunning(lang, code);
   if (checked !== null) return checked;
+  if (lang.id === 'python') {
+    const syntax = pythonReport(code);
+    if (!syntax.startsWith('Python check: no syntax problems')) return syntax;
+    return describeRun(await pythonSandbox.run(code));
+  }
   return describeRun(await codeSandbox.run(code, await inputFor(args)));
 }
 

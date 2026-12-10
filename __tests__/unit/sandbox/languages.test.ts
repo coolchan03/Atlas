@@ -4,7 +4,7 @@ describe('sandbox languages', () => {
   it('runs JavaScript and JSON, and checks the other languages', () => {
     expect(sandboxLanguage('javascript')?.mode).toBe('run');
     expect(sandboxLanguage('json')?.mode).toBe('run');
-    expect(sandboxLanguage('python')?.mode).toBe('check');
+    expect(sandboxLanguage('python')?.mode).toBe('run');
     expect(sandboxLanguage('java')?.mode).toBe('check');
     expect(sandboxLanguage('c')).toBeNull();
   });

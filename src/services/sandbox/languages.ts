@@ -20,7 +20,7 @@ export const SANDBOX_LANGUAGES: SandboxLanguage[] = [
   { id: 'html', name: 'HTML', mode: 'check', note: 'Checked for structure on the phone. A visible preview is not built yet.' },
   { id: 'css', name: 'CSS', mode: 'check', note: 'Checked for structure on the phone. A visible preview is not built yet.' },
   { id: 'json', name: 'JSON', mode: 'run', note: 'Parsed in the sandbox.' },
-  { id: 'python', name: 'Python', mode: 'check', note: 'Checked for syntax on the phone. Not run yet.' },
+  { id: 'python', name: 'Python', mode: 'run', note: 'Runs in the sandbox. The first run downloads the Python engine, so it needs internet once.' },
   { id: 'java', name: 'Java', mode: 'check', note: 'Checked for syntax on the phone. Not compiled or run.' },
 ];
 
