@@ -164,21 +164,27 @@ async function advanceSteps(session: Session, deps: Deps, switchTo: SwitchModel)
       const reply = await runRoleTurn({ role, step, format, topic: s.topic, notes: s.notes, state: s.state, summary: s.summary, recent: visible.slice(-RECENT), others: step.kind === 'hidden' ? [] : s.roles.filter((r) => r.id !== role.id).map((r) => r.name), limit: step.kind === 'hidden' ? MAX_STATE : MAX_REPLY }, deps.ask);
       if (!reply) throw new Error(`${role.name} did not answer.`);
       if (deps.shouldStop?.() && step.kind === 'say') return { ...s, status: 'stopped' }; // stopped while it was writing: drop the half turn
-      s = {
-        ...s, cursor: s.cursor + 1,
-        turns: [...s.turns, { role: role.id, name: role.name, text: reply, hidden: step.kind === 'hidden', ...(deps.modelUsed?.() ? { modelId: deps.modelUsed() } : {}) }],
-        state: step.kind === 'hidden' ? reply.slice(0, MAX_STATE) : s.state,
-      };
-      if (step.reviews) s = { ...s, turns: markReviewed(s.turns, step.reviews, reply) };
-      if (step.endsIf && new RegExp(step.endsIf).test(reply)) s = { ...s, cursor: closingIndex(s.steps, s.cursor) };
-      if (wantsPicture(s, role, step)) s = await drawLast(s, deps);
-      deps.onUpdate?.(s);
+      s = await recordTurn(s, { role, step, reply }, deps);
     } catch (e) {
       if (deps.shouldStop?.()) return { ...s, status: 'stopped' };
       return { ...s, status: 'error', error: String((e as Error)?.message || e).slice(0, 200) };
     }
   }
   return { ...s, status: 'done' };
+}
+
+/** Adds the reply as a turn, updates the hidden state, marks any review, and draws the turn when pictures are on. */
+async function recordTurn(s: Session, { role, step, reply }: { role: Role; step: Step; reply: string }, deps: Deps): Promise<Session> {
+  let next: Session = {
+    ...s, cursor: s.cursor + 1,
+    turns: [...s.turns, { role: role.id, name: role.name, text: reply, hidden: step.kind === 'hidden', ...(deps.modelUsed?.() ? { modelId: deps.modelUsed() } : {}) }],
+    state: step.kind === 'hidden' ? reply.slice(0, MAX_STATE) : s.state,
+  };
+  if (step.reviews) next = { ...next, turns: markReviewed(next.turns, step.reviews, reply) };
+  if (step.endsIf && new RegExp(step.endsIf).test(reply)) next = { ...next, cursor: closingIndex(next.steps, next.cursor) };
+  if (wantsPicture(next, role, step)) next = await drawLast(next, deps);
+  deps.onUpdate?.(next);
+  return next;
 }
 
 /** Marks the latest turn of the reviewed role with the reviewer's verdict: a reply that begins APPROVED passes it, anything else asks for changes. Pure. */
