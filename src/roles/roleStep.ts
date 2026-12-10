@@ -11,6 +11,15 @@ import { runToolLoop } from '../services/generationToolLoop';
 import { ROLE_QUESTION_TOOL } from './roleTools';
 import type { RoleProfile } from './roleProfile';
 import type { StepExecutor, StepResult } from './roleRunner';
+import { REFACTOR_ROLE_ID, runRefactorStep } from './refactorStep';
+import { readFile } from '../atlasTools/deviceTools';
+
+/** Reads a workspace file as text for a refactor. A missing or unreadable file stops the step. */
+async function readWorkspaceText(path: string): Promise<string> {
+  const text = await readFile(path);
+  if (/^(File not found|Could not read this file)/.test(text)) throw new Error(`Could not read ${path}: ${text}`);
+  return text;
+}
 
 const ROLE_SYSTEM = [
   'You are doing one step of a task for the person. Use the tools you have when they help.',
@@ -27,6 +36,7 @@ export function allowedStepTools(profile: RoleProfile): string[] {
 /** Builds the executor that runs each step through the chat tool loop. */
 export function makeStepExecutor(): StepExecutor {
   return async (goal, task, profile): Promise<StepResult> => {
+    if (profile.id === REFACTOR_ROLE_ID) return runRefactorStep(goal, readWorkspaceText);
     const chat = useChatStore.getState();
     const conversationId = chat.createConversation('role', 'Role step', undefined, true);
     // An object, so TypeScript does not narrow the fields to null: they are set inside callbacks.

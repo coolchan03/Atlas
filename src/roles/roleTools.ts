@@ -16,6 +16,8 @@ export const ROLE_QUESTION_TOOL = 'needs_person';
 const DEFAULT_ROLE_TOOLS = ['calculator', 'get_current_datetime'];
 const DEFAULT_LIMITS = { maxMinutes: 30, maxActions: 20, maxSpendCents: 100 };
 
+import { REFACTOR_ROLE_ID } from './refactorStep';
+
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 /** A number from a tool argument, or the default when the argument is left out. NaN when it is not a number (the profile then refuses it). */
@@ -28,7 +30,7 @@ const splitTasks = (raw: string): string[] => raw.split(/\n|;/).map((s) => s.tri
 
 function profileFrom(args: Record<string, unknown>): RoleProfile {
   const result = makeRoleProfile({
-    id: 'role',
+    id: text(args.kind) === REFACTOR_ROLE_ID ? REFACTOR_ROLE_ID : 'role',
     name: text(args.role) || 'Helper',
     limits: {
       maxMinutes: numberArg(args.max_minutes, DEFAULT_LIMITS.maxMinutes),

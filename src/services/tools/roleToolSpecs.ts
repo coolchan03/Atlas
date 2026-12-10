@@ -10,6 +10,7 @@ export const ROLE_TOOL_SPECS: ToolDefinition[] = [
     description: 'Start a role that works through a list of tasks, one after another, under a time, step and spending limit. Give one task per line in "tasks". The role stops at its limits and when the person presses stop. If a task needs the person, the role waits and shows the question (use answer_role to reply). Returns the status.',
     parameters: {
       role: { type: 'string', description: 'A short name for the role (default Helper)' },
+      kind: { type: 'string', description: 'Use "refactor" to plan a rename or move: each task is a JSON goal {"op","from","to","files"}. The role plans and reviews the edits and applies nothing. Leave empty for a general role.' },
       tasks: { type: 'string', description: 'One task per line', required: true },
       max_minutes: { type: 'string', description: 'Time limit in minutes (default 30, at most 480)' },
       max_actions: { type: 'string', description: 'Step limit (default 20, at most 500)' },
