@@ -13,6 +13,7 @@ import { runTask } from './runner';
 import { QuickReminderBox } from './QuickReminderBox';
 import { ScheduledSmsSection } from './ScheduledSmsSection';
 import { BackgroundScheduleSection } from './BackgroundScheduleSection';
+import { OvernightCard } from '../overnight/OvernightCard';
 import { askForNotifications, alarmsAvailable } from './alarms';
 import { ScheduleConditionPicker, ScheduleConditionStatus } from './ScheduleConditionControls';
 import type { RunCondition } from './conditions';
@@ -132,6 +133,7 @@ export const ScheduleScreen: React.FC = () => {
           At the time you set, Atlas shows a notification. Tasks run when Atlas is open and, if enabled below, can also run while it is closed. Missed tasks catch up when you return. Each answer is kept as a chat, and a row on Home tells you it is ready.
         </Text>
 
+        <OvernightCard onPlayVacation={(language, mode) => navigation.navigate('VacationGame', { language, mode })} />
         <BackgroundScheduleSection />
         <QuickReminderBox />
         <ScheduledSmsSection />
