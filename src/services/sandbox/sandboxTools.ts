@@ -3,6 +3,7 @@
  * - run_code: runs a program and returns its output, or runs test cases (new, or a saved suite) one by one.
  * - check_page: loads a web page it wrote with no network and reports its errors and visible text.
  */
+import { sandboxLanguage, sandboxModeText } from './languages';
 import { codeSandbox, SandboxResult } from './codeSandbox';
 import { MAX_TEST_CASES } from './limits';
 import { SuiteCase, findSuite, saveSuite, useTestSuites } from './testSuites';
@@ -82,6 +83,9 @@ async function dispatchRunCode(args: Record<string, unknown>): Promise<string> {
   }
   const code = String(args.code ?? '');
   if (!code.trim()) throw new Error('Missing required parameter: code');
+  const lang = args.language !== undefined && args.language !== '' ? sandboxLanguage(String(args.language)) : sandboxLanguage('javascript');
+  if (!lang) throw new Error(`The sandbox does not know the language "${String(args.language)}".`);
+  if (lang.mode !== 'run') return `Not run. ${sandboxModeText(lang)}`;
   return describeRun(await codeSandbox.run(code, await inputFor(args)));
 }
 

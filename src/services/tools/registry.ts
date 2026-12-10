@@ -428,6 +428,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       save_as: { type: 'string', description: 'With tests: a name to save these cases under, so they can be run again later' },
       suite: { type: 'string', description: 'The name of a saved suite to run again (instead of code or tests)' },
       file: { type: 'string', description: 'A file in the Atlas workspace to read as the program\'s input (the same files read_file can read)' },
+      language: { type: 'string', description: 'The language of the code: javascript (runs), json (parsed), or any other (checked, not run on the phone: typescript, html, css, python, java, c, cpp)' },
     },
   },
   ...SANDBOX_TOOL_SPECS,
