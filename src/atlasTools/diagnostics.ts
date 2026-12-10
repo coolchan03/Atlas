@@ -1,4 +1,5 @@
 import { logIgnored } from '../utils/logIgnored';
+import { redactForSharing } from '../utils/explainError';
 /**
  * A short, plain-text summary of this phone and how Atlas is running on it, to copy and paste when something is slow or
  * broken: no chats, no file names, no keys, nothing personal. The text builder is pure (tested); the gatherer reads the app.
@@ -75,7 +76,7 @@ export async function gatherDiagnostics(): Promise<string> {
   try { const ms = require('../services/activeModelService/runtimeInfo').getTextRuntimeInfo(active?.id ?? null, false)?.loadDurationMs; if (ms) loadSeconds = ms / 1000; } catch (skippedError) { /* not loaded yet */ logIgnored('diagnostics.ts line 74')(skippedError); }
   const g = await gpuInfo;
 
-  return formatDiagnostics({
+  return redactForSharing(formatDiagnostics({
     app: appVersionLabel(),
     device: {
       model: info?.deviceModel ?? 'unknown', os: `${info?.systemName ?? Platform.OS} ${info?.systemVersion ?? ''}`.trim(),
@@ -92,5 +93,5 @@ export async function gatherDiagnostics(): Promise<string> {
     callTrace: require('../atlasVoice/callLifecycle').callTrace() as string[],
     llamaRn: await safe(() => require('llama.rn/package.json').version as string, undefined),
     gpuChecks: active ? await safe(() => require('../services/outputHealth').describeVerdicts(String(active.fileName || String(active.filePath || '').split('/').pop() || '')) as Promise<string[]>, []) : [],
-  });
+  }));
 }
