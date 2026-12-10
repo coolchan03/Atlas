@@ -171,6 +171,17 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     position: 'relative' as const,
   },
   pillIconButtonActive: {},
+  codingButton: {
+    height: PILL_ICON_SIZE,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.sm,
+    borderRadius: PILL_ICON_SIZE / 2,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  codingButtonText: { ...TYPOGRAPHY.meta },
   pillIconButtonDisabled: {
     opacity: 0.4,
   },

@@ -21,6 +21,7 @@ import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
+import { codingModeHandler } from './codingModeSend';
 
 export type ChatMessageAreaProps = {
   flatListRef: React.RefObject<FlatList | null>;
@@ -305,6 +306,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
               imageOnly: chat.imageModelLoaded && !chat.hasTextModel,
             })}
             onToolsPress={() => tabNav.navigate('Tools', { conversationId: chat.activeConversationId ?? undefined })}
+            onCodingMode={codingModeHandler(chat.activeConversationId, chat.activeProject?.id)}
             enabledToolCount={enabledToolCount}
             supportsToolCalling={chat.toolsReachable}
             supportsThinking={chat.supportsThinking}
