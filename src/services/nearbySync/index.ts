@@ -381,6 +381,7 @@ class NearbySyncService {
     return native().invitation();
   }
   async joinInvitation(uri: string) {
+    if (this.isLocked()) throw new Error('Unlock Atlas first, then pair again.');
     if (!this.enabled) await this.setEnabled(true);
     if (!this.running) await this.run();
     if (this.busy) throw new Error('A sync is already running');

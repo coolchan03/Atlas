@@ -19,8 +19,9 @@ it('pairs by scanning the other device\'s code in the app', async () => {
     addListener: jest.fn(), removeListeners: jest.fn(),
   };
   RN.NativeModules.AtlasQrScanner = { scan: jest.fn(async () => link) };
-  jest.spyOn(RN.Alert, 'alert').mockImplementation((title: string, _msg?: string, buttons?: { text?: string; onPress?: () => void }[]) => {
+jest.spyOn(RN.Alert, 'alert').mockImplementation((...args: unknown[]) => {
     // The confirm step ("Check the code") is answered by the person; here they confirm the codes match.
+    const [title, , buttons] = args as [string, string | undefined, Array<{ text?: string; onPress?: () => void }> | undefined];
     if (title === 'Check the code') buttons?.find((b) => b.text === 'Codes match')?.onPress?.();
   });
   const { NearbySyncSettings } = require('../../../src/components/settings/NearbySyncSettings');

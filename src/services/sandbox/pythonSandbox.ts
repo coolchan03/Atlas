@@ -63,7 +63,7 @@ class PythonSandbox {
     const w = this.waiting.get(msg.requestId);
     if (!w) return;
     if (msg.kind === 'out') {
-      w.output = (`${w.output + msg.text  }\n`).slice(0, PYTHON_OUTPUT_LIMIT);
+      w.output = `${w.output + msg.text}\n`.slice(0, PYTHON_OUTPUT_LIMIT);
       return;
     }
     this.finish(msg.requestId, { ok: msg.ok, output: w.output.trimEnd(), error: msg.error });

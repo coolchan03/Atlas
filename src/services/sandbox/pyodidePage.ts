@@ -19,6 +19,7 @@ export function pyodidePage(requestId: string, code: string): string {
   var CODE = ${scriptJson(code)};
   function post(o) { o.requestId = REQ; window.ReactNativeWebView.postMessage(JSON.stringify(o)); }
   try {
+    if (typeof loadPyodide !== 'function') throw new Error('The Python engine did not download. Check the internet connection, then run it again.');
     var py = await loadPyodide({ stdout: function (s) { post({ atlas: 'python', kind: 'out', text: String(s) }); } });
     await py.runPythonAsync(CODE);
     post({ atlas: 'python', kind: 'done', ok: true });

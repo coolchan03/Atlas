@@ -1,8 +1,10 @@
 import { previewDocument } from '../../../src/services/sandbox/previewDocument';
 
 describe('preview page', () => {
-  it('shows HTML as written', () => {
-    expect(previewDocument('html', '<h1>Hi</h1>')).toBe('<h1>Hi</h1>');
+  it('shows HTML as written, with network requests blocked', () => {
+    const page = previewDocument('html', '<h1>Hi</h1>');
+    expect(page).toMatch(/<h1>Hi<\/h1>$/);
+    expect(page).toContain("default-src 'none'");
   });
 
   it('puts CSS on a sample page so the styles show', () => {

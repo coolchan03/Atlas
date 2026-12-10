@@ -5,12 +5,16 @@
 import type { CodeIssue } from './pythonCheck';
 
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
-const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*?(\/?)>/g;
+/** A tag's attributes may hold a ">" inside quotes, so quoted values are read as a unit. */
+const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)\b(?:"[^"]*"|'[^']*'|[^'">])*?(\/?)>/g;
 
 export function checkHtml(source: string): CodeIssue[] {
   const issues: CodeIssue[] = [];
   const stack: { name: string; line: number }[] = [];
-  const stripped = source.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' '));
+  // Comments and script or style blocks hold code, not markup: their '<' signs are blanked before the tags are read.
+  const stripped = source
+    .replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' '))
+    .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, (m) => m.replace(/[^\n]/g, ' '));
   let match: RegExpExecArray | null;
   while ((match = TAG.exec(stripped)) !== null) {
     const line = stripped.slice(0, match.index).split('\n').length;

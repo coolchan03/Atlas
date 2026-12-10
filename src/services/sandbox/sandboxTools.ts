@@ -38,6 +38,7 @@ function describeRun(result: SandboxResult): string {
 
 /** Runs each case on its own, so one failure does not hide the rest. */
 async function runTestCases(cases: SuiteCase[]): Promise<string> {
+  if (cases.length === 0) throw new Error('The suite has no test cases, so there is nothing to check.');
   const lines: string[] = [];
   let passed = 0;
   for (const [i, c] of cases.entries()) {
@@ -75,7 +76,17 @@ function checkWithoutRunning(lang: SandboxLanguage, code: string): string | null
   return null;
 }
 
+/** Test cases always run in the JavaScript playground. Refuse another language rather than run it as JavaScript. */
+function refuseNonJavaScriptCases(args: Record<string, unknown>): void {
+  const hasLanguage = args.language !== undefined && args.language !== '';
+  const hasCases = (args.suite !== undefined && args.suite !== '') || (args.tests !== undefined && args.tests !== '');
+  if (hasLanguage && hasCases && sandboxLanguage(String(args.language))?.id !== 'javascript') {
+    throw new Error('Test cases run as JavaScript only. Set language to javascript, or run one program at a time with run_code.');
+  }
+}
+
 async function dispatchRunCode(args: Record<string, unknown>): Promise<string> {
+  refuseNonJavaScriptCases(args);
   if (args.suite !== undefined && args.suite !== '') {
     const name = String(args.suite);
     const cases = findSuite(name);

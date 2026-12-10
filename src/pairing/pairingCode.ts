@@ -1,7 +1,9 @@
 /**
- * Pairing code for a new device: a short code shown on one phone and typed on the other. It expires, locks after too many
- * wrong tries, and is compared in constant time. Pure: the caller supplies the random source and the clock, and no network is used.
- * The alphabet leaves out 0, O, 1, I and L so a code read aloud or copied by hand is not confused.
+ * Pairing codes. Two things live here:
+ * - codeForLink: the eight-character code both phones show for an invitation. The app uses it in the pairing screens.
+ * - createPairing and checkPairing: a typed code with a five-minute expiry and a lockout after five wrong tries. The app does
+ *   not use them yet. The invitation's own ten-minute expiry is enforced natively (AtlasNearbySyncModule).
+ * The alphabet leaves out 0, O, 1, I and L so a code read aloud or copied by hand is not confused. Pure.
  */
 
 export const PAIRING_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';

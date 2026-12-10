@@ -5,8 +5,10 @@
  */
 import type { CodeIssue } from './pythonCheck';
 
-const NO_SEMI = /^(#|\/\/|\*|\/\*|\}|\{|$|if\b|else\b|for\b|while\b|do\b|switch\b|case\b|default\b|try\b|catch\b|finally\b|class\b|struct\b|enum\b|namespace\b|public\s+class|public\s+interface|private\s+class|template\b|@)/;
+const NO_SEMI = /^(#|\/\/|\*|\/\*|\}|\{|$|if\b|else\b|for\b|while\b|do\b|switch\b|case\b|default\b|try\b|catch\b|finally\b|class\b|interface\b|struct\b|enum\b|namespace\b|public\s+class|public\s+interface|private\s+class|template\b|@)/;
 const ENDS_OK = /[;{}:,(\\]$|\)$/;
+/** A method header whose exceptions are listed after the parameters: it is followed by its body, not a semicolon. */
+const THROWS_CLAUSE = /\)\s*throws\s+[\w.,\s]+$/;
 
 /** Removes comments and blanks string and character literals, so their brackets and semicolons are ignored. */
 function scrub(source: string): string[] {
@@ -44,7 +46,7 @@ export function checkCFamily(source: string): CodeIssue[] {
       }
     }
     const trimmed = text.trim();
-    if (trimmed && !NO_SEMI.test(trimmed) && !ENDS_OK.test(trimmed)) {
+    if (trimmed && !NO_SEMI.test(trimmed) && !ENDS_OK.test(trimmed) && !THROWS_CLAUSE.test(trimmed)) {
       issues.push({ line: lineNo, message: 'This line is missing a semicolon at the end.' });
     }
   });

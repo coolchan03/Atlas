@@ -4,6 +4,7 @@ import { useAuthStore } from '../../stores';
 import logger from '../../utils/logger';
 import { nearbySync } from './index';
 import { whatToTry } from '../../utils/whatToTry';
+import { codeForLink, formatCode } from '../../pairing/pairingCode';
 
 /** Android camera QR deep-link: always ask the user before trusting a new peer. */
 export function useNearbyPairingIntent(): void {
@@ -12,9 +13,10 @@ export function useNearbyPairingIntent(): void {
     const offer = (link: string) => {
       if (!link.startsWith('atlas://sync?') || link === lastLink) return;
       lastLink = link;
-      const id = /[?&]id=([a-zA-Z0-9_-]+)/.exec(link)?.[1]?.slice(0, 8) ?? 'nearby';
+      // The code is computed from the link, so it matches the code the other phone shows. Pair only when the two codes match.
+      const code = formatCode(codeForLink(link));
       Alert.alert('Pair Atlas devices?',
-        `Pair with device ${id} to exchange encrypted chats, agents, projects and project documents on local Wi-Fi?`, [
+        `Pairing code ${code}. Pair only if the other phone shows this same code. Pairing exchanges encrypted chats, agents, projects and project documents over local Wi-Fi.`, [
           { text: 'Cancel', style: 'cancel', onPress: () => { lastLink = ''; } },
           { text: 'Pair', onPress: () => {
             if (useAuthStore.getState().isEnabled && useAuthStore.getState().isLocked) {

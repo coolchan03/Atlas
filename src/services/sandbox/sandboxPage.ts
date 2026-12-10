@@ -107,6 +107,7 @@ export function checkPageScript(requestId: string, html: string): string {
       finished = true;
       clearTimeout(timer);
       window.removeEventListener('message', onMessage);
+      frame.remove();
       post({ ok: problems.length === 0, output: text, error: problems.length ? problems.join('\\n') : undefined });
     }
     function onMessage(ev) {

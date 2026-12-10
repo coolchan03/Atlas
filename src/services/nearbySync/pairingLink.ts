@@ -6,9 +6,19 @@
 /** The link's own characters. A line break or tab inside the link is a wrap and is removed; a space ends the link, since it starts the next words. */
 const LINK = /atlas:\/\/sync\?(?:[\r\n\t]*[A-Za-z0-9_\-.~%&=+/:])+/;
 
+/**
+ * The invitation ends with its key: 32 random bytes as URL-safe base64 with no padding, which is always 43 characters.
+ * Cutting the link after the key stops words that follow a line break, or a full stop, from being read as part of it.
+ */
+const KEY_LENGTH = 43;
+
 /** The invitation link in the text, or null when there is none. Wrapping whitespace inside the link is removed. */
 export function extractPairingLink(text: string | null | undefined): string | null {
   if (!text) return null;
   const found = LINK.exec(text);
-  return found ? found[0].replace(/\s+/g, '') : null;
+  if (!found) return null;
+  const link = found[0].replace(/\s+/g, '');
+  const keyAt = link.indexOf('key=');
+  if (keyAt < 0) return link.replace(/[.,;:!?)]+$/, '');
+  return link.slice(0, keyAt + 'key='.length + KEY_LENGTH);
 }
