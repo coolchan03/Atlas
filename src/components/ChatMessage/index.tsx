@@ -37,6 +37,8 @@ import { NumberRecheckNotice } from './NumberRecheckNotice';
 import { ReplyFeedbackBar } from './ReplyFeedbackBar';
 import { ResumeResultCard } from '../../resume/ResumeResultCard';
 import { RESUME_TOOL_IDS } from '../../resume/resumeTools';
+import { RoleStatusCard } from '../../roles/RoleStatusCard';
+import { ROLE_TOOL_IDS } from '../../roles/roleTools';
 
 function getToolIcon(toolName?: string): string {
   switch (toolName) {
@@ -165,6 +167,7 @@ const ToolCallMessage: React.FC<{ message: Message; styles: any; colors: any }> 
           </View>
           {tc.name === 'work_in_steps' && <LiveSteps />}
           {RESUME_TOOL_IDS.has(tc.name) && <ResumeResultCard />}
+          {ROLE_TOOL_IDS.has(tc.name) && <RoleStatusCard />}
         </View>
       );
     })}
