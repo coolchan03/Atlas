@@ -230,3 +230,19 @@ Not cut by you. Kept out of the first build until you decide.
 6. The rest, in the order each phase lists.
 
 Each step ends with the device checks listed above and a commit on the branch.
+
+## Parked (needs device logs, examples or a decision)
+
+These stopped or were left out. Work continues on other items; they come back only when asked.
+
+- **Sync timeouts:** needs device logs from both phones.
+- **Tools off during a model load (device check):** needs a phone run to confirm, and a rendered test that holds a load open.
+- **Poem title on a phone, share link on a device:** needs a phone.
+- **Stricter grading review:** needs examples of answers marked too strictly.
+- **Offline status with a real network check:** needs a native network module decision.
+- **Font scaling test:** the jest text patch is not active during a chat render; needs a harness fix.
+- **Reduced motion and high contrast:** no app setting exists yet.
+- **Model fit warning on the Models tab:** product decision; over-budget models are currently hidden.
+- **Book index not wired in:** term index, chapter pages and cross-book links are pure functions, not yet used by any screen or the RAG pipeline. PDF extraction drops bold and italic, so term detection is weak on PDFs. Chapter linking uses exact titles only.
+- **Safe mode:** covers tools only; background work and remote models are not gated.
+- **Chapter map and objectives:** cross-book links are not connected to objectives.
