@@ -36,6 +36,14 @@ export const ROLE_TOOL_SPECS: ToolDefinition[] = [
     },
   },
   {
+    id: 'needs_person',
+    name: 'needs_person',
+    displayName: 'Ask the person (role)',
+    icon: 'help-circle',
+    description: 'Only inside a role step: call this with one clear question when you cannot finish the task without the person\'s answer. The step stops there and the question is shown to the person. Do not guess the answer.',
+    parameters: { question: { type: 'string', description: 'One clear question for the person', required: true } },
+  },
+  {
     id: 'stop_role',
     name: 'stop_role',
     displayName: 'Stop the role',
