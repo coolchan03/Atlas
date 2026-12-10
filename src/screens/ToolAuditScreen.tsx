@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { useToolAudit, type ToolAuditEntry } from '../services/tools/toolAudit';
+import { useToolAudit, todaysEntries, type ToolAuditEntry } from '../services/tools/toolAudit';
 
 const STATUS_LABEL: Record<ToolAuditEntry['status'], string> = {
   ok: 'ran',
@@ -17,11 +17,20 @@ const STATUS_LABEL: Record<ToolAuditEntry['status'], string> = {
 export const ToolAuditScreen: React.FC = () => {
   const { colors } = useTheme();
   const entries = useToolAudit((st) => st.entries);
+  const today = todaysEntries(entries);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="tool-audit-screen">
       <ScreenHeader title="Tool audit" />
       <ScrollView contentContainerStyle={styles.list}>
+        <View style={[styles.row, { borderColor: colors.border }]} testID="tool-audit-today">
+          <Text style={[styles.title, { color: colors.text }]}>{`Today: ${today.length} ${today.length === 1 ? 'action' : 'actions'}`}</Text>
+          {today.map((entry) => (
+            <Text key={`today-${entry.id}`} style={[styles.meta, { color: colors.textSecondary }]} testID={`tool-audit-today-${entry.id}`}>
+              {`${new Date(entry.at).toLocaleTimeString()}  ${entry.tool}  ${STATUS_LABEL[entry.status]}`}
+            </Text>
+          ))}
+        </View>
         {entries.length === 0 ? (
           <Text style={[styles.meta, { color: colors.textSecondary }]} testID="tool-audit-empty">No tool calls yet.</Text>
         ) : entries.map((entry) => (
