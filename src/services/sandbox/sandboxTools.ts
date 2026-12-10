@@ -108,6 +108,26 @@ export function runCheckPageTool(args: Record<string, unknown>): Promise<string>
   return withActivity({ area: 'code', tool: 'check_page', summary: pageSummary(html), run: () => dispatchCheckPage(html), failed: isPageFailure });
 }
 
+/**
+ * run_checks: a build or test check for code the model wrote. It runs a saved suite or a list of cases in the same
+ * playground (no network, a time limit per case, output captured) and ends with one verdict line the model acts on.
+ */
+export function runChecksTool(args: Record<string, unknown>): Promise<string> {
+  const hasSuite = args.suite !== undefined && args.suite !== '';
+  const hasTests = args.tests !== undefined && args.tests !== '';
+  if (!hasSuite && !hasTests) return Promise.reject(new Error('Give a saved suite name, or a JSON list of tests.'));
+  return withActivity({
+    area: 'code', tool: 'run_checks', summary: codeSummary(args),
+    run: async () => {
+      const body = await dispatchRunCode(args);
+      const counted = /(\d+) of (\d+) passed\.$/.exec(body.trim());
+      const verdict = counted && counted[1] === counted[2] ? 'CHECKS PASSED' : 'CHECKS FAILED';
+      return `${body}\n${verdict}`;
+    },
+    failed: (r) => r.endsWith('CHECKS FAILED'),
+  });
+}
+
 /** Runs a saved suite by name, as run_code does. The activity screen uses it for its Run button. */
 export function runSavedSuite(name: string): Promise<string> {
   return runSandboxTool({ suite: name });

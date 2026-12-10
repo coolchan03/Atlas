@@ -61,6 +61,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'queue_for_approval') return (await import('../approvals/approvalQueue')).queueForApproval(call.arguments ?? {});
   if (call.name === 'run_code') return (await import('../sandbox/sandboxTools')).runSandboxTool(call.arguments ?? {});
   if (call.name === 'check_page') return (await import('../sandbox/sandboxTools')).runCheckPageTool(call.arguments ?? {});
+  if (call.name === 'run_checks') return (await import('../sandbox/sandboxTools')).runChecksTool(call.arguments ?? {});
   // Research-library tools (library_search, library_read ...) live in their own module.
   if (call.name.startsWith('library_')) return (await import('../researchLibrary/tools')).runLibraryTool(call.name, call.arguments, call.context?.projectId);
   // Coding tasks write files into the workspace and reply with paths only (see src/coding/codingTool.ts).

@@ -1,5 +1,6 @@
 import { ToolDefinition } from './types';
 import { GITHUB_TOOL_SPECS } from '../github/githubToolSpecs';
+import { SANDBOX_TOOL_SPECS } from '../sandbox/sandboxToolSpecs';
 import { DRAFT_TOOL_SPECS } from './draftToolSpecs';
 import { PERSON_TOOL_SPECS } from './personToolSpecs';
 import { RESUME_TOOL_SPECS } from './resumeToolSpecs';
@@ -429,11 +430,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       file: { type: 'string', description: 'A file in the Atlas workspace to read as the program\'s input (the same files read_file can read)' },
     },
   },
-  {
-    id: 'check_page', name: 'check_page', displayName: 'Check a web page', icon: 'eye',
-    description: 'Load a web page you wrote (complete HTML with its CSS and JavaScript) in the playground with no internet, and report any errors it throws and the text a person would see. Use it before you give a page to the person: write it, check it, fix what it reports, check again.',
-    parameters: { html: { type: 'string', description: 'The complete HTML document to load', required: true } },
-  },
+  ...SANDBOX_TOOL_SPECS,
   ...GITHUB_TOOL_SPECS,
   ...DRAFT_TOOL_SPECS,
   ...PERSON_TOOL_SPECS,
