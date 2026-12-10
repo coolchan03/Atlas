@@ -14,6 +14,7 @@ import { startStallWatchdog } from './generationWatchdog';
 import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 import { maybeScheduleSharePrompt } from '../utils/sharePrompt';
 import { remoteServerManager } from './remoteServerManager';
+import { recordRemoteSend } from './privacyLog';
 import { yieldToChat } from './llmJobQueue';
 import { logIgnored } from '../utils/logIgnored';
 import {
@@ -357,6 +358,8 @@ class GenerationService {
   ): Promise<void> {
     const provider = this.getCurrentProvider();
     this.activeRemoteProviderAtStart = provider ?? null;
+    // A dispatch that the busy check refuses never leaves the phone, so it is not logged.
+    if (!this.state.isGenerating) recordRemoteSend(conversationId, messages);
     try {
       return await generateRemoteResponseImpl(this, { conversationId, messages, onFirstToken });
     } finally {
@@ -372,6 +375,7 @@ class GenerationService {
   ): Promise<void> {
     const provider = this.getCurrentProvider();
     this.activeRemoteProviderAtStart = provider ?? null;
+    if (!this.state.isGenerating) recordRemoteSend(conversationId, messages);
     try {
       return await generateRemoteWithToolsImpl(this, { conversationId, messages, options });
     } finally {
