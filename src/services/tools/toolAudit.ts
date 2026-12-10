@@ -36,13 +36,6 @@ export function summarizeToolInput(args: Record<string, unknown> | undefined): s
   return parts.join(', ').slice(0, MAX_SUMMARY_CHARS);
 }
 
-/** Entries logged since local midnight of the day `now` falls on, oldest first. */
-export function todaysEntries(entries: ToolAuditEntry[], now: number = Date.now()): ToolAuditEntry[] {
-  const midnight = new Date(now);
-  midnight.setHours(0, 0, 0, 0);
-  return entries.filter((e) => e.at >= midnight.getTime() && e.at <= now).sort((a, b) => a.at - b.at);
-}
-
 interface ToolAuditState {
   entries: ToolAuditEntry[];
   record: (entry: Omit<ToolAuditEntry, 'id'>) => void;
