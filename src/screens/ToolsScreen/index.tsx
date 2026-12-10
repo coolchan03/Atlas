@@ -12,6 +12,7 @@ import { useAppStore, useChatStore } from '../../stores';
 import { useAgentStore } from '../../stores/agentStore';
 import { resetChatTools, toggleChatTool, toolSourceFor, toolsForConversation, setChatToolGroup, withGroup, groupIsOn, TOOL_GROUPS, PROJECT_TOOL_IDS } from '../../services/tools/chatTools';
 import { useToolApprovals, setToolAllowedForChat } from '../../services/tools/toolApprovals';
+import { useToolKillSwitch } from '../../services/tools/killSwitch';
 import { classifyTool, needsApproval } from '../../services/tools/toolPolicy';
 import type { ThemeColors, ThemeShadows } from '../../theme';
 
@@ -30,6 +31,29 @@ const SafeModeRow: React.FC<{ styles: any; colors: ThemeColors; on: boolean; onC
       trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={on ? colors.primary : colors.textMuted} />
   </View>
 );
+
+/** Stops every running tool and background task, and refuses new tool calls, until the person releases it. */
+const KillSwitchRow: React.FC<{ styles: any }> = ({ styles }) => {
+  const engaged = useToolKillSwitch(st => st.engaged);
+  const engage = useToolKillSwitch(st => st.engage);
+  const release = useToolKillSwitch(st => st.release);
+  return (
+    <View style={styles.toolRow} testID="tool-kill-switch-row">
+      <View style={styles.toolInfo}>
+        <Text style={styles.toolName}>{engaged ? 'Tools are stopped' : 'Stop all tools'}</Text>
+        <Text style={styles.toolDescription}>
+          {engaged
+            ? 'Tool use is off. Running tools were stopped and pending yes answers were cleared. Release to use tools again.'
+            : 'Stops running tools and background tasks now, and clears every yes given to a chat for a tool.'}
+        </Text>
+      </View>
+      <TouchableOpacity testID="tool-kill-switch" accessibilityRole="button"
+        onPress={engaged ? release : engage} style={styles.killButton}>
+        <Text style={styles.killButtonText}>{engaged ? 'Release' : 'Stop all'}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+};
 
 /**
  * Full-page tool picker (replaces the old bottom-sheet drawer). Lists the
@@ -101,6 +125,8 @@ export const ToolsScreen: React.FC = () => {
             </TouchableOpacity>
           )}
         </View>
+
+        <KillSwitchRow styles={styles} />
 
         <SafeModeRow styles={styles} colors={colors} on={safeMode} onChange={(v) => updateSettings({ safeMode: v })} />
         {!safeMode && (
@@ -273,6 +299,14 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     marginTop: 2,
   },
   scopeNote: { marginBottom: SPACING.md, gap: SPACING.xs },
+  killButton: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderWidth: 1,
+    borderColor: colors.error,
+    marginLeft: SPACING.sm,
+  },
+  killButtonText: { ...TYPOGRAPHY.bodySmall, color: colors.error },
   scopeReset: { ...TYPOGRAPHY.bodySmall, color: colors.primary },
   hint: {
     ...TYPOGRAPHY.meta,

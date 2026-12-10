@@ -11,6 +11,8 @@ interface ToolApprovalState {
   allowedByChat: Record<string, string[]>;
   allowForChat: (chatId: string, tool: string) => void;
   revokeForChat: (chatId: string, tool: string) => void;
+  /** Takes back every yes given to every chat. The kill switch calls this. */
+  clearAll: () => void;
 }
 
 export const useToolApprovals = create<ToolApprovalState>()(persist((set) => ({
@@ -23,6 +25,7 @@ export const useToolApprovals = create<ToolApprovalState>()(persist((set) => ({
   revokeForChat: (chatId, tool) => set((s) => ({
     allowedByChat: { ...s.allowedByChat, [chatId]: (s.allowedByChat[chatId] ?? []).filter((t) => t !== tool) },
   })),
+  clearAll: () => set({ allowedByChat: {} }),
 }), {
   name: 'atlas-tool-approvals',
   storage: createJSONStorage(() => AsyncStorage),
