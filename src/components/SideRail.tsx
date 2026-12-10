@@ -1,0 +1,68 @@
+import React from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
+import { useTheme } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { useWideLayout } from '../hooks/useWideLayout';
+import { useChatStore } from '../stores';
+import { useChatPrefs, useVaultSession, visibleConversations } from '../atlasTools/chatPrefs';
+
+const RAIL_WIDTH = 240;
+const RECENT_LIMIT = 12;
+
+interface Props {
+  onNewChat: () => void;
+  onOpenChat: (conversationId: string) => void;
+  onOpenProjects: () => void;
+  /** Optional: when given, a coding mode button is shown. */
+  onCodingMode?: () => void;
+}
+
+/** Left rail for wide screens: new chat, projects, coding mode, and the most recent chats. Renders nothing on phones. */
+export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProjects, onCodingMode }) => {
+  const { colors } = useTheme();
+  const { isWide } = useWideLayout();
+  const conversations = useChatStore((s) => s.conversations);
+  const hideLocked = useChatPrefs((s) => s.hideLockedChats);
+  const vaultOpen = useVaultSession((s) => s.open);
+
+  if (!isWide) return null;
+
+  const recent = [...visibleConversations(conversations, hideLocked, vaultOpen)]
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .slice(0, RECENT_LIMIT);
+
+  return (
+    <View style={[styles.rail, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="side-rail">
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="New chat" onPress={onNewChat} style={styles.item} testID="side-rail-new-chat">
+        <Icon name="plus" size={16} color={colors.primary} />
+        <Text style={[styles.itemText, { color: colors.text }]}>New chat</Text>
+      </TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Projects" onPress={onOpenProjects} style={styles.item} testID="side-rail-projects">
+        <Icon name="folder" size={16} color={colors.textSecondary} />
+        <Text style={[styles.itemText, { color: colors.text }]}>Projects</Text>
+      </TouchableOpacity>
+      {onCodingMode ? (
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Coding mode" onPress={onCodingMode} style={styles.item} testID="side-rail-coding">
+          <Icon name="code" size={16} color={colors.textSecondary} />
+          <Text style={[styles.itemText, { color: colors.text }]}>Coding mode</Text>
+        </TouchableOpacity>
+      ) : null}
+      <Text style={[styles.label, { color: colors.textMuted }]}>Recent chats</Text>
+      <ScrollView>
+        {recent.map((c) => (
+          <TouchableOpacity key={c.id} accessibilityRole="button" onPress={() => onOpenChat(c.id)} style={styles.item} testID={`side-rail-chat-${c.id}`}>
+            <Text style={[styles.itemText, { color: colors.text }]} numberOfLines={1}>{c.title}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  rail: { width: RAIL_WIDTH, borderRightWidth: 1, paddingVertical: SPACING.md },
+  item: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
+  itemText: { ...TYPOGRAPHY.body, flexShrink: 1 },
+  label: { ...TYPOGRAPHY.meta, paddingHorizontal: SPACING.md, paddingTop: SPACING.md },
+});
