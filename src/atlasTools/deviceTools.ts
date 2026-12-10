@@ -92,6 +92,14 @@ async function fullText(p: string, ext: string): Promise<string> {
   return (await RNFS.readFile(p, 'utf8')).slice(0, MAX_FILE_TEXT);
 }
 
+/** Raw text of a CSV spreadsheet in the Atlas folder. Throws when the file is missing or not CSV. */
+export async function readSpreadsheetText(path: string): Promise<string> {
+  const p = await resolvePath(path);
+  if (!/\.csv$/i.test(p)) throw new Error('Only CSV spreadsheets can be read for now. Export the sheet as CSV first.');
+  if (!(await RNFS.exists(p))) throw new Error(`File not found: ${p}`);
+  return (await RNFS.readFile(p, 'utf8')).slice(0, MAX_FILE_TEXT);
+}
+
 export async function readFile(path: string, offset = 0): Promise<string> {
   const p = await resolvePath(path);
   if (!(await RNFS.exists(p))) return `File not found: ${p}`;

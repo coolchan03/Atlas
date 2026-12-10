@@ -1,6 +1,7 @@
 import { ToolDefinition } from './types';
 import { GITHUB_TOOL_SPECS } from '../github/githubToolSpecs';
 import { DRAFT_TOOL_SPECS } from './draftToolSpecs';
+import { PERSON_TOOL_SPECS } from './personToolSpecs';
 import { CODING_TOOL_DEF } from '../../coding/codingTool';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
@@ -429,6 +430,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   },
   ...GITHUB_TOOL_SPECS,
   ...DRAFT_TOOL_SPECS,
+  ...PERSON_TOOL_SPECS,
   {
     id: 'browse_open', name: 'browse_open', displayName: 'Browse websites', icon: 'globe',
     description: "Open a web page in Atlas's browser so you can read it and act on it: fill in a form, press a button, follow a link. The person sees the page and can log in to a site there themselves; you never see their password. Returns the page text and a numbered list of what you can use. Use it when the person asks you to do something on a website.",

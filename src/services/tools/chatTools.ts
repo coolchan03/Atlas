@@ -23,13 +23,13 @@ export const PROJECT_TOOL_IDS = [...STUDY_TOOL_IDS, 'search_knowledge_base', 'up
 export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
   { id: 'facts', label: 'Check facts and the web', hint: 'Search the web, open links, know the date and time, use the calculator, look up FDA drug labels, check the latest accounting standards', tools: ['web_search', 'read_url', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'drug_label', 'standards_check'] },
   { id: 'calendar', label: 'Calendar', hint: 'Read your events, and add one (asks first)', tools: ['calendar_events', 'add_calendar_event'] },
-  { id: 'files', label: 'Files', hint: 'List, read, write and open files, build web pages (asks before writing)', tools: ['list_files', 'read_file', 'write_file', 'create_web_page', 'open_file', 'coding_task'] },
+  { id: 'files', label: 'Files', hint: 'List, read, write and open files, build web pages (asks before writing)', tools: ['list_files', 'read_file', 'write_file', 'create_web_page', 'open_file', 'coding_task', 'read_spreadsheet', 'ask_person'] },
   { id: 'music', label: 'Make music', hint: 'Ask for a tune and a hidden composer with dozens of instruments writes and plays it (instrumental only)', tools: ['make_music'] },
   { id: 'steps', label: 'Big jobs in steps', hint: 'A request with several parts, or a long text, is split into small steps and done one at a time, so a small model is not overwhelmed', tools: ['work_in_steps'] },
   { id: 'agents', label: 'Ask other agents', hint: 'The assistant can ask a specialist (chef, accountant, repair helper) and pass their answer on. It asks you first, every time', tools: ['ask_specialist'] },
   { id: 'memory', label: 'Memory', hint: 'Remember things about you', tools: ['remember'] },
   { id: 'agent', label: 'Browse, GitHub and drafts', hint: 'Open and use websites (asks before each press and each form field), read and change your GitHub repos on their own branches (asks first), run code, and prepare drafts for you to approve', tools: ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_autofill', 'run_code', 'check_page', 'queue_for_approval', 'morning_digest', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'github_account_repos', 'github_create_repo', 'github_status'] },
-  { id: 'phone', label: 'Phone', hint: 'Location, places on your offline maps, battery and storage, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'draft_message', 'schedule_task', 'make_helper'] },
+  { id: 'phone', label: 'Phone', hint: 'Location, places on your offline maps, battery and storage, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'draft_message', 'schedule_task', 'make_helper', 'clipboard_copy', 'share_text'] },
 ];
 
 /** Whether every tool of a group is on. */

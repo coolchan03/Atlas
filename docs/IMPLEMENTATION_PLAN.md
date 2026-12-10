@@ -260,3 +260,6 @@ These stopped or were left out. Work continues on other items; they come back on
 - **Device checks:** torch and level calibration not run on a phone.
 - **Test-first loop not wired to chat:** `runTestFirstLoop` (src/coding/testFirstLoop.ts) has no caller. The coding_task action writes files only. It needs a test command runner on the device and a decision on where the test file is written. Parked.
 - **Coding action has no device run:** the coding_task action is covered by a jest test with the model and file calls faked. Not yet run on a phone, and the model's JSON reply is not checked against a real model. Parked until device logs are pulled.
+- **ask_person has no chat card:** the tool and `usePersonQuestions` store exist (src/services/tools/personTools.ts), and the answer resolves the paused call. The chat UI does not yet render pending questions or call `answerPersonQuestion`. Also check that the tool loop timeout (src/services/toolLoopTime.ts) does not end a call while it waits for the person.
+- **read_spreadsheet is CSV only:** xlsx needs a reader that works on Android. Not chosen yet.
+- **Clipboard uses the React Native `Clipboard` export:** the same call as the existing chat copy button. It is deprecated in newer React Native, so confirm it still exists on the Android build before relying on it.
