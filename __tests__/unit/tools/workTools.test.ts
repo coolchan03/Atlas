@@ -141,6 +141,14 @@ describe('work tools via the tool dispatcher', () => {
     expect(r.content).toContain('PASS steps');
   });
 
+  it('review_skill reads frontmatter from a file saved with Windows line endings', async () => {
+    const text = '---\r\nname: tax-notes\r\ndescription: Use when filing notes about the tax year and receipts for it\r\n---\r\n# Steps\r\n1. Do it\r\n';
+    const r = await executeToolCall({ name: 'review_skill', arguments: { text } });
+    expect(r.content).toContain('PASS frontmatter');
+    expect(r.content).toContain('PASS name');
+    expect(r.content).toContain('PASS trigger');
+  });
+
   it('triage_log names the first error and the file and line from its stack', async () => {
     const tail = 'info start\nTypeError: boom\n    at run (src/feature.ts:42:7)\nlater error';
     const r = await executeToolCall({ name: 'triage_log', arguments: { tail } });
