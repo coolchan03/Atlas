@@ -16,7 +16,7 @@ export interface SandboxLanguage {
 
 export const SANDBOX_LANGUAGES: SandboxLanguage[] = [
   { id: 'javascript', name: 'JavaScript', mode: 'run', note: 'Runs in the sandbox.' },
-  { id: 'typescript', name: 'TypeScript', mode: 'check', note: 'Checked for syntax on the phone. Not compiled or run.' },
+  { id: 'typescript', name: 'TypeScript', mode: 'run', note: 'Compiled on the phone, then run in the sandbox. The first run downloads the TypeScript compiler, so it needs internet once.' },
   { id: 'html', name: 'HTML', mode: 'check', note: 'Checked for structure on the phone. A visible preview is not built yet.' },
   { id: 'css', name: 'CSS', mode: 'check', note: 'Checked for structure on the phone. A visible preview is not built yet.' },
   { id: 'json', name: 'JSON', mode: 'run', note: 'Parsed in the sandbox.' },

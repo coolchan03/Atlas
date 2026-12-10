@@ -8,6 +8,7 @@ import { pythonReport } from './pythonCheck';
 import { markupReport } from './markupCheck';
 import { cFamilyReport } from './cFamilyCheck';
 import { pythonSandbox } from './pythonSandbox';
+import { typescriptCompiler, typescriptReport } from './typescriptCompiler';
 import { codeSandbox, SandboxResult } from './codeSandbox';
 import { MAX_TEST_CASES } from './limits';
 import { SuiteCase, findSuite, saveSuite, useTestSuites } from './testSuites';
@@ -85,6 +86,13 @@ function refuseNonJavaScriptCases(args: Record<string, unknown>): void {
   }
 }
 
+/** Compiles TypeScript on the phone, then runs the JavaScript it produces. A syntax error is reported by line and not run. */
+async function runTypeScript(code: string, args: Record<string, unknown>): Promise<string> {
+  const compiled = await typescriptCompiler.compile(code);
+  if (!compiled.ok) return compiled.problems.length ? typescriptReport(compiled.problems) : `The TypeScript compile failed.\n${compiled.error ?? 'Unknown error.'}`;
+  return describeRun(await codeSandbox.run(compiled.js, await inputFor(args)));
+}
+
 async function dispatchRunCode(args: Record<string, unknown>): Promise<string> {
   refuseNonJavaScriptCases(args);
   if (args.suite !== undefined && args.suite !== '') {
@@ -110,6 +118,7 @@ async function dispatchRunCode(args: Record<string, unknown>): Promise<string> {
   if (!lang) throw new Error(`The sandbox does not know the language "${String(args.language)}".`);
   const checked = checkWithoutRunning(lang, code);
   if (checked !== null) return checked;
+  if (lang.id === 'typescript') return runTypeScript(code, args);
   if (lang.id === 'python') {
     const syntax = pythonReport(code);
     if (!syntax.startsWith('Python check: no syntax problems')) return syntax;
