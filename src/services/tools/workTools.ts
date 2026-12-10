@@ -5,6 +5,7 @@
 import { parseReceipt } from '../../accounting/receiptParse';
 import { checkExpense } from '../../accounting/expensePolicy';
 import { contractorReport, ContractorPayment } from '../../accounting/contractorPayments';
+import { invoiceTotal } from '../../accounting/invoicePdf';
 import { triageLog } from '../../diagnostics/logTriage';
 import { reviewSkill } from '../../skills/skillReview';
 import { reviewDiff as prReviewDiff } from '../../coding/prChecklist';
@@ -14,7 +15,7 @@ import { buildLiteratureTable, LiteratureEntry } from '../../researchDraft/liter
 import { listTaxYear, gapSummary, TAX_DOC_KINDS, TaxDoc, TaxDocKind } from '../../accounting/taxYearFolder';
 import { MONTH_END_STEPS, currentStatus, autoStepsBeforeNextCheck } from '../../accounting/monthEndChecklist';
 
-export const WORK_TOOL_IDS = new Set(['read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan', 'plan_worktree', 'pr_checklist', 'review_skill', 'triage_log']);
+export const WORK_TOOL_IDS = new Set(['read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan', 'plan_worktree', 'pr_checklist', 'review_skill', 'triage_log', 'invoice_total']);
 
 const money = (cents: number): string => (cents / 100).toFixed(2);
 
@@ -183,6 +184,18 @@ function triageTool(tail: string): string {
   return `First error${where}: ${hit.message}`;
 }
 
+function invoiceTotalTool(raw: unknown): string {
+  let list: unknown;
+  try { list = JSON.parse(String(raw ?? '')); } catch { throw new Error('Lines must be a JSON array.'); }
+  if (!Array.isArray(list) || !list.length) throw new Error('Lines must be a non-empty JSON array.');
+  const lines = list.map((item) => {
+    const e = item as Record<string, unknown>;
+    if (typeof e.description !== 'string' || typeof e.amount !== 'string') throw new Error('Each line needs a description and an amount.');
+    return { description: e.description, accountId: '', amount: e.amount, taxAmount: typeof e.taxAmount === 'string' ? e.taxAmount : undefined };
+  });
+  return `Total: ${invoiceTotal(lines)}`;
+}
+
 export function runWorkTool(name: string, args: Record<string, unknown>): string {
   const text = typeof args.text === 'string' ? args.text : '';
   if (name === 'read_receipt') return readReceipt(text);
@@ -195,6 +208,7 @@ export function runWorkTool(name: string, args: Record<string, unknown>): string
   if (name === 'plan_worktree') return worktreeTool(args);
   if (name === 'pr_checklist') return prChecklistTool(args);
   if (name === 'review_skill') return reviewSkillTool(text);
+  if (name === 'invoice_total') return invoiceTotalTool(args.lines);
   if (name === 'triage_log') return triageTool(String(args.tail ?? ''));
   throw new Error(`Unknown work tool: ${name}`);
 }

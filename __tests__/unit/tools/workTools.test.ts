@@ -148,4 +148,16 @@ describe('work tools via the tool dispatcher', () => {
     const none = await executeToolCall({ name: 'triage_log', arguments: { tail: 'all good' } });
     expect(none.content).toBe('No error line found in this log.');
   });
+
+  it('invoice_total sums net and tax exactly and rejects a bad amount', async () => {
+    const lines = JSON.stringify([
+      { description: 'Design', amount: '100.10', taxAmount: '10.01' },
+      { description: 'Hosting', amount: '20.20' },
+    ]);
+    const r = await executeToolCall({ name: 'invoice_total', arguments: { lines } });
+    expect(r.error).toBeUndefined();
+    expect(r.content).toBe('Total: 130.31');
+    const bad = await executeToolCall({ name: 'invoice_total', arguments: { lines: '[{"description":"x"}]' } });
+    expect(bad.error).toBeDefined();
+  });
 });

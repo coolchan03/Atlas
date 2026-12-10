@@ -119,4 +119,14 @@ export const WORK_TOOL_SPECS: ToolDefinition[] = [
       tail: { type: 'string', description: 'The log text to read', required: true },
     },
   },
+  {
+    id: 'invoice_total',
+    name: 'invoice_total',
+    displayName: 'Invoice total',
+    icon: 'file-text',
+    description: 'Compute an invoice total in code from its lines, as an exact sum of net and tax amounts. Give lines as a JSON array of {"description", "amount" (decimal, e.g. "120.00"), "taxAmount" (optional decimal)}. Never add the figures yourself.',
+    parameters: {
+      lines: { type: 'string', description: 'JSON array of invoice lines', required: true },
+    },
+  },
 ];
