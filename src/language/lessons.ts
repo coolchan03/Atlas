@@ -191,6 +191,10 @@ const plain = (s: string) => s.toLowerCase().replace(/[.!?¡¿,;:"«»]/g, '').r
 const noAccents = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 /** A typed answer: exactly right, right except for accents, or wrong. */
+/** What the learner reads after a check: the verdict and, when it was not exact, the answer. */
+export const feedbackText = (verdict: 'right' | 'accents' | 'wrong', answer: string): string =>
+  (verdict === 'right' ? 'Right.' : verdict === 'accents' ? `Right, but watch the accents: ${answer}` : `Not quite. Answer: ${answer}`);
+
 export function checkTyped(typed: string, answer: string): 'right' | 'accents' | 'wrong' {
   if (plain(typed) === plain(answer)) return 'right';
   return noAccents(plain(typed)) === noAccents(plain(answer)) ? 'accents' : 'wrong';

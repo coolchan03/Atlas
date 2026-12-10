@@ -306,6 +306,12 @@ export const glossOf = (en: string): string | null => {
 /** The learner's answer for every cell, row-major, as the typed-answer box carries it. */
 export const cellsOf = (table: VerbTable): string[] => table.cells.flat();
 
+/** A table as a conjugate exercise: every cell is typed, and the answer is the forms row by row. */
+const conjugate = (item: Item, table: VerbTable): Extract<Exercise, { kind: 'conjugate' }> => {
+  const cells = cellsOf(table);
+  return { kind: 'conjugate', item, rows: table.rows, columns: table.columns, cells, answer: cells.join(' / ') };
+};
+
 /**
  * A conjugation exercise for the first verb in `items` that has a table in `lang`, or null.
  * The learner writes every cell of the table; the answer is the table's forms, row by row.
@@ -314,11 +320,15 @@ export function conjugationExercise(items: Item[], lang: string): Extract<Exerci
   for (const item of items) {
     const gloss = glossOf(item.en);
     const table = gloss ? verbTable(gloss, lang) : null;
-    if (!table) continue;
-    const cells = cellsOf(table);
-    return { kind: 'conjugate', item, rows: table.rows, columns: table.columns, cells, answer: cells.join(' / ') };
+    if (table) return conjugate(item, table);
   }
   return null;
+}
+
+/** The table for one verb as a practice exercise (the board's verb tables): the item is the verb itself. */
+export function tableExercise(gloss: string, lang: string): Extract<Exercise, { kind: 'conjugate' }> | null {
+  const table = verbTable(gloss, lang);
+  return table ? conjugate({ en: `to ${table.gloss}`, t: table.infinitive }, table) : null;
 }
 
 /**
