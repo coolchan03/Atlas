@@ -10,7 +10,7 @@ import { LANGUAGES, MISTAKES, MY_WORDS, PRACTICE, REVIEW, languageService } from
 import { levelGuide } from './teaching';
 import { lessonKey, partItems } from './board';
 import { LESSON_SECONDS } from './pace';
-import { buildLesson, difficultyFor, checkSpoken, checkTyped, repeatMissed, scored, type Exercise } from './lessons';
+import { buildLesson, difficultyFor, checkSpoken, checkTyped, feedbackText, repeatMissed, scored, type Exercise } from './lessons';
 import { useLanguage } from './store';
 import type { Item } from './lessons';
 import type { LevelId } from './teaching';
@@ -51,9 +51,6 @@ function summaryText({ mode, right, total }: { mode?: Mode; right: number; total
     : `${right} of ${total} right. You need ${Math.ceil(total * passMark(mode))} to pass: try again`;
   return `${right} of ${total} right`;
 }
-
-const feedbackText = (verdict: 'right' | 'accents' | 'wrong', answer: string) =>
-  (verdict === 'right' ? 'Right.' : verdict === 'accents' ? `Right, but watch the accents: ${answer}` : `Not quite. Answer: ${answer}`);
 
 /** Progress key: the board space, else the unit's lesson (practice-only for speed rounds without a space). */
 const progressKey = ({ key, unitId, part = 1 }: { key?: string; unitId: string; part?: number }, speed: boolean) =>

@@ -15,6 +15,7 @@ export const CultureNotes: React.FC<{ notes: CultureNote[]; testID?: string }> =
         <View key={`${n.topic}-${n.text}`} style={styles.trip} testID={`culture-${n.topic}`}>
           <Text style={styles.hint}>{n.topic}</Text>
           <Text style={styles.text}>{n.text}</Text>
+          {!n.checked && <Text style={styles.hint} testID={`culture-review-${n.topic}`}>Needs a native check</Text>}
         </View>
       ))}
     </View>

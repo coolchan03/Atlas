@@ -16,6 +16,7 @@ import { LANGUAGE_PROJECT_ID } from './tutor';
 import { unitsForLevel } from './curriculum';
 import { useLanguage, usePrepareLive } from './store';
 import { Board } from './Board';
+import { VerbTables } from './VerbTables';
 import { createStyles } from './LanguageScreen.styles';
 import { Select } from '../components/Select';
 import { languagesByProgress } from './languageOrder';
@@ -151,6 +152,7 @@ export const LanguageScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
         <CultureNotes testID="language-culture" notes={cultureNotesFor(code, { season: seasonFor(isoDateAfter(0)) ?? undefined })} />
+        <VerbTables code={code} />
         <Board spaces={spaces} isDone={isDone} isOpen={isOpen} current={current} onPress={play}
           onFocus={(y) => scroll.current?.scrollTo({ y: Math.max(0, y - SPACING.xl), animated: false })} />
         <Text style={styles.note}>

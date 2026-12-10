@@ -1,5 +1,5 @@
 import { rng } from './lessons';
-import { BANK, ENGLISH, type PhraseKey } from './tripPhrases';
+import { BANK, ENGLISH, phrasesNativeChecked, type PhraseKey } from './tripPhrases';
 
 /**
  * Trip planner, rules only (no model call). From where, when, and how the person travels, it
@@ -25,7 +25,8 @@ export interface TripInput {
 
 export interface PhraseItem { key: PhraseKey; en: string; text: string; hint: string }
 export interface PlanSection { title: string; items: PhraseItem[] }
-export interface TripPlan { language: string; season: Season; sections: PlanSection[] }
+/** `phrasesChecked` is false until a native speaker has checked this language's phrases. */
+export interface TripPlan { language: string; season: Season; sections: PlanSection[]; phrasesChecked: boolean }
 export type PlanResult = { ok: true; plan: TripPlan } | { ok: false; error: string };
 
 /** Countries we have a phrase bank for, mapped to the phrase-card language code. */
@@ -97,7 +98,7 @@ export function planTrip(input: TripInput): PlanResult {
     { title: `Getting there by ${input.mode}`, items: itemsFor(language, MODE_KEYS[input.mode]) },
     { title: SEASON_TITLE[season], items: itemsFor(language, SEASON_KEYS[season]) },
   ].filter((s) => s.items.length > 0);
-  return { ok: true, plan: { language, season, sections } };
+  return { ok: true, plan: { language, season, sections, phrasesChecked: phrasesNativeChecked(language) } };
 }
 
 const shuffle = <T,>(list: T[], r: () => number): T[] => {

@@ -84,6 +84,7 @@ export const TripPlanView: React.FC<{ trip: SavedTrip; onBack: () => void }> = (
       {plan.sections.map((s) => (
         <View key={s.title} style={styles.section}>
           <Text style={styles.sectionTitle}>{s.title}</Text>
+          {!plan.phrasesChecked && <Text style={styles.hint} testID="trip-needs-check">Needs a native check</Text>}
           {s.items.map((p) => (
             <View key={p.key} style={styles.row} testID={`trip-phrase-${p.key}`}>
               <View style={styles.rowMain}>

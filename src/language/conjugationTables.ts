@@ -14,6 +14,9 @@ export interface VerbTable { gloss: string; infinitive: string; rows: string[]; 
 const PERSON_ROWS = ['I', 'You', 'He / she', 'We', 'You (plural)', 'They'];
 const JA_ROWS = ['Polite', 'Polite negative'];
 
+/** German future: werden with the infinitive, in the order of the persons. */
+const werden = (inf: string): string[] => ['werde', 'wirst', 'wird', 'werden', 'werdet', 'werden'].map((w) => `${w} ${inf}`);
+
 /** Cells are row-major: the rows of one column come from the same tense list. */
 const byRows = (columns: string[][]): string[][] => columns[0].map((_, r) => columns.map((c) => c[r]));
 
@@ -54,6 +57,110 @@ const DATA: Record<string, Record<string, Source>> = {
         ['werde essen', 'wirst essen', 'wird essen', 'werden essen', 'werdet essen', 'werden essen'],
       ]),
     },
+    speak: {
+      infinitive: 'sprechen', rows: PERSON_ROWS, columns: ['Present', 'Past', 'Future'],
+      cells: byRows([
+        ['spreche', 'sprichst', 'spricht', 'sprechen', 'sprecht', 'sprechen'],
+        ['sprach', 'sprachst', 'sprach', 'sprachen', 'spracht', 'sprachen'],
+        werden('sprechen'),
+      ]),
+    },
+    read: {
+      infinitive: 'lesen', rows: PERSON_ROWS, columns: ['Present', 'Past', 'Future'],
+      cells: byRows([
+        ['lese', 'liest', 'liest', 'lesen', 'lest', 'lesen'],
+        ['las', 'lasest', 'las', 'lasen', 'last', 'lasen'],
+        werden('lesen'),
+      ]),
+    },
+    write: {
+      infinitive: 'schreiben', rows: PERSON_ROWS, columns: ['Present', 'Past', 'Future'],
+      cells: byRows([
+        ['schreibe', 'schreibst', 'schreibt', 'schreiben', 'schreibt', 'schreiben'],
+        ['schrieb', 'schriebst', 'schrieb', 'schrieben', 'schriebt', 'schrieben'],
+        werden('schreiben'),
+      ]),
+    },
+    drink: {
+      infinitive: 'trinken', rows: PERSON_ROWS, columns: ['Present', 'Past', 'Future'],
+      cells: byRows([
+        ['trinke', 'trinkst', 'trinkt', 'trinken', 'trinkt', 'trinken'],
+        ['trank', 'trankst', 'trank', 'tranken', 'trankt', 'tranken'],
+        werden('trinken'),
+      ]),
+    },
+    come: {
+      infinitive: 'kommen', rows: PERSON_ROWS, columns: ['Present', 'Past', 'Future'],
+      cells: byRows([
+        ['komme', 'kommst', 'kommt', 'kommen', 'kommt', 'kommen'],
+        ['kam', 'kamst', 'kam', 'kamen', 'kamt', 'kamen'],
+        werden('kommen'),
+      ]),
+    },
+    see: {
+      infinitive: 'sehen', rows: PERSON_ROWS, columns: ['Present', 'Past', 'Future'],
+      cells: byRows([
+        ['sehe', 'siehst', 'sieht', 'sehen', 'seht', 'sehen'],
+        ['sah', 'sahst', 'sah', 'sahen', 'saht', 'sahen'],
+        werden('sehen'),
+      ]),
+    },
+    make: {
+      infinitive: 'machen', rows: PERSON_ROWS, columns: ['Present', 'Past', 'Future'],
+      cells: byRows([
+        ['mache', 'machst', 'macht', 'machen', 'macht', 'machen'],
+        ['machte', 'machtest', 'machte', 'machten', 'machtet', 'machten'],
+        werden('machen'),
+      ]),
+    },
+    live: {
+      infinitive: 'wohnen', rows: PERSON_ROWS, columns: ['Present', 'Past', 'Future'],
+      cells: byRows([
+        ['wohne', 'wohnst', 'wohnt', 'wohnen', 'wohnt', 'wohnen'],
+        ['wohnte', 'wohntest', 'wohnte', 'wohnten', 'wohntet', 'wohnten'],
+        werden('wohnen'),
+      ]),
+    },
+    work: {
+      infinitive: 'arbeiten', rows: PERSON_ROWS, columns: ['Present', 'Past', 'Future'],
+      cells: byRows([
+        ['arbeite', 'arbeitest', 'arbeitet', 'arbeiten', 'arbeitet', 'arbeiten'],
+        ['arbeitete', 'arbeitetest', 'arbeitete', 'arbeiteten', 'arbeitetet', 'arbeiteten'],
+        werden('arbeiten'),
+      ]),
+    },
+    take: {
+      infinitive: 'nehmen', rows: PERSON_ROWS, columns: ['Present', 'Past', 'Future'],
+      cells: byRows([
+        ['nehme', 'nimmst', 'nimmt', 'nehmen', 'nehmt', 'nehmen'],
+        ['nahm', 'nahmst', 'nahm', 'nahmen', 'nahmt', 'nahmen'],
+        werden('nehmen'),
+      ]),
+    },
+    know: {
+      infinitive: 'wissen', rows: PERSON_ROWS, columns: ['Present', 'Past', 'Future'],
+      cells: byRows([
+        ['weiß', 'weißt', 'weiß', 'wissen', 'wisst', 'wissen'],
+        ['wusste', 'wusstest', 'wusste', 'wussten', 'wusstet', 'wussten'],
+        werden('wissen'),
+      ]),
+    },
+    want: {
+      infinitive: 'wollen', rows: PERSON_ROWS, columns: ['Present', 'Past', 'Future'],
+      cells: byRows([
+        ['will', 'willst', 'will', 'wollen', 'wollt', 'wollen'],
+        ['wollte', 'wolltest', 'wollte', 'wollten', 'wolltet', 'wollten'],
+        werden('wollen'),
+      ]),
+    },
+    say: {
+      infinitive: 'sagen', rows: PERSON_ROWS, columns: ['Present', 'Past', 'Future'],
+      cells: byRows([
+        ['sage', 'sagst', 'sagt', 'sagen', 'sagt', 'sagen'],
+        ['sagte', 'sagtest', 'sagte', 'sagten', 'sagtet', 'sagten'],
+        werden('sagen'),
+      ]),
+    },
   },
   fr: {
     be: {
@@ -88,6 +195,54 @@ const DATA: Record<string, Record<string, Source>> = {
         ['mangerai', 'mangeras', 'mangera', 'mangerons', 'mangerez', 'mangeront'],
       ]),
     },
+    speak: {
+      infinitive: 'parler', rows: PERSON_ROWS, columns: ['Present', 'Past (imperfect)', 'Future'],
+      cells: byRows([['parle', 'parles', 'parle', 'parlons', 'parlez', 'parlent'], ['parlais', 'parlais', 'parlait', 'parlions', 'parliez', 'parlaient'], ['parlerai', 'parleras', 'parlera', 'parlerons', 'parlerez', 'parleront']]),
+    },
+    live: {
+      infinitive: 'habiter', rows: PERSON_ROWS, columns: ['Present', 'Past (imperfect)', 'Future'],
+      cells: byRows([['habite', 'habites', 'habite', 'habitons', 'habitez', 'habitent'], ['habitais', 'habitais', 'habitait', 'habitions', 'habitiez', 'habitaient'], ['habiterai', 'habiteras', 'habitera', 'habiterons', 'habiterez', 'habiteront']]),
+    },
+    work: {
+      infinitive: 'travailler', rows: PERSON_ROWS, columns: ['Present', 'Past (imperfect)', 'Future'],
+      cells: byRows([['travaille', 'travailles', 'travaille', 'travaillons', 'travaillez', 'travaillent'], ['travaillais', 'travaillais', 'travaillait', 'travaillions', 'travailliez', 'travaillaient'], ['travaillerai', 'travailleras', 'travaillera', 'travaillerons', 'travaillerez', 'travailleront']]),
+    },
+    finish: {
+      infinitive: 'finir', rows: PERSON_ROWS, columns: ['Present', 'Past (imperfect)', 'Future'],
+      cells: byRows([['finis', 'finis', 'finit', 'finissons', 'finissez', 'finissent'], ['finissais', 'finissais', 'finissait', 'finissions', 'finissiez', 'finissaient'], ['finirai', 'finiras', 'finira', 'finirons', 'finirez', 'finiront']]),
+    },
+    choose: {
+      infinitive: 'choisir', rows: PERSON_ROWS, columns: ['Present', 'Past (imperfect)', 'Future'],
+      cells: byRows([['choisis', 'choisis', 'choisit', 'choisissons', 'choisissez', 'choisissent'], ['choisissais', 'choisissais', 'choisissait', 'choisissions', 'choisissiez', 'choisissaient'], ['choisirai', 'choisiras', 'choisira', 'choisirons', 'choisirez', 'choisiront']]),
+    },
+    see: {
+      infinitive: 'voir', rows: PERSON_ROWS, columns: ['Present', 'Past (imperfect)', 'Future'],
+      cells: byRows([['vois', 'vois', 'voit', 'voyons', 'voyez', 'voient'], ['voyais', 'voyais', 'voyait', 'voyions', 'voyiez', 'voyaient'], ['verrai', 'verras', 'verra', 'verrons', 'verrez', 'verront']]),
+    },
+    take: {
+      infinitive: 'prendre', rows: PERSON_ROWS, columns: ['Present', 'Past (imperfect)', 'Future'],
+      cells: byRows([['prends', 'prends', 'prend', 'prenons', 'prenez', 'prennent'], ['prenais', 'prenais', 'prenait', 'prenions', 'preniez', 'prenaient'], ['prendrai', 'prendras', 'prendra', 'prendrons', 'prendrez', 'prendront']]),
+    },
+    make: {
+      infinitive: 'faire', rows: PERSON_ROWS, columns: ['Present', 'Past (imperfect)', 'Future'],
+      cells: byRows([['fais', 'fais', 'fait', 'faisons', 'faites', 'font'], ['faisais', 'faisais', 'faisait', 'faisions', 'faisiez', 'faisaient'], ['ferai', 'feras', 'fera', 'ferons', 'ferez', 'feront']]),
+    },
+    drink: {
+      infinitive: 'boire', rows: PERSON_ROWS, columns: ['Present', 'Past (imperfect)', 'Future'],
+      cells: byRows([['bois', 'bois', 'boit', 'buvons', 'buvez', 'boivent'], ['buvais', 'buvais', 'buvait', 'buvions', 'buviez', 'buvaient'], ['boirai', 'boiras', 'boira', 'boirons', 'boirez', 'boiront']]),
+    },
+    want: {
+      infinitive: 'vouloir', rows: PERSON_ROWS, columns: ['Present', 'Past (imperfect)', 'Future'],
+      cells: byRows([['veux', 'veux', 'veut', 'voulons', 'voulez', 'veulent'], ['voulais', 'voulais', 'voulait', 'voulions', 'vouliez', 'voulaient'], ['voudrai', 'voudras', 'voudra', 'voudrons', 'voudrez', 'voudront']]),
+    },
+    can: {
+      infinitive: 'pouvoir', rows: PERSON_ROWS, columns: ['Present', 'Past (imperfect)', 'Future'],
+      cells: byRows([['peux', 'peux', 'peut', 'pouvons', 'pouvez', 'peuvent'], ['pouvais', 'pouvais', 'pouvait', 'pouvions', 'pouviez', 'pouvaient'], ['pourrai', 'pourras', 'pourra', 'pourrons', 'pourrez', 'pourront']]),
+    },
+    come: {
+      infinitive: 'venir', rows: PERSON_ROWS, columns: ['Present', 'Past (imperfect)', 'Future'],
+      cells: byRows([['viens', 'viens', 'vient', 'venons', 'venez', 'viennent'], ['venais', 'venais', 'venait', 'venions', 'veniez', 'venaient'], ['viendrai', 'viendras', 'viendra', 'viendrons', 'viendrez', 'viendront']]),
+    },
   },
   ja: {
     be: {
@@ -109,9 +264,16 @@ const DATA: Record<string, Record<string, Source>> = {
   },
 };
 
+/** The Spanish infinitive for each gloss; the rule-based conjugator builds its tables. */
+const SPANISH: Record<string, string> = {
+  be: 'ser', have: 'tener', go: 'ir', eat: 'comer', speak: 'hablar', live: 'vivir', write: 'escribir', read: 'leer',
+  drink: 'beber', work: 'trabajar', see: 'ver', want: 'querer', come: 'venir', make: 'hacer', know: 'saber',
+  say: 'decir', think: 'pensar', give: 'dar', take: 'tomar',
+};
+
 /** Spanish is built from the rule-based conjugator; its present, preterite and future are the columns. */
 function spanish(gloss: string): Source | null {
-  const infinitive: string | undefined = ({ be: 'ser', have: 'tener', go: 'ir', eat: 'comer' } as Record<string, string>)[gloss];
+  const infinitive = SPANISH[gloss];
   const tenses = infinitive ? conjugateSpanish(infinitive) : null;
   if (!infinitive || !tenses) return null;
   const [present, past, , future] = tenses;
@@ -119,6 +281,12 @@ function spanish(gloss: string): Source | null {
     infinitive, rows: PERSONS, columns: ['Present', 'Past (preterite)', 'Future'],
     cells: byRows([present.forms, past.forms, future.forms]),
   };
+}
+
+/** The glosses that have a table in a language code like "de-DE", in the order they are kept. */
+export function tabledGlosses(lang: string): string[] {
+  const code = lang.slice(0, 2).toLowerCase();
+  return code === 'es' ? Object.keys(SPANISH) : Object.keys(DATA[code] ?? {});
 }
 
 /** The table for a verb gloss ("eat" for "to eat") in a language code like "de-DE", or null when none is kept. */
@@ -138,6 +306,12 @@ export const glossOf = (en: string): string | null => {
 /** The learner's answer for every cell, row-major, as the typed-answer box carries it. */
 export const cellsOf = (table: VerbTable): string[] => table.cells.flat();
 
+/** A table as a conjugate exercise: every cell is typed, and the answer is the forms row by row. */
+const conjugate = (item: Item, table: VerbTable): Extract<Exercise, { kind: 'conjugate' }> => {
+  const cells = cellsOf(table);
+  return { kind: 'conjugate', item, rows: table.rows, columns: table.columns, cells, answer: cells.join(' / ') };
+};
+
 /**
  * A conjugation exercise for the first verb in `items` that has a table in `lang`, or null.
  * The learner writes every cell of the table; the answer is the table's forms, row by row.
@@ -146,11 +320,15 @@ export function conjugationExercise(items: Item[], lang: string): Extract<Exerci
   for (const item of items) {
     const gloss = glossOf(item.en);
     const table = gloss ? verbTable(gloss, lang) : null;
-    if (!table) continue;
-    const cells = cellsOf(table);
-    return { kind: 'conjugate', item, rows: table.rows, columns: table.columns, cells, answer: cells.join(' / ') };
+    if (table) return conjugate(item, table);
   }
   return null;
+}
+
+/** The table for one verb as a practice exercise (the board's verb tables): the item is the verb itself. */
+export function tableExercise(gloss: string, lang: string): Extract<Exercise, { kind: 'conjugate' }> | null {
+  const table = verbTable(gloss, lang);
+  return table ? conjugate({ en: `to ${table.gloss}`, t: table.infinitive }, table) : null;
 }
 
 /**
