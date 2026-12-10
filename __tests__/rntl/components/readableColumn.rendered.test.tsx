@@ -22,3 +22,10 @@ it('caps the column on a wide window and fills a phone', () => {
   const phone = render(<ReadableColumn><Text testID="body">Hello</Text></ReadableColumn>);
   expect(JSON.stringify(phone.toJSON())).not.toContain('maxWidth');
 });
+
+it('caps a plain stack screen on a wide window but leaves self-laid-out screens alone', () => {
+  const { readableContentStyle } = require('../../../src/components/ReadableColumn');
+  expect(readableContentStyle('Projects', 'expanded')).toMatchObject({ maxWidth: READABLE_COLUMN_WIDTH, alignSelf: 'center' });
+  expect(readableContentStyle('Chat', 'expanded')).toEqual({});
+  expect(readableContentStyle('Projects', 'compact')).toEqual({});
+});

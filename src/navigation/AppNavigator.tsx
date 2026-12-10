@@ -85,6 +85,7 @@ import { DocumentQAScreen } from '../docqa/DocumentQAScreen';
 import { LongRunScreen } from '../longrun/LongRunScreen';
 import { BriefingPaperScreen } from '../screens/BriefingPaperScreen';
 import { useLayoutClass } from '../hooks/useLayoutClass';
+import { readableContentStyle } from '../components/ReadableColumn';
 import {
   RootStackParamList,
   MainTabParamList,
@@ -318,6 +319,7 @@ function renderTabBarIcon(name: string, focused: boolean) {
 
 export const AppNavigator: React.FC = () => {
   const { colors, isDark } = useTheme();
+  const stackLayout = useLayoutClass().layoutClass;
   const hasCompletedOnboarding = useAppStore((s) => s.hasCompletedOnboarding);
   const downloadedModels = useAppStore((s) => s.downloadedModels);
   const steps = useMemo(() => createSpotlightSteps(), []);
@@ -343,11 +345,11 @@ export const AppNavigator: React.FC = () => {
       <WideNavLayout enabled={hasCompletedOnboarding}>
       <RootStack.Navigator
         initialRouteName={initialRoute}
-        screenOptions={{
+        screenOptions={({ route }) => ({
           headerShown: false,
-          contentStyle: { backgroundColor: colors.background },
+          contentStyle: { backgroundColor: colors.background, ...readableContentStyle(route.name, stackLayout) },
           animation: 'slide_from_right',
-        }}
+        })}
       >
         <RootStack.Screen name="Onboarding" component={OnboardingScreen} />
         <RootStack.Screen name="ModelDownload" component={ModelDownloadScreen} />

@@ -16,3 +16,12 @@ const styles = StyleSheet.create({
   fill: { flex: 1, width: '100%' },
   capped: { maxWidth: READABLE_COLUMN_WIDTH, alignSelf: 'center' },
 });
+
+/** Stack screens that already lay out for wide windows (their own panes or side documents). The stack must not cap them. */
+export const SELF_LAYOUT_ROUTES: ReadonlySet<string> = new Set(['Chat', 'Tools', 'DailyBrief', 'OfflineLibrary', 'ModelSettings', 'AgentEdit']);
+
+/** The stack's content style for one route: capped and centred on expanded windows, unless the route lays itself out. */
+export function readableContentStyle(routeName: string, layoutClass: 'compact' | 'medium' | 'expanded'): ViewStyle {
+  if (layoutClass !== 'expanded' || SELF_LAYOUT_ROUTES.has(routeName)) return {};
+  return { maxWidth: READABLE_COLUMN_WIDTH, alignSelf: 'center', width: '100%' };
+}
