@@ -12,8 +12,10 @@ export interface QueuedSend { id: string; conversationId: string; text: string }
 interface QueueState {
   items: QueuedSend[];
   add: (conversationId: string, text: string) => void;
-  /** Removes and returns the oldest message queued for this chat, or null when there is none. */
-  takeFor: (conversationId: string) => QueuedSend | null;
+  /** The oldest message queued for this chat that is not in `skip`, or null. Does not remove it: it leaves the queue only once sent. */
+  nextFor: (conversationId: string, skip: ReadonlySet<string>) => QueuedSend | null;
+  /** Removes a message once it has been sent. */
+  remove: (id: string) => void;
   /** Drops messages whose chat no longer exists (the chat was deleted). */
   keepOnly: (existingConversationIds: ReadonlySet<string>) => void;
 }
@@ -21,12 +23,8 @@ interface QueueState {
 export const useOfflineSendQueue = create<QueueState>()(persist((set, get) => ({
   items: [],
   add: (conversationId, text) => set((s) => ({ items: [...s.items, { id: localUniqueId('queued'), conversationId, text }] })),
-  takeFor: (conversationId) => {
-    const next = get().items.find((i) => i.conversationId === conversationId);
-    if (!next) return null;
-    set((s) => ({ items: s.items.filter((i) => i.id !== next.id) }));
-    return next;
-  },
+  nextFor: (conversationId, skip) => get().items.find((i) => i.conversationId === conversationId && !skip.has(i.id)) ?? null,
+  remove: (id) => set((s) => ({ items: s.items.filter((i) => i.id !== id) })),
   keepOnly: (existing) => {
     const kept = get().items.filter((i) => existing.has(i.conversationId));
     if (kept.length !== get().items.length) set({ items: kept });

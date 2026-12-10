@@ -79,6 +79,8 @@ export const ChatScreen: React.FC = () => {
   // is still running holds the next one back, so two queued messages never start at the same time.
   const queuedHere = useOfflineSendQueue((s) => s.items.some((i) => i.conversationId === chat.activeConversationId));
   const flushingQueue = useRef(false);
+  // A queued message whose send failed stays in the queue, and is not retried until the app restarts.
+  const failedQueued = useRef(new Set<string>());
   const [queueTick, setQueueTick] = useState(0);
   useEffect(() => {
     // Queued messages for a chat that was deleted are dropped. Only once the chats are loaded, or every queued message would go.
@@ -87,11 +89,13 @@ export const ChatScreen: React.FC = () => {
   }, []);
   useEffect(() => {
     if (flushingQueue.current || !chat.hasActiveModel || chat.isStreaming || !chat.activeConversationId || !queuedHere) return;
-    const next = useOfflineSendQueue.getState().takeFor(chat.activeConversationId);
+    const queue = useOfflineSendQueue.getState();
+    const next = queue.nextFor(chat.activeConversationId, failedQueued.current);
     if (!next) return;
     flushingQueue.current = true;
     Promise.resolve(chat.handleSend(next.text))
-      .catch(logIgnored('chat.handleSend(queued message)'))
+      .then(() => queue.remove(next.id))
+      .catch((error) => { failedQueued.current.add(next.id); logIgnored('chat.handleSend(queued message)')(error); })
       .finally(() => { flushingQueue.current = false; setQueueTick((t) => t + 1); });
   }, [chat.hasActiveModel, chat.isStreaming, chat.activeConversationId, queuedHere, queueTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const branchBusy = chat.isStreaming || chat.isThinking || chat.isGeneratingForThisConversation || chat.isClassifying || chat.isGeneratingImage || !!chat.researchStatus;
