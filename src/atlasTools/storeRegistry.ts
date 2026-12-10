@@ -10,6 +10,7 @@ const STORES: Record<string, () => any> = {
   'atlas-teams-storage': () => require('../teams/store').useTeamStore,
   'atlas-draft-history': () => require('../writing/draftHistoryStore').useDraftHistory,
   'atlas-book-pipeline': () => require('../writing/bookPipelineStore').useBookPipeline,
+  'atlas-language-trips': () => require('../language/tripStore').useTripStore,
   'local-llm-chat-storage': () => require('../stores/chatStore').useChatStore,
   'remote-servers': () => require('../stores/remoteServerStore').useRemoteServerStore,
   'atlas-test-suites': () => require('../services/sandbox/testSuites').useTestSuites,
