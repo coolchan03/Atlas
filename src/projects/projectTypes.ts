@@ -2,7 +2,7 @@
  * Kinds of project. A kind sets the starting instructions the AI follows in that project's chats and the quick starts shown
  * on its page (each opens a new chat with the request already typed). Language learning is not here: it has its own tab.
  */
-export type ProjectKind = 'general' | 'school' | 'work';
+export type ProjectKind = 'general' | 'school' | 'work' | 'writing' | 'therapy';
 
 interface QuickStart { label: string; icon: string; prompt: string }
 export interface ProjectTypeDef { id: ProjectKind; name: string; icon: string; hint: string; instructions: string; starts: QuickStart[] }
@@ -28,6 +28,16 @@ export const PROJECT_TYPES: ProjectTypeDef[] = [
       { label: 'Draft an email', icon: 'mail', prompt: 'Draft a short professional email for me. First ask who it is for and what I need.' },
       { label: 'Meeting agenda', icon: 'users', prompt: 'Write a 30 minute meeting agenda for this project with a time for each item.' },
     ],
+  },
+  {
+    id: 'writing', name: 'Writing', icon: 'edit-3', hint: 'Stories and drafts, with a story bible kept up to date',
+    instructions: 'You are a careful writing partner for fiction and long-form drafts. Check new scenes against the story bible in this project\'s documents and say where they disagree. Give feedback on specific lines and explain why. Keep the author\'s voice; change wording only when asked.',
+    starts: [],
+  },
+  {
+    id: 'therapy', name: 'Therapy', icon: 'heart', hint: 'Reflection and session notes, kept in this project',
+    instructions: 'You are a calm, reflective partner for journaling and session prep. Listen first, reflect back what you hear, and ask one open question at a time. You are not a therapist and do not diagnose. If the person may be in danger, say so plainly and point them to local emergency help. Follow the rules in Session rules.md.',
+    starts: [],
   },
 ];
 
