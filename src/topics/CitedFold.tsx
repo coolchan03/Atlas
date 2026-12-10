@@ -36,7 +36,7 @@ export function CitedFold({ passages, content, projectId }: { passages: Passage[
   useEffect(() => { setVerdicts(null); }, [lineKey]);
   if (!passages.length) return null;
   const sources = passages.filter((p, i) => passages.findIndex((q) => q.source === p.source && q.where === p.where) === i);
-  const label = (p: Passage) => `${p.source}${p.where ? ', '.concat(String(p.where)) : ''}`;
+  const label = (p: Passage) => `${p.source}${p.where ? `, ${p.where}` : ''}`;
   const check = async (lines: string[]) => { setChecking(true); try { setVerdicts(await verifyLines(lines, { projectId, search: appSearch() ?? undefined })); } finally { setChecking(false); } };
   const openPage = async (p: Passage) => {
     const key = label(p);
