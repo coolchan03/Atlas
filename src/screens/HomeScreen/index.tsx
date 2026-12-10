@@ -10,6 +10,8 @@ import { ReviewDueCard } from '../../components/ReviewDueCard';
 import { ContinueCard } from './components/ContinueCard';
 import { HomeShortcutsCard } from './HomeShortcutsCard';
 import { OnboardingSheet } from '../../components/onboarding/OnboardingSheet';
+import { FirstRunChecklist } from '../../components/firstRun/FirstRunChecklist';
+import type { FirstRunStepId } from '../../services/firstRun/firstRunSteps';
 import { PulsatingIcon } from '../../components/onboarding/PulsatingIcon';
 import { useOnboardingSheet } from '../../components/onboarding/useOnboardingSheet';
 import { useFocusTrigger } from '../../hooks/useFocusTrigger';
@@ -88,6 +90,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     downloadedImageModelsCount: downloadedImageModels.length,
   });
 
+  // First-run steps open the screen that does the work; Settings holds backup and pairing.
+  const handleFirstRunStep = React.useCallback((id: FirstRunStepId) => {
+    if (id === 'pickModel') navigation.navigate('ModelsTab', { initialTab: 'text' });
+    else if (id === 'addProject') navigation.navigate('ProjectsTab');
+    else navigation.navigate('SettingsTab');
+  }, [navigation]);
+
   // ── Collapsed Models control ──────────────────────────────────────────────
   const [modelsManagerOpen, setModelsManagerOpen] = React.useState(false);
   // Action queued by the manager (open a picker, or eject) — run only after the
@@ -148,6 +157,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               {showIcon && <PulsatingIcon onPress={openSheet} />}
             </View>
           </View>
+
+          <FirstRunChecklist onStepPress={handleFirstRunStep} />
 
           {/* Collapsed Models summary - tap to open the manager sheet. Both the
               text (1) and image (13) tour steps anchor here now. */}
