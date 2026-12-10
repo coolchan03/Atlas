@@ -9,6 +9,8 @@ import { clampMusicVolume } from './playerPolicy';
 export interface InstrumentalTrack {
   id: string; title: string; path: string; scorePath: string;
   mood: MusicMood; sound: SoundPreset; seconds: number; createdAt: string;
+  /** False when the tune's ending does not connect back to its start (see loopCheck.ts). Absent on older tracks. */
+  loopReady?: boolean;
 }
 /** The SoundFont (real instrument recordings) the person added, kept in the app's folder. */
 interface InstalledSoundfont { name: string; path: string; bytes: number }

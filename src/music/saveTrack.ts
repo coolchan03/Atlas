@@ -7,6 +7,7 @@ import { wavBytes, toBase64 } from '../atlasVoice/jingles';
 import { MUSIC_RATE, renderMusic, type MusicMood, type MusicScore } from './composition';
 import { useMusicLibrary, type InstrumentalTrack } from './library';
 import { prepareInstruments } from './soundfontFiles';
+import { checkLoop } from './loopCheck';
 import { AMBIENT, AMBIENT_RATE, makeAmbient, type AmbientKind } from './ambient';
 
 /** How long a score plays, in whole seconds (a little past its last note): the length to render a tune whose length is not chosen. */
@@ -35,7 +36,7 @@ export async function saveInstrumental(score: MusicScore, o: { mood: MusicMood; 
     await RNFS.unlink(scorePath).catch(() => undefined);
     throw error;
   }
-  const track: InstrumentalTrack = { id, title: score.title, path, scorePath, mood: o.mood, sound: 'band', seconds: o.seconds, createdAt: new Date().toISOString() };
+  const track: InstrumentalTrack = { id, title: score.title, path, scorePath, mood: o.mood, sound: 'band', seconds: o.seconds, createdAt: new Date().toISOString(), loopReady: checkLoop(score).loopReady };
   useMusicLibrary.getState().addTrack(track);
   return track;
 }
