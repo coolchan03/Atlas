@@ -66,3 +66,9 @@ export const useReplyFeedback = create<ReplyFeedbackState>()(persist((set, get) 
   storage: createJSONStorage(() => AsyncStorage),
   partialize: (s) => ({ items: s.items, rules: s.rules }),
 }));
+
+/** The prompt block for approved rules, or '' when none are approved. */
+export function replyRulesNote(rules: string[]): string {
+  if (rules.length === 0) return '';
+  return ['', '', 'REPLY RULES (approved by the person):', ...rules.map((rule) => `- ${rule}`)].join('\n');
+}
