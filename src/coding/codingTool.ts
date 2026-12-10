@@ -9,7 +9,8 @@ import * as DT from '../atlasTools/deviceTools';
 import { runCodingRole, type CodedFile, type CodingDraft } from './codingRole';
 import { loadCodingRules } from './codingRules';
 import { loadCodingMemory, saveCodingNote } from './codingMemory';
-import { findDependencyReasons, holdChange } from './dependencyGate';
+import { findDependencyReasons } from './dependencyGate';
+import { holdChangeStored } from './heldChangesStore';
 import { runTestFirstLoop, type TestRunResult } from './testFirstLoop';
 
 export const CODING_TOOL_DEF: ToolDefinition = {
@@ -92,7 +93,7 @@ export async function runCodingTask(task: string, opts: CodingTaskOptions = {}):
         // A draft that adds a package or changes a lockfile is held, and nothing is written until the user approves.
         const reasons = await findDependencyReasons(draft.files, readText);
         if (reasons.length) {
-          const change = holdChange(draft.files, reasons);
+          const change = await holdChangeStored(draft.files, reasons);
           heldMessage = `Held for your approval (${change.id}): ${reasons.join('; ')}. Nothing was written yet.`;
           return { files: [] };
         }

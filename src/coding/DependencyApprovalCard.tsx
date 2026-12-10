@@ -1,32 +1,33 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
-import * as DT from '../atlasTools/deviceTools';
-import { approveHeldChange, listHeldChanges, rejectHeldChange, type HeldChange } from './dependencyGate';
+import type { HeldChange } from './dependencyGate';
+import { approveStoredChange, listStoredHeldChanges, rejectStoredChange } from './heldChangesStore';
 import { logIgnored } from '../utils/logIgnored';
 
 /** Lists coding drafts held because they add a package or change a lockfile. Nothing is written until the user approves. */
 export const DependencyApprovalCard: React.FC = () => {
   const styles = useThemedStyles(createStyles);
-  const [held, setHeld] = useState<HeldChange[]>(() => listHeldChanges());
+  const [held, setHeld] = useState<HeldChange[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const refresh = () => setHeld(listHeldChanges());
+  const refresh = () => listStoredHeldChanges().then(setHeld).catch(logIgnored('list held coding changes'));
+  useEffect(() => { refresh().catch(logIgnored('list held coding changes')); }, []);
 
   const approve = async (id: string) => {
     setError(null);
     try {
-      await approveHeldChange(id, (path, content) => DT.writeFile(path, content, false).then(() => undefined));
+      await approveStoredChange(id);
     } catch (e) {
       setError(String((e as Error)?.message || e));
     }
-    refresh();
+    await refresh();
   };
-  const reject = (id: string) => {
-    rejectHeldChange(id);
-    refresh();
+  const reject = async (id: string) => {
+    await rejectStoredChange(id);
+    await refresh();
   };
 
   if (held.length === 0) return null;
@@ -38,7 +39,7 @@ export const DependencyApprovalCard: React.FC = () => {
           {change.reasons.map((reason) => <Text key={reason} style={styles.body}>{reason}</Text>)}
           <Text style={styles.meta}>{change.files.map((f) => f.path).join(', ')}</Text>
           <View style={styles.row}>
-            <Button title="Reject" variant="outline" onPress={() => reject(change.id)} testID={`held-reject-${change.id}`} />
+            <Button title="Reject" variant="outline" onPress={() => reject(change.id).catch(logIgnored('reject held change'))} testID={`held-reject-${change.id}`} />
             <Button title="Approve" onPress={() => approve(change.id).catch(logIgnored('approve held change'))} testID={`held-approve-${change.id}`} />
           </View>
         </View>

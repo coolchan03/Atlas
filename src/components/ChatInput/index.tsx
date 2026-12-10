@@ -13,6 +13,7 @@ import { ImageModeState, MediaAttachment } from '../../types';
 import { VoiceRecordButton } from '../VoiceRecordButton';
 import { RecordingHint } from './RecordingHint';
 import { ComposerIconsRow } from './ComposerIconsRow';
+import { CodingModeButton } from './CodingModeButton';
 import { AttachStep } from 'react-native-spotlight-tour';
 import { triggerHaptic } from '../../services/haptics';
 import logger from '../../utils/logger';
@@ -45,6 +46,8 @@ interface ChatInputProps {
   queuedTexts?: string[];
   onClearQueue?: () => void;
   onToolsPress?: () => void;
+  /** Coding mode: the typed text becomes a coding task on the chat's project. Absent when the chat has no project. */
+  onCodingMode?: (task: string) => void;
   enabledToolCount?: number;
   supportsToolCalling?: boolean;
   supportsThinking?: boolean;
@@ -132,6 +135,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   queuedTexts = [],
   onClearQueue,
   onToolsPress,
+  onCodingMode,
   enabledToolCount = 0,
   supportsToolCalling = false,
   supportsThinking = false,
@@ -400,6 +404,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 <TouchableOpacity testID="composer-expand" accessibilityRole="button" accessibilityLabel="Open full-screen editor" onPress={expandComposer} style={styles.pillIconButton}>
                   <Icon name="maximize-2" size={18} color={colors.primary} />
                 </TouchableOpacity>
+              )}
+              {!!onCodingMode && (
+                <CodingModeButton
+                  canSend={!disabled && !!message.trim()}
+                  onPress={() => { const task = message.trim(); setMessage(''); onCodingMode(task); }}
+                />
               )}
               <ComposerIconsRow
                 pillIconsExpandedWidth={pillIconsExpandedWidth}
