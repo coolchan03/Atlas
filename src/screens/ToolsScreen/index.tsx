@@ -11,7 +11,11 @@ import { AVAILABLE_TOOLS } from '../../services/tools';
 import { useAppStore, useChatStore } from '../../stores';
 import { useAgentStore } from '../../stores/agentStore';
 import { resetChatTools, toggleChatTool, toolSourceFor, toolsForConversation, setChatToolGroup, withGroup, groupIsOn, TOOL_GROUPS, PROJECT_TOOL_IDS } from '../../services/tools/chatTools';
+import { useToolApprovals, setToolAllowedForChat } from '../../services/tools/toolApprovals';
+import { classifyTool, needsApproval } from '../../services/tools/toolPolicy';
 import type { ThemeColors, ThemeShadows } from '../../theme';
+
+const NO_TOOLS: string[] = [];
 
 /** The safe mode switch: on, the model gets no tools and the tool list is hidden. */
 const SafeModeRow: React.FC<{ styles: any; colors: ThemeColors; on: boolean; onChange: (v: boolean) => void }> = ({ styles, colors, on, onChange }) => (
@@ -46,6 +50,7 @@ export const ToolsScreen: React.FC = () => {
   const source = conv ? toolSourceFor(conv) : null;
   const updateSettings = useAppStore(st => st.updateSettings);
   const safeMode = !!useAppStore(st => st.settings.safeMode);
+  const allowedHere = useToolApprovals(st => (conv ? st.allowedByChat[conv.id] ?? NO_TOOLS : NO_TOOLS));
 
   const handleToggleTool = (toolId: string) => {
     if (conv) { toggleChatTool(conv.id, toolId); return; }
@@ -133,8 +138,10 @@ export const ToolsScreen: React.FC = () => {
 
         {(safeMode ? [] : shownTools).map(tool => {
           const isEnabled = enabledTools.includes(tool.id);
+          const needsYes = !!conv && needsApproval(classifyTool(tool.id));
           return (
-            <View key={tool.id} style={styles.toolRow} testID={`tool-picker-row-${tool.id}`}>
+            <React.Fragment key={tool.id}>
+            <View style={styles.toolRow} testID={`tool-picker-row-${tool.id}`}>
               <View style={styles.toolIcon}>
                 <Icon name={tool.icon} size={20} color={isEnabled ? colors.primary : colors.textMuted} />
               </View>
@@ -154,8 +161,23 @@ export const ToolsScreen: React.FC = () => {
                 thumbColor={isEnabled ? colors.primary : colors.textMuted}
               />
             </View>
+            {needsYes && (
+              <View style={styles.toolRow} testID={`tool-approve-row-${tool.id}`}>
+                <View style={styles.toolInfo}>
+                  <Text style={styles.toolName}>Allow in this chat</Text>
+                  <Text style={styles.toolDescription}>This tool can change things or reach outside the phone. It runs in this chat only after you turn this on.</Text>
+                </View>
+                <Switch testID={`tool-approve-${tool.id}`} value={allowedHere.includes(tool.id)}
+                  onValueChange={(v) => setToolAllowedForChat(conv!.id, tool.id, v)}
+                  trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={allowedHere.includes(tool.id) ? colors.primary : colors.textMuted} />
+              </View>
+            )}
+            </React.Fragment>
           );
         })}
+        <TouchableOpacity onPress={() => navigation.navigate('ToolAudit')} style={styles.hint} testID="tools-audit">
+          <Text style={styles.scopeReset}>Tool audit: every tool call on this phone</Text>
+        </TouchableOpacity>
         <Text style={styles.hint}>
           Each message is sent with only the tools it could use, so more switches on does not slow replies.
         </Text>

@@ -1,0 +1,33 @@
+/**
+ * Risk class of each tool call. Only `read` runs without a yes from the person.
+ * Anything not listed here is `write`, so a new or unknown tool (including MCP tools) needs approval by default.
+ */
+export type ToolRiskClass = 'read' | 'write' | 'network' | 'send';
+
+const READ_TOOLS = new Set([
+  'calculator', 'random_number', 'roll_dice', 'get_current_datetime', 'get_device_info',
+  'search_knowledge_base', 'search_offline_library', 'library_search', 'library_find_reference',
+  'library_read', 'library_versions', 'library_related', 'library_status', 'list_files', 'read_file',
+  'calendar_events', 'my_location', 'learned_knowledge', 'list_maps', 'map_places', 'study_math',
+  'study_helpers', 'check_continuity', 'morning_digest',
+]);
+
+const NETWORK_TOOLS = new Set([
+  'web_search', 'read_url', 'browse_open', 'browse_read', 'find_image', 'science_data', 'drug_label',
+  'case_status', 'source_updates', 'standards_check', 'add_source',
+]);
+
+const SEND_TOOLS = new Set(['browse_click', 'browse_type']);
+
+const SEND_PATTERN = /^github_(create|comment|merge|post|close|reopen|review|push|delete)/;
+const NETWORK_PATTERN = /^github_/;
+
+export function classifyTool(name: string): ToolRiskClass {
+  if (SEND_TOOLS.has(name) || SEND_PATTERN.test(name)) return 'send';
+  if (NETWORK_TOOLS.has(name) || NETWORK_PATTERN.test(name)) return 'network';
+  if (READ_TOOLS.has(name)) return 'read';
+  return 'write';
+}
+
+/** True when a call of this class needs a yes from the person before it runs. */
+export const needsApproval = (cls: ToolRiskClass): boolean => cls !== 'read';

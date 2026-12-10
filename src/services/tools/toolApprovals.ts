@@ -1,0 +1,43 @@
+/**
+ * Tools the person has said yes to for one chat. A write, network or send tool runs in a chat only after that
+ * chat is allowed to use it. The gate in toolGate.ts is the only reader; the Settings UI writes through these actions.
+ */
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+interface ToolApprovalState {
+  /** chat id -> tool names the person allowed for that chat */
+  allowedByChat: Record<string, string[]>;
+  allowForChat: (chatId: string, tool: string) => void;
+  revokeForChat: (chatId: string, tool: string) => void;
+}
+
+export const useToolApprovals = create<ToolApprovalState>()(persist((set) => ({
+  allowedByChat: {},
+  allowForChat: (chatId, tool) => set((s) => {
+    const current = s.allowedByChat[chatId] ?? [];
+    if (current.includes(tool)) return s;
+    return { allowedByChat: { ...s.allowedByChat, [chatId]: [...current, tool] } };
+  }),
+  revokeForChat: (chatId, tool) => set((s) => ({
+    allowedByChat: { ...s.allowedByChat, [chatId]: (s.allowedByChat[chatId] ?? []).filter((t) => t !== tool) },
+  })),
+}), {
+  name: 'atlas-tool-approvals',
+  storage: createJSONStorage(() => AsyncStorage),
+  partialize: (s) => ({ allowedByChat: s.allowedByChat }),
+}));
+
+/** True when the person allowed this tool for this chat. A call with no chat is never allowed. */
+export function isToolAllowedForChat(chatId: string | undefined, tool: string): boolean {
+  if (!chatId) return false;
+  return (useToolApprovals.getState().allowedByChat[chatId] ?? []).includes(tool);
+}
+
+/** The Settings switch writes through here: allowed on, or taken back off, for one chat and one tool. */
+export function setToolAllowedForChat(chatId: string, tool: string, allowed: boolean): void {
+  const store = useToolApprovals.getState();
+  if (allowed) store.allowForChat(chatId, tool);
+  else store.revokeForChat(chatId, tool);
+}

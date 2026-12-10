@@ -20,6 +20,11 @@ describe('ask another agent', () => {
   it('asks the person first, naming the agent and what it will see', async () => {
     const h = await setupChatScreen({ engine: 'litert' });
     h.enableToolViaUI('ask_specialist');
+    const { useChatStore } = require('../../../src/stores');
+    const { useToolApprovals } = require('../../../src/services/tools/toolApprovals');
+    const conversationId: string = useChatStore.getState().createConversation('test-model');
+    useToolApprovals.getState().allowForChat(conversationId, 'ask_specialist');
+    require('../../harness/chatHarness').routeHolder.params = { conversationId };
     h.render();
     const alert = answerAlert('Deny');
     await h.send('how long should I roast a whole chicken?', {

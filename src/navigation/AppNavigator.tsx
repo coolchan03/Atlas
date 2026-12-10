@@ -118,6 +118,7 @@ import { SkillsScreen } from '../skills/SkillsScreen';
 import { ScheduleScreen } from '../schedule/ScheduleScreen';
 import { GitHubScreen } from '../screens/GitHubScreen';
 import { ApprovalsScreen } from '../screens/ApprovalsScreen';
+import { ToolAuditScreen } from '../screens/ToolAuditScreen';
 import { AutofillScreen } from '../screens/AutofillScreen';
 import { PinsScreen } from '../pins/PinsScreen';
 import { TopicsScreen, TopicBoardScreen, TopicSquareScreen } from '../topics/TopicScreens';
@@ -444,6 +445,7 @@ export const AppNavigator: React.FC = () => {
           options={{ headerShown: false }}
         />
         <RootStack.Screen name="Tools" component={ToolsScreen} />
+        <RootStack.Screen name="ToolAudit" component={ToolAuditScreen} />
         <RootStack.Screen name="NoiseMeter" component={NoiseMeterScreen} />
         <RootStack.Screen name="MetalDetector" component={MetalDetectorScreen} />
         <RootStack.Screen name="Pedometer" component={PedometerScreen} />

@@ -7,6 +7,7 @@ import { useAppStore, useChatStore } from '../stores';
 import { askModel } from '../study/engine';
 import { trackTask } from '../tasks/taskRegistry';
 import { executeToolCall } from './tools';
+import { runGatedTool } from './tools/toolGate';
 import { workThroughSteps } from './stepRunner';
 import type { StepResult } from './stepRunner';
 
@@ -48,7 +49,8 @@ export async function runStepsInChat(conversationId: string, text: string): Prom
           onPlan: saveUser,
           onProgress: (done, total, title) => ctl.progress({ stage: title, completed: done, total }),
           tool: async (name, args) => {
-            const result = await executeToolCall({ id: `step-${Date.now()}`, name, arguments: args, context: { projectId }, signal: abort.signal });
+            const call = { id: `step-${Date.now()}`, name, arguments: args, context: { projectId }, signal: abort.signal };
+            const result = await runGatedTool(call, conversationId, () => executeToolCall(call));
             if (result.error) throw new Error(result.error);
             return result.content;
           },

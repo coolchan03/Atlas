@@ -31,6 +31,9 @@ export const RESTORABLE_STORE_KEYS = new Set([
  * in RESTORABLE_STORE_KEYS, handled by sync itself (recordings, voices), or listed here, so a new store cannot be forgotten.
  */
 export const NOT_BACKED_UP: Record<string, string> = {
+  'atlas-tool-approvals': 'which chats the person allowed to use write, network or send tools; a restore must not grant tool access on another phone, so the person allows it again',
+  'atlas-tool-audit': 'the local log of tool calls on this phone, kept for the person to read here',
+  'atlas-tool-kill-switch': 'whether tool use is switched off on this phone; the switch is a per-device safety control',
   'atlas-offline-sends': 'messages written while no model was selected, waiting to be sent; they are sent on this phone, not restored to another one',
   'atlas-live-alerts': 'the last GitHub check, which is taken again on the next check; the live alerts switch goes back to off after a restore',
   'atlas-episode-audio': 'where the last briefing audio file is in this phone\'s cache, which is not part of a backup',
@@ -68,6 +71,11 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-recordings': 'synced record by record with its audio',
   'atlas-voice-profiles': 'synced with the voice samples',
   'atlas-voice-reference-metadata-v1': 'synced with the voice samples',
+  'atlas-quiet-hours': 'the quiet-hours window for notifications on this phone',
+  'atlas-reply-feedback': 'feedback on replies waiting for a decision; the excerpts quote private chat text, so they stay on this phone',
+  'atlas-first-run': 'whether the first-run setup was finished or skipped on this phone',
+  'atlas-privacy-log': 'the log of what left this phone for remote servers, kept on this phone for the person to read',
+  'atlas-remote-usage': 'token and cost counts for remote model calls made from this phone',
 };
 // Never export or restore credentials, vault contents, or authentication state.
 export const EXCLUDED_BACKUP_KEYS = /auth|passphrase|lock|vault|keychain|credential|secret|token|api.?key|atlas-search-settings/i;

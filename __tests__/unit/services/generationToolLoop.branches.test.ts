@@ -19,6 +19,7 @@ import {
 import { llmService } from '../../../src/services/llm';
 import { liteRTService } from '../../../src/services/litert';
 import { Message } from '../../../src/types';
+import { useToolApprovals } from '../../../src/services/tools/toolApprovals';
 import { createMessage } from '../../utils/factories';
 
 // ---------------------------------------------------------------------------
@@ -186,7 +187,7 @@ describe('parseToolCallsFromText — invoke & namespaced blocks', () => {
 // Gemma text parsing branches (via runToolLoop text fallback)
 // ===========================================================================
 describe('runToolLoop — Gemma text parsing branches', () => {
-  beforeEach(resetMocks);
+  beforeEach(() => { resetMocks(); useToolApprovals.getState().allowForChat('conv-1', 'web_search'); });
 
   function mockTextThenFinal(text: string) {
     mockedGenerateResponseWithTools

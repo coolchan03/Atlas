@@ -33,6 +33,11 @@ describe('happy — a tool runs and its result renders (heavy entry point)', () 
 
   it('MCP: a registered MCP tool executes and its result reaches the answer', async () => {
     const h = await setupChatScreen({ engine: 'litert' });
+    const { useChatStore } = require('../../../src/stores');
+    const { useToolApprovals } = require('../../../src/services/tools/toolApprovals');
+    const conversationId: string = useChatStore.getState().createConversation('test-model');
+    useToolApprovals.getState().allowForChat(conversationId, 'mcp_weather');
+    require('../../harness/chatHarness').routeHolder.params = { conversationId };
      
     const { registerToolExtension, _clearExtensionsForTesting } = require('../../../src/services/tools/extensions');
      

@@ -17,6 +17,7 @@ import {
 } from '../../../src/services/tools/extensions';
 import type { ToolCall } from '../../../src/services/tools/types';
 import { useChatStore } from '../../../src/stores';
+import { useToolApprovals } from '../../../src/services/tools/toolApprovals';
 import { resetStores } from '../../utils/testHelpers';
 
 // Mock the LLM so we control what it "says"
@@ -73,6 +74,7 @@ function makeFakeExtension(executorMock: jest.Mock): ToolExtension {
 function makeCtx(overrides: Partial<ToolLoopContext> = {}): ToolLoopContext {
   // createConversation takes a modelId and returns the generated conversation UUID
   const conversationId = useChatStore.getState().createConversation('test-model');
+  useToolApprovals.getState().allowForChat(conversationId, 'mcp_fake_tool');
   return {
     conversationId,
     messages: [
