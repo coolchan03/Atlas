@@ -250,3 +250,6 @@ These stopped or were left out. Work continues on other items; they come back on
 - **Tool approvals, not merged:** the gate refuses write, network, send and MCP tools in every chat until an approval screen exists. It must not merge alone. Also parked: approval is per chat only (no per-call yes); the audit log has no screen; the kill switch stops tools and tasks, not the model's token stream; `unit/backupCoverage.test.ts` was already red on the base and is not fixed.
 
 - **Android APK build in this container:** not possible with the tools already here (no Android SDK or NDK, and no JDK 17; JDK 21 is present). The user has ruled out downloading or installing these. The APK must come from `.github/workflows/atlas-apk.yml` on CI. Release signing secrets were not touched.
+
+- **Model routing not wired into chat:** `chooseJobRoute` (src/services/modelRouting.ts) exists and is tested, but no generation path calls it yet. Blocked on picking the call site. Parked.
+- **PDF write for the document workspace:** no PDF writer exists in the app. .docx round-trip works. Parked until a PDF writer is chosen.
