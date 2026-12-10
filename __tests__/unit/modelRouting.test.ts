@@ -1,6 +1,6 @@
 import { applyLocalRoute, chooseTextModel, normalizeRouting, textRouteIntent } from '../../src/services/modelRouting';
 
-const config = { enabled: true, quickModelId: 'fast', deepModelId: 'large' };
+const config = { enabled: true, quickModelId: 'fast', deepModelId: 'large', allowRemote: false };
 const installed = ['fast', 'large', 'selected'];
 it('routes only clear text requests to explicitly configured installed models', () => {
   expect(textRouteIntent('Please calculate the depreciation')).toBe('deep');
