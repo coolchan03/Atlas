@@ -277,6 +277,8 @@ const ModelDetailView: React.FC<DetailProps> = ({
   );
 };
 
+import { RoleBenchmarkCard } from './RoleBenchmarkCard';
+
 const DeviceBanner: React.FC<{ ramGB: number; rec: { maxParameters: number; recommendedQuantization: string }; showTitle: boolean; styles: any }> = ({ ramGB, rec, showTitle, styles }) => (
   <View>
     <View style={styles.deviceBanner}><Text style={styles.deviceBannerText}>{Math.round(ramGB)}GB RAM - models up to {rec.maxParameters}B recommended ({rec.recommendedQuantization})</Text></View>
@@ -443,7 +445,10 @@ export const TextModelsTab: React.FC<Props> = (props) => {
           testID="models-list"
           refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={colors.primary} />}
           ListHeaderComponent={hasSearched ? null : (
-            <DeviceBanner ramGB={ramGB} rec={deviceRecommendation} showTitle={recommendedAsModelInfo.length > 0} styles={styles} />
+            <>
+              <DeviceBanner ramGB={ramGB} rec={deviceRecommendation} showTitle={recommendedAsModelInfo.length > 0} styles={styles} />
+              <RoleBenchmarkCard />
+            </>
           )}
           ListEmptyComponent={
             <Card style={styles.emptyCard}>
