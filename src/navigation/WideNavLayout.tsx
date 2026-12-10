@@ -1,29 +1,23 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SideRail } from '../components/SideRail';
 import { CommandPalette } from '../components/CommandPalette';
-import { navigationRef } from '../utils/navigationRef';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 
-/** Puts the side rail beside the app's screens on wide layouts. On phones the rail renders nothing and the children fill the screen. */
+/**
+ * Wide layouts (medium and expanded) have one navigation: the tab navigator's left rail (AppNavigator sets it). This wrapper adds
+ * the keyboard shortcuts and the command palette and gives the screens the full width. On phones it renders nothing extra.
+ */
 export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNode }> = ({ enabled, children }) => {
   useKeyboardShortcuts(enabled);
   if (!enabled) return <>{children}</>;
   return (
-    <View style={styles.row}>
-      <SideRail
-        onNewChat={() => navigationRef.navigate('Chat')}
-        onOpenChat={(conversationId) => navigationRef.navigate('Chat', { conversationId })}
-        onOpenProjects={() => navigationRef.navigate('Main', { screen: 'ProjectsTab' })}
-        onCodingMode={() => navigationRef.navigate('Chat')}
-      />
-      <View style={styles.fill}>{children}</View>
+    <View style={styles.fill}>
+      {children}
       <CommandPalette />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  row: { flex: 1, flexDirection: 'row' },
   fill: { flex: 1 },
 });
