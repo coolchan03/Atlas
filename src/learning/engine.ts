@@ -16,17 +16,12 @@
  * (added to its instructions) and the judge-approved answers (saved into the project's knowledge base).
  * In session mode nothing changes until you tap "Keep what it learned".
  */
-import { profileFor } from '../standards/profiles';
 import { useAppStore } from '../stores/appStore';
 import { Agent } from '../stores/agentStore';
 import { isNoAgent, learningAgent, setLessons } from './agents';
-import { useLearningStore, newItem, LearnConfig, LearnReport } from './store';
+import { useLearningStore, newItem, LearnConfig } from './store';
 import { ensureTextModel } from '../atlasTools/models';
-import { assessReport } from './evidenceGate';
-import { plainReason } from './judgeDimensions';
-import { DEFAULT_STRICTNESS, reportRubric } from './strictness';
 import { learningKnowledgeDb } from './knowledgeDb';
-import { ingestClaims } from './claimIngest';
 import { onTask, planStep, resolveQuestion } from './cycleRules';
 import { waveDigest, waveReports, waveTally } from './wave';
 import { type DueConcept } from './masteryStore';
@@ -39,9 +34,10 @@ import { batchStruggled, diagnoseMiss, isStruggling, nextNotesBoost, restudyQues
 import { progressSections, type ProgressSection } from './progressSummary';
 import { EXAM_MODES, runExam, type Answerer, type ExamMetrics, type SecondOpinion } from './exams';
 import { L, ask, ctl, exams, mastery, memory, modelContextTokens, safely, sleep, status, stepBudget, underPressure } from './engineShared';
-import { numbered, rulings, tagged } from './engineParse';
+import { numbered, tagged } from './engineParse';
 import { research } from './engineResearch';
 import { buildBank, degradedTold, saveNote, writeReport } from './engineLearner';
+import { judgeReports } from './engineJudge';
 export { isLearning } from './engineShared';
 export { onLearningStatus } from './engineShared';
 export { exams } from './engineShared';
@@ -63,15 +59,6 @@ export const boostedShare = (boost: number): number => Math.min(0.5, KNOWLEDGE_S
 export function learningLoad(): { contextTokens: number; knowledgeTokens: number; pressure: boolean } {
   const contextTokens = modelContextTokens();
   return { contextTokens, knowledgeTokens: budgetFor(contextTokens, KNOWLEDGE_SHARE, underPressure()), pressure: underPressure() };
-}
-
-/** Records the judge's ruling on the newest report written for a question. */
-export function markReport(agentId: string, itemId: string, patch: Partial<LearnReport>): void {
-  const log = L().get(agentId).reportLog ?? [];
-  const i = log.findIndex((r) => r.itemId === itemId);
-  if (i < 0) return;
-  if (patch.status || patch.score !== undefined || patch.why) safely(() => learningKnowledgeDb.setArchivedVerdict(log[i].id, { status: patch.status ?? log[i].status, score: patch.score ?? log[i].score, why: patch.why ?? log[i].why }), undefined);
-  L().patch(agentId, { reportLog: log.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
 }
 
 /**
@@ -122,97 +109,6 @@ export async function practiceDue(agent: Agent, cfg: LearnConfig, due: DueConcep
   // Said only when the budget really grows (it is capped on a phone with plenty of memory).
   if (batchStruggled(outcomes) && stepBudget(boostedShare(after)) > stepBudget(boostedShare(before))) L().log({ agentId: agent.id, kind: 'info', title: 'Most practice answers were wrong', body: 'The learner is given more of the stored notes for the next practice.' });
   L().log({ agentId: agent.id, kind: 'info', title: `Practice: ${recalled} of ${due.length} recalled`, body: 'Graded by comparing each answer with what was stored, not by the model.' });
-}
-
-/** The other reports of this wave, for the judge to check the batch against (empty when this batch is the whole wave so far). */
-export function waveContext(agentId: string, batchIds: string[]): string {
-  const st = L().get(agentId);
-  const digest = waveDigest(waveReports(st.reportLog, st.bank, st.round), { exclude: batchIds, max: 20, answerChars: 160 });
-  return digest ? `\n\nTHE OTHER REPORTS OF THIS WAVE, already written. Check the reports above against them: say so in your reason if a report contradicts one of these, or only repeats it.\n${digest}` : '';
-}
-
-export async function judgeReports(agent: Agent, cfg: LearnConfig): Promise<void> {
-  const st = L().get(agent.id);
-  const reps = st.pendingReports;
-  if (!reps.length) return;
-  status('Judge is checking the reports…');
-  const verdict = await ask(
-    `${reportRubric(cfg.judgeStrictness)}${st.judgeNote ? '\nManager\'s note to you: '.concat(String(st.judgeNote)) : ''}${st.direction ? '\nCurrent direction: '.concat(String(st.direction)) : ''}`,
-    `TASK: ${cfg.topic}\n\n${reps.map((r, i) => 'REPORT '.concat(String(i + 1), '\nQuestion: ', String(r.q), '\n', String(r.report), '\nSources it had: ', String(r.sources ? r.sources.slice(0, 700) : '(none)'))).join('\n\n---\n\n')}${waveContext(agent.id, reps.map((r) => r.itemId))}\n\n${(cfg.judgeStrictness ?? DEFAULT_STRICTNESS) === 'strict' ? 'For each report write one line: "<number>: PASS <score>/10 | FACTS <n> | CITES <n> | COMPLETE <n> | RELEVANT <n> | LOGIC <n> | CLEAR <n> - <why>" or the same with FAIL and what is wrong and how to fix it. Every <n> is 0 to 10. FACTS: is every statement true? Be strict about numbers, dates, limits and names. CITES: does each [n] source really say what the sentence says? Good writing, completeness or clarity never make up for a wrong fact: if a material fact is wrong, FACTS must be below 6 and the verdict FAIL. ' : 'For each report write one line: "<number>: PASS <score>/10 - <why>" or "<number>: FAIL <score>/10 - what is wrong and how to fix it". The score is 0 to 10. You may add FACTS <n> and CITES <n> (0 to 10) if you can judge them. '}Then 1-3 lines starting "LESSON:" with a short rule the learner should follow from now on.`,
-    'judge',
-  );
-  const r = rulings(verdict, reps.length);
-  const scores: number[] = [];
-  let pass = 0;
-  for (let i = 0; i < reps.length; i++) {
-    const rep = reps[i];
-    const v = r.get(i + 1);
-    const line = verdict.replace(/\*\*/g, '').split('\n').find((l) => new RegExp(`^\\s*(?:[-*•]\\s*)?(?:R(?:eport)?|#)?\\s*${i + 1}\\s*[:.)\\-–]`, 'i').test(l)) || '';
-    const item = L().get(agent.id).bank.find((b) => b.id === rep.itemId);
-    if (!item) continue;
-    const original = (L().get(agent.id).reportLog ?? []).find((x) => x.itemId === rep.itemId);
-    const full = original?.text ?? rep.report;
-    const assessment = assessReport({ text: full, sources: original?.sourceList, judgeLine: line, judgePass: v?.ok ?? null, strictness: cfg.judgeStrictness ?? DEFAULT_STRICTNESS });
-    if (assessment.judgeScore !== undefined) scores.push(assessment.judgeScore);
-    markReport(agent.id, rep.itemId, {
-      status: v ? (v.ok && assessment.status !== 'disputed' ? 'pass' : 'fail') : 'waiting',
-      score: assessment.judgeScore, why: v ? plainReason(v.reason) : undefined,
-      verificationStatus: assessment.status, verificationReasons: assessment.reasons,
-      dimensions: assessment.dimensions, gates: assessment.gates,
-    });
-    if (!v) {
-      // Neither an absent verdict nor a malformed score can approve knowledge.
-      L().updateItem(agent.id, item.id, { status: 'uncertain', reason: 'Judge did not give a clear verdict' });
-      continue;
-    }
-    const concept = { question: rep.q, topic: cfg.topic };
-    if (v && (!v.ok || assessment.status === 'disputed')) {
-      safely(() => {
-        memory.recordExperience({ topic: cfg.topic, attempt: rep.q, outcome: v.ok ? 'disputed' : 'failed', correction: plainReason(v.reason) || assessment.reasons[0] });
-        mastery.record(agent.id, concept, 'wrong');
-      }, undefined);
-    } else if (v) {
-      // First exposure starts tracking, due for review tomorrow. A later passing report never overwrites practice results.
-      safely(() => { if (!mastery.isTracked(rep.q)) mastery.record(agent.id, concept, 'partial'); }, undefined);
-    }
-    if (v.ok) {
-      pass++; // Count the judge's opinion only, not factual verification.
-      // PASS is an LLM opinion. Facts stay provisional until independent passage entailment review.
-      // In particular: no automatic saveNote(), notes[], or agent lesson promotion here.
-      const reason = assessment.reasons.join('; ').slice(0, 600);
-      L().updateItem(agent.id, item.id, { status: 'uncertain', reason });
-      if (cfg.mode === 'keep') {
-        try {
-          const stored = ingestClaims(learningKnowledgeDb, {
-            topic: cfg.topic, question: rep.q, reportId: original?.id ?? rep.itemId, reportText: full,
-            sources: original?.sourceList ?? [], reportStatus: assessment.status === 'disputed' ? 'disputed' : 'candidate', reportNote: reason,
-            settling: item.kind === 'resolve', profile: profileFor(cfg.profileId, cfg.customProfile, (original?.sourceList ?? []).map((x) => x.title)), guide: cfg.sourceGuide,
-          });
-          L().log({
-            agentId: agent.id, kind: 'judge', title: `Knowledge: ${stored.added} new, ${stored.duplicates} already known`,
-            body: `${stored.updates ? String(stored.updates).concat(' overrule', String(stored.updates === 1 ? 's' : ''), ' an older claim from the textbooks, because the standard-setter\'s own page says otherwise.\n') : ''}${stored.contradictions ? String(stored.contradictions).concat(' conflict with something already known and need a review.\n') : ''}${stored.unsupported ? String(stored.unsupported).concat(' cited a passage that does not contain what they state.') : ''}`.trim(),
-          });
-        } catch (e) { L().log({ agentId: agent.id, kind: 'error', title: 'Knowledge storage needs attention', body: String(e) }); }
-      }
-      // Do not count a report as accepted while material errors remain unresolved.
-      if (assessment.status === 'disputed') L().log({ agentId: agent.id, kind: 'judge', title: `Disputed facts: ${rep.q.slice(0, 65)}`, body: reason });
-    } else if (item.tries < 2) {
-      L().updateItem(agent.id, item.id, { status: 'approved', feedback: v.reason });
-    } else {
-      L().updateItem(agent.id, item.id, { status: 'failed', reason: v.reason });
-    }
-  }
-  const lessons = tagged(verdict, 'LESSON');
-  const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
-  L().log({ agentId: agent.id, kind: 'judge', title: `Judge: ${pass}/${reps.length} reports pass`, body: verdict.slice(0, 2500) });
-  const cur = L().get(agent.id);
-  L().patch(agent.id, {
-    pendingReports: [],
-    reportsSinceJudge: 0,
-    judgesSinceManager: cur.judgesSinceManager + 1,
-    scores: avg === null ? cur.scores : [...cur.scores, Math.round(avg * 10) / 10].slice(-50),
-    pendingFindings: [...cur.pendingFindings, ...lessons, `(judge: ${pass}/${reps.length} passed) ${verdict.slice(0, 300)}`].slice(-30),
-  });
 }
 
 // ------------------------------------------------------------------ 3. manager
