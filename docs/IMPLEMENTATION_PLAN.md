@@ -257,7 +257,17 @@ These stopped or were left out. Work continues on other items; they come back on
 - **PDF write for the document workspace:** no PDF writer exists in the app. .docx round-trip works. Parked until a PDF writer is chosen.
 
 - **Morse audio tones:** no tone player built. Parked.
-- **Navigation drift calculator:** not built. Parked.
+- **Navigation drift calculator:** built as a section on the field calculators screen (`src/atlasTools/navDrift.ts`). Formula test only; no rendered test yet.
+- **Drafts with no visible entry yet:** these are pure modules with one test each. Each needs a caller and a decision on where it lives.
+  - `src/atlasMaps/photoGeoref.ts`: no map screen takes a photo or two anchor points. Rotation is not detected by two anchors; a third known place is needed before trusting the overlay.
+  - `src/language/handwritingCheck.ts`: no screen writes a character or calls OCR. Needs an OCR call and a canvas.
+  - `src/watch/watchDigest.ts`: no store keeps the fingerprints, and no fetch fills the items. Needs the watch list screen.
+  - `src/services/sourceDecay.ts`: no fetch of cited URLs and no claim UI. The archive lookup is a URL only; nothing fetches it.
+  - `src/reading/readingNotes.ts`: no PDF page pipeline or model call feeds it. Quotes are checked, but notes are not yet saved to a project.
+  - `src/topics/staleIndex.ts`: no hook rebuilds the term index when a book file changes.
+  - `src/vacation/studyPlan.ts`: not shown on the vacation screen, which still has no trip dates.
+  - `src/utils/budgets.ts`: no build step measures the APK, bundle or start time and calls it.
+  - `src/roles/roleLimits.ts`: no role runner exists to call it before each step.
 - **Writing and research drafts, not wired:** claim check (`src/writing/claimCheck.ts`), draft history (`src/writing/draftHistory.ts`), style lint (`src/writing/styleLint.ts`), review cards (`src/learning/reviewCards.ts`) and report figure check (`src/writing/figureCheck.ts`) are pure functions with one test each. No screen calls them, cards are not persisted beyond MasteryStore, the figure check does not read .xlsx cells yet, and draft reviewer comments are not built. Claim check uses sentence heuristics, so it is a first pass, not proof of support.
 - **Field calculators, rendered test:** formula tests only, no rendered test yet.
 - **Device checks:** torch and level calibration not run on a phone.
