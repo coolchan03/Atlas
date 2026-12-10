@@ -24,7 +24,15 @@ export const TWO_PANE_MIN_WIDTH = 960;
  * `trailingRatio` (two panes only) sizes the last pane as a share of the window, clamped so both panes keep
  * `DEFAULT_MIN_PANE_SIZE`. Without it the panes split evenly.
  */
-export function planPanes(width: number, height: number, requested: PaneCount, trailingRatio?: number): PanePlan {
+export interface PaneRequest {
+  /** Panes the screen would like to show. */
+  count: PaneCount;
+  /** Share of the window for the last pane when two panes are shown. */
+  trailingRatio?: number;
+}
+
+export function planPanes(width: number, height: number, request: PaneRequest): PanePlan {
+  const { count: requested, trailingRatio } = request;
   const axis: PaneAxis = width >= height ? 'row' : 'column';
   const length = Math.max(0, axis === 'row' ? width : height);
   const fits = Math.max(1, Math.floor(length / DEFAULT_MIN_PANE_SIZE));

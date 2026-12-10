@@ -18,7 +18,7 @@ interface Props {
 export const PaneLayout: React.FC<Props> = ({ panes, trailingRatio, children }) => {
   const { width, height } = useWindowDimensions();
   const { colors } = useTheme();
-  const plan = planPanes(width, height, panes, trailingRatio);
+  const plan = planPanes(width, height, { count: panes, trailingRatio });
   const items = React.Children.toArray(children).slice(0, plan.count);
 
   return (
