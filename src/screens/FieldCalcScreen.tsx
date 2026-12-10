@@ -5,6 +5,7 @@ import { useTheme } from '../theme';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { SOLAR_DERATE, fresnelRadiusM, requiredClearanceM, solarPanelWatts } from '../atlasTools/fieldCalc';
+import { headingDrift } from '../atlasTools/navDrift';
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
@@ -76,7 +77,29 @@ const RadioSection: React.FC<{ colors: Colors }> = ({ colors }) => {
   );
 };
 
-/** Two offline calculators. Each shows its formula and limits next to the result. */
+const DriftSection: React.FC<{ colors: Colors }> = ({ colors }) => {
+  const [metres, setMetres] = useState('1000');
+  const [degrees, setDegrees] = useState('5');
+  const drift = headingDrift(numberOr(metres, NaN), numberOr(degrees, NaN));
+  return (
+    <View style={[styles.section, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+      <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>Navigation drift</Text>
+      <Field label="Distance walked on one heading (m)" value={metres} onChange={setMetres} colors={colors} testID="drift-m" />
+      <Field label="Heading error (degrees)" value={degrees} onChange={setDegrees} colors={colors} testID="drift-deg" />
+      <Text testID="drift-result" style={{ color: colors.primary, ...TYPOGRAPHY.h2, marginTop: SPACING.md }}>
+        {drift ? `${Math.abs(drift.sideways).toFixed(0)} m off the line` : 'Enter a distance and an error from -180 to 180'}
+      </Text>
+      <Text style={[styles.note, { color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }]}>
+        {'Formula: sideways = distance x sin(heading error). The error is taken as the same over the whole leg.'}
+      </Text>
+      <Text style={[styles.note, { color: colors.textMuted, ...TYPOGRAPHY.meta }]}>
+        Limits: a compass error changes with metal and position. A current or wind pushes the course too, and is not included.
+      </Text>
+    </View>
+  );
+};
+
+/** Offline calculators. Each shows its formula and limits next to the result. */
 export const FieldCalcScreen: React.FC = () => {
   const { colors } = useTheme();
   return (
@@ -85,6 +108,7 @@ export const FieldCalcScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <SolarSection colors={colors} />
         <RadioSection colors={colors} />
+        <DriftSection colors={colors} />
       </ScrollView>
     </SafeAreaView>
   );
