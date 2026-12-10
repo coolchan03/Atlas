@@ -14,6 +14,9 @@
  */
 import { llmService } from './llm';
 import { useChatStore } from '../stores/chatStore';
+import { useProjectStore } from '../stores/projectStore';
+import { ragDatabase } from './rag/database';
+import { compactionDecision, compactionRefusalText, type CompactionFacts } from './compactionRules';
 import { Message } from '../types';
 import logger from '../utils/logger';
 
@@ -87,9 +90,10 @@ class ContextCompactionService {
    * Falls back to trim-only if summarization fails.
    */
   async compact(
-    opts: { conversationId: string; systemPrompt: string; allMessages: Message[]; previousSummary?: string },
+    opts: { conversationId: string; systemPrompt: string; allMessages: Message[]; previousSummary?: string; explicitYes?: boolean },
   ): Promise<Message[]> {
     const { conversationId, systemPrompt, allMessages, previousSummary } = opts;
+    if (!(await this.allowedToCompact(conversationId, !!opts.explicitYes))) throw new Error(this.refusalMessage(conversationId, !!opts.explicitYes));
     this.setCompacting(true);
     try {
       await llmService.clearKVCache(true);
@@ -225,9 +229,11 @@ class ContextCompactionService {
    * Summarize everything except the last few messages right now (the "Compress chat" button,
    * and automatic compression before the context fills). Returns false if there was nothing to do.
    */
-  async compactNow(conversationId: string, keepLast = 6): Promise<boolean> {
+  /** Compacts the older messages of a chat. A chat the rules refuse (see compactionRules.ts) is left as it is unless explicitYes is set. */
+  async compactNow(conversationId: string, keepLast = 6, explicitYes = false): Promise<boolean> {
     const conv = useChatStore.getState().conversations.find(c => c.id === conversationId);
     if (!conv) return false;
+    if (!(await this.allowedToCompact(conversationId, explicitYes))) return false;
     const all = conv.messages.filter(m => m.role !== 'system' && !m.isSystemInfo);
     const cutIdx = conv.compactionCutoffMessageId ? all.findIndex(m => m.id === conv.compactionCutoffMessageId) : -1;
     const pending = all.slice(cutIdx + 1);
@@ -244,6 +250,34 @@ class ContextCompactionService {
     } finally {
       this.setCompacting(false);
     }
+  }
+
+  private async allowedToCompact(conversationId: string, explicitYes: boolean): Promise<boolean> {
+    return !this.refusalFor(conversationId, explicitYes);
+  }
+
+  /** The reason a chat may not be compacted now, or null when it may. The screen shows it before asking to compact. */
+  refusalReason(conversationId: string, explicitYes: boolean): string | null {
+    const refusal = this.refusalFor(conversationId, explicitYes);
+    return refusal ? compactionRefusalText(refusal) : null;
+  }
+
+  private refusalMessage(conversationId: string, explicitYes: boolean): string {
+    return this.refusalReason(conversationId, explicitYes) ?? '';
+  }
+
+  private refusalFor(conversationId: string, explicitYes: boolean): ReturnType<typeof compactionDecision>['refusal'] {
+    const conv = useChatStore.getState().conversations.find(c => c.id === conversationId);
+    const facts: CompactionFacts = {
+      chatAgentId: conv?.agentId,
+      projectAgentId: conv?.projectId ? useProjectStore.getState().getProject(conv.projectId)?.defaultAgentId : undefined,
+      documentNames: conv?.projectId ? this.documentNames(conv.projectId) : [],
+    };
+    return compactionDecision(facts, explicitYes).refusal;
+  }
+
+  private documentNames(projectId: string): string[] {
+    try { return ragDatabase.getDocumentsByProject(projectId).map(d => d.name); } catch { return []; }
   }
 
   clearSummary(conversationId: string): void {
