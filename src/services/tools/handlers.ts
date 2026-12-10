@@ -20,6 +20,7 @@ export { braveSearch };
 import { forceHttps, isBlockedUrl } from './urlSafety';
 import { evaluateExpression } from '../../utils/arithmetic';
 import { runCodingTask } from '../../coding/codingTool';
+import { PERSON_TOOL_NAMES } from './personTools';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
   const durationMs = Date.now() - start;
@@ -50,6 +51,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name.startsWith('github_')) return (await import('../github/githubTools')).runGitHubTool(call.name, call.arguments ?? {});
   if (call.name === 'check_continuity') return (await import('../../story/continuityTool')).checkContinuity(call.arguments ?? {}, call.context?.projectId);
   if (call.name === 'morning_digest') return (await import('../../digest/gather')).morningDigestText();
+  if (PERSON_TOOL_NAMES.has(call.name)) return (await import('./personTools')).runPersonTool(call);
   if (call.name === 'queue_for_approval') return (await import('../approvals/approvalQueue')).queueForApproval(call.arguments ?? {});
   if (call.name === 'run_code') return (await import('../sandbox/sandboxTools')).runSandboxTool(call.arguments ?? {});
   if (call.name === 'check_page') return (await import('../sandbox/sandboxTools')).runCheckPageTool(call.arguments ?? {});
