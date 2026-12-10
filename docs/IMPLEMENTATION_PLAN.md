@@ -297,3 +297,11 @@ These stopped or were left out. Work continues on other items; they come back on
 - **Offline feed and coding rules have no hub tile:** both are reached through search only. Parked until the hub layout is decided.
 - **Held coding changes on a phone:** held drafts are saved to app storage (`src/coding/heldChangesStore.ts`) and approved or dropped on the Coding rules screen. Covered by a rendered test only; not run on a phone.
 - **Side rail coding button not wired:** SideRail accepts an onCodingMode prop, but WideNavLayout does not pass one. The chat composer has a Coding button instead (`src/components/ChatInput/CodingModeButton.tsx`, `src/screens/ChatScreen/codingModeSend.ts`), tested with fakes at the model and file boundary; not run on a phone.
+
+### Android and universal items parked by the remaining-work pass
+
+- **Stitching and knitting guides: diagrams and per-step sources.** The guides exist (`src/atlasTools/craftGuides.ts`, `FieldGuidesScreen.tsx`) with one source line per guide, not per step, and no diagrams. Diagrams need a checked source chosen by the owner. Parked.
+- **Paper map overlay (L).** `src/atlasMaps/photoGeoref.ts` needs a third known place before rotation can be trusted, and no screen takes the anchor points. Needs a decision on the anchor UI and a device check. Parked.
+- **Second-angle capture and torch request (M).** Device-only (the torch and camera flow). Parked until a phone run.
+- **Morse audio tones (M).** Encoder and decoder exist (`src/atlasTools/morse.ts`); no tone or flashlight player. Device-only. Parked.
+- **Split-screen look-alike comparison (M).** Needs an offline look-alike library and a decision on its safety wording before any screen is built. Parked.
