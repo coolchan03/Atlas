@@ -208,7 +208,9 @@ async function readPortableBackup(password?: string): Promise<{ data: any; encry
     data=await readSealedBackupJson({read:(offset,length)=>RNFS.read(file.path,length,offset,'utf8'),bytes:file.bytes},{password,crypto:portableCrypto()},EXPORT_LIMIT_MB.encrypted*1048576);
     encrypted=true;
   }else{
-    const picked=await readBackupText(file,password);data=JSON.parse(picked.text);encrypted=picked.encrypted;
+    const picked=await readBackupText(file,password);encrypted=picked.encrypted;
+    try { data=JSON.parse(picked.text); }
+    catch { throw new Error('This file is damaged: it is not a readable Atlas backup. Nothing was changed.'); }
   }
   if (data?.format !== MAGIC || ![1, 2].includes(data.version) || !data.items ||
       typeof data.items !== 'object' || Array.isArray(data.items))
@@ -244,7 +246,8 @@ export async function checkBackup(password?: string): Promise<string | null> {
   const source = await readPortableBackup(password);
   if (!source) return null;
   const { describeBackup, formatBackupReport } = require('./backupSummary');
-  return formatBackupReport(describeBackup(source.data));
+  const { testRestore, formatRestoreTest } = require('./backupRestoreTest');
+  return [formatBackupReport(describeBackup(source.data)), formatRestoreTest(testRestore(source.data))].join('\n\n');
 }
 
 /** Returns the number of restored entries. The app must be closed and reopened afterwards. */

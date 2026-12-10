@@ -2,12 +2,13 @@ import { logIgnored } from '../utils/logIgnored';
 import React, { useState } from 'react';
 import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
 import { hostOf, type CheckedCitation } from '../study/citations';
 const VERIFIED = '#16A34A';
 const NONE = 'transparent';
 
 const st = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 }, chip: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 3, marginRight: 6, marginBottom: 4 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', marginTop: SPACING.xs + 2 }, chip: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 3, marginRight: 6, marginBottom: 4 },
   small: { fontSize: 12 }, detail: { marginTop: 4, marginBottom: 6 }, link: { textDecorationLine: 'underline' }, top4: { marginTop: 4 },
 });
 
@@ -34,6 +35,11 @@ export const CitationChips: React.FC<{ cites: CheckedCitation[]; testID?: string
           </TouchableOpacity>
         ))}
       </View>
+      {cites.map((x, i) => !x.ignored ? null : (
+        <Text key={`ignored-${i}`} testID="untrusted-ignored" style={[st.top4, { color: colors.textSecondary, fontSize: TYPOGRAPHY.metaSmall.fontSize }]}>
+          {`Ignored in ${i + 1}: ${x.ignored} instruction-like sentence${x.ignored === 1 ? '' : 's'}. The text is read as content, not followed.`}
+        </Text>
+      ))}
       {c && (
         <View testID="chip-detail" style={st.detail}>
           <Text style={{ color: colors.text }}>{c.title}{c.page ? `, p. ${c.page}` : ''}{c.section ? `, ${c.section}` : ''}</Text>

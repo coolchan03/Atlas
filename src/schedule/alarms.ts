@@ -6,14 +6,18 @@
 import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import { nextOccurrence } from './due';
 import { useSchedule, type ScheduledTask } from './store';
+import { DEFAULT_QUIET_HOURS, heldUntilAfterQuiet, useQuietHours, type QuietHours } from './quietHours';
 
 /** How many upcoming runs per task get a notification. */
 export const RUNS_AHEAD = 10;
 
 export interface AlarmEntry { id: string; at: number; title: string; body: string }
 
-/** The notifications for all switched-on tasks: their next [RUNS_AHEAD] times each. Pure. */
-export function alarmsFor(tasks: ScheduledTask[], now: number): AlarmEntry[] {
+/**
+ * The notifications for all switched-on tasks: their next [RUNS_AHEAD] times each. A notification due inside quiet hours
+ * is held until the window ends. Pure.
+ */
+export function alarmsFor(tasks: ScheduledTask[], now: number, quiet: QuietHours = DEFAULT_QUIET_HOURS): AlarmEntry[] {
   const out: AlarmEntry[] = [];
   for (const task of tasks) {
     if (!task.enabled) continue;
@@ -21,8 +25,9 @@ export function alarmsFor(tasks: ScheduledTask[], now: number): AlarmEntry[] {
     for (let n = 0; n < RUNS_AHEAD; n++) {
       const at = nextOccurrence(task, from);
       if (at === null) break;
+      const shownAt = heldUntilAfterQuiet(quiet, at);
       out.push({
-        id: `${task.id}:${at}`, at, title: task.name,
+        id: `${task.id}:${at}`, at: shownAt, title: task.name,
         body: task.kind === 'briefing' ? 'Your daily briefing is ready to make. Tap to open Atlas.' : 'Time for your scheduled task. Tap to open Atlas and run it.',
       });
       from = at;
@@ -51,7 +56,7 @@ export async function askForNotifications(): Promise<boolean> {
 export async function syncAlarms(now = Date.now()): Promise<boolean> {
   const module = native();
   if (!module) return false;
-  try { await module.setAlarms(JSON.stringify(alarmsFor(useSchedule.getState().tasks, now))); return true; } catch { return false; /* alarms are a convenience */ }
+  try { await module.setAlarms(JSON.stringify(alarmsFor(useSchedule.getState().tasks, now, useQuietHours.getState().quiet))); return true; } catch { return false; /* alarms are a convenience */ }
 }
 
 export type NotificationStatus = 'ready' | 'off' | 'unavailable';
@@ -81,10 +86,16 @@ export function notificationNote(check: { status: NotificationStatus; handedOver
 export function startAlarmSync(): () => void {
   void syncAlarms();
   let last = useSchedule.getState().tasks;
-  return useSchedule.subscribe((s) => {
+  let lastQuiet = useQuietHours.getState().quiet;
+  const stopTasks = useSchedule.subscribe((s) => {
     // A run only changes the bookkeeping fields; the alarms follow the schedule fields and the switch.
     const key = (t: ScheduledTask[]) => JSON.stringify(t.map((x) => [x.id, x.name, x.kind, x.repeat, x.hour, x.minute, x.weekday, x.onceAt, x.enabled]));
     if (key(s.tasks) !== key(last)) void syncAlarms();
     last = s.tasks;
   });
+  const stopQuiet = useQuietHours.subscribe((s) => {
+    if (JSON.stringify(s.quiet) !== JSON.stringify(lastQuiet)) void syncAlarms();
+    lastQuiet = s.quiet;
+  });
+  return () => { stopTasks(); stopQuiet(); };
 }
