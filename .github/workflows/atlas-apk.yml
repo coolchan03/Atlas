@@ -382,6 +382,10 @@ jobs:
             grep -E "^e: |error:|What went wrong|Could not|Execution failed|Unresolved|Duplicate|Manifest merger|Attribute |Suggestion|> Task .*FAILED|Caused by" ../gradle.log | grep -v "^w: " | head -40 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           }
+      - name: Size gate (records the release APK size; config/size-budgets.json sets the limit)
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          node scripts/size-gate.cjs "$(stat -c %s "$APK")" config/size-budgets.json
       - name: Verify release native runtime
         run: |
           APK=android/app/build/outputs/apk/release/app-release.apk

@@ -292,6 +292,11 @@ export async function runExam(input: { items: ExamItem[]; mode: ExamMode; answer
     missesInARow = (graded.credit ?? 0) > 0 ? 0 : missesInARow + 1;
     unsupported += citedNumbers(String(answered.text ?? '')).filter((n) => n < 1 || n > answered.sourceCount).length;
   }
+  return summariseExam(input, results, unsupported);
+}
+
+/** Turns the graded results of one run into the totals the exam screen shows. Pure. */
+function summariseExam(input: { items: ExamItem[]; mode: ExamMode; previousFailures?: string[]; judge?: SecondOpinion; judgeModel?: string; model?: string }, results: ItemResult[], unsupported: number) {
   const ungraded = results.filter((r) => r.reason && NOT_GRADED.includes(r.reason)).length;
   const graded = results.length - ungraded;
   const correct = results.filter((r) => r.correct).length;

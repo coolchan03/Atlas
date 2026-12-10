@@ -6,6 +6,7 @@ import { logIgnored } from '../utils/logIgnored';
  */
 import { AppState, NativeModules, Platform } from 'react-native';
 import { useSchedule, type ScheduledTask } from './store';
+import { useSourceDecay } from '../learning/sourceDecayStore';
 import { isDue, latestOccurrence } from './due';
 import { conditionBlock, currentConditionState, type ConditionState } from './conditions';
 import { useAuthStore } from '../stores/authStore';
@@ -230,7 +231,11 @@ export async function runDueTasks(now = Date.now(),options:RunOptions={}): Promi
 /** Starts checking for due tasks while Atlas is open. Returns the stop function. */
 export function startScheduler(): () => void {
   // Runs whenever the app process is alive, in front or not: a task due while Atlas sits in the background runs then.
-  const check = () => { void runDueTasks(); };
+  const check = () => {
+    void runDueTasks();
+    // Source links are checked at most once a day, and only when the person has switched the link check on.
+    void useSourceDecay.getState().sweepIfDue(Date.now()).catch(logIgnored('scheduled source link check'));
+  };
   const sub = AppState.addEventListener('change', (s) => { if (s === 'active') check(); });
   const timer = setInterval(check, 60_000);
   const first = setTimeout(check, 5_000);

@@ -1,0 +1,4 @@
+{
+  "_comment": "Budgets for the release APK, checked in CI by scripts/size-gate.cjs. apkMaxMB null means the size is recorded but nothing fails. Set a number to make a build over it fail.",
+  "apkMaxMB": null
+}
