@@ -30,6 +30,7 @@ import { ProjectZip } from './learningReliability/ProjectZip';
 import { HistoricalReportsPanel } from './learningReliability/HistoricalReportsPanel';
 import { phaseOf } from '../learning/phase';
 import { whatToTry } from '../utils/whatToTry';
+import { LearningPathSection } from '../study/LearningPathSection';
 const literalStyles = StyleSheet.create({
   s1: { marginTop: 0 },
   s2: { fontWeight: '700' },
@@ -197,6 +198,7 @@ export const LearningScreen: React.FC = () => {
         </View>
         <Icon name="chevron-right" size={18} color={colors.textMuted} />
       </TouchableOpacity>
+      <LearningPathSection />
 
       <Text style={styles.subject} testID="subject-name">{expertName(agentId)}</Text>
       <Text style={styles.note}>{agentId === NO_AGENT ? 'General is for anything that is not one field.' : `${expertName(agentId)}: `}Describe something to get good at. The AI researches it, writes reports, a judge checks them, and what it learns is kept as lessons for this subject.</Text>

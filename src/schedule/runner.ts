@@ -11,6 +11,8 @@ import { conditionBlock, currentConditionState, type ConditionState } from './co
 import { useAuthStore } from '../stores/authStore';
 import { dependencyBlock } from './dependencies';
 import { quietNow } from './quietHours';
+import { isPaused } from './vacation';
+import { useVacationPauses } from './vacationStore';
 import { startAlarmSync, syncAlarms } from './alarms';
 import { saveBriefingAudio } from '../atlasTools/briefAudio';
 import { headlessBrowser } from '../services/browser/browserService';
@@ -208,6 +210,7 @@ export async function runDueTasks(now = Date.now(),options:RunOptions={}): Promi
   if(!useSchedule.persist.hasHydrated())await useSchedule.persist.rehydrate();
   if(!useSchedule.persist.hasHydrated()||!await permitted(options)||busy)return;
   if(quietNow(now))return; // inside quiet hours: due tasks wait for the window to end
+  if(isPaused(now,useVacationPauses.getState().pauses))return; // on vacation: due tasks wait until the pause ends
   let ran=0;
   const ids = useSchedule.getState().tasks.map(t => t.id);
   for (const id of ids) {
