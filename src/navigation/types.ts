@@ -109,6 +109,7 @@ export type RootStackParamList = {
   Gallery: { conversationId?: string } | undefined;
   About: undefined;
   Tools: { conversationId?: string } | undefined;
+  ToolAudit: undefined;
 };
 
 // Tab navigator — simple, no sub-stacks

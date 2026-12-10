@@ -175,6 +175,9 @@ export const ToolsScreen: React.FC = () => {
             </React.Fragment>
           );
         })}
+        <TouchableOpacity onPress={() => navigation.navigate('ToolAudit')} style={styles.hint} testID="tools-audit">
+          <Text style={styles.scopeReset}>Tool audit: every tool call on this phone</Text>
+        </TouchableOpacity>
         <Text style={styles.hint}>
           Each message is sent with only the tools it could use, so more switches on does not slow replies.
         </Text>
