@@ -9,6 +9,7 @@ import { onnxImageGeneratorService } from '../services';
 import { nearbySync } from '../services/nearbySync';
 import type { Conversation } from '../types';
 import { chatRecoverable, useTrash } from '../trash/trash';
+import { useOfflineSendQueue } from '../services/chat/offlineSendQueue';
 
 const UNDO_MS = 8000;
 
@@ -37,6 +38,7 @@ function finish() {
 }
 
 export function deleteChatWithUndo(conversationId: string): void {
+  useOfflineSendQueue.getState().removeChat(conversationId);
   const conversation = useChatStore.getState().conversations.find((c) => c.id === conversationId);
   // Locked and private chats are not kept in memory for an Undo: they go for good.
   if (!conversation || !chatRecoverable(conversation)) {

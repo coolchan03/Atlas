@@ -16,6 +16,8 @@ interface QueueState {
   nextFor: (conversationId: string, skip: ReadonlySet<string>) => QueuedSend | null;
   /** Removes a message once it has been sent. */
   remove: (id: string) => void;
+  /** Drops every queued message for one chat (the chat was deleted). */
+  removeChat: (conversationId: string) => void;
   /** Drops messages whose chat no longer exists (the chat was deleted). */
   keepOnly: (existingConversationIds: ReadonlySet<string>) => void;
 }
@@ -25,6 +27,7 @@ export const useOfflineSendQueue = create<QueueState>()(persist((set, get) => ({
   add: (conversationId, text) => set((s) => ({ items: [...s.items, { id: localUniqueId('queued'), conversationId, text }] })),
   nextFor: (conversationId, skip) => get().items.find((i) => i.conversationId === conversationId && !skip.has(i.id)) ?? null,
   remove: (id) => set((s) => ({ items: s.items.filter((i) => i.id !== id) })),
+  removeChat: (conversationId) => set((s) => ({ items: s.items.filter((i) => i.conversationId !== conversationId) })),
   keepOnly: (existing) => {
     const kept = get().items.filter((i) => existing.has(i.conversationId));
     if (kept.length !== get().items.length) set({ items: kept });
