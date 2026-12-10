@@ -55,4 +55,14 @@ export const WORK_TOOL_SPECS: ToolDefinition[] = [
       files: { type: 'string', description: 'One line per file: name|kind|year', required: true },
     },
   },
+  {
+    id: 'literature_table',
+    name: 'literature_table',
+    displayName: 'Literature table',
+    icon: 'book-open',
+    description: 'Build a table of claims from several sources: each claim shows which sources agree, which contradict, and which stand alone. Give entries as a JSON array of {"sourceId", "claimKey", "claim", "value", "quote" (verbatim, with its page)}. Every entry needs a quote; never write a quote or page the sources do not contain.',
+    parameters: {
+      entries: { type: 'string', description: 'JSON array of claim entries, each with a quote', required: true },
+    },
+  },
 ];

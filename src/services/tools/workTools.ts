@@ -5,10 +5,11 @@
 import { parseReceipt } from '../../accounting/receiptParse';
 import { checkExpense } from '../../accounting/expensePolicy';
 import { contractorReport, ContractorPayment } from '../../accounting/contractorPayments';
+import { buildLiteratureTable, LiteratureEntry } from '../../researchDraft/literatureTable';
 import { listTaxYear, gapSummary, TAX_DOC_KINDS, TaxDoc, TaxDocKind } from '../../accounting/taxYearFolder';
 import { MONTH_END_STEPS, currentStatus, autoStepsBeforeNextCheck } from '../../accounting/monthEndChecklist';
 
-export const WORK_TOOL_IDS = new Set(['read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps']);
+export const WORK_TOOL_IDS = new Set(['read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table']);
 
 const money = (cents: number): string => (cents / 100).toFixed(2);
 
@@ -105,6 +106,32 @@ function taxYearTool(args: Record<string, unknown>): string {
   return lines.join('\n');
 }
 
+/** Parses the claim entries. Each needs a source, a claim key, a claim, a position and a quote. */
+function parseEntries(raw: unknown): LiteratureEntry[] {
+  let list: unknown;
+  try { list = JSON.parse(String(raw ?? '')); } catch { throw new Error('Entries must be a JSON array.'); }
+  if (!Array.isArray(list)) throw new Error('Entries must be a JSON array.');
+  return list.map((item) => {
+    const e = item as Record<string, unknown>;
+    const fields = ['sourceId', 'claimKey', 'claim', 'value', 'quote'] as const;
+    for (const f of fields) {
+      if (typeof e[f] !== 'string' || !(e[f] as string).trim()) throw new Error(`Each entry needs a non-empty ${f}.`);
+    }
+    return e as unknown as LiteratureEntry;
+  });
+}
+
+function literatureTool(args: Record<string, unknown>): string {
+  const table = buildLiteratureTable(parseEntries(args.entries));
+  if (!table.rows.length) return 'No claims to tabulate.';
+  const lines = [`Sources: ${table.sources.join(', ')}`];
+  for (const row of table.rows) {
+    const positions = row.positions.map((p) => `${p.sourceId}: ${p.value} ("${p.quotes[0] ?? ''}")`).join('; ');
+    lines.push(`${row.claimKey} [${row.status}] ${row.claim}: ${positions}`);
+  }
+  return lines.join('\n');
+}
+
 export function runWorkTool(name: string, args: Record<string, unknown>): string {
   const text = typeof args.text === 'string' ? args.text : '';
   if (name === 'read_receipt') return readReceipt(text);
@@ -112,5 +139,6 @@ export function runWorkTool(name: string, args: Record<string, unknown>): string
   if (name === 'contractor_report') return contractorTool(args);
   if (name === 'month_end_status') return monthEndTool(args);
   if (name === 'tax_year_gaps') return taxYearTool(args);
+  if (name === 'literature_table') return literatureTool(args);
   throw new Error(`Unknown work tool: ${name}`);
 }

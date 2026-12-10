@@ -73,4 +73,19 @@ describe('work tools via the tool dispatcher', () => {
     const bad = await executeToolCall({ name: 'tax_year_gaps', arguments: { year: '2026', files: 'x|bogus|2026' } });
     expect(bad.error).toBeDefined();
   });
+
+  it('literature_table marks agreeing and contradicting claims and refuses an entry with no quote', async () => {
+    const entries = JSON.stringify([
+      { sourceId: 'A', claimKey: 'sleep', claim: 'Sleep helps recall', value: 'positive', quote: 'p.3: "sleep helps"' },
+      { sourceId: 'B', claimKey: 'sleep', claim: 'Sleep helps recall', value: 'no effect', quote: 'p.7: "no effect"' },
+      { sourceId: 'C', claimKey: 'caffeine', claim: 'Caffeine helps', value: 'positive', quote: 'p.1: "helps"' },
+    ]);
+    const r = await executeToolCall({ name: 'literature_table', arguments: { entries } });
+    expect(r.error).toBeUndefined();
+    expect(r.content).toContain('sleep [contradict]');
+    expect(r.content).toContain('caffeine [single]');
+    const noQuote = JSON.stringify([{ sourceId: 'A', claimKey: 'k', claim: 'c', value: 'v', quote: '' }]);
+    const bad = await executeToolCall({ name: 'literature_table', arguments: { entries: noQuote } });
+    expect(bad.error).toBeDefined();
+  });
 });
