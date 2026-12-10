@@ -47,7 +47,6 @@ Do these first. They are small, and several affect daily use.
 - **Poem titles.** Check the one-to-seven-word title on a phone. (S, device)
 - **Stricter grading.** Review the grading rules for answers marked too strictly, with examples from past sessions. (M)
 - **Overnight plan on the scheduled-task screen.** Move the overnight plan out of the Task Center. (S)
-- **Language picker as a dropdown,** sorted by progress, furthest first. (S)
 - **Sync timeouts (device).** Wait for the device logs, then fix the confirmed cause. (M)
 - **Share link to the other device.** Done in `5b713de0`. Confirm on a device. (S, device)
 
@@ -196,15 +195,11 @@ Stocks, crypto trading and valuation are agents the owner builds, so they are no
 
 ## Phase 5: Field and device features (M to L)
 
-Also from the notes: stitching and knitting guides (step-by-step, with diagrams from a checked source). Test: each step cites its source.
 
 1. **Morse mode (M).** Flashlight and audio, with encoder and decoder. Test: "SOS" encodes and decodes. (device)
 2. **Verified calculators (M).** Solar sizing, radio line-of-sight, navigation drift. Each shows its formula and limits. Dosage calculators are not built. Test: a known solar case returns the expected value.
 3. **Generated offline social feed (L).** Labeled as generated fiction, never as real posts. Test: every item carries the label.
 4. **Model pre-staging (M).** Warm up the model when the camera tab opens. Test: the warm-up starts on tab open. (device)
-5. **Second-angle capture (M).** Requests a second photo with torch on. Test: the request appears after a first photo. (device)
-6. **Split-screen comparison (M).** Look-alikes from the offline library. It never says an item is safe to eat. Test: no edibility verdict is produced.
-7. **Paper map overlay (L).** Three or more anchor points, not two. Test: a known image lands within a tolerance.
 
 Sensor tools (from the owner's list). Each reads a phone sensor and shows what it can and cannot tell.
 
@@ -227,7 +222,6 @@ Sensor tools (from the owner's list). Each reads a phone sensor and shows what i
 
 Not cut by you. Kept out of the first build until you decide.
 
-- Keyboard shortcuts and a command palette (desktop or tablet use).
 - Two or three panes on tablets.
 - Dosage calculators (medical liability; the other calculators are in Phase 5).
 
@@ -255,7 +249,6 @@ Each step ends with the device checks listed above and a commit on the branch.
 - **Report figures are typed by hand:** the report check reads `label | shown | refs` and `ref = value` lines (src/writing/reportFigures.ts). No spreadsheet or document source fills the cells. Needs a decision on where the cell values come from.
 - **Resume result card shows only in chat:** the last resume tool result renders under its tool call (src/components/ChatMessage/index.tsx). There is no resume screen to show it on.
 
-- **Offline feed, camera closeup and look-alike card: not wired.** Drafts only. The feed (`src/offlineFeed/`) has no generator call into the local model, no tool, and no navigation entry. The closeup card (`src/photo/CloseupRequestCard.tsx`) is not reached from a `request_closeup` tool call or the camera flow. The look-alike card has no identification source and no offline look-alike lookup. Needs a device check of the torch and the vision model, and a decision on where each screen lives.
 - **Android build and device checks for these drafts:** not run. No Android SDK or JDK 17 here, by user rule. Needs CI and a phone.
 These stopped or were left out. Work continues on other items; they come back only when asked.
 
@@ -304,7 +297,6 @@ These stopped or were left out. Work continues on other items; they come back on
 - **Loop check not shown in the UI:** `checkLoop` (src/music/loopCheck.ts) runs on save and sets `loopReady` on the track, but the music library does not show it and no tune is regenerated when it fails. Parked until the regenerate-or-mark decision is made.
 - **Answer strictness has no setting:** `check()` in src/study/exercises.ts takes a `strictness` argument (src/study/shortAnswer.ts), but no screen or store sets it, so every caller still uses strict. Parked until the settings place is chosen.
 - **Chapter outline not exported:** `chapterOutline` (src/topics/chapterOutline.ts) builds the text for one section slide per chapter. Nothing feeds it to the PPTX or PDF export yet, and no screen calls it. Parked.
-- **Language picker already a dropdown:** FUTURE_NOTES asked for this. The language screen already uses the shared `Select` (src/language/LanguageScreen.tsx) ordered by `languagesByProgress`, so no change was made. Note: FUTURE_NOTES still says "still a horizontal row" and needs updating.
 - **Coding rules editor screen:** `saveCodingRules` (src/coding/codingRules.ts) saves edits and the next coding_task reads them. No screen shows or edits CODING_RULES.md yet. Parked until the Android settings screen is chosen.
 - **Coding memory has no view or clear:** notes save through coding_task `remember` (src/coding/codingMemory.ts). The user cannot see, edit or delete them in the app yet. Notes use a per-project file name, which is not checked on device.
 - **Test-first has no device test runner:** `DEVICE_TEST_RUNNER` in src/coding/codingTool.ts is null, so test_first says so and runs nothing. The test command needs a shell or sandbox on the device, and a decision on where the failing test file is written.
@@ -315,8 +307,6 @@ These stopped or were left out. Work continues on other items; they come back on
 - Team members beyond the first two are reviewers in turn (round-robin). No test covers three or more members.
 
 - **Push blocked for the agent-teams merge:** `feat/agent-teams` (tip 8e68d45b) and the combined `feat/engine-prism-qwen4` both fail on push with "missing necessary objects", even with --no-thin. Local fsck is clean, and `feat/wire-writing-research` pushed fine. Needs the remote side checked before the team work can be shared.
-- **Torch for closeup photos: device check pending.** The Photo studio has a torch toggle, and the closeup request turns the torch on for the second shot and off after it (`src/photo/torch.ts`, `src/photo/PhotoStudioScreen.tsx`). Not run on a phone.
-- **Look-alike and closeup notes unverified on a phone:** the vision prompt asks for one JSON notes line (src/photo/pictureNotes.ts). Parsing is tested with a faked model reply only. Pull the device log before trusting it.
 - **Cash range has no recurring bills:** the card now adds open invoices and open bills from the ledger (`src/accounting/cashInputs.ts`). Recurring bills are still missing: the decoded scheduled templates (`src/accounting/bookScheduled.ts`) carry no amounts, so the native readers must pass template split amounts first.
 - **Offline feed and coding rules have no hub tile:** both are reached through search only. Parked until the hub layout is decided.
 - **Held coding changes on a phone:** held drafts are saved to app storage (`src/coding/heldChangesStore.ts`) and approved or dropped on the Coding rules screen. Covered by a rendered test only; not run on a phone.
@@ -324,16 +314,17 @@ These stopped or were left out. Work continues on other items; they come back on
 
 ### Android and universal items parked by the remaining-work pass
 
-- **Stitching and knitting guides: diagrams and per-step sources.** The guides exist (`src/atlasTools/craftGuides.ts`, `FieldGuidesScreen.tsx`) with one source line per guide, not per step, and no diagrams. Diagrams need a checked source chosen by the owner. Parked.
-- **Paper map overlay (L).** `src/atlasMaps/photoGeoref.ts` needs a third known place before rotation can be trusted, and no screen takes the anchor points. Needs a decision on the anchor UI and a device check. Parked.
-- **Second-angle capture and torch request (M).** Device-only (the torch and camera flow). Parked until a phone run.
 - **Morse audio tones (M).** Encoder and decoder exist (`src/atlasTools/morse.ts`); no tone or flashlight player. Device-only. Parked.
-- **Split-screen look-alike comparison (M).** Needs an offline look-alike library and a decision on its safety wording before any screen is built. Parked.
 - **Session recovery has no code:** nothing in `src/` restores an interrupted chat or stream after a crash or kill. Needs a decision on what is recovered (draft, partial reply or the running turn).
 - **Android remote control and light roles have no code:** no remote-control module exists in `src/`. Depends on the pairing work in Phase 6 and a scope decision for light roles.
 - **Model pre-staging has no caller:** `decidePreStage` (`src/services/modelPreStaging.ts`) is tested but nothing reads a trigger (camera tab, headphones) or loads the model it picks. Needs the trigger events and a loader decision.
-- **Interface agent items not verified:** "Better loops", "Checks before opinions", "Same rules as any role" and "Limits (for teams)" were not found by name in `src/`. Team round limits exist (`src/teams/types.ts`), the rest needs a spec.
 - **Pane layout not mounted:** `PaneLayout` (`src/components/PaneLayout.tsx`) uses `planPanes`, but no screen requests two or three panes. Needs the first screen that wants a split.
-- **Keyboard shortcuts partly unbound:** `focusComposer` and `closeSheet` have no handler in `src/navigation/shortcutActions.ts`, and the web key listener is the only host. Needs a composer focus ref and sheet-stack close.
-- **Command palette lists three entries:** only new chat, search chats and settings (`src/navigation/shortcutActions.ts`). Screens and projects are not listed yet; needs a decision on which routes are palette entries.
-- **Language picker is a centred panel:** it is not anchored to the From and To buttons (`src/translator/LanguagePicker.tsx`). Anchoring needs measured button positions.
+
+## Notes from the owner (applies to the parked list)
+
+- Device-only items are written down here and dealt with later. Nothing else waits on a phone.
+- Sync runs on one saved Wi-Fi network. Off that network, the phones must be reconnected. Remote pairing is a later decision.
+- Stitching and knitting guides, the second-angle photo request, the paper map overlay, and the look-alike comparison are dropped.
+- Keyboard shortcuts and the command palette are for the laptop and tablet layout, and are ported back to Android later.
+- The language picker is a quick vacation basics mode, separate from translation mode. It is not yet built.
+- The learning promotion gate, the interface agent items, and the pane layout are waiting on a decision or a spec.
