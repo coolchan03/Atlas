@@ -85,7 +85,7 @@ import { DocumentQAScreen } from '../docqa/DocumentQAScreen';
 import { LongRunScreen } from '../longrun/LongRunScreen';
 import { BriefingPaperScreen } from '../screens/BriefingPaperScreen';
 import { useLayoutClass } from '../hooks/useLayoutClass';
-import { readableContentStyle } from '../components/ReadableColumn';
+import { readableContentStyle, SELF_LAYOUT_TABS } from '../components/ReadableColumn';
 import {
   RootStackParamList,
   MainTabParamList,
@@ -226,7 +226,7 @@ const MainTabs: React.FC = () => {
   const bar = density === 'compact' ? (labels ? 48 : 43) : density === 'spacious' ? (labels ? 70 : 57) : (labels ? 60 : 48);
   const tabBarHeight = bar + bottomInset;
   // Tablets, unfolded foldables and landscape phones get a side rail; compact phones keep the bar.
-  const { navigationRail } = useLayoutClass();
+  const { navigationRail, layoutClass } = useLayoutClass();
   const barStyle = navigationRail
     ? {
       backgroundColor: colors.surface,
@@ -265,6 +265,7 @@ const MainTabs: React.FC = () => {
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarIcon: ({ focused }) => renderTabBarIcon(route.name, focused),
+          sceneStyle: readableContentStyle(route.name, layoutClass, SELF_LAYOUT_TABS),
           tabBarLabelStyle: {
             fontSize: 11,
             fontWeight: '500' as const,

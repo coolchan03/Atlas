@@ -29,3 +29,9 @@ it('caps a plain stack screen on a wide window but leaves self-laid-out screens 
   expect(readableContentStyle('Chat', 'expanded')).toEqual({});
   expect(readableContentStyle('Projects', 'compact')).toEqual({});
 });
+
+it('caps only the bottom-bar pages that do not lay out for wide windows', () => {
+  const { readableContentStyle, SELF_LAYOUT_TABS } = require('../../../src/components/ReadableColumn');
+  expect(readableContentStyle('ModelsTab', 'expanded', SELF_LAYOUT_TABS)).toMatchObject({ maxWidth: READABLE_COLUMN_WIDTH });
+  expect(readableContentStyle('HomeTab', 'expanded', SELF_LAYOUT_TABS)).toEqual({});
+});
