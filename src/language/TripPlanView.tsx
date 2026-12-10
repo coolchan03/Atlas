@@ -8,6 +8,8 @@ import { speakVaried } from './voices';
 import { planTrip, buildTripQuiz, TRAVEL_MODES, type QuizQuestion } from './tripPlanner';
 import { useTripStore, type SavedTrip } from './tripStore';
 import { createStyles } from './VacationBasicsScreen.styles';
+import { CultureNotes } from './CultureNotes';
+import { cultureNotesFor } from './tripCulture';
 
 const nameOf = (code: string) => PHRASE_LANGUAGES.find((l) => l.code === code)?.name ?? code;
 
@@ -96,6 +98,8 @@ export const TripPlanView: React.FC<{ trip: SavedTrip; onBack: () => void }> = (
           ))}
         </View>
       ))}
+
+      <CultureNotes testID="trip-culture" notes={cultureNotesFor(plan.language, { city: trip.city, season: plan.season, mode: trip.mode })} />
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Questions and notes</Text>

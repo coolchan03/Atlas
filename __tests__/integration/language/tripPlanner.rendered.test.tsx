@@ -34,4 +34,6 @@ it('opens the trip planner, plans a December train trip, and shows its phrases',
   expect(planner.getByText('Wann fährt der Zug ab?')).toBeTruthy();
   expect(planner.getByText('Es ist sehr kalt.')).toBeTruthy();
   expect(planner.getByText('Your question: Is the station far from the hotel?')).toBeTruthy();
+  expect(planner.getByTestId('culture-Christmas market')).toBeTruthy();
+  expect(planner.getByText(/Christkindlesmarkt/)).toBeTruthy();
 });
