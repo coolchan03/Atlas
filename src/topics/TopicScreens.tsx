@@ -461,7 +461,7 @@ export const TopicSquareScreen: React.FC<{ courseId?: string; squareKey?: string
             )}
             <ExpandingNote show={expanding} />
             <RewriteRow show={square.format === 'lesson'} onPick={rewrite} content={content} title={square.title} />
-            <SquareView content={content} onDone={finish} />
+            <SquareView content={content} onDone={finish} terms={course.bookTerms} />
             <CitedFold passages={course.cited?.[key] ?? []} content={content} projectId={course.projectId} />
           </>
         ) : error ? (

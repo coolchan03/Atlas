@@ -158,17 +158,18 @@ async function projectText(projectId: string): Promise<string> {
  */
 export async function createChapterCourse(request: CourseRequest, sources: CourseSource[], projectId: string): Promise<string | null> {
   const books = await bookChapters(projectId, isOutlineDocument);
+  const bookTerms = books.flatMap((b) => (b.terms ?? []).map((t) => ({ ...t, doc: b.doc })));
   // Several textbooks are taught one at a time, every chapter of each, in the order the books were added.
   if (books.length > 1) {
     const named = await Promise.all(books.map(async (b) => ({ doc: b.doc, chapters: await withSubjects(b.chapters.map((c) => ({ ...c, size: 0 }))) })));
     const members = books.flatMap((b) => b.chapters.map((c) => ({ doc: b.doc, number: c.number, title: c.title, firstPage: c.firstPage, lastPage: c.lastPage })));
-    return useTopics.getState().add(request, bookByBookPlan(named, request.topic), { sources, projectId, bookChapters: members });
+    return useTopics.getState().add(request, bookByBookPlan(named, request.topic), { sources, projectId, bookChapters: members, bookTerms });
   }
   const topics = books.length ? mergeBooks(books) : [];
   // Books whose chapters could not be told apart: fall back to the chapters found in the project's text as a whole.
   const chapters = topics.length >= 3 ? asChapters(topics) : findChapters(await projectText(projectId));
   if (chapters.length < 3) return null;
-  return useTopics.getState().add(request, chapterPlan(await withSubjects(chapters), request.topic, books.length > 1), { sources, projectId, bookChapters: topics.flatMap((t) => t.members) });
+  return useTopics.getState().add(request, chapterPlan(await withSubjects(chapters), request.topic, books.length > 1), { sources, projectId, bookChapters: topics.flatMap((t) => t.members), bookTerms });
 }
 
 /** Each chapter with what it is mainly about ("Cash", "Liabilities"): named by the AI from the heading and the first lines, or cut from the heading when it cannot be asked. */

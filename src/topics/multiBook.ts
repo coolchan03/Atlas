@@ -4,9 +4,10 @@
  * beside the topic they follow. The first book (the one with the most chapters) sets the order. Pure, apart from reading the project.
  */
 import { findChapters, type Chapter } from './chapters';
+import { buildTermIndex, type TermEntry } from './termIndex';
 import { isEnabled } from '../standards/docRoles';
 
-export interface BookChapters { doc: string; chapters: Array<Pick<Chapter, 'number' | 'title' | 'firstPage' | 'lastPage'>> }
+export interface BookChapters { doc: string; chapters: Array<Pick<Chapter, 'number' | 'title' | 'firstPage' | 'lastPage'>>; /** The terms the book defines, marks or lists, with their pages (when the text is read by page). */ terms?: TermEntry[] }
 /** One chapter of one book, kept whatever happens to the topic it is grouped under. */
 export interface ChapterRef { doc: string; number: number; title: string; firstPage?: number; lastPage?: number }
 export interface MergedTopic {
@@ -74,7 +75,7 @@ export async function bookChapters(projectId: string, skip: (docName: string) =>
     const text = (await ragService.getDocumentChunks(doc.id)).map((c: { content: string }) => String(c.content)).join('\n');
     if (looksLikeQuestions(text.slice(0, 4000))) continue;
     const chapters = findChapters(text);
-    if (chapters.length >= 3) out.push({ doc: String(doc.name), chapters });
+    if (chapters.length >= 3) out.push({ doc: String(doc.name), chapters, terms: buildTermIndex(text) });
   }
   return out;
 }
