@@ -30,3 +30,9 @@ export function linkBooks(sources: LinkSource[]): BookLink[] {
   }
   return [...groups.values()].filter((l) => l.books.length >= 2);
 }
+
+/** The other books (by name) that define, mark or list the same term as `doc` does, given every book's term index. */
+export function alsoIn(doc: string, term: string, entries: Array<TermEntry & { doc: string }>): string[] {
+  const sources: LinkSource[] = [...new Set(entries.map((e) => e.doc))].map((d) => ({ doc: d, terms: entries.filter((e) => e.doc === d) }));
+  return linkBooks(sources).find((l) => l.kind === 'term' && keyOf(l.label) === keyOf(term))?.books.map((b) => b.doc).filter((d) => d !== doc) ?? [];
+}

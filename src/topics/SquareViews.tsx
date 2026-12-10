@@ -25,6 +25,7 @@ import { buildPairs } from '../study/games/logic';
 import type { StudyResult } from '../study/store';
 import { parseTypedNumber } from './typedNumber';
 import { definedTermsIn, type TermEntry } from './termIndex';
+import { alsoIn } from './bookLinks';
 import { bookLabel } from './chapters';
 
 type Of<K extends SquareContent['kind']> = Extract<SquareContent, { kind: K }>;
@@ -103,7 +104,12 @@ function QuizView({ content, onDone, terms = [] }: ViewProps<'quiz'> & { terms?:
       {!!content.passage && <View style={[styles.box, t.card]} testID="quiz-passage"><MarkdownText>{content.passage}</MarkdownText></View>}
       <Text style={t.meta}>Question {i + 1} of {content.questions.length}</Text>
       <MarkdownText>{q.q}</MarkdownText>
-      {definedTermsIn(q.q, terms).map((e) => <Text key={`${e.doc}:${e.term}`} style={t.meta} testID="quiz-pages">{`${e.term} is in ${bookLabel(e.doc)} on p. ${e.pages.join(', p. ')}`}</Text>)}
+      {definedTermsIn(q.q, terms).map((e) => (
+        <React.Fragment key={`${e.doc}:${e.term}`}>
+          <Text style={t.meta} testID="quiz-pages">{`${e.term} is in ${bookLabel(e.doc)} on p. ${e.pages.join(', p. ')}`}</Text>
+          {alsoIn(e.doc, e.term, terms).map((d) => <Text key={d} style={t.meta} testID="quiz-also-in">{`also in ${bookLabel(d)}`}</Text>)}
+        </React.Fragment>
+      ))}
       {q.options.map((o, n) => (
         <Choice key={n} label={o} disabled={picked !== null} onPress={() => pick(n)}
           state={picked === null ? null : n === q.answer ? 'right' : n === picked ? 'wrong' : null} />
