@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { PaneLayout } from '../components/PaneLayout';
+import { TWO_PANE_MIN_WIDTH } from '../layout/panePlanner';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -58,6 +60,23 @@ function ProtectedDocumentReader({params}:{params:RouteProps['params']}){
     {loading?<View style={styles.centered}><ActivityIndicator color={colors.primary}/></View>:error?<View style={styles.centered}><Text style={styles.meta}>{error}</Text></View>:<DocumentReadView text={text} initialFormatted/>}
   </SafeAreaView>;
 }
+/** Wide windows: the document editor is pane 0 and the draft tools pane 1. Phones show one pane. */
+function DocumentPanes({ wide, tools, children }: { wide: boolean; tools: React.ReactNode; children: React.ReactNode }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <PaneLayout panes={wide ? 2 : 1}>
+      {children}
+      {wide && <ScrollView style={styles.content} testID="project-doc-tools-pane" keyboardShouldPersistTaps="handled">{tools}</ScrollView>}
+    </PaneLayout>
+  );
+}
+
+/** Phones keep the draft tools inline under the editor; wide windows render them in their own pane instead. */
+function InlineDraftTools({ wide, children }: { wide: boolean; children: React.ReactNode }) {
+  if (wide) return null;
+  return <>{children}</>;
+}
+
 function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
   const navigation = useNavigation<any>();
   const { projectId, docId, name: initialName, template } = params;
@@ -75,6 +94,10 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
   const historyKey = `${projectId}:${docId ?? 'new'}`;
 
   const [entryOpen, setEntryOpen] = useState(false);
+  // Wide windows move the draft tools into a second pane beside the document; phones keep them inline.
+  const { width } = useWindowDimensions();
+  const wide = width >= TWO_PANE_MIN_WIDTH;
+  const draftTools = <DraftTools projectId={projectId} historyKey={historyKey} topic={name} text={text} />;
 
   useEffect(() => {
     if (docId === undefined) return;
@@ -133,6 +156,7 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
           <Button title="Retry" onPress={() => setRetry(v => v + 1)} testID="project-doc-retry" />
         </View>
       ) : (
+        <DocumentPanes wide={wide} tools={draftTools}>
         <KeyboardAvoidingView style={styles.content} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Text style={styles.label}>Name</Text>
           <TextInput value={name} onChangeText={setName} placeholder="e.g. Current Progress" placeholderTextColor={colors.textMuted} style={styles.nameInput} testID="project-doc-name" />
@@ -141,13 +165,14 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
             <Button title={preview ? 'Edit text' : 'Preview'} size="small" variant="ghost" onPress={() => setPreview(v => !v)} testID="project-doc-preview" />
           </View>
           <DocumentDictationBar projectId={projectId} text={text} saving={saving} onDictated={setText} />
-          <DraftTools projectId={projectId} historyKey={historyKey} topic={name} text={text} />
+          <InlineDraftTools wide={wide}>{draftTools}</InlineDraftTools>
           {isResearchNotebook(text) && <Button title="Add research entry" variant="outline" size="small" disabled={saving} onPress={()=>setEntryOpen(true)} testID="project-doc-add-research-entry"/>}
           {entryOpen && <NotebookEntryEditor projectId={projectId} documentId={docId} text={text} onAdd={next=>{setText(next);setEntryOpen(false);}} onClose={()=>setEntryOpen(false)}/>}
           {preview ? <DocumentReadView text={text} initialFormatted />
             : <TextInput value={text} onChangeText={setText} multiline placeholder="Write what every chat in this project should know." placeholderTextColor={colors.textMuted} style={styles.bodyInput} testID="project-doc-text" />}
           <Text style={styles.meta}>Every chat in this project reads this document. Protected projects keep it encrypted.</Text>
         </KeyboardAvoidingView>
+        </DocumentPanes>
       )}
     </SafeAreaView>
   );
