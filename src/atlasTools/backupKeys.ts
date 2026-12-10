@@ -2,6 +2,8 @@
 // Explicit persistent-store allowlist also permits restore on a fresh install.
 // Add other reviewed store keys here as their schemas are audited.
 export const RESTORABLE_STORE_KEYS = new Set([
+  // Review cards, vacation pauses, agent team runs and draft versions.
+  'atlas-review-cards', 'atlas-vacation-pauses', 'atlas-teams-storage', 'atlas-draft-history',
   'local-llm-chat-storage', 'local-llm-app-storage', 'local-llm-project-storage',
   'atlas-agent-storage', 'atlas-learning', 'atlas-study', 'atlas-voice-settings',
   // Saved map places, Survival Manual notes, library list and app preferences.
@@ -32,6 +34,7 @@ export const RESTORABLE_STORE_KEYS = new Set([
  */
 export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-tool-approvals': 'which chats the person allowed to use write, network or send tools; a restore must not grant tool access on another phone, so the person allows it again',
+  'atlas-offline-feeds': 'the generated channels and posts of the offline feed; the local model writes them again on demand, so a restore does not need them',
   'atlas-tool-audit': 'the local log of tool calls on this phone, kept for the person to read here',
   'atlas-tool-kill-switch': 'whether tool use is switched off on this phone; the switch is a per-device safety control',
   'atlas-offline-sends': 'messages written while no model was selected, waiting to be sent; they are sent on this phone, not restored to another one',

@@ -5,6 +5,10 @@ import { logIgnored } from '../utils/logIgnored';
  * state back over it). One list, used by both.
  */
 const STORES: Record<string, () => any> = {
+  'atlas-review-cards': () => require('../learning/reviewCardsStore').useReviewCards,
+  'atlas-vacation-pauses': () => require('../schedule/vacationStore').useVacationPauses,
+  'atlas-teams-storage': () => require('../teams/store').useTeamStore,
+  'atlas-draft-history': () => require('../writing/draftHistoryStore').useDraftHistory,
   'local-llm-chat-storage': () => require('../stores/chatStore').useChatStore,
   'remote-servers': () => require('../stores/remoteServerStore').useRemoteServerStore,
   'atlas-test-suites': () => require('../services/sandbox/testSuites').useTestSuites,
