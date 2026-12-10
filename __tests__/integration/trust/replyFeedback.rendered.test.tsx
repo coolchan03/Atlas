@@ -34,4 +34,9 @@ it('saves "Wrong" on a reply to the review list, and only an approval adds the r
   await rtl.act(async () => { rtl.fireEvent.press(screen.getByTestId(`feedback-approve-${saved[0].id}`)); });
   expect(useReplyFeedback.getState().rules).toHaveLength(1);
   expect(screen.getByTestId('feedback-empty')).toBeTruthy();
+
+  // Falsify: a reject that lands after the approval (a double tap) cannot undo it.
+  useReplyFeedback.getState().reject(saved[0].id);
+  expect(useReplyFeedback.getState().items[0].status).toBe('approved');
+  expect(useReplyFeedback.getState().rules).toHaveLength(1);
 });
