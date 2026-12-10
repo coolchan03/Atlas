@@ -133,6 +133,23 @@ describe('work tools via the tool dispatcher', () => {
     expect(good.content).toContain('PASS tests');
   });
 
+  it('pr_checklist fails a file over 500 lines from the files the caller provides', async () => {
+    const diff = ['+++ b/src/big.ts', '+export const x = 1;'].join('\n');
+    const tooLong = JSON.stringify({ 'src/big.ts': 'const a = 1;\n'.repeat(520) });
+    const bad = await executeToolCall({ name: 'pr_checklist', arguments: { diff, files: tooLong } });
+    expect(bad.content).toContain('FAIL file-size: Over 500 lines: src/big.ts');
+
+    const short = JSON.stringify({ 'src/big.ts': 'const a = 1;\n'.repeat(20) });
+    const good = await executeToolCall({ name: 'pr_checklist', arguments: { diff, files: short } });
+    expect(good.content).toContain('PASS file-size');
+  });
+
+  it('pr_checklist rejects a files value that is not a JSON object', async () => {
+    const diff = ['+++ b/src/a.ts', '+export {};'].join('\n');
+    const r = await executeToolCall({ name: 'pr_checklist', arguments: { diff, files: '["a"]' } });
+    expect(r.error).toBeDefined();
+  });
+
   it('review_skill reports a missing name and a description with no trigger', async () => {
     const text = '---\ndescription: Helps with tasks of many kinds and more things here okay\n---\n# Steps\n1. Do it\n';
     const r = await executeToolCall({ name: 'review_skill', arguments: { text } });

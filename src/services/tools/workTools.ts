@@ -168,10 +168,20 @@ function worktreeTool(args: Record<string, unknown>): string {
   return [`Branch: ${plan.branch}`, `Folder: ${plan.path}`, `Run: ${plan.command}`, 'Not run yet. The main checkout is not changed.'].join('\n');
 }
 
+/** Line count per file from a JSON object of path to file text. Empty when no files are given. */
+function lineCountsFrom(raw: unknown): Record<string, number> {
+  const text = String(raw ?? '').trim();
+  if (!text) return {};
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); } catch { throw new Error('Files must be a JSON object of path to file text.'); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Files must be a JSON object of path to file text.');
+  return Object.fromEntries(Object.entries(parsed as Record<string, unknown>).map(([path, body]) => [path, String(body ?? '').split('\n').length]));
+}
+
 function prChecklistTool(args: Record<string, unknown>): string {
   const diff = String(args.diff ?? '');
   if (!diff.trim()) throw new Error('A diff is needed.');
-  const results = prReviewDiff(diff);
+  const results = prReviewDiff(diff, lineCountsFrom(args.files));
   return results.map((r) => `${r.ok ? 'PASS' : 'FAIL'} ${r.id}: ${r.reason}`).join('\n');
 }
 

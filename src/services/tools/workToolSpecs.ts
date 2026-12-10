@@ -94,9 +94,10 @@ export const WORK_TOOL_SPECS: ToolDefinition[] = [
     name: 'pr_checklist',
     displayName: 'Review diff before a PR',
     icon: 'check-square',
-    description: 'Run the pre-PR checklist over a unified diff: source changed without a test, emoji or hardcoded colours added to UI code, and console.log left in source. It reports each check. It never opens a PR.',
+    description: 'Run the pre-PR checklist over a unified diff: source changed without a test, a file over 500 lines, emoji or hardcoded colours added to UI code, and console.log left in source. Pass the full text of the changed files to check their length. It reports each check. It never opens a PR.',
     parameters: {
       diff: { type: 'string', description: 'The unified diff text', required: true },
+      files: { type: 'string', description: 'Optional JSON object mapping each changed file path to its full text, used for the 500-line check' },
     },
   },
   {
