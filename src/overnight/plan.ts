@@ -12,7 +12,9 @@ export type PlanItem =
   | { kind: 'course'; courseId: string; limit?: Limit }
   | { kind: 'longrun'; jobId: string; limit?: Limit }
   | { kind: 'summaries'; projectId: string; limit?: Limit }
-  | { kind: 'vacation'; language: string };
+  | { kind: 'vacation'; language: string }
+  /** Suggests which chats to compact. Nothing is compacted until the person approves the list. */
+  | { kind: 'compact' };
 
 /** The plan as it was saved before items could be ordered: a fixed order and no limits. Old scheduled tasks still hold this shape. */
 export interface LegacyOvernightPlan { briefing: boolean; courseIds: string[]; longRunIds: string[]; projectIds?: string[]; vacationLanguages?: string[] }
@@ -25,6 +27,7 @@ export function itemKey(item: PlanItem): string {
     case 'longrun': return `longrun:${item.jobId}`;
     case 'summaries': return `summaries:${item.projectId}`;
     case 'vacation': return `vacation:${item.language.toLocaleLowerCase()}`;
+    case 'compact': return 'compact';
   }
 }
 

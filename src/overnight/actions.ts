@@ -6,6 +6,7 @@ import type { OvernightActions, OvernightStep } from './overnight';
 import { limitNote, type PlanItem } from './plan';
 import { parseClock } from '../schedule/due';
 import { makeVacationWords } from '../vacation/generate';
+import { proposeCompactions } from './compactionProposal';
 
 /** The lesson-making, briefing and Long run functions the app already uses, driven one step at a time. */
 export const overnightActions: OvernightActions = {
@@ -30,6 +31,9 @@ export const overnightActions: OvernightActions = {
   },
   vacation(step) {
     return makeVacationWords(step.language);
+  },
+  compact() {
+    return Promise.resolve(proposeCompactions());
   },
   stopStep(step: OvernightStep) {
     if (step.kind === 'course') cancelWriteNow();
@@ -84,6 +88,8 @@ function stepFor(item: PlanItem): OvernightStep | null {
       return { id: `summaries-${item.projectId}`, kind: 'summaries', label: `Document summaries${limitNote(item.limit)}`, projectId: item.projectId, limit: item.limit };
     case 'vacation':
       return { id: `vacation-${item.language}`, kind: 'vacation', label: `Trip words: ${item.language}`, language: item.language };
+    case 'compact':
+      return { id: 'compact-chats', kind: 'compact', label: 'Suggest chats to compact' };
   }
 }
 

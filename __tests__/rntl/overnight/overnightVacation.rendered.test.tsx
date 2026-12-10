@@ -10,6 +10,7 @@ const actions: OvernightActions = {
   longRun: jest.fn(async () => 'done' as const),
   summaries: jest.fn(async () => 'done' as const),
   vacation: jest.fn(async () => 2),
+  compact: jest.fn(async () => 0),
   stopStep: jest.fn(),
 };
 

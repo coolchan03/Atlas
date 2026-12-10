@@ -36,6 +36,13 @@ const SUMMARY_BUDGET_RATIO = 0.12;
 /** Fallback chars-per-token when tokenizer is unavailable */
 const CHARS_PER_TOKEN_ESTIMATE = 4;
 
+/** The messages of a chat that no summary covers yet: everything after the compaction cutoff, without system notes. */
+export function pendingMessages(conv: { messages: Message[]; compactionCutoffMessageId?: string }): Message[] {
+  const all = conv.messages.filter(m => m.role !== 'system' && !m.isSystemInfo);
+  const cutIdx = conv.compactionCutoffMessageId ? all.findIndex(m => m.id === conv.compactionCutoffMessageId) : -1;
+  return all.slice(cutIdx + 1);
+}
+
 /** Estimated token overhead for the summarization instruction prompt */
 const SUMMARIZER_INSTRUCTION_OVERHEAD_TOKENS = 100;
 
@@ -234,9 +241,7 @@ class ContextCompactionService {
     const conv = useChatStore.getState().conversations.find(c => c.id === conversationId);
     if (!conv) return false;
     if (!(await this.allowedToCompact(conversationId, explicitYes))) return false;
-    const all = conv.messages.filter(m => m.role !== 'system' && !m.isSystemInfo);
-    const cutIdx = conv.compactionCutoffMessageId ? all.findIndex(m => m.id === conv.compactionCutoffMessageId) : -1;
-    const pending = all.slice(cutIdx + 1);
+    const pending = pendingMessages(conv);
     if (pending.length <= keepLast) return false;
     const old = pending.slice(0, pending.length - keepLast);
     this.setCompacting(true);
@@ -266,14 +271,18 @@ class ContextCompactionService {
     return this.refusalReason(conversationId, explicitYes) ?? '';
   }
 
-  private refusalFor(conversationId: string, explicitYes: boolean): ReturnType<typeof compactionDecision>['refusal'] {
+  /** The agent and project documents the compaction rules read for a chat. */
+  factsFor(conversationId: string): CompactionFacts {
     const conv = useChatStore.getState().conversations.find(c => c.id === conversationId);
-    const facts: CompactionFacts = {
+    return {
       chatAgentId: conv?.agentId,
       projectAgentId: conv?.projectId ? useProjectStore.getState().getProject(conv.projectId)?.defaultAgentId : undefined,
       documentNames: conv?.projectId ? this.documentNames(conv.projectId) : [],
     };
-    return compactionDecision(facts, explicitYes).refusal;
+  }
+
+  private refusalFor(conversationId: string, explicitYes: boolean): ReturnType<typeof compactionDecision>['refusal'] {
+    return compactionDecision(this.factsFor(conversationId), explicitYes).refusal;
   }
 
   private documentNames(projectId: string): string[] {

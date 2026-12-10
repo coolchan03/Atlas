@@ -9,6 +9,7 @@ import { overnightActions, planSteps } from './actions';
 import { hasUnfinishedSteps, resumeOvernight, runOvernight, stopOvernight, useOvernight, type OvernightActions, type StepView } from './overnight';
 import { scheduleOvernightPlan, type OvernightRepeat } from './scheduled';
 import { PlanBuilder } from './PlanBuilder';
+import { CompactionProposalCard } from './CompactionProposalCard';
 import { useSchedule } from '../schedule/store';
 import { describeTiming, parseClock } from '../schedule/due';
 import { alarmsAvailable, askForNotifications } from '../schedule/alarms';
@@ -55,6 +56,7 @@ export function OvernightCard({ actions = overnightActions, onPlayVacation }: { 
       <Text style={[styles.text, { color: colors.textSecondary }]} testID="overnight-status">{statusText(status)}</Text>
       <PlanBuilder items={items} onChange={setItems} disabled={running} />
       {!!planError && <Text style={[styles.text, { color: colors.error }]} testID="overnight-plan-error">{planError}</Text>}
+      <CompactionProposalCard />
       {!running && <>
         <Button title="Start overnight plan" onPress={start} disabled={items.length === 0} testID="overnight-start" />
         {hasUnfinishedSteps(view) && <Button title="Resume the last plan" variant="outline" onPress={() => { resumeOvernight(actions); }} testID="overnight-resume" />}
