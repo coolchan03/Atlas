@@ -148,19 +148,25 @@ export function outstandingByRef(book: LedgerBook, side: Side, controlAccountId:
   return result;
 }
 
-/** Aging by days past due. `termsDays` and `asOf` come from the caller; due date is document date plus terms. */
-export function agingReport(book: LedgerBook, side: Side, options: { controlAccountId: string; asOf: string; termsDays: Record<string, number> }): AgingRow[] {
-  const { controlAccountId, asOf, termsDays } = options;
-  const open = outstandingByRef(book, side, controlAccountId);
-  const invoiceDate = new Map<string, string>();
+/** Document date per reference (invoice or bill), read from the control-account split that tags it. */
+export function documentDates(book: LedgerBook, side: Side, controlAccountId: string): Map<string, string> {
+  const dates = new Map<string, string>();
   const tagPattern = new RegExp(`^${PREFIX[side].doc}:(.+)$`);
   for (const tx of book.transactions) {
     for (const split of tx.splits) {
       if (split.accountId !== controlAccountId) continue;
       const m = tagPattern.exec(split.memo);
-      if (m) invoiceDate.set(m[1], tx.date);
+      if (m) dates.set(m[1], tx.date);
     }
   }
+  return dates;
+}
+
+/** Aging by days past due. `termsDays` and `asOf` come from the caller; due date is document date plus terms. */
+export function agingReport(book: LedgerBook, side: Side, options: { controlAccountId: string; asOf: string; termsDays: Record<string, number> }): AgingRow[] {
+  const { controlAccountId, asOf, termsDays } = options;
+  const open = outstandingByRef(book, side, controlAccountId);
+  const invoiceDate = documentDates(book, side, controlAccountId);
   const asOfMs = Date.parse(`${asOf}T00:00:00Z`);
   assert(Number.isFinite(asOfMs), 'Invalid as-of date.');
   return [...open.entries()].map(([ref, due]) => {

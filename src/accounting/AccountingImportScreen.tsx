@@ -11,15 +11,17 @@ import { pickFiles } from '../learning/documents';
 import { logIgnored } from '../utils/logIgnored';
 import type { BankLine, CategoryRule } from './bankImport';
 import { answerReview, categorize, vendorKey } from './bankImport';
-import type { BookAccount } from './book';
+import type { BookAccount, LedgerBook } from './book';
 import { companyBook, scopeFor, rememberRules, type AccountingScope } from './workspace';
 import { ledgerEntriesFor, parseStatement, formatCents } from './bankStatement';
 import type { LedgerEntry } from './bankReconcile';
 import { BankReconcileView } from './BankReconcileView';
 import { CashRangeCard } from './CashRangeCard';
-import type { ForecastInput } from './cashForecast';
+import { forecastFromBook } from './cashInputs';
 
 export interface AccountingImportParams { companyId: string; accountId: string }
+
+const EMPTY_BOOK = { accounts: [], transactions: [] } as unknown as LedgerBook;
 
 const todayIso = (): string => new Date().toISOString().slice(0, 10);
 
@@ -33,6 +35,7 @@ export const AccountingImportScreen: React.FC<{ route: { params: AccountingImpor
   const [fileName, setFileName] = useState('');
   const [accounts, setAccounts] = useState<BookAccount[]>([]);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
+  const [book, setBook] = useState<LedgerBook | null>(null);
   const [showRecon, setShowRecon] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,14 +49,17 @@ export const AccountingImportScreen: React.FC<{ route: { params: AccountingImpor
       setError(String((e as Error)?.message || e));
     }
     companyBook(companyId)
-      .then((book) => { if (live) { setAccounts(book.accounts); setLedger(ledgerEntriesFor(book, accountId)); } })
+      .then((loaded) => { if (live) { setBook(loaded); setAccounts(loaded.accounts); setLedger(ledgerEntriesFor(loaded, accountId)); } })
       .catch((e) => { if (live) setError(String((e as Error)?.message || e)); });
     return () => { live = false; };
   }, [companyId, accountId]);
 
   const split = useMemo(() => categorize(lines, rules), [lines, rules]);
   const balance = useMemo(() => ledger.reduce((sum, e) => sum + e.amount, 0), [ledger]);
-  const forecast: ForecastInput = { asOf: todayIso(), openingCash: balance, weeks: 4, receivables: [], bills: [], recurring: [], lateDays: 7, costSpread: 0.1 };
+  const forecast = useMemo(
+    () => forecastFromBook(book ?? EMPTY_BOOK, { asOf: todayIso(), openingCash: balance, weeks: 4, lateDays: 7, costSpread: 0.1 }),
+    [book, balance],
+  );
 
   const importFile = async () => {
     setError(null);
@@ -104,7 +110,7 @@ export const AccountingImportScreen: React.FC<{ route: { params: AccountingImpor
           </View>
         ))}
         {lines.length > 0 && <CashRangeCard input={forecast} />}
-        {lines.length > 0 && <Text style={styles.meta}>The range starts from the ledger balance. Open invoices and bills are not in it yet.</Text>}
+        {lines.length > 0 && <Text style={styles.meta}>The range starts from the ledger balance, then adds open invoices and bills. Recurring bills are not in it yet.</Text>}
         {lines.length > 0 && <Button title={showRecon ? 'Hide reconciliation' : 'Show reconciliation'} variant="outline" onPress={() => setShowRecon((v) => !v)} testID="import-recon-toggle" />}
         {showRecon && lines.length > 0 && <BankReconcileView bank={lines} ledger={ledger} />}
       </ScrollView>
