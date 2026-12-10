@@ -17,6 +17,8 @@ import { shareItem } from '../utils/shareItem';
 import { resolveDocumentPath } from '../utils/resolveDocumentPath';
 import { PHOTO_MODES, choiceOf, type PhotoMode } from './modes';
 import { runPhoto, type PhotoResult } from './service';
+import { parseCloseupRequest, type CloseupRequest } from './closeupRequest';
+import { PhotoNotesCards } from './PhotoNotesCards';
 
 /** Photo studio: the narrator, the time machine and sketch to picture, all from one photo. */
 export const PhotoStudioScreen: React.FC = () => {
@@ -30,12 +32,14 @@ export const PhotoStudioScreen: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
+  const [closeupRequest, setCloseupRequest] = useState<CloseupRequest | null>(null);
+  const [closeupResult, setCloseupResult] = useState<PhotoResult | null>(null);
   const run = useRef(0);
   const vision = visionChoices();
   useEffect(() => () => { run.current++; stopSpeech(); keepScreenOn(false, 'photo-studio'); }, []);
 
   /** Whatever was shown or playing belongs to the old mode or choice: drop it, and let a run still in flight finish unseen. */
-  const reset = () => { run.current++; setBusy(false); stopSpeech(); setSpeaking(false); setResult(null); setError(null); };
+  const reset = () => { run.current++; setBusy(false); stopSpeech(); setSpeaking(false); setResult(null); setError(null); setCloseupRequest(null); setCloseupResult(null); };
   const pickMode = (m: PhotoMode) => { reset(); setMode(m); setChoiceId(m.choices[0].id); };
   const pickChoice = (id: string) => { reset(); setChoiceId(id); };
   const go = async (a: Asset, m: PhotoMode, choice: string) => {
@@ -46,7 +50,10 @@ export const PhotoStudioScreen: React.FC = () => {
     keepScreenOn(true, 'photo-studio');
     try {
       const r = await runPhoto({ mode: m, choiceId: choice, picture: { uri: a.uri, mimeType: a.type } });
-      if (mine === run.current) setResult(r);
+      if (mine === run.current) {
+        setResult(r);
+        setCloseupRequest(r.notes?.closeupReason ? parseCloseupRequest({ reason: r.notes.closeupReason }) : null);
+      }
     } catch (e) { if (mine === run.current) setError(String((e as Error)?.message || e)); } finally { if (mine === run.current) setBusy(false); keepScreenOn(false, 'photo-studio'); }
   };
   const pick = async (source: 'camera' | 'library') => {
@@ -59,6 +66,18 @@ export const PhotoStudioScreen: React.FC = () => {
     if (speaking) { await stopSpeech(); setSpeaking(false); return; }
     setSpeaking(true);
     try { await speakAndWait(result.text, { messageId: 'photo-studio' }); } finally { setSpeaking(false); }
+  };
+  /** The model asked for a closer photo: take it, then describe it the same way. */
+  const takeCloseup = async () => {
+    if (!closeupRequest) return;
+    const picked = await pickPicture('camera');
+    if (picked.error) { setError(picked.error); return; }
+    if (!picked.asset?.uri) return;
+    setBusy(true);
+    try {
+      setCloseupResult(await runPhoto({ mode, choiceId, picture: { uri: picked.asset.uri, mimeType: picked.asset.type } }));
+      setCloseupRequest(null);
+    } catch (e) { setError(String((e as Error)?.message || e)); } finally { setBusy(false); }
   };
   const switchTo = async (id: string) => { setError(null); try { await loadVisionModel(id); } catch (e) { setError(String((e as Error)?.message || e)); } };
 
@@ -109,6 +128,13 @@ export const PhotoStudioScreen: React.FC = () => {
             </View>
           </View>
         )}
+        <PhotoNotesCards
+          result={result}
+          closeupRequest={closeupRequest}
+          closeupResult={closeupResult}
+          onTakeCloseup={() => takeCloseup().catch(logIgnored('takeCloseup()'))}
+          onSkipCloseup={() => setCloseupRequest(null)}
+        />
       </ScrollView>
     </SafeAreaView>
   );
