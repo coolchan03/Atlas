@@ -3,7 +3,7 @@
  * heading is followed by pages of text; the same words in a table of contents are followed by the next entry straight away, so those are
  * dropped. A course can then be built with one unit per chapter, each ending in a test of that chapter. Pure, so it is tested without a device.
  */
-export interface Chapter { number: number; title: string; /** How much text follows the heading before the next chapter. */ size: number; /** The first lines of the chapter, for naming it. */ lead?: string; /** What the chapter is mainly about in one to three words ("Cash", "Liabilities"), when it has been worked out. */ subject?: string }
+export interface Chapter { number: number; title: string; /** How much text follows the heading before the next chapter. */ size: number; /** The first lines of the chapter, for naming it. */ lead?: string; /** What the chapter is mainly about in one to three words ("Cash", "Liabilities"), when it has been worked out. */ subject?: string; /** The page its heading is on, when the text is read by page ("(p. 12)" markers). */ firstPage?: number; /** The page its text ends on (the page the last character of its body is on). */ lastPage?: number }
 
 const HEADING = /^\s*(?:\(p\. \d+\)\s*)?(chapter|unit|module|lesson|part)\s+(\d{1,3}|[ivxlc]{1,6}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b[\s:.\-–—]*(.{0,90})$/i;
 const ROMAN: Record<string, number> = { i: 1, v: 5, x: 10, l: 50, c: 100 };
@@ -32,7 +32,20 @@ function titleBelow(lines: string[], from: number): string {
 /** Headings that look like chapters are taken from a book up to this many; more than that is a book whose lessons or parts are not its chapters. */
 const MAX_DETECTED_CHAPTERS = 400;
 
+/** The page each "(p. N)" marker of a page-read text starts, by position in the text. */
+function pageMarks(text: string): Array<{ at: number; page: number }> {
+  return [...text.matchAll(/\(p\. (\d+)\)/g)].map((m) => ({ at: m.index ?? 0, page: Number(m[1]) }));
+}
+
+/** The page a position falls on: the last marker at or before it (undefined when the text has no markers before it). */
+function pageAt(marks: Array<{ at: number; page: number }>, at: number): number | undefined {
+  let page: number | undefined;
+  for (const m of marks) { if (m.at > at) break; page = m.page; }
+  return page;
+}
+
 export function findChapters(text: string): Chapter[] {
+  const marks = pageMarks(text);
   const lines = text.replace(/\r/g, '').split('\n');
   const heads: Array<{ number: number; title: string; at: number; kind: string }> = [];
   let offset = 0;
@@ -60,7 +73,7 @@ export function findChapters(text: string): Chapter[] {
   const byNumber = new Map<number, (typeof real)[number]>();
   for (const h of real) { const kept = byNumber.get(h.number); if (!kept || h.size > kept.size) byNumber.set(h.number, h); }
   const clean = (t: string) => t.replace(/\(p\. \d+\)/g, ' ').replace(/\s+/g, ' ').trim();
-  return [...byNumber.values()].sort((a, b) => a.number - b.number).slice(0, MAX_DETECTED_CHAPTERS).map((h) => ({ number: h.number, title: h.title, size: h.size, lead: clean(text.slice(h.at, h.at + 600)).slice(0, 320) }));
+  return [...byNumber.values()].sort((a, b) => a.number - b.number).slice(0, MAX_DETECTED_CHAPTERS).map((h) => ({ number: h.number, title: h.title, size: h.size, lead: clean(text.slice(h.at, h.at + 600)).slice(0, 320), firstPage: pageAt(marks, h.at), lastPage: pageAt(marks, h.at + h.size - 1) }));
 }
 
 const LEAD_IN = /^(?:assume|suppose|consider|imagine|understanding|introduction to|an? introduction to|an? overview of|overview of|learning objectives?(?: for)?|the basics of|about)\s+(?:that\s+)?(?:the\s+|an?\s+)?/i;
