@@ -19,6 +19,7 @@ import { deleteChatWithUndo } from '../chats/undoDelete';
 import { chatContextFor } from '../chats/chatContext';
 import type { Conversation } from '../types';
 import { conversationToPlainText, conversationToText, hasShareableTurns } from '../utils/chatExport';
+import { chatDocumentMarkdown, chooseAndWriteWordDocument } from '../services/chatDocument';
 import { safeFileName, saveMarkdown, saveText } from '../study/exportFiles';
 import { whatToTry } from '../utils/whatToTry';
 
@@ -115,6 +116,11 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
             {hasShareableTurns(menuTarget) && menuAction('file-text', 'Save as text file', () => finishMenu(() => {
               saveText(safeFileName(menuTarget.title || 'Chat', 'txt'), conversationToPlainText(menuTarget))
                 .catch((e) => Alert.alert('Could not save', whatToTry(e)));
+            }))}
+            {hasShareableTurns(menuTarget) && menuAction('file', 'Save as Word document', () => finishMenu(() => {
+              chooseAndWriteWordDocument(menuTarget.title || 'Chat', chatDocumentMarkdown(menuTarget))
+                .then((file) => (file ? shareItem({ title: menuTarget.title, file }) : null))
+                .catch((e) => Alert.alert('Could not save the Word document', whatToTry(e)));
             }))}
             {hasShareableTurns(menuTarget) && menuAction('share-2', 'Share to an app', () => finishMenu(() => {
               void shareItem({ title: menuTarget.title, text: conversationToText(menuTarget) });
