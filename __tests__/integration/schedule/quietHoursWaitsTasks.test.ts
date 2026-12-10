@@ -41,7 +41,10 @@ it('a task due inside quiet hours waits and is not attempted', async () => {
 it('the same task is attempted outside quiet hours, so the wait above is the window and not the schedule', async () => {
   const { useSchedule, runDueTasks, quiet } = load();
   quiet.useQuietHours.setState({ quiet: { enabled: true, startMinute: 22 * 60, endMinute: 7 * 60 } });
+  // Created the day before, so today's 09:00 occurrence is after the task was made and is due.
+  const created = jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 9, 12).getTime());
   const id = useSchedule.getState().add({ name: 'Morning news', kind: 'prompt', prompt: 'news', repeat: 'daily', hour: 9, minute: 0 });
+  created.mockRestore();
 
   await runDueTasks(at(9, 5));
 

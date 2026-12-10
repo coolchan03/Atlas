@@ -3,7 +3,7 @@
 // Add other reviewed store keys here as their schemas are audited.
 export const RESTORABLE_STORE_KEYS = new Set([
   // Review cards, vacation pauses, agent team runs and draft versions.
-  'atlas-review-cards', 'atlas-vacation-pauses', 'atlas-teams-storage', 'atlas-draft-history',
+  'atlas-review-cards', 'atlas-vacation-pauses', 'atlas-teams-storage', 'atlas-draft-history', 'atlas-book-pipeline',
   'local-llm-chat-storage', 'local-llm-app-storage', 'local-llm-project-storage',
   'atlas-agent-storage', 'atlas-learning', 'atlas-study', 'atlas-voice-settings',
   // Saved map places, Survival Manual notes, library list and app preferences.
