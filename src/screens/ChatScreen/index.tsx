@@ -34,6 +34,7 @@ import { MessageRenderer } from './MessageRenderer';
 import { useChatBranchActions } from './useChatBranchActions';
 import { BranchComparisonSheet } from './BranchComparisonSheet';
 import { NoModelScreen, ChatHeader } from './ChatScreenComponents';
+import { OfflineNote } from '../../components/OfflineNote';
 import { ChatModalSection } from './ChatModalSection';
 import { ChatPinGate } from '../../components/ChatPinGate';
 import { ChatMessageArea } from './ChatMessageArea';
@@ -376,6 +377,7 @@ export const ChatScreen: React.FC = () => {
           modelRuntimeLabel={textRuntime.compact}
           modelRuntimeState={textRuntime.state}
         />
+        <OfflineNote mode="status" />
         {longRun && <LongRunActivity job={longRun} compact />}
         </View>
         <ModelsManagerSheet
