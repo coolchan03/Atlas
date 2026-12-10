@@ -19,6 +19,7 @@ import { PHOTO_MODES, choiceOf, type PhotoMode } from './modes';
 import { runPhoto, type PhotoResult } from './service';
 import { parseCloseupRequest, type CloseupRequest } from './closeupRequest';
 import { PhotoNotesCards } from './PhotoNotesCards';
+import { setTorch } from './torch';
 
 /** Photo studio: the narrator, the time machine and sketch to picture, all from one photo. */
 export const PhotoStudioScreen: React.FC = () => {
@@ -34,6 +35,7 @@ export const PhotoStudioScreen: React.FC = () => {
   const [speaking, setSpeaking] = useState(false);
   const [closeupRequest, setCloseupRequest] = useState<CloseupRequest | null>(null);
   const [closeupResult, setCloseupResult] = useState<PhotoResult | null>(null);
+  const [torchOn, setTorchOn] = useState(false);
   const run = useRef(0);
   const vision = visionChoices();
   useEffect(() => () => { run.current++; stopSpeech(); keepScreenOn(false, 'photo-studio'); }, []);
@@ -70,14 +72,21 @@ export const PhotoStudioScreen: React.FC = () => {
   /** The model asked for a closer photo: take it, then describe it the same way. */
   const takeCloseup = async () => {
     if (!closeupRequest) return;
-    const picked = await pickPicture('camera');
-    if (picked.error) { setError(picked.error); return; }
-    if (!picked.asset?.uri) return;
-    setBusy(true);
+    setTorchOn(true);
+    await setTorch(true);
     try {
+      const picked = await pickPicture('camera');
+      if (picked.error) { setError(picked.error); return; }
+      if (!picked.asset?.uri) return;
+      setBusy(true);
       setCloseupResult(await runPhoto({ mode, choiceId, picture: { uri: picked.asset.uri, mimeType: picked.asset.type } }));
       setCloseupRequest(null);
-    } catch (e) { setError(String((e as Error)?.message || e)); } finally { setBusy(false); }
+    } catch (e) { setError(String((e as Error)?.message || e)); } finally { setBusy(false); setTorchOn(false); await setTorch(false); }
+  };
+  const toggleTorch = async () => {
+    const next = !torchOn;
+    setTorchOn(next);
+    await setTorch(next);
   };
   const switchTo = async (id: string) => { setError(null); try { await loadVisionModel(id); } catch (e) { setError(String((e as Error)?.message || e)); } };
 
@@ -111,6 +120,7 @@ export const PhotoStudioScreen: React.FC = () => {
         <View style={styles.actions}>
           <Button title="Take a photo" onPress={() => pick('camera').catch(logIgnored('pick(camera)'))} disabled={busy} testID="photo-camera" />
           <Button title="Choose a photo" variant="outline" onPress={() => pick('library').catch(logIgnored('pick(library)'))} disabled={busy} testID="photo-library" />
+          <Button title={torchOn ? 'Torch on' : 'Torch off'} variant="outline" onPress={() => toggleTorch().catch(logIgnored('toggleTorch()'))} testID="photo-torch" />
           {!!asset && !busy && <Button title="Run again" variant="outline" onPress={() => go(asset, mode, choiceId).catch(logIgnored('go(asset, mode, choiceId)'))} testID="photo-again" />}
         </View>
         {!!asset?.uri && <Image source={{ uri: asset.uri }} style={styles.picture} accessibilityLabel="Your photo" testID="photo-original" />}
