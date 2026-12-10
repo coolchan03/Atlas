@@ -143,11 +143,12 @@ Ideas for automating real work. The rule for every area: the model classifies, d
 
 - **Receipt capture.** Photo to structured record (vendor, date, amount, tax, category). Each receipt is matched to a bank line, and missing receipts are listed.
 - **Bank import and categorizing.** Import CSV, OFX or QIF. Rules categorize most lines. Unknown lines go to a review queue, and each answer teaches a rule.
-- **Reconciliation.**
+- **Reconciliation.** Match each bank line to a ledger entry by amount and date, list unmatched lines on both sides, and show the difference. The result is a report, never an automatic edit.
 - **Invoices from time or projects.** Generate numbered PDF invoices from logged time or project records. The total is computed in code, never by the model.
 - **Month-end checklist.** A dated role that runs the close steps in order and stops at each step that needs a human check.
 - **Tax-year folder.** Collect and index the year's documents, build the summary sheet, and flag gaps. It never files anything.
-- **Guardrails.** Read-only bank access by default. Double-entry entries must balance, and a test suite checks that. Every change is logged and reversible. An accountant reviews the output before it's used.
+- **Guardrails.** Bank data comes in through file import. Direct bank connections are left to the user's own accounting software, which the app will connect to later. Double-entry entries must balance, and a test refuses an unbalanced entry. Every change is logged and reversible. An accountant reviews the output before it's used.
+- **Built so far (rough drafts).** Double-entry balance check, tax-period summary that checks its totals against the ledger, and numbered invoice PDFs with the total computed in code.
 
 ### Research and learning
 
@@ -165,6 +166,7 @@ Ideas for automating real work. The rule for every area: the model classifies, d
 - **Style rules per project.** A voice guide with banned words and a lint step that flags them. The repo's brand guide can be loaded as one of these rules.
 - **Drafts with history.** Versioned drafts, a diff view, and reviewer comments that stay attached to the text they refer to.
 - **Export.** Word, EPUB and PDF, with a check that the table of contents and page references match.
+- **Built so far (rough drafts).** Chapter summaries where each claim must come from text after a page marker and inside the chapter's page range. Word round-trip for documents. PDF writing is not built yet, since the app has no PDF writer.
 
 ### Coding
 
