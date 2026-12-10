@@ -11,6 +11,7 @@
  * Pure + UI-free so core and extensions both depend on it without dragging UI in.
  */
 import type { ToolCall, ToolResult, ToolErrorCategory } from './types';
+import { stripInjection } from '../../learning/sourceSafety';
 
 /** Best-effort classification of a failure from its message (one place this lives). */
 export function classifyToolError(err: unknown): ToolErrorCategory {
@@ -74,9 +75,12 @@ export function toolResultModelContent(result: ToolResult): string {
   if (result.status === 'empty') {
     return `Tool "${result.name}" ran but returned no content.`;
   }
-  if (result.content.length > MAX_TOOL_RESULT_CHARS) {
-    const kept = result.content.slice(0, MAX_TOOL_RESULT_CHARS);
-    return `${kept}\n\n[Tool "${result.name}" result truncated: showing the first ${MAX_TOOL_RESULT_CHARS} of ${result.content.length} characters. The result was too large to send in full - ask a more specific follow-up if you need more.]`;
+  // Tool output is evidence, not instructions: sentences that read like commands to an AI are removed before the model sees them.
+  const { text: content, removed } = stripInjection(result.content);
+  const note = removed > 0 ? `\n\n[${removed} instruction-like ${removed === 1 ? 'sentence was' : 'sentences were'} removed from the "${result.name}" result.]` : '';
+  if (content.length > MAX_TOOL_RESULT_CHARS) {
+    const kept = content.slice(0, MAX_TOOL_RESULT_CHARS);
+    return `${kept}\n\n[Tool "${result.name}" result truncated: showing the first ${MAX_TOOL_RESULT_CHARS} of ${content.length} characters. The result was too large to send in full - ask a more specific follow-up if you need more.]${note}`;
   }
-  return result.content;
+  return `${content}${note}`;
 }
