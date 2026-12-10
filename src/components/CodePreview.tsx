@@ -3,7 +3,12 @@ import { StyleSheet, View } from 'react-native';
 import WebView from 'react-native-webview';
 import { previewDocument } from '../services/sandbox/previewDocument';
 import { Button } from './Button';
-import { navigationRef } from '../utils/navigationRef';
+
+/** Opens the full-screen preview. The navigation ref loads only when the button is pressed, so the preview can render anywhere. */
+async function openFullScreen(language: 'html' | 'css', code: string): Promise<void> {
+  const { navigationRef } = await import('../utils/navigationRef');
+  if (navigationRef.isReady()) navigationRef.navigate('CodePreview', { language, code });
+}
 
 /** Shows HTML or CSS as a page. Scripts are off, so a preview cannot run code or reach the network by itself. */
 export function CodePreview({ language, code, height = 320 }: { language: 'html' | 'css'; code: string; height?: number }) {
@@ -14,7 +19,7 @@ export function CodePreview({ language, code, height = 320 }: { language: 'html'
         title="Open full screen"
         variant="outline"
         testID="code-preview-open"
-        onPress={() => { if (navigationRef.isReady()) navigationRef.navigate('CodePreview', { language, code }); }}
+        onPress={() => { void openFullScreen(language, code); }}
       />
     </View>
   );
