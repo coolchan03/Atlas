@@ -354,8 +354,8 @@ export const useChatScreen = () => {
     await startGenerationFn(genDeps, { setDebugInfo, targetConversationId, messageText });
   };
   startGenerationRef.current = startGeneration;
-  // This chat's tools (its own choice, else its agent's, else the app defaults); toggling changes only this chat.
-  const enabledTools = supportsToolCalling ? toolsForConversation(activeConversation, settings.enabledTools || []) : [];
+  const enabledTools = toolsForConversation(activeConversation, settings.enabledTools || []); // this chat's own choice, shown before load
+  const toolsReachable = supportsToolCalling || isModelLoading || !hasActiveModel; // open while a load is in progress; N/A only once a model is known to lack tools
   const handleToggleTool = (toolId: string) => {
     if (activeConversationId) { toggleChatTool(activeConversationId, toolId); return; }
     const cur = settings.enabledTools || [];
@@ -427,7 +427,7 @@ export const useChatScreen = () => {
     isClassifying, animateLastN, queueCount, queuedTexts, starter: route.params?.starter,
     viewerImageUri, setViewerImageUri, imageGenState,
     researchMode, setResearchMode, researchDepth, setResearchDepth, researchStatus,
-    enabledTools, handleToggleTool,
+    enabledTools, handleToggleTool, toolsReachable,
     activeModelId: activeModelInfo.modelId, activeConversationId, activeConversation, activeModel,
     activeModelInfo, hasActiveModel, hasTextModel, activeRemoteModel, activeModelName,
     activeProject, activeImageModel, imageModelLoaded, isGeneratingImage,

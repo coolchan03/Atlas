@@ -306,7 +306,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             })}
             onToolsPress={() => tabNav.navigate('Tools', { conversationId: chat.activeConversationId ?? undefined })}
             enabledToolCount={enabledToolCount}
-            supportsToolCalling={chat.supportsToolCalling}
+            supportsToolCalling={chat.toolsReachable}
             supportsThinking={chat.supportsThinking}
             onRepairVision={handleRepairVision}
             isRemote={chat.activeModelInfo.isRemote}
