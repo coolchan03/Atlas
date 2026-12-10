@@ -71,7 +71,7 @@ export async function bookChapters(projectId: string, skip: (docName: string) =>
   const out: BookChapters[] = [];
   for (const doc of await ragService.getDocumentsInScope(projectId)) {
     if (!isEnabled(doc) || skip(String(doc.name))) continue;
-    const text = (await ragService.getDocumentChunks(doc.id)).map((c: { content: string }) => String(c.content).replace(/^\(p\. \d+\)\s*/, '')).join('\n');
+    const text = (await ragService.getDocumentChunks(doc.id)).map((c: { content: string }) => String(c.content)).join('\n');
     if (looksLikeQuestions(text.slice(0, 4000))) continue;
     const chapters = findChapters(text);
     if (chapters.length >= 3) out.push({ doc: String(doc.name), chapters });
