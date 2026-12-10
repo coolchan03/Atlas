@@ -12,6 +12,7 @@ import type { PersistStorage, StorageValue } from 'zustand/middleware';
 import { enforceForageSafety } from '../utils/forageSafety'; import { finishForCall, forCall } from './callText';
 import { registerChatStore } from './storeRefs';
 import { auditProjectReply } from '../study/sourceAudit';
+import { considerConversationMemory } from './autoMemory';
 
 /** Field ID replies get the code-enforced foraging safety net. */
 function isFieldIdConversation(conv: Conversation | undefined): boolean {
@@ -308,7 +309,7 @@ export const useChatStore = create<ChatState>()(
         // Never scan PIN-locked or private conversations, and the feature is off by default.
         if (messageData.role === 'user' && typeof messageData.content === 'string') {
           const conv = get().conversations.find((x) => x.id === conversationId);
-          if (conv) require('./autoMemory').considerConversationMemory(conv, messageData.content);
+          if (conv) considerConversationMemory(conv, messageData.content);
         }
         return message;
       },
