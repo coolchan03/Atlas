@@ -75,7 +75,7 @@ export type RootStackParamList = {
   WordBook: undefined;
   Listening: { kind: 'story' | 'podcast'; at?: number; space?: string; level?: number; index?: number; pieceId?: string };
   RecordingDetail: { id: string };
-  DocumentPreview: { filePath: string; fileName: string; fileSize: number };
+  DocumentPreview: { filePath: string; fileName: string; fileSize: number; /** The passage an answer quoted; the reader opens at it. */ quote?: string };
   // Former SettingsStack
   ModelSettings: undefined;
   RemoteServers: undefined;

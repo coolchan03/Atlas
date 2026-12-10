@@ -44,6 +44,6 @@ it('offers to open the project document a source came from', () => {
   expect(r.queryByTestId('chip-open-document')).toBeNull();
   rtl.fireEvent.press(r.getByTestId('chip-0'));
   rtl.fireEvent.press(r.getByTestId('chip-open-document'));
-  expect(navigate).toHaveBeenCalledWith('DocumentPreview', { filePath: '/docs/tax-guide.pdf', fileName: 'tax-guide.pdf', fileSize: 900 });
+  expect(navigate).toHaveBeenCalledWith('DocumentPreview', { filePath: '/docs/tax-guide.pdf', fileName: 'tax-guide.pdf', fileSize: 900, quote: 'Returns are due April 15.' });
   navigate.mockRestore();
 });

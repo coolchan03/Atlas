@@ -99,7 +99,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
 export const DocumentPreviewScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
-  const { filePath, fileName, fileSize } = route.params;
+  const { filePath, fileName, fileSize, quote } = route.params;
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
@@ -236,7 +236,7 @@ export const DocumentPreviewScreen: React.FC = () => {
         </View>
       ) : content ? (
         <View style={styles.content}>
-          <DocumentReadView key={filePath} text={content} />
+          <DocumentReadView key={filePath} text={content} focus={quote} />
         </View>
       ) : (
         <View style={styles.centered}>

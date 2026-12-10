@@ -27,6 +27,7 @@ import { useRemoteServerStore } from '../../../src/stores/remoteServerStore';
 import { useProjectStore } from '../../../src/stores/projectStore';
 import { resetStores, setupFullChat } from '../../utils/testHelpers';
 import { OverridableMemoryError } from '../../../src/services/modelLoadErrors';
+import { useOffGrid } from '../../../src/atlasTools/offGridState';
 import {
   createDownloadedModel,
   createONNXImageModel,
@@ -754,6 +755,18 @@ describe('ChatScreen', () => {
       // A selected model that has not been loaded yet must be labeled honestly;
       // selecting a model is not the same thing as having it resident in RAM.
       expect(getByTestId('model-loaded-indicator').props.children).toBe('Selected · not loaded');
+    });
+
+    it('shows offline mode on the chat screen while off-grid mode is on', () => {
+      const { conversationId } = setupFullChat();
+      mockRoute.params = { conversationId };
+      useOffGrid.setState({ on: true });
+      try {
+        const { getByText } = renderChatScreen();
+        expect(getByText('Offline mode is on: internet tools are off. Turn it off in Settings to use them.')).toBeTruthy();
+      } finally {
+        useOffGrid.setState({ on: false });
+      }
     });
 
     it('navigates back when back button is pressed', () => {
