@@ -1,0 +1,45 @@
+/**
+ * The files each kind of agent project writes when it is created, and that its rules keep up to date as work goes on.
+ * Pure: it returns the list and writes through an injected function, so the rules are tested without storage.
+ *
+ * A writing project gets a story bible (the basis for compaction, see `services/compactionRules`). A therapy project has
+ * no story bible; it keeps its own rules file instead. A work project keeps a summary and a decision log.
+ */
+
+export type AgentStyle = 'writing' | 'therapy' | 'work' | 'general';
+
+export interface SetupFile { name: string; content: string }
+
+const STORY_BIBLE: SetupFile = {
+  name: 'Story bible.md',
+  content: '# Story bible\n\n## Characters\n\n## Places\n\n## Timeline\n\n## Rules of the world\n',
+};
+const RUNNING_SUMMARY: SetupFile = { name: 'Running summary.md', content: '# Running summary\n' };
+const THERAPY_RULES: SetupFile = {
+  name: 'Session rules.md',
+  content: '# Session rules\n\n## What the person asked for\n\n## Limits\n',
+};
+const WORK_SUMMARY: SetupFile = { name: 'Summary.md', content: '# Summary\n' };
+const DECISION_LOG: SetupFile = { name: 'Decision log.md', content: '# Decision log\n' };
+
+const FILES_BY_STYLE: Record<AgentStyle, SetupFile[]> = {
+  writing: [STORY_BIBLE, RUNNING_SUMMARY],
+  therapy: [THERAPY_RULES],
+  work: [WORK_SUMMARY, DECISION_LOG],
+  general: [],
+};
+
+/** The files a new project of this style starts with. A copy, so a caller cannot change the shared list. */
+export function setupFilesFor(style: AgentStyle): SetupFile[] {
+  return FILES_BY_STYLE[style].map((f) => ({ ...f }));
+}
+
+/** Writes each setup file in order through `write` and returns the names written. */
+export async function writeSetupFiles(
+  style: AgentStyle,
+  write: (file: SetupFile) => Promise<void>,
+): Promise<string[]> {
+  const files = setupFilesFor(style);
+  for (const file of files) await write(file);
+  return files.map((f) => f.name);
+}
