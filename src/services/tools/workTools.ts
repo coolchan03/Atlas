@@ -16,6 +16,7 @@ import { buildLiteratureTable, LiteratureEntry } from '../../researchDraft/liter
 import { listTaxYear, gapSummary, TAX_DOC_KINDS, TaxDoc, TaxDocKind } from '../../accounting/taxYearFolder';
 import { MONTH_END_STEPS, currentStatus, autoStepsBeforeNextCheck } from '../../accounting/monthEndChecklist';
 import { WORK_TOOL_SPECS } from './workToolSpecs';
+import { DRAFTING_TOOL_IDS, runDraftingTool } from './draftingTools';
 
 /** The ids the dispatcher answers. Taken from the tool specs, so a tool is defined in one place. */
 export const WORK_TOOL_IDS = new Set(WORK_TOOL_SPECS.map((spec) => spec.id));
@@ -233,6 +234,7 @@ function docsDriftTool(args: Record<string, unknown>): string {
 }
 
 export function runWorkTool(name: string, args: Record<string, unknown>): string {
+  if (DRAFTING_TOOL_IDS.has(name)) return runDraftingTool(name, args);
   const text = typeof args.text === 'string' ? args.text : '';
   if (name === 'read_receipt') return readReceipt(text);
   if (name === 'check_expense') return checkExpenseTool(args);

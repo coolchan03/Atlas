@@ -1,7 +1,8 @@
 /** Tool definitions for the accounting, research and coding helpers. Behaviour lives in src/services/tools/workTools.ts. */
 import { ToolDefinition } from './types';
+import { DRAFTING_TOOL_SPECS } from './draftingTools';
 
-export const WORK_TOOL_SPECS: ToolDefinition[] = [
+const BASE_WORK_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'read_receipt',
     name: 'read_receipt',
@@ -142,3 +143,6 @@ export const WORK_TOOL_SPECS: ToolDefinition[] = [
     },
   },
 ];
+
+/** Every work tool: the accounting, research and coding helpers, plus the drafting helpers. */
+export const WORK_TOOL_SPECS: ToolDefinition[] = [...BASE_WORK_TOOL_SPECS, ...DRAFTING_TOOL_SPECS];
