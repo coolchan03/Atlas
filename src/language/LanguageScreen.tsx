@@ -26,6 +26,9 @@ import { ForceLoadModel } from '../components/ForceLoadModel';
 import { CultureNotes } from './CultureNotes';
 import { cultureNotesFor } from './tripCulture';
 import { isoDateAfter, seasonFor } from './tripPlanner';
+import { useTripStore } from './tripStore';
+import { TripBoardView } from './TripBoardView';
+import { useActiveTrip } from './useActiveTrip';
 
 /**
  * Learn a language: four levels (Basic, Intermediate, Advanced, Fluent), each a board game.
@@ -52,6 +55,9 @@ export const LanguageScreen: React.FC = () => {
   const { modelId: textModelId } = useActiveTextModel();
   const activeModelId = useAppStore((st) => st.activeModelId);
   const downloaded = useAppStore((st) => st.downloadedModels);
+  // An active trip for this language replaces the regular board with the trip board (see TripBoardView).
+  const activeTrip = useActiveTrip(code);
+  const setActiveTrip = useTripStore((st) => st.setActive);
   const spaces = boardFor(level);
   const isDone = (key: string) => languageService.isDone(key, code);
   const isOpen = (i: number) => spaceOpen(spaces, i, isDone);
@@ -153,8 +159,12 @@ export const LanguageScreen: React.FC = () => {
         </View>
         <CultureNotes testID="language-culture" notes={cultureNotesFor(code, { season: seasonFor(isoDateAfter(0)) ?? undefined })} />
         <VerbTables code={code} />
-        <Board spaces={spaces} isDone={isDone} isOpen={isOpen} current={current} onPress={play}
-          onFocus={(y) => scroll.current?.scrollTo({ y: Math.max(0, y - SPACING.xl), animated: false })} />
+        {activeTrip ? (
+          <TripBoardView trip={activeTrip.trip} plan={activeTrip.plan} onLeave={() => setActiveTrip(null)} />
+        ) : (
+          <Board spaces={spaces} isDone={isDone} isOpen={isOpen} current={current} onPress={play}
+            onFocus={(y) => scroll.current?.scrollTo({ y: Math.max(0, y - SPACING.xl), animated: false })} />
+        )}
         <Text style={styles.note}>
           Already know some? Pick a higher level: the first square of every level is open. Lessons are written once
           by the AI on your phone, following the course method, so wording may be imperfect. Everything works

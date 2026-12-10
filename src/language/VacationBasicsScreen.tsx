@@ -20,6 +20,7 @@ export const VacationBasicsScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
   const trips = useTripStore((s) => s.trips);
   const addTrip = useTripStore((s) => s.addTrip);
+  const setActiveTrip = useTripStore((s) => s.setActive);
   const [openId, setOpenId] = useState<string | null>(null);
   const [city, setCity] = useState('');
   const [country, setCountry] = useState('');
@@ -35,7 +36,9 @@ export const VacationBasicsScreen: React.FC = () => {
     const check = planTrip(input);
     if (!check.ok) { setError(check.error); return; }
     setError(null);
-    setOpenId(addTrip(input));
+    const id = addTrip(input);
+    setActiveTrip(id);
+    setOpenId(id);
     setCity(''); setConcerns('');
   };
 
