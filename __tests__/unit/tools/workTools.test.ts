@@ -16,4 +16,17 @@ describe('work tools via the tool dispatcher', () => {
     expect(partial.content).toContain('Total: not found');
     expect(partial.content).toContain('Missing:');
   });
+
+  it('check_expense flags a missing receipt above the limit and passes the rest', async () => {
+    const flagged = await executeToolCall({
+      name: 'check_expense',
+      arguments: { amount_cents: '8000', has_receipt: 'false', receipt_limit_cents: '2500' },
+    });
+    expect(flagged.content).toContain('Flagged');
+    const ok = await executeToolCall({
+      name: 'check_expense',
+      arguments: { amount_cents: '1000', has_receipt: 'false', receipt_limit_cents: '2500' },
+    });
+    expect(ok.content).toContain('Within policy');
+  });
 });

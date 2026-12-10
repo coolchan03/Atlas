@@ -56,6 +56,7 @@ const TRIGGERS: Record<string, RegExp> = {
   draft_message: { test: reachesSomeone } as RegExp,
   ask_person: /\b(ask me|check with me|which (one|do you)|do you want|should i|would you like|prefer)\b/i,
   read_receipt: /\b(receipt|invoice|bill|total|vendor|paid|tax|purchase)\b/i,
+  check_expense: /\b(expense|expenses|receipt|reimburs\w*|policy|claim|spent)\b/i,
   read_spreadsheet: /\b(csv|spreadsheet|excel|xlsx|sheet|rows?|columns?)\b/i,
   clipboard_copy: /\b(clipboard|copy)\b/i,
   share_text: /\b(share|share sheet)\b/i,
