@@ -256,6 +256,7 @@ These stopped or were left out. Work continues on other items; they come back on
 
 - **Morse audio tones:** no tone player built. Parked.
 - **Navigation drift calculator:** not built. Parked.
+- **Writing and research drafts, not wired:** claim check (`src/writing/claimCheck.ts`), draft history (`src/writing/draftHistory.ts`), style lint (`src/writing/styleLint.ts`), review cards (`src/learning/reviewCards.ts`) and report figure check (`src/writing/figureCheck.ts`) are pure functions with one test each. No screen calls them, cards are not persisted beyond MasteryStore, the figure check does not read .xlsx cells yet, and draft reviewer comments are not built. Claim check uses sentence heuristics, so it is a first pass, not proof of support.
 - **Field calculators, rendered test:** formula tests only, no rendered test yet.
 - **Device checks:** torch and level calibration not run on a phone.
 - **Test-first loop not wired to chat:** `runTestFirstLoop` (src/coding/testFirstLoop.ts) has no caller. The coding_task action writes files only. It needs a test command runner on the device and a decision on where the test file is written. Parked.
