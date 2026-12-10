@@ -5,6 +5,7 @@
  * round limit; open findings are then returned for the person.
  */
 import { runChecks } from './checks';
+import { checkDraftClaims, type SourcePassage } from '../writing/claimCheck';
 import type { CheckHit, Finding, MemberCall, Team, TeamMember, TeamRunResult, TranscriptEntry } from './types';
 
 export interface RunTeamInput {
@@ -13,6 +14,17 @@ export interface RunTeamInput {
   call: MemberCall;
   /** Names of the documents in the project, for the required-documents check. */
   documents?: string[];
+  /** The passages a draft's claims are checked against. Unset = no claim check. */
+  sources?: (draft: string) => Promise<SourcePassage[]>;
+}
+
+/** A claim in the draft that the project's passages contradict. Unclear claims (no passage speaks of them) are not flagged. */
+async function claimHits(draft: string, sources: RunTeamInput['sources']): Promise<CheckHit[]> {
+  if (!sources) return [];
+  const claims = checkDraftClaims(draft, await sources(draft));
+  return claims
+    .filter((c) => c.status === 'unsupported')
+    .map((c) => ({ checkId: 'claims', key: `claim:${c.claim}`, passage: c.claim, issue: `Contradicted by ${c.source}: "${c.quote}"` }));
 }
 
 export class TeamReplyError extends Error {}
@@ -106,7 +118,7 @@ function syncChecks(sync: { hits: CheckHit[]; findings: Finding[]; round: number
   }
 }
 
-export async function runTeam({ team, task, call, documents = [] }: RunTeamInput): Promise<TeamRunResult> {
+export async function runTeam({ team, task, call, documents = [], sources }: RunTeamInput): Promise<TeamRunResult> {
   const [author, ...reviewers] = team.members as TeamMember[];
   const findings: Finding[] = [];
   const transcript: TranscriptEntry[] = [];
@@ -129,8 +141,8 @@ export async function runTeam({ team, task, call, documents = [] }: RunTeamInput
     say({ round: 0, speaker: author, kind: 'draft', text: draft });
 
     for (let round = 1; round <= limit; round++) {
-      // 1. Deterministic checks first. No model vote is needed to close a check finding.
-      const hits = runChecks(team.checks, draft, documents);
+      // 1. Deterministic checks first, then the claim check on this message. No model vote closes a check finding.
+      const hits = [...runChecks(team.checks, draft, documents), ...(await claimHits(draft, sources))];
       syncChecks({ hits, findings, round, newId });
       if (hits.length > 0) say({ round, speaker: CHECKS, kind: 'checks', text: `${hits.length} check ${hits.length === 1 ? 'finding' : 'findings'} on the draft.` });
 

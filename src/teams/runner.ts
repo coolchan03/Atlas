@@ -7,6 +7,7 @@ import { agentPromptWithLessons, useAgentStore, type Agent } from '../stores/age
 import { useAppStore } from '../stores/appStore';
 import { useChatStore } from '../stores/chatStore';
 import { projectDocumentNames } from './projectDocuments';
+import { sourcesForDraft } from '../writing/draftSources';
 import { runTeam } from './orchestrator';
 import { useTeamStore, type TeamRunRecord } from './store';
 import type { TeamMember, TranscriptEntry } from './types';
@@ -59,6 +60,7 @@ export async function runTeamInProject(teamId: string, task: string): Promise<Te
     team,
     task,
     documents,
+    sources: (draft) => sourcesForDraft(draft, team.projectId),
     call: (member, prompt) => askModel(memberSystemPrompt(member, agents), prompt),
   });
   const conversationId = saveToProject({ teamName: team.name, task, projectId: team.projectId, entries: result.transcript, open: result.openFindings });
