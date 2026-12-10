@@ -106,4 +106,17 @@ describe('work tools via the tool dispatcher', () => {
     expect(r.content).toContain('Compare recall accuracy: 76.4');
     expect(r.content).toContain('[no source table]');
   });
+
+  it('plan_worktree names a branch and a folder outside the main checkout and runs nothing', async () => {
+    const r = await executeToolCall({
+      name: 'plan_worktree',
+      arguments: { repo_root: '/work/atlas', title: 'Fix the Login Bug!', kind: 'fix' },
+    });
+    expect(r.error).toBeUndefined();
+    expect(r.content).toContain('Branch: fix/fix-the-login-bug');
+    expect(r.content).toContain('Folder: /work/atlas/.claude/worktrees/fix-the-login-bug');
+    expect(r.content).toContain('Not run yet');
+    const bad = await executeToolCall({ name: 'plan_worktree', arguments: { repo_root: '/w', title: 'x', kind: 'nope' } });
+    expect(bad.error).toBeDefined();
+  });
 });

@@ -10,7 +10,7 @@ const READ_TOOLS = new Set([
   'library_read', 'library_versions', 'library_related', 'library_status', 'list_files', 'read_file',
   'calendar_events', 'my_location', 'learned_knowledge', 'list_maps', 'map_places', 'study_math',
   'study_helpers', 'check_continuity', 'morning_digest', 'ask_person', 'read_spreadsheet',
-  'read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan',
+  'read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan', 'plan_worktree',
 ]);
 
 const NETWORK_TOOLS = new Set([

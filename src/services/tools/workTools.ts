@@ -5,12 +5,13 @@
 import { parseReceipt } from '../../accounting/receiptParse';
 import { checkExpense } from '../../accounting/expensePolicy';
 import { contractorReport, ContractorPayment } from '../../accounting/contractorPayments';
+import { planWorktree, BranchKind } from '../../coding/worktreePlan';
 import { buildReplicationPlan, PaperForReplication, ReportedNumber } from '../../researchDraft/replicationPlan';
 import { buildLiteratureTable, LiteratureEntry } from '../../researchDraft/literatureTable';
 import { listTaxYear, gapSummary, TAX_DOC_KINDS, TaxDoc, TaxDocKind } from '../../accounting/taxYearFolder';
 import { MONTH_END_STEPS, currentStatus, autoStepsBeforeNextCheck } from '../../accounting/monthEndChecklist';
 
-export const WORK_TOOL_IDS = new Set(['read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan']);
+export const WORK_TOOL_IDS = new Set(['read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan', 'plan_worktree']);
 
 const money = (cents: number): string => (cents / 100).toFixed(2);
 
@@ -148,6 +149,18 @@ function replicationTool(args: Record<string, unknown>): string {
   return lines.join('\n');
 }
 
+const BRANCH_KINDS: readonly BranchKind[] = ['feat', 'fix', 'chore', 'docs', 'test'];
+
+function worktreeTool(args: Record<string, unknown>): string {
+  const repoRoot = String(args.repo_root ?? '').trim();
+  const title = String(args.title ?? '');
+  const kind = String(args.kind ?? 'feat').trim() || 'feat';
+  if (!repoRoot) throw new Error('The repository path is needed.');
+  if (!(BRANCH_KINDS as readonly string[]).includes(kind)) throw new Error(`Kind must be one of ${BRANCH_KINDS.join(', ')}.`);
+  const plan = planWorktree(repoRoot, title, kind as BranchKind);
+  return [`Branch: ${plan.branch}`, `Folder: ${plan.path}`, `Run: ${plan.command}`, 'Not run yet. The main checkout is not changed.'].join('\n');
+}
+
 export function runWorkTool(name: string, args: Record<string, unknown>): string {
   const text = typeof args.text === 'string' ? args.text : '';
   if (name === 'read_receipt') return readReceipt(text);
@@ -157,5 +170,6 @@ export function runWorkTool(name: string, args: Record<string, unknown>): string
   if (name === 'tax_year_gaps') return taxYearTool(args);
   if (name === 'literature_table') return literatureTool(args);
   if (name === 'replication_plan') return replicationTool(args);
+  if (name === 'plan_worktree') return worktreeTool(args);
   throw new Error(`Unknown work tool: ${name}`);
 }

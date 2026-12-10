@@ -77,4 +77,16 @@ export const WORK_TOOL_SPECS: ToolDefinition[] = [
       reported_numbers: { type: 'string', description: 'JSON array of reported numbers', required: true },
     },
   },
+  {
+    id: 'plan_worktree',
+    name: 'plan_worktree',
+    displayName: 'Plan a separate worktree',
+    icon: 'git-branch',
+    description: 'Name the branch and folder for a coding task in its own git worktree, so the main checkout is never changed. It returns the command for the person to run; it does not run it. Kind is feat, fix, chore, docs or test.',
+    parameters: {
+      repo_root: { type: 'string', description: 'Path of the repository checkout', required: true },
+      title: { type: 'string', description: 'Short title of the task', required: true },
+      kind: { type: 'string', description: 'feat, fix, chore, docs or test (default feat)' },
+    },
+  },
 ];
