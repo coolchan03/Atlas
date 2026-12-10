@@ -13,6 +13,7 @@ import { useAgentStore } from '../stores/agentStore';
 import { learningKnowledgeDb, type ReliabilityClaim, type ReliabilitySnapshot } from '../learning/knowledgeDb';
 import type { ClaimStatus } from '../learning/evidenceGate';
 import { whatToTry } from '../utils/whatToTry';
+import { SourceDecayCard } from '../learning/SourceDecayCard';
 
 /** Human-facing evidence ledger, deliberately not a self-certifying learning loop. */
 export function LearningReliabilityScreen() {
@@ -98,6 +99,7 @@ export function LearningReliabilityScreen() {
           </View>
         ))}
         <ExamSection onChanged={refresh} />
+        <SourceDecayCard />
         <ExportSection />
       </ScrollView>
     </SafeAreaView>
