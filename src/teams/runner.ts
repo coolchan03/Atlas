@@ -6,7 +6,7 @@ import { askModel } from '../study/engine';
 import { agentPromptWithLessons, useAgentStore, type Agent } from '../stores/agentStore';
 import { useAppStore } from '../stores/appStore';
 import { useChatStore } from '../stores/chatStore';
-import { listDocuments } from '../knowledge/documents';
+import { projectDocumentNames } from './projectDocuments';
 import { runTeam } from './orchestrator';
 import { useTeamStore, type TeamRunRecord } from './store';
 import type { TeamMember, TranscriptEntry } from './types';
@@ -25,14 +25,6 @@ export function memberSystemPrompt(member: TeamMember, agents: Agent[]): string 
   const base = agent ? agentPromptWithLessons(agent) : '';
   const tools = member.tools.length ? `\nYou may use these tools: ${member.tools.join(', ')}.` : '';
   return [base, `Your role in this team (${member.name}): ${member.rolePrompt}${tools}`].filter(Boolean).join('\n\n');
-}
-
-async function projectDocumentNames(): Promise<string[]> {
-  try {
-    return (await listDocuments()).map((d) => d.title ?? d.name);
-  } catch {
-    return [];
-  }
 }
 
 interface SaveInput { teamName: string; task: string; projectId?: string; entries: TranscriptEntry[]; open: { passage: string; issue: string }[] }
@@ -62,7 +54,7 @@ export async function runTeamInProject(teamId: string, task: string): Promise<Te
   const team = useTeamStore.getState().teams.find((t) => t.id === teamId);
   if (!team) throw new Error('This team no longer exists.');
   const agents = useAgentStore.getState().agents;
-  const documents = await projectDocumentNames();
+  const documents = await projectDocumentNames(team.projectId);
   const result = await runTeam({
     team,
     task,
