@@ -22,4 +22,12 @@ describe('the reviewer step', () => {
   it('does nothing when the reviewed role has not written a turn', () => {
     expect(markReviewed(turns, 'nobody', 'APPROVED')).toBe(turns);
   });
+
+  it('is offered as the writer and editor format, which stops at three rounds', () => {
+    const format = formatById('writer-editor');
+    expect(format?.maxRounds).toBe(3);
+    const session = newSession(format!, { topic: 'A note', rounds: 9 });
+    expect(session.steps.filter((s) => s.role === 'writer')).toHaveLength(4);
+    expect(session.steps.at(-1)).toMatchObject({ role: 'editor', reviews: 'writer', closing: true });
+  });
 });

@@ -280,6 +280,24 @@ export const ROUNDTABLE_FORMATS: RoundtableFormat[] = [
       say('quiz', 'Close: say well done, name the one thing to remember, in two short sentences.', { closing: true, sentences: 3 }),
     ],
   },
+  {
+    id: 'writer-editor', label: 'Writer and editor', blurb: 'A writer drafts, an editor marks it up, and the writer revises it, up to three rounds. The editor then checks the final draft before it counts as done.',
+    topicHint: 'What to write, e.g. A short note to my landlord about the broken boiler',
+    rules: `This is a draft and edit session. The writer produces the whole text. The editor marks what is wrong or weak and says exactly what to change. ${PLAIN}`,
+    defaultRounds: 2, maxRounds: 3,
+    roles: () => [
+      { id: 'writer', name: 'Writer', persona: 'You are a careful writer. You produce the whole text plainly, and you revise all of it when asked.' },
+      { id: 'editor', name: 'Editor', persona: 'You are a sharp, fair editor. You check the draft against the topic and the notes, and you say exactly what to change.' },
+    ],
+    plan: (rounds) => [
+      say('writer', 'Write the first full draft for the topic. Use only facts from the topic and the notes.'),
+      ...times(rounds, () => [
+        say('editor', 'List the changes the draft needs, as short bullets: wrong or missing facts, unclear wording, anything that does not fit the topic. Do not rewrite it.'),
+        say('writer', 'Revise the draft and make each change the editor listed. Reply with the full revised text only.'),
+      ]),
+      say('editor', 'Check the final draft against the topic and the notes. Begin with "APPROVED" if it is right and needs no change. Otherwise list what is still wrong.', { reviews: 'writer', closing: true }),
+    ],
+  },
 ];
 
 /** Whether a format has anything worth drawing: a role that narrates, or a turn marked as drawable. */
