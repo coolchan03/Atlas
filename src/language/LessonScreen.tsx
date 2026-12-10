@@ -20,6 +20,7 @@ import { playFeedback } from './sounds';
 import { HelpSheet, exerciseContext } from './HelpSheet';
 import { lessonTopicInput } from './lessonDeckInput';
 import { topicDeck, type TopicInput } from '../presentations/topicDeck';
+import { checkCells, withConjugation } from './conjugationTables';
 
 const EMPTY: Attempt = { value: '', checked: false };
 
@@ -104,16 +105,21 @@ export const LessonScreen: React.FC = () => {
     Promise.all([lessonWords({ unitId, mode, level: params.level, key, part, parts }, setStep), languageService.canSpeak()])
       .then(([items, speaking]) => {
         setTip(mode || part > 1 ? '' : languageService.tipFor(unitId));
-        setExercises(buildLesson(items, Date.now(), speed
+        const list = buildLesson(items, Date.now(), speed
           ? { length: 40, production: 0 }
-          : { seconds: graded(mode) ? LESSON_SECONDS * 2 : LESSON_SECONDS, secondsOf: languageService.secondsOf, production: guide.production, speaking, difficulty: difficultyFor(guide.id) }));
+          : { seconds: graded(mode) ? LESSON_SECONDS * 2 : LESSON_SECONDS, secondsOf: languageService.secondsOf, production: guide.production, speaking, difficulty: difficultyFor(guide.id) });
+        // A verb in the lesson comes with its table to write out (conjugationTables.ts), not in speed rounds.
+        setExercises(speed ? list : withConjugation(list, items, code));
       })
       .catch((e) => setError(String(e?.message || e)));
   };
   useEffect(() => start(), [unitId, code, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ex = exercises?.[i];
-  const verdict = !ex || ex.kind === 'match' ? 'wrong' : ex.kind === 'speak' ? checkSpoken(attempt.value, ex.answer) : checkTyped(attempt.value, ex.answer);
+  const verdict = !ex || ex.kind === 'match' ? 'wrong'
+    : ex.kind === 'speak' ? checkSpoken(attempt.value, ex.answer)
+      : ex.kind === 'conjugate' ? checkCells(attempt.value, ex.cells)
+        : checkTyped(attempt.value, ex.answer);
   const correct = verdict !== 'wrong';
   const finish = (score: number, done: { t: string; right: boolean }[], list = exercises!) => {
     languageService.saveLesson(null);

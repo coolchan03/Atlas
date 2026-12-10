@@ -25,7 +25,9 @@ type BaseExercise =
   /** Does this sentence mean that? True or false. */
   | { kind: 'truefalse'; item: Item; shownMeaning: string; options: string[]; answer: string }
   /** Say it out loud: the phone's speech recognizer hears it. */
-  | { kind: 'speak'; item: Item; answer: string };
+  | { kind: 'speak'; item: Item; answer: string }
+  /** A verb table: the learner writes every cell (row-major in `cells`); `answer` shows them. */
+  | { kind: 'conjugate'; item: Item; rows: string[]; columns: string[]; cells: string[]; answer: string };
 
 /** `again`: a missed exercise repeated at the end of the lesson (not scored a second time). */
 export type Exercise = BaseExercise & { again?: boolean };
