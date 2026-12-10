@@ -60,7 +60,11 @@ export const useReplyFeedback = create<ReplyFeedbackState>()(persist((set, get) 
     const rule = FEEDBACK_RULES[item.kind];
     set((s) => ({ items: setStatus(s.items, id, 'approved'), rules: s.rules.includes(rule) ? s.rules : [...s.rules, rule] }));
   },
-  reject: (id) => set((s) => ({ items: setStatus(s.items, id, 'rejected') })),
+  reject: (id) => {
+    const item = get().items.find((x) => x.id === id);
+    if (!item || item.status !== 'pending') return;
+    set((s) => ({ items: setStatus(s.items, id, 'rejected') }));
+  },
 }), {
   name: 'atlas-reply-feedback',
   storage: createJSONStorage(() => AsyncStorage),

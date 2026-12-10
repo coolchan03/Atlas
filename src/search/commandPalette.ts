@@ -18,8 +18,8 @@ export function recentCommand(routes: string[], route: string): string[] {
 export function commandHits(query: string, favorites: string[], recent: string[]): SearchHit[] {
   const q = query.replace(/^\s*>\s*/, '').trim();
   if (q.length >= 2) return searchEverything(q, EMPTY_DATA, 40);
-  const ids = [...new Set([...cleanCommandRoutes(favorites), ...cleanCommandRoutes(recent), ...listDestinations().map(d => d.route)])];
   const destinations = listDestinations();
+  const ids = [...new Set([...cleanCommandRoutes(favorites), ...cleanCommandRoutes(recent), ...destinations.map(d => d.route)])];
   return ids.flatMap(id => {
     const d = destinations.find(x => x.route === id);
     if (!d || (q && !`${d.title} ${d.keywords}`.toLowerCase().includes(q.toLowerCase()))) return [];

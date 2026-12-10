@@ -14,8 +14,10 @@ import { buildReplicationPlan, PaperForReplication, ReportedNumber } from '../..
 import { buildLiteratureTable, LiteratureEntry } from '../../researchDraft/literatureTable';
 import { listTaxYear, gapSummary, TAX_DOC_KINDS, TaxDoc, TaxDocKind } from '../../accounting/taxYearFolder';
 import { MONTH_END_STEPS, currentStatus, autoStepsBeforeNextCheck } from '../../accounting/monthEndChecklist';
+import { WORK_TOOL_SPECS } from './workToolSpecs';
 
-export const WORK_TOOL_IDS = new Set(['read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan', 'plan_worktree', 'pr_checklist', 'review_skill', 'triage_log', 'invoice_total']);
+/** The ids the dispatcher answers. Taken from the tool specs, so a tool is defined in one place. */
+export const WORK_TOOL_IDS = new Set(WORK_TOOL_SPECS.map((spec) => spec.id));
 
 const money = (cents: number): string => (cents / 100).toFixed(2);
 

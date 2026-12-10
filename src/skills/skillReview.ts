@@ -5,7 +5,7 @@
 export interface SkillCheck { id: string; ok: boolean; reason: string }
 
 export function reviewSkill(text: string): SkillCheck[] {
-  const fm = /^---\n([\s\S]*?)\n---/.exec(text);
+  const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   const front = fm?.[1] ?? '';
   const body = fm ? text.slice(fm[0].length) : text;
   const name = /^name:\s*(\S.*)$/m.exec(front)?.[1]?.trim() ?? '';
