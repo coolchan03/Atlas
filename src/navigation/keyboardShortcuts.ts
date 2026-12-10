@@ -8,8 +8,7 @@ export type ShortcutAction =
   | 'openCommandPalette'
   | 'newChat'
   | 'searchChats'
-  | 'openSettings'
-  | 'focusComposer';
+  | 'openSettings';
 
 export interface KeyEventLike {
   key: string;
@@ -24,7 +23,6 @@ export const SHORTCUTS: Readonly<Record<string, ShortcutAction>> = {
   'mod+n': 'newChat',
   'mod+f': 'searchChats',
   'mod+,': 'openSettings',
-  'mod+l': 'focusComposer',
 };
 
 /** Builds the normalised combo for an event: modifiers in a fixed order (mod, alt, shift), then the key in lower case. */
