@@ -78,6 +78,8 @@ const DESTINATIONS: Destination[] = [
   { title: 'Noise meter', route: 'NoiseMeter', icon: 'volume-2', keywords: 'sound decibel noise loudness microphone' },
   { title: 'Metal detector', route: 'MetalDetector', icon: 'compass', keywords: 'magnet magnetic field magnetometer metal sensor' },
   { title: 'Pedometer', route: 'Pedometer', icon: 'activity', keywords: 'steps walking step count exercise fitness sensor' },
+  { title: 'Stitching and knitting', route: 'FieldGuides', icon: 'scissors', keywords: 'sew sewing stitch knit knitting purl bind off craft guide' },
+  { title: 'Field calculators', route: 'FieldCalc', icon: 'sun', keywords: 'solar panel watts sizing radio line of sight fresnel calculator' },
 ];
 
 /** The screens the search can open, for the AI that picks one (askWhere.ts). */

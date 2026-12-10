@@ -129,6 +129,8 @@ import { WordBookScreen } from '../language/WordBookScreen';
 import { NoiseMeterScreen } from '../screens/NoiseMeterScreen';
 import { MetalDetectorScreen } from '../screens/MetalDetectorScreen';
 import { PedometerScreen } from '../screens/PedometerScreen';
+import { FieldGuidesScreen } from '../screens/FieldGuidesScreen';
+import { FieldCalcScreen } from '../screens/FieldCalcScreen';
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -449,6 +451,8 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="NoiseMeter" component={NoiseMeterScreen} />
         <RootStack.Screen name="MetalDetector" component={MetalDetectorScreen} />
         <RootStack.Screen name="Pedometer" component={PedometerScreen} />
+        <RootStack.Screen name="FieldGuides" component={FieldGuidesScreen} />
+        <RootStack.Screen name="FieldCalc" component={FieldCalcScreen} />
         <RootStack.Screen
           name="DownloadManager"
           component={DownloadManagerScreen}
