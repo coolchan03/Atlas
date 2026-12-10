@@ -1,6 +1,5 @@
 import React from 'react';
-import { FlatList, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -16,15 +15,16 @@ interface Props {
   onClose: () => void;
 }
 
-/** A searchable list of languages in a full-screen sheet. */
+/** A searchable language dropdown: a panel over the screen, closed by a tap outside it or by picking a language. */
 export function LanguagePicker({ visible, title, allowDetect, selected, onPick, onClose }: Props) {
   const { colors } = useTheme();
   const [query, setQuery] = React.useState('');
   const items: Array<TranslatorLanguage | null> = [...(allowDetect && !query.trim() ? [null] : []), ...searchLanguages(query)];
   const done = (code: string | null) => { setQuery(''); onPick(code); };
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={onClose} testID="language-picker-backdrop">
+      <Pressable style={[styles.panel, { backgroundColor: colors.background, borderColor: colors.border }]} onPress={() => undefined}>
         <View style={[styles.header, { borderBottomColor: colors.border }]}>
           <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
           <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="language-picker-close"><Icon name="x" size={22} color={colors.text} /></TouchableOpacity>
@@ -51,13 +51,15 @@ export function LanguagePicker({ visible, title, allowDetect, selected, onPick, 
             );
           }}
         />
-      </SafeAreaView>
+      </Pressable>
+      </Pressable>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: SPACING.xxl },
+  panel: { width: '90%', maxWidth: 480, maxHeight: '70%', borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: SPACING.lg, borderBottomWidth: 1 },
   title: { ...TYPOGRAPHY.h2 },
   search: { margin: SPACING.md, borderWidth: 1, borderRadius: 10, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, ...TYPOGRAPHY.body },
