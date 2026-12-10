@@ -251,8 +251,8 @@ These stopped or were left out. Work continues on other items; they come back on
 
 - **Android APK build in this container:** not possible with the tools already here (no Android SDK or NDK, and no JDK 17; JDK 21 is present). The user has ruled out downloading or installing these. The APK must come from `.github/workflows/atlas-apk.yml` on CI. Release signing secrets were not touched.
 
-- **Model routing not wired into chat:** `chooseJobRoute` (src/services/modelRouting.ts) exists and is tested, but no generation path calls it yet. Blocked on picking the call site. Parked.
-- **PDF write for the document workspace:** no PDF writer exists in the app. .docx round-trip works. Parked until a PDF writer is chosen.
+- **Model routing for background tasks not wired:** long runs now call `chooseJobRoute` at start (src/longrun/service.ts, `runRoute`), and a hosted model is used only when allowRemote is on. Background jobs (`runBackgroundJob` in src/services/llmJobQueue.ts) do not call it yet. Parked.
+- **PDF write for the document workspace:** no PDF writer exists in the app, and none is in package.json (only markdown-it and react-native-markdown-display). Not added. .docx round-trip works. Parked until a PDF writer is chosen.
 
 - **Morse audio tones:** no tone player built. Parked.
 - **Navigation drift calculator:** built as a section on the field calculators screen (`src/atlasTools/navDrift.ts`). Formula test only; no rendered test yet.
