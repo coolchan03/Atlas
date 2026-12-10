@@ -10,6 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import logger from '../utils/logger';
 import { localUniqueId } from '../utils/uniqueId';
+import { normText, termFound, type AnswerStrictness } from './shortAnswer';
 
 interface ExerciseSource { doc: string; page?: number; section?: string; quote: string }
 interface Base { id: string; topic?: string; /** How hard it is (beginner, moderate or hard), when it was written or kept at a chosen level. */ level?: Difficulty; /** The project (for example one CPA exam) the question belongs to; unset questions show everywhere. */ projectId?: string; /** The exam (for example FAR or AUD) the question belongs to. Exams are kept apart by this code, even when they share one project or have none. */ examCode?: string; prompt: string; explain?: string; source?: ExerciseSource }
@@ -28,7 +29,7 @@ export type Exercise = Base & (
 export type Response = unknown;
 export interface Verdict { correct: boolean; parts?: boolean[]; note?: string }
 
-const norm = (s: unknown) => String(s ?? '').toLowerCase().replace(/[^a-z0-9.%$ -]+/g, ' ').replace(/\s+/g, ' ').trim();
+const norm = normText;
 const toNum = (v: unknown): number | null => { const n = Number(String(v ?? '').replace(/[$,%\s]/g, '').replace(/^\((.*)\)$/, '-$1')); return Number.isFinite(n) && String(v ?? '').trim() !== '' ? n : null; };
 /** A choice index: a whole number or a digit string. Blank, null, booleans and other text are not an answer (they must never count as choice 0). */
 const asIndex = (v: unknown): number | null => {
@@ -44,8 +45,8 @@ const asBool = (v: unknown): boolean | null => {
 };
 const same = (a: number, b: number, tol = 0) => Math.abs(a - b) <= Math.max(tol, 0.005);
 
-/** Checks a response against the key. Never calls a model. */
-export function check(ex: Exercise, res: Response): Verdict {
+/** Checks a response against the key. Never calls a model. `strictness` only changes how a short answer's key terms are matched. */
+export function check(ex: Exercise, res: Response, strictness: AnswerStrictness = 'strict'): Verdict {
   switch (ex.kind) {
     case 'mcq': { const i = asIndex(res); return { correct: i !== null && i === ex.answer }; }
     case 'truefalse': { const b = asBool(res); return { correct: b !== null && b === ex.answer }; }
@@ -53,9 +54,9 @@ export function check(ex: Exercise, res: Response): Verdict {
     case 'calc': { const n = toNum(res); return { correct: n !== null && same(n, ex.answer, ex.tolerance ?? 0) }; }
     case 'order': { const r = Array.isArray(res) ? res : []; const parts = ex.items.map((it, i) => r[i] === it); return { correct: r.length === ex.items.length && parts.every(Boolean), parts }; }
     case 'match': { const r = (res ?? {}) as Record<string, string>; const parts = ex.pairs.map(([k, v]) => r[k] === v); return { correct: parts.every(Boolean), parts }; }
-    case 'short': { const t = norm(res); const hit = ex.keyTerms.filter((k) => t.includes(norm(k))).length; return { correct: hit >= (ex.minTerms ?? ex.keyTerms.length), note: `${hit} of ${ex.keyTerms.length} key terms` }; }
+    case 'short': { const hit = ex.keyTerms.filter((k) => termFound(k, String(res ?? ''), strictness)).length; return { correct: hit >= (ex.minTerms ?? ex.keyTerms.length), note: `${hit} of ${ex.keyTerms.length} key terms` }; }
     case 'table': return checkTable(ex, res);
-    case 'testlet': { const r = Array.isArray(res) ? res : []; const parts = ex.items.map((it, i) => check(it, r[i]).correct); return { correct: parts.every(Boolean), parts }; }
+    case 'testlet': { const r = Array.isArray(res) ? res : []; const parts = ex.items.map((it, i) => check(it, r[i], strictness).correct); return { correct: parts.every(Boolean), parts }; }
   }
 }
 
