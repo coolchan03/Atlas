@@ -43,7 +43,7 @@ export function invoicePdf(doc: InvoiceDocument): string {
   const offsets: number[] = [];
   objects.forEach((body, i) => { offsets.push(out.length); out += `${i + 1} 0 obj\n${body}\nendobj\n`; });
   const xref = out.length;
-  const entry = (o: number) => String(o).padStart(10, '0') + ' 00000 n ';
+  const entry = (o: number) => `${String(o).padStart(10, '0')  } 00000 n `;
   out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map(entry).join('\n')}\n`;
   out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return out;
