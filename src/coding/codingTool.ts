@@ -9,6 +9,7 @@ import * as DT from '../atlasTools/deviceTools';
 import { runCodingRole, type CodedFile, type CodingDraft } from './codingRole';
 import { loadCodingRules } from './codingRules';
 import { loadCodingMemory, saveCodingNote } from './codingMemory';
+import { findDependencyReasons, holdChange } from './dependencyGate';
 
 export const CODING_TOOL_DEF: ToolDefinition = {
   id: 'coding_task',
@@ -58,15 +59,25 @@ export async function runCodingTask(task: string, opts: CodingTaskOptions = {}):
   if (opts.remember) await saveCodingNote(projectId, opts.remember, (path, line) => DT.writeFile(path, line, true).then(() => undefined));
   const rules = await loadCodingRules(readText);
   const memory = await loadCodingMemory(projectId, readText);
+  let heldMessage: string | null = null;
   const result = await runCodingRole({
     task,
     rules,
     memory,
     generate: async (prompt) => {
       const message: Message = { id: `coding-${Date.now()}`, role: 'user', content: `${prompt}\n\n${OUTPUT_FORMAT}`, timestamp: Date.now() };
-      return parseCodingDraft(await completeSmallTask([message], 'The model is busy writing a chat answer. Try the coding task again when it finishes.'));
+      const draft = parseCodingDraft(await completeSmallTask([message], 'The model is busy writing a chat answer. Try the coding task again when it finishes.'));
+      // A draft that adds a package or changes a lockfile is held, and nothing is written until the user approves.
+      const reasons = await findDependencyReasons(draft.files, readText);
+      if (reasons.length) {
+        const change = holdChange(draft.files, reasons);
+        heldMessage = `Held for your approval (${change.id}): ${reasons.join('; ')}. Nothing was written yet.`;
+        return { files: [] };
+      }
+      return draft;
     },
     writeFile: async (path, content) => { await DT.writeFile(path, content, false); },
   });
+  if (heldMessage) return heldMessage;
   return result.paths.length ? result.chatMessage : 'No files were written.';
 }
