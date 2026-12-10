@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useChatDrafts, NEW_CHAT_DRAFT } from '../../chats/draftStore';
+import { useChatDrafts, recoverDraft, NEW_CHAT_DRAFT } from '../../chats/draftStore';
 import { useQuoteDraft } from '../../utils/quoteDraft';
 import { SavedPromptsSheet } from '../../prompts/SavedPromptsSheet';
 import { insertSavedPrompt } from '../../prompts/policy';
@@ -148,7 +148,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const styles = useThemedStyles(createStyles);
   // The unsent text is kept per chat, so a restart brings it back (see chats/draftStore.ts).
   const draftKey = conversationId ?? NEW_CHAT_DRAFT;
-  const [message, setMessage] = useState(() => starterText ?? useChatDrafts.getState().drafts[draftKey] ?? '');
+  const [message, setMessage] = useState(() => starterText ?? recoverDraft(draftKey));
   useEffect(() => { if (starterText) setMessage(starterText); }, [starterText]);
   useEffect(() => { useChatDrafts.getState().setDraft(draftKey, message); }, [draftKey, message]);
   // "Ask about this" on a reply puts a quote of it in front of what is being typed.
