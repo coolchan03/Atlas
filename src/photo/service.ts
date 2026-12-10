@@ -6,6 +6,7 @@ import { askAboutPicture, type Picture } from '../services/pictureAsk';
 import { askModel } from '../study/engine';
 import { canDraw, paint, pictureDescription } from '../services/drawScene';
 import { choiceOf, type PhotoMode } from './modes';
+import { NOTES_INSTRUCTION, splitPictureNotes, type PictureNotes } from './pictureNotes';
 
 export interface PhotoResult {
   /** The narration or passage (empty for the sketch mode, which only paints). */
@@ -16,6 +17,8 @@ export interface PhotoResult {
   image: string | null;
   /** Why no picture was drawn, when a mode wanted one. */
   note?: string;
+  /** Look-alike comparison and closeup request from the model, for the modes that describe the picture. */
+  notes?: PictureNotes;
 }
 
 type Ask = (system: string, user: string) => Promise<string>;
@@ -39,12 +42,14 @@ export async function runPhoto(job: { mode: PhotoMode; choiceId?: string; pictur
     return { text, seen: text, image: null };
   }
 
-  const seen = clean(await look(picture, mode.id === 'sketch' ? SEE_SKETCH : SEE, 'Looking at a picture'));
+  const split = splitPictureNotes(clean(await look(picture, `${mode.id === 'sketch' ? SEE_SKETCH : SEE} ${NOTES_INSTRUCTION}`, 'Looking at a picture')));
+  const seen = clean(split.description);
+  const notes = split.notes;
   if (!seen) throw new Error('The model could not describe the picture. Try a clearer one.');
 
   if (mode.id === 'sketch') {
     const image = canDraw() || deps.draw ? await draw(seen, choice.style).catch(() => null) : null;
-    return { text: '', seen, image, ...(image ? {} : { note: canDraw() ? 'The picture could not be painted this time.' : 'Choose an image model in Models to paint the picture.' }) };
+    return { text: '', seen, image, notes, ...(image ? {} : { note: canDraw() ? 'The picture could not be painted this time.' : 'Choose an image model in Models to paint the picture.' }) };
   }
 
   const future = choice.id.startsWith('future');
@@ -53,5 +58,5 @@ export async function runPhoto(job: { mode: PhotoMode; choiceId?: string; pictur
     `A photo shows: ${seen}\n\nWrite five to seven sentences about what this place or scene looked like ${choice.text}${future ? ', as an imagined future (say it is imagined)' : ''}. Mention what people did there, what was different, and what stayed the same. Do not invent names, dates or numbers.`,
   ));
   const image = canDraw() || deps.draw ? await draw(await pictureDescription(text, ask), choice.style).catch(() => null) : null;
-  return { text, seen, image, ...(image ? {} : { note: canDraw() ? 'The picture could not be painted this time.' : 'Choose an image model in Models to see a picture too.' }) };
+  return { text, seen, image, notes, ...(image ? {} : { note: canDraw() ? 'The picture could not be painted this time.' : 'Choose an image model in Models to see a picture too.' }) };
 }
