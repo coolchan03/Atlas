@@ -20,6 +20,7 @@ import { createStyles } from './LanguageScreen.styles';
 import { pieceById } from './library';
 import { speakVaried } from './voices';
 import { ForceLoadModel } from '../components/ForceLoadModel';
+import { Select } from '../components/Select';
 
 /**
  * Learn a language: four levels (Basic, Intermediate, Advanced, Fluent), each a board game.
@@ -82,13 +83,10 @@ export const LanguageScreen: React.FC = () => {
         </View>
       </View>
       <ScrollView ref={scroll} contentContainerStyle={styles.scroll}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.langRow}>
-          {LANGUAGES.map((l) => (
-            <TouchableOpacity key={l.code} onPress={() => languageService.setLanguage(l.code)} style={[styles.chip, l.code === code && styles.chipOn]}>
-              <Text style={l.code === code ? styles.chipTextOn : styles.chipText}>{l.name}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        <View style={styles.langRow}>
+          <Select label="Language" testID="language-select" value={code} onChange={(c) => languageService.setLanguage(c)}
+            options={LANGUAGES.map((l) => ({ id: l.code, label: l.name, hint: l.native !== l.name ? l.native : undefined }))} />
+        </View>
         <View style={styles.levels}>
           {LEVELS.map((l) => (
             <TouchableOpacity key={l.id} onPress={() => languageService.setLevel(l.id as LevelId)} accessibilityLabel={`${l.cefr}, ${l.name}`}
