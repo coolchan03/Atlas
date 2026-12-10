@@ -22,4 +22,16 @@ export const WORK_TOOL_SPECS: ToolDefinition[] = [
       receipt_limit_cents: { type: 'string', description: 'Amount in whole cents above which a receipt is required', required: true },
     },
   },
+  {
+    id: 'contractor_report',
+    name: 'contractor_report',
+    displayName: 'Contractor payments',
+    icon: 'users',
+    description: 'Total what was paid to each payee in one tax year and flag payees at or over the reporting threshold the person sets. Give payments as a JSON array of {"payee", "amount_cents", "date" (YYYY-MM-DD)}. The threshold is the person\'s own rule; do not assume a legal figure.',
+    parameters: {
+      payments: { type: 'string', description: 'JSON array of payments', required: true },
+      year: { type: 'string', description: 'Tax year, e.g. 2026', required: true },
+      threshold_cents: { type: 'string', description: 'Reporting threshold in whole cents', required: true },
+    },
+  },
 ];

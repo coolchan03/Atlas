@@ -4,8 +4,9 @@
  */
 import { parseReceipt } from '../../accounting/receiptParse';
 import { checkExpense } from '../../accounting/expensePolicy';
+import { contractorReport, ContractorPayment } from '../../accounting/contractorPayments';
 
-export const WORK_TOOL_IDS = new Set(['read_receipt', 'check_expense']);
+export const WORK_TOOL_IDS = new Set(['read_receipt', 'check_expense', 'contractor_report']);
 
 const money = (cents: number): string => (cents / 100).toFixed(2);
 
@@ -38,9 +39,36 @@ function checkExpenseTool(args: Record<string, unknown>): string {
   return `Flagged: a receipt is required for ${money(amount)} (limit ${money(limit)}) and none is kept.`;
 }
 
+/** Parses the payments JSON the model sends. Each entry must carry a payee, whole cents and a date. */
+function parsePayments(raw: unknown): ContractorPayment[] {
+  let list: unknown;
+  try { list = JSON.parse(String(raw ?? '')); } catch { throw new Error('Payments must be a JSON array.'); }
+  if (!Array.isArray(list)) throw new Error('Payments must be a JSON array.');
+  return list.map((p) => {
+    const e = p as Record<string, unknown>;
+    if (typeof e.payee !== 'string' || typeof e.date !== 'string' || typeof e.amount_cents !== 'number') {
+      throw new Error('Each payment needs payee, amount_cents and date.');
+    }
+    return { payee: e.payee, amountCents: e.amount_cents, date: e.date };
+  });
+}
+
+function contractorTool(args: Record<string, unknown>): string {
+  const year = Number(args.year);
+  const threshold = wholeCents(args.threshold_cents);
+  if (!Number.isInteger(year)) throw new Error('Year must be a whole number, e.g. 2026.');
+  if (Number.isNaN(threshold)) throw new Error('Threshold must be whole cents.');
+  const report = contractorReport(parsePayments(args.payments), year, threshold);
+  if (!report.payees.length) return `No payments dated in ${year}.`;
+  const lines = report.payees.map((p) => `${p.payee}: ${money(p.totalCents)} in ${p.count} payment(s)${p.flagged ? ' (at or over the threshold)' : ''}`);
+  if (report.outsideYear) lines.push(`${report.outsideYear} payment(s) outside ${year} left out.`);
+  return lines.join('\n');
+}
+
 export function runWorkTool(name: string, args: Record<string, unknown>): string {
   const text = typeof args.text === 'string' ? args.text : '';
   if (name === 'read_receipt') return readReceipt(text);
   if (name === 'check_expense') return checkExpenseTool(args);
+  if (name === 'contractor_report') return contractorTool(args);
   throw new Error(`Unknown work tool: ${name}`);
 }

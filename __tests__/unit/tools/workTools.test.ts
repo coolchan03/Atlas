@@ -29,4 +29,21 @@ describe('work tools via the tool dispatcher', () => {
     });
     expect(ok.content).toContain('Within policy');
   });
+
+  it('contractor_report totals each payee for the year and flags the ones at the threshold', async () => {
+    const payments = JSON.stringify([
+      { payee: 'Ada', amount_cents: 40000, date: '2026-03-01' },
+      { payee: 'ada', amount_cents: 30000, date: '2026-09-01' },
+      { payee: 'Ben', amount_cents: 20000, date: '2026-05-01' },
+      { payee: 'Ada', amount_cents: 99999, date: '2025-12-31' },
+    ]);
+    const r = await executeToolCall({
+      name: 'contractor_report',
+      arguments: { payments, year: '2026', threshold_cents: '60000' },
+    });
+    expect(r.error).toBeUndefined();
+    expect(r.content).toContain('Ada: 700.00 in 2 payment(s) (at or over the threshold)');
+    expect(r.content).toContain('Ben: 200.00 in 1 payment(s)');
+    expect(r.content).toContain('1 payment(s) outside 2026');
+  });
 });
