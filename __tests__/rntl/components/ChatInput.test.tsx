@@ -10,6 +10,7 @@
  * - Disabled states
  */
 
+import { useChatDrafts } from '../../../src/chats/draftStore';
 import React from 'react';
 import { Keyboard, Platform } from 'react-native';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
@@ -115,6 +116,7 @@ describe('ChatInput', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    useChatDrafts.setState({ drafts: {} });
     jest.spyOn(Keyboard, 'dismiss');
     Object.defineProperty(Platform, 'OS', {
       configurable: true,
