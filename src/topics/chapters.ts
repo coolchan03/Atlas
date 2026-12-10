@@ -132,6 +132,9 @@ export function friendlyTitle(text: string): string {
 }
 
 /** A book's name as the board shows it: no file extension, no underscores. */
+/** The pages a chapter runs over, as the book prints them: "pp. 12-30", "p. 12", or nothing when the text was not read by page. */
+export const pageRange = (first?: number, last?: number): string => (first === undefined ? '' : last === undefined || last === first ? `p. ${first}` : `pp. ${first}-${last}`);
+
 export const bookLabel = (doc: string): string => doc.replace(/\.[A-Za-z0-9]{2,4}$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || doc;
 
 /** A bigger exam over several chapters comes after this many chapters, and a final exam closes a book of two or more. */

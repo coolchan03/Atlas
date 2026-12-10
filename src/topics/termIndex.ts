@@ -75,3 +75,8 @@ export function buildTermIndex(text: string): TermEntry[] {
   }
   return out;
 }
+
+/** The defined terms (with their book and pages) that a question's text mentions, as whole words and ignoring case. */
+export function definedTermsIn(text: string, entries: Array<TermEntry & { doc: string }>): Array<TermEntry & { doc: string }> {
+  return entries.filter((e) => e.kind === 'defined' && new RegExp(`\\b${escapeRe(e.term)}\\b`, 'i').test(text));
+}

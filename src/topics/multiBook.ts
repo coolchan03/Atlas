@@ -4,11 +4,12 @@
  * beside the topic they follow. The first book (the one with the most chapters) sets the order. Pure, apart from reading the project.
  */
 import { findChapters, type Chapter } from './chapters';
+import { buildTermIndex, type TermEntry } from './termIndex';
 import { isEnabled } from '../standards/docRoles';
 
-export interface BookChapters { doc: string; chapters: Array<Pick<Chapter, 'number' | 'title'>> }
+export interface BookChapters { doc: string; chapters: Array<Pick<Chapter, 'number' | 'title' | 'firstPage' | 'lastPage'>>; /** The terms the book defines, marks or lists, with their pages (when the text is read by page). */ terms?: TermEntry[] }
 /** One chapter of one book, kept whatever happens to the topic it is grouped under. */
-export interface ChapterRef { doc: string; number: number; title: string }
+export interface ChapterRef { doc: string; number: number; title: string; firstPage?: number; lastPage?: number }
 export interface MergedTopic {
   title: string;
   /** The books that have a chapter on it. */
@@ -47,7 +48,7 @@ export function mergeBooks(books: BookChapters[]): MergedTopic[] {
       const w = untitled ? new Set<string>() : words(title); // two books' untitled "Chapter 7" are not the same subject
       // Only a topic from ANOTHER book is the same subject: two chapters of one book are two units, however alike their titles.
       const at = topics.findIndex((t) => !t.docs.includes(book.doc) && same(w, keyOf(t)));
-      const member: ChapterRef = { doc: book.doc, number: c.number, title: untitled ? '' : title };
+      const member: ChapterRef = { doc: book.doc, number: c.number, title: untitled ? '' : title, firstPage: c.firstPage, lastPage: c.lastPage };
       if (at >= 0) {
         topics[at].docs.push(book.doc);
         topics[at].members.push(member);
@@ -74,7 +75,7 @@ export async function bookChapters(projectId: string, skip: (docName: string) =>
     const text = (await ragService.getDocumentChunks(doc.id)).map((c: { content: string }) => String(c.content)).join('\n');
     if (looksLikeQuestions(text.slice(0, 4000))) continue;
     const chapters = findChapters(text);
-    if (chapters.length >= 3) out.push({ doc: String(doc.name), chapters });
+    if (chapters.length >= 3) out.push({ doc: String(doc.name), chapters, terms: buildTermIndex(text) });
   }
   return out;
 }

@@ -24,6 +24,9 @@ import { buildCrossword, buildWordSearch } from '../study/learningGames';
 import { buildPairs } from '../study/games/logic';
 import type { StudyResult } from '../study/store';
 import { parseTypedNumber } from './typedNumber';
+import { definedTermsIn, type TermEntry } from './termIndex';
+import { alsoIn } from './bookLinks';
+import { bookLabel } from './chapters';
 
 type Of<K extends SquareContent['kind']> = Extract<SquareContent, { kind: K }>;
 interface ViewProps<K extends SquareContent['kind']> { content: Of<K>; onDone: (stars: 1 | 2 | 3, missed?: number[]) => void }
@@ -87,7 +90,7 @@ function LessonView({ content, onDone }: ViewProps<'lesson'>) {
   );
 }
 
-function QuizView({ content, onDone }: ViewProps<'quiz'>) {
+function QuizView({ content, onDone, terms = [] }: ViewProps<'quiz'> & { terms?: Array<TermEntry & { doc: string }> }) {
   const t = useText();
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
@@ -101,6 +104,12 @@ function QuizView({ content, onDone }: ViewProps<'quiz'>) {
       {!!content.passage && <View style={[styles.box, t.card]} testID="quiz-passage"><MarkdownText>{content.passage}</MarkdownText></View>}
       <Text style={t.meta}>Question {i + 1} of {content.questions.length}</Text>
       <MarkdownText>{q.q}</MarkdownText>
+      {definedTermsIn(q.q, terms).map((e) => (
+        <React.Fragment key={`${e.doc}:${e.term}`}>
+          <Text style={t.meta} testID="quiz-pages">{`${e.term} is in ${bookLabel(e.doc)} on p. ${e.pages.join(', p. ')}`}</Text>
+          {alsoIn(e.doc, e.term, terms).map((d) => <Text key={d} style={t.meta} testID="quiz-also-in">{`also in ${bookLabel(d)}`}</Text>)}
+        </React.Fragment>
+      ))}
       {q.options.map((o, n) => (
         <Choice key={n} label={o} disabled={picked !== null} onPress={() => pick(n)}
           state={picked === null ? null : n === q.answer ? 'right' : n === picked ? 'wrong' : null} />
@@ -599,10 +608,10 @@ function TermsGameView({ content, onDone }: ViewProps<'terms'>) {
   );
 }
 
-export function SquareView({ content, onDone }: { content: SquareContent; onDone: (stars: 1 | 2 | 3) => void }) {
+export function SquareView({ content, onDone, terms }: { content: SquareContent; onDone: (stars: 1 | 2 | 3) => void; terms?: Array<TermEntry & { doc: string }> }) {
   switch (content.kind) {
     case 'lesson': return <LessonView content={content} onDone={onDone} />;
-    case 'quiz': return <QuizView content={content} onDone={onDone} />;
+    case 'quiz': return <QuizView content={content} onDone={onDone} terms={terms} />;
     case 'cards': return <CardsView content={content} onDone={onDone} />;
     case 'match': return <MatchView content={content} onDone={onDone} />;
     case 'numeric': return <NumericView content={content} onDone={onDone} />;
