@@ -5,12 +5,13 @@ import { DraftChecks } from './DraftChecks';
 import { ReaderCheckPanel } from './ReaderCheckPanel';
 import { LinkCheckPanel } from './LinkCheckPanel';
 import { ReadingQueuePanel } from './ReadingQueuePanel';
+import { WatchDigestPanel } from './WatchDigestPanel';
 import { DraftHistoryPanel } from './DraftHistoryPanel';
 import { ReportCheckPanel } from './ReportCheckPanel';
 import { ReviewCardsPanel } from '../learning/ReviewCardsPanel';
 import { SPACING } from '../constants';
 
-type Panel = 'check' | 'history' | 'report' | 'cards' | 'reader' | 'links' | 'queue';
+type Panel = 'check' | 'history' | 'report' | 'cards' | 'reader' | 'links' | 'queue' | 'watch';
 
 interface Props {
   projectId: string;
@@ -35,11 +36,13 @@ export function DraftTools({ projectId, historyKey, topic, text }: Props) {
         <Button title="Reader check" variant="outline" size="small" onPress={() => toggle('reader')} testID="draft-open-reader" />
         <Button title="Check links" variant="outline" size="small" onPress={() => toggle('links')} testID="draft-open-links" />
         <Button title="Reading queue" variant="outline" size="small" onPress={() => toggle('queue')} testID="draft-open-queue" />
+        <Button title="Watch digest" variant="outline" size="small" onPress={() => toggle('watch')} testID="draft-open-watch" />
       </View>
       {open === 'check' && <DraftChecks projectId={projectId} text={text} />}
       {open === 'reader' && <ReaderCheckPanel text={text} />}
       {open === 'links' && <LinkCheckPanel text={text} />}
       {open === 'queue' && <ReadingQueuePanel projectId={projectId} />}
+      {open === 'watch' && <WatchDigestPanel projectId={projectId} />}
       {open === 'history' && <DraftHistoryPanel historyKey={historyKey} />}
       {open === 'report' && <ReportCheckPanel />}
       {open === 'cards' && <ReviewCardsPanel subjectId={historyKey} text={text} topic={topic} />}
