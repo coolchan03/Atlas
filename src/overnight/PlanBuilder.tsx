@@ -1,0 +1,91 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Button } from '../components/Button';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { useTheme } from '../theme';
+import { useTopics } from '../topics/store';
+import { missingAll } from '../topics/prepare';
+import { useLongRuns } from '../longrun/store';
+import { useProjectStore } from '../stores/projectStore';
+import { PlanTextEditor } from './PlanTextEditor';
+import { addItem, itemKey, limitText, moveItem, parseLimit, removeItem, replaceItem, type PlanItem } from './plan';
+
+/** What the person has put in the plan, in the order it runs. Each item can be moved, limited, or given a start time. */
+export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; onChange: (items: PlanItem[]) => void; disabled: boolean }) {
+  const { colors } = useTheme();
+  const courses = useTopics((s) => s.courses).filter((c) => missingAll(c).length > 0);
+  const pausedRuns = useLongRuns((s) => s.jobs).filter((j) => j.status === 'paused');
+  const projects = useProjectStore((s) => s.projects);
+  const [language, setLanguage] = useState('');
+  const [asText, setAsText] = useState(false);
+  const has = (item: PlanItem) => items.some((x) => itemKey(x) === itemKey(item));
+  const add = (item: PlanItem) => onChange(addItem(items, item));
+  const addLanguage = () => {
+    if (language.trim()) add({ kind: 'vacation', language: language.trim() });
+    setLanguage('');
+  };
+  const edit = (index: number, next: PlanItem) => onChange(replaceItem(items, index, next));
+  if (asText) return (
+    <View style={styles.stack}>
+      <Button title="Back to the steps" variant="outline" onPress={() => setAsText(false)} testID="plan-text-close" />
+      <PlanTextEditor items={items} onChange={onChange} disabled={disabled} />
+    </View>
+  );
+  const addButton = (title: string, item: PlanItem, testID: string) => (
+    <Button key={testID} title={has(item) ? `Added: ${title}` : `Add: ${title}`} variant={has(item) ? 'primary' : 'outline'} disabled={disabled} onPress={() => add(item)} testID={testID} />
+  );
+  return (
+    <View style={styles.stack}>
+      <Text style={[styles.text, { color: colors.text }]}>Order of the plan. Steps run from the top down.</Text>
+      {items.length === 0 && <Text style={[styles.meta, { color: colors.textMuted }]} testID="plan-empty">Nothing in the plan yet. Add a step below.</Text>}
+      {items.map((item, i) => (
+        <View key={itemKey(item)} style={styles.item} testID={`plan-item-${i}`}>
+          <Text style={[styles.text, { color: colors.text }]}>{i + 1}. {describeItem(item)}</Text>
+          {item.kind === 'briefing' && <>
+            <TextInput value={item.notBefore ?? ''} onChangeText={(t) => edit(i, { ...item, notBefore: t })} editable={!disabled} placeholder="Start not before HH:MM, e.g. 05:00" placeholderTextColor={colors.textMuted} keyboardType="numbers-and-punctuation" testID={`plan-notbefore-${i}`} style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+            <Text style={[styles.meta, { color: colors.textMuted }]}>The news runs only at this time. If the plan reaches it later, it waits for the next one.</Text>
+          </>}
+          {item.kind === 'course' && <TextInput value={limitText(item.limit?.count)} onChangeText={(t) => edit(i, { ...item, limit: { ...item.limit, count: parseLimit(t) } })} editable={!disabled} placeholder="Levels this run (blank = all)" placeholderTextColor={colors.textMuted} keyboardType="number-pad" testID={`plan-count-${i}`} style={[styles.input, { color: colors.text, borderColor: colors.border }]} />}
+          {(item.kind === 'longrun' || item.kind === 'summaries') && <TextInput value={limitText(item.limit?.minutes)} onChangeText={(t) => edit(i, { ...item, limit: { ...item.limit, minutes: parseLimit(t) } })} editable={!disabled} placeholder="Minutes this run (blank = no limit)" placeholderTextColor={colors.textMuted} keyboardType="number-pad" testID={`plan-minutes-${i}`} style={[styles.input, { color: colors.text, borderColor: colors.border }]} />}
+          {!disabled && <View style={styles.row}>
+            <Button title="Up" variant="outline" disabled={i === 0} onPress={() => onChange(moveItem(items, i, -1))} testID={`plan-up-${i}`} />
+            <Button title="Down" variant="outline" disabled={i === items.length - 1} onPress={() => onChange(moveItem(items, i, 1))} testID={`plan-down-${i}`} />
+            <Button title="Remove" variant="outline" onPress={() => onChange(removeItem(items, i))} testID={`plan-remove-${i}`} />
+          </View>}
+        </View>
+      ))}
+      {!disabled && <>
+        <Button title="Edit as text" variant="outline" onPress={() => setAsText(true)} testID="plan-text-open" />
+        <Text style={[styles.meta, { color: colors.textMuted }]}>Add a step:</Text>
+        {addButton("Today's briefing (news)", { kind: 'briefing' }, 'overnight-add-briefing')}
+        {courses.map((c) => addButton(`levels of ${c.title} (${missingAll(c).length})`, { kind: 'course', courseId: c.id }, `overnight-add-course-${c.id}`))}
+        {pausedRuns.map((j) => addButton(`Long run, ${j.instruction.slice(0, 40)}`, { kind: 'longrun', jobId: j.id }, `overnight-add-longrun-${j.id}`))}
+        {addButton('suggest chats to compact', { kind: 'compact' }, 'overnight-add-compact')}
+        {projects.map((p) => addButton(`summaries of ${p.name}`, { kind: 'summaries', projectId: p.id }, `overnight-add-summaries-${p.id}`))}
+        <TextInput value={language} onChangeText={setLanguage} placeholder="Language to learn, e.g. Spanish" placeholderTextColor={colors.textMuted} testID="overnight-language-input" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        <Button title="Add: trip words for this language" variant="outline" onPress={addLanguage} disabled={!language.trim()} testID="overnight-language-add" />
+      </>}
+    </View>
+  );
+}
+
+/** The line that names a step in the plan. */
+function describeItem(item: PlanItem): string {
+  switch (item.kind) {
+    case 'briefing': return `Today's briefing${item.notBefore ? ', not before '.concat(String(item.notBefore)) : ''}`;
+    case 'course': return `Levels of ${useTopics.getState().courses.find((c) => c.id === item.courseId)?.title ?? 'a course'}${item.limit?.count ? ', '.concat(String(item.limit.count), ' this run') : ''}`;
+    case 'longrun': return `Long run${item.limit?.minutes ? ', up to '.concat(String(item.limit.minutes), ' min') : ''}`;
+    case 'summaries': return `Summaries of ${useProjectStore.getState().projects.find((p) => p.id === item.projectId)?.name ?? 'a project'}${item.limit?.minutes ? ', up to '.concat(String(item.limit.minutes), ' min') : ''}`;
+    case 'vacation': return `Trip words: ${item.language}`;
+    case 'compact': return 'Suggest chats to compact';
+  }
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: SPACING.xs },
+  item: { gap: SPACING.xs, paddingVertical: SPACING.xs },
+  row: { flexDirection: 'row', gap: SPACING.xs },
+  text: { ...TYPOGRAPHY.bodySmall },
+  meta: { ...TYPOGRAPHY.metaSmall },
+  input: { borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, ...TYPOGRAPHY.bodySmall },
+});

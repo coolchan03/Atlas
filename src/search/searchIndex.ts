@@ -1,0 +1,159 @@
+/**
+ * Search across the app: chats (titles and what was said), projects, downloaded models, and the screens and settings
+ * pages (found by their name or by what people call them: "dark mode", "delete files", "PIN"). Pure, so ranking is tested
+ * without a device. Locked chats and the hidden course project are never searched.
+ */
+export type SearchKind = 'screen' | 'chat' | 'project' | 'model' | 'document';
+export interface SearchHit { kind: SearchKind; id: string; title: string; detail?: string; route: string; params?: object; icon: string; score: number }
+
+import type {RootStackParamList} from '../navigation/types';
+
+interface Destination { title: string; route: keyof RootStackParamList; params?: object; icon: string; keywords: string }
+
+/** Screens and settings pages, with the words people use for them. */
+const DESTINATIONS: Destination[] = [
+  { title: 'Learn a language', route: 'Language', icon: 'book', keywords: 'lessons spanish french german course board words vocabulary' },
+  { title: 'Practice call (language)', route: 'Call', icon: 'phone', keywords: 'speak talk conversation language practice call' },
+  { title: 'Word book', route: 'WordBook', icon: 'bookmark', keywords: 'saved words vocabulary language' },
+  { title: 'Skills', route: 'Skills', icon: 'zap', keywords: 'skill skill.md claude openclaw agent instructions slash command import' },
+  { title: 'Daily briefing', route: 'DailyBrief', icon: 'sun', keywords: 'news podcast headlines topics avoid sports' },
+  { title: 'Recorder', route: 'Recorder', icon: 'mic', keywords: 'record meeting transcript speakers audio' },
+  { title: 'Appearance & AI style', route: 'Appearance', icon: 'sliders', keywords: 'theme dark mode light font text size color accent chat layout bubbles bottom bar tabs answer length tone' },
+  { title: 'Storage', route: 'StorageSettings', icon: 'hard-drive', keywords: 'space delete files cache free models disk' },
+  { title: 'Security & PIN', route: 'SecuritySettings', icon: 'lock', keywords: 'pin lock password protect biometric fingerprint private' },
+  { title: 'Text generation settings', route: 'ModelSettings', icon: 'cpu', keywords: 'threads gpu cpu context temperature speed backend vulkan opencl npu flash attention warm up' },
+  { title: 'Remote servers', route: 'RemoteServers', icon: 'server', keywords: 'ollama lm studio openai api key server network' },
+  { title: 'Device info', route: 'DeviceInfo', icon: 'smartphone', keywords: 'ram memory phone specs hardware battery' },
+  { title: 'Downloads', route: 'DownloadManager', icon: 'download', keywords: 'download progress models queue' },
+  { title: 'My models', route: 'MyModels', icon: 'layers', keywords: 'downloaded models speed test delete' },
+  { title: 'Image gallery', route: 'Gallery', icon: 'image', keywords: 'pictures generated images photos' },
+  { title: 'Presentations', route: 'Presentations', icon: 'monitor', keywords: 'slides powerpoint pptx pdf deck' },
+  { title: 'Maps', route: 'Maps', icon: 'map', keywords: 'offline map places navigation' },
+  { title: 'Read aloud', route: 'ReadAloud', icon: 'volume-2', keywords: 'text to speech tts read document pdf speak voice listen' },
+  { title: 'Music studio', route: 'MusicStudio', icon: 'music', keywords: 'compose instrumental background music tune' },
+  { title: 'Compass', route: 'Compass', icon: 'compass', keywords: 'direction north sensor' },
+  { title: 'Emergency mode', route: 'Emergency', icon: 'alert-triangle', keywords: 'sos survival first aid help flashlight' },
+  { title: 'Offline feed', route: 'OfflineFeed', icon: 'rss', keywords: 'feed posts channels generated offline fiction model' },
+  { title: 'Coding rules', route: 'CodingRules', icon: 'code', keywords: 'coding rules memory project dependencies approve lockfile' },
+  { title: 'Offline library', route: 'OfflineLibrary', icon: 'book-open', keywords: 'wikipedia zim kiwix books packs offline reference emergency knowledge download' },
+  { title: 'Survival manual', route: 'SurvivalManual', icon: 'life-buoy', keywords: 'first aid water shelter fire guide' },
+  { title: 'Phrase trainer', route: 'Phrases', icon: 'globe', keywords: 'travel phrases translate' },
+  { title: 'Ask a document', route: 'AskDocument', icon: 'file-text', keywords: 'pdf file question answer long document read summarise summarize contract report ask' },
+  { title: 'Long run', route: 'LongRun', icon: 'layers', keywords: 'batch many documents laws cases court summarise summarize simplify overnight unattended long job background plain english' },
+  { title: 'Trip kit', route: 'Trip', icon: 'briefcase', keywords: 'travel trip holiday vacation packing list phrases abroad language money' },
+  { title: 'Storm watch', route: 'StormWatch', icon: 'cloud-lightning', keywords: 'storm weather barometer pressure falling rain wind forecast hiking camping' },
+  { title: 'Time capsule', route: 'TimeCapsule', icon: 'archive', keywords: 'letter future self seal open year later memory message to myself' },
+  { title: 'Formula helper', route: 'Formula', icon: 'percent', keywords: 'spreadsheet excel sheets formula sum sumif average vlookup cells columns' },
+  { title: 'Ask my notes', route: 'AskNotes', icon: 'search', keywords: 'my notes journal chats recordings remember what did i say decide search memory personal wiki' },
+  { title: 'Photo studio', route: 'PhotoStudio', icon: 'camera', keywords: 'photo picture camera narrator describe time machine past future sketch drawing paint image vision look' },
+  { title: 'Roundtable', route: 'Roundtable', icon: 'message-circle', keywords: 'debate panel red team critique game master story tutor quiz roles argue discuss roleplay agents talk to each other' },
+  { title: 'Teach it back', route: 'TeachBack', icon: 'users', keywords: 'explain teach feynman study learn gaps missed points tutor revise exam' },
+  { title: 'Trail', route: 'Trail', icon: 'navigation', keywords: 'track back record walk hike route gps return start lost way back trail journal distance' },
+  { title: 'Journal', route: 'Journal', icon: 'edit-3', keywords: 'diary write day mood gratitude reflect notes private week review' },
+  { title: 'Currency converter', route: 'Currency', icon: 'dollar-sign', keywords: 'money exchange rate dollars euros convert travel currency' },
+  { title: 'AI radio', route: 'Radio', icon: 'radio', keywords: 'radio station music songs poems genre playlist endless dj theme' },
+  { title: 'Translator', route: 'Translator', icon: 'repeat', keywords: 'translate translation interpreter interpret conversation language camera sign menu speak' },
+  { title: 'Learn a topic', route: 'Topics', icon: 'grid', keywords: 'lessons quiz exercises course study exam prep topic teach me' },
+  { title: 'Knowledge base', route: 'Knowledge', icon: 'book-open', keywords: 'documents pdf notes ask my files practice questions' },
+  { title: 'Planner', route: 'Planner', icon: 'calendar', keywords: 'exam dates study schedule day by day plan' },
+  { title: 'Multi-step helpers', route: 'Workflows', icon: 'list', keywords: 'helper workflow steps bank statement recipe split bill calculator reply writer' },
+  { title: 'Scheduled tasks', route: 'Schedule', icon: 'clock', keywords: 'schedule remind later repeat daily task alarm automatic background messages outgoing incoming' },
+  { title: 'Atlas tools', route: 'AtlasHub', icon: 'compass', keywords: 'hub maps phrases compass off-grid emergency survival' },
+  { title: 'Sensors', route: 'Sensors', icon: 'cpu', keywords: 'gps pressure light motion accelerometer sensors phone' },
+  { title: 'Tools', route: 'Tools', icon: 'tool', keywords: 'web search calculator tools enable' },
+  { title: 'Task center', route: 'TaskCenter', icon: 'activity', keywords: 'running tasks download jobs status cancel' },
+  { title: 'Teach the AI', route: 'TeachList', icon: 'book', keywords: 'learning teach expert training subject' },
+  { title: 'Learning reliability', route: 'LearningReliability', icon: 'check-circle', keywords: 'mistakes evidence knowledge graph reviews accuracy' },
+  { title: 'Artifacts', route: 'Artifacts', icon: 'folder', keywords: 'files documents export word markdown csv generated artifact' },
+  { title: 'Backup and restore', route: 'Backup', icon: 'save', keywords: 'backup restore data transfer cloud scheduled encrypted password history import' },
+  { title: 'About Atlas', route: 'About', icon: 'info', keywords: 'version build licence update release' },
+  { title: 'Voice lab', route: 'VoiceLab', icon: 'mic', keywords: 'voice clone sample recording reference speaker neural expressive tts' },
+  { title: 'Voice call settings', route: 'CallSetup', icon: 'phone', keywords: 'hands free call video camera microphone speech recognition interruption' },
+  { title: 'AI background settings', route: 'BackgroundSettings', icon: 'activity', keywords: 'background model tasks download battery power performance routing' },
+  { title: 'Assistant access', route: 'AssistantAccess', icon: 'shield', keywords: 'permissions files notifications calendar contacts storage assistant' },
+  { title: 'Self check', route: 'SelfCheck', icon: 'check-circle', keywords: 'diagnostics troubleshoot test errors status model download problem' },
+  { title: 'Drug reference', route: 'DrugReference', icon: 'heart', keywords: 'medicine medication drug label fda pharmacy prescribing' },
+  { title: 'CPA exam preparation', route: 'CpaPrep', icon: 'book-open', keywords: 'accounting cpa exam regulation tax far reg tcp aud practice' },
+  { title: 'Rubric and marking', route: 'Rubric', icon: 'check-square', keywords: 'grade essay marking feedback assignment assessment' },
+  { title: 'Saved pins', route: 'Pins', icon: 'bookmark', keywords: 'pin bookmark save answer collection favourite' },
+  { title: 'AI learning history', route: 'Learning', icon: 'book', keywords: 'teach learning training history reports evidence past sessions' },
+  { title: 'Noise meter', route: 'NoiseMeter', icon: 'volume-2', keywords: 'sound decibel noise loudness microphone' },
+  { title: 'Metal detector', route: 'MetalDetector', icon: 'compass', keywords: 'magnet magnetic field magnetometer metal sensor' },
+  { title: 'Pedometer', route: 'Pedometer', icon: 'activity', keywords: 'steps walking step count exercise fitness sensor' },
+  { title: 'Stitching and knitting', route: 'FieldGuides', icon: 'scissors', keywords: 'sew sewing stitch knit knitting purl bind off craft guide' },
+  { title: 'Field calculators', route: 'FieldCalc', icon: 'sun', keywords: 'solar panel watts sizing radio line of sight fresnel calculator' },
+];
+
+/** The screens the search can open, for the AI that picks one (askWhere.ts). */
+export const listDestinations = (): Array<{ title: string; route: string; params?: object; icon: string; keywords: string }> => DESTINATIONS;
+
+const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '');
+
+/** 3 = starts with the query, 2 = contains it, 1 = a word of the query is found; 0 = not a match. */
+function rank(text: string, q: string, words: string[]): number {
+  const t = norm(text);
+  if (t.startsWith(q)) return 3;
+  if (t.includes(q)) return 2;
+  return words.length > 1 && words.every((w) => t.includes(w)) ? 1 : 0;
+}
+
+export interface SearchData {
+  conversations: { id: string; title: string; messages: { role: string; content: string; isSystemInfo?: boolean }[]; pinVerifier?: string; protectedBlob?: unknown; projectId?: string; isPrivate?: boolean; updatedAt?: string }[];
+  projects: { id: string; name: string; description: string; course?: string; pinVerifier?: string; protectedBlob?: unknown }[];
+  models: { id: string; name: string }[];
+}
+
+const snippet = (text: string, q: string) => {
+  const at = norm(text).indexOf(q);
+  const from = Math.max(0, at - 30);
+  return `${from > 0 ? '...' : ''}${text.slice(from, from + 90).replace(/\s+/g, ' ').trim()}`;
+};
+
+/** A project hit. A protected project can be found by its name only: its description and contents are never matched or shown. */
+function projectHit(p: SearchData['projects'][number], q: string, words: string[]): SearchHit | null {
+  if (p.course === 'language') return null;
+  const locked = !!(p.pinVerifier || p.protectedBlob);
+  const score = locked ? rank(p.name, q, words) * 3 : Math.max(rank(p.name, q, words) * 3, rank(p.description, q, words));
+  if (!score) return null;
+  return { kind: 'project', id: p.id, title: p.name, detail: locked ? undefined : p.description || undefined, route: 'ProjectDetail', params: { projectId: p.id }, icon: 'folder', score };
+}
+
+/** A chat filed under a locked project is private even when the chat itself has no PIN. */
+export function canSearchChat(c: SearchData['conversations'][number], projects: SearchData['projects']): boolean {
+  if (c.pinVerifier || c.protectedBlob || c.isPrivate) return false;
+  if (!c.projectId) return true;
+  const p = projects.find(project => project.id === c.projectId);
+  return !!p && canSearchProject(p);
+}
+
+/** Locked projects and the hidden language course are never searched, by name or by their documents. */
+export function canSearchProject(p: SearchData['projects'][number]): boolean {
+  return !p.pinVerifier && !p.protectedBlob && p.course !== 'language';
+}
+
+export function searchEverything(query: string, data: SearchData, limit = 6): SearchHit[] {
+  const q = norm(query.trim());
+  if (q.length < 2) return [];
+  const words = q.split(/\s+/).filter(Boolean);
+  const hits: SearchHit[] = [];
+
+  for (const d of DESTINATIONS) {
+    const score = Math.max(rank(d.title, q, words) * 3, rank(d.keywords, q, words) * 2, words.length > 1 ? 0 : (norm(d.keywords).split(/\s+/).some((k) => k.startsWith(q)) ? 4 : 0));
+    if (score) hits.push({ kind: 'screen', id: d.route, title: d.title, route: d.route, params: d.params, icon: d.icon, score });
+  }
+  for (const c of data.conversations) {
+    if (!canSearchChat(c, data.projects)) continue;
+    const byTitle = rank(c.title, q, words);
+    const said = c.messages.find((m) => (m.role === 'user' || m.role === 'assistant') && !m.isSystemInfo && norm(m.content).includes(q));
+    if (byTitle || said) {
+      hits.push({ kind: 'chat', id: c.id, title: c.title || 'Chat', detail: byTitle ? undefined : snippet(said!.content, q), route: 'Chat', params: { conversationId: c.id }, icon: 'message-circle', score: byTitle ? byTitle * 3 : 1 });
+    }
+  }
+  for (const p of data.projects) { const hit = projectHit(p, q, words); if (hit) hits.push(hit); }
+  for (const m of data.models) {
+    const score = rank(m.name, q, words) * 3;
+    if (score) hits.push({ kind: 'model', id: m.id, title: m.name, route: 'ModelTest', params: { modelId: m.id }, icon: 'cpu', score });
+  }
+  const order: SearchKind[] = ['screen', 'chat', 'project', 'model'];
+  return order.flatMap((k) => hits.filter((h) => h.kind === k).sort((a, b) => b.score - a.score).slice(0, limit));
+}

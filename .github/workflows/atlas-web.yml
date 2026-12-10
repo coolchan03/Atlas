@@ -1,0 +1,141 @@
+name: Build Atlas web (PWA)
+
+# Builds the installable web app (react-native-web + Vite) from the same source as the Android app, checks it in a real
+# browser (boots, installs a service worker, opens with the network off), and publishes it as a GitHub Pages site
+# (https://<owner>.github.io/<repo>/) by pushing the built files to the gh-pages branch. One-time setup: Settings > Pages >
+# Build and deployment > Source "Deploy from a branch" > branch gh-pages, folder / (root). Every run also keeps the built
+# site as a workflow file (atlas-web) to host anywhere.
+on:
+  push:
+    branches: [main, claude/wizardly-brown-yik8o4]
+    paths:
+      - 'web/**'
+      - 'src/**'
+      - 'App.tsx'
+      - 'assets/**'
+      - 'android/app/src/main/assets/models/**'
+      - '.github/workflows/atlas-web.yml'
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'Publish to the gh-pages branch even when run from a branch other than main'
+        type: boolean
+        default: false
+
+concurrency:
+  group: atlas-web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+      # The web build compiles the app's own source, which imports the React Native JavaScript packages from the root.
+      - name: Install app packages (JavaScript only, no native builds)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install web packages
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: web
+      - name: Type-check the web layer
+        run: npm run typecheck
+        working-directory: web
+      - name: Build (relative paths, so it works under any URL such as /Atlas/)
+        run: npm run build
+        working-directory: web
+        env:
+          ATLAS_BASE: ./
+      - name: Install a browser for the checks
+        run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Check the PWA in a browser (boots, service worker, offline, isolation)
+        working-directory: web
+        run: |
+          npx vite preview --port 4173 &
+          sleep 4
+          node scripts/pwa-check.mjs http://localhost:4173/
+          node scripts/smoke.mjs http://localhost:4173/ smoke.png
+          node scripts/server-backend-test.mjs http://localhost:4173/
+          node scripts/llm-e2e.mjs http://localhost:4173/
+          node scripts/voice-e2e.mjs http://localhost:4173/
+          node scripts/zim-test.mjs http://localhost:4173/
+          curl -fsSL -o /tmp/monaco.map https://download.mapsforge.org/maps/v5/europe/monaco.map
+          node scripts/map-test.mjs http://localhost:4173/ /tmp/monaco.map
+          node scripts/video-test.mjs http://localhost:4173/
+          node scripts/nearby-ui-test.mjs http://localhost:4173/
+          node scripts/fatal-test.mjs http://localhost:4173/
+      - name: WebGPU engine (software GPU; informational, does not block)
+        continue-on-error: true
+        working-directory: web
+        run: |
+          npx vite preview --port 4174 --strictPort &
+          sleep 3
+          timeout 900 node scripts/webgpu-e2e.mjs http://localhost:4174/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlas-web
+          path: web/dist
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-web-smoke
+          path: web/smoke.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The built site goes to GitHub Pages as a Pages artifact (no branch is pushed, so push protection never scans the minified
+  # bundles, where a model class name looks like a key). One-time setup: Settings > Pages > Source: GitHub Actions. If the
+  # github-pages environment only allows main, add this branch under Settings > Environments > github-pages.
+  publish:
+    needs: build
+    if: github.event_name == 'push' || inputs.deploy == true
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: atlas-web
+          path: site
+      - name: Add the files GitHub Pages wants
+        run: |
+          touch site/.nojekyll
+          cp site/index.html site/404.html   # a deep link or a refresh still opens the app
+      - name: Is GitHub Pages turned on?
+        id: pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" >/dev/null 2>&1; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=GitHub Pages is off::The site was built but not published. Turn it on once: Settings > Pages > Source: GitHub Actions, then re-run this workflow."
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.enabled == 'true'
+        with:
+          path: site
+      # GitHub lists a just-uploaded artifact a moment late; deploying at once fails now and then with "No artifacts named github-pages".
+      - name: Let the uploaded site settle
+        if: steps.pages.outputs.enabled == 'true'
+        run: sleep 20
+      - id: deployment
+        if: steps.pages.outputs.enabled == 'true'
+        uses: actions/deploy-pages@v4

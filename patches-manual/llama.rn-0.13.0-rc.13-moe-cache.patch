@@ -1,0 +1,36 @@
+diff -ruN a/node_modules/llama.rn/cpp/jsi/JSIParams.cpp b/node_modules/llama.rn/cpp/jsi/JSIParams.cpp
+--- a/node_modules/llama.rn/cpp/jsi/JSIParams.cpp	2026-12-06 05:29:39.945928483 +0000
++++ b/node_modules/llama.rn/cpp/jsi/JSIParams.cpp	2026-12-06 05:29:40.098033640 +0000
+@@ -416,6 +416,12 @@
+         cparams.rope_freq_base = getPropertyAsFloat(params, "rope_freq_base", cparams.rope_freq_base);
+         cparams.rope_freq_scale = getPropertyAsFloat(params, "rope_freq_scale", cparams.rope_freq_scale);
+ 
++        // Atlas: a device cache for the experts of a MoE model kept in host memory (storage-backed MoE), in MiB.
++        int moe_cache_mb = getPropertyAsInt(params, "moe_cache_mb", 0);
++        if (moe_cache_mb > 0) {
++            cparams.moe_cache_size = static_cast<size_t>(moe_cache_mb) * 1024 * 1024;
++        }
++        cparams.moe_cache_cpu_share = getPropertyAsFloat(params, "moe_cache_cpu_share", cparams.moe_cache_cpu_share);
+         int n_cpu_moe = getPropertyAsInt(params, "n_cpu_moe", 0);
+         if (n_cpu_moe > 0) {
+             static std::list<std::string> buft_overrides;
+diff -ruN a/node_modules/llama.rn/src/types.ts b/node_modules/llama.rn/src/types.ts
+--- a/node_modules/llama.rn/src/types.ts	2026-12-06 05:29:39.951206098 +0000
++++ b/node_modules/llama.rn/src/types.ts	2026-12-06 05:29:40.104060547 +0000
+@@ -196,6 +196,16 @@
+   n_cpu_moe?: number
+ 
+   /**
++   * Atlas: device cache (MiB) for the experts of a MoE model that stay in host memory and are paged in on demand.
++   */
++  moe_cache_mb?: number
++
++  /**
++   * Atlas: share of the MoE cache misses computed on the CPU instead of uploaded (0 to 1).
++   */
++  moe_cache_cpu_share?: number
++
++  /**
+    * Memory budget (MiB) for the cross-turn KV prefix cache on recurrent/hybrid
+    * models. 0 disables it; no-op on pure-attention models. Default 160.
+    */

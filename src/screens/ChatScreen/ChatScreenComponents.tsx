@@ -1,0 +1,322 @@
+import { SPACING, TYPOGRAPHY } from '../../constants';
+import React from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Modal,
+  Image,
+  ActivityIndicator,
+  StyleSheet,
+} from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AttachStep } from 'react-native-spotlight-tour';
+import { ModelSelectorModal } from '../../components';
+import { AnimatedEntry } from '../../components/AnimatedEntry';
+import { createStyles } from './styles';
+import { useTheme } from '../../theme';
+import { useSlot, SLOTS } from '../../bootstrap/slotRegistry';
+
+type StylesType = ReturnType<typeof createStyles>;
+type ColorsType = ReturnType<typeof useTheme>['colors'];
+
+/** Follows late voice registration so the call button appears without reopening chat. */
+const HeaderVoiceAction: React.FC<{ styles: StylesType }> = ({ styles }) => {
+  const ModeToggle = useSlot(SLOTS.chatInputModeToggle);
+  return ModeToggle ? <View style={styles.modeToggleWrap}><ModeToggle /></View> : null;
+};
+
+export const NoModelScreen: React.FC<{
+  styles: StylesType;
+  colors: ColorsType;
+  navigation: any;
+  hasAvailableModels: boolean;
+  showModelSelector: boolean;
+  setShowModelSelector: (v: boolean) => void;
+  onSelectModel: (model: any) => void;
+  onUnloadModel: () => void;
+  isModelLoading: boolean;
+}> = ({ styles, colors, navigation, hasAvailableModels, showModelSelector, setShowModelSelector, onSelectModel, onUnloadModel, isModelLoading }) => (
+  <SafeAreaView style={styles.container} edges={['top']}>
+    <View style={styles.header}>
+      <View style={styles.headerRow}>
+        <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
+          <Icon name="arrow-left" size={20} color={colors.text} />
+        </TouchableOpacity>
+        <View style={styles.headerLeft}>
+          <Text style={styles.headerTitle}>New Chat</Text>
+        </View>
+        <View style={styles.headerActions} />
+      </View>
+    </View>
+    <View style={styles.noModelContainer}>
+      {isModelLoading ? (
+        // A model was selected and is loading in the background. activeModelId stays
+        // null until the native load finishes, so this empty state would otherwise
+        // remain with no feedback — the user thinks nothing happened. Show a loading
+        // indicator instead of the "Select Model" prompt.
+        <>
+          <ActivityIndicator size="large" color={colors.primary} testID="no-model-loading-indicator" />
+          <Text style={[styles.noModelTitle, styles.noModelLoadingTitle]}>Loading Model</Text>
+          <Text style={styles.noModelText}>Getting your model ready. This can take a moment.</Text>
+        </>
+      ) : (
+        <>
+          <View style={styles.noModelIconContainer}>
+            <Icon name="cpu" size={32} color={colors.textMuted} />
+          </View>
+          <Text style={styles.noModelTitle}>No Model Selected</Text>
+          <Text style={styles.noModelText}>
+            {hasAvailableModels
+              ? 'Select a text or image model to get started.'
+              : 'Download a text or image model from the Models tab to get started.'}
+          </Text>
+          {hasAvailableModels && (
+            <TouchableOpacity style={styles.selectModelButton} onPress={() => setShowModelSelector(true)}>
+              <Text style={styles.selectModelButtonText}>Select Model</Text>
+            </TouchableOpacity>
+          )}
+        </>
+      )}
+    </View>
+    <ModelSelectorModal
+      visible={showModelSelector}
+      onClose={() => setShowModelSelector(false)}
+      onSelectModel={onSelectModel}
+      onUnloadModel={onUnloadModel}
+      isLoading={isModelLoading}
+    />
+  </SafeAreaView>
+);
+
+const bannerStyles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: SPACING.sm, marginTop: SPACING.xs },
+  title: { ...TYPOGRAPHY.h3 },
+  note: { ...TYPOGRAPHY.meta, flexShrink: 1 },
+});
+
+/** A band under the header of an incognito chat that stays on screen: what it is, that nothing is kept, and (for a remote model) that the provider still sees the messages. */
+const IncognitoBanner: React.FC<{ colors: ColorsType; isRemote?: boolean }> = ({ colors, isRemote }) => (
+  <View
+    testID="incognito-banner" accessible accessibilityRole="text"
+    accessibilityLabel={`Incognito, not saved.${isRemote ? ' Your messages are still sent to the remote model provider.' : ''}`}
+    style={[bannerStyles.row, { backgroundColor: colors.primary }]}
+  >
+    <Icon name="eye-off" size={14} color={colors.background} />
+    <Text style={[bannerStyles.title, { color: colors.background }]}>Incognito · not saved</Text>
+    {isRemote && <Text style={[bannerStyles.note, { color: colors.background }]} numberOfLines={2}>Remote model still receives your messages</Text>}
+  </View>
+);
+
+export const ChatHeader: React.FC<{
+  styles: StylesType;
+  colors: ColorsType;
+  activeConversation: any;
+  activeProject: any;
+  navigation: any;
+  onOpenModels: () => void;
+  onOpenChatOptions?: () => void;
+  onOpenSearch?: () => void;
+  setShowSettingsPanel: (v: boolean) => void;
+  researchMode?: boolean;
+  setShowProjectSelector: (v: boolean) => void;
+  isRemote?: boolean;
+  modelRuntimeLabel?: string;
+  modelRuntimeState?: 'none' | 'selected' | 'loading' | 'loaded' | 'evicted' | 'remote';
+}> = ({ styles, colors, activeConversation, navigation, onOpenModels, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode, isRemote, modelRuntimeLabel, modelRuntimeState }) => (
+  <View style={styles.header}>
+    <View style={styles.headerRow}>
+      <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
+        <Icon name="arrow-left" size={20} color={colors.text} />
+      </TouchableOpacity>
+      <View style={styles.headerLeft}>
+        <View style={styles.headerSubtitleRow}>
+          {activeConversation?.isPrivate && (
+            <Icon name="eye-off" size={13} color={colors.textMuted} style={styles.remoteIcon}
+              accessibilityLabel="Private chat, not saved" testID="private-chat-indicator" />
+          )}
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {activeConversation?.isPrivate ? 'Private chat (not saved)' : activeConversation?.title || 'New Chat'}
+          </Text>
+        </View>
+        <View style={styles.headerSubtitleRow}>
+          <TouchableOpacity style={styles.modelSelector} onPress={onOpenModels} testID="model-selector">
+            {modelRuntimeState === 'loading' ? (
+              <ActivityIndicator size="small" color={colors.primary} style={styles.remoteIcon} />
+            ) : isRemote || modelRuntimeState === 'remote' ? (
+              <Icon name="cloud" size={12} color={colors.primary} style={styles.remoteIcon} />
+            ) : modelRuntimeState === 'loaded' ? (
+              <Icon name="check-circle" size={12} color={colors.success ?? colors.primary} style={styles.remoteIcon} />
+            ) : modelRuntimeState === 'evicted' ? (
+              <Icon name="pause-circle" size={12} color={colors.textMuted} style={styles.remoteIcon} />
+            ) : (
+              <Icon name="layers" size={12} color={colors.textSecondary} style={styles.remoteIcon} />
+            )}
+            <Text style={styles.headerSubtitle} numberOfLines={1} testID="model-loaded-indicator">
+              {modelRuntimeLabel || 'Models'}
+            </Text>
+            <Text style={styles.modelSelectorArrow}>▼</Text>
+          </TouchableOpacity>
+          {/* Project and agent selection live in Chat Settings to keep the model visible. */}
+        </View>
+      </View>
+      <View style={styles.headerActions} testID="chat-header-actions">
+        {onOpenSearch && (
+          <TouchableOpacity accessibilityLabel="Find in this chat" testID="chat-search-open" style={styles.iconButton} onPress={onOpenSearch}>
+            <Icon name="search" size={19} color={colors.textSecondary} />
+          </TouchableOpacity>
+        )}
+        {activeConversation && !activeConversation.isPrivate && onOpenChatOptions && (
+          <TouchableOpacity accessibilityLabel="Chat options and privacy" testID="chat-more-options"
+            style={styles.iconButton} onPress={onOpenChatOptions}>
+            <Icon name={activeConversation.pinVerifier ? 'lock' : 'more-horizontal'} size={19} color={colors.textSecondary} />
+          </TouchableOpacity>
+        )}
+        <HeaderVoiceAction styles={styles} />
+        <AttachStep index={16}>
+          <TouchableOpacity style={styles.iconButton} onPress={() => setShowSettingsPanel(true)}
+            accessibilityRole="button"
+            accessibilityLabel={researchMode ? 'Chat settings, Deep Research enabled' : 'Chat settings'}
+            testID="chat-settings-icon">
+            <Icon name="settings" size={18} color={researchMode ? colors.primary : colors.textSecondary} />
+          </TouchableOpacity>
+        </AttachStep>
+      </View>
+    </View>
+    {activeConversation?.isPrivate && <IncognitoBanner colors={colors} isRemote={isRemote || modelRuntimeState === 'remote'} />}
+  </View>
+);
+
+export const EmptyChat: React.FC<{
+  styles: StylesType;
+  colors: ColorsType;
+  activeModel: any;
+  activeModelName?: string;
+  activeProject: any;
+  setShowProjectSelector: (v: boolean) => void;
+  isRemote?: boolean;
+}> = ({ styles, colors, activeModel, activeModelName, activeProject, setShowProjectSelector, isRemote }) => (
+  <View style={styles.emptyChat}>
+    <AnimatedEntry index={0} staggerMs={60}>
+      <View style={styles.emptyChatIconContainer}>
+        <Icon name="message-square" size={32} color={colors.textMuted} />
+      </View>
+    </AnimatedEntry>
+    <AnimatedEntry index={1} staggerMs={60}>
+      <Text style={styles.emptyChatTitle}>Start a Conversation</Text>
+    </AnimatedEntry>
+    <AnimatedEntry index={2} staggerMs={60}>
+      <Text style={styles.emptyChatText}>
+        Type a message below to begin chatting with {activeModelName || activeModel?.name || 'Unknown'}.
+      </Text>
+    </AnimatedEntry>
+    <AnimatedEntry index={3} staggerMs={60}>
+      <TouchableOpacity style={styles.projectHint} onPress={() => setShowProjectSelector(true)}>
+        <View style={styles.projectHintIcon}>
+          <Text style={styles.projectHintIconText}>
+            {activeProject?.name?.charAt(0).toUpperCase() || 'D'}
+          </Text>
+        </View>
+        <Text style={styles.projectHintText}>
+          Project: {activeProject?.name || 'Default'} - tap to change
+        </Text>
+      </TouchableOpacity>
+    </AnimatedEntry>
+    <AnimatedEntry index={4} staggerMs={60}>
+      <Text style={styles.privacyText}>
+        {isRemote
+          ? 'This conversation uses a remote model. Your messages will be sent to the remote server.'
+          : 'This conversation is completely private. All processing happens on your device.'}
+      </Text>
+    </AnimatedEntry>
+  </View>
+);
+
+export const ImageProgressIndicator: React.FC<{
+  styles: StylesType;
+  colors: ColorsType;
+  imagePreviewPath: string | null | undefined;
+  imageGenerationStatus: string | null | undefined;
+  imageGenerationProgress: { step: number; totalSteps: number } | null | undefined;
+  onStop: () => void;
+}> = ({ styles, colors, imagePreviewPath, imageGenerationStatus, imageGenerationProgress, onStop }) => (
+  <View style={styles.imageProgressContainer}>
+    <View style={styles.imageProgressCard}>
+      <View style={styles.imageProgressRow}>
+        {imagePreviewPath && (
+          <Image source={{ uri: imagePreviewPath }} style={styles.imagePreview} resizeMode="cover" />
+        )}
+        <View style={styles.imageProgressContent}>
+          <View style={styles.imageProgressHeader}>
+            {/* The placeholder image glyph is only meaningful BEFORE the live preview renders.
+                Once the preview thumbnail is up (Refining Image), drop it - it just overlapped
+                the real image (device 2026-07-16). */}
+            {!imagePreviewPath && (
+              <View style={styles.imageProgressIconContainer} testID="image-progress-placeholder-icon">
+                <Icon name="image" size={18} color={colors.primary} />
+              </View>
+            )}
+            <View style={styles.imageProgressInfo}>
+              <Text style={styles.imageProgressTitle}>
+                {imagePreviewPath ? 'Refining Image' : 'Generating Image'}
+              </Text>
+              {imageGenerationStatus && (
+                <Text style={styles.imageProgressStatus}>{imageGenerationStatus}</Text>
+              )}
+            </View>
+            {imageGenerationProgress && (
+              <Text style={styles.imageProgressSteps}>
+                {imageGenerationProgress.step}/{imageGenerationProgress.totalSteps}
+              </Text>
+            )}
+            <TouchableOpacity accessibilityLabel="Stop making the image" style={styles.imageStopButton} onPress={onStop}>
+              <Icon name="x" size={16} color={colors.error} />
+            </TouchableOpacity>
+          </View>
+          {imageGenerationProgress && (
+            <View style={styles.imageProgressBarContainer}>
+              <View style={styles.imageProgressBar}>
+                <View
+                  style={[
+                    styles.imageProgressFill,
+                    { width: `${(imageGenerationProgress.step / imageGenerationProgress.totalSteps) * 100}%` },
+                  ]}
+                />
+              </View>
+            </View>
+          )}
+        </View>
+      </View>
+    </View>
+  </View>
+);
+
+export const ImageViewerModal: React.FC<{
+  styles: StylesType;
+  colors: ColorsType;
+  viewerImageUri: string | null;
+  onClose: () => void;
+  onSave: () => void;
+}> = ({ styles, colors, viewerImageUri, onClose, onSave }) => (
+  <Modal visible={!!viewerImageUri} transparent animationType="fade" onRequestClose={onClose}>
+    <View style={styles.imageViewerContainer}>
+      <TouchableOpacity style={styles.imageViewerBackdrop} activeOpacity={1} onPress={onClose} />
+      {viewerImageUri && (
+        <View style={styles.imageViewerContent}>
+          <Image source={{ uri: viewerImageUri }} style={styles.fullscreenImage} resizeMode="contain" />
+          <View style={styles.imageViewerActions}>
+            <TouchableOpacity style={styles.imageViewerButton} onPress={onSave}>
+              <Icon name="download" size={24} color={colors.text} />
+              <Text style={styles.imageViewerButtonText}>Save</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.imageViewerButton} onPress={onClose}>
+              <Icon name="x" size={24} color={colors.text} />
+              <Text style={styles.imageViewerButtonText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+    </View>
+  </Modal>
+);

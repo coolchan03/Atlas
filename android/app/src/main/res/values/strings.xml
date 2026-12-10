@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Atlas</string>
+    <string name="atlas_widget_description">Atlas: a short note from the app</string>
+</resources>

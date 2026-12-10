@@ -1,0 +1,90 @@
+/**
+ * A long run: one instruction done over many documents, one document at a time, without the person being there. The state is plain data,
+ * saved after every document, so a closed app or a crash loses at most the document being read. Document text is kept in files (a set of
+ * statutes is megabytes: too much for the settings store), the store holds only what the screen and the chat need.
+ */
+export interface LongUnit {
+  id: string;
+  name: string;
+  /** Where the text is kept on the phone. */
+  path: string;
+  chars: number;
+  /** Exact same picked text or file path as another item; never silently omitted. */
+  duplicateOf?: string;
+  /** 'file': read from this path when its turn comes (a folder run), not copied up front. Otherwise the text was saved with the run. */
+  origin?: 'file';
+}
+
+export interface UnitResult {
+  /** Explicitly retained when the run's task is changed after this result was produced. */
+  instructionUsed?: string;
+  summary?: string;
+  /** Observed processing time for this attempt, used only for rough estimates. */
+  elapsedMs?: number;
+  /** Plain reason this document could not be done; the run carries on with the next one. */
+  error?: string;
+  /** Figures in the summary that are not in the document: the person is told to check them. */
+  unverified?: string[];
+  /** Quoted phrases that were not in the document and were taken out of the summary. */
+  droppedQuotes?: number;
+  /** Other documents of the run that this one names (a case that cites a statute). Found by code, not by the AI. */
+  cites?: string[];
+  /** The file could not be opened (moved, no access any more). Resuming or retrying tries it again. */
+  unreadable?: true;
+}
+
+export type LongStatus = 'running' | 'paused' | 'done' | 'cancelled';
+
+export interface LongJob {
+  id: string;
+  /** Android device-encrypted, local inference only, without ordinary chat or exported copies. */
+  privateRun?: boolean;
+  /** Set when routing chose a hosted model for this run. Off means every model call stays on the phone. */
+  routeRemote?: boolean;
+  /** Pause between model calls if the configured battery threshold or heat guard is reached. */
+  pauseOnPowerPressure?: boolean;
+  instruction: string;
+  /** A saved plan that has never started. It has no chat or model requirement yet. */
+  savedDraft?: boolean;
+  updatedAt?: number;
+  units: LongUnit[];
+  results: Record<string, UnitResult>;
+  /** Units already written into the chat, so a resumed run never posts one twice. */
+  posted: string[];
+  status: LongStatus;
+  /** Actual driver activity and the most recent completed or active steps. */
+  activity?: string;
+  activityLog?: string[];
+  /** Closing passes attempted, including those skipped for lack of usable summaries. */
+  closingPasses?: Array<'overview' | 'conflicts' | 'glossary'>;
+  /** Why it is not running, when that needs saying ("Paused when the app was closed"). */
+  note?: string;
+  /** The folder this run reads from, when it is a folder run. */
+  folder?: string;
+  /** Where the finished report was saved (a Word file, with a Markdown copy beside it). */
+  reportPath?: string;
+  overview?: string;
+  /** Where the documents disagree, repeat each other, or depend on each other. */
+  conflicts?: string;
+  /** Hard terms from the summaries, in plain words. */
+  glossary?: string;
+  /** Source projects whose documents were copied into this run. */
+  sourceProjectIds?: string[];
+  conversationId: string;
+  progressMessageId: string;
+  startedAt: number;
+}
+
+/** How a run asks the model (one call), reads a document, and says what happened. The service supplies these; tests supply fakes. */
+export interface RunDeps {
+  ask: (system: string, user: string, label: string) => Promise<string>;
+  readText: (unit: LongUnit) => Promise<string>;
+  activity?: (label: string) => void;
+  checkpoint?: (unitId: string) => import('../workflows/longText').DigestCheckpoint;
+  /** Called with the new state after every document. */
+  save: (job: LongJob) => void;
+  /** True when the person paused or cancelled: the run stops before the next model call. */
+  shouldStop: () => boolean;
+  /** Characters one prompt may use (from the model's memory). */
+  budget: number;
+}

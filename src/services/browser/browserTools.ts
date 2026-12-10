@@ -1,0 +1,77 @@
+/** The browse_* tools the model calls. Each one delegates to browserService; this file only shapes arguments and replies. */
+import { navigationRef } from '../../utils/navigationRef';
+import { askChoice } from '../confirmChoice';
+import { browserService, normalizeBrowseUrl, Decision } from './browserService';
+import { formatSnapshot } from './pageSnapshot';
+import { planAutofill } from './autofillPlan';
+import { useAutofillProfile } from './autofillProfile';
+import { withActivity } from '../agentActivity';
+
+const requestOpen = (url: string): void => {
+  if (!navigationRef.isReady()) throw new Error('Atlas cannot open the browser right now. Ask the person to open Atlas and try again.');
+  navigationRef.navigate('Browser', { url });
+};
+
+/** One line for the activity log. Typed text is never logged: it can be a card number or a password. */
+function browserSummary(name: string, args: Record<string, unknown>): string {
+  if (name === 'browse_open') return String(args.url ?? '');
+  if (name === 'browse_type') return `typed into [${String(args.id ?? '?')}]`;
+  if (name === 'browse_click') return `pressed [${String(args.id ?? '?')}]`;
+  if (name === 'browse_autofill') return 'filled the autofill profile into the page';
+  return 'read the page';
+}
+
+/** The browser's question: may this press or entry go ahead, and may the site be remembered. */
+function askPerson(title: string, message: string, options: { allowSite: boolean }): Promise<Decision> {
+  return askChoice(title, message, { allowAlways: options.allowSite });
+}
+
+export function runBrowserTool(name: string, args: Record<string, unknown>): Promise<string> {
+  return withActivity({ area: 'browser', tool: name, summary: browserSummary(name, args), run: () => dispatchBrowserTool(name, args) });
+}
+
+/** Fills the empty fields of the open page from the person's autofill profile. Each field is asked about first; nothing is submitted. */
+async function autofill(): Promise<string> {
+  const plan = planAutofill((await browserService.read()).elements, useAutofillProfile.getState().profile);
+  if (plan.length === 0) return 'No empty field on this page matches the autofill profile. Type into the fields with browse_type instead.';
+  const filled: string[] = [];
+  const declined: string[] = [];
+  for (const step of plan) {
+    const decision = await askChoice('Fill in this field?', `Fill "${step.label}" with "${step.value}"?`, { allowAlways: false });
+    if (decision === 'deny') { declined.push(step.label); continue; }
+    await browserService.type({ id: step.id, text: step.value, submit: false }, askPerson);
+    filled.push(step.label);
+  }
+  const parts = [`Filled: ${filled.join(', ') || 'nothing'}.`];
+  if (declined.length > 0) parts.push(`Not filled, the person said no: ${declined.join(', ')}.`);
+  parts.push('Nothing was submitted. Call browse_read to check the page, and ask the person before pressing any send or submit button.');
+  return parts.join(' ');
+}
+
+async function dispatchBrowserTool(name: string, args: Record<string, unknown>): Promise<string> {
+  switch (name) {
+    case 'browse_autofill':
+      return autofill();
+    case 'browse_open': {
+      const raw = String(args.url ?? '').trim();
+      if (!raw) throw new Error('Missing required parameter: url');
+      const snap = await browserService.open(normalizeBrowseUrl(raw), requestOpen);
+      return formatSnapshot(snap);
+    }
+    case 'browse_read':
+      return formatSnapshot(await browserService.read());
+    case 'browse_click': {
+      const id = Number(args.id);
+      if (!Number.isInteger(id)) throw new Error('Give the number of the thing to press, from the page you read.');
+      return browserService.click(id, askPerson);
+    }
+    case 'browse_type': {
+      const id = Number(args.id);
+      if (!Number.isInteger(id)) throw new Error('Give the number of the field to type into, from the page you read.');
+      const submit = args.submit === true || args.submit === 'true';
+      return browserService.type({ id, text: String(args.text ?? ''), submit }, askPerson);
+    }
+    default:
+      throw new Error(`Unknown browser tool: ${name}`);
+  }
+}

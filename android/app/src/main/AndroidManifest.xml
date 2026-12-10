@@ -1,0 +1,223 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- llama.kt is API 29; AtlasVulkanModule only loads it on API 29+. -->
+    <uses-sdk tools:overrideLibrary="com.tensai.llamakt" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets Atlas hand a downloaded update to Android's installer (the person still confirms the install) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <uses-permission android:name="com.android.vending.BILLING" tools:node="remove" />
+
+    <!-- For voice recording -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- In-app QR scanner for pairing devices for offline sync (asked only when scanning). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- For haptic feedback -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- For downloading models on older Android versions -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <!-- For silent companion file downloads (e.g. mmproj for vision models) -->
+    <uses-permission android:name="android.permission.DOWNLOAD_WITHOUT_NOTIFICATION" />
+
+<!-- To check and request battery optimization exemption for uninterrupted downloads -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- Run large model downloads as a foreground service so they keep progressing when
+         the app is backgrounded / the screen is off (WorkManager foreground worker). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Android 13+ needs this to SHOW the ongoing download notification (requested at runtime). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Scheduled tasks: set their alarms again after a reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
+    <!-- For reading and creating calendar events -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Step counter (TYPE_STEP_COUNTER) requires this on Android 10+. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- Atlas assistant: optional "All files access" so agents can read/write your documents (you grant it in Settings) -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- Atlas: offline maps - GPS works without internet or a SIM -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+
+    <!-- Atlas: lets the app find the phone's text-to-speech engine (Android 11+) -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- Android 11+: lets Atlas find the phone's own speech recognizer (e.g. Google/Gboard). -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
+    <application
+      android:name=".MainApplication"
+      android:label="@string/app_name"
+      android:icon="@mipmap/ic_launcher"
+      android:roundIcon="@mipmap/ic_launcher_round"
+      android:allowBackup="false"
+      android:theme="@style/AppTheme"
+      android:networkSecurityConfig="@xml/network_security_config"
+      android:supportsRtl="true"
+      android:largeHeap="true"
+      android:hardwareAccelerated="true"
+      android:extractNativeLibs="true"
+      android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+      tools:replace="android:appComponentFactory,android:allowBackup,android:label">
+
+      <!-- GPU-accelerated LLM inference on Qualcomm SoCs -->
+      <uses-native-library android:name="libOpenCL.so" android:required="false" />
+      <uses-native-library android:name="libvndksupport.so" android:required="false" />
+      <uses-native-library android:name="libcdsprpc.so" android:required="false" />
+      <activity
+        android:name="ai.offgridmobile.atlasdevice.AtlasQrScanActivity"
+        android:exported="false"
+        android:screenOrientation="portrait"
+        android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+      <activity
+        android:name=".MainActivity"
+        android:label="@string/app_name"
+        android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+        android:launchMode="singleTask"
+        android:windowSoftInputMode="adjustResize"
+        android:theme="@style/SplashTheme"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+        <!-- Atlas nearby QR codes open a pairing confirmation, never sync silently. -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="atlas" android:host="sync" />
+        </intent-filter>
+        <!-- Launcher shortcuts (hold the Atlas icon): atlas://app/chat, call, record, brief -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:scheme="atlas" android:host="app" />
+        </intent-filter>
+        <!-- Share text or a link from any app into Atlas. -->
+        <intent-filter>
+            <action android:name="android.intent.action.SEND" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="text/plain" />
+        </intent-filter>
+        <!-- Share a PDF, a Word document or a picture from any app into Atlas. -->
+        <intent-filter>
+            <action android:name="android.intent.action.SEND" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="application/pdf" />
+            <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+            <data android:mimeType="image/*" />
+        </intent-filter>
+      </activity>
+
+      <!-- "Ask Atlas" in the menu that appears when text is selected in any app. -->
+      <activity-alias
+          android:name=".AskAtlasText"
+          android:targetActivity=".MainActivity"
+          android:label="Ask Atlas"
+          android:exported="true">
+          <intent-filter>
+              <action android:name="android.intent.action.PROCESS_TEXT" />
+              <category android:name="android.intent.category.DEFAULT" />
+              <data android:mimeType="text/plain" />
+          </intent-filter>
+      </activity-alias>
+
+<!-- Scheduled tasks: the alarm that shows a notification, and the reboot hook that sets the alarms again -->
+      <receiver android:name=".atlasdevice.TaskAlarmReceiver" android:exported="false" />
+      <receiver android:name=".atlasdevice.AtlasSmsAlarmReceiver" android:exported="false" />
+      <receiver android:name=".atlasdevice.AtlasIncomingSmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">
+          <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED" /></intent-filter>
+      </receiver>
+      <!-- Home-screen widget: the launcher adds it, and the app sets what it shows (AtlasWidgets) -->
+      <receiver android:name=".atlasdevice.AtlasWidgetProvider" android:exported="true" android:label="@string/app_name">
+          <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+          <meta-data android:name="android.appwidget.provider" android:resource="@xml/atlas_widget_info" />
+      </receiver>
+      <receiver android:name=".atlasdevice.TaskAlarmBootReceiver" android:exported="true">
+          <intent-filter>
+              <action android:name="android.intent.action.BOOT_COMPLETED" />
+          </intent-filter>
+      </receiver>
+
+<!-- Receiver for background download completion events -->
+      <receiver
+          android:name=".download.DownloadCompleteBroadcastReceiver"
+          android:exported="true">
+          <intent-filter>
+              <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+          </intent-filter>
+      </receiver>
+
+      <!-- WorkManager's foreground-service host needs the dataSync type declared, or
+           setForeground() throws on Android 14+ (the model-download FGS, see WorkerDownload). -->
+      <service
+          android:name="androidx.work.impl.foreground.SystemForegroundService"
+          android:foregroundServiceType="dataSync"
+          tools:node="merge" />
+
+      <!-- Local AI inference has no dedicated Android FGS type. specialUse keeps the
+           process/CPU alive only while a user-started on-device model is actively working. -->
+      <service
+          android:name=".atlasdevice.AtlasAiWorkService"
+          android:exported="false"
+          android:foregroundServiceType="specialUse">
+          <property
+              android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+              android:value="User-started on-device AI model loading and inference that must continue when the app is backgrounded or the display turns off." />
+      </service>
+      <service android:name=".atlasdevice.AtlasStormService" android:exported="false" android:foregroundServiceType="specialUse">
+          <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started local barometer monitoring and pressure change alerts." />
+      </service>
+      <service android:name=".atlasdevice.AtlasTrailService" android:exported="false" android:foregroundServiceType="location" />
+      <!-- Background audio: plays pre-rendered WAV files (daily briefing, episodes) when
+           the app is backgrounded. mediaPlayback is the standard Android FGS type for this. -->
+      <service
+          android:name=".atlasaudio.AtlasAudioService"
+          android:exported="false"
+          android:foregroundServiceType="mediaPlayback" />
+
+      <!-- Music Studio: holds the process while music plays with the screen off or the app closed from the recent apps, and shows it in the phone's media controls. -->
+      <service
+          android:name=".atlastts.AtlasMediaForegroundService"
+          android:exported="false"
+          android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Atlas: lets other apps (browser, document viewers) open files the assistant made -->
+        <provider
+            android:name=".atlasdevice.AtlasFileProvider"
+            android:authorities="${applicationId}.atlasfiles"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/atlas_file_paths" />
+        </provider>
+    </application>
+</manifest>

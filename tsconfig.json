@@ -1,0 +1,12 @@
+{
+  "extends": "@react-native/typescript-config",
+  "compilerOptions": {
+    "types": ["jest", "node"],
+    "paths": {
+      "@offgrid/core/*": ["./src/*"],
+      "react-native-fs": ["./src/shims/react-native-fs.ts"]
+    },
+  },
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["**/node_modules", "**/Pods", "vendor/**", "web/**", "desktop/**"]
+}

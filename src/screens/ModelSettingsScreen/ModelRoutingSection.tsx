@@ -1,0 +1,43 @@
+import React, { useState } from 'react';
+import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { useTheme } from '../../theme';
+import { useAppStore } from '../../stores';
+import { useModelRouting } from '../../stores/modelRoutingStore';
+
+export function ModelRoutingSection() {
+  const { colors } = useTheme();
+  const prefs = useModelRouting();
+  const models = useAppStore(s => s.downloadedModels);
+  const [editing, setEditing] = useState<'quickModelId' | 'deepModelId' | null>(null);
+  const label = (id: string | null) => models.find(m => m.id === id)?.name ?? (id ? 'Model unavailable' : 'Keep current model');
+  return <View style={[s.box, { borderColor: colors.border }]} testID="model-routing-settings">
+    <View style={s.row}>
+      <Text style={[s.heading, s.flex, { color: colors.text }]}>Smart local text routing</Text>
+      <Switch value={prefs.enabled} onValueChange={enabled => prefs.setRouting({ enabled })} testID="model-routing-enabled"/>
+    </View>
+    <Text style={[s.note, { color: colors.textSecondary }]}>Optional. Atlas matches simple questions and complex requests to the installed models you choose. It keeps your current model for ambiguous requests, remote chats and media conversations. Model loading still uses the normal memory safeguards.</Text>
+    <TouchableOpacity accessibilityRole="button" onPress={() => setEditing(editing === 'quickModelId' ? null : 'quickModelId')} testID="route-quick-picker">
+      <Text style={{ color: colors.primary }}>Quick questions: {label(prefs.quickModelId)}</Text>
+    </TouchableOpacity>
+    <TouchableOpacity accessibilityRole="button" onPress={() => setEditing(editing === 'deepModelId' ? null : 'deepModelId')} testID="route-deep-picker">
+      <Text style={{ color: colors.primary }}>Complex tasks: {label(prefs.deepModelId)}</Text>
+    </TouchableOpacity>
+    {editing && <View style={s.choices}>
+      <TouchableOpacity accessibilityRole="button" onPress={() => { prefs.setRouting({ [editing]: null }); setEditing(null); }}>
+        <Text style={{ color: colors.text }}>Keep current model</Text>
+      </TouchableOpacity>
+      {models.map(m => <TouchableOpacity key={m.id} accessibilityRole="button" testID={`route-model-${m.id}`} onPress={() => { prefs.setRouting({ [editing]: m.id }); setEditing(null); }}>
+        <Text style={{ color: colors.text }}>{m.name}</Text>
+      </TouchableOpacity>)}
+      {!models.length && <Text style={{ color: colors.textMuted }}>No downloaded text models.</Text>}
+    </View>}
+  </View>;
+}
+const s = StyleSheet.create({
+  box: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 12, marginVertical: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  flex: { flex: 1 },
+  heading: { fontSize: 15, fontWeight: '400' },
+  note: { fontSize: 13, lineHeight: 18 },
+  choices: { gap: 12, paddingVertical: 8 },
+});

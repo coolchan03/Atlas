@@ -1,0 +1,94 @@
+/**
+ * T016 (GREEN guard, UI) — a GPU/OpenCL context init that times out must fall back to CPU gracefully: the
+ * model still loads and a reply renders (no silent hang / no failed load), and the Generation Details reflect
+ * the CPU fallback rather than a phantom GPU offload.
+ *
+ * Device (B24): first GPU/OpenCL init "timed out after 8000ms" → offloaded 0/36 → retry. The 8s timing has no
+ * rendered surface (we don't assert it); the user-observable outcome is: the turn still works, on CPU. This
+ * guards that graceful GPU→CPU fallback.
+ *
+ * Real stack: mount ChatScreen (llama), pick GPU/OpenCL via the real BackendSelector, tap the real reload
+ * banner → real initContextWithFallback: attempt 1 (GPU, n_gpu_layers>0) rejects (the fake models the timeout),
+ * attempt 2 (CPU, n_gpu_layers:0) succeeds. Then send → the reply renders and the meta shows CPU. The only
+ * fakes are device leaves (llama init/completion, DeviceInfo). Falsify: without the GPU-init failure, the same
+ * flow keeps the GPU offload (meta shows OpenCL) — so the CPU here is the fallback, not an always-CPU default.
+ */
+import { setupChatScreen } from '../../harness/chatHarness';
+
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ navigate: () => {}, goBack: () => {}, setOptions: () => {}, addListener: () => () => {} }),
+  useRoute: () => require('../../harness/chatHarness').routeHolder,
+  useFocusEffect: () => {}, useIsFocused: () => true,
+}));
+
+function pressByWalkingUp(node: unknown): void {
+  type N = { props?: Record<string, unknown>; parent?: N | null } | null;
+  let n = node as N;
+  for (let d = 0; n && d < 12; d++) {
+    const op = n.props?.onPress;
+    if (typeof op === 'function') { (op as () => void)(); return; }
+    n = n.parent ?? null;
+  }
+  throw new Error('no onPress found walking up from the node');
+}
+
+function selectBackendViaUI(h: Awaited<ReturnType<typeof setupChatScreen>>, backendId: string) {
+   
+  const { BackendSelector } = require('../../../src/components/settings/textGenAdvancedSections');
+  const s = h.rtl.render(h.React.createElement(BackendSelector, {}));
+  h.rtl.fireEvent.press(s.getByTestId(`backend-${backendId}-button`));
+  s.unmount();
+}
+
+async function reloadOnOpenCL(h: Awaited<ReturnType<typeof setupChatScreen>>, expectFailure = false) {
+   
+  const DeviceInfo = require('react-native-device-info');
+   
+  const { hardwareService } = require('../../../src/services/hardware');
+  (DeviceInfo.getHardware as jest.Mock).mockResolvedValue('qcom'); // Adreno → OpenCL supported
+  jest.spyOn(hardwareService, 'getOpenCLCapability').mockResolvedValue({ supported: true });
+  selectBackendViaUI(h, 'opencl');
+  await h.rtl.waitFor(() => { expect(h.view!.queryByTestId('reload-model-banner')).not.toBeNull(); });
+  await h.rtl.act(async () => { pressByWalkingUp(h.view!.getByTestId('reload-model-banner')); });
+  if (!expectFailure) await h.rtl.waitFor(() => { expect(h.view!.queryByTestId('reload-model-banner')).toBeNull(); }, { timeout: 20000 });
+}
+
+describe('T016 (rendered) — explicit GPU timeout is visible, never silently falls back to CPU', () => {
+  it('reports explicit GPU failure without silently switching to CPU or losing the model selection', async () => {
+    const h = await setupChatScreen({ engine: 'llama', platform: 'android', modelFileName: 'ggml-small-Q4_0.gguf' });
+    h.enableGenerationDetailsViaUI();
+    h.render();
+
+    // User chose OpenCL: a GPU timeout must fail visibly, never execute on CPU.
+    h.boundary.llama!.scriptGpuInitFailure();
+    await reloadOnOpenCL(h, true);
+    await h.rtl.waitFor(() => {
+      expect(h.view!.queryAllByText(/GPU\/NPU initialization failed: GPU context init timed out after 8000ms/).length).toBeGreaterThan(0);
+    }, { timeout: 20000 });
+    expect(h.useAppStore.getState().activeModelId).toBe('m');
+    expect(h.view!.queryByTestId('chat-input')).not.toBeNull();
+    const { llmService } = require('../../../src/services/llm');
+    expect(llmService.isModelLoaded()).toBe(false);
+  }, 30000);
+
+  it('falsify: without the GPU init failure, OpenCL keeps the GPU offload', async () => {
+    const h = await setupChatScreen({ engine: 'llama', platform: 'android', modelFileName: 'ggml-small-Q4_0.gguf' });
+    h.enableGenerationDetailsViaUI();
+    h.render();
+
+    // No GPU-init failure → the OpenCL offload succeeds.
+    await reloadOnOpenCL(h);
+    await h.send('hello', { text: 'Hi there.' });
+    await h.rtl.waitFor(() => { expect(h.view!.queryByText(/Hi there\./)).not.toBeNull(); });
+
+    const meta = await h.rtl.waitFor(() => h.view!.getByTestId('generation-meta'));
+    // The native runtime may report a concrete GPU device label instead of the generic
+    // "OpenCL" string. The invariant is real offload: GPU=true, layers>0, and no CPU fallback.
+    const { llmService } = require('../../../src/services/llm');
+    const gpuInfo = llmService.getGpuInfo();
+    expect(gpuInfo.gpu).toBe(true);
+    expect(gpuInfo.gpuLayers).toBeGreaterThan(0);
+    expect(h.rtl.within(meta).queryByText(/\(\d+L\)/)).not.toBeNull();
+    expect(h.rtl.within(meta).queryByText('CPU')).toBeNull();
+  }, 30000); // reload now includes the device-critical memory-reclaim wait — allow for it under load
+});

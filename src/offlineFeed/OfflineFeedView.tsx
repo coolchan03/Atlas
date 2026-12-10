@@ -1,0 +1,51 @@
+import React from 'react';
+import { View, Text, ScrollView } from 'react-native';
+import { useThemedStyles } from '../theme/useThemedStyles';
+import type { ThemeColors } from '../theme';
+import { SPACING } from '../constants';
+import type { FeedPost, OfflineFeed } from './feedTypes';
+import { GENERATED_LABEL } from './feedTypes';
+
+interface Props {
+  feed: OfflineFeed;
+}
+
+/** Browses one saved offline feed. Every post carries the generated label. */
+export const OfflineFeedView: React.FC<Props> = ({ feed }) => {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <ScrollView testID="offline-feed">
+      <Text style={styles.topic}>{feed.topic}</Text>
+      {feed.posts.map((post) => (
+        <PostCard key={post.id} post={post} styles={styles} />
+      ))}
+    </ScrollView>
+  );
+};
+
+type Styles = ReturnType<typeof createStyles>;
+
+const PostCard: React.FC<{ post: FeedPost; styles: Styles }> = ({ post, styles }) => (
+  <View style={styles.card} testID={`feed-post-${post.id}`}>
+    <Text style={styles.meta}>{`${post.channel} · ${post.author}`}</Text>
+    <Text style={styles.title}>{post.title}</Text>
+    <Text style={styles.body}>{post.body}</Text>
+    {post.comments.map((c, i) => (
+      <View key={`${post.id}-c${i}`} style={styles.comment}>
+        <Text style={styles.meta}>{c.author}</Text>
+        <Text style={styles.body}>{c.body}</Text>
+      </View>
+    ))}
+    {post.generated && <Text style={styles.generated} testID="feed-generated-label">{GENERATED_LABEL}</Text>}
+  </View>
+);
+
+const createStyles = (colors: ThemeColors) => ({
+  topic: { fontSize: 18, fontWeight: '400' as const, color: colors.text, padding: SPACING.lg },
+  card: { backgroundColor: colors.surface, padding: SPACING.lg, marginHorizontal: SPACING.lg, marginBottom: SPACING.md, borderRadius: 8 },
+  meta: { fontSize: 12, color: colors.textSecondary },
+  title: { fontSize: 16, fontWeight: '400' as const, color: colors.text, marginTop: SPACING.xs },
+  body: { fontSize: 14, color: colors.text, marginTop: SPACING.xs },
+  comment: { marginTop: SPACING.md, paddingLeft: SPACING.md, borderLeftWidth: 1, borderLeftColor: colors.border },
+  generated: { fontSize: 12, color: colors.textSecondary, marginTop: SPACING.md, fontStyle: 'italic' as const },
+});

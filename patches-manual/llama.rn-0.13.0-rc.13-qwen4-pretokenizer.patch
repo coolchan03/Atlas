@@ -1,0 +1,12 @@
+--- a/node_modules/llama.rn/vendor/llama.cpp/src/llama-vocab.cpp	2026-12-06 20:50:02.709562145 +0000
++++ b/node_modules/llama.rn/vendor/llama.cpp/src/llama-vocab.cpp	2026-12-06 20:50:02.878714488 +0000
+@@ -2605,7 +2605,8 @@
+                 pre_type = LLAMA_VOCAB_PRE_TYPE_RAON;
+                 clean_spaces = false;
+             } else if (
+-                    tokenizer_pre == "qwen35") {
++                    tokenizer_pre == "qwen35" ||
++                    tokenizer_pre == "qwen4") { // Atlas: Qwen4 uses the Qwen2 pre-tokenizer, as qwen35 does
+                 pre_type = LLAMA_VOCAB_PRE_TYPE_QWEN35;
+                 clean_spaces = false;
+             } else if (

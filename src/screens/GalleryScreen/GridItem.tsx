@@ -1,0 +1,52 @@
+import React from 'react';
+import { View, Image, TouchableOpacity, useWindowDimensions } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
+import { AnimatedEntry } from '../../components/AnimatedEntry';
+import { useThemedStyles } from '../../theme';
+import { GeneratedImage } from '../../types';
+import { createStyles, galleryCell, galleryColumns } from './styles';
+
+interface GalleryGridItemProps {
+  item: GeneratedImage;
+  index: number;
+  isSelectMode: boolean;
+  isSelected: boolean;
+  onPress: () => void;
+  onLongPress: () => void;
+}
+
+export const GalleryGridItem: React.FC<GalleryGridItemProps> = ({
+  item,
+  index,
+  isSelectMode,
+  isSelected,
+  onPress,
+  onLongPress,
+}) => {
+  const styles = useThemedStyles(createStyles);
+  const { width } = useWindowDimensions();
+  const size = galleryCell(width, galleryColumns(width));
+
+  return (
+    <AnimatedEntry index={index} staggerMs={40} maxItems={15}>
+      <TouchableOpacity
+        style={[styles.gridItem, { width: size, height: size }]}
+        onPress={onPress}
+        onLongPress={onLongPress}
+        activeOpacity={0.8}
+      >
+        <Image
+          source={{ uri: `file://${item.imagePath}` }}
+          style={styles.gridImage}
+        />
+        {isSelectMode && (
+          <View style={[styles.selectionOverlay, isSelected && styles.selectionOverlaySelected]}>
+            <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
+              {isSelected && <Icon name="check" size={14} color="#fff" />}
+            </View>
+          </View>
+        )}
+      </TouchableOpacity>
+    </AnimatedEntry>
+  );
+};

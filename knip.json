@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["App.tsx", "__tests__/**/*.{ts,tsx}"],
+  "project": ["src/**/*.{ts,tsx}"],
+  "ignoreBinaries": ["swiftlint", "maestro", "xcpretty"],
+  "ignoreDependencies": [
+    "metro",
+    "react-compiler-runtime",
+    "eslint-plugin-react-compiler",
+    "eslint-plugin-react-native",
+    "eslint-plugin-react",
+    "eslint-plugin-react-hooks",
+    "@babel/preset-env",
+    "@babel/runtime",
+    "sonar-scanner"
+  ]
+}

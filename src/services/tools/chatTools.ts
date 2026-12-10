@@ -1,0 +1,94 @@
+/**
+ * Which tools a chat uses. One place decides it, for both what the chat shows and what a turn
+ * sends: the chat's own choice if it has one, else its agent's default tools, else the app-wide
+ * defaults from Settings -> Tools. Turning a tool on or off inside a chat changes only that chat.
+ */
+import { useAppStore, STUDY_TOOL_IDS } from '../../stores/appStore';
+import { useAgentStore } from '../../stores/agentStore';
+import { useChatStore } from '../../stores/chatStore';
+
+type ChatLike = { enabledTools?: string[]; agentId?: string | null; projectId?: string | null } | null | undefined;
+
+/**
+ * Tools that only make sense inside a project: the maths, science and study helpers, and the ones that read and
+ * update the project's own documents. A project chat always has them (nothing to switch on); a regular chat never
+ * sends them, so it has fewer tools to read and one less thing to configure.
+ */
+export const PROJECT_TOOL_IDS = [...STUDY_TOOL_IDS, 'search_knowledge_base', 'update_project_document', 'check_continuity', 'source_updates', 'add_source', 'case_status'];
+
+/** Project chats also get these by default: reading the project's files and remembering things. Other chats keep their own choice. */
+export const PROJECT_DEFAULT_TOOL_IDS = ['read_file', 'list_files', 'remember'];
+
+/**
+ * Permissions in a few switches instead of one per tool. Atlas only sends the model the tools a message could use
+ * (relevantTools.ts), so turning a whole group on does not slow replies down.
+ */
+export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
+  { id: 'facts', label: 'Check facts and the web', hint: 'Search the web, open links, know the date and time, use the calculator, look up FDA drug labels, check the latest accounting standards', tools: ['web_search', 'read_url', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'drug_label', 'standards_check'] },
+  { id: 'calendar', label: 'Calendar', hint: 'Read your events, and add one (asks first)', tools: ['calendar_events', 'add_calendar_event'] },
+  { id: 'files', label: 'Files', hint: 'List, read, write and open files, build web pages (asks before writing)', tools: ['list_files', 'read_file', 'write_file', 'create_web_page', 'open_file', 'coding_task', 'read_spreadsheet', 'ask_person'] },
+  { id: 'roles', label: 'Roles', hint: 'Start a role that works through a task list under time, step and spending limits, and waits when it needs you', tools: ['start_role', 'role_status', 'answer_role', 'stop_role'] },
+  { id: 'music', label: 'Make music', hint: 'Ask for a tune and a hidden composer with dozens of instruments writes and plays it (instrumental only)', tools: ['make_music'] },
+  { id: 'steps', label: 'Big jobs in steps', hint: 'A request with several parts, or a long text, is split into small steps and done one at a time, so a small model is not overwhelmed', tools: ['work_in_steps'] },
+  { id: 'agents', label: 'Ask other agents', hint: 'The assistant can ask a specialist (chef, accountant, repair helper) and pass their answer on. It asks you first, every time', tools: ['ask_specialist'] },
+  { id: 'memory', label: 'Memory', hint: 'Remember things about you', tools: ['remember'] },
+  { id: 'agent', label: 'Browse, GitHub and drafts', hint: 'Open and use websites (asks before each press and each form field), read and change your GitHub repos on their own branches (asks first), run code, and prepare drafts for you to approve', tools: ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_autofill', 'run_code', 'run_checks', 'check_page', 'queue_for_approval', 'morning_digest', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'github_account_repos', 'github_create_repo', 'github_status'] },
+  { id: 'phone', label: 'Phone', hint: 'Location, places on your offline maps, battery and storage, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'draft_message', 'schedule_task', 'make_helper', 'clipboard_copy', 'share_text'] },
+];
+
+/** Whether every tool of a group is on. */
+export const groupIsOn = (tools: string[], enabled: string[]): boolean => tools.every((t) => enabled.includes(t));
+
+/** The tool list with a whole group turned on or off. */
+export function withGroup(enabled: string[], tools: string[], on: boolean): string[] {
+  return on ? [...enabled, ...tools.filter((t) => !enabled.includes(t))] : enabled.filter((t) => !tools.includes(t));
+}
+
+/** Project chats get the project tools; other chats never do. */
+export function applyProjectScope(tools: string[], inProject: boolean): string[] {
+  if (inProject) {
+    const defaults = [...PROJECT_TOOL_IDS, ...PROJECT_DEFAULT_TOOL_IDS];
+    return [...tools, ...defaults.filter((t) => !tools.includes(t))];
+  }
+  return tools.filter((t) => !PROJECT_TOOL_IDS.includes(t));
+}
+
+/** Where a chat's tools come from, for the label on the tools screen. */
+export function toolSourceFor(conv: ChatLike): 'chat' | 'agent' | 'app' {
+  if (Array.isArray(conv?.enabledTools)) return 'chat';
+  const agent = conv?.agentId ? useAgentStore.getState().agents.find((a) => a.id === conv.agentId) : null;
+  return Array.isArray(agent?.enabledTools) ? 'agent' : 'app';
+}
+
+/** `appDefaults` lets a caller that already holds the settings pass them in. */
+export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): string[] {
+  // Safe mode: no tools at all, in the tool list and in what a turn sends (both read this function).
+  if (useAppStore.getState().settings.safeMode) return [];
+  return applyProjectScope(chosenTools(conv, appDefaults), !!conv?.projectId);
+}
+
+function chosenTools(conv: ChatLike, appDefaults?: string[]): string[] {
+  if (Array.isArray(conv?.enabledTools)) return conv!.enabledTools!;
+  const agent = conv?.agentId ? useAgentStore.getState().agents.find((a) => a.id === conv.agentId) : null;
+  if (Array.isArray(agent?.enabledTools)) return agent!.enabledTools!;
+  return appDefaults ?? useAppStore.getState().settings.enabledTools ?? [];
+}
+
+const conversation = (id: string) => useChatStore.getState().conversations.find((c) => c.id === id);
+
+/** Turns one tool on or off for this chat only (other chats keep theirs). */
+export function toggleChatTool(conversationId: string, toolId: string): void {
+  const cur = toolsForConversation(conversation(conversationId));
+  const next = cur.includes(toolId) ? cur.filter((t) => t !== toolId) : [...cur, toolId];
+  useChatStore.getState().setConversationTools(conversationId, next);
+}
+
+/** Turns a whole group of tools on or off for this chat only. */
+export function setChatToolGroup(conversationId: string, tools: string[], on: boolean): void {
+  useChatStore.getState().setConversationTools(conversationId, withGroup(toolsForConversation(conversation(conversationId)), tools, on));
+}
+
+/** Back to the agent's (or the app's) default tools. */
+export function resetChatTools(conversationId: string): void {
+  useChatStore.getState().setConversationTools(conversationId, null);
+}

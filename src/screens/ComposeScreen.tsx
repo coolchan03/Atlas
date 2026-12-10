@@ -1,0 +1,70 @@
+/**
+ * The full-screen text editor: the whole screen is the writing area, with the keyboard kept clear of it. Used to write a long message
+ * and to edit one. Cancel, the back button and closing the screen all leave the text as it was.
+ */
+import React, { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { useTheme } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { currentCompose, finishCompose } from '../services/compose/composeRequest';
+
+export const ComposeScreen: React.FC = () => {
+  const { colors } = useTheme();
+  const navigation = useNavigation();
+  // The request this screen was opened for (read once, so a newer request is not mistaken for it).
+  const [request] = useState(() => currentCompose());
+  const [text, setText] = useState(request?.initial ?? '');
+  // Closing the screen any way other than Save or Save only counts as cancelling, but only for the request it was opened for.
+  useEffect(() => () => { if (currentCompose() === request) finishCompose(null); }, [request]);
+  const close = (resend: boolean | null) => {
+    if (resend === null) finishCompose(null);
+    else finishCompose({ text: text.trim(), resend });
+    navigation.goBack();
+  };
+  const empty = !text.trim();
+  return (
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <TouchableOpacity onPress={() => close(null)} accessibilityRole="button" accessibilityLabel="Cancel" testID="compose-cancel" style={styles.action}>
+          <Text style={[styles.actionText, { color: colors.textSecondary }]}>Cancel</Text>
+        </TouchableOpacity>
+        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{request?.title ?? 'Compose'}</Text>
+        <View style={styles.actions}>
+          {!!request?.offerSaveOnly && (
+            <TouchableOpacity onPress={() => close(false)} disabled={empty} accessibilityRole="button" accessibilityLabel="Save without sending again" testID="compose-save-only" style={styles.action}>
+              <Text style={[styles.actionText, { color: empty ? colors.textMuted : colors.primary }]}>Save only</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity onPress={() => close(true)} disabled={empty} accessibilityRole="button" accessibilityLabel={request?.offerSaveOnly ? 'Save and send again' : 'Done'} testID="compose-done" style={styles.action}>
+            <Text style={[styles.actionText, { color: empty ? colors.textMuted : colors.primary }]}>{request?.offerSaveOnly ? 'Send again' : 'Done'}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          autoFocus
+          multiline
+          textAlignVertical="top"
+          placeholder="Write your message"
+          placeholderTextColor={colors.textMuted}
+          testID="compose-input"
+          style={[styles.input, { color: colors.text }]}
+        />
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  title: { ...TYPOGRAPHY.label, flexShrink: 1, marginHorizontal: SPACING.sm },
+  actions: { flexDirection: 'row', alignItems: 'center' },
+  action: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: SPACING.sm },
+  actionText: { ...TYPOGRAPHY.label },
+  input: { flex: 1, paddingHorizontal: SPACING.lg, paddingTop: SPACING.md, ...TYPOGRAPHY.body },
+});

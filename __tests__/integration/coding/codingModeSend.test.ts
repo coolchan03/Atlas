@@ -1,0 +1,40 @@
+/**
+ * Coding mode from the chat: the typed task runs as a coding_task on the chat's project, and the chat gets the request and
+ * the reply. Fakes sit at the device boundary only: the model call, the file calls and the chat store write.
+ */
+import { sendCodingTask } from '../../../src/screens/ChatScreen/codingModeSend';
+import * as DT from '../../../src/atlasTools/deviceTools';
+import { completeSmallTask } from '../../../src/services/engines';
+import { useChatStore } from '../../../src/stores/chatStore';
+
+jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn() }));
+jest.mock('../../../src/atlasTools/deviceTools', () => ({ readFile: jest.fn(), writeFile: jest.fn() }));
+jest.mock('../../../src/stores/chatStore', () => ({ useChatStore: { getState: jest.fn() } }));
+
+const addMessage = jest.fn();
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  (useChatStore.getState as jest.Mock).mockReturnValue({ addMessage });
+  (DT.readFile as jest.Mock).mockResolvedValue('File not found: CODING_RULES.md');
+  (DT.writeFile as jest.Mock).mockResolvedValue('Wrote src/hello.ts');
+  (completeSmallTask as jest.Mock).mockResolvedValue(
+    JSON.stringify({ files: [{ path: 'src/hello.ts', content: 'export const hello = 1;', summary: 'Greeting constant.' }] }),
+  );
+});
+
+it('runs the typed task on the project and saves the request and the reply to the chat', async () => {
+  await sendCodingTask('conv-1', 'proj-1', 'Add a hello constant');
+
+  expect(DT.writeFile).toHaveBeenCalledWith('src/hello.ts', 'export const hello = 1;', false);
+  expect(addMessage).toHaveBeenNthCalledWith(1, 'conv-1', { role: 'user', content: 'Coding task: Add a hello constant' });
+  expect(addMessage).toHaveBeenLastCalledWith('conv-1', { role: 'assistant', content: 'src/hello.ts: Greeting constant.' });
+});
+
+it('saves the failure to the chat when the model reply has no file list', async () => {
+  (completeSmallTask as jest.Mock).mockResolvedValue('Sorry, no code today.');
+  await sendCodingTask('conv-1', 'proj-1', 'Add a hello constant');
+
+  expect(DT.writeFile).not.toHaveBeenCalled();
+  expect(addMessage).toHaveBeenLastCalledWith('conv-1', { role: 'assistant', content: 'The model did not return a file list.' });
+});

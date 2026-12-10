@@ -1,0 +1,81 @@
+import { runGatedTool } from '../../../src/services/tools/toolGate';
+import { startTurn } from '../../../src/services/tools/fetchedText';
+import { useToolApprovals } from '../../../src/services/tools/toolApprovals';
+import { useToolAudit } from '../../../src/services/tools/toolAudit';
+import { useToolKillSwitch } from '../../../src/services/tools/killSwitch';
+import type { ToolCall, ToolResult } from '../../../src/services/tools/types';
+
+const CHAT = 'chat-gate-test';
+
+const doneResult = (name: string): ToolResult => ({ name, content: `${name} done`, durationMs: 1 });
+
+beforeEach(() => {
+  useToolApprovals.setState({ allowedByChat: {} });
+  useToolAudit.setState({ entries: [] });
+  useToolKillSwitch.setState({ engaged: false });
+});
+
+describe('tool approval policy', () => {
+  it('refuses a send tool call without approval and runs it once the chat allows that tool', async () => {
+    const call: ToolCall = { id: 'c1', name: 'browse_click', arguments: { selector: '#send' } };
+    const run = jest.fn(async () => doneResult('browse_click'));
+
+    const refused = await runGatedTool(call, CHAT, run);
+    expect(run).not.toHaveBeenCalled();
+    expect(refused.error).toMatch(/needs the person's yes/);
+
+    useToolApprovals.getState().allowForChat(CHAT, 'browse_click');
+    const ran = await runGatedTool(call, CHAT, run);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(ran.content).toBe('browse_click done');
+  });
+});
+
+describe('tool audit log', () => {
+  it('records a completed tool call with its tool, status and input summary, masking secret keys', async () => {
+    useToolApprovals.getState().allowForChat(CHAT, 'write_file');
+    const call: ToolCall = { id: 'c2', name: 'write_file', arguments: { path: 'notes.txt', api_key: 'sk-secret-value' } };
+
+    await runGatedTool(call, CHAT, async () => doneResult('write_file'));
+
+    const [entry] = useToolAudit.getState().entries;
+    expect(entry).toMatchObject({ tool: 'write_file', status: 'ok', risk: 'write', chatId: CHAT });
+    expect(entry.inputSummary).toContain('path=notes.txt');
+    expect(entry.inputSummary).toContain('api_key=[redacted]');
+    expect(entry.inputSummary).not.toContain('sk-secret-value');
+  });
+});
+
+describe('tool kill switch', () => {
+  it('refuses every tool call while engaged, and runs them again after release', async () => {
+    const call: ToolCall = { id: 'c3', name: 'calculator', arguments: { expression: '2+2' } };
+    const run = jest.fn(async () => doneResult('calculator'));
+
+    useToolKillSwitch.getState().engage();
+    const refused = await runGatedTool(call, CHAT, run);
+    expect(run).not.toHaveBeenCalled();
+    expect(refused.error).toMatch(/kill switch/);
+
+    useToolKillSwitch.getState().release();
+    await runGatedTool(call, CHAT, run);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('text fetched from outside', () => {
+  it('refuses an action after a web read in the same turn, and allows it again in a new turn', async () => {
+    const CHAT_FETCH = 'chat-fetch-test';
+    useToolApprovals.getState().allowForChat(CHAT_FETCH, 'read_url');
+    useToolApprovals.getState().allowForChat(CHAT_FETCH, 'write_file');
+    await runGatedTool({ id: 'r1', name: 'read_url', arguments: { url: 'https://example.com' } }, CHAT_FETCH, async () => doneResult('read_url'));
+
+    const write = jest.fn(async () => doneResult('write_file'));
+    const refused = await runGatedTool({ id: 'w1', name: 'write_file', arguments: { path: 'a.txt' } }, CHAT_FETCH, write);
+    expect(write).not.toHaveBeenCalled();
+    expect(refused.error).toMatch(/already read text from outside/);
+
+    startTurn(CHAT_FETCH);
+    await runGatedTool({ id: 'w2', name: 'write_file', arguments: { path: 'a.txt' } }, CHAT_FETCH, write);
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+});

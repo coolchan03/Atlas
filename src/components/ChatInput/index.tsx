@@ -1,0 +1,473 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { useChatDrafts, recoverDraft, NEW_CHAT_DRAFT } from '../../chats/draftStore';
+import { useQuoteDraft } from '../../utils/quoteDraft';
+import { SavedPromptsSheet } from '../../prompts/SavedPromptsSheet';
+import { insertSavedPrompt } from '../../prompts/policy';
+import { RewriteButton } from '../RewriteButton';
+import { requestCompose } from '../../services/compose/composeRequest';
+import { View, TextInput, TouchableOpacity, StyleSheet, Platform, ActionSheetIOS } from 'react-native';
+import { SkillSuggestions } from './SkillSuggestions';
+import Icon from 'react-native-vector-icons/Feather';
+import { useTheme, useThemedStyles } from '../../theme';
+import { ImageModeState, MediaAttachment } from '../../types';
+import { VoiceRecordButton } from '../VoiceRecordButton';
+import { RecordingHint } from './RecordingHint';
+import { ComposerIconsRow } from './ComposerIconsRow';
+import { CodingModeButton } from './CodingModeButton';
+import { AttachStep } from 'react-native-spotlight-tour';
+import { triggerHaptic } from '../../services/haptics';
+import logger from '../../utils/logger';
+import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../CustomAlert';
+import { createStyles, PILL_ICON_SIZE } from './styles';
+import { QueueRow } from './Toolbar';
+import { AttachmentPreview, useAttachments } from './Attachments';
+import { useVoiceInput } from './Voice';
+import { buildVoiceNoteHandlers } from './voiceNoteSend';
+import { QuickSettingsPopover, AttachPickerPopover } from './Popovers';
+import { useKeyboardAwarePopover } from './useKeyboardAwarePopover';
+import { useAppStore } from '../../stores';
+import { useUiModeStore } from '../../stores';
+import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
+
+interface ChatInputProps {
+  /** Text put in the box when it appears (a project's quick start); the person edits and sends it. */
+  starterText?: string;
+  onSend: (message: string, attachments?: MediaAttachment[], imageMode?: ImageModeState) => void;
+  onStop?: () => void;
+  disabled?: boolean;
+  isGenerating?: boolean;
+  placeholder?: string;
+  supportsVision?: boolean;
+  conversationId?: string | null;
+  imageModelLoaded?: boolean;
+  onImageModeChange?: (mode: ImageModeState) => void;
+  onOpenSettings?: () => void;
+  queueCount?: number;
+  queuedTexts?: string[];
+  onClearQueue?: () => void;
+  onToolsPress?: () => void;
+  /** Coding mode: the typed text becomes a coding task on the chat's project. Absent when the chat has no project. */
+  onCodingMode?: (task: string) => void;
+  enabledToolCount?: number;
+  supportsToolCalling?: boolean;
+  supportsThinking?: boolean;
+  onRepairVision?: () => void;
+  /** Whether the active text model is a remote (server) model. Remote models
+   * can't be repaired from the Download Manager, so the "no vision" dialog must
+   * not offer that action for them. */
+  isRemote?: boolean;
+  /** True when the active model IS a vision model but its projector isn't installed (repairable). */
+  visionNeedsRepair?: boolean;
+  activeSpotlight?: number | null;
+  /** Opens the shared fullscreen image viewer when a pending (pre-send)
+   * attachment thumbnail is tapped — the same handler in-message images use. */
+  onImagePress?: (uri: string) => void;
+}
+
+const IMAGE_MODE_CYCLE: ImageModeState[] = ['auto', 'force', 'disabled'];
+
+/**
+ * Expanded width of the collapsing pill-icons row. '+' and the settings gear
+ * are always present; the thinking toggle and the mode toggle are
+ * conditional. Sizing to the real count prevents the rightmost icons from
+ * being clipped by the row's `overflow: hidden`.
+ */
+// Attach + quick-settings only. The Chat/Voice mode toggle is no longer in this
+// (collapsing) row — it's rendered persistently above the input instead.
+const computePillIconsWidth = (): number => PILL_ICON_SIZE * 2;
+
+/**
+ * Alert shown when the user attaches an image to a model without vision support.
+ * Remote (server) models have no local vision-projector file to repair, so the
+ * Download Manager / eye-icon advice is omitted for them — it can't be acted on.
+ */
+const buildNoVisionAlert = (opts: {
+  isRemote: boolean;
+  /** The active model IS a vision model but its projector (mmproj) isn't installed — repairable. */
+  needsRepair?: boolean;
+  onRepairVision?: () => void;
+  dismiss: () => void;
+}): AlertState => {
+  if (opts.isRemote) {
+    return showAlert(
+      'Vision Not Supported',
+      'This remote model does not support image input.\n\nSelect a vision-capable model on the server, or switch to a local vision model to send images.',
+      [{ text: 'OK', onPress: opts.dismiss }],
+    );
+  }
+  // Distinguish the two states the system can tell apart: a vision model MISSING its projector (repairable)
+  // vs a model that simply has no vision. Only offer repair when it can actually be repaired.
+  if (opts.needsRepair) {
+    return showAlert(
+      'Vision File Missing',
+      'This model supports vision, but its vision file has not been installed.\n\nOpen Download Manager and tap the wrench next to the model to download it.',
+      [
+        { text: 'Cancel', onPress: opts.dismiss },
+        ...(opts.onRepairVision
+          ? [{ text: 'Go to Download Manager', onPress: () => { opts.dismiss(); opts.onRepairVision!(); } }]
+          : [{ text: 'OK' }]),
+      ],
+    );
+  }
+  return showAlert(
+    'Vision Not Supported',
+    'This model does not support image input.\n\nSwitch to a vision-capable model to send images.',
+    [{ text: 'OK', onPress: opts.dismiss }],
+  );
+};
+
+// ─── Main Component ─────────────────────────────────────────────────────────
+
+export const ChatInput: React.FC<ChatInputProps> = ({
+  starterText,
+  onSend,
+  onStop,
+  disabled,
+  isGenerating,
+  placeholder = 'Message',
+  supportsVision = false,
+  visionNeedsRepair = false,
+  conversationId,
+  imageModelLoaded = false,
+  onImageModeChange,
+  onOpenSettings: _onOpenSettings,
+  queueCount = 0,
+  queuedTexts = [],
+  onClearQueue,
+  onToolsPress,
+  onCodingMode,
+  enabledToolCount = 0,
+  supportsToolCalling = false,
+  supportsThinking = false,
+  onRepairVision,
+  isRemote = false,
+  activeSpotlight = null,
+  onImagePress,
+}) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  // The unsent text is kept per chat, so a restart brings it back (see chats/draftStore.ts).
+  const draftKey = conversationId ?? NEW_CHAT_DRAFT;
+  const [message, setMessage] = useState(() => starterText ?? recoverDraft(draftKey));
+  useEffect(() => { if (starterText) setMessage(starterText); }, [starterText]);
+  useEffect(() => { useChatDrafts.getState().setDraft(draftKey, message); }, [draftKey, message]);
+  // "Ask about this" on a reply puts a quote of it in front of what is being typed.
+  const quote = useQuoteDraft((q) => q.text);
+  const quoteOwner = useQuoteDraft((q) => q.conversationId);
+  useEffect(() => {
+    if (!quote) return;
+    const scoped = useQuoteDraft.getState().take(conversationId);
+    if (scoped) setMessage(m => m ? `${m}\n\n${scoped}` : scoped);
+  }, [quote, quoteOwner, conversationId]);
+  const [imageMode, setImageMode] = useState<ImageModeState>('auto');
+  const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
+  const quickSettings = useKeyboardAwarePopover();
+  const [promptsOpen, setPromptsOpen] = useState(false);
+  const attachPicker = useKeyboardAwarePopover();
+  const voicePicker = useKeyboardAwarePopover();
+  const inputRef = useRef<TextInput>(null);
+  const attachmentsRef = useRef<MediaAttachment[]>([]);
+  const hasText = message.length > 0;
+
+  const { attachments, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, addAudioAttachment } = useAttachments(setAlertState);
+  attachmentsRef.current = attachments;
+  const interfaceMode = useUiModeStore((s) => s.interfaceMode);
+  const isAudioMode = interfaceMode === 'audio';
+
+  // All voice-note send/attach decisions live in buildVoiceNoteHandlers (the
+  // owning logic), not in this View. The View only supplies dependencies and
+  // dispatches; a standalone Chat-mode note and Audio Mode both auto-send through
+  // the one shared path so buildOAIMessages handles text/vision/audio models.
+  const voiceHandlers = buildVoiceNoteHandlers({
+    getComposerText: () => message,
+    getPendingAttachments: () => attachmentsRef.current,
+    isAudioMode,
+    imageMode,
+    onSend,
+    addAudioAttachment,
+    clearAttachments,
+    onHaptic: () => triggerHaptic('impactMedium'),
+    appendTranscript: (text) => setMessage(prev => {
+      const prefix = prev.trim() ? `${prev.trim()} ` : '';
+      return prefix + text;
+    }),
+  });
+
+  const { isRecording, isModelLoading, isTranscribing, partialResult, error, voiceAvailable, startRecording, stopRecording, cancelRecording } = useVoiceInput({
+    conversationId,
+    onTranscript: voiceHandlers.onTranscript,
+    onAudioAttachment: voiceHandlers.onAudioAttachment,
+    onAutoSend: voiceHandlers.onAutoSend,
+  });
+
+  const { settings: appSettings, updateSettings: updateAppSettings } = useAppStore();
+  const thinkingEnabled = appSettings.thinkingEnabled;
+
+  const handleThinkingToggle = () => {
+    triggerHaptic('impactLight');
+    updateAppSettings(require('../../atlasTools/thinking').nextLevel(appSettings));
+  };
+
+  const canSend = (message.trim().length > 0 || attachments.length > 0) && !disabled;
+
+  const handleSend = () => {
+    logger.log(`[COMPOSER-SM] handleSend canSend=${canSend} disabled=${disabled} hasText=${message.trim().length > 0} attachments=${attachments.length} imageMode=${imageMode}`);
+    if (!canSend) return;
+    triggerHaptic('impactMedium');
+    onSend(message.trim(), attachments.length > 0 ? attachments : undefined, imageMode);
+    setMessage('');
+    clearAttachments();
+    inputRef.current?.focus();
+    if (imageMode === 'force') {
+      setImageMode('auto');
+      onImageModeChange?.('auto');
+    }
+  };
+
+  const handleImageModeToggle = () => {
+    // Gate on whether an image model is DOWNLOADED, not whether it was selected
+    // on the Home screen. If one is downloaded but not yet selected, select it
+    // here (it loads lazily on the next send). Only warn when none exist.
+    if (!imageModelLoaded) {
+      const { downloadedImageModels, setActiveImageModelId } = useAppStore.getState();
+      if (downloadedImageModels.length === 0) {
+        setAlertState(showAlert('No Image Model', 'Download an image generation model from the Models screen to enable this feature.', [{ text: 'OK' }]));
+        quickSettings.hide();
+        return;
+      }
+      setActiveImageModelId(downloadedImageModels[0].id);
+    }
+    const newMode = IMAGE_MODE_CYCLE[(IMAGE_MODE_CYCLE.indexOf(imageMode) + 1) % IMAGE_MODE_CYCLE.length];
+    setImageMode(newMode);
+    onImageModeChange?.(newMode);
+  };
+
+  const handleVisionPress = () => {
+    if (!supportsVision) {
+      setAlertState(buildNoVisionAlert({ isRemote, needsRepair: visionNeedsRepair, onRepairVision, dismiss: () => setAlertState(hideAlert()) }));
+      return;
+    }
+    handlePickImage();
+  };
+
+  const handleStop = () => {
+    if (onStop && isGenerating) {
+      triggerHaptic('impactLight');
+      onStop();
+    }
+  };
+
+  const handleQuickSettingsPress = () => quickSettings.show();
+
+  const handleAttachPress = () => {
+    logger.log(`[COMPOSER-SM] attach pressed platform=${Platform.OS} supportsVision=${supportsVision}`);
+    if (Platform.OS === 'ios') {
+      const options = supportsVision
+        ? ['Photo', 'Document', 'Cancel']
+        : ['Document', 'Cancel'];
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options, cancelButtonIndex: options.length - 1 },
+        (index) => {
+          if (supportsVision) {
+            if (index === 0) handleVisionPress();
+            else if (index === 1) handlePickDocument();
+          } else {
+            if (index === 0) handlePickDocument();
+          }
+        },
+      );
+    } else {
+      attachPicker.show();
+    }
+  };
+
+  // ─── Audio mode: the voice feature renders the mic-only layout via a slot ─────────────────
+  // With no audio slot, interfaceMode never becomes 'audio' and this branch is skipped.
+  const AudioInput = getSlot(SLOTS.chatInputAudioMode);
+  if (isAudioMode && AudioInput) {
+    return (
+      <AudioInput
+        styles={styles}
+        disabled={disabled}
+        onSend={onSend}
+        isGenerating={isGenerating}
+        imageMode={imageMode}
+        imageModelLoaded={imageModelLoaded}
+        supportsThinking={supportsThinking}
+        supportsToolCalling={supportsToolCalling}
+        enabledToolCount={enabledToolCount}
+        thinkingEnabled={thinkingEnabled}
+        attachments={attachments}
+        onRemoveAttachment={removeAttachment}
+        onClearAttachments={clearAttachments}
+        queueCount={queueCount}
+        queuedTexts={queuedTexts}
+        onClearQueue={onClearQueue}
+        isRecording={isRecording}
+        voiceAvailable={voiceAvailable}
+        isModelLoading={isModelLoading}
+        isTranscribing={isTranscribing}
+        partialResult={partialResult}
+        error={error}
+        onStartRecording={startRecording}
+        onStopRecording={stopRecording}
+        onCancelRecording={cancelRecording}
+        onStop={onStop}
+        onImageModeToggle={handleImageModeToggle}
+        onThinkingToggle={handleThinkingToggle}
+        onToolsPress={onToolsPress}
+        onVisionPress={handleVisionPress}
+        onPickDocument={handlePickDocument}
+        onAttachPress={handleAttachPress}
+        attachPicker={attachPicker}
+        voicePicker={voicePicker}
+        quickSettings={quickSettings}
+        supportsVision={supportsVision}
+        alertState={alertState}
+        setAlertState={setAlertState}
+      />
+    );
+  }
+
+  // Inline Chat↔Audio toggle (empty slot → null).
+  const pillIconsExpandedWidth = computePillIconsWidth();
+  // Opens the full-screen editor with what is typed so far; Done writes it back, Cancel keeps it as it was.
+  const expandComposer = async () => {
+    const result = await requestCompose({ title: 'Write message', initial: message });
+    if (result) setMessage(result.text);
+  };
+
+  const actionButton = canSend ? (
+    <TouchableOpacity accessibilityLabel="Send"
+      testID="send-button"
+      style={styles.circleButton}
+      onPress={handleSend}
+    >
+      <Icon name="send" size={18} color={colors.background} />
+    </TouchableOpacity>
+  ) : isGenerating && onStop ? (
+    <TouchableOpacity accessibilityLabel="Stop"
+      testID="stop-button"
+      style={[styles.circleButton, styles.circleButtonStop]}
+      onPress={handleStop}
+    >
+      <Icon name="square" size={18} color={colors.background} />
+    </TouchableOpacity>
+  ) : (
+    <VoiceRecordButton
+      isRecording={isRecording}
+      isAvailable={voiceAvailable}
+      isModelLoading={isModelLoading}
+      isTranscribing={isTranscribing}
+      asSendButton
+      partialResult={partialResult}
+      error={error}
+      disabled={disabled}
+      onStartRecording={startRecording}
+      onStopRecording={stopRecording}
+      onCancelRecording={cancelRecording}
+    />
+  );
+
+  return (
+    <View style={styles.container}>
+      <AttachmentPreview attachments={attachments} onRemove={removeAttachment} onImagePress={onImagePress} />
+      <QueueRow
+        queueCount={queueCount}
+        queuedTexts={queuedTexts}
+        onClearQueue={onClearQueue}
+      />
+      <SkillSuggestions message={message} onPick={setMessage} />
+      <View style={styles.mainRow}>
+        <View style={styles.pill}>
+          {isRecording ? (
+            // Push-to-talk hint inline in the composer (WhatsApp pattern) — see RecordingHint.
+            <RecordingHint />
+          ) : (
+            <>
+              <TextInput
+                ref={inputRef}
+                testID="chat-input"
+                style={styles.pillInput}
+                value={message}
+                onChangeText={setMessage}
+                placeholder={placeholder}
+                placeholderTextColor={colors.textMuted}
+                multiline
+                scrollEnabled
+                editable={!disabled}
+                blurOnSubmit={false}
+                returnKeyType="default"
+              />
+              {hasText && !disabled && <RewriteButton text={message} onResult={setMessage} colors={colors} />}
+              {!disabled && (
+                <TouchableOpacity testID="composer-expand" accessibilityRole="button" accessibilityLabel="Open full-screen editor" onPress={expandComposer} style={styles.pillIconButton}>
+                  <Icon name="maximize-2" size={18} color={colors.primary} />
+                </TouchableOpacity>
+              )}
+              {!!onCodingMode && (
+                <CodingModeButton
+                  canSend={!disabled && !!message.trim()}
+                  onPress={() => { const task = message.trim(); setMessage(''); onCodingMode(task); }}
+                />
+              )}
+              <ComposerIconsRow
+                pillIconsExpandedWidth={pillIconsExpandedWidth}
+                attachTriggerRef={attachPicker.triggerRef}
+                onAttachPress={handleAttachPress}
+                quickSettingsTriggerRef={quickSettings.triggerRef}
+                onQuickSettingsPress={handleQuickSettingsPress}
+                disabled={disabled}
+              />
+            </>
+          )}
+        </View>
+
+        {activeSpotlight === 12 ? (
+          <AttachStep index={12} style={spotlightStyles.centered}>{actionButton}</AttachStep>
+        ) : actionButton}
+      </View>
+
+      {Platform.OS !== 'ios' && (
+        <AttachPickerPopover
+          visible={attachPicker.visible}
+          onClose={attachPicker.hide}
+          anchorY={attachPicker.anchor.y}
+          anchorX={attachPicker.anchor.x}
+          anchorTop={attachPicker.anchor.top}
+          supportsVision={supportsVision}
+          onPhoto={handleVisionPress}
+          onDocument={handlePickDocument}
+        />
+      )}
+
+      <QuickSettingsPopover
+        visible={quickSettings.visible}
+        onClose={quickSettings.hide}
+        anchorY={quickSettings.anchor.y}
+        anchorX={quickSettings.anchor.x}
+        anchorTop={quickSettings.anchor.top}
+        imageMode={imageMode}
+        onImageModeToggle={handleImageModeToggle}
+        imageModelLoaded={imageModelLoaded}
+        supportsThinking={supportsThinking}
+        supportsToolCalling={supportsToolCalling}
+        enabledToolCount={enabledToolCount}
+        onToolsPress={onToolsPress}
+        onSavedPrompts={() => setPromptsOpen(true)}
+      />
+      {promptsOpen && <SavedPromptsSheet onClose={() => setPromptsOpen(false)} onInsert={text => setMessage(current => insertSavedPrompt(current, text))} />}
+      <CustomAlert
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        buttons={alertState.buttons}
+        onClose={() => setAlertState(hideAlert())}
+      />
+    </View>
+  );
+};
+
+const spotlightStyles = StyleSheet.create({
+  centered: { alignSelf: 'center' },
+});

@@ -1,0 +1,80 @@
+/**
+ * ChatInput draft recovery: the unsent text of a chat is back in the composer when the chat opens again,
+ * but an expired draft is not. Rendered through ChatInput, the same entry point the person types into.
+ */
+import React from 'react';
+import { render } from '@testing-library/react-native';
+import { useChatDrafts } from '../../../src/chats/draftStore';
+import { DRAFT_MAX_AGE_MS } from '../../../src/chats/draftRecovery';
+import { ChatInput } from '../../../src/components/ChatInput';
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ goBack: () => {}, navigate: () => {} }),
+}));
+
+jest.mock('../../../src/stores', () => {
+  const useUiModeStore = (selector?: (s: { interfaceMode: string }) => unknown) => {
+    const state = { interfaceMode: 'chat' };
+    return selector ? selector(state) : state;
+  };
+  useUiModeStore.getState = () => ({ interfaceMode: 'chat' });
+  useUiModeStore.subscribe = jest.fn(() => () => undefined);
+  const appState = {
+    settings: { thinkingEnabled: false },
+    updateSettings: jest.fn(),
+    downloadedModels: [],
+    activeModelId: null,
+    downloadedImageModels: [],
+    setActiveImageModelId: jest.fn(),
+  };
+  const useAppStore = () => appState;
+  useAppStore.getState = () => appState;
+  return {
+    useWhisperStore: () => ({ downloadedModelId: null }),
+    useAppStore,
+    useUiModeStore,
+  };
+});
+
+jest.mock('../../../src/hooks/useWhisperTranscription', () => ({
+  useWhisperTranscription: () => ({
+    isRecording: false,
+    isModelLoaded: false,
+    isModelLoading: false,
+    isTranscribing: false,
+    partialResult: '',
+    finalResult: null,
+    error: null,
+    startRecording: jest.fn(),
+    stopRecording: jest.fn(),
+    clearResult: jest.fn(),
+  }),
+}));
+
+const DAY_AGO = Date.now() - DRAFT_MAX_AGE_MS - 60_000;
+
+describe('ChatInput draft recovery', () => {
+  beforeEach(() => {
+    useChatDrafts.setState({ drafts: {}, savedAt: {} });
+  });
+
+  it('puts back the unsent text of the same chat when it is opened again', () => {
+    useChatDrafts.setState({ drafts: { 'chat-1': 'half a thought' }, savedAt: { 'chat-1': Date.now() } });
+    const { getByTestId } = render(<ChatInput onSend={jest.fn()} conversationId="chat-1" />);
+    expect(getByTestId('chat-input').props.value).toBe('half a thought');
+  });
+
+  it('does not restore a draft that has been saved for more than a day', () => {
+    useChatDrafts.setState({ drafts: { 'chat-2': 'stale words' }, savedAt: { 'chat-2': DAY_AGO } });
+    const { getByTestId } = render(<ChatInput onSend={jest.fn()} conversationId="chat-2" />);
+    expect(getByTestId('chat-input').props.value).toBe('');
+    expect(useChatDrafts.getState().drafts['chat-2']).toBeUndefined();
+  });
+
+  it('keeps each chat draft separate', () => {
+    useChatDrafts.setState({ drafts: { 'chat-3': 'for chat three' }, savedAt: { 'chat-3': Date.now() } });
+    const { getByTestId } = render(<ChatInput onSend={jest.fn()} conversationId="chat-4" />);
+    expect(getByTestId('chat-input').props.value).toBe('');
+  });
+});
