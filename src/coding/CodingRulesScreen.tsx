@@ -10,6 +10,7 @@ import * as DT from '../atlasTools/deviceTools';
 import { CODING_RULES_FILE, loadCodingRules, saveCodingRules } from './codingRules';
 import { loadCodingMemory } from './codingMemory';
 import { DependencyApprovalCard } from './DependencyApprovalCard';
+import { CodingBudgetCard } from './CodingBudgetCard';
 import { logIgnored } from '../utils/logIgnored';
 
 /** Reads a project file from the workspace. A missing file gives null. */
@@ -67,6 +68,8 @@ export const CodingRulesScreen: React.FC<Props> = ({ projectId = '' }) => {
         <Button title="Save rules" onPress={() => save().catch(logIgnored('save coding rules'))} testID="coding-rules-save" />
         {!!status && <Text style={styles.meta} testID="coding-rules-status">{status}</Text>}
         <DependencyApprovalCard />
+        <Text style={styles.title}>Last coding run</Text>
+        <CodingBudgetCard />
         <Text style={styles.title}>Project memory</Text>
         <View testID="coding-memory">
           {memory.length === 0 ? <Text style={styles.meta} testID="coding-memory-empty">No notes yet.</Text> : null}

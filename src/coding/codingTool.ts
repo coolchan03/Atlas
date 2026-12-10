@@ -12,6 +12,7 @@ import { loadCodingMemory, saveCodingNote } from './codingMemory';
 import { findDependencyReasons } from './dependencyGate';
 import { holdChangeStored } from './heldChangesStore';
 import { rejectionNotes } from './rejectionRules';
+import { useCodingRunMeasure } from './codingRunMeasure';
 import { rejectionRulesFor } from './rejectionRuleStore';
 import { runTestFirstLoop, type TestRunResult } from './testFirstLoop';
 
@@ -69,8 +70,18 @@ export const DEVICE_TEST_RUNNER: TestFirstOptions['runTests'] = null;
 
 const NO_TEST_RUNNER = 'Test-first is on, but this device has no test runner yet. Nothing was written or run.';
 
-/** Runs one coding task and returns the chat text: one `path: summary` line per file. */
+/** Runs one coding task and returns the chat text: one `path: summary` line per file. The run is measured for its budgets. */
 export async function runCodingTask(task: string, opts: CodingTaskOptions = {}): Promise<string> {
+  const written: CodedFile[] = [];
+  const started = Date.now();
+  try {
+    return await runCodingTaskBody(task, opts, written);
+  } finally {
+    useCodingRunMeasure.getState().record({ label: task.trim().slice(0, 60), durationMs: Date.now() - started, files: written });
+  }
+}
+
+async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written: CodedFile[]): Promise<string> {
   const readText = async (path: string) => {
     const text = await DT.readFile(path);
     return text.startsWith('File not found') ? null : text;
@@ -102,7 +113,7 @@ export async function runCodingTask(task: string, opts: CodingTaskOptions = {}):
         }
         return draft;
       },
-      writeFile: async (path, content) => { await DT.writeFile(path, content, false); },
+      writeFile: async (path, content) => { await DT.writeFile(path, content, false); written.push({ path, content, summary: '' }); },
     });
     if (result.paths.length) chatLines.push(result.chatMessage);
     if (heldMessage) throw new Error('held');
