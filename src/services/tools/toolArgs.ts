@@ -1,7 +1,7 @@
 import type { ToolCall } from './types';
 
 /** Small models often name an argument differently ("filename" for "path", "text" for "content"). Accept the usual alternatives. */
-const ALIASES: Record<string, string[]> = {
+export const PARAM_ALIASES: Record<string, string[]> = {
   path: ['file_path', 'filepath', 'filename', 'file_name', 'file', 'name'],
   content: ['text', 'body', 'data', 'file_content', 'contents'],
   name: ['title', 'document', 'document_name', 'doc'],
@@ -9,7 +9,7 @@ const ALIASES: Record<string, string[]> = {
 export function arg(call: ToolCall, param: string): unknown {
   const a = call.arguments ?? {};
   if (a[param] !== undefined && a[param] !== null && a[param] !== '') return a[param];
-  for (const alt of ALIASES[param] ?? []) if (a[alt] !== undefined && a[alt] !== null && a[alt] !== '') return a[alt];
+  for (const alt of PARAM_ALIASES[param] ?? []) if (a[alt] !== undefined && a[alt] !== null && a[alt] !== '') return a[alt];
   return a[param];
 }
 

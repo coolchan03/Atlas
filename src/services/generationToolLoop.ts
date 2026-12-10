@@ -9,6 +9,7 @@ import { useChatStore, useRemoteServerStore, useAppStore } from '../stores';
 import { Message } from '../types';
 import { getToolsAsOpenAISchema, executeToolCall } from './tools';
 import { AVAILABLE_TOOLS } from './tools/registry';
+import { toolCallSchemaProblem } from './tools/toolSchema';
 import { withTimeout } from '../utils/withTimeout';
 import { fileClaimNote } from './fileClaim';
 import type { ToolCall, ToolResult } from './tools/types';
@@ -99,6 +100,12 @@ async function executeToolCallSafely(tc: ToolCall, enabledToolIds: string[] | un
   if (!ext && enabledToolIds && BUILT_IN_TOOL_IDS.has(tc.name) && !enabledToolIds.includes(tc.name)) {
     logger.warn(`[ToolLoop] refused "${tc.name}": not enabled for this chat`);
     return toolErrorResult(tc, new Error(`The "${tc.name}" tool is not enabled for this chat, so it was not run.`), start);
+  }
+  // Arguments that do not match the tool's parameters are not run; the model is told what is wrong so it can call again.
+  const schemaProblem = ext ? null : toolCallSchemaProblem(tc);
+  if (schemaProblem) {
+    logger.warn(`[ToolLoop] refused "${tc.name}": arguments do not match its schema`);
+    return toolErrorResult(tc, new Error(`The "${tc.name}" tool was not run: ${schemaProblem}. Call it again with arguments that match its parameters.`), start);
   }
   const controller = new AbortController();
   const untrack = trackToolAbort(controller);
