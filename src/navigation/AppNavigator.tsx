@@ -72,6 +72,7 @@ import { AskNotesScreen } from '../notes/AskNotesScreen';
 import { TeachBackScreen } from '../teachback/TeachBackScreen';
 import { RoundtableScreen } from '../roundtable/RoundtableScreen';
 import { PhotoStudioScreen } from '../photo/PhotoStudioScreen';
+import { OfflineFeedScreen } from '../offlineFeed/OfflineFeedScreen';
 import { TrailScreen } from '../trail/TrailScreen';
 import { CurrencyScreen } from '../currency/CurrencyScreen';
 import { JournalScreen } from '../journal/JournalScreen';
@@ -366,6 +367,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Knowledge" component={KnowledgeScreen} />
         <RootStack.Screen name="Emergency" component={EmergencyScreen} />
         <RootStack.Screen name="OfflineLibrary" component={OfflineLibraryScreen} />
+        <RootStack.Screen name="OfflineFeed" component={OfflineFeedScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="SurvivalManual" component={SurvivalManualScreen} />
         <RootStack.Screen name="Phrases" component={PhrasesScreen} />
         <RootStack.Screen name="Translator" component={TranslatorScreen} options={{ headerShown: false }} />
