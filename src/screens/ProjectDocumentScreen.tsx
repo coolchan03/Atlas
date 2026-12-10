@@ -17,6 +17,8 @@ import type { RootStackParamList } from '../navigation/types';
 import { createStyles } from './ProjectDocumentScreen.styles';
 import { DocumentDictationBar } from '../components/DocumentDictationBar';
 import { whatToTry } from '../utils/whatToTry';
+import { DraftTools } from '../writing/DraftTools';
+import { useDraftHistory } from '../writing/draftHistoryStore';
 
 type RouteProps = RouteProp<RootStackParamList, 'ProjectDocument'>;
 
@@ -70,6 +72,7 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
   const [loadError, setLoadError] = useState('');
   const [retry, setRetry] = useState(0);
   const [preview, setPreview] = useState(false);
+  const historyKey = `${projectId}:${docId ?? 'new'}`;
 
   const [entryOpen, setEntryOpen] = useState(false);
 
@@ -93,6 +96,12 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
     try {
       await ragService.saveProjectNote({ projectId, name, text, mode: 'replace', replacesDocId: docId,
         createOnly: docId === undefined, expectedText: docId === undefined ? undefined : original.text });
+      if (docId !== undefined) {
+        // The version before this save is kept too, so the first save shows what it changed from. Same text is not kept twice.
+        const history = useDraftHistory.getState();
+        history.saveVersion(historyKey, original.text);
+        history.saveVersion(historyKey, text);
+      }
       navigation.goBack();
     } catch (e: any) {
       Alert.alert('Could not save', whatToTry(e));
@@ -132,6 +141,7 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
             <Button title={preview ? 'Edit text' : 'Preview'} size="small" variant="ghost" onPress={() => setPreview(v => !v)} testID="project-doc-preview" />
           </View>
           <DocumentDictationBar projectId={projectId} text={text} saving={saving} onDictated={setText} />
+          <DraftTools projectId={projectId} historyKey={historyKey} topic={name} text={text} />
           {isResearchNotebook(text) && <Button title="Add research entry" variant="outline" size="small" disabled={saving} onPress={()=>setEntryOpen(true)} testID="project-doc-add-research-entry"/>}
           {entryOpen && <NotebookEntryEditor projectId={projectId} documentId={docId} text={text} onAdd={next=>{setText(next);setEntryOpen(false);}} onClose={()=>setEntryOpen(false)}/>}
           {preview ? <DocumentReadView text={text} initialFormatted />
