@@ -74,6 +74,7 @@ import { RoundtableScreen } from '../roundtable/RoundtableScreen';
 import { PhotoStudioScreen } from '../photo/PhotoStudioScreen';
 import { OfflineFeedScreen } from '../offlineFeed/OfflineFeedScreen';
 import { CodingRulesScreen } from '../coding/CodingRulesScreen';
+import { CodePreviewScreen } from '../components/CodePreviewScreen';
 import { WideNavLayout } from './WideNavLayout';
 import { AccountingImportScreen } from '../accounting/AccountingImportScreen';
 import { TrailScreen } from '../trail/TrailScreen';
@@ -376,6 +377,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="OfflineLibrary" component={OfflineLibraryScreen} />
         <RootStack.Screen name="OfflineFeed" component={OfflineFeedScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="CodingRules" component={CodingRulesScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="CodePreview" component={CodePreviewScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="AccountingImport" component={AccountingImportScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="SurvivalManual" component={SurvivalManualScreen} />
         <RootStack.Screen name="Phrases" component={PhrasesScreen} />

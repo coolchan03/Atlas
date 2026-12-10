@@ -26,6 +26,7 @@ export type RootStackParamList = {
   OfflineLibrary: undefined;
   OfflineFeed: undefined;
   CodingRules: { projectId?: string } | undefined;
+  CodePreview: { language: 'html' | 'css'; code: string };
   AccountingImport: { companyId: string; accountId: string };
   SurvivalManual: { chapterId?: string } | undefined;
   Phrases: undefined;
