@@ -13,6 +13,7 @@ import { runTask } from './runner';
 import { QuickReminderBox } from './QuickReminderBox';
 import { ScheduledSmsSection } from './ScheduledSmsSection';
 import { BackgroundScheduleSection } from './BackgroundScheduleSection';
+import { QuietHoursSection } from './QuietHoursSection';
 import { OvernightCard } from '../overnight/OvernightCard';
 import { askForNotifications, alarmsAvailable } from './alarms';
 import { ScheduleConditionPicker, ScheduleConditionStatus } from './ScheduleConditionControls';
@@ -134,6 +135,7 @@ export const ScheduleScreen: React.FC = () => {
         </Text>
 
         <OvernightCard onPlayVacation={(language, mode) => navigation.navigate('VacationGame', { language, mode })} />
+        <QuietHoursSection />
         <BackgroundScheduleSection />
         <QuickReminderBox />
         <ScheduledSmsSection />

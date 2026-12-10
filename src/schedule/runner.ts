@@ -10,6 +10,7 @@ import { isDue, latestOccurrence } from './due';
 import { conditionBlock, currentConditionState, type ConditionState } from './conditions';
 import { useAuthStore } from '../stores/authStore';
 import { dependencyBlock } from './dependencies';
+import { quietNow } from './quietHours';
 import { startAlarmSync, syncAlarms } from './alarms';
 import { saveBriefingAudio } from '../atlasTools/briefAudio';
 import { headlessBrowser } from '../services/browser/browserService';
@@ -206,6 +207,7 @@ export async function runDueTasks(now = Date.now(),options:RunOptions={}): Promi
   if(busy)return;
   if(!useSchedule.persist.hasHydrated())await useSchedule.persist.rehydrate();
   if(!useSchedule.persist.hasHydrated()||!await permitted(options)||busy)return;
+  if(quietNow(now))return; // inside quiet hours: due tasks wait for the window to end
   let ran=0;
   const ids = useSchedule.getState().tasks.map(t => t.id);
   for (const id of ids) {
