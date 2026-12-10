@@ -1587,15 +1587,16 @@ describe('ChatMessage: fixing an old message without resending', () => {
 
 describe('ChatMessage: which lessons a reply used', () => {
   const { useAppStore } = require('../../../src/stores/appStore');
-  it('shows a small note when the reply was written with learned lessons, and hides it when switched off', () => {
+  it('shows the lessons a reply was written with as chips, and hides them when switched off', () => {
     const message = { ...createAssistantMessage('Use the 15th.'), generationMeta: { gpu: false, lessonsUsed: ['General', 'Taxes'] } } as any;
     useAppStore.getState().updateSettings({ showLessonsUsed: true });
     const on = render(<ChatMessage message={message} />);
-    expect(on.getByText('Used: General and Taxes lessons')).toBeTruthy();
+    expect(on.getByTestId('lesson-chip-General')).toBeTruthy();
+    expect(on.getByTestId('lesson-chip-Taxes')).toBeTruthy();
     on.unmount();
     useAppStore.getState().updateSettings({ showLessonsUsed: false });
     const off = render(<ChatMessage message={message} />);
-    expect(off.queryByTestId('lessons-used')).toBeNull();
+    expect(off.queryByTestId('reply-lessons')).toBeNull();
     useAppStore.getState().updateSettings({ showLessonsUsed: undefined });
   });
 });

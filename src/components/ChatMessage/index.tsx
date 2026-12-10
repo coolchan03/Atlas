@@ -1,4 +1,5 @@
 import { CitationChips } from '../CitationChips';
+import { LessonChips } from '../LessonChips';
 import { sourcesFromSearch, type CheckedCitation } from '../../study/citations';
 import { quoteForAsk, useQuoteDraft } from '../../utils/quoteDraft';
 import { whyThisReply } from '../../study/whyReply';
@@ -333,12 +334,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
     {!!sources?.length && <CitationChips cites={sources} testID="reply-sources" />}
     {!isUser && !isStreaming && !!message.generationMeta?.sourceAudit && <Text style={styles.generationMetaText} testID="source-audit">{message.generationMeta.sourceAudit}</Text>}
 
-    {!!lessonsUsed?.length && (
-      <View style={styles.toolStatusRow} testID="lessons-used">
-        <Icon name="award" size={12} color={colors.textMuted} />
-        <Text style={styles.toolStatusText}>Used: {lessonsUsed.join(' and ')} lessons</Text>
-      </View>
-    )}
+    {!!lessonsUsed?.length && <LessonChips names={lessonsUsed} />}
 
     <MessageMetaRow
       message={message}
