@@ -8,7 +8,7 @@ const current = (screen: ReturnType<typeof render>) =>
 export async function playLesson(screen: ReturnType<typeof render>, seen = new Set<string>(), miss = false) {
   let missed = !miss;
   for (let guard = 0; guard < 60 && !screen.queryByTestId('lesson-done'); guard++) {
-    const prompt = screen.queryByText(/Match the pairs|Say this out loud|Pick the Spanish for|What does this mean\?|Listen and pick|Write this in Spanish|Tap what you hear|Fill in the blank|Type this in Spanish|Type what you hear|Unscramble|True or false/);
+    const prompt = screen.queryByText(/Match the pairs|Say this out loud|Pick the Spanish for|What does this mean\?|Listen and pick|Write this in Spanish|Tap what you hear|Fill in the blank|Type this in Spanish|Type what you hear|Unscramble|True or false|Write the forms of/);
     if (!prompt) { await act(async () => {}); continue; }
     const items = current(screen);
     seen.add(items.kind);
@@ -31,6 +31,9 @@ export async function playLesson(screen: ReturnType<typeof render>, seen = new S
       // A phone without a speech recognizer: say it aloud and mark it yourself.
       if (screen.queryByTestId('lesson-said-it')) fireEvent.press(screen.getByTestId('lesson-said-it'));
       else await act(async () => { Voice.onSpeechResults?.({ value: [items.answer.toLowerCase().replace(/[.,!?¿¡]/g, '')] }); });
+    } else if (items.kind === 'conjugate') {
+      // Every cell of the verb table, typed in row by row.
+      items.cells.forEach((cell: string, i: number) => fireEvent.changeText(screen.getByTestId(`conjugation-cell-${i}`), cell));
     } else if (items.kind === 'type' || items.kind === 'dictation') {
       fireEvent.changeText(screen.getByTestId('lesson-typed'), items.answer);
     } else if (!missed && items.options) {
