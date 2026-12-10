@@ -12,6 +12,8 @@ export interface CultureNote {
   season?: Season;
   /** Only shown for trips by this travel mode. */
   mode?: TravelMode;
+  /** Checked by a native speaker or a historian. Not set yet on any note, so each one is labelled "Needs a native check". */
+  checked?: boolean;
 }
 
 /** Notes for a whole country's language, by phrase-card language code. */

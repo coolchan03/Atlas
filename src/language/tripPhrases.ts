@@ -30,6 +30,10 @@ export const ENGLISH: Record<PhraseKey, string> = {
 
 export type Bank = Partial<Record<PhraseKey, [string, string]>>;
 
+/** Phrase languages a native speaker has checked. None yet, so every trip's phrases are labelled "Needs a native check". */
+const NATIVE_CHECKED: Partial<Record<string, true>> = {};
+export const phrasesNativeChecked = (language: string): boolean => NATIVE_CHECKED[language] === true;
+
 const NUMBERS_DE: Bank = {
   n1: ['eins', 'ynes'], n2: ['zwei', 'tsvy'], n3: ['drei', 'dry'], n4: ['vier', 'feer'], n5: ['fünf', 'fewnf'],
   n6: ['sechs', 'zex'], n7: ['sieben', 'ZEE-ben'], n8: ['acht', 'ahkht'], n9: ['neun', 'noyn'], n10: ['zehn', 'tsayn'],

@@ -3,7 +3,7 @@
  * train, and see the phrases for that trip (German, train words, winter words) on screen.
  */
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, within } from '@testing-library/react-native';
 
 const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
 jest.mock('@react-navigation/native', () => ({
@@ -36,4 +36,19 @@ it('opens the trip planner, plans a December train trip, and shows its phrases',
   expect(planner.getByText('Your question: Is the station far from the hotel?')).toBeTruthy();
   expect(planner.getByTestId('culture-Christmas market')).toBeTruthy();
   expect(planner.getByText(/Christkindlesmarkt/)).toBeTruthy();
+});
+
+it('labels the phrases and the culture notes as needing a native check, since none is checked yet', () => {
+  const planner = render(<VacationBasicsScreen />);
+  fireEvent.changeText(planner.getByTestId('trip-city'), 'Frankfurt');
+  fireEvent.changeText(planner.getByTestId('trip-country'), 'Germany');
+  fireEvent.changeText(planner.getByTestId('trip-date'), '2026-12-17');
+  fireEvent.press(planner.getByTestId('trip-plan-button'));
+
+  // Each phrase section says so under its title, and the phrases are on screen with it.
+  expect(planner.getAllByTestId('trip-needs-check').length).toBeGreaterThan(1);
+  expect(planner.getByText('Wann fährt der Zug ab?')).toBeTruthy();
+  // Every culture note on the trip carries the label too.
+  expect(within(planner.getByTestId('culture-Christmas market')).getByText('Needs a native check')).toBeTruthy();
+  expect(within(planner.getByTestId('culture-Tipping')).getByText('Needs a native check')).toBeTruthy();
 });
