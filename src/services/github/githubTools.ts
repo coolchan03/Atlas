@@ -11,6 +11,7 @@ import * as api from './githubApi';
 import {
   branchWriteProblem, isAllowedRepo, isAtlasBranch, isAtlasPullRequest, newBranchName, parseRepo, pathProblem, touchesWorkflow,
 } from './githubPolicy';
+import { checkGithubWrite, MAX_UPLOAD_BYTES, utf8Bytes } from './standingRules';
 
 /** The most text of a file returned to the model in one read. */
 const MAX_READ_CHARS = 8_000;
@@ -65,6 +66,8 @@ async function writeFile(args: Record<string, unknown>): Promise<string> {
   if (problem) throw new Error(problem);
   const body = String(args.text ?? '');
   if (body.length > MAX_WRITE_CHARS) throw new Error(`The file is too long (over ${MAX_WRITE_CHARS} characters). Split the change.`);
+  const bytes = utf8Bytes(body);
+  if (!checkGithubWrite({ kind: 'create', bytes }).ok) throw new Error(`The file is too large to write (over ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB).`);
   const message = text(args, 'message') || 'Update from Atlas';
   const info = await api.getRepo(c);
   const branch = text(args, 'branch') || newBranchName(message);
@@ -78,6 +81,9 @@ async function writeFile(args: Record<string, unknown>): Promise<string> {
   if (!yes) return DECLINED;
   await api.ensureBranch(c, branch, info.default_branch);
   const sha = await api.fileShaOnBranch(c, path, branch);
+  // The person's yes above is the confirmation for an overwrite; the shared rule enforces it at the write.
+  const verdict = checkGithubWrite(sha ? { kind: 'overwrite', bytes, confirmed: yes } : { kind: 'create', bytes });
+  if (!verdict.ok) throw new Error('Atlas needs your confirmation before it overwrites a file.');
   const url = await api.putFile(c, { path, text: body, message, branch, sha });
   return `Committed ${path} on branch ${branch}: ${url}. Open a pull request with github_open_pr only when the person asks.`;
 }
