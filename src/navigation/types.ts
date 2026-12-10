@@ -104,6 +104,8 @@ export type RootStackParamList = {
   NoiseMeter: undefined;
   MetalDetector: undefined;
   Pedometer: undefined;
+  FieldGuides: undefined;
+  FieldCalc: undefined;
   // Already in RootStack
   DownloadManager: undefined;
   Gallery: { conversationId?: string } | undefined;

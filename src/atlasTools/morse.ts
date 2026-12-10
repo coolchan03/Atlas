@@ -33,3 +33,10 @@ export function morseTimeline(text: string, sosProsign = false): { on: boolean; 
   push(false, 7); // pause before repeating
   return out;
 }
+
+const DECODE: Record<string, string> = Object.fromEntries(Object.entries(CODE).map(([ch, sym]) => [sym, ch]));
+
+/** Decodes a Morse string (letters separated by spaces, words by " / "). Unknown groups become "?". */
+export function fromMorse(code: string): string {
+  return code.trim().split(/\s*\/\s*/).map((word) => word.split(/\s+/).filter(Boolean).map((g) => DECODE[g] ?? '?').join('')).join(' ');
+}
