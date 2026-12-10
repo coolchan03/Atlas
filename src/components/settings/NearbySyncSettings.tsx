@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { extractPairingLink } from '../../services/nearbySync/pairingLink';
 import { Alert, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import qrcode from 'qrcode-generator';
@@ -49,13 +50,14 @@ export function NearbySyncSettings() {
     finally { setWorking(false); }
   };
   const onPair = async (value: string) => {
-    if (!value.startsWith('atlas://sync?')) {
+    const link = extractPairingLink(value);
+    if (!link) {
       Alert.alert('Invalid invitation', 'Scan or paste an Atlas QR pairing invitation.');
       return;
     }
     setWorking(true);
     try {
-      await nearbySync.joinInvitation(value);
+      await nearbySync.joinInvitation(link);
       setPaste('');
       Alert.alert('Paired', 'Atlas will sync when both devices are open on the same local network.');
     } catch (e) { Alert.alert('Pairing failed', whatToTry(e)); }
