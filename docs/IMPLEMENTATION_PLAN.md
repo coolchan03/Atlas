@@ -2,7 +2,7 @@
 
 ## Agent teams (feat/agent-teams)
 
-Built: pure round loop (`src/teams/orchestrator.ts`), deterministic checks (`src/teams/checks.ts`), presets and cloning (`src/teams/presets.ts`), store and project runner (`src/teams/store.ts`, `src/teams/runner.ts`), Teams and Team detail screens, and a Home entry.
+Built: pure round loop (`src/teams/orchestrator.ts`), deterministic checks (`src/teams/checks.ts`), presets and cloning (`src/teams/presets.ts`), store and project runner (`src/teams/store.ts`, `src/teams/runner.ts`), member tool calls through the gate (`src/teams/memberTurn.ts`), the documents check scoped to the team's project, the claim check on drafts, Teams and Team detail screens, and a Home entry.
 
 ## Parked
 
@@ -285,8 +285,8 @@ These stopped or were left out. Work continues on other items; they come back on
 - **Coding memory has no view or clear:** notes save through coding_task `remember` (src/coding/codingMemory.ts). The user cannot see, edit or delete them in the app yet. Notes use a per-project file name, which is not checked on device.
 - **Dependency gate has no approval surface:** held drafts live in memory (src/coding/dependencyGate.ts) and are lost on restart. No tool or button calls `approveHeldChange` or `rejectHeldChange` yet. Parked until the approval UI and persistence are decided.
 - **Test-first has no device test runner:** `DEVICE_TEST_RUNNER` in src/coding/codingTool.ts is null, so test_first says so and runs nothing. The test command needs a shell or sandbox on the device, and a decision on where the failing test file is written.
-- Member tools are recorded but not run. The team model call is a single turn (`askModel`), so a member cannot read files, search the knowledge base or write. Needs a tool-capable call path plus the normal write approval.
-- Required-documents check matches names against all knowledge-base documents. Documents are not yet linked to a project, so the check cannot scope to one project.
+- Member tool approvals have no team-side control: a member's write tool is refused until the person allows it for the team's chat, but the switch lives in the chat's Settings and the team chat only exists once a run starts (`src/teams/memberTurn.ts`, `src/teams/runner.ts`). Parked until the Teams screen offers that switch.
+- Claim check on team drafts runs on the draft and each revision only. Reviews and replies are not claim-checked, and a claim with no passage in the project is left unclear, not flagged.
 - Outline coverage is a substring match on each outline point. It does not detect paraphrased coverage; a model review is needed for that.
 - A full run has not been exercised on a device or against a live model. The loop is covered by unit tests with a fake model caller only.
 - Team members beyond the first two are reviewers in turn (round-robin). No test covers three or more members.

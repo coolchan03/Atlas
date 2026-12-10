@@ -64,6 +64,24 @@ it('a deterministic check closes its finding after the revision, without a revie
   expect(reviewPrompts.every((p) => !p.includes('Open findings:\nf1'))).toBe(true);
 });
 
+it('an unsupported claim in a transcript message is flagged, and closes once the revision fixes it', async () => {
+  const call: MemberCall = async (member, prompt) => {
+    if (member.id === 'a') {
+      if (prompt.startsWith('Task')) return 'The pump runs at 60 psi for the whole shift.';
+      return JSON.stringify({ replies: [{ id: 'f1', reply: 'Corrected to the manual.' }], draft: 'The pump runs at 40 psi for the whole shift.' });
+    }
+    return JSON.stringify({ resolved: [], findings: [] });
+  };
+  const sources = async () => [{ name: 'Pump manual', text: 'The pump runs at 40 psi for the whole shift.' }];
+
+  const out = await runTeam({ team: team(), task: 'Write it.', call, sources });
+
+  expect(out.status).toBe('clean');
+  expect(out.findings).toHaveLength(1);
+  expect(out.findings[0]).toMatchObject({ source: 'check', status: 'closed', closedBy: 'check', passage: 'The pump runs at 60 psi for the whole shift.' });
+  expect(out.findings[0].issue).toContain('Pump manual');
+});
+
 it('a reply without JSON is an error, not a silent pass', async () => {
   const call: MemberCall = async (member, prompt) => (member.id === 'a' && prompt.startsWith('Task') ? 'Draft.' : 'looks fine to me');
   const out = await runTeam({ team: team(), task: 'Write it.', call });
