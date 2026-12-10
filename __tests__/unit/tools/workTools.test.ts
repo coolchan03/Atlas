@@ -46,4 +46,17 @@ describe('work tools via the tool dispatcher', () => {
     expect(r.content).toContain('Ben: 200.00 in 1 payment(s)');
     expect(r.content).toContain('1 payment(s) outside 2026');
   });
+
+  it('month_end_status stops at the first human check and never approves it', async () => {
+    const early = await executeToolCall({ name: 'month_end_status', arguments: { completed: '' } });
+    expect(early.content).toContain('Automatic steps that can run now');
+    expect(early.content).toContain('Import the month');
+    const stopped = await executeToolCall({
+      name: 'month_end_status',
+      arguments: { completed: 'import,categorise' },
+    });
+    expect(stopped.content).toContain('Stopped for a person: "Review the transactions marked unsure"');
+    const bad = await executeToolCall({ name: 'month_end_status', arguments: { completed: 'nope' } });
+    expect(bad.error).toBeDefined();
+  });
 });

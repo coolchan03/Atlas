@@ -34,4 +34,14 @@ export const WORK_TOOL_SPECS: ToolDefinition[] = [
       threshold_cents: { type: 'string', description: 'Reporting threshold in whole cents', required: true },
     },
   },
+  {
+    id: 'month_end_status',
+    name: 'month_end_status',
+    displayName: 'Month-end checklist',
+    icon: 'calendar',
+    description: 'Say where the month-end close stands. Give the ids of the steps already done (comma separated, in order). It returns the next step and whether a person must approve it before the close can go on. It never approves a step for the person.',
+    parameters: {
+      completed: { type: 'string', description: 'Comma-separated ids of finished steps, e.g. import,categorise', required: true },
+    },
+  },
 ];
