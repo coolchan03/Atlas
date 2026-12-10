@@ -15,6 +15,7 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
         onNewChat={() => navigationRef.navigate('Chat')}
         onOpenChat={(conversationId) => navigationRef.navigate('Chat', { conversationId })}
         onOpenProjects={() => navigationRef.navigate('Main', { screen: 'ProjectsTab' })}
+        onCodingMode={() => navigationRef.navigate('Chat')}
       />
       <View style={styles.fill}>{children}</View>
       <CommandPalette />
