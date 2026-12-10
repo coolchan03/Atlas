@@ -7,6 +7,7 @@ import RNFS from 'react-native-fs';
 import * as DT from '../atlasTools/deviceTools';
 import { logIgnored } from '../utils/logIgnored';
 import type { CodedFile } from './codingRole';
+import { recordRejection } from './rejectionRuleStore';
 import { approveHeldChange, holdChange, listHeldChanges, rejectHeldChange, restoreHeldChanges, type HeldChange } from './dependencyGate';
 
 const DIR = () => `${RNFS.DocumentDirectoryPath}/atlas-coding`;
@@ -51,9 +52,9 @@ async function save(): Promise<void> {
 }
 
 /** Holds a draft until the user decides, and keeps it on the device. */
-export async function holdChangeStored(files: CodedFile[], reasons: string[]): Promise<HeldChange> {
+export async function holdChangeStored(files: CodedFile[], reasons: string[], repo?: string): Promise<HeldChange> {
   await ready();
-  const change = holdChange(files, reasons);
+  const change = holdChange(files, reasons, repo);
   await save();
   return change;
 }
@@ -73,10 +74,12 @@ export async function approveStoredChange(id: string): Promise<string[]> {
   }
 }
 
-/** Drops a refused draft from the stored list. */
-export async function rejectStoredChange(id: string): Promise<boolean> {
+/** Drops a refused draft from the stored list. A reason given by the person is saved as a rule for the change's repo. */
+export async function rejectStoredChange(id: string, reason = ''): Promise<boolean> {
   await ready();
+  const change = listHeldChanges().find((c) => c.id === id);
   const dropped = rejectHeldChange(id);
+  if (dropped && change?.repo && reason.trim()) recordRejection(change.repo, reason);
   await save();
   return dropped;
 }

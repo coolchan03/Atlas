@@ -11,6 +11,8 @@ import { loadCodingRules } from './codingRules';
 import { loadCodingMemory, saveCodingNote } from './codingMemory';
 import { findDependencyReasons } from './dependencyGate';
 import { holdChangeStored } from './heldChangesStore';
+import { rejectionNotes } from './rejectionRules';
+import { rejectionRulesFor } from './rejectionRuleStore';
 import { runTestFirstLoop, type TestRunResult } from './testFirstLoop';
 
 export const CODING_TOOL_DEF: ToolDefinition = {
@@ -77,7 +79,8 @@ export async function runCodingTask(task: string, opts: CodingTaskOptions = {}):
   // The note is kept even if the model reply fails, so a lesson from a failed task is not lost.
   if (opts.remember) await saveCodingNote(projectId, opts.remember, (path, line) => DT.writeFile(path, line, true).then(() => undefined));
   const rules = await loadCodingRules(readText);
-  const memory = await loadCodingMemory(projectId, readText);
+  // Notes from earlier tasks, then the rules the person set by rejecting changes in this repo.
+  const memory = [await loadCodingMemory(projectId, readText), rejectionNotes(rejectionRulesFor(projectId))].filter((s) => s.trim()).join('\n\n');
 
   let heldMessage: string | null = null;
   const chatLines: string[] = [];
@@ -93,7 +96,7 @@ export async function runCodingTask(task: string, opts: CodingTaskOptions = {}):
         // A draft that adds a package or changes a lockfile is held, and nothing is written until the user approves.
         const reasons = await findDependencyReasons(draft.files, readText);
         if (reasons.length) {
-          const change = await holdChangeStored(draft.files, reasons);
+          const change = await holdChangeStored(draft.files, reasons, projectId);
           heldMessage = `Held for your approval (${change.id}): ${reasons.join('; ')}. Nothing was written yet.`;
           return { files: [] };
         }

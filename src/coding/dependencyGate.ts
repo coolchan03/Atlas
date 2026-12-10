@@ -14,6 +14,8 @@ export interface HeldChange {
   files: CodedFile[];
   /** One line per reason, such as `adds left-pad (package.json)`. Shown to the user with the approval request. */
   reasons: string[];
+  /** The coding project (repo) the change belongs to. A rejection reason is saved under it. */
+  repo?: string;
 }
 
 /** Package names listed in a package.json text. Unreadable JSON gives no names. */
@@ -54,9 +56,9 @@ const held = new Map<string, HeldChange>();
 let counter = 0;
 
 /** Keeps a draft until the user decides. Returns the held record, with its id. */
-export function holdChange(files: CodedFile[], reasons: string[]): HeldChange {
+export function holdChange(files: CodedFile[], reasons: string[], repo?: string): HeldChange {
   counter += 1;
-  const change: HeldChange = { id: `held-${counter}`, files, reasons };
+  const change: HeldChange = { id: `held-${counter}`, files, reasons, ...(repo ? { repo } : {}) };
   held.set(change.id, change);
   return change;
 }
