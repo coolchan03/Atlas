@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { OpenClawSetupSteps } from './OpenClawSetupSteps';
 import { useTheme, useThemedStyles } from '../../theme';
 import { askSavedOpenClaw, loadOpenClawConnection, saveOpenClawConnection } from '../../services/openclaw/openclawSettings';
 import { createStyles } from './OpenClawSettings.styles';
@@ -63,6 +64,7 @@ export const OpenClawSettings: React.FC = () => {
         OpenClaw runs on Windows. Turn on its chat endpoint and give it a token, then enter the computer's address on
         your network, for example http://192.168.1.20:18789. Your phone and the computer must be on the same network.
       </Text>
+      <OpenClawSetupSteps colors={colors} />
       <TextInput value={address} onChangeText={setAddress} placeholder="http://192.168.1.20:18789" placeholderTextColor={colors.textMuted}
         autoCapitalize="none" autoCorrect={false} style={styles.input} accessibilityLabel="OpenClaw address" />
       <TextInput value={agent} onChangeText={setAgent} placeholder="Agent name (blank for the default agent)" placeholderTextColor={colors.textMuted}
