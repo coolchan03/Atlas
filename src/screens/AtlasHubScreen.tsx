@@ -9,6 +9,7 @@ import { OffGridCard } from '../components/OffGridCard';
 import { deviceHasCompass } from './CompassScreen';
 import { useAgentStore } from '../stores/agentStore';
 import { installAtlasStarter } from '../learning/starter';
+import { shownOnly } from '../platform/featureSupport';
 const literalStyles = StyleSheet.create({
   s1: { flex: 1 },
   s2: { flexDirection: 'row', alignItems: 'center', padding: 12 },
@@ -92,7 +93,7 @@ export const AtlasHubScreen: React.FC = () => {
       </View>
       <ScrollView contentContainerStyle={literalStyles.s7}>
         <View style={literalStyles.s8}>
-          {tiles.map((t) => (
+          {shownOnly(tiles, (t) => t.to).map((t) => (
             <View key={t.to} style={[{ width: `${100 / cols}%` }, literalStyles.s3]}>
               <TouchableOpacity onPress={() => navigation.navigate(t.to)} activeOpacity={0.8}
                 style={[{ backgroundColor: colors.surface, borderColor: colors.border }, literalStyles.s9]}>

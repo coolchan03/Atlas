@@ -16,12 +16,13 @@ import { gatherSupportReport, shareSupportReport } from '../atlasTools/supportRe
 import { BuildInfo, getBackendDevicesInfo } from 'llama.rn';
 import { ModelGpuTest } from '../components/ModelGpuTest';
 import { AppUpdateCard } from '../components/settings/AppUpdateCard';
+import { isScreenShown } from '../platform/featureSupport';
 
 
 export const AboutScreen: React.FC = () => {
   const navigation = useNavigation();
   // Seven quick taps on the version open the cloning voice's hidden lab.
-  const secretTap = useSecretTaps(7, () => (navigation as unknown as { navigate: (name: string) => void }).navigate('VoiceLab'));
+  const secretTap = useSecretTaps(7, () => { if (isScreenShown('VoiceLab')) (navigation as unknown as { navigate: (name: string) => void }).navigate('VoiceLab'); });
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const focusTrigger = useFocusTrigger();

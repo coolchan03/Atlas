@@ -7,6 +7,7 @@ export type SearchKind = 'screen' | 'chat' | 'project' | 'model' | 'document';
 export interface SearchHit { kind: SearchKind; id: string; title: string; detail?: string; route: string; params?: object; icon: string; score: number }
 
 import type {RootStackParamList} from '../navigation/types';
+import { shownOnly } from '../platform/featureSupport';
 
 interface Destination { title: string; route: keyof RootStackParamList; params?: object; icon: string; keywords: string }
 
@@ -87,7 +88,7 @@ const DESTINATIONS: Destination[] = [
 ];
 
 /** The screens the search can open, for the AI that picks one (askWhere.ts). */
-export const listDestinations = (): Array<{ title: string; route: string; params?: object; icon: string; keywords: string }> => DESTINATIONS;
+export const listDestinations = (): Array<{ title: string; route: string; params?: object; icon: string; keywords: string }> => shownOnly(DESTINATIONS, (d) => d.route);
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '');
 
@@ -139,7 +140,7 @@ export function searchEverything(query: string, data: SearchData, limit = 6): Se
   const words = q.split(/\s+/).filter(Boolean);
   const hits: SearchHit[] = [];
 
-  for (const d of DESTINATIONS) {
+  for (const d of shownOnly(DESTINATIONS, (x) => x.route)) {
     const score = Math.max(rank(d.title, q, words) * 3, rank(d.keywords, q, words) * 2, words.length > 1 ? 0 : (norm(d.keywords).split(/\s+/).some((k) => k.startsWith(q)) ? 4 : 0));
     if (score) hits.push({ kind: 'screen', id: d.route, title: d.title, route: d.route, params: d.params, icon: d.icon, score });
   }

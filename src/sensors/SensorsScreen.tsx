@@ -14,6 +14,7 @@ import { PressureCard } from '../screens/compass/PressureCard';
 import { SENSOR_INFO, NEEDS_PERMISSION, labelOf, metaOf, groupSensors, axisBars } from './sensorCatalog';
 import { useSensors } from './useSensors';
 import { realBatteryTemp } from '../utils/batteryTemp';
+import { shownOnly } from '../platform/featureSupport';
 
 /** The sensors a phone usually has. When one is missing the screen says so instead of leaving a gap. */
 const EXPECTED = [5, 4, 6, 8, 12, 13];
@@ -83,7 +84,7 @@ export const SensorsScreen: React.FC = () => {
         <Text style={[styles.note, { color: colors.textSecondary }]}>Every sensor this phone has, reading live while this screen is open. Nothing is recorded or sent anywhere, except the air pressure history kept on this phone for the weather trend.</Text>
 
         <View style={styles.tools}>
-          {TOOLS.map((t) => (
+          {shownOnly(TOOLS, (t) => t.to).map((t) => (
             <TouchableOpacity key={t.to} onPress={() => navigation.navigate(t.to)} style={[styles.tile, { borderColor: colors.border, backgroundColor: colors.surface }]} accessibilityRole="button" accessibilityLabel={t.label} testID={`sensor-tool-${t.to}`}>
               <Icon name={t.icon} size={20} color={colors.primary} />
               <Text style={[styles.tileText, { color: colors.text }]} numberOfLines={2}>{t.label}</Text>

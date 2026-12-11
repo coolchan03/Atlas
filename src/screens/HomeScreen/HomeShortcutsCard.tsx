@@ -24,6 +24,7 @@ import { LearningReliabilityWidget } from './LearningReliabilityWidget';
 import { ReadAloudWidget } from './ReadAloudWidget';
 import { selectResumeConversation, shortcutDestination, useHomeShortcuts, widgetIcon, WIDGET_ICONS, type HomeShortcut, type HomeWidgetAction } from './homeShortcutStore';
 import { whatToTry } from '../../utils/whatToTry';
+import { shownOnly } from '../../platform/featureSupport';
 
 type Choice = { id: string; label: string };
 type Details = Omit<HomeShortcut, 'id'>;
@@ -266,7 +267,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
               })}
             </View>
           </View>
-          {select({ caption: 'Widget type', value: draft.action || 'call', choices: WIDGET_ACTIONS,
+          {select({ caption: 'Widget type', value: draft.action || 'call', choices: shownOnly(WIDGET_ACTIONS, (w) => SCREEN_FOR_ACTION[w.id]),
             setter: (action) => update({ action: (action || 'call') as HomeWidgetAction, conversationId: undefined }) })}
           {inChat(draft.action) && <>
             {inChat(draft.action) && select({ caption: draft.action === 'call' ? 'Chat to call in' : 'Chat to open', value: draft.conversationId, setter: (conversationId) => update({ conversationId }), choices: [{ id: '', label: draft.action === 'call' ? 'New chat each time' : 'New chat' }, ...summaries] })}

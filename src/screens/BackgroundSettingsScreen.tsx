@@ -9,6 +9,7 @@ import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { whatToTry } from '../utils/whatToTry';
+import { shownOnly } from '../platform/featureSupport';
 
 const SCREENS = [
   { key: 'Home', label: 'Home screen' },
@@ -73,7 +74,7 @@ export const BackgroundSettingsScreen: React.FC = () => {
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
         <Text style={styles.sectionLabel}>SCREENS</Text>
         <View style={styles.list}>
-          {SCREENS.map((s) => {
+          {shownOnly(SCREENS, (s) => s.key).map((s) => {
             const hasBg = !!screenBackgrounds[s.key]?.uri;
             return (
               <TouchableOpacity

@@ -69,3 +69,18 @@ Legend: **full** = same as Android. **partial** = works with limits. **no** = no
 - **Unsigned installer.** Builds are not code signed, so Windows SmartScreen may say "unknown publisher": More info > Run anyway.
 - **Updates** come from GitHub releases (the app checks 15 seconds after start and installs on exit).
 - **WebGPU models** (the "(WebGPU)" entries in Models) run on the GPU inside the app. GPUs without 16-bit shader support automatically get the 32-bit builds of the same models.
+
+## Hidden on web and Windows
+
+`src/platform/featureSupport.ts` is the one list of what each build shows. Hidden screens are left out of the hub, the
+search palette, the sensors grid, Home tiles and widgets; each hidden entry has a TODO with what is missing.
+
+| Screen | Web | Windows | Missing |
+|---|---|---|---|
+| Voice lab (voice cloning) | hidden | hidden | KittenTTS / Pocket TTS in WebAssembly |
+| Metal detector | hidden | hidden | a magnetometer stream |
+| Step counter | hidden | hidden | a step counter API |
+| Storm watch | hidden | hidden | a barometer and a background service |
+| Compass | shown where the phone reports it | hidden | PCs have no compass |
+| Trail, Sensors, Noise meter | partial | partial | background recording; fewer sensors on a PC |
+| Screen control through OpenClaw | not built | not built | paused until OpenClaw's Windows node supports it |

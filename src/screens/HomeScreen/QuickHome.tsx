@@ -17,6 +17,7 @@ import { useHomeShortcuts, widgetIcon, type HomeShortcut } from './homeShortcutS
 import { HomeSearch, HomeStudyCard } from './HomeStudyCard';
 import { TILE } from '../../theme/tilePalette';
 import { pick } from '../../utils/pick';
+import { shownOnly } from '../../platform/featureSupport';
 
 type Props = { navigation: any; mode: LayoutMode };
 type Destination = { key: string; label: string; hint: string; icon: string; tab?: string; screen?: string; action?: 'load'; optional?: boolean; /** A widget the person made: pressing it runs this instead of opening a screen. */ widget?: HomeShortcut; tint: string; tintDark: string; color: [string, string] };
@@ -89,10 +90,11 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
   const setNudge = useNudges((st) => st.setNudge);
   // Widgets the person made are tiles too: they can be moved among the built-in ones (they are changed and removed under "My home widgets").
   const widgetItems = focus ? [] : widgets.map(widgetTile);
-  const everything = [...destinations, ...widgetItems];
+  const available = shownOnly(destinations, (d) => d.screen);
+  const everything = [...available, ...widgetItems];
   const keys = everything.map((d) => d.key);
   // Tiles marked optional (the emergency tools) are off until the person turns them on under Customize.
-  const prefs = { ...savedPrefs, hidden: savedPrefs?.hidden ?? destinations.filter((d) => d.optional).map((d) => d.key) };
+  const prefs = { ...savedPrefs, hidden: savedPrefs?.hidden ?? available.filter((d) => d.optional).map((d) => d.key) };
   const byKey = (k: string) => everything.find((d) => d.key === k)!;
   const shownKeys = arrangeTiles(keys, prefs, editing);
   const items = (focus ? shownKeys.filter((k) => FOCUS.includes(k)) : shownKeys).map(byKey);
@@ -125,7 +127,7 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
         <Text style={[staticStyles.h3, { color: colors.textSecondary, fontSize: look.sub, marginBottom: look.subGap }]}>
           {focus ? 'What do you want to do?' : simple ? 'What would you like to do?' : compact ? 'Quick access' : 'Choose something to explore'}
         </Text>
-        <HomeSearch navigation={navigation} tiles={destinations.map((d) => ({ key: d.key, label: d.label, hint: d.hint }))} onTile={(k) => go(byKey(k))} />
+        <HomeSearch navigation={navigation} tiles={available.map((d) => ({ key: d.key, label: d.label, hint: d.hint }))} onTile={(k) => go(byKey(k))} />
         {/* The study and reminders card can be hidden for good; while customizing, a switch brings it back. */}
         {showStudy && <HomeStudyCard navigation={navigation} />}
         {editing && (

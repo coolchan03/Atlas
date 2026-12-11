@@ -1,0 +1,53 @@
+/**
+ * Which screens work on each build. One list, so the hub, the search palette, the sensors grid and Home all hide the
+ * same things. Android has everything. A screen missing from SUPPORT works the same on every build.
+ *
+ * Levels:
+ * - 'full'    works as on Android.
+ * - 'partial' shown: the core works, some parts need the Android app (the screen says which).
+ * - 'none'    hidden from menus. Each 'none' entry carries a TODO with what is missing, to finish later.
+ */
+import { Platform } from 'react-native';
+
+export type BuildTarget = 'android' | 'web' | 'windows';
+export type SupportLevel = 'full' | 'partial' | 'none';
+
+/** The Windows app is the web build inside the desktop shell, which exposes `atlasHost`. */
+export function currentTarget(): BuildTarget {
+  if (Platform.OS !== 'web') return 'android';
+  return (globalThis as { atlasHost?: unknown }).atlasHost ? 'windows' : 'web';
+}
+
+const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel }> = {
+  // TODO(web, windows): voice cloning needs KittenTTS / Pocket TTS, which have no WebAssembly build here yet.
+  VoiceLab: { web: 'none', windows: 'none' },
+  // TODO(web, windows): no magnetometer stream (the browser Magnetometer API is behind a flag; PCs have none).
+  MetalDetector: { web: 'none', windows: 'none' },
+  // TODO(web, windows): no step counter API in browsers or on Windows.
+  Pedometer: { web: 'none', windows: 'none' },
+  // TODO(windows): PCs have no compass. Web keeps it: phones in a browser report orientation (the hub checks the device).
+  Compass: { web: 'partial', windows: 'none' },
+  // TODO(web, windows): needs a barometer and a background service; neither exists outside Android.
+  StormWatch: { web: 'none', windows: 'none' },
+  // Partial: GPS works where the browser or Windows location service gives it, but recording stops when the app is closed.
+  Trail: { web: 'partial', windows: 'partial' },
+  // Partial: readings from the sensors the browser exposes; phones show more than PCs.
+  Sensors: { web: 'partial', windows: 'partial' },
+  // Partial: the microphone level works where the browser allows the microphone.
+  NoiseMeter: { web: 'partial', windows: 'partial' },
+};
+
+export function supportLevel(screen: string, target: BuildTarget = currentTarget()): SupportLevel {
+  if (target === 'android') return 'full';
+  return SUPPORT[screen]?.[target] ?? 'full';
+}
+
+/** False when this build hides the screen from menus. */
+export function isScreenShown(screen: string, target: BuildTarget = currentTarget()): boolean {
+  return supportLevel(screen, target) !== 'none';
+}
+
+/** Drops the entries whose screen this build hides. `key` reads the screen name from an entry. */
+export function shownOnly<T>(items: T[], key: (item: T) => string | undefined, target: BuildTarget = currentTarget()): T[] {
+  return items.filter((item) => { const screen = key(item); return !screen || isScreenShown(screen, target); });
+}
