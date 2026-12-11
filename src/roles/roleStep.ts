@@ -22,7 +22,8 @@ async function readWorkspaceText(path: string): Promise<string> {
   return text;
 }
 
-const ROLE_SYSTEM = [
+/** Built when a step runs, not at load: the question tool's name comes from another module that may still be loading. */
+const roleSystem = (): string => [
   'You are doing one step of a task for the person. Use the tools you have when they help.',
   `If you cannot finish without the person's answer, call ${ROLE_QUESTION_TOOL} with one clear question and stop.`,
   'When the task is done, reply with the result in plain words. Do not invent facts you did not check.',
@@ -68,7 +69,7 @@ export function makeStepExecutor(): StepExecutor {
       ? `${goal}\n\nThe person answered your earlier question: ${task.answer}`
       : goal;
     const messages: Message[] = [
-      { id: `role-sys-${task.id}`, role: 'system', content: ROLE_SYSTEM, timestamp: now },
+      { id: `role-sys-${task.id}`, role: 'system', content: roleSystem(), timestamp: now },
       { id: `role-user-${task.id}`, role: 'user', content: userText, timestamp: now },
     ];
     try {
