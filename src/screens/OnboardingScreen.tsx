@@ -3,7 +3,7 @@ import {
   View,
   Text,
   FlatList,
-  Dimensions,
+  useWindowDimensions,
   Animated,
   } from 'react-native';
 import ReanimatedAnimated, {
@@ -35,7 +35,6 @@ type OnboardingScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Onboarding'>;
 };
 
-const { width } = Dimensions.get('window');
 
 /** Animated slide with staggered entrance: keyword → title → description */
 const SlideContent: React.FC<{
@@ -43,7 +42,8 @@ const SlideContent: React.FC<{
   isActive: boolean;
   styles: ReturnType<typeof createStyles>;
   accentColor: string;
-}> = ({ item, isActive, styles, accentColor }) => {
+  pageWidth: number;
+}> = ({ item, isActive, styles, accentColor, pageWidth }) => {
   const keywordOpacity = useSharedValue(0);
   const keywordTranslateY = useSharedValue(24);
   const titleOpacity = useSharedValue(0);
@@ -112,7 +112,7 @@ const SlideContent: React.FC<{
   }));
 
   return (
-    <View testID={`onboarding-slide-${item.id}`} style={styles.slide}>
+    <View testID={`onboarding-slide-${item.id}`} style={[styles.slide, { width: pageWidth }]}>
       <View style={styles.slideInner}>
         {/* Hero keyword */}
         <ReanimatedAnimated.View style={keywordStyle}>
@@ -156,6 +156,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const setOnboardingComplete = useAppStore(s => s.setOnboardingComplete);
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  // Each slide fills the width the pager actually has (measured), not the whole window: on desktop the app is a centred column.
+  const { width: windowWidth } = useWindowDimensions();
+  const [width, setWidth] = useState(windowWidth);
 
   // Kick off non-blocking LAN scan so results are ready by ModelDownloadScreen
   useEffect(() => {
@@ -218,6 +221,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
       item={item}
       isActive={currentIndex === index}
       styles={styles}
+      pageWidth={width}
       accentColor={colors.primary}
     />
   );
@@ -277,6 +281,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           keyExtractor={item => item.id}
+          onLayout={e => setWidth(e.nativeEvent.layout.width || windowWidth)}
           onScroll={Animated.event(
             [{ nativeEvent: { contentOffset: { x: scrollX } } }],
             { useNativeDriver: false },
@@ -313,7 +318,6 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     minHeight: 48,
   },
   slide: {
-    width,
     justifyContent: 'center' as const,
     alignItems: 'center' as const,
   },
