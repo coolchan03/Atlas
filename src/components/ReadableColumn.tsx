@@ -3,7 +3,8 @@ import { StyleSheet, View, ViewStyle } from 'react-native';
 import { useLayoutClass } from '../hooks/useLayoutClass';
 
 /** Widest a reading column gets on a wide screen. Text stays a comfortable line length instead of stretching edge to edge. */
-export const READABLE_COLUMN_WIDTH = 760;
+/** The widest a reading column gets on a wide window. Reading text stays this width; setup and list screens use more of the window. */
+export const READABLE_COLUMN_WIDTH = 1040;
 
 /** Holds content in one column. On expanded screens the column is capped and centred; on phones it fills the width. */
 export const ReadableColumn: React.FC<{ children: React.ReactNode; style?: ViewStyle }> = ({ children, style }) => {
