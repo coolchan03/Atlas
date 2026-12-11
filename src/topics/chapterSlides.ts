@@ -12,7 +12,8 @@ export function chapterSlidesMarkdown(chapters: Chapter[], courseTitle = 'Chapte
   const slides = chapterOutline(chapters).map(({ slide }) => {
     const subtitle = slide.subtitle ? `\n\n${slide.subtitle}` : '';
     const bullets = slide.bullets.map((b) => `- ${b}`).join('\n');
-    return `## ${slide.title}${subtitle}${bullets ? `\n\n${bullets}` : ''}`;
+    const body = bullets ? `\n\n${bullets}` : '';
+    return `## ${slide.title}${subtitle}${body}`;
   });
   return `# ${courseTitle}\n\n${slides.join('\n\n---\n\n')}\n`;
 }

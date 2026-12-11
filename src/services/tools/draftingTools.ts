@@ -102,7 +102,10 @@ const numberOr = (raw: unknown, fallback: number): number => {
 function budgetsTool(raw: unknown): string {
   const list = parseJson(raw, 'Chapters') as ChapterText[];
   if (!Array.isArray(list) || !list.length) throw new Error('Chapters must be a non-empty JSON array.');
-  return checkBudgets(list).map((r) => `${r.title}: ${r.words} words, about ${r.minutes} min${r.flagged ? ` (over the ${r.limit}-word limit)` : ''}`).join('\n');
+  return checkBudgets(list).map((r) => {
+    const over = r.flagged ? ` (over the ${r.limit}-word limit)` : '';
+    return `${r.title}: ${r.words} words, about ${r.minutes} min${over}`;
+  }).join('\n');
 }
 
 function exportTool(title: unknown, raw: unknown): string {
@@ -123,7 +126,10 @@ function passRateTool(args: Record<string, unknown>): string {
   const results = parseJson(args.results, 'Results') as RoleResults[];
   if (!Array.isArray(results)) throw new Error('Results must be a JSON array.');
   return passRateGates(results, numberOr(args.threshold, 0.8), numberOr(args.minChecks, 5))
-    .map((g) => `${g.role}: ${g.status}${g.passRate === null ? '' : ` (${Math.round(g.passRate * 100)}%)`}`).join('\n');
+    .map((g) => {
+      const rate = g.passRate === null ? '' : ` (${Math.round(g.passRate * 100)}%)`;
+      return `${g.role}: ${g.status}${rate}`;
+    }).join('\n');
 }
 
 function ruleTool(args: Record<string, unknown>): string {
