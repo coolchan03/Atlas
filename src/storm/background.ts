@@ -8,7 +8,9 @@ export const backgroundStormAvailable = () => !!native()?.start;
 export async function refreshStormHistory(): Promise<boolean> {
   const raw = await native()?.snapshot();
   if (!raw) return false;
-  const s = JSON.parse(raw) as {running: boolean; samples: PressureSample[]};
+  let s: {running: boolean; samples: PressureSample[]};
+  try { s = JSON.parse(raw); } catch { return false; }
+  if (!s || typeof s !== 'object') return false;
   if (Array.isArray(s.samples)) usePressureLog.getState().merge(s.samples);
   return s.running === true;
 }

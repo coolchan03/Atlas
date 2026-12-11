@@ -23,7 +23,7 @@ export function ScheduledSmsSection() {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const native=bridge();
-  const refresh=async()=>{const raw=await bridge()?.list();if(raw){const rows=JSON.parse(raw);if(Array.isArray(rows))setJobs(rows);}};
+  const refresh=async()=>{const raw=await bridge()?.list().catch(()=>undefined);if(!raw)return;let rows:unknown;try{rows=JSON.parse(raw);}catch{return;}if(Array.isArray(rows))setJobs(rows);};
   useEffect(()=>{
     if(!native)return;
     let alive=true;

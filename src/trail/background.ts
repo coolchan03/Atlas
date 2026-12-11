@@ -7,9 +7,13 @@ type NativeTrail = {start(id: string): Promise<boolean>; snapshot(): Promise<str
 const native = (): NativeTrail | undefined => Platform.OS === 'android' ? NativeModules.AtlasTrail : undefined;
 export const backgroundTrailAvailable = () => !!native()?.start;
 
-export function decodeTrail(raw: string | null): TrailSnapshot | null {
+function parseTrail(raw: string | null): TrailSnapshot | null {
   if (!raw) return null;
-  const s = JSON.parse(raw) as TrailSnapshot;
+  try { return JSON.parse(raw) as TrailSnapshot; } catch { return null; }
+}
+
+export function decodeTrail(raw: string | null): TrailSnapshot | null {
+  const s = parseTrail(raw);
   if (!s || typeof s.id !== 'string' || !Number.isFinite(s.startedAt) || !Array.isArray(s.points) || s.points.length > 4000 ||
     (s.endedAt !== undefined && (!Number.isFinite(s.endedAt) || s.endedAt < s.startedAt))) return null;
   let last = s.startedAt - 1;
