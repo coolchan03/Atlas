@@ -15,6 +15,7 @@ import { POPULAR, styleFromText } from '../music/simple';
 import type { MusicScore } from '../music/composition';
 import { saveAmbient, saveInstrumental, scoreSeconds } from '../music/saveTrack';
 import { composeContinuation, composeMusic, composeVariation } from '../music/composerAgent';
+import { retryUntilLoops } from '../music/loopRetry';
 import RNFS from 'react-native-fs';
 import { pick as pickFiles, types } from '@react-native-documents/picker';
 import { resolvePickedFileUri } from '../utils/resolvePickedFileUri';
@@ -131,6 +132,20 @@ function MakeMusic() {
     finally { setBusy(false); setStatus(''); }
   };
   /** A variation of a saved tune: same key and chords, a new melody, written by the composer from the saved score. */
+  const makeLoop = async (track: InstrumentalTrack) => {
+    if (busy) return;
+    setBusy(true);
+    setStatus(`Trying new versions of "${track.title}" until one loops (up to three)…`);
+    try {
+      const saved = JSON.parse(await RNFS.readFile(track.scorePath, 'utf8'));
+      if (!Array.isArray(saved?.notes) || !saved.notes.length) throw new Error('This track has no notes to change.');
+      const style = (STYLES[track.mood as StyleMood] ? track.mood : mood) as StyleMood;
+      const result = await retryUntilLoops(async () => (await composeVariation(saved as MusicScore, { mood: style, seconds: track.seconds })).score, 3);
+      await saveScore(result.score, 'loop retry', scoreSeconds(result.score));
+      if (!result.report.loopReady) Alert.alert('Still does not loop', `None of ${result.attempts} versions passed. The closest one was saved.\n\n${result.report.reasons.join('\n')}`);
+    } catch (error: any) { Alert.alert('Could not make it loop', whatToTry(error)); }
+    finally { setBusy(false); setStatus(''); }
+  };
   const makeVariation = async (track: InstrumentalTrack) => {
     if (busy) return;
     setBusy(true);
@@ -231,7 +246,7 @@ function MakeMusic() {
         <Text style={[styles.small, { color: colors.textMuted }]}>Tap to play. Swipe a track sideways, or press and hold it, for delete, share, edit notes, variation and continue.</Text>
         <TrackList tracks={tracks} activeId={activeTrack?.id} playingId={playback.playing ? playback.current?.id : undefined} busy={busy}
           onPlay={(t) => { setSelected(t.id); void play(t); }} onShare={(t) => { void shareItem({ title: t.title, file: t.path }); }}
-          onEdit={(t) => navigation.navigate('ScoreEditor', { scorePath: t.scorePath })} onVariation={(t) => { void makeVariation(t); }} onContinue={(t) => { void extendTune(t); }} onDelete={remove} />
+          onEdit={(t) => navigation.navigate('ScoreEditor', { scorePath: t.scorePath })} onVariation={(t) => { void makeVariation(t); }} onContinue={(t) => { void extendTune(t); }} onMakeLoop={(t) => { void makeLoop(t); }} onDelete={remove} />
 
         <TouchableOpacity onPress={() => setSettingsOpen((v) => !v)} accessibilityRole="button" testID="music-settings-toggle" style={styles.settingsToggle}>
           <Text style={[styles.title, { color: colors.text }]}>Sound and playback</Text>

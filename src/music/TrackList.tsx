@@ -7,10 +7,10 @@ import { STYLES, type StyleMood } from './styles';
 import type { InstrumentalTrack } from './library';
 
 /** The saved tunes. Tap plays; swipe sideways or press and hold for share, edit notes, variation, continue and delete. */
-export function TrackList({ tracks, activeId, playingId, busy, onPlay, onShare, onEdit, onVariation, onContinue, onDelete }: {
+export function TrackList({ tracks, activeId, playingId, busy, onPlay, onShare, onEdit, onVariation, onContinue, onMakeLoop, onDelete }: {
   tracks: InstrumentalTrack[]; activeId?: string; playingId?: string; busy: boolean;
   onPlay: (t: InstrumentalTrack) => void; onShare: (t: InstrumentalTrack) => void; onEdit: (t: InstrumentalTrack) => void;
-  onVariation: (t: InstrumentalTrack) => void; onContinue: (t: InstrumentalTrack) => void; onDelete: (t: InstrumentalTrack) => void;
+  onVariation: (t: InstrumentalTrack) => void; onContinue: (t: InstrumentalTrack) => void; onMakeLoop: (t: InstrumentalTrack) => void; onDelete: (t: InstrumentalTrack) => void;
 }) {
   const { colors } = useTheme();
   if (!tracks.length) return <Text style={[styles.empty, { color: colors.textSecondary }]}>Make a track to build your offline playlist.</Text>;
@@ -24,6 +24,7 @@ export function TrackList({ tracks, activeId, playingId, busy, onPlay, onShare, 
             { id: 'edit', label: 'Edit notes', icon: 'edit-2', onPress: () => onEdit(t) },
             { id: 'variation', label: 'Variation', icon: 'shuffle', onPress: () => { if (!busy) onVariation(t); } },
             { id: 'continue', label: 'Continue', icon: 'fast-forward', onPress: () => { if (!busy) onContinue(t); } },
+            ...(t.loopReady === false ? [{ id: 'loop', label: 'Make it loop', icon: 'repeat', onPress: () => { if (!busy) onMakeLoop(t); } }] : []),
           ] : []),
           { id: 'delete', label: 'Delete', icon: 'trash-2', destructive: true, onPress: () => onDelete(t) },
         ];

@@ -14,7 +14,7 @@
     "sd": "node scripts/fetch-sd.mjs",
     "pack": "electron-builder --win --dir",
     "dist": "electron-builder --win nsis portable",
-    "test": "node scripts/selftest.cjs"
+    "test": "node test/nearby-test.cjs && node test/sd-test.cjs"
   },
   "dependencies": {
     "electron-updater": "^6.6.2"
