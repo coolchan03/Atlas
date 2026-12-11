@@ -66,6 +66,6 @@ export async function fetchTransport(url: string, init: Init) {
 /** Sends messages to the saved gateway. Returns the reason when no gateway is saved yet. */
 export async function askSavedOpenClaw(messages: ChatMessage[]): Promise<OpenClawResult> {
   const connection = await loadOpenClawConnection();
-  if (!connection) return { ok: false, reason: 'bad-address', message: 'Save the OpenClaw address first.' };
+  if (!connection) return { ok: false, reason: 'not-set-up', message: 'OpenClaw is not set up yet. Open Settings, then OpenClaw, and enter the computer address and token.' };
   return askOpenClaw(connection, messages, fetchTransport);
 }

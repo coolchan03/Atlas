@@ -21,7 +21,7 @@ export interface ChatMessage { role: 'system' | 'user' | 'assistant'; content: s
 
 export type OpenClawResult =
   | { ok: true; text: string }
-  | { ok: false; reason: 'not-enabled' | 'unauthorized' | 'unreachable' | 'bad-address' | 'bad-reply'; message: string };
+  | { ok: false; reason: 'not-set-up' | 'not-enabled' | 'unauthorized' | 'unreachable' | 'bad-address' | 'bad-reply'; message: string };
 
 /** The full chat URL for a connection, or null when the address is not a plain http or https address. */
 export function chatUrl(connection: OpenClawConnection): string | null {
