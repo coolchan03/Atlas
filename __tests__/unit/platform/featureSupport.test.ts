@@ -6,11 +6,11 @@ describe('feature support by build', () => {
   it('shows everything on Android', () => {
     for (const s of ['VoiceLab', 'MetalDetector', 'Pedometer', 'StormWatch', 'Compass']) expect(isScreenShown(s, 'android')).toBe(true);
   });
-  it('hides sensor tools a PC does not have on Windows, keeps partial ones', () => {
-    expect(isScreenShown('MetalDetector', 'windows')).toBe(false);
-    expect(isScreenShown('Compass', 'windows')).toBe(false);
-    expect(supportLevel('Trail', 'windows')).toBe('partial');
-    expect(isScreenShown('Trail', 'windows')).toBe(true);
+  it('removes sensor tools a desktop does not have on Windows, keeps the microphone ones', () => {
+    for (const s of ['MetalDetector', 'Compass', 'Pedometer', 'StormWatch', 'Trail', 'Sensors']) expect(isScreenShown(s, 'windows')).toBe(false);
+    expect(isScreenShown('NoiseMeter', 'windows')).toBe(true);
+    expect(isScreenShown('Recorder', 'windows')).toBe(true);
+    expect(supportLevel('Trail', 'web')).toBe('partial');
   });
   it('keeps the compass on the web, where phones report orientation', () => {
     expect(isScreenShown('Compass', 'web')).toBe(true);

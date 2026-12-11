@@ -82,5 +82,6 @@ search palette, the sensors grid, Home tiles and widgets; each hidden entry has 
 | Step counter | hidden | hidden | a step counter API |
 | Storm watch | hidden | hidden | a barometer and a background service |
 | Compass | shown where the phone reports it | hidden | PCs have no compass |
-| Trail, Sensors, Noise meter | partial | partial | background recording; fewer sensors on a PC |
+| Trail, Sensors | partial | removed | a desktop is not carried around and has no motion sensors |
+| Noise meter, Recorder | partial | shown | the microphone, where the browser or Windows allows it |
 | Screen control through OpenClaw | not built | not built | paused until OpenClaw's Windows node supports it |

@@ -29,12 +29,13 @@ const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel }> = {
   Compass: { web: 'partial', windows: 'none' },
   // TODO(web, windows): needs a barometer and a background service; neither exists outside Android.
   StormWatch: { web: 'none', windows: 'none' },
-  // Partial: GPS works where the browser or Windows location service gives it, but recording stops when the app is closed.
-  Trail: { web: 'partial', windows: 'partial' },
-  // Partial: readings from the sensors the browser exposes; phones show more than PCs.
-  Sensors: { web: 'partial', windows: 'partial' },
-  // Partial: the microphone level works where the browser allows the microphone.
-  NoiseMeter: { web: 'partial', windows: 'partial' },
+  // Web partial: GPS works where the browser gives it, but recording stops when the tab is closed.
+  // Removed on Windows: a desktop is not carried on a walk.
+  Trail: { web: 'partial', windows: 'none' },
+  // Web partial: readings from the sensors the browser exposes. Removed on Windows: a desktop has no motion sensors.
+  Sensors: { web: 'partial', windows: 'none' },
+  // The microphone level works where the browser or Windows allows the microphone.
+  NoiseMeter: { web: 'partial', windows: 'full' },
 };
 
 export function supportLevel(screen: string, target: BuildTarget = currentTarget()): SupportLevel {
