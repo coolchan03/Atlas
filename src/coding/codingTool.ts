@@ -1,3 +1,5 @@
+import { buildRepoMap } from './repoMap';
+import { readRepoFiles } from './repoFiles';
 import { applyExactEdits } from './exactEdit';
 /**
  * The coding action a chat can start: the `coding_task` tool. It reads the project rules, asks the loaded model for
@@ -39,6 +41,16 @@ const OUTPUT_FORMAT = [
   '{"files":[{"path":"relative/path.ext","edits":[{"old":"exact text already in the file","new":"replacement"}],"summary":"one short line"}]}',
   'Each "old" must appear exactly once in the file, so include enough surrounding text to make it unique.',
 ].join('\n');
+
+/** The files and top-level names of the workspace, for the prompt. Empty when the folder cannot be read, so the task still runs. */
+async function projectMap(): Promise<string> {
+  try {
+    const map = buildRepoMap(await readRepoFiles(await DT.workspaceDir()));
+    return map ? `Project files and their top-level names:\n${map}` : '';
+  } catch {
+    return '';
+  }
+}
 
 /** Turns each file's exact edits into its full text, from the file as it is now. A refused edit stops the draft, so nothing is written. */
 export async function withEdits(draft: CodingDraft, readFile: (path: string) => Promise<string | null>): Promise<CodingDraft> {
@@ -111,7 +123,7 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
   if (opts.remember) await saveCodingNote(projectId, opts.remember, (path, line) => DT.writeFile(path, line, true).then(() => undefined));
   const rules = await loadCodingRules(readText);
   // Notes from earlier tasks, then the rules the person set by rejecting changes in this repo.
-  const memory = [await loadCodingMemory(projectId, readText), rejectionNotes(rejectionRulesFor(projectId))].filter((s) => s.trim()).join('\n\n');
+  const memory = [await loadCodingMemory(projectId, readText), rejectionNotes(rejectionRulesFor(projectId)), await projectMap()].filter((s) => s.trim()).join('\n\n');
 
   let heldMessage: string | null = null;
   const chatLines: string[] = [];
