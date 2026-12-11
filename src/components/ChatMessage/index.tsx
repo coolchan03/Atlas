@@ -368,6 +368,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   onImagePress,
   onCopy,
   onRetry,
+  onRewind,
   onEdit,
   onCheckAnswer,
   onCheckSources,
@@ -583,6 +584,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         isUser={isUser}
         canEdit={!!onEdit}
         canRetry={!!onRetry}
+        canRewind={!!onRewind}
         canDelete={!!onDelete && !isStreaming}
         canSaveToProject={!!onSaveToProject && !isUser && !isStreaming}
         canGenerateImage={canGenerateImage && !!onGenerateImage}
@@ -595,6 +597,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         onCopy={handleCopy}
         onEdit={handleEdit}
         onRetry={handleRetry}
+        onRewind={() => { setShowActionMenu(false); onRewind?.(message); }}
         onDelete={handleDelete}
         onSaveToProject={handleSaveToProject}
         extras={{ pinned, onPin: handlePin, onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onWhy: isStreaming ? undefined : handleWhy, onAsk: isStreaming ? undefined : handleAsk, onBranch: onBranch ? handleBranch : undefined, onCompareBranch: onCompareBranch ? handleCompareBranch : undefined, onArtifact: !isUser && !isStreaming && message.role === 'assistant' ? handleArtifact : undefined }}

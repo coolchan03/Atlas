@@ -17,6 +17,7 @@ type MessageRendererProps = {
   showGenerationDetails: boolean;
   onCopy: (content: string) => void;
   onRetry: (message: Message) => void;
+  onRewind?: (message: Message) => void;
   onEdit: (message: Message, newContent: string, opts?: { resend?: boolean }) => void;
   onDelete?: (message: Message) => void;
   onBranch?: (message: Message) => void;
@@ -40,6 +41,7 @@ const MessageRendererInner: React.FC<MessageRendererProps> = (props) => {
     showGenerationDetails,
     onCopy,
     onRetry,
+    onRewind,
     onEdit,
     onDelete,
     onBranch,
@@ -93,6 +95,7 @@ const MessageRendererInner: React.FC<MessageRendererProps> = (props) => {
       isStreaming={isStreamingThis}
       onCopy={onCopy}
       onRetry={onRetry}
+      onRewind={onRewind}
       onEdit={onEdit}
       onDelete={onDelete}
       onBranch={onBranch}

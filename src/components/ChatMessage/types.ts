@@ -6,6 +6,7 @@ export interface ChatMessageProps {
   onImagePress?: (uri: string) => void;
   onCopy?: (content: string) => void;
   onRetry?: (message: Message) => void;
+  onRewind?: (message: Message) => void;
   onEdit?: (message: Message, newContent: string, opts?: { resend?: boolean }) => void;
   onDelete?: (message: Message) => void;
   onBranch?: (message: Message) => void;

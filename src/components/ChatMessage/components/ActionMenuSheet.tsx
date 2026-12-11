@@ -19,6 +19,8 @@ interface ActionMenuSheetProps {
   onCopy: () => void;
   onEdit: () => void;
   onRetry: () => void;
+  canRewind?: boolean;
+  onRewind?: () => void;
   onDelete?: () => void;
   onSaveToProject?: () => void;
   onGenerateImage: () => void;
@@ -43,6 +45,8 @@ export function ActionMenuSheet({
   onCopy,
   onEdit,
   onRetry,
+  canRewind,
+  onRewind,
   onDelete,
   onSaveToProject,
   onGenerateImage,
@@ -79,6 +83,18 @@ export function ActionMenuSheet({
           >
             <Icon name="type" size={18} color={colors.textSecondary} />
             <Text style={styles.actionSheetText}>Select text</Text>
+          </AnimatedPressable>
+        )}
+
+        {isUser && canRewind && onRewind && (
+          <AnimatedPressable
+            testID="action-rewind"
+            hapticType="selection"
+            style={styles.actionSheetItem}
+            onPress={onRewind}
+          >
+            <Icon name="rotate-ccw" size={18} color={colors.textSecondary} />
+            <Text style={styles.actionSheetText}>Rewind to here</Text>
           </AnimatedPressable>
         )}
 

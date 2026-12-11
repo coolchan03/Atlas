@@ -50,6 +50,7 @@ import { getTextRuntimeInfo } from '../../services/activeModelService/runtimeInf
 import { addSourceCheckNote } from '../../services/sourceCheck';
 import { formatRemoteRuntimeStatus, formatTextRuntimeStatus } from '../../services/modelRuntimeStatus';
 import { speedHealthLabel, useSpeedStats } from '../../atlasTools/speed';
+import { confirmRewind } from './rewindMessage';
 
 function countConversationImages(conv: Conversation | undefined): number {
   return (conv?.messages || []).reduce((n: number, m: Message) =>
@@ -339,6 +340,7 @@ export const ChatScreen: React.FC = () => {
       showGenerationDetails={chat.settings.showGenerationDetails}
       onCopy={chat.handleCopyMessage}
       onRetry={chat.handleRetryMessage}
+      onRewind={confirmRewind}
       onEdit={chat.handleEditMessage}
       onDelete={chat.handleDeleteMessage}
       onBranch={!branchBusy && chat.activeConversation && isBranchableText(item) ? branches.request : undefined}

@@ -82,6 +82,18 @@ export async function rememberBeforeChange(path: string, note: string): Promise<
   return entry;
 }
 
+/** The changes made at or after `since` (a time in ms), newest first. Used to rewind a chat to one of its messages. */
+export function changesSince(since: number): UndoEntry[] {
+  return useUndoLog.getState().entries.filter((e) => e.at >= since);
+}
+
+/** Takes back every change made at or after `since`, newest first. Returns one line per change for the reply. */
+export async function undoSince(since: number): Promise<string[]> {
+  const lines: string[] = [];
+  for (const entry of changesSince(since)) lines.push(await undoChange(entry.id));
+  return lines;
+}
+
 /** Puts the file back the way it was before the change, and drops that change from the list. */
 export async function undoChange(id: string): Promise<string> {
   const entry = useUndoLog.getState().entries.find((e) => e.id === id);

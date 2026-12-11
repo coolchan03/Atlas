@@ -82,6 +82,12 @@ function isProtectedConversation(conv: Conversation): boolean {
 
 /** Entry point for the chat store: scans one saved user message unless its chat or project is protected. @public */
 export function considerConversationMemory(conv: Conversation, text: string): void {
-  const active = require('./agentStore').useAgentStore.getState().activeAgentId;
-  considerUserMemory(text, { therapy: (conv.agentId || active) === 'counselor', private: isProtectedConversation(conv) });
+  // Best effort: this runs after a message is written. A message that lands after the app's stores have gone (a test
+  // teardown, or a shutdown) must still be saved, so a failure here is ignored rather than thrown into the chat write.
+  try {
+    const active = require('./agentStore').useAgentStore.getState().activeAgentId;
+    considerUserMemory(text, { therapy: (conv.agentId || active) === 'counselor', private: isProtectedConversation(conv) });
+  } catch {
+    /* memory is optional for a message that has already been saved */
+  }
 }

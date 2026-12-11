@@ -24,6 +24,8 @@ interface MessageOverlaysProps {
   onCopy: () => void;
   onEdit: () => void;
   onRetry: () => void;
+  canRewind?: boolean;
+  onRewind?: () => void;
   onDelete: () => void;
   onSaveToProject: () => void;
   onGenerateImage: () => void;
@@ -37,7 +39,7 @@ export const MessageOverlays: React.FC<MessageOverlaysProps> = ({
   styles, showActionMenu, showSelectText, isUser,
   canEdit, canRetry, canDelete, canSaveToProject, canGenerateImage, canSpeak, showSelectTextAction, displayContent,
   alertState, onCloseActionMenu, onCloseSelectText, onCopy, onEdit,
-  onRetry, onDelete, onSaveToProject, onGenerateImage, onSpeak, onSelectText, onCloseAlert, extras,
+  onRetry, canRewind, onRewind, onDelete, onSaveToProject, onGenerateImage, onSpeak, onSelectText, onCloseAlert, extras,
 }) => (
   <>
     <ActionMenuSheet
@@ -54,6 +56,8 @@ export const MessageOverlays: React.FC<MessageOverlaysProps> = ({
       onCopy={onCopy}
       onEdit={onEdit}
       onRetry={onRetry}
+      canRewind={canRewind}
+      onRewind={onRewind}
       onDelete={onDelete}
       onSaveToProject={onSaveToProject}
       onGenerateImage={onGenerateImage}
