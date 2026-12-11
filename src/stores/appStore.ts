@@ -82,6 +82,8 @@ type AppSettings = {
   thinkingEnabled: boolean;
   /** Chat "Work through steps": a short plan is made and run step by step (see services/stepRunner.ts). Off by default. */
   workThroughSteps?: boolean;
+  /** What sending does while a reply is still being written: wait in the queue (default) or stop the reply and send now. Set by long-pressing the send button. */
+  sendWhileBusy?: 'queue' | 'interrupt';
   /** Name new chats with the AI after the first answer (on unless this is false). */
   autoNameChats?: boolean;
   /** Atlas: how much to think when thinking is on. */
@@ -293,6 +295,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   enabledTools: ['web_search', 'read_url', 'search_knowledge_base', ...STUDY_TOOL_IDS, 'work_in_steps'],
   thinkingEnabled: false,
   workThroughSteps: false,
+  sendWhileBusy: 'queue',
   liteRTBackend: 'gpu',
   liteRTTemperature: 0.7,
   liteRTTopP: 0.9,

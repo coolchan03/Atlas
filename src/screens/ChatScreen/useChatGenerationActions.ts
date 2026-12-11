@@ -75,6 +75,7 @@ export type GenerationDeps = {
   isGeneratingImage: boolean;
   imageGenState: ImageGenerationState;
   settings: {
+    sendWhileBusy?: 'queue' | 'interrupt';
     showGenerationDetails: boolean;
     imageGenerationMode: string;
     autoDetectMethod: string;
@@ -773,6 +774,11 @@ export async function dispatchGenerationFn(
   await startTextGeneration(conversationId, result.messageText);
 }
 export type SendCall = { text: string; attachments?: MediaAttachment[]; imageMode?: 'auto' | 'force' | 'disabled'; startGeneration: (convId: string, text: string) => Promise<void>; setDebugInfo: SetState<any> };
+/** Interrupt mode: a send during a reply stops that reply first, then goes ahead as an ordinary send. */
+async function interruptForSend(deps: GenerationDeps): Promise<void> {
+  const busy = generationService.getState().isGenerating || imageGenerationService.getState().isGenerating;
+  if (busy && deps.settings?.sendWhileBusy === 'interrupt') await handleStopFn(deps);
+}
 export async function handleSendFn(deps: GenerationDeps, call: SendCall): Promise<void> {
   const { text, attachments, imageMode = 'auto', startGeneration } = call;
   abortPreload(); // user acted — stop background warming so it can't block them
@@ -796,6 +802,7 @@ export async function handleSendFn(deps: GenerationDeps, call: SendCall): Promis
     targetConversationId = deps.createConversation(fallbackModelId!, undefined, deps.pendingProjectId);
     deps.setActiveConversation(targetConversationId);
   }
+  await interruptForSend(deps);
   // Cross-modality serialization: queue if any generation is running (routed later).
   if (generationService.getState().isGenerating || imageGenerationService.getState().isGenerating || researchInFlight || isTextRoutingBusy()) {
     const messageText = appendAttachmentText(text, attachments);

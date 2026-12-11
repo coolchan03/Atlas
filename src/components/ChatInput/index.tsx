@@ -5,7 +5,7 @@ import { SavedPromptsSheet } from '../../prompts/SavedPromptsSheet';
 import { insertSavedPrompt } from '../../prompts/policy';
 import { RewriteButton } from '../RewriteButton';
 import { requestCompose } from '../../services/compose/composeRequest';
-import { View, TextInput, TouchableOpacity, StyleSheet, Platform, ActionSheetIOS } from 'react-native';
+import { View, TextInput, TouchableOpacity, StyleSheet, Platform, ActionSheetIOS, Alert } from 'react-native';
 import { SkillSuggestions } from './SkillSuggestions';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../../theme';
@@ -117,6 +117,16 @@ const buildNoVisionAlert = (opts: {
 };
 
 // ─── Main Component ─────────────────────────────────────────────────────────
+
+/** Long-press on the send button: switch between waiting in the queue and stopping the reply to send now. */
+function toggleSendMode(current: 'queue' | 'interrupt', update: (patch: { sendWhileBusy: 'queue' | 'interrupt' }) => void): void {
+  const next = current === 'queue' ? 'interrupt' : 'queue';
+  triggerHaptic('impactMedium');
+  update({ sendWhileBusy: next });
+  Alert.alert('Send button', next === 'interrupt'
+    ? 'While a reply is being written, sending now stops that reply and sends yours.'
+    : 'While a reply is being written, sending adds your message to the queue.');
+}
 
 export const ChatInput: React.FC<ChatInputProps> = ({
   starterText,
@@ -336,12 +346,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     const result = await requestCompose({ title: 'Write message', initial: message });
     if (result) setMessage(result.text);
   };
-
   const actionButton = canSend ? (
     <TouchableOpacity accessibilityLabel="Send"
+      accessibilityHint="Long press to switch between queueing and interrupting a reply that is still being written"
       testID="send-button"
       style={styles.circleButton}
       onPress={handleSend}
+      onLongPress={() => toggleSendMode(appSettings.sendWhileBusy ?? 'queue', updateAppSettings)}
     >
       <Icon name="send" size={18} color={colors.background} />
     </TouchableOpacity>
