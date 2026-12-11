@@ -13,7 +13,8 @@ import { SURVIVAL_CHAPTERS } from '../survival/content';
 import { SURVIVAL_IMAGES } from '../survival/images';
 import { PHRASES_EN, PHRASE_LANGUAGES } from '../phrases/data';
 import { speakIn, stop } from '../atlasVoice/tts';
-import { morseTimeline, toMorse } from '../atlasTools/morse';
+import { toMorse } from '../atlasTools/morse';
+import { browserTimers, morseSteps, playSignal, SignalOutput, torchOutput, toneOutput } from '../atlasTools/morseOutput';
 import { formatDuration, sunTimes } from '../atlasTools/sun';
 import { expiringSoon, useChecklists } from '../atlasTools/checklists';
 import { shuffle } from '../study/games/logic';
@@ -336,32 +337,27 @@ function SignalTool() {
   const [running, setRunning] = useState(false);
   const [lit, setLit] = useState(false);
   const [torch, setTorch] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [sound, setSound] = useState(false);
+  const player = useRef<{ stop(): void } | null>(null);
   const device: any = NativeModules.AtlasDevice;
-  const setLight = (on: boolean) => {
-    setLit(on);
-    if (torch && Platform.OS === 'android') device?.setTorch?.(on)?.catch?.(() => undefined);
-  };
   const halt = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    setRunning(false); setLight(false);
+    player.current?.stop();
+    player.current = null;
+    setRunning(false); setLit(false);
     device?.setKeepScreenOn?.(false)?.catch?.(() => undefined);
   };
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); device?.setTorch?.(false)?.catch?.(() => undefined); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { player.current?.stop(); player.current = null; }, []);
   const start = () => {
-    const steps = morseTimeline(text || 'SOS', true);
+    const steps = morseSteps(text || 'SOS');
     if (!steps.length) return;
+    const outputs: SignalOutput[] = [{ set: (on: boolean) => setLit(on), release: () => undefined }];
+    if (torch && Platform.OS === 'android') {
+      outputs.push(torchOutput((on) => { device?.setTorch?.(on)?.catch?.(() => undefined); }));
+    }
+    if (sound) outputs.push(toneOutput());
     setRunning(true);
     device?.setKeepScreenOn?.(true)?.catch?.(() => undefined);
-    let k = 0;
-    const tick = () => {
-      const s = steps[k % steps.length];
-      setLight(s.on);
-      k++;
-      timer.current = setTimeout(tick, s.units * UNIT_MS);
-    };
-    tick();
+    player.current = playSignal(steps, { outputs, timers: browserTimers, unitMs: UNIT_MS });
   };
   if (running) {
     return (
@@ -380,6 +376,10 @@ function SignalTool() {
       <TouchableOpacity onPress={() => setTorch((t) => !t)} accessibilityRole="switch" accessibilityState={{ checked: torch }} style={literalStyles.s40}>
         <Icon name={torch ? 'check-square' : 'square'} size={20} color={colors.primary} />
         <Text style={[{ color: colors.text }, literalStyles.s41]}>Also flash the flashlight</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => setSound((t) => !t)} accessibilityRole="switch" accessibilityState={{ checked: sound }} style={literalStyles.s40}>
+        <Icon name={sound ? 'check-square' : 'square'} size={20} color={colors.primary} />
+        <Text style={[{ color: colors.text }, literalStyles.s41]}>Also play the tone</Text>
       </TouchableOpacity>
       <Btn label="Start signalling" onPress={start} />
       <Text style={[{ color: colors.textMuted }, literalStyles.s42]}>SOS = ··· ––– ··· repeated. Also: 3 whistle blasts or 3 fires mean help (card S01).</Text>
