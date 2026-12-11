@@ -13,7 +13,8 @@ interface Props {
 
 /**
  * Shows up to `panes` children side by side on wide windows and stacked on tall ones. The sizing comes from
- * planPanes, so no screen computes its own split. Children beyond the planned count are not rendered.
+ * planPanes, so no screen computes its own split. Each pane takes its planned share of the space the layout is given (not of the
+ * whole window). Children beyond the planned count are not rendered.
  */
 export const PaneLayout: React.FC<Props> = ({ panes, trailingRatio, children }) => {
   const { width, height } = useWindowDimensions();
@@ -28,7 +29,10 @@ export const PaneLayout: React.FC<Props> = ({ panes, trailingRatio, children }) 
           key={i}
           testID={`pane-${i}`}
           style={[
-            plan.axis === 'row' ? { width: plan.sizes[i] } : { height: plan.sizes[i] },
+            // Sizes are shares, not pixels: the layout usually sits below a header, so it is shorter than the window.
+            // A fixed window-height pane pushed the chat composer below the screen.
+            { flex: plan.sizes[i] },
+            styles.pane,
             i > 0 && { borderColor: colors.border, [plan.axis === 'row' ? 'borderLeftWidth' : 'borderTopWidth']: StyleSheet.hairlineWidth },
           ]}
         >
@@ -42,4 +46,5 @@ export const PaneLayout: React.FC<Props> = ({ panes, trailingRatio, children }) 
 const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: 'row' },
   column: { flex: 1, flexDirection: 'column' },
+  pane: { minWidth: 0, minHeight: 0 },
 });
