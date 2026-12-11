@@ -7,7 +7,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { agentActivity, ActivityEntry, ActivityStatus, formatActivity } from '../services/agentActivity';
 import { runSavedSuite } from '../services/sandbox/sandboxTools';
 import { useTestSuites } from '../services/sandbox/testSuites';
-import { undoChange, useUndoLog } from '../services/undo/undoLog';
+import { undoChange, undoRun, useUndoLog } from '../services/undo/undoLog';
 
 /** The name the person sees for each tool. */
 const LABEL: Record<string, string> = {
@@ -80,9 +80,27 @@ const ChangesSection: React.FC = () => {
       .then((text) => setNotes((n) => ({ ...n, [id]: text })))
       .catch((e: Error) => setNotes((n) => ({ ...n, [id]: e.message })));
   };
+  // A coding run's changes are taken back together. The note for the run is kept under its id.
+  const undoWholeRun = (run: string) => {
+    undoRun(run)
+      .then((lines) => setNotes((n) => ({ ...n, [run]: lines.join('\n') || 'Nothing to undo.' })))
+      .catch((e: Error) => setNotes((n) => ({ ...n, [run]: e.message })));
+  };
+  const runs = [...new Set(entries.map((e) => e.run).filter((r): r is string => !!r))];
   return (
     <View style={[styles.row, { borderColor: colors.border }]} testID="activity-changes">
       <Text style={[styles.title, { color: colors.text }]}>Files Atlas changed</Text>
+      {runs.map((run) => (
+        <View key={run} style={styles.suite} testID={`run-${run}`}>
+          <View style={styles.rowTop}>
+            <Text style={[styles.description, { color: colors.text }]}>{`Coding run: ${entries.filter((e) => e.run === run).length} file(s)`}</Text>
+            <TouchableOpacity onPress={() => undoWholeRun(run)} accessibilityRole="button" accessibilityLabel="Undo this coding run" testID={`undo-run-${run}`}>
+              <Text style={[styles.action, { color: colors.primary }]}>Undo this run</Text>
+            </TouchableOpacity>
+          </View>
+          {notes[run] ? <Text style={[styles.meta, { color: colors.textSecondary }]}>{notes[run]}</Text> : null}
+        </View>
+      ))}
       {entries.map((e) => (
         <View key={e.id} style={styles.suite} testID={`change-${e.id}`}>
           <View style={styles.rowTop}>
