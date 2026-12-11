@@ -8,6 +8,7 @@ import { audioFor } from '../atlasVoice/episodeAudioStore';
 import type { CastLine } from '../atlasVoice/podcastAudio';
 import { saveExistingFile } from '../study/exportFiles';
 import { shareItem } from '../utils/shareItem';
+import { ErrorState } from '../components/ErrorState';
 
 const minutesText = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))} min`;
 const fileName = (title: string) => `${title.replace(/[^A-Za-z0-9 _-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Atlas briefing'}.wav`;
@@ -72,7 +73,7 @@ export const EpisodeAudioButtons: React.FC<{ audioKey: string; items: CastLine[]
       </View>
       {!!progress && <Text testID="briefing-audio-progress" style={[styles.meta, { color: colors.textSecondary }]}>{progress}</Text>}
       {!!made && <Text testID="briefing-audio-ready" style={[styles.meta, { color: colors.textSecondary }]}>Ready: one audio file, about {minutesText(made.seconds)}, with the opening and closing tunes. Share it to a podcast app, messages or files, or save it to Downloads.</Text>}
-      {!!error && <Text testID="briefing-audio-error" style={[styles.meta, { color: colors.error }]}>{error}</Text>}
+      {!!error && <ErrorState testID="briefing-audio-error" message={error} retry={{ label: 'Try again', onPress: () => { void make(); }, disabled: working }} />}
     </View>
   );
 };

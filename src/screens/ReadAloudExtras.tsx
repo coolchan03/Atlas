@@ -4,6 +4,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { readAloud, useReadAloud } from '../atlasVoice/readAloud';
 import { MAX_SAVE_CHARS, saveReadingAsAudio } from '../atlasVoice/saveReading';
+import { ErrorState } from '../components/ErrorState';
 
 const SLEEP_CHOICES = [0, 15, 30, 60];
 
@@ -47,7 +48,7 @@ export const ReadAloudExtras: React.FC<{ text: string; title: string; canSave: b
       </TouchableOpacity>
       <Text style={[styles.meta, { color: colors.textSecondary }]}>One file holds about {Math.round(MAX_SAVE_CHARS / 1000)} thousand characters (around 20 minutes), made on this phone in the voice chosen above.</Text>
       {!!saved && <Text style={[styles.meta, { color: colors.textSecondary }]} testID="read-aloud-saved">{saved}</Text>}
-      {!!error && <Text style={[styles.meta, { color: colors.error }]} testID="read-aloud-save-error">{error}</Text>}
+      {!!error && <ErrorState testID="read-aloud-save-error" message={error} retry={{ label: 'Try again', onPress: () => { void save(); }, disabled: saving }} />}
     </View>
   );
 };
