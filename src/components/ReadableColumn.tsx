@@ -14,7 +14,7 @@ export const ReadableColumn: React.FC<{ children: React.ReactNode; style?: ViewS
 };
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, width: '100%' },
+  fill: { flex: 1, minHeight: 0, width: '100%' },
   capped: { maxWidth: READABLE_COLUMN_WIDTH, alignSelf: 'center' },
 });
 
