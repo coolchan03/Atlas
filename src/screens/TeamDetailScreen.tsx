@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TextInput, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, Switch, TextInput, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -77,6 +77,14 @@ export const TeamDetailScreen: React.FC = () => {
             if (n >= 1) update({ roundLimit: Math.min(10, n) });
           }}
         />
+
+        <View style={styles.switchRow}>
+          <View style={styles.switchText}>
+            <Text style={styles.label}>Members may use tools that change things or go online</Text>
+            <Text style={styles.hint}>Off by default. Turn it on only for a team you trust. It applies to each run's chat.</Text>
+          </View>
+          <Switch testID="team-tools-switch" value={!!team.memberToolsAllowed} onValueChange={(memberToolsAllowed) => update({ memberToolsAllowed })} />
+        </View>
 
         <Text style={styles.label}>Project (saves the transcript here)</Text>
         <View style={styles.chips}>
@@ -156,6 +164,8 @@ export const TeamDetailScreen: React.FC = () => {
 };
 
 const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
+  switchRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.md },
+  switchText: { flex: 1, gap: SPACING.xs },
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: SPACING.lg, paddingBottom: 120 },
   label: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginTop: SPACING.md, marginBottom: SPACING.xs },

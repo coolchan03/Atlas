@@ -26,6 +26,8 @@ export interface Team {
   /** Number of review rounds before open findings go to the person. */
   roundLimit: number;
   members: TeamMember[];
+  /** When on, a run lets its members use tools that change things or go online, in the team's chat. Off by default. */
+  memberToolsAllowed?: boolean;
   checks: TeamCheck[];
   createdAt: string;
   updatedAt: string;

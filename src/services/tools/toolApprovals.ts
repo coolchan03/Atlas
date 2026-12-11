@@ -44,3 +44,8 @@ export function setToolAllowedForChat(chatId: string, tool: string, allowed: boo
   if (allowed) store.allowForChat(chatId, tool);
   else store.revokeForChat(chatId, tool);
 }
+
+/** Lets a chat use each of these tools without asking again. Used when the person switches on tools for a team's chat. */
+export function allowToolsForChat(chatId: string, tools: string[]): void {
+  for (const tool of tools) setToolAllowedForChat(chatId, tool, true);
+}
