@@ -21,6 +21,7 @@ import { ModelGradesCard } from '../components/ModelGradesCard';
 import { exams } from '../learning/engine';
 import { isOverridableMemoryError } from '../utils/modelLoadErrors';
 import { cancelTuning, tuneDevice, type TuneOutcome, type TuneProgress } from '../services/deviceTuner';
+import { EmptyState } from '../components/EmptyState';
 const COLOR_FFF = '#fff';
 const BORDERCOLOR_D4A017 = '#d4a017';
 const literalStyles = StyleSheet.create({
@@ -302,7 +303,7 @@ const TextModelTestScreen: React.FC = () => {
         <Text style={[{ color: colors.text }, literalStyles.s4]}>Test model</Text>
       </View>
       <ScrollView contentContainerStyle={literalStyles.s5}>
-        {!model ? <Text style={{ color: colors.textMuted }}>Model not found.</Text> : (
+        {!model ? <EmptyState icon="cpu" title="This model is not on the phone" body="It may have been deleted. Open My models to test another one." action={{ label: 'Go back', onPress: () => navigation.goBack() }} testID="model-test-missing" /> : (
           <>
             <View style={card}>
               <Text style={[{ color: colors.text }, literalStyles.s6]}>{model.name}</Text>

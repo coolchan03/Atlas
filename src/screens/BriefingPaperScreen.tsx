@@ -12,6 +12,7 @@ import type { RootStackParamList } from '../navigation/types';
 import { uvAdvice } from '../atlasTools/weather';
 import { fmtTemp, useUnits } from '../atlasTools/units';
 import { TYPOGRAPHY } from '../constants';
+import { MissingItemScreen } from '../components/MissingItemScreen';
 
 type Route = RouteProp<RootStackParamList, 'BriefingPaper'>;
 
@@ -73,14 +74,7 @@ export const BriefingPaperScreen: React.FC = () => {
   }, [fix?.lat, fix?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!briefing) {
-    return (
-      <SafeAreaView style={[staticStyles.h6, { backgroundColor: colors.background }]} edges={['top']}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={staticStyles.h7}>
-          <Icon name="arrow-left" size={22} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={[staticStyles.h8, { ...TYPOGRAPHY.body, color: colors.textSecondary }]}>Briefing not found.</Text>
-      </SafeAreaView>
-    );
+    return <MissingItemScreen title="Briefing" icon="file-text" heading="This briefing was deleted" body="Open Daily briefing to read another one or make today's." />;
   }
 
   const podcast = briefing.podcast ?? [];
@@ -161,9 +155,6 @@ const staticStyles = StyleSheet.create({
   h3: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   h4: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   h5: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  h6: { flex: 1 },
-  h7: { padding: 16 },
-  h8: { padding: 24 },
   h9: { flex: 1 },
   h10: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1 },
   h11: { marginRight: 12 },

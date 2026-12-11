@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NativeEventEmitter, NativeModules } from 'react-native';
+import { realBatteryTemp } from '../../utils/batteryTemp';
 
 const Native: any = NativeModules.AtlasDevice;
 
@@ -46,7 +47,7 @@ export function useCompassSensors(): CompassSensors {
 
   useEffect(() => {
     if (!Native?.getBatteryTemperature) return;
-    const fetchTemp = () => Native.getBatteryTemperature().then((t: number) => setBatteryTemp(t)).catch(() => null);
+    const fetchTemp = () => Native.getBatteryTemperature().then((t: number) => setBatteryTemp(realBatteryTemp(t))).catch(() => null);
     fetchTemp();
     const id = setInterval(fetchTemp, 30000);
     return () => clearInterval(id);

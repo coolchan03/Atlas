@@ -149,7 +149,7 @@ export const MyModelsScreen: React.FC = () => {
         <View style={card}>
           <Text style={[styles.s5, { color: colors.text }]}>Storage</Text>
           <Text style={[styles.s6, { color: colors.textSecondary }]}>
-            Phone: {phone ? `${fmtBytes(phone.free)} free of ${fmtBytes(phone.total)}` : '...'}
+            Phone: {phone && Number.isFinite(phone.free) && Number.isFinite(phone.total) ? `${fmtBytes(phone.free)} free of ${fmtBytes(phone.total)}` : phone ? 'free space not reported on this device' : '...'}
             {sd ? `\nSD card: ${fmtBytes(sd.free)} free of ${fmtBytes(sd.total)}` : '\nNo SD card found'}
           </Text>
           {!!sd && (

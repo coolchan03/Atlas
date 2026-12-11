@@ -58,6 +58,7 @@ describe('the briefing paper', () => {
 
   it('says so when the briefing is not there', async () => {
     const { view } = await setup({ missing: true });
-    expect(view.getByText('Briefing not found.')).toBeTruthy();
+    expect(view.getByText('This briefing was deleted')).toBeTruthy();
+    expect(view.getByText('Go back')).toBeTruthy();
   });
 });

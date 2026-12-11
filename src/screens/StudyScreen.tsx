@@ -660,7 +660,7 @@ export const StudyScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[literalStyles.s13, { backgroundColor: colors.background }]} edges={['top']}>
-      {header(`Study: ${project?.name || ''}`, () => navigation.goBack())}
+      {header(project?.name ? `Study: ${project.name}` : 'Study', () => navigation.goBack())}
       <ScrollView contentContainerStyle={literalStyles.s14} keyboardShouldPersistTaps="handled">
         <Text style={[{ color: colors.textSecondary }, literalStyles.s41]}>
           Made from this project's documents by the AI on your phone. Every answer, card and question shows [numbers] - tap one to read the exact passage it came from.

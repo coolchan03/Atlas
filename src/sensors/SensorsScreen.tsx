@@ -13,6 +13,7 @@ import { fmtTemp, fmtWind, useUnits } from '../atlasTools/units';
 import { PressureCard } from '../screens/compass/PressureCard';
 import { SENSOR_INFO, NEEDS_PERMISSION, labelOf, metaOf, groupSensors, axisBars } from './sensorCatalog';
 import { useSensors } from './useSensors';
+import { realBatteryTemp } from '../utils/batteryTemp';
 
 /** The sensors a phone usually has. When one is missing the screen says so instead of leaving a gap. */
 const EXPECTED = [5, 4, 6, 8, 12, 13];
@@ -64,7 +65,7 @@ export const SensorsScreen: React.FC = () => {
   }, []);
   useEffect(() => {
     if (!Device?.getBatteryTemperature) return;
-    const read = () => Device.getBatteryTemperature().then(setBatteryTemp).catch(() => undefined);
+    const read = () => Device.getBatteryTemperature().then((t: number) => setBatteryTemp(realBatteryTemp(t))).catch(() => undefined);
     read();
     const timer = setInterval(read, 30000);
     return () => clearInterval(timer);

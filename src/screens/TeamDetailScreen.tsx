@@ -11,6 +11,7 @@ import { generateId } from '../utils/generateId';
 import { useTeamStore } from '../teams/store';
 import type { Team, TeamCheck, TeamMember } from '../teams/types';
 import { TeamRunPanel } from './TeamRunPanel';
+import { MissingItemScreen } from '../components/MissingItemScreen';
 
 const splitList = (text: string): string[] => text.split(',').map((s) => s.trim()).filter(Boolean);
 
@@ -29,11 +30,7 @@ export const TeamDetailScreen: React.FC = () => {
   const [phrase, setPhrase] = useState('');
 
   if (!team) {
-    return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <Text style={styles.hint}>This team no longer exists.</Text>
-      </SafeAreaView>
-    );
+    return <MissingItemScreen title="Team" icon="users" heading="This team was deleted" body="Open Teams to pick another team or start one from a preset." />;
   }
 
   const update = (patch: Partial<Team>) => saveTeam({ ...team, ...patch });
