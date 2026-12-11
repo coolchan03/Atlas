@@ -11,6 +11,8 @@ export interface InstrumentalTrack {
   mood: MusicMood; sound: SoundPreset; seconds: number; createdAt: string;
   /** False when the tune's ending does not connect back to its start (see loopCheck.ts). Absent on older tracks. */
   loopReady?: boolean;
+  /** Why the tune does not loop, in plain words, when loopReady is false. */
+  loopReasons?: string[];
 }
 /** The SoundFont (real instrument recordings) the person added, kept in the app's folder. */
 interface InstalledSoundfont { name: string; path: string; bytes: number }

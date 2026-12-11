@@ -36,7 +36,8 @@ export async function saveInstrumental(score: MusicScore, o: { mood: MusicMood; 
     await RNFS.unlink(scorePath).catch(() => undefined);
     throw error;
   }
-  const track: InstrumentalTrack = { id, title: score.title, path, scorePath, mood: o.mood, sound: 'band', seconds: o.seconds, createdAt: new Date().toISOString(), loopReady: checkLoop(score).loopReady };
+  const loop = checkLoop(score);
+  const track: InstrumentalTrack = { id, title: score.title, path, scorePath, mood: o.mood, sound: 'band', seconds: o.seconds, createdAt: new Date().toISOString(), loopReady: loop.loopReady, loopReasons: loop.reasons };
   useMusicLibrary.getState().addTrack(track);
   return track;
 }

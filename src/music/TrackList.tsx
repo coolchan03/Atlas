@@ -35,6 +35,9 @@ export function TrackList({ tracks, activeId, playingId, busy, onPlay, onShare, 
               <View style={styles.text}>
                 <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{t.title}</Text>
                 <Text style={[styles.meta, { color: colors.textSecondary }]}>{STYLES[t.mood as StyleMood]?.label ?? t.mood} · {t.seconds}s{loopLabel(t.loopReady)}{playingId === t.id ? ' · Playing' : ''}</Text>
+                {t.loopReady === false && t.loopReasons?.length ? (
+                  <Text style={[styles.meta, { color: colors.textMuted }]} testID={`music-loop-reason-${t.id}`}>{t.loopReasons[0]}</Text>
+                ) : null}
               </View>
             </View>
           </SwipeRow>
