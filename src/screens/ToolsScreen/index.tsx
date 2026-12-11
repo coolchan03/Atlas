@@ -11,7 +11,7 @@ import { AVAILABLE_TOOLS } from '../../services/tools';
 import { useAppStore, useChatStore } from '../../stores';
 import { useAgentStore } from '../../stores/agentStore';
 import { resetChatTools, toggleChatTool, toolSourceFor, toolsForConversation, setChatToolGroup, withGroup, groupIsOn, TOOL_GROUPS, PROJECT_TOOL_IDS } from '../../services/tools/chatTools';
-import { useToolApprovals, setToolAllowedForChat } from '../../services/tools/toolApprovals';
+import { useToolApprovals, setToolAllowedForChat, allowToolsForChat } from '../../services/tools/toolApprovals';
 import { useToolKillSwitch } from '../../services/tools/killSwitch';
 import { classifyTool, needsApproval } from '../../services/tools/toolPolicy';
 import type { ThemeColors, ThemeShadows } from '../../theme';
@@ -44,7 +44,7 @@ const KillSwitchRow: React.FC<{ styles: any }> = ({ styles }) => {
         <Text style={styles.toolDescription}>
           {engaged
             ? 'Tool use is off. Running tools were stopped and pending yes answers were cleared. Release to use tools again.'
-            : 'Stops running tools and background tasks now, and clears every yes given to a chat for a tool.'}
+            : 'Stops the reply being written, running tools, and background AI work (study, quizzes, learning paths) now. Holds new AI work until you release it, and clears every yes given to a chat for a tool.'}
         </Text>
       </View>
       <TouchableOpacity testID="tool-kill-switch" accessibilityRole="button"
@@ -59,6 +59,36 @@ const KillSwitchRow: React.FC<{ styles: any }> = ({ styles }) => {
  * Full-page tool picker (replaces the old bottom-sheet drawer). Lists the
  * built-in tools as switches, plus permission groups at the top.
  */
+/** The tools that need a yes in a chat, and whether every one of them is allowed there. */
+function chatApprovalState(tools: { id: string }[], allowed: string[]): { ids: string[]; all: boolean } {
+  const ids = tools.filter(t => needsApproval(classifyTool(t.id))).map(t => t.id);
+  return { ids, all: ids.length > 0 && ids.every(t => allowed.includes(t)) };
+}
+
+/** One switch for a chat's yes answers: on allows every tool that needs one, off takes them all back. */
+function setAllApprovedForChat(chatId: string, ids: string[], on: boolean): void {
+  if (on) allowToolsForChat(chatId, ids);
+  else ids.forEach(t => setToolAllowedForChat(chatId, t, false));
+}
+
+/** One switch for a chat's yes answers to the tools that change things: on allows all of them, off takes them all back. */
+const ChatApprovalSwitch: React.FC<{ chatId: string; tools: { id: string }[]; allowed: string[] }> = ({ chatId, tools, allowed }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const { ids, all } = chatApprovalState(tools, allowed);
+  if (ids.length === 0) return null;
+  return (
+    <View style={styles.toolRow} testID="tool-approve-all-row">
+      <View style={styles.toolInfo}>
+        <Text style={styles.toolName}>Allow tools that change things in this chat</Text>
+        <Text style={styles.toolDescription}>Tools that can change things or reach outside the phone run in this chat only while this is on.</Text>
+      </View>
+      <Switch testID="tool-approve-all" value={all} onValueChange={(v) => setAllApprovedForChat(chatId, ids, v)}
+        trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={all ? colors.primary : colors.textMuted} />
+    </View>
+  );
+};
+
 export const ToolsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
@@ -162,9 +192,9 @@ export const ToolsScreen: React.FC = () => {
         {!safeMode && <WebSearchSettings />}
 
 
+        {conv && <ChatApprovalSwitch chatId={conv.id} tools={shownTools} allowed={allowedHere} />}
         {(safeMode ? [] : shownTools).map(tool => {
           const isEnabled = enabledTools.includes(tool.id);
-          const needsYes = !!conv && needsApproval(classifyTool(tool.id));
           return (
             <React.Fragment key={tool.id}>
             <View style={styles.toolRow} testID={`tool-picker-row-${tool.id}`}>
@@ -187,17 +217,6 @@ export const ToolsScreen: React.FC = () => {
                 thumbColor={isEnabled ? colors.primary : colors.textMuted}
               />
             </View>
-            {needsYes && (
-              <View style={styles.toolRow} testID={`tool-approve-row-${tool.id}`}>
-                <View style={styles.toolInfo}>
-                  <Text style={styles.toolName}>Allow in this chat</Text>
-                  <Text style={styles.toolDescription}>This tool can change things or reach outside the phone. It runs in this chat only after you turn this on.</Text>
-                </View>
-                <Switch testID={`tool-approve-${tool.id}`} value={allowedHere.includes(tool.id)}
-                  onValueChange={(v) => setToolAllowedForChat(conv!.id, tool.id, v)}
-                  trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={allowedHere.includes(tool.id) ? colors.primary : colors.textMuted} />
-              </View>
-            )}
             </React.Fragment>
           );
         })}

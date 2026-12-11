@@ -7,6 +7,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTasks, isActive } from '../../tasks/taskRegistry';
 import { useToolApprovals } from './toolApprovals';
+import { backgroundQueue } from '../llmJobQueue';
 
 interface KillSwitchState {
   engaged: boolean;
@@ -23,8 +24,18 @@ export function trackToolAbort(controller: AbortController): () => void {
   return () => { inFlight.delete(controller); };
 }
 
+/**
+ * Stops the model too: the current reply, and the background AI queue (study, learning paths, quizzes). Queued jobs wait
+ * until the switch is released, so nothing starts again behind the person's back.
+ */
+function stopModelWork(): void {
+  backgroundQueue.pause();
+  try { require('../llm').llmService.stopGeneration?.().catch(() => undefined); } catch { /* no model loaded */ }
+}
+
 /** Aborts running calls and background tasks, and takes back every per-chat yes so nothing waits on an approval. */
 function stopRunningWork(): void {
+  stopModelWork();
   inFlight.forEach((controller) => controller.abort());
   inFlight.clear();
   useTasks.getState().tasks.filter(isActive).forEach((task) => useTasks.getState().cancel(task.id));
@@ -37,11 +48,13 @@ export const useToolKillSwitch = create<KillSwitchState>()(persist((set) => ({
     set({ engaged: true });
     stopRunningWork();
   },
-  release: () => set({ engaged: false }),
+  release: () => { set({ engaged: false }); backgroundQueue.resume(); },
 }), {
   name: 'atlas-tool-kill-switch',
   storage: createJSONStorage(() => AsyncStorage),
   partialize: (s) => ({ engaged: s.engaged }),
+  // Still engaged after a restart: the background queue must start paused too.
+  onRehydrateStorage: () => (state) => { if (state?.engaged) backgroundQueue.pause(); },
 }));
 
 export const isToolKillSwitchEngaged = (): boolean => useToolKillSwitch.getState().engaged;
