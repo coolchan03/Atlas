@@ -77,13 +77,16 @@ function Stepper({ label, value, onChange, testID }: { label: string; value: num
 /** Overnight plans are made on the Task center screen (their steps are chosen there), so they are shown but not edited here. */
 const taskLabel = (t: ScheduledTask) => (t.kind === 'briefing' ? 'Daily briefing' : t.kind === 'overnight' ? 'Overnight plan' : t.kind === 'routine' ? 'Routine' : t.kind === 'watch' ? 'Watching a page' : t.kind === 'github' ? 'GitHub pull requests and checks' : t.kind === 'coding' ? 'Coding task' : 'Ask the AI');
 
-/** One scroll view on a phone; the list and the form side by side on expanded layouts. */
-const SchedulePanes: React.FC<{ twoPane: boolean; list: React.ReactNode; form: React.ReactNode }> = ({ twoPane, list, form }) => {
-  if (!twoPane) return <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">{list}{form}</ScrollView>;
+/**
+ * One scroll view on a phone (intro, settings, tasks, editor, in that order). On expanded layouts the tasks sit on the
+ * left and the editor plus the plan and quiet-hour settings on the right, so neither column is left empty.
+ */
+const SchedulePanes: React.FC<{ twoPane: boolean; intro: React.ReactNode; settings: React.ReactNode; list: React.ReactNode; form: React.ReactNode }> = ({ twoPane, intro, settings, list, form }) => {
+  if (!twoPane) return <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">{intro}{settings}{list}{form}</ScrollView>;
   return (
     <View style={styles.twoPane}>
-      <ScrollView style={styles.paneHalf} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" testID="schedule-list-pane">{list}</ScrollView>
-      <ScrollView style={styles.paneHalf} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" testID="schedule-form-pane">{form}</ScrollView>
+      <ScrollView style={styles.paneHalf} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" testID="schedule-list-pane">{intro}{list}</ScrollView>
+      <ScrollView style={styles.paneHalf} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" testID="schedule-form-pane">{form}{settings}</ScrollView>
     </View>
   );
 };
@@ -143,19 +146,21 @@ export const ScheduleScreen: React.FC = () => {
         <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]}>Scheduled tasks</Text>
       </View>
-      <SchedulePanes twoPane={twoPane} list={(
-        <>
+      <SchedulePanes twoPane={twoPane} intro={(
         <Text style={[styles.meta, { color: colors.textMuted }]}>
           At the time you set, Atlas shows a notification. Tasks run when Atlas is open and, if enabled below, can also run while it is closed. Missed tasks catch up when you return. Each answer is kept as a chat, and a row on Home tells you it is ready.
         </Text>
-
+      )} settings={(
+        <>
         <OvernightCard onPlayVacation={(language, mode) => navigation.navigate('VacationGame', { language, mode })} />
         <QuietHoursSection />
         <VacationPauseSection />
         <BackgroundScheduleSection />
         <QuickReminderBox />
         <ScheduledSmsSection />
-
+        </>
+      )} list={(
+        <>
         {tasks.map((t) => {
           const next = t.enabled ? nextOccurrence(t, Date.now()) : null;
           return (

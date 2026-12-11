@@ -12,6 +12,7 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   scroll: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xxl, gap: SPACING.sm },
   intro: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, paddingVertical: SPACING.md },
   langRow: { gap: SPACING.sm, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md },
+  modeRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.sm, paddingVertical: SPACING.sm },
   chip: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs + 2, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { ...TYPOGRAPHY.bodySmall, color: colors.text },

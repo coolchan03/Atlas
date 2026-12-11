@@ -74,7 +74,7 @@ export const VacationBasicsScreen: React.FC = () => {
             style={styles.input} accessibilityLabel="Country" testID="trip-country" />
           <TextInput value={startDate} onChangeText={setStartDate} placeholder="Start date YYYY-MM-DD" placeholderTextColor={colors.textMuted}
             style={styles.input} accessibilityLabel="Start date" testID="trip-date" />
-          <View style={styles.langRow}>
+          <View style={styles.modeRow}>
             {TRAVEL_MODES.map((m) => (
               <TouchableOpacity key={m.id} onPress={() => setMode(m.id)} accessibilityLabel={m.label}
                 style={[styles.chip, m.id === mode && styles.chipOn]}>

@@ -35,7 +35,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ icon, title, body, actio
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', padding: SPACING.lg, gap: SPACING.sm },
-  title: { ...TYPOGRAPHY.label, textAlign: 'center' },
+  title: { ...TYPOGRAPHY.h2, textAlign: 'center' },
   body: { ...TYPOGRAPHY.body, textAlign: 'center' },
   button: { marginTop: SPACING.sm, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.lg, borderWidth: 1, borderRadius: 4, minHeight: 44, justifyContent: 'center' },
   buttonText: { ...TYPOGRAPHY.label },
