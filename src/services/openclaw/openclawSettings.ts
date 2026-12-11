@@ -37,8 +37,22 @@ export async function saveOpenClawConnection(connection: OpenClawConnection): Pr
   await Keychain.setGenericPassword('openclaw', token, { service: SERVICE, accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED });
 }
 
-/** The real network transport: fetch with a time limit. Tests replace fetch at the device boundary. */
-export async function fetchTransport(url: string, init: { method: string; headers: Record<string, string>; body: string }) {
+type Init = { method: string; headers: Record<string, string>; body: string };
+
+/** The Windows app's main process sends the request (no browser cross-origin rules); see desktop/lib/openclaw.cjs. */
+function desktopChat(): ((url: string, init: Init) => Promise<{ status: number; text: () => Promise<string> }>) | null {
+  const host = (globalThis as { atlasHost?: { openclaw?: { chat: (req: Record<string, unknown>) => Promise<{ status: number; body: string }> } } }).atlasHost;
+  if (!host?.openclaw) return null;
+  return async (url, init) => {
+    const r = await host.openclaw!.chat({ url, ...init });
+    return { status: r.status, text: async () => r.body };
+  };
+}
+
+/** The transport for OpenClaw requests: the desktop app's bridge when it is there, otherwise fetch with a time limit. */
+export async function fetchTransport(url: string, init: Init) {
+  const viaDesktop = desktopChat();
+  if (viaDesktop) return viaDesktop(url, init);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), OPENCLAW_TIMEOUT_MS);
   try {

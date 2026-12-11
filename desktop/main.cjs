@@ -200,6 +200,9 @@ function registerIpc() {
   });
   ipcMain.handle('shell:showItem', (_e, p) => { try { shell.showItemInFolder(diskfs.real(p)); } catch { /* ignore */ } });
   ipcMain.handle('shell:openExternal', (_e, url) => { if (/^(https?|mailto|tel):/i.test(url)) return shell.openExternal(url); });
+  ipcMain.handle('openclaw:chat', async (_e, req) => {
+    try { return await require('./lib/openclaw.cjs').openclawChat(req); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+  });
   ipcMain.handle('secrets:get', (_e, k) => secrets.get(k));
   ipcMain.handle('secrets:set', (_e, k, v) => secrets.set(k, v));
   ipcMain.handle('secrets:remove', (_e, k) => secrets.remove(k));
