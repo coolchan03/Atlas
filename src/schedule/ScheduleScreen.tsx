@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { stepsFrom } from './createFromTool';
+import { useLayoutClass } from '../hooks/useLayoutClass';
 import { normalizeBrowseUrl } from '../services/browser/browserService';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -76,7 +77,19 @@ function Stepper({ label, value, onChange, testID }: { label: string; value: num
 /** Overnight plans are made on the Task center screen (their steps are chosen there), so they are shown but not edited here. */
 const taskLabel = (t: ScheduledTask) => (t.kind === 'briefing' ? 'Daily briefing' : t.kind === 'overnight' ? 'Overnight plan' : t.kind === 'routine' ? 'Routine' : t.kind === 'watch' ? 'Watching a page' : t.kind === 'github' ? 'GitHub pull requests and checks' : t.kind === 'coding' ? 'Coding task' : 'Ask the AI');
 
+/** One scroll view on a phone; the list and the form side by side on expanded layouts. */
+const SchedulePanes: React.FC<{ twoPane: boolean; list: React.ReactNode; form: React.ReactNode }> = ({ twoPane, list, form }) => {
+  if (!twoPane) return <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">{list}{form}</ScrollView>;
+  return (
+    <View style={styles.twoPane}>
+      <ScrollView style={styles.paneHalf} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" testID="schedule-list-pane">{list}</ScrollView>
+      <ScrollView style={styles.paneHalf} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" testID="schedule-form-pane">{form}</ScrollView>
+    </View>
+  );
+};
+
 export const ScheduleScreen: React.FC = () => {
+  const { twoPane } = useLayoutClass();
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const { tasks, add, update, remove } = useSchedule();
@@ -130,7 +143,8 @@ export const ScheduleScreen: React.FC = () => {
         <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]}>Scheduled tasks</Text>
       </View>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <SchedulePanes twoPane={twoPane} list={(
+        <>
         <Text style={[styles.meta, { color: colors.textMuted }]}>
           At the time you set, Atlas shows a notification. Tasks run when Atlas is open and, if enabled below, can also run while it is closed. Missed tasks catch up when you return. Each answer is kept as a chat, and a row on Home tells you it is ready.
         </Text>
@@ -180,6 +194,9 @@ export const ScheduleScreen: React.FC = () => {
           </>
         )}
 
+        </>
+      )} form={(
+        <>
         {!!draft && (
           <View style={[styles.card, { borderColor: colors.primary, backgroundColor: colors.surface }]} testID="task-form">
             <Text style={[styles.name, { color: colors.text }]}>{draft.id ? 'Edit task' : 'New task'}</Text>
@@ -228,7 +245,8 @@ export const ScheduleScreen: React.FC = () => {
             </View>
           </View>
         )}
-      </ScrollView>
+        </>
+      )} />
     </SafeAreaView>
   );
 };
@@ -250,4 +268,6 @@ const styles = StyleSheet.create({
   multi: { minHeight: 90, textAlignVertical: 'top' },
   big: { fontSize: 22, minWidth: 36, textAlign: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  twoPane: { flex: 1, flexDirection: 'row' as const, gap: 16 },
+  paneHalf: { flex: 1 },
 });

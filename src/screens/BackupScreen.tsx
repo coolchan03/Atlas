@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useLayoutClass } from '../hooks/useLayoutClass';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
@@ -19,6 +20,7 @@ import { TYPOGRAPHY, SPACING } from '../constants';
 import { whatToTry } from '../utils/whatToTry';
 
 export const BackupScreen: React.FC = () => {
+  const { twoPane } = useLayoutClass();
   const navigation = useNavigation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -180,13 +182,31 @@ export const BackupScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        <AutomaticBackupSection/>
-        <ScopedBackupSection/>
-        <HistoryImportSection/>
-        <ChatFileImportSection/>
-        <CompactLongChatsSection/>
-        <NearbySyncSettings />
-        <OpenClawSettings />
+        {twoPane ? (
+          <View style={styles.twoPane} testID="backup-two-pane">
+            <View style={styles.paneHalf}>
+              <AutomaticBackupSection/>
+              <ScopedBackupSection/>
+              <HistoryImportSection/>
+              <ChatFileImportSection/>
+            </View>
+            <View style={styles.paneHalf}>
+              <CompactLongChatsSection/>
+              <NearbySyncSettings />
+              <OpenClawSettings />
+            </View>
+          </View>
+        ) : (
+          <>
+            <AutomaticBackupSection/>
+            <ScopedBackupSection/>
+            <HistoryImportSection/>
+            <ChatFileImportSection/>
+            <CompactLongChatsSection/>
+            <NearbySyncSettings />
+            <OpenClawSettings />
+          </>
+        )}
       </ScrollView>
 
       <Modal visible={pickingProject} transparent animationType="fade" onRequestClose={() => setPickingProject(false)}>
@@ -251,4 +271,6 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   backupInput: { color: colors.text, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 8 },
   backupActions: { flexDirection: 'row' as const, justifyContent: 'flex-end' as const, gap: 18 },
   backupContinueLabel: { color: colors.primary, fontWeight: '600' as const },
+  twoPane: { flexDirection: 'row' as const, gap: 16 },
+  paneHalf: { flex: 1 },
 });

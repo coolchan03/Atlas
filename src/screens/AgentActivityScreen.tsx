@@ -1,5 +1,6 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import { ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useLayoutClass } from '../hooks/useLayoutClass';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -36,6 +37,7 @@ const LABEL: Record<string, string> = {
 const STATUS_TEXT: Record<ActivityStatus, string> = { done: 'Done', declined: 'You said no', failed: 'Failed' };
 
 export const AgentActivityScreen: React.FC = () => {
+  const { twoPane } = useLayoutClass();
   const { colors } = useTheme();
   const entries = useSyncExternalStore(agentActivity.subscribe, agentActivity.snapshot);
 
@@ -58,8 +60,17 @@ export const AgentActivityScreen: React.FC = () => {
         Every step the agent takes in the browser and the code playground, newest first. Text you type into a page is not shown.
       </Text>
       <ScrollView contentContainerStyle={styles.list}>
-        <SuitesSection />
-        <ChangesSection />
+        {twoPane ? (
+          <View style={styles.twoPane} testID="activity-two-pane">
+            <View style={styles.paneHalf}><SuitesSection /></View>
+            <View style={styles.paneHalf}><ChangesSection /></View>
+          </View>
+        ) : (
+          <>
+            <SuitesSection />
+            <ChangesSection />
+          </>
+        )}
         {entries.length === 0 && (
           <Text style={[styles.description, { color: colors.textSecondary }]} testID="activity-empty">Nothing yet. When the agent opens a page or runs code, it shows here.</Text>
         )}
@@ -178,4 +189,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: SPACING.lg },
   suite: { gap: SPACING.xs, paddingTop: SPACING.xs },
   action: { ...TYPOGRAPHY.bodySmall },
+  twoPane: { flexDirection: 'row' as const, gap: 16 },
+  paneHalf: { flex: 1 },
 });
+
