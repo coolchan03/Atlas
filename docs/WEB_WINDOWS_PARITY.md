@@ -85,3 +85,12 @@ search palette, the sensors grid, Home tiles and widgets; each hidden entry has 
 | Trail, Sensors | partial | removed | a desktop is not carried around and has no motion sensors |
 | Noise meter, Recorder | partial | shown | the microphone, where the browser or Windows allows it |
 | Screen control through OpenClaw | not built | not built | paused until OpenClaw's Windows node supports it |
+
+## Windows to-do (paused while Android is finished)
+
+- Voice lab and cloner: build on sherpa-onnx-node 2.0.4 (has Pocket TTS with a reference recording, Windows x64 build).
+  Started: `web/src/engines/tts/voiceReference.ts` (sample checks, clearest 12 s, WAV). Still to do: engine in Electron main,
+  `atlasHost.voice` bridge, the clone methods on the web AtlasTts module, capability checks instead of Android-only checks.
+- Shell access for the coding tools.
+- OpenClaw screen control (paused until its Windows node supports it).
+- Windows layout and keyboard shortcuts.
