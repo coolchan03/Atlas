@@ -11,6 +11,7 @@ import { OpenClawSettings } from '../components/settings/OpenClawSettings';
 import {ScopedBackupSection} from '../components/settings/ScopedBackupSection';
 import { AutomaticBackupSection } from '../components/settings/AutomaticBackupSection';
 import { HistoryImportSection } from '../components/settings/HistoryImportSection';
+import { ChatFileImportSection } from '../components/settings/ChatFileImportSection';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
@@ -181,6 +182,7 @@ export const BackupScreen: React.FC = () => {
         <AutomaticBackupSection/>
         <ScopedBackupSection/>
         <HistoryImportSection/>
+        <ChatFileImportSection/>
         <NearbySyncSettings />
         <OpenClawSettings />
       </ScrollView>
