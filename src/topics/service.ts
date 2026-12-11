@@ -142,7 +142,7 @@ export async function createCourse(request: CourseRequest, sources: CourseSource
 }
 
 /** All the text of a project's documents, in order (to find the textbook's chapters in). */
-async function projectText(projectId: string): Promise<string> {
+export async function projectText(projectId: string): Promise<string> {
   const { ragService } = require('../services/rag');
   const parts: string[] = [];
   for (const doc of await ragService.getDocumentsInScope(projectId)) {

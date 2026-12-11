@@ -12,6 +12,8 @@ import { FORMATS, type SquareFormat } from './formats';
 import { useTopics, type Course } from './store';
 import { phaseOf, subscribe } from './generationQueue';
 import { createChapterCourse, stopWriting } from './service';
+import { exportChapterSlides } from './chapterSlides';
+import { shareItem } from '../utils/shareItem';
 import { editBoard } from './boardEdit';
 import { currentWork, workLine } from './liveWork';
 import { coverageView, STATE_LABEL } from './coverageView';
@@ -59,6 +61,12 @@ export function CoverageFold({ course }: { course: Course }) {
   const exam = useCpa((s) => Object.values(s.exams).find((e) => e?.courseId === course.id));
   const view = coverageView(course, (exam?.topics ?? []).map((t) => ({ id: t.id, name: t.name, area: t.area })));
   if (!course.bookChapters?.length && !view.objectives.length) return null;
+  const exportSlides = () => {
+    if (!course.projectId) return;
+    exportChapterSlides(course.projectId, course.title)
+      .then((file) => shareItem({ title: course.title, file }))
+      .catch((e: unknown) => Alert.alert('Chapter slides', e instanceof Error ? e.message : 'The slides could not be written.'));
+  };
   const line = (text: string, key: string, color = colors.textSecondary) => <Text key={key} style={[styles.meta, { color }]}>{text}</Text>;
   return (
     <Fold title="What this course covers" testID="course-coverage">
@@ -68,6 +76,9 @@ export function CoverageFold({ course }: { course: Course }) {
       {view.objectives.map((o, i) => line(o, `o:${i}`, o.endsWith('matches this') ? colors.error : colors.textSecondary))}
       {!!view.unmatched.length && line(`Chapters that match no exam objective (kept as their own units): ${view.unmatched.join('; ')}`, 'unmatched')}
       {view.caveats.map((c, i) => line(c, `c:${i}`, colors.textMuted))}
+      {!!course.projectId && !!course.bookChapters?.length && (
+        <Button title="Export chapter slides (PDF)" onPress={exportSlides} testID="course-export-chapters" />
+      )}
     </Fold>
   );
 }
