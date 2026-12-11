@@ -4,6 +4,7 @@ import {
   Text,
   TouchableOpacity,
   ActivityIndicator,
+  StyleSheet,
   } from 'react-native';
 import { Card } from '../components';
 import type { ThemeColors } from '../theme';
@@ -254,4 +255,20 @@ const networkSectionStyles = (colors: ThemeColors) => ({
     fontSize: 12,
     fontWeight: '500' as const,
   },
+});
+
+/** Shown when the device has too little memory for any model in the library. */
+export function LimitedCompatibilityNotice({ colors }: { colors: ThemeColors }) {
+  return (
+    <Card style={{ ...limitedStyles.card, backgroundColor: `${colors.warning}20`, borderColor: colors.warning }}>
+      <Text style={[limitedStyles.title, { color: colors.warning }]}>Limited Compatibility</Text>
+      <Text style={[limitedStyles.text, { color: colors.textSecondary }]}>Your device has limited memory. You can still browse and download smaller models from the model browser.</Text>
+    </Card>
+  );
+}
+
+const limitedStyles = StyleSheet.create({
+  card: { marginBottom: SPACING.lg, borderWidth: 1 },
+  title: { ...TYPOGRAPHY.h3, marginBottom: SPACING.sm },
+  text: { ...TYPOGRAPHY.bodySmall, lineHeight: 20 },
 });

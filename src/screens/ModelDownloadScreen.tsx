@@ -14,6 +14,7 @@ import { ModelFitNotice } from '../components/ModelFitNotice';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
 import { RemoteServerModal } from '../components/RemoteServerModal';
 import { useTheme, useThemedStyles } from '../theme';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { getUserFacingDownloadMessage } from '../utils/downloadErrors';
 import { isAccelerableQuant } from '../utils/acceleration';
 import type { ThemeColors, ThemeShadows } from '../theme';
@@ -28,7 +29,7 @@ import { fileExceedsBudget } from '../services/memoryBudget';
 import { discoverLANServers } from '../services/networkDiscovery';
 import { ModelFile, DownloadedModel, RemoteServer } from '../types';
 import { RootStackParamList } from '../navigation/types';
-import { fetchModelFiles, NetworkSection } from './ModelDownloadHelpers';
+import { fetchModelFiles, NetworkSection, LimitedCompatibilityNotice } from './ModelDownloadHelpers';
 import {
   LITERT_PARENT_ID,
   buildCuratedLiteRTFiles,
@@ -152,6 +153,7 @@ export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
 
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const wide = useWideLayout(1180);
 
   const { deviceInfo, setDeviceInfo, setModelRecommendation, downloadedModels } = useAppStore();
   const storeDownloads = useDownloadStore(s => s.downloads);
@@ -363,6 +365,8 @@ export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
             </Text>
           </View>
 
+          <View style={wide.isWide ? styles.columns : undefined}>
+          <View style={wide.isWide ? styles.column : undefined}>
           <NetworkSection
             servers={liveServers}
             discoveredModels={discoveredModels}
@@ -375,6 +379,8 @@ export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
             onAddManually={() => setShowServerModal(true)}
             colors={colors}
           />
+          </View>
+          <View style={wide.isWide ? styles.column : undefined}>
 
           <Text style={styles.sectionTitle}>Download to Your Device</Text>
 
@@ -442,12 +448,9 @@ export const ModelDownloadScreen: React.FC<Props> = ({ navigation }) => {
             );
           })}
 
-          {recommendedModels.length === 0 && liteRTFiles.length === 0 && (
-            <Card style={styles.warningCard}>
-              <Text style={styles.warningTitle}>Limited Compatibility</Text>
-              <Text style={styles.warningText}>Your device has limited memory. You can still browse and download smaller models from the model browser.</Text>
-            </Card>
-          )}
+          {recommendedModels.length === 0 && liteRTFiles.length === 0 && <LimitedCompatibilityNotice colors={colors} />}
+          </View>
+          </View>
         </ScrollView>
 
         <View style={styles.footer}>
@@ -476,6 +479,8 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   loadingContainer: { flex: 1, justifyContent: 'center' as const, alignItems: 'center' as const, gap: 16 },
   loadingText: { ...TYPOGRAPHY.body, color: colors.textSecondary, textAlign: 'center' as const },
   scrollView: { flex: 1 },
+  columns: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: SPACING.xl },
+  column: { flex: 1, minWidth: 0 },
   content: { padding: 16, paddingBottom: 150 },
   header: { marginBottom: SPACING.xl },
   title: { ...TYPOGRAPHY.h2, color: colors.text, marginBottom: 8 },
@@ -485,9 +490,6 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   deviceInfo: { flex: 1 },
   deviceLabel: { ...TYPOGRAPHY.meta, color: colors.textMuted, marginBottom: 4 },
   deviceValue: { ...TYPOGRAPHY.body, color: colors.text },
-  warningCard: { backgroundColor: `${colors.warning}20`, borderWidth: 1, borderColor: colors.warning },
-  warningTitle: { ...TYPOGRAPHY.h3, color: colors.warning, marginBottom: 8 },
-  warningText: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, lineHeight: 20 },
   libraryLoadingRow: { flexDirection: 'row' as const, alignItems: 'center' as const, paddingVertical: 12 },
   libraryLoadingText: { color: colors.textSecondary, marginLeft: 10 },
   libraryEmptyText: { color: colors.textSecondary, paddingVertical: 12 },
