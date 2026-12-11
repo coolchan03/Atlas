@@ -1,3 +1,4 @@
+import type { MediaAttachment, ImageModeState } from '../../types';
 import { PersonQuestionCard } from '../../components/PersonQuestionCard';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { View, FlatList, Text, Keyboard, ActivityIndicator, Platform, StyleSheet } from 'react-native';
@@ -24,6 +25,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { codingModeHandler } from './codingModeSend';
+import { useChatStore } from '../../stores/chatStore';
 
 export type ChatMessageAreaProps = {
   flatListRef: React.RefObject<FlatList | null>;
@@ -117,6 +119,12 @@ function composerScope(chat: ChatMessageAreaProps['chat']) {
   return { key: chat.activeConversationId ?? 'new-chat-composer', starter: chat.activeConversationId ? undefined : chat.starter };
 }
 
+/** The kind of the open chat, or undefined when it is not saved yet. */
+const conversationKind = (list: { id: string; kind?: string }[], id: string | null | undefined) => list.find((c) => c.id === id)?.kind;
+/** In a coding chat the composer sends a coding task and has no separate Coding button. */
+const sendFor = (isCoding: boolean, codingHandler: ((t: string) => void) | undefined, normal: (message: string, attachments?: MediaAttachment[], imageMode?: ImageModeState) => void) => (isCoding && codingHandler ? (text: string) => codingHandler(text) : normal);
+const codingButtonFor = (isCoding: boolean, codingHandler: ((t: string) => void) | undefined) => (isCoding ? undefined : codingHandler);
+
 export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   flatListRef, isNearBottomRef, chat, styles, colors, handleScroll, renderItem, chatSpotlight,
 }) => {
@@ -152,6 +160,9 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
     () => [styles.scrollToBottomContainer, { bottom: inputHeight + 8 }],
     [styles.scrollToBottomContainer, inputHeight],
   );
+  // A coding chat sends every message as a coding task on its project; a normal chat is unchanged.
+  const isCodingChat = useChatStore((s) => conversationKind(s.conversations, chat.activeConversationId) === 'coding');
+  const codingHandler = codingModeHandler(chat.activeConversationId, chat.activeProject?.id);
   return (
     <>
       <PersonQuestionCard />
@@ -292,7 +303,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
           <ChatInput
             key={scope.key}
             starterText={scope.starter}
-            onSend={chat.handleSend}
+            onSend={sendFor(isCodingChat, codingHandler, chat.handleSend)}
             onStop={chat.handleStop}
             disabled={!chat.hasActiveModel}
             isGenerating={chat.isStreaming || chat.isThinking || !!chat.researchStatus}
@@ -311,7 +322,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
               imageOnly: chat.imageModelLoaded && !chat.hasTextModel,
             })}
             onToolsPress={() => tabNav.navigate('Tools', { conversationId: chat.activeConversationId ?? undefined })}
-            onCodingMode={codingModeHandler(chat.activeConversationId, chat.activeProject?.id)}
+            onCodingMode={codingButtonFor(isCodingChat, codingHandler)}
             enabledToolCount={enabledToolCount}
             supportsToolCalling={chat.toolsReachable}
             supportsThinking={chat.supportsThinking}

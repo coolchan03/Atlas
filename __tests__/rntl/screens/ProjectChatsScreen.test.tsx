@@ -180,7 +180,7 @@ describe('ProjectChatsScreen', () => {
       const { getByText } = render(<ProjectChatsScreen />);
       fireEvent.press(getByText('New Chat'));
       await flushPromises();
-      expect(mockCreateConversation).toHaveBeenCalledWith('model1', undefined, 'proj1');
+      expect(mockCreateConversation).toHaveBeenCalledWith('model1', undefined, 'proj1', false, undefined);
       expect(mockNavigate).toHaveBeenCalledWith('Chat', { conversationId: 'new-conv-id', projectId: 'proj1' });
     });
 
@@ -197,7 +197,7 @@ describe('ProjectChatsScreen', () => {
       const { getByText } = render(<ProjectChatsScreen />);
       fireEvent.press(getByText('New Chat'));
       await flushPromises();
-      expect(mockCreateConversation).toHaveBeenCalledWith('model2', undefined, 'proj1');
+      expect(mockCreateConversation).toHaveBeenCalledWith('model2', undefined, 'proj1', false, undefined);
     });
   });
 

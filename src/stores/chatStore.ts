@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { agentProjectFolder } from './agentFolder';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { encryptedChatStorage } from './encryptedChatStorage';
-import { Message, Conversation, GenerationMeta } from '../types';
+import { Message, Conversation, ConversationKind, GenerationMeta } from '../types';
 import { restoreMessagesInConv, nextUpdatedAt } from './chatRestore';
 import { stripStreamingControlTokens, parseModelOutput } from '../utils/messageContent';
 import { generateId } from '../utils/generateId';
@@ -116,7 +116,7 @@ interface ChatState {
   streamingForConversationId: string | null;
   isStreaming: boolean;
   isThinking: boolean;
-  createConversation: (modelId: string, title?: string, projectId?: string, privateChat?: boolean) => string;
+  createConversation: (modelId: string, title?: string, projectId?: string, privateChat?: boolean, kind?: ConversationKind) => string;
   deleteConversation: (conversationId: string) => void;
   /** Put back a conversation that was just deleted (the Undo bar). */
   restoreConversation: (conversation: Conversation) => void;
@@ -167,7 +167,7 @@ export const useChatStore = create<ChatState>()(
       isStreaming: false,
       isThinking: false,
       // Preserve the existing four-argument API until chat callers migrate to options.
-      createConversation: (modelId, title, projectId, privateChat = false) => {
+      createConversation: (modelId, title, projectId, privateChat = false, kind) => {
         const project = projectId ? require('./projectStore').useProjectStore.getState().getProject(projectId) : undefined; const protectedProject = !!project?.pinVerifier;
         if (protectedProject && !require('./protectedProjectStorage').isProtectedProjectUnlocked(projectId)) {
           throw new Error('Unlock this protected project to start a chat in it.');
@@ -182,6 +182,7 @@ export const useChatStore = create<ChatState>()(
           updatedAt: new Date().toISOString(),
           projectId: projectId,
           isPrivate: privateChat,
+          ...(kind === 'coding' ? { kind } : {}),
           agentId: require('./projectDefaults').defaultAgentFor(project, require('./agentStore').useAgentStore.getState().agents.map((a: { id: string }) => a.id)),
         };
 

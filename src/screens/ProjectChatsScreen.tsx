@@ -13,6 +13,7 @@ import { useChatOptions } from '../components/ChatOptions';
 import { useChatPrefs, useVaultSession, visibleConversations } from '../atlasTools/chatPrefs';
 import Icon from 'react-native-vector-icons/Feather';
 import { EmptyState } from '../components/EmptyState';
+import type { ConversationKind } from '../types';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
@@ -195,7 +196,7 @@ export const ProjectChatsScreen: React.FC = () => {
     navigation.navigate('Chat', { conversationId: conversation.id });
   };
 
-  const handleNewChat = () => {
+  const startChat = (kind?: ConversationKind) => {
     if (!hasModels) {
       setAlertState(showAlert('No Model', 'Please download a model first from the Models tab.'));
       return;
@@ -203,7 +204,7 @@ export const ProjectChatsScreen: React.FC = () => {
     const modelId = activeTextModelId || activeModelId || downloadedModels[0]?.id;
     if (modelId) {
       try {
-        const newConversationId = createConversation(modelId, undefined, projectId);
+        const newConversationId = createConversation(modelId, undefined, projectId, false, kind);
         navigation.navigate('Chat', { conversationId: newConversationId, projectId });
       } catch (e) {
         // A locked protected project refuses new chats until it is unlocked.
@@ -211,6 +212,9 @@ export const ProjectChatsScreen: React.FC = () => {
       }
     }
   };
+
+  const handleNewChat = () => startChat();
+  const handleNewCodingChat = () => startChat('coding');
 
   const chatOptions = useChatOptions();
 
@@ -257,6 +261,9 @@ export const ProjectChatsScreen: React.FC = () => {
         </View>
         <TouchableOpacity accessibilityLabel="Add an existing chat" testID="add-existing-chat" onPress={() => setAddOpen(true)} style={styles.addButton}>
           <Icon name="folder-plus" size={20} color={colors.primary} />
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityLabel="New coding chat" testID="new-coding-chat" onPress={handleNewCodingChat} style={styles.addButton} disabled={!hasModels}>
+          <Icon name="code" size={20} color={hasModels ? colors.primary : colors.textMuted} />
         </TouchableOpacity>
         <TouchableOpacity accessibilityLabel="New chat" onPress={handleNewChat} style={styles.addButton} disabled={!hasModels}>
           <Icon name="plus" size={20} color={hasModels ? colors.primary : colors.textMuted} />

@@ -47,3 +47,14 @@ Saved list. Nothing here is built yet unless it says so. Sources: the 0.0.261 wo
 - Android: phone sensors, camera, on-device voices, background work.
 - Windows: shell, local model host, future OpenClaw. No phone sensors.
 - Web: browser only. No native modules, shell or local models.
+
+## Coding chat type (draft, added after 0.0.261)
+
+- [x] Chat kind: `Conversation.kind` is 'chat' (default) or 'coding'. Stored only for coding chats, so existing chats are unchanged.
+- [x] "New coding chat" button on the project chats screen (testID `new-coding-chat`).
+- [x] In a coding chat the composer sends every message as a coding task, and the separate Coding button is hidden.
+- [ ] Start a coding chat from Home, the side rail and the Chats list, not only inside a project.
+- [ ] Show the chat type in the chat list (a coding badge) and in the chat header.
+- [ ] Choose the chat type when creating a chat (today it is a second button).
+- [ ] Rendered test for a coding chat: message sent as a coding task, no Coding button.
+- [ ] Decide what a coding chat does without a project (currently it needs one; the composer shows nothing to send to).

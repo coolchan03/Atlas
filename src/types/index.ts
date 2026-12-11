@@ -273,6 +273,8 @@ export interface Message {
   audioDurationSeconds?: number;
 }
 
+export type ConversationKind = 'chat' | 'coding';
+
 export interface Conversation {
   id: string;
   /** Source of a selected imported transcript, not an Atlas inference model. */
@@ -285,6 +287,8 @@ export interface Conversation {
   createdAt: string;
   updatedAt: string;
   projectId?: string;
+  /** What the chat is for. Absent or 'chat' is a normal chat; 'coding' sends every message as a coding task on its project. */
+  kind?: ConversationKind;
   compactionSummary?: string;
   compactionCutoffMessageId?: string;
   /** The original turn from which an independent text branch was created. */
