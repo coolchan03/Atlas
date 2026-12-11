@@ -16,6 +16,10 @@ import { audioOnPhone, receiveAudio, sendMissingAudio, type AudioChunk } from '.
 import { receiveVoiceRef, sendMissingVoiceRefs, voiceRefsOnPhone, type VoiceRefChunk } from './voiceReferences';
 import { docsOnPhone, receiveDocFile, receiveDocText, sendMissingDocs, INLINE_BYTES, type DocFileChunk, type DocTextBatch } from './projectDocs';
 import { useRecordings } from '../../atlasRecorder/store';
+import { codeForLink, formatCode } from '../../pairing/pairingCode';
+
+/** How long the inviting phone waits for the person to confirm the code. The native side gives up after about 105 seconds. */
+const PAIRING_CONFIRM_MS = 90 * 1000;
 
 const PREF = 'atlas-sync-enabled-v1';
 const SHARE_SECRETS_PREF = 'atlas-sync-share-credentials-v1';
@@ -46,6 +50,8 @@ export interface NearbyStatus {
   syncing: boolean;
   /** A big document being sent to the other phone right now. */
   transfer?: { label: string; doc: number; docs: number; percent: number };
+  /** Another phone scanned this phone's invitation and is waiting. Both phones show the same code; the person confirms it here. */
+  pairingCheck?: { code: string };
 }
 type Incoming = { requestId: string; peerId: string; payload: string; newPair: boolean };
 /** A piece of recording audio (not a full sync message), or null. */
@@ -83,6 +89,8 @@ class NearbySyncService {
   private applyingRemote = false;
   private trackingStarted = false;
   private listeners = new Set<(s: NearbyStatus) => void>();
+  private inviteLink: string | null = null;
+  private pairingAnswer: ((ok: boolean) => void) | null = null;
   private status: NearbyStatus = { enabled: false, shareSecrets: false, deviceId: '', peers: [], syncing: false };
   getStatus() { return this.status; }
   subscribe(fn: (s: NearbyStatus) => void) { this.listeners.add(fn); fn(this.status); return () => { this.listeners.delete(fn); }; }
@@ -281,6 +289,11 @@ class NearbySyncService {
     let ownsBusy = false;
     try {
       if (!this.enabled || !this.active || this.isLocked()) throw new Error('Offline sync is paused while Atlas is locked');
+      if (message.newPair) {
+        const confirmed = await this.confirmPairing();
+        if (!confirmed) throw new Error('The pairing code was not confirmed on this phone');
+        this.inviteLink = null;
+      }
       const audio = audioChunk(message.payload);
       if (audio) {
         if (audio.sourceId !== message.peerId) throw new Error('Wrong device identity in recording audio');
@@ -378,7 +391,34 @@ class NearbySyncService {
   async createInvitation() {
     if (!this.enabled) await this.setEnabled(true);
     if (!this.running) await this.run();
-    return native().invitation();
+    const link = await native().invitation();
+    this.inviteLink = link;
+    return link;
+  }
+  /** The person's answer to the code check: true when the code on both phones matches. */
+  answerPairing(matches: boolean) {
+    const answer = this.pairingAnswer;
+    this.pairingAnswer = null;
+    answer?.(matches);
+  }
+  /**
+   * The inviting phone shows the code as soon as another phone asks to pair, and waits for the person to confirm it matches.
+   * The code is computed from the invitation this phone made, so it equals the code the scanning phone shows.
+   */
+  private confirmPairing(): Promise<boolean> {
+    if (!this.inviteLink) return Promise.resolve(false);
+    const code = formatCode(codeForLink(this.inviteLink));
+    this.publish({ pairingCheck: { code } });
+    return new Promise<boolean>((resolve) => {
+      const finish = (matches: boolean) => {
+        clearTimeout(timer);
+        this.pairingAnswer = null;
+        this.publish({ pairingCheck: undefined });
+        resolve(matches);
+      };
+      const timer = setTimeout(() => finish(false), PAIRING_CONFIRM_MS);
+      this.pairingAnswer = finish;
+    });
   }
   async joinInvitation(uri: string) {
     if (this.isLocked()) throw new Error('Unlock Atlas first, then pair again.');

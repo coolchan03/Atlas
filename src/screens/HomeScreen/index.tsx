@@ -1,5 +1,6 @@
 import React from 'react';
 import { useWideLayout } from '../../hooks/useWideLayout';
+import { TileGrid } from '../../components/TileGrid';
 import { View, Text, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, CustomAlert, hideAlert } from '../../components';
@@ -44,7 +45,7 @@ const stretchStyle = { alignSelf: 'stretch' as const };
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const focusTrigger = useFocusTrigger();
   const { colors } = useTheme();
-  const wide = useWideLayout();
+  const wide = useWideLayout(1180);
   const styles = useThemedStyles(createStyles);
   const { sheetVisible, openSheet, closeSheet, showIcon } = useOnboardingSheet();
 
@@ -163,6 +164,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
           {/* Collapsed Models summary - tap to open the manager sheet. Both the
               text (1) and image (13) tour steps anchor here now. */}
+          <TileGrid wide={wide.isWide}>
           <AnimatedEntry index={0} staggerMs={50} trigger={focusTrigger}>
             <AttachStep index={1} style={stretchStyle}>
               <AttachStep index={13} style={stretchStyle}>
@@ -319,6 +321,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
           {/* Model Stats row removed - the per-type counts now live in the Models
               card above, and the chat count sits next to "See all". */}
+          </TileGrid>
         </ScrollView >
       </View >
 

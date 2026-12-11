@@ -17,8 +17,8 @@ const styles = StyleSheet.create({
   capped: { maxWidth: READABLE_COLUMN_WIDTH, alignSelf: 'center' },
 });
 
-/** Stack screens that already lay out for wide windows (their own panes or side documents). The stack must not cap them. */
-export const SELF_LAYOUT_ROUTES: ReadonlySet<string> = new Set(['Chat', 'Tools', 'DailyBrief', 'OfflineLibrary', 'ModelSettings', 'AgentEdit']);
+/** Stack screens that already lay out for wide windows (their own panes, side rail, or side documents). The stack must not cap them. 'Main' is the tab shell. */
+export const SELF_LAYOUT_ROUTES: ReadonlySet<string> = new Set(['Main', 'Chat', 'Tools', 'DailyBrief', 'OfflineLibrary', 'ModelSettings', 'AgentEdit']);
 
 /** Bottom-bar pages that already lay out for wide windows. The tab navigator must not cap them. */
 export const SELF_LAYOUT_TABS: ReadonlySet<string> = new Set(['HomeTab', 'ChatsTab', 'ProjectsTab', 'SettingsTab', 'BriefTab']);

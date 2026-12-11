@@ -112,6 +112,15 @@ export function NearbySyncSettings() {
           <Switch testID="nearby-secrets-toggle" disabled={working} value={status.shareSecrets}
             onValueChange={(enabled) => { void nearbySync.setShareSecrets(enabled).catch(e => Alert.alert('Could not change credential sharing', whatToTry(e))); }} />
         </View>
+        {status.pairingCheck && <View testID="nearby-pairing-check" style={[styles.qrWrapper, { borderColor: colors.primary }]}>
+          <Text style={[styles.subtitle, { color: colors.text }]}>Another device wants to pair</Text>
+          <Text testID="nearby-pairing-check-code" style={[styles.subtitle, { color: colors.primary }]}>{`Code: ${status.pairingCheck.code}`}</Text>
+          <Text style={[styles.note, { color: colors.textSecondary }]}>Confirm only if the other phone shows this same code.</Text>
+          <Pressable testID="nearby-pairing-confirm" style={[styles.button, { backgroundColor: colors.primary }]} onPress={() => nearbySync.answerPairing(true)}>
+            <Text style={styles.buttonText}>Codes match</Text>
+          </Pressable>
+          <Pressable testID="nearby-pairing-cancel" onPress={() => nearbySync.answerPairing(false)}><Text style={{ color: colors.primary }}>Cancel</Text></Pressable>
+        </View>}
         <Pressable testID="nearby-pair-button" style={[styles.button, { backgroundColor: colors.primary }]} disabled={working} onPress={onInvite}>
           <Text style={styles.buttonText}>Show pairing QR code</Text>
         </Pressable>

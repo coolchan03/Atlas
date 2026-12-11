@@ -218,15 +218,16 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
     @ReactMethod fun invitation(promise: Promise) {
         try {
             val port = ensureServer()
-            val address = allIpv4().firstOrNull()
-                ?: throw IllegalStateException("Connect the devices to the same local Wi-Fi or hotspot")
+            // Several addresses when the phone has more than one network (Wi-Fi and a hotspot, say): the other phone tries each in turn.
+            val addresses = allIpv4().take(3)
+            if (addresses.isEmpty()) throw IllegalStateException("Connect the devices to the same local Wi-Fi or hotspot")
             val key = freshBytes(32)
             pairingSecret = key
             pairingUntil = System.currentTimeMillis() + 10 * 60 * 1000L
             val uri = Uri.Builder().scheme("atlas").authority("sync")
                 .appendQueryParameter("id", ownId)
-                .appendQueryParameter("ip", address)
                 .appendQueryParameter("port", port.toString())
+                .apply { addresses.forEach { appendQueryParameter("ip", it) } }
                 .appendQueryParameter("key", encode(key)).build().toString()
             promise.resolve(uri)
         } catch (error: Exception) { promise.reject("NEARBY_INVITE", error) }
@@ -249,14 +250,25 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
                 val uri = Uri.parse(uriText)
                 require(uri.scheme == "atlas" && uri.host == "sync") { "Not an Atlas pairing invitation" }
                 val id = uri.getQueryParameter("id") ?: throw IllegalArgumentException("Missing paired device")
-                val ip = uri.getQueryParameter("ip") ?: ""
+                val addresses = uri.getQueryParameters("ip").filter { it.isNotBlank() }
+                require(addresses.isNotEmpty()) { "The invitation has no address for the other device" }
                 val port = uri.getQueryParameter("port")?.toIntOrNull() ?: 0
                 val secret = decode(uri.getQueryParameter("key") ?: "")
                 require(id != ownId && id.matches(Regex("[a-zA-Z0-9_-]{8,128}")))
-                val result = exchange(ip, port, secret, payload, id)
-                peerStore(id, ip, port, secret)
+                var reached = ""
+                var result: String? = null
+                var lastError: Exception? = null
+                for (ip in addresses) {
+                    try {
+                        result = exchange(ip, port, secret, payload, id)
+                        reached = ip
+                        break
+                    } catch (error: Exception) { lastError = error }
+                }
+                val answer = result ?: throw (lastError ?: IllegalStateException("Could not reach the other device"))
+                peerStore(id, reached, port, secret)
                 val value = Arguments.createMap().apply {
-                    putString("peerId", id); putString("payload", result); putString("transport", "wifi")
+                    putString("peerId", id); putString("payload", answer); putString("transport", "wifi")
                 }
                 promise.resolve(value)
             } catch (error: Exception) { promise.reject("NEARBY_PAIR", error) }
