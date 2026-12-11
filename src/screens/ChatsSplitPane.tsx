@@ -2,10 +2,13 @@
  * The chat shown beside the chat list on wide screens. It is the same chat screen as the full-screen one: the pane
  * only gives it the route it would have had when opened from the list, so no chat logic is duplicated.
  */
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { NavigationContext, NavigationRouteContext, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { ChatScreen } from './ChatScreen';
+import { callHook, HOOKS } from '../bootstrap/hookRegistry';
+import { useChatStore } from '../stores';
+import { nameChatsInBackground } from '../services/autoChatTitle';
 import { useTheme } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 
@@ -48,11 +51,28 @@ export const ChatsSplitPane: React.FC<{ pane: PaneRoute | null; onClose: () => v
     <View style={styles.pane} testID="chat-pane">
       <NavigationContext.Provider value={navigation as unknown as NavigationProp<ParamListBase>}>
         <NavigationRouteContext.Provider value={route}>
-          <ChatScreen key={key} />
+          <PaneChat key={key} />
         </NavigationRouteContext.Provider>
       </NavigationContext.Provider>
     </View>
   );
+};
+
+/**
+ * Inside the pane, switching chats or closing the pane removes the chat without the navigation "leave" events the
+ * full-screen chat relies on. So the pane does the same two things itself when its chat goes away: stop read-aloud,
+ * and name the chat it was showing.
+ */
+const PaneChat: React.FC = () => {
+  useEffect(() => {
+    const shown = useChatStore.getState().activeConversationId;
+    return () => {
+      callHook(HOOKS.audioStop);
+      const id = shown ?? useChatStore.getState().activeConversationId;
+      if (id) setTimeout(() => { nameChatsInBackground({ only: id, quietMs: 0 }).catch(() => undefined); }, 2500);
+    };
+  }, []);
+  return <ChatScreen />;
 };
 
 const styles = StyleSheet.create({

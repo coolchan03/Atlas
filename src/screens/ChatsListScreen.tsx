@@ -1,6 +1,6 @@
 import { logIgnored } from '../utils/logIgnored';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { matchChats } from '../chats/chatSearch';
 import { useChatListFilters } from '../chats/useChatListFilters';
 import { ChatSearchFilters } from '../chats/ChatSearchFilters';
@@ -123,6 +123,7 @@ export const ChatsListScreen: React.FC = () => {
   // On wide screens the chat opens in the pane beside the list; on phones it opens full screen as before.
   const split = useSplitLayout();
   const [pane, setPane] = useState<PaneRoute | null>(null);
+  const closePane = useCallback(() => setPane(null), []);
 
   const openChat = (route: PaneRoute) => {
     if (split) setPane(route);
@@ -270,7 +271,7 @@ export const ChatsListScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ChatsSplitFrame split={split} pane={pane} onClose={() => setPane(null)}>
+      <ChatsSplitFrame split={split} pane={pane} onClose={closePane}>
       <View style={styles.header}>
         <TouchableOpacity
           // Long-press the title to open hidden PIN-locked chats (the "vault").

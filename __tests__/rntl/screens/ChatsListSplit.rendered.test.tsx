@@ -63,6 +63,18 @@ describe('ChatsListScreen split layout', () => {
     expect(mockNavigate).not.toHaveBeenCalledWith('Chat', expect.anything());
   });
 
+  it('stops read-aloud when the pane chat closes', () => {
+    width = 1280;
+    const { registerHook, HOOKS } = require('../../../src/bootstrap/hookRegistry');
+    let stopped = 0;
+    registerHook(HOOKS.audioStop, () => { stopped += 1; });
+    const { getByTestId } = render(<ChatsListScreen />);
+    fireEvent.press(getByTestId('conversation-item-0'));
+    expect(stopped).toBe(0);
+    fireEvent.press(getByTestId('embedded-chat'));
+    expect(stopped).toBe(1);
+  });
+
   it('still opens the chat full screen on a phone-width window', () => {
     width = 390;
     const conv = useChatStore.getState().conversations[0];
