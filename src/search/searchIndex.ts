@@ -35,6 +35,8 @@ const DESTINATIONS: Destination[] = [
   { title: 'Emergency mode', route: 'Emergency', icon: 'alert-triangle', keywords: 'sos survival first aid help flashlight' },
   { title: 'Offline feed', route: 'OfflineFeed', icon: 'rss', keywords: 'feed posts channels generated offline fiction model' },
   { title: 'Coding rules', route: 'CodingRules', icon: 'code', keywords: 'coding rules memory project dependencies approve lockfile' },
+  { title: 'Learning path', route: 'LearningPath', icon: 'map', keywords: 'learning path goal weeks plan checkpoints prerequisites study' },
+  { title: 'Resume tools', route: 'ResumeTools', icon: 'file-text', keywords: 'resume cv review keywords job posting about me' },
   { title: 'Offline library', route: 'OfflineLibrary', icon: 'book-open', keywords: 'wikipedia zim kiwix books packs offline reference emergency knowledge download' },
   { title: 'Survival manual', route: 'SurvivalManual', icon: 'life-buoy', keywords: 'first aid water shelter fire guide' },
   { title: 'Phrase trainer', route: 'Phrases', icon: 'globe', keywords: 'travel phrases translate' },

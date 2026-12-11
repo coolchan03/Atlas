@@ -25,6 +25,8 @@ export type RootStackParamList = {
   Emergency: undefined;
   OfflineLibrary: undefined;
   OfflineFeed: undefined;
+  LearningPath: undefined;
+  ResumeTools: undefined;
   CodingRules: { projectId?: string } | undefined;
   CodePreview: { language: 'html' | 'css'; code: string };
   AccountingImport: { companyId: string; accountId: string };

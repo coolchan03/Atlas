@@ -19,6 +19,7 @@ import { AttachStep } from 'react-native-spotlight-tour';
 import Icon from 'react-native-vector-icons/Feather';
 import { useThemedStyles, useTheme } from '../../theme';
 import { createStyles } from './styles';
+import { HomeToolTiles } from './HomeToolTiles';
 import { useHomeScreen, HomeScreenNavigationProp } from './hooks/useHomeScreen';
 import { useHomeScreenSpotlight } from './hooks/useHomeScreenSpotlight';
 import { RecentConversations } from './components/RecentConversations';
@@ -297,6 +298,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             </View>
             <Icon name="chevron-right" size={16} color={colors.textMuted} />
           </AnimatedPressable>
+
+          <HomeToolTiles />
 
           {/* Image Gallery */}
           <AnimatedPressable
