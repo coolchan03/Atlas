@@ -4,7 +4,7 @@
  */
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
-import { NavigationRouteContext } from '@react-navigation/native';
+import { NavigationContext, NavigationRouteContext, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { ChatScreen } from './ChatScreen';
 import { useTheme } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
@@ -14,12 +14,12 @@ export const SPLIT_MIN_WIDTH = 840;
 export const LIST_PANE_WIDTH = 360;
 
 /** The list column and, on wide screens, the chat pane beside it. */
-export const ChatsSplitFrame: React.FC<{ split: boolean; pane: PaneRoute | null; children: React.ReactNode }> = ({ split, pane, children }) => {
+export const ChatsSplitFrame: React.FC<{ split: boolean; pane: PaneRoute | null; onClose: () => void; children: React.ReactNode }> = ({ split, pane, onClose, children }) => {
   const { colors } = useTheme();
   return (
     <View style={styles.row}>
       <View style={split ? [styles.listPane, { borderRightColor: colors.border }] : styles.listFull}>{children}</View>
-      {split && <ChatsSplitPane pane={pane} />}
+      {split && <ChatsSplitPane pane={pane} onClose={onClose} />}
     </View>
   );
 };
@@ -30,8 +30,11 @@ export function useSplitLayout(): boolean {
   return useWindowDimensions().width >= SPLIT_MIN_WIDTH;
 }
 
-export const ChatsSplitPane: React.FC<{ pane: PaneRoute | null }> = ({ pane }) => {
+export const ChatsSplitPane: React.FC<{ pane: PaneRoute | null; onClose: () => void }> = ({ pane, onClose }) => {
   const { colors } = useTheme();
+  const parent = useNavigation();
+  // Back in the pane closes the pane. Everything else goes to the real navigation.
+  const navigation = useMemo(() => new Proxy(parent, { get: (target, key) => (key === 'goBack' ? onClose : Reflect.get(target, key)) }) as unknown as typeof parent, [parent, onClose]);
   const key = pane ? `${pane.conversationId ?? 'new'}-${pane.privateChat ? 'private' : 'saved'}` : 'empty';
   const route = useMemo(() => (pane ? { key: `pane-${key}`, name: 'Chat' as const, params: pane } : null), [pane, key]);
   if (!route) {
@@ -43,9 +46,11 @@ export const ChatsSplitPane: React.FC<{ pane: PaneRoute | null }> = ({ pane }) =
   }
   return (
     <View style={styles.pane} testID="chat-pane">
-      <NavigationRouteContext.Provider value={route}>
-        <ChatScreen key={key} />
-      </NavigationRouteContext.Provider>
+      <NavigationContext.Provider value={navigation as unknown as NavigationProp<ParamListBase>}>
+        <NavigationRouteContext.Provider value={route}>
+          <ChatScreen key={key} />
+        </NavigationRouteContext.Provider>
+      </NavigationContext.Provider>
     </View>
   );
 };

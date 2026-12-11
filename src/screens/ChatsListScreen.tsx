@@ -270,7 +270,7 @@ export const ChatsListScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ChatsSplitFrame split={split} pane={pane}>
+      <ChatsSplitFrame split={split} pane={pane} onClose={() => setPane(null)}>
       <View style={styles.header}>
         <TouchableOpacity
           // Long-press the title to open hidden PIN-locked chats (the "vault").

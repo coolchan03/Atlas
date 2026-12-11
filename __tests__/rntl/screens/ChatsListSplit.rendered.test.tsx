@@ -20,8 +20,15 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 jest.mock('../../../src/screens/ChatScreen', () => {
+  const { createElement, useContext } = require('react');
   const { Text } = require('react-native');
-  return { ChatScreen: () => <Text testID="embedded-chat">embedded chat</Text> };
+  const { NavigationContext } = require('@react-navigation/native');
+  return {
+    ChatScreen: () => {
+      const navigation = useContext(NavigationContext);
+      return createElement(Text, { testID: 'embedded-chat', onPress: () => navigation.goBack() }, 'embedded chat');
+    },
+  };
 });
 
 import { ChatsListScreen } from '../../../src/screens/ChatsListScreen';
@@ -44,6 +51,15 @@ describe('ChatsListScreen split layout', () => {
     fireEvent.press(getByTestId('conversation-item-0'));
     expect(getByTestId('chat-pane')).toBeTruthy();
     expect(getByTestId('embedded-chat')).toBeTruthy();
+    expect(mockNavigate).not.toHaveBeenCalledWith('Chat', expect.anything());
+  });
+
+  it('back in the pane closes the pane and does not leave the tab', () => {
+    width = 1280;
+    const { getByTestId, queryByTestId } = render(<ChatsListScreen />);
+    fireEvent.press(getByTestId('conversation-item-0'));
+    fireEvent.press(getByTestId('embedded-chat'));
+    expect(queryByTestId('chat-pane')).toBeNull();
     expect(mockNavigate).not.toHaveBeenCalledWith('Chat', expect.anything());
   });
 
