@@ -123,6 +123,38 @@ async function executeToolCallSafely(tc: ToolCall, enabledToolIds: string[] | un
   }
 }
 
+/** The text the person sees for this round: the final response, or what streamed before it. */
+const shownText = (response: string | undefined, streamed: string | undefined): string => response || streamed || '';
+
+/** The reason a round must stop before its tools run, or '' when it may go on. */
+interface RunBrakes { loopGuard: ReturnType<typeof createLoopGuard>; costBrake: ReturnType<typeof createCostBrake> }
+function checkRound(brakes: RunBrakes, calls: import('./tools/types').ToolCall[], modelText: string): string {
+  const { loopGuard, costBrake } = brakes;
+  const verdict = loopGuard.check(calls.map(tc => ({ name: tc.name, arguments: tc.arguments })));
+  if (!verdict.ok) return verdict.reason;
+  const spend = costBrake.record(`${modelText}${JSON.stringify(calls.map(tc => tc.arguments))}`);
+  return spend.ok ? '' : spend.reason;
+}
+
+/** Checks the round's brakes, then runs its tools and counts their results. Returns the stop reason, or '' when the run may go on. */
+async function runRound(ctx: ToolLoopContext, round: { calls: import('./tools/types').ToolCall[]; modelText: string; messages: Message[]; brakes: RunBrakes }): Promise<string> {
+  const refused = checkRound(round.brakes, round.calls, round.modelText);
+  if (refused) return refused;
+  const before = round.messages.length;
+  await executeToolCalls(ctx, round.calls, round.messages);
+  // Tool results are what the next model call reads, so they count against the run too.
+  const spend = round.brakes.costBrake.record(round.messages.slice(before).map(m => String(m.content ?? '')).join('\n'));
+  return spend.ok ? '' : spend.reason;
+}
+
+/** Ends a tool loop with a plain reason in the chat. The loop is not interrupted, so the chat stays usable. */
+function stopRun(ctx: ToolLoopContext, reason: string): { interrupted: false } {
+  const chatStore = useChatStore.getState();
+  chatStore.addMessage(ctx.conversationId, { role: 'assistant', content: reason });
+  chatStore.setIsThinking(false);
+  return { interrupted: false };
+}
+
 async function executeToolCalls(ctx: ToolLoopContext, toolCalls: import('./tools/types').ToolCall[], loopMessages: Message[]): Promise<void> {
   const chatStore = useChatStore.getState();
   for (const tc of toolCalls) {
@@ -663,8 +695,7 @@ export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome
   const maxIterations = researching ? RESEARCH_TOOL_ITERATIONS : MAX_TOOL_ITERATIONS;
   const maxToolCalls = researching ? RESEARCH_TOTAL_TOOL_CALLS : MAX_TOTAL_TOOL_CALLS;
   const loopMessages = [...ctx.messages];
-  const loopGuard = createLoopGuard();
-  const costBrake = createCostBrake();
+  const brakes: RunBrakes = { loopGuard: createLoopGuard(), costBrake: createCostBrake() };
   let totalToolCalls = 0;
   const state: ToolLoopState = { firstTokenFired: false, thinkingDoneFired: false, streamedContent: '', reasoningContent: '' };
   for (let iteration = 0; iteration < maxIterations; iteration++) {
@@ -738,17 +769,9 @@ export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome
     loopMessages.push(assistantMsg);
     chatStore.addMessage(ctx.conversationId, assistantMsg);
 
-    const verdict = loopGuard.check(cappedToolCalls.map(tc => ({ name: tc.name, arguments: tc.arguments })));
-    const spend = costBrake.record(`${displayResponse || state.streamedContent || ''}${JSON.stringify(cappedToolCalls.map(tc => tc.arguments))}`);
-    if (!verdict.ok || !spend.ok) {
-      const reason = !verdict.ok ? verdict.reason : (spend.ok ? '' : spend.reason);
-      const stopped: Message = { id: `tool-loop-stop-${Date.now()}`, role: 'assistant', content: reason, timestamp: Date.now() };
-      chatStore.addMessage(ctx.conversationId, stopped);
-      chatStore.setIsThinking(false);
-      return { interrupted: false };
-    }
 
-    await executeToolCalls(ctx, cappedToolCalls, loopMessages);
+    const stop = await runRound(ctx, { calls: cappedToolCalls, modelText: shownText(displayResponse, state.streamedContent), messages: loopMessages, brakes });
+    if (stop) return stopRun(ctx, stop);
 
     chatStore.setIsThinking(true);
     // The pause exists to let an on-device llama context settle between the tool
