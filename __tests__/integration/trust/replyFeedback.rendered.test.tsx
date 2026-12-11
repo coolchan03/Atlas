@@ -9,7 +9,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
 }));
 
-it('saves "Wrong" on a reply to the review list, and only an approval adds the rule', async () => {
+it('saves "Wrong" from the reply menu to the review list, and only an approval adds the rule', async () => {
   installNativeBoundary({ fs: true });
   const rtl = requireRTL();
   const React = require('react');
@@ -20,8 +20,10 @@ it('saves "Wrong" on a reply to the review list, and only an approval adds the r
 
   const message = createAssistantMessage('The office opens at 9.');
   const reply = rtl.render(React.createElement(ChatMessage, { message }));
-  await rtl.act(async () => { rtl.fireEvent.press(reply.getByTestId('reply-feedback-wrong')); });
-  expect(reply.getByTestId('reply-feedback-saved')).toBeTruthy();
+  // Feedback is in the long-press menu: press and hold the reply, then choose Wrong.
+  rtl.fireEvent(reply.getByTestId('assistant-message'), 'longPress');
+  await rtl.act(async () => { rtl.fireEvent.press(reply.getByTestId('action-feedback-wrong')); });
+  expect(reply.queryByTestId('reply-feedback-wrong')).toBeNull();
   reply.unmount();
 
   const screen = rtl.render(React.createElement(ApprovalsScreen));

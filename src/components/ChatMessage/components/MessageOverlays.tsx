@@ -1,5 +1,6 @@
 import React from 'react';
 import { CustomAlert, AlertState } from '../../CustomAlert';
+import type { FeedbackKind } from '../../../services/replyFeedback';
 import { ActionMenuSheet, SelectTextSheet } from './ActionMenuSheet';
 import { createStyles } from '../styles';
 
@@ -26,6 +27,8 @@ interface MessageOverlaysProps {
   onRetry: () => void;
   canRewind?: boolean;
   onRewind?: () => void;
+  canFeedback?: boolean;
+  onFeedback?: (kind: FeedbackKind) => void;
   onDelete: () => void;
   onSaveToProject: () => void;
   onGenerateImage: () => void;
@@ -39,7 +42,7 @@ export const MessageOverlays: React.FC<MessageOverlaysProps> = ({
   styles, showActionMenu, showSelectText, isUser,
   canEdit, canRetry, canDelete, canSaveToProject, canGenerateImage, canSpeak, showSelectTextAction, displayContent,
   alertState, onCloseActionMenu, onCloseSelectText, onCopy, onEdit,
-  onRetry, canRewind, onRewind, onDelete, onSaveToProject, onGenerateImage, onSpeak, onSelectText, onCloseAlert, extras,
+  onRetry, canRewind, onRewind, canFeedback, onFeedback, onDelete, onSaveToProject, onGenerateImage, onSpeak, onSelectText, onCloseAlert, extras,
 }) => (
   <>
     <ActionMenuSheet
@@ -58,6 +61,8 @@ export const MessageOverlays: React.FC<MessageOverlaysProps> = ({
       onRetry={onRetry}
       canRewind={canRewind}
       onRewind={onRewind}
+      canFeedback={canFeedback}
+      onFeedback={onFeedback}
       onDelete={onDelete}
       onSaveToProject={onSaveToProject}
       onGenerateImage={onGenerateImage}

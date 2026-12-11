@@ -1,5 +1,8 @@
 import React from 'react';
 import { View, Text, ScrollView } from 'react-native';
+import { FEEDBACK_LABELS, type FeedbackKind } from '../../../services/replyFeedback';
+
+const KINDS = Object.keys(FEEDBACK_LABELS) as FeedbackKind[];
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../../theme';
 import { AppSheet } from '../../AppSheet';
@@ -21,6 +24,8 @@ interface ActionMenuSheetProps {
   onRetry: () => void;
   canRewind?: boolean;
   onRewind?: () => void;
+  canFeedback?: boolean;
+  onFeedback?: (kind: FeedbackKind) => void;
   onDelete?: () => void;
   onSaveToProject?: () => void;
   onGenerateImage: () => void;
@@ -47,6 +52,8 @@ export function ActionMenuSheet({
   onRetry,
   canRewind,
   onRewind,
+  canFeedback,
+  onFeedback,
   onDelete,
   onSaveToProject,
   onGenerateImage,
@@ -97,6 +104,19 @@ export function ActionMenuSheet({
             <Text style={styles.actionSheetText}>Rewind to here</Text>
           </AnimatedPressable>
         )}
+
+        {!isUser && canFeedback && onFeedback && KINDS.map((kind) => (
+          <AnimatedPressable
+            key={kind}
+            testID={`action-feedback-${kind}`}
+            hapticType="selection"
+            style={styles.actionSheetItem}
+            onPress={() => onFeedback(kind)}
+          >
+            <Icon name="flag" size={18} color={colors.textSecondary} />
+            <Text style={styles.actionSheetText}>{FEEDBACK_LABELS[kind]}</Text>
+          </AnimatedPressable>
+        ))}
 
         {isUser && canEdit && (
           <AnimatedPressable

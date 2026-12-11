@@ -34,7 +34,7 @@ import { useStepProgress } from '../../workflows/stepProgress';
 import { StepProgressList } from '../../workflows/StepProgressList';
 import { requestCompose } from '../../services/compose/composeRequest';
 import { NumberRecheckNotice } from './NumberRecheckNotice';
-import { ReplyFeedbackBar } from './ReplyFeedbackBar';
+import { useReplyFeedback } from '../../services/replyFeedback';
 import { ResumeResultCard } from '../../resume/ResumeResultCard';
 import { RESUME_TOOL_IDS } from '../../resume/resumeTools';
 import { RoleStatusCard } from '../../roles/RoleStatusCard';
@@ -575,7 +575,6 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     <>
       {animateEntry ? <AnimatedEntry index={0}>{messageBody}</AnimatedEntry> : messageBody}
       {!isUser && !isStreaming ? <NumberRecheckNotice text={displayContent} /> : null}
-      {!isUser && !isStreaming && !message.isSystemInfo ? <ReplyFeedbackBar messageId={message.id} reply={displayContent} /> : null}
 
       <MessageOverlays
         styles={styles}
@@ -585,6 +584,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         canEdit={!!onEdit}
         canRetry={!!onRetry}
         canRewind={!!onRewind}
+        canFeedback={!isUser && !isStreaming && !message.isSystemInfo}
         canDelete={!!onDelete && !isStreaming}
         canSaveToProject={!!onSaveToProject && !isUser && !isStreaming}
         canGenerateImage={canGenerateImage && !!onGenerateImage}
@@ -598,6 +598,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         onEdit={handleEdit}
         onRetry={handleRetry}
         onRewind={() => { setShowActionMenu(false); onRewind?.(message); }}
+        onFeedback={(kind) => { setShowActionMenu(false); useReplyFeedback.getState().submit(kind, message.id, displayContent); Alert.alert('Saved for review', 'Nothing changes until you approve it in Approvals.'); }}
         onDelete={handleDelete}
         onSaveToProject={handleSaveToProject}
         extras={{ pinned, onPin: handlePin, onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onWhy: isStreaming ? undefined : handleWhy, onAsk: isStreaming ? undefined : handleAsk, onBranch: onBranch ? handleBranch : undefined, onCompareBranch: onCompareBranch ? handleCompareBranch : undefined, onArtifact: !isUser && !isStreaming && message.role === 'assistant' ? handleArtifact : undefined }}
