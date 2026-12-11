@@ -148,7 +148,7 @@ export function NearbySyncSettings() {
           <Text style={styles.buttonText}>Pair from link</Text>
         </Pressable>
         <Text style={[styles.subtitle, { color: colors.text }]}>Trusted devices</Text>
-        {status.peers.length === 0 && <EmptyState icon="smartphone" title="No devices paired yet" body="Pair another phone with the pairing link to sync your chats and settings." />}
+        {status.peers.length === 0 && <EmptyState icon="smartphone" title="No devices paired yet" body="Tap Pair a phone below, then enter the code on the other phone to sync chats and settings." />}
         {status.peers.map(peer => <View key={peer.id} style={styles.peerRow}>
           <View style={styles.peerInfo}>
             <Text style={{ color: colors.text }}>Device {peer.id.slice(0, 8)}</Text>

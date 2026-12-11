@@ -32,7 +32,7 @@ export function VoiceProfileChips({ value, onChange, colors }: {
           </TouchableOpacity>
         );
       })}
-      {profiles.length === 0 && <EmptyState icon="mic" title="No voice profiles yet" body="Add a voice profile to use it for reading aloud." />}
+      {profiles.length === 0 && <EmptyState icon="mic" title="No voice profiles yet" body="Record a voice in Voice lab on the Android app. It then appears here for reading aloud." />}
     </ScrollView>
   );
 }

@@ -71,7 +71,7 @@ export const ProjectSnapshotsSection: React.FC<Props> = ({ projectId, setAlertSt
         </TouchableOpacity>
       </View>
       {snapshots.length === 0 ? (
-        <EmptyState icon="camera" title="No snapshots yet" body="Save a snapshot to keep this project's state you can return to." />
+        <EmptyState icon="camera" title="No snapshots yet" body="Tap Save snapshot above to keep this project's state to return to later." />
       ) : snapshots.map((snap) => (
         <View key={snap.id} style={styles.row} testID={`project-snapshot-${snap.id}`}>
           <View style={styles.rowText}>

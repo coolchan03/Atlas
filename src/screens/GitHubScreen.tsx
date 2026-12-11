@@ -134,7 +134,7 @@ export const GitHubScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
         {repos.length === 0 ? (
-          <EmptyState icon="github" title="No repos yet" body="Connect GitHub, then your repositories will appear here." />
+          <EmptyState icon="github" title="No repos yet" body={connected ? 'Type a repo as owner/name in the box above and tap Add.' : 'Paste a token above and tap Test connection. Then add a repo.'} />
         ) : reposByOwner(repos).map(({ owner, repos: list }) => (
           <View key={owner} testID={`github-owner-${owner}`} style={styles.owner}>
             <Text style={[styles.meta, { color: colors.textSecondary }]}>{`${owner}/`}</Text>

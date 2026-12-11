@@ -149,7 +149,7 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
       {kbDocs.length === 0 && !indexingFile ? (
         <View style={styles.emptyState}>
           <Icon name="file-text" size={24} color={colors.textMuted} />
-          <EmptyState icon="file-text" title="No documents added" body="Add a document so the project's chats can use it." />
+          <EmptyState icon="file-text" title="No documents added" body="Tap Add above to give the project's chats a document to use." />
           <Text style={styles.emptyStateText}>Add a file, and this project's chats will answer from it.</Text>
         </View>
       ) : (
