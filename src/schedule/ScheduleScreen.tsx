@@ -74,7 +74,7 @@ function Stepper({ label, value, onChange, testID }: { label: string; value: num
 
 /** Tasks the AI runs for you at a time you choose, while Atlas is open: a daily briefing, a plan, anything you can ask. */
 /** Overnight plans are made on the Task center screen (their steps are chosen there), so they are shown but not edited here. */
-const taskLabel = (t: ScheduledTask) => (t.kind === 'briefing' ? 'Daily briefing' : t.kind === 'overnight' ? 'Overnight plan' : t.kind === 'routine' ? 'Routine' : t.kind === 'watch' ? 'Watching a page' : t.kind === 'github' ? 'GitHub pull requests and checks' : 'Ask the AI');
+const taskLabel = (t: ScheduledTask) => (t.kind === 'briefing' ? 'Daily briefing' : t.kind === 'overnight' ? 'Overnight plan' : t.kind === 'routine' ? 'Routine' : t.kind === 'watch' ? 'Watching a page' : t.kind === 'github' ? 'GitHub pull requests and checks' : t.kind === 'coding' ? 'Coding task' : 'Ask the AI');
 
 export const ScheduleScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -191,6 +191,7 @@ export const ScheduleScreen: React.FC = () => {
               <Chip label="Routine of steps" on={draft.kind === 'routine'} onPress={() => setDraft({ ...draft, kind: 'routine' })} testID="task-kind-routine" />
               <Chip label="Watch a page" on={draft.kind === 'watch'} onPress={() => setDraft({ ...draft, kind: 'watch' })} testID="task-kind-watch" />
               <Chip label="GitHub pull requests and checks" on={draft.kind === 'github'} onPress={() => setDraft({ ...draft, kind: 'github' })} testID="task-kind-github" />
+              <Chip label="Coding task" on={draft.kind === 'coding'} onPress={() => setDraft({ ...draft, kind: 'coding' })} testID="task-kind-coding" />
             </View>
             {draft.kind === 'watch' && (
               <TextInput value={draft.url ?? ''} onChangeText={(url) => setDraft({ ...draft, url })} placeholder="The web address to watch" placeholderTextColor={colors.textMuted}

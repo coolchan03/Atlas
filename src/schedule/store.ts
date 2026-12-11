@@ -7,7 +7,7 @@ import type { RunCondition } from './conditions';
 import { dependencyChoice } from './dependencies';
 import type { LegacyOvernightPlan, PlanItem } from '../overnight/plan';
 
-export type TaskKind = 'prompt' | 'briefing' | 'overnight' | 'routine' | 'watch' | 'github';
+export type TaskKind = 'prompt' | 'briefing' | 'overnight' | 'routine' | 'watch' | 'github' | 'coding';
 
 /** The steps of an overnight plan to run at the scheduled time, in order. Tasks saved before ordering hold the old shape, which still runs. */
 export type OvernightPlanChoice = PlanItem[] | LegacyOvernightPlan;

@@ -80,6 +80,14 @@ async function whileAwake<T>(label: string, job: () => Promise<T>): Promise<T> {
 
 interface TaskResult { chatId?: string; warning?: string; lastText?: string }
 
+/** A coding task: the coding agent runs the saved task. Its file writes are tagged with a run, so Agent activity can undo the whole run. Dependency changes are still held for approval. */
+async function runScheduledCoding(task: ScheduledTask, options: RunOptions): Promise<TaskResult> {
+  const { runCodingTask } = require('../coding/codingTool') as typeof import('../coding/codingTool');
+  const reply = (await runCodingTask(task.prompt)).trim();
+  if (!reply) throw new Error('The coding agent gave an empty reply.');
+  return { chatId: await keepAsChat(task, reply, options.headless) };
+}
+
 /** A routine: each step is asked in turn, and gets the answer of the step before. The whole run is kept as one chat. */
 async function runRoutine(task: ScheduledTask, options: RunOptions): Promise<TaskResult> {
   const { askModel } = require('../study/engine');
@@ -150,6 +158,7 @@ async function doTask(task: ScheduledTask, options:RunOptions): Promise<TaskResu
   if (task.kind === 'routine') return runRoutine(task, options);
   if (task.kind === 'watch') return runWatch(task, options);
   if (task.kind === 'github') return runGitHubWatch(task, options);
+  if (task.kind === 'coding') return runScheduledCoding(task, options);
   if (task.kind === 'briefing') {
     const { makeBriefing, todaysBrief } = require('../atlasTools/dailyBrief');
     if (!todaysBrief()) {
