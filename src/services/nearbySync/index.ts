@@ -20,6 +20,7 @@ import { codeForLink, formatCode } from '../../pairing/pairingCode';
 
 /** How long the inviting phone waits for the person to confirm the code. The native side gives up after about 105 seconds. */
 const PAIRING_CONFIRM_MS = 90 * 1000;
+const PAIRING_WAIT_MS = 45 * 1000; // joining a pairing waits this long for a running background sync
 
 const PREF = 'atlas-sync-enabled-v1';
 const SHARE_SECRETS_PREF = 'atlas-sync-share-credentials-v1';
@@ -84,6 +85,7 @@ class NearbySyncService {
   private listener: { remove(): void } | null = null;
   private appListener: { remove(): void } | null = null;
   private busy = false;
+  private pairing = false; // set while joining a pairing, so the background sync does not start in between
   private mergeQueue: Promise<void> = Promise.resolve();
   private deleted: Tombstones = emptyTombstones();
   private applyingRemote = false;
@@ -290,8 +292,11 @@ class NearbySyncService {
     try {
       if (!this.enabled || !this.active || this.isLocked()) throw new Error('Offline sync is paused while Atlas is locked');
       if (message.newPair) {
-        const confirmed = await this.confirmPairing();
-        if (!confirmed) throw new Error('The pairing code was not confirmed on this phone');
+        this.pairing = true; // no background sync starts while the person checks the code
+        try {
+          if (!(await this.confirmPairing())) throw new Error('The pairing code was not confirmed on this phone');
+          if (!(await this.waitUntilIdle(PAIRING_WAIT_MS))) throw new Error('A sync with another phone is still running. Try pairing again in a minute.');
+        } finally { this.pairing = false; }
         this.inviteLink = null;
       }
       const audio = audioChunk(message.payload);
@@ -424,7 +429,9 @@ class NearbySyncService {
     if (this.isLocked()) throw new Error('Unlock Atlas first, then pair again.');
     if (!this.enabled) await this.setEnabled(true);
     if (!this.running) await this.run();
-    if (this.busy) throw new Error('A sync is already running');
+    // The minute-by-minute sync may be busy with an old pairing that no longer answers. Wait for it rather than failing.
+    this.pairing = true;
+    if (!(await this.waitUntilIdle(PAIRING_WAIT_MS))) { this.pairing = false; throw new Error('A sync with another phone is still running. Wait a minute, then scan the code again.'); }
     this.busy = true; this.publish({ syncing: true });
     try {
       const response = await native().pair(uri, JSON.stringify(await this.snapshot()));
@@ -435,10 +442,16 @@ class NearbySyncService {
       await this.sendVoiceRefs(response.peerId, theirs);
       await this.sendDocs(response.peerId, theirs);
       await this.refreshPeers();
-    } finally { this.busy = false; this.publish({ syncing: false }); }
+    } finally { this.busy = false; this.pairing = false; this.publish({ syncing: false }); }
+  }
+  /** Resolves true once no sync is running, or false after `ms`. */
+  private async waitUntilIdle(ms: number): Promise<boolean> {
+    const end = Date.now() + ms;
+    while (this.busy) { if (Date.now() >= end) return false; await new Promise((r) => setTimeout(r, 500)); }
+    return true;
   }
   async syncPeer(peerId: string) {
-    if (!this.enabled || !this.active || this.busy || this.isLocked()) return;
+    if (!this.enabled || !this.active || this.busy || this.pairing || this.isLocked()) return;
     this.busy = true; this.publish({ syncing: true });
     try {
       const response = await native().sync(peerId, JSON.stringify(await this.snapshot()));
