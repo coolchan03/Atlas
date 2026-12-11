@@ -68,3 +68,17 @@ Saved list. Nothing here is built yet unless it says so. Sources: the 0.0.261 wo
 - [ ] Nothing checks that the bible or summary has content; compaction only checks that the documents exist by name.
 - [ ] Compaction rule comment says "story or writing project" but the check is on the writer agent.
 - [ ] Compact the chat after the bible and summary are filled in, and check the book document is not sent with every message.
+
+## Book writing pipeline (not built)
+
+Stages, each saved as a project document so it can be read and edited before the next one runs:
+1. Bible: characters, plot, themes (from the existing Story bible.md).
+2. Outline: beginning, middle, end, and a chapter list.
+3. Rough draft: one page per chapter: what happens and what must happen.
+4. Draft 2: the same chapters, with the must-happens written as scene text.
+5. Draft 3: a choppy full draft of the book.
+6. Draft 4: the final copy.
+7. Strict editor review, then revision from that review (fixed number of rounds).
+8. Final editor review, then final revision, then publish (export the book).
+
+Build order: stage runner and documents, then a screen to start, pause and read stages, then the review loop.
