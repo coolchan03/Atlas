@@ -30,6 +30,10 @@ async function start() {
     } catch (e) { console.warn('[start] image model list skipped', e); }
   }
   const { default: App } = await import('../../App');
+  if (import.meta.env.VITE_ATLAS_WALK === '1') {
+    // Screen walk builds only (VITE_ATLAS_WALK=1): lets a browser test open any screen by name. Normal builds leave this out.
+    (globalThis as any).__atlasNav = (await import('../../src/utils/navigationRef')).navigationRef;
+  }
   AppRegistry.registerComponent('Atlas', () => App);
   AppRegistry.runApplication('Atlas', { rootTag: document.getElementById('root')! });
   document.getElementById('boot')?.remove();

@@ -9,6 +9,8 @@ import logger from '../utils/logger';
 
 interface Props {
   children: React.ReactNode;
+  /** Set when the boundary wraps one screen: the fallback offers Go back, so one broken screen does not take down the app. */
+  onBack?: () => void;
 }
 
 interface State {
@@ -20,17 +22,20 @@ interface State {
  * function component so it can use the theme hooks (a class boundary can't).
  * Uses only design tokens + the shared Button — nothing here may itself throw.
  */
-function ErrorFallback({ onReset }: { onReset: () => void }) {
+function ErrorFallback({ onReset, onBack }: { onReset: () => void; onBack?: () => void }) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.container} testID="error-boundary-fallback">
       <Icon name="alert-triangle" size={40} color={colors.textSecondary} />
-      <Text style={styles.title}>Something went wrong</Text>
+      <Text style={styles.title}>{onBack ? 'This screen could not open' : 'Something went wrong'}</Text>
       <Text style={styles.body}>
-        The app hit an unexpected error. Your chats and models are saved on your device.
+        {onBack
+          ? 'It hit an unexpected error. The rest of Atlas still works, and your chats and models are saved on your device.'
+          : 'The app hit an unexpected error. Your chats and models are saved on your device.'}
       </Text>
       <Button title="Try Again" onPress={onReset} variant="primary" testID="error-boundary-retry" />
+      {onBack ? <Button title="Go back" onPress={onBack} variant="ghost" testID="error-boundary-back" /> : null}
     </View>
   );
 }
@@ -59,10 +64,22 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
-      return <ErrorFallback onReset={this.reset} />;
+      return <ErrorFallback onReset={this.reset} onBack={this.props.onBack} />;
     }
     return this.props.children;
   }
+}
+
+/**
+ * Stack `screenLayout`: each screen gets its own boundary, so a screen that throws (for example, opened without the
+ * item it needs) shows Go back instead of replacing the whole app with the error screen.
+ */
+export function screenErrorLayout({ children, navigation }: {
+  children: React.ReactElement;
+  navigation: { canGoBack: () => boolean; goBack: () => void; navigate: (name: string) => void };
+}): React.ReactElement {
+  const back = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'));
+  return <ErrorBoundary onBack={back}>{children}</ErrorBoundary>;
 }
 
 const createStyles = (colors: ThemeColors): { container: ViewStyle; title: TextStyle; body: TextStyle } =>

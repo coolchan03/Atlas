@@ -101,6 +101,7 @@ docs/wire-captures/
 # Web / desktop ports
 web/dist/
 web/dist-desktop/
+web/dist-walk/
 desktop/dist/
 desktop/out/
 desktop/resources/llama/

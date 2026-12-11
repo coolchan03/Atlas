@@ -1,3 +1,4 @@
+import { screenErrorLayout } from '../components/ErrorBoundary';
 import React, { useEffect, useMemo } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -348,6 +349,7 @@ export const AppNavigator: React.FC = () => {
       <WideNavLayout enabled={hasCompletedOnboarding}>
       <RootStack.Navigator
         initialRouteName={initialRoute}
+        screenLayout={screenErrorLayout}
         screenOptions={({ route }) => ({
           headerShown: false,
           contentStyle: { backgroundColor: colors.background, ...readableContentStyle(route.name, stackLayout) },
