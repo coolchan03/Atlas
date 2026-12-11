@@ -24,6 +24,7 @@ import { ForceLoadModel } from '../components/ForceLoadModel';
 import { useMaps } from '../atlasMaps/maps';
 import { uvAdvice, type WeatherData } from '../atlasTools/weather';
 import { fmtTemp, useUnits } from '../atlasTools/units';
+import { ErrorState } from '../components/ErrorState';
 
 const EMPTY: never[] = [];
 const LENGTHS = [3, 5, 10, 15, 20];
@@ -178,7 +179,7 @@ export const DailyBriefScreen: React.FC = () => {
               />
             </View>
           )}
-          {!!job.error && <Text style={styles.error}>{job.error}</Text>}
+          {!!job.error && <ErrorState message={job.error} retry={{ label: 'Try again', onPress: job.start }} />}
           {today && <TodayAudio createdAt={today.createdAt} title={today.title ?? 'Daily briefing'} />}
         </Card>
 

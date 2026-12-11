@@ -21,6 +21,7 @@ import { DocumentDictationBar } from '../components/DocumentDictationBar';
 import { whatToTry } from '../utils/whatToTry';
 import { DraftTools } from '../writing/DraftTools';
 import { useDraftHistory } from '../writing/draftHistoryStore';
+import { ErrorState } from '../components/ErrorState';
 
 type RouteProps = RouteProp<RootStackParamList, 'ProjectDocument'>;
 
@@ -57,7 +58,7 @@ function ProtectedDocumentReader({params}:{params:RouteProps['params']}){
       <Text style={styles.title} numberOfLines={1}>{params.name||'Protected document'}</Text>
     </View>
     <Text style={styles.meta}>Encrypted extracted text. The original file is not retained in this vault.</Text>
-    {loading?<View style={styles.centered}><ActivityIndicator color={colors.primary}/></View>:error?<View style={styles.centered}><Text style={styles.meta}>{error}</Text></View>:<DocumentReadView text={text} initialFormatted/>}
+    {loading?<View style={styles.centered}><ActivityIndicator color={colors.primary}/></View>:error?<ErrorState message={error} />:<DocumentReadView text={text} initialFormatted/>}
   </SafeAreaView>;
 }
 /** Wide windows: the document editor is pane 0 and the draft tools pane 1. Phones show one pane. */

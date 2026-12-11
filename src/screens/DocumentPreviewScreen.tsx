@@ -20,6 +20,7 @@ import { DocumentReadView } from '../components/DocumentReadView';
 import { RootStackParamList } from '../navigation/types';
 import logger from '../utils/logger';
 import { whatToTry } from '../utils/whatToTry';
+import { ErrorState } from '../components/ErrorState';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'DocumentPreview'>;
@@ -230,10 +231,7 @@ export const DocumentPreviewScreen: React.FC = () => {
           <Text style={styles.emptyText}>Loading document...</Text>
         </View>
       ) : error ? (
-        <View style={styles.centered}>
-          <Icon name="alert-circle" size={40} color={colors.error} />
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
+        <ErrorState message={error} />
       ) : content ? (
         <View style={styles.content}>
           <DocumentReadView key={filePath} text={content} focus={quote} />
