@@ -15,6 +15,8 @@ const STORY_BIBLE: SetupFile = {
   content: '# Story bible\n\n## Characters\n\n## Places\n\n## Timeline\n\n## Rules of the world\n',
 };
 const RUNNING_SUMMARY: SetupFile = { name: 'Running summary.md', content: '# Running summary\n' };
+/** The whole book so far, one chapter after another. The writer adds each finished chapter here (update_project_document, append). */
+const BOOK_SO_FAR: SetupFile = { name: 'Book so far.md', content: '# Book so far\n' };
 const THERAPY_RULES: SetupFile = {
   name: 'Session rules.md',
   content: '# Session rules\n\n## What the person asked for\n\n## Limits\n',
@@ -23,7 +25,7 @@ const WORK_SUMMARY: SetupFile = { name: 'Summary.md', content: '# Summary\n' };
 const DECISION_LOG: SetupFile = { name: 'Decision log.md', content: '# Decision log\n' };
 
 const FILES_BY_STYLE: Record<AgentStyle, SetupFile[]> = {
-  writing: [STORY_BIBLE, RUNNING_SUMMARY],
+  writing: [STORY_BIBLE, RUNNING_SUMMARY, BOOK_SO_FAR],
   therapy: [THERAPY_RULES],
   work: [WORK_SUMMARY, DECISION_LOG],
   general: [],

@@ -58,3 +58,13 @@ Saved list. Nothing here is built yet unless it says so. Sources: the 0.0.261 wo
 - [ ] Choose the chat type when creating a chat (today it is a second button).
 - [ ] Rendered test for a coding chat: message sent as a coding task, no Coding button.
 - [ ] Decide what a coding chat does without a project (currently it needs one; the composer shows nothing to send to).
+
+## Writing: book and compaction (draft)
+
+- [x] Writing projects get "Book so far.md" as well as "Story bible.md" and "Running summary.md" (new projects only).
+- [x] The Writer agent is told to append each finished chapter to "Book so far.md" and keep the bible and summary current (new agent prompts only; existing saved Writer prompts are not changed).
+- [ ] Existing writing projects do not get "Book so far.md" yet: add it by hand, or add a migration.
+- [ ] Existing saved Writer prompts do not get the bookkeeping paragraph (the upgrade only replaces the untouched old prompt).
+- [ ] Nothing checks that the bible or summary has content; compaction only checks that the documents exist by name.
+- [ ] Compaction rule comment says "story or writing project" but the check is on the writer agent.
+- [ ] Compact the chat after the bible and summary are filled in, and check the book document is not sent with every message.

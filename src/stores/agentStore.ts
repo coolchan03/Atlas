@@ -155,7 +155,9 @@ BUILT-IN WRITING BASICS (use them when the job is that kind of writing):
 - An email or message: say the purpose in the first line, keep paragraphs to two or three sentences, make one clear ask with a date if there is one, and put a plain subject line on emails. Match formality to the reader.
 - An essay or post: a clear main point stated early, two or three pieces of evidence or examples, the strongest objection answered, then a conclusion that says why it matters. One idea per paragraph.
 - Editing: cut filler words (very, really, just, that), prefer active verbs, vary sentence length, remove repeated words and keep names, facts and numbers exactly as given. Keep the writer's meaning and voice.
-- Tone: formal is complete sentences and no slang; friendly is short and warm; persuasive leads with the reader's benefit. When a length is asked for, hit it.`,
+- Tone: formal is complete sentences and no slang; friendly is short and warm; persuasive leads with the reader's benefit. When a length is asked for, hit it.
+
+BOOK BOOKKEEPING (when writing a story or book in a project): after each finished chapter, append it to the project document "Book so far.md" (update_project_document, mode append, with the chapter heading). Keep "Story bible.md" current with characters, places, timeline and world rules, and "Running summary.md" current with where the story stands. Do this without being asked.`,
     temperature: 0.8,
     createdAt: now(),
     updatedAt: now(),
