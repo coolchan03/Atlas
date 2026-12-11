@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { LowPowerCard } from '../components/LowPowerCard';
 import { useWideLayout } from '../hooks/useWideLayout';
+import { TileGrid } from '../components/TileGrid';
 import {
   StyleSheet, View,
   Text,
@@ -41,7 +42,7 @@ export const SettingsScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const focusTrigger = useFocusTrigger();
   const { colors } = useTheme();
-  const wide = useWideLayout();
+  const wide = useWideLayout(1180);
   const styles = useThemedStyles(createStyles);
   // Reactive: Sections registered at runtime show up live without an app restart.
   const settingsSections = useSettingsSections();
@@ -77,8 +78,7 @@ export const SettingsScreen: React.FC = () => {
         <Text style={styles.title}>Settings</Text>
       </View>
       <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
-
-
+        <TileGrid wide={wide.isWide}>
         {/* Theme Selector */}
         <AnimatedEntry index={0} staggerMs={40} trigger={focusTrigger}>
           <View style={styles.themeToggleRow}>
@@ -239,6 +239,7 @@ export const SettingsScreen: React.FC = () => {
           </AnimatedEntry>
         )}
 
+        </TileGrid>
         {__DEV__ && <DebugLogsScreen visible={showDebugLogs} onClose={() => setShowDebugLogs(false)} />}
       </ScrollView>
     </SafeAreaView>
