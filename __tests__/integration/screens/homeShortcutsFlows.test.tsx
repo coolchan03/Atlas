@@ -37,6 +37,9 @@ describe('the Home widgets card', () => {
   ] as Array<[string, Parameters<typeof setup>[0]]>)('can be pressed through with %s', async (_n, o) => {
     const { view } = await setup(o);
     for (const seed of [3, 10, 24, 39, 52]) await explore(view as never, { seed, presses: 70, text: ['My widget', 'x'] });
+    // Presses can start background work (a saved message, memory, interactions). Let it finish while the stores still exist.
+    const rtl = requireRTL();
+    for (let i = 0; i < 20; i++) await rtl.act(async () => { await new Promise((resolve) => setTimeout(resolve, 25)); });
     view.unmount();
   }, 120000);
 });
