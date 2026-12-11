@@ -14,6 +14,7 @@ import { learningKnowledgeDb, type ReliabilityClaim, type ReliabilitySnapshot } 
 import type { ClaimStatus } from '../learning/evidenceGate';
 import { whatToTry } from '../utils/whatToTry';
 import { SourceDecayCard } from '../learning/SourceDecayCard';
+import { EmptyState } from '../components/EmptyState';
 
 /** Human-facing evidence ledger, deliberately not a self-certifying learning loop. */
 export function LearningReliabilityScreen() {
@@ -71,7 +72,7 @@ export function LearningReliabilityScreen() {
         </View>
         <ProgressSection refreshKey={refreshKey} onChanged={refresh} onReviewClaim={showSources} />
         <Text style={[styles.section, { color: colors.text }]}>Recent learning claims</Text>
-        {!displayedClaims.length && <Text style={{ color: colors.textSecondary }}>No claim records yet. As Atlas learns, candidates and their sources appear here.</Text>}
+        {!displayedClaims.length && <EmptyState icon="list" title="No claim records yet" body="As Atlas learns, candidates and their sources appear here." />}
         {displayedClaims.map((c) => (
           <View key={c.id} style={[styles.claim, { borderColor: colors.border }]}>
             <Text style={[styles.strong, { color: colors.text }]}>{c.claim}</Text>

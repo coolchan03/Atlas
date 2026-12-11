@@ -202,7 +202,7 @@ describe('curated LiteRT E4B download — device-aware memory warning (rendered)
     // Device-aware outcome: at 4GB BOTH curated files (E2B 2.4GB, E4B 3.4GB) exceed the
     // budget (4 * modelBudgetFraction(4)=0.50 → 2.0GB), so the detail list's device-fit
     // filter excludes them and the screen shows the empty-state instead of a file card.
-    await waitFor(() => expect(getByText('No compatible files found for this model.')).toBeTruthy());
+    await waitFor(() => expect(getByText('No compatible files found')).toBeTruthy());
     // Therefore the E4B download card never renders on this device...
     expect(queryByText('Gemma 4 E4B')).toBeNull();
     // ...and the "may exceed your device's memory" sheet cannot appear.

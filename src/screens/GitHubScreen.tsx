@@ -9,6 +9,7 @@ import { useGitHubRepos } from '../services/github/githubRepos';
 import { loadGitHubToken, saveGitHubToken } from '../services/github/githubToken';
 import { getUser, GitHubError } from '../services/github/githubApi';
 import { useLiveAlerts, checkLiveAlertsOnce } from '../digest/liveAlerts';
+import { EmptyState } from '../components/EmptyState';
 
 const RULES = 'Atlas uses only the repos listed here. It changes files only on branches it makes, named atlas/, and never on the default branch. It merges only pull requests it opened. Every change asks you first.';
 
@@ -133,7 +134,7 @@ export const GitHubScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
         {repos.length === 0 ? (
-          <Text style={[styles.meta, { color: colors.textSecondary }]}>No repos yet.</Text>
+          <EmptyState icon="github" title="No repos yet" body="Connect GitHub, then your repositories will appear here." />
         ) : reposByOwner(repos).map(({ owner, repos: list }) => (
           <View key={owner} testID={`github-owner-${owner}`} style={styles.owner}>
             <Text style={[styles.meta, { color: colors.textSecondary }]}>{`${owner}/`}</Text>

@@ -4,6 +4,7 @@ import { useTheme } from '../../theme';
 import { learningKnowledgeDb } from '../../learning/knowledgeDb';
 import { MemoryLedger, type Experience } from '../../learning/memoryLedger';
 import { sectionStyles as s } from './sectionStyles';
+import { EmptyState } from '../../components/EmptyState';
 
 const ledger = new MemoryLedger(learningKnowledgeDb);
 function MistakeCard({ item }: { item: Experience }) {
@@ -37,7 +38,7 @@ export function MistakeReviewSection({ refreshKey }: { refreshKey: number }) {
       <TextInput value={query} onChangeText={setQuery} placeholder="Search recent mistakes" placeholderTextColor={colors.textMuted}
         style={[s.input, { borderColor: colors.border, color: colors.text }]} testID="learning-mistakes-search" />
       {!!error && <Text style={{ color: colors.error }}>{error}</Text>}
-      {!error && !shown.length && <Text style={[s.note, { color: colors.textMuted }]}>No matching recorded mistakes.</Text>}
+      {!error && !shown.length && <EmptyState icon="search" title="No matching recorded mistakes" body="Try a different filter, or clear it to see every mistake." />}
       {shown.slice(0, 40).map(e => <MistakeCard key={e.id} item={e} />)}
       {shown.length > 40 && <Text style={[s.note, { color: colors.textMuted }]}>Showing 40 of {shown.length} matches from the latest 100. Narrow the search to see others.</Text>}
     </>}

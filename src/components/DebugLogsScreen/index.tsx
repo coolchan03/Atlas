@@ -19,6 +19,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../../theme';
 import { useDebugLogsStore } from '../../stores/debugLogsStore';
 import { createStyles } from './styles';
+import { EmptyState } from '../EmptyState';
 
 interface DebugLogsScreenProps {
   visible: boolean;
@@ -116,7 +117,7 @@ export const DebugLogsScreen: React.FC<DebugLogsScreenProps> = ({ visible, onClo
         {/* Logs List */}
         {logs.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No logs yet</Text>
+            <EmptyState icon="terminal" title="No logs yet" body="Logs appear here as Atlas runs." />
           </View>
         ) : (
           <FlatList

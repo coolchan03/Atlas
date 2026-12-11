@@ -12,6 +12,7 @@ import { whatToTry } from '../utils/whatToTry';
 import {
   useOfflineLibrary, addLibraryFile, removeLibraryFile, searchLibrary, readArticle, libraryAvailable, LibraryHit,
 } from '../atlasTools/offlineLibrary';
+import { EmptyState } from '../components/EmptyState';
 const COLOR_FFF = '#fff';
 const literalStyles = StyleSheet.create({
   s1: { flex: 1 },
@@ -37,7 +38,6 @@ const literalStyles = StyleSheet.create({
   s21: { borderRadius: 8, padding: 10 },
   s22: { marginLeft: 8 },
   s23: { borderRadius: 8, paddingHorizontal: 14, justifyContent: 'center' },
-  s24: { marginTop: 10 },
   s25: { paddingVertical: 10, borderBottomWidth: 1 },
   s26: { fontSize: 15 },
   s27: { fontSize: 13 },
@@ -149,7 +149,7 @@ export const OfflineLibraryScreen: React.FC = () => {
                   <Icon name="search" size={18} color="#fff" />
                 </TouchableOpacity>
               </View>
-              {hits?.length === 0 && <Text style={[{ color: colors.textSecondary }, literalStyles.s24]}>No results.</Text>}
+              {hits?.length === 0 && <EmptyState icon="search" title="No results" body="Try a different word, or check the spelling." />}
               {hits?.map((h, i) => (
                 <TouchableOpacity key={`${h.uri}-${h.path}-${i}`} style={[literalStyles.s25, { borderBottomColor: colors.border }]}
                   onPress={async () => { setBusy(true); try { setArticle(await readArticle(h.uri, h.path, 60000)); } catch (e: any) { Alert.alert('Could not open', whatToTry(e)); } finally { setBusy(false); } }}>

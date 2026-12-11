@@ -7,6 +7,7 @@ import { listAtlasPacks, installAtlasPack, saveTierToDrive, atlasLibraryProjectI
 import { importZipPack } from '../atlasTools/packImport';
 import { TIERS, missingTierSubjects, packsForTier, tierBytes, type TierId } from '../atlasTools/emergencyTiers';
 import { whatToTry } from '../utils/whatToTry';
+import { EmptyState } from './EmptyState';
 
 const KEY = 'atlas-installed-packs';
 const mb = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
@@ -126,7 +127,7 @@ export function AtlasPacksSection() {
       </Text>
       {err && <Text style={styles.error}>{err} <Text style={styles.link} onPress={load}>Retry</Text></Text>}
       {packs === null && !err && <ActivityIndicator color={colors.primary} />}
-      {packs?.length === 0 && <Text style={styles.muted}>No packs published yet. They are being built on GitHub - check back later.</Text>}
+      {packs?.length === 0 && <EmptyState icon="package" title="No packs published yet" body="Packs are being built on GitHub. Check back later." />}
       {packs?.map((p) => {
         const isBusy = busy?.name === p.name;
         const have = installed[p.name];

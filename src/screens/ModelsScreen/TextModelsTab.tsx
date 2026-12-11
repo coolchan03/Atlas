@@ -269,7 +269,7 @@ const ModelDetailView: React.FC<DetailProps> = ({
           renderItem={renderFileItem}
           keyExtractor={item => item.name}
           contentContainerStyle={styles.listContent}
-          ListEmptyComponent={<Card style={styles.emptyCard}><Text style={styles.emptyText}>No compatible files found for this model.</Text></Card>}
+          ListEmptyComponent={<Card style={styles.emptyCard}><EmptyState icon="file" title="No compatible files found" body="This model needs a file format Atlas can read. Try another model." /></Card>}
         />
       )}
       <CustomAlert {...alertState} onClose={() => setAlertState(hideAlert())} />
@@ -278,6 +278,7 @@ const ModelDetailView: React.FC<DetailProps> = ({
 };
 
 import { RoleBenchmarkCard } from './RoleBenchmarkCard';
+import { EmptyState } from '../../components/EmptyState';
 
 const DeviceBanner: React.FC<{ ramGB: number; rec: { maxParameters: number; recommendedQuantization: string }; showTitle: boolean; styles: any }> = ({ ramGB, rec, showTitle, styles }) => (
   <View>

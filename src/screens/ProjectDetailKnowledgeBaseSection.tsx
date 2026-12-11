@@ -15,6 +15,7 @@ import { ragService } from '../services/rag';
 import { useProjectStore } from '../stores/projectStore';
 import type { RagDocument } from '../services/rag';
 import { isPickerStuck } from '../utils/pickerErrorUtils';
+import { EmptyState } from '../components/EmptyState';
 
 const formatFileSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`;
@@ -148,7 +149,7 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
       {kbDocs.length === 0 && !indexingFile ? (
         <View style={styles.emptyState}>
           <Icon name="file-text" size={24} color={colors.textMuted} />
-          <Text style={styles.emptyStateText}>No documents added</Text>
+          <EmptyState icon="file-text" title="No documents added" body="Add a document so the project's chats can use it." />
           <Text style={styles.emptyStateText}>Add a file, and this project's chats will answer from it.</Text>
         </View>
       ) : (

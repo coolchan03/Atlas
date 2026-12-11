@@ -3,6 +3,7 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../theme';
 import type { Finding } from '../../knowledge/schema';
 import { sectionStyles as s } from './sectionStyles';
+import { EmptyState } from '../../components/EmptyState';
 
 /** Read the actual record and its citations only when requested; never fabricate an evidence passage. */
 export function FindingEvidencePanel({ id }: { id: string }) {
@@ -32,7 +33,7 @@ export function FindingEvidencePanel({ id }: { id: string }) {
       {!!finding && <>
         <Text selectable style={[s.note, { color: colors.text }]}>{finding.finding}</Text>
         <Text style={[s.small, { color: colors.textSecondary }]}>Stored status: {finding.status}. Updated: {finding.updatedAt.slice(0,10)}</Text>
-        {!finding.evidence.length && <Text style={{ color: colors.textMuted }}>No evidence passages were attached.</Text>}
+        {!finding.evidence.length && <EmptyState icon="file-text" title="No evidence attached" body="This finding has no source passage, so it cannot be marked verified." />}
         {finding.evidence.slice(0,20).map((e,i) => <View key={`${e.sourceHash}-${e.chunkId}-${i}`} style={[s.card,{borderColor:colors.border}]}>
           <Text style={[s.title,{color:colors.text}]}>{finding.documentTitle || e.sourceId}</Text>
           <Text selectable style={[s.small,{color:colors.textSecondary}]}>{e.locator || (e.page != null ? `Page ${e.page}` : 'No locator recorded')}</Text>
