@@ -6,6 +6,7 @@ const diskfs = require('./lib/diskfs.cjs');
 const llama = require('./lib/llama.cjs');
 const sd = require('./lib/sd.cjs');
 const nearbyLib = require('./lib/nearby.cjs');
+const shellRun = require('./lib/shell.cjs');
 let nearby = null; // created once the secrets store is ready
 const secrets = require('./lib/secrets.cjs');
 const windowState = require('./lib/windowState.cjs');
@@ -202,6 +203,10 @@ function registerIpc() {
   ipcMain.handle('shell:openExternal', (_e, url) => { if (/^(https?|mailto|tel):/i.test(url)) return shell.openExternal(url); });
   ipcMain.handle('openclaw:chat', async (_e, req) => {
     try { return await require('./lib/openclaw.cjs').openclawChat(req); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+  });
+  // Shell access for the coding tools: the renderer passes whether it is on and that the person approved this command.
+  ipcMain.handle('shell:run', async (_e, req = {}) => {
+    try { return await shellRun.runShell({ ...req, enabled: req.enabled === true, approved: req.approved === true }); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
   });
   ipcMain.handle('secrets:get', (_e, k) => secrets.get(k));
   ipcMain.handle('secrets:set', (_e, k, v) => secrets.set(k, v));

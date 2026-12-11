@@ -88,9 +88,15 @@ search palette, the sensors grid, Home tiles and widgets; each hidden entry has 
 
 ## Windows to-do (paused while Android is finished)
 
-- Voice lab and cloner: build on sherpa-onnx-node 2.0.4 (has Pocket TTS with a reference recording, Windows x64 build).
-  Started: `web/src/engines/tts/voiceReference.ts` (sample checks, clearest 12 s, WAV). Still to do: engine in Electron main,
-  `atlasHost.voice` bridge, the clone methods on the web AtlasTts module, capability checks instead of Android-only checks.
-- Shell access for the coding tools.
+- **Voice lab and cloner (planned):** run the voicebox backend (MIT, github.com/jamiepine/voicebox) as a sidecar process from
+  Electron main, the same way `desktop/lib/llama.cjs` runs llama-server. Atlas talks to it over localhost through an
+  `atlasHost.voice` bridge, using its profile and sample routes and `/v1/audio/speech`. Caveat: OmniVoice weights are
+  non-commercial; check the terms of the engine chosen. Not done: the sidecar, the bridge, the web AtlasTts clone methods.
+  `web/src/engines/tts/voiceReference.ts` (sample checks, clearest 12 s, WAV) is written and can be reused for samples.
+  Android keeps sherpa-onnx: voicebox is PyTorch and does not run on the phone.
+- **Shell access (rough draft):** `desktop/lib/shell.cjs` runs one PowerShell command with a time limit and an output cap, and
+  refuses unless shell access is on and the person approved the command. Exposed as `atlasHost.shell.run` (preload) and
+  `shell:run` (main). Test: `desktop/test/shell-test.cjs`. Not done: the Settings switch, the approval prompt, the coding tools
+  calling it, a denylist for destructive commands, and a restricted job object.
 - OpenClaw screen control (paused until its Windows node supports it).
 - Windows layout and keyboard shortcuts.
