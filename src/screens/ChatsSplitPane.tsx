@@ -1,0 +1,60 @@
+/**
+ * The chat shown beside the chat list on wide screens. It is the same chat screen as the full-screen one: the pane
+ * only gives it the route it would have had when opened from the list, so no chat logic is duplicated.
+ */
+import React, { useMemo } from 'react';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { NavigationRouteContext } from '@react-navigation/native';
+import { ChatScreen } from './ChatScreen';
+import { useTheme } from '../theme';
+import { TYPOGRAPHY, SPACING } from '../constants';
+
+/** Wide enough for a list column and a readable chat column side by side (Android expanded width is 840 dp). */
+export const SPLIT_MIN_WIDTH = 840;
+export const LIST_PANE_WIDTH = 360;
+
+/** The list column and, on wide screens, the chat pane beside it. */
+export const ChatsSplitFrame: React.FC<{ split: boolean; pane: PaneRoute | null; children: React.ReactNode }> = ({ split, pane, children }) => {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.row}>
+      <View style={split ? [styles.listPane, { borderRightColor: colors.border }] : styles.listFull}>{children}</View>
+      {split && <ChatsSplitPane pane={pane} />}
+    </View>
+  );
+};
+
+export interface PaneRoute { conversationId?: string; privateChat?: boolean }
+
+export function useSplitLayout(): boolean {
+  return useWindowDimensions().width >= SPLIT_MIN_WIDTH;
+}
+
+export const ChatsSplitPane: React.FC<{ pane: PaneRoute | null }> = ({ pane }) => {
+  const { colors } = useTheme();
+  const key = pane ? `${pane.conversationId ?? 'new'}-${pane.privateChat ? 'private' : 'saved'}` : 'empty';
+  const route = useMemo(() => (pane ? { key: `pane-${key}`, name: 'Chat' as const, params: pane } : null), [pane, key]);
+  if (!route) {
+    return (
+      <View style={[styles.empty, { backgroundColor: colors.background }]} testID="chat-pane-empty">
+        <Text style={[styles.emptyText, { color: colors.textMuted }]}>Pick a chat to read it here, or start a new one.</Text>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.pane} testID="chat-pane">
+      <NavigationRouteContext.Provider value={route}>
+        <ChatScreen key={key} />
+      </NavigationRouteContext.Provider>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  row: { flex: 1, flexDirection: 'row' },
+  listPane: { width: LIST_PANE_WIDTH, borderRightWidth: 1 },
+  listFull: { flex: 1 },
+  pane: { flex: 1 },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl },
+  emptyText: { ...TYPOGRAPHY.body, textAlign: 'center' },
+});

@@ -28,6 +28,7 @@ import { useFocusTrigger } from '../hooks/useFocusTrigger';
 import { useTheme, useThemedStyles } from '../theme';
 import { createStyles } from './ChatsListScreen.styles';
 import { SPACING } from '../constants';
+import { ChatsSplitFrame, PaneRoute, useSplitLayout } from './ChatsSplitPane';
 
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
 import { useAgentStore } from '../stores/agentStore';
@@ -119,15 +120,24 @@ export const ChatsListScreen: React.FC = () => {
 
   const hasModels = !!activeTextModelId || !!activeImageModelId;
 
+  // On wide screens the chat opens in the pane beside the list; on phones it opens full screen as before.
+  const split = useSplitLayout();
+  const [pane, setPane] = useState<PaneRoute | null>(null);
+
+  const openChat = (route: PaneRoute) => {
+    if (split) setPane(route);
+    else navigation.navigate('Chat', route);
+  };
+
   const handleChatPress = (conversation: Conversation) => {
     setActiveConversation(conversation.id);
-    navigation.navigate('Chat', { conversationId: conversation.id });
+    openChat({ conversationId: conversation.id });
   };
 
   const handleNewChat = (privateChat = false) => {
     setPendingPrivateChat(privateChat);
     useAgentStore.getState().setActiveAgent(null);
-    if (hasModels) navigation.navigate('Chat', privateChat ? { privateChat: true } : {});
+    if (hasModels) openChat(privateChat ? { privateChat: true } : {});
     else setShowModelSelector(true);
   };
 
@@ -260,6 +270,7 @@ export const ChatsListScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      <ChatsSplitFrame split={split} pane={pane}>
       <View style={styles.header}>
         <TouchableOpacity
           // Long-press the title to open hidden PIN-locked chats (the "vault").
@@ -379,6 +390,7 @@ export const ChatsListScreen: React.FC = () => {
           navigation.navigate('Chat', { privateChat: pendingPrivateChat });
         }}
       />
+      </ChatsSplitFrame>
     </SafeAreaView>
   );
 };
