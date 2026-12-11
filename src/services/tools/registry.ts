@@ -7,7 +7,7 @@ import { RESUME_TOOL_SPECS } from './resumeToolSpecs';
 import { WORK_TOOL_SPECS } from './workToolSpecs';
 import { ROLE_TOOL_SPECS } from './roleToolSpecs';
 import { CODING_TOOL_DEF } from '../../coding/codingTool';
-
+import { OPENCLAW_TOOL_SPECS } from '../openclaw/openclawTool';
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   ...RESUME_TOOL_SPECS,
   ...WORK_TOOL_SPECS,
@@ -434,7 +434,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   ...SANDBOX_TOOL_SPECS,
   ...GITHUB_TOOL_SPECS,
   ...DRAFT_TOOL_SPECS,
-  ...PERSON_TOOL_SPECS,
+  ...PERSON_TOOL_SPECS, ...OPENCLAW_TOOL_SPECS,
   {
     id: 'browse_open', name: 'browse_open', displayName: 'Browse websites', icon: 'globe',
     description: "Open a web page in Atlas's browser so you can read it and act on it: fill in a form, press a button, follow a link. The person sees the page and can log in to a site there themselves; you never see their password. Returns the page text and a numbered list of what you can use. Use it when the person asks you to do something on a website.",

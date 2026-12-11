@@ -53,6 +53,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name.startsWith('browse_')) return (await import('../browser/browserTools')).runBrowserTool(call.name, call.arguments ?? {});
   if (call.name.startsWith('github_')) return (await import('../github/githubTools')).runGitHubTool(call.name, call.arguments ?? {});
   if (call.name === 'check_continuity') return (await import('../../story/continuityTool')).checkContinuity(call.arguments ?? {}, call.context?.projectId);
+  if (call.name === 'ask_openclaw') return (await import('../openclaw/openclawTool')).runOpenClawTool(call.arguments ?? {});
   if (call.name === 'morning_digest') return (await import('../../digest/gather')).morningDigestText();
   if (PERSON_TOOL_NAMES.has(call.name)) return (await import('./personTools')).runPersonTool(call);
   if (RESUME_TOOL_IDS.has(call.name)) return runResumeTool(call.name, call.arguments ?? {});
