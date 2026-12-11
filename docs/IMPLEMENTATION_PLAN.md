@@ -13,7 +13,6 @@ Built: pure round loop (`src/teams/orchestrator.ts`), deterministic checks (`src
 Accounting, research and coding items from docs/WORK_ASSIGNMENTS.md that are not wired yet. Each line says what blocks it.
 
 - **Tax-period summaries (partial, device).** `taxPeriodSummary` is pure and tested, but the ledger is only readable from the encrypted device vault (`src/accounting/vault.ts`) and no tool picks the company. Needs a company picker and the device read.
-- **Invoices from time or projects (partial, decision).** `invoice_total` is wired. No time-entry or project source exists to build lines from. Needs a decision on that source.
 - **Receipt photo capture (device).** `read_receipt` reads typed or copied text. Reading a photo needs an on-device OCR call, which is not chosen.
 - **Reader role (decision).** `buildReaderPrompt` builds the prompt but no model call reads a draft as the target reader. Needs the call path and the report format.
 - **Reading queue (decision).** `src/researchDraft/readingQueue.ts` has no PDF page pipeline feeding it. Needs a PDF reader on the device.
@@ -269,7 +268,6 @@ These stopped or were left out. Work continues on other items; they come back on
 - **Android APK build in this container:** not possible with the tools already here (no Android SDK or NDK, and no JDK 17; JDK 21 is present). The user has ruled out downloading or installing these. The APK must come from `.github/workflows/atlas-apk.yml` on CI. Release signing secrets were not touched.
 
 - **Model routing for background tasks not wired:** long runs now call `chooseJobRoute` at start (src/longrun/service.ts, `runRoute`), and a hosted model is used only when allowRemote is on. Background jobs (`runBackgroundJob` in src/services/llmJobQueue.ts) do not call it yet. Parked.
-- **PDF write for the document workspace:** no PDF writer exists in the app, and none is in package.json (only markdown-it and react-native-markdown-display). Not added. .docx round-trip works. Parked until a PDF writer is chosen.
 
 - **Morse audio tones:** no tone player built. Parked.
 - **Navigation drift calculator:** built as a section on the field calculators screen (`src/atlasTools/navDrift.ts`). Formula test only; no rendered test yet.
@@ -290,7 +288,6 @@ These stopped or were left out. Work continues on other items; they come back on
 - **Coding action has no device run:** the coding_task action is covered by a jest test with the model and file calls faked. Not yet run on a phone, and the model's JSON reply is not checked against a real model. Parked until device logs are pulled.
 - **Resume draft modules not wired to screens:** `src/resume/aboutFromResume.ts`, `review.ts` and `tailor.ts` are pure functions with one test each. No screen calls them, no resume import exists in the UI, and there is no per-job resume store, so "one resume per job" is only the keyword check. Parked until the screens and storage are decided.
 - **Learning path not wired:** `buildLearningPath` (src/study/learningPath.ts) takes the prerequisites from the caller. Nothing generates them from a goal yet, and no study screen shows the path. Parked.
-- **Vacation pause not wired:** `isDue` accepts pauses (src/schedule/vacation.ts), but no store holds the date ranges, the runner does not pass them, and there is no settings control. Parked until the vacation UI is decided.
 - **ask_person has no chat card:** the tool and `usePersonQuestions` store exist (src/services/tools/personTools.ts), and the answer resolves the paused call. The chat UI does not yet render pending questions or call `answerPersonQuestion`. Also check that the tool loop timeout (src/services/toolLoopTime.ts) does not end a call while it waits for the person.
 - **read_spreadsheet is CSV only:** xlsx needs a reader that works on Android. Not chosen yet.
 - **Clipboard uses the React Native `Clipboard` export:** the same call as the existing chat copy button. It is deprecated in newer React Native, so confirm it still exists on the Android build before relying on it.
@@ -307,7 +304,6 @@ These stopped or were left out. Work continues on other items; they come back on
 - Team members beyond the first two are reviewers in turn (round-robin). No test covers three or more members.
 
 - **Push blocked for the agent-teams merge:** `feat/agent-teams` (tip 8e68d45b) and the combined `feat/engine-prism-qwen4` both fail on push with "missing necessary objects", even with --no-thin. Local fsck is clean, and `feat/wire-writing-research` pushed fine. Needs the remote side checked before the team work can be shared.
-- **Cash range has no recurring bills:** the card now adds open invoices and open bills from the ledger (`src/accounting/cashInputs.ts`). Recurring bills are still missing: the decoded scheduled templates (`src/accounting/bookScheduled.ts`) carry no amounts, so the native readers must pass template split amounts first.
 - **Offline feed and coding rules have no hub tile:** both are reached through search only. Parked until the hub layout is decided.
 - **Held coding changes on a phone:** held drafts are saved to app storage (`src/coding/heldChangesStore.ts`) and approved or dropped on the Coding rules screen. Covered by a rendered test only; not run on a phone.
 - **Side rail coding button not wired:** SideRail accepts an onCodingMode prop, but WideNavLayout does not pass one. The chat composer has a Coding button instead (`src/components/ChatInput/CodingModeButton.tsx`, `src/screens/ChatScreen/codingModeSend.ts`), tested with fakes at the model and file boundary; not run on a phone.
@@ -315,7 +311,6 @@ These stopped or were left out. Work continues on other items; they come back on
 ### Android and universal items parked by the remaining-work pass
 
 - **Morse audio tones (M).** Encoder and decoder exist (`src/atlasTools/morse.ts`); no tone or flashlight player. Device-only. Parked.
-- **Session recovery has no code:** nothing in `src/` restores an interrupted chat or stream after a crash or kill. Needs a decision on what is recovered (draft, partial reply or the running turn).
 - **Android remote control and light roles have no code:** no remote-control module exists in `src/`. Depends on the pairing work in Phase 6 and a scope decision for light roles.
 - **Model pre-staging has no caller:** `decidePreStage` (`src/services/modelPreStaging.ts`) is tested but nothing reads a trigger (camera tab, headphones) or loads the model it picks. Needs the trigger events and a loader decision.
 - **Pane layout not mounted:** `PaneLayout` (`src/components/PaneLayout.tsx`) uses `planPanes`, but no screen requests two or three panes. Needs the first screen that wants a split.
