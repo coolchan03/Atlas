@@ -6,6 +6,7 @@ import type { ToolDefinition } from '../services/tools/types';
 import type { Message } from '../types';
 import { completeSmallTask } from '../services/engines';
 import * as DT from '../atlasTools/deviceTools';
+import { inUndoRun } from '../services/undo/undoLog';
 import { runCodingRole, type CodedFile, type CodingDraft } from './codingRole';
 import { loadCodingRules } from './codingRules';
 import { loadCodingMemory, saveCodingNote } from './codingMemory';
@@ -66,11 +67,14 @@ export interface CodingTaskOptions {
 export const TEST_FIRST_ATTEMPTS = 3;
 
 /** Runs one coding task and returns the chat text: one `path: summary` line per file. The run is measured for its budgets. */
+/** The id a coding run's file changes are filed under. Undo that id to take the whole run back. */
+export const codingRunId = (startedAt: number): string => `coding-${startedAt}`;
+
 export async function runCodingTask(task: string, opts: CodingTaskOptions = {}): Promise<string> {
   const written: CodedFile[] = [];
   const started = Date.now();
   try {
-    return await runCodingTaskBody(task, opts, written);
+    return await inUndoRun(codingRunId(started), () => runCodingTaskBody(task, opts, written));
   } finally {
     useCodingRunMeasure.getState().record({ label: task.trim().slice(0, 60), durationMs: Date.now() - started, files: written });
   }

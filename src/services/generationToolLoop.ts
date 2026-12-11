@@ -8,6 +8,8 @@ import { liteRTService } from './litert';
 import { useChatStore, useRemoteServerStore, useAppStore } from '../stores';
 import { Message } from '../types';
 import { getToolsAsOpenAISchema, executeToolCall } from './tools';
+import { createLoopGuard } from './toolLoopGuard';
+import { createCostBrake } from './runCostBrake';
 import { AVAILABLE_TOOLS } from './tools/registry';
 import { toolCallSchemaProblem } from './tools/toolSchema';
 import { withTimeout } from '../utils/withTimeout';
@@ -661,6 +663,8 @@ export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome
   const maxIterations = researching ? RESEARCH_TOOL_ITERATIONS : MAX_TOOL_ITERATIONS;
   const maxToolCalls = researching ? RESEARCH_TOTAL_TOOL_CALLS : MAX_TOTAL_TOOL_CALLS;
   const loopMessages = [...ctx.messages];
+  const loopGuard = createLoopGuard();
+  const costBrake = createCostBrake();
   let totalToolCalls = 0;
   const state: ToolLoopState = { firstTokenFired: false, thinkingDoneFired: false, streamedContent: '', reasoningContent: '' };
   for (let iteration = 0; iteration < maxIterations; iteration++) {
@@ -733,6 +737,16 @@ export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome
     };
     loopMessages.push(assistantMsg);
     chatStore.addMessage(ctx.conversationId, assistantMsg);
+
+    const verdict = loopGuard.check(cappedToolCalls.map(tc => ({ name: tc.name, arguments: tc.arguments })));
+    const spend = costBrake.record(`${displayResponse || state.streamedContent || ''}${JSON.stringify(cappedToolCalls.map(tc => tc.arguments))}`);
+    if (!verdict.ok || !spend.ok) {
+      const reason = !verdict.ok ? verdict.reason : (spend.ok ? '' : spend.reason);
+      const stopped: Message = { id: `tool-loop-stop-${Date.now()}`, role: 'assistant', content: reason, timestamp: Date.now() };
+      chatStore.addMessage(ctx.conversationId, stopped);
+      chatStore.setIsThinking(false);
+      return { interrupted: false };
+    }
 
     await executeToolCalls(ctx, cappedToolCalls, loopMessages);
 

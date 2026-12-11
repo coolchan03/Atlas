@@ -17,6 +17,8 @@ export interface UndoEntry {
   note: string;
   /** Whether the file existed before the change. False means undo removes it. */
   existed: boolean;
+  /** The run that made the change (for example a coding run), so the whole run can be taken back at once. */
+  run?: string;
 }
 
 /** Longest text kept for undo. A bigger change is saved without a way back, and the reply says so. */
@@ -55,6 +57,16 @@ async function dropBackup(id: string): Promise<void> {
  * Saves what the file says now, before the change. Returns the entry, or null when the change cannot be undone (the file is too big
  * to keep, or could not be read). The caller should then say the change cannot be taken back.
  */
+/** The run that changes made right now belong to. Set only while that run's work is awaited (see inUndoRun). */
+let activeRun: string | undefined;
+
+/** Tags every change made while `work` runs with `run`, so undoRun can take them back together. */
+export async function inUndoRun<T>(run: string, work: () => Promise<T>): Promise<T> {
+  const previous = activeRun;
+  activeRun = run;
+  try { return await work(); } finally { activeRun = previous; }
+}
+
 export async function rememberBeforeChange(path: string, note: string): Promise<UndoEntry | null> {
   const id = localUniqueId('undo');
   const existed = await RNFS.exists(path);
@@ -65,7 +77,7 @@ export async function rememberBeforeChange(path: string, note: string): Promise<
     await RNFS.mkdir(DIR);
     await RNFS.writeFile(backupPath(id), text, 'utf8');
   }
-  const entry: UndoEntry = { id, at: Date.now(), path, note, existed };
+  const entry: UndoEntry = { id, at: Date.now(), path, note, existed, ...(activeRun ? { run: activeRun } : {}) };
   for (const old of useUndoLog.getState().add(entry)) await dropBackup(old.id);
   return entry;
 }
@@ -83,4 +95,12 @@ export async function undoChange(id: string): Promise<string> {
   await dropBackup(id);
   useUndoLog.getState().remove(id);
   return `Undone: ${entry.path}`;
+}
+
+/** Takes back every change a run made, newest first. Returns one line per change. */
+export async function undoRun(run: string): Promise<string[]> {
+  const ids = useUndoLog.getState().entries.filter((e) => e.run === run).map((e) => e.id);
+  const lines: string[] = [];
+  for (const id of ids) lines.push(await undoChange(id));
+  return lines;
 }
