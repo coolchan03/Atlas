@@ -12,7 +12,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useChatOptions } from '../components/ChatOptions';
 import { useChatPrefs, useVaultSession, visibleConversations } from '../atlasTools/chatPrefs';
 import Icon from 'react-native-vector-icons/Feather';
-import { Button } from '../components/Button';
+import { EmptyState } from '../components/EmptyState';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
@@ -264,25 +264,12 @@ export const ProjectChatsScreen: React.FC = () => {
       </View>
 
       {projectChats.length === 0 ? (
-        <View style={styles.emptyState}>
-          <View style={styles.emptyIcon}>
-            <Icon name="message-circle" size={28} color={colors.textMuted} />
-          </View>
-          <Text style={styles.emptyTitle}>No chats yet</Text>
-          <Text style={styles.emptyText}>
-            {hasModels
-              ? 'Start a new conversation for this project.'
-              : 'Download a model to start chatting.'}
-          </Text>
-          {hasModels && (
-            <Button
-              title="New Chat"
-              variant="primary"
-              size="medium"
-              onPress={handleNewChat}
-            />
-          )}
-        </View>
+        <EmptyState
+          icon="message-circle"
+          title="No chats yet"
+          body={hasModels ? 'Start a new conversation for this project.' : 'Download a model to start chatting.'}
+          action={hasModels ? { label: 'New Chat', onPress: handleNewChat } : undefined}
+        />
       ) : (
         <FlatList
           data={projectChats}
