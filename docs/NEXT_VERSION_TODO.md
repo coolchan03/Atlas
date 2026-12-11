@@ -1,0 +1,49 @@
+# Next version: to do and to fix
+
+Saved list. Nothing here is built yet unless it says so. Sources: the 0.0.261 work, the device check, and the Windows and web drafts.
+
+## Bugs seen on a phone (screenshot, 0.0.261, Writing Helper project)
+
+- [ ] Project screen: the "+ Add" button under Knowledge Base and the "+ New" button under Chats overlap the rows and each other.
+- [ ] "Save chats as Markdown" toggle text overlaps the next line and is cut off.
+- [ ] "No documents added" empty state runs under the red "Delete Project" button at the bottom.
+- [ ] Project screen overall: spacing between the lower sections is uneven. Fix with the shared section layout, not per-screen offsets.
+
+## Android (primary)
+
+- [ ] Confirm on device, 0.0.261: chat box visible and typing works in every chat.
+- [ ] Confirm on device: pairing two phones (the fix waits for background sync to finish).
+- [ ] Confirm on device: tablet layouts for Chats, Schedule, Models, Setup, Home, Agent activity.
+- [ ] Confirm on device: feedback options in the long-press menu on replies.
+- [ ] Confirm on device: voice cloning still works (nothing changed there).
+- [ ] PIN pairing: Kotlin change so the native module accepts a PIN-derived key, then a two-phone test. Parked by request.
+- [ ] Faster news briefing and music prep (old task #10).
+- [ ] Gemma vision projector detach: free the vision part from memory when not in use (old task #14).
+- [ ] Remaining empty and error state sweep: bare messages not yet converted to the shared components.
+- [ ] Error states: screens that still show raw error text.
+- [ ] Tablet list-and-detail: Workspace, Backup (Models and Schedule are done in 0.0.261 code).
+- [ ] Chats split pane: check that the back button closes only the pane, not the tab.
+- [ ] Bug audit: the whole app, not just code changed this session.
+- [ ] Design tokens: about 495 hard-coded font sizes move to TYPOGRAPHY. Parked by request.
+
+## Windows
+
+- [ ] Voice lab and cloner: run the voicebox backend as a sidecar from Electron main, with an `atlasHost.voice` bridge. See docs/WEB_WINDOWS_PARITY.md.
+- [ ] Shell access: full, long-running shell for the coding tools. Current draft is desktop/lib/shell.cjs (30 minute limit, 4 MB output, approval gate).
+- [ ] Shell: Settings switch, per-command approval prompt in the coding tools, denylist, and audit log.
+- [ ] Shell: run a real PowerShell command on Windows (only refusal paths tested so far).
+- [ ] OpenClaw screen control: paused until OpenClaw's Windows node supports it.
+- [ ] Windows keyboard shortcuts and a desktop layout.
+- [ ] Verify the 0.0.261 Windows release installs and runs.
+
+## Web (trimmed down)
+
+- [ ] Recorder: decide whether to show it (currently shown, needs a browser microphone check).
+- [ ] Verify the live Pages site loads the 0.0.261 build.
+- [ ] Voice cloning needs a WebAssembly engine; hidden until one exists.
+
+## Permanently different (not to-do)
+
+- Android: phone sensors, camera, on-device voices, background work.
+- Windows: shell, local model host, future OpenClaw. No phone sensors.
+- Web: browser only. No native modules, shell or local models.
