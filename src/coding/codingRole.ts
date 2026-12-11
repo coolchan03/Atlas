@@ -1,3 +1,4 @@
+import type { ExactEdit } from './exactEdit';
 /**
  * The coding role: sends the task and the project rules to the model, writes each generated file into the project, and
  * returns only the path and a short summary of each file for the chat. The file contents never enter the chat context.
@@ -7,8 +8,11 @@
 /** One file the model produced. `summary` is the model's one-line description, shown in chat. */
 export interface CodedFile {
   path: string;
+  /** The full file text. Empty when the file is changed by `edits` instead. */
   content: string;
   summary: string;
+  /** Exact replacements for an existing file, applied to its current text. */
+  edits?: ExactEdit[];
 }
 
 export interface CodingDraft {

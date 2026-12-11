@@ -1,3 +1,4 @@
+import { applyExactEdits } from './exactEdit';
 /**
  * The coding action a chat can start: the `coding_task` tool. It reads the project rules, asks the loaded model for
  * files, writes them into the workspace, and returns only the paths and one-line summaries to the chat.
@@ -34,7 +35,24 @@ export const CODING_TOOL_DEF: ToolDefinition = {
 const OUTPUT_FORMAT = [
   'Reply with only a JSON object, no prose around it, in this shape:',
   '{"files":[{"path":"relative/path.ext","content":"full file text","summary":"one short line"}]}',
+  'To change only part of a file that already exists, send "edits" instead of "content":',
+  '{"files":[{"path":"relative/path.ext","edits":[{"old":"exact text already in the file","new":"replacement"}],"summary":"one short line"}]}',
+  'Each "old" must appear exactly once in the file, so include enough surrounding text to make it unique.',
 ].join('\n');
+
+/** Turns each file's exact edits into its full text, from the file as it is now. A refused edit stops the draft, so nothing is written. */
+export async function withEdits(draft: CodingDraft, readFile: (path: string) => Promise<string | null>): Promise<CodingDraft> {
+  const files: CodedFile[] = [];
+  for (const file of draft.files) {
+    if (!file.edits) { files.push(file); continue; }
+    const current = await readFile(file.path);
+    if (current === null) throw new Error(`Could not edit ${file.path}, because the file does not exist. Nothing was written.`);
+    const applied = applyExactEdits(current, file.edits);
+    if (!applied.ok) throw new Error(`Could not edit ${file.path}. ${applied.reason} Nothing was written.`);
+    files.push({ path: file.path, content: applied.text, summary: file.summary });
+  }
+  return { files };
+}
 
 /** Pulls the draft out of the model reply. Throws when the reply holds no valid file list. */
 export function parseCodingDraft(text: string): CodingDraft {
@@ -44,8 +62,11 @@ export function parseCodingDraft(text: string): CodingDraft {
   const parsed = JSON.parse(text.slice(start, end + 1)) as { files?: unknown };
   if (!Array.isArray(parsed.files) || parsed.files.length === 0) throw new Error('The model returned no files.');
   const files: CodedFile[] = parsed.files.map((f: any) => {
-    if (typeof f?.path !== 'string' || typeof f?.content !== 'string') throw new Error('A file in the list has no path or content.');
-    return { path: f.path, content: f.content, summary: typeof f.summary === 'string' ? f.summary : '' };
+    const summary = typeof f?.summary === 'string' ? f.summary : '';
+    if (typeof f?.path !== 'string') throw new Error('A file in the list has no path.');
+    if (Array.isArray(f.edits)) return { path: f.path, content: '', summary, edits: f.edits };
+    if (typeof f?.content !== 'string') throw new Error('A file in the list has no content or edits.');
+    return { path: f.path, content: f.content, summary };
   });
   return { files };
 }
@@ -102,7 +123,7 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
       memory,
       generate: async (prompt) => {
         const message: Message = { id: `coding-${Date.now()}`, role: 'user', content: `${prompt}\n\n${OUTPUT_FORMAT}`, timestamp: Date.now() };
-        const draft = parseCodingDraft(await completeSmallTask([message], 'The model is busy writing a chat answer. Try the coding task again when it finishes.'));
+        const draft = await withEdits(parseCodingDraft(await completeSmallTask([message], 'The model is busy writing a chat answer. Try the coding task again when it finishes.')), readText);
         // A draft that adds a package or changes a lockfile is held, and nothing is written until the user approves.
         const reasons = await findDependencyReasons(draft.files, readText);
         if (reasons.length) {
