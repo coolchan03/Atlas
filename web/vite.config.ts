@@ -20,6 +20,7 @@ const SHIMS: Record<string, string> = {
   'react-native-fs': shim('react-native-fs.ts'),
   '@dr.pogodin/react-native-fs': shim('react-native-fs.ts'),
   'react-native-keychain': shim('keychain.ts'),
+  'react-native-webview': shim('webview.tsx'),
   'react-native-device-info': shim('device-info.ts'),
   'react-native-haptic-feedback': shim('haptic-feedback.ts'),
   'react-native-edge-to-edge': shim('edge-to-edge.tsx'),
