@@ -16,6 +16,7 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   hint: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted },
   button: { paddingVertical: SPACING.md, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center' as const, marginTop: SPACING.sm },
   buttonText: { ...TYPOGRAPHY.body, color: colors.background },
+  navRow: { flexDirection: 'row' as const, gap: SPACING.sm, marginTop: SPACING.sm },
   ghost: { paddingVertical: SPACING.sm, alignItems: 'center' as const },
   ghostText: { ...TYPOGRAPHY.bodySmall, color: colors.primary },
   result: { ...TYPOGRAPHY.h2, color: colors.text },

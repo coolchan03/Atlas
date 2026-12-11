@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme, useThemedStyles } from '../theme';
 import { Board } from './Board';
-import { CultureNotes } from './CultureNotes';
+import { CulturePresentation } from './CulturePresentation';
 import { tripBoardFor, sectionIndexOf, tripKey, TRIP_LEVELS, type TripLevel } from './tripBoard';
 import { cultureNotesFor } from './tripCulture';
 import { buildTripQuiz, type TripPlan, type QuizQuestion } from './tripPlanner';
@@ -95,10 +95,7 @@ export const TripBoardView: React.FC<{ trip: SavedTrip; plan: TripPlan; onLeave:
     return (
       <ScrollView contentContainerStyle={styles.scroll} testID="trip-intro">
         <Text style={styles.heading}>Culture and language</Text>
-        <CultureNotes notes={notes} />
-        <TouchableOpacity onPress={() => { markDone(tripKey(trip.id, 'intro')); setScreen({ kind: 'board' }); }} style={styles.button}>
-          <Text style={styles.buttonText}>I have read this</Text>
-        </TouchableOpacity>
+        <CulturePresentation notes={notes} onDone={() => { markDone(tripKey(trip.id, 'intro')); setScreen({ kind: 'board' }); }} />
         {back}
       </ScrollView>
     );
