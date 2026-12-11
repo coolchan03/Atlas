@@ -1,4 +1,5 @@
 import { logIgnored } from '../utils/logIgnored';
+import { useAnswerStrictness } from '../study/answerStrictnessStore';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -556,11 +557,12 @@ function DrillView({ content, onDone }: ViewProps<'drill'>) {
   }, [addSet, freshen, content.exercises]);
   const [i, setI] = useState(firstOpen);
   const [verdict, setVerdict] = useState<Verdict | undefined>();
+  const strictness = useAnswerStrictness((s) => s.strictness);
   const ex = content.exercises[i];
   if (!ex) return null;
   const last = i === content.exercises.length - 1;
   const rightCount = () => content.exercises.filter((e) => progress[e.id]?.answered && progress[e.id]?.last === true).length;
-  const submit = () => { const v = check(ex, progress[ex.id]?.saved); setVerdict(v); record(ex.id, v.correct); };
+  const submit = () => { const v = check(ex, progress[ex.id]?.saved, strictness); setVerdict(v); record(ex.id, v.correct); };
   return (
     <ScrollView contentContainerStyle={styles.gap} keyboardShouldPersistTaps="handled" testID="square-drill">
       <Text style={t.meta}>{i + 1} of {content.exercises.length}</Text>

@@ -20,6 +20,8 @@ import { addToPractice } from '../cpa/importQuestions';
 import { useCpa } from '../cpa/store';
 import { pickAndAddFiles, summarize } from '../learning/documents';
 import { whatToTry } from '../utils/whatToTry';
+import { useAnswerStrictness } from '../study/answerStrictnessStore';
+import { StrictnessToggle } from '../study/StrictnessToggle';
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
@@ -79,7 +81,7 @@ export const PracticeScreen: React.FC = () => {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const drills = (kinds: DrillKind[]) => { const set = makeDrillSet(8, Date.now() % 100000, kinds); addSet(set); setNote(''); setPickDrill(false); queueUp(set); };
   const start = (t?: string) => { queueUp(practiceSet(all, progress, { topic: t })); if (!all.length) setNote('No questions yet. Make some from your documents.'); };
-  const submit = () => { if (!current) return; const v = check(current, progress[current.id]?.saved); setVerdict(v); record(current.id, v.correct); };
+  const submit = () => { if (!current) return; const v = check(current, progress[current.id]?.saved, useAnswerStrictness.getState().strictness); setVerdict(v); record(current.id, v.correct); };
   const next = () => { setVerdict(undefined); setQueue((q) => q.slice(1)); };
   // After a miss on a drill: a new question of the same kind, with new numbers, worked out by code. It replaces this one in the queue.
   const similar = () => { const v = current ? variantOf(current) : null; if (!v) return; addSet([v]); setVerdict(undefined); setQueue((q) => [v, ...q.slice(1)]); };
@@ -124,6 +126,7 @@ export const PracticeScreen: React.FC = () => {
         {home && (
           <View>
             <TouchableOpacity onPress={() => setAdding((v) => !v)} accessibilityRole="button" testID="practice-add"><Text style={{ color: colors.primary }}>{adding ? 'Hide' : 'Add your own questions or files'}</Text></TouchableOpacity>
+            <StrictnessToggle />
             {adding && (
               <View>
                 <QuestionImport topics={checklistTopics} onAdded={() => undefined} onConfirm={(items) => { const r = addToPractice(items, { projectId, examCode }, checklistTopics); return `${r.added} questions added${r.repeats ? ', '.concat(String(r.repeats), ' skipped because they were already there') : ''}.`; }} />
