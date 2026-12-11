@@ -12,6 +12,8 @@ import { useDownloadStore, isActiveStatus, isQueuedStatus, isDownloadingStatus }
 import { makeImageModelKey } from '../../utils/modelKey';
 import { imageBackendLabel } from '../../utils/imageBackend';
 import { createStyles } from './styles';
+import { TileGrid } from '../../components/TileGrid';
+import { useWideLayout } from '../../hooks/useWideLayout';
 import { ModelsScreenViewModel } from './useModelsScreen';
 import { ImageFilterBar } from './ImageFilterBar';
 import { BackendFilter, ImageFilterDimension } from './types';
@@ -148,6 +150,7 @@ const ImageModelsScrollContent: React.FC<ScrollContentProps> = ({
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { goTo } = useSpotlightTour();
+  const { isWide } = useWideLayout();
 
   // Consume pending spotlight from the onboarding flow (queued when user taps "Try image generation")
   useEffect(() => {
@@ -219,7 +222,8 @@ const ImageModelsScrollContent: React.FC<ScrollContentProps> = ({
           </View>
         )}
 
-        {!hfModelsLoading && !hfModelsError && filteredHFModels.map(
+        {!hfModelsLoading && !hfModelsError && (
+          <TileGrid wide={isWide}>{filteredHFModels.map(
           (model, index) => {
             const card = (
               <ImageModelCardItem
@@ -238,6 +242,7 @@ const ImageModelsScrollContent: React.FC<ScrollContentProps> = ({
             }
             return card;
           }
+        )}</TileGrid>
         )}
 
         {shouldShowEmptyMessage({ loading: hfModelsLoading, error: hfModelsError, filtered: filteredHFModels, available: availableHFModels }) && (

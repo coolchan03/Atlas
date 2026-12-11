@@ -279,6 +279,7 @@ const ModelDetailView: React.FC<DetailProps> = ({
 
 import { RoleBenchmarkCard } from './RoleBenchmarkCard';
 import { EmptyState } from '../../components/EmptyState';
+import { useLayoutClass } from '../../hooks/useLayoutClass';
 
 const DeviceBanner: React.FC<{ ramGB: number; rec: { maxParameters: number; recommendedQuantization: string }; showTitle: boolean; styles: any }> = ({ ramGB, rec, showTitle, styles }) => (
   <View>
@@ -291,6 +292,17 @@ interface ModelListItemProps {
   item: ModelInfo; index: number; focusTrigger: number;
   isDownloaded: boolean; isTrending: boolean; onPress: () => void;
 }
+/** Expanded windows: the list stays on the left and the selected model opens beside it. */
+const SplitModelsView: React.FC<{ list: React.ReactElement; detail: React.ReactElement | null; styles: ReturnType<typeof createStyles> }> = ({ list, detail, styles }) => {
+  if (!detail) return list;
+  return (
+    <View style={styles.splitRow}>
+      <View style={styles.splitList}>{list}</View>
+      <View style={styles.splitDetail}>{detail}</View>
+    </View>
+  );
+};
+
 const ModelListItem: React.FC<ModelListItemProps> = ({ item, index, focusTrigger, isDownloaded, isTrending, onPress }) => {
   const { isCompatible, incompatibleReason } = getTextModelCompatibility(item);
   const isLiteRTParent = item.id === LITERT_PARENT_ID;
@@ -354,6 +366,7 @@ export const TextModelsTab: React.FC<Props> = (props) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { goTo } = useSpotlightTour();
+  const { twoPane } = useLayoutClass();
 
   const renderModelItem = ({ item, index }: { item: ModelInfo; index: number }) => (
     <ModelListItem item={item} index={index} focusTrigger={focusTrigger} isDownloaded={downloadedModels.some(m => m.id.startsWith(item.id))} isTrending={trendingAsModelInfo.some(t => t.id === item.id)} onPress={() => handleSelectModel(item)} />
@@ -361,8 +374,7 @@ export const TextModelsTab: React.FC<Props> = (props) => {
 
   const onBack = () => applyBackNavigation(setSelectedModel, setModelFiles, goTo);
 
-  if (selectedModel) {
-    return (
+  const detail = selectedModel ? (
       <ModelDetailView
         selectedModel={selectedModel}
         modelFiles={modelFiles}
@@ -380,10 +392,10 @@ export const TextModelsTab: React.FC<Props> = (props) => {
         handleCancelDownload={handleCancelDownload}
         handleDeleteModel={handleDeleteModel}
       />
-    );
-  }
+  ) : null;
+  if (selectedModel && !twoPane) return detail;
 
-  return (
+  const list = (
     <>
       <View style={styles.searchContainer}>
         <TextInput
@@ -460,4 +472,6 @@ export const TextModelsTab: React.FC<Props> = (props) => {
       )}
     </>
   );
+
+  return <SplitModelsView list={list} detail={detail} styles={styles} />;
 };

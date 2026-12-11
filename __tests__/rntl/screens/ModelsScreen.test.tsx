@@ -11,6 +11,7 @@
 
 import React from 'react';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { useAppStore } from '../../../src/stores/appStore';
 import { resetStores } from '../../utils/testHelpers';
@@ -370,6 +371,30 @@ describe('ModelsScreen', () => {
         expect(getByText('Test Model Alpha')).toBeTruthy();
         expect(getByText('Test Model Beta')).toBeTruthy();
       });
+    });
+
+    it('keeps the list and the selected model side by side on a wide window', async () => {
+      const dims = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 1200, height: 800, scale: 1, fontScale: 1 } as never);
+      const searchResults = [
+        createModelInfo({ id: 'result-1', name: 'Test Model Alpha', author: 'test-org' }),
+        createModelInfo({ id: 'result-2', name: 'Test Model Beta', author: 'test-org' }),
+      ];
+      mockSearchModels.mockResolvedValue(searchResults);
+      mockGetModelDetails.mockResolvedValue(createModelInfo({ id: 'result-1', name: 'Test Model Alpha', author: 'test-org' }));
+
+      const { getByTestId, getByText, getAllByText } = renderModelsScreen();
+      await waitFor(() => expect(getByTestId('search-input')).toBeTruthy());
+      await act(async () => { fireEvent.changeText(getByTestId('search-input'), 'test'); });
+      await waitFor(() => expect(getByText('Test Model Alpha')).toBeTruthy());
+
+      await act(async () => { fireEvent.press(getByText('Test Model Alpha')); });
+
+      await waitFor(() => {
+        expect(getByTestId('models-list')).toBeTruthy();
+        // The author shows in the list row and in the detail pane: both are on screen at once.
+        expect(getAllByText('test-org').length).toBeGreaterThanOrEqual(2);
+      });
+      dims.mockRestore();
     });
 
     it('shows empty state when no search results', async () => {

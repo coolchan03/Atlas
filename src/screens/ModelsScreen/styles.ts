@@ -228,4 +228,14 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   ...createFilterStyles(colors, shadows),
   ...createTextModelsStyles(colors, shadows),
   ...createImageModelsStyles(colors, shadows),
+  ...createSplitStyles(),
 });
+
+/** Expanded windows: the model list stays on the left and the selected model opens on the right. */
+function createSplitStyles() {
+  return {
+    splitRow: { flex: 1, flexDirection: 'row' as const },
+    splitList: { flex: 1, minWidth: 0 },
+    splitDetail: { flex: 1.4, minWidth: 0 },
+  };
+}

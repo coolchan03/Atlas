@@ -1,3 +1,4 @@
+import { useLayoutClass } from '../../hooks/useLayoutClass';
 import React, { useCallback, useRef } from 'react';
 import { OfflineNote } from '../../components/OfflineNote';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
@@ -69,7 +70,8 @@ export const ModelsScreen: React.FC = () => {
     }, [route.params?.initialTab, route.params?.repairModelId]),
   );
 
-  const isShowingDetail = vm.activeTab === 'text' && vm.selectedModel !== null;
+  const { twoPane } = useLayoutClass();
+  const isShowingDetail = vm.activeTab === 'text' && vm.selectedModel !== null && !twoPane;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']} testID="models-screen">
