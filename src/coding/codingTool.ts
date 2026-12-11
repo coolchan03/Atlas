@@ -26,7 +26,7 @@ export const CODING_TOOL_DEF: ToolDefinition = {
     task: { type: 'string', description: 'What to build, in full: the files wanted and what each should do', required: true },
     remember: { type: 'string', description: 'Optional. A short note to keep for this project, such as a decision or a past failure. Later coding tasks in this project read it.' },
     test_first: { type: 'boolean', description: 'Optional. Write a failing test first, then code until the test command passes (up to 3 tries).' },
-    test_command: { type: 'string', description: 'The test command to run when test_first is on, such as "npx jest path/to/test".' },
+    test_command: { type: 'string', description: 'When test_first is on: the name of a saved test suite (save one with run_code and save_as). The phone runs it after each try.' },
   },
 };
 
@@ -51,8 +51,8 @@ export function parseCodingDraft(text: string): CodingDraft {
 
 export interface TestFirstOptions {
   command: string;
-  /** Runs the test command on the device. Null until a device test runner exists, so test-first stops with a message. */
-  runTests: ((command: string) => Promise<TestRunResult>) | null;
+  /** Runs the test command: on the phone, the command is a saved test suite (see sandboxTestRunner.ts). */
+  runTests: (command: string) => Promise<TestRunResult>;
 }
 
 export interface CodingTaskOptions {
@@ -64,11 +64,6 @@ export interface CodingTaskOptions {
 
 /** Test-first tries before the loop stops and reports the last failure. */
 export const TEST_FIRST_ATTEMPTS = 3;
-
-/** Parked: the device has no shell or test runner yet. Until it does, test-first says so and runs nothing. */
-export const DEVICE_TEST_RUNNER: TestFirstOptions['runTests'] = null;
-
-const NO_TEST_RUNNER = 'Test-first is on, but this device has no test runner yet. Nothing was written or run.';
 
 /** Runs one coding task and returns the chat text: one `path: summary` line per file. The run is measured for its budgets. */
 export async function runCodingTask(task: string, opts: CodingTaskOptions = {}): Promise<string> {
@@ -124,7 +119,6 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
       await role(task);
     } else {
       const { command, runTests } = opts.testFirst;
-      if (!runTests) return NO_TEST_RUNNER;
       if (!command.trim()) return 'Test-first needs a test command.';
       const run = await runTestFirstLoop({
         maxAttempts: TEST_FIRST_ATTEMPTS,

@@ -19,7 +19,8 @@ import { profileFor } from '../../standards/profiles';
 export { braveSearch };
 import { forceHttps, isBlockedUrl } from './urlSafety';
 import { evaluateExpression } from '../../utils/arithmetic';
-import { runCodingTask, DEVICE_TEST_RUNNER } from '../../coding/codingTool';
+import { runCodingTask } from '../../coding/codingTool';
+import { runSuiteTests } from '../../coding/sandboxTestRunner';
 import { PERSON_TOOL_NAMES } from './personTools';
 import { RESUME_TOOL_IDS, runResumeTool } from '../../resume/resumeTools';
 import { WORK_TOOL_IDS, runWorkTool } from './workTools';
@@ -72,7 +73,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     if (!task) throw new Error('Missing required parameter: task');
     const remember = typeof call.arguments?.remember === 'string' ? call.arguments.remember : undefined;
     const testFirst = call.arguments?.test_first === true
-      ? { command: typeof call.arguments.test_command === 'string' ? call.arguments.test_command : '', runTests: DEVICE_TEST_RUNNER }
+      ? { command: typeof call.arguments.test_command === 'string' ? call.arguments.test_command : '', runTests: runSuiteTests }
       : undefined;
     return runCodingTask(task, { projectId: call.context?.projectId, remember, testFirst });
   }
