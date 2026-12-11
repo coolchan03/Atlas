@@ -1,11 +1,11 @@
 import React from 'react';
 import { StyleSheet, ScrollView, Text, TouchableOpacity } from 'react-native';
 import { useVoiceProfiles } from '../atlasVoice/profiles';
+import { EmptyState } from './EmptyState';
 const literalStyles = StyleSheet.create({
   s1: { marginBottom: 4 },
   s2: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, marginRight: 8 },
   s3: { maxWidth: 220 },
-  s4: { fontSize: 13, paddingVertical: 7 },
 });
 
 const WHITE = '#ffffff';
@@ -32,7 +32,7 @@ export function VoiceProfileChips({ value, onChange, colors }: {
           </TouchableOpacity>
         );
       })}
-      {profiles.length === 0 && <Text style={[{ color: colors.textMuted }, literalStyles.s4]}>No voice profiles yet.</Text>}
+      {profiles.length === 0 && <EmptyState icon="mic" title="No voice profiles yet" body="Add a voice profile to use it for reading aloud." />}
     </ScrollView>
   );
 }

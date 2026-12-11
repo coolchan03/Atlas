@@ -7,6 +7,7 @@ import { showAlert, type AlertState } from '../utils/alertState';
 import {
   takeProjectSnapshot, listProjectSnapshots, rollbackProjectSnapshot, type ProjectSnapshotInfo,
 } from '../atlasTools/projectSnapshots';
+import { EmptyState } from '../components/EmptyState';
 
 interface Props {
   projectId: string;
@@ -70,7 +71,7 @@ export const ProjectSnapshotsSection: React.FC<Props> = ({ projectId, setAlertSt
         </TouchableOpacity>
       </View>
       {snapshots.length === 0 ? (
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>No snapshots yet.</Text>
+        <EmptyState icon="camera" title="No snapshots yet" body="Save a snapshot to keep this project's state you can return to." />
       ) : snapshots.map((snap) => (
         <View key={snap.id} style={styles.row} testID={`project-snapshot-${snap.id}`}>
           <View style={styles.rowText}>

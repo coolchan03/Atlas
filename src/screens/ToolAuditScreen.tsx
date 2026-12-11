@@ -5,6 +5,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { useToolAudit, type ToolAuditEntry } from '../services/tools/toolAudit';
+import { EmptyState } from '../components/EmptyState';
 
 const STATUS_LABEL: Record<ToolAuditEntry['status'], string> = {
   ok: 'ran',
@@ -23,7 +24,7 @@ export const ToolAuditScreen: React.FC = () => {
       <ScreenHeader title="Tool audit" />
       <ScrollView contentContainerStyle={styles.list}>
         {entries.length === 0 ? (
-          <Text style={[styles.meta, { color: colors.textSecondary }]} testID="tool-audit-empty">No tool calls yet.</Text>
+          <EmptyState icon="tool" title="No tool calls yet" body="Tool calls appear here after Atlas uses one in a chat." testID="tool-audit-empty" />
         ) : entries.map((entry) => (
           <View key={entry.id} style={[styles.row, { borderColor: colors.border }]} testID={`tool-audit-${entry.id}`}>
             <Text style={[styles.title, { color: colors.text }]}>{entry.tool}</Text>

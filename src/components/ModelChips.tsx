@@ -1,13 +1,13 @@
 import React from 'react';
 import { StyleSheet, ScrollView, Text, TouchableOpacity } from 'react-native';
 import { useAppStore } from '../stores/appStore';
+import { EmptyState } from './EmptyState';
 const COLOR_FFF = '#fff';
 const literalStyles = StyleSheet.create({
   s1: { marginBottom: 4 },
   s2: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, marginRight: 8 },
   s3: { maxWidth: 260 },
   s4: { fontSize: 13 },
-  s5: { fontSize: 13, paddingVertical: 7 },
 });
 
 
@@ -32,7 +32,7 @@ export function ModelChips({ value, onChange, colors, emptyLabel = 'Current mode
           </TouchableOpacity>
         );
       })}
-      {models.length === 0 && <Text style={[{ color: colors.textMuted }, literalStyles.s5]}>No models downloaded yet. Open Models and download one to start chatting.</Text>}
+      {models.length === 0 && <EmptyState icon="cpu" title="No models downloaded yet" body="Open Models and download one to start chatting." />}
     </ScrollView>
   );
 }

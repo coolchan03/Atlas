@@ -8,6 +8,7 @@ import { nearbyAvailable, nearbySync, qrScanAvailable, scanPairingCode } from '.
 import type { NearbyStatus } from '../../services/nearbySync';
 import { useTheme } from '../../theme';
 import { whatToTry } from '../../utils/whatToTry';
+import { EmptyState } from '../EmptyState';
 
 /** Scannable pairing invitation. Its short-lived key must never be logged. */
 function AtlasPairingQr({ value }: { value: string }) {
@@ -147,7 +148,7 @@ export function NearbySyncSettings() {
           <Text style={styles.buttonText}>Pair from link</Text>
         </Pressable>
         <Text style={[styles.subtitle, { color: colors.text }]}>Trusted devices</Text>
-        {status.peers.length === 0 && <Text style={[styles.note, { color: colors.textMuted }]}>No devices paired yet.</Text>}
+        {status.peers.length === 0 && <EmptyState icon="smartphone" title="No devices paired yet" body="Pair another phone with the pairing link to sync your chats and settings." />}
         {status.peers.map(peer => <View key={peer.id} style={styles.peerRow}>
           <View style={styles.peerInfo}>
             <Text style={{ color: colors.text }}>Device {peer.id.slice(0, 8)}</Text>

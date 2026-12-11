@@ -3,6 +3,7 @@ import { FlatList, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from './Button';
+import { EmptyState } from './EmptyState';
 
 export interface ChatCandidate { id: string; title: string; projectName: string | null }
 
@@ -22,7 +23,7 @@ export const AddExistingChatSheet: React.FC<Props> = ({ visible, candidates, onP
         <View style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="add-existing-chat-sheet">
           <Text style={[styles.title, { color: colors.text }]}>Add an existing chat</Text>
           {candidates.length === 0 ? (
-            <Text style={[styles.meta, { color: colors.textSecondary }]} testID="add-existing-chat-empty">No other chats to add.</Text>
+            <EmptyState icon="message-circle" title="No other chats to add" body="Start another chat, then add it here." testID="add-existing-chat-empty" />
           ) : (
             <FlatList
               data={candidates}

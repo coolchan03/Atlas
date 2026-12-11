@@ -3,6 +3,7 @@ import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../theme';
 import { useAppStore } from '../../stores';
 import { useModelRouting } from '../../stores/modelRoutingStore';
+import { EmptyState } from '../../components/EmptyState';
 
 export function ModelRoutingSection() {
   const { colors } = useTheme();
@@ -29,7 +30,7 @@ export function ModelRoutingSection() {
       {models.map(m => <TouchableOpacity key={m.id} accessibilityRole="button" testID={`route-model-${m.id}`} onPress={() => { prefs.setRouting({ [editing]: m.id }); setEditing(null); }}>
         <Text style={{ color: colors.text }}>{m.name}</Text>
       </TouchableOpacity>)}
-      {!models.length && <Text style={{ color: colors.textMuted }}>No downloaded text models.</Text>}
+      {!models.length && <EmptyState icon="cpu" title="No downloaded text models" body="Download a text model on the Models screen to route tasks to it." />}
     </View>}
   </View>;
 }

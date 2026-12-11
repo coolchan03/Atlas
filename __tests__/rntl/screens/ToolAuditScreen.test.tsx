@@ -15,7 +15,7 @@ beforeEach(() => {
 
 it('shows a tool call in the audit list, newest first', async () => {
   const empty = render(<ToolAuditScreen />);
-  expect(empty.getByText('No tool calls yet.')).toBeTruthy();
+  expect(empty.getByText('No tool calls yet')).toBeTruthy();
 
   useToolApprovals.getState().allowForChat('chat-audit', 'write_file');
   await runGatedTool({ id: 'a1', name: 'write_file', arguments: { path: 'notes.txt' } }, 'chat-audit',

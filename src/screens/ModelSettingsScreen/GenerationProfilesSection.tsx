@@ -5,6 +5,7 @@ import { useTheme } from '../../theme';
 import { useAppStore } from '../../stores/appStore';
 import { useGenerationProfiles } from '../../stores/generationProfileStore';
 import type { GenerationProfile } from '../../services/generationProfiles';
+import { EmptyState } from '../../components/EmptyState';
 function ProfileRow({profile,selected,edit}:{profile:GenerationProfile;selected:boolean;edit:()=>void}) {
   const {colors}=useTheme();
   const apply=()=>{try { useGenerationProfiles.getState().apply(profile.id); Alert.alert('Profile applied','Sampling settings are updated. Reload your model if its context settings changed.'); } catch(e) { Alert.alert('Cannot apply profile',String((e as Error).message)); }};
@@ -49,7 +50,7 @@ export function GenerationProfilesSection() {
       {current && <Button title="Cancel" variant="ghost" size="small" onPress={reset}/>}
     </View>
     <Button title={all?'Show selected model only':'Show all saved profiles'} variant="ghost" size="small" onPress={()=>setAll(v=>!v)}/>
-    {!shown.length && <Text style={{color:colors.textMuted}}>No profiles saved here yet.</Text>}
+    {!shown.length && <EmptyState icon="sliders" title="No profiles saved here yet" body="Save the current generation settings as a profile to reuse them." />}
     {shown.map(p=><ProfileRow key={p.id} profile={p} selected={p.modelId===model?.id&&p.engine===model?.engine} edit={()=>{setEditing(p.id);setName(p.name);}}/>)}
   </View>;
 }

@@ -3,6 +3,7 @@ import { Alert, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } fr
 import { useTheme } from '../theme';
 import { useAboutMe } from '../stores/aboutMeStore';
 import type { MemoryMode, MemoryRule } from '../services/memorySelection';
+import { EmptyState } from './EmptyState';
 
 const MODES: Array<{ id: MemoryMode; name: string }> = [
   { id: 'all', name: 'All (within budget)' }, { id: 'relevant', name: 'Relevant only' }, { id: 'off', name: 'Do not use' },
@@ -73,7 +74,7 @@ export function MemoryManager() {
     {!!facts.length && <TextInput value={query} onChangeText={setQuery} placeholder="Find a saved fact" placeholderTextColor={colors.textMuted}
       style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="memory-filter" />}
     {shown.map(fact => <MemoryEntry key={fact} fact={fact} />)}
-    {!shown.length && <Text style={[styles.note, { color: colors.textMuted }]}>No matching saved facts.</Text>}
+    {!shown.length && <EmptyState icon="search" title="No matching saved facts" body="Try a different search, or clear the filter." />}
   </View>;
 }
 

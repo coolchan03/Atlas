@@ -6,6 +6,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { useApprovalQueue, type ApprovalItem } from '../services/approvals/approvalQueue';
 import { FEEDBACK_LABELS, useReplyFeedback } from '../services/replyFeedback';
+import { EmptyState } from '../components/EmptyState';
 
 /** Approve opens the share sheet with the draft; the draft leaves the list only once it was actually shared. */
 async function approve(item: ApprovalItem): Promise<void> {
@@ -24,7 +25,7 @@ const FeedbackReview: React.FC = () => {
     <View testID="feedback-review">
       <Text style={[styles.title, { color: colors.text }]}>Reply feedback</Text>
       {pending.length === 0 ? (
-        <Text style={[styles.meta, { color: colors.textSecondary }]} testID="feedback-empty">No feedback waiting.</Text>
+        <EmptyState icon="check-circle" title="No feedback waiting" body="Feedback you give to Atlas will be listed here while it waits to be applied." testID="feedback-empty" />
       ) : pending.map((item) => (
         <View key={item.id} style={[styles.row, { borderColor: colors.border }]} testID={`feedback-${item.id}`}>
           <Text style={[styles.title, { color: colors.text }]}>{FEEDBACK_LABELS[item.kind]}</Text>
