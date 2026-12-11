@@ -13,7 +13,10 @@ it('shows the reason a tune does not loop, and nothing for one that does', () =>
     { ...base, id: 'a', title: 'Open ending', loopReady: false, loopReasons: ['The ending does not return to the start.'] },
     { ...base, id: 'b', title: 'Closed', loopReady: true, loopReasons: [] },
   ] as unknown as InstrumentalTrack[];
-  const screen = render(<TrackList tracks={tracks} onPlay={jest.fn()} />);
+  const noop = jest.fn();
+  const screen = render(
+    <TrackList tracks={tracks} busy={false} onPlay={noop} onShare={noop} onEdit={noop} onVariation={noop} onContinue={noop} onDelete={noop} />,
+  );
   expect(screen.getByTestId('music-loop-reason-a').props.children).toBe('The ending does not return to the start.');
   expect(screen.queryByTestId('music-loop-reason-b')).toBeNull();
   expect(screen.getByText(/Does not loop/)).toBeTruthy();

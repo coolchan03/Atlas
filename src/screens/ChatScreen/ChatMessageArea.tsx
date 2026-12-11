@@ -1,3 +1,4 @@
+import { PersonQuestionCard } from '../../components/PersonQuestionCard';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { View, FlatList, Text, Keyboard, ActivityIndicator, Platform, StyleSheet } from 'react-native';
 import { ReadableColumn } from '../../components/ReadableColumn';
@@ -153,6 +154,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   );
   return (
     <>
+      <PersonQuestionCard />
       {chat.displayMessages.length === 0 ? (
         // Voice mode gets its own welcome hero (big "tap to speak" mic); free
         // builds / chat mode fall back to the standard empty chat.
