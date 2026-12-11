@@ -1,6 +1,6 @@
 {
   "name": "atlas-web",
-  "version": "0.0.260",
+  "version": "0.0.261",
   "private": true,
   "type": "module",
   "description": "Atlas for the web (PWA): the React Native app compiled with react-native-web.",

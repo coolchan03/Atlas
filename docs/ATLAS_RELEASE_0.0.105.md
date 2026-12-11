@@ -854,6 +854,32 @@ See the end of this file (filled in after the final CI run).
 - 0.0.250: Workstation and accounting reliability. Company form state resets between runs; conflicting operations are blocked. Device-encrypted workflow history migrates legacy records only after verified read-back. Extract document fields with evidence and approve CSV exports; create editable project research notebooks. Retain prior chat summaries and reject context exhaustion explicitly. Invalid reasoning settings use a safe default.
 - 0.0.249: Accountant mode adds separate companies and accounts, account-specific categorization rules, statement years, and approval of new categories. Read-only GnuCash XML, gzip XML and SQLite imports preserve posted splits and exact rational amounts. Added trial balance, period income and expense, account registers, CSV exports and device-encrypted book storage. Physical-device import testing is still needed.
 
+- 0.0.261: Bug fixes, tablet layouts, and the first web and Windows builds released alongside the Android app. Changes since 0.0.260 (build 428).
+  Fixes
+  - The chat box no longer disappears below the screen. Every chat in build 428 had this problem: the chat sat in a panel sized to the whole window, which is taller than the space under the header.
+  - Pairing no longer fails at once with "A sync is already running" (scanning phone) or "Another synchronization is in progress" (inviting phone). Both phones wait up to 45 seconds for a background sync that is still running, and no background sync starts while you pair.
+  - A screen that hits an error now shows "This screen could not open" with Go back, and the rest of the app keeps working. Before, one screen's error replaced the whole app.
+  - Sensors no longer show "-999°C" battery temperature on phones that do not report it. My models no longer shows "NaN MB".
+  - A deleted team, briefing or model opens a page with a back button and a plain reason. The team page had no way back.
+  - One damaged saved file (a learning cycle report, a trail, a storm log, a scheduled text) no longer stops the rest from loading or a backup from finishing.
+  - In the tablet chat pane, switching chats stops read-aloud and names the chat you left.
+  - Appearance style chips stay inside the screen. Practice and Study titles no longer end in a bare colon.
+  Tablets and wide windows
+  - Chats: the list stays on the left and the chat opens beside it.
+  - Models: the model list beside the selected model, and image models in a grid.
+  - Setup: network models and device downloads side by side. Schedule, Agent activity and Backup use two columns.
+  - The centred column is wider (1040 pixels), so text uses more of a tablet screen.
+  Chats and coding
+  - Reply feedback (Too long, Wrong, Wrong tone) moved from under every reply into the reply's long-press menu.
+  - Rewind a chat to one of your messages. Import one exported chat from a file. Compact several long chats in one batch.
+  - Coding runs: edits change only the lines they name, the prompt includes a map of the project's files, loops that repeat stop, a run's estimated spend is capped, and Agent activity can undo a whole run. Coding tasks can be scheduled.
+  Empty and error states
+  - Empty lists say what to do next and name the control on the screen. Failed briefings, documents and read-aloud saves offer Try again.
+  OpenClaw
+  - Settings lists the steps to set up OpenClaw on your computer, and says plainly when it is not set up yet.
+  Web and Windows
+  - Released with this build: the web app (installable from the browser) and the Windows app (Setup exe, portable exe, zip).
+  - Screens a browser or a PC cannot run are hidden there: voice lab, metal detector, step counter and storm watch, and the compass on Windows. Trail, Sensors and Noise meter work in part.
 - 0.0.260: Tablet layouts, a code playground for Python, JavaScript and web pages, pairing codes, and a large set of work-tool, writing, learning and accounting features. Changes since 0.0.259 (build 348):
   Tablets and large screens: a side navigation rail replaces the bottom bar on wide windows, the Projects and Agents workspace shows two panes, and chat and plain screens are capped to a readable width.
   Chat: safe mode turns tools off for a chat; search filters by date, locked chats, documents, project and agent; unsent text is kept if the app closes; each chat shows its usage and cost, with an optional monthly cap; a privacy log records what was sent to remote models; a model-fit check shows whether a model fits this phone.
