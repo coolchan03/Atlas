@@ -42,6 +42,8 @@ export function useVoiceInput({ conversationId, onTranscript, onAudioAttachment,
   const onAutoSendRef = useRef(onAutoSend);
   onAutoSendRef.current = onAutoSend;
   const { downloadedModelId } = useWhisperStore();
+  // A speech model downloaded from the Models screen is only recorded as present when that screen refreshes; refresh here too.
+  useEffect(() => { void useWhisperStore.getState().refreshPresentModels(); }, []);
   const [isDirectRecording, setIsDirectRecording] = useState(false);
   const [isAudioModeRecording, setIsAudioModeRecording] = useState(false);
   const [isTranscribingFile, setIsTranscribingFile] = useState(false);

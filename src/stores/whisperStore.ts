@@ -235,9 +235,14 @@ export const useWhisperStore = create<WhisperState>()(
         // model's own file (works for custom HF ids, not just the catalogue).
         const activeId = get().downloadedModelId;
         const activeOnDisk = activeId ? await whisperService.isModelDownloaded(activeId) : true;
+        // A model downloaded outside this store (the Download Manager, or before this pointer existed) is adopted when no
+        // usable model is active, so voice and calls see that the speech model is there. A multilingual one is preferred.
+        const usable = activeId && activeOnDisk ? activeId : null;
+        const adopted = usable ?? present.find((id) => WHISPER_MODELS.find((m) => m.id === id)?.lang === 'multi') ?? present[0] ?? null;
         set({
           presentModelIds: present,
-          ...(activeId && !activeOnDisk ? { downloadedModelId: null, isModelLoaded: false } : {}),
+          downloadedModelId: adopted,
+          ...(adopted !== activeId ? { isModelLoaded: false } : {}),
         });
       },
 
