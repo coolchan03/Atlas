@@ -394,7 +394,7 @@ class WhisperService {
             processTime: processTime || 0,
             recordingTime: recordingTime || 0,
           });
-        }).finally(resolveTranscriptionStopped);
+        }).catch((error) => { logger.error('[WhisperService] Finalizing the transcript failed:', error); if (epoch === this.realtimeEpoch) { this.isTranscribing = false; this.stopFn = null; } }).finally(resolveTranscriptionStopped);
       });
     } catch (error) {
       if (epoch === this.realtimeEpoch) {

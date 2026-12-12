@@ -68,18 +68,18 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 62 | promise-no-catch | `src/atlasVoice/podcastAudio.ts:183` | NOT-A-BUG | render() resolves null on failure, so Promise.all does not reject |
 | 63 | promise-no-catch | `src/atlasRecorder/recorderService.ts:49` | NOT-A-BUG | Awaited by ensureWhisperForTranscription, so a failure reaches the caller |
 | 64 | promise-no-catch | `src/atlasRecorder/RecordingDetailScreen.tsx:45` | FIXED | Delete had no failure handler, so a failed delete was an unhandled rejection with no feedback; now shows an alert |
-| 65 | promise-no-catch | `src/services/whisperService.ts:387` | DEFERRED | resolveFinalText is not yet read; need to confirm whether it can reject |
+| 65 | promise-no-catch | `src/services/whisperService.ts:387` | FIXED | A failed finalize was an unhandled rejection that left isTranscribing set; now logged and reset |
 | 66 | promise-no-catch | `src/services/whisperService.ts:490` | DEFERRED | Throws cancelled by design; the caller must catch it, not yet checked |
-| 67 | promise-no-catch | `src/services/hardware.ts:182` | DEFERRED | getTotalMemory rejection not yet confirmed; needs a device-side check |
-| 68 | promise-no-catch | `src/services/hardware.ts:197` | DEFERRED | Same as hardware.ts:182 |
+| 67 | promise-no-catch | `src/services/hardware.ts:182` | NOT-A-BUG | Chain ends in a catch that logs the failure |
+| 68 | promise-no-catch | `src/services/hardware.ts:197` | NOT-A-BUG | Chain ends in a catch that logs the failure |
 | 69 | promise-no-catch | `src/services/exitReasons.ts:71` | DEFERRED | readExitInfo failure path not yet read |
 | 70 | promise-no-catch | `src/services/networkDiscovery.ts:198` | DEFERRED | probe failure handling not yet read |
 | 71 | promise-no-catch | `src/services/llm.ts:1047` | NOT-A-BUG | Has a rejection handler that swallows the error on purpose; the awaited completionWork still surfaces it |
-| 72 | promise-no-catch | `src/services/llmJobQueue.ts:77` | DEFERRED | Queue tail error propagation not yet read |
+| 72 | promise-no-catch | `src/services/llmJobQueue.ts:77` | NOT-A-BUG | The run promise is returned to the caller, so a job failure reaches the caller; tail is separately caught |
 | 73 | promise-no-catch | `src/services/nativeInit.ts:91` | NOT-A-BUG | Second argument rejects the wrapper promise |
 | 74 | promise-no-catch | `src/services/nativeInit.ts:132` | NOT-A-BUG | Inside Promise.race and awaited, so a rejection reaches the awaiting caller |
-| 75 | promise-no-catch | `src/services/loadModelWithOverride.ts:68` | DEFERRED | void freeMemory().then has no catch; a rejection is unhandled, needs a defined recovery |
-| 76 | promise-no-catch | `src/services/loadModelWithOverride.ts:86` | DEFERRED | Same as loadModelWithOverride.ts:68 |
+| 75 | promise-no-catch | `src/services/loadModelWithOverride.ts:68` | NOT-A-BUG | freeMemory() never rejects and attempt() catches its own load errors |
+| 76 | promise-no-catch | `src/services/loadModelWithOverride.ts:86` | NOT-A-BUG | Same as loadModelWithOverride.ts:68 |
 | 77 | promise-no-catch | `src/services/foregroundRouting.ts:45` | DEFERRED | Result chain returned to caller; caller handling not yet read |
 | 78 | promise-no-catch | `src/services/loadGuard.ts:186` | OPEN | |
 | 79 | promise-no-catch | `src/services/backgroundDownloadService.ts:179` | OPEN | |
