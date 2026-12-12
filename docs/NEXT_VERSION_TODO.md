@@ -18,7 +18,7 @@ Saved list. Nothing here is built yet unless it says so. Sources: the 0.0.261 wo
 - [ ] Confirm on device: voice cloning still works (nothing changed there).
 - [ ] PIN pairing: Kotlin change so the native module accepts a PIN-derived key, then a two-phone test. Parked by request.
 - [ ] Faster news briefing and music prep (old task #10).
-- [ ] Gemma vision projector detach: free the vision part from memory when not in use (old task #14).
+- [x] Gemma vision projector detach: free the vision part from memory when not in use (old task #14). Already in code: releaseIdleVision and attachPendingVision in src/services/llm.ts; needs a device check.
 - [ ] Remaining empty and error state sweep: bare messages not yet converted to the shared components.
 - [ ] Error states: screens that still show raw error text.
 - [ ] Tablet list-and-detail: Workspace, Backup (Models and Schedule are done in 0.0.261 code).
@@ -65,9 +65,9 @@ Saved list. Nothing here is built yet unless it says so. Sources: the 0.0.261 wo
 - [x] The Writer agent is told to append each finished chapter to "Book so far.md" and keep the bible and summary current (new agent prompts only; existing saved Writer prompts are not changed).
 - [ ] Existing writing projects do not get "Book so far.md" yet: add it by hand, or add a migration.
 - [ ] Existing saved Writer prompts do not get the bookkeeping paragraph (the upgrade only replaces the untouched old prompt).
-- [ ] Nothing checks that the bible or summary has content; compaction only checks that the documents exist by name.
-- [ ] Compaction rule comment says "story or writing project" but the check is on the writer agent.
-- [ ] Compact the chat after the bible and summary are filled in, and check the book document is not sent with every message.
+- [x] Nothing checks that the bible or summary has content; compaction only checks that the documents exist by name.
+- [x] Compaction rule comment says "story or writing project" but the check is on the writer agent.
+- [x] Compact the chat after the bible and summary are filled in, and check the book document is not sent with every message.
 
 ## Book writing pipeline (not built)
 
