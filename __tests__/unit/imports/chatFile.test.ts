@@ -63,3 +63,14 @@ describe('parseChatFile', () => {
     expect(() => parseChatFile('x'.repeat(2_000_001))).toThrow('too large');
   });
 });
+
+describe('plain-text files without a title line', () => {
+  it('keeps the first turn when the file starts straight at a turn', () => {
+    const chat = parseChatFile('You: hello there\nAtlas: hi, how can I help\n');
+    expect(chat.title).toBe('Imported chat');
+    expect(chat.turns).toEqual([
+      { role: 'user', content: 'hello there' },
+      { role: 'assistant', content: 'hi, how can I help' },
+    ]);
+  });
+});

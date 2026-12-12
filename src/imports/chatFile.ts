@@ -42,7 +42,9 @@ function parseMarkdown(lines: string[]): ImportedChat {
 
 function parsePlain(lines: string[]): ImportedChat {
   const titleIndex = lines.findIndex(l => l.trim());
-  const title = titleIndex >= 0 ? lines[titleIndex].trim() : 'Imported chat';
+  // A file with no title line starts straight at its first turn. That turn must not become the title.
+  const hasTitle = titleIndex >= 0 && !PLAIN_TURN.test(lines[titleIndex]);
+  const title = hasTitle ? lines[titleIndex].trim() : 'Imported chat';
   const turns: ImportedTurn[] = [];
   let role: ImportedTurn['role'] | null = null;
   let body: string[] = [];
@@ -50,7 +52,7 @@ function parsePlain(lines: string[]): ImportedChat {
     if (role) turns.push({ role, content: body.join('\n').trim() });
     body = [];
   };
-  for (const line of lines.slice(titleIndex + 1)) {
+  for (const line of lines.slice(hasTitle ? titleIndex + 1 : Math.max(titleIndex, 0))) {
     const turn = PLAIN_TURN.exec(line);
     if (turn) { flush(); role = turn[1] === 'You' ? 'user' : 'assistant'; body = [turn[2]]; continue; }
     if (role) body.push(line);
