@@ -140,7 +140,6 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'image', title: 'Background images', desc: 'Set a background photo for any screen', screen: 'BackgroundSettings' as const },
                 { icon: 'monitor', title: 'Presentation Studio', desc: 'Create PowerPoint decks with templates and export PDF, offline', screen: 'Presentations' as const },
                 { icon: 'bookmark', title: 'Pinned', desc: 'Answers you pinned from any chat, in one place', screen: 'Pins' as const },
-                { icon: 'clock', title: 'Scheduled tasks', desc: 'Have the AI do something at a set time: a daily briefing, a plan, anything you can ask', screen: 'Schedule' as const },
                 { icon: 'check-square', title: 'Approvals', desc: 'Drafts Atlas prepared for you. One tap opens the share sheet, nothing is sent before that', screen: 'Approvals' as const },
                 { icon: 'user', title: 'About you', desc: 'What Atlas knows about you: your details, standing instructions, saved memories, and web form autofill', screen: 'AboutYou' as const },
                 { icon: 'github', title: 'GitHub', desc: 'Let Atlas read your repos and make changes on its own branches, with your yes for each change', screen: 'GitHub' as const },
@@ -158,12 +157,11 @@ export const SettingsScreen: React.FC = () => {
               items: [
                 { icon: 'lock', title: 'Security', desc: 'Passphrase and app lock', screen: 'SecuritySettings' as const },
                 { icon: 'hard-drive', title: 'Storage', desc: 'Models and data usage', screen: 'StorageSettings' as const },
-                { icon: 'activity', title: 'Self-check', desc: 'Test what works on this phone', screen: 'SelfCheck' as const },
-                { icon: 'heart', title: 'Health', desc: 'Backup, sync, waiting messages, storage and model fit', screen: 'Health' as const },
+                { icon: 'activity', title: 'Self-check', desc: 'Test what works on this phone, and see backup, sync, waiting messages, storage and model fit', screen: 'SelfCheck' as const },
                 { icon: 'smartphone', title: 'Device Information', desc: 'Hardware and compatibility', screen: 'DeviceInfo' as const },
                 { icon: 'save', title: 'Backup & sync', desc: 'Back up and restore; sync with nearby devices', screen: 'Backup' as const },
                 { icon: 'users', title: 'Assistant settings', desc: 'Reminders and tips, requested Android permissions and assistant device access', screen: 'AssistantAccess' as const },
-                { icon: 'list', title: 'Task center', desc: 'See, cancel and retry imports, downloads and other long jobs', screen: 'TaskCenter' as const },
+                { icon: 'list', title: 'Tasks', desc: 'Scheduled tasks, and running, waiting and failed jobs you can cancel or retry', screen: 'TaskCenter' as const },
               ],
             },
           ] as Array<{ label: string; items: { icon: string; title: string; desc: string; screen: any }[] }>).map((group, groupIndex) => {

@@ -91,7 +91,7 @@ const SchedulePanes: React.FC<{ twoPane: boolean; intro: React.ReactNode; settin
   );
 };
 
-export const ScheduleScreen: React.FC = () => {
+export const ScheduleScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { twoPane } = useLayoutClass();
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
@@ -140,12 +140,7 @@ export const ScheduleScreen: React.FC = () => {
     return field === 'hour' ? { ...d, hour: (d.hour + by + 24) % 24 } : { ...d, minute: (d.minute + by * 5 + 60) % 60 };
   });
 
-  return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
-        <Text style={[styles.title, { color: colors.text }]}>Scheduled tasks</Text>
-      </View>
+  const panes = (
       <SchedulePanes twoPane={twoPane} intro={(
         <Text style={[styles.meta, { color: colors.textMuted }]}>
           At the time you set, Atlas shows a notification. Tasks run when Atlas is open and, if enabled below, can also run while it is closed. Missed tasks catch up when you return. Each answer is kept as a chat, and a row on Home tells you it is ready.
@@ -252,6 +247,16 @@ export const ScheduleScreen: React.FC = () => {
         )}
         </>
       )} />
+  );
+  // Inside Tasks the schedule list is one tab, so it has no header or safe area of its own.
+  if (embedded) return panes;
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Back"><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+        <Text style={[styles.title, { color: colors.text }]}>Scheduled tasks</Text>
+      </View>
+      {panes}
     </SafeAreaView>
   );
 };

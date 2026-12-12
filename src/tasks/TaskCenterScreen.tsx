@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
+import { SPACING } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { displayTitle, isActive, progressPercent, useTasks, type Task } from './taskRegistry';
 import { readAiStatus } from './aiStatus';
@@ -10,6 +11,9 @@ import { useAiActivity } from '../services/aiActivity';
 import { LongRunTasks } from './LongRunTasks';
 import { backgroundQueue } from '../services/llmJobQueue';
 import { LiveChatCard } from './LiveChatCard';
+import { ScheduleScreen } from '../schedule/ScheduleScreen';
+
+type Tab = 'running' | 'scheduled';
 
 const LABEL: Record<Task['status'], string> = { queued: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', interrupted: 'Interrupted' };
 
@@ -34,8 +38,9 @@ function AiNowCard() {
 }
 
 /** Running, waiting, finished and failed work in one place, with Cancel, Retry and Dismiss. Failed jobs stay until dismissed. */
-export const TaskCenterScreen: React.FC = () => {
+export const TaskCenterScreen: React.FC<{ initialTab?: Tab }> = ({ initialTab = 'running' }) => {
   const { colors } = useTheme();
+  const [tab, setTab] = useState<Tab>(initialTab);
   const tasks = useTasks((s) => s.tasks);
   const { cancel, retry, dismiss } = useTasks.getState();
   const action = (label: string, onPress: () => void, testID: string) => (
@@ -45,7 +50,16 @@ export const TaskCenterScreen: React.FC = () => {
   );
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
-      <ScreenHeader title="Task center" />
+      <ScreenHeader title="Tasks" />
+      <View style={styles.tabs}>
+        {([['running', 'Running and history'], ['scheduled', 'Scheduled']] as const).map(([id, label]) => (
+          <TouchableOpacity key={id} onPress={() => setTab(id)} accessibilityRole="tab" accessibilityState={{ selected: tab === id }}
+            testID={`task-tab-${id}`} style={[styles.tab, { borderColor: tab === id ? colors.primary : colors.border }]}>
+            <Text style={{ color: tab === id ? colors.primary : colors.textSecondary }}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {tab === 'scheduled' ? <ScheduleScreen embedded /> : (
       <ScrollView contentContainerStyle={styles.body}>
         <AiNowCard />
         <LiveChatCard />
@@ -75,6 +89,7 @@ export const TaskCenterScreen: React.FC = () => {
           );
         })}
       </ScrollView>
+      )}
     </SafeAreaView>
   );
 };
@@ -100,6 +115,8 @@ const BackgroundQueueControl: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  tabs: { flexDirection: 'row', gap: SPACING.sm, paddingHorizontal: SPACING.lg, paddingBottom: SPACING.sm },
+  tab: { borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
   fill: { flex: 1 },
   body: { padding: 16, gap: 12 },
   card: { borderWidth: 1, borderRadius: 12, padding: 14, gap: 6 },
@@ -107,3 +124,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, flexShrink: 1 },
   action: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, minHeight: 44, justifyContent: 'center' },
 });
+
+/** The Schedule route (used by deep links and search) opens Tasks on its Scheduled tab. */
+export const ScheduledTasksRoute: React.FC = () => <TaskCenterScreen initialTab="scheduled" />;

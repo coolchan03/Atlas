@@ -61,7 +61,6 @@ import {
 } from '../screens';
 import { KnowledgeScreen } from '../knowledge/KnowledgeScreen';
 import { BackupScreen } from '../screens/BackupScreen';
-import { HealthScreen } from '../health/HealthScreen';
 import { AssistantAccessScreen } from '../screens/AssistantAccessScreen';
 import { BackgroundSettingsScreen } from '../screens/BackgroundSettingsScreen';
 import { TaskCenterScreen } from '../tasks/TaskCenterScreen';
@@ -127,7 +126,7 @@ import { CrosswordScreen } from '../language/CrosswordScreen';
 import { SearchScreen } from '../search/SearchScreen';
 import { ArtifactsScreen } from '../screens/ArtifactsScreen';
 import { SkillsScreen } from '../skills/SkillsScreen';
-import { ScheduleScreen } from '../schedule/ScheduleScreen';
+import { ScheduledTasksRoute } from '../tasks/TaskCenterScreen';
 import { GitHubScreen } from '../screens/GitHubScreen';
 import { ApprovalsScreen } from '../screens/ApprovalsScreen';
 import { ToolAuditScreen } from '../screens/ToolAuditScreen';
@@ -429,7 +428,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Crossword" component={CrosswordScreen} />
         <RootStack.Screen name="Search" component={SearchScreen} />
         <RootStack.Screen name="Skills" component={SkillsScreen} />
-        <RootStack.Screen name="Schedule" component={ScheduleScreen} />
+        <RootStack.Screen name="Schedule" component={ScheduledTasksRoute} />
         <RootStack.Screen name="GitHub" component={GitHubScreen} />
         <RootStack.Screen name="Approvals" component={ApprovalsScreen} />
         <RootStack.Screen name="AboutYou" component={AboutYouScreen} />
@@ -449,7 +448,6 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="SecuritySettings" component={SecuritySettingsScreen} />
         <RootStack.Screen name="Appearance" component={AppearanceScreen} />
         <RootStack.Screen name="Backup" component={BackupScreen} options={{ headerShown: false }} />
-        <RootStack.Screen name="Health" component={HealthScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="AssistantAccess" component={AssistantAccessScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="BackgroundSettings" component={BackgroundSettingsScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="TaskCenter" component={TaskCenterScreen} options={{ headerShown: false }} />

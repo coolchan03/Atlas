@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
-import { ScreenHeader } from '../components/ScreenHeader';
 import { useBackupReminder } from '../atlasTools/backupReminder';
 import { useOfflineSendQueue } from '../services/chat/offlineSendQueue';
 import { nearbySync, type NearbyStatus } from '../services/nearbySync';
@@ -14,8 +13,8 @@ import { healthRows, type HealthRow } from './healthRows';
 const MB = 1024 ** 2;
 
 /** One screen for the phone's health: backup, device sync, waiting messages, storage and model fit. Each row reads its own store. */
-export function HealthScreen() {
-  const { colors } = useTheme();
+/** Health rows. They live inside Self-check, which is the one place to see what works on this phone and how it is doing. */
+export function HealthPanel() {
   const lastBackupAt = useBackupReminder((s) => s.lastBackupAt);
   const queued = useOfflineSendQueue((s) => s.items.length);
   const downloaded = useAppStore((s) => s.downloadedModels);
@@ -42,11 +41,8 @@ export function HealthScreen() {
   });
 
   return (
-    <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="Health" />
-      <ScrollView contentContainerStyle={styles.body} testID="health-screen">
-        {rows.map((row) => <HealthLine key={row.id} row={row} />)}
-      </ScrollView>
+    <View style={styles.panel} testID="health-screen">
+      {rows.map((row) => <HealthLine key={row.id} row={row} />)}
     </View>
   );
 }
@@ -63,8 +59,7 @@ function HealthLine({ row }: { row: HealthRow }) {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  body: { padding: SPACING.md, gap: SPACING.sm },
+  panel: { gap: SPACING.sm },
   row: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, gap: SPACING.xs },
   label: { ...TYPOGRAPHY.meta },
   value: { ...TYPOGRAPHY.body },

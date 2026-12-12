@@ -10,6 +10,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { useProjectStore } from '../stores/projectStore';
 import { useCpa } from '../cpa/store';
 import { defaultChecks, runChecks, summarize, type Check, type CheckResult } from '../diagnostics/selfCheck';
+import { HealthPanel } from '../health/HealthScreen';
 
 const ICON = { pass: 'check-circle', fail: 'x-circle', skip: 'minus-circle' } as const;
 
@@ -46,6 +47,8 @@ export const SelfCheckScreen: React.FC<{ checks?: Check[] }> = ({ checks }) => {
             <Text style={{ color: colors.textSecondary }}>{r.detail}</Text>
           </Card>
         ))}
+        <Text style={[styles.heading, { color: colors.text }]}>Health</Text>
+        <HealthPanel />
       </ScrollView>
     </SafeAreaView>
   );
@@ -59,4 +62,5 @@ const styles = StyleSheet.create({
   card: { gap: SPACING.xs },
   head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   name: { ...TYPOGRAPHY.h3 },
+  heading: { ...TYPOGRAPHY.h2, marginTop: SPACING.lg },
 });
