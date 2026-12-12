@@ -34,6 +34,7 @@ const TRIGGERS: Record<string, RegExp> = {
   list_files: /\b(file|files|folder|directory|document|documents|download|downloads|list|show me what)\b/i,
   read_file: /\b(file|read|open|document|pdf|txt|csv|note|notes|contents?)\b/i,
   write_file: /\b(write|save|create|make|edit|file|document|markdown|csv|note|export|draft)\b/i,
+  run_shell: /\b(command|powershell|terminal|shell|run|install|npm|git|build|compile|script|folder|directory|tests?|pip|dotnet|cargo)\b/i,
   create_web_page: /\b(web ?page|website|html|landing|site|page)\b/i,
   open_file: /\b(open|show|view|display)\b/i,
   calendar_events: /\b(calendar|event|events|meeting|schedule|agenda|appointment|busy|free|plans|week|tomorrow|today)\b/i,

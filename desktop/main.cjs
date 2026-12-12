@@ -207,7 +207,7 @@ function registerIpc() {
   });
   // Shell access for the coding tools: the renderer passes whether it is on and that the person approved this command.
   ipcMain.handle('shell:run', async (_e, req = {}) => {
-    try { return await shellRun.runShell({ ...req, enabled: req.enabled === true, approved: req.approved === true }); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+    try { return await shellRun.runShell({ ...req, cwd: req.cwd || require('node:os').homedir(), enabled: req.enabled === true, approved: req.approved === true }); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
   });
   // Voice lab and cloner: the voicebox server runs only when the renderer says voice is on, and is reached through allowed routes only.
   ipcMain.handle('voice:start', async (_e, req = {}) => {

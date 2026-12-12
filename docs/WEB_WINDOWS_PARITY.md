@@ -96,7 +96,6 @@ search palette, the sensors grid, Home tiles and widgets; each hidden entry has 
   Android keeps sherpa-onnx: voicebox is PyTorch and does not run on the phone.
 - **Shell access (rough draft):** `desktop/lib/shell.cjs` runs one PowerShell command with a time limit and an output cap, and
   refuses unless shell access is on and the person approved the command. Exposed as `atlasHost.shell.run` (preload) and
-  `shell:run` (main). Test: `desktop/test/shell-test.cjs`. Not done: the Settings switch, the approval prompt, the coding tools
-  calling it, a denylist for destructive commands, and a restricted job object.
+  `shell:run` (main). Test: `desktop/test/shell-test.cjs`. Now also: a chat tool `run_shell` (Windows only; hidden on Android and the web) in the "Computer commands" tool group. The tool gate asks before every command, the shell refuses a denylist (format or wipe a drive, delete a drive or system folder, shut down, boot or security settings), and output returns as the exit code plus the last 8,000 characters. Tests: `desktop/test/shell-test.cjs`, `__tests__/unit/tools/shellTool.test.ts`. Not done: a restricted job object, remembering an approved command, and the coding agent calling it for build and test steps.
 - OpenClaw screen control (paused until its Windows node supports it).
 - Windows layout and keyboard shortcuts.

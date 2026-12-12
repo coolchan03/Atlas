@@ -7,7 +7,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../../theme';
 import { FONTS, TYPOGRAPHY, SPACING } from '../../constants';
-import { AVAILABLE_TOOLS } from '../../services/tools';
+import { AVAILABLE_TOOLS, toolOfferedHere } from '../../services/tools';
 import { useAppStore, useChatStore } from '../../stores';
 import { useAgentStore } from '../../stores/agentStore';
 import { resetChatTools, toggleChatTool, toolSourceFor, toolsForConversation, setChatToolGroup, withGroup, groupIsOn, TOOL_GROUPS, toolSections, PROJECT_TOOL_IDS } from '../../services/tools/chatTools';
@@ -115,7 +115,7 @@ export const ToolsScreen: React.FC = () => {
   };
 
   const inProject = !conv || !!conv.projectId;
-  const shownTools = AVAILABLE_TOOLS.filter(t => inProject || !PROJECT_TOOL_IDS.includes(t.id));
+  const shownTools = AVAILABLE_TOOLS.filter(t => toolOfferedHere(t) && (inProject || !PROJECT_TOOL_IDS.includes(t.id)));
   const toggleGroup = (tools: string[], on: boolean) => {
     if (conv) { setChatToolGroup(conv.id, tools, on); return; }
     updateSettings({ enabledTools: withGroup(useAppStore.getState().settings.enabledTools || [], tools, on) });

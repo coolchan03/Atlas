@@ -6,6 +6,8 @@ export interface ToolDefinition {
   icon: string;
   parameters: Record<string, ToolParameter>;
   requiresNetwork?: boolean;
+  /** Offered only in the Windows app (it needs the desktop shell). Android and the web never list it or send it to the model. */
+  windowsOnly?: boolean;
   /** A description built when the tool list is sent (for a tool whose options change, such as which agents can be asked). Falls back to `description`. */
   describe?: () => string;
 }

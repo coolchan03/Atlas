@@ -62,6 +62,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (WORK_TOOL_IDS.has(call.name)) return runWorkTool(call.name, call.arguments ?? {});
   if (ROLE_TOOL_IDS.has(call.name)) return runRoleTool(call.name, call.arguments ?? {});
   if (call.name === 'queue_for_approval') return (await import('../approvals/approvalQueue')).queueForApproval(call.arguments ?? {});
+  if (call.name === 'run_shell') return (await import('./shellTool')).runShellTool(call.arguments ?? {});
   if (call.name === 'run_code') return (await import('../sandbox/sandboxTools')).runSandboxTool(call.arguments ?? {});
   if (call.name === 'check_page') return (await import('../sandbox/sandboxTools')).runCheckPageTool(call.arguments ?? {});
   if (call.name === 'run_checks') return (await import('../sandbox/sandboxTools')).runChecksTool(call.arguments ?? {});
