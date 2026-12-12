@@ -88,7 +88,7 @@ search palette, the sensors grid, Home tiles and widgets; each hidden entry has 
 
 ## Windows to-do (paused while Android is finished)
 
-- **Voice lab and cloner (planned):** run the voicebox backend (MIT, github.com/jamiepine/voicebox) as a sidecar process from
+- **Voice lab and cloner (built, untested on a PC):** Settings > Backup > Cloned voices starts the server from a program path, adds a voice from a WAV, and lists and removes voices. Cloned voices play through the natural voice picker as `voicebox:<id>`. Still to do: bundle or download the server with the installer, show start progress, and keep the server's data folder in the app data. Notes from the plan: run the voicebox backend (MIT, github.com/jamiepine/voicebox) as a sidecar process from
   Electron main, the same way `desktop/lib/llama.cjs` runs llama-server. Atlas talks to it over localhost through an
   `atlasHost.voice` bridge, using its profile and sample routes and `/v1/audio/speech`. Caveat: OmniVoice weights are
   non-commercial; check the terms of the engine chosen. Draft done: `desktop/lib/voicebox.cjs` starts a configured server program on a free localhost port, waits for `/health`, and passes only allowed routes (health, profiles, samples, generate, audio) through `atlasHost.voice.start/request/stop`; test `desktop/test/voicebox-test.cjs` uses a fake server. Not done: the Settings control for the program path, the Voice lab screen on Windows, the web AtlasTts clone methods.
