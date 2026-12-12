@@ -1,4 +1,5 @@
 import { screenErrorLayout } from '../components/ErrorBoundary';
+import { readableContentStyle } from '../components/ReadableColumn';
 import React, { useEffect, useMemo } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -88,7 +89,6 @@ import { DocumentQAScreen } from '../docqa/DocumentQAScreen';
 import { LongRunScreen } from '../longrun/LongRunScreen';
 import { BriefingPaperScreen } from '../screens/BriefingPaperScreen';
 import { useLayoutClass } from '../hooks/useLayoutClass';
-import { readableContentStyle, SELF_LAYOUT_TABS } from '../components/ReadableColumn';
 import {
   RootStackParamList,
   MainTabParamList,
@@ -229,7 +229,7 @@ const MainTabs: React.FC = () => {
   const bar = density === 'compact' ? (labels ? 48 : 43) : density === 'spacious' ? (labels ? 70 : 57) : (labels ? 60 : 48);
   const tabBarHeight = bar + bottomInset;
   // Tablets, unfolded foldables and landscape phones get a side rail; compact phones keep the bar.
-  const { navigationRail, layoutClass } = useLayoutClass();
+  const { navigationRail } = useLayoutClass();
   const barStyle = navigationRail
     ? {
       backgroundColor: colors.surface,
@@ -268,7 +268,7 @@ const MainTabs: React.FC = () => {
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarIcon: ({ focused }) => renderTabBarIcon(route.name, focused),
-          sceneStyle: readableContentStyle(route.name, layoutClass, SELF_LAYOUT_TABS),
+          sceneStyle: readableContentStyle(),
           tabBarLabelStyle: {
             fontSize: 11,
             fontWeight: '500' as const,
@@ -323,7 +323,6 @@ function renderTabBarIcon(name: string, focused: boolean) {
 
 export const AppNavigator: React.FC = () => {
   const { colors, isDark } = useTheme();
-  const stackLayout = useLayoutClass().layoutClass;
   const hasCompletedOnboarding = useAppStore((s) => s.hasCompletedOnboarding);
   const downloadedModels = useAppStore((s) => s.downloadedModels);
   const steps = useMemo(() => createSpotlightSteps(), []);
@@ -350,9 +349,9 @@ export const AppNavigator: React.FC = () => {
       <RootStack.Navigator
         initialRouteName={initialRoute}
         screenLayout={screenErrorLayout}
-        screenOptions={({ route }) => ({
+        screenOptions={() => ({
           headerShown: false,
-          contentStyle: { backgroundColor: colors.background, ...readableContentStyle(route.name, stackLayout) },
+          contentStyle: { backgroundColor: colors.background },
           animation: 'slide_from_right',
         })}
       >

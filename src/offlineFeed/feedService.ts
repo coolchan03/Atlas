@@ -59,3 +59,20 @@ export async function generateOfflineFeed(topic: string, generate: TextGenerator
   if (!posts.length) return null;
   return { id, topic: cleanTopic, createdAt: now, posts };
 }
+
+/** Themes for a random feed. Each one is a different corner of everyday life, so a random run covers many subjects. */
+export const RANDOM_FEED_TOPICS: readonly string[] = [
+  'home repair and tools', 'houseplants and gardening', 'cooking on a budget', 'bread baking', 'bicycle commuting',
+  'vintage cameras', 'board games', 'retro video games', 'birdwatching', 'hiking gear', 'local history', 'small-town news',
+  'knitting and sewing', 'woodworking', 'amateur astronomy', 'learning a language', 'personal finance', 'job hunting',
+  'remote work', 'dog training', 'cat behaviour', 'fishing', 'camping and survival', 'car maintenance', 'coffee brewing',
+  'tea culture', 'classic novels', 'poetry', 'film photography', 'street food', 'music production', 'guitar practice',
+  'sci-fi writing', 'mythology', 'puzzles and riddles', 'architecture', 'urban cycling', 'weather watching', 'beekeeping',
+  'calligraphy', 'chess openings', 'thrift shopping', 'home brewing', 'moving house', 'first aid', 'trains and railways',
+];
+
+/** A theme for a random feed, picked evenly from the list. `random` returns a number in [0, 1). */
+export function pickRandomFeedTopic(random: () => number = Math.random): string {
+  const index = Math.min(RANDOM_FEED_TOPICS.length - 1, Math.floor(random() * RANDOM_FEED_TOPICS.length));
+  return RANDOM_FEED_TOPICS[index];
+}

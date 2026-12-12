@@ -1,3 +1,4 @@
+import { pickRandomFeedTopic } from './feedService';
 import React, { useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -25,11 +26,11 @@ export const OfflineFeedScreen: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<OfflineFeed | null>(null);
 
-  const generate = async () => {
+  const generate = async (theme = topic) => {
     setBusy(true);
     setError(null);
     try {
-      const feed = await generateOfflineFeed(topic, (prompt) => completeSmallTask([{ id: `feed-${Date.now()}`, role: 'user', content: prompt, timestamp: Date.now() }], BUSY));
+      const feed = await generateOfflineFeed(theme, (prompt) => completeSmallTask([{ id: `feed-${Date.now()}`, role: 'user', content: prompt, timestamp: Date.now() }], BUSY));
       if (!feed) setError('The model did not return a usable feed. Try another theme.');
       else { addFeed(feed); setOpen(feed); }
     } catch (e) {
@@ -62,6 +63,7 @@ export const OfflineFeedScreen: React.FC = () => {
           testID="feed-topic"
         />
         <Button title="Generate feed" onPress={() => generate().catch(logIgnored('generate feed'))} disabled={busy || !topic.trim()} testID="feed-generate" />
+        <Button title="Random feed" onPress={() => generate(pickRandomFeedTopic()).catch(logIgnored('random feed'))} disabled={busy} testID="feed-random" />
         {busy && <View style={styles.row}><ActivityIndicator /><Text style={styles.hint}>Writing the feed. This can take a minute.</Text></View>}
         {!!error && <Text style={styles.error} testID="feed-error">{error}</Text>}
         {feeds.map((f) => (

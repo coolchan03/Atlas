@@ -82,3 +82,14 @@ Stages, each saved as a project document so it can be read and edited before the
 8. Final editor review, then final revision, then publish (export the book).
 
 Build order: stage runner and documents, then a screen to start, pause and read stages, then the review loop.
+
+## Sync problems (found, not yet fixed; needs a two-phone check)
+
+- **Start time disagrees.** Each phone records its own clock when a sync starts and shows that time. Fix: the sender stamps the start, and each side shows the sender's stamp, or shows elapsed time instead of a clock time.
+- **Receiver cannot tell what is coming.** Project files go out as chunks (`docfile`), so the receiver does not know the file count or types until pieces arrive. Fix: send a `docmanifest` first (file names, types, sizes, chunk counts), and show "Receiving 3 files: 2 PDF, 1 TXT" from it.
+- Code: `src/services/nearbySync/projectDocs.ts` (`sendMissingDocs`, `receiveDocFile`) and `src/services/nearbySync/index.ts` (message routing around the `docPiece` check).
+
+## Tablet and feed (done in this round)
+
+- Screens no longer sit in a capped, bordered centre column on wide windows. Every screen fills the window, like phone landscape. Screens with their own tablet layout still lay themselves out.
+- Offline feed has a Random feed button. It picks one of 50 themes and generates a feed from it. It is not yet a run through many themes in one go.
