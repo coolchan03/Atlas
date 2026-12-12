@@ -2,7 +2,9 @@ import { pickRandomFeedTopic } from './feedService';
 import React, { useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Icon from 'react-native-vector-icons/Feather';
 import { useThemedStyles } from '../theme/useThemedStyles';
+import { useTheme } from '../theme';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -26,6 +28,8 @@ export const OfflineFeedScreen: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<OfflineFeed | null>(null);
+  const [search, setSearch] = useState('');
+  const { colors } = useTheme();
 
   const generate = async (theme = topic) => {
     setBusy(true);
@@ -41,10 +45,33 @@ export const OfflineFeedScreen: React.FC = () => {
     }
   };
 
+  /** The search box: what was typed (with any leading r/ taken off) becomes the theme of a new feed. */
+  const jump = (text: string) => {
+    const theme = text.trim().replace(/^\/?r\//i, '').trim();
+    if (!theme || busy) return;
+    setSearch('');
+    generate(theme).catch(logIgnored('feed search'));
+  };
+
   if (open) {
     return (
       <SafeAreaView style={styles.fill} edges={['top']}>
         <ScreenHeader title="Offline feed" onBack={() => setOpen(null)} />
+        {/* A search that finds nothing real: what is typed becomes the new theme, and the model writes a fresh feed for it. */}
+        <View style={styles.searchRow}>
+          <Icon name="search" size={16} color={colors.textSecondary} />
+          <TextInput
+            value={search} onChangeText={setSearch} placeholder="Search or jump to r/anything" placeholderTextColor={colors.textSecondary}
+            style={styles.searchInput} accessibilityLabel="Search the feed" returnKeyType="search" editable={!busy}
+            onSubmitEditing={() => jump(search)} testID="feed-search"
+          />
+          {busy ? <ActivityIndicator /> : (
+            <TouchableOpacity onPress={() => jump(pickRandomFeedTopic())} accessibilityRole="button" accessibilityLabel="Jump to a random subreddit" testID="feed-search-random">
+              <Icon name="shuffle" size={18} color={colors.textSecondary} />
+            </TouchableOpacity>
+          )}
+        </View>
+        {!!error && <Text style={styles.error} testID="feed-error">{error}</Text>}
         <OfflineFeedView feed={open} />
       </SafeAreaView>
     );
@@ -92,6 +119,8 @@ const createStyles = (colors: ThemeColors) => ({
   text: { ...TYPOGRAPHY.body, color: colors.text },
   error: { ...TYPOGRAPHY.bodySmall, color: colors.error },
   input: { ...TYPOGRAPHY.body, color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: SPACING.md },
+  searchRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm, marginHorizontal: SPACING.lg, marginVertical: SPACING.sm, paddingHorizontal: SPACING.md, borderWidth: 1, borderColor: colors.border, borderRadius: 8, backgroundColor: colors.surface },
+  searchInput: { ...TYPOGRAPHY.body, color: colors.text, flex: 1, paddingVertical: SPACING.sm },
   row: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm },
   item: { padding: SPACING.md, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, gap: SPACING.xs },
 });
