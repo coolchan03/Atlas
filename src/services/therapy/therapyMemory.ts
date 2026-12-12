@@ -72,3 +72,9 @@ export function buildWeeklyPrompt(issues: CoreIssue[], summaries: string[]): str
     CRISIS_LINE,
   ].filter(Boolean).join('\n');
 }
+
+
+/** True when a weekly session is due: none has started yet, or the last one started a week or more ago. */
+export function weeklySessionDue(lastStartedAt: number | null, now: number): boolean {
+  return lastStartedAt === null || now - lastStartedAt >= WEEK_MS;
+}

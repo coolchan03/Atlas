@@ -11,6 +11,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { useCpa } from '../cpa/store';
 import { defaultChecks, runChecks, summarize, type Check, type CheckResult } from '../diagnostics/selfCheck';
 import { HealthPanel } from '../health/HealthScreen';
+import { WeeklySessionCard } from '../therapy/WeeklySessionCard';
 
 const ICON = { pass: 'check-circle', fail: 'x-circle', skip: 'minus-circle' } as const;
 
@@ -48,6 +49,7 @@ export const SelfCheckScreen: React.FC<{ checks?: Check[] }> = ({ checks }) => {
           </Card>
         ))}
         <Text style={[styles.heading, { color: colors.text }]}>Health</Text>
+        <WeeklySessionCard />
         <HealthPanel />
       </ScrollView>
     </SafeAreaView>
