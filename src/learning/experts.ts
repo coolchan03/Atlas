@@ -16,9 +16,16 @@ export function expertRelevance(message: string, e: ExpertView): number {
   const have = new Set(words(message).map(stem));
   const name = new Set(words(e.name).map(stem));
   const topic = new Set(words(e.topic).map(stem));
-  let score = 0;
-  for (const w of have) score += (name.has(w) ? 3 : 0) + (topic.has(w) ? 1 : 0);
-  return score;
+  let nameHits = 0;
+  let topicHits = 0;
+  for (const w of have) {
+    if (name.has(w)) nameHits++;
+    if (topic.has(w)) topicHits++;
+  }
+  // Naming the subject is a clear match. Topic words alone must agree on at least three, so an ordinary word in a
+  // topic (a website, a layout) cannot pull in a subject's lessons.
+  if (nameHits === 0 && topicHits < 3) return 0;
+  return nameHits * 3 + topicHits;
 }
 
 /** The expert whose subject the message is about, or undefined when none of them matches well enough. */

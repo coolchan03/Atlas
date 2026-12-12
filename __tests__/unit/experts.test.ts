@@ -7,8 +7,8 @@ const psych = { id: 'p', name: 'Psychology', topic: 'cognitive bias and therapy 
 describe('which expert a chat uses', () => {
   it('picks the expert whose subject the message is about', () => {
     expect(expertsNote('Can I deduct my home office on my taxes?', '', [taxes, law, psych])).toContain('expert in Taxes');
-    expect(expertsNote('What are my tenant rights if the landlord keeps the deposit?', '', [taxes, law, psych])).toContain('expert in Law');
-    expect(expertsNote('Which cognitive bias explains this?', '', [taxes, law, psych])).toContain('expert in Psychology');
+    expect(expertsNote('As a law question: what are my tenant rights if the landlord keeps the deposit?', '', [taxes, law, psych])).toContain('expert in Law');
+    expect(expertsNote('As a psychology question: which cognitive bias explains this?', '', [taxes, law, psych])).toContain('expert in Psychology');
   });
   it('uses only one expert, never all of them', () => {
     const note = expertsNote('taxes law psychology', '', [taxes, law, psych]);
@@ -48,5 +48,11 @@ describe('which lessons a reply used', () => {
     expect(lessonsUsedThisTurn()).toEqual(['General', 'Taxes']);
     learnedNote('A pasta recipe please');
     expect(lessonsUsedThisTurn()).toEqual(['General']);
+  });
+});
+
+describe('subject lessons are not pulled in by ordinary words', () => {
+  it('does not use a subject for a website or layout request', () => {
+    expect(expertsNote('Create a test website that shows a satirical news layout with stories and navigation', '', [taxes, law, psych])).toBe('');
   });
 });

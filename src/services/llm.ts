@@ -7,7 +7,7 @@ import { noteStage } from '../atlasTools/stageTimes';
 import { nativeLoadGate } from './nativeLoadGate';
 import { loadFallbackNotes } from './fallbackNotes';
 import { buildFeature } from './buildCapabilities';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { vulkanEngine, describeVulkanStatus } from './vulkanEngine';
 import { modelLayerTotal, effectiveOffloadedLayers, embeddedMtpLayers } from './gpuOffload';
 import { fastestBackend, setBackendProvider, useSpeedStats, useTuned, withModelMemory } from '../atlasTools/speed';
@@ -79,6 +79,14 @@ class LLMService {
   private loadEpoch = 0;
   private currentModelPath: string | null = null;
   private isGenerating: boolean = false;
+  /** When the last token of the current reply arrived. Used to notice a reply that Android froze while the app was away. */
+  private lastTokenAt = 0;
+  /** Stalled after the app was in the background: longer than this without a token, the reply is treated as lost. */
+  private static readonly STALL_MS = 20000;
+  private readonly backgroundWatch = (() => {
+    try { return AppState.addEventListener('change', (state) => { if (state === 'active') this.recoverStalledReply(); }); }
+    catch { return null; }
+  })();
   private activeCompletionPromise: Promise<void> | null = null;
   private multimodalSupport: MultimodalSupport | null = null;
   private multimodalInitialized: boolean = false;
@@ -877,6 +885,7 @@ class LLMService {
       let noise = '';
       const completionResult = await this.inNativeCompletion(() => safeCompletion(ctx, () => ctx.completion(completionParams, (data: any) => {
         if (!this.isGenerating || !data.token || noise) return;
+        this.lastTokenAt = Date.now();
         if (!firstReceived) { firstReceived = true; firstTokenMs = Date.now() - startTime; logger.log('[LLM] First token received'); }
         tokenCount++;
         const content = getStreamingDelta(nextStreamedContent(data, streamedContentSoFar), streamedContentSoFar);
@@ -1052,6 +1061,15 @@ class LLMService {
     ];
     return this.generateWithMaxTokens(messages, 64);
   }
+  /** On return to the app: a reply with no new token for a long time was frozen by Android while away. Stop it so the chat is not stuck. */
+  private recoverStalledReply(): void {
+    if (!this.isGenerating || !this.lastTokenAt) return;
+    if (Date.now() - this.lastTokenAt < LLMService.STALL_MS) return;
+    logger.warn('[LLM] reply stalled while the app was in the background; stopping it');
+    this.lastTokenAt = 0;
+    this.stopGeneration().catch(logIgnored('llm recoverStalledReply'));
+  }
+
   async stopGeneration(): Promise<void> {
     if (this.vulkanLoaded) {
       await vulkanEngine.interrupt();
