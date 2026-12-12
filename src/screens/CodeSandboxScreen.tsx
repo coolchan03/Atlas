@@ -1,0 +1,63 @@
+import React, { useState } from 'react';
+import { ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme, useThemedStyles, type ThemeColors } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { Button } from '../components/Button';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { codeSandbox } from '../services/sandbox/codeSandbox';
+
+/** Runs JavaScript in the phone's sandbox: no network, no file access, and the output or error is shown below. */
+export const CodeSandboxScreen: React.FC = () => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const [code, setCode] = useState('console.log("hello from the sandbox");');
+  const [output, setOutput] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const run = async () => {
+    setBusy(true); setError(null); setOutput(null);
+    try {
+      const result = await codeSandbox.run(code);
+      if (result.ok) setOutput(result.output || '(no output)');
+      else setError(result.error || 'The code did not run.');
+    } catch (e) {
+      setError(String((e as Error)?.message || e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.fill} edges={['top']}>
+      <ScreenHeader title="Code sandbox" />
+      <ScrollView contentContainerStyle={styles.body} testID="code-sandbox-screen">
+        <Text style={styles.hint}>Write JavaScript and run it. The code runs on this phone only, with no network and no file access.</Text>
+        <TextInput
+          value={code}
+          onChangeText={setCode}
+          multiline
+          autoCapitalize="none"
+          autoCorrect={false}
+          placeholderTextColor={colors.textMuted}
+          style={styles.editor}
+          testID="code-sandbox-input"
+        />
+        <Button title={busy ? 'Running…' : 'Run'} disabled={busy || !code.trim()} onPress={() => { void run(); }} testID="code-sandbox-run" />
+        {output !== null && <View style={styles.box} testID="code-sandbox-output"><Text style={styles.output}>{output}</Text></View>}
+        {error !== null && <View style={styles.box} testID="code-sandbox-error"><Text style={styles.error}>{error}</Text></View>}
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const createStyles = (colors: ThemeColors) => ({
+  fill: { flex: 1, backgroundColor: colors.background },
+  body: { padding: SPACING.md, gap: SPACING.md },
+  hint: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
+  editor: { ...TYPOGRAPHY.body, minHeight: 200, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: SPACING.sm, color: colors.text, textAlignVertical: 'top' as const },
+  box: { borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: SPACING.sm },
+  output: { ...TYPOGRAPHY.body, color: colors.text },
+  error: { ...TYPOGRAPHY.body, color: colors.error },
+});

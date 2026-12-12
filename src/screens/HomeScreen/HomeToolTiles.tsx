@@ -5,14 +5,28 @@ import Icon from 'react-native-vector-icons/Feather';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { useTheme, useThemedStyles } from '../../theme';
 import { createStyles } from './styles';
+import { startCodingChat } from '../../chats/startCodingChat';
 
 /** Home tiles for the offline tools: the feed, the coding rules, a learning path and resume tools. */
 const TOOLS = [
   { screen: 'OfflineFeed', icon: 'rss', title: 'Offline feed', meta: 'Posts the on-device model writes on a theme you name', id: 'home-offline-feed' },
   { screen: 'CodingRules', icon: 'code', title: 'Coding rules', meta: 'The rules every coding task in a project follows', id: 'home-coding-rules' },
+  { screen: 'CodeSandbox', icon: 'terminal', title: 'Code sandbox', meta: 'Write JavaScript and run it on this phone', id: 'home-code-sandbox' },
+  { action: 'coding-chat', icon: 'code', title: 'Coding chat', meta: 'A chat where every message is a coding task', id: 'home-coding-chat' },
   { screen: 'LearningPath', icon: 'map', title: 'Learning path', meta: 'A week-by-week plan for a goal, with checkpoints', id: 'home-learning-path' },
   { screen: 'ResumeTools', icon: 'file-text', title: 'Resume tools', meta: 'Check a resume and see keywords a posting asks for', id: 'home-resume-tools' },
 ] as const;
+
+type ToolTile = { screen?: string; action?: 'coding-chat'; icon: string; title: string; meta: string; id: string };
+
+/** Opens a tile: a screen, or a new coding chat that is opened straight away. */
+function openTile(t: ToolTile, navigation: any): void {
+  if (t.action === 'coding-chat') {
+    navigation.getParent()?.navigate('Chat', { conversationId: startCodingChat() });
+    return;
+  }
+  if (t.screen) navigation.getParent()?.navigate(t.screen);
+}
 
 export const HomeToolTiles: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -24,7 +38,7 @@ export const HomeToolTiles: React.FC = () => {
         <AnimatedPressable
           key={t.id}
           style={styles.galleryCard}
-          onPress={() => navigation.getParent()?.navigate(t.screen)}
+          onPress={() => openTile(t, navigation)}
           hapticType="selection"
           testID={t.id}
         >

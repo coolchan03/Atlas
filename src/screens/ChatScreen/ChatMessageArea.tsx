@@ -123,7 +123,6 @@ function composerScope(chat: ChatMessageAreaProps['chat']) {
 const conversationKind = (list: { id: string; kind?: string }[], id: string | null | undefined) => list.find((c) => c.id === id)?.kind;
 /** In a coding chat the composer sends a coding task and has no separate Coding button. */
 const sendFor = (isCoding: boolean, codingHandler: ((t: string) => void) | undefined, normal: (message: string, attachments?: MediaAttachment[], imageMode?: ImageModeState) => void) => (isCoding && codingHandler ? (text: string) => codingHandler(text) : normal);
-const codingButtonFor = (isCoding: boolean, codingHandler: ((t: string) => void) | undefined) => (isCoding ? undefined : codingHandler);
 
 export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   flatListRef, isNearBottomRef, chat, styles, colors, handleScroll, renderItem, chatSpotlight,
@@ -322,7 +321,6 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
               imageOnly: chat.imageModelLoaded && !chat.hasTextModel,
             })}
             onToolsPress={() => tabNav.navigate('Tools', { conversationId: chat.activeConversationId ?? undefined })}
-            onCodingMode={codingButtonFor(isCodingChat, codingHandler)}
             enabledToolCount={enabledToolCount}
             supportsToolCalling={chat.toolsReachable}
             supportsThinking={chat.supportsThinking}

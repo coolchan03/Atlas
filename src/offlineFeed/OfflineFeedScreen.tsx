@@ -9,7 +9,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
 import { completeSmallTask } from '../services/engines';
 import { generateOfflineFeed } from './feedService';
-import { pickCast } from './cast';
+import { pickCast, SUBREDDITS } from './cast';
 import { useOfflineFeedStore } from './feedStore';
 import { OfflineFeedView } from './OfflineFeedView';
 import type { OfflineFeed } from './feedTypes';
@@ -55,6 +55,13 @@ export const OfflineFeedScreen: React.FC = () => {
       <ScreenHeader title="Offline feed" />
       <ScrollView contentContainerStyle={styles.body} testID="offline-feed-screen">
         <Text style={styles.hint}>Name a theme. The model writes channels and posts about it. Nothing is fetched and nothing is real.</Text>
+        <Button
+          title={busy ? 'Writing…' : 'Start a random feed'}
+          disabled={busy}
+          onPress={() => { void generate(SUBREDDITS[Math.floor(Math.random() * SUBREDDITS.length)]); }}
+          testID="offline-feed-random"
+        />
+        <Text style={styles.hint}>Or start with a random subreddit and a new cast of users.</Text>
         <TextInput
           value={topic}
           onChangeText={setTopic}

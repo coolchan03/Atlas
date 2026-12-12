@@ -25,6 +25,7 @@ export type RootStackParamList = {
   Emergency: undefined;
   OfflineLibrary: undefined;
   OfflineFeed: undefined;
+  CodeSandbox: undefined;
   LearningPath: undefined;
   ResumeTools: undefined;
   CodingRules: { projectId?: string } | undefined;
