@@ -81,13 +81,13 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 75 | promise-no-catch | `src/services/loadModelWithOverride.ts:68` | NOT-A-BUG | freeMemory() never rejects and attempt() catches its own load errors |
 | 76 | promise-no-catch | `src/services/loadModelWithOverride.ts:86` | NOT-A-BUG | Same as loadModelWithOverride.ts:68 |
 | 77 | promise-no-catch | `src/services/foregroundRouting.ts:45` | DEFERRED | Result chain returned to caller; caller handling not yet read |
-| 78 | promise-no-catch | `src/services/loadGuard.ts:186` | OPEN | |
-| 79 | promise-no-catch | `src/services/backgroundDownloadService.ts:179` | OPEN | |
-| 80 | promise-no-catch | `src/services/nativeLoadGate.ts:25` | OPEN | |
-| 81 | promise-no-catch | `src/services/sandbox/sandboxPage.ts:65` | OPEN | |
-| 82 | promise-no-catch | `src/services/sandbox/sandboxPage.ts:66` | OPEN | |
-| 83 | promise-no-catch | `src/services/modelManager/download.ts:735` | OPEN | |
-| 84 | promise-no-catch | `src/cpa/course.ts:60` | OPEN | |
+| 78 | promise-no-catch | `src/services/loadGuard.ts:186` | NOT-A-BUG | The loaded promise is returned and awaited by the caller, so a failure reaches it |
+| 79 | promise-no-catch | `src/services/backgroundDownloadService.ts:179` | NOT-A-BUG | Rejections are passed to next.reject, which the queued caller awaits |
+| 80 | promise-no-catch | `src/services/nativeLoadGate.ts:25` | NOT-A-BUG | nativeWork is raced and awaited; a rejection is rethrown to the caller |
+| 81 | promise-no-catch | `src/services/sandbox/sandboxPage.ts:65` | NOT-A-BUG | The chain has a rejection handler at its end that reports the error to the host |
+| 82 | promise-no-catch | `src/services/sandbox/sandboxPage.ts:66` | NOT-A-BUG | Same chain as sandboxPage.ts:65; rejection reaches its handler |
+| 83 | promise-no-catch | `src/services/modelManager/download.ts:735` | NOT-A-BUG | Chain ends in a catch that is intentionally silent; the finalize path is separately guarded |
+| 84 | promise-no-catch | `src/cpa/course.ts:60` | NOT-A-BUG | Chain ends in a catch (best effort, documented) |
 | 85 | promise-no-catch | `src/topics/generationQueue.ts:56` | OPEN | |
 | 86 | promise-no-catch | `src/accounting/BusinessPanel.tsx:29` | OPEN | |
 | 87 | promise-no-catch | `src/accounting/workspace.ts:119` | OPEN | |
