@@ -32,6 +32,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        # Builds run on every push, but only versions ending in 0 (every 10th) are built on a push. Manual runs always build.
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "${v: -1}" = "0" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; else echo "build=false" >> "$GITHUB_OUTPUT"; fi
+          echo "version $v"
+
   # Fast check on Linux: the Electron shell starts, the bridge and disk file system work, a model downloads and answers
   # through the WASM engine, and the llama-server manager drives a stand-in engine (desktop/test/fake-llama).
   shell-test:
@@ -73,7 +86,8 @@ jobs:
           grep -q "SELFTEST PASSED" selftest3.log
 
   windows:
-    needs: shell-test
+    needs: [shell-test, gate]
+    if: ${{ needs.gate.outputs.build == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 60
     permissions:

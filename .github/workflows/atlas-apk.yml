@@ -53,6 +53,20 @@ concurrency:
   cancel-in-progress: ${{ !(inputs.publish == true || github.ref == 'refs/heads/atlas-voice' || github.ref == 'refs/heads/claude/atlas-voice-music-home-widgets') }}
 
 jobs:
+  # Every build: the regular 64-bit ARM APK. The other CPU types (32-bit ARM, x86_64, x86) are built only when the version
+  # ends in 0, so they come every 10th version. A manual run can still ask for all of them with all_architectures.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      all_abis: ${{ steps.check.outputs.all_abis }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "${v: -1}" = "0" ]; then echo "all_abis=true" >> "$GITHUB_OUTPUT"; else echo "all_abis=false" >> "$GITHUB_OUTPUT"; fi
+          echo "version $v"
+
   # A published release is made as a draft first so every CPU type's APK can be added to it by its own job; the last job publishes it.
   prepare:
     if: github.event_name == 'workflow_dispatch' && inputs.publish == true && inputs.minify_trial != true && inputs.qnn_chip == ''
@@ -77,9 +91,9 @@ jobs:
 
   apk:
     name: APK ${{ matrix.abi }}
-    needs: prepare
+    needs: [prepare, plan]
     # `prepare` is skipped for a test build; a skipped dependency must not skip the build.
-    if: ${{ !cancelled() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') }}
+    if: ${{ !cancelled() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') && needs.plan.result == 'success' }}
     permissions:
       contents: write
       actions: read
@@ -89,7 +103,7 @@ jobs:
       fail-fast: false
       matrix:
         # Every CPU type when publishing (or asked for), otherwise 64-bit ARM only. A shrunk or lean trial is always 64-bit ARM only.
-        abi: ${{ fromJSON(inputs.arm64_only == true && '["arm64-v8a"]' || inputs.test_abis != '' && inputs.test_abis || (((github.event_name == 'workflow_dispatch' && (inputs.publish == true || inputs.all_architectures == true)) && inputs.minify_trial != true && inputs.qnn_chip == '') && '["arm64-v8a","armeabi-v7a","x86_64","x86"]' || '["arm64-v8a"]')) }}
+        abi: ${{ fromJSON(inputs.arm64_only == true && '["arm64-v8a"]' || inputs.test_abis != '' && inputs.test_abis || (((needs.plan.outputs.all_abis == 'true' || (github.event_name == 'workflow_dispatch' && inputs.all_architectures == true)) && inputs.minify_trial != true && inputs.qnn_chip == '') && '["arm64-v8a","armeabi-v7a","x86_64","x86"]' || '["arm64-v8a"]')) }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
