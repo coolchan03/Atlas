@@ -12,7 +12,7 @@ export function buildFeedPrompt(topic: string, options: { cast?: CastMember[] } 
   return [
     `Invent ${channels} channels about "${topic}", each with ${postsEach} posts.`,
     ...people,
-    'Each post has a channel, an invented author handle, a title, a short body, and 1-2 comments.',
+    'Each post has a channel, an invented author handle, a title, a short body, and 2-4 comments.',
     'Make comments read like a real thread: some agree, some reply to each other by name, and now and then two people argue or fight about the post. Keep the fights short and in character, never cruel to a real person.',
     'Everything is fiction. Do not use real people, real companies or real posts.',
     'Reply with only a JSON array: [{"channel","author","title","body","comments":[{"author","body"}]}]',
@@ -26,7 +26,7 @@ function toComments(raw: unknown): FeedComment[] {
   return raw
     .map((c) => ({ author: asText(c?.author, 40), body: asText(c?.body, 400) }))
     .filter((c) => c.body.length > 0)
-    .slice(0, 3);
+    .slice(0, 5);
 }
 
 /** Pulls the first JSON array out of model text and keeps only well-formed posts. */

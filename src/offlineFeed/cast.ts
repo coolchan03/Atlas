@@ -57,7 +57,8 @@ export function pickCastMember(random: () => number = Math.random): CastMember {
 export function pickCast(count = 5, random: () => number = Math.random): CastMember[] {
   const cast: CastMember[] = [];
   const handles = new Set<string>();
-  while (cast.length < count) {
+  // The attempt limit keeps a constant or unlucky `random` from looping forever; the group is then just smaller.
+  for (let attempts = 0; cast.length < count && attempts < count * 20; attempts++) {
     const member = pickCastMember(random);
     if (handles.has(member.handle)) continue;
     handles.add(member.handle);

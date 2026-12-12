@@ -813,13 +813,6 @@ export async function handleSendFn(deps: GenerationDeps, call: SendCall): Promis
     deps.setActiveConversation(targetConversationId);
   }
   await interruptForSend(deps);
-  // A very long message goes as numbered parts in this chat; the earlier parts are added as they are and the last one is sent as the turn.
-  if (!attachments?.length && imageMode !== 'force' && text.length > SPLIT_CHARS) {
-    const parts = partsToSend(text);
-    logger.log(`[LONG-MSG] splitting ${text.length} chars into ${parts.length} parts`);
-    for (const part of parts.slice(0, -1)) deps.addMessage(targetConversationId, { role: 'user', content: part });
-    text = parts[parts.length - 1];
-  }
   // Cross-modality serialization: queue if any generation is running (routed later).
   if (generationService.getState().isGenerating || imageGenerationService.getState().isGenerating || researchInFlight || isTextRoutingBusy()) {
     const messageText = appendAttachmentText(text, attachments);
@@ -827,6 +820,14 @@ export async function handleSendFn(deps: GenerationDeps, call: SendCall): Promis
     // image on drain — not re-decided at 'auto' by resolveTurnKind (#510).
     generationService.enqueueMessage({ id: nextMsgId(), conversationId: targetConversationId, text, attachments, messageText, imageMode });
     return;
+  }
+  // A very long message goes as numbered parts in this chat; the earlier parts are added as they are and the last one is sent as the turn.
+  // Done only when the turn goes out now: a queued message waits whole, so a part is never added in the middle of a reply that is still streaming.
+  if (!attachments?.length && imageMode !== 'force' && text.length > SPLIT_CHARS) {
+    const parts = partsToSend(text);
+    logger.log(`[LONG-MSG] splitting ${text.length} chars into ${parts.length} parts`);
+    for (const part of parts.slice(0, -1)) deps.addMessage(targetConversationId, { role: 'user', content: part });
+    text = parts[parts.length - 1];
   }
   // "Work through steps": a short plan run step by step. No plan, or an error, falls through to the ordinary send.
   if (useAppStore.getState().settings.workThroughSteps && !attachments?.length && imageMode !== 'force') {
