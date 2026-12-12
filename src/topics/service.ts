@@ -52,12 +52,15 @@ async function stopModel(): Promise<void> {
   try { await require('../services/llm').llmService.stopGeneration(); } catch (skippedError) { /* nothing was running */ logIgnored('service.ts line 52')(skippedError); }
 }
 
-/** How long the model may read the sources before its first word, from its measured reading speed (3 to 20 minutes). */
-function readLimitMs(): number {
+/** Reading speed assumed for a model that has not been measured yet: a phone CPU reads slowly, so a first lesson is not cut short. */
+const UNMEASURED_PREFILL_TOKENS_PER_SECOND = 8;
+/** How long the model may read the sources before its first word, from its measured reading speed and the size of this prompt (3 to 20 minutes). */
+export function readLimitMs(promptTokens = 3500): number {
   try {
     const id = require('../stores').useAppStore.getState().activeModelId;
-    const prefill = id ? require('../atlasTools/speed').useSpeedStats.getState().byModel[id]?.prefill : 0;
-    return Math.round(Math.min(20 * 60_000, Math.max(3 * 60_000, ((prefill > 0 ? 3500 / prefill : 60) * 3) * 1000)));
+    const measured = id ? require('../atlasTools/speed').useSpeedStats.getState().byModel[id]?.prefill : 0;
+    const speed = measured > 0 ? measured : UNMEASURED_PREFILL_TOKENS_PER_SECOND;
+    return Math.round(Math.min(20 * 60_000, Math.max(3 * 60_000, (Math.max(500, promptTokens) / speed) * 3 * 1000)));
   } catch { return 3 * 60_000; }
 }
 /** No new word for this long while writing means the model is stuck, however slow it is otherwise. */
@@ -72,7 +75,7 @@ interface Bounded { text: string; /** True when the model was cut off for runnin
 async function askBounded(system: string, user: string, limits: { overallMs?: number; maxChars?: number } = {}): Promise<Bounded> {
   const { overallMs = callLimit(), maxChars = Infinity } = limits;
   let timer: ReturnType<typeof setInterval> | undefined;
-  const readMs = readLimitMs();
+  const readMs = readLimitMs(Math.ceil((system.length + user.length) / 4)); // about four characters to a token
   const token = beginWork(Date.now(), system.length + user.length);
   const asked = Date.now();
   logger.log(`[LESSON] asking the model: ${system.length + user.length} characters in the prompt, limits read ${Math.round(readMs / 1000)} s, overall ${Math.round(overallMs / 1000)} s`);

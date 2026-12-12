@@ -129,10 +129,9 @@ export async function createStreamingRequest(
     const xhr = new XMLHttpRequest(); // NOSONAR
 
     if (signal) {
-      signal.addEventListener('abort', () => {
-        xhr.abort();
-        resolve();
-      });
+      const onAbort = () => { xhr.abort(); resolve(); };
+      signal.addEventListener('abort', onAbort);
+      xhr.addEventListener?.('loadend', () => signal.removeEventListener?.('abort', onAbort)); // a reused signal must not pile up listeners
     }
 
     const timeoutId = setTimeout(() => {
@@ -224,7 +223,9 @@ export async function createNDJSONStreamingRequest(
     const xhr = new XMLHttpRequest(); // NOSONAR
 
     if (signal) {
-      signal.addEventListener('abort', () => { xhr.abort(); resolve(); });
+      const onAbort = () => { xhr.abort(); resolve(); };
+      signal.addEventListener('abort', onAbort);
+      xhr.addEventListener?.('loadend', () => signal.removeEventListener?.('abort', onAbort)); // a reused signal must not pile up listeners
     }
 
     const timeoutId = setTimeout(() => { xhr.abort(); reject(new Error('Request timeout')); }, timeout);

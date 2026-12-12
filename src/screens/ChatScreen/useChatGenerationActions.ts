@@ -53,6 +53,7 @@ import { buildDeepResearchBrief, cancelDeepResearch, ResearchCancelledError } fr
 import { answerInSteps } from '../../workflows/answerInSteps';
 import { cancelWorkInSteps, StepsCancelledError } from '../../workflows/autoSteps';
 import { wantsSteps } from '../../workflows/bigRequest';
+import { journalEvent } from '../../utils/crashJournal';
 import { wantsLongRun } from '../../longrun/intent';
 import { ModelReadyOutcome, ensureReadyOrAlert } from './modelReadiness';
 type SetState<T> = Dispatch<SetStateAction<T>>;
@@ -472,7 +473,8 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   // A project with research libraries always carries the library tools: attaching one is the explicit choice to research in it.
   if (canUseTools && project?.researchLibraryIds?.length) for (const id of LIBRARY_TOOL_IDS) if (!enabledTools.includes(id)) enabledTools.push(id);
 
-  const chatNote = (conversation as any)?.instructions?.trim();
+  const rawNote: unknown = (conversation as { instructions?: unknown } | undefined)?.instructions;
+  const chatNote = typeof rawNote === 'string' ? rawNote.trim() : '';
   const rawPrompt = resolveAgentPrompt(project?.systemPrompt, deps.settings.systemPrompt || APP_CONFIG.defaultSystemPrompt, {
     conversationId: conversation?.id, query: messageText, remote: !!activeRemoteTextModelId, contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096,
   })
@@ -491,6 +493,7 @@ let researchInFlight = false;
 async function condenseLongMessage(text: string, deps: GenerationDeps, conversationId: string): Promise<string> {
   const contextTokens = llmService.getPerformanceSettings?.()?.contextLength || useAppStore.getState().settings.contextLength || 4096;
   if (!needsReadingInParts(text, contextTokens)) return text;
+  journalEvent(`[ChatGen] reading ${text.length} characters in parts (context ${contextTokens} tokens)`);
   try {
     const out = await readInParts({
       text, contextTokens,
@@ -503,6 +506,7 @@ async function condenseLongMessage(text: string, deps: GenerationDeps, conversat
       shouldStop: () => !generationSession.isGeneratingFor(conversationId),
     });
     deps.setResearchStatus?.(null);
+    journalEvent(`[ChatGen] finished reading in parts: ${out ? String(out.length).concat(' characters of notes') : 'nothing to condense'}`);
     return out ?? text;
   } catch (e) {
     deps.setResearchStatus?.(null);
@@ -517,6 +521,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
   let turnStopped = false;
   const { setDebugInfo, targetConversationId, messageText } = call;
   if (!deps.hasActiveModel) return;
+  if (messageText.length > 4000) journalEvent(`[ChatGen] a long message was sent: ${messageText.length} characters`);
   // Pure text executor — image-vs-text routing happens upstream in dispatchGenerationFn.
   generationSession.begin(targetConversationId);
   const routing = maybeRouteForegroundText(deps, call);

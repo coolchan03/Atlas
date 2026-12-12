@@ -1,5 +1,6 @@
 /* eslint-disable max-params -- Existing createConversation API keeps its compatibility with private-chat callers. */
 import { startNextPartChat } from './chatParts';
+import { journalEvent } from '../utils/crashJournal';
 import { create } from 'zustand';
 import { agentProjectFolder } from './agentFolder';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -35,8 +36,7 @@ export function skipUnchangedChatWrites(inner: PersistStorage<PersistedChats>): 
   let writes: Promise<void> = Promise.resolve();
   const enqueue = (write: () => Promise<void>): Promise<void> => {
     const next = writes.then(write);
-    // A rejected write must reach the caller, but it must not block future saves.
-    writes = next.catch(() => undefined);
+    writes = next.catch(() => undefined); // a rejected write reaches the caller but must not block future saves
     return next;
   };
   const same = (value: StorageValue<PersistedChats>) => !!last &&
@@ -47,7 +47,7 @@ export function skipUnchangedChatWrites(inner: PersistStorage<PersistedChats>): 
     getItem: (name) => writes.then(() => inner.getItem(name)),
     setItem: (name, value) => enqueue(async () => {
       if (same(value)) return;
-      await inner.setItem(name, value);
+      try { await inner.setItem(name, value); } catch (e) { journalEvent(`[CHAT-SAVE] saving the chats failed: ${String((e as Error)?.message ?? e).slice(0, 300)}`); throw e; }
       // Never mark a failed or still-pending write as safely persisted.
       last = { conversations: value.state.conversations, activeConversationId: value.state.activeConversationId };
     }),
