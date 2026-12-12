@@ -117,7 +117,7 @@ interface ChatState {
   isThinking: boolean;
   createConversation: (modelId: string, title?: string, projectId?: string, privateChat?: boolean, kind?: ConversationKind) => string;
   deleteConversation: (conversationId: string) => void;
-  /** Put back a conversation that was just deleted (the Undo bar). */
+  /** Put back a conversation that was just deleted (the Undo bar). It counts as edited now, so a deletion note that already reached the other phone cannot remove it again. */
   restoreConversation: (conversation: Conversation) => void;
   setActiveConversation: (conversationId: string | null) => void;
   getActiveConversation: () => Conversation | null;
@@ -207,7 +207,6 @@ export const useChatStore = create<ChatState>()(
       restoreConversation: (conversation) => {
         set((state) => state.conversations.some((c) => c.id === conversation.id)
           ? state
-          // A restored chat counts as edited now, so a deletion note that already reached the other phone cannot remove it again.
           : { conversations: [{ ...conversation, updatedAt: new Date().toISOString() }, ...state.conversations] });
       },
 
