@@ -85,3 +85,18 @@ it('says how far along an arriving document is, and nothing once its last piece 
   expect(receivingProgress(piece(2, 4))?.percent).toBe(75);
   expect(receivingProgress(piece(3, 4))).toBeUndefined();
 });
+
+it('removes the half-received file when sync stops partway through a document', async () => {
+  const { ragService, docs, projectId } = await setup();
+  await addBook(ragService, projectId, 9 * 1024 * 1024);
+  const pieces: any[] = [];
+  await docs.sendMissingDocs([projectId], [], { send: async (p: any) => { pieces.push(JSON.parse(JSON.stringify(p))); }, report: () => undefined });
+  for (const d of await ragService.getDocumentsByProject(projectId)) await ragService.deleteDocument(d.id);
+  const filePieces = pieces.filter((p) => p.kind === 'docfile');
+  require('react-native-fs').readDir = async () => [...files.keys()].filter((k) => k.endsWith('.part')).map((path) => ({ path, name: path.split('/').pop() }));
+  await docs.receiveDocFile(filePieces[0]);
+  expect([...files.keys()].some((k) => k.endsWith('.part'))).toBe(true);
+  await docs.clearStagedDocuments();
+  expect([...files.keys()].some((k) => k.endsWith('.part'))).toBe(false);
+  await expect(docs.receiveDocFile(filePieces[1])).resolves.toBe(false); // nothing staged, so a late piece is ignored
+});

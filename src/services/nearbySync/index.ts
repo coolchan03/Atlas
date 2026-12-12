@@ -15,7 +15,7 @@ import { applyStores, localStores } from './stores';
 import { applySecrets, localSecrets } from './secrets';
 import { audioOnPhone, receiveAudio, sendMissingAudio, type AudioChunk } from './audio';
 import { receiveVoiceRef, sendMissingVoiceRefs, voiceRefsOnPhone, type VoiceRefChunk } from './voiceReferences';
-import { docsOnPhone, receiveDocFile, receivingProgress, receiveDocText, sendMissingDocs, INLINE_BYTES, type DocFileChunk, type DocTextBatch } from './projectDocs';
+import { clearStagedDocuments, docsOnPhone, receiveDocFile, receivingProgress, receiveDocText, sendMissingDocs, INLINE_BYTES, type DocFileChunk, type DocTextBatch } from './projectDocs';
 import { useRecordings } from '../../atlasRecorder/store';
 import { codeForLink, formatCode } from '../../pairing/pairingCode';
 
@@ -372,7 +372,7 @@ class NearbySyncService {
     if (this.polling) { clearInterval(this.polling); this.polling = null; }
     if (this.pushTimer) { clearTimeout(this.pushTimer); this.pushTimer = null; }
     this.listener?.remove(); this.listener = null;
-    this.running = false;
+    this.running = false; await clearStagedDocuments();
     if (nearbyAvailable) await native().stop();
   }
   async setShareSecrets(enabled: boolean): Promise<void> {

@@ -31,6 +31,14 @@ const TIMEOUT_MS = 500;
 const BATCH_SIZE = 50;
 const BATCH_DELAY_MS = 50;
 
+const isAuthStatus = (status: number): boolean => status === 401 || status === 403;
+
+/** A refused-until-login answer from a model server is JSON or a bearer challenge, not a web login page. */
+function looksLikeModelServer(res: { headers?: { get?: (name: string) => string | null } }): boolean {
+  const get = (name: string): string => res.headers?.get?.(name)?.toLowerCase() ?? '';
+  return get('content-type').includes('json') || get('www-authenticate').startsWith('bearer');
+}
+
 /** Probe a single host:port — resolves true if it responds with an HTTP status */
 async function probe(ip: string, port: number, path: string): Promise<boolean> {
   return new Promise(resolve => {
@@ -38,10 +46,10 @@ async function probe(ip: string, port: number, path: string): Promise<boolean> {
     const timer = setTimeout(() => { controller.abort(); resolve(false); }, TIMEOUT_MS);
 
     fetch(`http://${ip}:${port}${path}`, { signal: controller.signal }) // NOSONAR — LAN-only probe; HTTPS requires certs on private IPs
-      // Auth-protected LAN servers commonly answer 401/403 before credentials
-      // are supplied. That still proves a compatible service exists at this
-      // endpoint; discovery must not hide it from the user.
-      .then(res => { clearTimeout(timer); resolve(res.status === 200 || res.status === 401 || res.status === 403); })
+      // Auth-protected model servers answer 401/403 before credentials are supplied, with a JSON
+      // error or a bearer challenge. A router, NAS or printer login page answers the same status
+      // with HTML or a basic-auth prompt, so only the first kind counts as a compatible server.
+      .then(res => { clearTimeout(timer); resolve(res.status === 200 || (isAuthStatus(res.status) && looksLikeModelServer(res))); })
       .catch(() => { clearTimeout(timer); resolve(false); });
   });
 }

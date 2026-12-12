@@ -195,6 +195,13 @@ export async function receiveDocFile(piece: DocFileChunk): Promise<boolean> {
   return finish(piece, part);
 }
 
+/** Forgets every half-received document and deletes its .part file. Called when sync stops, so an interrupted transfer leaves nothing behind. */
+export async function clearStagedDocuments(): Promise<void> {
+  files.clear(); texts.clear();
+  const names = await RNFS.readDir(ROOT()).catch(() => []);
+  await Promise.all(names.filter((n) => n.name.endsWith('.part')).map((n) => RNFS.unlink(n.path).catch(() => undefined)));
+}
+
 /** What the receiving phone shows while a document arrives (it does not know how many follow), or undefined once the last piece is in. */
 export function receivingProgress(piece: DocFileChunk): { label: string; doc: number; docs: number; percent: number; receiving: true } | undefined {
   if (piece.index + 1 >= piece.total) return undefined;

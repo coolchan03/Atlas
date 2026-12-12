@@ -104,8 +104,8 @@ describe('discoverLANServers', () => {
 
     mockFetch.mockImplementation((url: string) => {
       if (url === 'http://192.168.1.5:11434/api/tags') return Promise.resolve({ status: 200 }); // NOSONAR
-      if (url === 'http://192.168.1.6:1234/v1/models') return Promise.resolve({ status: 401 }); // NOSONAR
-      if (url === 'http://192.168.1.7:7878/v1/models') return Promise.resolve({ status: 403 }); // NOSONAR
+      if (url === 'http://192.168.1.6:1234/v1/models') return Promise.resolve({ status: 401, headers: { get: (n: string) => (n === 'content-type' ? 'application/json' : null) } }); // NOSONAR
+      if (url === 'http://192.168.1.7:7878/v1/models') return Promise.resolve({ status: 403, headers: { get: (n: string) => (n === 'www-authenticate' ? 'Bearer realm="api"' : null) } }); // NOSONAR
       return Promise.resolve({ status: 404 });
     });
 
@@ -115,6 +115,16 @@ describe('discoverLANServers', () => {
       'http://192.168.1.6:1234',
       'http://192.168.1.7:7878',
     ].sort()); // NOSONAR
+  });
+
+  it('ignores a router or printer login page that answers 401 or 403 with HTML', async () => {
+    mockGetIpAddress.mockResolvedValue('192.168.1.1'); // NOSONAR
+    mockFetch.mockImplementation((url: string) => {
+      if (url === 'http://192.168.1.9:11434/api/tags') return Promise.resolve({ status: 401, headers: { get: (n: string) => (n === 'content-type' ? 'text/html' : n === 'www-authenticate' ? 'Basic realm="router"' : null) } }); // NOSONAR
+      if (url === 'http://192.168.1.10:1234/v1/models') return Promise.resolve({ status: 403 }); // NOSONAR
+      return Promise.resolve({ status: 404 });
+    });
+    expect(await discoverLANServers()).toEqual([]);
   });
 
   it('does not include servers with status >= 500', async () => {
