@@ -60,6 +60,15 @@ export function captureRemovals<T extends { id: string; pinVerifier?: string; pr
   }
   return { ...current, [kind]: changes };
 }
+/** The records applyTombstones drops, so the caller can keep them in Recently deleted instead of losing them. */
+export function removedByTombstones<T extends { id: string; updatedAt: string; pinVerifier?: string;
+  protectedBlob?: string; isPrivate?: boolean }>(records: T[], deleted: Record<string, number>): T[] {
+  return records.filter(item => {
+    const at = deleted[item.id];
+    return Boolean(at) && timestamp(item.updatedAt) <= at && (isLocked(item) || !protectedItem(item));
+  });
+}
+
 /** Delete wins by ID. Later edits receive a separate recovered copy. */
 export function applyTombstones<T extends { id: string; updatedAt: string; name?: string; title?: string;
   pinVerifier?: string; protectedBlob?: string; isPrivate?: boolean }>(

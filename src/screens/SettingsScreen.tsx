@@ -121,9 +121,7 @@ export const SettingsScreen: React.FC = () => {
         </View>
 
         {/* Navigation Items - grouped */}
-        <AttachStep index={5} fill>
-          <View>
-          {([
+        {([
             {
               label: 'Models & AI',
               items: [
@@ -168,7 +166,8 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'list', title: 'Task center', desc: 'See, cancel and retry imports, downloads and other long jobs', screen: 'TaskCenter' as const },
               ],
             },
-          ] as Array<{ label: string; items: { icon: string; title: string; desc: string; screen: any }[] }>).map((group) => (
+          ] as Array<{ label: string; items: { icon: string; title: string; desc: string; screen: any }[] }>).map((group, groupIndex) => {
+            const section = (
             <View key={group.label} style={styles.section}>
               <Text style={styles.groupLabel}>{group.label}</Text>
               <View style={styles.navSection}>
@@ -193,9 +192,10 @@ export const SettingsScreen: React.FC = () => {
                 ))}
               </View>
             </View>
-          ))}
-          </View>
-        </AttachStep>
+            );
+            // The spotlight tour anchors to the first group only.
+            return groupIndex === 0 ? <AttachStep key={group.label} index={5} fill>{section}</AttachStep> : section;
+          })}
 
         {/* Atlas: low-battery mode */}
         <LowPowerCard />
