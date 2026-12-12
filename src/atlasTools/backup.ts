@@ -1,4 +1,5 @@
 import { logIgnored } from '../utils/logIgnored';
+import { parseRecord, projectIdsFrom } from './backupRecords';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeModules, Platform } from 'react-native';
 
@@ -95,7 +96,8 @@ async function appendPortableBackupStores(safe: [string, string][], password?: s
         // Locked chats stay locked in the backup. Ones open right now are re-sealed with a key
         // derived from their PIN, so they can move to a new phone and open there with that PIN.
         // Ones still locked keep their on-phone ciphertext (restorable on this phone only).
-        const parsed = JSON.parse(sanitized);
+        const parsed = parseRecord(sanitized, 'Chat storage');
+        if (!Array.isArray(parsed?.state?.conversations)) throw new Error('Chat storage has no conversations list. Nothing was changed.');
         const { openLockedChatsForBackup } = require('../stores/encryptedChatStorage');
         const portable: any[] = await openLockedChatsForBackup();
         const ids = new Set(portable.map((c) => c.id));
@@ -111,7 +113,8 @@ async function appendPortableBackupStores(safe: [string, string][], password?: s
     const portable: any[] = await openProtectedProjectsForBackup();
     const index = safe.findIndex(([key]) => key === 'local-llm-project-storage');
     if (portable.length && index >= 0) {
-      const parsed = JSON.parse(safe[index][1]);
+      const parsed = parseRecord(safe[index][1], 'Project storage');
+      if (!Array.isArray(parsed?.state?.projects)) throw new Error('Project storage has no projects list. Nothing was changed.');
       parsed.state.projects = [...parsed.state.projects, ...portable];
       safe[index] = ['local-llm-project-storage', JSON.stringify(parsed)];
     }
@@ -140,8 +143,7 @@ export async function exportBackup(password?: string, scope?:BackupScope, destin
   // Only encrypted backups may carry original project files. Include the original
   // file bytes, searchable chunks, enabled flag and stable project ID together.
   const projectRecord = safe.find(([key]) => key === 'local-llm-project-storage')?.[1];
-  const projectIds: string[] = projectRecord
-    ? JSON.parse(projectRecord).state.projects.map((p: { id: string }) => p.id) : [];
+  const projectIds: string[] = projectRecord ? projectIdsFrom(projectRecord) : [];
   const projectFiles: ProjectBackupFile[] = password && !scope ? await collectProjectFiles(projectIds) : [];
   if(scope&&!safe.length)throw new Error('There are no saved items in this backup selection.');
   const data = { format: MAGIC, version: password ? 2 : 1, createdAt: new Date().toISOString(),
@@ -267,8 +269,7 @@ export async function importBackup(password?: string, scope?:BackupScope): Promi
   if (data.version === 2 && !encrypted) throw new Error('Project document backups must be password-encrypted.');
   const projectPair = pairs.find(([key]) => key === 'local-llm-project-storage');
   if (!selected && data.version === 2 && !projectPair && data.projectFiles?.length) throw new Error('Project file backup is missing the project records.');
-  const projectIds: string[] = projectPair
-    ? JSON.parse(projectPair[1]).state.projects.map((p: { id: string }) => p.id) : [];
+  const projectIds: string[] = projectPair ? projectIdsFrom(projectPair[1]) : [];
   // Validate all documents, IDs, sizes and duplicate names before changing anything.
   // Version 1 backups intentionally leave the current knowledge base alone.
   const projectFiles: ProjectBackupFile[] = !selected && data.version === 2 ? data.projectFiles : [];

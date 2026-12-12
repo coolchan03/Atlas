@@ -5,6 +5,7 @@ import { pick, types } from '@react-native-documents/picker';
 import { resolvePickedFileUri } from '../utils/resolvePickedFileUri';
 import { ragService } from '../services/rag';
 import logger from '../utils/logger';
+import { parseRecord } from './backupRecords';
 
 const TEXT = /\.(md|txt|markdown|csv|json|html?)$/i;
 /** Books and office files: read by the document reader like any file added to a project, so a zip of PDFs and Word files works too. */
@@ -72,7 +73,8 @@ export async function importZipFromPath(projectId: string, file: { path: string;
   const { items, zips, ignored } = await walk(target);
   // A package from a drive says what it should contain: check that before adding anything.
   if (await RNFS.exists(`${target}/${MANIFEST_NAME}`)) {
-    const manifest: PackManifest = JSON.parse(await RNFS.readFile(`${target}/${MANIFEST_NAME}`, 'utf8'));
+    const manifest: PackManifest = parseRecord(await RNFS.readFile(`${target}/${MANIFEST_NAME}`, 'utf8'), 'The package manifest');
+    if (!Array.isArray(manifest?.packs)) throw new Error('The package manifest lists no packs, so nothing was added.');
     const problems = manifestProblems(manifest, zips.map((z) => ({ name: z.name, size: Number(z.size) })));
     if (problems.length) throw new Error(`This package is incomplete, so nothing was added: ${problems.slice(0, 4).join('; ')}${problems.length > 4 ? '...' : ''}. Copy it again from the original.`);
   }
