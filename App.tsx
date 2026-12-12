@@ -18,6 +18,7 @@ import logger from './src/utils/logger';
 import { useAppStore, useAuthStore, useRemoteServerStore, useWhisperStore } from './src/stores';
 import { useDebugLogsStore } from './src/stores/debugLogsStore';
 import { initDebugLogFile, appendDebugLine } from './src/utils/debugLogFile';
+import { installReleaseJournal } from './src/utils/releaseJournal';
 import { flushAppLog, loadPreviousSession } from './src/utils/appLog';
 import { noteLastExit } from './src/services/exitReasons';
 import { hydrateDownloadStore } from './src/services/downloadHydration';
@@ -107,6 +108,9 @@ if (__DEV__) {
   logger.warn = tap('warn');
   logger.error = tap('error');
   initDebugLogFile();
+} else {
+  // Release builds: the crash journal keeps the last launch's trace so a crash can be shared afterwards.
+  installReleaseJournal(logger);
 }
 
 const ensureRemoteServerStoreHydrated = async () => {

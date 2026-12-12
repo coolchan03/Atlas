@@ -8,8 +8,12 @@ let lastUsed: string[] = [];
 export const lessonsUsedThisTurn = (): string[] => lastUsed;
 
 /** The lessons the AI learned that apply to this message. Chats with an agent use that agent's own lessons instead. */
+/** Coding turns carry their own instructions; a subject's lessons (taxes, law...) do not belong in them. */
+const CODING_TURN = /^Coding task:/;
+
 export function learnedNote(message: string): string {
   lastUsed = [];
+  if (CODING_TURN.test(message)) return '';
   if (useAgentStore.getState().activeAgentId) return '';
   try {
     const learning = useLearningStore.getState();

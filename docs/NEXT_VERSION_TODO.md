@@ -107,3 +107,9 @@ Build order: stage runner and documents, then a screen to start, pause and read 
 - **Search:** let the Search button find more kinds of things (chats, projects, documents, settings, tools).
 - **Archive folder from visible chats:** let a folder of chats be archived from the chats list. Check how folders are shown first.
 - **Offline feed cast widget:** built and pushed (see the cast commit). Not yet on a phone.
+
+## Crash capture (release builds)
+
+- **Done:** a crash journal runs in release builds (`src/utils/crashJournal.ts`, wired by `src/utils/releaseJournal.ts`). It records the state-machine logs, a heartbeat every 15 s, and fatal JS errors. Each launch starts a new journal and keeps the previous one. Settings → Debug logs → "Last launch" shares it.
+- **Limit:** a native crash (in llama.cpp, for example) cannot be caught in JS, so the last second before it may be missing, and the crash itself is not in the journal.
+- **Next (Kotlin, needs a CI build):** on launch, read `ActivityManager.getHistoricalProcessExitReasons` (Android 11+). For a previous native crash it gives the reason and the native trace. Write that into the journal on launch so "Last launch" shows it.

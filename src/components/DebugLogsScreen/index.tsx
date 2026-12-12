@@ -20,6 +20,7 @@ import { useTheme, useThemedStyles } from '../../theme';
 import { useDebugLogsStore } from '../../stores/debugLogsStore';
 import { createStyles } from './styles';
 import { EmptyState } from '../EmptyState';
+import { readPreviousJournal } from '../../utils/crashJournal';
 
 interface DebugLogsScreenProps {
   visible: boolean;
@@ -72,6 +73,14 @@ export const DebugLogsScreen: React.FC<DebugLogsScreenProps> = ({ visible, onClo
     } catch (skippedError) { /* Cancelled */ logIgnored('index.tsx line 72')(skippedError); }
   };
 
+  /** The journal of the launch before this one: what the app was doing when it last stopped, crash or not. */
+  const handleShareLastLaunch = async () => {
+    try {
+      const text = await readPreviousJournal();
+      await Share.share({ message: text ?? 'No journal from an earlier launch yet. Open the app, use it, then close it or let it crash, then reopen it.', title: 'Atlas last launch log' });
+    } catch (skippedError) { /* Cancelled */ logIgnored('index.tsx last launch share')(skippedError); }
+  };
+
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -106,6 +115,11 @@ export const DebugLogsScreen: React.FC<DebugLogsScreenProps> = ({ visible, onClo
           <TouchableOpacity style={styles.actionButton} onPress={handleShare}>
             <Icon name="share-2" size={16} color={theme.colors.primary} style={styles.actionIcon} />
             <Text style={styles.actionButtonText}>Share</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.actionButton} onPress={handleShareLastLaunch} testID="share-last-launch-log">
+            <Icon name="alert-triangle" size={16} color={theme.colors.primary} style={styles.actionIcon} />
+            <Text style={styles.actionButtonText}>Last launch</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.actionButton} onPress={clearLogs}>
