@@ -1,28 +1,15 @@
-/**
- * Starts a coding chat: a chat of the 'coding' kind. Its messages go to the coding task runner, and the composer has no
- * coding button. Coding tasks run on a project, so the chat is filed under the project named "Coding", which is created the
- * first time it is needed. Returns the new chat's id.
- */
-import { useAppStore } from '../stores/appStore';
 import { useChatStore } from '../stores/chatStore';
-import { useProjectStore } from '../stores/projectStore';
+import { useAppStore } from '../stores/appStore';
 
-export const CODING_CHAT_TITLE = 'Coding chat';
-export const CODING_PROJECT_NAME = 'Coding';
-
-function codingProjectId(): string {
-  const projects = useProjectStore.getState();
-  const existing = projects.projects.find(p => p.name === CODING_PROJECT_NAME);
-  if (existing) return existing.id;
-  return projects.createProject({
-    name: CODING_PROJECT_NAME,
-    description: 'Coding tasks. Each task is written, checked and run in the sandbox.',
-    systemPrompt: '',
-    icon: '#10B981',
-  }).id;
-}
-
-export function startCodingChat(): string {
-  const projectId = codingProjectId();
-  return useChatStore.getState().createConversation(useAppStore.getState().activeModelId ?? '', CODING_CHAT_TITLE, projectId, false, 'coding');
+/**
+ * Makes a coding chat with no project and makes it the active chat. Used by the Chats list button and the keyboard shortcut,
+ * so both start it the same way. Returns the new chat's id, or null when there is no model to start it with.
+ */
+export function startCodingChat(modelId?: string | null): string | null {
+  const model = modelId ?? useAppStore.getState().activeModelId;
+  if (!model) return null;
+  const chats = useChatStore.getState();
+  const id = chats.createConversation(model, undefined, undefined, false, 'coding');
+  chats.setActiveConversation(id);
+  return id;
 }

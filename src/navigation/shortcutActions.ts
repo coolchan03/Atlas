@@ -1,4 +1,5 @@
 import { navigationRef } from '../utils/navigationRef';
+import { startCodingChat } from '../chats/startCodingChat';
 import { useCommandPaletteOpen } from './commandPaletteOpen';
 import type { ShortcutAction } from './keyboardShortcuts';
 import type { PaletteItem } from './commandPalette';
@@ -7,6 +8,7 @@ import type { PaletteItem } from './commandPalette';
 export const ACTION_HANDLERS: Partial<Record<ShortcutAction, () => void>> = {
   openCommandPalette: () => useCommandPaletteOpen.getState().setOpen(true),
   newChat: () => navigationRef.navigate('Chat'),
+  newCodingChat: () => { const id = startCodingChat(); navigationRef.navigate('Chat', id ? { conversationId: id } : undefined); },
   searchChats: () => navigationRef.navigate('Search'),
   openSettings: () => navigationRef.navigate('Main', { screen: 'SettingsTab' }),
 };
@@ -14,6 +16,7 @@ export const ACTION_HANDLERS: Partial<Record<ShortcutAction, () => void>> = {
 /** Palette entries for the actions that have a handler. Ids are action ids. */
 export const PALETTE_ITEMS: PaletteItem[] = [
   { id: 'newChat', label: 'New chat', kind: 'action', keywords: ['chat', 'conversation'] },
+  { id: 'newCodingChat', label: 'New coding chat', kind: 'action', keywords: ['code', 'programming', 'chat'] },
   { id: 'searchChats', label: 'Search chats', kind: 'action', keywords: ['find', 'history'] },
   { id: 'openSettings', label: 'Settings', kind: 'screen', keywords: ['preferences'] },
 ];

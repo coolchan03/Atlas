@@ -7,6 +7,7 @@
 export type ShortcutAction =
   | 'openCommandPalette'
   | 'newChat'
+  | 'newCodingChat'
   | 'searchChats'
   | 'openSettings';
 
@@ -21,6 +22,7 @@ export interface KeyEventLike {
 export const SHORTCUTS: Readonly<Record<string, ShortcutAction>> = {
   'mod+k': 'openCommandPalette',
   'mod+n': 'newChat',
+  'mod+shift+n': 'newCodingChat',
   'mod+f': 'searchChats',
   'mod+,': 'openSettings',
 };

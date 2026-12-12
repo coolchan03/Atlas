@@ -28,6 +28,7 @@ import { useFocusTrigger } from '../hooks/useFocusTrigger';
 import { useTheme, useThemedStyles } from '../theme';
 import { createStyles } from './ChatsListScreen.styles';
 import { SPACING } from '../constants';
+import { startCodingChat } from '../chats/startCodingChat';
 import { ChatsSplitFrame, PaneRoute, useSplitLayout } from './ChatsSplitPane';
 
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
@@ -174,9 +175,8 @@ export const ChatsListScreen: React.FC = () => {
   /** A coding chat starts with no project; its messages go to the model as normal chat until it is moved into a project. */
   const handleNewCodingChat = () => {
     if (!activeTextModelId) { setShowModelSelector(true); return; }
-    const id = useChatStore.getState().createConversation(activeTextModelId, undefined, undefined, false, 'coding');
-    setActiveConversation(id);
-    openChat({ conversationId: id });
+    const id = startCodingChat(activeTextModelId);
+    if (id) openChat({ conversationId: id });
   };
 
   const handleSelectTextModel = async (model: any) => {
