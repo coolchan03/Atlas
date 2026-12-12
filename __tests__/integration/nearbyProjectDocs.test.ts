@@ -98,5 +98,15 @@ it('removes the half-received file when sync stops partway through a document', 
   expect([...files.keys()].some((k) => k.endsWith('.part'))).toBe(true);
   await docs.clearStagedDocuments();
   expect([...files.keys()].some((k) => k.endsWith('.part'))).toBe(false);
-  await expect(docs.receiveDocFile(filePieces[1])).resolves.toBe(false); // nothing staged, so a late piece is ignored
+  await expect(docs.receiveDocFile(filePieces[1])).rejects.toThrow(/start of this document is missing/); // nothing staged, so the sender is told to resend
+});
+
+it('says so when a later piece arrives after the phone lost the start of the document', async () => {
+  const { ragService, docs, projectId } = await setup();
+  await addBook(ragService, projectId, 9 * 1024 * 1024);
+  const pieces: any[] = [];
+  await docs.sendMissingDocs([projectId], [], { send: async (p: any) => { pieces.push(JSON.parse(JSON.stringify(p))); }, report: () => undefined });
+  for (const d of await ragService.getDocumentsByProject(projectId)) await ragService.deleteDocument(d.id);
+  const filePieces = pieces.filter((p) => p.kind === 'docfile');
+  await expect(docs.receiveDocFile(filePieces[1])).rejects.toThrow(/start of this document is missing/);
 });

@@ -89,6 +89,8 @@ export async function sendMissingDocs(projectIds: string[], theirs: string[] | u
 
 type Incoming = { next: number; total: number; bytes: number; digest: ReturnType<typeof sha256.create> };
 const files = new Map<string, Incoming>();
+/** Documents this phone already had when piece 0 arrived, so their later pieces are skipped on purpose and not mistaken for lost ones. */
+const alreadyHad = new Set<string>();
 const texts = new Map<string, { next: number; total: number; chunks: DocTextBatch['chunks'] }>();
 
 const validBatch = (b: DocTextBatch): boolean => !!b && typeof b.key === 'string' && b.key.length < 600 && Number.isInteger(b.index) && Number.isInteger(b.total) && b.index >= 0 && b.total >= 1 && b.index < b.total &&
@@ -150,13 +152,17 @@ async function stagePiece(piece: DocFileChunk, part: string): Promise<boolean> {
   const drop = async () => { files.delete(key); await RNFS.unlink(part).catch(() => undefined); };
   if (index === 0) {
     const have = await hasDocument(meta);
-    if (have) { files.delete(key); texts.delete(key); return false; }
+    if (have) { files.delete(key); texts.delete(key); alreadyHad.add(key); return false; }
+    alreadyHad.delete(key);
     files.set(key, { next: 1, total, bytes, digest: sha256.create().update(data) });
     try { await RNFS.writeFile(part, data, 'base64'); } catch (e) { await drop(); throw e; }
     return true;
   }
   const active = files.get(key);
-  if (!active) return false; // skipped at piece 0 because this phone already has it
+  if (!active) {
+    if (alreadyHad.has(key)) return false; // skipped at piece 0 because this phone already has it
+    throw new Error('The start of this document is missing here, probably because Atlas restarted partway. Sync again to resend it.');
+  }
   if (active.next !== index || active.total !== total) { await drop(); throw new Error('Document pieces arrived out of order; retry the transfer.'); }
   active.next++; active.bytes += bytes; active.digest.update(data);
   try { await RNFS.appendFile(part, data, 'base64'); } catch (e) { await drop(); throw e; }
@@ -197,7 +203,7 @@ export async function receiveDocFile(piece: DocFileChunk): Promise<boolean> {
 
 /** Forgets every half-received document and deletes its .part file. Called when sync stops, so an interrupted transfer leaves nothing behind. */
 export async function clearStagedDocuments(): Promise<void> {
-  files.clear(); texts.clear();
+  files.clear(); texts.clear(); alreadyHad.clear();
   const names = await RNFS.readDir(ROOT()).catch(() => []);
   await Promise.all(names.filter((n) => n.name.endsWith('.part')).map((n) => RNFS.unlink(n.path).catch(() => undefined)));
 }
