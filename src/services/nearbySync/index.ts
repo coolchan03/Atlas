@@ -412,7 +412,7 @@ class NearbySyncService {
    * The code is computed from the invitation this phone made, so it equals the code the scanning phone shows.
    */
   private confirmPairing(): Promise<boolean> {
-    if (!this.inviteLink) return Promise.resolve(false);
+    if (!this.inviteLink) return Promise.reject(new Error('This phone is not showing an invitation any more. Make a new link here and scan that one.'));
     const code = formatCode(codeForLink(this.inviteLink));
     this.publish({ pairingCheck: { code } });
     return new Promise<boolean>((resolve) => {

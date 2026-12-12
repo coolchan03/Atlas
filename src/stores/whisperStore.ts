@@ -235,14 +235,14 @@ export const useWhisperStore = create<WhisperState>()(
         // model's own file (works for custom HF ids, not just the catalogue).
         const activeId = get().downloadedModelId;
         const activeOnDisk = activeId ? await whisperService.isModelDownloaded(activeId) : true;
-        // A model downloaded outside this store (the Download Manager, or before this pointer existed) is adopted when no
-        // usable model is active, so voice and calls see that the speech model is there. A multilingual one is preferred.
-        const usable = activeId && activeOnDisk ? activeId : null;
-        const adopted = usable ?? present.find((id) => WHISPER_MODELS.find((m) => m.id === id)?.lang === 'multi') ?? present[0] ?? null;
-        set({
-          presentModelIds: present,
-          downloadedModelId: adopted,
-          ...(adopted !== activeId ? { isModelLoaded: false } : {}),
+        // A model downloaded outside this store (the Download Manager, or before this pointer existed) is adopted when no usable
+        // model is active, so voice and calls see that the speech model is there. A multilingual one is preferred.
+        const pick = (): string | null => present.find((id) => WHISPER_MODELS.find((m) => m.id === id)?.lang === 'multi') ?? present[0] ?? null;
+        // Decided against the state as it is when this is written: other code may have changed the pointer while the disk was read.
+        set((s) => {
+          if (activeId && !activeOnDisk && s.downloadedModelId === activeId) return { presentModelIds: present, downloadedModelId: pick(), isModelLoaded: false };
+          if (!s.downloadedModelId && pick()) return { presentModelIds: present, downloadedModelId: pick() };
+          return { presentModelIds: present };
         });
       },
 

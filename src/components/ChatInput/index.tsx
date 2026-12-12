@@ -62,6 +62,8 @@ interface ChatInputProps {
   onImagePress?: (uri: string) => void;
 }
 
+/** Longest text the box takes. Pasting a whole book into one message froze or crashed the app on a phone. */
+const MAX_MESSAGE_CHARS = 150_000;
 const IMAGE_MODE_CYCLE: ImageModeState[] = ['auto', 'force', 'disabled'];
 
 /**
@@ -156,6 +158,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   // The unsent text is kept per chat, so a restart brings it back (see chats/draftStore.ts).
   const draftKey = conversationId ?? NEW_CHAT_DRAFT;
   const [message, setMessage] = useState(() => starterText ?? recoverDraft(draftKey));
+  const onType = (text: string) => {
+    if (text.length <= MAX_MESSAGE_CHARS) return setMessage(text);
+    setMessage(text.slice(0, MAX_MESSAGE_CHARS));
+    setAlertState(showAlert('Message cut short', `The box holds ${MAX_MESSAGE_CHARS.toLocaleString()} characters. The end of what you pasted was cut off. Split the rest into a second message or a file.`, [{ text: 'OK', onPress: () => setAlertState(hideAlert()) }]));
+  };
   useEffect(() => { if (starterText) setMessage(starterText); }, [starterText]);
   useEffect(() => { useChatDrafts.getState().setDraft(draftKey, message); }, [draftKey, message]);
   // "Ask about this" on a reply puts a quote of it in front of what is being typed.
@@ -398,7 +405,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 testID="chat-input"
                 style={styles.pillInput}
                 value={message}
-                onChangeText={setMessage}
+                onChangeText={onType}
                 placeholder={placeholder}
                 placeholderTextColor={colors.textMuted}
                 multiline

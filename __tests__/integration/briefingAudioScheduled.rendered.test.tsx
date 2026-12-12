@@ -62,7 +62,7 @@ it('keeps the briefing and reports it on the task when a spoken line cannot be j
   // A voice that leaves something other than plain 16-bit sound in the file.
   NativeModules.AtlasTts = {
     stop: jest.fn(async () => true), setVoice: jest.fn(async () => true), setPitch: jest.fn(async () => true), setRate: jest.fn(async () => true),
-    synthesizeToFile: jest.fn(async (_t: string, out: string) => { await require('react-native-fs').writeFile(out, Buffer.from('not a wave file at all, just some bytes that are long enough').toString('base64'), 'base64'); return out; }),
+    synthesizeToFile: jest.fn(async (_t: string, out: string) => { await require('react-native-fs').writeFile(out, Buffer.from('not a wave file at all, just some bytes that are long enough, '.repeat(40)).toString('base64'), 'base64'); return out; }),
     addListener: jest.fn(), removeListeners: jest.fn(),
   };
   const { useStudyStore } = require('../../src/study/engine');

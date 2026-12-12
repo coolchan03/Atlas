@@ -34,6 +34,7 @@ interface WhisperCardProps {
   model: typeof WHISPER_MODELS[number];
   index: number;
   downloadedModelId: string | null;
+  isModelLoaded: boolean;
   presentModelIds: string[];
   downloading: boolean;
   queued: boolean;
@@ -44,7 +45,7 @@ interface WhisperCardProps {
 }
 
 const WhisperCard: React.FC<WhisperCardProps> = ({
-  model, index, downloadedModelId, presentModelIds, downloading, queued, downloadProgress, onDownload, onSelect, onDelete,
+  model, index, downloadedModelId, isModelLoaded, presentModelIds, downloading, queued, downloadProgress, onDownload, onSelect, onDelete,
 }) => {
   const present = presentModelIds.includes(model.id);
   const active = downloadedModelId === model.id;
@@ -66,7 +67,7 @@ const WhisperCard: React.FC<WhisperCardProps> = ({
       downloadBytes={downloadBytes}
       testID={`transcription-model-card-${index}`}
       // Present but not active → tap to use; not present → tap to download.
-      onPress={downloading ? undefined : (present ? (active ? undefined : () => onSelect(model.id)) : () => onDownload(model.id))}
+      onPress={downloading ? undefined : (present ? (active && isModelLoaded ? undefined : () => onSelect(model.id)) : () => onDownload(model.id))}
       onDownload={!present && !downloading ? () => onDownload(model.id) : undefined}
       onDelete={present ? () => onDelete(model.id) : undefined}
     />
@@ -81,7 +82,7 @@ export const TranscriptionModelsTab: React.FC = () => {
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
 
   const {
-    downloadedModelId, presentModelIds, downloadModel,
+    downloadedModelId, isModelLoaded, presentModelIds, downloadModel,
     selectModel, deleteModelById, refreshPresentModels, error: whisperError, clearError,
   } = useWhisperStore();
 
@@ -134,6 +135,7 @@ export const TranscriptionModelsTab: React.FC = () => {
         model={model}
         index={index}
         downloadedModelId={downloadedModelId}
+        isModelLoaded={isModelLoaded}
         presentModelIds={presentModelIds}
         downloading={state?.downloading ?? false}
         queued={state?.queued ?? false}
