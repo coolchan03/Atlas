@@ -1,3 +1,4 @@
+import { parseRecord } from '../utils/parseRecord';
 /**
  * Settings that belong to one device's hardware, not to the person: which backend runs the
  * model (NPU, GPU, CPU), threads, GPU layers, memory cache type, context size, which models
@@ -21,8 +22,8 @@ const DEVICE_FIELDS = [
  * so the app's defaults for this hardware apply).
  */
 export function keepThisDevice(localRaw: string | null, incomingRaw: string): string {
-  const incoming = JSON.parse(incomingRaw);
-  const local = localRaw ? JSON.parse(localRaw) : null;
+  const incoming = parseRecord(incomingRaw, 'Incoming settings');
+  const local = localRaw ? parseRecord(localRaw, 'Saved settings') : null;
   const mine = local?.state ?? {};
   const theirs = incoming?.state ?? {};
   const personal = Object.fromEntries(Object.entries(theirs.settings ?? {}).filter(([k]) => !DEVICE_SETTING.test(k)));

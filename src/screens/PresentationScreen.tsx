@@ -43,7 +43,8 @@ export const PresentationScreen: React.FC = () => {
     let alive = true;
     AsyncStorage.getItem(DRAFT_KEY).then(raw => {
       if (!alive || !raw) return;
-      const saved = JSON.parse(raw);
+      let saved: any;
+      try { saved = JSON.parse(raw); } catch { return; }
       if (Array.isArray(saved.slides) && saved.slides.length) {
         const cleaned = cleanPresentationSlides(saved.slides.filter((s: any) =>
           s && SLIDE_LAYOUTS.some(l => l.id === s.layout) && typeof s.title === 'string' &&

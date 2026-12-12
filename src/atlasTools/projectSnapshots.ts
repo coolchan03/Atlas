@@ -7,6 +7,7 @@
 import RNFS from 'react-native-fs';
 import { localUniqueId } from '../utils/uniqueId';
 import { collectProjectFiles, restoreProjectFiles, validateProjectFiles, type ProjectBackupFile } from './projectBackupFiles';
+import { parseRecord } from '../utils/parseRecord';
 
 export interface ProjectSnapshotInfo { id: string; projectId: string; name: string; createdAt: string; documents: number }
 interface ProjectSnapshot extends ProjectSnapshotInfo { files: ProjectBackupFile[] }
@@ -36,7 +37,7 @@ async function loadSnapshot(snapshotId: string): Promise<ProjectSnapshot> {
   if (!SAFE_ID.test(snapshotId)) throw new Error('That snapshot does not exist.');
   const path = `${DIR()}/${snapshotId}.json`;
   if (!(await RNFS.exists(path))) throw new Error('That snapshot no longer exists.');
-  const snapshot = JSON.parse(await RNFS.readFile(path, 'utf8')) as ProjectSnapshot;
+  const snapshot = parseRecord(await RNFS.readFile(path, 'utf8'), 'The project snapshot') as ProjectSnapshot;
   if (!snapshot || snapshot.id !== snapshotId || typeof snapshot.projectId !== 'string') throw new Error('This snapshot is damaged and cannot be used.');
   validateProjectFiles(snapshot.files, [snapshot.projectId]);
   return snapshot;
@@ -49,7 +50,7 @@ export async function listProjectSnapshots(projectId: string): Promise<ProjectSn
   const infos: ProjectSnapshotInfo[] = [];
   for (const entry of entries) {
     if (!entry.name.endsWith('.json')) continue;
-    const snapshot = JSON.parse(await RNFS.readFile(entry.path, 'utf8')) as ProjectSnapshot;
+    const snapshot = parseRecord(await RNFS.readFile(entry.path, 'utf8'), 'A project snapshot') as ProjectSnapshot;
     if (snapshot.projectId === projectId) infos.push(infoOf(snapshot));
   }
   return infos.sort((a, b) => b.createdAt.localeCompare(a.createdAt));

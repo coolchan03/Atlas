@@ -41,18 +41,18 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 35 | JSON-unguarded | `src/longrun/protection.ts:12` | FIXED | Readable error when a damaged Long Run record blocks a PIN change (parseRecord) |
 | 36 | JSON-unguarded | `src/atlasTools/dailyBrief.ts:200` | NOT-A-BUG | Called inside a try that moves on to the next page (dailyBrief.ts line 230) |
 | 37 | JSON-unguarded | `src/atlasTools/projectExport.ts:88` | FIXED | Readable error for a damaged project file (parseRecord) |
-| 38 | JSON-unguarded | `src/atlasTools/deviceSettings.ts:24` | OPEN | |
-| 39 | JSON-unguarded | `src/atlasTools/deviceSettings.ts:25` | OPEN | |
-| 40 | JSON-unguarded | `src/atlasTools/projectSnapshots.ts:39` | OPEN | |
-| 41 | JSON-unguarded | `src/atlasTools/projectSnapshots.ts:52` | OPEN | |
-| 42 | JSON-unguarded | `src/learning/exams.ts:369` | OPEN | |
-| 43 | JSON-unguarded | `src/learning/exams.ts:391` | OPEN | |
-| 44 | JSON-unguarded | `src/learning/knowledgePorting.ts:41` | OPEN | |
-| 45 | JSON-unguarded | `src/learning/projectBundle.ts:145` | OPEN | |
-| 46 | JSON-unguarded | `src/learning/projectBundle.ts:212` | OPEN | |
-| 47 | JSON-unguarded | `src/coding/codingTool.ts:74` | OPEN | |
-| 48 | JSON-unguarded | `src/screens/PresentationScreen.tsx:46` | OPEN | |
-| 49 | JSON-unguarded | `src/study/documentCompare.ts:55` | OPEN | |
+| 38 | JSON-unguarded | `src/atlasTools/deviceSettings.ts:24` | FIXED | Readable error for damaged incoming settings (parseRecord) |
+| 39 | JSON-unguarded | `src/atlasTools/deviceSettings.ts:25` | FIXED | Readable error for damaged saved settings (parseRecord) |
+| 40 | JSON-unguarded | `src/atlasTools/projectSnapshots.ts:39` | FIXED | Readable error for a damaged project snapshot (parseRecord) |
+| 41 | JSON-unguarded | `src/atlasTools/projectSnapshots.ts:52` | FIXED | Readable error for a damaged project snapshot (parseRecord) |
+| 42 | JSON-unguarded | `src/learning/exams.ts:369` | FIXED | Readable error for a damaged saved question (parseRecord) |
+| 43 | JSON-unguarded | `src/learning/exams.ts:391` | FIXED | Readable error for a damaged saved result (parseRecord) |
+| 44 | JSON-unguarded | `src/learning/knowledgePorting.ts:41` | FIXED | Readable error for a damaged saved result (parseRecord) |
+| 45 | JSON-unguarded | `src/learning/projectBundle.ts:145` | FIXED | Readable error for a damaged bundle file (parseRecord) |
+| 46 | JSON-unguarded | `src/learning/projectBundle.ts:212` | FIXED | Readable error for a damaged learning-log line (parseRecord) |
+| 47 | JSON-unguarded | `src/coding/codingTool.ts:74` | FIXED | Readable error for a model file list that is not valid JSON (parseRecord) |
+| 48 | JSON-unguarded | `src/screens/PresentationScreen.tsx:46` | FIXED | A damaged draft was an unhandled promise rejection and the draft silently failed to load. Now ignored with a guard. |
+| 49 | JSON-unguarded | `src/study/documentCompare.ts:55` | FIXED | Readable error for a model review that is not valid JSON (parseRecord) |
 | 50 | promise-no-catch | `src/stores/chatStore.ts:47` | OPEN | |
 | 51 | promise-no-catch | `src/components/TabletDocumentPane.tsx:21` | OPEN | |
 | 52 | promise-no-catch | `src/components/TabletDocumentPane.tsx:28` | OPEN | |

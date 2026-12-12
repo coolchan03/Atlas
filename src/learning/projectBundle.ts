@@ -24,6 +24,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { ragService } from '../services/rag';
 import { readablePath } from '../atlasTools/projectBackupFiles';
 import type { Project } from '../types';
+import { parseRecord } from '../utils/parseRecord';
 
 const BUNDLE_FORMAT = 'atlas-project-bundle';
 const VERSION = 1;
@@ -142,7 +143,7 @@ function bundleProblems(manifest: unknown, found: Record<string, { size: number;
 
 export interface BundleResult { project: string; documents: number; records: number; skippedRecords: number; notes: number; questions: number }
 
-const readJson = async <T,>(dir: string, path: string): Promise<T> => JSON.parse(await RNFS.readFile(`${dir}/${path}`, 'utf8')) as T;
+const readJson = async <T,>(dir: string, path: string): Promise<T> => parseRecord(await RNFS.readFile(`${dir}/${path}`, 'utf8'), `The file ${path}`) as T;
 const fileName = (name: string): string => name.replace(/[^A-Za-z0-9 _.\-()]+/g, '_').slice(0, 120);
 
 /** Reads the manifest and checks every file against it. Throws before anything on the phone is touched. */
@@ -209,7 +210,7 @@ async function prepareBundle(dir: string) {
     || s.notes.some((n) => !n || !isText(n.q) || !isText(n.answer)) || s.bank.some((b) => !b || !isText(b.q)) || !s.config || !isText(s.config.topic))) bad('The learners in the bundle are damaged.');
   const reports = await readJson<Array<Record<string, any>>>(dir, 'learning/reports.json');
   if (!Array.isArray(reports) || reports.some((r) => !r || !isText(r.id) || !isText(r.subject_id) || !isText(r.question) || !isText(r.report_text))) bad('The reports in the bundle are damaged.');
-  const lines = (await RNFS.readFile(`${dir}/learning/claims.jsonl`, 'utf8')).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const lines = (await RNFS.readFile(`${dir}/learning/claims.jsonl`, 'utf8')).split('\n').filter(Boolean).map((l) => parseRecord(l, 'A claim in the learning log'));
   lines.forEach(validateKnowledgeRecord); // throws on the first malformed record
   const index = await readJson<DocEntry[]>(dir, 'documents/index.json');
   if (!Array.isArray(index)) bad('The document list is damaged.');

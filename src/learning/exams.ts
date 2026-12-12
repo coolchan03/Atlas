@@ -2,6 +2,7 @@ import type { LearningKnowledgeDb } from './knowledgeDb';
 import { citedNumbers } from './evidenceGate';
 import { checkSupport, numbersIn, similarity, wordsToDigits } from './claimText';
 import { fingerprint, whyNotComparable, type ExamContext } from './examCompare';
+import { parseRecord } from '../utils/parseRecord';
 export { whyNotComparable };
 
 /** The three ways the same questions are answered, so retrieval and memory can be measured against the model alone. */
@@ -366,7 +367,7 @@ export class ExamStore {
 
   items(subjectId: string): ExamItem[] {
     return (this.db.sql('SELECT * FROM atlas_exam_items WHERE subject_id = ? ORDER BY created_at', [subjectId]).rows ?? []).map((r: any) => ({
-      id: String(r.id), subjectId: String(r.subject_id), topic: String(r.topic), question: String(r.question), expected: JSON.parse(String(r.expected_json)) as Expected,
+      id: String(r.id), subjectId: String(r.subject_id), topic: String(r.topic), question: String(r.question), expected: parseRecord(String(r.expected_json), 'A saved exam question') as Expected,
     }));
   }
 
@@ -388,7 +389,7 @@ export class ExamStore {
   /** Newest first. */
   history(limit = 12): ExamResult[] {
     return (this.db.sql('SELECT * FROM atlas_exam_results ORDER BY created_at DESC LIMIT ?', [limit]).rows ?? []).map((r: any) => ({
-      id: String(r.id), version: String(r.benchmark_version), mode: r.mode as ExamMode, metrics: JSON.parse(String(r.metrics_json)) as ExamMetrics, at: String(r.created_at),
+      id: String(r.id), version: String(r.benchmark_version), mode: r.mode as ExamMode, metrics: parseRecord(String(r.metrics_json), 'A saved exam result') as ExamMetrics, at: String(r.created_at),
     }));
   }
 

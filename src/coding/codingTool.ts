@@ -19,6 +19,7 @@ import { rejectionNotes } from './rejectionRules';
 import { useCodingRunMeasure } from './codingRunMeasure';
 import { rejectionRulesFor } from './rejectionRuleStore';
 import { runTestFirstLoop, type TestRunResult } from './testFirstLoop';
+import { parseRecord } from '../utils/parseRecord';
 
 export const CODING_TOOL_DEF: ToolDefinition = {
   id: 'coding_task',
@@ -71,7 +72,7 @@ export function parseCodingDraft(text: string): CodingDraft {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end <= start) throw new Error('The model did not return a file list.');
-  const parsed = JSON.parse(text.slice(start, end + 1)) as { files?: unknown };
+  const parsed = parseRecord(text.slice(start, end + 1), 'The model file list') as { files?: unknown };
   if (!Array.isArray(parsed.files) || parsed.files.length === 0) throw new Error('The model returned no files.');
   const files: CodedFile[] = parsed.files.map((f: any) => {
     const summary = typeof f?.summary === 'string' ? f.summary : '';

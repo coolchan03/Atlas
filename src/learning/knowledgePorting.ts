@@ -1,6 +1,7 @@
 import type { LearningKnowledgeDb } from './knowledgeDb';
 import type { ClaimStatus } from './evidenceGate';
 import { INTERCHANGE_SCHEMA_VERSION, KNOWLEDGE_FORMAT, validateKnowledgeRecord, type PortableClaim, type PortableRecord } from './knowledgeInterchange';
+import { parseRecord } from '../utils/parseRecord';
 
 const head = <T extends string>(recordType: T, id: string) => ({ format: KNOWLEDGE_FORMAT, schemaVersion: INTERCHANGE_SCHEMA_VERSION, recordType, id }) as const;
 const rows = (db: LearningKnowledgeDb, sql: string, params: Array<string | number | null> = []): any[] => db.sql(sql, params).rows ?? [];
@@ -38,7 +39,7 @@ export function exportLedger(db: LearningKnowledgeDb, options: ExportOptions = {
     out.push({ ...head('procedure', r.id), topic: r.topic, method: r.method, status: r.verification_status, provenance: r.provenance, createdAt: r.created_at, updatedAt: r.updated_at });
   }
   for (const r of scope ? [] : rows(db, 'SELECT * FROM atlas_exam_results')) {
-    out.push({ ...head('exam_result', r.id), benchmarkVersion: r.benchmark_version, mode: r.mode, metrics: JSON.parse(String(r.metrics_json)), createdAt: r.created_at });
+    out.push({ ...head('exam_result', r.id), benchmarkVersion: r.benchmark_version, mode: r.mode, metrics: parseRecord(String(r.metrics_json), 'A saved exam result'), createdAt: r.created_at });
   }
   for (const r of rows(db, 'SELECT * FROM atlas_mastery')) {
     if (scope && !scope.subjectIds.has(String(r.subject_id))) continue;

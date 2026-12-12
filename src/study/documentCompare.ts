@@ -1,4 +1,5 @@
 import { compareClaim, numbersIn, similarity, tokens } from '../learning/claimText';
+import { parseRecord } from '../utils/parseRecord';
 
 export interface DocumentChange { before: string; after: string; kind: 'reworded' | 'possible conflict' | 'changed'; reason: string }
 export interface DocumentComparison { unchanged: number; changes: DocumentChange[]; removed: string[]; added: string[] }
@@ -52,7 +53,7 @@ export function compareDocuments(before: string, after: string): DocumentCompari
 export interface MeaningReview { relation: 'equivalent' | 'changed' | 'conflict' | 'uncertain'; beforeQuote: string; afterQuote: string; explanation: string }
 /** AI suggestions are accepted only when both quoted excerpts really occur in the input. */
 export function parseMeaningReview(raw: string, before: string, after: string): MeaningReview {
-  const data = JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i, '').replace(/\s*\x60\x60\x60$/, ''));
+  const data = parseRecord(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i, '').replace(/\s*\x60\x60\x60$/, ''), 'The model review');
   if (!['equivalent', 'changed', 'conflict', 'uncertain'].includes(data?.relation) || typeof data.beforeQuote !== 'string' ||
       typeof data.afterQuote !== 'string' || typeof data.explanation !== 'string' || data.explanation.length > 1200 ||
       data.beforeQuote.trim().length < 8 || data.afterQuote.trim().length < 8 ||
