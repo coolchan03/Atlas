@@ -16,7 +16,8 @@ import { llmService } from './llm';
 import { useChatStore } from '../stores/chatStore';
 import { useProjectStore } from '../stores/projectStore';
 import { ragDatabase } from './rag/database';
-import { compactionDecision, compactionRefusalText, isStoryBrainstorm, type CompactionFacts } from './compactionRules';
+import { compactionDecision, compactionRefusalText, isStoryBrainstorm, isTherapyChat, type CompactionFacts } from './compactionRules';
+import { THERAPY_NOTES_SYSTEM_PROMPT, dayMarkedTranscript } from './therapyNotes';
 import { Message } from '../types';
 import logger from '../utils/logger';
 
@@ -153,7 +154,7 @@ class ContextCompactionService {
       // Try to summarize old messages via LLM
       let summary: string | undefined;
       try {
-        summary = (await this.summarizeMessages({ oldMessages, previousSummary, summaryTokenBudget, storyNotes: isStoryBrainstorm(this.factsFor(conversationId)) })).trim();
+        summary = (await this.summarizeMessages({ oldMessages, previousSummary, summaryTokenBudget, storyNotes: isStoryBrainstorm(this.factsFor(conversationId)), therapyNotes: isTherapyChat(this.factsFor(conversationId)) })).trim();
       } catch (e) {
         logger.warn('[ContextCompaction] Summarization failed, falling back to trim-only:', e);
       }
@@ -192,11 +193,11 @@ class ContextCompactionService {
 
   /** Summarize old messages using the LLM with a hard token cap. */
   private async summarizeMessages(
-    opts: { oldMessages: Message[]; previousSummary?: string; summaryTokenBudget: number; storyNotes?: boolean },
+    opts: { oldMessages: Message[]; previousSummary?: string; summaryTokenBudget: number; storyNotes?: boolean; therapyNotes?: boolean },
   ): Promise<string> {
-    const { oldMessages, previousSummary, summaryTokenBudget, storyNotes } = opts;
-    // Format old messages as a transcript
-    const transcript = oldMessages
+    const { oldMessages, previousSummary, summaryTokenBudget, storyNotes, therapyNotes } = opts;
+    // Therapy notes are kept per day, so the transcript carries a date heading each time the day changes.
+    const transcript = therapyNotes ? dayMarkedTranscript(oldMessages) : oldMessages
       .map(m => `${m.role}: ${m.content.replaceAll(/^(\w+: )/gm, '>$1')}`)
       .join('\n');
 
@@ -221,7 +222,7 @@ class ContextCompactionService {
       {
         id: 'summarize-instruction',
         role: 'system',
-        content: storyNotes ? STORY_NOTES_SYSTEM_PROMPT : SUMMARIZER_SYSTEM_PROMPT,
+        content: therapyNotes ? THERAPY_NOTES_SYSTEM_PROMPT : storyNotes ? STORY_NOTES_SYSTEM_PROMPT : SUMMARIZER_SYSTEM_PROMPT,
         timestamp: 0,
       },
       {
@@ -251,7 +252,7 @@ class ContextCompactionService {
     this.setCompacting(true);
     try {
       const ctxLength = llmService.getPerformanceSettings().contextLength || 2048;
-      const summary = await this.summarizeMessages({ oldMessages: old, previousSummary: conv.compactionSummary, summaryTokenBudget: Math.floor(ctxLength * SUMMARY_BUDGET_RATIO), storyNotes: isStoryBrainstorm(this.factsFor(conversationId)) });
+      const summary = await this.summarizeMessages({ oldMessages: old, previousSummary: conv.compactionSummary, summaryTokenBudget: Math.floor(ctxLength * SUMMARY_BUDGET_RATIO), storyNotes: isStoryBrainstorm(this.factsFor(conversationId)), therapyNotes: isTherapyChat(this.factsFor(conversationId)) });
       if (!summary?.trim()) return false;
       useChatStore.getState().updateCompactionState(conversationId, summary.trim(), old[old.length - 1].id);
       await llmService.clearKVCache(true).catch(() => undefined);

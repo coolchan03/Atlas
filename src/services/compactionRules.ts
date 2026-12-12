@@ -36,6 +36,10 @@ export function hasRunningSummary(documentNames: string[]): boolean {
 }
 
 /** True when older turns of this chat are brainstorming, so they are compressed into organized story notes. */
+export function isTherapyChat(facts: CompactionFacts): boolean {
+  return effectiveAgent(facts) === THERAPY_AGENT_ID;
+}
+
 export function isStoryBrainstorm(facts: CompactionFacts): boolean {
   return effectiveAgent(facts) === WRITING_AGENT_ID && facts.storyMode !== 'draft';
 }
