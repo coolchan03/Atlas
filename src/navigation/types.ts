@@ -70,7 +70,7 @@ export type RootStackParamList = {
   Schedule: undefined;
   GitHub: undefined;
   Approvals: undefined;
-  Autofill: undefined;
+  AboutYou: undefined;
   Topics: { projectId?: string; topic?: string } | undefined;
   TopicBoard: { courseId: string };
   VacationGame: { language: string; mode: 'match' | 'picture' };

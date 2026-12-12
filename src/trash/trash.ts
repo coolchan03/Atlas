@@ -7,7 +7,7 @@ import {localUniqueId} from '../utils/uniqueId';
 import {livePinScope,recoveryCopies,recoveryScopeAllowed,registerRecoveryReader} from '../pins/privacy';
 
 export const TRASH_DAYS=7;
-type TrashKind='chat'|'course';
+type TrashKind='chat'|'course'|'project'|'agent';
 export interface TrashItem {id:string;kind:TrashKind;title:string;originalId:string;deletedAt:number;payload:unknown}
 type Source={id?:string;projectId?:string;pinVerifier?:string;isPrivate?:boolean;protectedBlob?:string};
 interface State {
@@ -25,9 +25,25 @@ function sourceOf(item:Pick<TrashItem,'kind'|'originalId'|'payload'>):Source|nul
   if(payload.id!==item.originalId||(payload.projectId!=null&&typeof payload.projectId!=='string'))return null;
   return payload;
 }
+const plainRecoverable=(c:Source):boolean=>!c.pinVerifier&&!c.isPrivate&&!c.protectedBlob;
 export function trashItemRecoverable(item:Pick<TrashItem,'kind'|'originalId'|'payload'>):boolean {
   const payload=sourceOf(item);
-  return !!payload&&(item.kind==='chat'?chatRecoverable(payload):item.kind==='course'&&courseRecoverable(payload));
+  if(!payload)return false;
+  if(item.kind==='chat')return chatRecoverable(payload);
+  if(item.kind==='course')return courseRecoverable(payload);
+  return plainRecoverable(payload);
+}
+/** A project or agent removed by a sync. Its record comes back as it was; project documents are not kept in this copy. */
+function restorePlain(item:TrashItem):string|null {
+  const {useProjectStore}=require('../stores/projectStore');
+  const {useAgentStore}=require('../stores/agentStore');
+  const isProject=item.kind==='project';
+  const list:Array<{id:string}>=isProject?useProjectStore.getState().projects:useAgentStore.getState().agents;
+  if(list.some(x=>x.id===item.originalId)){useTrash.getState().discard(item.id);return 'This item already exists, so nothing was restored twice.';}
+  if(isProject)useProjectStore.setState((s:{projects:unknown[]})=>({projects:[item.payload,...s.projects]}));
+  else useAgentStore.setState((s:{agents:unknown[]})=>({agents:[item.payload,...s.agents]}));
+  require('../services/nearbySync').nearbySync.forgetDeletion(isProject?'projects':'agents',item.originalId);
+  return null;
 }
 /** A deleted chat retains generated images during the recovery period. Restoring never removes them. */
 function cleanup(item:TrashItem):void {
@@ -77,10 +93,13 @@ export function restoreFromTrash(id:string):string|null {
     if(useChatStore.getState().conversations.some((c:{id:string})=>c.id===item.originalId)){useTrash.getState().discard(id);return 'This chat already exists, so nothing was restored twice.';}
     useChatStore.getState().restoreConversation(item.payload);
     require('../services/nearbySync').nearbySync.forgetDeletion('conversations',item.originalId);
-  }else{
+  }else if(item.kind==='course'){
     const {useTopics}=require('../topics/store');
     if(useTopics.getState().courses.some((c:{id:string})=>c.id===item.originalId)){useTrash.getState().discard(id);return 'This course already exists, so nothing was restored twice.';}
     useTopics.setState((s:{courses:unknown[]})=>({courses:[item.payload,...s.courses]}));
+  }else{
+    const err=restorePlain(item);
+    if(err)return err;
   }
   useTrash.getState().discard(id);
   return null;

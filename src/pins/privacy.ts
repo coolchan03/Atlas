@@ -10,7 +10,7 @@ type ArtifactCopy = { conversationId: string; projectId?: string };
 let readArtifacts: () => readonly ArtifactCopy[] = () => [];
 let artifactReaderReady = () => true;
 export function registerArtifactReader(reader: () => readonly ArtifactCopy[], ready = () => true): void { readArtifacts = reader; artifactReaderReady = ready; }
-export type RecoveryCopy = {kind:'chat'|'course';originalId:string;projectId?:string};
+export type RecoveryCopy = {kind:'chat'|'course'|'project'|'agent';originalId:string;projectId?:string};
 let readRecovery:()=>readonly RecoveryCopy[]=()=>[];
 let recoveryReady=()=>true;
 export function registerRecoveryReader(reader:()=>readonly RecoveryCopy[],ready=()=>true){readRecovery=reader;recoveryReady=ready;}
@@ -62,12 +62,12 @@ function artifactCopiesMatch(copies: readonly ArtifactCopy[], target: { id: stri
 }
 const RECOVERY_COPY_ERROR='Recently deleted contains a separate copy from this chat or project. Restore it or remove it permanently in Storage before applying PIN protection.';
 function recoveryCopiesMatch(copies:readonly RecoveryCopy[],id:string,kind:ProtectedKind):boolean {
-  return copies.some(c=>kind==='chat'?c.kind==='chat'&&c.originalId===id:c.projectId===id);
+  return copies.some(c=>kind==='chat'?c.kind==='chat'&&c.originalId===id:c.projectId===id||c.kind==='project'&&c.originalId===id);
 }
 export function recoveryCopies(items:unknown):RecoveryCopy[] {
   if(!Array.isArray(items))throw new Error('Recently deleted could not be verified.');
   return items.map(item=>{
-    if(!item||!['chat','course'].includes(item.kind)||typeof item.originalId!=='string'||!item.payload||typeof item.payload!=='object'||item.payload.id!==item.originalId)throw new Error('Recently deleted could not be verified. Open Storage to review the records.');
+    if(!item||!['chat','course','project','agent'].includes(item.kind)||typeof item.originalId!=='string'||!item.payload||typeof item.payload!=='object'||item.payload.id!==item.originalId)throw new Error('Recently deleted could not be verified. Open Storage to review the records.');
     const projectId=item.payload.projectId;
     if(projectId!=null&&typeof projectId!=='string')throw new Error('Recently deleted contains an invalid project reference.');
     return {kind:item.kind,originalId:item.originalId,projectId:projectId??undefined};

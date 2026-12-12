@@ -36,6 +36,18 @@ export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools
   { id: 'phone', label: 'Phone', hint: 'Location, places on your offline maps, battery and storage, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'draft_message', 'schedule_task', 'make_helper', 'clipboard_copy', 'share_text'] },
 ];
 
+/** Tools grouped under their permission group, in group order. A tool sits under the first group that lists it. */
+export function toolSections<T extends { id: string }>(tools: T[]): Array<{ id: string; label: string; tools: T[] }> {
+  const used = new Set<string>();
+  const sections = TOOL_GROUPS.map(g => {
+    const members = tools.filter(t => g.tools.includes(t.id) && !used.has(t.id));
+    members.forEach(t => used.add(t.id));
+    return { id: g.id, label: g.label, tools: members };
+  }).filter(s => s.tools.length > 0);
+  const rest = tools.filter(t => !used.has(t.id));
+  return rest.length ? [...sections, { id: 'other', label: 'Other', tools: rest }] : sections;
+}
+
 /** Whether every tool of a group is on. */
 export const groupIsOn = (tools: string[], enabled: string[]): boolean => tools.every((t) => enabled.includes(t));
 

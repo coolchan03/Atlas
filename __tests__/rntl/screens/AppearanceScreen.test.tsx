@@ -67,13 +67,10 @@ describe('AppearanceScreen', () => {
   it('puts the chosen AI style into the system prompt', () => {
     const view = render(<AppearanceScreen />);
     fireEvent.press(view.getByTestId('fold-ai'));
-    fireEvent.press(view.getByTestId('fold-about'));
     fireEvent.press(view.getByText('Brief'));
     fireEvent.press(view.getByText('Playful'));
-    fireEvent.changeText(view.getByTestId('ai-custom'), 'Use metric units.');
     const prompt = resolveAgentPrompt(undefined, 'You are helpful.');
     expect(prompt).toMatch(/Keep answers short/);
     expect(prompt).toMatch(/playful/i);
-    expect(prompt).toMatch(/Use metric units\./);
   });
 });

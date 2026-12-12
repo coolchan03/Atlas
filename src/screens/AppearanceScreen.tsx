@@ -13,8 +13,6 @@ import { useAppStore } from '../stores';
 import { parseCustomTheme, ACCENTS, SKINS, CHAT_LAYOUTS, FONT_CHOICES, PALETTES, TEXT_SIZES, LAYOUT_MODES, type Appearance } from '../theme/appearance';
 import { NavBarSettings } from '../components/NavBarSettings';
 import { AI_LENGTHS, AI_LEVELS, AI_TONES, type AiStyle } from '../services/aiStyle';
-import { ABOUT_FIELDS, useAboutMe } from '../stores/aboutMeStore';
-import { MemoryManager } from '../components/MemoryManager';
 import { useUnits } from '../atlasTools/units';
 import { useMaps } from '../atlasMaps/maps';
 import { whatToTry } from '../utils/whatToTry';
@@ -73,8 +71,6 @@ export const AppearanceScreen: React.FC = () => {
   const updateSettings = useAppStore(s => s.updateSettings);
   const appearance: Appearance = settings.appearance ?? {};
   const ai: AiStyle = settings.aiStyle ?? {};
-  const about = useAboutMe(st => st.about);
-  const setAbout = useAboutMe(st => st.setField);
   const setLook = (patch: Partial<Appearance>) => updateSettings({ appearance: { ...appearance, ...patch } });
   const [themeText, setThemeText] = React.useState('');
   const [themeMsg, setThemeMsg] = React.useState('');
@@ -266,21 +262,6 @@ export const AppearanceScreen: React.FC = () => {
         <Text style={styles.note}>The AI can say what city you are in or near, from the phone's last GPS reading and a built-in list of large cities. It never leaves the phone, and the AI only gets the city and country, not coordinates. Needs location allowed once (open Maps).</Text>
         </>)}
 
-        {fold('about', 'About you', <>
-        <Text style={styles.note}>Every chat knows this, so you do not have to repeat it. Fill in only what you want; each box is optional.</Text>
-        {ABOUT_FIELDS.map(f => (
-          <View key={f.key}>
-            <Text style={styles.label}>{f.label}</Text>
-            <TextInput testID={`about-${f.key}`} value={about[f.key]} onChangeText={v => setAbout(f.key, v)}
-              placeholder={f.placeholder} placeholderTextColor={colors.textMuted} multiline={f.multiline} style={styles.input} />
-          </View>
-        ))}
-        <MemoryManager />
-        <Text style={styles.label}>Always remember (standing instructions)</Text>
-        <TextInput testID="ai-custom" value={ai.custom ?? ''} onChangeText={custom => setAi({ custom: custom.slice(0, 1200) })}
-          placeholder="e.g. Use metric units. I am studying nursing. Call me Sam."
-          placeholderTextColor={colors.textMuted} multiline style={styles.input} />
-        </>)}
 
         </ScrollView>
     </SafeAreaView>

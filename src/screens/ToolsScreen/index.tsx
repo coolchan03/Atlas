@@ -10,7 +10,7 @@ import { FONTS, TYPOGRAPHY, SPACING } from '../../constants';
 import { AVAILABLE_TOOLS } from '../../services/tools';
 import { useAppStore, useChatStore } from '../../stores';
 import { useAgentStore } from '../../stores/agentStore';
-import { resetChatTools, toggleChatTool, toolSourceFor, toolsForConversation, setChatToolGroup, withGroup, groupIsOn, TOOL_GROUPS, PROJECT_TOOL_IDS } from '../../services/tools/chatTools';
+import { resetChatTools, toggleChatTool, toolSourceFor, toolsForConversation, setChatToolGroup, withGroup, groupIsOn, TOOL_GROUPS, toolSections, PROJECT_TOOL_IDS } from '../../services/tools/chatTools';
 import { useToolApprovals, setToolAllowedForChat, allowToolsForChat } from '../../services/tools/toolApprovals';
 import { useToolKillSwitch } from '../../services/tools/killSwitch';
 import { classifyTool, needsApproval } from '../../services/tools/toolPolicy';
@@ -193,7 +193,10 @@ export const ToolsScreen: React.FC = () => {
 
 
         {conv && <ChatApprovalSwitch chatId={conv.id} tools={shownTools} allowed={allowedHere} />}
-        {(safeMode ? [] : shownTools).map(tool => {
+        {(safeMode ? [] : toolSections(shownTools)).map(section => (
+          <View key={section.id} testID={`tool-section-${section.id}`}>
+          <Text style={styles.sectionHeading}>{section.label}</Text>
+          {section.tools.map(tool => {
           const isEnabled = enabledTools.includes(tool.id);
           return (
             <React.Fragment key={tool.id}>
@@ -219,7 +222,9 @@ export const ToolsScreen: React.FC = () => {
             </View>
             </React.Fragment>
           );
-        })}
+          })}
+          </View>
+        ))}
         <TouchableOpacity onPress={() => navigation.navigate('ToolAudit')} style={styles.hint} testID="tools-audit">
           <Text style={styles.scopeReset}>Tool audit: every tool call on this phone</Text>
         </TouchableOpacity>
@@ -318,6 +323,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     marginTop: 2,
   },
   scopeNote: { marginBottom: SPACING.md, gap: SPACING.xs },
+  sectionHeading: { ...TYPOGRAPHY.label, color: colors.textSecondary, marginTop: SPACING.lg, marginBottom: SPACING.xs, textTransform: 'uppercase' as const },
   killButton: {
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,

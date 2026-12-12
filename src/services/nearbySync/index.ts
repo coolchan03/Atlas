@@ -8,7 +8,8 @@ import { useAuthStore } from '../../stores/authStore';
 import { collectProjectFiles, restoreProjectFiles } from '../../atlasTools/projectBackupFiles';
 import { mergeAgents, mergeConversations, mergeProjects, validateSnapshot } from './merge';
 import type { SyncSnapshot } from './merge';
-import { applyTombstones, captureRemovals, combineTombstones, emptyTombstones, removedByTombstones, validateTombstones } from './tombstones';
+import { keepRemovedItems } from './removedItems';
+import { applyTombstones, captureRemovals, combineTombstones, emptyTombstones, validateTombstones } from './tombstones';
 import type { Tombstones, SyncKind } from './tombstones';
 import { applyStores, localStores } from './stores';
 import { applySecrets, localSecrets } from './secrets';
@@ -264,7 +265,7 @@ class NearbySyncService {
       applyTombstones(useProjectStore.getState().projects, combined.projects),
       applyTombstones(remote.projects, combined.projects), isProtectedProjectUnlocked);
     const projectIds = new Set(nextProjects.items.filter(p => !p.pinVerifier && !p.protectedBlob).map(p => p.id));
-    const removedChats = removedByTombstones(useChatStore.getState().conversations, combined.conversations);
+    keepRemovedItems(combined);
     const nextChats = mergeConversations(
       applyTombstones(useChatStore.getState().conversations, combined.conversations),
       applyTombstones(remote.conversations.filter(c => !c.projectId || projectIds.has(c.projectId) || c.pinVerifier),
@@ -276,7 +277,6 @@ class NearbySyncService {
     try {
       useProjectStore.setState({ projects: nextProjects.items });
       useChatStore.setState({ conversations: nextChats.items });
-      require('./removedChats').keepRemovedChats(removedChats);
       useAgentStore.setState({ agents: nextAgents.items });
       this.deleted = combined;
     } finally { this.applyingRemote = false; }
