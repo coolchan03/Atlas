@@ -6,7 +6,7 @@ import { useChatStore } from '../../stores/chatStore';
 import { useAgentStore } from '../../stores/agentStore';
 import { useAuthStore } from '../../stores/authStore';
 import { collectProjectFiles, restoreProjectFiles } from '../../atlasTools/projectBackupFiles';
-import { mergeAgents, mergeConversations, mergeProjects, validateSnapshot } from './merge';
+import { markSent, mergeAgents, mergeConversations, mergeProjects, sharedSyncTime, validateSnapshot } from './merge';
 import type { SyncSnapshot } from './merge';
 import { keepRemovedItems } from './removedItems';
 import { applyTombstones, captureRemovals, combineTombstones, emptyTombstones, validateTombstones } from './tombstones';
@@ -201,7 +201,7 @@ class NearbySyncService {
     const lockedChats = await openLockedChatsForBackup().catch(() => []);
     const recordings = useRecordings.getState().recordings;
     return {
-      version: 1, sourceId: this.deviceId, projects: [...projects, ...lockedProjects],
+      version: 1, sourceId: this.deviceId, at: markSent(), projects: [...projects, ...lockedProjects],
       conversations: [...conversations, ...lockedChats], agents, files, deleted: this.deleted,
       stores: await localStores(), audio: await audioOnPhone(recordings.map(r => r.id)),
       voiceRefs: await voiceRefsOnPhone().catch(() => []),
@@ -285,7 +285,7 @@ class NearbySyncService {
     try { await applyStores(remote.stores, this.deleted.recordings); } finally { this.applyingRemote = false; }
     // API keys last, once the remote servers they belong to are here.
     if (this.shareSecrets) await applySecrets(remote.secrets);
-    this.publish({ lastSync: new Date().toISOString(), lastError: this.fileNote });
+    this.publish({ lastSync: sharedSyncTime(remote.at), lastError: this.fileNote });
   }
   private async incoming(message: Incoming) {
     let ownsBusy = false;

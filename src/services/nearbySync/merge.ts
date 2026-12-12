@@ -8,6 +8,8 @@ import type { Tombstones } from './tombstones';
 export interface SyncSnapshot {
   version: 1;
   sourceId: string;
+  /** When the sending phone built this snapshot (ms). Older phones leave it out. */
+  at?: number;
   projects: Project[];
   conversations: Conversation[];
   agents: Agent[];
@@ -173,3 +175,16 @@ export function validateSnapshot(value: unknown): SyncSnapshot {
   }
   return obj as SyncSnapshot;
 }
+
+let lastSentAt = 0;
+/** Called as this phone builds a snapshot: remembers when, and returns the time to put in it. */
+export const markSent = (): number => (lastSentAt = Date.now());
+/**
+ * The time both phones show for the same sync: the later of this phone's last send and the other phone's. Each phone has
+ * seen both times once the exchange is done, so both choose the same one. An older phone that sends none falls back to now.
+ */
+export const sharedSyncTime = (remoteAt: unknown): string => {
+  const theirs = typeof remoteAt === 'number' && Number.isFinite(remoteAt) && remoteAt <= Date.now() + 60_000 ? remoteAt : 0;
+  const at = Math.max(lastSentAt, theirs);
+  return new Date(at || Date.now()).toISOString();
+};

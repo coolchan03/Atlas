@@ -27,6 +27,7 @@ export const ComposeScreen: React.FC = () => {
   const empty = !text.trim();
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'android' ? 'height' : 'padding'} keyboardVerticalOffset={0}>
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <TouchableOpacity onPress={() => close(null)} accessibilityRole="button" accessibilityLabel="Cancel" testID="compose-cancel" style={styles.action}>
           <Text style={[styles.actionText, { color: colors.textSecondary }]}>Cancel</Text>
@@ -43,7 +44,6 @@ export const ComposeScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
       </View>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'android' ? 'height' : 'padding'} keyboardVerticalOffset={0}>
         <TextInput
           value={text}
           onChangeText={setText}

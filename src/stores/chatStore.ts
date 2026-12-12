@@ -207,7 +207,8 @@ export const useChatStore = create<ChatState>()(
       restoreConversation: (conversation) => {
         set((state) => state.conversations.some((c) => c.id === conversation.id)
           ? state
-          : { conversations: [conversation, ...state.conversations] });
+          // A restored chat counts as edited now, so a deletion note that already reached the other phone cannot remove it again.
+          : { conversations: [{ ...conversation, updatedAt: new Date().toISOString() }, ...state.conversations] });
       },
 
       setActiveConversation: (conversationId) => {

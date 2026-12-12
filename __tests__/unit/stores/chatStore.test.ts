@@ -22,6 +22,15 @@ describe('chatStore', () => {
     resetStores();
   });
 
+  it('counts a restored chat as edited now, so an old deletion note cannot remove it again', () => {
+    const id = useChatStore.getState().createConversation('model-1', 'Restore me');
+    const original = { ...getChatState().conversations.find((c) => c.id === id)!, updatedAt: '2020-01-01T00:00:00.000Z' };
+    useChatStore.getState().deleteConversation(id);
+    useChatStore.getState().restoreConversation(original);
+    const restored = getChatState().conversations.find((c) => c.id === id)!;
+    expect(Date.parse(restored.updatedAt)).toBeGreaterThan(Date.parse('2021-01-01T00:00:00.000Z'));
+  });
+
   describe('Atlas agent, privacy and archive controls', () => {
     it('defaults new conversations to no agent and supports selecting another agent', () => {
       const id = useChatStore.getState().createConversation('model');
