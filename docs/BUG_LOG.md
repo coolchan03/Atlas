@@ -88,13 +88,13 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 82 | promise-no-catch | `src/services/sandbox/sandboxPage.ts:66` | NOT-A-BUG | Same chain as sandboxPage.ts:65; rejection reaches its handler |
 | 83 | promise-no-catch | `src/services/modelManager/download.ts:735` | NOT-A-BUG | Chain ends in a catch that is intentionally silent; the finalize path is separately guarded |
 | 84 | promise-no-catch | `src/cpa/course.ts:60` | NOT-A-BUG | Chain ends in a catch (best effort, documented) |
-| 85 | promise-no-catch | `src/topics/generationQueue.ts:56` | OPEN | |
-| 86 | promise-no-catch | `src/accounting/BusinessPanel.tsx:29` | OPEN | |
-| 87 | promise-no-catch | `src/accounting/workspace.ts:119` | OPEN | |
-| 88 | promise-no-catch | `src/knowledge/KnowledgeScreen.tsx:169` | OPEN | |
-| 89 | promise-no-catch | `src/atlasTools/dailyBrief.ts:133` | OPEN | |
-| 90 | promise-no-catch | `src/atlasTools/runtimePower.ts:44` | OPEN | |
-| 91 | promise-no-catch | `src/diagnostics/selfCheck.ts:16` | OPEN | |
+| 85 | promise-no-catch | `src/topics/generationQueue.ts:56` | NOT-A-BUG | Both the resolve and reject paths call release |
+| 86 | promise-no-catch | `src/accounting/BusinessPanel.tsx:29` | NOT-A-BUG | The second then argument sets the error text |
+| 87 | promise-no-catch | `src/accounting/workspace.ts:119` | NOT-A-BUG | Returned to the caller, so the failure reaches it |
+| 88 | promise-no-catch | `src/knowledge/KnowledgeScreen.tsx:169` | DEFERRED | The Remove confirmation action calls a delete whose failure path is not yet read |
+| 89 | promise-no-catch | `src/atlasTools/dailyBrief.ts:133` | NOT-A-BUG | Returned to the caller, which awaits it |
+| 90 | promise-no-catch | `src/atlasTools/runtimePower.ts:44` | NOT-A-BUG | syncNativeState catches its own native failures and logs them |
+| 91 | promise-no-catch | `src/diagnostics/selfCheck.ts:16` | NOT-A-BUG | Re-rejects the wrapper promise, which the caller awaits |
 | 92 | promise-no-catch | `src/coding/codingTool.ts:123` | OPEN | |
 | 93 | promise-no-catch | `src/coding/CodingRulesScreen.tsx:17` | OPEN | |
 | 94 | promise-no-catch | `src/coding/CodingRulesScreen.tsx:18` | OPEN | |
