@@ -11,6 +11,8 @@ import { ragService } from '../services/rag';
 import { askRemote } from './remoteAsk';
 import { runBackgroundJob } from '../services/llmJobQueue';
 import { reuseNote } from '../atlasTools/speedHooks';
+import { COVERED_SHOWN, fitSources } from './fitSources';
+import { activeModelSpeeds } from '../atlasTools/speed';
 import { knowledgeSource } from '../services/rag/knowledgeSource';
 import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import { buildCrossword, buildWordSearch, LearningTerm, normalizeLearningWord } from './learningGames';
@@ -524,12 +526,12 @@ async function writeOutlinedEpisode(
     const last = i === outline.length - 1 || ((reaches || finished) && !alwaysAfter);
     const where = placement({ first: i === 0, last }, opts.noWelcome);
     const recap = lines.slice(-3).map((l) => `${l.host}: ${l.text}`).join('\n');
-    const covered = outline.slice(0, i).map((o) => `- ${o.topic.slice(0, 90)}`).join('\n');
+    const covered = outline.slice(Math.max(0, i - COVERED_SHOWN), i).map((o) => `- ${o.topic.slice(0, 60)}`).join('\n');
     const howMany = howManyLines(opts, n);
     const cast = opts.castFor?.(i) ?? cfg.cast;
     const t = await ask(
       'You write natural spoken scripts from sources. Say ONLY what the sources say: never add names, numbers, dates, places or quotes that are not in them. Never tell the listener what to feel or think about the subject. Never mention source numbers.',
-      `SOURCES:\n${sourceBlock(part.sources)}\n\nEpisode: "${title}". Style: ${cfg.style}. Cast: ${cast}.\nThis item: ${part.topic}\n${where}\n${recap ? ["Last lines so far:\n", String(recap), "\n"].join("") : ''}${covered ? ["Already covered (do not repeat or retell these):\n", String(covered), "\n"].join("") : ''}${opts.rules ? ["", String(opts.rules), "\n"].join("") : ''}${howMany}, exactly in this format:\n${cfg.fmt}`,
+      `SOURCES:\n${sourceBlock(fitSources(part.sources, activeModelSpeeds().prefill))}\n\nEpisode: "${title}". Style: ${cfg.style}. Cast: ${cast}.\nThis item: ${part.topic}\n${where}\n${recap ? ["Last lines so far:\n", String(recap), "\n"].join("") : ''}${covered ? ["Already covered (do not repeat or retell these):\n", String(covered), "\n"].join("") : ''}${opts.rules ? ["", String(opts.rules), "\n"].join("") : ''}${howMany}, exactly in this format:\n${cfg.fmt}`,
     );
     const written = withoutRepeats(parseLines(t, cfg.hosts).slice(0, n + 2), lines);
     if (lines.length && written.length) storyStarts.push(lines.length);
@@ -561,7 +563,7 @@ async function writeOutlinedEpisode(
         try {
           const t = await ask(
             'You write natural spoken scripts from sources. Say ONLY what the sources say: never add names, numbers, dates, places or quotes that are not in them. Never tell the listener what to feel or think. Never mention source numbers.',
-            `SOURCES:\n${sourceBlock(part.sources)}\n\nEpisode: "${title}". Style: ${cfg.style}. Cast: ${opts.castFor?.(seg.item) ?? cfg.cast}.\nThis item: ${part.topic}\nThe item was already covered with these lines:\n${seg.lines.map((l) => ["", String(l.host), ": ", String(l.text)].join("")).join('\n')}\n\nGo deeper: write ${missing} MORE lines that continue straight on, adding the background, who is affected and what to watch for, using only details the sources give. Add only facts the lines above have not said; if the sources hold nothing more, write fewer lines. Do not repeat or greet.${opts.rules ? ["\n", String(opts.rules)].join("") : ''}\nExactly this format:\n${cfg.fmt}`,
+            `SOURCES:\n${sourceBlock(fitSources(part.sources, activeModelSpeeds().prefill))}\n\nEpisode: "${title}". Style: ${cfg.style}. Cast: ${opts.castFor?.(seg.item) ?? cfg.cast}.\nThis item: ${part.topic}\nThe item was already covered with these lines:\n${seg.lines.map((l) => ["", String(l.host), ": ", String(l.text)].join("")).join('\n')}\n\nGo deeper: write ${missing} MORE lines that continue straight on, adding the background, who is affected and what to watch for, using only details the sources give. Add only facts the lines above have not said; if the sources hold nothing more, write fewer lines. Do not repeat or greet.${opts.rules ? ["\n", String(opts.rules)].join("") : ''}\nExactly this format:\n${cfg.fmt}`,
           );
           // Against everything written so far, in every story, not only the first pass: a deepening pass repeated the one before it.
           const more = withoutRepeats(parseLines(t, cfg.hosts).slice(0, missing + 1), segments.flatMap((s) => s.lines));
