@@ -7,6 +7,7 @@ const llama = require('./lib/llama.cjs');
 const sd = require('./lib/sd.cjs');
 const nearbyLib = require('./lib/nearby.cjs');
 const shellRun = require('./lib/shell.cjs');
+const voicebox = require('./lib/voicebox.cjs');
 let nearby = null; // created once the secrets store is ready
 const secrets = require('./lib/secrets.cjs');
 const windowState = require('./lib/windowState.cjs');
@@ -208,6 +209,14 @@ function registerIpc() {
   ipcMain.handle('shell:run', async (_e, req = {}) => {
     try { return await shellRun.runShell({ ...req, enabled: req.enabled === true, approved: req.approved === true }); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
   });
+  // Voice lab and cloner: the voicebox server runs only when the renderer says voice is on, and is reached through allowed routes only.
+  ipcMain.handle('voice:start', async (_e, req = {}) => {
+    try { if (req.enabled !== true) throw new Error('The voice lab is off. Turn it on in Settings first.'); return await voicebox.start({ command: req.command, args: Array.isArray(req.args) ? req.args : [], dataDir: req.dataDir }); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+  });
+  ipcMain.handle('voice:request', async (_e, req = {}) => {
+    try { return await voicebox.request(req); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+  });
+  ipcMain.handle('voice:stop', () => { voicebox.stop(); return true; });
   ipcMain.handle('secrets:get', (_e, k) => secrets.get(k));
   ipcMain.handle('secrets:set', (_e, k, v) => secrets.set(k, v));
   ipcMain.handle('secrets:remove', (_e, k) => secrets.remove(k));
@@ -304,5 +313,5 @@ app.whenReady().then(async () => {
   if (!isDev) setTimeout(() => void checkForUpdates(), 15000);
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
-app.on('window-all-closed', () => { llama.stopAll(); sd.stopAll(); void nearby?.stop(); if (process.platform !== 'darwin') app.quit(); });
-app.on('before-quit', () => { quitting = true; llama.stopAll(); sd.stopAll(); });
+app.on('window-all-closed', () => { llama.stopAll(); sd.stopAll(); voicebox.stop(); void nearby?.stop(); if (process.platform !== 'darwin') app.quit(); });
+app.on('before-quit', () => { quitting = true; llama.stopAll(); sd.stopAll(); voicebox.stop(); });

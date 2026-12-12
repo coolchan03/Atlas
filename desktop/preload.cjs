@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('atlasHost', {
   openExternal: (url) => inv('shell:openExternal', url),
   openclaw: { chat: (req) => inv('openclaw:chat', req) },
   shell: { run: (req) => inv('shell:run', req) },
+  voice: { start: (req) => inv('voice:start', req), request: (req) => inv('voice:request', req), stop: () => inv('voice:stop') },
   secrets: { get: (k) => inv('secrets:get', k), set: (k, v) => inv('secrets:set', k, v), remove: (k) => inv('secrets:remove', k) },
   llama: {
     capabilities: () => inv('llama:capabilities'), start: (o) => inv('llama:start', o), stop: (id) => inv('llama:stop', id),
