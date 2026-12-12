@@ -5,6 +5,7 @@
  * - nothing starts until the person points Settings at a voicebox server program (`command`, `args`): it is not shipped in the app;
  * - it listens on 127.0.0.1 only, on a port picked here, and the app can reach it only through `request`, not as a raw URL;
  * - only the routes the voice lab needs are let through (health, profiles, samples, generate, audio), with a size cap on replies;
+ * - a voice sample goes up as a base64 file in `upload` (the one route that takes a file), never as a path on this computer;
  * - the process is stopped when the app quits or `stop` is called.
  * TODO: the Settings control for the program path, a progress readout while a model downloads, and an engine terms notice
  * (some engine weights are non-commercial).
@@ -24,6 +25,7 @@ const ROUTES = [
   /^(GET|POST) \/profiles\/[\w-]+\/samples$/,
   /^DELETE \/profiles\/samples\/[\w-]+$/,
   /^POST \/generate$/,
+  /^POST \/generate\/stream$/,
   /^GET \/generate\/[\w-]+\/status$/,
   /^POST \/generate\/[\w-]+\/cancel$/,
   /^GET \/audio\/[\w-]+$/,
@@ -47,10 +49,23 @@ function freePort() {
   });
 }
 
-function rawRequest(method, path, body, timeoutMs) {
+/** A multipart/form-data body with one file part and some text fields, as the sample upload route expects. */
+function multipart(upload) {
+  const boundary = `----atlas${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`;
+  const safe = (s) => String(s).replace(/["\r\n]/g, '');
+  const parts = [];
+  for (const [k, v] of Object.entries(upload.fields || {})) parts.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${safe(k)}"\r\n\r\n${String(v)}\r\n`));
+  parts.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safe(upload.filename || 'sample.wav')}"\r\nContent-Type: ${safe(upload.type || 'audio/wav')}\r\n\r\n`));
+  parts.push(Buffer.from(String(upload.base64 || ''), 'base64'));
+  parts.push(Buffer.from(`\r\n--${boundary}--\r\n`));
+  return { data: Buffer.concat(parts), type: `multipart/form-data; boundary=${boundary}` };
+}
+
+function rawRequest(method, path, body, timeoutMs, upload) {
   return new Promise((resolve, reject) => {
-    const data = body === undefined ? null : Buffer.from(JSON.stringify(body));
-    const req = http.request({ host: '127.0.0.1', port, method, path, timeout: timeoutMs, headers: data ? { 'content-type': 'application/json', 'content-length': data.length } : {} }, (res) => {
+    const form = upload ? multipart(upload) : null;
+    const data = form ? form.data : body === undefined ? null : Buffer.from(JSON.stringify(body));
+    const req = http.request({ host: '127.0.0.1', port, method, path, timeout: timeoutMs, headers: data ? { 'content-type': form ? form.type : 'application/json', 'content-length': data.length } : {} }, (res) => {
       const parts = [];
       let size = 0;
       res.on('data', (c) => { size += c.length; if (size > REPLY_CAP) { req.destroy(new Error('The voice server reply is too large.')); return; } parts.push(c); });
@@ -97,10 +112,11 @@ function stop() {
 }
 
 /** One call to an allowed route. A JSON reply comes back as `json`; anything else (audio) comes back as base64 in `base64`. */
-async function request({ method = 'GET', path, body }) {
+async function request({ method = 'GET', path, body, upload }) {
   if (!child || !port) throw new Error('The voice server is not running.');
   if (typeof path !== 'string' || !allowed(method, path)) throw new Error('That voice server route is not allowed.');
-  const r = await rawRequest(String(method).toUpperCase(), path, body, REQUEST_TIMEOUT_MS);
+  if (upload && !/^POST \/profiles\/[\w-]+\/samples$/.test(`${String(method).toUpperCase()} ${path.split('?')[0]}`)) throw new Error('Files can only be uploaded as a voice sample.');
+  const r = await rawRequest(String(method).toUpperCase(), path, body, REQUEST_TIMEOUT_MS, upload);
   if (/json/i.test(r.type)) { let json = null; try { json = JSON.parse(r.body.toString('utf8')); } catch { /* leave null */ } return { status: r.status, json }; }
   return { status: r.status, type: r.type, base64: r.body.toString('base64') };
 }
