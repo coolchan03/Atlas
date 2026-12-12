@@ -13,6 +13,7 @@ export function buildFeedPrompt(topic: string, options: { cast?: CastMember[] } 
     `Invent ${channels} channels about "${topic}", each with ${postsEach} posts.`,
     ...people,
     'Each post has a channel, an invented author handle, a title, a short body, and 1-2 comments.',
+    'Make comments read like a real thread: some agree, some reply to each other by name, and now and then two people argue or fight about the post. Keep the fights short and in character, never cruel to a real person.',
     'Everything is fiction. Do not use real people, real companies or real posts.',
     'Reply with only a JSON array: [{"channel","author","title","body","comments":[{"author","body"}]}]',
   ].join('\n');

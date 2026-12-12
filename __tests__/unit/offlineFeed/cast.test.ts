@@ -24,3 +24,11 @@ describe('feed cast', () => {
     expect(prompt).toContain(cast[0].personality);
   });
 });
+
+describe('feed comments', () => {
+  it('asks for threads where people reply to each other and sometimes argue', () => {
+    const prompt = buildFeedPrompt('bikes');
+    expect(prompt).toMatch(/reply to each other/);
+    expect(prompt).toMatch(/argue or fight/);
+  });
+});
