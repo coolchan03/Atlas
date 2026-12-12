@@ -1,0 +1,28 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { useTheme } from '../../../theme';
+
+/** A message longer than this is drawn in pages: a single huge block of text is slow to lay out and can take the app down. */
+export const CLAMP_CHARS = 12_000;
+
+/**
+ * Gives `children` the first page of `text`, and a "Show more" line that adds the next page. Short text and text still arriving
+ * (streaming) pass through whole. The full text always stays in the chat; only what is drawn is paged.
+ */
+export function ClampedText({ text, streaming, children }: Readonly<{ text: string; streaming?: boolean; children: (shown: string) => React.ReactNode }>) {
+  const { colors } = useTheme();
+  const [limit, setLimit] = useState(CLAMP_CHARS);
+  if (streaming || text.length <= limit) return <>{children(text)}</>;
+  const cut = text.lastIndexOf('\n', limit) > limit * 0.8 ? text.lastIndexOf('\n', limit) : limit;
+  const left = text.length - cut;
+  return (
+    <>
+      {children(text.slice(0, cut))}
+      <TouchableOpacity onPress={() => setLimit(cut + CLAMP_CHARS)} accessibilityRole="button" testID="show-more-text" style={styles.more}>
+        <Text style={{ color: colors.primary }}>Show more ({left.toLocaleString()} more characters)</Text>
+      </TouchableOpacity>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({ more: { paddingVertical: 8 } });

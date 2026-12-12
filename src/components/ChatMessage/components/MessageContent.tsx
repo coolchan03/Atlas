@@ -3,6 +3,7 @@ import { View, Text } from 'react-native';
 import { ThinkingIndicator } from '../../ThinkingIndicator';
 import { MarkdownText } from '../../MarkdownText';
 import { BlinkingCursor } from './BlinkingCursor';
+import { ClampedText, CLAMP_CHARS } from './ClampedText';
 import { ThinkingBlock } from './ThinkingBlock';
 import type { ParsedContent } from '../types';
 
@@ -89,19 +90,20 @@ export function MessageContent({
       {(() => {
         if (parsedContent.response) {
           if (isUser) {
+            // Selectable text is the heaviest to draw, so a long message is not selectable (copy is in the message menu).
             return (
-              <Text
-                testID="message-text"
-                style={[styles.text, styles.userText]}
-                selectable
-              >
-                {parsedContent.response}
-              </Text>
+              <ClampedText text={parsedContent.response}>
+                {(shown) => (
+                  <Text testID="message-text" style={[styles.text, styles.userText]} selectable={parsedContent.response.length <= CLAMP_CHARS}>
+                    {shown}
+                  </Text>
+                )}
+              </ClampedText>
             );
           }
           return (
             <View testID="message-text">
-              <MarkdownText>{parsedContent.response}</MarkdownText>
+              <ClampedText text={parsedContent.response} streaming={isStreaming}>{(shown) => <MarkdownText>{shown}</MarkdownText>}</ClampedText>
               {isStreaming && <BlinkingCursor />}
             </View>
           );

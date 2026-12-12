@@ -16,6 +16,7 @@ import { ComposerIconsRow } from './ComposerIconsRow';
 import { AttachStep } from 'react-native-spotlight-tour';
 import { triggerHaptic } from '../../services/haptics';
 import logger from '../../utils/logger';
+import { LongPasteChip, useLongPaste } from './LongPaste';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../CustomAlert';
 import { createStyles, PILL_ICON_SIZE } from './styles';
 import { QueueRow } from './Toolbar';
@@ -63,7 +64,6 @@ interface ChatInputProps {
 }
 
 /** Longest text the box takes. Pasting a whole book into one message froze or crashed the app on a phone. */
-const MAX_MESSAGE_CHARS = 150_000;
 const IMAGE_MODE_CYCLE: ImageModeState[] = ['auto', 'force', 'disabled'];
 
 /**
@@ -158,11 +158,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   // The unsent text is kept per chat, so a restart brings it back (see chats/draftStore.ts).
   const draftKey = conversationId ?? NEW_CHAT_DRAFT;
   const [message, setMessage] = useState(() => starterText ?? recoverDraft(draftKey));
-  const onType = (text: string) => {
-    if (text.length <= MAX_MESSAGE_CHARS) return setMessage(text);
-    setMessage(text.slice(0, MAX_MESSAGE_CHARS));
-    setAlertState(showAlert('Message cut short', `The box holds ${MAX_MESSAGE_CHARS.toLocaleString()} characters. The end of what you pasted was cut off. Split the rest into a second message or a file.`, [{ text: 'OK', onPress: () => setAlertState(hideAlert()) }]));
-  };
+  const longPaste = useLongPaste(() => setAlertState(showAlert('Too long', 'That is more than a million characters in one message. Put it in a file instead.', [{ text: 'OK', onPress: () => setAlertState(hideAlert()) }])));
+  const onType = (text: string) => setMessage(longPaste.take(text) ? '' : text);
   useEffect(() => { if (starterText) setMessage(starterText); }, [starterText]);
   useEffect(() => { useChatDrafts.getState().setDraft(draftKey, message); }, [draftKey, message]);
   // "Ask about this" on a reply puts a quote of it in front of what is being typed.
@@ -222,14 +219,15 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     updateAppSettings(require('../../atlasTools/thinking').nextLevel(appSettings));
   };
 
-  const canSend = (message.trim().length > 0 || attachments.length > 0) && !disabled;
+  const canSend = (message.trim().length > 0 || longPaste.held.length > 0 || attachments.length > 0) && !disabled;
 
   const handleSend = () => {
     logger.log(`[COMPOSER-SM] handleSend canSend=${canSend} disabled=${disabled} hasText=${message.trim().length > 0} attachments=${attachments.length} imageMode=${imageMode}`);
     if (!canSend) return;
     triggerHaptic('impactMedium');
-    onSend(message.trim(), attachments.length > 0 ? attachments : undefined, imageMode);
+    onSend(longPaste.compose(message), attachments.length > 0 ? attachments : undefined, imageMode);
     setMessage('');
+    longPaste.clear();
     clearAttachments();
     inputRef.current?.focus();
     if (imageMode === 'force') {
@@ -386,6 +384,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   return (
     <View style={styles.container}>
+      <LongPasteChip chars={longPaste.held.length} onRemove={longPaste.clear} />
       <AttachmentPreview attachments={attachments} onRemove={removeAttachment} onImagePress={onImagePress} />
       <QueueRow
         queueCount={queueCount}

@@ -56,6 +56,7 @@ import { wantsSteps } from '../../workflows/bigRequest';
 import { journalEvent } from '../../utils/crashJournal';
 import { wantsLongRun } from '../../longrun/intent';
 import { ModelReadyOutcome, ensureReadyOrAlert } from './modelReadiness';
+import { SPLIT_CHARS, partsToSend } from '../../services/longMessage';
 type SetState<T> = Dispatch<SetStateAction<T>>;
 const FALLBACK_RECENT_MESSAGE_COUNT = 2;
 
@@ -788,7 +789,8 @@ async function interruptForSend(deps: GenerationDeps): Promise<void> {
   if (busy && deps.settings?.sendWhileBusy === 'interrupt') await handleStopFn(deps);
 }
 export async function handleSendFn(deps: GenerationDeps, call: SendCall): Promise<void> {
-  const { text, attachments, imageMode = 'auto', startGeneration } = call;
+  const { attachments, imageMode = 'auto', startGeneration } = call;
+  let { text } = call;
   abortPreload(); // user acted — stop background warming so it can't block them
   if (!deps.hasActiveModel) {
     // A text message in an open chat is kept and sent once a model is selected (see services/chat/offlineSendQueue).
@@ -811,6 +813,13 @@ export async function handleSendFn(deps: GenerationDeps, call: SendCall): Promis
     deps.setActiveConversation(targetConversationId);
   }
   await interruptForSend(deps);
+  // A very long message goes as numbered parts in this chat; the earlier parts are added as they are and the last one is sent as the turn.
+  if (!attachments?.length && imageMode !== 'force' && text.length > SPLIT_CHARS) {
+    const parts = partsToSend(text);
+    logger.log(`[LONG-MSG] splitting ${text.length} chars into ${parts.length} parts`);
+    for (const part of parts.slice(0, -1)) deps.addMessage(targetConversationId, { role: 'user', content: part });
+    text = parts[parts.length - 1];
+  }
   // Cross-modality serialization: queue if any generation is running (routed later).
   if (generationService.getState().isGenerating || imageGenerationService.getState().isGenerating || researchInFlight || isTextRoutingBusy()) {
     const messageText = appendAttachmentText(text, attachments);
