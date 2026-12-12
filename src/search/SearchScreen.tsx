@@ -10,8 +10,10 @@ import { commandHits } from './commandPalette';
 import { useCommandPalette } from '../stores/commandPaletteStore';
 import { askWhere } from './askWhere';
 import { searchDocuments } from './documentSearch';
+import { useAgentStore } from '../stores/agentStore';
+import { AVAILABLE_TOOLS } from '../services/tools/registry';
 
-const HEADINGS: Record<SearchKind, string> = { screen: 'Screens and settings', chat: 'Chats', project: 'Projects', model: 'Models', document: 'Documents' };
+const HEADINGS: Record<SearchKind, string> = { screen: 'Screens and settings', chat: 'Chats', project: 'Projects', model: 'Models', document: 'Documents', agent: 'Agents', tool: 'Tools' };
 
 /** One box that finds chats (and what was said in them), projects, models, and every screen and settings page. */
 export const SearchScreen: React.FC = () => {
@@ -22,12 +24,13 @@ export const SearchScreen: React.FC = () => {
   const conversations = useChatStore((s) => s.conversations);
   const projects = useProjectStore((s) => s.projects);
   const models = useAppStore((s) => s.downloadedModels);
+  const agents = useAgentStore((s) => s.agents);
   const favorites = useCommandPalette(s => s.favorites);
   const recent = useCommandPalette(s => s.recent);
   const commandMode = !query.trim() || query.trimStart().startsWith('>');
   const hits = useMemo(
-    () => commandMode ? commandHits(query, favorites, recent) : [...searchEverything(query, { conversations, projects, models: models.map((m) => ({ id: m.id, name: m.name })) }), ...searchDocuments(query, projects)],
-    [query, commandMode, favorites, recent, conversations, projects, models],
+    () => commandMode ? commandHits(query, favorites, recent) : [...searchEverything(query, { conversations, projects, agents, tools: AVAILABLE_TOOLS, models: models.map((m) => ({ id: m.id, name: m.name })) }), ...searchDocuments(query, projects)],
+    [query, commandMode, favorites, recent, conversations, projects, models, agents],
   );
   const [suggested, setSuggested] = useState<{ query: string; hits: SearchHit[] } | null>(null);
   const [asking, setAsking] = useState(false);

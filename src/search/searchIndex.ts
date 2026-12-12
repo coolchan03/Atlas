@@ -3,7 +3,7 @@
  * pages (found by their name or by what people call them: "dark mode", "delete files", "PIN"). Pure, so ranking is tested
  * without a device. Locked chats and the hidden course project are never searched.
  */
-export type SearchKind = 'screen' | 'chat' | 'project' | 'model' | 'document';
+export type SearchKind = 'screen' | 'chat' | 'project' | 'model' | 'document' | 'agent' | 'tool';
 export interface SearchHit { kind: SearchKind; id: string; title: string; detail?: string; route: string; params?: object; icon: string; score: number }
 
 import type {RootStackParamList} from '../navigation/types';
@@ -104,6 +104,9 @@ export interface SearchData {
   conversations: { id: string; title: string; messages: { role: string; content: string; isSystemInfo?: boolean }[]; pinVerifier?: string; protectedBlob?: unknown; projectId?: string; isPrivate?: boolean; updatedAt?: string }[];
   projects: { id: string; name: string; description: string; course?: string; pinVerifier?: string; protectedBlob?: unknown }[];
   models: { id: string; name: string }[];
+  /** Agents and tools are optional so older callers keep working. Hidden agents are never searched. */
+  agents?: { id: string; name: string; description: string; hidden?: boolean }[];
+  tools?: { id: string; displayName: string; description: string }[];
 }
 
 const snippet = (text: string, q: string) => {
@@ -134,6 +137,20 @@ export function canSearchProject(p: SearchData['projects'][number]): boolean {
   return !p.pinVerifier && !p.protectedBlob && p.course !== 'language';
 }
 
+/** Agents and tools the person has. Hidden agents are never listed. */
+function agentHits(agents: NonNullable<SearchData['agents']>, q: string, words: string[]): SearchHit[] {
+  return agents.filter(a => !a.hidden).flatMap(a => {
+    const score = Math.max(rank(a.name, q, words) * 3, rank(a.description, q, words));
+    return score ? [{ kind: 'agent' as const, id: a.id, title: a.name, detail: a.description || undefined, route: 'AgentEdit', params: { agentId: a.id }, icon: 'user', score }] : [];
+  });
+}
+function toolHits(tools: NonNullable<SearchData['tools']>, q: string, words: string[]): SearchHit[] {
+  return tools.flatMap(t => {
+    const score = Math.max(rank(t.displayName, q, words) * 3, rank(t.description, q, words));
+    return score ? [{ kind: 'tool' as const, id: t.id, title: t.displayName, detail: t.description, route: 'Tools', icon: 'tool', score }] : [];
+  });
+}
+
 export function searchEverything(query: string, data: SearchData, limit = 6): SearchHit[] {
   const q = norm(query.trim());
   if (q.length < 2) return [];
@@ -157,6 +174,7 @@ export function searchEverything(query: string, data: SearchData, limit = 6): Se
     const score = rank(m.name, q, words) * 3;
     if (score) hits.push({ kind: 'model', id: m.id, title: m.name, route: 'ModelTest', params: { modelId: m.id }, icon: 'cpu', score });
   }
-  const order: SearchKind[] = ['screen', 'chat', 'project', 'model'];
+  hits.push(...agentHits(data.agents ?? [], q, words), ...toolHits(data.tools ?? [], q, words));
+  const order: SearchKind[] = ['screen', 'chat', 'project', 'model', 'agent', 'tool'];
   return order.flatMap((k) => hits.filter((h) => h.kind === k).sort((a, b) => b.score - a.score).slice(0, limit));
 }

@@ -31,6 +31,7 @@ import { SPACING } from '../constants';
 import { ChatsSplitFrame, PaneRoute, useSplitLayout } from './ChatsSplitPane';
 
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
+import { archiveVisibleFolder } from '../chats/archiveFolder';
 import { useAgentStore } from '../stores/agentStore';
 import { useActiveTextModel } from '../hooks/useActiveTextModel';
 import { activeModelService, llmService, remoteServerManager } from '../services';
@@ -263,6 +264,11 @@ export const ChatsListScreen: React.FC = () => {
           <Text style={styles.chatTitle} numberOfLines={1}>{row.name}</Text>
           {!row.locked && <Text style={styles.chatPreview}>{row.count} {row.count === 1 ? 'chat' : 'chats'}</Text>}
         </View>
+        {!row.locked && !showArchived && (
+          <TouchableOpacity onPress={() => archiveVisibleFolder(sortedConversations, row.projectId)} accessibilityLabel={`Archive ${row.name}`} testID={`project-chat-folder-archive-${row.projectId}`} style={staticStyles.h4}>
+            <Icon name="archive" size={17} color={colors.textMuted} />
+          </TouchableOpacity>
+        )}
         {row.pinned && <Icon name="star" size={15} color={colors.primary} />}
         <Icon name={open ? 'chevron-down' : 'chevron-right'} size={18} color={colors.textMuted} />
       </TouchableOpacity>
