@@ -142,3 +142,20 @@ export async function fitMessagesToContext<T extends ContextMessage>(options: {
     promptTokens: await count(kept), budgetTokens: budget,
   };
 }
+
+/** Longest an older message may be in the prompt. The newest message is handled by the fit below, not here. */
+export const OLDER_MESSAGE_CHARS = 8000;
+
+/**
+ * Keeps one very long earlier message from being tokenized and re-sent on every later turn. The start and end
+ * of the message are kept, with a marker between them. The saved chat is unchanged.
+ */
+export function capOlderMessages<T extends ContextMessage>(messages: T[], maxChars = OLDER_MESSAGE_CHARS): T[] {
+  const newestIndex = messages.reduce((last, m, i) => (m.role === 'system' ? last : i), -1);
+  return messages.map((m, i) => {
+    if (i === newestIndex || m.role === 'system' || m.content.length <= maxChars) return m;
+    const edge = Math.floor(maxChars / 2);
+    const omitted = m.content.length - 2 * edge;
+    return { ...m, content: `${m.content.slice(0, edge)}\n[${omitted} characters of this earlier message omitted]\n${m.content.slice(-edge)}` };
+  });
+}
