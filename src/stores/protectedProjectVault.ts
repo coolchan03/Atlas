@@ -2,6 +2,7 @@ import RNFS from 'react-native-fs';
 import { NativeModules, Platform } from 'react-native';
 import logger from '../utils/logger';
 import type { RagDocument } from '../services/rag/database';
+import { parseRecord } from '../utils/parseRecord';
 
 /**
  * Encrypted document vault for a PIN-protected project.
@@ -79,7 +80,7 @@ async function readFile(projectId: string, pin: string, verifier: string): Promi
   if (!await RNFS.exists(filePath(projectId))) return [];
   const blob = await RNFS.readFile(filePath(projectId), 'utf8');
   const plain = await native().decryptProtectedItem('project', itemId(projectId), blob, pin, verifier);
-  const parsed = JSON.parse(plain);
+  const parsed = parseRecord(plain, 'Protected documents');
   if (parsed?.v !== 1 || !Array.isArray(parsed.docs)) throw new Error('Protected documents are damaged.');
   return parsed.docs as VaultDoc[];
 }

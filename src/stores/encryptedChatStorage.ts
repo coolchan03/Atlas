@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, NativeModules, Platform } from 'react-native';
 import type { Conversation } from '../types';
 import { unlockedProjectPin } from './protectionState';
+import { parseRecord, collectionOf } from '../utils/parseRecord';
 
 // Ordinary chats are stored normally. Only individually PIN-protected chats
 // are persisted as encrypted, title-less placeholders.
@@ -57,7 +58,7 @@ const placeholder = (conv: Conversation, blob: string): Conversation => ({
 // Storage reads and point updates contain already-sealed placeholders, not live plaintext.
 // Only persist writes from the hydrated store may re-encrypt unlocked conversation bodies.
 async function sealedState(text: string, reencryptUnlocked = true): Promise<string> {
-  const root = JSON.parse(text);
+  const root = parseRecord(text, 'Chat storage');
   if (!Array.isArray(root?.state?.conversations)) throw new Error('Invalid saved chat state.');
   const out: Conversation[] = [];
   for (const conv of root.state.conversations as Conversation[]) {
@@ -174,7 +175,7 @@ async function recover(conv: Conversation, pin: string): Promise<{ restored: Con
     await saveReplacement(conv.id, placeholder(conv, upgraded));
     blob = upgraded;
   } else clear = await api.decryptProtectedItem('chat', conv.id, blob, pin, conv.pinVerifier);
-  const restored = JSON.parse(clear) as Conversation;
+  const restored = parseRecord(clear, 'Protected chat') as Conversation;
   if (restored.id !== conv.id || !Array.isArray(restored.messages)) throw new Error('Damaged protected chat.');
   latestBlobs.set(conv.id, blob);
   return { restored, blob };
@@ -300,8 +301,8 @@ export const encryptedChatStorage = {
         await AsyncStorage.removeItem(OLD_KEY);
       }
     }
-    const parsed = JSON.parse(raw);
-    (parsed.state.conversations as Conversation[]).forEach(c => { if (c.protectedBlob) latestBlobs.set(c.id, c.protectedBlob); });
+    const conversations = collectionOf(raw, 'conversations', 'Chat storage') as Conversation[];
+    conversations.forEach(c => { if (c.protectedBlob) latestBlobs.set(c.id, c.protectedBlob); });
     return raw;
   },
   async setItem(key: string, value: string): Promise<void> {

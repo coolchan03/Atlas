@@ -41,14 +41,15 @@ it('writes the story bible and running summary when a writing project is created
   const made = createNamed('writing', 'Night Ferry');
   expect(made.kind).toBe('writing');
 
-  await waitFor(() => expect(RNFS.writeFile).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(RNFS.writeFile).toHaveBeenCalledTimes(3));
   const written = (RNFS.writeFile as jest.Mock).mock.calls.map((c) => c[0] as string);
   expect(written).toEqual([
     expect.stringMatching(new RegExp(`project_${made.id}/Story bible\\.md$`)),
     expect.stringMatching(new RegExp(`project_${made.id}/Running summary\\.md$`)),
+    expect.stringMatching(new RegExp(`project_${made.id}/Book so far\\.md$`)),
   ]);
   expect((RNFS.writeFile as jest.Mock).mock.calls[0][1]).toContain('# Story bible');
-  await waitFor(() => expect(mockIndexDocument).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(mockIndexDocument).toHaveBeenCalledTimes(3));
   expect(mockIndexDocument).toHaveBeenCalledWith(expect.objectContaining({ projectId: made.id, fileName: 'Story bible.md' }));
 });
 

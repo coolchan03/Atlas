@@ -2,6 +2,7 @@ import { logIgnored } from '../utils/logIgnored';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Conversation, Project } from '../types';
 import { chatStoreRef, projectStoreRef } from '../stores/storeRefs';
+import { parseRecord } from '../utils/parseRecord';
 
 export interface PinSource { id: string; conversationId: string | null }
 export interface PinScope { conversations: readonly Conversation[]; projects: readonly Project[] }
@@ -85,16 +86,16 @@ export async function assertNoPinCopies(id: string, kind: ProtectedKind): Promis
   assertNoLivePinCopies(id, kind);
   const artifactRaw = await AsyncStorage.getItem('atlas-artifacts');
   if (artifactRaw != null) {
-    const artifacts = JSON.parse(artifactRaw)?.state?.artifacts;
+    const artifacts = parseRecord(artifactRaw, 'Saved artifacts')?.state?.artifacts;
     if (!Array.isArray(artifacts)) throw new Error('Saved artifacts could not be verified. Open the Artifacts page before applying protection.');
     const copies = artifacts.flatMap((a: {source?:ArtifactCopy}) => a?.source ? [a.source] : []);
     if (artifactCopiesMatch(copies, { id, kind, ids: sourceIds(id,kind,livePinScope()) })) throw new Error(ARTIFACT_COPY_ERROR);
   }
   const recoveryRaw=await AsyncStorage.getItem('atlas-trash');
-  if(recoveryRaw!=null&&recoveryCopiesMatch(recoveryCopies(JSON.parse(recoveryRaw)?.state?.items),id,kind))throw new Error(RECOVERY_COPY_ERROR);
+  if(recoveryRaw!=null&&recoveryCopiesMatch(recoveryCopies(parseRecord(recoveryRaw, 'Recovery list')?.state?.items),id,kind))throw new Error(RECOVERY_COPY_ERROR);
   const raw = await AsyncStorage.getItem('atlas-pins');
   if (raw == null) return;
-  const pins = JSON.parse(raw)?.state?.pins;
+  const pins = parseRecord(raw, 'Saved pins')?.state?.pins;
   if (!Array.isArray(pins)) throw new Error('Saved pins could not be verified. Open the Pinned page before applying protection.');
   const ids = sourceIds(id, kind, livePinScope());
   if (pins.some((p: PinSource) => p && p.conversationId !== null && ids.has(p.conversationId))) throw new Error(PIN_COPY_ERROR);

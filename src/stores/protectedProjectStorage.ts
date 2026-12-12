@@ -6,6 +6,7 @@ import { protectedStudyVault } from './protectedStudyVault';
 import logger from '../utils/logger';
 import { logIgnored } from '../utils/logIgnored';
 import { isProtectedProjectUnlocked, unlockedProjectPin, unlockedProjectIds, unlockedProjectEntries, rememberProjectPin, forgetProjectPin, forgetAllProjectPins } from './protectionState';
+import { parseRecord } from '../utils/parseRecord';
 
 export { isProtectedProjectUnlocked };
 
@@ -50,7 +51,7 @@ const stub = (p: Project, blob: string): Project => ({
   pinVerifier: p.pinVerifier, protectedBlob: blob,
 });
 const seal = async (raw: string, reencryptUnlocked = true): Promise<string> => {
-  const root = JSON.parse(raw);
+  const root = parseRecord(raw, 'Project storage');
   if (!Array.isArray(root?.state?.projects)) throw new Error('Invalid project persistence data.');
   const projects: Project[] = [];
   for (const p of root.state.projects as Project[]) {
@@ -72,7 +73,7 @@ async function writeReplacement(id: string, project: Project): Promise<void> {
   return queue(async () => {
     const text = await AsyncStorage.getItem(KEY);
     if (!text) throw new Error('Project is not saved yet. Retry when saving finishes.');
-    const root = JSON.parse(text);
+    const root = parseRecord(text, 'Project storage');
     const index = root.state.projects.findIndex((p: Project) => p.id === id);
     if (index < 0) throw new Error('Project was not found in saved data.');
     root.state.projects[index] = project;
@@ -216,7 +217,7 @@ async function decryptProject(p: Project, pin: string): Promise<Project> {
   if (!p.pinVerifier || !p.protectedBlob) throw new Error('Project is not protected.');
   const blob = blobs.get(p.id) || p.protectedBlob;
   const text = await native().decryptProtectedItem('project', p.id, blob, pin, p.pinVerifier);
-  const decrypted = JSON.parse(text) as Project;
+  const decrypted = parseRecord(text, 'Protected project') as Project;
   if (decrypted.id !== p.id || typeof decrypted.systemPrompt !== 'string') throw new Error('Protected project data is invalid.');
   return decrypted;
 }
@@ -244,7 +245,7 @@ export async function openProtectedProjectsForBackup(): Promise<Project[]> {
 async function adoptPortableProject(p: Project, pin: string): Promise<void> {
   const api = native();
   if (!p.pinVerifier || !await api.verifyChatPin(pin, p.pinVerifier)) throw new Error('Incorrect PIN.');
-  const payload = JSON.parse(await api.decryptPortableBackup(p.protectedBlob!, portablePass(pin, p.id)));
+  const payload = parseRecord(await api.decryptPortableBackup(p.protectedBlob!, portablePass(pin, p.id)), 'Protected project backup');
   if (payload?.v !== 1 || payload.project?.id !== p.id) throw new Error('Protected project backup is damaged.');
   if (Array.isArray(payload.docs) && payload.docs.length) await protectedVault.seal(p.id, { pin, verifier: p.pinVerifier }, payload.docs);
   if (Array.isArray(payload.study) && payload.study.length) await protectedStudyVault.seal(p.id, { pin, verifier: p.pinVerifier }, payload.study);

@@ -38,6 +38,8 @@ const STORES: Record<string, () => any> = {
   'atlas-daily-brief': () => require('./dailyBrief').useBriefPrefs,
   'atlas-checklists': () => require('./checklists').useChecklists,
   'atlas-journal': () => require('../journal/store').useJournal,
+  'atlas-journal-import': () => require('../stores/journalStore').useJournalStore,
+  'atlas-therapy-memory': () => require('../stores/therapyStore').useTherapyStore,
   'atlas-trips': () => require('../trip/store').useTrips,
   'atlas-capsules': () => require('../capsule/store').useCapsules,
   'atlas-trails': () => require('../trail/store').useTrails,

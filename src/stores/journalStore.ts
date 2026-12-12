@@ -50,7 +50,7 @@ export const useJournalStore = create<JournalState>()(persist((set, get) => ({
   removeTracked: (term) => set({ tracked: get().tracked.filter(t => t !== term) }),
   clear: () => set({ entries: [] }),
 }), {
-  name: 'atlas-journal',
+  name: 'atlas-journal-import',
   storage: createJSONStorage(() => AsyncStorage),
   partialize: s => ({ entries: s.entries, tracked: s.tracked }),
   merge: (saved, current) => {
