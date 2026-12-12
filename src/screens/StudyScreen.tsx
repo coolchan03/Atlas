@@ -10,7 +10,7 @@ import { PodcastVoicePicker } from '../components/PodcastVoicePicker';
 import { Fold } from '../components/Fold';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { useBriefMedia, type BriefMediaState } from '../study/useBriefMedia';
-import { castLine, nativeEpisodeQueue, preRenderEpisode, playLine, playJingle, setPodcastSpeed, stopPodcastAudio } from '../atlasVoice/podcastAudio';
+import { castLine, nativeEpisodeQueue, growingEpisodeQueue, isGrowing, preRenderEpisode, playLine, playJingle, setPodcastSpeed, stopPodcastAudio } from '../atlasVoice/podcastAudio';
 import * as nativePlayer from '../atlasVoice/nativeAudioPlayer';
 import { storyJumps, currentStory } from '../study/storyJumps';
 import { resumeLine } from '../study/listenPosition';
@@ -321,7 +321,10 @@ export const StudyScreen: React.FC = () => {
       // continues even when the app is backgrounded (the JS AudioContext pauses then).
       let usedNative = false;
       if (Platform.OS === 'android' && audioKey && nativePlayer.isAvailable()) {
-        const queue = await nativeEpisodeQueue(audioKey, items, { from, tunes, jingleVolume: prefs.jingleVolume ?? 'normal', speed: isBrief ? prefs.speed ?? 1 : 1 });
+        const queueOpts = { from, tunes, jingleVolume: prefs.jingleVolume ?? 'normal', speed: isBrief ? prefs.speed ?? 1 : 1 };
+        // A player that can take more files while it plays starts after the first line and gets the rest as they are made.
+        const growable = nativePlayer.supportsGrowing();
+        const queue = growable ? await growingEpisodeQueue(audioKey, items, queueOpts) : await nativeEpisodeQueue(audioKey, items, queueOpts);
         if (queue && !isStopped()) {
           usedNative = true;
           finished = await new Promise<boolean>((resolve) => {
@@ -343,7 +346,14 @@ export const StudyScreen: React.FC = () => {
             const unE = nativePlayer.onError((message) => { logger.warn(`[POD] native player: ${message}`); noteBriefTrace(`[POD] native player: ${message}`); if (/_jingles/.test(message)) return; settle(false); });
             // Poll isStopped() so the native service halts when the user taps stop.
             const poll = setInterval(() => { if (isStopped()) { nativePlayer.stop(); settle(false); } }, 500);
-            nativePlayer.play(queue.paths, { startIndex: 0, speed: isBrief ? prefs.speed ?? 1 : 1 });
+            const playOpts = { startIndex: 0, speed: isBrief ? prefs.speed ?? 1 : 1 };
+            if (isGrowing(queue)) {
+              nativePlayer.playGrowing([...queue.paths], playOpts);
+              queue.grow(nativePlayer.append, isStopped).catch((e: unknown) => {
+                logger.warn(`[POD] could not add the rest of the briefing: ${String((e as Error)?.message ?? e)}`);
+                nativePlayer.append([], false); // let the player finish what it has instead of waiting for more
+              });
+            } else nativePlayer.play(queue.paths, playOpts);
           });
         }
       }

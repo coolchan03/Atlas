@@ -35,6 +35,23 @@ export function play(files: string[], opts: PlayOptions = {}): void {
   AtlasAudio.play(files, opts.startIndex ?? 0, opts.speed ?? 1.0, opts.volume ?? 1.0);
 }
 
+/** Whether this build's player can take more files while it plays (older builds only play a finished list). */
+export function supportsGrowing(): boolean {
+  return isAvailable() && typeof AtlasAudio.playGrowing === 'function' && typeof AtlasAudio.append === 'function';
+}
+
+/** Like play, but the queue waits at its end for append() instead of finishing. */
+export function playGrowing(files: string[], opts: PlayOptions = {}): void {
+  if (!supportsGrowing()) throw new Error('This audio player cannot add files while playing');
+  AtlasAudio.playGrowing(files, opts.startIndex ?? 0, opts.speed ?? 1.0, opts.volume ?? 1.0);
+}
+
+/** Adds files to the end of the playing queue. `moreComing` false says this is the last batch. */
+export function append(files: string[], moreComing: boolean): void {
+  if (!supportsGrowing()) return;
+  AtlasAudio.append(files, moreComing);
+}
+
 export function stop(): void {
   if (!isAvailable()) return;
   AtlasAudio.stop();

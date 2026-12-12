@@ -146,6 +146,36 @@ describe('episodes in the background', () => {
     expect(plain.paths).toHaveLength(2);
   });
 
+  it('starts after the first line and adds the rest as they are made, saying when the last batch has gone', async () => {
+    const { mod } = load();
+    const queue = await mod.growingEpisodeQueue('g', items(3), { from: 0 });
+    expect(queue.paths).toHaveLength(1);
+    expect(mod.isGrowing(queue)).toBe(true);
+    const batches: { paths: string[]; more: boolean }[] = [];
+    await queue.grow((paths: string[], more: boolean) => batches.push({ paths, more }), () => false);
+    expect(batches.map((b) => b.more)).toEqual([true, false]);
+    expect(batches.flatMap((b) => b.paths)).toHaveLength(2);
+    expect([...queue.lineAtIndex.entries()]).toEqual([[0, 0], [1, 1], [2, 2]]);
+    expect(queue.paths).toHaveLength(3);
+  });
+
+  it('adds nothing more once the listener has stopped', async () => {
+    const { mod } = load();
+    const queue = await mod.growingEpisodeQueue('s', items(3), { from: 0 });
+    const append = jest.fn();
+    await queue.grow(append, () => true);
+    expect(append).not.toHaveBeenCalled();
+  });
+
+  it('is not growing when every line is already made', async () => {
+    const { mod } = load();
+    mod.preRenderEpisode('done', items(2));
+    await settle();
+    const queue = await mod.growingEpisodeQueue('done', items(2), { from: 0 });
+    expect(mod.isGrowing(queue)).toBe(false);
+    expect(queue.paths).toHaveLength(2);
+  });
+
   it('treats an empty or cut-short line file as missing, so it is never played as silence', async () => {
     const { mod, RNFS } = load();
     mod.preRenderEpisode('cut', items(2));

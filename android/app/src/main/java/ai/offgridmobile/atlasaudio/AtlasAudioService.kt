@@ -33,6 +33,7 @@ class AtlasAudioService : Service() {
     companion object {
         const val ACTION_PLAY     = "ai.offgridmobile.atlas.AUDIO_PLAY"
         const val ACTION_STOP     = "ai.offgridmobile.atlas.AUDIO_STOP"
+        const val ACTION_APPEND   = "ai.offgridmobile.atlas.AUDIO_APPEND"
         const val ACTION_PROGRESS = "ai.offgridmobile.atlas.AUDIO_PROGRESS"
         const val ACTION_FINISHED = "ai.offgridmobile.atlas.AUDIO_FINISHED"
         const val ACTION_ERROR    = "ai.offgridmobile.atlas.AUDIO_ERROR"
@@ -42,6 +43,7 @@ class AtlasAudioService : Service() {
         const val EXTRA_MESSAGE   = "message"
         const val EXTRA_SPEED     = "speed"
         const val EXTRA_VOLUME    = "volume"
+        const val EXTRA_MORE      = "moreComing"
         private const val CHANNEL_ID       = "atlas_audio"
         private const val NOTIFICATION_ID  = 8043
     }
@@ -51,6 +53,9 @@ class AtlasAudioService : Service() {
     private var currentIndex = 0
     private var speed = 1f
     private var volume = 1f
+    /** True while the person is told more files are still being made: the queue waits at its end instead of finishing. */
+    private var moreComing = false
+    private var waiting = false
     private var audioManager: AudioManager? = null
     private var focusRequest: AudioFocusRequest? = null
 
@@ -63,11 +68,20 @@ class AtlasAudioService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> { stopPlayback(); return START_NOT_STICKY }
+            ACTION_APPEND -> {
+                // Nothing is playing (the service was stopped): there is nothing to add the files to.
+                if (files.isEmpty() && player == null && !waiting) { stopSelf(); return START_NOT_STICKY }
+                val extra = intent.getStringArrayListExtra(EXTRA_FILES) ?: ArrayList()
+                moreComing = intent.getBooleanExtra(EXTRA_MORE, false)
+                files = files + extra
+                if (waiting) { waiting = false; playNext() }
+            }
             ACTION_PLAY -> {
                 val newFiles = intent.getStringArrayListExtra(EXTRA_FILES) ?: return START_NOT_STICKY
                 val startAt  = intent.getIntExtra(EXTRA_START, 0)
                 speed  = intent.getFloatExtra(EXTRA_SPEED, 1f).coerceIn(0.5f, 3f)
                 volume = intent.getFloatExtra(EXTRA_VOLUME, 1f).coerceIn(0f, 1f)
+                moreComing = intent.getBooleanExtra(EXTRA_MORE, false)
                 startQueue(newFiles, startAt)
             }
         }
@@ -80,16 +94,21 @@ class AtlasAudioService : Service() {
         // stopSelf(), or Android 8+ throws RemoteServiceException.
         releasePlayer()
         abandonAudioFocus()
+        waiting = false
         files = newFiles
         currentIndex = startAt.coerceIn(0, maxOf(0, newFiles.size - 1))
-        if (files.isEmpty()) { broadcastFinished(); stopForegroundAndSelf(); return }
+        if (files.isEmpty() && !moreComing) { broadcastFinished(); stopForegroundAndSelf(); return }
         requestAudioFocus()
         showNotification("Playing…")  // calls startForeground() — must come before playNext()
         playNext()
     }
 
     private fun playNext() {
-        if (currentIndex >= files.size) { onQueueFinished(); return }
+        if (currentIndex >= files.size) {
+            // The files so far are done but more are still being made: wait here and carry on when they are added.
+            if (moreComing) { waiting = true; return }
+            onQueueFinished(); return
+        }
         broadcastProgress(currentIndex)
         val path = files[currentIndex]
         try {
@@ -145,6 +164,8 @@ class AtlasAudioService : Service() {
     }
 
     private fun stopPlayback() {
+        waiting = false
+        moreComing = false
         releasePlayer()
         abandonAudioFocus()
         stopForegroundAndSelf()

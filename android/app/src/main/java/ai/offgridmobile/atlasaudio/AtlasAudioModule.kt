@@ -69,7 +69,26 @@ class AtlasAudioModule(private val reactContext: ReactApplicationContext)
     }
 
     @ReactMethod
-    fun play(files: ReadableArray, startIndex: Int, speed: Double, volume: Double) {
+    fun play(files: ReadableArray, startIndex: Int, speed: Double, volume: Double) = start(files, startIndex, speed, volume, false)
+
+    /** Like play, but the queue waits at its end for append() instead of finishing, until append() says nothing more is coming. */
+    @ReactMethod
+    fun playGrowing(files: ReadableArray, startIndex: Int, speed: Double, volume: Double) = start(files, startIndex, speed, volume, true)
+
+    /** Adds files to the end of the playing queue. `moreComing` false says this is the last batch. */
+    @ReactMethod
+    fun append(files: ReadableArray, moreComing: Boolean) {
+        val list = ArrayList<String>()
+        for (i in 0 until files.size()) files.getString(i)?.let { list.add(it) }
+        val intent = Intent(reactContext, AtlasAudioService::class.java).apply {
+            action = AtlasAudioService.ACTION_APPEND
+            putStringArrayListExtra(AtlasAudioService.EXTRA_FILES, list)
+            putExtra(AtlasAudioService.EXTRA_MORE, moreComing)
+        }
+        reactContext.startService(intent)
+    }
+
+    private fun start(files: ReadableArray, startIndex: Int, speed: Double, volume: Double, moreComing: Boolean) {
         ensureReceiverRegistered()
         val list = ArrayList<String>()
         for (i in 0 until files.size()) files.getString(i)?.let { list.add(it) }
@@ -79,6 +98,7 @@ class AtlasAudioModule(private val reactContext: ReactApplicationContext)
             putExtra(AtlasAudioService.EXTRA_START, startIndex)
             putExtra(AtlasAudioService.EXTRA_SPEED, speed.toFloat())
             putExtra(AtlasAudioService.EXTRA_VOLUME, volume.toFloat())
+            putExtra(AtlasAudioService.EXTRA_MORE, moreComing)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             reactContext.startForegroundService(intent)

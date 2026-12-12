@@ -310,6 +310,60 @@ export interface NativeEpisodeQueueOpts {
   speed?: number;
 }
 
+/** One file in the native queue: a tune, a quiet gap, or a line of speech (which has its line number and can be made on demand). */
+interface QueueUnit { line?: number; path: () => Promise<string>; ready: () => Promise<boolean>; make?: () => Promise<unknown> }
+
+/** A quiet file the length of the gap between stories, made once and kept. */
+async function ensurePauseFile(seconds: number, playSpeed: number): Promise<string> {
+  const secs = Math.max(1, Math.round(seconds * Math.max(0.5, playSpeed)));
+  const p = `${root()}/_jingles/pause-${secs}s-v1.wav`;
+  if (!(await RNFS.exists(p))) {
+    await RNFS.mkdir(`${root()}/_jingles`);
+    await RNFS.writeFile(p, toBase64(wavBytes(new Int16Array(secs * 8000), 8000)), 'base64');
+  }
+  return p;
+}
+
+/** The files of an episode in playing order, without making any that are missing. */
+function planNativeEpisode(key: string, items: CastLine[], opts: NativeEpisodeQueueOpts): QueueUnit[] {
+  const { from, tunes, jingleVolume = 'normal', speed: playSpeed = 1 } = opts;
+  const first = Math.max(0, from);
+  const units: QueueUnit[] = [];
+  const tune = (kind: JingleKind): QueueUnit => ({ path: () => ensureJingleFile(kind, jingleVolume), ready: async () => true });
+  if (tunes && (tunes.intro ?? first === 0)) units.push(tune('intro'));
+  for (let i = first; i < items.length; i++) {
+    if (tunes && i > first && tunes.storyStarts.includes(i)) {
+      units.push(tune('chime'));
+      if (tunes.pauseSeconds) units.push({ path: () => ensurePauseFile(tunes.pauseSeconds!, playSpeed), ready: async () => true });
+    }
+    const p = pathFor(key, i, items[i]);
+    units.push({ line: i, path: async () => p, ready: () => isSpeechFile(p), make: () => render({ key, items, i }, true) });
+  }
+  if (tunes) units.push(tune('outro'));
+  return units;
+}
+
+/** The files from unit `at` on that are ready now, stopping at the first line that has not been made yet. */
+async function takeReady(units: QueueUnit[], at: number): Promise<{ paths: string[]; lines: (number | undefined)[]; next: number }> {
+  const paths: string[] = [];
+  const lines: (number | undefined)[] = [];
+  let next = at;
+  while (next < units.length && (await units[next].ready())) { paths.push(await units[next].path()); lines.push(units[next].line); next++; }
+  return { paths, lines, next };
+}
+
+function noteQueue(paths: string[], lineAtIndex: Map<number, number>, opts: NativeEpisodeQueueOpts): void {
+  const { from, tunes } = opts;
+  podNote('log', `[POD] queue of ${paths.length} files from line ${Math.max(0, from)}: intro ${!!tunes && (tunes.intro ?? from <= 0)}, outro ${!!tunes}, story pause ${tunes?.pauseSeconds ?? 0}s`);
+  noteBriefTrace(`[POD] queue: ${paths.map((x, i) => (lineAtIndex.has(i) ? 'line '.concat(String(lineAtIndex.get(i))) : /_jingles\/(\w+)/.exec(x)?.[1] ?? 'file')).join(', ')}`);
+}
+
+const lineIndexOf = (lines: (number | undefined)[], offset = 0): Map<number, number> => {
+  const map = new Map<number, number>();
+  lines.forEach((line, k) => { if (line !== undefined) map.set(offset + k, line); });
+  return map;
+};
+
 /**
  * Builds an ordered list of WAV file paths for playing an episode with the
  * native background player (Android only). Jingle files are created on demand.
@@ -322,40 +376,56 @@ export async function nativeEpisodeQueue(
   opts: NativeEpisodeQueueOpts,
 ): Promise<{ paths: string[]; lineAtIndex: Map<number, number> } | null> {
   if (!renderable(items)) return null;
-  const { from, tunes, jingleVolume = 'normal', speed: playSpeed = 1 } = opts;
-  const paths: string[] = [];
-  const lineAtIndex = new Map<number, number>();
-  const first = Math.max(0, from);
+  const units = planNativeEpisode(key, items, opts);
+  const got = await takeReady(units, 0);
+  if (got.next < units.length) return null;
+  const lineAtIndex = lineIndexOf(got.lines);
+  noteQueue(got.paths, lineAtIndex, opts);
+  return { paths: got.paths, lineAtIndex };
+}
 
-  const addJingle = async (kind: JingleKind): Promise<void> => { paths.push(await ensureJingleFile(kind, jingleVolume)); };
+/** A queue that can start before every line is made: `grow` adds the rest as each is rendered (isGrowing: lines are still to come). */
+export interface GrowingQueue {
+  paths: string[];
+  lineAtIndex: Map<number, number>;
+  /** True when lines are still missing and `grow` has to be run. */
+  growing: boolean;
+  /** Makes the missing lines in order and hands each batch of ready files to `append(paths, moreComing)`. Ends when all are added or `stopped()`. */
+  grow: (append: (paths: string[], moreComing: boolean) => void, stopped: () => boolean) => Promise<void>;
+}
 
-  /** A quiet file the length of the gap between stories, made once and kept. */
-  const addPause = async (seconds: number): Promise<void> => {
-    const secs = Math.max(1, Math.round(seconds * Math.max(0.5, playSpeed)));
-    const p = `${root()}/_jingles/pause-${secs}s-v1.wav`;
-    if (!(await RNFS.exists(p))) {
-      await RNFS.mkdir(`${root()}/_jingles`);
-      await RNFS.writeFile(p, toBase64(wavBytes(new Int16Array(secs * 8000), 8000)), 'base64');
+export const isGrowing = (q: { paths: string[] } | GrowingQueue): q is GrowingQueue => 'grow' in q && q.growing;
+
+/**
+ * Like nativeEpisodeQueue, but it waits only for the first line (making it first if need be) and plays what is ready; the rest is added
+ * while it plays, so a briefing starts after one line instead of after all of them. Null when this phone cannot save speech.
+ */
+export async function growingEpisodeQueue(key: string, items: CastLine[], opts: NativeEpisodeQueueOpts): Promise<GrowingQueue | null> {
+  if (!renderable(items)) return null;
+  const units = planNativeEpisode(key, items, opts);
+  let got = await takeReady(units, 0);
+  if (got.next < units.length && got.paths.length === 0) { await units[got.next].make?.(); got = await takeReady(units, 0); }
+  if (got.paths.length === 0) return null;
+  const paths = [...got.paths];
+  const lineAtIndex = lineIndexOf(got.lines);
+  let cursor = got.next;
+  noteQueue(paths, lineAtIndex, opts);
+  const grow: GrowingQueue['grow'] = async (append, stopped) => {
+    while (cursor < units.length && !stopped()) {
+      const unit = units[cursor];
+      if (!(await unit.ready())) {
+        await unit.make?.();
+        if (stopped()) return;
+        if (!(await unit.ready())) { podNote('warn', `[POD] line ${unit.line} could not be made, skipping it`); cursor++; if (cursor >= units.length) append([], false); continue; }
+      }
+      const batch = await takeReady(units, cursor);
+      cursor = batch.next;
+      lineIndexOf(batch.lines, paths.length).forEach((line, at) => lineAtIndex.set(at, line));
+      paths.push(...batch.paths);
+      append(batch.paths, cursor < units.length);
     }
-    paths.push(p);
   };
-
-  if (tunes && (tunes.intro ?? first === 0)) await addJingle('intro');
-  for (let i = first; i < items.length; i++) {
-    if (tunes && i > first && tunes.storyStarts.includes(i)) {
-      await addJingle('chime');
-      if (tunes.pauseSeconds) await addPause(tunes.pauseSeconds);
-    }
-    const p = pathFor(key, i, items[i]);
-    if (!(await isSpeechFile(p))) return null;
-    lineAtIndex.set(paths.length, i);
-    paths.push(p);
-  }
-  if (tunes) await addJingle('outro');
-  podNote('log', `[POD] queue of ${paths.length} files from line ${first}: intro ${!!tunes && (tunes.intro ?? first === 0)}, outro ${!!tunes}, story pause ${tunes?.pauseSeconds ?? 0}s`);
-
-  noteBriefTrace(`[POD] queue: ${paths.map((x, i) => (lineAtIndex.has(i) ? 'line '.concat(String(lineAtIndex.get(i))) : /_jingles\/(\w+)/.exec(x)?.[1] ?? 'file')).join(', ')}`);
-  return { paths, lineAtIndex };
+  return { paths, lineAtIndex, growing: cursor < units.length, grow };
 }
 
 /**
