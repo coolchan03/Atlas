@@ -70,6 +70,10 @@ Legend: **full** = same as Android. **partial** = works with limits. **no** = no
 - **Updates** come from GitHub releases (the app checks 15 seconds after start and installs on exit).
 - **WebGPU models** (the "(WebGPU)" entries in Models) run on the GPU inside the app. GPUs without 16-bit shader support automatically get the 32-bit builds of the same models.
 
+## Wording
+
+The app text says "this phone" and "your phone" in many places. The web and Windows builds swap those words when they are built (`web/vite-plugins/deviceWords.ts`): "device" on the web, "computer" in the Windows app. Files about pairing, OpenClaw, maps and survival content keep the original wording.
+
 ## Hidden on web and Windows
 
 `src/platform/featureSupport.ts` is the one list of what each build shows. Hidden screens are left out of the hub, the

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { rnRequire } from './vite-plugins/rnRequire';
+import { deviceWords } from './vite-plugins/deviceWords';
 import { jsxInJs } from './vite-plugins/jsxInJs';
 import { androidAssets } from './vite-plugins/androidAssets';
 
@@ -109,6 +110,7 @@ export default defineConfig(({ mode }) => {
     publicDir: path.join(here, 'public'),
     plugins: [
       exactCase(),
+      deviceWords(root, desktop ? 'computer' : 'device'),
       reactNativeResolver(),
       rnRequire(root),
       jsxInJs(),
