@@ -15,11 +15,11 @@ const NEVER = new Set(['counselor']);
 
 /** Extra words that point at a built-in specialist, beyond its own name and description (a chef is asked about roasting, not only "dinner"). */
 const HINTS: Record<string, RegExp> = {
-  atlas: /\b(first aid|bleed\w*|wound|burn|burns|fracture|broken bone|choking|cpr|snake ?bite|hypothermia|heat ?stroke|dehydrat\w*|survival|purify|shelter|campfire|navigate|lost in|wilderness|emergency)\b/i,
+  atlas: /\b(first aid|bleed\w*|wound|burns|fracture|broken bone|choking|cpr|snake ?bite|hypothermia|heat ?stroke|dehydrat\w*|survival|purify|shelter|campfire|lost in|wilderness|emergency)\b/i,
   'home-chef': /\b(recipe|cook|cooking|bake|baking|roast|fry|boil|simmer|grill|dinner|lunch|breakfast|meal|ingredient|ingredients|oven|stove|marinade|sauce|dough|vegan|vegetarian|gluten|substitut\w*|chef)\b/i,
   accountant: /\b(tax|taxes|deduct\w*|invoice|receipt|bookkeep\w*|ledger|budget|expense|expenses|bank statement|balance sheet|payroll|depreciation|accounting|accountant|audit)\b/i,
-  'repair-helper': /\b(repair|fix|broken|leak\w*|faucet|outlet|wiring|appliance|washer|dryer|furnace|drill|hinge|drywall|clog\w*|won'?t (start|turn on)|stopped working)\b/i,
-  'paperwork-reader': /\b(form|forms|paperwork|contract|lease|letter|notice|policy|terms|clause|fine print|bill explained|explain this document)\b/i,
+  'repair-helper': /\b(repair|leak\w*|faucet|outlet|wiring|appliance|washer|dryer|furnace|hinge|drywall|clog\w*|won'?t (start|turn on)|stopped working)\b/i,
+  'paperwork-reader': /\b(paperwork|contract|lease|clause|fine print|bill explained|explain this document)\b/i,
 };
 
 const words = (t: string): string[] => t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3);
@@ -45,7 +45,7 @@ function fit(question: string, a: Agent): number {
 /** The best specialist for a question, or none when nobody fits clearly. A name the model gave is trusted when it matches an agent. */
 export function pickSpecialist(question: string, named: string | undefined, agents: Agent[]): Agent | undefined {
   const want = (named ?? '').trim().toLowerCase();
-  const byName = want ? agents.find((a) => a.name.toLowerCase() === want || a.id === want || a.name.toLowerCase().includes(want)) : undefined;
+  const byName = want ? agents.find((a) => a.name.toLowerCase() === want || a.id === want || (want.length >= 4 && a.name.toLowerCase().split(/\s+/).includes(want))) : undefined;
   if (byName) return byName;
   const ranked = agents.map((a) => ({ a, score: fit(question, a) })).filter((x) => x.score > 0).sort((x, y) => y.score - x.score);
   return ranked[0]?.a;
@@ -70,15 +70,21 @@ export async function consultSpecialist(args: { question?: unknown; agent?: unkn
   const question = String(args.question ?? '').trim();
   if (!question) throw new Error('Missing required parameter: question');
   const { agents, activeAgentId } = useAgentStore.getState();
+  // The chat that asked, read now: the dialog and the specialist can take minutes, and the person may open another chat meanwhile.
+  const askingChat: string | null = require('../stores').useChatStore.getState().activeConversationId;
   const specialist = pickSpecialist(question, typeof args.agent === 'string' ? args.agent : undefined, consultable(agents, activeAgentId));
   if (!specialist) return NO_FIT;
   // "hand off" moves the rest of the chat to the specialist; the default is a single question that leaves the chat where it is.
   const handoff = args.stay === false || String(args.stay).toLowerCase() === 'false';
-  const ok = await confirm(
+  const ask = confirm(
     handoff ? `Continue with ${specialist.name}?` : `Ask ${specialist.name}?`,
     `The assistant wants to ask ${specialist.name}:\n\n"${question.slice(0, 400)}"\n\n${specialist.name} sees only this question${handoff ? ', then takes over this chat from your next message' : ', not the rest of your chat'}.`,
     handoff ? 'Continue' : 'Ask',
   );
+  // The dialog cannot be dismissed by the signal itself, so a cancelled turn stops waiting on it here.
+  const cancelled = new Promise<false>((resolve) => { if (signal?.aborted) resolve(false); else signal?.addEventListener('abort', () => resolve(false), { once: true }); });
+  const ok = await Promise.race([ask, cancelled]);
+  if (signal?.aborted) throw new Error('The question was cancelled before it was asked.');
   if (!ok) return `The user did not want to ask ${specialist.name}. Answer it yourself and do not offer again.`;
   if (signal?.aborted) throw new Error('The question was cancelled before it was asked.');
   const reply = (await askModel(agentPromptWithLessons(specialist), question)).trim();
@@ -87,7 +93,7 @@ export async function consultSpecialist(args: { question?: unknown; agent?: unkn
   let handedOver = '';
   if (handoff) {
     const { useChatStore } = require('../stores');
-    const id: string | null = useChatStore.getState().activeConversationId;
+    const id: string | null = askingChat;
     if (id) { useChatStore.getState().setConversationAgent(id, specialist.id); handedOver = ` This chat now continues with ${specialist.name} from the next message: tell the user so in one sentence.`; }
   }
   return `Asked ${specialist.name}. Their answer:\n${reply}\n\nGive this to the user as ${specialist.name}'s answer. Keep numbers, amounts and safety steps exactly as written.${handedOver}`;

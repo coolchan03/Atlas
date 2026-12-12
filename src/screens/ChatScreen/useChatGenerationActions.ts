@@ -488,7 +488,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
 let researchInFlight = false;
 
 /** Reads a very long message in parts with the loaded model; returns the shorter text for the model, or the message itself. */
-async function condenseLongMessage(text: string, deps: GenerationDeps): Promise<string> {
+async function condenseLongMessage(text: string, deps: GenerationDeps, conversationId: string): Promise<string> {
   const contextTokens = llmService.getPerformanceSettings?.()?.contextLength || useAppStore.getState().settings.contextLength || 4096;
   if (!needsReadingInParts(text, contextTokens)) return text;
   try {
@@ -499,6 +499,8 @@ async function condenseLongMessage(text: string, deps: GenerationDeps): Promise<
         { id: 'rip-u', role: 'user', content: user, timestamp: Date.now() },
       ] as any, 220),
       onProgress: (done, total) => deps.setResearchStatus?.(done < total ? `Reading your long message in parts: ${done + 1} of ${total}…` : null),
+      // The stop button ends the session; without this check up to twelve model calls would run on after it.
+      shouldStop: () => !generationSession.isGeneratingFor(conversationId),
     });
     deps.setResearchStatus?.(null);
     return out ?? text;
@@ -582,7 +584,8 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     }
   }
   if (!stepsDone && localReady && useAppStore.getState().settings.readLongInParts !== false) {
-    researchMessage = await condenseLongMessage(researchMessage, deps);
+    researchMessage = await condenseLongMessage(researchMessage, deps, targetConversationId);
+    if (!generationSession.isGeneratingFor(targetConversationId)) { deps.setResearchStatus?.(null); generationService.drainQueue(); return; } // stopped while reading
   }
   // Offline research already contains the selected document excerpts; do not inject them twice.
   // Offline research has its own evidence; do not reuse the previous turn's citation list.

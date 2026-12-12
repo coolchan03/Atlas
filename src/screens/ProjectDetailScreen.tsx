@@ -322,6 +322,7 @@ export const ProjectDetailScreen: React.FC = () => {
         </View>
       </View>
 
+      {/* One footer holds both actions, so they share a single border and spacing. */}
       <View style={styles.footer}>
         {projectChats.length > 0 && (
           <Button
@@ -332,9 +333,6 @@ export const ProjectDetailScreen: React.FC = () => {
             icon={<Icon name="file-text" size={16} color={colors.primary} />}
           />
         )}
-      </View>
-      {/* Delete Project Button */}
-      <View style={styles.footer}>
         <Button
           title="Delete Project"
           variant="ghost"

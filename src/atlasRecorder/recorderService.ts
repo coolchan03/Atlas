@@ -10,6 +10,7 @@ import { ragService } from '../services/rag';
 import { keepScreenOn } from '../atlasVoice/tts';
 import { generateId } from '../utils/generateId';
 import logger from '../utils/logger';
+import { logIgnored } from '../utils/logIgnored';
 import { useRecordings, useRecorderLive, type Recording } from './store';
 import { labelTranscript, transcriptText, type SpeakerTurn } from './transcript';
 import { safeFileName, saveExistingFile, saveToPhone } from '../study/exportFiles';
@@ -42,6 +43,8 @@ let cancelled = false;
 const defaultTitle = (d: Date) => `Recording, ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
 
 async function ensureWhisper(): Promise<boolean> {
+  // A speech model on the phone that was never made active is picked up here, so the recorder does not ask for a download it already has.
+  try { await useWhisperStore.getState().refreshPresentModels(); } catch (skippedError) { /* the check below still uses what the store already knows */ logIgnored('recorderService ensureWhisper')(skippedError); }
   return ensureWhisperForTranscription({
     isLoaded: () => whisperService.isModelLoaded(),
     hasDownloadedModel: () => !!useWhisperStore.getState().downloadedModelId,

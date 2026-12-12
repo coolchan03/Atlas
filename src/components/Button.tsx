@@ -78,7 +78,7 @@ export const Button: React.FC<ButtonProps> = ({
       ) : (
         <>
           {icon}
-          <Text style={textStyles}>{title}</Text>
+          <Text style={textStyles} numberOfLines={1}>{title}</Text>
         </>
       )}
     </TouchableOpacity>
@@ -92,6 +92,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     justifyContent: 'center' as const,
     borderRadius: 8,
     gap: SPACING.sm,
+    flexShrink: 1, // a long label shortens instead of pushing past a narrow row
   },
   button_primary: {
     backgroundColor: 'transparent',
@@ -139,6 +140,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   text: {
     ...TYPOGRAPHY.body,
     fontWeight: '400' as const,
+    flexShrink: 1,
   },
   text_primary: {
     color: colors.primary,

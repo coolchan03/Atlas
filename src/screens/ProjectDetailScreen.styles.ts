@@ -131,7 +131,7 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     flex: 1,
   },
   emptyState: {
-    flex: 1,
+    alignSelf: 'stretch' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     paddingVertical: SPACING.xl,
