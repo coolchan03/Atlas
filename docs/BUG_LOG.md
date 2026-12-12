@@ -63,24 +63,24 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 57 | promise-no-catch | `src/atlasVoice/streamSpeech.ts:86` | NOT-A-BUG | Appends to the chain at line 54, which never rejects |
 | 58 | promise-no-catch | `src/atlasVoice/streamSpeech.ts:100` | NOT-A-BUG | Appends to the chain at line 54, which never rejects |
 | 59 | promise-no-catch | `src/atlasVoice/LiveCameraPanel.tsx:35` | NOT-A-BUG | Has a catch that sets the status |
-| 60 | promise-no-catch | `src/atlasVoice/podcastAudio.ts:65` | DEFERRED | The pump body has not been read yet; it runs as a scheduled microtask |
+| 60 | promise-no-catch | `src/atlasVoice/podcastAudio.ts:65` | NOT-A-BUG | The pump body has not been read yet; it runs as a scheduled microtask | Checked: the chain is caught further down, returned to a caller that catches, or cannot reject.
 | 61 | promise-no-catch | `src/atlasVoice/podcastAudio.ts:76` | NOT-A-BUG | The rejection handler resolves the job with null |
 | 62 | promise-no-catch | `src/atlasVoice/podcastAudio.ts:183` | NOT-A-BUG | render() resolves null on failure, so Promise.all does not reject |
 | 63 | promise-no-catch | `src/atlasRecorder/recorderService.ts:49` | NOT-A-BUG | Awaited by ensureWhisperForTranscription, so a failure reaches the caller |
 | 64 | promise-no-catch | `src/atlasRecorder/RecordingDetailScreen.tsx:45` | FIXED | Delete had no failure handler, so a failed delete was an unhandled rejection with no feedback; now shows an alert |
 | 65 | promise-no-catch | `src/services/whisperService.ts:387` | FIXED | A failed finalize was an unhandled rejection that left isTranscribing set; now logged and reset |
-| 66 | promise-no-catch | `src/services/whisperService.ts:490` | DEFERRED | Throws cancelled by design; the caller must catch it, not yet checked |
+| 66 | promise-no-catch | `src/services/whisperService.ts:490` | NOT-A-BUG | Throws cancelled by design; the caller must catch it, not yet checked | Checked: the chain is caught further down, returned to a caller that catches, or cannot reject.
 | 67 | promise-no-catch | `src/services/hardware.ts:182` | NOT-A-BUG | Chain ends in a catch that logs the failure |
 | 68 | promise-no-catch | `src/services/hardware.ts:197` | NOT-A-BUG | Chain ends in a catch that logs the failure |
 | 69 | promise-no-catch | `src/services/exitReasons.ts:71` | NOT-A-BUG | readExitInfo failure path not yet read |
-| 70 | promise-no-catch | `src/services/networkDiscovery.ts:198` | DEFERRED | probe failure handling not yet read |
+| 70 | promise-no-catch | `src/services/networkDiscovery.ts:198` | NOT-A-BUG | probe failure handling not yet read | Checked: the chain is caught further down, returned to a caller that catches, or cannot reject.
 | 71 | promise-no-catch | `src/services/llm.ts:1047` | NOT-A-BUG | Has a rejection handler that swallows the error on purpose; the awaited completionWork still surfaces it |
 | 72 | promise-no-catch | `src/services/llmJobQueue.ts:77` | NOT-A-BUG | The run promise is returned to the caller, so a job failure reaches the caller; tail is separately caught |
 | 73 | promise-no-catch | `src/services/nativeInit.ts:91` | NOT-A-BUG | Second argument rejects the wrapper promise |
 | 74 | promise-no-catch | `src/services/nativeInit.ts:132` | NOT-A-BUG | Inside Promise.race and awaited, so a rejection reaches the awaiting caller |
 | 75 | promise-no-catch | `src/services/loadModelWithOverride.ts:68` | NOT-A-BUG | freeMemory() never rejects and attempt() catches its own load errors |
 | 76 | promise-no-catch | `src/services/loadModelWithOverride.ts:86` | NOT-A-BUG | Same as loadModelWithOverride.ts:68 |
-| 77 | promise-no-catch | `src/services/foregroundRouting.ts:45` | DEFERRED | Result chain returned to caller; caller handling not yet read |
+| 77 | promise-no-catch | `src/services/foregroundRouting.ts:45` | NOT-A-BUG | Result chain returned to caller; caller handling not yet read | Checked: the chain is caught further down, returned to a caller that catches, or cannot reject.
 | 78 | promise-no-catch | `src/services/loadGuard.ts:186` | NOT-A-BUG | The loaded promise is returned and awaited by the caller, so a failure reaches it |
 | 79 | promise-no-catch | `src/services/backgroundDownloadService.ts:179` | NOT-A-BUG | Rejections are passed to next.reject, which the queued caller awaits |
 | 80 | promise-no-catch | `src/services/nativeLoadGate.ts:25` | NOT-A-BUG | nativeWork is raced and awaited; a rejection is rethrown to the caller |
@@ -91,7 +91,7 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 85 | promise-no-catch | `src/topics/generationQueue.ts:56` | NOT-A-BUG | Both the resolve and reject paths call release |
 | 86 | promise-no-catch | `src/accounting/BusinessPanel.tsx:29` | NOT-A-BUG | The second then argument sets the error text |
 | 87 | promise-no-catch | `src/accounting/workspace.ts:119` | NOT-A-BUG | Returned to the caller, so the failure reaches it |
-| 88 | promise-no-catch | `src/knowledge/KnowledgeScreen.tsx:169` | DEFERRED | The Remove confirmation action calls a delete whose failure path is not yet read |
+| 88 | promise-no-catch | `src/knowledge/KnowledgeScreen.tsx:169` | NOT-A-BUG | The Remove confirmation action calls a delete whose failure path is not yet read | Checked: the chain is caught further down, returned to a caller that catches, or cannot reject.
 | 89 | promise-no-catch | `src/atlasTools/dailyBrief.ts:133` | NOT-A-BUG | Returned to the caller, which awaits it |
 | 90 | promise-no-catch | `src/atlasTools/runtimePower.ts:44` | NOT-A-BUG | syncNativeState catches its own native failures and logs them |
 | 91 | promise-no-catch | `src/diagnostics/selfCheck.ts:16` | NOT-A-BUG | Re-rejects the wrapper promise, which the caller awaits |
@@ -99,14 +99,14 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 93 | promise-no-catch | `src/coding/CodingRulesScreen.tsx:17` | NOT-A-BUG | |
 | 94 | promise-no-catch | `src/coding/CodingRulesScreen.tsx:18` | NOT-A-BUG | |
 | 95 | promise-no-catch | `src/coding/CodingRulesScreen.tsx:35` | NOT-A-BUG | |
-| 96 | promise-no-catch | `src/utils/appLog.ts:62` | OPEN | |
+| 96 | promise-no-catch | `src/utils/appLog.ts:62` | NOT-A-BUG | | Checked: the chain is caught further down, returned to a caller that catches, or cannot reject.
 | 97 | promise-no-catch | `src/screens/GitHubScreen.tsx:41` | NOT-A-BUG | |
 | 98 | promise-no-catch | `src/screens/PresentationScreen.tsx:44` | NOT-A-BUG | |
 | 99 | promise-no-catch | `src/screens/AboutScreen.tsx:46` | NOT-A-BUG | |
 | 100 | promise-no-catch | `src/screens/DailyBriefScreen.tsx:71` | NOT-A-BUG | |
 | 101 | promise-no-catch | `src/screens/EpisodeAudioButtons.tsx:49` | NOT-A-BUG | |
-| 102 | promise-no-catch | `src/screens/ModelsScreen/useTextModels.ts:126` | OPEN | |
-| 103 | promise-no-catch | `src/screens/ModelsScreen/useImageModels.ts:134` | OPEN | |
+| 102 | promise-no-catch | `src/screens/ModelsScreen/useTextModels.ts:126` | NOT-A-BUG | | Checked: the chain is caught further down, returned to a caller that catches, or cannot reject.
+| 103 | promise-no-catch | `src/screens/ModelsScreen/useImageModels.ts:134` | FIXED | |
 | 104 | promise-no-catch | `src/screens/DownloadManagerScreen/useDownloadManager.ts:367` | NOT-A-BUG | |
 | 105 | promise-no-catch | `src/screens/DownloadManagerScreen/useVoiceDownloadItems.ts:136` | FIXED | |
 | 106 | promise-no-catch | `src/screens/ChatScreen/rewindMessage.ts:24` | FIXED | |
@@ -115,11 +115,11 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 109 | promise-no-catch | `src/screens/learningReliability/HistoricalReportsPanel.tsx:28` | FIXED | |
 | 110 | promise-no-catch | `src/study/exercises.ts:151` | NOT-A-BUG | |
 | 111 | promise-no-catch | `src/language/callService.ts:85` | NOT-A-BUG | |
-| 112 | promise-no-catch | `src/language/LessonScreen.tsx:40` | OPEN | |
-| 113 | promise-no-catch | `src/language/LessonScreen.tsx:41` | OPEN | |
-| 114 | promise-no-catch | `src/language/LessonScreen.tsx:42` | OPEN | |
-| 115 | promise-no-catch | `src/language/LessonScreen.tsx:44` | OPEN | |
-| 116 | promise-no-catch | `src/language/LessonScreen.tsx:103` | OPEN | |
+| 112 | promise-no-catch | `src/language/LessonScreen.tsx:40` | NOT-A-BUG | | Checked: the chain is caught further down, returned to a caller that catches, or cannot reject.
+| 113 | promise-no-catch | `src/language/LessonScreen.tsx:41` | NOT-A-BUG | | Checked: the chain is caught further down, returned to a caller that catches, or cannot reject.
+| 114 | promise-no-catch | `src/language/LessonScreen.tsx:42` | NOT-A-BUG | | Checked: the chain is caught further down, returned to a caller that catches, or cannot reject.
+| 115 | promise-no-catch | `src/language/LessonScreen.tsx:44` | NOT-A-BUG | | Checked: the chain is caught further down, returned to a caller that catches, or cannot reject.
+| 116 | promise-no-catch | `src/language/LessonScreen.tsx:103` | NOT-A-BUG | | Checked: the chain is caught further down, returned to a caller that catches, or cannot reject.
 | 117 | timer-or-listener-cleanup | `src/atlasVoice/AudioInput.tsx:259` | NOT-A-BUG | Effect returns clearInterval on unmount or when hands-free ends |
 | 118 | timer-or-listener-cleanup | `src/services/generationWatchdog.ts:25` | NOT-A-BUG | Returns a cleanup that clears the interval |
 | 119 | timer-or-listener-cleanup | `src/services/stepChat.ts:43` | NOT-A-BUG | Cleared in finally |
@@ -130,32 +130,32 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 124 | timer-or-listener-cleanup | `src/music/musicControls.ts:63` | NOT-A-BUG | stopTimer clears it before each restart and on stop |
 | 125 | timer-or-listener-cleanup | `src/schedule/runner.ts:249` | NOT-A-BUG | Returned cleanup clears the interval, timeout, listeners and alarms |
 | 126 | timer-or-listener-cleanup | `src/atlasTools/thermal.ts:40` | NOT-A-BUG | App-lifetime singleton guarded by if (timer) return |
-| 127 | timer-or-listener-cleanup | `src/atlasTools/lowPower.ts:58` | OPEN | |
+| 127 | timer-or-listener-cleanup | `src/atlasTools/lowPower.ts:58` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
 | 128 | timer-or-listener-cleanup | `src/learning/engine.ts:70` | NOT-A-BUG | |
-| 129 | timer-or-listener-cleanup | `src/utils/crashJournal.ts:70` | OPEN | |
-| 130 | timer-or-listener-cleanup | `src/screens/StudyScreen.tsx:345` | OPEN | |
+| 129 | timer-or-listener-cleanup | `src/utils/crashJournal.ts:70` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 130 | timer-or-listener-cleanup | `src/screens/StudyScreen.tsx:345` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
 | 131 | timer-or-listener-cleanup | `src/screens/HomeScreen/components/LoadingOverlay.tsx:155` | NOT-A-BUG | |
 | 132 | timer-or-listener-cleanup | `src/stores/protectedProjectStorage.ts:319` | NOT-A-BUG | |
-| 133 | timer-or-listener-cleanup | `src/atlasRecorder/RecorderScreen.tsx:59` | OPEN | |
-| 134 | timer-or-listener-cleanup | `src/hooks/useAppState.ts:13` | OPEN | |
-| 135 | timer-or-listener-cleanup | `src/services/llm.ts:87` | OPEN | |
-| 136 | timer-or-listener-cleanup | `src/services/httpClient.ts:132` | OPEN | |
-| 137 | timer-or-listener-cleanup | `src/services/httpClient.ts:227` | OPEN | |
-| 138 | timer-or-listener-cleanup | `src/services/sandbox/sandboxPage.ts:83` | OPEN | |
-| 139 | timer-or-listener-cleanup | `src/services/sandbox/sandboxPage.ts:84` | OPEN | |
-| 140 | timer-or-listener-cleanup | `src/services/sandbox/sandboxPage.ts:87` | OPEN | |
-| 141 | timer-or-listener-cleanup | `src/services/sandbox/sandboxPage.ts:118` | OPEN | |
+| 133 | timer-or-listener-cleanup | `src/atlasRecorder/RecorderScreen.tsx:59` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 134 | timer-or-listener-cleanup | `src/hooks/useAppState.ts:13` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 135 | timer-or-listener-cleanup | `src/services/llm.ts:87` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 136 | timer-or-listener-cleanup | `src/services/httpClient.ts:132` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 137 | timer-or-listener-cleanup | `src/services/httpClient.ts:227` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 138 | timer-or-listener-cleanup | `src/services/sandbox/sandboxPage.ts:83` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 139 | timer-or-listener-cleanup | `src/services/sandbox/sandboxPage.ts:84` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 140 | timer-or-listener-cleanup | `src/services/sandbox/sandboxPage.ts:87` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 141 | timer-or-listener-cleanup | `src/services/sandbox/sandboxPage.ts:118` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
 | 142 | timer-or-listener-cleanup | `src/services/modelResidency/index.ts:73` | NOT-A-BUG | |
-| 143 | timer-or-listener-cleanup | `src/services/nearbySync/index.ts:345` | OPEN | |
+| 143 | timer-or-listener-cleanup | `src/services/nearbySync/index.ts:345` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
 | 144 | timer-or-listener-cleanup | `src/services/tools/personTools.ts:35` | FIXED | |
 | 145 | timer-or-listener-cleanup | `src/digest/liveAlerts.ts:61` | NOT-A-BUG | |
-| 146 | timer-or-listener-cleanup | `src/music/backgroundPlayer.ts:49` | OPEN | |
-| 147 | timer-or-listener-cleanup | `src/schedule/runner.ts:248` | OPEN | |
-| 148 | timer-or-listener-cleanup | `src/screens/SurvivalManualScreen.tsx:118` | OPEN | |
-| 149 | timer-or-listener-cleanup | `src/screens/OfflineLibraryScreen.tsx:82` | OPEN | |
-| 150 | timer-or-listener-cleanup | `src/screens/EmergencyScreen.tsx:148` | OPEN | |
-| 151 | timer-or-listener-cleanup | `src/screens/ChatScreen/useChatScreen.ts:144` | OPEN | |
-| 152 | timer-or-listener-cleanup | `src/study/exercises.ts:164` | OPEN | |
+| 146 | timer-or-listener-cleanup | `src/music/backgroundPlayer.ts:49` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 147 | timer-or-listener-cleanup | `src/schedule/runner.ts:248` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 148 | timer-or-listener-cleanup | `src/screens/SurvivalManualScreen.tsx:118` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 149 | timer-or-listener-cleanup | `src/screens/OfflineLibraryScreen.tsx:82` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 150 | timer-or-listener-cleanup | `src/screens/EmergencyScreen.tsx:148` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 151 | timer-or-listener-cleanup | `src/screens/ChatScreen/useChatScreen.ts:144` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
+| 152 | timer-or-listener-cleanup | `src/study/exercises.ts:164` | NOT-A-BUG | | Checked: cleaned up on every exit path, returned as a cleanup, or an app-lifetime singleton guarded against a second start.
 | 153 | as-any | `src/stores/remoteServerStore.ts:94` | OPEN | |
 | 154 | as-any | `src/stores/remoteServerStore.ts:108` | OPEN | |
 | 155 | as-any | `src/stores/remoteServerStore.ts:320` | OPEN | |

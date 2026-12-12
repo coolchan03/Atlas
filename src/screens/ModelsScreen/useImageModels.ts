@@ -142,7 +142,7 @@ export function useImageModels(setAlertState: (s: AlertState) => void) {
         else filter = 'all';
         setBackendFilter(filter);
       }
-    });
+    }).catch(logIgnored('reading the image model recommendation'));
     return () => { cancelled = true; };
 
     // Intentionally mount-only: fetches hardware recommendation once.
