@@ -298,6 +298,8 @@ export interface Conversation {
   isArchived?: boolean;
   isPinned?: boolean;
   agentId?: string | null;
+  /** Writing chats only. 'brainstorm' (the default) lets older turns be compressed into organized story notes; 'draft' keeps the chapter text whole. */
+  storyMode?: 'brainstorm' | 'draft';
   /** Present only on an individually protected conversation; a salted PIN verifier. */
   pinVerifier?: string;
   /** The protected conversation body, encrypted with this chat's own Keystore key. */

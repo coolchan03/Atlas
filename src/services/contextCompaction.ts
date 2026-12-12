@@ -16,7 +16,7 @@ import { llmService } from './llm';
 import { useChatStore } from '../stores/chatStore';
 import { useProjectStore } from '../stores/projectStore';
 import { ragDatabase } from './rag/database';
-import { compactionDecision, compactionRefusalText, type CompactionFacts } from './compactionRules';
+import { compactionDecision, compactionRefusalText, isStoryBrainstorm, type CompactionFacts } from './compactionRules';
 import { Message } from '../types';
 import logger from '../utils/logger';
 
@@ -29,6 +29,10 @@ const CONTEXT_FULL_PATTERNS = [
 
 /** Fraction of context reserved for the prompt (rest is for output) */
 const PROMPT_BUDGET_RATIO = 0.55;
+
+/** Brainstorming story chats: keep the story itself organized and only lightly shortened, so names, facts and decisions stay exact. */
+const STORY_NOTES_SYSTEM_PROMPT =
+  'You are keeping story notes for a writer. Rewrite the transcript as organized notes with these headings, only as far as they apply: Characters (name, role, key traits), Places, Timeline (in order), Plot so far, Decisions made, Open threads. Keep every name, date, number and rule exactly as written. Shorten wording only. Do not invent details, and do not add commentary. Keep the previous notes whole and add to them.';
 
 /** Fraction of context allocated to the summary */
 const SUMMARY_BUDGET_RATIO = 0.12;
@@ -149,7 +153,7 @@ class ContextCompactionService {
       // Try to summarize old messages via LLM
       let summary: string | undefined;
       try {
-        summary = (await this.summarizeMessages({ oldMessages, previousSummary, summaryTokenBudget })).trim();
+        summary = (await this.summarizeMessages({ oldMessages, previousSummary, summaryTokenBudget, storyNotes: isStoryBrainstorm(this.factsFor(conversationId)) })).trim();
       } catch (e) {
         logger.warn('[ContextCompaction] Summarization failed, falling back to trim-only:', e);
       }
@@ -188,9 +192,9 @@ class ContextCompactionService {
 
   /** Summarize old messages using the LLM with a hard token cap. */
   private async summarizeMessages(
-    opts: { oldMessages: Message[]; previousSummary?: string; summaryTokenBudget: number },
+    opts: { oldMessages: Message[]; previousSummary?: string; summaryTokenBudget: number; storyNotes?: boolean },
   ): Promise<string> {
-    const { oldMessages, previousSummary, summaryTokenBudget } = opts;
+    const { oldMessages, previousSummary, summaryTokenBudget, storyNotes } = opts;
     // Format old messages as a transcript
     const transcript = oldMessages
       .map(m => `${m.role}: ${m.content.replaceAll(/^(\w+: )/gm, '>$1')}`)
@@ -217,7 +221,7 @@ class ContextCompactionService {
       {
         id: 'summarize-instruction',
         role: 'system',
-        content: SUMMARIZER_SYSTEM_PROMPT,
+        content: storyNotes ? STORY_NOTES_SYSTEM_PROMPT : SUMMARIZER_SYSTEM_PROMPT,
         timestamp: 0,
       },
       {
@@ -247,7 +251,7 @@ class ContextCompactionService {
     this.setCompacting(true);
     try {
       const ctxLength = llmService.getPerformanceSettings().contextLength || 2048;
-      const summary = await this.summarizeMessages({ oldMessages: old, previousSummary: conv.compactionSummary, summaryTokenBudget: Math.floor(ctxLength * SUMMARY_BUDGET_RATIO) });
+      const summary = await this.summarizeMessages({ oldMessages: old, previousSummary: conv.compactionSummary, summaryTokenBudget: Math.floor(ctxLength * SUMMARY_BUDGET_RATIO), storyNotes: isStoryBrainstorm(this.factsFor(conversationId)) });
       if (!summary?.trim()) return false;
       useChatStore.getState().updateCompactionState(conversationId, summary.trim(), old[old.length - 1].id);
       await llmService.clearKVCache(true).catch(() => undefined);
@@ -278,6 +282,7 @@ class ContextCompactionService {
       chatAgentId: conv?.agentId,
       projectAgentId: conv?.projectId ? useProjectStore.getState().getProject(conv.projectId)?.defaultAgentId : undefined,
       documentNames: conv?.projectId ? this.documentNames(conv.projectId) : [],
+      storyMode: conv?.storyMode,
     };
   }
 

@@ -9,7 +9,7 @@
 export const THERAPY_AGENT_ID = 'counselor';
 export const WRITING_AGENT_ID = 'writer';
 
-export type CompactionRefusal = 'therapy-needs-yes' | 'story-needs-bible' | 'story-needs-summary';
+export type CompactionRefusal = 'therapy-needs-yes' | 'story-needs-bible' | 'story-needs-summary' | 'draft-kept-whole';
 
 export interface CompactionFacts {
   /** The agent of this chat, if it picked one. */
@@ -18,6 +18,8 @@ export interface CompactionFacts {
   projectAgentId?: string | null;
   /** The names of the project's documents. */
   documentNames: string[];
+  /** 'draft' when the chat is writing chapters; drafts are never compressed. */
+  storyMode?: 'brainstorm' | 'draft';
 }
 
 export interface CompactionDecision { allowed: boolean; refusal?: CompactionRefusal }
@@ -33,10 +35,16 @@ export function hasRunningSummary(documentNames: string[]): boolean {
   return documentNames.some((name) => /\bsummary\b/i.test(name));
 }
 
+/** True when older turns of this chat are brainstorming, so they are compressed into organized story notes. */
+export function isStoryBrainstorm(facts: CompactionFacts): boolean {
+  return effectiveAgent(facts) === WRITING_AGENT_ID && facts.storyMode !== 'draft';
+}
+
 export function compactionDecision(facts: CompactionFacts, explicitYes: boolean): CompactionDecision {
   const agent = effectiveAgent(facts);
   if (agent === THERAPY_AGENT_ID && !explicitYes) return { allowed: false, refusal: 'therapy-needs-yes' };
   if (agent === WRITING_AGENT_ID) {
+    if (facts.storyMode === 'draft') return { allowed: false, refusal: 'draft-kept-whole' };
     if (!hasStoryBible(facts.documentNames)) return { allowed: false, refusal: 'story-needs-bible' };
     if (!hasRunningSummary(facts.documentNames)) return { allowed: false, refusal: 'story-needs-summary' };
   }
@@ -48,6 +56,7 @@ export function compactionRefusalText(refusal: CompactionRefusal): string {
   switch (refusal) {
     case 'therapy-needs-yes': return 'Therapy chats are only compacted when you say yes.';
     case 'story-needs-bible': return 'Add a story bible document (characters, places, timeline, rules) to this project before compacting.';
+    case 'draft-kept-whole': return 'This chat is writing chapters. Drafts are kept whole, so this chat cannot be compacted. Start a new chat for brainstorming.';
     case 'story-needs-summary': return 'Add a running summary document to this project before compacting.';
   }
 }

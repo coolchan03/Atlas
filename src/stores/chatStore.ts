@@ -152,6 +152,7 @@ interface ChatState {
   clearStreamingMessage: () => void;
   getStreamingState: () => { conversationId: string | null; content: string; reasoningContent: string; isStreaming: boolean; isThinking: boolean };
   updateCompactionState: (conversationId: string, summary?: string, cutoffMessageId?: string) => void;
+  setStoryMode: (conversationId: string, mode: 'brainstorm' | 'draft') => void;
   clearAllConversations: () => void;
   getConversationMessages: (conversationId: string) => Message[];
 }
@@ -457,6 +458,7 @@ export const useChatStore = create<ChatState>()(
         };
       },
 
+      setStoryMode: (conversationId, mode) => set((state) => ({ conversations: state.conversations.map((conv) => (conv.id === conversationId ? { ...conv, storyMode: mode } : conv)) })),
       updateCompactionState: (conversationId, summary, cutoffMessageId) => {
         set((state) => ({
           conversations: state.conversations.map((conv) =>
