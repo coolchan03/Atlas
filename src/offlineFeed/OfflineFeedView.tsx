@@ -5,6 +5,7 @@ import type { ThemeColors } from '../theme';
 import { SPACING } from '../constants';
 import type { FeedPost, OfflineFeed } from './feedTypes';
 import { GENERATED_LABEL } from './feedTypes';
+import type { CastMember } from './cast';
 
 interface Props {
   feed: OfflineFeed;
@@ -16,6 +17,7 @@ export const OfflineFeedView: React.FC<Props> = ({ feed }) => {
   return (
     <ScrollView testID="offline-feed">
       <Text style={styles.topic}>{feed.topic}</Text>
+      {feed.cast?.length ? <CastWidget cast={feed.cast} styles={styles} /> : null}
       {feed.posts.map((post) => (
         <PostCard key={post.id} post={post} styles={styles} />
       ))}
@@ -24,6 +26,18 @@ export const OfflineFeedView: React.FC<Props> = ({ feed }) => {
 };
 
 type Styles = ReturnType<typeof createStyles>;
+
+/** The invented people behind a feed: one row per person, with their subreddit, personality, style and goal. */
+const CastWidget: React.FC<{ cast: CastMember[]; styles: Styles }> = ({ cast, styles }) => (
+  <View style={styles.card} testID="feed-cast">
+    <Text style={styles.meta}>People in this feed (invented)</Text>
+    {cast.map((m) => (
+      <Text key={m.handle} style={styles.body} testID={`feed-cast-${m.handle}`}>
+        {`${m.handle} · ${m.subreddit} · ${m.personality} · ${m.interaction} · ${m.goal}`}
+      </Text>
+    ))}
+  </View>
+);
 
 const PostCard: React.FC<{ post: FeedPost; styles: Styles }> = ({ post, styles }) => (
   <View style={styles.card} testID={`feed-post-${post.id}`}>

@@ -20,6 +20,8 @@ export interface OfflineFeed {
   topic: string;
   createdAt: number;
   posts: FeedPost[];
+  /** The invented people who wrote the posts, when the feed was made with a cast. */
+  cast?: import('./cast').CastMember[];
 }
 
 /** Text in, text out. The feed service depends on this, not on a concrete model. */

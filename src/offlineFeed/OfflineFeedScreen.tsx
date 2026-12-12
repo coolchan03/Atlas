@@ -9,6 +9,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
 import { completeSmallTask } from '../services/engines';
 import { generateOfflineFeed } from './feedService';
+import { pickCast } from './cast';
 import { useOfflineFeedStore } from './feedStore';
 import { OfflineFeedView } from './OfflineFeedView';
 import type { OfflineFeed } from './feedTypes';
@@ -30,7 +31,7 @@ export const OfflineFeedScreen: React.FC = () => {
     setBusy(true);
     setError(null);
     try {
-      const feed = await generateOfflineFeed(theme, (prompt) => completeSmallTask([{ id: `feed-${Date.now()}`, role: 'user', content: prompt, timestamp: Date.now() }], BUSY));
+      const feed = await generateOfflineFeed(theme, (prompt) => completeSmallTask([{ id: `feed-${Date.now()}`, role: 'user', content: prompt, timestamp: Date.now() }], BUSY), { cast: pickCast(5) });
       if (!feed) setError('The model did not return a usable feed. Try another theme.');
       else { addFeed(feed); setOpen(feed); }
     } catch (e) {

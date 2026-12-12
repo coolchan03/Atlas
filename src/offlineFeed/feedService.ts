@@ -1,9 +1,17 @@
 import type { FeedComment, FeedPost, OfflineFeed, TextGenerator } from './feedTypes';
+import { describeMember, type CastMember } from './cast';
 
 /** Prompt asking the model for a JSON array of channels, posts and comments. */
-export function buildFeedPrompt(topic: string, channels = 3, postsEach = 2): string {
+export interface FeedOptions { cast?: CastMember[]; now?: number }
+
+export function buildFeedPrompt(topic: string, options: { cast?: CastMember[] } = {}): string {
+  const cast = options.cast ?? [];
+  const channels = 3;
+  const postsEach = 2;
+  const people = cast.length ? [`Write each post by one of these invented people, in their voice:`, ...cast.map((m) => `- ${describeMember(m)}`)] : [];
   return [
     `Invent ${channels} channels about "${topic}", each with ${postsEach} posts.`,
+    ...people,
     'Each post has a channel, an invented author handle, a title, a short body, and 1-2 comments.',
     'Everything is fiction. Do not use real people, real companies or real posts.',
     'Reply with only a JSON array: [{"channel","author","title","body","comments":[{"author","body"}]}]',
@@ -51,13 +59,15 @@ export function parseFeedPosts(raw: string, idPrefix: string): FeedPost[] {
 }
 
 /** Asks the model for a feed on a topic. Returns null when the model gave nothing usable. */
-export async function generateOfflineFeed(topic: string, generate: TextGenerator, now = Date.now()): Promise<OfflineFeed | null> {
+export async function generateOfflineFeed(topic: string, generate: TextGenerator, options: FeedOptions = {}): Promise<OfflineFeed | null> {
   const cleanTopic = topic.trim().slice(0, 80);
   if (!cleanTopic) return null;
+  const now = options.now ?? Date.now();
+  const cast = options.cast ?? [];
   const id = `feed-${now}`;
-  const posts = parseFeedPosts(await generate(buildFeedPrompt(cleanTopic)), id);
+  const posts = parseFeedPosts(await generate(buildFeedPrompt(cleanTopic, { cast })), id);
   if (!posts.length) return null;
-  return { id, topic: cleanTopic, createdAt: now, posts };
+  return { id, topic: cleanTopic, createdAt: now, posts, cast };
 }
 
 /** Themes for a random feed. Each one is a different corner of everyday life, so a random run covers many subjects. */
