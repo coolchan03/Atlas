@@ -93,3 +93,17 @@ Build order: stage runner and documents, then a screen to start, pause and read 
 
 - Screens no longer sit in a capped, bordered centre column on wide windows. Every screen fills the window, like phone landscape. Screens with their own tablet layout still lay themselves out.
 - Offline feed has a Random feed button. It picks one of 50 themes and generates a feed from it. It is not yet a run through many themes in one go.
+
+## Requests received during the reddit widget round (not yet built)
+
+- **Sync can delete files (high priority, data loss).** Documents only ever append during sync. Deletions do spread, though: a remote deletion (tombstone) removes the local chat, project or agent with no copy kept. Fix: an incoming deletion moves the local item to Trash (`src/trash/trash.ts`) instead of dropping it, and the sync screen says what was removed. Check on two phones before calling it fixed.
+- **Sync start time disagrees.** See the sync section above.
+- **Receiver cannot tell what files are coming.** See the sync section above.
+- **Compact in the sync area picks chats by count.** Choose by length or storage instead: total characters or bytes per chat, largest first, with the size shown in the list.
+- **Settings:** merge Autofill profile and About you into one section; clean up the layout with one consistent row style; merge similar items.
+- **Tools:** group the tool list into named sections (for example Files, Web, Device, Coding) instead of one flat list.
+- **Scheduled tasks and Task center:** merge into one screen.
+- **Health:** move into Self check.
+- **Search:** let the Search button find more kinds of things (chats, projects, documents, settings, tools).
+- **Archive folder from visible chats:** let a folder of chats be archived from the chats list. Check how folders are shown first.
+- **Offline feed cast widget:** built and pushed (see the cast commit). Not yet on a phone.
