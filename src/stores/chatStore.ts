@@ -1,4 +1,5 @@
 /* eslint-disable max-params -- Existing createConversation API keeps its compatibility with private-chat callers. */
+import { startNextPartChat } from './chatParts';
 import { create } from 'zustand';
 import { agentProjectFolder } from './agentFolder';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -13,7 +14,6 @@ import { enforceForageSafety } from '../utils/forageSafety'; import { finishForC
 import { registerChatStore } from './storeRefs';
 import { auditProjectReply } from '../study/sourceAudit';
 import { considerConversationMemory } from './autoMemory';
-
 /** Field ID replies get the code-enforced foraging safety net. */
 function isFieldIdConversation(conv: Conversation | undefined): boolean {
   if (conv?.agentId) return conv.agentId === 'field-id' || conv.agentId === 'atlas';
@@ -22,7 +22,6 @@ function isFieldIdConversation(conv: Conversation | undefined): boolean {
     return activeAgentId === 'field-id' || activeAgentId === 'atlas';
   } catch { return false; }
 }
-
 type PersistedChats = { conversations: Conversation[]; activeConversationId: string | null };
 /**
  * zustand's persist writes on EVERY state change, including each streamed token
@@ -153,6 +152,7 @@ interface ChatState {
   getStreamingState: () => { conversationId: string | null; content: string; reasoningContent: string; isStreaming: boolean; isThinking: boolean };
   updateCompactionState: (conversationId: string, summary?: string, cutoffMessageId?: string) => void;
   setStoryMode: (conversationId: string, mode: 'brainstorm' | 'draft') => void;
+  startNextPart: (conversationId: string) => string | null;
   clearAllConversations: () => void;
   getConversationMessages: (conversationId: string) => Message[];
 }
@@ -458,6 +458,7 @@ export const useChatStore = create<ChatState>()(
         };
       },
 
+      startNextPart: (conversationId) => startNextPartChat(get(), conversationId),
       setStoryMode: (conversationId, mode) => set((state) => ({ conversations: state.conversations.map((conv) => (conv.id === conversationId ? { ...conv, storyMode: mode } : conv)) })),
       updateCompactionState: (conversationId, summary, cutoffMessageId) => {
         set((state) => ({

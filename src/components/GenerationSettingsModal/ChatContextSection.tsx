@@ -63,7 +63,15 @@ export const ChatContextSection: React.FC = () => {
     try {
       // Pressing Compress is the explicit yes that a therapy chat needs; the project's own rules still apply.
       const why = contextCompactionService.refusalReason(convId, true);
-      if (why) { Alert.alert('Not compressed', why); return; }
+      if (why) {
+        const drafting = conv?.storyMode === 'draft';
+        if (!drafting) { Alert.alert('Not compressed', why); return; }
+        Alert.alert('Chapters stay whole', 'Drafts are never compressed. Start the next part of this book in a new chat in the same project, with the same writer. The book so far stays in the project document.', [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Start next part', onPress: () => { const next = useChatStore.getState().startNextPart(convId); Alert.alert(next ? 'Next part started' : 'Could not start', next ? 'Find it in the project chats.' : 'This chat could not be found.'); } },
+        ]);
+        return;
+      }
       const did = await contextCompactionService.compactNow(convId, 4, true);
       Alert.alert(did ? 'Chat compressed' : 'Nothing to compress', did ? 'Older messages were summarized. They stay on screen, but the AI now reads the short summary instead, so the chat can go on much longer.' : 'This chat is still short.');
     } catch (e: any) { Alert.alert('Could not compress', whatToTry(e)); } finally { setBusy(false); }
