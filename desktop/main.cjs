@@ -202,6 +202,13 @@ function registerIpc() {
   });
   ipcMain.handle('shell:showItem', (_e, p) => { try { shell.showItemInFolder(diskfs.real(p)); } catch { /* ignore */ } });
   ipcMain.handle('shell:openExternal', (_e, url) => { if (/^(https?|mailto|tel):/i.test(url)) return shell.openExternal(url); });
+  // OpenClaw on this computer through its own command line: no token or network setting needed (see lib/openclawCli.cjs).
+  ipcMain.handle('openclaw:agent', async (_e, req) => {
+    try { return await require('./lib/openclawCli.cjs').agentTask(req || {}); } catch (e) { return { ok: false, reason: 'failed', message: String(e && e.message || e) }; }
+  });
+  ipcMain.handle('openclaw:status', async () => {
+    try { return await require('./lib/openclawCli.cjs').status(); } catch (e) { return { installed: false, version: '', gatewayReady: false, detail: String(e && e.message || e) }; }
+  });
   ipcMain.handle('openclaw:chat', async (_e, req) => {
     try { return await require('./lib/openclaw.cjs').openclawChat(req); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
   });

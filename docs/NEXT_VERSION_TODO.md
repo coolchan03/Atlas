@@ -32,7 +32,9 @@ Saved list. Nothing here is built yet unless it says so. Sources: the 0.0.261 wo
 - [ ] Shell access: full, long-running shell for the coding tools. Current draft is desktop/lib/shell.cjs (30 minute limit, 4 MB output, approval gate).
 - [ ] Shell: Settings switch, per-command approval prompt in the coding tools, denylist, and audit log.
 - [ ] Shell: run a real PowerShell command on Windows (only refusal paths tested so far).
-- [ ] OpenClaw screen control: paused until OpenClaw's Windows node supports it.
+- [x] OpenClaw hand-off (rough draft): the `ask_openclaw` tool now sends the task to OpenClaw on the same computer through its own command line (`desktop/lib/openclawCli.cjs`, same method as Street Advisory), with no token or address. If OpenClaw is not installed it falls back to the saved gateway address. Details in docs/OPENCLAW_WINDOWS.md.
+- [ ] OpenClaw: run the bridge against a real OpenClaw install (only a stand-in program is tested), then add streaming, one session per chat, and a status line in Settings.
+- [ ] OpenClaw screen control: paused until OpenClaw's Windows node supports it. It stays inside OpenClaw; Atlas only sends the task.
 - [ ] Windows keyboard shortcuts and a desktop layout.
 - [ ] Verify the 0.0.261 Windows release installs and runs.
 
@@ -123,4 +125,12 @@ Build order: stage runner and documents, then a screen to start, pause and read 
 - Done this round (all need a device or two phones to confirm): both phones now show the same last-sync time (the later of the two snapshot times); the full-screen writing screen wraps its header and box in the keyboard-avoiding view like the chat screen; a restored chat counts as edited now so an old deletion note cannot remove it again; the Home and Settings two-column grid balances its columns by measured height; Windows has a Cloned voices section and the web and Windows builds start (the release journal no longer needs React Native's ErrorUtils).
 - Reviewed: the 172 `as any` casts in `src/` are mostly native-library and SQL-row shapes read with optional chaining (llama context metadata, knowledge database rows, stripping api keys). None found harmful; they stay as a type-safety cleanup.
 - Still open: cause of the long-message crash (needs a crash log from the new five-launch journal), splitting one long message into several chats (needs a decision on how it should behave), the faster news briefing (new Kotlin, first compile happens in CI), bundling the voice server with the Windows installer.
+
+## Status update (long messages, logs, briefing, OpenClaw)
+
+- Long messages: text over 20,000 characters pasted into the box is held outside it behind a "Pasted text, N characters" chip, and anything over 12,000 characters is sent as numbered parts ("Part 2 of 6"). The first part tells the assistant how many parts are coming and to wait for the last. Text over 1,000,000 characters is refused with an alert. Long messages on screen are shown in pages with "Show more". The old cut at 150,000 characters is gone. All of this is checked by tests only; the original crash is still not reproduced.
+- Logs: sync and pairing lines carry both devices' short ids so two logs can be matched. The rules are in docs/LOGGING_POLICY.md, with a pointer in CLAUDE.md.
+- News briefing: each story's source text is capped to about 20 seconds of reading at the model's measured speed, and the "already covered" list is the last four topics. This cuts the prompt the slow phone has to read for every story.
+- OpenClaw on Windows: see the Windows list above.
+- Future (not started): Atlas as the Android default assistant with a Circle to Search style screen read (see docs/FUTURE_NOTES.md).
 

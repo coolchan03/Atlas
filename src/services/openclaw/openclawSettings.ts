@@ -26,6 +26,11 @@ export async function loadOpenClawConnection(): Promise<OpenClawConnection | nul
   return { baseUrl, token, agent };
 }
 
+/** The saved agent name, which is also used when OpenClaw runs on this computer and no address is saved. */
+export async function loadOpenClawAgent(): Promise<string> {
+  return ((await AsyncStorage.getItem(AGENT_KEY)) ?? '').trim();
+}
+
 export async function saveOpenClawConnection(connection: OpenClawConnection): Promise<void> {
   await AsyncStorage.setItem(ADDRESS_KEY, connection.baseUrl.trim());
   await AsyncStorage.setItem(AGENT_KEY, (connection.agent ?? '').trim());

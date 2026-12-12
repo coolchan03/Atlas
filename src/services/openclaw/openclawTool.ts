@@ -3,7 +3,8 @@
  * openclawSettings.ts. Not a read tool, so every call asks the person first, because the task leaves the phone.
  */
 import type { ToolDefinition } from '../tools/types';
-import { askSavedOpenClaw } from './openclawSettings';
+import { askSavedOpenClaw, loadOpenClawAgent } from './openclawSettings';
+import { askLocalOpenClaw } from './openclawLocal';
 
 export const OPENCLAW_TOOL_SPECS: ToolDefinition[] = [
   {
@@ -25,6 +26,11 @@ const SYSTEM = 'You are the assistant of the person who owns this computer. Answ
 export async function runOpenClawTool(args: Record<string, unknown>): Promise<string> {
   const task = String(args.task ?? '').trim();
   if (!task) throw new Error('Missing required parameter: task');
+  // On the Windows app, OpenClaw on the same computer is reached directly through its command line; no address or token needed.
+  const local = await askLocalOpenClaw(task, await loadOpenClawAgent());
+  if (local && (local.ok || local.reason !== 'not-installed')) {
+    return local.ok ? local.text : `OpenClaw could not answer (${local.reason}): ${local.message}`;
+  }
   const result = await askSavedOpenClaw([{ role: 'system', content: SYSTEM }, { role: 'user', content: task }]);
   return result.ok ? result.text : `OpenClaw could not answer (${result.reason}): ${result.message}`;
 }
