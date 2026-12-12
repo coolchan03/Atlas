@@ -27,6 +27,8 @@ xcrun devicectl device copy from \
 
 Then `grep`/read `/tmp/offgrid-debug.log`. The file appends a `===== session start … =====` marker on each launch and is size-capped (rotates, keeping the tail). The in-app **Debug Logs** screen (Settings → Debug Logs) shows the same lines live for quick visual checks. **When diagnosing a device issue, pull this file rather than guessing.**
 
+**Android and two-device problems, and what each log line means: see `docs/LOGGING_POLICY.md`.** Ask for the logs from **both** phones when sync or pairing fails.
+
 ## Branch Policy
 
 **Never push directly to `main`.** All changes must go through a pull request:

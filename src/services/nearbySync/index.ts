@@ -13,9 +13,11 @@ import { applyTombstones, captureRemovals, combineTombstones, emptyTombstones, v
 import type { Tombstones, SyncKind } from './tombstones';
 import { applyStores, localStores } from './stores';
 import { applySecrets, localSecrets } from './secrets';
-import { audioOnPhone, receiveAudio, sendMissingAudio, type AudioChunk } from './audio';
-import { receiveVoiceRef, sendMissingVoiceRefs, voiceRefsOnPhone, type VoiceRefChunk } from './voiceReferences';
-import { clearStagedDocuments, docsOnPhone, receiveDocFile, receivingProgress, receiveDocInfo, sendMissingDocs, INLINE_BYTES, type DocFileChunk, type DocManifest, type DocTextBatch } from './projectDocs';
+import { audioOnPhone, receiveAudio, sendMissingAudio } from './audio';
+import { audioChunk, docPiece, voiceRefChunk } from './payloads';
+import { syncLog } from './syncLog';
+import { receiveVoiceRef, sendMissingVoiceRefs, voiceRefsOnPhone } from './voiceReferences';
+import { clearStagedDocuments, docsOnPhone, receiveDocFile, receivingProgress, receiveDocInfo, sendMissingDocs, INLINE_BYTES } from './projectDocs';
 import { useRecordings } from '../../atlasRecorder/store';
 import { codeForLink, formatCode } from '../../pairing/pairingCode';
 
@@ -55,21 +57,6 @@ export interface NearbyStatus {
   pairingCheck?: { code: string };
 }
 type Incoming = { requestId: string; peerId: string; payload: string; newPair: boolean };
-/** A piece of recording audio (not a full sync message), or null. */
-const audioChunk = (payload: string): (AudioChunk & { sourceId: string }) | null => {
-  if (!payload.startsWith('{"kind":"audio"')) return null;
-  try { return JSON.parse(payload); } catch { return null; }
-};
-/** A cloned-voice sample (not a full sync message), or null. */
-const voiceRefChunk = (payload: string): (VoiceRefChunk & { sourceId: string }) | null => {
-  if (!payload.startsWith('{"kind":"voiceref"')) return null;
-  try { return JSON.parse(payload); } catch { return null; }
-};
-/** A project document's text batch or file piece (not a full sync message), or null. */
-const docPiece = (payload: string): ((DocTextBatch | DocFileChunk | DocManifest) & { sourceId: string }) | null => {
-  if (!payload.startsWith('{"kind":"doc')) return null;
-  try { const v = JSON.parse(payload); return ['doctext', 'docfile', 'docmanifest'].includes(v?.kind) ? v : null; } catch { return null; }
-};
 export const nearbyAvailable = Platform.OS === 'android' && Boolean(NativeModules.AtlasNearbySync);
 const native = (): NativeNearby => {
   if (!nearbyAvailable) throw new Error('Offline peer sync needs the updated Android build.');
@@ -98,6 +85,7 @@ class NearbySyncService {
   subscribe(fn: (s: NearbyStatus) => void) { this.listeners.add(fn); fn(this.status); return () => { this.listeners.delete(fn); }; }
   private publish(patch: Partial<NearbyStatus>) {
     this.status = { ...this.status, ...patch };
+    if (patch.lastError) syncLog(this.deviceId, '', `error ${patch.lastError}`);
     for (const fn of this.listeners) fn(this.status);
   }
   private isLocked() {
@@ -285,11 +273,13 @@ class NearbySyncService {
     try { await applyStores(remote.stores, this.deleted.recordings); } finally { this.applyingRemote = false; }
     // API keys last, once the remote servers they belong to are here.
     if (this.shareSecrets) await applySecrets(remote.secrets);
+    syncLog(this.deviceId, remote.sourceId, `applied chats=${nextChats.items.length} projects=${nextProjects.items.length} agents=${nextAgents.items.length} files=${remote.files?.length ?? 0}`);
     this.publish({ lastSync: sharedSyncTime(remote.at), lastError: this.fileNote });
   }
   private async incoming(message: Incoming) {
     let ownsBusy = false;
     try {
+      syncLog(this.deviceId, message.peerId, `recv ${message.payload.slice(0, 16)} ${message.payload.length}b newPair=${message.newPair}`);
       if (!this.enabled || !this.active || this.isLocked()) throw new Error('Offline sync is paused while Atlas is locked');
       if (message.newPair) {
         this.pairing = true; // no background sync starts while the person checks the code
@@ -414,6 +404,7 @@ class NearbySyncService {
   private confirmPairing(): Promise<boolean> {
     if (!this.inviteLink) return Promise.reject(new Error('This phone is not showing an invitation any more. Make a new link here and scan that one.'));
     const code = formatCode(codeForLink(this.inviteLink));
+    syncLog(this.deviceId, '', `pairing-code-shown ${code}`);
     this.publish({ pairingCheck: { code } });
     return new Promise<boolean>((resolve) => {
       const finish = (matches: boolean) => {
@@ -443,6 +434,8 @@ class NearbySyncService {
       await this.sendVoiceRefs(response.peerId, theirs);
       await this.sendDocs(response.peerId, theirs);
       await this.refreshPeers();
+      syncLog(this.deviceId, response.peerId, 'joined');
+    } catch (e) { syncLog(this.deviceId, '', `join-failed ${e instanceof Error ? e.message : String(e)}`); throw e;
     } finally { this.busy = false; this.pairing = false; this.publish({ syncing: false }); }
   }
   /** Resolves true once no sync is running, or false after `ms`. */
@@ -453,6 +446,7 @@ class NearbySyncService {
   }
   async syncPeer(peerId: string) {
     if (!this.enabled || !this.active || this.busy || this.pairing || this.isLocked()) return;
+    syncLog(this.deviceId, peerId, 'sync-start');
     this.busy = true; this.publish({ syncing: true });
     try {
       const response = await native().sync(peerId, JSON.stringify(await this.snapshot()));
