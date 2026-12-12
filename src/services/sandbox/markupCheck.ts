@@ -16,6 +16,7 @@ export function checkHtml(source: string): CodeIssue[] {
     .replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' '))
     .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, (m) => m.replace(/[^\n]/g, ' '));
   let match: RegExpExecArray | null;
+  TAG.lastIndex = 0; // a global regex remembers where it stopped
   while ((match = TAG.exec(stripped)) !== null) {
     const line = stripped.slice(0, match.index).split('\n').length;
     const [, closing, rawName, selfClose] = match;

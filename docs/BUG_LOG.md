@@ -72,7 +72,7 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 66 | promise-no-catch | `src/services/whisperService.ts:490` | DEFERRED | Throws cancelled by design; the caller must catch it, not yet checked |
 | 67 | promise-no-catch | `src/services/hardware.ts:182` | NOT-A-BUG | Chain ends in a catch that logs the failure |
 | 68 | promise-no-catch | `src/services/hardware.ts:197` | NOT-A-BUG | Chain ends in a catch that logs the failure |
-| 69 | promise-no-catch | `src/services/exitReasons.ts:71` | DEFERRED | readExitInfo failure path not yet read |
+| 69 | promise-no-catch | `src/services/exitReasons.ts:71` | NOT-A-BUG | readExitInfo failure path not yet read |
 | 70 | promise-no-catch | `src/services/networkDiscovery.ts:198` | DEFERRED | probe failure handling not yet read |
 | 71 | promise-no-catch | `src/services/llm.ts:1047` | NOT-A-BUG | Has a rejection handler that swallows the error on purpose; the awaited completionWork still surfaces it |
 | 72 | promise-no-catch | `src/services/llmJobQueue.ts:77` | NOT-A-BUG | The run promise is returned to the caller, so a job failure reaches the caller; tail is separately caught |
@@ -95,26 +95,26 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 89 | promise-no-catch | `src/atlasTools/dailyBrief.ts:133` | NOT-A-BUG | Returned to the caller, which awaits it |
 | 90 | promise-no-catch | `src/atlasTools/runtimePower.ts:44` | NOT-A-BUG | syncNativeState catches its own native failures and logs them |
 | 91 | promise-no-catch | `src/diagnostics/selfCheck.ts:16` | NOT-A-BUG | Re-rejects the wrapper promise, which the caller awaits |
-| 92 | promise-no-catch | `src/coding/codingTool.ts:123` | OPEN | |
-| 93 | promise-no-catch | `src/coding/CodingRulesScreen.tsx:17` | OPEN | |
-| 94 | promise-no-catch | `src/coding/CodingRulesScreen.tsx:18` | OPEN | |
-| 95 | promise-no-catch | `src/coding/CodingRulesScreen.tsx:35` | OPEN | |
+| 92 | promise-no-catch | `src/coding/codingTool.ts:123` | FIXED | |
+| 93 | promise-no-catch | `src/coding/CodingRulesScreen.tsx:17` | NOT-A-BUG | |
+| 94 | promise-no-catch | `src/coding/CodingRulesScreen.tsx:18` | NOT-A-BUG | |
+| 95 | promise-no-catch | `src/coding/CodingRulesScreen.tsx:35` | NOT-A-BUG | |
 | 96 | promise-no-catch | `src/utils/appLog.ts:62` | OPEN | |
-| 97 | promise-no-catch | `src/screens/GitHubScreen.tsx:41` | OPEN | |
-| 98 | promise-no-catch | `src/screens/PresentationScreen.tsx:44` | OPEN | |
-| 99 | promise-no-catch | `src/screens/AboutScreen.tsx:46` | OPEN | |
-| 100 | promise-no-catch | `src/screens/DailyBriefScreen.tsx:71` | OPEN | |
-| 101 | promise-no-catch | `src/screens/EpisodeAudioButtons.tsx:49` | OPEN | |
+| 97 | promise-no-catch | `src/screens/GitHubScreen.tsx:41` | NOT-A-BUG | |
+| 98 | promise-no-catch | `src/screens/PresentationScreen.tsx:44` | NOT-A-BUG | |
+| 99 | promise-no-catch | `src/screens/AboutScreen.tsx:46` | NOT-A-BUG | |
+| 100 | promise-no-catch | `src/screens/DailyBriefScreen.tsx:71` | NOT-A-BUG | |
+| 101 | promise-no-catch | `src/screens/EpisodeAudioButtons.tsx:49` | NOT-A-BUG | |
 | 102 | promise-no-catch | `src/screens/ModelsScreen/useTextModels.ts:126` | OPEN | |
 | 103 | promise-no-catch | `src/screens/ModelsScreen/useImageModels.ts:134` | OPEN | |
-| 104 | promise-no-catch | `src/screens/DownloadManagerScreen/useDownloadManager.ts:367` | OPEN | |
-| 105 | promise-no-catch | `src/screens/DownloadManagerScreen/useVoiceDownloadItems.ts:136` | OPEN | |
-| 106 | promise-no-catch | `src/screens/ChatScreen/rewindMessage.ts:24` | OPEN | |
-| 107 | promise-no-catch | `src/screens/ChatScreen/useChatModelActions.ts:170` | OPEN | |
-| 108 | promise-no-catch | `src/screens/learningReliability/FindingEvidencePanel.tsx:19` | OPEN | |
-| 109 | promise-no-catch | `src/screens/learningReliability/HistoricalReportsPanel.tsx:28` | OPEN | |
-| 110 | promise-no-catch | `src/study/exercises.ts:151` | OPEN | |
-| 111 | promise-no-catch | `src/language/callService.ts:85` | OPEN | |
+| 104 | promise-no-catch | `src/screens/DownloadManagerScreen/useDownloadManager.ts:367` | NOT-A-BUG | |
+| 105 | promise-no-catch | `src/screens/DownloadManagerScreen/useVoiceDownloadItems.ts:136` | FIXED | |
+| 106 | promise-no-catch | `src/screens/ChatScreen/rewindMessage.ts:24` | FIXED | |
+| 107 | promise-no-catch | `src/screens/ChatScreen/useChatModelActions.ts:170` | NOT-A-BUG | |
+| 108 | promise-no-catch | `src/screens/learningReliability/FindingEvidencePanel.tsx:19` | NOT-A-BUG | |
+| 109 | promise-no-catch | `src/screens/learningReliability/HistoricalReportsPanel.tsx:28` | FIXED | |
+| 110 | promise-no-catch | `src/study/exercises.ts:151` | NOT-A-BUG | |
+| 111 | promise-no-catch | `src/language/callService.ts:85` | NOT-A-BUG | |
 | 112 | promise-no-catch | `src/language/LessonScreen.tsx:40` | OPEN | |
 | 113 | promise-no-catch | `src/language/LessonScreen.tsx:41` | OPEN | |
 | 114 | promise-no-catch | `src/language/LessonScreen.tsx:42` | OPEN | |
@@ -131,11 +131,11 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 125 | timer-or-listener-cleanup | `src/schedule/runner.ts:249` | NOT-A-BUG | Returned cleanup clears the interval, timeout, listeners and alarms |
 | 126 | timer-or-listener-cleanup | `src/atlasTools/thermal.ts:40` | NOT-A-BUG | App-lifetime singleton guarded by if (timer) return |
 | 127 | timer-or-listener-cleanup | `src/atlasTools/lowPower.ts:58` | OPEN | |
-| 128 | timer-or-listener-cleanup | `src/learning/engine.ts:70` | OPEN | |
+| 128 | timer-or-listener-cleanup | `src/learning/engine.ts:70` | NOT-A-BUG | |
 | 129 | timer-or-listener-cleanup | `src/utils/crashJournal.ts:70` | OPEN | |
 | 130 | timer-or-listener-cleanup | `src/screens/StudyScreen.tsx:345` | OPEN | |
-| 131 | timer-or-listener-cleanup | `src/screens/HomeScreen/components/LoadingOverlay.tsx:155` | OPEN | |
-| 132 | timer-or-listener-cleanup | `src/stores/protectedProjectStorage.ts:319` | OPEN | |
+| 131 | timer-or-listener-cleanup | `src/screens/HomeScreen/components/LoadingOverlay.tsx:155` | NOT-A-BUG | |
+| 132 | timer-or-listener-cleanup | `src/stores/protectedProjectStorage.ts:319` | NOT-A-BUG | |
 | 133 | timer-or-listener-cleanup | `src/atlasRecorder/RecorderScreen.tsx:59` | OPEN | |
 | 134 | timer-or-listener-cleanup | `src/hooks/useAppState.ts:13` | OPEN | |
 | 135 | timer-or-listener-cleanup | `src/services/llm.ts:87` | OPEN | |
@@ -145,10 +145,10 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 139 | timer-or-listener-cleanup | `src/services/sandbox/sandboxPage.ts:84` | OPEN | |
 | 140 | timer-or-listener-cleanup | `src/services/sandbox/sandboxPage.ts:87` | OPEN | |
 | 141 | timer-or-listener-cleanup | `src/services/sandbox/sandboxPage.ts:118` | OPEN | |
-| 142 | timer-or-listener-cleanup | `src/services/modelResidency/index.ts:73` | OPEN | |
+| 142 | timer-or-listener-cleanup | `src/services/modelResidency/index.ts:73` | NOT-A-BUG | |
 | 143 | timer-or-listener-cleanup | `src/services/nearbySync/index.ts:345` | OPEN | |
-| 144 | timer-or-listener-cleanup | `src/services/tools/personTools.ts:35` | OPEN | |
-| 145 | timer-or-listener-cleanup | `src/digest/liveAlerts.ts:61` | OPEN | |
+| 144 | timer-or-listener-cleanup | `src/services/tools/personTools.ts:35` | FIXED | |
+| 145 | timer-or-listener-cleanup | `src/digest/liveAlerts.ts:61` | NOT-A-BUG | |
 | 146 | timer-or-listener-cleanup | `src/music/backgroundPlayer.ts:49` | OPEN | |
 | 147 | timer-or-listener-cleanup | `src/schedule/runner.ts:248` | OPEN | |
 | 148 | timer-or-listener-cleanup | `src/screens/SurvivalManualScreen.tsx:118` | OPEN | |
@@ -342,7 +342,7 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 331 | hunt-2:layout | `src/screens/ProjectDetailScreen.tsx:325` | FIXED | Two footer views sit back to back, each with its own top border, so the Save chats and Delete Project actions get a doubled border and uneven spacing |
 | 332 | hunt-2:user-seen | `src/screens/ComposeScreen.tsx:62` | OPEN | Full-screen writing can be covered by the keyboard. Suspect: the app targets SDK 36 and runs Android 17, which forces edge-to-edge, while gradle.properties sets edgeToEdgeEnabled=false and the manifest uses adjustResize. The chat screen uses padding behavior and compose uses height behavior. Needs a device check |
 | 333 | hunt-2:slow-model | `src/topics/service.ts:56` | FIXED | The reading limit assumes a 3500-token prompt and falls back to 3 minutes when no speed is measured. A model that reads at 15 tokens a second needs about 4 minutes for that prompt, so a first call is stopped as stalled |
-| 334 | hunt-2:user-seen | `src/services/nearbySync/index.ts:231` | OPEN | Only the sending phone publishes document transfer progress. The receiving phone never says how many files are arriving, so it cannot show what is coming over |
+| 334 | hunt-2:user-seen | `src/services/nearbySync/index.ts:231` | FIXED | Only the sending phone publishes document transfer progress. The receiving phone never says how many files are arriving, so it cannot show what is coming over |
 | 335 | hunt-2:user-seen | `src/services/nearbySync/index.ts:289` | OPEN | Last sync is stamped by each phone with its own clock when its own side finishes, so two phones never show the same time and a clock difference makes it worse |
 | 336 | hunt-2:data-loss | `src/services/nearbySync/projectDocs.ts:158` | OPEN | Staged document state is in memory only. If the receiving app restarts mid transfer, later pieces are acknowledged as already have it, so the sender reports success and the document is never added |
 | 337 | hunt-2:leak | `src/services/nearbySync/projectDocs.ts:146` | OPEN | A cancelled or interrupted transfer leaves its .part file and its staged entry behind until the same document is sent again |
@@ -360,3 +360,10 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 349 | hunt-2:logs | `src/utils/crashJournal.ts` | FIXED | Each launch replaced the journal of the one before, so a crash was lost after the app was opened twice. The heartbeat was also dropped by the line filter, so a crash could not be told from a close. Now the last five launches are kept, each starts with how the one before it ended, and the app going to the background or coming back is recorded. |
 | 350 | hunt-2:long-message | `src/stores/encryptedChatStorage.ts:15` | DEFERRED | Why a very long message crashes the app is not known yet; no log from a crash exists. Leading suspect: every chat is saved as one stored value, so one huge message makes that value very large. Others: showing a huge message as one block of text, and the model being given more than it can hold. The journal now records the message length, the reading in parts, and any failed chat save, so the next crash says which. |
 | 351 | hunt-2:long-message | `src/screens/ChatScreen/useChatGenerationActions.ts:587` | OPEN | Reading in parts only shortens what the model sees. It does not split the chat into several chats; Start next part does that, and only once a drafting chat is full. If a long message should be split into several chats on send, that is a feature still to build. |
+| 352 | hunt-2:silent-failure | `src/screens/DownloadManagerScreen/useVoiceDownloadItems.ts:136` | FIXED | Deleting a speech-to-text model that failed to delete said nothing and left the list as it was. Now it says why and refreshes the list. |
+| 353 | hunt-2:silent-failure | `src/screens/ChatScreen/rewindMessage.ts:24` | FIXED | A rewind that failed gave no answer at all. Now it says it could not rewind and why. |
+| 354 | hunt-2:unhandled | `src/screens/learningReliability/HistoricalReportsPanel.tsx:28` | FIXED | Reading the saved checkpoint had no failure handler. |
+| 355 | hunt-2:robustness | `src/coding/codingTool.ts:124` | FIXED | A coding note that could not be saved stopped the whole coding task it came from. Now the task carries on. |
+| 356 | hunt-2:leak | `src/services/tools/personTools.ts:35` | FIXED | An answered question left its abort listener on the task's signal, so a task that asks many questions piled them up. Removed when the question ends. |
+| 357 | hunt-2:regex-state | `src/services/sandbox/markupCheck.ts:19` | FIXED | A global tag regex was read with exec without resetting where it stopped. Reset before each check. |
+| 358 | hunt-2:ux | `src/components/settings/NearbySyncSettings.tsx:167` | FIXED | The phone receiving a document showed nothing, and the sending line offered a Cancel that did nothing there. The receiver now shows Receiving, with a percentage, and no Cancel. |

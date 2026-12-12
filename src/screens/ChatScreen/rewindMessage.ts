@@ -21,7 +21,7 @@ export function confirmRewind(message: Message): void {
       {
         text: 'Rewind',
         style: 'destructive',
-        onPress: () => { void undoSince(since).then((lines) => Alert.alert('Rewound', lines.join('\n'))); },
+        onPress: () => { undoSince(since).then((lines) => Alert.alert('Rewound', lines.join('\n'))).catch((e: unknown) => Alert.alert('Could not rewind', String((e as Error)?.message ?? e))); },
       },
     ],
   );

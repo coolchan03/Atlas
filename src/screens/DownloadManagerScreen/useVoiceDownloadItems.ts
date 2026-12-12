@@ -13,6 +13,7 @@ import { callHook, HOOKS } from '../../bootstrap/hookRegistry';
 import { modelDownloadService } from '../../services/modelDownloadService';
 import { isModelDownloadInProgress } from '../../services/modelDownloadService/storeStatus';
 import { DownloadItem, formatBytes } from './items';
+import { Alert } from 'react-native';
 
 async function loadItems(): Promise<DownloadItem[]> {
   const items: DownloadItem[] = [];
@@ -133,7 +134,7 @@ export function useVoiceDownloadItems(onAlertClose: () => void): VoiceDownloadIt
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete', style: 'destructive',
-          onPress: () => { onAlertClose(); deleteItem(item).then(refreshVoiceItems); },
+          onPress: () => { onAlertClose(); deleteItem(item).then(refreshVoiceItems).catch((e: unknown) => { Alert.alert('Could not delete', String((e as Error)?.message ?? e)); refreshVoiceItems().catch(logIgnored('refresh voice items after a failed delete')); }); },
         },
       ],
     );

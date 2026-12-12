@@ -26,13 +26,15 @@ export function askPerson(question: string, options: string[], signal?: AbortSig
   const id = localUniqueId('question');
   usePersonQuestions.setState((s) => ({ questions: [...s.questions, { id, question, options }] }));
   return new Promise((resolve) => {
+    const onAbort = () => finish('The person did not answer, because the task was cancelled.');
     const finish = (text: string) => {
+      signal?.removeEventListener('abort', onAbort); // a task that asks many questions would otherwise pile up one listener each
       resolvers.delete(id);
       dropQuestion(id);
       resolve(text);
     };
     resolvers.set(id, (answer) => finish(`The person answered: ${answer}`));
-    signal?.addEventListener('abort', () => finish('The person did not answer, because the task was cancelled.'), { once: true });
+    signal?.addEventListener('abort', onAbort, { once: true });
   });
 }
 

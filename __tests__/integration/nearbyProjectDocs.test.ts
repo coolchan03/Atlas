@@ -77,3 +77,11 @@ it('refuses a damaged piece and leaves the project without the document', async 
   expect(error).toMatch(/checksum/i);
   expect(await ragService.getDocumentsByProject(projectId)).toHaveLength(0);
 });
+
+it('says how far along an arriving document is, and nothing once its last piece is in', () => {
+  const { receivingProgress } = require('../../src/services/nearbySync/projectDocs');
+  const piece = (index: number, total: number) => ({ kind: 'docfile', key: 'k', meta: { name: 'Book.pdf' }, index, total, data: '' });
+  expect(receivingProgress(piece(0, 4))).toEqual({ label: 'Book.pdf', doc: 0, docs: 0, percent: 25, receiving: true });
+  expect(receivingProgress(piece(2, 4))?.percent).toBe(75);
+  expect(receivingProgress(piece(3, 4))).toBeUndefined();
+});

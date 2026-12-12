@@ -15,14 +15,13 @@ import { applyStores, localStores } from './stores';
 import { applySecrets, localSecrets } from './secrets';
 import { audioOnPhone, receiveAudio, sendMissingAudio, type AudioChunk } from './audio';
 import { receiveVoiceRef, sendMissingVoiceRefs, voiceRefsOnPhone, type VoiceRefChunk } from './voiceReferences';
-import { docsOnPhone, receiveDocFile, receiveDocText, sendMissingDocs, INLINE_BYTES, type DocFileChunk, type DocTextBatch } from './projectDocs';
+import { docsOnPhone, receiveDocFile, receivingProgress, receiveDocText, sendMissingDocs, INLINE_BYTES, type DocFileChunk, type DocTextBatch } from './projectDocs';
 import { useRecordings } from '../../atlasRecorder/store';
 import { codeForLink, formatCode } from '../../pairing/pairingCode';
 
 /** How long the inviting phone waits for the person to confirm the code. The native side gives up after about 105 seconds. */
 const PAIRING_CONFIRM_MS = 90 * 1000;
 const PAIRING_WAIT_MS = 45 * 1000; // joining a pairing waits this long for a running background sync
-
 const PREF = 'atlas-sync-enabled-v1';
 const SHARE_SECRETS_PREF = 'atlas-sync-share-credentials-v1';
 const DELETED_PREF = 'atlas-sync-deletions-v1';
@@ -50,8 +49,8 @@ export interface NearbyStatus {
   lastSync?: string;
   lastError?: string;
   syncing: boolean;
-  /** A big document being sent to the other phone right now. */
-  transfer?: { label: string; doc: number; docs: number; percent: number };
+  /** A big document moving between the phones; `receiving` is the phone getting it, which does not know how many follow. */
+  transfer?: { label: string; doc: number; docs: number; percent: number; receiving?: boolean };
   /** Another phone scanned this phone's invitation and is waiting. Both phones show the same code; the person confirms it here. */
   pairingCheck?: { code: string };
 }
@@ -310,7 +309,8 @@ class NearbySyncService {
       const doc = docPiece(message.payload);
       if (doc) {
         if (doc.sourceId !== message.peerId) throw new Error('Wrong device identity in project document');
-        if (doc.kind === 'doctext') receiveDocText(doc); else await receiveDocFile(doc);
+        if (doc.kind === 'doctext') receiveDocText(doc);
+        else { await receiveDocFile(doc).catch((e) => { this.publish({ transfer: undefined }); throw e; }); this.publish({ transfer: receivingProgress(doc) }); }
         await native().respond(message.requestId, '{"ok":true}');
         return;
       }

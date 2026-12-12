@@ -194,3 +194,9 @@ export async function receiveDocFile(piece: DocFileChunk): Promise<boolean> {
   if (!staged || piece.index + 1 < piece.total) return false;
   return finish(piece, part);
 }
+
+/** What the receiving phone shows while a document arrives (it does not know how many follow), or undefined once the last piece is in. */
+export function receivingProgress(piece: DocFileChunk): { label: string; doc: number; docs: number; percent: number; receiving: true } | undefined {
+  if (piece.index + 1 >= piece.total) return undefined;
+  return { label: piece.meta.name, doc: 0, docs: 0, percent: Math.round(((piece.index + 1) / piece.total) * 100), receiving: true };
+}

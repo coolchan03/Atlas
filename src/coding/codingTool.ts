@@ -20,6 +20,7 @@ import { useCodingRunMeasure } from './codingRunMeasure';
 import { rejectionRulesFor } from './rejectionRuleStore';
 import { runTestFirstLoop, type TestRunResult } from './testFirstLoop';
 import { parseRecord } from '../utils/parseRecord';
+import { logIgnored } from '../utils/logIgnored';
 
 export const CODING_TOOL_DEF: ToolDefinition = {
   id: 'coding_task',
@@ -121,7 +122,8 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
   };
   const projectId = opts.projectId ?? '';
   // The note is kept even if the model reply fails, so a lesson from a failed task is not lost.
-  if (opts.remember) await saveCodingNote(projectId, opts.remember, (path, line) => DT.writeFile(path, line, true).then(() => undefined));
+  // A note that could not be saved must not stop the task it came from.
+  if (opts.remember) await saveCodingNote(projectId, opts.remember, (path, line) => DT.writeFile(path, line, true).then(() => undefined)).catch(logIgnored('saving a coding note'));
   const rules = await loadCodingRules(readText);
   // Notes from earlier tasks, then the rules the person set by rejecting changes in this repo.
   const memory = [await loadCodingMemory(projectId, readText), rejectionNotes(rejectionRulesFor(projectId)), await projectMap()].filter((s) => s.trim()).join('\n\n');

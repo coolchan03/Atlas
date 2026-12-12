@@ -5,6 +5,7 @@ import {useTheme} from '../../theme';
 import {createHistoryReviewSession,type ArchiveReport,type HistoryReview} from '../../learning/reportHistoryReview';
 import {readHistoryCheckpoint,saveHistoryCheckpoint,clearHistoryCheckpoint} from '../../learning/historyCheckpointStorage';
 import {learningKnowledgeDb as db} from '../../learning/knowledgeDb';
+import { logIgnored } from '../../utils/logIgnored';
 
 const PAGE=20;
 type Report=ReturnType<typeof db.reportPage>[number];
@@ -25,7 +26,7 @@ export function HistoricalReportsPanel({subjectId,revision,running}:{subjectId:s
   useEffect(()=>{
     session.current=null;setScan(null);setBusy(false);setError('');setSavedCount(0);setStorageWarning(false);
     let live=true;
-    void readHistoryCheckpoint(subjectId).then(saved=>{if(live)setSavedCount(saved&&!saved.done?saved.offset:0);});
+    readHistoryCheckpoint(subjectId).then(saved=>{if(live)setSavedCount(saved&&!saved.done?saved.offset:0);}).catch(logIgnored('history checkpoint read'));
     return ()=>{live=false;if(active.current)active.current.cancelled=true;active.current=null;session.current=null;};
   },[subjectId,revision]);
   useEffect(()=>{
