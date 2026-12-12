@@ -32,6 +32,7 @@ import { buildDateContext, buildExactTimeNote, nowParts } from './toolLoopTime';
 import { runGatedTool } from './tools/toolGate';
 import { startTurn } from './tools/fetchedText';
 import { trackToolAbort } from './tools/killSwitch';
+import { parseRecord } from '../utils/parseRecord';
 export { parseToolCallsFromText };
 const MAX_TOOL_ITERATIONS = 3;
 const MAX_TOTAL_TOOL_CALLS = 5;
@@ -223,14 +224,20 @@ function remoteGenerateOnce(
       onToken: (token: string) => { _fullContent += token; streamed = true; onStream?.({ content: token }); },
       onReasoning: (content: string) => { streamed = true; onStream?.({ reasoningContent: content }); },
       onComplete: (result: CompletionResult) => {
-        if (result.toolCalls && result.toolCalls.length > 0) {
-          toolCalls = result.toolCalls.map(tc => ({
-            id: tc.id || `call-${Date.now()}`,
-            name: tc.name,
-            arguments: typeof tc.arguments === 'string'
-              ? JSON.parse(tc.arguments) as Record<string, any>
-              : tc.arguments,
-          }));
+        // A throw in this callback never reaches the promise, so the turn would hang. Reject instead.
+        try {
+          if (result.toolCalls && result.toolCalls.length > 0) {
+            toolCalls = result.toolCalls.map(tc => ({
+              id: tc.id || `call-${Date.now()}`,
+              name: tc.name,
+              arguments: typeof tc.arguments === 'string'
+                ? parseRecord(tc.arguments, `The arguments for the ${tc.name} tool`) as Record<string, any>
+                : tc.arguments,
+            }));
+          }
+        } catch (error) {
+          reject(error);
+          return;
         }
         resolve({ fullResponse: result.content, toolCalls });
       },

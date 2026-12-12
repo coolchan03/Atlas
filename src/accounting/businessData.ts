@@ -2,6 +2,7 @@ import { validateBudget, type Budget } from './bookBudgets';
 import { exactValue, openLot, type Lot, type PricePoint } from './bookLots';
 import { validateTaxTable, type TaxTable } from './bookTax';
 import type { ExchangeRate } from './bookCurrency';
+import { parseRecord } from '../utils/parseRecord';
 
 /**
  * Planning data kept beside each company's GnuCash snapshot: tax tables, budgets, investment lots, security price
@@ -72,7 +73,7 @@ export function serializeBusinessData(data: BusinessData): string {
 /** Missing record means no planning data yet. Any other content must parse and validate, or it is refused. */
 export function parseBusinessData(raw: string | null): BusinessData {
   if (raw === null) return emptyBusinessData();
-  const parsed = JSON.parse(raw) as BusinessData;
+  const parsed = parseRecord(raw, 'Business data') as BusinessData;
   validateBusinessData(parsed);
   return parsed;
 }

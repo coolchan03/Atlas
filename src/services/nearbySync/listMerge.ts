@@ -1,3 +1,4 @@
+import { parseRecord } from '../../utils/parseRecord';
 /**
  * Merge for the stores that hold lists you add to on either phone: saved map places, checklists and
  * Survival Manual notes. "The newest copy wins" lost whatever the other phone added, so these merge
@@ -43,7 +44,7 @@ function mergeById<T>(newer: T[] = [], older: T[] = [], opts: { base?: string[];
 
 /** The ids in a store that the baseline records, so the next merge can tell a new item from a deleted one. */
 export function listIds(key: string, raw: string): Baseline {
-  const state: Obj = JSON.parse(raw)?.state ?? {};
+  const state: Obj = parseRecord(raw, `Saved ${key}`)?.state ?? {};
   const items = ITEM_LISTS[key];
   if (items) return { [`${key}/items`]: (state[items.field] ?? []).map(items.id) };
   if (key === 'atlas-maps') return { 'atlas-maps/waypoints': (state.waypoints ?? []).map((w: WithId) => w.id) };
@@ -84,8 +85,8 @@ function mergeCourse(newer: Obj, older: Obj): Obj {
  * Anything tied to this phone's files (the selected map, map file paths, scroll position) stays.
  */
 export function mergeListStore(key: string, o: { local: string; remote: string; remoteNewer: boolean; baseline?: Baseline }): string {
-  const local = JSON.parse(o.local);
-  const remote = JSON.parse(o.remote);
+  const local = parseRecord(o.local, `Saved ${key}`);
+  const remote = parseRecord(o.remote, `Shared ${key}`);
   const mine: Obj = local.state ?? {};
   const theirs: Obj = remote.state ?? {};
   const newer = o.remoteNewer ? theirs : mine;

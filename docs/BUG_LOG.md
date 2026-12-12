@@ -16,31 +16,31 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 10 | JSON-unguarded | `src/pins/privacy.ts:88` | FIXED | Readable error on artifact pin check |
 | 11 | JSON-unguarded | `src/pins/privacy.ts:94` | FIXED | Readable error on recovery-list pin check |
 | 12 | JSON-unguarded | `src/pins/privacy.ts:97` | FIXED | Readable error on saved-pins check |
-| 13 | JSON-unguarded | `src/services/generationToolLoop.ts:231` | OPEN | |
-| 14 | JSON-unguarded | `src/services/nearbySync/listMerge.ts:46` | OPEN | |
-| 15 | JSON-unguarded | `src/services/nearbySync/listMerge.ts:87` | OPEN | |
-| 16 | JSON-unguarded | `src/services/nearbySync/listMerge.ts:88` | OPEN | |
-| 17 | JSON-unguarded | `src/services/nearbySync/index.ts:218` | OPEN | |
-| 18 | JSON-unguarded | `src/services/nearbySync/index.ts:229` | OPEN | |
-| 19 | JSON-unguarded | `src/services/nearbySync/exerciseMerge.ts:55` | OPEN | |
-| 20 | JSON-unguarded | `src/services/nearbySync/stores.ts:55` | OPEN | |
-| 21 | JSON-unguarded | `src/services/nearbySync/stores.ts:65` | OPEN | |
-| 22 | JSON-unguarded | `src/services/nearbySync/stores.ts:87` | OPEN | |
-| 23 | JSON-unguarded | `src/services/nearbySync/stores.ts:88` | OPEN | |
-| 24 | JSON-unguarded | `src/services/nearbySync/stores.ts:97` | OPEN | |
-| 25 | JSON-unguarded | `src/services/nearbySync/stores.ts:98` | OPEN | |
-| 26 | JSON-unguarded | `src/services/nearbySync/stores.ts:132` | OPEN | |
-| 27 | JSON-unguarded | `src/services/nearbySync/stores.ts:133` | OPEN | |
-| 28 | JSON-unguarded | `src/workflows/historyStorage.ts:15` | OPEN | |
-| 29 | JSON-unguarded | `src/accounting/businessData.ts:75` | OPEN | |
-| 30 | JSON-unguarded | `src/accounting/book.ts:142` | OPEN | |
-| 31 | JSON-unguarded | `src/accounting/bookAIProposal.ts:113` | OPEN | |
-| 32 | JSON-unguarded | `src/accounting/vault.ts:26` | OPEN | |
-| 33 | JSON-unguarded | `src/longrun/encryptedStorage.ts:31` | OPEN | |
-| 34 | JSON-unguarded | `src/longrun/encryptedStorage.ts:75` | OPEN | |
-| 35 | JSON-unguarded | `src/longrun/protection.ts:12` | OPEN | |
-| 36 | JSON-unguarded | `src/atlasTools/dailyBrief.ts:200` | OPEN | |
-| 37 | JSON-unguarded | `src/atlasTools/projectExport.ts:88` | OPEN | |
+| 13 | JSON-unguarded | `src/services/generationToolLoop.ts:231` | FIXED | A throw inside the provider callback never settled the promise, so the turn hung. Now rejects with a readable error. |
+| 14 | JSON-unguarded | `src/services/nearbySync/listMerge.ts:46` | FIXED | Readable error for a damaged saved list (parseRecord) |
+| 15 | JSON-unguarded | `src/services/nearbySync/listMerge.ts:87` | FIXED | Readable error for a damaged saved list (parseRecord) |
+| 16 | JSON-unguarded | `src/services/nearbySync/listMerge.ts:88` | FIXED | Readable error for a damaged shared list (parseRecord) |
+| 17 | JSON-unguarded | `src/services/nearbySync/index.ts:218` | NOT-A-BUG | Runs inside sendMissingAudio, whose .catch publishes the error as lastError |
+| 18 | JSON-unguarded | `src/services/nearbySync/index.ts:229` | NOT-A-BUG | Runs inside sendMissingDocs, whose .catch publishes the error as lastError |
+| 19 | JSON-unguarded | `src/services/nearbySync/exerciseMerge.ts:55` | FIXED | Readable error for damaged exercise data (parseRecord) |
+| 20 | JSON-unguarded | `src/services/nearbySync/stores.ts:55` | FIXED | Readable error for damaged app settings (parseRecord) |
+| 21 | JSON-unguarded | `src/services/nearbySync/stores.ts:65` | FIXED | Readable error for damaged shared settings (parseRecord) |
+| 22 | JSON-unguarded | `src/services/nearbySync/stores.ts:87` | FIXED | Readable error for damaged app settings (parseRecord) |
+| 23 | JSON-unguarded | `src/services/nearbySync/stores.ts:88` | FIXED | Readable error for damaged shared settings (parseRecord) |
+| 24 | JSON-unguarded | `src/services/nearbySync/stores.ts:97` | FIXED | Readable error for damaged saved recordings (parseRecord) |
+| 25 | JSON-unguarded | `src/services/nearbySync/stores.ts:98` | FIXED | Readable error for damaged shared recordings (parseRecord) |
+| 26 | JSON-unguarded | `src/services/nearbySync/stores.ts:132` | FIXED | Readable error for a damaged language course (parseRecord) |
+| 27 | JSON-unguarded | `src/services/nearbySync/stores.ts:133` | FIXED | Readable error for a damaged language course (parseRecord) |
+| 28 | JSON-unguarded | `src/workflows/historyStorage.ts:15` | FIXED | Readable error for a damaged saved history (parseRecord) |
+| 29 | JSON-unguarded | `src/accounting/businessData.ts:75` | FIXED | Refusal message now names the damaged business data (parseRecord) |
+| 30 | JSON-unguarded | `src/accounting/book.ts:142` | FIXED | Readable error for a damaged book file (parseRecord) |
+| 31 | JSON-unguarded | `src/accounting/bookAIProposal.ts:113` | FIXED | Readable error for a malformed AI proposal (parseRecord) |
+| 32 | JSON-unguarded | `src/accounting/vault.ts:26` | FIXED | Readable error for damaged accounting data (parseRecord) |
+| 33 | JSON-unguarded | `src/longrun/encryptedStorage.ts:31` | FIXED | Readable error for damaged Long Run data (parseRecord) |
+| 34 | JSON-unguarded | `src/longrun/encryptedStorage.ts:75` | FIXED | Readable error for a damaged legacy Long Run record (parseRecord) |
+| 35 | JSON-unguarded | `src/longrun/protection.ts:12` | FIXED | Readable error when a damaged Long Run record blocks a PIN change (parseRecord) |
+| 36 | JSON-unguarded | `src/atlasTools/dailyBrief.ts:200` | NOT-A-BUG | Called inside a try that moves on to the next page (dailyBrief.ts line 230) |
+| 37 | JSON-unguarded | `src/atlasTools/projectExport.ts:88` | FIXED | Readable error for a damaged project file (parseRecord) |
 | 38 | JSON-unguarded | `src/atlasTools/deviceSettings.ts:24` | OPEN | |
 | 39 | JSON-unguarded | `src/atlasTools/deviceSettings.ts:25` | OPEN | |
 | 40 | JSON-unguarded | `src/atlasTools/projectSnapshots.ts:39` | OPEN | |
@@ -332,3 +332,4 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | E2 | backup-gap | `src/atlasTools/backupKeys.ts` | FIXED | Therapy memory and imported journal were not in the backup list, so they would be lost on a phone change. Added to backup and registry. |
 | E3 | stale-test | `__tests__/rntl/screens/ProjectEditSetupFiles.test.tsx` | FIXED | Test expected two files; the writing project now also writes Book so far.md (intended feature). Expectations updated to three. |
 | E4 | duplicate-key scan | all persisted stores | NOT-A-BUG | Scanned every persist name in src. No other key is shared. Hits for 'build' and 'import' are not persisted stores. |
+| E5 | stale-test | `__tests__/unit/ciArchitectures.test.ts` | FIXED | Failed at the last pushed commit. The test lacked the plan job's output and expected every CPU type on any publish. Updated to the every-tenth-version rule (publish builds every CPU type only when the version ends in 0). Decision for the owner: a publish of any other version ships 64-bit ARM only. |

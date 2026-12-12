@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { accountingAvailable, readVault, writeVault, removeVault, vaultExists } from '../accounting/vault';
+import { parseRecord } from '../utils/parseRecord';
 
 const KEY = 'workflow-history-v1';
 const UNAVAILABLE = 'Workflow history could not be opened safely. Existing data has not been overwritten.';
@@ -12,7 +13,7 @@ interface StorageDeps {
   legacy: Pick<typeof AsyncStorage, 'getItem' | 'setItem' | 'removeItem'>;
 }
 function scopedHistory(raw: string): boolean {
-  const parsed = JSON.parse(raw);
+  const parsed = parseRecord(raw, 'Saved history');
   const state = parsed?.state;
   if (!state || !Array.isArray(state.runs) || !state.rules || typeof state.rules !== 'object' || Array.isArray(state.rules)) {
     throw new Error('Invalid workflow history.');

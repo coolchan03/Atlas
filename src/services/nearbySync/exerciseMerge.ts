@@ -1,3 +1,4 @@
+import { parseRecord } from '../../utils/parseRecord';
 /**
  * Practice questions from both phones. Studying on each phone must not overwrite the other: every question from either phone is
  * kept, and for each question the copy with more attempts (the one that has been studied more) keeps its review schedule; with equal
@@ -52,7 +53,7 @@ function mergeDailyCounts(x: Obj, y: Obj): { daily: Obj; dailyBy: Obj; dailyBase
 }
 
 export function mergeExercises(localRaw: string, remoteRaw: string, remoteNewer = true): string {
-  const a = JSON.parse(localRaw); const b = JSON.parse(remoteRaw);
+  const a = parseRecord(localRaw, 'Saved exercises'); const b = parseRecord(remoteRaw, 'Shared exercises');
   const x: Obj = a.state ?? {}; const y: Obj = b.state ?? {};
   const state = {
     ...(remoteNewer ? { ...x, ...y } : { ...y, ...x }),

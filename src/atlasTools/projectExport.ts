@@ -12,6 +12,7 @@ import type { Conversation, Project } from '../types';
 import { collectProjectFiles, restoreProjectFiles, validateProjectFiles, type ProjectBackupFile } from './projectBackupFiles';
 import { pickBackupText, portableCrypto } from './backup';
 import { mergeConversations, mergeProjects } from '../services/nearbySync/merge';
+import { parseRecord } from '../utils/parseRecord';
 
 const MAGIC = 'OffGridAtlasProject';
 const LIMIT_MB = 35;
@@ -85,6 +86,6 @@ export async function importProject(password: string): Promise<{ name: string; c
   const picked = await pickBackupText(password);
   if (!picked) return null;
   if (!picked.encrypted) throw new Error('Project files are always password-encrypted.');
-  return applyProjectFile(validateProjectFile(JSON.parse(picked.text)));
+  return applyProjectFile(validateProjectFile(parseRecord(picked.text, 'The project file')));
 }
 

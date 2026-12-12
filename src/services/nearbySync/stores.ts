@@ -17,6 +17,7 @@ import { DEVICE_SETTING, keepThisDevice } from '../../atlasTools/deviceSettings'
 import { mergeExercises } from './exerciseMerge';
 import { LIST_STORES, listIds, mergeListStore, type Baseline } from './listMerge';
 import { livePinScope, publicPinStorage } from '../../pins/privacy';
+import { parseRecord } from '../../utils/parseRecord';
 
 const STAMPS = 'atlas-sync-store-stamps-v1';
 /** @public Reached by name through require() (tests, other modules): the export is used. */
@@ -52,7 +53,7 @@ export function shareable(key: string, raw: string): string | null {
   const clean = sanitizeBackupValue(raw);
   const safe = clean && stripProtectedDerivatives(key, clean);
   if (!safe || key !== APP_STORE) return safe;
-  const parsed = JSON.parse(safe);
+  const parsed = parseRecord(safe, 'App settings');
   const settings = Object.fromEntries(Object.entries(parsed?.state?.settings ?? {}).filter(([k]) => !DEVICE_SETTING.test(k)));
   return JSON.stringify({ state: { settings, themeMode: parsed?.state?.themeMode }, version: parsed?.version });
 }
@@ -62,7 +63,7 @@ const recordingsDir = () => `${RNFS.DocumentDirectoryPath}/atlas-recordings`;
 type Times = Record<string, number>;
 /** App-store fields that are timed one by one: every setting, and the theme. */
 const settingFields = (shared: string): Record<string, unknown> => {
-  const st = JSON.parse(shared)?.state ?? {};
+  const st = parseRecord(shared, 'Shared settings')?.state ?? {};
   return { ...Object.fromEntries(Object.entries(st.settings ?? {}).map(([k, v]) => [`settings.${k}`, v])), themeMode: st.themeMode };
 };
 
@@ -84,8 +85,8 @@ export function combine(key: string, { local, remote, deletedRecordings = {}, re
     // The incoming copy is only the shared part (settings and theme): keep the rest of this
     // device's app store, take each of their settings that changed more recently than here,
     // then this device's hardware settings over it.
-    const mine = local ? JSON.parse(local) : { state: {} };
-    const theirs = JSON.parse(remote);
+    const mine = local ? parseRecord(local, 'App settings') : { state: {} };
+    const theirs = parseRecord(remote, 'Shared settings');
     const newer = (field: string) => !times?.theirs || (times.theirs[field] ?? 0) > (times.mine[field] ?? 0);
     const taken = Object.fromEntries(Object.entries(theirs.state?.settings ?? {}).filter(([k]) => newer(`settings.${k}`)));
     if (times?.theirs && !Object.keys(taken).length && !newer('themeMode')) return null;
@@ -94,8 +95,8 @@ export function combine(key: string, { local, remote, deletedRecordings = {}, re
     return keepThisDevice(local, JSON.stringify(merged));
   }
   if (key === RECORDINGS) {
-    const mine = local ? JSON.parse(local) : { state: { recordings: [], consent: false }, version: 0 };
-    const theirs = JSON.parse(remote);
+    const mine = local ? parseRecord(local, 'Saved recordings') : { state: { recordings: [], consent: false }, version: 0 };
+    const theirs = parseRecord(remote, 'Shared recordings');
     const kept = (mine.state?.recordings ?? []).filter((r: { id: string }) => !deletedRecordings[r.id]);
     const have = new Set(kept.map((r: { id: string }) => r.id));
     const fresh = (theirs.state?.recordings ?? [])
@@ -129,8 +130,8 @@ const unionBy = <T,>(x: T[] = [], y: T[] = [], id: (t: T) => string) => {
  * @public Reached by name through require() (tests, other modules): the export is used.
  */
 export function mergeLanguage(localRaw: string, remoteRaw: string, remoteNewer = true): string {
-  const a = JSON.parse(localRaw);
-  const b = JSON.parse(remoteRaw);
+  const a = parseRecord(localRaw, 'Saved language course');
+  const b = parseRecord(remoteRaw, 'Shared language course');
   const x: Obj = a.state ?? {};
   const y: Obj = b.state ?? {};
   const best = (p: Obj = {}, q: Obj = {}) => byLanguage(p, q, (m: any, n: any) => (!m ? n : !n ? m

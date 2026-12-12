@@ -2,6 +2,7 @@ import RNFS from 'react-native-fs';
 import { NativeModules, Platform } from 'react-native';
 import { localUniqueId } from '../utils/uniqueId';
 import { decodeBook, type LedgerBook } from './book';
+import { parseRecord } from '../utils/parseRecord';
 
 interface DeviceCrypto { encryptChatState: (s: string) => Promise<string>; decryptChatState: (s: string) => Promise<string>; readGnuCashBook?: (uri: string) => Promise<string> }
 function device(): DeviceCrypto {
@@ -23,7 +24,7 @@ export async function readVault(key: string): Promise<string | null> {
   if (!await RNFS.exists(file)) return null;
   const raw = await RNFS.readFile(file, 'utf8');
   if (!raw.startsWith('atlasenc:v1:')) throw new Error('Accounting data is not in the expected encrypted format.');
-  const decoded = JSON.parse(await api.decryptChatState(raw));
+  const decoded = parseRecord(await api.decryptChatState(raw), 'Accounting data');
   if (decoded?.key !== key || typeof decoded.value !== 'string') throw new Error('Accounting data belongs to another record or is damaged.');
   return decoded.value;
 }

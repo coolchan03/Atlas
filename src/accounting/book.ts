@@ -1,6 +1,7 @@
 import { add, isZero, negate, rational, zero } from './rational';
 import { decodeContacts, type BookContact } from './bookContacts';
 import { decodeScheduled, type BookScheduledTransaction } from './bookScheduled';
+import { parseRecord } from '../utils/parseRecord';
 
 export interface BookAccount { id: string; name: string; type: string; parentId: string; commodity: string }
 export interface BookSplit { id: string; accountId: string; value: string; quantity: string; memo: string; reconciled: string; reconcileDate?: string }
@@ -139,7 +140,7 @@ function postingIssues({ unbalanced, short, mismatch }: { unbalanced: number; sh
 /** Validate native import before saving anything. SQL templates are explicitly excluded, never posted. */
 export function decodeBook(json: string): LedgerBook {
   if (json.length > MAX_CHARS) throw new Error('Book exceeds mobile import limit.');
-  const b = record(JSON.parse(json));
+  const b = record(parseRecord(json, 'The book file'));
   const format = field(b, 'format', 12);
   if (format !== 'xml' && format !== 'gzip-xml' && format !== 'sqlite') throw new Error('Unknown book format.');
   const index = indexAccounts(b);

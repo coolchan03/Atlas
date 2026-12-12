@@ -1,6 +1,7 @@
 import { NativeModules, Platform } from 'react-native';
 import RNFS from 'react-native-fs';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { parseRecord } from '../utils/parseRecord';
 
 const PREFIX = 'atlasenc:v1:';
 const root = () => `${RNFS.DocumentDirectoryPath}/longrun`;
@@ -28,7 +29,7 @@ export async function openLongRun(context: string, raw: string, required = false
   }
   const api = crypto();
   if (!api) throw new Error('Encrypted Long Run data cannot be opened on this device.');
-  const decoded = JSON.parse(await api.decryptChatState(raw));
+  const decoded = parseRecord(await api.decryptChatState(raw), 'Long Run data');
   if (decoded?.context !== context || typeof decoded.value !== 'string') throw new Error('Long Run data is damaged or belongs to a different file.');
   return decoded.value;
 }
@@ -72,7 +73,7 @@ export const longRunStorage = {
       }
       const legacy = await AsyncStorage.getItem(name);
       if (legacy !== null) {
-        JSON.parse(legacy);
+        parseRecord(legacy, 'Saved Long Run data');
         if (crypto()) {
           await writeState(name, legacy);
           await AsyncStorage.removeItem(name);

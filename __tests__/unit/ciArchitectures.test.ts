@@ -14,18 +14,20 @@ const named = (re: RegExp) => steps.find((s) => re.test(s.name ?? ''));
 const ALL = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'];
 
 /** Evaluates the matrix expression the way GitHub does for the cases that matter (an empty input is an empty string, as GitHub reads a missing one). */
-function matrixFor(ctx: { event: string; publish?: boolean; all?: boolean; minify?: boolean; chip?: string; test?: string; arm64?: boolean }): string[] {
+function matrixFor(ctx: { event: string; publish?: boolean; all?: boolean; minify?: boolean; chip?: string; test?: string; arm64?: boolean; allAbis?: boolean }): string[] {
   const inner = (apk.strategy.matrix.abi as string).replace(/^\$\{\{\s*/, '').replace(/\s*\}\}$/, '');
   const inputs = { publish: ctx.publish ?? false, all_architectures: ctx.all ?? false, minify_trial: ctx.minify ?? false, qnn_chip: ctx.chip ?? '', test_abis: ctx.test ?? '', arm64_only: ctx.arm64 ?? false };
   // eslint-disable-next-line no-new-func
-  return new Function('fromJSON', 'github', 'inputs', `return ${inner};`)(JSON.parse, { event_name: ctx.event }, inputs);
+  const needs = { plan: { outputs: { all_abis: ctx.allAbis ? 'true' : 'false' } } };
+  return new Function('fromJSON', 'github', 'inputs', 'needs', `return ${inner};`)(JSON.parse, { event_name: ctx.event }, inputs, needs);
 }
 
 describe('the CPU types of a build', () => {
   const expr: string = apk.strategy.matrix.abi;
 
   it('is a valid expression that gives every CPU type for a publish or a full build, and 64-bit ARM only otherwise', () => {
-    expect(matrixFor({ event: 'workflow_dispatch', publish: true })).toEqual(ALL);
+    expect(matrixFor({ event: 'workflow_dispatch', publish: true, allAbis: true })).toEqual(ALL);
+    expect(matrixFor({ event: 'workflow_dispatch', publish: true, allAbis: false })).toEqual(['arm64-v8a']);
     expect(matrixFor({ event: 'workflow_dispatch', publish: true, arm64: true })).toEqual(['arm64-v8a']);
     expect(matrixFor({ event: 'workflow_dispatch', arm64: true, test: '[arm64-v8a]' })).toEqual(['arm64-v8a']);
     expect(wf.on.workflow_dispatch.inputs.arm64_only.type).toBe('boolean');
@@ -45,7 +47,8 @@ describe('the CPU types of a build', () => {
   });
 
   it('is every CPU type when publishing or when asked for, and 64-bit ARM only for a test build, a shrunk trial or a lean build', () => {
-    expect(expr).toMatch(/inputs\.publish == true \|\| inputs\.all_architectures == true/);
+    expect(matrixFor({ event: 'workflow_dispatch', allAbis: true, arm64: false })).toEqual(ALL);
+    expect(matrixFor({ event: 'workflow_dispatch', allAbis: false })).toEqual(['arm64-v8a']);
     expect(expr).toContain("inputs.minify_trial != true && inputs.qnn_chip == ''");
     expect(expr).toMatch(/\|\| '\["arm64-v8a"\]'\)\) \}\}$/); // the default
     expect(expr).toContain("inputs.test_abis != '' && inputs.test_abis"); // a list given by hand wins, to try one CPU type without the 64-bit ARM build
@@ -84,7 +87,7 @@ describe('publishing', () => {
     const prepare = wf.jobs.prepare;
     expect(prepare.if).toContain('inputs.publish == true');
     expect(prepare.steps.some((s: any) => /gh release create/.test(s.run ?? '') && /--draft/.test(s.run))).toBe(true);
-    expect(apk.needs).toBe('prepare');
+    expect(apk.needs).toEqual(expect.arrayContaining(['prepare']));
     expect(apk.if).toContain("needs.prepare.result == 'skipped'"); // a test build skips `prepare` and must still build
     const add = named(/Add this APK to the release/);
     expect(add.run).toContain('gh release upload atlas-${{ github.run_number }} out/*.apk --clobber');

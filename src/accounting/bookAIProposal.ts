@@ -2,6 +2,7 @@ import {accountPath,type BookAccount,type BookTransaction,type LedgerBook} from 
 import {applyBookEdits,type BookEdit} from './bookEditPlan';
 import {createJournalDraft,journalAccounts,previewBookChanges,type JournalInput} from './bookJournalPlan';
 import {hasInvalidLedgerText} from '../utils/safeText';
+import { parseRecord } from '../utils/parseRecord';
 
 type AccountAlias={alias:string;account:BookAccount;label:string};
 type SplitAlias={alias:string;split:BookTransaction['splits'][number]};
@@ -110,7 +111,7 @@ function journal(root:Record<string,unknown>,ctx:BookAIContext,reason:string):Bo
 export function parseBookAIProposal(raw:string,ctx:BookAIContext):BookAIProposal {
   assert(raw.length<=50000,'AI returned an oversized proposal.');
   const cleaned=raw.trim().replace(/^\x60\x60\x60(?:json)?\s*([\s\S]*?)\s*\x60\x60\x60$/i,'$1');
-  const root=object(JSON.parse(cleaned));
+  const root=object(parseRecord(cleaned,'The AI proposal'));
   const reason=text(root.reason,1500,true);
   switch(root.kind){
     case 'none':fields(root,['kind','reason']);return {kind:'none',reason};
