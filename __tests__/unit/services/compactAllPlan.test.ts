@@ -1,11 +1,11 @@
-import { planCompactAll, compactSelected, LONG_CHAT_MESSAGES, KEEP_LAST_MESSAGES } from '../../../src/services/compactAllPlan';
+import { planCompactAll, compactSelected, LONG_CHAT_CHARS, KEEP_LAST_MESSAGES } from '../../../src/services/compactAllPlan';
 import { THERAPY_AGENT_ID, WRITING_AGENT_ID } from '../../../src/services/compactionRules';
 
 const chats = [
-  { id: 'short', title: 'Short', pending: 5 },
-  { id: 'general', title: 'General', pending: 80 },
-  { id: 'therapy', title: 'Therapy', pending: 60 },
-  { id: 'story', title: 'Story', pending: 45 },
+  { id: 'short', title: 'Short', pending: 5, chars: 900 },
+  { id: 'general', title: 'General', pending: 80, chars: 30000 },
+  { id: 'therapy', title: 'Therapy', pending: 60, chars: 26000 },
+  { id: 'story', title: 'Story', pending: 45, chars: 21000 },
 ];
 const facts = (id: string) => ({
   chatAgentId: id === 'therapy' ? THERAPY_AGENT_ID : id === 'story' ? WRITING_AGENT_ID : undefined,
@@ -27,7 +27,7 @@ describe('planCompactAll', () => {
   });
 
   it('uses the threshold constant by default', () => {
-    expect(planCompactAll([{ id: 'x', title: 'x', pending: LONG_CHAT_MESSAGES - 1 }], facts)).toEqual([]);
+    expect(planCompactAll([{ id: 'x', title: 'x', pending: 90, chars: LONG_CHAT_CHARS - 1 }], facts)).toEqual([]);
   });
 });
 

@@ -5,7 +5,7 @@ import { Button } from '../Button';
 import { TYPOGRAPHY, SPACING } from '../../constants';
 import { useChatStore } from '../../stores/chatStore';
 import { contextCompactionService, pendingMessages } from '../../services/contextCompaction';
-import { planCompactAll, compactSelected, LONG_CHAT_MESSAGES, KEEP_LAST_MESSAGES, type CompactCandidate } from '../../services/compactAllPlan';
+import { planCompactAll, compactSelected, LONG_CHAT_CHARS, KEEP_LAST_MESSAGES, type CompactCandidate } from '../../services/compactAllPlan';
 import { compactionRefusalText } from '../../services/compactionRules';
 
 /** Lists the long chats, with whether the compaction rules allow each, and compacts only the ones the person selects. Nothing changes before that. */
@@ -16,7 +16,10 @@ export function CompactLongChatsSection() {
   const [busy, setBusy] = useState(false);
 
   const scan = () => {
-    const chats = useChatStore.getState().conversations.map(c => ({ id: c.id, title: c.title || 'Chat', pending: pendingMessages(c).length }));
+    const chats = useChatStore.getState().conversations.map(c => {
+      const pending = pendingMessages(c);
+      return { id: c.id, title: c.title || 'Chat', pending: pending.length, chars: pending.reduce((n, m) => n + String(m.content ?? '').length, 0) };
+    });
     setCandidates(planCompactAll(chats, id => contextCompactionService.factsFor(id)));
     setSelected(new Set());
   };
@@ -54,7 +57,7 @@ export function CompactLongChatsSection() {
     <View style={[s.card, { borderColor: colors.border }]}>
       <Text style={[TYPOGRAPHY.h3, { color: colors.text }]}>Compact long chats</Text>
       <Text style={[TYPOGRAPHY.bodySmall, { color: colors.textSecondary }]}>
-        A chat with {LONG_CHAT_MESSAGES} or more messages not yet summarised can be compacted. You choose which ones; nothing changes until you confirm.
+        A chat whose unsummarised messages add up to about {Math.round(LONG_CHAT_CHARS / 1000)} thousand characters or more can be compacted. Size, not the number of chats, decides. You choose which ones; nothing changes until you confirm.
       </Text>
       <Button title={candidates ? 'Scan again' : 'Find long chats'} disabled={busy} onPress={scan} testID="compact-scan" />
       {candidates && candidates.length === 0 && <Text style={[TYPOGRAPHY.meta, { color: colors.textMuted }]}>No chat is long enough yet.</Text>}
@@ -63,7 +66,7 @@ export function CompactLongChatsSection() {
         return (
           <TouchableOpacity key={c.id} disabled={blocked || busy} onPress={() => toggle(c)} testID={`compact-row-${c.id}`} style={s.row}>
             <Text style={[TYPOGRAPHY.body, { color: blocked ? colors.textMuted : colors.text }]}>
-              {selected.has(c.id) ? '[x] ' : '[ ] '}{c.title} ({c.pending} messages)
+              {selected.has(c.id) ? '[x] ' : '[ ] '}{c.title} ({c.pending} messages, {Math.round(c.chars / 1000)} thousand characters)
             </Text>
             {c.refusal && <Text style={[TYPOGRAPHY.meta, { color: colors.textMuted }]}>{compactionRefusalText(c.refusal)}</Text>}
           </TouchableOpacity>
