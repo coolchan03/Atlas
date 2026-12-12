@@ -4,6 +4,7 @@ import { OpenClawSetupSteps } from './OpenClawSetupSteps';
 import { useTheme, useThemedStyles } from '../../theme';
 import { askSavedOpenClaw, loadOpenClawConnection, saveOpenClawConnection } from '../../services/openclaw/openclawSettings';
 import { createStyles } from './OpenClawSettings.styles';
+import { logIgnored } from '../../utils/logIgnored';
 
 const SYSTEM = 'You are the assistant of the person who owns this computer. Answer briefly and plainly.';
 
@@ -30,7 +31,7 @@ export const OpenClawSettings: React.FC = () => {
       setAddress(c.baseUrl);
       setAgent(c.agent ?? '');
       setTokenSaved(!!c.token);
-    });
+    }).catch(logIgnored('OpenClawSettings: loading the saved connection'));
     return () => { live = false; };
   }, []);
 
