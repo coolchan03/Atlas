@@ -363,3 +363,19 @@ Tools that read the phone's own sensors. Each one says what it can and cannot te
 - **Checks before opinions.** The editor first runs deterministic checks: outline coverage, names and dates against the story bible, and banned words. Only what those checks can't settle goes to a model review. Each finding names the passage it's about.
 - **Limits.** Rounds are capped, for example three. If the two agents still disagree, the open points go to the user as a short list. A finding that's resolved by a check is closed without a model vote.
 - **Same rules as any role.** Each agent has its own tools and approvals. Neither can change the other's files without going through the normal write approval.
+
+## Future version: Atlas as the default Android assistant with a "circle to search" mode
+
+Idea from the owner (not started). Make Atlas selectable as the phone's default assistant, and copy Google's Circle to Search: from any app, a long press on the
+home or navigation bar freezes the screen, and the person circles, highlights or taps something (text, a picture, a product) and asks about it. Everything works offline.
+
+- **What to copy, most important first:** select text on screen and search it (the text part of Circle to Search; "pets" in the message was read as text, confirm); circle or tap a picture and ask about it; copy, translate or share the selected text; follow-up questions about the same selection.
+- **Models:** a small, fast text model by default, with a vision projector so a small vision model can describe what is on screen. Only when needed, let the person pick a slower, better model for that one question. Never load the big model just to answer a circle.
+- **Android parts (all new Kotlin, so it cannot be built or tested in the cloud container; it needs a device):**
+  - A `VoiceInteractionService` plus `VoiceInteractionSessionService`, and the `ROLE_ASSISTANT` role request so Atlas can be chosen in Settings > Apps > Default apps > Digital assistant.
+  - The session receives the screenshot (`onHandleScreenshot`) and the on-screen text (`AssistStructure`). Prefer the structure text over OCR where an app provides it; use the vision projector to read text from the screenshot where it does not (images, games, apps that block structure).
+  - An overlay with a lasso, a rectangle and tap-to-select, drawn over the frozen screenshot, that crops the picked area and passes it to the chat.
+  - Apps can mark windows secure (`FLAG_SECURE`) and then give no screenshot; say so instead of failing quietly.
+- **JavaScript parts:** a lightweight entry screen opened by the assistant session, reusing the chat input and the existing vision attach path; a "fast circle model" setting next to the model picker; no new engines.
+- **Open questions for the owner:** which gesture should open it (assistant long press only, or also a Quick Settings tile); whether answers should be spoken; whether the selection should be saved into a chat or discarded.
+- **Logging:** add `[ASSIST]` tagged lines for opening, the screenshot size and whether it was blocked, the selection type, the model used and the time to first word (see `docs/LOGGING_POLICY.md`).
