@@ -15,7 +15,7 @@ import { applyStores, localStores } from './stores';
 import { applySecrets, localSecrets } from './secrets';
 import { audioOnPhone, receiveAudio, sendMissingAudio, type AudioChunk } from './audio';
 import { receiveVoiceRef, sendMissingVoiceRefs, voiceRefsOnPhone, type VoiceRefChunk } from './voiceReferences';
-import { clearStagedDocuments, docsOnPhone, receiveDocFile, receivingProgress, receiveDocText, sendMissingDocs, INLINE_BYTES, type DocFileChunk, type DocTextBatch } from './projectDocs';
+import { clearStagedDocuments, docsOnPhone, receiveDocFile, receivingProgress, receiveDocInfo, sendMissingDocs, INLINE_BYTES, type DocFileChunk, type DocManifest, type DocTextBatch } from './projectDocs';
 import { useRecordings } from '../../atlasRecorder/store';
 import { codeForLink, formatCode } from '../../pairing/pairingCode';
 
@@ -66,9 +66,9 @@ const voiceRefChunk = (payload: string): (VoiceRefChunk & { sourceId: string }) 
   try { return JSON.parse(payload); } catch { return null; }
 };
 /** A project document's text batch or file piece (not a full sync message), or null. */
-const docPiece = (payload: string): ((DocTextBatch | DocFileChunk) & { sourceId: string }) | null => {
+const docPiece = (payload: string): ((DocTextBatch | DocFileChunk | DocManifest) & { sourceId: string }) | null => {
   if (!payload.startsWith('{"kind":"doc')) return null;
-  try { const v = JSON.parse(payload); return v?.kind === 'doctext' || v?.kind === 'docfile' ? v : null; } catch { return null; }
+  try { const v = JSON.parse(payload); return ['doctext', 'docfile', 'docmanifest'].includes(v?.kind) ? v : null; } catch { return null; }
 };
 export const nearbyAvailable = Platform.OS === 'android' && Boolean(NativeModules.AtlasNearbySync);
 const native = (): NativeNearby => {
@@ -309,7 +309,7 @@ class NearbySyncService {
       const doc = docPiece(message.payload);
       if (doc) {
         if (doc.sourceId !== message.peerId) throw new Error('Wrong device identity in project document');
-        if (doc.kind === 'doctext') receiveDocText(doc);
+        if (doc.kind !== 'docfile') receiveDocInfo(doc);
         else { await receiveDocFile(doc).catch((e) => { this.publish({ transfer: undefined }); throw e; }); this.publish({ transfer: receivingProgress(doc) }); }
         await native().respond(message.requestId, '{"ok":true}');
         return;

@@ -113,3 +113,12 @@ Build order: stage runner and documents, then a screen to start, pause and read 
 - **Done:** a crash journal runs in release builds (`src/utils/crashJournal.ts`, wired by `src/utils/releaseJournal.ts`). It records the state-machine logs, a heartbeat every 15 s, and fatal JS errors. Each launch starts a new journal and keeps the previous one. Settings → Debug logs → "Last launch" shares it.
 - **Limit:** a native crash (in llama.cpp, for example) cannot be caught in JS, so the last second before it may be missing, and the crash itself is not in the journal.
 - **Next (Kotlin, needs a CI build):** on launch, read `ActivityManager.getHistoricalProcessExitReasons` (Android 11+). For a previous native crash it gives the reason and the native trace. Write that into the journal on launch so "Last launch" shows it.
+
+## Status update (this round)
+
+- Receiver now knows what is coming: the sender announces a `docmanifest` first and the receiving phone shows "3 files: 2 PDF, 1 TXT" with the file number. Both phones must be on this version; an older phone ignores the list and fails that document's transfer.
+- Router and NAS login pages no longer show up as model servers in discovery.
+- Stopping sync deletes half-received files; a later piece with no start now tells the sender to resend.
+- Already in code (checked): removals go to Trash, compact picks by size, tools are grouped, search covers chats, projects, documents, settings and tools, archive-a-folder, Health inside Self check, native exit reasons read at launch.
+- Still open: shared last-sync time (protocol change, two phones to check), keyboard over full-screen writing (device), cause of the long-message crash (needs a crash log), splitting one long message into several chats (needs a decision on how it should behave).
+

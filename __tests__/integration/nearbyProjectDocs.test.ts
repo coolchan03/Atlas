@@ -53,14 +53,14 @@ it('sends a 9 MB textbook to a phone that lacks it, intact and searchable, and s
   files.delete('/docs/book.pdf');
   expect(await ragService.getDocumentsByProject(projectId)).toHaveLength(0);
   let added = false;
-  for (const p of pieces) added = p.kind === 'doctext' ? (docs.receiveDocText(p), added) : (await docs.receiveDocFile(p)) || added;
+  for (const p of pieces.filter((q: any) => q.kind !== 'docmanifest')) added = p.kind === 'doctext' ? (docs.receiveDocText(p), added) : (await docs.receiveDocFile(p)) || added;
   expect(added).toBe(true);
   const [doc] = await ragService.getDocumentsByProject(projectId);
   expect(doc).toMatchObject({ name: 'Textbook.pdf', size: book.length });
   expect(files.get(doc.path)!.equals(book)).toBe(true);
   expect((await ragService.getDocumentChunks(doc.id)).length).toBe(6000);
   // Receiving the same book again changes nothing.
-  for (const p of pieces) { if (p.kind === 'doctext') docs.receiveDocText(p); else await docs.receiveDocFile(p); }
+  for (const p of pieces.filter((q: any) => q.kind !== 'docmanifest')) { if (p.kind === 'doctext') docs.receiveDocText(p); else await docs.receiveDocFile(p); }
   expect(await ragService.getDocumentsByProject(projectId)).toHaveLength(1);
 });
 
@@ -73,7 +73,7 @@ it('refuses a damaged piece and leaves the project without the document', async 
   const bad = Buffer.from(pieces[pieces.length - 1].data, 'base64'); bad[0] ^= 1;
   pieces[pieces.length - 1].data = bad.toString('base64');
   let error = '';
-  for (const p of pieces) { try { if (p.kind === 'doctext') docs.receiveDocText(p); else await docs.receiveDocFile(p); } catch (e: any) { error = e.message; } }
+  for (const p of pieces.filter((q: any) => q.kind !== 'docmanifest')) { try { if (p.kind === 'doctext') docs.receiveDocText(p); else await docs.receiveDocFile(p); } catch (e: any) { error = e.message; } }
   expect(error).toMatch(/checksum/i);
   expect(await ragService.getDocumentsByProject(projectId)).toHaveLength(0);
 });
@@ -109,4 +109,17 @@ it('says so when a later piece arrives after the phone lost the start of the doc
   for (const d of await ragService.getDocumentsByProject(projectId)) await ragService.deleteDocument(d.id);
   const filePieces = pieces.filter((p) => p.kind === 'docfile');
   await expect(docs.receiveDocFile(filePieces[1])).rejects.toThrow(/start of this document is missing/);
+});
+
+it('announces the files first so the receiving phone can say what is coming', async () => {
+  const { ragService, docs, projectId } = await setup();
+  await addBook(ragService, projectId, 9 * 1024 * 1024);
+  const pieces: any[] = [];
+  await docs.sendMissingDocs([projectId], [], { send: async (p: any) => { pieces.push(JSON.parse(JSON.stringify(p))); }, report: () => undefined });
+  expect(pieces[0]).toEqual({ kind: 'docmanifest', docs: [{ name: 'Textbook.pdf', size: 9 * 1024 * 1024 }] });
+  docs.receiveDocInfo(pieces[0]);
+  expect(docs.manifestSummary()).toBe('1 file: 1 PDF');
+  const first = pieces.find((p) => p.kind === 'docfile');
+  expect(docs.receivingProgress(first)).toMatchObject({ label: 'Textbook.pdf (1 file: 1 PDF)', doc: 1, docs: 1, receiving: true });
+  expect(() => docs.receiveDocInfo({ kind: 'docmanifest', docs: 'nope' })).toThrow(/Damaged/);
 });

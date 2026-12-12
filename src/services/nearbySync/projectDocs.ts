@@ -24,6 +24,8 @@ const safeName = (name: unknown): name is string => typeof name === 'string' && 
 
 interface DocMeta { projectId: string; name: string; size: number; enabled: boolean; createdAt: string; /** SHA-256 of the file's bytes: two revisions with the same name and length are different documents. */ sha256?: string }
 export interface DocTextBatch { kind: 'doctext'; key: string; index: number; total: number; chunks: { content: string; position: number }[] }
+/** Sent once before a run of documents so the other phone knows how many files and what kinds are coming. */
+export interface DocManifest { kind: 'docmanifest'; docs: { name: string; size: number }[] }
 export interface DocFileChunk { kind: 'docfile'; key: string; meta: DocMeta; index: number; total: number; data: string; checksum?: string }
 
 /** One stable name for a document on both phones. */
@@ -54,7 +56,7 @@ export async function docsOnPhone(projectIds: string[]): Promise<string[]> {
 
 /** Sends each document the other phone lacks: its text first, then the file. Returns how many documents were sent. */
 interface DocProgress { name: string; doc: number; docs: number; piece: number; pieces: number }
-export interface DocSendIo { send: (piece: DocTextBatch | DocFileChunk) => Promise<void>; report?: (p: DocProgress) => void }
+export interface DocSendIo { send: (piece: DocTextBatch | DocFileChunk | DocManifest) => Promise<void>; report?: (p: DocProgress) => void }
 
 export async function sendMissingDocs(projectIds: string[], theirs: string[] | undefined, io: DocSendIo): Promise<number> {
   const { send, report } = io;
@@ -62,6 +64,7 @@ export async function sendMissingDocs(projectIds: string[], theirs: string[] | u
   const have = new Set(theirs);
   let sent = 0;
   const missing = (await localDocs(projectIds)).filter((d) => !have.has(docKey(d.meta)));
+  if (missing.length) await send({ kind: 'docmanifest', docs: missing.map((d) => ({ name: d.meta.name, size: d.meta.size })) });
   for (const doc of missing) {
     const key = docKey(doc.meta);
     const text = (await ragService.getDocumentChunks(doc.id)).map(({ content, position }) => ({ content, position }));
@@ -203,13 +206,31 @@ export async function receiveDocFile(piece: DocFileChunk): Promise<boolean> {
 
 /** Forgets every half-received document and deletes its .part file. Called when sync stops, so an interrupted transfer leaves nothing behind. */
 export async function clearStagedDocuments(): Promise<void> {
-  files.clear(); texts.clear(); alreadyHad.clear();
+  files.clear(); texts.clear(); alreadyHad.clear(); manifest = [];
   const names = await RNFS.readDir(ROOT()).catch(() => []);
   await Promise.all(names.filter((n) => n.name.endsWith('.part')).map((n) => RNFS.unlink(n.path).catch(() => undefined)));
+}
+
+let manifest: DocManifest['docs'] = [];
+const extOf = (name: string): string => (name.includes('.') ? name.split('.').pop()!.toUpperCase().slice(0, 5) : 'FILE');
+/** Handles the pieces that need no staging: a text batch, or the list of files about to arrive. */
+export function receiveDocInfo(piece: DocTextBatch | DocManifest): void {
+  if (piece.kind === 'doctext') { receiveDocText(piece); return; }
+  if (!Array.isArray(piece.docs) || piece.docs.length > 5000 || !piece.docs.every((d) => typeof d?.name === 'string' && Number.isSafeInteger(d.size))) throw new Error('Damaged document list.');
+  manifest = piece.docs;
+}
+/** "3 files: 2 PDF, 1 TXT" for the list the sender announced, or '' when none was sent. */
+export function manifestSummary(): string {
+  if (!manifest.length) return '';
+  const kinds = new Map<string, number>();
+  for (const d of manifest) kinds.set(extOf(d.name), (kinds.get(extOf(d.name)) ?? 0) + 1);
+  return `${manifest.length} file${manifest.length === 1 ? '' : 's'}: ${[...kinds].map(([k, n]) => `${n} ${k}`).join(', ')}`;
 }
 
 /** What the receiving phone shows while a document arrives (it does not know how many follow), or undefined once the last piece is in. */
 export function receivingProgress(piece: DocFileChunk): { label: string; doc: number; docs: number; percent: number; receiving: true } | undefined {
   if (piece.index + 1 >= piece.total) return undefined;
-  return { label: piece.meta.name, doc: 0, docs: 0, percent: Math.round(((piece.index + 1) / piece.total) * 100), receiving: true };
+  const at = manifest.findIndex((d) => d.name === piece.meta.name && d.size === piece.meta.size);
+  const summary = manifestSummary();
+  return { label: summary ? `${piece.meta.name} (${summary})` : piece.meta.name, doc: at + 1, docs: at < 0 ? 0 : manifest.length, percent: Math.round(((piece.index + 1) / piece.total) * 100), receiving: true };
 }
