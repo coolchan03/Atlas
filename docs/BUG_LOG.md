@@ -120,16 +120,16 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 114 | promise-no-catch | `src/language/LessonScreen.tsx:42` | OPEN | |
 | 115 | promise-no-catch | `src/language/LessonScreen.tsx:44` | OPEN | |
 | 116 | promise-no-catch | `src/language/LessonScreen.tsx:103` | OPEN | |
-| 117 | timer-or-listener-cleanup | `src/atlasVoice/AudioInput.tsx:259` | OPEN | |
-| 118 | timer-or-listener-cleanup | `src/services/generationWatchdog.ts:25` | OPEN | |
-| 119 | timer-or-listener-cleanup | `src/services/stepChat.ts:43` | OPEN | |
-| 120 | timer-or-listener-cleanup | `src/services/nearbySync/index.ts:368` | OPEN | |
-| 121 | timer-or-listener-cleanup | `src/services/modelManager/copyFile.ts:25` | OPEN | |
-| 122 | timer-or-listener-cleanup | `src/topics/service.ts:85` | OPEN | |
-| 123 | timer-or-listener-cleanup | `src/digest/liveAlerts.ts:60` | OPEN | |
-| 124 | timer-or-listener-cleanup | `src/music/musicControls.ts:63` | OPEN | |
-| 125 | timer-or-listener-cleanup | `src/schedule/runner.ts:249` | OPEN | |
-| 126 | timer-or-listener-cleanup | `src/atlasTools/thermal.ts:40` | OPEN | |
+| 117 | timer-or-listener-cleanup | `src/atlasVoice/AudioInput.tsx:259` | NOT-A-BUG | Effect returns clearInterval on unmount or when hands-free ends |
+| 118 | timer-or-listener-cleanup | `src/services/generationWatchdog.ts:25` | NOT-A-BUG | Returns a cleanup that clears the interval |
+| 119 | timer-or-listener-cleanup | `src/services/stepChat.ts:43` | NOT-A-BUG | Cleared in finally |
+| 120 | timer-or-listener-cleanup | `src/services/nearbySync/index.ts:368` | FIXED | run() checked the running flag, then awaited native start before setting it, so overlapping runs each attached a listener and poll timer; the earlier one leaked. The flag is now claimed before the await and released on failure |
+| 121 | timer-or-listener-cleanup | `src/services/modelManager/copyFile.ts:25` | NOT-A-BUG | Cleared on both completion paths |
+| 122 | timer-or-listener-cleanup | `src/topics/service.ts:85` | NOT-A-BUG | Cleared in finally |
+| 123 | timer-or-listener-cleanup | `src/digest/liveAlerts.ts:60` | NOT-A-BUG | App-lifetime singleton guarded by if (timer) return; intentionally runs while the app lives |
+| 124 | timer-or-listener-cleanup | `src/music/musicControls.ts:63` | NOT-A-BUG | stopTimer clears it before each restart and on stop |
+| 125 | timer-or-listener-cleanup | `src/schedule/runner.ts:249` | NOT-A-BUG | Returned cleanup clears the interval, timeout, listeners and alarms |
+| 126 | timer-or-listener-cleanup | `src/atlasTools/thermal.ts:40` | NOT-A-BUG | App-lifetime singleton guarded by if (timer) return |
 | 127 | timer-or-listener-cleanup | `src/atlasTools/lowPower.ts:58` | OPEN | |
 | 128 | timer-or-listener-cleanup | `src/learning/engine.ts:70` | OPEN | |
 | 129 | timer-or-listener-cleanup | `src/utils/crashJournal.ts:70` | OPEN | |

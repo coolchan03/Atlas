@@ -358,9 +358,9 @@ class NearbySyncService {
   }
   private async run() {
     if (this.running || !this.active || !this.enabled) return;
-    const info = await native().start();
+    this.running = true; // claimed before the await, so overlapping runs cannot each attach a listener and a poll timer
+    const info = await native().start().catch((error) => { this.running = false; throw error; });
     this.deviceId = info.deviceId;
-    this.running = true;
     this.publish({ deviceId: info.deviceId });
     this.listener = new NativeEventEmitter(NativeModules.AtlasNearbySync)
       .addListener('AtlasNearbyMessage', (event: Incoming) => { this.incoming(event); });
