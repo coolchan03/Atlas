@@ -9,7 +9,8 @@ function load(opts: Opts = {}) {
   const RNFS = require('react-native-fs');
   const synth = jest.fn(async (_text: string, t: { path: string }) => {
     if (opts.synthFails) throw new Error('engine busy');
-    await RNFS.writeFile(t.path, 'AAAA', 'base64');
+    // A line file is only trusted above the minimum speech size, so the fake line is written at a realistic length.
+    await RNFS.writeFile(t.path, 'AAAA'.repeat(700), 'base64');
     return t.path;
   });
   const speakAndWait = jest.fn(async () => true);
@@ -143,6 +144,16 @@ describe('episodes in the background', () => {
     expect([...queue.lineAtIndex.values()]).toEqual([0, 1, 2]);
     const plain = await mod.nativeEpisodeQueue('q', items(3), { from: 1 });
     expect(plain.paths).toHaveLength(2);
+  });
+
+  it('treats an empty or cut-short line file as missing, so it is never played as silence', async () => {
+    const { mod, RNFS } = load();
+    mod.preRenderEpisode('cut', items(2));
+    await settle();
+    const whole = await mod.nativeEpisodeQueue('cut', items(2), { from: 0 });
+    expect(whole).not.toBeNull();
+    await RNFS.writeFile(whole.paths[0], '', 'base64');
+    expect(await mod.nativeEpisodeQueue('cut', items(2), { from: 0 })).toBeNull();
   });
 });
 

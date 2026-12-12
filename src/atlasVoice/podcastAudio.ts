@@ -347,7 +347,7 @@ export async function nativeEpisodeQueue(
       if (tunes.pauseSeconds) await addPause(tunes.pauseSeconds);
     }
     const p = pathFor(key, i, items[i]);
-    if (!(await RNFS.exists(p))) return null;
+    if (!(await isSpeechFile(p))) return null;
     lineAtIndex.set(paths.length, i);
     paths.push(p);
   }
@@ -356,6 +356,19 @@ export async function nativeEpisodeQueue(
 
   noteBriefTrace(`[POD] queue: ${paths.map((x, i) => (lineAtIndex.has(i) ? 'line '.concat(String(lineAtIndex.get(i))) : /_jingles\/(\w+)/.exec(x)?.[1] ?? 'file')).join(', ')}`);
   return { paths, lineAtIndex };
+}
+
+/**
+ * A saved line counts only when it holds real audio. A file that exists but is empty or cut short (an interrupted write) would
+ * otherwise play as silence while the queue carried on to the end of the briefing.
+ */
+const MIN_SPEECH_BYTES = 1024;
+async function isSpeechFile(path: string): Promise<boolean> {
+  try {
+    return (await RNFS.exists(path)) && Number((await RNFS.stat(path)).size) >= MIN_SPEECH_BYTES;
+  } catch {
+    return false;
+  }
 }
 
 /**
