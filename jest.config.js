@@ -15,6 +15,9 @@ module.exports = {
     // Mirrors the metro alias: 'react-native-fs' resolves to the maintained fork
     // (the only RNFS native module we ship — see metro.config.js).
     '^react-native-fs$': '<rootDir>/src/shims/react-native-fs.ts',
+    // The web build has its own React copy; tests that render web/ components must use the same one as everything else.
+    '^react$': '<rootDir>/node_modules/react',
+    '^react/(jsx-runtime|jsx-dev-runtime)$': '<rootDir>/node_modules/react/$1',
   },
   transformIgnorePatterns: ['node_modules/(?!(react-native|@react-native|@react-navigation|react-native-.*|@react-native-.*|moti|@motify|@gorhom|@shopify|@ronradtke|@op-engineering|@offgrid)/)',],
   testEnvironment: 'node',

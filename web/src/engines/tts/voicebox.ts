@@ -117,13 +117,13 @@ export async function synthVoicebox(text: string, id: string): Promise<Chunk> {
 }
 
 /** The cloned voices on the server, as voice list entries. Empty when the server is not running or this is not Windows. */
-export async function installedVoicebox(): Promise<{ id: string; bytes: number }[]> {
+export async function installedVoicebox(): Promise<{ id: string; bytes: number; name: string }[]> {
   const h = host();
   if (!h) return [];
   try {
     const r = await h.request({ method: 'GET', path: '/profiles' });
-    const list = Array.isArray(r.json) ? (r.json as { id?: unknown; voice_type?: unknown }[]) : [];
-    return list.filter((p) => typeof p.id === 'string' && (p.voice_type === undefined || p.voice_type === 'cloned')).map((p) => ({ id: voiceboxVoiceId(String(p.id)), bytes: 0 }));
+    const list = Array.isArray(r.json) ? (r.json as { id?: unknown; name?: unknown; voice_type?: unknown }[]) : [];
+    return list.filter((p) => typeof p.id === 'string' && (p.voice_type === undefined || p.voice_type === 'cloned')).map((p) => ({ id: voiceboxVoiceId(String(p.id)), bytes: 0, name: typeof p.name === 'string' && p.name ? p.name : String(p.id) }));
   } catch { return []; }
 }
 

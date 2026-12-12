@@ -77,7 +77,7 @@ search palette, the sensors grid, Home tiles and widgets; each hidden entry has 
 
 | Screen | Web | Windows | Missing |
 |---|---|---|---|
-| Voice lab (voice cloning) | hidden | hidden | KittenTTS / Pocket TTS in WebAssembly |
+| Voice lab (voice cloning) | hidden | Settings > Backup > Cloned voices (voicebox server, needs a program path) | web: KittenTTS / Pocket TTS in WebAssembly |
 | Metal detector | hidden | hidden | a magnetometer stream |
 | Step counter | hidden | hidden | a step counter API |
 | Storm watch | hidden | hidden | a barometer and a background service |

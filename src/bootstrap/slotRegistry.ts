@@ -77,4 +77,6 @@ export const SLOTS = {
    *  download/management). The tab itself only appears when this is
    *  registered, so only Text/Image show. */
   modelsScreenVoiceTab: 'modelsScreen.voiceTab',
+  /** Windows only: the Cloned voices section shown with the other connections in Settings. */
+  settingsClonedVoices: 'settings.clonedVoices',
 } as const;

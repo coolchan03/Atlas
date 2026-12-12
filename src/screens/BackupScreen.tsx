@@ -18,8 +18,10 @@ import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { whatToTry } from '../utils/whatToTry';
+import { getSlot, SLOTS } from '../bootstrap/slotRegistry';
 
 export const BackupScreen: React.FC = () => {
+  const ClonedVoices = getSlot(SLOTS.settingsClonedVoices);
   const { twoPane } = useLayoutClass();
   const navigation = useNavigation();
   const { colors } = useTheme();
@@ -194,6 +196,7 @@ export const BackupScreen: React.FC = () => {
               <CompactLongChatsSection/>
               <NearbySyncSettings />
               <OpenClawSettings />
+              {ClonedVoices && <ClonedVoices />}
             </View>
           </View>
         ) : (
@@ -205,6 +208,7 @@ export const BackupScreen: React.FC = () => {
             <CompactLongChatsSection/>
             <NearbySyncSettings />
             <OpenClawSettings />
+            {ClonedVoices && <ClonedVoices />}
           </>
         )}
       </ScrollView>

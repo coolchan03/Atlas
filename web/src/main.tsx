@@ -29,6 +29,13 @@ async function start() {
       (globalThis as any).__ATLAS_IMAGE_CPU_FALLBACK__ = true; // see appStore.ts: a PC with no usable GPU still makes pictures, on the CPU
     } catch (e) { console.warn('[start] image model list skipped', e); }
   }
+  // The Windows app with its voice server bridge: Settings gets a Cloned voices section (see engines/tts/ClonedVoicesPanel.tsx).
+  if ((globalThis as any).atlasHost?.voice) {
+    try {
+      const [{ registerSlot, SLOTS }, panel] = await Promise.all([import('../../src/bootstrap/slotRegistry'), import('./engines/tts/ClonedVoicesPanel')]);
+      panel.registerClonedVoicesPanel((c) => registerSlot(SLOTS.settingsClonedVoices, c));
+    } catch (e) { console.warn('[start] cloned voices section skipped', e); }
+  }
   const { default: App } = await import('../../App');
   if (import.meta.env.VITE_ATLAS_WALK === '1') {
     // Screen walk builds only (VITE_ATLAS_WALK=1): lets a browser test open any screen by name. Normal builds leave this out.

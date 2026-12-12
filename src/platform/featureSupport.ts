@@ -19,7 +19,8 @@ export function currentTarget(): BuildTarget {
 }
 
 const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel }> = {
-  // TODO(web, windows): voice cloning needs KittenTTS / Pocket TTS, which have no WebAssembly build here yet.
+  // The Voice Lab screen stays hidden on both. Windows clones voices from Settings > Backup > Cloned voices (voicebox server).
+  // TODO(web): voice cloning needs KittenTTS / Pocket TTS, which have no WebAssembly build here yet.
   VoiceLab: { web: 'none', windows: 'none' },
   // TODO(web, windows): no magnetometer stream (the browser Magnetometer API is behind a flag; PCs have none).
   MetalDetector: { web: 'none', windows: 'none' },
