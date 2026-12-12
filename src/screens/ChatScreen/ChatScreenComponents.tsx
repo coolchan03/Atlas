@@ -109,6 +109,13 @@ const IncognitoBanner: React.FC<{ colors: ColorsType; isRemote?: boolean }> = ({
   </View>
 );
 
+/** A small icon beside the chat title: eye-off for a private chat, code for a coding chat, nothing for a normal one. */
+function ChatKindIcon({ conversation, styles, colors }: { conversation?: { isPrivate?: boolean; kind?: string } | null; styles: any; colors: any }) {
+  if (conversation?.isPrivate) return <Icon name="eye-off" size={13} color={colors.textMuted} style={styles.remoteIcon} accessibilityLabel="Private chat, not saved" testID="private-chat-indicator" />;
+  if (conversation?.kind === 'coding') return <Icon name="code" size={13} color={colors.textMuted} style={styles.remoteIcon} accessibilityLabel="Coding chat" testID="coding-chat-indicator" />;
+  return null;
+}
+
 export const ChatHeader: React.FC<{
   styles: StylesType;
   colors: ColorsType;
@@ -132,10 +139,7 @@ export const ChatHeader: React.FC<{
       </TouchableOpacity>
       <View style={styles.headerLeft}>
         <View style={styles.headerSubtitleRow}>
-          {activeConversation?.isPrivate && (
-            <Icon name="eye-off" size={13} color={colors.textMuted} style={styles.remoteIcon}
-              accessibilityLabel="Private chat, not saved" testID="private-chat-indicator" />
-          )}
+          <ChatKindIcon conversation={activeConversation} styles={styles} colors={colors} />
           <Text style={styles.headerTitle} numberOfLines={1}>
             {activeConversation?.isPrivate ? 'Private chat (not saved)' : activeConversation?.title || 'New Chat'}
           </Text>

@@ -345,6 +345,18 @@ describe('ChatsListScreen', () => {
       expect(useChatStore.getState().activeConversationId).toBe(conv.id);
     });
 
+    it('the code button starts a coding chat that shows a code badge in the list', () => {
+      const model = createDownloadedModel();
+      useAppStore.setState({ downloadedModels: [model], activeModelId: model.id });
+      const { getByTestId, getAllByTestId } = render(<ChatsListScreen />);
+      fireEvent.press(getByTestId('new-coding-chat'));
+
+      const made = useChatStore.getState().conversations.find((c) => c.kind === 'coding');
+      expect(made).toBeTruthy();
+      expect(mockNavigate).toHaveBeenCalledWith('Chat', { conversationId: made!.id });
+      expect(getAllByTestId('coding-badge')).toHaveLength(1);
+    });
+
     it('offers regular or private chat before navigating', () => {
       const model = createDownloadedModel();
       useAppStore.setState({ downloadedModels: [model], activeModelId: model.id });

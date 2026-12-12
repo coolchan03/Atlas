@@ -53,11 +53,11 @@ Saved list. Nothing here is built yet unless it says so. Sources: the 0.0.261 wo
 - [x] Chat kind: `Conversation.kind` is 'chat' (default) or 'coding'. Stored only for coding chats, so existing chats are unchanged.
 - [x] "New coding chat" button on the project chats screen (testID `new-coding-chat`).
 - [x] In a coding chat the composer sends every message as a coding task, and the separate Coding button is hidden.
-- [ ] Start a coding chat from Home, the side rail and the Chats list, not only inside a project.
-- [ ] Show the chat type in the chat list (a coding badge) and in the chat header.
+- [x] Start a coding chat from the Chats list (code button, testID `new-coding-chat`) as well as inside a project. Home and the side rail do not have one yet.
+- [x] Show the chat type in the chat list (code icon, testID `coding-badge`) and in the chat header (testID `coding-chat-indicator`).
 - [ ] Choose the chat type when creating a chat (today it is a second button).
-- [ ] Rendered test for a coding chat: message sent as a coding task, no Coding button.
-- [ ] Decide what a coding chat does without a project (currently it needs one; the composer shows nothing to send to).
+- [x] Rendered test: the code button on the Chats list makes a coding chat and the row shows the badge (`ChatsListScreen.test.tsx`). Still no rendered test of the send itself.
+- [x] A coding chat with no project sends as a normal chat (the model can still write code); inside a project it runs the coding task on that project's files.
 
 ## Writing: book and compaction (draft)
 

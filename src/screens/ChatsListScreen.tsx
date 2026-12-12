@@ -51,6 +51,34 @@ type NavigationProp = CompositeNavigationProp<
 /** How long typing must pause before the chat list is searched. */
 const SEARCH_PAUSE_MS = 180;
 
+/** The title, preview and project badge of one chat row, with a code icon when it is a coding chat. */
+function ChatRowContent({ item, nested, project, styles, colors }: { item: Conversation; nested: boolean; project?: { name: string } | null; styles: any; colors: any }) {
+  const lastMessage = item.messages[item.messages.length - 1];
+  return (
+    <View style={styles.chatContent}>
+      <View style={styles.chatHeader}>
+        <View style={staticStyles.titleRow}>
+          {item.kind === 'coding' && !item.pinVerifier ? <Icon name="code" size={14} color={colors.textMuted} testID="coding-badge" /> : null}
+          <Text style={[styles.chatTitle, staticStyles.titleText]} numberOfLines={1}>
+            {item.pinVerifier ? 'Locked conversation' : item.title}
+          </Text>
+        </View>
+        <Text style={styles.chatDate}>{formatChatDate(item.updatedAt)}</Text>
+      </View>
+      {item.pinVerifier ? <Text style={styles.chatPreview}>PIN required</Text> : lastMessage && (
+        <Text style={styles.chatPreview} numberOfLines={1}>
+          {lastMessage.role === 'user' ? 'You: ' : ''}{lastMessage.content}
+        </Text>
+      )}
+      {project && !nested && (
+        <View style={styles.projectBadge}>
+          <Text style={styles.projectBadgeText}>{project.name}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 export const ChatsListScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const focusTrigger = useFocusTrigger();
@@ -143,6 +171,14 @@ export const ChatsListScreen: React.FC = () => {
     else setShowModelSelector(true);
   };
 
+  /** A coding chat starts with no project; its messages go to the model as normal chat until it is moved into a project. */
+  const handleNewCodingChat = () => {
+    if (!activeTextModelId) { setShowModelSelector(true); return; }
+    const id = useChatStore.getState().createConversation(activeTextModelId, undefined, undefined, false, 'coding');
+    setActiveConversation(id);
+    openChat({ conversationId: id });
+  };
+
   const handleSelectTextModel = async (model: any) => {
     // Shared inline Load-Anyway flow: a memory-blocked load offers "Load Anyway"
     // here just like the chat screen (was a dead-end "Failed to load model").
@@ -196,7 +232,6 @@ export const ChatsListScreen: React.FC = () => {
 
   const renderChat = ({ item, index, nested = false }: { item: Conversation; index: number; nested?: boolean }) => {
     const project = item.projectId ? getProject(item.projectId) : null;
-    const lastMessage = item.messages[item.messages.length - 1];
 
     return (
       <Swipeable overshootRight={false} renderRightActions={() => <ChatSwipeActions chat={item} index={index} onDelete={chatOptions.confirmDelete} onMore={chatOptions.open} />}>
@@ -208,24 +243,7 @@ export const ChatsListScreen: React.FC = () => {
           onLongPress={() => chatOptions.open(item)}
           testID={`conversation-item-${index}`}
         >
-          <View style={styles.chatContent}>
-            <View style={styles.chatHeader}>
-              <Text style={styles.chatTitle} numberOfLines={1}>
-                {item.pinVerifier ? 'Locked conversation' : item.title}
-              </Text>
-              <Text style={styles.chatDate}>{formatChatDate(item.updatedAt)}</Text>
-            </View>
-            {item.pinVerifier ? <Text style={styles.chatPreview}>PIN required</Text> : lastMessage && (
-              <Text style={styles.chatPreview} numberOfLines={1}>
-                {lastMessage.role === 'user' ? 'You: ' : ''}{lastMessage.content}
-              </Text>
-            )}
-            {project && !nested && (
-              <View style={styles.projectBadge}>
-                <Text style={styles.projectBadgeText}>{project.name}</Text>
-              </View>
-            )}
-          </View>
+          <ChatRowContent item={item} nested={nested} project={project} styles={styles} colors={colors} />
           {!!item.isPinned && <Icon name="star" size={15} color={colors.primary} />}
           <Icon name="chevron-right" size={20} color={colors.textMuted} />
         </AnimatedListItem>
@@ -290,6 +308,9 @@ export const ChatsListScreen: React.FC = () => {
         <TouchableOpacity onPress={() => { setSearchOpen(v => !v); setSearchText(''); setSearchCollapsedIds([]); chatFilterState.reset(); }}
           accessibilityLabel={searchOpen ? 'Close chat search' : 'Search chats'} style={staticStyles.h2}>
           <Icon name={searchOpen ? 'x' : 'search'} size={19} color={colors.textMuted} />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={handleNewCodingChat} testID="new-coding-chat" accessibilityLabel="New coding chat" style={staticStyles.h3}>
+          <Icon name="code" size={19} color={colors.textMuted} />
         </TouchableOpacity>
         <TouchableOpacity onPress={() => handleNewChat(true)} testID="new-private-chat"
           accessibilityLabel="New private chat (not saved)" style={staticStyles.h3}>
@@ -408,6 +429,8 @@ const SCRIM = 'rgba(0,0,0,0.55)';
 const staticStyles = StyleSheet.create({
   h1: { flex: 1 },
   h2: { padding: 8 },
+  titleRow: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs },
+  titleText: { flexShrink: 1 },
   h3: { padding: 8 },
   h4: { padding: 8 },
   h5: { marginTop: 10, marginBottom: 8, borderWidth: 1, borderRadius: 9 },
