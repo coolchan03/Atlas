@@ -6,6 +6,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { MemoryManager } from '../components/MemoryManager';
 import { AutofillFields } from './AutofillScreen';
+import { JournalSection } from '../components/settings/JournalSection';
 import { ABOUT_FIELDS, useAboutMe } from '../stores/aboutMeStore';
 import { useAppStore } from '../stores/appStore';
 import type { AiStyle } from '../services/aiStyle';
@@ -40,6 +41,7 @@ export const AboutYouScreen: React.FC = () => {
           placeholder="e.g. Use metric units. I am studying nursing. Call me Sam."
           placeholderTextColor={colors.textMuted} multiline style={styles.input} />
         <MemoryManager />
+        <JournalSection />
         <AutofillFields />
       </ScrollView>
     </SafeAreaView>
