@@ -132,9 +132,19 @@ describe('TranscriptionModelsTab', () => {
     expect(mockWhisperActions.downloadModel).not.toHaveBeenCalled();
   });
 
+  it('loads the active model when its card is tapped and it is not loaded yet', () => {
+    mockWhisperState.presentModelIds = ['small'];
+    mockWhisperState.downloadedModelId = 'small';
+    mockWhisperState.isModelLoaded = false;
+    const { getByTestId } = render(<TranscriptionModelsTab />);
+    fireEvent.press(getByTestId('transcription-model-card-1'));
+    expect(mockWhisperActions.selectModel).toHaveBeenCalledWith('small');
+  });
+
   it('does nothing when the already-active model card is tapped', () => {
     mockWhisperState.presentModelIds = ['small'];
     mockWhisperState.downloadedModelId = 'small';
+    mockWhisperState.isModelLoaded = true;
     const { getByTestId } = render(<TranscriptionModelsTab />);
     fireEvent.press(getByTestId('transcription-model-card-1'));
     expect(mockWhisperActions.selectModel).not.toHaveBeenCalled();
