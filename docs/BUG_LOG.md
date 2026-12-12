@@ -53,34 +53,34 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 47 | JSON-unguarded | `src/coding/codingTool.ts:74` | FIXED | Readable error for a model file list that is not valid JSON (parseRecord) |
 | 48 | JSON-unguarded | `src/screens/PresentationScreen.tsx:46` | FIXED | A damaged draft was an unhandled promise rejection and the draft silently failed to load. Now ignored with a guard. |
 | 49 | JSON-unguarded | `src/study/documentCompare.ts:55` | FIXED | Readable error for a model review that is not valid JSON (parseRecord) |
-| 50 | promise-no-catch | `src/stores/chatStore.ts:47` | OPEN | |
-| 51 | promise-no-catch | `src/components/TabletDocumentPane.tsx:21` | OPEN | |
-| 52 | promise-no-catch | `src/components/TabletDocumentPane.tsx:28` | OPEN | |
-| 53 | promise-no-catch | `src/components/ChatInput/Voice.ts:85` | OPEN | |
-| 54 | promise-no-catch | `src/components/settings/OpenClawSettings.tsx:28` | OPEN | |
-| 55 | promise-no-catch | `src/components/games/TutorGames.tsx:169` | OPEN | |
-| 56 | promise-no-catch | `src/atlasVoice/streamSpeech.ts:54` | OPEN | |
-| 57 | promise-no-catch | `src/atlasVoice/streamSpeech.ts:86` | OPEN | |
-| 58 | promise-no-catch | `src/atlasVoice/streamSpeech.ts:100` | OPEN | |
-| 59 | promise-no-catch | `src/atlasVoice/LiveCameraPanel.tsx:35` | OPEN | |
-| 60 | promise-no-catch | `src/atlasVoice/podcastAudio.ts:65` | OPEN | |
-| 61 | promise-no-catch | `src/atlasVoice/podcastAudio.ts:76` | OPEN | |
-| 62 | promise-no-catch | `src/atlasVoice/podcastAudio.ts:183` | OPEN | |
-| 63 | promise-no-catch | `src/atlasRecorder/recorderService.ts:49` | OPEN | |
-| 64 | promise-no-catch | `src/atlasRecorder/RecordingDetailScreen.tsx:45` | OPEN | |
-| 65 | promise-no-catch | `src/services/whisperService.ts:387` | OPEN | |
-| 66 | promise-no-catch | `src/services/whisperService.ts:490` | OPEN | |
-| 67 | promise-no-catch | `src/services/hardware.ts:182` | OPEN | |
-| 68 | promise-no-catch | `src/services/hardware.ts:197` | OPEN | |
-| 69 | promise-no-catch | `src/services/exitReasons.ts:71` | OPEN | |
-| 70 | promise-no-catch | `src/services/networkDiscovery.ts:198` | OPEN | |
-| 71 | promise-no-catch | `src/services/llm.ts:1047` | OPEN | |
-| 72 | promise-no-catch | `src/services/llmJobQueue.ts:77` | OPEN | |
-| 73 | promise-no-catch | `src/services/nativeInit.ts:91` | OPEN | |
-| 74 | promise-no-catch | `src/services/nativeInit.ts:132` | OPEN | |
-| 75 | promise-no-catch | `src/services/loadModelWithOverride.ts:68` | OPEN | |
-| 76 | promise-no-catch | `src/services/loadModelWithOverride.ts:86` | OPEN | |
-| 77 | promise-no-catch | `src/services/foregroundRouting.ts:45` | OPEN | |
+| 50 | promise-no-catch | `src/stores/chatStore.ts:47` | NOT-A-BUG | The write queue catches its own failures (enqueue), so this chain never rejects because of a write |
+| 51 | promise-no-catch | `src/components/TabletDocumentPane.tsx:21` | NOT-A-BUG | Has an error callback that sets the error state |
+| 52 | promise-no-catch | `src/components/TabletDocumentPane.tsx:28` | NOT-A-BUG | Has an error callback that sets the error state |
+| 53 | promise-no-catch | `src/components/ChatInput/Voice.ts:85` | NOT-A-BUG | Awaited by ensureWhisperForTranscription, so a failure reaches the caller |
+| 54 | promise-no-catch | `src/components/settings/OpenClawSettings.tsx:28` | FIXED | A failed connection load was an unhandled rejection; now logged |
+| 55 | promise-no-catch | `src/components/games/TutorGames.tsx:169` | NOT-A-BUG | Chain ends in a catch that shows the error |
+| 56 | promise-no-catch | `src/atlasVoice/streamSpeech.ts:54` | NOT-A-BUG | The chain ends in a catch (line 60) that marks the voice unusable |
+| 57 | promise-no-catch | `src/atlasVoice/streamSpeech.ts:86` | NOT-A-BUG | Appends to the chain at line 54, which never rejects |
+| 58 | promise-no-catch | `src/atlasVoice/streamSpeech.ts:100` | NOT-A-BUG | Appends to the chain at line 54, which never rejects |
+| 59 | promise-no-catch | `src/atlasVoice/LiveCameraPanel.tsx:35` | NOT-A-BUG | Has a catch that sets the status |
+| 60 | promise-no-catch | `src/atlasVoice/podcastAudio.ts:65` | DEFERRED | The pump body has not been read yet; it runs as a scheduled microtask |
+| 61 | promise-no-catch | `src/atlasVoice/podcastAudio.ts:76` | NOT-A-BUG | The rejection handler resolves the job with null |
+| 62 | promise-no-catch | `src/atlasVoice/podcastAudio.ts:183` | NOT-A-BUG | render() resolves null on failure, so Promise.all does not reject |
+| 63 | promise-no-catch | `src/atlasRecorder/recorderService.ts:49` | NOT-A-BUG | Awaited by ensureWhisperForTranscription, so a failure reaches the caller |
+| 64 | promise-no-catch | `src/atlasRecorder/RecordingDetailScreen.tsx:45` | FIXED | Delete had no failure handler, so a failed delete was an unhandled rejection with no feedback; now shows an alert |
+| 65 | promise-no-catch | `src/services/whisperService.ts:387` | DEFERRED | resolveFinalText is not yet read; need to confirm whether it can reject |
+| 66 | promise-no-catch | `src/services/whisperService.ts:490` | DEFERRED | Throws cancelled by design; the caller must catch it, not yet checked |
+| 67 | promise-no-catch | `src/services/hardware.ts:182` | DEFERRED | getTotalMemory rejection not yet confirmed; needs a device-side check |
+| 68 | promise-no-catch | `src/services/hardware.ts:197` | DEFERRED | Same as hardware.ts:182 |
+| 69 | promise-no-catch | `src/services/exitReasons.ts:71` | DEFERRED | readExitInfo failure path not yet read |
+| 70 | promise-no-catch | `src/services/networkDiscovery.ts:198` | DEFERRED | probe failure handling not yet read |
+| 71 | promise-no-catch | `src/services/llm.ts:1047` | NOT-A-BUG | Has a rejection handler that swallows the error on purpose; the awaited completionWork still surfaces it |
+| 72 | promise-no-catch | `src/services/llmJobQueue.ts:77` | DEFERRED | Queue tail error propagation not yet read |
+| 73 | promise-no-catch | `src/services/nativeInit.ts:91` | NOT-A-BUG | Second argument rejects the wrapper promise |
+| 74 | promise-no-catch | `src/services/nativeInit.ts:132` | NOT-A-BUG | Inside Promise.race and awaited, so a rejection reaches the awaiting caller |
+| 75 | promise-no-catch | `src/services/loadModelWithOverride.ts:68` | DEFERRED | void freeMemory().then has no catch; a rejection is unhandled, needs a defined recovery |
+| 76 | promise-no-catch | `src/services/loadModelWithOverride.ts:86` | DEFERRED | Same as loadModelWithOverride.ts:68 |
+| 77 | promise-no-catch | `src/services/foregroundRouting.ts:45` | DEFERRED | Result chain returned to caller; caller handling not yet read |
 | 78 | promise-no-catch | `src/services/loadGuard.ts:186` | OPEN | |
 | 79 | promise-no-catch | `src/services/backgroundDownloadService.ts:179` | OPEN | |
 | 80 | promise-no-catch | `src/services/nativeLoadGate.ts:25` | OPEN | |

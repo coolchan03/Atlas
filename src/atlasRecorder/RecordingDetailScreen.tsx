@@ -42,7 +42,7 @@ export const RecordingDetailScreen: React.FC = () => {
   };
   const remove = () => Alert.alert('Delete this recording?', 'The audio and transcript are removed from this phone.', [
     { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: () => { recorderService.remove(id).then(() => navigation.goBack()); } },
+    { text: 'Delete', style: 'destructive', onPress: () => { recorderService.remove(id).then(() => navigation.goBack()).catch(() => Alert.alert('Could not delete', 'The recording is still on this phone.')); } },
   ]);
   const saved = (name: string | null) => { if (name) Alert.alert('Saved', `Saved as ${name}.`); };
   const save = (projectId: string) => recorderService.saveToProject(id, projectId)
