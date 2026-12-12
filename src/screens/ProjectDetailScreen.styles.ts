@@ -115,13 +115,15 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     marginLeft: SPACING.xs,
   },
   sectionList: {
-    flex: 1,
+    maxHeight: 260,
+  },
+  pageBody: {
+    flexGrow: 1,
   },
   sectionsContainer: {
-    flex: 1,
+    gap: SPACING.md,
   },
   sectionHalf: {
-    flex: 1,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

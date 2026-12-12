@@ -188,6 +188,7 @@ export const ProjectDetailScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
+      <ScrollView contentContainerStyle={styles.pageBody} testID="project-detail-scroll">
       {project.course === 'language' && <LanguageCourseCard />}
 
       {projectType(project.kind).starts.length > 0 && (
@@ -343,6 +344,7 @@ export const ProjectDetailScreen: React.FC = () => {
           textStyle={{ color: colors.error }}
         />
       </View>
+      </ScrollView>
       <CustomAlert {...alertState} onClose={() => setAlertState(hideAlert())} />
       {chatOptions.element}
     </SafeAreaView >
