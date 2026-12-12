@@ -370,3 +370,4 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 
 | 359 | chat-input | `src/components/ChatInput/index.tsx` | FIXED | Message box had no length cap; a huge paste is now cut at 150,000 characters with an alert. |
 | 360 | speech-model | `src/screens/ModelsScreen/TranscriptionModelsTab.tsx` | FIXED | A speech model adopted from disk but not loaded could not be loaded by tapping its card. Card now loads it. |
+| 361 | startup-crash | `src/utils/releaseJournal.ts:23` | FIXED | The release journal used React Native's global ErrorUtils, which does not exist on the web and Windows builds, so they stopped at start with "Atlas could not start". It now listens for window errors there. Found by loading the desktop bundle in a browser. |

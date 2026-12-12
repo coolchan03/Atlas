@@ -20,9 +20,15 @@ export function installReleaseJournal(logger: Logger): void {
   logger.warn = tap('warn');
   logger.error = tap('error');
   startCrashJournal(appVersionLabel()).catch(() => undefined);
-  const previousHandler = ErrorUtils.getGlobalHandler?.();
-  ErrorUtils.setGlobalHandler?.((error, isFatal) => {
-    journalFatal(error);
-    previousHandler?.(error, isFatal);
-  });
+  // React Native has a global ErrorUtils; the web and Windows builds do not, so they listen for window errors instead.
+  const utils = (globalThis as { ErrorUtils?: { getGlobalHandler?: () => ((e: unknown, fatal?: boolean) => void) | undefined; setGlobalHandler?: (h: (e: unknown, fatal?: boolean) => void) => void } }).ErrorUtils;
+  if (utils) {
+    const previousHandler = utils.getGlobalHandler?.();
+    utils.setGlobalHandler?.((error, isFatal) => {
+      journalFatal(error);
+      previousHandler?.(error, isFatal);
+    });
+    return;
+  }
+  (globalThis as { addEventListener?: (type: string, fn: (e: { error?: unknown; message?: string }) => void) => void }).addEventListener?.('error', (e) => journalFatal(e.error ?? e.message));
 }
