@@ -5,7 +5,7 @@
 export type ToolRiskClass = 'read' | 'write' | 'network' | 'send';
 
 const READ_TOOLS = new Set([
-  'calculator', 'random_number', 'roll_dice', 'get_current_datetime', 'get_device_info',
+  'calculator', 'random_number', 'roll_dice', 'game_sheet', 'get_current_datetime', 'get_device_info',
   'search_knowledge_base', 'search_offline_library', 'library_search', 'library_find_reference',
   'library_read', 'library_versions', 'library_related', 'library_status', 'list_files', 'read_file',
   'calendar_events', 'my_location', 'learned_knowledge', 'list_maps', 'map_places', 'study_math',

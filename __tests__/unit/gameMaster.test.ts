@@ -5,9 +5,9 @@ import { AVAILABLE_TOOLS } from '../../src/services/tools/registry';
 describe('game master agent', () => {
   const gm = DEFAULT_AGENTS.find((a) => a.id === 'game-master');
 
-  it('is a hidden specialist with the dice and memory tools, both real tools', () => {
+  it('is a hidden specialist with the dice, memory and character sheet tools, all real tools', () => {
     expect(gm?.hidden).toBe(true);
-    expect(gm?.enabledTools).toEqual(['roll_dice', 'remember']);
+    expect(gm?.enabledTools).toEqual(['roll_dice', 'remember', 'game_sheet']);
     for (const id of gm!.enabledTools!) expect(AVAILABLE_TOOLS.some((t) => t.id === id)).toBe(true);
   });
 

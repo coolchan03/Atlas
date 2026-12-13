@@ -12,6 +12,7 @@ const STORES: Record<string, () => any> = {
   'atlas-book-pipeline': () => require('../writing/bookPipelineStore').useBookPipeline,
   'atlas-language-trips': () => require('../language/tripStore').useTripStore,
   'atlas-contacts': () => require('../crm/contactStore').useContacts,
+  'atlas-game-sheets': () => require('../game/sheetStore').useGameSheets,
   'atlas-custom-widget': () => require('../widgets/customStore').useCustomWidget,
   'atlas-answer-strictness': () => require('../study/answerStrictnessStore').useAnswerStrictness,
   'local-llm-chat-storage': () => require('../stores/chatStore').useChatStore,
