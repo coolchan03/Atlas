@@ -108,7 +108,8 @@ Build order: stage runner and documents, then a screen to start, pause and read 
 - **Health:** move into Self check.
 - **Search:** let the Search button find more kinds of things (chats, projects, documents, settings, tools).
 - **Archive folder from visible chats:** let a folder of chats be archived from the chats list. Check how folders are shown first.
-- **Offline feed cast widget:** built and pushed (see the cast commit). Not yet on a phone.
+- **Offline feed cast widget:** built and pushed (see the cast commit), but that was a cast list inside the feed screen, not what was asked.
+- **Offline feed home-screen widget:** drafted. A second widget kind (`AtlasFeedWidgetProvider.kt`, `src/widgets/feedWidget.ts`) shows the newest feed's theme and post titles; a tap opens `atlas://app/feed`. The Kotlin was written without a compiler here, so the CI build is its first compile. Needs a phone check: add the widget from the launcher, generate a feed, confirm the text changes and the tap opens the feed.
 
 ## Crash capture (release builds)
 

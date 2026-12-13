@@ -407,3 +407,7 @@ Decision: OpenClaw is cancelled. Atlas builds its own machine control, permissio
 - Mini-app prototyping overnight: build a small HTML app in the sandbox, keep it, and show it in the morning.
 - Conversational learning: turn thumbs, corrections and rejections into saved preferences and rules. No weight training on a phone or laptop.
 - Specialist routing: keep "Ask other agents" (asks first). When a question needs a specialist's own rules or knowledge, hand it to that agent. No spawned sub-agent trees.
+
+### Conversational learning, from the OpenClaw-RL repo (Gen-Verse/OpenClaw-RL, Apache 2.0)
+- It trains model weights (LoRA or full RL) from conversation: serve a reply, wait for the next user message, have a judge score the pair, and optionally extract a hint that a teacher pass turns into token-level supervision. It needs GPUs or its cloud option, so it does not run on a phone or a laptop with similar specs.
+- The part Atlas can do on its own, on both platforms: log each reply with the person's next message and a score or hint, and export that as a file for training elsewhere. Nothing is exported unless the person asks.
