@@ -49,7 +49,7 @@ export const useBriefPrefs = create<BriefPrefs>()(persist((set) => ({
   minutes: 5,
   hosts: 2,
   funFacts: true,
-  deep: true,
+  deep: false,
   avoid: [],
   experts: false,
   jingles: true,
@@ -58,7 +58,9 @@ export const useBriefPrefs = create<BriefPrefs>()(persist((set) => ({
   listened: null,
   setInterests: (interests) => set({ interests }),
   set: (p) => set(p),
-}), { name: 'atlas-daily-brief', storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ interests: s.interests, minutes: s.minutes, hosts: s.hosts, funFacts: s.funFacts, deep: s.deep, avoid: s.avoid, experts: s.experts, jingles: s.jingles, jingleVolume: s.jingleVolume, speed: s.speed, listened: s.listened }) }));
+}), { name: 'atlas-daily-brief', storage: createJSONStorage(() => AsyncStorage), version: 1,
+  // Once: reading the top article for every interest made the briefing slow to write, so it starts off. It can be switched back on.
+  migrate: (state: any, version: number) => (version < 1 && state ? { ...state, deep: false } : state), partialize: (s) => ({ interests: s.interests, minutes: s.minutes, hosts: s.hosts, funFacts: s.funFacts, deep: s.deep, avoid: s.avoid, experts: s.experts, jingles: s.jingles, jingleVolume: s.jingleVolume, speed: s.speed, listened: s.listened }) }));
 
 const EXPERT_NAMES = ['Maya', 'Theo', 'Priya', 'Marcus', 'Lena', 'Omar', 'Grace', 'Sam'];
 

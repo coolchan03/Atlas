@@ -76,7 +76,7 @@ type AppSettings = {
    *  'conservative' = one model at a time; 'balanced' = co-reside within budget;
    *  'aggressive' = co-reside with a larger RAM commitment. */
   modelLoadingMode?: 'conservative' | 'balanced' | 'aggressive';
-  cacheType: CacheType; showGenerationDetails: boolean; enabledTools: string[]; studyToolsAdded?: boolean; stepsToolAdded?: boolean;
+  cacheType: CacheType; showGenerationDetails: boolean; enabledTools: string[]; toolsOffByDefault?: boolean; studyToolsAdded?: boolean; stepsToolAdded?: boolean;
   /** Safe mode: no tools are sent to the model and the tool list is empty until it is turned off. */
   safeMode?: boolean;
   thinkingEnabled: boolean;
@@ -292,7 +292,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   modelLoadingMode: 'balanced',
   cacheType: 'q4_0' as CacheType,
   showGenerationDetails: false,
-  enabledTools: ['web_search', 'read_url', 'search_knowledge_base', ...STUDY_TOOL_IDS, 'work_in_steps'],
+  enabledTools: [],
   thinkingEnabled: false,
   workThroughSteps: false,
   sendWhileBusy: 'queue',
@@ -303,19 +303,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
 };
 
 function migrateEnabledTools(merged: any): void {
-  // Once: older installs get the study tools too, so no subject needs choosing for the tutor to calculate and look things up exactly.
-  if (merged.settings?.enabledTools && !merged.settings.studyToolsAdded) {
-    const have: string[] = merged.settings.enabledTools;
-    merged.settings = { ...merged.settings, enabledTools: [...have, ...STUDY_TOOL_IDS.filter((t) => !have.includes(t))], studyToolsAdded: true };
-  }
-  // Once: older installs get the tool that splits a big request into small steps (it is only offered for messages that look big).
-  if (merged.settings?.enabledTools && !merged.settings.stepsToolAdded) {
-    const have: string[] = merged.settings.enabledTools;
-    merged.settings = { ...merged.settings, enabledTools: have.includes('work_in_steps') ? have : [...have, 'work_in_steps'], stepsToolAdded: true };
-  }
-  if (merged.settings?.enabledTools && !merged.settings.enabledTools.includes('search_knowledge_base')) {
-    merged.settings = { ...merged.settings, enabledTools: [...merged.settings.enabledTools, 'search_knowledge_base'] };
-  }
+  const settings = merged.settings;
+  if (!settings?.enabledTools || settings.toolsOffByDefault) return;
+  // Once: no tool is on by default any more, so a model is never handed tools a chat did not ask for. The tools that used to come
+  // switched on (web search, read link, knowledge base, study tools, steps) are turned off here; anything else the person chose stays.
+  const oldDefaults = new Set(['web_search', 'read_url', 'search_knowledge_base', 'work_in_steps', ...STUDY_TOOL_IDS]);
+  merged.settings = { ...settings, enabledTools: (settings.enabledTools as string[]).filter((t) => !oldDefaults.has(t)), toolsOffByDefault: true, studyToolsAdded: true, stepsToolAdded: true };
 }
 
 // The removed MCP context auto-boost pinned context to 32768 (and maxTokens to 8192 /
