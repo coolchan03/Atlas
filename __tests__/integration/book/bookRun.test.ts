@@ -1,0 +1,71 @@
+/**
+ * Writing a whole book: every stage runs in order, each finished stage is saved as a project document, a pause carries on without redoing
+ * work, and the overnight plan runs it as a step. Fakes sit at the device boundary: the model call and the project document store.
+ */
+import { pauseBook, runBook, useBookRuns } from '../../../src/book/bookRun';
+import { completeSmallTask } from '../../../src/services/engines';
+import { runOvernight } from '../../../src/overnight/overnight';
+import { overnightActions, planSteps } from '../../../src/overnight/actions';
+
+jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn() }));
+const saved: Record<string, string> = {};
+jest.mock('../../../src/services/rag', () => ({
+  ragService: { saveProjectNote: jest.fn(async (n: { name: string; text: string }) => { saved[n.name] = n.text; }) },
+}));
+
+const reply = (prompt: string): string => (/Write an outline/.test(prompt) || /Write the outline/.test(prompt) ? '1. First\n2. Second' : `text for: ${prompt.slice(0, 20)}`);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  Object.keys(saved).forEach((k) => delete saved[k]);
+  useBookRuns.setState({ runs: [] });
+  (completeSmallTask as jest.Mock).mockImplementation(async (m: Array<{ content: string }>) => reply(m[0].content));
+});
+
+const newRun = () => useBookRuns.getState().add({ projectId: 'p1', title: 'My book', premise: 'A ship in a storm' });
+const run = (id: string) => useBookRuns.getState().runs.find((r) => r.id === id)!;
+
+it('writes every stage for every chapter, saves each stage and publishes the final text', async () => {
+  const id = newRun();
+  expect(await runBook(id)).toBe('done');
+
+  // bible + outline + 8 per-chapter stages x 2 chapters
+  expect(completeSmallTask).toHaveBeenCalledTimes(2 + 8 * 2);
+  expect(run(id).chapters).toEqual(['First', 'Second']);
+  expect(Object.keys(saved)).toEqual(expect.arrayContaining(['Book - 1 Story bible.md', 'Book - 2 Outline.md', 'Book - 6 Final copy.md', 'Book - Published.md']));
+  expect(saved['Book - Published.md']).toMatch(/# My book/);
+  expect(saved['Book - Published.md']).toMatch(/## Chapter 2: Second/);
+});
+
+it('carries on after a pause without writing finished chapters again', async () => {
+  const id = newRun();
+  let calls = 0;
+  (completeSmallTask as jest.Mock).mockImplementation(async (m: Array<{ content: string }>) => { calls += 1; if (calls === 4) pauseBook(id); return reply(m[0].content); });
+
+  expect(await runBook(id)).toBe('paused');
+  const doneBefore = (completeSmallTask as jest.Mock).mock.calls.length;
+  expect(run(id).status).toBe('paused');
+
+  expect(await runBook(id)).toBe('done');
+  expect(completeSmallTask).toHaveBeenCalledTimes(2 + 8 * 2);
+  expect(doneBefore).toBeLessThan(2 + 8 * 2);
+});
+
+it('fails with a reason when the outline has no chapter list, and keeps the work so far', async () => {
+  (completeSmallTask as jest.Mock).mockResolvedValue('Just some prose, no list.');
+  const id = newRun();
+  expect(await runBook(id)).toBe('failed');
+  expect(run(id).error).toMatch(/outline has no chapter list/);
+  expect(run(id).texts.bible).toHaveLength(1);
+});
+
+it('runs as a step of the overnight plan', async () => {
+  const id = newRun();
+  const steps = planSteps([{ kind: 'book', runId: id }]);
+  expect(steps).toHaveLength(1);
+  expect(steps[0].label).toBe('Book: My book');
+
+  await runOvernight(steps, overnightActions);
+
+  expect(run(id).status).toBe('done');
+});

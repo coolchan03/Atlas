@@ -1,0 +1,42 @@
+/**
+ * The Write a book card: add a book from an idea, see where it is, start it, and see a failure in place. Fakes only the model call and the
+ * project document store.
+ */
+import React from 'react';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { BookCard } from '../../../src/book/BookCard';
+import { useBookRuns } from '../../../src/book/bookRun';
+import { useProjectStore } from '../../../src/stores/projectStore';
+import { completeSmallTask } from '../../../src/services/engines';
+
+jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn() }));
+jest.mock('../../../src/services/rag', () => ({ ragService: { saveProjectNote: jest.fn(async () => undefined) } }));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  useBookRuns.setState({ runs: [] });
+  useProjectStore.setState({ projects: [{ id: 'p1', name: 'My novel' }] as never });
+});
+
+it('adds a book from an idea and shows its stage', () => {
+  const screen = render(<BookCard />);
+  expect(screen.getByTestId('book-add').props.accessibilityState?.disabled).toBeTruthy();
+  fireEvent.changeText(screen.getByTestId('book-title'), 'The Storm');
+  fireEvent.changeText(screen.getByTestId('book-idea'), 'A ship in a storm');
+  fireEvent.press(screen.getByTestId('book-add'));
+
+  expect(screen.getByText('The Storm: Ready')).toBeTruthy();
+  expect(screen.getByText('Stage 1 of 10: Story bible')).toBeTruthy();
+});
+
+it('shows the reason in place when the model gives no chapter list', async () => {
+  (completeSmallTask as jest.Mock).mockResolvedValue('Prose with no list.');
+  const id = useBookRuns.getState().add({ projectId: 'p1', title: 'The Storm', premise: 'A ship' });
+  const screen = render(<BookCard />);
+
+  fireEvent.press(screen.getByTestId(`book-run-now-${id}`));
+
+  await waitFor(() => expect(screen.getByTestId(`book-error-${id}`)).toBeTruthy());
+  expect(screen.getByText(/outline has no chapter list/)).toBeTruthy();
+  expect(screen.getByText('The Storm: Stopped with an error')).toBeTruthy();
+});

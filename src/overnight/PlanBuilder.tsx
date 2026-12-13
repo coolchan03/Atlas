@@ -6,6 +6,7 @@ import { useTheme } from '../theme';
 import { useTopics } from '../topics/store';
 import { missingAll } from '../topics/prepare';
 import { useLongRuns } from '../longrun/store';
+import { useBookRuns } from '../book/bookRun';
 import { useProjectStore } from '../stores/projectStore';
 import { PlanTextEditor } from './PlanTextEditor';
 import { addItem, itemKey, limitText, moveItem, parseLimit, removeItem, replaceItem, type PlanItem } from './plan';
@@ -15,6 +16,7 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
   const { colors } = useTheme();
   const courses = useTopics((s) => s.courses).filter((c) => missingAll(c).length > 0);
   const pausedRuns = useLongRuns((s) => s.jobs).filter((j) => j.status === 'paused');
+  const books = useBookRuns((s) => s.runs).filter((b) => b.status !== 'done');
   const projects = useProjectStore((s) => s.projects);
   const [language, setLanguage] = useState('');
   const [asText, setAsText] = useState(false);
@@ -46,7 +48,7 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
             <Text style={[styles.meta, { color: colors.textMuted }]}>The news runs only at this time. If the plan reaches it later, it waits for the next one.</Text>
           </>}
           {item.kind === 'course' && <TextInput value={limitText(item.limit?.count)} onChangeText={(t) => edit(i, { ...item, limit: { ...item.limit, count: parseLimit(t) } })} editable={!disabled} placeholder="Levels this run (blank = all)" placeholderTextColor={colors.textMuted} keyboardType="number-pad" testID={`plan-count-${i}`} style={[styles.input, { color: colors.text, borderColor: colors.border }]} />}
-          {(item.kind === 'longrun' || item.kind === 'summaries') && <TextInput value={limitText(item.limit?.minutes)} onChangeText={(t) => edit(i, { ...item, limit: { ...item.limit, minutes: parseLimit(t) } })} editable={!disabled} placeholder="Minutes this run (blank = no limit)" placeholderTextColor={colors.textMuted} keyboardType="number-pad" testID={`plan-minutes-${i}`} style={[styles.input, { color: colors.text, borderColor: colors.border }]} />}
+          {(item.kind === 'longrun' || item.kind === 'summaries' || item.kind === 'book') && <TextInput value={limitText(item.limit?.minutes)} onChangeText={(t) => edit(i, { ...item, limit: { ...item.limit, minutes: parseLimit(t) } })} editable={!disabled} placeholder="Minutes this run (blank = no limit)" placeholderTextColor={colors.textMuted} keyboardType="number-pad" testID={`plan-minutes-${i}`} style={[styles.input, { color: colors.text, borderColor: colors.border }]} />}
           {!disabled && <View style={styles.row}>
             <Button title="Up" variant="outline" disabled={i === 0} onPress={() => onChange(moveItem(items, i, -1))} testID={`plan-up-${i}`} />
             <Button title="Down" variant="outline" disabled={i === items.length - 1} onPress={() => onChange(moveItem(items, i, 1))} testID={`plan-down-${i}`} />
@@ -60,6 +62,7 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
         {addButton("Today's briefing (news)", { kind: 'briefing' }, 'overnight-add-briefing')}
         {courses.map((c) => addButton(`levels of ${c.title} (${missingAll(c).length})`, { kind: 'course', courseId: c.id }, `overnight-add-course-${c.id}`))}
         {pausedRuns.map((j) => addButton(`Long run, ${j.instruction.slice(0, 40)}`, { kind: 'longrun', jobId: j.id }, `overnight-add-longrun-${j.id}`))}
+        {books.map((b) => addButton(`write the book ${b.title}`, { kind: 'book', runId: b.id }, `overnight-add-book-${b.id}`))}
         {addButton('suggest chats to compact', { kind: 'compact' }, 'overnight-add-compact')}
         {projects.map((p) => addButton(`summaries of ${p.name}`, { kind: 'summaries', projectId: p.id }, `overnight-add-summaries-${p.id}`))}
         <TextInput value={language} onChangeText={setLanguage} placeholder="Language to learn, e.g. Spanish" placeholderTextColor={colors.textMuted} testID="overnight-language-input" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
@@ -76,6 +79,7 @@ function describeItem(item: PlanItem): string {
     case 'course': return `Levels of ${useTopics.getState().courses.find((c) => c.id === item.courseId)?.title ?? 'a course'}${item.limit?.count ? ', '.concat(String(item.limit.count), ' this run') : ''}`;
     case 'longrun': return `Long run${item.limit?.minutes ? ', up to '.concat(String(item.limit.minutes), ' min') : ''}`;
     case 'summaries': return `Summaries of ${useProjectStore.getState().projects.find((p) => p.id === item.projectId)?.name ?? 'a project'}${item.limit?.minutes ? ', up to '.concat(String(item.limit.minutes), ' min') : ''}`;
+    case 'book': return `Book: ${useBookRuns.getState().runs.find((r) => r.id === item.runId)?.title ?? 'a book'}${item.limit?.minutes ? ', up to '.concat(String(item.limit.minutes), ' min') : ''}`;
     case 'vacation': return `Trip words: ${item.language}`;
     case 'compact': return 'Suggest chats to compact';
   }

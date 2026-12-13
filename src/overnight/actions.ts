@@ -7,6 +7,7 @@ import { limitNote, type PlanItem } from './plan';
 import { parseClock } from '../schedule/due';
 import { makeVacationWords } from '../vacation/generate';
 import { proposeCompactions } from './compactionProposal';
+import { pauseBook, runBook, useBookRuns } from '../book/bookRun';
 
 /** The lesson-making, briefing and Long run functions the app already uses, driven one step at a time. */
 export const overnightActions: OvernightActions = {
@@ -29,6 +30,9 @@ export const overnightActions: OvernightActions = {
   summaries(step) {
     return summariseProject(step.projectId);
   },
+  book(step) {
+    return runBook(step.runId) as Promise<'done' | 'paused' | 'failed'>;
+  },
   vacation(step) {
     return makeVacationWords(step.language);
   },
@@ -38,6 +42,7 @@ export const overnightActions: OvernightActions = {
   stopStep(step: OvernightStep) {
     if (step.kind === 'course') cancelWriteNow();
     if (step.kind === 'longrun') pauseLongRun(step.jobId);
+    if (step.kind === 'book') pauseBook(step.runId);
     if (step.kind === 'summaries' && summaryJob) pauseLongRun(summaryJob);
   },
 };
@@ -86,6 +91,11 @@ function stepFor(item: PlanItem): OvernightStep | null {
     }
     case 'summaries':
       return { id: `summaries-${item.projectId}`, kind: 'summaries', label: `Document summaries${limitNote(item.limit)}`, projectId: item.projectId, limit: item.limit };
+    case 'book': {
+      const run = useBookRuns.getState().runs.find((r) => r.id === item.runId);
+      if (!run || run.status === 'done') return null;
+      return { id: `book-${item.runId}`, kind: 'book', label: `Book: ${run.title}${limitNote(item.limit)}`, runId: item.runId, limit: item.limit };
+    }
     case 'vacation':
       return { id: `vacation-${item.language}`, kind: 'vacation', label: `Trip words: ${item.language}`, language: item.language };
     case 'compact':

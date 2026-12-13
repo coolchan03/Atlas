@@ -9,6 +9,7 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { useTheme } from '../theme';
 import { useTopics } from '../topics/store';
 import { useLongRuns } from '../longrun/store';
+import { useBookRuns } from '../book/bookRun';
 import { useProjectStore } from '../stores/projectStore';
 import { planToText, parsePlanText } from './planText';
 import type { PlanItem } from './plan';
@@ -17,15 +18,17 @@ import type { PlanItem } from './plan';
 const nameOf = (item: PlanItem): string => {
   if (item.kind === 'course') return useTopics.getState().courses.find((c) => c.id === item.courseId)?.title ?? '';
   if (item.kind === 'longrun') return useLongRuns.getState().jobs.find((j) => j.id === item.jobId)?.instruction.slice(0, 60) ?? '';
+  if (item.kind === 'book') return useBookRuns.getState().runs.find((b) => b.id === item.runId)?.title ?? '';
   if (item.kind === 'summaries') return useProjectStore.getState().projects.find((p) => p.id === item.projectId)?.name ?? '';
   return '';
 };
 
 /** Finds the id a name was written as, ignoring case. Only what exists on the phone can be planned. */
-const resolve = (kind: 'course' | 'longrun' | 'summaries', name: string): string | undefined => {
+const resolve = (kind: 'course' | 'longrun' | 'summaries' | 'book', name: string): string | undefined => {
   const want = name.trim().toLowerCase();
   if (kind === 'course') return useTopics.getState().courses.find((c) => c.title.toLowerCase() === want)?.id;
   if (kind === 'longrun') return useLongRuns.getState().jobs.find((j) => j.instruction.slice(0, 60).toLowerCase() === want)?.id;
+  if (kind === 'book') return useBookRuns.getState().runs.find((b) => b.title.toLowerCase() === want)?.id;
   return useProjectStore.getState().projects.find((p) => p.name.toLowerCase() === want)?.id;
 };
 

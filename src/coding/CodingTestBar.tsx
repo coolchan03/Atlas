@@ -8,10 +8,13 @@ import { logIgnored } from '../utils/logIgnored';
 import { useCodingRunMeasure } from './codingRunMeasure';
 import { testWrittenFiles } from './sandboxTestRun';
 
+// One shared empty list: a selector that returns a new [] on every read makes the store report a change each time and React renders forever.
+const NO_FILES: never[] = [];
+
 /** Shown above the composer in a coding chat: tests the files the last coding task wrote in the sandbox and posts the result to the chat. */
 export const CodingTestBar: React.FC<{ conversationId: string | null | undefined; show: boolean }> = ({ conversationId, show }) => {
   const { colors } = useTheme();
-  const files = useCodingRunMeasure((s) => s.last?.files ?? []);
+  const files = useCodingRunMeasure((s) => s.last?.files ?? NO_FILES);
   const [busy, setBusy] = useState(false);
   if (!show || !conversationId) return null;
   const press = () => {

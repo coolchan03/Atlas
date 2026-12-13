@@ -13,12 +13,14 @@ import type { VacationWord } from './words';
 
 /** Pairs per round of the matching game. */
 const ROUND = 6;
+// One shared empty list: a selector that returns a new [] on every read makes React render forever.
+const NO_WORDS: never[] = [];
 
 /** The trip games for one language: match each word to its picture, or type the word for a picture. Both are built from the saved list. */
 export const VacationGameScreen: React.FC = () => {
   const { colors } = useTheme();
   const { params } = useRoute<RouteProp<RootStackParamList, 'VacationGame'>>();
-  const words = useVacation((s) => s.packs[packKey(params.language)]?.words ?? []);
+  const words = useVacation((s) => s.packs[packKey(params.language)]?.words ?? NO_WORDS);
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title={`${params.language}: ${params.mode === 'match' ? 'match the words' : 'type the word'}`} />

@@ -1,0 +1,78 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Button } from '../components/Button';
+import { Card } from '../components/Card';
+import { EmptyState } from '../components/EmptyState';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { useTheme } from '../theme';
+import { useProjectStore } from '../stores/projectStore';
+import { pauseBook, runBook, useBookRuns, type BookRun } from './bookRun';
+import { PUBLISHED_DOC, STAGES } from './stages';
+
+/** The line that says where a book is: its stage and chapter, or that it is finished. */
+export function bookProgress(run: BookRun): string {
+  if (run.status === 'done') return `Finished. The final text is the project document "${PUBLISHED_DOC}".`;
+  const stage = STAGES[Math.min(run.stage, STAGES.length - 1)];
+  const chapter = stage.perChapter && run.chapters.length ? `, chapter ${run.unit + 1} of ${run.chapters.length}` : '';
+  return `Stage ${run.stage + 1} of ${STAGES.length}: ${stage.title}${chapter}`;
+}
+
+const STATUS_TEXT: Record<BookRun['status'], string> = { ready: 'Ready', running: 'Writing', paused: 'Paused', done: 'Done', failed: 'Stopped with an error' };
+
+/** Writes a whole book from an idea: bible, outline, three drafts, the final copy, then two rounds of editor review and revision. Each stage is saved as a project document. */
+export function BookCard() {
+  const { colors } = useTheme();
+  const runs = useBookRuns((s) => s.runs);
+  const projects = useProjectStore((s) => s.projects);
+  const [title, setTitle] = useState('');
+  const [idea, setIdea] = useState('');
+  const [projectId, setProjectId] = useState('');
+  const chosen = projectId || projects[0]?.id || '';
+  const create = () => {
+    if (!idea.trim() || !chosen) return;
+    useBookRuns.getState().add({ projectId: chosen, title, premise: idea.trim() });
+    setTitle(''); setIdea('');
+  };
+  const input = [styles.input, { borderColor: colors.border, color: colors.text }];
+  return (
+    <Card style={styles.card} testID="book-card">
+      <Text style={[styles.title, { color: colors.text }]}>Write a book</Text>
+      <Text style={[styles.meta, { color: colors.textMuted }]}>
+        Atlas writes the story bible, the outline, three drafts and the final copy, then an editor reviews and revises it twice. Every stage is saved as a document in the project, so you can read and edit it before the next one runs. It can also run as a step of the overnight plan.
+      </Text>
+      <TextInput value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={colors.textMuted} style={input} testID="book-title" />
+      <TextInput value={idea} onChangeText={setIdea} placeholder="The idea for the book" placeholderTextColor={colors.textMuted} multiline style={input} testID="book-idea" />
+      {projects.length ? (
+        <View style={styles.row}>
+          {projects.slice(0, 8).map((p) => (
+            <Button key={p.id} title={p.name} variant={p.id === chosen ? 'primary' : 'outline'} size="small" onPress={() => setProjectId(p.id)} testID={`book-project-${p.id}`} />
+          ))}
+        </View>
+      ) : <EmptyState icon="folder" title="No project yet" body="Make a project first. The book's documents are saved in it." testID="book-no-project" />}
+      <Button title="Add the book" onPress={create} disabled={!idea.trim() || !chosen} testID="book-add" />
+      {runs.map((r) => (
+        <View key={r.id} style={styles.run} testID={`book-run-${r.id}`}>
+          <Text style={[styles.runTitle, { color: colors.text }]}>{r.title}: {STATUS_TEXT[r.status]}</Text>
+          <Text style={[styles.meta, { color: colors.textMuted }]}>{bookProgress(r)}</Text>
+          {!!r.error && <Text style={[styles.meta, { color: colors.error }]} testID={`book-error-${r.id}`}>{r.error}</Text>}
+          <View style={styles.row}>
+            {r.status === 'running'
+              ? <Button title="Pause" variant="outline" size="small" onPress={() => pauseBook(r.id)} testID={`book-pause-${r.id}`} />
+              : r.status !== 'done' && <Button title={r.status === 'ready' ? 'Start writing' : 'Carry on'} size="small" onPress={() => { void runBook(r.id); }} testID={`book-run-now-${r.id}`} />}
+            <Button title="Remove" variant="outline" size="small" disabled={r.status === 'running'} onPress={() => useBookRuns.getState().remove(r.id)} testID={`book-remove-${r.id}`} />
+          </View>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { gap: SPACING.sm },
+  title: { ...TYPOGRAPHY.h3 },
+  meta: { ...TYPOGRAPHY.meta },
+  input: { borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, ...TYPOGRAPHY.bodySmall },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+  run: { gap: SPACING.xs, paddingTop: SPACING.sm },
+  runTitle: { ...TYPOGRAPHY.bodySmall },
+});

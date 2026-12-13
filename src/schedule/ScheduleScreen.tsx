@@ -17,6 +17,7 @@ import { BackgroundScheduleSection } from './BackgroundScheduleSection';
 import { QuietHoursSection } from './QuietHoursSection';
 import { VacationPauseSection } from './VacationPauseSection';
 import { OvernightCard } from '../overnight/OvernightCard';
+import { BookCard } from '../book/BookCard';
 import { askForNotifications, alarmsAvailable } from './alarms';
 import { ScheduleConditionPicker, ScheduleConditionStatus } from './ScheduleConditionControls';
 import type { RunCondition } from './conditions';
@@ -148,6 +149,7 @@ export const ScheduleScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       )} settings={(
         <>
         <OvernightCard onPlayVacation={(language, mode) => navigation.navigate('VacationGame', { language, mode })} />
+        <BookCard />
         <QuietHoursSection />
         <VacationPauseSection />
         <BackgroundScheduleSection />

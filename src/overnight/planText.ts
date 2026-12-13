@@ -11,9 +11,9 @@
 import type { Limit, PlanItem } from './plan';
 
 export interface ResolvedName { id: string }
-export type Resolver = (kind: 'course' | 'longrun' | 'summaries', name: string) => string | undefined;
+export type Resolver = (kind: 'course' | 'longrun' | 'summaries' | 'book', name: string) => string | undefined;
 
-const KINDS = ['course', 'longrun', 'summaries', 'vacation'] as const;
+const KINDS = ['course', 'longrun', 'summaries', 'book', 'vacation'] as const;
 
 function limitSuffix(limit?: Limit): string {
   if (!limit) return '';
@@ -48,7 +48,7 @@ export function parsePlanText(text: string, resolve: Resolver): { items: PlanIte
     if (brief) { items.push(brief[1] ? { kind: 'briefing', notBefore: brief[1] } : { kind: 'briefing' }); continue; }
     const colon = line.indexOf(':');
     const kind = colon > 0 ? line.slice(0, colon).trim().toLowerCase() : '';
-    if (!(KINDS as readonly string[]).includes(kind)) { problems.push(`"${line}": start the line with briefing, course, longrun, summaries or vacation`); continue; }
+    if (!(KINDS as readonly string[]).includes(kind)) { problems.push(`"${line}": start the line with briefing, course, longrun, summaries, book or vacation`); continue; }
     let body = line.slice(colon + 1).trim();
     let limit: Limit | undefined;
     const lim = LIMIT.exec(body);
@@ -58,10 +58,11 @@ export function parsePlanText(text: string, resolve: Resolver): { items: PlanIte
       body = body.slice(0, lim.index).trim();
     }
     if (kind === 'vacation') { if (body) items.push({ kind: 'vacation', language: body }); else problems.push(`"${line}": name the language`); continue; }
-    const id = resolve(kind as 'course' | 'longrun' | 'summaries', body);
+    const id = resolve(kind as 'course' | 'longrun' | 'summaries' | 'book', body);
     if (!id) { problems.push(`"${line}": no ${kind} called "${body}"`); continue; }
     if (kind === 'course') items.push({ kind, courseId: id, ...(limit ? { limit } : {}) });
     else if (kind === 'longrun') items.push({ kind, jobId: id, ...(limit ? { limit } : {}) });
+    else if (kind === 'book') items.push({ kind, runId: id, ...(limit ? { limit } : {}) });
     else items.push({ kind: 'summaries', projectId: id, ...(limit ? { limit } : {}) });
   }
   return { items, problems };

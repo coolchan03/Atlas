@@ -36,3 +36,9 @@ it('tests the last written files and posts the verdict to the chat', async () =>
   expect(message.content).toMatch(/PASS A\.java/);
   expect(message.content).toMatch(/All 1 tested files passed\./);
 });
+
+it('renders without looping when no coding task has run yet', () => {
+  useCodingRunMeasure.setState({ last: null });
+  const { getByText } = render(<CodingTestBar conversationId="c1" show />);
+  expect(getByText('Ask for some code, then test it here.')).toBeTruthy();
+});

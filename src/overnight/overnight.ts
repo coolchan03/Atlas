@@ -20,6 +20,7 @@ export type OvernightStep = StepBase & (
   | { kind: 'course'; courseId: string; keys: string[] }
   | { kind: 'longrun'; jobId: string }
   | { kind: 'summaries'; projectId: string }
+  | { kind: 'book'; runId: string }
   | { kind: 'vacation'; language: string }
   | { kind: 'compact' });
 
@@ -36,6 +37,8 @@ export interface OvernightActions {
   longRun(step: Extract<OvernightStep, { kind: 'longrun' }>): Promise<'done' | 'paused' | 'cancelled'>;
   /** Summarises every document of a project, as one Long run. */
   summaries(step: Extract<OvernightStep, { kind: 'summaries' }>): Promise<'done' | 'paused' | 'cancelled'>;
+  /** Writes or carries on writing a book. Resolves with how it ended. */
+  book(step: Extract<OvernightStep, { kind: 'book' }>): Promise<'done' | 'paused' | 'failed'>;
   /** Writes the trip word list of a language, with the model. Returns how many words were new. */
   vacation(step: Extract<OvernightStep, { kind: 'vacation' }>): Promise<number>;
   /** Suggests the chats to compact and keeps them for approval. Returns how many were suggested; compacts nothing. */
@@ -185,6 +188,11 @@ async function doStep(step: OvernightStep, actions: OvernightActions): Promise<s
   if (step.kind === 'compact') {
     const suggested = await actions.compact();
     return suggested ? `${suggested} chat${suggested === 1 ? '' : 's'} waiting for your approval.` : 'No chats need compacting.';
+  }
+  if (step.kind === 'book') {
+    const ended = await actions.book(step);
+    if (ended === 'done') return 'Book finished. The stages are saved as project documents.';
+    throw new Error(ended === 'failed' ? 'The book stopped with an error. Open it to see why, then run it again.' : 'The book was paused. Run it again to carry on.');
   }
   if (step.kind === 'vacation') {
     const added = await actions.vacation(step);

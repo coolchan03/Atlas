@@ -12,6 +12,8 @@ export type PlanItem =
   | { kind: 'course'; courseId: string; limit?: Limit }
   | { kind: 'longrun'; jobId: string; limit?: Limit }
   | { kind: 'summaries'; projectId: string; limit?: Limit }
+  /** Writes a book from its idea, stage by stage (see src/book). It carries on from where the book stopped. */
+  | { kind: 'book'; runId: string; limit?: Limit }
   | { kind: 'vacation'; language: string }
   /** Suggests which chats to compact. Nothing is compacted until the person approves the list. */
   | { kind: 'compact' };
@@ -26,6 +28,7 @@ export function itemKey(item: PlanItem): string {
     case 'course': return `course:${item.courseId}`;
     case 'longrun': return `longrun:${item.jobId}`;
     case 'summaries': return `summaries:${item.projectId}`;
+    case 'book': return `book:${item.runId}`;
     case 'vacation': return `vacation:${item.language.toLocaleLowerCase()}`;
     case 'compact': return 'compact';
   }
