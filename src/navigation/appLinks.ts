@@ -3,8 +3,9 @@ import { navigationRef } from '../utils/navigationRef';
 import { useAppStore, useAuthStore, useChatStore } from '../stores';
 
 /** Where an atlas://app/<where> link goes (the launcher shortcuts use these). */
-export type AppLinkTarget = 'chat' | 'call' | 'record' | 'brief' | 'schedule' | 'feed' | 'widgets';
-const TARGETS: AppLinkTarget[] = ['chat', 'call', 'record', 'brief', 'schedule', 'feed', 'widgets'];
+export type AppLinkTarget = 'chat' | 'call' | 'record' | 'brief' | 'schedule' | 'feed' | 'widgets' | 'assist';
+/** 'assist' comes from AssistActivity when Atlas is the phone's assistant; it opens a new chat like 'chat'. */
+const TARGETS: AppLinkTarget[] = ['chat', 'call', 'record', 'brief', 'schedule', 'feed', 'widgets', 'assist'];
 
 /** The target in a link like "atlas://app/call", or null for any other link. */
 export function appLinkTarget(url: string | null | undefined): AppLinkTarget | null {

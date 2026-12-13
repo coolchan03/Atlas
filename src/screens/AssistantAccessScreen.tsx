@@ -9,6 +9,7 @@ import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { NudgesCard } from '../components/NudgesCard';
+import { DefaultAssistantCard } from '../assistant/DefaultAssistantCard';
 
 export const AssistantAccessScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -25,6 +26,7 @@ export const AssistantAccessScreen: React.FC = () => {
         <View style={styles.backButton} />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
+        <DefaultAssistantCard />
         <NudgesCard group="Reminders and tips" />
         <AssistantAccessCard />
         <AppPermissionsCard />

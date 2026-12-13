@@ -136,6 +136,20 @@
         </intent-filter>
       </activity>
 
+      <!-- Atlas as the phone's assistant: holding home (or the assistant gesture) opens a new Atlas chat. -->
+      <activity
+          android:name=".AssistActivity"
+          android:exported="true"
+          android:excludeFromRecents="true"
+          android:noHistory="true"
+          android:label="Atlas"
+          android:theme="@android:style/Theme.Translucent.NoTitleBar">
+          <intent-filter>
+              <action android:name="android.intent.action.ASSIST" />
+              <category android:name="android.intent.category.DEFAULT" />
+          </intent-filter>
+      </activity>
+
       <!-- "Ask Atlas" in the menu that appears when text is selected in any app. -->
       <activity-alias
           android:name=".AskAtlasText"
