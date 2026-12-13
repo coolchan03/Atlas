@@ -1,6 +1,9 @@
 # Windows UI on a large screen
 
-Ideas only. Nothing here is built yet. Windows is its own app, not a stretched phone.
+Windows is its own app, not a stretched phone. The first slice is built: a chat list on the left of a wide window (see "Built" below). Everything else is still an idea.
+
+## Built
+- **Chat list on the left** (src/navigation/DesktopSidebar.tsx, shown by WideNavLayout): new chat, projects, coding mode and the 12 most recent chats. It shows only in the Windows app on a window at least 1100 wide. Phones, tablets and the plain web build never get it. New chat and coding mode run the same handlers as the keyboard shortcuts.
 
 ## Layout
 - **Side navigation rail** instead of a bottom bar, with labels. Collapses to icons when the window is narrow.
