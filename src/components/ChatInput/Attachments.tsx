@@ -58,7 +58,7 @@ export function useAttachments(setAlertState: (state: AlertState) => void) {
       // collides with the native picker and hangs the app (device 2026-07-15). No-op on
       // Android and when no session is active.
       await audioSessionManager.deactivate();
-      const result = await launchImageLibrary({ mediaType: 'photo', quality: 0.8, maxWidth: 1024, maxHeight: 1024 });
+      const result = await launchImageLibrary({ mediaType: 'photo', quality: 0.8, maxWidth: 1024, maxHeight: 1024, selectionLimit: 10 });
       if (result.assets && result.assets.length > 0) addAttachments(result.assets);
     } catch (_pickError) { /* no-op: image picker already reports failure to the user via native UI */ logIgnored('Attachments.tsx line 63')(_pickError); } finally {
       // Re-assert the playback session: if the user CANCELS the picker we deactivated for, voice
@@ -101,34 +101,56 @@ export function useAttachments(setAlertState: (state: AlertState) => void) {
     }
   };
 
+  /** Reads each picked file in turn. A file that cannot be read does not stop the others; the problems are reported together. */
+  const readPicked = async (files: { uri: string; name?: string | null }[]) => {
+    const unsupported: string[] = [];
+    const failed: { name: string; reason: string }[] = [];
+    const big: { id: string; name: string; secs: number }[] = [];
+    for (const file of files) {
+      const fileName = file.name || 'document';
+      if (!documentService.isSupported(fileName)) { unsupported.push(fileName); continue; }
+      try {
+        const attachment = await documentService.processDocumentFromPath(file.uri, fileName);
+        if (!attachment) { failed.push({ name: fileName, reason: 'It could not be read.' }); continue; }
+        setAttachments(prev => [...prev, attachment]);
+        const secs = readSeconds((attachment.textContent || '').length);
+        if (secs !== null && secs > 45) big.push({ id: attachment.id, name: fileName, secs });
+      } catch (readError) {
+        logIgnored(`Attachments read ${fileName}`)(readError);
+        failed.push({ name: fileName, reason: (readError as Error)?.message || 'It could not be read.' });
+      }
+    }
+    return { unsupported, failed, big };
+  };
+
+  const reportPicked = ({ unsupported, failed, big }: Awaited<ReturnType<typeof readPicked>>) => {
+    if (unsupported.length) {
+      setAlertState(showAlert(
+        unsupported.length === 1 ? 'Unsupported File' : 'Unsupported Files',
+        `${unsupported.map(n => `"${n}"`).join(', ')} ${unsupported.length === 1 ? 'is' : 'are'} not supported. Supported: PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, RTF, text, Markdown, CSV, JSON and code files.`,
+        [{ text: 'OK' }],
+      ));
+    } else if (failed.length) {
+      setAlertState(failed.length === 1
+        ? showAlert('Error', failed[0].reason, [{ text: 'OK' }])
+        : showAlert('Could not read', `${failed.map(f => `"${f.name}": ${f.reason}`).join('\n')}\nThe other files were added.`, [{ text: 'OK' }]));
+    } else if (big.length) {
+      const total = big.reduce((sum, b) => sum + b.secs, 0);
+      setAlertState(showAlert(
+        'Big document',
+        `The AI will need about ${fmtSec(total)} to read ${big.length === 1 ? `"${big[0].name}"` : `these ${big.length} files`} before it starts answering. Very long files may also be cut short to fit its memory.`,
+        [{ text: 'Keep it' }, { text: 'Remove', style: 'destructive', onPress: () => setAttachments(prev => prev.filter(a => !big.some(b => b.id === a.id))) }],
+      ));
+    }
+  };
+
   const handlePickDocument = async () => {
     if (isPickingRef.current) return;
     isPickingRef.current = true;
     try {
-      const result = await pick({ type: [types.allFiles], allowMultiSelection: false });
-      const file = result[0];
-      if (!file) return;
-      const fileName = file.name || 'document';
-      if (!documentService.isSupported(fileName)) {
-        setAlertState(showAlert(
-          'Unsupported File',
-          `"${fileName}" is not supported. Supported: PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, RTF, text, Markdown, CSV, JSON and code files.`,
-          [{ text: 'OK' }],
-        ));
-        return;
-      }
-      const attachment = await documentService.processDocumentFromPath(file.uri, fileName);
-      if (attachment) {
-        setAttachments(prev => [...prev, attachment]);
-        const secs = readSeconds((attachment.textContent || '').length);
-        if (secs !== null && secs > 45) {
-          setAlertState(showAlert(
-            'Big document',
-            `The AI will need about ${fmtSec(secs)} to read "${fileName}" before it starts answering. Very long files may also be cut short to fit its memory.`,
-            [{ text: 'Keep it' }, { text: 'Remove', style: 'destructive', onPress: () => setAttachments(prev => prev.filter(a => a.id !== attachment.id)) }],
-          ));
-        }
-      }
+      const result = await pick({ type: [types.allFiles], allowMultiSelection: true });
+      if (!result.length) return;
+      reportPicked(await readPicked(result));
     } catch (pickError: any) {
       if (isErrorWithCode(pickError) && pickError.code === errorCodes.OPERATION_CANCELED) return;
       if (isPickerStuck(pickError)) {

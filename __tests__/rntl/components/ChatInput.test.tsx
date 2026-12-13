@@ -736,6 +736,29 @@ describe('ChatInput', () => {
       });
     });
 
+    it('attaches every file picked at once, and names the ones it could not use together', async () => {
+      mockIsSupported.mockImplementation(((name: string) => !name.endsWith('.xyz')) as unknown as () => boolean);
+      mockPick.mockResolvedValue([
+        { uri: 'file:///mock/a.txt', name: 'a.txt', type: 'text/plain', size: 10 },
+        { uri: 'file:///mock/b.txt', name: 'b.txt', type: 'text/plain', size: 10 },
+        { uri: 'file:///mock/c.xyz', name: 'c.xyz', type: 'application/octet-stream', size: 10 },
+      ]);
+      let n = 0;
+      mockProcessDocument.mockImplementation(() => Promise.resolve({ id: `doc-${++n}`, type: 'document' as const, uri: 'file:///mock/x', fileName: `f${n}.txt`, textContent: 'hello', fileSize: 10 }));
+
+      const result = render(<ChatInput {...defaultProps} />);
+      pressAttachDocument(result);
+
+      await waitFor(() => expect(result.getByText('Unsupported File')).toBeTruthy());
+      expect(mockPick).toHaveBeenCalledWith(expect.objectContaining({ allowMultiSelection: true }));
+      expect(mockProcessDocument).toHaveBeenCalledTimes(2);
+      expect(result.getByTestId('attachment-preview-doc-1')).toBeTruthy();
+      expect(result.getByTestId('attachment-preview-doc-2')).toBeTruthy();
+      expect(result.getByText(/"c\.xyz" is not supported/)).toBeTruthy();
+
+      mockIsSupported.mockReturnValue(true);
+    });
+
     it('shows error alert for unsupported file types', async () => {
       mockIsSupported.mockReturnValue(false);
       mockPick.mockResolvedValue([{
