@@ -31,6 +31,21 @@ it('shows step-by-step progress while the briefing is being made', async () => {
   await waitFor(() => expect(screen.queryByTestId('brief-progress')).toBeNull());
 });
 
+it('still shows the running briefing after leaving the page and coming back', async () => {
+  const first = renderScreen();
+  fireEvent.press(first.getByTestId('brief-make'));
+  await waitFor(() => expect(first.getByTestId('brief-progress')).toBeTruthy());
+  act(() => { mockStep!('Reading story 2 of 3: Senate passes funding bill…'); });
+  first.unmount();
+
+  const back = renderScreen();
+  expect(back.getByTestId('brief-progress')).toBeTruthy();
+  expect(back.getByText('Reading story 2 of 3: Senate passes funding bill…')).toBeTruthy();
+  expect(back.queryByTestId('brief-make')).toBeNull();
+  await act(async () => { mockResolve!({ createdAt: 2, title: 'x', kind: 'podcast', topic: '', sources: [] }); });
+  await waitFor(() => expect(back.queryByTestId('brief-progress')).toBeNull());
+});
+
 it("lists the real headlines today's briefing was made from", () => {
   useStudyStore.setState({ saved: { [BRIEF_PROJECT]: [{
     kind: 'podcast', createdAt: Date.now(), topic: '', title: 'Daily briefing - Monday', sources: [],

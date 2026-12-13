@@ -14,10 +14,11 @@ import { useWideLayout } from '../hooks/useWideLayout';
 import { useStudyStore, type StudyResult } from '../study/engine';
 import { EpisodeAudioReady } from './EpisodeAudioButtons';
 import { audioFor, useEpisodeAudio } from '../atlasVoice/episodeAudioStore';
-import { BRIEF_PROJECT, funFactAttempt, makeBriefing, noFunFactMessage, parseInterests, todayKey, useBriefPrefs } from '../atlasTools/dailyBrief';
+import { BRIEF_PROJECT, funFactAttempt, noFunFactMessage, parseInterests, todayKey, useBriefPrefs } from '../atlasTools/dailyBrief';
 import { AVOID_SUGGESTIONS } from '../atlasTools/newsSources';
 import { useStoryReview } from './BriefStorySheet';
-import { listVoices, keepScreenOn } from '../atlasVoice/tts';
+import { listVoices } from '../atlasVoice/tts';
+import { useBriefJob } from '../atlasTools/briefJob';
 import { createStyles } from './DailyBriefScreen.styles';
 import { PodcastVoicePicker } from '../components/PodcastVoicePicker';
 import { ForceLoadModel } from '../components/ForceLoadModel';
@@ -30,34 +31,20 @@ const EMPTY: never[] = [];
 const LENGTHS = [3, 5, 10, 15, 20];
 const fmtElapsed = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-/** Progress while today's briefing is being made: current step, steps done, time so far. */
+/** Progress while today's briefing is being made. The job lives in `useBriefJob`, so it survives leaving this page and coming back. */
 function useBriefingJob(voices: number, onDone: (r: StudyResult) => void) {
-  const [step, setStep] = useState<string | null>(null);
-  const [done, setDone] = useState<string[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [elapsed, setElapsed] = useState(0);
-  const started = useRef(0);
+  const { step, done, error, startedAt, run } = useBriefJob();
+  const [now, setNow] = useState(Date.now());
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     if (!step) return;
-    const t = setInterval(() => setElapsed(Math.floor((Date.now() - started.current) / 1000)), 1000);
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [step]);
-  const start = async () => {
-    if (step) return;
-    started.current = Date.now();
-    setElapsed(0); setDone([]); setError(null); setStep('Starting…');
-    keepScreenOn(true, 'brief');
-    try {
-      const r = await makeBriefing((m) => setStep((prev) => {
-        // Keep the finished steps visible under the current one.
-        if (prev && prev !== 'Starting…' && prev !== m) setDone((d) => [...d, prev].slice(-6));
-        return m;
-      }), voices);
-      onDone(r);
-    } catch (e: any) {
-      setError(String(e?.message || e));
-    } finally { setStep(null); keepScreenOn(false, 'brief'); }
-  };
+  const start = () => { void run(voices).then((r) => { if (r && mounted.current) onDone(r); }); };
+  const elapsed = step ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
   return { step, done, error, elapsed, start };
 }
 
