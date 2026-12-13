@@ -4,6 +4,7 @@ import { installReleaseJournal } from '../../../src/utils/releaseJournal';
 jest.mock('../../../src/utils/crashJournal', () => ({
   journal: jest.fn(),
   journalFatal: jest.fn(),
+  setJournalMemoryProbe: jest.fn(),
   startCrashJournal: jest.fn().mockResolvedValue(undefined),
 }));
 

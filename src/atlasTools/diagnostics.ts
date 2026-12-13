@@ -21,7 +21,7 @@ export interface DiagnosticsInput {
   llamaRn?: string;
   gpuChecks?: string[];
   /** How the launch before this one ended, and the last lines it wrote. Survives a crash, unlike the call trace. */
-  previous?: { health: string; ended: string; tail: string[] };
+  previous?: { health: string; ended: string; tail: string[]; exit?: string; lastMemory?: string };
 }
 
 const num = (n: number, d = 1) => (Number.isFinite(n) ? n.toFixed(d) : '?');
@@ -50,6 +50,8 @@ export function formatDiagnostics(d: DiagnosticsInput): string {
   if (d.previous) {
     lines.push(`Load health: ${d.previous.health}`);
     lines.push(`The launch before this one ended: ${d.previous.ended}`);
+    if (d.previous.exit) lines.push(`What Android recorded for it: ${d.previous.exit}`);
+    if (d.previous.lastMemory) lines.push(`Its last memory reading: ${d.previous.lastMemory}`);
     if (d.previous.tail.length) lines.push(`Its last ${d.previous.tail.length} lines:\n${d.previous.tail.join('\n')}`);
   }
   return lines.join('\n');
@@ -62,7 +64,16 @@ async function previousLaunch(): Promise<NonNullable<DiagnosticsInput['previous'
   const { describeLoadHealth } = require('../services/loadGuard');
   const text: string = (await RNFS.exists(PREVIOUS_JOURNAL_PATH)) ? await RNFS.readFile(PREVIOUS_JOURNAL_PATH, 'utf8') : '';
   const lines = text.split('\n').filter((l) => l.trim() && !/heartbeat: app running/.test(l));
-  return { health: describeLoadHealth().summary as string, ended: text ? describeEnd(text.slice(-4000)) as string : 'no earlier launch is on record', tail: lines.slice(-25).map((l) => l.slice(0, 220)) };
+  const { noteLastExit, explainExit } = require('../services/exitReasons');
+  const exit = await noteLastExit().catch(() => null);
+  const memory = [...text.split('\n')].reverse().find((l) => /heartbeat: app running, /.test(l));
+  return {
+    health: describeLoadHealth().summary as string,
+    ended: text ? describeEnd(text.slice(-4000)) as string : 'no earlier launch is on record',
+    tail: lines.slice(-25).map((l) => l.slice(0, 220)),
+    exit: exit ? `${explainExit(exit) as string}${exit.rssKb ? `; it held about ${Math.round(exit.rssKb / 1024)} MB` : ''}` : undefined,
+    lastMemory: memory ? memory.replace(/^.*heartbeat: app running, /, '').slice(0, 80) : undefined,
+  };
 }
 
 /** Reads everything from the running app; any piece that cannot be read is left out rather than failing the copy. */

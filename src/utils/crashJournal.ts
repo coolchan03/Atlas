@@ -30,6 +30,9 @@ let pending: string[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let chain: Promise<void> = Promise.resolve();
 let started = false;
+/** Says how much memory is free, added to each heartbeat so the last one before a crash shows whether the phone ran short. Set once at startup. */
+let memoryProbe: (() => Promise<string>) | null = null;
+export const setJournalMemoryProbe = (probe: () => Promise<string>): void => { memoryProbe = probe; };
 
 const stamp = (): string => new Date().toISOString();
 
@@ -110,7 +113,10 @@ export async function startCrashJournal(appVersion: string): Promise<void> {
   pending.push(`===== session start ${stamp()} app=${appVersion} =====\n`);
   if (ended) pending.push(`${stamp()} EVENT the launch before this one ended: ${ended}\n`);
   flush();
-  setInterval(() => journalEvent('heartbeat: app running'), HEARTBEAT_MS);
+  setInterval(() => {
+    if (!memoryProbe) { journalEvent('heartbeat: app running'); return; }
+    memoryProbe().then((m) => journalEvent(`heartbeat: app running, ${m}`)).catch(() => journalEvent('heartbeat: app running'));
+  }, HEARTBEAT_MS);
   AppState.addEventListener('change', (state) => {
     if (state === 'active') journalEvent('app came to the foreground');
     else { journalEvent(`app moved to the background (${state})`); if (flushTimer) clearTimeout(flushTimer); flush(); }
