@@ -19,6 +19,8 @@ export const ABOUT_FIELDS: Array<{ key: keyof AboutMe; label: string; placeholde
   { key: 'interests', label: 'Interests', placeholder: 'Hobbies, topics, teams', multiline: true },
   { key: 'notes', label: 'Anything else', placeholder: 'Allergies, family, preferences, anything I should always know', multiline: true },
 ];
+/** Lasting facts kept. A long profile pasted in comes in as many facts, so there is room for it; each message still uses only the facts that fit it. */
+export const MAX_MEMORIES = 300;
 export const EMPTY_ABOUT: AboutMe = { name: '', age: '', work: '', helpWith: '', interests: '', notes: '' };
 
 interface State {
@@ -72,7 +74,7 @@ export const useAboutMe = create<State>()(persist((set, get) => ({
     if (!f) throw new Error('A remembered fact cannot be empty.');
     if (get().memories.some((m) => m.toLowerCase() === f.toLowerCase())) return 'exists';
     set(s => {
-      const memories = [...s.memories, f].slice(-100);
+      const memories = [...s.memories, f].slice(-MAX_MEMORIES);
       return { memories, memoryRules: pruneMemoryRules(memories, s.memoryRules) };
     });
     return 'saved';
@@ -87,7 +89,7 @@ export const useAboutMe = create<State>()(persist((set, get) => ({
   partialize: s => ({ about: s.about, memories: s.memories, memoryMode: s.memoryMode, memoryRules: s.memoryRules, allowRemoteMemories: s.allowRemoteMemories }),
   merge: (saved, current) => {
     const old = (saved ?? {}) as Partial<State>;
-    const memories = Array.isArray(old.memories) ? old.memories.filter((m): m is string => typeof m === 'string' && !!m.trim()).slice(-100) : [];
+    const memories = Array.isArray(old.memories) ? old.memories.filter((m): m is string => typeof m === 'string' && !!m.trim()).slice(-MAX_MEMORIES) : [];
     return { ...current, about: { ...EMPTY_ABOUT, ...old.about }, memories,
       memoryMode: memoryMode(old.memoryMode), memoryRules: pruneMemoryRules(memories, old.memoryRules), allowRemoteMemories: old.allowRemoteMemories === true };
   },

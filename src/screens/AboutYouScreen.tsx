@@ -5,6 +5,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { MemoryManager } from '../components/MemoryManager';
+import { AboutImportCard } from '../components/AboutImportCard';
 import { AutofillFields } from './AutofillScreen';
 import { JournalSection } from '../components/settings/JournalSection';
 import { ABOUT_FIELDS, useAboutMe } from '../stores/aboutMeStore';
@@ -40,6 +41,7 @@ export const AboutYouScreen: React.FC = () => {
         <TextInput testID="ai-custom" value={ai.custom ?? ''} onChangeText={custom => setAi({ custom: custom.slice(0, 1200) })}
           placeholder="e.g. Use metric units. I am studying nursing. Call me Sam."
           placeholderTextColor={colors.textMuted} multiline style={styles.input} />
+        <AboutImportCard />
         <MemoryManager />
         <JournalSection />
         <AutofillFields />
