@@ -54,6 +54,7 @@ const STORES: Record<string, () => any> = {
   'atlas-widgets': () => require('../widgets/store').useWidgetContent,
   'atlas-approvals': () => require('../services/approvals/approvalQueue').useApprovalQueue,
   'atlas-autofill': () => require('../services/browser/autofillProfile').useAutofillProfile,
+  'atlas-resume-files': () => require('../resume/resumeStore').useResumeFiles,
   'atlas-topics': () => require('../topics/store').useTopics,
   'atlas-pins': () => require('../pins/store').usePins,
   'atlas-saved-prompts': () => require('../prompts/store').usePromptLibrary,

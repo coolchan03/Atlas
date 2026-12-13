@@ -10,9 +10,10 @@ import { useAboutMe } from '../stores/aboutMeStore';
 import { aboutFromResume } from './aboutFromResume';
 import { reviewResume } from './review';
 import { missingKeywords } from './tailor';
+import { ResumeFilesCard } from './ResumeFilesCard';
 
 /**
- * Resume tools on the phone: check a resume for missing sections and unquantified bullets, see which keywords from a job
+ * Resume tools on the phone: upload a resume or CV once and keep it, check a resume for missing sections and unquantified bullets, see which keywords from a job
  * posting it lacks, and copy the name and title into "About me". Nothing is sent anywhere.
  */
 export const ResumeToolsScreen: React.FC = () => {
@@ -41,6 +42,7 @@ export const ResumeToolsScreen: React.FC = () => {
     <SafeAreaView style={styles.fill} edges={['top', 'bottom']}>
       <ScreenHeader title="Resume tools" />
       <ScrollView contentContainerStyle={styles.body} testID="resume-tools-screen">
+        <ResumeFilesCard onUse={(f) => { setResume(f.text); setFindings(null); setCopied(null); }} />
         <Text style={styles.label}>Resume or CV text</Text>
         <TextInput style={[styles.input, styles.multi]} value={resume} onChangeText={setResume} multiline testID="resume-text" />
         <Text style={styles.label}>Job posting (optional)</Text>

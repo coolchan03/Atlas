@@ -6,6 +6,7 @@ import { formatSnapshot } from './pageSnapshot';
 import { planAutofill } from './autofillPlan';
 import { useAutofillProfile } from './autofillProfile';
 import { withActivity } from '../agentActivity';
+import { useResumeFiles, resumeNote } from '../../resume/resumeStore';
 
 const requestOpen = (url: string): void => {
   if (!navigationRef.isReady()) throw new Error('Atlas cannot open the browser right now. Ask the person to open Atlas and try again.');
@@ -44,6 +45,8 @@ async function autofill(): Promise<string> {
   }
   const parts = [`Filled: ${filled.join(', ') || 'nothing'}.`];
   if (declined.length > 0) parts.push(`Not filled, the person said no: ${declined.join(', ')}.`);
+  const resumeLine = resumeNote(useResumeFiles.getState().files);
+  if (resumeLine) parts.push(resumeLine);
   parts.push('Nothing was submitted. Call browse_read to check the page, and ask the person before pressing any send or submit button.');
   return parts.join(' ');
 }
