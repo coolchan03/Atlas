@@ -206,6 +206,10 @@ function registerIpc() {
   // Shell access for the coding tools: the renderer passes whether it is on and that the person approved this command.
   // Database browser: read only. The person picks the file; every call returns { ok, ... } so a bad query shows a message, not a crash.
   const dbCall = (fn) => (_e, ...args) => { try { return { ok: true, ...fn(...args) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } };
+  ipcMain.handle('dev:pickFolder', async () => {
+    const r = await dialog.showOpenDialog({ title: 'Choose the folder to code in', properties: ['openDirectory', 'createDirectory'] });
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+  });
   ipcMain.handle('db:pick', async () => {
     const r = await dialog.showOpenDialog({ title: 'Open a database', properties: ['openFile'], filters: [{ name: 'SQLite', extensions: ['db', 'sqlite', 'sqlite3', 'db3'] }, { name: 'All files', extensions: ['*'] }] });
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];

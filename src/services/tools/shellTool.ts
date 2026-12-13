@@ -4,6 +4,7 @@
  * refuses a short list of destructive commands even when approved (desktop/lib/shell.cjs).
  */
 import type { ToolDefinition } from './types';
+import { folderForCommand } from '../../coding/workFolder';
 
 type ShellReply = { code?: number; output?: string; truncated?: boolean; __err?: { message: string } };
 type ShellHost = { shell?: { run: (req: Record<string, unknown>) => Promise<ShellReply> } };
@@ -29,7 +30,7 @@ export async function runShellTool(args: Record<string, unknown>): Promise<strin
 export async function runShellCommand(command: string, folder?: string): Promise<string> {
   const run = host()?.shell?.run;
   if (!run) return 'Shell commands only run in the Windows app.';
-  const reply = await run({ command, cwd: folder || undefined, enabled: true, approved: true });
+  const reply = await run({ command, cwd: folderForCommand(folder), enabled: true, approved: true });
   if (reply.__err) return `The command did not run: ${reply.__err.message}`;
   const out = String(reply.output ?? '');
   const shown = out.length > REPLY_CHARS ? `[earlier output left out]\n${out.slice(-REPLY_CHARS)}` : out;
@@ -44,7 +45,7 @@ export const SHELL_TOOL_SPECS: ToolDefinition[] = [
     description: 'Run one PowerShell command on the Windows computer (build, test, git, install, list files) and get its exit code and output. The user approves every command first. Commands that wipe drives, change boot or security settings, or shut the PC down are refused.', icon: 'terminal',
     parameters: {
       command: { type: 'string', description: 'The PowerShell command', required: true },
-      folder: { type: 'string', description: 'Folder to run in, e.g. C:\\Users\\me\\project (default: the home folder)' },
+      folder: { type: 'string', description: 'Folder to run in, e.g. C:\\Users\\me\\project (default: the work folder chosen in Coding rules, else the home folder)' },
     },
   },
 ];
