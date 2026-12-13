@@ -35,6 +35,8 @@ const IDEAS: { name: string; kind: TaskKind; prompt: string; repeat: Repeat; hou
   { name: 'Plan my day', kind: 'prompt', prompt: '/daily-planner Make a simple plan for my day. Ask nothing; assume a normal working day and leave room for breaks.', repeat: 'weekdays', hour: 8, minute: 0 },
   { name: 'Weekly review', kind: 'prompt', prompt: 'Give me a short weekly review template: what went well, what did not, and three goals for next week, with a question under each.', repeat: 'weekly', weekday: 0, hour: 18, minute: 0 },
   { name: 'Word of the day', kind: 'prompt', prompt: 'Give me one interesting English word with its meaning, an example sentence and where it comes from.', repeat: 'daily', hour: 9, minute: 0 },
+  { name: 'Earnings page', kind: 'watch', prompt: 'Say what changed on this earnings page. List each changed figure as "was X, now Y": revenue, profit, guidance, the next report date. Say nothing about parts that did not change. If nothing about the results changed, say so in one line.', repeat: 'daily', hour: 8, minute: 0 },
+  { name: 'Competitor pricing', kind: 'watch', prompt: 'Say what changed on this pricing page. List each plan whose price, limits or features changed as "was X, now Y", and any plan added or removed. Ignore wording changes that do not change what a customer pays or gets. If nothing that matters changed, say so in one line.', repeat: 'daily', hour: 8, minute: 0 },
 ];
 
 const pad = (n: number) => String(n).padStart(2, '0');
