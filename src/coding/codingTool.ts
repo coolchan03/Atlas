@@ -169,7 +169,7 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
       });
       chatLines.push(run.status === 'passed'
         ? `Tests passed on attempt ${run.attempts}.`
-        : `Tests still fail after ${run.attempts} attempts. Last failure:\n${run.lastFailure}`);
+        : `${run.reason === 'same-failure' ? `Stopped after ${run.attempts} attempts: the last change left the same failure.` : `Tests still fail after ${run.attempts} attempts.`} Last failure:\n${run.lastFailure}`);
     }
   } catch (error) {
     if (heldMessage) return heldMessage;

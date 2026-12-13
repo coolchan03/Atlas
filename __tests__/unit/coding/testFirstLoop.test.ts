@@ -28,6 +28,6 @@ describe('test-first loop', () => {
       'implement:2', 'test:npx jest __tests__/unit/coding',
       'implement:3', 'test:npx jest __tests__/unit/coding',
     ]);
-    expect(result).toEqual({ status: 'failed', attempts: 3, lastFailure: 'FAIL attempt output (run 3)' });
+    expect(result).toEqual({ status: 'failed', attempts: 3, lastFailure: 'FAIL attempt output (run 3)', reason: 'limit' });
   });
 });

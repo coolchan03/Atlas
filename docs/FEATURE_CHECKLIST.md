@@ -40,15 +40,19 @@ Statuses: **drafted** (code written, wired to a screen or tool, tests pass), **p
 | Resizable panes, right-click menus, chat tabs | not started |
 | Desktop Settings, Projects and Coding layouts | not started |
 
-## OpenCode-like coding mode (new)
+## OpenCode-like coding mode
 
-Goal: small local models get much better at coding and at working as agents. Plan, in order:
+Goal: small local models get much better at coding and at working as agents. Checked against the code on 2026-12-13: most of the pieces exist.
 
-1. A repo map: file tree and symbol outline of the work folder, cut to what fits the model's context.
-2. A loop the app runs, not the model: plan, edit, run tests in the sandbox, read the failure, fix. The app owns the stop rules (turn limit, same failure twice, no progress).
-3. Small, checkable edits: search-and-replace patches with the exact old text, rejected and retried when the old text is not found.
-4. A short task list the model updates, shown in the chat.
-5. Tests as the judge: the loop ends when the named test passes, not when the model says it is done.
-6. Review before keep: every changed file shown as a diff the person accepts or undoes.
-
-Existing pieces to build on: the coding chat mode, the planning tool, the sandbox test runner, the work folder, held changes and undo.
+| Piece | Status |
+|---|---|
+| Repo map of the work folder (`repoMap.ts`) | drafted, used by the coding tool |
+| Plan first for a big job, one task per step (`bigTaskPlan.ts`, `step_plan`) | drafted |
+| Exact-text edits that refuse a missing or repeated match (`exactEdit.ts`) | drafted |
+| Test-first loop owned by the app, bounded attempts (`testFirstLoop.ts`) | drafted |
+| Stop when the same failure comes back twice | drafted this round |
+| Held changes shown for review, undo (`heldChangesStore.ts`) | drafted |
+| Review loop for refactors (`reviewLoop.ts`) | drafted, used only by refactor review |
+| Review loop on ordinary coding tasks | not started |
+| Short task list the model updates, shown in the chat | not started |
+| Stop on no progress across steps of a big job | not started |
