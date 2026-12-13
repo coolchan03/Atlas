@@ -1,3 +1,4 @@
+import { WebStatusCard } from '../learning/WebStatusCard';
 import { SourceRulesFields } from '../components/SourceRulesBox';
 import { LearningDigestCard } from './LearningDigestCard';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -122,6 +123,8 @@ export const LearningScreen: React.FC = () => {
   const STATUS_COLOR: Record<string, string> = { pending: colors.textMuted, approved: colors.primary, answered: '#4D7C0F', uncertain: '#B45309', rejected: colors.error, failed: '#B45309', dropped: colors.textMuted };
   // A tap on a question only opens it; approving, rejecting and removing are separate, labelled buttons.
   const [openQ, setOpenQ] = useState<string | null>(null);
+  /** While learning runs, a question the loop may be using (approved or already studied) is left alone. Pending and rejected ones are free to change, so a rejected question can still be approved. */
+  const canEditQuestion = (status: string, isRunning: boolean) => !isRunning || status === 'pending' || status === 'rejected';
   const decide = (id: string, status: 'approved' | 'rejected' | 'dropped') => {
     if (status === 'approved') updateItem(agentId, id, { status, reason: undefined, tries: 0 });
     else updateItem(agentId, id, { status, reason: status === 'dropped' ? 'Removed by you' : 'Rejected by you' });
@@ -202,6 +205,7 @@ export const LearningScreen: React.FC = () => {
 
       <Text style={styles.subject} testID="subject-name">{expertName(agentId)}</Text>
       <Text style={styles.note}>{agentId === NO_AGENT ? 'General is for anything that is not one field.' : `${expertName(agentId)}: `}Describe something to get good at. The AI researches it, writes reports, a judge checks them, and what it learns is kept as lessons for this subject.</Text>
+      <WebStatusCard useWeb={cfg.useWeb} reports={st?.reportLog} />
       {locked ? (
         <View style={styles.lockCard} testID="setup-locked">
           <Text style={styles.label}>Setup</Text>
@@ -474,15 +478,18 @@ export const LearningScreen: React.FC = () => {
               </View>
               <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
             </TouchableOpacity>
+            {isOpen && !canEditQuestion(b.status, running) && (
+              <Text style={styles.note} testID={`bank-locked-${b.id}`}>Learning is running and is using this question. Stop learning to approve, reject or remove it.</Text>
+            )}
             {isOpen && (
               <View style={styles.row}>
-                <TouchableOpacity disabled={running && b.status !== 'pending'} onPress={() => decide(b.id, 'approved')} style={styles.smallBtn} testID={`bank-approve-${b.id}`} accessibilityRole="button">
+                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'approved')} style={styles.smallBtn} testID={`bank-approve-${b.id}`} accessibilityRole="button">
                   <Text style={styles.smallBtnText}>Approve</Text>
                 </TouchableOpacity>
-                <TouchableOpacity disabled={running && b.status !== 'pending'} onPress={() => decide(b.id, 'rejected')} style={styles.smallBtn} testID={`bank-reject-${b.id}`} accessibilityRole="button">
+                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'rejected')} style={styles.smallBtn} testID={`bank-reject-${b.id}`} accessibilityRole="button">
                   <Text style={styles.smallBtnText}>Reject</Text>
                 </TouchableOpacity>
-                <TouchableOpacity disabled={running && b.status !== 'pending'} onPress={() => decide(b.id, 'dropped')} style={styles.smallBtn} testID={`bank-remove-${b.id}`} accessibilityRole="button">
+                <TouchableOpacity disabled={!canEditQuestion(b.status, running)} onPress={() => decide(b.id, 'dropped')} style={styles.smallBtn} testID={`bank-remove-${b.id}`} accessibilityRole="button">
                   <Text style={styles.smallBtnText}>Remove</Text>
                 </TouchableOpacity>
               </View>
