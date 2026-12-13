@@ -83,7 +83,7 @@ export function normalizeDesign(input: unknown): { design: WidgetDesign; issues:
 }
 
 /** What a data source needs the person to have allowed before it may be read. */
-export type Permission = 'schedule' | 'github' | 'calendar' | 'location';
+export type Permission = 'schedule' | 'github' | 'calendar' | 'location' | 'people';
 
 export interface DataSource {
   id: string;

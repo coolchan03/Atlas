@@ -11,7 +11,7 @@ import { CUSTOM_SOURCES } from './customSources';
 import { currentPayload, pushCustomWidget, type CustomWidgetPayload } from './customWidget';
 import type { Permission } from './design';
 
-const PERMISSIONS: { id: Permission; label: string }[] = [{ id: 'schedule', label: 'Scheduled tasks' }, { id: 'github', label: 'GitHub' }];
+const PERMISSIONS: { id: Permission; label: string }[] = [{ id: 'schedule', label: 'Scheduled tasks' }, { id: 'github', label: 'GitHub' }, { id: 'people', label: 'People' }];
 const asAlpha = (hex: string, opacity: number): string => `${hex}${Math.round(Math.min(1, Math.max(0, opacity)) * 255).toString(16).padStart(2, '0')}`;
 
 /** Design the home-screen widget: add text and lists from live sources, order them, pick colors, and allow what they read. */

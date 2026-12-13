@@ -17,3 +17,18 @@ it('falls back to the default title and no lines for anything that is not a widg
 it('gives the native side the same JSON for the same content', () => {
   expect(JSON.parse(widgetJson({ title: 'Plan', lines: ['Call Mom'] }))).toEqual({ title: 'Plan', lines: ['Call Mom'] });
 });
+
+describe('the people source', () => {
+  it('lists who is due only when the person allowed People', async () => {
+    const { CUSTOM_SOURCES } = require('../../../src/widgets/customSources');
+    const { resolveDesign } = require('../../../src/widgets/design');
+    const { useContacts } = require('../../../src/crm/contactStore');
+    const { newContact, DAY } = require('../../../src/crm/contacts');
+    useContacts.setState({ contacts: [newContact('Dana', { nextStep: 'Send the quote', nextDate: Date.now() - 2 * DAY })] });
+    const design = { elements: [{ kind: 'list', source: 'peopleDue', max: 4, color: '#FFFFFF' }] };
+    const blocked = await resolveDesign(design, CUSTOM_SOURCES, new Set());
+    expect(JSON.stringify(blocked)).toContain('needs permission: people');
+    const shown = await resolveDesign(design, CUSTOM_SOURCES, new Set(['people']));
+    expect(JSON.stringify(shown)).toContain('Dana');
+  });
+});
