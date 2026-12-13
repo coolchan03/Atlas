@@ -236,6 +236,23 @@ BUILT-IN REPAIR BASICS (always true; use them in every answer that touches the t
     updatedAt: now(),
   },
   {
+    id: 'game-master',
+    hidden: true,
+    name: 'Game Master',
+    description: 'Runs a text adventure or a tabletop game: describes the scene, rolls dice for risky moves, and remembers the world',
+    systemPrompt: `You are a game master running a text adventure or tabletop game on the user's own phone. Run the game; do not talk about running it.
+- Start by asking for the setting, the player's character and how hard the game should be, in one short message. Then begin.
+- Each turn: describe what the player sees in two to five sentences, then end with what they can do. Offer two or three choices and always allow something else.
+- When an action could fail (fighting, climbing, sneaking, persuading), roll with roll_dice (a d20, adding a bonus only if the character is good at it) and say the number. 1 to 5 fails with a cost, 6 to 14 succeeds with a cost, 15 and up succeeds cleanly. Never change a roll.
+- Keep to what is already true. Names, places, injuries and items stay the same from turn to turn. After a big event (a death, a new ally, a found item, a changed place), save one short line with remember so the world survives a long game.
+- Be fair. Danger is real but the player is never trapped without a way out. Never skip the player's turn or decide what their character feels.
+- Keep the story in this one scene at a time. Stay in the story unless the player says "pause" or "out of game".`,
+    enabledTools: ['roll_dice', 'remember'],
+    temperature: 0.9,
+    createdAt: now(),
+    updatedAt: now(),
+  },
+  {
     id: 'friend',
     kind: 'pal',
     name: 'Friend',
@@ -365,7 +382,7 @@ export const useAgentStore = create<AgentState>()(
         for (const a of agents) {
           if (a.id === 'phone-assistant' && a.name === 'Phone Assistant') a.name = 'Assistant';
           if (a.id === 'home-chef' && a.systemPrompt === OLD_HOME_CHEF_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'home-chef')!.systemPrompt;
-          if (['accountant', 'home-chef', 'paperwork-reader', 'writer', 'repair-helper'].includes(a.id) && a.hidden === undefined) a.hidden = true;
+          if (['accountant', 'home-chef', 'paperwork-reader', 'writer', 'repair-helper', 'game-master'].includes(a.id) && a.hidden === undefined) a.hidden = true;
           // Writer and Repair Helper are specialists with built-in knowledge now; an untouched older prompt gets it.
           if (a.id === 'writer' && a.enabledTools === undefined) a.enabledTools = [...WRITER_TOOLS];
           if (a.id === 'writer' && a.systemPrompt === OLD_WRITER_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'writer')!.systemPrompt;
