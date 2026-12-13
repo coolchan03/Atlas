@@ -72,6 +72,9 @@ export function CompactLongChatsSection() {
           </TouchableOpacity>
         );
       })}
+      {candidates && candidates.some(c => !c.refusal) && (
+        <Button title="Select every chat that is allowed" variant="outline" disabled={busy} onPress={() => setSelected(new Set(candidates.filter(c => !c.refusal).map(c => c.id)))} testID="compact-select-all" />
+      )}
       {candidates && candidates.some(c => !c.refusal || c.refusal === 'therapy-needs-yes') && (
         <Button title={`Compact ${selected.size} selected`} disabled={busy || selected.size === 0} onPress={run} testID="compact-run" />
       )}
