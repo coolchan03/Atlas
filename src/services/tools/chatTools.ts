@@ -6,6 +6,7 @@
 import { useAppStore, STUDY_TOOL_IDS } from '../../stores/appStore';
 import { useAgentStore } from '../../stores/agentStore';
 import { useChatStore } from '../../stores/chatStore';
+import { gateCodingTools } from '../../coding/codingChat';
 
 type ChatLike = { enabledTools?: string[]; agentId?: string | null; projectId?: string | null } | null | undefined;
 
@@ -77,7 +78,8 @@ export function toolSourceFor(conv: ChatLike): 'chat' | 'agent' | 'app' {
 export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): string[] {
   // Safe mode: no tools at all, in the tool list and in what a turn sends (both read this function).
   if (useAppStore.getState().settings.safeMode) return [];
-  return applyProjectScope(chosenTools(conv, appDefaults), !!conv?.projectId);
+  // Only the Coder writes or runs code: every other agent loses the coding tools, and the Coder always has its core set.
+  return gateCodingTools(applyProjectScope(chosenTools(conv, appDefaults), !!conv?.projectId), conv);
 }
 
 function chosenTools(conv: ChatLike, appDefaults?: string[]): string[] {

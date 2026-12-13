@@ -140,3 +140,14 @@ Build order: stage runner and documents, then a screen to start, pause and read 
   - Likely cause to check first (not confirmed): at about 15 tokens per second reading, a long coding prompt (tool list, project context, rules) takes minutes to read before the first word, and the 5 minute watchdog counts that reading time as "no progress". Check how long the coding prompt is for this model, whether the watchdog should wait for the first token longer than for later ones, and trim the prompt for small and slow models.
   - Also check the real device log for this run (Debug Logs > Last launch): look for the `[GEN-SM]` lines and the prompt size.
 
+
+## Coding mode (Coder agent, plan first, Test in sandbox)
+
+Built, with tests, not run on a device:
+
+- One agent writes code. The Coder (agent id `coder`) is the only agent that gets `coding_task`, `run_code`, `check_page`, `run_checks`, `plan_worktree`, `pr_checklist`, `build_gate_plan` and `draft_coding_rule`. Every other agent loses them in `toolsForConversation` (`src/coding/codingChat.ts`).
+- A chat is a coding chat when it started as one, when its agent is the Coder, or when its project is linked to a GitHub repository. Opening such a chat moves it onto the Coder, whose system prompt (`src/coding/coderPrompt.ts`) says to plan with `step_plan` first and how to test in the sandbox.
+- Big jobs are planned first. Typed into coding mode, a big job is split into steps and each step runs as its own task (`src/coding/bigTaskPlan.ts`). From the model, a big `coding_task` is refused until `step_plan` has run in that chat.
+- The Test in sandbox button sits above the composer in a coding chat and runs the files the last coding task wrote (`src/coding/sandboxTestRun.ts`). JavaScript, TypeScript, Python and JSON run; HTML loads as a page; CSS and Java are structure checks. Other file types are listed as not testable.
+
+Device checks still open: that a real GitHub-project chat lands on the Coder, and how the plan-first path behaves on a slow model (the 5 minute no-progress stop still applies to each step).

@@ -25,6 +25,8 @@ import { PERSON_TOOL_NAMES } from './personTools';
 import { RESUME_TOOL_IDS, runResumeTool } from '../../resume/resumeTools';
 import { WORK_TOOL_IDS, runWorkTool } from './workTools';
 import { ROLE_TOOL_IDS, runRoleTool } from '../../roles/roleTools';
+import { PLAN_FIRST_MESSAGE, hasPlan, markPlanned } from '../../coding/bigTaskPlan';
+import { isBigTask } from '../../coding/codingChat';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
   const durationMs = Date.now() - start;
@@ -59,6 +61,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'morning_digest') return (await import('../../digest/gather')).morningDigestText();
   if (PERSON_TOOL_NAMES.has(call.name)) return (await import('./personTools')).runPersonTool(call);
   if (RESUME_TOOL_IDS.has(call.name)) return runResumeTool(call.name, call.arguments ?? {});
+  if (call.name === 'step_plan') markPlanned(call.context?.conversationId); // the plan-first rule for coding_task reads this
   if (WORK_TOOL_IDS.has(call.name)) return runWorkTool(call.name, call.arguments ?? {});
   if (ROLE_TOOL_IDS.has(call.name)) return runRoleTool(call.name, call.arguments ?? {});
   if (call.name === 'queue_for_approval') return (await import('../approvals/approvalQueue')).queueForApproval(call.arguments ?? {});
@@ -72,6 +75,9 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'coding_task') {
     const task = requireString(call, 'task');
     if (!task) throw new Error('Missing required parameter: task');
+    // A big job needs a plan first. Without a chat there is nothing to plan in, so the rule applies to chats only.
+    const chatId = call.context?.conversationId;
+    if (chatId && isBigTask(task) && !hasPlan(chatId)) return PLAN_FIRST_MESSAGE;
     const remember = typeof call.arguments?.remember === 'string' ? call.arguments.remember : undefined;
     const testFirst = call.arguments?.test_first === true
       ? { command: typeof call.arguments.test_command === 'string' ? call.arguments.test_command : '', runTests: runSuiteTests }

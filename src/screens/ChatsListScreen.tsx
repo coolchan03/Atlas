@@ -59,7 +59,7 @@ function ChatRowContent({ item, nested, project, styles, colors }: { item: Conve
     <View style={styles.chatContent}>
       <View style={styles.chatHeader}>
         <View style={staticStyles.titleRow}>
-          {item.kind === 'coding' && !item.pinVerifier ? <Icon name="code" size={14} color={colors.textMuted} testID="coding-badge" /> : null}
+          {(item.kind === 'coding' || item.agentId === 'coder') && !item.pinVerifier ? <Icon name="code" size={14} color={colors.textMuted} testID="coding-badge" /> : null}
           <Text style={[styles.chatTitle, staticStyles.titleText]} numberOfLines={1}>
             {item.pinVerifier ? 'Locked conversation' : item.title}
           </Text>

@@ -25,7 +25,8 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { codingModeHandler } from './codingModeSend';
-import { useChatStore } from '../../stores/chatStore';
+import { useCodingChat } from './useCodingChat';
+import { CodingTestBar } from '../../coding/CodingTestBar';
 
 export type ChatMessageAreaProps = {
   flatListRef: React.RefObject<FlatList | null>;
@@ -120,7 +121,6 @@ function composerScope(chat: ChatMessageAreaProps['chat']) {
 }
 
 /** The kind of the open chat, or undefined when it is not saved yet. */
-const conversationKind = (list: { id: string; kind?: string }[], id: string | null | undefined) => list.find((c) => c.id === id)?.kind;
 /** In a coding chat the composer sends a coding task and has no separate Coding button. */
 const sendFor = (isCoding: boolean, codingHandler: ((t: string) => void) | undefined, normal: (message: string, attachments?: MediaAttachment[], imageMode?: ImageModeState) => void) => (isCoding && codingHandler ? (text: string) => codingHandler(text) : normal);
 
@@ -160,7 +160,9 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
     [styles.scrollToBottomContainer, inputHeight],
   );
   // A coding chat sends every message as a coding task on its project; a normal chat is unchanged.
-  const isCodingChat = useChatStore((s) => conversationKind(s.conversations, chat.activeConversationId) === 'coding');
+  // A coding chat always runs on the Coder agent (see useCodingChat).
+  const isCodingChat = useCodingChat(chat.activeConversationId, chat.activeProject);
+  const activeChatId = chat.activeConversationId;
   const codingHandler = codingModeHandler(chat.activeConversationId, chat.activeProject?.id);
   return (
     <>
@@ -296,6 +298,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         onLayout={(e) => setInputHeight(e.nativeEvent.layout.height)}
         style={[staticStyles.composer, { backgroundColor: colors.background, paddingBottom: footerPaddingBottom }]}
       >
+        <CodingTestBar conversationId={activeChatId} show={isCodingChat} />
         <ReplyEta remote={!!chat.activeModelInfo?.isRemote} />
         {!chat.activeModelInfo?.isRemote && <SlowReplyHint />}
         <AttachStep index={[3, 15]} fill>

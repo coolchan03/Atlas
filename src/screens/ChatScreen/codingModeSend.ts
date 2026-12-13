@@ -3,6 +3,8 @@
  * (paths and one-line summaries) are saved to the chat, the same as any other turn.
  */
 import { runCodingTask } from '../../coding/codingTool';
+import { runPlannedCoding } from '../../coding/bigTaskPlan';
+import { isBigTask } from '../../coding/codingChat';
 import { useChatStore } from '../../stores/chatStore';
 import { logIgnored } from '../../utils/logIgnored';
 
@@ -15,6 +17,15 @@ export function codingModeHandler(conversationId: string | null | undefined, pro
 export async function sendCodingTask(conversationId: string, projectId: string, task: string): Promise<void> {
   const { addMessage } = useChatStore.getState();
   addMessage(conversationId, { role: 'user', content: `Coding task: ${task}` });
+  // A big job is planned with the step_plan tool first, then written one step at a time.
+  if (isBigTask(task)) {
+    try {
+      await runPlannedCoding({ task, projectId, conversationId }, (text) => addMessage(conversationId, { role: 'assistant', content: text }));
+    } catch (e) {
+      addMessage(conversationId, { role: 'assistant', content: String((e as Error)?.message || e) });
+    }
+    return;
+  }
   let reply: string;
   try {
     reply = await runCodingTask(task, { projectId });

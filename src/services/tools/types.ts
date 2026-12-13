@@ -23,7 +23,7 @@ export interface ToolCall {
   id?: string;
   name: string;
   arguments: Record<string, any>;
-  context?: { projectId?: string };
+  context?: { projectId?: string; conversationId?: string };
   /** Aborted when the call times out or the turn is cancelled. Tools that do I/O stop on it, and nothing is written after it aborts. */
   signal?: AbortSignal;
 }
