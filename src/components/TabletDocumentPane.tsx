@@ -17,18 +17,20 @@ function Reader({ projectId }: { projectId: string }) {
   const [error, setError] = useState('');
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [again, setAgain] = useState(0);
   useEffect(() => {
     let active = true;
+    setError('');
     workspaceDocuments(projectId).then(d => { if (active) setDocs(d); }, e => { if (active) setError(String(e.message || e)); });
     return () => { active = false; };
-  }, [projectId]);
+  }, [projectId, again]);
   useEffect(() => {
     if (id === undefined) return;
     let active = true;
     setText(''); setPage(0); setError(''); setLoading(true);
     workspaceDocument(projectId, id, 200_000).then(t => { if (active) setText(t); }, e => { if (active) setError(String(e.message || e)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [projectId, id]);
+  }, [projectId, id, again]);
   return <ScrollView style={styles.reader} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
     <Text style={[styles.heading, { color: colors.text }]}>Project documents</Text>
     <Text style={{ color: colors.textSecondary }}>Read indexed text while keeping the chat open.</Text>
@@ -36,7 +38,7 @@ function Reader({ projectId }: { projectId: string }) {
       <Text style={{ color: colors.text }}>{d.name}</Text>
     </TouchableOpacity>)}
     {loading && <Text style={{ color: colors.textMuted }}>Reading document...</Text>}
-    {!!error && <ErrorState message={String(error)} />}
+    {!!error && <ErrorState message={String(error)} retry={{ onPress: () => setAgain(n => n + 1) }} />}
     {!!text && <>
       <View style={styles.controls}>
         <TouchableOpacity disabled={page === 0} onPress={() => setPage(p => Math.max(0, p - 1))}><Text style={{ color: colors.primary }}>Previous</Text></TouchableOpacity>

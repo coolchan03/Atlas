@@ -47,3 +47,35 @@ it('says so when the file has no readable words', async () => {
   await waitFor(() => expect(screen.getByTestId('resume-upload-error')).toBeTruthy());
   expect(useResumeFiles.getState().files).toHaveLength(0);
 });
+
+describe('tailor to a posting', () => {
+  const { llmService } = require('../../../src/services/llm');
+  const TAILORED = `# Jane Doe\n\n## Experience\n- Built dashboards used by 40 people, with Python and Tableau\n- Led a weekly reporting review for the finance team across three quarters\n\n## Skills\nPython, Tableau, SQL, stakeholder reporting, forecasting, data cleaning`;
+
+  it('saves the rewritten resume as a new file beside the original', async () => {
+    jest.spyOn(llmService, 'isCurrentlyGenerating').mockReturnValue(false);
+    const ask = jest.spyOn(llmService, 'generateResponse').mockResolvedValue(TAILORED);
+    (RNFS as any).CachesDirectoryPath = '/mock/caches';
+    const screen = render(<ResumeToolsScreen />);
+    fireEvent.changeText(screen.getByTestId('resume-text'), WORDS);
+    fireEvent.changeText(screen.getByTestId('resume-posting'), 'We need an analyst with Python and Tableau.');
+    fireEvent.press(screen.getByTestId('resume-tailor'));
+    await waitFor(() => expect(useResumeFiles.getState().files).toHaveLength(1));
+    const [file] = useResumeFiles.getState().files;
+    expect(file.name).toBe('Resume - tailored.pdf');
+    expect(file.text).toContain('Tableau');
+    expect(JSON.stringify(ask.mock.calls[0][0])).toContain('Never invent');
+    expect(JSON.stringify(ask.mock.calls[0][0])).toContain('Jane Doe');
+  });
+
+  it('keeps the stored resumes and says so when the model returns nothing usable', async () => {
+    jest.spyOn(llmService, 'isCurrentlyGenerating').mockReturnValue(false);
+    jest.spyOn(llmService, 'generateResponse').mockResolvedValue('Sorry, I cannot help with that.');
+    const screen = render(<ResumeToolsScreen />);
+    fireEvent.changeText(screen.getByTestId('resume-text'), WORDS);
+    fireEvent.changeText(screen.getByTestId('resume-posting'), 'Analyst wanted.');
+    fireEvent.press(screen.getByTestId('resume-tailor'));
+    await waitFor(() => expect(screen.getByTestId('resume-tailor-error')).toBeTruthy());
+    expect(useResumeFiles.getState().files).toHaveLength(0);
+  });
+});

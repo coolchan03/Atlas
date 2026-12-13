@@ -12,6 +12,7 @@ export function FindingEvidencePanel({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   const [finding, setFinding] = useState<Finding | null>(null);
   const [error, setError] = useState('');
+  const [again, setAgain] = useState(0);
   useEffect(() => {
     if (!open) return;
     let live = true;
@@ -23,13 +24,13 @@ export function FindingEvidencePanel({ id }: { id: string }) {
       if (!f) setError('The underlying finding is no longer available.');
     }).catch(() => { if (live) setError('Could not read the evidence record.'); });
     return () => { live = false; };
-  }, [open,id]);
+  }, [open,id,again]);
   return <View style={s.row}>
     <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(v => !v)} testID="finding-evidence-toggle">
       <Text style={{ color: colors.primary }}>{open ? 'Hide source evidence' : 'Read source evidence'}</Text>
     </TouchableOpacity>
     {open && <View style={[s.card, { borderColor: colors.border }]}>
-      {!!error && <ErrorState message={String(error)} />}
+      {!!error && <ErrorState message={String(error)} retry={{ onPress: () => setAgain(n => n + 1) }} />}
       {!error && !finding && <Text style={{ color: colors.textMuted }}>Reading evidence...</Text>}
       {!!finding && <>
         <Text selectable style={[s.note, { color: colors.text }]}>{finding.finding}</Text>

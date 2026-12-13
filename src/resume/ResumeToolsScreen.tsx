@@ -11,6 +11,9 @@ import { aboutFromResume } from './aboutFromResume';
 import { reviewResume } from './review';
 import { missingKeywords } from './tailor';
 import { ResumeFilesCard } from './ResumeFilesCard';
+import { tailorResume } from './tailorResume';
+import type { ResumeKind } from './resumeStore';
+import { ErrorState } from '../components/ErrorState';
 
 /**
  * Resume tools on the phone: upload a resume or CV once and keep it, check a resume for missing sections and unquantified bullets, see which keywords from a job
@@ -24,11 +27,23 @@ export const ResumeToolsScreen: React.FC = () => {
   const [findings, setFindings] = useState<string[] | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
   const [copied, setCopied] = useState<string | null>(null);
+  const [source, setSource] = useState<{ name: string; kind: ResumeKind }>({ name: 'Resume', kind: 'resume' });
+  const [tailoring, setTailoring] = useState(false);
+  const [tailorError, setTailorError] = useState<string | null>(null);
 
   const check = () => {
     setFindings(reviewResume(resume));
     setMissing(posting.trim() ? missingKeywords(resume, posting) : []);
     setCopied(null);
+  };
+
+  const tailor = async () => {
+    setTailoring(true); setTailorError(null); setCopied(null);
+    try {
+      await tailorResume({ resumeText: resume, posting, baseName: source.name, kind: source.kind });
+      setCopied('Saved a tailored copy as a new file above. Use Save to Downloads to upload it on the job site.');
+    } catch (e) { setTailorError(e instanceof Error ? e.message : 'Tailoring failed. Try again.'); }
+    finally { setTailoring(false); }
   };
 
   const useInAbout = () => {
@@ -42,12 +57,14 @@ export const ResumeToolsScreen: React.FC = () => {
     <SafeAreaView style={styles.fill} edges={['top', 'bottom']}>
       <ScreenHeader title="Resume tools" />
       <ScrollView contentContainerStyle={styles.body} testID="resume-tools-screen">
-        <ResumeFilesCard onUse={(f) => { setResume(f.text); setFindings(null); setCopied(null); }} />
+        <ResumeFilesCard onUse={(f) => { setResume(f.text); setSource({ name: f.name, kind: f.kind }); setFindings(null); setCopied(null); }} />
         <Text style={styles.label}>Resume or CV text</Text>
         <TextInput style={[styles.input, styles.multi]} value={resume} onChangeText={setResume} multiline testID="resume-text" />
         <Text style={styles.label}>Job posting (optional)</Text>
         <TextInput style={[styles.input, styles.multi]} value={posting} onChangeText={setPosting} multiline testID="resume-posting" />
         <Button title="Check resume" onPress={check} testID="resume-check" />
+        <Button title={tailoring ? 'Tailoring' : 'Tailor to this posting'} onPress={tailor} disabled={tailoring || !resume.trim() || !posting.trim()} testID="resume-tailor" />
+        {tailorError ? <ErrorState message={tailorError} retry={{ onPress: tailor, disabled: tailoring }} testID="resume-tailor-error" /> : null}
         <Button title="Use name and title in About me" onPress={useInAbout} testID="resume-use-about" />
         {copied ? <Text style={styles.text} testID="resume-copied">{copied}</Text> : null}
         {findings ? (

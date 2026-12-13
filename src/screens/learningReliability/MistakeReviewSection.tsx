@@ -23,11 +23,12 @@ export function MistakeReviewSection({ refreshKey }: { refreshKey: number }) {
   const [history, setHistory] = useState<Experience[]>([]);
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
+  const [again, setAgain] = useState(0);
   useEffect(() => {
     if (!expanded) return;
     try { setHistory(ledger.recentMistakes()); setError(''); }
     catch { setHistory([]); setError('Could not read mistake history. Refresh and try again.'); }
-  }, [expanded, refreshKey]);
+  }, [expanded, refreshKey, again]);
   const filter = query.trim().toLowerCase();
   const shown = history.filter(e => `${e.topic} ${e.attempt} ${e.correction ?? ''}`.toLowerCase().includes(filter));
   return <View style={[s.card, { borderColor: colors.border }]} testID="learning-mistakes">
@@ -38,7 +39,7 @@ export function MistakeReviewSection({ refreshKey }: { refreshKey: number }) {
     {expanded && <>
       <TextInput value={query} onChangeText={setQuery} placeholder="Search recent mistakes" placeholderTextColor={colors.textMuted}
         style={[s.input, { borderColor: colors.border, color: colors.text }]} testID="learning-mistakes-search" />
-      {!!error && <ErrorState message={String(error)} />}
+      {!!error && <ErrorState message={String(error)} retry={{ onPress: () => setAgain(n => n + 1) }} />}
       {!error && !shown.length && <EmptyState icon="search" title="No matching recorded mistakes" body="Try a different filter, or clear it to see every mistake." />}
       {shown.slice(0, 40).map(e => <MistakeCard key={e.id} item={e} />)}
       {shown.length > 40 && <Text style={[s.note, { color: colors.textMuted }]}>Showing 40 of {shown.length} matches from the latest 100. Narrow the search to see others.</Text>}
