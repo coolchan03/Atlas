@@ -495,6 +495,7 @@ export async function makeBriefing(onStep: (m: string) => void, voicesAvailable:
     }
   }
 
+  outline.push(...(require('../miniapp/miniAppResults') as typeof import('../miniapp/miniAppResults')).briefingItems(outline.length + 1)); // last night's mini-apps
   const date = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const rules = briefingRules(avoid, gotNews);
   const withExperts = p.experts && gotNews && voicesAvailable >= 2;

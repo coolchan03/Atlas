@@ -40,6 +40,7 @@ export const overnightActions: OvernightActions = {
     const { buildMiniApp } = require('../miniapp/miniApp') as typeof import('../miniapp/miniApp');
     const note = await buildMiniApp(step.name, step.brief);
     if (/^(Say what|The model did not)/.test(note)) throw new Error(note);
+    (require('../miniapp/miniAppResults') as typeof import('../miniapp/miniAppResults')).recordBuild(step.name, note);
     return note;
   },
   compact() {

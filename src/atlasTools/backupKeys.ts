@@ -38,6 +38,7 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-tool-approvals': 'which chats the person allowed to use write, network or send tools; a restore must not grant tool access on another phone, so the person allows it again',
   'atlas-desktop-settings': 'whether screen control and the local search server are on for this one computer; a restore must not switch screen control on elsewhere',
   'atlas-desktop-layout': 'the width of the chat list and the open chat tabs in one Windows window',
+  'atlas-miniapp-results': 'paths of mini-app pages built overnight on this device, read by the next morning briefing',
   'atlas-coding-task-lists': 'a short step list for a coding job while it runs; it means nothing after the job or on another device',
   'atlas-shell-policy': 'how much the shell tool may do on this one computer; a restore must not widen it on another computer, so it is set again there',
   'atlas-work-folder': 'the folder a Windows coding chat works in; it is a path on that one computer, so another device would point at a folder that is not there',
