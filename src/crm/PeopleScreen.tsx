@@ -1,0 +1,78 @@
+import React, { useState } from 'react';
+import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useThemedStyles } from '../theme/useThemedStyles';
+import type { ThemeColors } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { Button } from '../components/Button';
+import { EmptyState } from '../components/EmptyState';
+import { dueReason, newContact } from './contacts';
+import { useContacts } from './contactStore';
+
+const day = (ms?: number): string => (ms ? new Date(ms).toISOString().slice(0, 10) : 'never');
+
+/** The people to keep in touch with. Due people come first. Everything stays on the device. */
+export const PeopleScreen: React.FC = () => {
+  const styles = useThemedStyles(createStyles);
+  const contacts = useContacts((s) => s.contacts);
+  const { add, log, remove } = useContacts.getState();
+  const [name, setName] = useState('');
+  const [role, setRole] = useState('');
+  const [every, setEvery] = useState('');
+  const [note, setNote] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+
+  const save = () => {
+    try {
+      setError(null);
+      if (!add(newContact(name, { role, everyDays: Number(every) || 0 }))) setError('The list is full. Remove someone first.');
+      else { setName(''); setRole(''); setEvery(''); }
+    } catch (e) { setError(String((e as Error)?.message || e)); }
+  };
+  const now = Date.now();
+  const ordered = [...contacts].sort((a, b) => Number(dueReason(b, now) !== null) - Number(dueReason(a, now) !== null));
+
+  return (
+    <SafeAreaView style={styles.fill} edges={['top']}>
+      <ScreenHeader title="People" />
+      <ScrollView contentContainerStyle={styles.body} testID="people-screen">
+        <TextInput value={name} onChangeText={setName} placeholder="Name" style={styles.input} accessibilityLabel="Name" testID="people-name" />
+        <TextInput value={role} onChangeText={setRole} placeholder="Who they are, such as client or cousin" style={styles.input} accessibilityLabel="Role" testID="people-role" />
+        <TextInput value={every} onChangeText={setEvery} placeholder="Check in every how many days (optional)" keyboardType="number-pad" style={styles.input} accessibilityLabel="Check in every days" testID="people-every" />
+        <Button title="Add person" onPress={save} disabled={!name.trim()} testID="people-add" />
+        {!!error && <Text style={styles.error}>{error}</Text>}
+        {ordered.length === 0 && <EmptyState icon="users" title="No one saved yet" body="Add a person above, then log what was said so Atlas can remind you when it is time to check in." testID="people-empty" />}
+        {ordered.map((c) => {
+          const why = dueReason(c, now);
+          return (
+            <View key={c.id} style={styles.card} testID={`person-${c.name}`}>
+              <Text style={styles.name}>{c.name}{c.role ? ` (${c.role})` : ''}</Text>
+              <Text style={styles.meta}>{`Last contact ${day(c.lastContact)}.${c.nextStep ? ` Next: ${c.nextStep}.` : ''}`}</Text>
+              {!!why && <Text style={styles.due} testID={`person-due-${c.name}`}>{why}</Text>}
+              <TextInput value={note[c.id] ?? ''} onChangeText={(t) => setNote({ ...note, [c.id]: t })} placeholder="What was said" style={styles.input} accessibilityLabel={`Note for ${c.name}`} testID={`person-note-${c.name}`} />
+              <View style={styles.row}>
+                <Button title="Log contact" onPress={() => { log(c.id, note[c.id] ?? ''); setNote({ ...note, [c.id]: '' }); }} testID={`person-log-${c.name}`} />
+                <TouchableOpacity onPress={() => remove(c.id)} accessibilityRole="button" accessibilityLabel={`Remove ${c.name}`} testID={`person-remove-${c.name}`}>
+                  <Text style={styles.meta}>Remove</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        })}
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const createStyles = (colors: ThemeColors) => ({
+  fill: { flex: 1, backgroundColor: colors.background },
+  body: { padding: SPACING.lg, gap: SPACING.sm },
+  input: { ...TYPOGRAPHY.body, color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: SPACING.md },
+  card: { padding: SPACING.md, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, gap: SPACING.xs },
+  name: { ...TYPOGRAPHY.body, color: colors.text },
+  meta: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
+  due: { ...TYPOGRAPHY.bodySmall, color: colors.primary },
+  error: { ...TYPOGRAPHY.bodySmall, color: colors.error },
+  row: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const },
+});

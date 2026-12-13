@@ -16,6 +16,7 @@ const TOOLS = [
   { action: 'coding-chat', icon: 'code', title: 'Coding chat', meta: 'A chat where every message is a coding task', id: 'home-coding-chat' },
   { screen: 'LearningPath', icon: 'map', title: 'Learning path', meta: 'A week-by-week plan for a goal, with checkpoints', id: 'home-learning-path' },
   { screen: 'ResumeTools', icon: 'file-text', title: 'Resume tools', meta: 'Upload a resume or CV, tailor it to a posting, check it', id: 'home-resume-tools' },
+  { screen: 'People', icon: 'users', title: 'People', meta: 'Who to keep in touch with, what was said, what to do next', id: 'home-people' },
   { screen: 'Database', icon: 'database', title: 'Database browser', meta: 'Open a SQLite file and read its tables. Read only', id: 'home-database', windowsOnly: true },
   { screen: 'Browser', icon: 'globe', title: 'Browser', meta: 'Log in to a site yourself; watch and allow what Atlas does on it', id: 'home-browser' },
 ] as const;

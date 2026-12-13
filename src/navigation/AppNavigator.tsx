@@ -75,6 +75,7 @@ import { RoundtableScreen } from '../roundtable/RoundtableScreen';
 import { PhotoStudioScreen } from '../photo/PhotoStudioScreen';
 import { OfflineFeedScreen } from '../offlineFeed/OfflineFeedScreen';
 import { DatabaseScreen } from '../database/DatabaseScreen';
+import { PeopleScreen } from '../crm/PeopleScreen';
 import { CodingRulesScreen } from '../coding/CodingRulesScreen';
 import { CodeSandboxScreen } from '../screens/CodeSandboxScreen';
 import { LearningPathScreen } from '../study/LearningPathScreen';
@@ -159,7 +160,6 @@ const TabBarIcon: React.FC<{ name: string; focused: boolean }> = ({ name, focuse
 
   useEffect(() => {
     scale.value = withSpring(focused ? 1.1 : 1, { damping: 15, stiffness: 150 });
-
   }, [focused, scale]);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -384,6 +384,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="OfflineLibrary" component={OfflineLibraryScreen} />
         <RootStack.Screen name="OfflineFeed" component={OfflineFeedScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Database" component={DatabaseScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="People" component={PeopleScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="CodingRules" component={CodingRulesScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="CodeSandbox" component={CodeSandboxScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="LearningPath" component={LearningPathScreen} options={{ headerShown: false }} />

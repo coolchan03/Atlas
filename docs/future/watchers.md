@@ -2,10 +2,10 @@
 
 Platform: Both
 
-Plugs in at: src/schedule and the Overnight tasks
+## Already in the app
+- Scheduled tasks have a "Watch a page" kind. It reads the page text (nothing pressed), keeps the last text, and tells the person when it changed. It can be made from the Schedule screen or by the `schedule_task` chat tool.
 
-Needs:
-- Page or feed to watch, how often, what counts as a change
-- A short note when something changes
-
-Code goes below this line when the feature is built.
+## Still to do
+- Presets for an earnings page and a competitor's pricing page, with a prompt that says what counts as a change.
+- A short summary of what changed (the old and new text side by side), not just "changed".
+- A list of everything being watched in one place.

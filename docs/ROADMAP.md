@@ -17,8 +17,8 @@ Very rough. It says which version each feature goes in and where its code lives.
 | Feature | Slot |
 |---|---|
 | Document editing (Word, Excel, PowerPoint, PDF) | `docs/future/document-editing.md` |
-| Watchers (earnings, competitors) | `docs/future/watchers.md` |
-| Personal CRM | `docs/future/crm.md` |
+| Watchers (earnings, competitors) | `docs/future/watchers.md`. Page watching already exists; presets and change summaries remain. |
+| Personal CRM | `docs/future/crm.md`. First draft done: store, tool, People screen. |
 | Text adventure and game master | `docs/future/game-master.md` |
 | Overnight mini-app prototypes | `docs/future/mini-app-prototypes.md` |
 | Default assistant with circle-to-search style screen select | Not started. Needs a small fast vision model. |
@@ -26,9 +26,9 @@ Very rough. It says which version each feature goes in and where its code lives.
 ## Windows, first release
 | Feature | Slot |
 |---|---|
-| Coding agent on a chosen folder | `docs/future/coding-agent.md` |
+| Coding agent on a chosen folder | `docs/future/coding-agent.md`. Work folder, file tools in it and the path boundary are done. |
 | Machine control with permission modes | `docs/future/machine-control.md` |
-| Database browser | `docs/future/database-browser.md` |
+| Database browser | `docs/future/database-browser.md`. Done except write access. |
 | Local SearXNG search | `docs/future/searxng.md` |
 | Large-screen layout | `docs/WINDOWS_LARGE_SCREEN_UI.md` |
 | Pain-point mining | `docs/future/pain-point-mining.md` |
