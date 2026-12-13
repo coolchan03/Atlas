@@ -5,6 +5,7 @@
  */
 import type { ToolDefinition } from './types';
 import { folderForCommand } from '../../coding/workFolder';
+import { decideShell, useShellPolicy } from './shellPolicy';
 
 type ShellReply = { code?: number; output?: string; truncated?: boolean; __err?: { message: string } };
 type ShellHost = { shell?: { run: (req: Record<string, unknown>) => Promise<ShellReply> } };
@@ -30,6 +31,9 @@ export async function runShellTool(args: Record<string, unknown>): Promise<strin
 export async function runShellCommand(command: string, folder?: string): Promise<string> {
   const run = host()?.shell?.run;
   if (!run) return 'Shell commands only run in the Windows app.';
+  const { mode, allowed } = useShellPolicy.getState();
+  const decision = decideShell(mode, allowed, command);
+  if (!decision.allowed) return `The command did not run. ${decision.reason}`;
   const reply = await run({ command, cwd: folderForCommand(folder), enabled: true, approved: true });
   if (reply.__err) return `The command did not run: ${reply.__err.message}`;
   const out = String(reply.output ?? '');

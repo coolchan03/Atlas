@@ -12,6 +12,7 @@ import { loadCodingMemory } from './codingMemory';
 import { DependencyApprovalCard } from './DependencyApprovalCard';
 import { CodingBudgetCard } from './CodingBudgetCard';
 import { WorkFolderSection } from './WorkFolderSection';
+import { ShellModeSection } from './ShellModeSection';
 import { logIgnored } from '../utils/logIgnored';
 
 /** Reads a project file from the workspace. A missing file gives null. */
@@ -69,6 +70,7 @@ export const CodingRulesScreen: React.FC<Props> = ({ projectId = '' }) => {
         <Button title="Save rules" onPress={() => save().catch(logIgnored('save coding rules'))} testID="coding-rules-save" />
         {!!status && <Text style={styles.meta} testID="coding-rules-status">{status}</Text>}
         <WorkFolderSection />
+        <ShellModeSection />
         <DependencyApprovalCard />
         <Text style={styles.title}>Last coding run</Text>
         <CodingBudgetCard />

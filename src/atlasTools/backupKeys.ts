@@ -34,6 +34,7 @@ export const RESTORABLE_STORE_KEYS = new Set([
  */
 export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-tool-approvals': 'which chats the person allowed to use write, network or send tools; a restore must not grant tool access on another phone, so the person allows it again',
+  'atlas-shell-policy': 'how much the shell tool may do on this one computer; a restore must not widen it on another computer, so it is set again there',
   'atlas-work-folder': 'the folder a Windows coding chat works in; it is a path on that one computer, so another device would point at a folder that is not there',
   'atlas-offline-feeds': 'the generated channels and posts of the offline feed; the local model writes them again on demand, so a restore does not need them',
   'atlas-tool-audit': 'the local log of tool calls on this phone, kept for the person to read here',
