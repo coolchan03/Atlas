@@ -379,3 +379,31 @@ home or navigation bar freezes the screen, and the person circles, highlights or
 - **JavaScript parts:** a lightweight entry screen opened by the assistant session, reusing the chat input and the existing vision attach path; a "fast circle model" setting next to the model picker; no new engines.
 - **Open questions for the owner:** which gesture should open it (assistant long press only, or also a Quick Settings tile); whether answers should be spoken; whether the selection should be saved into a chat or discarded.
 - **Logging:** add `[ASSIST]` tagged lines for opening, the screenshot size and whether it was blocked, the selection type, the model used and the time to first word (see `docs/LOGGING_POLICY.md`).
+
+## Missing, to add later (from the capability audit)
+
+Decision: OpenClaw is cancelled. Atlas builds its own machine control, permission gate and coding agent. See docs/OPENCLAW_FINDINGS.md for what was learned from its source.
+
+### Windows only
+- Desktop control: our own `computer` tool (screenshot, click, type, key, scroll, frame-checked coordinates), a permission gate (deny, allowlist, ask, auto, full) and a folder allowlist. Needs a vision model and a Windows test machine.
+- Open-code-style coding agent: one loop (read, edit, run, search) pointed at `desktop/lib/shell.cjs` inside a folder the person picks.
+- VS Code: open the working folder with `code .` from the shell. No deeper integration planned.
+- Vercel deploy: through the shell and the Vercel command line, after approval.
+- YouTube to notes with real audio: yt-dlp plus the local speech model. Android gets captions only.
+- Database browser: open a SQLite file, browse tables, run read-only queries first. (Wanted for Windows first; Android can follow.)
+- Optional: run a SearXNG server locally for the SearXNG option. The built-in metasearch already exists in shared code.
+
+### Android only
+- Nothing is planned as Android-only beyond what is built. Android stays limited to the sandbox (JavaScript, JSON, HTML, CSS) with no shell.
+
+### Both
+- Reverse engineering helpers. The shared link with the examples could not be opened; ask for the destination page or the list of names.
+- Ontology: a light graph of people, projects and places built from memories, with links the person can see and fix.
+- Personal CRM: contacts with notes, last talked to, and reminders to follow up.
+- Pain-point mining skill: search the web for complaints about a topic from the last 30 days and group them.
+- Earnings and competitor watchers: a scheduled task that fetches a page, compares it with last time and summarizes what changed.
+- Link to knowledge base: a one-tap "save this link" that fetches the page and adds it to the knowledge base.
+- Text-adventure and tabletop GM: a skill and agent with dice, a character sheet and a saved world state.
+- Mini-app prototyping overnight: build a small HTML app in the sandbox, keep it, and show it in the morning.
+- Conversational learning: turn thumbs, corrections and rejections into saved preferences and rules. No weight training on a phone or laptop.
+- Specialist routing: keep "Ask other agents" (asks first). When a question needs a specialist's own rules or knowledge, hand it to that agent. No spawned sub-agent trees.

@@ -27,6 +27,9 @@ docs/plugins/llama-cpp.md, extensions/cua-computer. Nothing here was run; it is 
 - OpenClaw has a `llama-cpp` provider that connects to an existing `llama-server` over the OpenAI-compatible transport.
   So Atlas's own llama-server on loopback can be OpenClaw's model: one engine, no Ollama.
 
+## Decision
+OpenClaw integration is cancelled. Atlas builds its own machine control and permission gate; the sections below are the reference for that.
+
 ## What this means for Atlas on Windows
 - Own the `computer` tool ourselves: depend on `@trycua/cua-driver` (after a license check) with frameId-checked actions and our own
   permission gate. That is the part worth copying.
