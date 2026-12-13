@@ -1,3 +1,4 @@
+import { documentForMessage } from '../../accounting/holdBackStatement';
 import { liveCameraActive } from '../../atlasVoice/liveCameraActivity';
 import { logIgnored } from '../../utils/logIgnored';
 /* eslint-disable max-params, complexity -- Generation orchestrator retains the legacy routing and retry interfaces. */
@@ -158,7 +159,7 @@ function offerLongRun(deps: GenerationDeps, conversationId: string, messageText:
 function appendAttachmentText(text: string, attachments?: MediaAttachment[]): string {
   if (!attachments) return text;
   return attachments.filter(a => a.type === 'document' && a.textContent)
-    .reduce((acc, doc) => `${acc}\n\n---\n📄 **Attached Document: ${doc.fileName || 'document'}**\n\`\`\`\n${doc.textContent}\n\`\`\`\n---`, text);
+    .reduce((acc, doc) => `${acc}${documentForMessage(doc, text)}`, text);
 }
 function buildMessagesForContext(conversationId: string, messageText: string, systemPrompt: string): Message[] {
   const conversation = useChatStore.getState().conversations.find(c => c.id === conversationId);

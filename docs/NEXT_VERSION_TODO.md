@@ -165,3 +165,5 @@ Device checks still open: that a real GitHub-project chat lands on the Coder, an
 - Crash: not diagnosed. Needs the crash journal from the phone (Settings, Debug logs, after the crash). Best guess: a statement is a long document, and the whole text goes to the model with the message, the same class as the long-message crash. Also unchecked: the `/convert` command text may not map to this skill's name, so the skill may not start from `/` at all.
 
 - `/convert bank statements to csv` called no skill at all: a slash command needed the exact skill name. Fixed: `/convert`, `/statement` and `/csv` now mean `bank-statement-to-csv`, and a prefix works when only one skill starts with it.
+
+- The five-minute wait: the whole statement text was pasted into the message, and the phone reads about 18 tokens a second. A statement over 8,000 characters is now held back when the message asks to convert it. The model gets a short note and reads the file through `statement_to_csv`, which uses code. The crash is still unexplained and may have been this long wait; check on the phone.
