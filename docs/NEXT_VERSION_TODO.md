@@ -134,3 +134,9 @@ Build order: stage runner and documents, then a screen to start, pause and read 
 - OpenClaw on Windows: see the Windows list above.
 - Future (not started): Atlas as the Android default assistant with a Circle to Search style screen read (see docs/FUTURE_NOTES.md).
 
+## Reported on 0.0.261 (build 468), for a future version
+
+- Simple coding tasks still fail in a coding chat. Screenshot: a coding chat ("Can you create a satirical news website that looks professional?"), model loaded in 9.5 s, then "Stopped waiting: the model made no progress for 5 minutes". Nothing was written.
+  - Likely cause to check first (not confirmed): at about 15 tokens per second reading, a long coding prompt (tool list, project context, rules) takes minutes to read before the first word, and the 5 minute watchdog counts that reading time as "no progress". Check how long the coding prompt is for this model, whether the watchdog should wait for the first token longer than for later ones, and trim the prompt for small and slow models.
+  - Also check the real device log for this run (Debug Logs > Last launch): look for the `[GEN-SM]` lines and the prompt size.
+
