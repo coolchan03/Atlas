@@ -89,12 +89,14 @@ export interface MemoryCheckArgs {
   contextLength: number;
   getAvailableMemory: () => Promise<{ available: number; total: number }>;
   quantizedCache?: boolean;
+  /** Size to base the context-cache estimate on when the file is much smaller than the model's parameters imply (see cacheBasisBytes). */
+  cacheBasisBytes?: number;
 }
 
 export async function checkMemoryForModel(
   args: MemoryCheckArgs,
 ): Promise<{ safe: boolean; reason?: string; estimatedMB: number; availableMB: number }> {
-  const { modelFileSize, contextLength, getAvailableMemory, quantizedCache } = args;
+  const { modelFileSize, contextLength, getAvailableMemory, quantizedCache, cacheBasisBytes } = args;
   try {
     const { available, total } = await getAvailableMemory();
     const availableMB = available / (1024 * 1024);
@@ -103,7 +105,8 @@ export async function checkMemoryForModel(
     const modelMB = (modelFileSize * 1.2) / (1024 * 1024);
     // KV cache estimate: a fraction of the model weights per 1024 tokens (see above).
     const kvFractionPer1k = quantizedCache ? KV_FRACTION_PER_1K_QUANT : KV_FRACTION_PER_1K_F16;
-    const kvCacheMB = (contextLength / 1024) * modelMB * kvFractionPer1k;
+    const kvBasisMB = cacheBasisBytes ? (cacheBasisBytes * 1.2) / (1024 * 1024) : modelMB;
+    const kvCacheMB = (contextLength / 1024) * kvBasisMB * kvFractionPer1k;
     const estimatedMB = modelMB + kvCacheMB;
     // Require at least 200MB headroom after model load for OS and app
     const MIN_HEADROOM_MB = 200;
@@ -140,10 +143,11 @@ export async function resolveSafeContext(args: {
   fileSize: number;
   requestedCtx: number;
   quantizedCache: boolean;
+  cacheBasisBytes?: number;
   override?: boolean;
   getAvailableMemory: () => Promise<{ available: number; total: number }>;
 }): Promise<{ ctxLen: number; memCheck: Awaited<ReturnType<typeof checkMemoryForModel>> }> {
-  const { fileSize, requestedCtx, quantizedCache, override = false, getAvailableMemory: getMem } = args;
+  const { fileSize, requestedCtx, quantizedCache, cacheBasisBytes, override = false, getAvailableMemory: getMem } = args;
   // Step down from the requested size so the LARGEST fitting context wins — a request
   // of 16384 tries 14336, 12288, ... rather than jumping straight to a hardcoded 8192
   // ceiling and needlessly shrinking context on devices that could hold more.
@@ -151,14 +155,14 @@ export async function resolveSafeContext(args: {
   const fallbacks: number[] = [];
   for (let ctx = requestedCtx - STEP; ctx >= 1024; ctx -= STEP) fallbacks.push(ctx);
   for (const ctx of fallbacks) {
-    const mc = await checkMemoryForModel({ modelFileSize: fileSize, contextLength: ctx, getAvailableMemory: getMem, quantizedCache });
+    const mc = await checkMemoryForModel({ modelFileSize: fileSize, contextLength: ctx, getAvailableMemory: getMem, quantizedCache, cacheBasisBytes });
     if (mc.safe) {
       logger.warn(`[LLM] Memory tight — reducing context ${requestedCtx} → ${ctx} (~${mc.estimatedMB.toFixed(0)}MB of ${mc.availableMB.toFixed(0)}MB available)`);
       return { ctxLen: ctx, memCheck: mc };
     }
   }
   const minCtx = fallbacks.length ? fallbacks[fallbacks.length - 1] : requestedCtx;
-  const finalCheck = await checkMemoryForModel({ modelFileSize: fileSize, contextLength: minCtx, getAvailableMemory: getMem, quantizedCache });
+  const finalCheck = await checkMemoryForModel({ modelFileSize: fileSize, contextLength: minCtx, getAvailableMemory: getMem, quantizedCache, cacheBasisBytes });
   const modelMB = (fileSize * 1.2) / (1024 * 1024);
   // [MEM-SM] the weights-alone refusal decision — kept. weightsExceedAvail && !override is the
   // dead-end that used to throw a plain Error; it now throws OverridableMemoryError (Load Anyway).

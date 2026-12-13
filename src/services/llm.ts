@@ -12,7 +12,7 @@ import { vulkanEngine, describeVulkanStatus } from './vulkanEngine';
 import { modelLayerTotal, effectiveOffloadedLayers, embeddedMtpLayers } from './gpuOffload';
 import { fastestBackend, setBackendProvider, useSpeedStats, useTuned, withModelMemory } from '../atlasTools/speed';
 import { acceleratorCandidates, preferMeasured, requireGpuLayers, isExplicitAndroidAccelerator } from './acceleratorSelection';
-import { cpuOnlyQuantOf, cpuOnlyNote } from './cpuOnlyQuants';
+import { cpuOnlyQuantOf, cpuOnlyNote, cacheBasisBytes } from './cpuOnlyQuants';
 import type { InferenceBackend } from '../types';
 import RNFS from 'react-native-fs';
 import { Message, INFERENCE_BACKENDS } from '../types';
@@ -177,12 +177,13 @@ class LLMService {
       });
       return { ...raw, available: availableMB * 1024 * 1024 };
     };
-    let memCheck = await checkMemoryForModel({ modelFileSize: residentBytes, contextLength: params.ctxLen, getAvailableMemory: getMem, quantizedCache });
+    const cacheBasis = cacheBasisBytes(modelPath, residentBytes);
+    let memCheck = await checkMemoryForModel({ modelFileSize: residentBytes, contextLength: params.ctxLen, getAvailableMemory: getMem, quantizedCache, cacheBasisBytes: cacheBasis });
     if (!memCheck.safe) {
       // Don't just warn and load into a near-certain native allocator crash (the iOS
       // metal_buffer_type_alloc_buffer / Android litert OOM clusters). Reduce context
       // to the largest size that fits; only block when the weights alone can't fit.
-      const downgrade = await resolveSafeContext({ fileSize: residentBytes, requestedCtx: params.ctxLen, quantizedCache, override, getAvailableMemory: getMem });
+      const downgrade = await resolveSafeContext({ fileSize: residentBytes, requestedCtx: params.ctxLen, quantizedCache, cacheBasisBytes: cacheBasis, override, getAvailableMemory: getMem });
       params.ctxLen = downgrade.ctxLen;
       memCheck = downgrade.memCheck;
     }
