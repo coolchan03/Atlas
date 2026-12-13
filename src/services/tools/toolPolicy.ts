@@ -16,7 +16,7 @@ const READ_TOOLS = new Set([
 
 const NETWORK_TOOLS = new Set([
   'web_search', 'read_url', 'browse_open', 'browse_read', 'find_image', 'science_data', 'drug_label',
-  'case_status', 'source_updates', 'standards_check', 'add_source',
+  'case_status', 'source_updates', 'standards_check', 'add_source', 'youtube_transcript',
 ]);
 
 const SEND_TOOLS = new Set(['browse_click', 'browse_type']);

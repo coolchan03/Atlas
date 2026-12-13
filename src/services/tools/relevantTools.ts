@@ -37,6 +37,7 @@ const TRIGGERS: Record<string, RegExp> = {
   edit_presentation: /\b(edit|change|fix|replace|update|revise)\b[^.]{0,40}\b(pptx|powerpoint|slides?|deck|presentation)\b/i,
   edit_spreadsheet: /\b(edit|change|set|fill|update|fix)\b[^.]{0,40}\b(xlsx|excel|spreadsheet|cells?|workbook|sheet)\b/i,
   edit_document: /\b(edit|change|fix|replace|update|revise)\b[^.]{0,40}\b(docx|word|document|doc|file)\b/i,
+  youtube_transcript: /\b(youtube|youtu\.be|video transcript|transcript of (the|this) video|notes from (the|this) video)\b/i,
   build_mini_app: /\b(mini[- ]?app|prototype|little (app|tool|page)|small (app|tool|page)|build me (an? )?(app|tool|page|calculator|tracker))\b/i,
   people_crm: /\b(keep in touch|check in|follow up|contact|client|clients|crm|catch up|reach out|who (should|do) i)\b/i,
   query_database: /\b(database|sqlite|sql|table|tables|query|\.db)\b/i,
