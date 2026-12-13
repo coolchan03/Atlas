@@ -33,7 +33,7 @@ export const ApplySitesSection: React.FC<{ address: string }> = ({ address }) =>
         </View>
       )}
       <Text style={[styles.note, { color: colors.textSecondary }]}>
-        When this is on, Atlas presses Submit and Apply by itself on that site. It never presses a payment, purchase, delete or transfer button. A sent application cannot be taken back, so each one is listed below.
+        When this is on, Atlas presses Submit and Apply by itself on that site. It never presses a payment, purchase, delete, transfer, agree, sign or sign-up button; those still ask. A sent application cannot be taken back, so each one is listed below.
       </Text>
       {hosts.filter((h) => h !== host).map((h) => (
         <View key={h} style={styles.row}>

@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
   tab: { borderWidth: 1, borderRadius: 16, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, maxWidth: 200 },
   newRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   input: { flex: 1, borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, ...TYPOGRAPHY.body },
-  link: { ...TYPOGRAPHY.body, fontWeight: '600' },
+  link: { ...TYPOGRAPHY.body },
   card: { borderWidth: 1, borderRadius: 8, padding: SPACING.md, gap: SPACING.md },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { ...TYPOGRAPHY.h3 },

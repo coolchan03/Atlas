@@ -9,9 +9,16 @@ import { callDesktop } from './host';
 import { useDesktopSettings } from './desktopSettings';
 
 type Element = { name: string; type: string; x: number; y: number; w: number; h: number; enabled?: boolean };
-type Look = { window: string; screen: { w: number; h: number }; elements: Element[]; windows: { app: string; title: string }[]; image?: { path: string } | null };
+type Look = { window: string; screen: { w: number; h: number }; elements: Element[]; windows: { app: string; title: string }[]; image?: { path: string; width?: number; height?: number; scale?: number } | null };
 
 const OFF = 'Screen control is off. The person can turn it on under Coding rules in the Windows app.';
+
+/** Where the screenshot is, and how its points map to screen x,y when it was shrunk to fit. */
+function screenshotLine(image: NonNullable<Look['image']>): string {
+  const base = `Screenshot of the main screen saved to ${image.path}`;
+  if (!image.scale || image.scale >= 1 || !image.width) return `${base}.`;
+  return `${base} at ${image.width} by ${image.height}, shrunk to ${Math.round(image.scale * 100)}%: divide a point in it by ${image.scale.toFixed(3)} to get screen x,y.`;
+}
 
 /** The look as text a model can act on: numbered controls with their centres, then the open windows. */
 export function describeLook(look: Look): string {
@@ -23,7 +30,7 @@ export function describeLook(look: Look): string {
     lines.push(`${i + 1}. ${e.type} "${e.name}" at ${cx},${cy}${e.enabled === false ? ' (greyed out)' : ''}`);
   });
   if (look.windows.length) lines.push(`Open windows: ${look.windows.map((w) => `${w.title} (${w.app})`).join('; ')}`);
-  if (look.image?.path) lines.push(`Screenshot saved to ${look.image.path}.`);
+  if (look.image?.path) lines.push(screenshotLine(look.image));
   lines.push('Click a control by its number with screen_click. Look again after anything changes.');
   return lines.join('\n');
 }

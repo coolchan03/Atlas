@@ -35,6 +35,8 @@ for (const bad of ['DELETE FROM people', 'DROP TABLE people', 'INSERT INTO big V
 }
 assert.throws(() => query(file, 'DELETE FROM people'), /Only SELECT/);
 assert.strictEqual(query(file, 'SELECT COUNT(*) AS c FROM people').rows[0][0], 2);
+assert.strictEqual(query(file, 'SELECT n FROM big').rows.length, MAX_ROWS);
+assert.strictEqual(query(file, 'SELECT n FROM big').truncated, true);
 assert.throws(() => schema(path.join(dir, 'missing.db')), /not found/);
 fs.rmSync(dir, { recursive: true, force: true });
 console.log('dbbrowse-test ok');

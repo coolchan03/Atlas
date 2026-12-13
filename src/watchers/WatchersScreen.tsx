@@ -69,8 +69,8 @@ const styles = StyleSheet.create({
   row: { borderWidth: 1, borderRadius: 8, padding: SPACING.md, gap: SPACING.xs },
   top: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   text: { flex: 1 },
-  name: { ...TYPOGRAPHY.body, fontWeight: '600' },
+  name: { ...TYPOGRAPHY.body },
   meta: { ...TYPOGRAPHY.meta },
   actions: { flexDirection: 'row', gap: SPACING.lg, marginTop: SPACING.xs },
-  link: { ...TYPOGRAPHY.body, fontWeight: '600' },
+  link: { ...TYPOGRAPHY.body },
 });

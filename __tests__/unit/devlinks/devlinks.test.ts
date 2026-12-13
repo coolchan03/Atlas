@@ -18,6 +18,7 @@ it('reads the API a web app calls from a HAR file, folding ids and leaving out s
   expect(eps[1]).toMatchObject({ method: 'POST', body: '{item: number, qty: number}' });
   expect(formatEndpoints(eps)).toContain('GET https://api.shop.com/v1/items/{id}  (2 calls, status 200/404)');
   expect(pathPattern('/users/3f2a9c1e-1111-2222-3333-444455556666/posts')).toBe('/users/{id}/posts');
+  expect(pathPattern('/settings/notification-preferences-page/items/aB3dE5fG7hI9jK1lM3nO')).toBe('/settings/notification-preferences-page/items/{id}');
 });
 
 it('decodes tokens and opaque strings, and turns JSON into types', () => {

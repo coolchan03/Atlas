@@ -34,8 +34,19 @@ function cell(v) {
   return v;
 }
 
+/** Reads at most MAX_ROWS + 1 rows, one at a time where the runtime can, so a SELECT with no LIMIT on a huge table stays small. */
+function firstRows(statement, params) {
+  if (typeof statement.iterate !== 'function') return statement.all(...params).slice(0, MAX_ROWS + 1);
+  const out = [];
+  for (const row of statement.iterate(...params)) {
+    out.push(row);
+    if (out.length > MAX_ROWS) break;
+  }
+  return out;
+}
+
 function rows(db, sql, params = []) {
-  const all = db.prepare(sql).all(...params);
+  const all = firstRows(db.prepare(sql), params);
   const columns = all.length ? Object.keys(all[0]) : [];
   return { columns, rows: all.slice(0, MAX_ROWS).map((r) => columns.map((c) => cell(r[c]))), truncated: all.length > MAX_ROWS };
 }

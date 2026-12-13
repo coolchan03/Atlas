@@ -12,7 +12,7 @@ import type { ToolDefinition } from '../services/tools/types';
 type Har = { log?: { entries?: HarEntry[] } };
 type HarEntry = { request?: { method?: string; url?: string; postData?: { text?: string; mimeType?: string } }; response?: { status?: number; content?: { text?: string; mimeType?: string; encoding?: string } } };
 
-const ID_SEGMENT = /^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,}|[A-Za-z0-9_-]{20,})$/i;
+const ID_SEGMENT = /^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,}|(?=[\w-]*\d)[A-Za-z0-9_-]{20,})$/i; // a long token counts as an id only with a digit in it, so long words stay
 const STATIC = /\.(js|mjs|css|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|map|mp4|webm)(\?|$)/i;
 
 /** A path with ids, long hashes and uuids folded into {id}, so calls to the same endpoint group together. */

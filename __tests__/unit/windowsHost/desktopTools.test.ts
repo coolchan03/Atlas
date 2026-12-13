@@ -31,6 +31,8 @@ it('lists the controls with numbers and centres, and says where the screenshot i
   expect(text).toContain('1. MenuItem "File" at 20,10');
   expect(text).toContain('2. Button "Save" at 140,215 (greyed out)');
   expect(text).toContain('/atlas/screens/s.png');
+  const shrunk = describeLook({ ...LOOK, image: { path: '/atlas/screens/s.png', width: 1920, height: 1080, scale: 0.5 } });
+  expect(shrunk).toContain('shrunk to 50%: divide a point in it by 0.500');
 });
 
 it('does nothing while screen control is off, and passes the switch and the approval to the desktop', async () => {

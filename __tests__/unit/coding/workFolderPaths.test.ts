@@ -44,6 +44,9 @@ describe('work folder paths', () => {
       expect(await pathForChat('D:\\other\\a.js', 'talk')).toBe('D:\\other\\a.js');
       expect(isInside('/C:/code/shop/src/a.js', FOLDER)).toBe(true);
       expect(isInside('C:\\code\\shopping\\a.js', FOLDER)).toBe(false);
+      expect(isInside('C:\\code\\shop\\..\\..\\Windows\\a.dll', FOLDER)).toBe(false);
+      await expect(pathForChat('C:\\code\\shop\\..\\..\\Users\\me\\.ssh\\id_rsa', 'code')).rejects.toThrow('without ..');
+      await expect(pathForChat('src/../../secret.txt', 'code')).rejects.toThrow('without ..');
     });
 
     it('leaves the path alone when the folder cannot be opened', async () => {

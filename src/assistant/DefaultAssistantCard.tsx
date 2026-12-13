@@ -36,5 +36,5 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 8, padding: SPACING.md, marginBottom: SPACING.lg, gap: SPACING.sm },
   title: { ...TYPOGRAPHY.h3 },
   body: { ...TYPOGRAPHY.body },
-  link: { ...TYPOGRAPHY.body, fontWeight: '600' },
+  link: { ...TYPOGRAPHY.body },
 });

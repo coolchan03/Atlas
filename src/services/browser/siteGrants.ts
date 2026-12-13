@@ -3,7 +3,8 @@
  * A grant only covers routine presses. Purchases, payments, deletes, sends and form submits always ask.
  *
  * Separate from that, the person can switch on "submit applications" for one site: Atlas then presses Submit and Apply there
- * without asking. It never presses a payment, purchase, delete or transfer button, and every submit is written to a log.
+ * without asking. It never presses a payment, purchase, delete, transfer, agree, sign or sign-up button, and every submit is
+ * written to a log.
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -49,8 +50,17 @@ export const useSiteGrants = create<State>()(persist((set) => ({
 
 export const isGranted = (host: string): boolean => host !== '' && host in useSiteGrants.getState().sites;
 
-/** Buttons that spend money or destroy something. An application grant never covers these. */
-const NEVER_AUTO = /\b(buy|purchase|pay|payment|checkout|check out|order|place order|delete|remove|transfer|donate|subscribe|book|sign out|log out)\b/i;
+/**
+ * Buttons that spend money, destroy something, sign or agree for the person, or open an account. An application grant never
+ * covers these: each still asks.
+ */
+const NEVER_AUTO = new RegExp([
+  'buy|purchase|pay|payment|checkout|check out|order|place order|donate|subscribe|book|reserve|renew|upgrade|deposit|withdraw|send money|tip',
+  'delete|remove|transfer|cancel|deactivate|close account',
+  'agree|accept|sign|e-?sign|signature|initial|certify|attest|consent',
+  'sign up|register|create account|join',
+  'sign out|log out',
+].map((g) => `\\b(${g})\\b`).join('|'), 'i');
 
 /** Whether Atlas may press this without asking: the host allows applications and the button is not a payment or a delete. */
 export function applyAllowed(host: string, label: string, isPassword: boolean): boolean {

@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
   mod: { borderWidth: 1, borderRadius: 4, minWidth: 56, paddingHorizontal: SPACING.sm, paddingVertical: 2 },
   dice: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   die: { borderWidth: 1.5, borderRadius: 6, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minWidth: 52, alignItems: 'center' },
-  dieText: { ...TYPOGRAPHY.body, fontWeight: '700' },
-  latest: { ...TYPOGRAPHY.body, fontWeight: '600' },
+  dieText: { ...TYPOGRAPHY.body, fontSize: 18 },
+  latest: { ...TYPOGRAPHY.body, fontSize: 17 },
   old: { ...TYPOGRAPHY.meta },
 });

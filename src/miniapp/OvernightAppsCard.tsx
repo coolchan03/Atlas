@@ -37,7 +37,7 @@ export const OvernightAppsCard: React.FC = () => {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: SPACING.xs, gap: SPACING.md },
   text: { flex: 1 },
-  name: { ...TYPOGRAPHY.body, fontWeight: '600' },
+  name: { ...TYPOGRAPHY.body },
   meta: { ...TYPOGRAPHY.meta },
-  link: { ...TYPOGRAPHY.body, fontWeight: '600' },
+  link: { ...TYPOGRAPHY.body },
 });
