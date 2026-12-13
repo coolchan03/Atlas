@@ -6,12 +6,14 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
 import { useTherapyStore } from '../stores/therapyStore';
 import { progressLine, weeklySessionDue } from '../services/therapy/therapyMemory';
+import { useProjectStore } from '../stores/projectStore';
 import { startWeeklySession } from './startWeeklySession';
 
 /** The weekly session prompt, and each core issue's week-by-week progress. Starting a session opens a counselor chat with the prompt. */
 export function WeeklySessionCard() {
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
+  const hasTherapyProject = useProjectStore(s => s.projects.some(p => p.kind === 'therapy'));
   const issues = useTherapyStore(s => s.issues);
   const lastStartedAt = useTherapyStore(s => s.lastStartedAt);
   const due = weeklySessionDue(lastStartedAt, Date.now());
@@ -19,6 +21,8 @@ export function WeeklySessionCard() {
     const started = startWeeklySession();
     if (started) navigation.navigate('Chat', { conversationId: started.conversationId, starter: started.starter });
   };
+  // Therapy lives in the project of that kind. Without one, nothing about it shows.
+  if (!hasTherapyProject) return null;
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="weekly-session">
       <Text style={[styles.title, { color: colors.text }]}>Weekly therapy session</Text>

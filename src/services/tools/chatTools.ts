@@ -17,6 +17,24 @@ type ChatLike = { enabledTools?: string[]; agentId?: string | null; projectId?: 
  */
 export const PROJECT_TOOL_IDS = [...STUDY_TOOL_IDS, 'search_knowledge_base', 'update_project_document', 'check_continuity', 'source_updates', 'add_source', 'case_status'];
 
+/** What every project chat has, whatever its kind: the project's own documents. */
+const PROJECT_BASE_TOOL_IDS = ['search_knowledge_base', 'update_project_document'];
+
+/**
+ * The specialised tools each kind of project gets, and no other kind does. A therapy project does not see the maths tools, a general project
+ * does not see case law lookups: fewer tools on offer means a small model is less likely to pick the wrong one.
+ */
+export const PROJECT_KIND_TOOLS: Record<string, string[]> = {
+  general: [],
+  school: [...STUDY_TOOL_IDS, 'source_updates', 'add_source'],
+  work: ['source_updates', 'add_source', 'case_status'],
+  writing: ['check_continuity'],
+  therapy: [],
+};
+
+/** The project tools a project of this kind has: the base ones and its own. */
+export const projectToolIdsFor = (kind?: string): string[] => [...PROJECT_BASE_TOOL_IDS, ...(PROJECT_KIND_TOOLS[kind ?? 'general'] ?? [])];
+
 /** Project chats also get these by default: reading the project's files and remembering things. Other chats keep their own choice. */
 export const PROJECT_DEFAULT_TOOL_IDS = ['read_file', 'list_files', 'remember'];
 
@@ -58,13 +76,19 @@ export function withGroup(enabled: string[], tools: string[], on: boolean): stri
   return on ? [...enabled, ...tools.filter((t) => !enabled.includes(t))] : enabled.filter((t) => !tools.includes(t));
 }
 
-/** Project chats get the project tools; other chats never do. */
-export function applyProjectScope(tools: string[], inProject: boolean): string[] {
-  if (inProject) {
-    const defaults = [...PROJECT_TOOL_IDS, ...PROJECT_DEFAULT_TOOL_IDS];
-    return [...tools, ...defaults.filter((t) => !tools.includes(t))];
-  }
-  return tools.filter((t) => !PROJECT_TOOL_IDS.includes(t));
+/** Project chats get the tools of their kind of project; other chats never get project tools. */
+export function applyProjectScope(tools: string[], inProject: boolean, kind?: string): string[] {
+  if (!inProject) return tools.filter((t) => !PROJECT_TOOL_IDS.includes(t));
+  const own = projectToolIdsFor(kind);
+  const kept = tools.filter((t) => !PROJECT_TOOL_IDS.includes(t) || own.includes(t));
+  return [...kept, ...[...own, ...PROJECT_DEFAULT_TOOL_IDS].filter((t) => !kept.includes(t))];
+}
+
+/** The kind of the project a chat is in, or undefined outside a project. */
+export function projectKindOf(projectId: string | null | undefined): string | undefined {
+  if (!projectId) return undefined;
+  const { useProjectStore } = require('../../stores/projectStore') as typeof import('../../stores/projectStore');
+  return useProjectStore.getState().projects.find((p) => p.id === projectId)?.kind;
 }
 
 /** Where a chat's tools come from, for the label on the tools screen. */
@@ -79,7 +103,7 @@ export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): st
   // Safe mode: no tools at all, in the tool list and in what a turn sends (both read this function).
   if (useAppStore.getState().settings.safeMode) return [];
   // Only the Coder writes or runs code: every other agent loses the coding tools, and the Coder always has its core set.
-  return gateCodingTools(applyProjectScope(chosenTools(conv, appDefaults), !!conv?.projectId), conv);
+  return gateCodingTools(applyProjectScope(chosenTools(conv, appDefaults), !!conv?.projectId, projectKindOf(conv?.projectId)), conv);
 }
 
 function chosenTools(conv: ChatLike, appDefaults?: string[]): string[] {

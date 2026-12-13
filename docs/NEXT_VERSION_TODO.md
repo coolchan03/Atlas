@@ -151,3 +151,9 @@ Built, with tests, not run on a device:
 - The Test in sandbox button sits above the composer in a coding chat and runs the files the last coding task wrote (`src/coding/sandboxTestRun.ts`). JavaScript, TypeScript, Python and JSON run; HTML loads as a page; CSS and Java are structure checks. Other file types are listed as not testable.
 
 Device checks still open: that a real GitHub-project chat lands on the Coder, and how the plan-first path behaves on a slow model (the 5 minute no-progress stop still applies to each step).
+
+## Tools and therapy scoped to where they belong
+
+- Project chats used to get every project tool, whatever the project. They now get the ones for their kind (`PROJECT_KIND_TOOLS` in `src/services/tools/chatTools.ts`): school gets the maths and science helpers and source lookup, writing gets the continuity check, work gets case and source lookup, general and therapy get only the project's own documents. The Tools screen shows only those.
+- The weekly therapy card on Self check shows only when a project of the kind Therapy exists, and the session chat is filed in it.
+- Still open: app-wide default tools (web search, read link, knowledge base, step splitting) are on for every chat. Switching more of those off by default is a decision for the next round, because a fresh chat with no tools cannot look anything up.

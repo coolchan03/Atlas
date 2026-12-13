@@ -1,3 +1,4 @@
+import { useProjectStore } from '../../src/stores/projectStore';
 import { applyProjectScope, withGroup, groupIsOn, TOOL_GROUPS, PROJECT_TOOL_IDS, toolsForConversation } from '../../src/services/tools/chatTools';
 import { AVAILABLE_TOOLS } from '../../src/services/tools';
 
@@ -18,14 +19,24 @@ describe('tool permission groups', () => {
     const all = ['web_search', 'study_math', 'science_data', 'study_helpers', 'update_project_document', 'search_knowledge_base'];
     expect(applyProjectScope(all, false)).toEqual(['web_search']);
   });
-  it('gives project chats those tools without anything to switch on', () => {
-    const got = applyProjectScope(['web_search'], true);
-    for (const t of PROJECT_TOOL_IDS) expect(got).toContain(t);
-    expect(new Set(got).size).toBe(got.length);
+  it('gives a project chat only the project tools of its own kind, with nothing to switch on', () => {
+    const school = applyProjectScope(['web_search'], true, 'school');
+    for (const t of ['study_math', 'science_data', 'study_helpers', 'update_project_document', 'search_knowledge_base']) expect(school).toContain(t);
+    expect(school).not.toContain('case_status');
+    expect(school).not.toContain('check_continuity');
+    expect(new Set(school).size).toBe(school.length);
+
+    const therapy = applyProjectScope(['web_search', 'study_math', 'case_status'], true, 'therapy');
+    expect(therapy).toEqual(expect.arrayContaining(['update_project_document', 'search_knowledge_base']));
+    for (const t of ['study_math', 'science_data', 'case_status', 'check_continuity', 'add_source']) expect(therapy).not.toContain(t);
+    expect(applyProjectScope([], true, 'writing')).toContain('check_continuity');
+    expect(applyProjectScope([], true, 'work')).toContain('case_status');
   });
   it('applies to the tools a turn is sent with', () => {
+    useProjectStore.setState({ projects: [{ id: 'p1', name: 'Maths', kind: 'school' }, { id: 'p2', name: 'Therapy', kind: 'therapy' }] as never });
     const tools = ['web_search', 'study_math'];
     expect(toolsForConversation({ enabledTools: tools })).toEqual(['web_search']);
     expect(toolsForConversation({ enabledTools: tools, projectId: 'p1' })).toContain('study_math');
+    expect(toolsForConversation({ enabledTools: tools, projectId: 'p2' })).not.toContain('study_math');
   });
 });
