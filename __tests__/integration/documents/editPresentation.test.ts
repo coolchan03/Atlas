@@ -1,0 +1,37 @@
+import { installNativeBoundary } from '../../harness/nativeBoundary';
+
+const SLIDE = '<p:sld><a:p><a:r><a:t>Launch date</a:t></a:r></a:p><a:p><a:r><a:t>March 3</a:t></a:r></a:p></p:sld>';
+const archive = (files: Record<string, string>) => JSON.stringify({ files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, Buffer.from(v).toString('base64')])) });
+const unpack = (raw: string): Record<string, string> => Object.fromEntries(Object.entries(JSON.parse(raw).files as Record<string, string>).map(([k, v]) => [k, Buffer.from(v, 'base64').toString('utf8')]));
+
+describe('edit a PowerPoint deck', () => {
+  it('changes the words in a copy, keeps the other parts, and leaves the original as it was', async () => {
+    installNativeBoundary({ fs: true });
+    const RNFS = require('react-native-fs');
+    const { editPresentation } = require('../../../src/documents/presentationEdit');
+    const original = `${RNFS.DocumentDirectoryPath}/launch.pptx`;
+    await RNFS.writeFile(original, archive({ 'ppt/slides/slide1.xml': SLIDE, 'ppt/slideLayouts/slideLayout1.xml': '<layout/>' }), 'utf8');
+
+    const reply: string = await editPresentation(original, [{ old: 'March 3', new: 'April 14' }]);
+    expect(reply).toContain('Changed 1 piece of slide text');
+    expect(reply).toContain('launch (edited).pptx');
+
+    const copy = unpack(await RNFS.readFile(`${RNFS.DocumentDirectoryPath}/launch (edited).pptx`, 'utf8'));
+    expect(copy['ppt/slides/slide1.xml']).toContain('<a:t>April 14</a:t>');
+    expect(copy['ppt/slides/slide1.xml']).toContain('<a:t>Launch date</a:t>');
+    expect(copy['ppt/slideLayouts/slideLayout1.xml']).toBe('<layout/>');
+    expect(unpack(await RNFS.readFile(original, 'utf8'))['ppt/slides/slide1.xml']).toBe(SLIDE);
+  });
+
+  it('saves nothing and says why when the text is not on a slide, or the file is not a deck', async () => {
+    installNativeBoundary({ fs: true });
+    const RNFS = require('react-native-fs');
+    const { editPresentation } = require('../../../src/documents/presentationEdit');
+    const original = `${RNFS.DocumentDirectoryPath}/launch.pptx`;
+    await RNFS.writeFile(original, archive({ 'ppt/slides/slide1.xml': SLIDE }), 'utf8');
+
+    expect(await editPresentation(original, [{ old: 'June', new: 'July' }])).toMatch(/Nothing was changed\. Edit 1 did not match/);
+    expect(await editPresentation(`${RNFS.DocumentDirectoryPath}/a.docx`, [{ old: 'a', new: 'b' }])).toMatch(/Only PowerPoint/);
+    expect(await RNFS.exists(`${RNFS.DocumentDirectoryPath}/launch (edited).pptx`)).toBe(false);
+  });
+});

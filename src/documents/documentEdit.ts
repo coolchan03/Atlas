@@ -5,10 +5,12 @@
  */
 import RNFS from 'react-native-fs';
 import type { ToolDefinition } from '../services/tools/types';
-import { applyExactEdits, type ExactEdit } from '../coding/exactEdit';
+import { applyExactEdits } from '../coding/exactEdit';
+import { readEdits } from './readEdits';
 import { extractOfficeMarkdown } from '../services/officeExtract';
 import { writeDocx } from '../services/docxExport';
 import { editSpreadsheet } from './spreadsheetEdit';
+import { editPresentation } from './presentationEdit';
 
 const MAX_CHARS = 200_000;
 const CUT_MARK = '[Content truncated due to length]';
@@ -16,11 +18,6 @@ const CUT_MARK = '[Content truncated due to length]';
 const dirOf = (p: string): string => p.slice(0, Math.max(0, p.lastIndexOf('/')));
 const stemOf = (p: string): string => p.slice(p.lastIndexOf('/') + 1).replace(/\.docx$/i, '');
 
-/** The edits the model gave, as a list the exact-edit rules accept. Anything that is not old/new text is dropped here so the rules can name it. */
-export function readEdits(raw: unknown): ExactEdit[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.map((e) => ({ old: (e as { old?: unknown })?.old as string, new: (e as { new?: unknown })?.new as string }));
-}
 
 export async function editWordDocument(path: string, raw: unknown): Promise<string> {
   if (!/\.docx$/i.test(path)) return 'Only Word (.docx) files can be edited so far. Other formats can be read, not changed.';
@@ -53,11 +50,20 @@ export const DOCUMENT_EDIT_TOOL_SPECS: ToolDefinition[] = [
       sheet: { type: 'number', description: 'Worksheet number counted from 1 (default 1)' },
     },
   },
+  {
+    id: 'edit_presentation', name: 'edit_presentation', displayName: 'Edit a PowerPoint deck', icon: 'monitor',
+    description: 'Change the words on the slides of a PowerPoint (.pptx) file by exact replacement and save the result as a new copy next to it. Each edit gives the exact old text, which must appear in one place in the deck, and the new text. Layout, pictures and notes are kept.',
+    parameters: {
+      path: { type: 'string', description: 'Path to the .pptx file', required: true },
+      edits: { type: 'array', description: 'A list of { "old": exact text on a slide, "new": the replacement }', required: true },
+    },
+  },
 ];
 
 export async function runDocumentEditTool(args: Record<string, unknown>, name = 'edit_document'): Promise<string> {
   const path = typeof args.path === 'string' ? args.path.trim() : '';
   if (!path) throw new Error('Missing required parameter: path');
   if (name === 'edit_spreadsheet') return editSpreadsheet(path, args.cells, args.sheet);
+  if (name === 'edit_presentation') return editPresentation(path, args.edits);
   return editWordDocument(path, args.edits);
 }
