@@ -7,6 +7,8 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { useTheme } from '../theme';
 import { useProjectStore } from '../stores/projectStore';
 import { pauseBook, runBook, useBookRuns, type BookRun } from './bookRun';
+import { gatherProjectText } from '../writing/projectActions';
+import { ancestorsOf } from '../stores/projectTree';
 import { PUBLISHED_DOC, STAGES } from './stages';
 
 /** The line that says where a book is: its stage and chapter, or that it is finished. */
@@ -16,6 +18,10 @@ export function bookProgress(run: BookRun): string {
   const chapter = stage.perChapter && run.chapters.length ? `, chapter ${run.unit + 1} of ${run.chapters.length}` : '';
   return `Stage ${run.stage + 1} of ${STAGES.length}: ${stage.title}${chapter}`;
 }
+
+/** The project's name with the folders around it, so a book kept inside the writing folder reads as "Writing / My novel". */
+const projectPath = (projects: { id: string; name: string; parentId?: string }[], id: string): string =>
+  [...ancestorsOf(projects, id).reverse(), id].map((i) => projects.find((p) => p.id === i)?.name ?? '').filter(Boolean).join(' / ');
 
 const STATUS_TEXT: Record<BookRun['status'], string> = { ready: 'Ready', running: 'Writing', paused: 'Paused', done: 'Done', failed: 'Stopped with an error' };
 
@@ -28,9 +34,14 @@ export function BookCard() {
   const [idea, setIdea] = useState('');
   const [projectId, setProjectId] = useState('');
   const chosen = projectId || projects[0]?.id || '';
-  const create = () => {
-    if (!idea.trim() || !chosen) return;
-    useBookRuns.getState().add({ projectId: chosen, title, premise: idea.trim() });
+  const [notice, setNotice] = useState('');
+  const create = async () => {
+    if (!chosen) return;
+    setNotice('');
+    // With no idea typed, the book starts from what is already in the project or folder.
+    const premise = idea.trim() || (await gatherProjectText(chosen, 6000).catch(() => ({ text: '' }))).text;
+    if (!premise) { setNotice('Type the idea, or pick a project that already has documents in it.'); return; }
+    useBookRuns.getState().add({ projectId: chosen, title: title || projects.find((p) => p.id === chosen)?.name || '', premise });
     setTitle(''); setIdea('');
   };
   const input = [styles.input, { borderColor: colors.border, color: colors.text }];
@@ -44,12 +55,13 @@ export function BookCard() {
       <TextInput value={idea} onChangeText={setIdea} placeholder="The idea for the book" placeholderTextColor={colors.textMuted} multiline style={input} testID="book-idea" />
       {projects.length ? (
         <View style={styles.row}>
-          {projects.slice(0, 8).map((p) => (
-            <Button key={p.id} title={p.name} variant={p.id === chosen ? 'primary' : 'outline'} size="small" onPress={() => setProjectId(p.id)} testID={`book-project-${p.id}`} />
+          {projects.map((p) => (
+            <Button key={p.id} title={projectPath(projects, p.id)} variant={p.id === chosen ? 'primary' : 'outline'} size="small" onPress={() => setProjectId(p.id)} testID={`book-project-${p.id}`} />
           ))}
         </View>
       ) : <EmptyState icon="folder" title="No project yet" body="Make a project first. The book's documents are saved in it." testID="book-no-project" />}
-      <Button title="Add the book" onPress={create} disabled={!idea.trim() || !chosen} testID="book-add" />
+      {!!notice && <Text style={[styles.meta, { color: colors.error }]} testID="book-notice">{notice}</Text>}
+      <Button title="Add the book" onPress={create} disabled={!chosen} testID="book-add" />
       {runs.map((r) => (
         <View key={r.id} style={styles.run} testID={`book-run-${r.id}`}>
           <Text style={[styles.runTitle, { color: colors.text }]}>{r.title}: {STATUS_TEXT[r.status]}</Text>

@@ -24,6 +24,7 @@ import { isProtectedProjectUnlocked } from '../stores/protectedProjectStorage';
 import { Conversation } from '../types';
 import { RootStackParamList } from '../navigation/types';
 import { KnowledgeBaseSection } from './ProjectDetailKnowledgeBaseSection';
+import { ProjectActionsSection } from './ProjectActionsSection';
 import { ProjectSnapshotsSection } from './ProjectSnapshotsSection';
 import { FolderContents } from './FolderContents';
 import { isTextDocument } from '../services/rag/textDocument';
@@ -249,6 +250,7 @@ export const ProjectDetailScreen: React.FC = () => {
       <FolderContents projectId={projectId} onOpen={(id) => navigation.push('ProjectDetail', { projectId: id })} onNew={(parentId) => navigation.navigate('ProjectEdit', { parentId })} />
 
       <ProjectSnapshotsSection projectId={projectId} setAlertState={setAlertState} />
+      <ProjectActionsSection projectId={projectId} />
 
       <View style={styles.sectionsContainer}>
         {/* Knowledge Base Section */}

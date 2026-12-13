@@ -10,7 +10,7 @@ import { useProjectStore } from '../../../src/stores/projectStore';
 import { completeSmallTask } from '../../../src/services/engines';
 
 jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn() }));
-jest.mock('../../../src/services/rag', () => ({ ragService: { saveProjectNote: jest.fn(async () => undefined) } }));
+jest.mock('../../../src/services/rag', () => ({ ragService: { saveProjectNote: jest.fn(async () => undefined), getDocumentsByProject: jest.fn(async () => []), readDocumentText: jest.fn(async () => '') } }));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -20,7 +20,6 @@ beforeEach(() => {
 
 it('adds a book from an idea and shows its stage', () => {
   const screen = render(<BookCard />);
-  expect(screen.getByTestId('book-add').props.accessibilityState?.disabled).toBeTruthy();
   fireEvent.changeText(screen.getByTestId('book-title'), 'The Storm');
   fireEvent.changeText(screen.getByTestId('book-idea'), 'A ship in a storm');
   fireEvent.press(screen.getByTestId('book-add'));
