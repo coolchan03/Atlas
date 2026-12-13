@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { LowPowerCard } from '../components/LowPowerCard';
 import { useWideLayout } from '../hooks/useWideLayout';
+import { shownOnly } from '../platform/featureSupport';
 import { TileGrid } from '../components/TileGrid';
 import {
   StyleSheet, View,
@@ -30,8 +31,6 @@ import { appVersionLabel } from '../utils/appVersion';
 const literalStyles = StyleSheet.create({
   s1: { minWidth: 150, textAlign: 'right', paddingVertical: 4 },
 });
-
-
 
 type NavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'SettingsTab'>,
@@ -143,6 +142,9 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'check-square', title: 'Approvals', desc: 'Drafts Atlas prepared for you. One tap opens the share sheet, nothing is sent before that', screen: 'Approvals' as const },
                 { icon: 'user', title: 'About you', desc: 'What Atlas knows about you: your details, standing instructions, saved memories, and web form autofill', screen: 'AboutYou' as const },
                 { icon: 'github', title: 'GitHub', desc: 'Let Atlas read your repos and make changes on its own branches, with your yes for each change', screen: 'GitHub' as const },
+                { icon: 'users', title: 'People', desc: 'People to keep in touch with, next steps and check-in reminders', screen: 'People' as const },
+                { icon: 'eye', title: 'Watchers', desc: 'Everything Atlas watches: web pages, GitHub repos and YouTube channels', screen: 'Watchers' as any },
+                { icon: 'database', title: 'Database browser', desc: 'Open a SQLite file read only: tables, rows and one SELECT at a time', screen: 'Database' as const },
               ],
             },
             {
@@ -169,7 +171,7 @@ export const SettingsScreen: React.FC = () => {
             <View key={group.label} style={styles.section}>
               <Text style={styles.groupLabel}>{group.label}</Text>
               <View style={styles.navSection}>
-                {group.items.map((item, index, arr) => (
+                {shownOnly(group.items, (i) => String(i.screen)).map((item, index, arr) => (
                   <AnimatedListItem
                     key={item.screen}
                     index={index + 1}

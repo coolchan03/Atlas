@@ -37,6 +37,8 @@ const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel }> = {
   Sensors: { web: 'partial', windows: 'none' },
   // The microphone level works where the browser or Windows allows the microphone.
   NoiseMeter: { web: 'partial', windows: 'full' },
+  // The web build has no file access for SQLite; Windows uses the desktop shell and Android op-sqlite.
+  Database: { web: 'none', windows: 'full' },
 };
 
 export function supportLevel(screen: string, target: BuildTarget = currentTarget()): SupportLevel {

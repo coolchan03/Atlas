@@ -56,7 +56,10 @@ export async function askForNotifications(): Promise<boolean> {
 export async function syncAlarms(now = Date.now()): Promise<boolean> {
   const module = native();
   if (!module) return false;
-  try { await module.setAlarms(JSON.stringify(alarmsFor(useSchedule.getState().tasks, now, useQuietHours.getState().quiet))); return true; } catch { return false; /* alarms are a convenience */ }
+  const quiet = useQuietHours.getState().quiet;
+  // People reminders (crm/crmReminders.ts) ride on the same alarm list, so one hand-over sets both.
+  const people = (require('../crm/crmReminders') as typeof import('../crm/crmReminders')).peopleAlarms((require('../crm/contactStore') as typeof import('../crm/contactStore')).useContacts.getState().contacts, now, quiet);
+  try { await module.setAlarms(JSON.stringify([...alarmsFor(useSchedule.getState().tasks, now, quiet), ...people])); return true; } catch { return false; /* alarms are a convenience */ }
 }
 
 export type NotificationStatus = 'ready' | 'off' | 'unavailable';
@@ -97,5 +100,14 @@ export function startAlarmSync(): () => void {
     if (JSON.stringify(s.quiet) !== JSON.stringify(lastQuiet)) void syncAlarms();
     lastQuiet = s.quiet;
   });
-  return () => { stopTasks(); stopQuiet(); };
+  // A change to anyone's next step, check-in rule or last contact moves their reminder.
+  const peopleKey = (list: Array<{ id: string; nextDate?: number; nextStep: string; everyDays: number; lastContact?: number }>) => JSON.stringify(list.map((c) => [c.id, c.nextDate, c.nextStep, c.everyDays, c.lastContact]));
+  const contacts = (require('../crm/contactStore') as typeof import('../crm/contactStore')).useContacts;
+  let lastPeople = peopleKey(contacts.getState().contacts);
+  const stopPeople = contacts.subscribe((s) => {
+    const key = peopleKey(s.contacts);
+    if (key !== lastPeople) void syncAlarms();
+    lastPeople = key;
+  });
+  return () => { stopTasks(); stopQuiet(); stopPeople(); };
 }

@@ -1,7 +1,10 @@
 /**
  * Talks to the Windows desktop shell's database browser (desktop/lib/dbbrowse.cjs). It is read only: the shell opens the file
- * read only and refuses anything but one SELECT. On Android and the web there is no host, so the browser is not offered.
+ * read only and refuses anything but one SELECT. On Android the phone host opens a private copy of the file the same way. On the web
+ * there is no host, so the browser is not offered.
  */
+import { Platform } from 'react-native';
+
 export interface DbColumn { name: string; type: string; primaryKey: boolean }
 export interface DbTable { name: string; type: string; columns: DbColumn[] }
 export interface DbRows { columns: string[]; rows: (string | number | null)[][]; truncated: boolean }
@@ -13,14 +16,17 @@ interface DbHost {
   query: (file: string, sql: string) => Promise<Reply<DbRows>>;
 }
 
-const host = (): DbHost | undefined => (globalThis as { atlasHost?: { db?: DbHost } }).atlasHost?.db;
+/** The Windows shell's browser, or on Android the phone one (phoneDbHost.ts), which opens a private copy of the picked file. */
+const host = (): DbHost | undefined =>
+  (globalThis as { atlasHost?: { db?: DbHost } }).atlasHost?.db
+  ?? (Platform.OS === 'android' ? (require('./phoneDbHost') as typeof import('./phoneDbHost')).phoneDbHost as DbHost : undefined);
 
-/** True in the Windows app, where the desktop shell provides the database browser. */
+/** True in the Windows app and on Android. */
 export const databaseBrowserAvailable = (): boolean => typeof host()?.pick === 'function';
 
 const need = (): DbHost => {
   const h = host();
-  if (!h) throw new Error('The database browser only runs in the Windows app.');
+  if (!h) throw new Error('The database browser runs in the Windows app and on Android.');
   return h;
 };
 

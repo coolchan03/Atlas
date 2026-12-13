@@ -15,7 +15,7 @@ import type { DbRows, DbTable } from './dbClient';
 
 const cellText = (v: string | number | null): string => (v === null ? 'NULL' : String(v));
 
-/** Windows only. Opens a SQLite file read only: tables on one side, rows and a one-query box on the other. */
+/** Windows and Android. Opens a SQLite file read only: tables on one side, rows and a one-query box on the other. */
 export const DatabaseScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
   const { isWide } = useWideLayout();
@@ -46,7 +46,7 @@ export const DatabaseScreen: React.FC = () => {
     return (
       <SafeAreaView style={styles.fill} edges={['top']}>
         <ScreenHeader title="Database browser" />
-        <EmptyState icon="database" title="Windows only" body="The database browser opens files on this computer, so it runs in the Windows app." testID="db-unavailable" />
+        <EmptyState icon="database" title="Not available here" body="The database browser opens files on your device, so it runs in the Windows app and on Android." testID="db-unavailable" />
       </SafeAreaView>
     );
   }

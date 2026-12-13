@@ -1,0 +1,66 @@
+/**
+ * Everything Atlas watches, in one list: web page watches, GitHub repo watches and YouTube channel watches. They are scheduled
+ * tasks underneath (schedule/store.ts); this file picks them out and describes each one in plain words. Pure.
+ */
+import type { ScheduledTask, TaskKind } from '../schedule/store';
+
+export const WATCH_KINDS: TaskKind[] = ['watch', 'github', 'youtube'];
+
+const KIND_LABEL: Partial<Record<TaskKind, string>> = { watch: 'Web page', github: 'GitHub', youtube: 'YouTube channel' };
+
+export interface WatcherRow {
+  id: string;
+  name: string;
+  kind: string;
+  /** What is watched: the page, repos or channel. */
+  target: string;
+  /** When it runs, in words. */
+  when: string;
+  lastChecked: string;
+  enabled: boolean;
+  error?: string;
+  chatId?: string;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const WEEKDAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+
+export function whenText(t: Pick<ScheduledTask, 'repeat' | 'hour' | 'minute' | 'weekday'>): string {
+  const time = `${pad(t.hour)}:${pad(t.minute)}`;
+  if (t.repeat === 'weekly' && t.weekday !== undefined) return `${WEEKDAYS[t.weekday] ?? 'Weekly'} at ${time}`;
+  if (t.repeat === 'daily') return `Every day at ${time}`;
+  if (t.repeat === 'weekdays') return `Weekdays at ${time}`;
+  return `Once at ${time}`;
+}
+
+export function targetText(t: ScheduledTask): string {
+  if (t.kind === 'watch') return t.url ?? t.prompt;
+  if (t.kind === 'youtube') return t.url ?? t.prompt;
+  return t.prompt.split('\n')[0].slice(0, 120);
+}
+
+export function watcherRows(tasks: ScheduledTask[], now = Date.now()): WatcherRow[] {
+  return tasks
+    .filter((t) => WATCH_KINDS.includes(t.kind))
+    .map((t) => ({
+      id: t.id,
+      name: t.name,
+      kind: KIND_LABEL[t.kind] ?? t.kind,
+      target: targetText(t),
+      when: whenText(t),
+      lastChecked: t.lastRunAt !== undefined ? agoText(now - t.lastRunAt) : 'Not checked yet',
+      enabled: t.enabled,
+      error: t.lastError,
+      chatId: t.lastChatId,
+    }))
+    .sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name));
+}
+
+export function agoText(ms: number): string {
+  const min = Math.max(0, Math.floor(ms / 60000));
+  if (min < 1) return 'Checked just now';
+  if (min < 60) return `Checked ${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 48) return `Checked ${h} hour${h === 1 ? '' : 's'} ago`;
+  return `Checked ${Math.round(h / 24)} days ago`;
+}

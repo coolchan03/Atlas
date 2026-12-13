@@ -8,7 +8,7 @@ describe('database client', () => {
 
   it('is not offered without the Windows shell and says why when called', async () => {
     expect(databaseBrowserAvailable()).toBe(false);
-    await expect(loadSchema('a.db')).rejects.toThrow('only runs in the Windows app');
+    await expect(loadSchema('a.db')).rejects.toThrow('runs in the Windows app and on Android');
   });
 
   it('returns the shell reply and turns an error reply into a thrown message', async () => {

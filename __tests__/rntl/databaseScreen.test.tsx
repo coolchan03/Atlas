@@ -7,7 +7,7 @@ const rows = { ok: true, columns: ['id', 'name'], rows: [[1, 'Ada'], [2, null]],
 
 afterEach(() => { delete g.atlasHost; });
 
-it('says it is Windows only when there is no desktop shell', () => {
+it('says it is not available when there is no host', () => {
   const screen = render(<DatabaseScreen />);
   expect(screen.getByTestId('db-unavailable')).toBeTruthy();
 });
