@@ -270,6 +270,10 @@ async function runLiteRTResponseImpl(svc: any, req: GenerationRequest): Promise<
 
   const history = buildLiteRTHistory(messages);
 
+  let nativeFailure: Error | null = null;
+  // The native send can return before the reply is over, so the turn waits here for its last callback.
+  let finishTurn: () => void = () => undefined;
+  const turnDone = new Promise<void>(resolve => { finishTurn = resolve; });
   try {
     const { settings } = useAppStore.getState();
     await liteRTService.prepareConversation(conversationId, systemPrompt, {
@@ -308,6 +312,7 @@ async function runLiteRTResponseImpl(svc: any, req: GenerationRequest): Promise<
           }
         },
         onComplete: (_content: string, _reasoning: string, stats) => {
+          finishTurn();
           if (svc.abortRequested) return;
           svc.forceFlushTokens();
           svc.liteRTBenchmarkStats = stats ? { ...stats, ttft: jsTtftSeconds ?? stats.ttft } : stats;
@@ -317,13 +322,24 @@ async function runLiteRTResponseImpl(svc: any, req: GenerationRequest): Promise<
           svc.resetState();
         },
         onError: (err: Error) => {
+          finishTurn();
           if (svc.abortRequested) return;
           logger.error('[LiteRT] sendMessage error:', err.message);
+          nativeFailure = err;
           keepShownPartialOnError(svc, conversationId); // keep the partial the user already saw
         },
       },
       { imageUris, audioUris },
     );
+    // A native call that returns without a reply still has to hear back, unless the person stopped it.
+    // Stop silences the native callbacks, so a stop request ends the wait too.
+    let stopWatch: ReturnType<typeof setInterval> | undefined;
+    const stopped = new Promise<void>(resolve => {
+      stopWatch = setInterval(() => { if (svc.abortRequested) resolve(); }, 200);
+    });
+    try { await Promise.race([turnDone, stopped]); } finally { clearInterval(stopWatch); }
+    // A device error before any text arrived must reach the person; otherwise the turn reads as an empty reply.
+    if (nativeFailure && !firstTokenReceived) throw nativeFailure;
   } catch (error: any) {
     if (svc.abortRequested) return;
     keepShownPartialOnError(svc, conversationId);
