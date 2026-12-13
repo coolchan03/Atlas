@@ -5,7 +5,7 @@
  */
 import { PageCommand, PageReply, pageScript } from './pageScript';
 import { PageElement, PageSnapshot, capText, isPasswordField, isSensitive, riskReason } from './pageSnapshot';
-import { isGranted, useSiteGrants } from './siteGrants';
+import { isGranted, useSiteGrants, applyAllowed } from './siteGrants';
 import { forceHttps, isBlockedUrl } from '../tools/urlSafety';
 import { agentActivity, STOPPED_MESSAGE } from '../agentActivity';
 
@@ -157,6 +157,7 @@ export class BrowserService {
     const host = hostOf(this.currentUrl);
     const sensitive = isSensitive(el, action);
     if (!sensitive && isGranted(host)) return true;
+    if (applyAllowed(host, el.label, isPasswordField(el))) { useSiteGrants.getState().noteSubmission(host, risk); return true; }
     const decision = await confirm(
       'Let Atlas continue?',
       `Atlas wants to ${risk} on ${host || 'the page you are on'}.\n\nOnly allow this if you asked for it.`,

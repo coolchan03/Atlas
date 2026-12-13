@@ -9,6 +9,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { browserService, normalizeBrowseUrl, BrowserBridge } from '../services/browser/browserService';
 import { loadPageScript } from '../services/browser/pageScript';
 import { useSiteGrants } from '../services/browser/siteGrants';
+import { ApplySitesSection } from './ApplySitesSection';
 
 const START_PAGE = 'about:blank';
 
@@ -55,7 +56,7 @@ export const BrowserScreen: React.FC = () => {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="browser-screen">
       <ScreenHeader title="Browser" />
       <Text style={[styles.description, { color: colors.textSecondary }]}>
-        Log in to a site here yourself. Atlas never sees your password. When Atlas works on a page it asks you first before it sends, buys, pays or deletes anything.
+        Log in to a site here yourself. Atlas never sees your password. When Atlas works on a page it asks you first before it sends, buys, pays or deletes anything, unless you turn on submitting applications for a site below.
       </Text>
       <View style={[styles.bar, { borderColor: colors.border }]}>
         <TextInput
@@ -92,6 +93,7 @@ export const BrowserScreen: React.FC = () => {
           ))}
         </View>
       )}
+      <ApplySitesSection address={address} />
       {loading && <ActivityIndicator style={styles.spinner} color={colors.primary} />}
       <WebView
         ref={webRef}

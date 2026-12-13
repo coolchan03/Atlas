@@ -1,0 +1,53 @@
+import React from 'react';
+import { StyleSheet, Switch, Text, View } from 'react-native';
+import { useTheme } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { useSiteGrants } from '../services/browser/siteGrants';
+
+const hostOf = (url: string): string => url.replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
+
+/** Turn on submitting applications for the site that is open, and see what Atlas has sent. */
+export const ApplySitesSection: React.FC<{ address: string }> = ({ address }) => {
+  const { colors } = useTheme();
+  const host = hostOf(address);
+  // Select the stored objects, not fresh arrays: a new array on every read would re-render forever.
+  const applySites = useSiteGrants((s) => s.applySites);
+  const submissions = useSiteGrants((s) => s.submissions);
+  const allowApply = useSiteGrants((s) => s.allowApply);
+  const stopApply = useSiteGrants((s) => s.stopApply);
+  const on = host !== '' && host in applySites;
+  const hosts = Object.keys(applySites);
+
+  return (
+    <View style={[styles.box, { borderColor: colors.border }]} testID="apply-sites">
+      {host !== '' && (
+        <View style={styles.row}>
+          <Text style={[styles.text, { color: colors.text }]}>{`Let Atlas submit applications on ${host} without asking`}</Text>
+          <Switch value={on} onValueChange={(v) => (v ? allowApply(host) : stopApply(host))} testID="apply-switch" />
+        </View>
+      )}
+      <Text style={[styles.note, { color: colors.textSecondary }]}>
+        When this is on, Atlas presses Submit and Apply by itself on that site. It never presses a payment, purchase, delete or transfer button. A sent application cannot be taken back, so each one is listed below.
+      </Text>
+      {hosts.filter((h) => h !== host).map((h) => (
+        <View key={h} style={styles.row}>
+          <Text style={[styles.text, { color: colors.text }]}>{`${h}: submitting allowed`}</Text>
+          <Text style={[styles.link, { color: colors.primary }]} onPress={() => stopApply(h)} accessibilityRole="button" testID={`apply-stop-${h}`}>Turn off</Text>
+        </View>
+      ))}
+      {submissions.slice(0, 8).map((s) => (
+        <Text key={`${s.host}-${s.at}`} style={[styles.note, { color: colors.textMuted }]} testID="apply-log-row">
+          {`${new Date(s.at).toLocaleString()}: ${s.host}, ${s.what}`}
+        </Text>
+      ))}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  box: { marginHorizontal: SPACING.lg, marginTop: SPACING.sm, borderWidth: 1, padding: SPACING.sm, gap: SPACING.xs },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  text: { ...TYPOGRAPHY.bodySmall, flex: 1 },
+  note: { ...TYPOGRAPHY.bodySmall },
+  link: { ...TYPOGRAPHY.bodySmall },
+});

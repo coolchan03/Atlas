@@ -1,6 +1,9 @@
 /**
  * Sites the person has said Atlas may act on without asking each time ("Always on this site").
  * A grant only covers routine presses. Purchases, payments, deletes, sends and form submits always ask.
+ *
+ * Separate from that, the person can switch on "submit applications" for one site: Atlas then presses Submit and Apply there
+ * without asking. It never presses a payment, purchase, delete or transfer button, and every submit is written to a log.
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -11,10 +14,22 @@ interface State {
   sites: Record<string, number>;
   grant: (host: string) => void;
   revoke: (host: string) => void;
+  /** Hosts where the person let Atlas submit applications, with when. */
+  applySites: Record<string, number>;
+  allowApply: (host: string) => void;
+  stopApply: (host: string) => void;
+  /** The last submits Atlas made without asking, newest first. */
+  submissions: Array<{ host: string; what: string; at: number }>;
+  noteSubmission: (host: string, what: string) => void;
 }
 
 export const useSiteGrants = create<State>()(persist((set) => ({
   sites: {},
+  applySites: {},
+  submissions: [],
+  allowApply: (host) => set((s) => ({ applySites: { ...s.applySites, [host]: Date.now() } })),
+  stopApply: (host) => set((s) => { const next = { ...s.applySites }; delete next[host]; return { applySites: next }; }),
+  noteSubmission: (host, what) => set((s) => ({ submissions: [{ host, what: what.slice(0, 120), at: Date.now() }, ...s.submissions].slice(0, 50) })),
   grant: (host) => set((s) => ({ sites: { ...s.sites, [host]: Date.now() } })),
   revoke: (host) => set((s) => {
     const next = { ...s.sites };
@@ -24,7 +39,16 @@ export const useSiteGrants = create<State>()(persist((set) => ({
 }), {
   name: 'atlas-site-grants',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ sites: s.sites }),
+  partialize: (s) => ({ sites: s.sites, applySites: s.applySites, submissions: s.submissions }),
 }));
 
 export const isGranted = (host: string): boolean => host !== '' && host in useSiteGrants.getState().sites;
+
+/** Buttons that spend money or destroy something. An application grant never covers these. */
+const NEVER_AUTO = /\b(buy|purchase|pay|payment|checkout|check out|order|place order|delete|remove|transfer|donate|subscribe|book|sign out|log out)\b/i;
+
+/** Whether Atlas may press this without asking: the host allows applications and the button is not a payment or a delete. */
+export function applyAllowed(host: string, label: string, isPassword: boolean): boolean {
+  if (!host || isPassword || NEVER_AUTO.test(label)) return false;
+  return host in useSiteGrants.getState().applySites;
+}

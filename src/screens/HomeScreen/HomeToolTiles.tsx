@@ -14,7 +14,8 @@ const TOOLS = [
   { screen: 'CodeSandbox', icon: 'terminal', title: 'Code sandbox', meta: 'Write JavaScript and run it on this phone', id: 'home-code-sandbox' },
   { action: 'coding-chat', icon: 'code', title: 'Coding chat', meta: 'A chat where every message is a coding task', id: 'home-coding-chat' },
   { screen: 'LearningPath', icon: 'map', title: 'Learning path', meta: 'A week-by-week plan for a goal, with checkpoints', id: 'home-learning-path' },
-  { screen: 'ResumeTools', icon: 'file-text', title: 'Resume tools', meta: 'Check a resume and see keywords a posting asks for', id: 'home-resume-tools' },
+  { screen: 'ResumeTools', icon: 'file-text', title: 'Resume tools', meta: 'Upload a resume or CV, tailor it to a posting, check it', id: 'home-resume-tools' },
+  { screen: 'Browser', icon: 'globe', title: 'Browser', meta: 'Log in to a site yourself; watch and allow what Atlas does on it', id: 'home-browser' },
 ] as const;
 
 type ToolTile = { screen?: string; action?: 'coding-chat'; icon: string; title: string; meta: string; id: string };

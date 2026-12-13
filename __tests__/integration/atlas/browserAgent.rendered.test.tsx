@@ -25,6 +25,7 @@ jest.mock('react-native-webview', () => {
       { id: 2, kind: 'field', label: 'Card password', inputType: 'password' },
       { id: 3, kind: 'button', inputType: 'submit', label: 'Place order' },
       { id: 4, kind: 'button', inputType: 'submit', label: 'Save changes' },
+      { id: 5, kind: 'button', inputType: 'submit', label: 'Submit application' },
     ],
   };
   const FakeWebView = React.forwardRef((props: any, ref: any) => {
@@ -142,3 +143,38 @@ it('a routine press on a site the person allows goes through without asking agai
   alert.mockRestore();
 });
 
+
+it('submits an application without asking once the person allows it for the site, never presses Place order, and logs the send', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { Alert } = require('react-native');
+  const { ApplySitesSection } = require('../../../src/screens/ApplySitesSection');
+  const { useSiteGrants } = require('../../../src/services/browser/siteGrants');
+  const { BrowserScreen } = require('../../../src/screens/BrowserScreen');
+  const { runBrowserTool } = require('../../../src/services/browser/browserTools');
+  useSiteGrants.setState({ sites: {}, applySites: {}, submissions: [] });
+
+  // The person turns it on for the open site, on the switch they can see.
+  const section = rtl.render(React.createElement(ApplySitesSection, { address: 'https://shop.example.com/checkout' }));
+  rtl.fireEvent(section.getByTestId('apply-switch'), 'valueChange', true);
+  expect(Object.keys(useSiteGrants.getState().applySites)).toEqual(['shop.example.com']);
+
+  rtl.render(React.createElement(BrowserScreen));
+  let result = '';
+  await rtl.act(async () => { result = await runBrowserTool('browse_open', { url: 'shop.example.com/checkout' }); });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((...args: unknown[]) => { pressButton(args, 'Deny'); });
+
+  const before = mockClicked.length;
+  await rtl.act(async () => { result = await runBrowserTool('browse_click', { id: 5 }); });
+  expect(alert).not.toHaveBeenCalled();
+  expect(result).toContain('Pressed "Submit application"');
+  expect(mockClicked.length).toBe(before + 1);
+  expect(useSiteGrants.getState().submissions[0]).toMatchObject({ host: 'shop.example.com' });
+
+  // A purchase button is never covered, so it still asks, and the answer here is no.
+  await rtl.act(async () => { result = await runBrowserTool('browse_click', { id: 3 }); });
+  expect(alert).toHaveBeenCalledTimes(1);
+  expect(result).toContain('did not allow');
+  alert.mockRestore();
+});
