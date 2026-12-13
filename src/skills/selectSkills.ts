@@ -12,10 +12,22 @@ const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w
 /** A rough stem: the ending taken off, and a final e too, so style, styles and styled meet. */
 const stem = (w: string) => (w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '').replace(/e$/, '') : w);
 
+/** Short words people type for a skill whose real name is longer. */
+const SKILL_ALIASES: Record<string, string> = { convert: 'bank-statement-to-csv', statement: 'bank-statement-to-csv', statements: 'bank-statement-to-csv', csv: 'bank-statement-to-csv' };
+
+/** The skills a typed word can mean: the exact name, an alias, or the one skill whose name starts with it. */
+function namedBy(word: string, skills: Skill[]): Skill | undefined {
+  const callable = skills.filter((s) => s.enabled && s.userInvocable);
+  const exact = callable.find((s) => s.name === word) ?? callable.find((s) => s.name === SKILL_ALIASES[word]);
+  if (exact) return exact;
+  const starts = callable.filter((s) => s.name.startsWith(word));
+  return starts.length === 1 ? starts[0] : undefined;
+}
+
 /** The skill named at the start of the message ("/name rest"), if it can be called that way. */
 export function calledSkill(message: string, skills: Skill[]): Skill | undefined {
   const m = /^\s*\/([a-z0-9-]+)\b/i.exec(message);
-  return m ? skills.find((s) => s.enabled && s.userInvocable && s.name === m[1].toLowerCase()) : undefined;
+  return m ? namedBy(m[1].toLowerCase(), skills) : undefined;
 }
 
 /** Words shared between the message and a skill, name words counting triple. */
@@ -104,7 +116,7 @@ export function skillSuggestions(message: string, skills: Skill[], limit = 5): S
   if (!m) return [];
   const prefix = m[1].toLowerCase();
   return skills
-    .filter((s) => s.enabled && s.userInvocable && s.name.startsWith(prefix))
+    .filter((s) => s.enabled && s.userInvocable && (s.name.startsWith(prefix) || (prefix.length > 0 && s.name === SKILL_ALIASES[prefix])))
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, limit);
 }

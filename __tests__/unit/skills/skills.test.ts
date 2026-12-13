@@ -84,6 +84,15 @@ describe('choosing a skill for a message', () => {
     expect(calledSkill('/missing hello', all)).toBeUndefined();
   });
 
+  it('calls a skill by a short alias or a prefix only one skill starts with', () => {
+    const bank = skill({ name: 'bank-statement-to-csv', description: 'Turn a bank statement into a CSV.' });
+    expect(calledSkill('/convert bank statements to csv', [bank, poems])?.name).toBe('bank-statement-to-csv');
+    expect(calledSkill('/bank please', [bank, poems])?.name).toBe('bank-statement-to-csv');
+    const poster = skill({ name: 'poster', description: 'Plan a poster.' });
+    expect(calledSkill('/po hello', [poems, poster])).toBeUndefined(); // two start with po
+    expect(calledSkill('/poe hello', [poems, poster])?.name).toBe('poet');
+  });
+
   it('adds the instructions to the prompt, cut to the room a small model has', () => {
     expect(skillsNote('summarize meeting notes', all, 4096)).toContain('SKILL "summarize-meeting-notes"');
     expect(skillsNote('summarize meeting notes', all, 4096)).toContain('List decisions, then action items.');
