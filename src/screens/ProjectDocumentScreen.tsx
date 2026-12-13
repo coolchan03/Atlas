@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { PaneLayout } from '../components/PaneLayout';
 import { TWO_PANE_MIN_WIDTH } from '../layout/panePlanner';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -157,7 +158,7 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
         </View>
       ) : (
         <DocumentPanes wide={wide} tools={draftTools}>
-        <KeyboardAvoidingView style={styles.content} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={styles.content} behavior={Platform.OS === 'android' ? 'height' : 'padding'}>
           <Text style={styles.label}>Name</Text>
           <TextInput value={name} onChangeText={setName} placeholder="e.g. Current Progress" placeholderTextColor={colors.textMuted} style={styles.nameInput} testID="project-doc-name" />
           <View style={styles.modeRow}>

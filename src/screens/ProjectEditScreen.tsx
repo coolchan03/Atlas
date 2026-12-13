@@ -7,11 +7,11 @@ import {
   TouchableOpacity,
   TextInput,
   Switch,
-  KeyboardAvoidingView,
   Platform,
   InteractionManager,
   Alert, Modal,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
