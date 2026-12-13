@@ -52,6 +52,8 @@ import { InteractionManager } from 'react-native';
 /** Wait for loading UI to render before blocking the JS bridge with native calls. */
 function waitForRenderFrame(): Promise<void> {
   return new Promise<void>(resolve => {
+    // A load that outlives its screen can wake after the native modules are gone; just wait out the frame then.
+    if (!InteractionManager?.runAfterInteractions) { setTimeout(resolve, 350); return; }
     InteractionManager.runAfterInteractions(() => setTimeout(resolve, 350));
   });
 }
