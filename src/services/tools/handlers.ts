@@ -28,6 +28,7 @@ import { ROLE_TOOL_IDS, runRoleTool } from '../../roles/roleTools';
 import { PLAN_FIRST_MESSAGE, hasPlan, markPlanned } from '../../coding/bigTaskPlan';
 import { isBigTask } from '../../coding/codingChat';
 import { pathForChat } from '../../coding/workFolder';
+import { EXTRA_TOOL_IDS, runExtraTool } from './extraTools';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
   const durationMs = Date.now() - start;
@@ -53,6 +54,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (NETWORK_TOOLS.includes(call.name) && offGridOn()) {
     return 'Off-grid mode is on, so internet tools are off. Answer from the offline library and what you know, and say the answer was not checked online.';
   }
+  if (EXTRA_TOOL_IDS.has(call.name)) return runExtraTool(call.name, call.arguments ?? {});
   if (call.name === 'ask_specialist') return require('../agentConsult').consultSpecialist(call.arguments ?? {}, call.signal);
   if (call.name.startsWith('browse_')) return (await import('../browser/browserTools')).runBrowserTool(call.name, call.arguments ?? {});
   if (call.name.startsWith('github_')) return (await import('../github/githubTools')).runGitHubTool(call.name, call.arguments ?? {});

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
 import { PROVIDERS, useSearchSettings, searchWeb } from '../services/tools/webSearchProviders';
+import { desktopExtrasAvailable } from '../windowsHost/host';
+import { LocalSearxngPanel } from '../windowsHost/LocalSearxngPanel';
 const COLOR_FFF = '#fff';
 const literalStyles = StyleSheet.create({
   s1: { fontSize: 13 },
@@ -37,13 +39,14 @@ export function WebSearchSettings() {
       <Text style={[st.h, { color: colors.text }]}>Web search provider</Text>
       <Text style={[st.p, { color: colors.textSecondary }]}>Used by the Web search tool. If your choice fails, the built-in metasearch, then DuckDuckGo, then Brave are tried.</Text>
       <View style={st.wrap}>
-        {PROVIDERS.map((p) => (
+        {PROVIDERS.filter((p) => p.id !== 'local' || desktopExtrasAvailable()).map((p) => (
           <TouchableOpacity key={p.id} onPress={() => s.setProvider(p.id)} style={[st.pill, { backgroundColor: p.id === s.provider ? colors.primary : colors.background }]}>
             <Text style={[{ color: p.id === s.provider ? COLOR_FFF : colors.text }, literalStyles.s1]}>{p.name}</Text>
           </TouchableOpacity>
         ))}
       </View>
       <Text style={[st.p, [{ color: colors.textSecondary }, literalStyles.s2]]}>{current.note}</Text>
+      {current.id === 'local' && <LocalSearxngPanel />}
       {current.needs === 'url' && (
         <TextInput
           style={[st.input, { color: colors.text, backgroundColor: colors.background }]}

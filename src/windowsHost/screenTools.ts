@@ -1,0 +1,79 @@
+/**
+ * Screen control tools for the Windows app: look at the screen, click, type, press keys. The desktop side
+ * (desktop/lib/screen.cjs) keeps the hard rules: a click needs a look from the last two minutes and a point on that screen.
+ * Here: the tools are offered only in the Windows app, they do nothing unless screen control is on, and every call goes
+ * through the usual yes from the person (none of these names is on the read list in toolPolicy.ts).
+ */
+import type { ToolDefinition } from '../services/tools/types';
+import { callDesktop } from './host';
+import { useDesktopSettings } from './desktopSettings';
+
+type Element = { name: string; type: string; x: number; y: number; w: number; h: number; enabled?: boolean };
+type Look = { window: string; screen: { w: number; h: number }; elements: Element[]; windows: { app: string; title: string }[]; image?: { path: string } | null };
+
+const OFF = 'Screen control is off. The person can turn it on under Coding rules in the Windows app.';
+
+/** The look as text a model can act on: numbered controls with their centres, then the open windows. */
+export function describeLook(look: Look): string {
+  const lines = [`Active window: ${look.window || '(no title)'}. Screen ${look.screen.w} by ${look.screen.h}.`];
+  if (!look.elements.length) lines.push('No named controls were found in this window.');
+  look.elements.forEach((e, i) => {
+    const cx = Math.round(e.x + e.w / 2);
+    const cy = Math.round(e.y + e.h / 2);
+    lines.push(`${i + 1}. ${e.type} "${e.name}" at ${cx},${cy}${e.enabled === false ? ' (greyed out)' : ''}`);
+  });
+  if (look.windows.length) lines.push(`Open windows: ${look.windows.map((w) => `${w.title} (${w.app})`).join('; ')}`);
+  if (look.image?.path) lines.push(`Screenshot saved to ${look.image.path}.`);
+  lines.push('Click a control by its number with screen_click. Look again after anything changes.');
+  return lines.join('\n');
+}
+
+const call = async (name: string, req: Record<string, unknown>) =>
+  callDesktop(name, { ...req, enabled: useDesktopSettings.getState().screenControl, approved: true });
+
+export async function runScreenTool(name: string, args: Record<string, unknown>): Promise<string> {
+  if (!useDesktopSettings.getState().screenControl) return OFF;
+  try {
+    if (name === 'screen_look') return describeLook(await call('screen:look', {}));
+    if (name === 'screen_click') {
+      const r = await call('screen:click', { element: args.element, x: args.x, y: args.y, button: args.button, double: args.double });
+      return `Clicked ${r.clicked} with the ${r.button} button${r.times > 1 ? ' twice' : ''}. Look at the screen again before the next click.`;
+    }
+    if (name === 'screen_type') return `Typed ${(await call('screen:type', { text: args.text })).typed} characters into the focused field.`;
+    if (name === 'screen_key') return `Pressed ${(await call('screen:key', { combo: args.keys })).pressed}.`;
+  } catch (e) {
+    return `That did not happen: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  throw new Error(`Unknown screen tool: ${name}`);
+}
+
+export const SCREEN_TOOL_SPECS: ToolDefinition[] = [
+  {
+    id: 'screen_look', name: 'screen_look', displayName: 'Look at the screen', icon: 'monitor', windowsOnly: true,
+    description: 'See what is on the Windows screen: the active window, its buttons, fields and menu items numbered with their positions, and the open windows. A screenshot is saved for the person. Call it before every click.',
+    parameters: {},
+  },
+  {
+    id: 'screen_click', name: 'screen_click', displayName: 'Click on the screen', icon: 'mouse-pointer', windowsOnly: true,
+    description: 'Click a control from the last screen_look by its number (preferred), or a point x,y on the screen. The look must be under two minutes old. The person approves each click.',
+    parameters: {
+      element: { type: 'number', description: 'Number of the control from the last look' },
+      x: { type: 'number', description: 'Screen x, only when there is no number' },
+      y: { type: 'number', description: 'Screen y, only when there is no number' },
+      button: { type: 'string', description: 'left (default) or right', enum: ['left', 'right'] },
+      double: { type: 'string', description: 'true for a double click', enum: ['true', 'false'] },
+    },
+  },
+  {
+    id: 'screen_type', name: 'screen_type', displayName: 'Type on the screen', icon: 'type', windowsOnly: true,
+    description: 'Type text into the field that has the focus (click it first). Line breaks press Enter. Never type a password; ask the person to type it.',
+    parameters: { text: { type: 'string', description: 'The text to type', required: true } },
+  },
+  {
+    id: 'screen_key', name: 'screen_key', displayName: 'Press keys', icon: 'command', windowsOnly: true,
+    description: 'Press a key or shortcut in the active window: Enter, Tab, Esc, arrows, F1 to F12, or ctrl/shift/alt with a letter or digit, e.g. ctrl+s.',
+    parameters: { keys: { type: 'string', description: 'The key or shortcut, e.g. ctrl+s', required: true } },
+  },
+];
+
+export const SCREEN_TOOL_IDS = new Set(SCREEN_TOOL_SPECS.map((s) => s.id));

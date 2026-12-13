@@ -1,0 +1,83 @@
+import { runScreenTool, describeLook } from '../../../src/windowsHost/screenTools';
+import { useDesktopSettings } from '../../../src/windowsHost/desktopSettings';
+import { vscodePath, runVscodeTool } from '../../../src/windowsHost/vscodeTool';
+import { useSearchSettings, searchWeb } from '../../../src/services/tools/webSearchProviders';
+import { AVAILABLE_TOOLS } from '../../../src/services/tools/registry';
+import { executeToolCall } from '../../../src/services/tools/handlers';
+import { classifyTool } from '../../../src/services/tools/toolPolicy';
+import { relevantTools } from '../../../src/services/tools/relevantTools';
+
+const calls: Array<[string, any]> = [];
+const replies: Record<string, any> = {};
+beforeEach(() => {
+  calls.length = 0;
+  (globalThis as any).atlasHost = {
+    shell: { run: async () => ({}) },
+    ext: async (name: string, req: any) => {
+      calls.push([name, req]);
+      const r = replies[name];
+      if (r instanceof Error) throw r;
+      return typeof r === 'function' ? r(req) : r;
+    },
+  };
+  useDesktopSettings.setState({ screenControl: true });
+});
+afterAll(() => { delete (globalThis as any).atlasHost; });
+
+const LOOK = { window: 'Notepad', screen: { w: 1920, h: 1080 }, elements: [{ name: 'File', type: 'MenuItem', x: 0, y: 0, w: 40, h: 20 }, { name: 'Save', type: 'Button', x: 100, y: 200, w: 80, h: 30, enabled: false }], windows: [{ app: 'notepad', title: 'a.txt - Notepad' }], image: { path: '/atlas/screens/s.png' } };
+
+it('lists the controls with numbers and centres, and says where the screenshot is', () => {
+  const text = describeLook(LOOK);
+  expect(text).toContain('1. MenuItem "File" at 20,10');
+  expect(text).toContain('2. Button "Save" at 140,215 (greyed out)');
+  expect(text).toContain('/atlas/screens/s.png');
+});
+
+it('does nothing while screen control is off, and passes the switch and the approval to the desktop', async () => {
+  useDesktopSettings.setState({ screenControl: false });
+  expect(await runScreenTool('screen_look', {})).toMatch(/Screen control is off/);
+  expect(calls).toHaveLength(0);
+  useDesktopSettings.setState({ screenControl: true });
+  replies['screen:look'] = LOOK;
+  expect(await runScreenTool('screen_look', {})).toContain('Active window: Notepad');
+  expect(calls[0]).toEqual(['screen:look', { enabled: true, approved: true }]);
+  replies['screen:click'] = new Error('The last look is more than two minutes old.');
+  expect(await runScreenTool('screen_click', { element: 1 })).toMatch(/did not happen: The last look/);
+});
+
+it('is a Windows tool that asks first, reached through the tool dispatcher', async () => {
+  const ids = AVAILABLE_TOOLS.map((t) => t.id);
+  for (const id of ['screen_look', 'screen_click', 'screen_type', 'screen_key', 'open_in_vscode']) {
+    expect(ids).toContain(id);
+    expect(classifyTool(id)).toBe('write');
+  }
+  replies['screen:key'] = { pressed: 'ctrl+s' };
+  const r = await executeToolCall({ name: 'screen_key', arguments: { keys: 'ctrl+s' } });
+  expect(r.error).toBeUndefined();
+  expect(r.content).toBe('Pressed ctrl+s.');
+  expect(relevantTools('click the save button on my screen', ['screen_look', 'screen_click', 'open_in_vscode'])).toEqual(['screen_look', 'screen_click']);
+});
+
+it('opens VS Code at the work-folder path and line', async () => {
+  expect(vscodePath('src/a.ts', 'C:\\code\\shop')).toBe('/C:/code/shop/src/a.ts');
+  expect(vscodePath('D:\\x\\y.ts', '')).toBe('/D:/x/y.ts');
+  replies['vscode:open'] = (req: any) => ({ opened: req.path });
+  expect(await runVscodeTool({ path: 'D:\\x\\y.ts', line: 7 })).toBe('Opened /D:/x/y.ts in VS Code at line 7. If nothing opened, VS Code is not installed on this PC.');
+});
+
+it('local SearXNG starts through the desktop and falls back to the built-in metasearch when it fails', async () => {
+  useSearchSettings.setState({ provider: 'local', results: 3 });
+  replies['searxng:start'] = { url: 'http://127.0.0.1:8888', running: true };
+  const fetchMock = jest.fn(async (url: string) => {
+    if (url.startsWith('http://127.0.0.1:8888/search')) return { ok: true, json: async () => ({ results: [{ title: 'Boil water', url: 'https://a.org', content: 'one minute' }] }) };
+    throw new Error('offline');
+  });
+  (globalThis as any).fetch = fetchMock;
+  const r = await searchWeb('boil water', async () => []);
+  expect(r.provider).toBe('local');
+  expect(r.results[0].title).toBe('Boil water');
+  replies['searxng:start'] = new Error('Local SearXNG is not set up yet.');
+  const r2 = await searchWeb('boil water', async () => [{ title: 'From Brave', snippet: 's', url: 'https://b.org' }]);
+  expect(r2.provider).toBe('meta');
+  expect(r2.notes[0]).toMatch(/local: Local SearXNG is not set up/);
+});

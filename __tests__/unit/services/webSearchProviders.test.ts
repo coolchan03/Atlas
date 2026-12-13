@@ -16,7 +16,7 @@ beforeEach(() => { fetchMock = jest.fn(); (global as any).fetch = fetchMock; bra
 
 describe('web search providers', () => {
   it('describes every provider and keeps keys in the keychain', async () => {
-    expect(PROVIDERS.map((p) => p.id)).toEqual(['meta', 'searxng', 'duckduckgo', 'brave', 'exa', 'parallel', 'tavily']);
+    expect(PROVIDERS.map((p) => p.id)).toEqual(['meta', 'local', 'searxng', 'duckduckgo', 'brave', 'exa', 'parallel', 'tavily']);
     const { setKey, setSearxngUrl, setProvider, setResults } = useSearchSettings.getState();
     setKey('exa', '  secret '); expect(useSearchSettings.getState().keys.exa).toBe('secret'); expect(Keychain.setGenericPassword).toHaveBeenCalled();
     setKey('exa', ''); expect(Keychain.resetGenericPassword).toHaveBeenCalled();

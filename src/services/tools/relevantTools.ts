@@ -5,6 +5,7 @@
  * servers) are always kept: they are routed separately. A message that needs no tool sends none of the built-in ones.
  */
 import { severalParts } from '../../workflows/bigRequest';
+import { EXTRA_TRIGGERS } from './extraTools';
 
 const ASKS_FACT = /\b(who|what|when|where|which|how many|how much|latest|news|today|tonight|now|current|price|cost|score|weather|forecast|search|look up|find out|google|http|www\.|\.com)\b/i;
 
@@ -88,7 +89,7 @@ export function relevantTools(message: string, enabled: string[], opts: { used?:
   const used = new Set(opts.used ?? []);
   return enabled.filter((tool) => {
     if (used.has(tool)) return true;
-    const trigger = TRIGGERS[tool];
+    const trigger = TRIGGERS[tool] ?? EXTRA_TRIGGERS[tool];
     if (!trigger) return true; // not a built-in tool: kept (servers' tools are routed on their own)
     if (tool === 'search_knowledge_base' || tool === 'update_project_document') return !!opts.projectHasDocs; // in a project they are always on offer
     return trigger.test(message);

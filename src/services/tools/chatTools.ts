@@ -7,6 +7,7 @@ import { useAppStore, STUDY_TOOL_IDS } from '../../stores/appStore';
 import { useAgentStore } from '../../stores/agentStore';
 import { useChatStore } from '../../stores/chatStore';
 import { gateCodingTools } from '../../coding/codingChat';
+import { EXTRA_TOOL_GROUPS } from './extraTools';
 
 type ChatLike = { enabledTools?: string[]; agentId?: string | null; projectId?: string | null } | null | undefined;
 
@@ -56,6 +57,7 @@ export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools
   { id: 'memory', label: 'Memory', hint: 'Remember things about you', tools: ['remember'] },
   { id: 'agent', label: 'Browse, GitHub and drafts', hint: 'Open and use websites (asks before each press and each form field, unless you allow job applications on a site in the Browser screen), read and change your GitHub repos on their own branches (asks first), run code, and prepare drafts for you to approve', tools: ['browse_open', 'browse_read', 'browse_click', 'browse_type', 'browse_autofill', 'run_code', 'run_checks', 'check_page', 'queue_for_approval', 'morning_digest', 'github_repos', 'github_list', 'github_read', 'github_write', 'github_prs', 'github_open_pr', 'github_merge_pr', 'github_workflows', 'github_run_workflow', 'github_runs', 'github_account_repos', 'github_create_repo', 'github_status'] },
   { id: 'phone', label: 'Phone', hint: 'Location, places on your offline maps, battery and storage, drafting texts and emails, reminders', tools: ['my_location', 'list_maps', 'map_places', 'get_device_info', 'draft_message', 'schedule_task', 'make_helper', 'clipboard_copy', 'share_text'] },
+  ...EXTRA_TOOL_GROUPS,
 ];
 
 /** Tools grouped under their permission group, in group order. A tool sits under the first group that lists it. */

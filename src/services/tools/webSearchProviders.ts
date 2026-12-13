@@ -9,10 +9,11 @@ import * as Keychain from 'react-native-keychain';
  * API keys use OS Keychain; non-secret settings use AsyncStorage. If the chosen provider fails,
  * the built-in metasearch, DuckDuckGo and then Brave are tried so search keeps working.
  */
-export type SearchProvider = 'meta' | 'brave' | 'duckduckgo' | 'searxng' | 'exa' | 'parallel' | 'tavily';
+export type SearchProvider = 'meta' | 'local' | 'brave' | 'duckduckgo' | 'searxng' | 'exa' | 'parallel' | 'tavily';
 
 export const PROVIDERS: { id: SearchProvider; name: string; needs: 'none' | 'url' | 'key'; note: string }[] = [
   { id: 'meta', name: 'Built-in metasearch', needs: 'none', note: 'Like SearXNG, but inside the app: asks DuckDuckGo, Brave, Mojeek and Wikipedia at the same time and merges the results. No server, no key.' },
+  { id: 'local', name: 'Local SearXNG', needs: 'none', note: 'SearXNG running on this PC (Windows app). Set it up once below; Atlas starts it when you search and uses the built-in metasearch when it is off.' },
   { id: 'searxng', name: 'SearXNG server', needs: 'url', note: 'Your own or a public SearXNG server. JSON output must be enabled on the server (search.formats: json).' },
   { id: 'duckduckgo', name: 'DuckDuckGo', needs: 'none', note: 'Free, no key.' },
   { id: 'brave', name: 'Brave (web page)', needs: 'none', note: 'Free, no key. The original built-in search.' },
@@ -97,8 +98,8 @@ const decode = (s: string) =>
 const strip = (s: string) => decode(s.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
 const cut = (s: string, n = 600) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
-async function searxng(q: string, n: number): Promise<WebResult[]> {
-  const base = useSearchSettings.getState().searxngUrl;
+async function searxng(q: string, n: number, address?: string): Promise<WebResult[]> {
+  const base = address ?? useSearchSettings.getState().searxngUrl;
   if (!base) throw new Error('No SearXNG address set (Tools screen).');
   const r = await timed(`${base}/search?q=${encodeURIComponent(q)}&format=json`, { headers: { Accept: 'application/json', 'User-Agent': UA } });
   const j: any = await r.json();
@@ -225,8 +226,15 @@ async function meta(q: string, n: number, braveFallback?: (q: string) => Promise
     .map((r) => ({ title: r.title, url: r.url, snippet: `${r.snippet}${r.snippet ? ' ' : ''}(found by ${r.engines.join(', ')})` }));
 }
 
+/** SearXNG on this PC: the Windows app starts it if needed (desktop/lib/searxng.cjs), then it is asked like any SearXNG server. */
+async function local(q: string, n: number): Promise<WebResult[]> {
+  const { callDesktop } = require('../../windowsHost/host') as typeof import('../../windowsHost/host');
+  const status = await callDesktop<{ url: string; running: boolean }>('searxng:start');
+  return searxng(q, n, status.url);
+}
+
 const RUNNERS: Partial<Record<SearchProvider, (q: string, n: number) => Promise<WebResult[]>>> = {
-  searxng, duckduckgo, exa, parallel, tavily,
+  searxng: (q, n) => searxng(q, n), local, duckduckgo, exa, parallel, tavily,
 };
 
 /**
@@ -239,6 +247,7 @@ export async function searchWeb(q: string, braveFallback: (q: string) => Promise
   // hands the query to someone else. The free public engines back each other up.
   const order: SearchProvider[] = (
     provider === 'meta' ? ['meta']
+      : provider === 'local' ? ['local', 'meta'] // both stay on engines the person already chose: SearXNG's own, then the same kind inside the app
       : provider === 'duckduckgo' ? ['duckduckgo', 'brave']
         : provider === 'brave' ? ['brave', 'duckduckgo']
           : [provider]

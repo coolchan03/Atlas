@@ -1,4 +1,4 @@
-import { ToolDefinition } from './types';
+import { ToolDefinition } from './types'; import { EXTRA_TOOL_SPECS } from './extraTools';
 import { GITHUB_TOOL_SPECS } from '../github/githubToolSpecs';
 import { SANDBOX_TOOL_SPECS } from '../sandbox/sandboxToolSpecs';
 import { DRAFT_TOOL_SPECS } from './draftToolSpecs';
@@ -460,7 +460,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       submit: { type: 'string', description: 'true to send the form after typing (the person is asked first)', enum: ['true', 'false'] },
     },
   },
-  CODING_TOOL_DEF,
+  CODING_TOOL_DEF, ...EXTRA_TOOL_SPECS,
 ];
 
 export function getToolsAsOpenAISchema(enabledToolIds: string[]) {
