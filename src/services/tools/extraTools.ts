@@ -10,6 +10,7 @@ import { VERCEL_TOOL_SPECS } from '../../devlinks/vercel';
 import { REVERSE_TOOL_SPECS } from '../../devlinks/reverseEngineer';
 import { CODING_TASKS_TOOL_SPECS } from '../../coding/codingTaskList';
 import { CANVAS_TOOL_SPECS } from '../../widgets/canvas/canvasTool';
+import { PDF_FORM_TOOL_SPECS } from '../../pdfForms/pdfFormTool';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...SCREEN_TOOL_SPECS,
@@ -19,6 +20,7 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...REVERSE_TOOL_SPECS,
   ...CODING_TASKS_TOOL_SPECS,
   ...CANVAS_TOOL_SPECS,
+  ...PDF_FORM_TOOL_SPECS,
 ];
 
 /** Permission groups for these tools, shown with the other groups on the tools screen (chatTools.ts). */
@@ -27,6 +29,7 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'devlinks', label: 'Developer links', hint: 'Open files in VS Code (Windows app), read Vercel deploy status (read only), and reverse engineering helpers: API calls from a HAR file, decode tokens, JSON to types, what a file is', tools: ['open_in_vscode', 'vercel_status', 'reverse_engineer'] },
   { id: 'tasklist', label: 'Task list', hint: 'A short list of steps for a coding job, ticked off as the work goes, shown in the chat', tools: ['coding_tasks'] },
   { id: 'canvaswidget', label: 'Canvas widget', hint: 'Design the free-form home-screen widget: shapes, text, icons, pictures, rings, gradients and live values. Asks before saving a design', tools: ['canvas_widget_show', 'design_canvas_widget'] },
+  { id: 'pdfforms', label: 'PDF forms', hint: 'Read the fields of a PDF form and save a filled copy; the original is kept and signatures are left to you. Asks before saving', tools: ['pdf_form_fields', 'pdf_form_fill'] },
   { id: 'watchers', label: 'Watch channels', hint: 'Watch a YouTube channel and get notes on each new video from its captions', tools: ['watch_youtube_channel'] },
 ];
 
@@ -42,6 +45,8 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   coding_tasks: /\b(code|coding|build|implement|refactor|fix|feature|app|steps?|task list|todo|plan)\b/i,
   canvas_widget_show: /\b(widgets?|home ?screen|kwgt|clock face)\b/i,
   design_canvas_widget: /\b(widgets?|home ?screen|kwgt|clock face)\b/i,
+  pdf_form_fields: /\b(pdf|forms?|fill(able)?|fields?)\b/i,
+  pdf_form_fill: /\b(pdf|forms?|fill(able)? (in|out)?)\b/i,
   watch_youtube_channel: /\b(youtube|channel|new videos?|subscribe|uploads?)\b/i,
 };
 
@@ -55,6 +60,7 @@ export async function runExtraTool(name: string, args: Record<string, unknown>, 
   if (name === 'vercel_status') return (require('../../devlinks/vercel') as typeof import('../../devlinks/vercel')).vercelStatus(args);
   if (name === 'reverse_engineer') return (require('../../devlinks/reverseEngineer') as typeof import('../../devlinks/reverseEngineer')).runReverseTool(args);
   if (name === 'design_canvas_widget' || name === 'canvas_widget_show') return (require('../../widgets/canvas/canvasTool') as typeof import('../../widgets/canvas/canvasTool')).runCanvasTool(args);
+  if (name === 'pdf_form_fields' || name === 'pdf_form_fill') return (require('../../pdfForms/pdfFormTool') as typeof import('../../pdfForms/pdfFormTool')).runPdfFormTool(name, args);
   if (name === 'open_in_vscode') return (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args);
   throw new Error(`Unknown tool: ${name}`);
 }

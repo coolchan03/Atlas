@@ -41,6 +41,8 @@ const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel }> = {
   Database: { web: 'none', windows: 'full' },
   // TODO(web, windows): home-screen widgets exist only on Android; the designer would only show a preview.
   CanvasWidget: { web: 'none', windows: 'none' },
+  // TODO(web, windows): the file shims do not read or write binary (base64) files yet, which filling a PDF needs.
+  PdfForms: { web: 'none', windows: 'none' },
 };
 
 export function supportLevel(screen: string, target: BuildTarget = currentTarget()): SupportLevel {

@@ -145,6 +145,7 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'users', title: 'People', desc: 'People to keep in touch with, next steps and check-in reminders', screen: 'People' as const },
                 { icon: 'eye', title: 'Watchers', desc: 'Everything Atlas watches: web pages, GitHub repos and YouTube channels', screen: 'Watchers' as any },
                 { icon: 'layout', title: 'Canvas widget', desc: 'A free-form home-screen widget: shapes, text, icons, pictures, rings and live values', screen: 'CanvasWidget' as any },
+                { icon: 'file-text', title: 'PDF forms', desc: 'Fill in a PDF form and save a filled copy; signatures stay yours to add', screen: 'PdfForms' as any },
                 { icon: 'shield', title: 'Game sheets', desc: 'Character sheets for games with the AI game master, and a dice tray', screen: 'GameSheets' as any },
                 { icon: 'database', title: 'Database browser', desc: 'Open a SQLite file read only: tables, rows and one SELECT at a time', screen: 'Database' as const },
               ],
