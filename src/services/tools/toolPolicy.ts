@@ -2,6 +2,8 @@
  * Risk class of each tool call. Only `read` runs without a yes from the person.
  * Anything not listed here is `write`, so a new or unknown tool (including MCP tools) needs approval by default.
  */
+import { EXTRA_NETWORK_TOOLS, EXTRA_READ_TOOLS } from './extraPolicy';
+
 export type ToolRiskClass = 'read' | 'write' | 'network' | 'send';
 
 const READ_TOOLS = new Set([
@@ -26,8 +28,8 @@ const NETWORK_PATTERN = /^github_/;
 
 export function classifyTool(name: string): ToolRiskClass {
   if (SEND_TOOLS.has(name) || SEND_PATTERN.test(name)) return 'send';
-  if (NETWORK_TOOLS.has(name) || NETWORK_PATTERN.test(name)) return 'network';
-  if (READ_TOOLS.has(name)) return 'read';
+  if (NETWORK_TOOLS.has(name) || NETWORK_PATTERN.test(name) || EXTRA_NETWORK_TOOLS.has(name)) return 'network';
+  if (READ_TOOLS.has(name) || EXTRA_READ_TOOLS.has(name)) return 'read';
   return 'write';
 }
 

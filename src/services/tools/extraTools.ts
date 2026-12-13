@@ -5,16 +5,23 @@
 import type { ToolDefinition } from './types';
 import { SCREEN_TOOL_SPECS, SCREEN_TOOL_IDS } from '../../windowsHost/screenTools';
 import { VSCODE_TOOL_SPECS } from '../../windowsHost/vscodeTool';
+import { YOUTUBE_WATCH_TOOL_SPECS } from '../../youtube/channelWatch';
+import { VERCEL_TOOL_SPECS } from '../../devlinks/vercel';
+import { REVERSE_TOOL_SPECS } from '../../devlinks/reverseEngineer';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...SCREEN_TOOL_SPECS,
   ...VSCODE_TOOL_SPECS,
+  ...YOUTUBE_WATCH_TOOL_SPECS,
+  ...VERCEL_TOOL_SPECS,
+  ...REVERSE_TOOL_SPECS,
 ];
 
 /** Permission groups for these tools, shown with the other groups on the tools screen (chatTools.ts). */
 export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
   { id: 'screen', label: 'Screen control', hint: 'Windows app only: look at the screen, click, type and press keys. Turn on Screen control under Coding rules too. Asks before every action', tools: ['screen_look', 'screen_click', 'screen_type', 'screen_key'] },
-  { id: 'devlinks', label: 'Developer links', hint: 'Open files in VS Code on this PC', tools: ['open_in_vscode'] },
+  { id: 'devlinks', label: 'Developer links', hint: 'Open files in VS Code (Windows app), read Vercel deploy status (read only), and reverse engineering helpers: API calls from a HAR file, decode tokens, JSON to types, what a file is', tools: ['open_in_vscode', 'vercel_status', 'reverse_engineer'] },
+  { id: 'watchers', label: 'Watch channels', hint: 'Watch a YouTube channel and get notes on each new video from its captions', tools: ['watch_youtube_channel'] },
 ];
 
 /** When each tool is worth sending with a message (relevantTools.ts). */
@@ -24,6 +31,9 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   screen_type: /\b(type|enter|fill|write) .{0,40}\b(in|into)\b|\bscreen\b/i,
   screen_key: /\b(press|shortcut|ctrl|alt|enter|tab|escape|key)\b/i,
   open_in_vscode: /\b(vs ?code|visual studio code|open .{0,30}(editor|file|line))\b/i,
+  vercel_status: /\b(vercel|deploy(ed|ment|ments|s)?|preview url|production build)\b/i,
+  reverse_engineer: /\b(reverse[- ]?engineer\w*|har file|\.har\b|api (calls|endpoints)|endpoints|jwt|decode|base64|hex|json (to )?types?|typescript types?|what (kind of )?file|magic bytes|strings in)\b/i,
+  watch_youtube_channel: /\b(youtube|channel|new videos?|subscribe|uploads?)\b/i,
 };
 
 export const EXTRA_TOOL_IDS = new Set(EXTRA_TOOL_SPECS.map((s) => s.id));
@@ -31,6 +41,9 @@ export const EXTRA_TOOL_IDS = new Set(EXTRA_TOOL_SPECS.map((s) => s.id));
 /** Runs one of the tools above. Each runner is required on first use (require, not import(), so Jest runs it too). */
 export async function runExtraTool(name: string, args: Record<string, unknown>): Promise<string> {
   if (SCREEN_TOOL_IDS.has(name)) return (require('../../windowsHost/screenTools') as typeof import('../../windowsHost/screenTools')).runScreenTool(name, args);
+  if (name === 'watch_youtube_channel') return (require('../../youtube/channelWatch') as typeof import('../../youtube/channelWatch')).runYoutubeWatchTool(args);
+  if (name === 'vercel_status') return (require('../../devlinks/vercel') as typeof import('../../devlinks/vercel')).vercelStatus(args);
+  if (name === 'reverse_engineer') return (require('../../devlinks/reverseEngineer') as typeof import('../../devlinks/reverseEngineer')).runReverseTool(args);
   if (name === 'open_in_vscode') return (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args);
   throw new Error(`Unknown tool: ${name}`);
 }

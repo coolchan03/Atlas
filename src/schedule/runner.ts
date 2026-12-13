@@ -149,6 +149,15 @@ async function runWatch(task: ScheduledTask, options: RunOptions): Promise<TaskR
   return { chatId: await keepAsChat(task, answer, options.headless), lastText: now };
 }
 
+/** A YouTube channel watch (youtube/channelWatch.ts): notes on new videos go to the task's chat; nothing new says nothing. */
+async function runYoutubeWatch(task: ScheduledTask, options: RunOptions): Promise<TaskResult> {
+  if (offGridOn()) throw new Error('The YouTube watch did not run: off-grid mode is on.');
+  const { checkChannel } = require('../youtube/channelWatch') as typeof import('../youtube/channelWatch');
+  const { askModel } = require('../study/engine');
+  const r = await checkChannel({ link: task.url ?? '', lastText: task.lastText, prompt: task.prompt }, { ask: askModel });
+  return r.text ? { chatId: await keepAsChat(task, r.text, options.headless), lastText: r.lastText } : { lastText: r.lastText };
+}
+
 async function doTask(task: ScheduledTask, options:RunOptions): Promise<TaskResult> {
   if(!await permitted(options))throw new Error('Background task deferred.');
   if (task.kind === 'overnight') {
@@ -158,6 +167,7 @@ async function doTask(task: ScheduledTask, options:RunOptions): Promise<TaskResu
   if (task.kind === 'routine') return runRoutine(task, options);
   if (task.kind === 'watch') return runWatch(task, options);
   if (task.kind === 'github') return runGitHubWatch(task, options);
+  if (task.kind === 'youtube') return runYoutubeWatch(task, options);
   if (task.kind === 'coding') return runScheduledCoding(task, options);
   if (task.kind === 'briefing') {
     const { makeBriefing, todaysBrief } = require('../atlasTools/dailyBrief');

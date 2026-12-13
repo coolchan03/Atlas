@@ -24,7 +24,7 @@ export async function workspaceDir(): Promise<string> {
   return dir;
 }
 
-async function resolvePath(p?: string): Promise<string> {
+export async function resolvePath(p?: string): Promise<string> {
   const ws = await workspaceDir();
   if (!p || p === '.' || p === '/') return ws;
   let path = p.trim().replace(/^file:\/\//, '');

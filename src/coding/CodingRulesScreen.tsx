@@ -15,6 +15,7 @@ import { WorkFolderSection } from './WorkFolderSection';
 import { ShellModeSection } from './ShellModeSection';
 import { logIgnored } from '../utils/logIgnored';
 import { ScreenControlSection } from '../windowsHost/ScreenControlSection';
+import { VercelTokenSection } from '../devlinks/VercelTokenSection';
 
 /** Reads a project file from the workspace. A missing file gives null. */
 const readText = (path: string): Promise<string | null> => DT.readFile(path).then((t) => (t.startsWith('File not found') ? null : t));
@@ -73,6 +74,7 @@ export const CodingRulesScreen: React.FC<Props> = ({ projectId = '' }) => {
         <WorkFolderSection />
         <ShellModeSection />
         <ScreenControlSection />
+        <VercelTokenSection />
         <DependencyApprovalCard />
         <Text style={styles.title}>Last coding run</Text>
         <CodingBudgetCard />
