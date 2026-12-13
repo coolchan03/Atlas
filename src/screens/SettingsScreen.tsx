@@ -144,6 +144,7 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'github', title: 'GitHub', desc: 'Let Atlas read your repos and make changes on its own branches, with your yes for each change', screen: 'GitHub' as const },
                 { icon: 'users', title: 'People', desc: 'People to keep in touch with, next steps and check-in reminders', screen: 'People' as const },
                 { icon: 'eye', title: 'Watchers', desc: 'Everything Atlas watches: web pages, GitHub repos and YouTube channels', screen: 'Watchers' as any },
+                { icon: 'shield', title: 'Game sheets', desc: 'Character sheets for games with the AI game master, and a dice tray', screen: 'GameSheets' as any },
                 { icon: 'database', title: 'Database browser', desc: 'Open a SQLite file read only: tables, rows and one SELECT at a time', screen: 'Database' as const },
               ],
             },

@@ -4,5 +4,7 @@
  */
 import { registerScreen } from './navigation/screenRegistry';
 import { WatchersScreen } from './watchers/WatchersScreen';
+import { GameSheetsScreen } from './game/GameSheetsScreen';
 
 registerScreen({ name: 'Watchers', component: WatchersScreen });
+registerScreen({ name: 'GameSheets', component: GameSheetsScreen });

@@ -21,7 +21,7 @@ export async function runGameSheetTool(args: Record<string, unknown>): Promise<s
   if (!game) return 'Say which game this is for.';
   const store = useGameSheets.getState();
   const sheet = store.ensure(game, String(args.character ?? ''));
-  if (!sheet) return 'There are too many saved games. Remove one on the Game sheets screen first.';
+  if (!sheet) return 'There are too many saved games. Remove one in Settings > Game sheets first.';
   const result = applySheetAction(sheet, args);
   if (result.sheet !== sheet) store.put(result.sheet);
   return result.reply;
