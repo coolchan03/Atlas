@@ -159,3 +159,19 @@ export function capOlderMessages<T extends ContextMessage>(messages: T[], maxCha
     return { ...m, content: `${m.content.slice(0, edge)}\n[${omitted} characters of this earlier message omitted]\n${m.content.slice(-edge)}` };
   });
 }
+
+/**
+ * The newest message is cut to fit by tokenizing it again and again. A message of hundreds of thousands of
+ * characters makes each of those native passes slow and memory hungry, so cut it to a generous character ceiling
+ * first (about 8 characters for every token of context). The saved chat is unchanged.
+ */
+export function capNewestMessage<T extends ContextMessage>(messages: T[], contextTokens: number): T[] {
+  const maxChars = Math.max(4000, saneContext(contextTokens) * 8);
+  const newestIndex = messages.reduce((last, m, i) => (m.role === 'system' ? last : i), -1);
+  const newest = messages[newestIndex];
+  if (!newest || newest.content.length <= maxChars) return messages;
+  const edge = Math.floor(maxChars / 2);
+  const omitted = newest.content.length - 2 * edge;
+  const content = `${newest.content.slice(0, edge)}\n[${omitted} characters omitted]\n${newest.content.slice(-edge)}`;
+  return messages.map((m, i) => (i === newestIndex ? { ...m, content } : m));
+}

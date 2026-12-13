@@ -20,7 +20,7 @@ import { useGeneratingConversationId } from '../../hooks/useGenerationSession';
 import { Message, MediaAttachment, Project, DownloadedModel, DebugInfo, RemoteModel } from '../../types';
 import { RootStackParamList } from '../../navigation/types';
 import { ensureModelLoadedFn, ensureTextModelForChatFn, handleModelSelectFn, handleUnloadModelFn, initiateModelLoad, useChatImageModelEffects, useChatModelStateSync } from './useChatModelActions';
-import { startGenerationFn, handleSendFn, handleStopFn, handleSelectProjectFn, dispatchGenerationFn } from './useChatGenerationActions';
+import { startGenerationFn, handleSendFn, handleStopFn, handleSelectProjectFn, dispatchGenerationFn, splitLongSend } from './useChatGenerationActions';
 import { handleRetryMessageFn, handleEditMessageFn, handleDeleteConversationFn, handleGenerateImageFromMsgFn } from './useChatMessageHandlers';
 import { getDisplayMessages } from './types';
 import { useNameChatOnLeave } from './useNameChatOnLeave';
@@ -286,10 +286,10 @@ export const useChatScreen = () => {
 
   // Drain queued messages through the same routing layer as a fresh send.
   const handleQueuedSend = useCallback(async (item: QueuedMessage) => {
-    // Pass the queued send's forced modality (imageMode) so a message the user forced to image mode
-    // is dispatched as image, not re-decided at 'auto' by resolveTurnKind (#510).
+    // Keeps the forced imageMode so a force-image send stays image (#510); a very long text is split like a fresh send.
+    const text = splitLongSend(genDepsRef.current, item.conversationId, item.text, item.attachments, item.imageMode);
     await dispatchGenerationFn(genDepsRef.current,
-      { text: item.text, attachments: item.attachments, conversationId: item.conversationId, imageMode: item.imageMode }, startGenerationRef.current);
+      { text, attachments: item.attachments, conversationId: item.conversationId, imageMode: item.imageMode }, startGenerationRef.current);
   }, []);
 
   useEffect(() => {

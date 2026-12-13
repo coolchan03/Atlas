@@ -21,3 +21,21 @@ describe('capOlderMessages', () => {
     expect(out[1].content).toBe(long);
   });
 });
+
+describe('capNewestMessage', () => {
+  const { capNewestMessage } = require('../../../src/services/contextWindow');
+
+  it('cuts a huge newest message to a ceiling and keeps both ends', () => {
+    const huge = `BEGIN${'z'.repeat(900000)}FINISH`;
+    const out = capNewestMessage([{ role: 'system', content: 'rules' }, { role: 'user', content: huge }], 8192);
+    expect(out[1].content.length).toBeLessThan(8192 * 8 + 100);
+    expect(out[1].content.startsWith('BEGIN')).toBe(true);
+    expect(out[1].content.endsWith('FINISH')).toBe(true);
+    expect(out[0].content).toBe('rules');
+  });
+
+  it('returns the same messages when the newest one is normal', () => {
+    const msgs = [{ role: 'user', content: 'hello' }];
+    expect(capNewestMessage(msgs, 8192)).toBe(msgs);
+  });
+});

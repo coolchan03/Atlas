@@ -38,7 +38,7 @@ import { isOverridableMemoryError } from '../utils/modelLoadErrors';
 import { hardwareService } from './hardware';
 import { formatLlamaMessages, buildOAIMessages } from './llmMessages';
 import { generateWithToolsImpl } from './llmToolGeneration';
-import { fitMessagesToContext, capOlderMessages } from './contextWindow';
+import { fitMessagesToContext, capOlderMessages, capNewestMessage } from './contextWindow';
 import type { ToolCall } from './tools/types';
 import type { MultimodalSupport, LLMPerformanceSettings, LLMPerformanceStats, LoadReport } from './llmTypes';
 import { recentNativeLog } from './llmNativeLog';
@@ -957,7 +957,7 @@ class LLMService {
     if (!this.context && !this.vulkanLoaded) return messages;
     const { settings } = useAppStore.getState();
     const managed = await fitMessagesToContext({
-      messages: capOlderMessages(messages),
+      messages: capNewestMessage(capOlderMessages(messages), this.currentSettings.contextLength || APP_CONFIG.maxContextLength),
       contextTokens: this.currentSettings.contextLength || APP_CONFIG.maxContextLength,
       outputTokens: Math.max(resolveReplyTokens(settings, this.currentSettings.contextLength), extraReserve),
       format: (items) => this.vulkanLoaded

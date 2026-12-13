@@ -823,17 +823,27 @@ export async function handleSendFn(deps: GenerationDeps, call: SendCall): Promis
   }
   // A very long message goes as numbered parts in this chat; the earlier parts are added as they are and the last one is sent as the turn.
   // Done only when the turn goes out now: a queued message waits whole, so a part is never added in the middle of a reply that is still streaming.
-  if (!attachments?.length && imageMode !== 'force' && text.length > SPLIT_CHARS) {
-    const parts = partsToSend(text);
-    logger.log(`[LONG-MSG] splitting ${text.length} chars into ${parts.length} parts`);
-    for (const part of parts.slice(0, -1)) deps.addMessage(targetConversationId, { role: 'user', content: part });
-    text = parts[parts.length - 1];
-  }
+  text = splitLongSend(deps, targetConversationId, text, attachments, imageMode);
   // "Work through steps": a short plan run step by step. No plan, or an error, falls through to the ordinary send.
   if (useAppStore.getState().settings.workThroughSteps && !attachments?.length && imageMode !== 'force') {
     try { if (await require('../../services/stepChat').runStepsInChat(targetConversationId, text)) return; } catch (e) { logger.warn('[STEPS] failed, sending normally', e); }
   }
   await dispatchGenerationFn(deps, { text, attachments, conversationId: targetConversationId, imageMode }, startGeneration);
+}
+/**
+ * A very long message goes as numbered parts: the earlier parts are added to the chat as they are and the text
+ * returned is the last part, to be sent as the turn. Shared by a fresh send and a queued send that is now going out,
+ * so a long message that waited behind a reply is split the same way. Attachments and forced image mode send whole.
+ */
+export function splitLongSend(
+  deps: Pick<GenerationDeps, 'addMessage'>, conversationId: string, text: string,
+  attachments: unknown[] | undefined, imageMode?: string,
+): string {
+  if (attachments?.length || imageMode === 'force' || text.length <= SPLIT_CHARS) return text;
+  const parts = partsToSend(text);
+  logger.log(`[LONG-MSG] splitting ${text.length} chars into ${parts.length} parts`);
+  for (const part of parts.slice(0, -1)) deps.addMessage(conversationId, { role: 'user', content: part });
+  return parts[parts.length - 1];
 }
 export async function handleStopFn(deps: Pick<GenerationDeps, 'isGeneratingImage' | 'setResearchStatus'>): Promise<void> {
   cancelDeepResearch();

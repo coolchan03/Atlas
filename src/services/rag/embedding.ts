@@ -8,6 +8,14 @@ import { modelResidencyManager } from '../modelResidency';
 const EMBEDDING_MODEL_FILENAME = 'all-MiniLM-L6-v2-Q8_0.gguf';
 const EMBEDDING_DIMENSION = 384;
 const EMBEDDING_CTX_SIZE = 512;
+/** About 3 characters per token leaves headroom inside the 512-token slot; longer text aborts the native model. */
+export const MAX_EMBED_CHARS = 1200;
+/** Keeps the start and end of a long text so a search for either still matches. */
+export function clampForEmbedding(text: string): string {
+  if (text.length <= MAX_EMBED_CHARS) return text;
+  const half = Math.floor(MAX_EMBED_CHARS / 2);
+  return `${text.slice(0, half)}\n${text.slice(text.length - half)}`;
+}
 const EMBEDDING_PARALLEL = 2;
 /** Residency key for the embedding model so it's accounted for in the RAM budget. */
 const EMBEDDING_RESIDENT_KEY = 'embedding';
@@ -121,12 +129,12 @@ class EmbeddingService {
     return destPath;
   }
 
-  embed(text:string):Promise<number[]>{return this.schedule(()=>this.embedOne(text));}
+  embed(text:string):Promise<number[]>{return this.schedule(()=>this.embedOne(clampForEmbedding(text)));}
 
   private async embedOne(text: string): Promise<number[]> {
     if (!this.context) throw new Error('Embedding model not loaded. Call load() first.');
     try {
-      const result = await (this.context as any).embedding(text);
+      const result = await (this.context as any).embedding(clampForEmbedding(text));
       // Never persist embedding values derived from private document content.
       logger.log(`[WIRE-EMBED] dimension ${result?.embedding?.length ?? 0}`);
       return validateVector(result.embedding);
@@ -152,7 +160,7 @@ class EmbeddingService {
     const context=this.context;
     if(!context)throw new Error('Embedding model not loaded. Call load() first.');
     // Deduplicate within this request only (never persist private document strings or vectors).
-    const unique=[...new Set(texts)];
+    const unique=[...new Set(texts.map(clampForEmbedding))];
     const parallel=context.parallel;
     const vectors:number[][]=[];
     if(unique.length>1&&typeof parallel?.enable==='function'&&typeof parallel?.embedding==='function'&&typeof parallel?.disable==='function'){
@@ -162,7 +170,7 @@ class EmbeddingService {
         // A build that cannot enable parallel mode can still use the ordinary API, if safely disabled.
         try{await parallel.disable();}catch(e){await this.releaseContext();throw e;}
         for(const text of unique)vectors.push(await this.embedOne(text));
-        return texts.map(text=>vectors[unique.indexOf(text)].slice());
+        return texts.map(text=>vectors[unique.indexOf(clampForEmbedding(text))].slice());
       }
       try{
         for(let i=0;i<unique.length;i+=EMBEDDING_PARALLEL){
@@ -181,7 +189,7 @@ class EmbeddingService {
       }
     }else for(const text of unique)vectors.push(await this.embedOne(text));
     const byText=new Map(unique.map((text,i)=>[text,vectors[i]]));
-    return texts.map(text=>byText.get(text)!.slice());
+    return texts.map(text=>byText.get(clampForEmbedding(text))!.slice());
   }
 
   unload():Promise<void>{return this.schedule(()=>this.releaseContext());}
