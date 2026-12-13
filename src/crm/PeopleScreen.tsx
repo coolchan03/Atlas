@@ -9,6 +9,7 @@ import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { dueReason, newContact } from './contacts';
 import { useContacts } from './contactStore';
+import { PersonEditor } from './PersonEditor';
 
 const day = (ms?: number): string => (ms ? new Date(ms).toISOString().slice(0, 10) : 'never');
 
@@ -50,6 +51,7 @@ export const PeopleScreen: React.FC = () => {
               <Text style={styles.name}>{c.name}{c.role ? ` (${c.role})` : ''}</Text>
               <Text style={styles.meta}>{`Last contact ${day(c.lastContact)}.${c.nextStep ? ` Next: ${c.nextStep}.` : ''}`}</Text>
               {!!why && <Text style={styles.due} testID={`person-due-${c.name}`}>{why}</Text>}
+              <PersonEditor key={`${c.id}-${c.role}-${c.nextStep}-${c.nextDate ?? ''}-${c.everyDays}`} contact={c} />
               <TextInput value={note[c.id] ?? ''} onChangeText={(t) => setNote({ ...note, [c.id]: t })} placeholder="What was said" style={styles.input} accessibilityLabel={`Note for ${c.name}`} testID={`person-note-${c.name}`} />
               <View style={styles.row}>
                 <Button title="Log contact" onPress={() => { log(c.id, note[c.id] ?? ''); setNote({ ...note, [c.id]: '' }); }} testID={`person-log-${c.name}`} />

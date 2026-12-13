@@ -67,3 +67,12 @@ export function findContact(all: Contact[], name: string): Contact | null {
   const part = all.filter((c) => c.name.toLowerCase().includes(q));
   return part.length === 1 ? part[0] : null;
 }
+
+/** A day typed as YYYY-MM-DD. Empty text means no date (undefined); text that is not a real day gives null so the screen can say so. */
+export function parseDay(text: string): number | undefined | null {
+  const t = text.trim();
+  if (!t) return undefined;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return null;
+  const ms = Date.parse(`${t}T00:00:00Z`);
+  return Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== t ? null : ms;
+}

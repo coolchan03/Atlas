@@ -9,8 +9,9 @@ Platform: Both
 - `src/crm/PeopleScreen.tsx` and a Home tile: add a person, see who is due first, log what was said.
 - Tests: `__tests__/unit/crm/crm.test.ts`, `__tests__/rntl/peopleScreen.test.tsx`.
 
+- Edit a person on the screen (`PersonEditor`): role, next step, its date (YYYY-MM-DD, checked), and how often to check in.
+
 ## Still to do
 - A reminder when someone is due (a scheduled task that reads the due list).
 - Fill people from a chat the person picks, with a review step before saving.
-- Edit a person's role, next step and date on the screen.
 - Back up and restore with the rest of the app.
