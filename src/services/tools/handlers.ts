@@ -54,7 +54,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (NETWORK_TOOLS.includes(call.name) && offGridOn()) {
     return 'Off-grid mode is on, so internet tools are off. Answer from the offline library and what you know, and say the answer was not checked online.';
   }
-  if (EXTRA_TOOL_IDS.has(call.name)) return runExtraTool(call.name, call.arguments ?? {});
+  if (EXTRA_TOOL_IDS.has(call.name)) return runExtraTool(call.name, call.arguments ?? {}, call.context);
   if (call.name === 'ask_specialist') return require('../agentConsult').consultSpecialist(call.arguments ?? {}, call.signal);
   if (call.name.startsWith('browse_')) return (await import('../browser/browserTools')).runBrowserTool(call.name, call.arguments ?? {});
   if (call.name.startsWith('github_')) return (await import('../github/githubTools')).runGitHubTool(call.name, call.arguments ?? {});
@@ -91,7 +91,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     const testFirst = call.arguments?.test_first === true
       ? { command: typeof call.arguments.test_command === 'string' ? call.arguments.test_command : '', runTests: runSuiteTests }
       : undefined;
-    return runCodingTask(task, { projectId: call.context?.projectId, remember, testFirst });
+    return runCodingTask(task, { projectId: call.context?.projectId, remember, testFirst, review: call.arguments?.review === true });
   }
   switch (call.name) {
     case 'web_search': {

@@ -21,6 +21,7 @@ import { rejectionRulesFor } from './rejectionRuleStore';
 import { runTestFirstLoop, type TestRunResult } from './testFirstLoop';
 import { parseRecord } from '../utils/parseRecord';
 import { logIgnored } from '../utils/logIgnored';
+import { reviewCodingRun, fixTask } from './codeReview';
 
 export const CODING_TOOL_DEF: ToolDefinition = {
   id: 'coding_task',
@@ -33,6 +34,7 @@ export const CODING_TOOL_DEF: ToolDefinition = {
     remember: { type: 'string', description: 'Optional. A short note to keep for this project, such as a decision or a past failure. Later coding tasks in this project read it.' },
     test_first: { type: 'boolean', description: 'Optional. Write a failing test first, then code until the test command passes (up to 3 tries).' },
     test_command: { type: 'string', description: 'When test_first is on: the name of a saved test suite (save one with run_code and save_as). The phone runs it after each try.' },
+    review: { type: 'boolean', description: 'Optional. After writing, review the files for bugs and missing pieces and fix what the review finds (up to 2 rounds). Use it for anything more than a small change.' },
   },
 };
 
@@ -96,6 +98,8 @@ export interface CodingTaskOptions {
   projectId?: string;
   remember?: string;
   testFirst?: TestFirstOptions;
+  /** Review the written files and fix what the review finds (codeReview.ts). */
+  review?: boolean;
 }
 
 /** Test-first tries before the loop stops and reports the last failure. */
@@ -157,6 +161,7 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
   try {
     if (!opts.testFirst) {
       await role(task);
+      if (opts.review && written.length) chatLines.push(await reviewWritten(task, { written, readText, role }));
     } else {
       const { command, runTests } = opts.testFirst;
       if (!command.trim()) return 'Test-first needs a test command.';
@@ -176,4 +181,16 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
     throw error;
   }
   return chatLines.length ? chatLines.join('\n') : 'No files were written.';
+}
+
+/** Reviews the files this run wrote, as they are on disk now, and lets the coder fix what the review finds. */
+interface ReviewInput { written: CodedFile[]; readText: (p: string) => Promise<string | null>; role: (t: string) => Promise<void> }
+async function reviewWritten(task: string, { written, readText, role }: ReviewInput): Promise<string> {
+  const ask = async (prompt: string) => completeSmallTask([{ id: `review-${Date.now()}`, role: 'user', content: prompt, timestamp: Date.now() }], 'The model is busy writing a chat answer.');
+  const files = async () => {
+    const paths = [...new Set(written.map((f) => f.path))];
+    const read = await Promise.all(paths.map(async (path) => ({ path, content: (await readText(path)) ?? '', summary: '' })));
+    return read.filter((f) => f.content);
+  };
+  return reviewCodingRun(task, { ask, files, fix: (findings) => role(fixTask(task, findings)) });
 }
