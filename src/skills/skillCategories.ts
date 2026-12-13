@@ -5,7 +5,7 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
   { id: 'explain', title: 'Explain and teach', hint: 'Make something clear',
     names: ['summarize', 'explain-simply', 'code-explainer', 'socratic-method'] },
   { id: 'make', title: 'Make something', hint: 'Quizzes, flashcards, tables, notes and ideas',
-    names: ['study-quiz', 'flashcards', 'text-to-table', 'meeting-notes', 'brainstorm'] },
+    names: ['study-quiz', 'flashcards', 'text-to-table', 'meeting-notes', 'brainstorm', 'frontend-design'] },
   { id: 'pictures', title: 'Pictures', hint: 'Describe image styles in detail and write image prompts',
     names: ['photo-styles'] },
   { id: 'rewrite', title: 'Rewrite and fix writing', hint: 'Proofread, change the tone, answer messages',
@@ -18,7 +18,7 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
   { id: 'life', title: 'Plan your life', hint: 'Trips, meals and your day',
     names: ['trip-planner', 'recipe-from-ingredients', 'daily-planner'] },
   { id: 'jobs', title: 'Multi-step jobs', hint: 'Work through a job step by step: statements, repairs, dinner, letters, contracts and more',
-    names: ['bank-statement-to-csv', 'repair-helper', 'dinner-from-what-i-have', 'explain-this-letter', 'writing-coach', 'how-does-this-work', 'contract-reader', 'meeting-followups', 'bill-and-warranty-reminders'] },
+    names: ['bank-statement-to-csv', 'git-playbook', 'repair-helper', 'dinner-from-what-i-have', 'explain-this-letter', 'writing-coach', 'how-does-this-work', 'contract-reader', 'meeting-followups', 'bill-and-warranty-reminders'] },
 ];
 
 /** Skills the person added themselves, which belong to no ready-made group. */

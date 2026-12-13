@@ -91,6 +91,17 @@ const BASE_WORK_TOOL_SPECS: ToolDefinition[] = [
     },
   },
   {
+    id: 'check_writing_style',
+    name: 'check_writing_style',
+    displayName: 'Check writing style',
+    icon: 'edit-3',
+    description: 'Check a draft for habits that make writing read as machine-made: em dashes, curly quotes, exclamation marks, chatbot phrases, filler openers, stock words. Returns each habit with its line. Set fix to true to also get the text with the mechanical fixes applied (straight quotes, no em dashes). It never rewrites wording. Say what was found; do not claim the text will pass an AI detector.',
+    parameters: {
+      text: { type: 'string', description: 'The draft to check', required: true },
+      fix: { type: 'boolean', description: 'True to also return the text with the mechanical fixes applied' },
+    },
+  },
+  {
     id: 'pr_checklist',
     name: 'pr_checklist',
     displayName: 'Review diff before a PR',

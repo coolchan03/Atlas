@@ -10,6 +10,7 @@ import { triageLog } from '../../diagnostics/logTriage';
 import { checkDocsDrift, type Claim, type Fact } from '../../diagnostics/docsDrift';
 import { reviewSkill } from '../../skills/skillReview';
 import { reviewDiff as prReviewDiff } from '../../coding/prChecklist';
+import { cleanMechanical, styleReportText } from '../../writing/aiPatterns';
 import { planWorktree, BranchKind } from '../../coding/worktreePlan';
 import { buildReplicationPlan, PaperForReplication, ReportedNumber } from '../../researchDraft/replicationPlan';
 import { buildLiteratureTable, LiteratureEntry } from '../../researchDraft/literatureTable';
@@ -179,6 +180,13 @@ function lineCountsFrom(raw: unknown): Record<string, number> {
   return Object.fromEntries(Object.entries(parsed as Record<string, unknown>).map(([path, body]) => [path, String(body ?? '').split('\n').length]));
 }
 
+function writingStyleTool(args: Record<string, unknown>): string {
+  const text = String(args.text ?? '');
+  if (!text.trim()) return 'Give the draft text to check.';
+  const report = styleReportText(text);
+  return args.fix === true || args.fix === 'true' ? `${report}\n\nWith the mechanical fixes applied:\n${cleanMechanical(text)}` : report;
+}
+
 function prChecklistTool(args: Record<string, unknown>): string {
   const diff = String(args.diff ?? '');
   if (!diff.trim()) throw new Error('A diff is needed.');
@@ -245,6 +253,7 @@ export function runWorkTool(name: string, args: Record<string, unknown>): string
   if (name === 'replication_plan') return replicationTool(args);
   if (name === 'plan_worktree') return worktreeTool(args);
   if (name === 'pr_checklist') return prChecklistTool(args);
+  if (name === 'check_writing_style') return writingStyleTool(args);
   if (name === 'review_skill') return reviewSkillTool(text);
   if (name === 'invoice_total') return invoiceTotalTool(args.lines);
   if (name === 'triage_log') return triageTool(String(args.tail ?? ''));

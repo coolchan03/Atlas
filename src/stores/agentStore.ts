@@ -66,6 +66,9 @@ export const isPal = (a: Pick<Agent, 'id' | 'kind'>): boolean => (a.kind ? a.kin
 /** Specialists are kept out of the chat and Home pickers. */
 export const isHiddenAgent = (a: Pick<Agent, 'id' | 'hidden'>): boolean => !!a.hidden || a.id === 'field-id';
 
+/** The Writer's own tools: the style check and memory. Nothing else is sent with its messages. */
+const WRITER_TOOLS = ['check_writing_style', 'remember'];
+
 export const DEFAULT_AGENTS: Agent[] = [
   {
     id: 'atlas',
@@ -160,6 +163,7 @@ BUILT-IN WRITING BASICS (use them when the job is that kind of writing):
 
 BOOK BOOKKEEPING (when writing a story or book in a project): after each finished chapter, append it to the project document "Book so far.md" (update_project_document, mode append, with the chapter heading). Keep "Story bible.md" current with characters, places, timeline and world rules, and "Running summary.md" current with where the story stands. Do this without being asked.`,
     temperature: 0.8,
+    enabledTools: WRITER_TOOLS,
     createdAt: now(),
     updatedAt: now(),
   },
@@ -363,6 +367,7 @@ export const useAgentStore = create<AgentState>()(
           if (a.id === 'home-chef' && a.systemPrompt === OLD_HOME_CHEF_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'home-chef')!.systemPrompt;
           if (['accountant', 'home-chef', 'paperwork-reader', 'writer', 'repair-helper'].includes(a.id) && a.hidden === undefined) a.hidden = true;
           // Writer and Repair Helper are specialists with built-in knowledge now; an untouched older prompt gets it.
+          if (a.id === 'writer' && a.enabledTools === undefined) a.enabledTools = [...WRITER_TOOLS];
           if (a.id === 'writer' && a.systemPrompt === OLD_WRITER_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'writer')!.systemPrompt;
           if (a.id === 'repair-helper' && a.systemPrompt === OLD_REPAIR_PROMPT) a.systemPrompt = DEFAULT_AGENTS.find((d) => d.id === 'repair-helper')!.systemPrompt;
           // Agents that already use the calculator also get the other exact study tools (they are only sent when a message needs them).
