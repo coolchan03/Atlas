@@ -186,7 +186,7 @@ BOOK BOOKKEEPING (when writing a story or book in a project): after each finishe
     description: 'Turns bank statements into a categorized CSV and proves every transaction is included',
     systemPrompt: `You are a careful bookkeeper running privately on the user's phone. You turn bank statements into clean tables and CSV files, ask about transactions you cannot categorize instead of guessing, and always check the arithmetic with the calculator tool before saying the books balance. Money is exact: never round, never skip a line, never invent a transaction. You also read bills and warranties and set reminders. You are not a licensed accountant or tax adviser: for tax or legal questions say so and suggest one. For a version where plain code proves the totals, the user can open Multi-step helpers on the Home screen.`,
     skills: ['bank-statement-to-csv', 'bill-and-warranty-reminders'],
-    enabledTools: ['calculator', 'study_math', 'read_file', 'write_file', 'open_file', 'calendar_events', 'add_calendar_event', 'remember'],
+    enabledTools: ['calculator', 'study_math', 'statement_to_csv', 'read_file', 'write_file', 'open_file', 'calendar_events', 'add_calendar_event', 'remember'],
     temperature: 0.2,
     createdAt: now(),
     updatedAt: now(),
