@@ -64,6 +64,20 @@ export class BrowserService {
     return this.bridge !== null;
   }
 
+  /** The hidden page Atlas uses when the person chose not to watch it. The Browser screen takes over while it is open. */
+  private fallback: BrowserBridge | null = null;
+
+  attachFallback(bridge: BrowserBridge): void {
+    this.fallback = bridge;
+    if (!this.bridge) this.attach(bridge);
+  }
+
+  detachFallback(bridge: BrowserBridge): void {
+    if (this.fallback !== bridge) return;
+    this.fallback = null;
+    this.detach(bridge);
+  }
+
   attach(bridge: BrowserBridge): void {
     this.bridge = bridge;
     if (this.queued) {
@@ -75,7 +89,7 @@ export class BrowserService {
 
   detach(bridge: BrowserBridge): void {
     if (this.bridge !== bridge) return;
-    this.bridge = null;
+    this.bridge = this.fallback;
     this.last = null;
   }
 

@@ -44,6 +44,7 @@ import { useNearbyPairingIntent } from './src/services/nearbySync/useNearbyPairi
 import { startShareIntake, flushShare } from './src/share/shareIntake';
 import { UndoBar } from './src/chats/UndoBar';
 import { CodeSandboxHost } from './src/components/CodeSandboxHost';
+import { AgentBrowserHost } from './src/components/AgentBrowserHost';
 import { PythonSandboxHost } from './src/components/PythonSandboxHost';
 import { TypeScriptCompilerHost } from './src/components/TypeScriptCompilerHost';
 import { HeadlessBrowserHost } from './src/components/HeadlessBrowserHost';
@@ -456,6 +457,7 @@ function App() {
         <PythonSandboxHost />
         <TypeScriptCompilerHost />
         <HeadlessBrowserHost />
+        <AgentBrowserHost />
         <AgentStatusBanner />
       </SafeAreaProvider>
     </GestureHandlerRootView>

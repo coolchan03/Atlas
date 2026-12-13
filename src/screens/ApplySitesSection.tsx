@@ -15,11 +15,17 @@ export const ApplySitesSection: React.FC<{ address: string }> = ({ address }) =>
   const submissions = useSiteGrants((s) => s.submissions);
   const allowApply = useSiteGrants((s) => s.allowApply);
   const stopApply = useSiteGrants((s) => s.stopApply);
+  const hideAgent = useSiteGrants((s) => s.hideAgent);
+  const setHideAgent = useSiteGrants((s) => s.setHideAgent);
   const on = host !== '' && host in applySites;
   const hosts = Object.keys(applySites);
 
   return (
     <View style={[styles.box, { borderColor: colors.border }]} testID="apply-sites">
+      <View style={styles.row}>
+        <Text style={[styles.text, { color: colors.text }]}>Do web work in the background, without showing me the page</Text>
+        <Switch value={hideAgent} onValueChange={setHideAgent} testID="hide-agent-switch" />
+      </View>
       {host !== '' && (
         <View style={styles.row}>
           <Text style={[styles.text, { color: colors.text }]}>{`Let Atlas submit applications on ${host} without asking`}</Text>

@@ -18,6 +18,9 @@ interface State {
   applySites: Record<string, number>;
   allowApply: (host: string) => void;
   stopApply: (host: string) => void;
+  /** When on, Atlas works on web pages in a hidden page and the Browser screen does not open by itself. */
+  hideAgent: boolean;
+  setHideAgent: (hide: boolean) => void;
   /** The last submits Atlas made without asking, newest first. */
   submissions: Array<{ host: string; what: string; at: number }>;
   noteSubmission: (host: string, what: string) => void;
@@ -27,6 +30,8 @@ export const useSiteGrants = create<State>()(persist((set) => ({
   sites: {},
   applySites: {},
   submissions: [],
+  hideAgent: false,
+  setHideAgent: (hideAgent) => set({ hideAgent }),
   allowApply: (host) => set((s) => ({ applySites: { ...s.applySites, [host]: Date.now() } })),
   stopApply: (host) => set((s) => { const next = { ...s.applySites }; delete next[host]; return { applySites: next }; }),
   noteSubmission: (host, what) => set((s) => ({ submissions: [{ host, what: what.slice(0, 120), at: Date.now() }, ...s.submissions].slice(0, 50) })),
@@ -39,7 +44,7 @@ export const useSiteGrants = create<State>()(persist((set) => ({
 }), {
   name: 'atlas-site-grants',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ sites: s.sites, applySites: s.applySites, submissions: s.submissions }),
+  partialize: (s) => ({ sites: s.sites, applySites: s.applySites, submissions: s.submissions, hideAgent: s.hideAgent }),
 }));
 
 export const isGranted = (host: string): boolean => host !== '' && host in useSiteGrants.getState().sites;

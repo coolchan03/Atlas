@@ -178,3 +178,32 @@ it('submits an application without asking once the person allows it for the site
   expect(result).toContain('did not allow');
   alert.mockRestore();
 });
+
+it('works on a page in the background when the person chose not to watch, and the Browser screen does not open', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { AgentBrowserHost } = require('../../../src/components/AgentBrowserHost');
+  const { useSiteGrants } = require('../../../src/services/browser/siteGrants');
+  const { browserService } = require('../../../src/services/browser/browserService');
+  const { navigationRef } = require('../../../src/utils/navigationRef');
+  const { runBrowserTool } = require('../../../src/services/browser/browserTools');
+  browserService.reset();
+  useSiteGrants.setState({ hideAgent: true });
+  const opened = jest.spyOn(navigationRef, 'navigate').mockImplementation(() => undefined as never);
+
+  const host = rtl.render(React.createElement(AgentBrowserHost));
+  expect(host.getByTestId('agent-browser-hidden')).toBeTruthy();
+
+  let result = '';
+  await rtl.act(async () => { result = await runBrowserTool('browse_open', { url: 'shop.example.com/checkout' }); });
+  expect(result).toContain('Address: https://shop.example.com/checkout');
+  expect(result).toContain('[4] button: Save changes');
+  expect(opened).not.toHaveBeenCalled();
+
+  // With the setting off, nothing is mounted and the page is not hidden any more.
+  useSiteGrants.setState({ hideAgent: false });
+  host.rerender(React.createElement(AgentBrowserHost));
+  expect(host.queryByTestId('agent-browser-hidden')).toBeNull();
+  opened.mockRestore();
+});
