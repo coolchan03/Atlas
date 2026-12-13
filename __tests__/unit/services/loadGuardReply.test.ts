@@ -4,7 +4,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  recoverFromPreviousRun, enterStage, leaveStage, planLoad, describeLoadHealth, __resetLoadGuardForTests,
+  recoverFromPreviousRun, enterStage, leaveStage, noteReplyPrompt, planLoad, describeLoadHealth, __resetLoadGuardForTests,
 } from '../../../src/services/loadGuard';
 import { loadMemoryFor } from '../../../src/services/llmHelpers';
 
@@ -78,4 +78,13 @@ describe('loadMemoryFor', () => {
   it('reports f16 and no flash attention for a backend that forces them', () => {
     expect(loadMemoryFor('vulkan', { cacheType: 'q4_0', flashAttn: true })).toEqual({ cache: 'f16', flash: false });
   });
+});
+
+it('says how big the prompt was when the app died while reading a reply', async () => {
+  noteReplyPrompt(91000, 2);
+  await enterStage({ ...cfg, stage: 'reply' });
+  relaunch(); // the process died here
+  const crash = await recoverFromPreviousRun();
+  expect(crash?.prompt).toEqual({ chars: 91000, messages: 2 });
+  expect(describeLoadHealth().summary).toMatch(/prompt of 91000 characters in 2 messages/);
 });

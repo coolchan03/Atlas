@@ -42,7 +42,7 @@ import { fitMessagesToContext, capOlderMessages } from './contextWindow';
 import type { ToolCall } from './tools/types';
 import type { MultimodalSupport, LLMPerformanceSettings, LLMPerformanceStats, LoadReport } from './llmTypes';
 import { recentNativeLog } from './llmNativeLog';
-import { recoverFromPreviousRun, enterStage, leaveStage, recordLoadSuccess, recordLoadFailure, planLoad, type LoadStage } from './loadGuard';
+import { noteReplyPrompt, recoverFromPreviousRun, enterStage, leaveStage, recordLoadSuccess, recordLoadFailure, planLoad, type LoadStage } from './loadGuard';
 import logger from '../utils/logger';
 import { resolveReplyTokens } from './contextWindow';
 import { isGemma4Path, knownVerdict, recordVerdict, runOutputCheck, logOutputReport, describeBadOutput, primeFirstWord, estimatePromptTokens, scanPromptLengths, SHORT_PROMPT_TOKENS, createNoiseWatch, describeBadReply, judgeText, type OutputCheck, type VerdictKey } from './outputHealth';
@@ -860,6 +860,7 @@ class LLMService {
     const ctx = this.context;
     const completionWork = (async () => {
       const managed = await this.dropMissingImageAttachments(await this.manageContextWindow(messages, opts.maxTokens ?? 0));
+      noteReplyPrompt(managed.reduce((n, m) => n + (m.content?.length ?? 0), 0), managed.length);
       const hasImages = managed.some(m => m.attachments?.some(a => a.type === 'image'));
       await this.useVisionForPictures(hasImages);
       if (opts.requireVision && (!hasImages || !this.multimodalInitialized || !this.hasVisionInputs(managed))) throw new Error('A usable vision model and image are required.');

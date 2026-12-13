@@ -57,7 +57,16 @@ interface Breadcrumb extends LoadConfig {
   stage: LoadStage;
   contextLength?: number;
   gpuLayers?: number;
+  /** The size of the prompt a reply was reading, so a crash on a long message says so. */
+  prompt?: PromptSize;
 }
+
+/** How big the prompt was: characters and messages, after the context window was managed. */
+export interface PromptSize { chars: number; messages: number }
+
+let lastPrompt: PromptSize | undefined;
+/** Notes the size of the prompt about to be read by the model. The next breadcrumb for a reply carries it. */
+export function noteReplyPrompt(chars: number, messages: number): void { lastPrompt = { chars, messages }; }
 
 export interface CrashRecord extends LoadConfig {
   signature: string;
@@ -68,6 +77,8 @@ export interface CrashRecord extends LoadConfig {
   gpuLayers?: number;
   /** What the operating system said ended that run, when it said (Android 11 and up). */
   exitReason?: string;
+  /** The prompt size of the reply that was being read when the run ended. */
+  prompt?: PromptSize;
 }
 
 /** A load that failed in a way JS could see (not a crash). Kept so the failing operation can be explained later. */
@@ -173,7 +184,7 @@ export function recoverFromPreviousRun(now: number = Date.now()): Promise<CrashR
           modelPath: crumb.modelPath, backend: crumb.backend, mtp: crumb.mtp, vision: crumb.vision, signature,
           cache: crumb.cache, flash: crumb.flash,
           stage: crumb.stage, count: (prev?.count ?? 0) + 1, lastAt: now,
-          contextLength: crumb.contextLength, gpuLayers: crumb.gpuLayers, exitReason: exitNote,
+          contextLength: crumb.contextLength, gpuLayers: crumb.gpuLayers, exitReason: exitNote, prompt: crumb.prompt,
         };
         state.crashes[signature] = recovered;
         state.inFlight = null;
@@ -189,7 +200,7 @@ export function recoverFromPreviousRun(now: number = Date.now()): Promise<CrashR
 /** Write the breadcrumb and WAIT until it is saved: call this immediately before a native step. */
 export async function enterStage(config: LoadConfig & { stage: LoadStage; contextLength?: number; gpuLayers?: number }): Promise<void> {
   await recoverFromPreviousRun();
-  state.inFlight = { ...config, startedAt: Date.now() };
+  state.inFlight = { ...config, startedAt: Date.now(), ...(config.stage === 'reply' && lastPrompt ? { prompt: lastPrompt } : {}) };
   // The rolling app log is written out first, so the lines just before a crash are on the phone when the next launch reads them.
   await flushAppLog();
   await persist();
@@ -296,7 +307,7 @@ export function describeLoadHealth(): { crashes: CrashRecord[]; lastFailure: Fai
   let summary = 'No model load has crashed Atlas recently.';
   if (crashes.length) {
     const c = crashes[0];
-    summary = `Atlas closed while ${STAGE_LABEL[c.stage]}${describeMemory(c)} for ${name(c.modelPath)} (${c.backend}${c.mtp ? ', MTP' : ''}${c.vision ? ', pictures' : ''}). That setup is now loaded more carefully.${c.exitReason ? ' The system says '.concat(String(c.exitReason), '.') : ''}`;
+    summary = `Atlas closed while ${STAGE_LABEL[c.stage]}${describeMemory(c)} for ${name(c.modelPath)} (${c.backend}${c.mtp ? ', MTP' : ''}${c.vision ? ', pictures' : ''}). ${c.prompt ? ' The reply was reading a prompt of '.concat(String(c.prompt.chars), ' characters in ', String(c.prompt.messages), ' messages.') : ''} That setup is now loaded more carefully.${c.exitReason ? ' The system says '.concat(String(c.exitReason), '.') : ''}`;
   } else if (lastFailure) {
     summary = `The last load of ${name(lastFailure.modelPath)} failed while ${STAGE_LABEL[lastFailure.stage]}: ${lastFailure.message}`;
   }

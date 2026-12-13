@@ -20,6 +20,8 @@ export interface DiagnosticsInput {
   /** The llama.rn version and what the first-reply check found for each GPU setting tried (see services/outputHealth.ts). */
   llamaRn?: string;
   gpuChecks?: string[];
+  /** How the launch before this one ended, and the last lines it wrote. Survives a crash, unlike the call trace. */
+  previous?: { health: string; ended: string; tail: string[] };
 }
 
 const num = (n: number, d = 1) => (Number.isFinite(n) ? n.toFixed(d) : '?');
@@ -45,7 +47,22 @@ export function formatDiagnostics(d: DiagnosticsInput): string {
   if (d.model) lines.push(d.gpuChecks?.length ? `First-reply checks for this model:\n${d.gpuChecks.map((c) => '  '.concat(String(c))).join('\n')}` : 'First-reply checks for this model: none yet.');
   lines.push(`Last call: ${d.lastCall ?? 'none yet'}`);
   if (d.callTrace?.length) lines.push(`Call trace (newest 12):\n${d.callTrace.slice(-12).join('\n')}`);
+  if (d.previous) {
+    lines.push(`Load health: ${d.previous.health}`);
+    lines.push(`The launch before this one ended: ${d.previous.ended}`);
+    if (d.previous.tail.length) lines.push(`Its last ${d.previous.tail.length} lines:\n${d.previous.tail.join('\n')}`);
+  }
   return lines.join('\n');
+}
+
+/** How the launch before this one ended and its last lines, read from the crash journal and the load guard. Both are written to disk as it runs. */
+async function previousLaunch(): Promise<NonNullable<DiagnosticsInput['previous']>> {
+  const RNFS = require('react-native-fs');
+  const { PREVIOUS_JOURNAL_PATH, describeEnd } = require('../utils/crashJournal');
+  const { describeLoadHealth } = require('../services/loadGuard');
+  const text: string = (await RNFS.exists(PREVIOUS_JOURNAL_PATH)) ? await RNFS.readFile(PREVIOUS_JOURNAL_PATH, 'utf8') : '';
+  const lines = text.split('\n').filter((l) => l.trim() && !/heartbeat: app running/.test(l));
+  return { health: describeLoadHealth().summary as string, ended: text ? describeEnd(text.slice(-4000)) as string : 'no earlier launch is on record', tail: lines.slice(-25).map((l) => l.slice(0, 220)) };
 }
 
 /** Reads everything from the running app; any piece that cannot be read is left out rather than failing the copy. */
@@ -93,6 +110,7 @@ export async function gatherDiagnostics(): Promise<string> {
     lastCall: lastCallTiming(),
     callTrace: require('../atlasVoice/callLifecycle').callTrace() as string[],
     llamaRn: await safe(() => require('llama.rn/package.json').version as string, undefined),
+    previous: await safe(previousLaunch, undefined),
     gpuChecks: active ? await safe(() => require('../services/outputHealth').describeVerdicts(String(active.fileName || String(active.filePath || '').split('/').pop() || '')) as Promise<string[]>, []) : [],
   });
   return redactForSharing(text, await knownSecretValues());

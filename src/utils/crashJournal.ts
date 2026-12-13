@@ -24,7 +24,7 @@ const MAX_BYTES = 2 * 1024 * 1024;
 const FLUSH_MS = 1000;
 const HEARTBEAT_MS = 15000;
 /** Only lines from these state machines and error paths are kept. The rest would drown out the crash. */
-const KEEP = /\[(GEN|MODEL|LLM|ContextCompaction|ChatGen|TTS|DL|IMG|MEM|FAIL|ROUTE|SYNC|NEARBY|PAIR)[^\]]*\]|ERROR|FATAL|UNHANDLED|Error/i;
+const KEEP = /\[(LONG-MSG|GEN|MODEL|LLM|ContextCompaction|ChatGen|TTS|DL|IMG|MEM|FAIL|ROUTE|SYNC|NEARBY|PAIR)[^\]]*\]|ERROR|FATAL|UNHANDLED|Error/i;
 
 let pending: string[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
