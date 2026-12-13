@@ -39,6 +39,8 @@ const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel }> = {
   NoiseMeter: { web: 'partial', windows: 'full' },
   // The web build has no file access for SQLite; Windows uses the desktop shell and Android op-sqlite.
   Database: { web: 'none', windows: 'full' },
+  // TODO(web, windows): home-screen widgets exist only on Android; the designer would only show a preview.
+  CanvasWidget: { web: 'none', windows: 'none' },
 };
 
 export function supportLevel(screen: string, target: BuildTarget = currentTarget()): SupportLevel {

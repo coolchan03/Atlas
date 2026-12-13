@@ -51,4 +51,16 @@ class AtlasWidgetModule(private val ctx: ReactApplicationContext) : ReactContext
             promise.reject("ATLAS_WIDGETS", e)
         }
     }
+
+    /** Saves the canvas widget's worked-out design (see src/widgets/canvas/resolveCanvas.ts) and redraws the placed canvas widgets. */
+    @ReactMethod
+    fun setCanvasContent(json: String, promise: Promise) {
+        try {
+            AtlasCanvasWidgetProvider.save(ctx, json)
+            AtlasCanvasWidgetProvider.refreshAll(ctx)
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("ATLAS_WIDGETS", e)
+        }
+    }
 }

@@ -4,6 +4,9 @@
     <string name="atlas_widget_label">Atlas next up</string>
     <string name="atlas_feed_widget_label">Atlas offline feed</string>
     <string name="atlas_custom_widget_label">Atlas custom widget</string>
+    <string name="atlas_canvas_widget_label">Atlas canvas</string>
+    <string name="atlas_canvas_widget_description">Atlas: a free-form widget with shapes, text, icons, pictures and live values</string>
+    <string name="atlas_canvas_widget_empty">Open Atlas to design this widget</string>
     <string name="atlas_custom_widget_description">Atlas: a widget you design in the app, tap to edit it</string>
     <string name="atlas_feed_widget_description">Atlas: the newest offline feed, tap to open it</string>
 </resources>

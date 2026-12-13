@@ -14,6 +14,7 @@ const STORES: Record<string, () => any> = {
   'atlas-contacts': () => require('../crm/contactStore').useContacts,
   'atlas-game-sheets': () => require('../game/sheetStore').useGameSheets,
   'atlas-custom-widget': () => require('../widgets/customStore').useCustomWidget,
+  'atlas-canvas-widget': () => require('../widgets/canvas/canvasStore').useCanvasWidget,
   'atlas-answer-strictness': () => require('../study/answerStrictnessStore').useAnswerStrictness,
   'local-llm-chat-storage': () => require('../stores/chatStore').useChatStore,
   'remote-servers': () => require('../stores/remoteServerStore').useRemoteServerStore,

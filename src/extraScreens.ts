@@ -1,10 +1,16 @@
 /**
  * Screens added in the December 2026 feature round. They are registered here (navigation/screenRegistry.ts) so the navigator
- * mounts them without each one adding lines to AppNavigator.tsx. Imported once from App.tsx.
+ * mounts them without each one adding lines to AppNavigator.tsx. Imported once from navigation/index.ts.
  */
 import { registerScreen } from './navigation/screenRegistry';
 import { WatchersScreen } from './watchers/WatchersScreen';
 import { GameSheetsScreen } from './game/GameSheetsScreen';
+import { CanvasDesignerScreen } from './widgets/canvas/CanvasDesignerScreen';
+import { startCanvasWidget } from './widgets/canvas/canvasSync';
 
 registerScreen({ name: 'Watchers', component: WatchersScreen });
 registerScreen({ name: 'GameSheets', component: GameSheetsScreen });
+registerScreen({ name: 'CanvasWidget', component: CanvasDesignerScreen });
+
+// The canvas widget redraws itself on the phone; this keeps its data sources current while the app runs. Off without widget support.
+startCanvasWidget();
