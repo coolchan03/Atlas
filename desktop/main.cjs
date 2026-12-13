@@ -7,6 +7,7 @@ const llama = require('./lib/llama.cjs');
 const sd = require('./lib/sd.cjs');
 const nearbyLib = require('./lib/nearby.cjs');
 const shellRun = require('./lib/shell.cjs');
+const dbBrowse = require('./lib/dbbrowse.cjs');
 const voicebox = require('./lib/voicebox.cjs');
 let nearby = null; // created once the secrets store is ready
 const secrets = require('./lib/secrets.cjs');
@@ -203,6 +204,15 @@ function registerIpc() {
   ipcMain.handle('shell:showItem', (_e, p) => { try { shell.showItemInFolder(diskfs.real(p)); } catch { /* ignore */ } });
   ipcMain.handle('shell:openExternal', (_e, url) => { if (/^(https?|mailto|tel):/i.test(url)) return shell.openExternal(url); });
   // Shell access for the coding tools: the renderer passes whether it is on and that the person approved this command.
+  // Database browser: read only. The person picks the file; every call returns { ok, ... } so a bad query shows a message, not a crash.
+  const dbCall = (fn) => (_e, ...args) => { try { return { ok: true, ...fn(...args) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } };
+  ipcMain.handle('db:pick', async () => {
+    const r = await dialog.showOpenDialog({ title: 'Open a database', properties: ['openFile'], filters: [{ name: 'SQLite', extensions: ['db', 'sqlite', 'sqlite3', 'db3'] }, { name: 'All files', extensions: ['*'] }] });
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+  });
+  ipcMain.handle('db:schema', dbCall((file) => ({ tables: dbBrowse.schema(file) })));
+  ipcMain.handle('db:preview', dbCall((file, table) => dbBrowse.preview(file, table)));
+  ipcMain.handle('db:query', dbCall((file, sql) => dbBrowse.query(file, sql)));
   ipcMain.handle('shell:run', async (_e, req = {}) => {
     try { return await shellRun.runShell({ ...req, cwd: req.cwd || require('node:os').homedir(), enabled: req.enabled === true, approved: req.approved === true }); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
   });
