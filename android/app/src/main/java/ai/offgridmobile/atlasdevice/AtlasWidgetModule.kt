@@ -23,4 +23,18 @@ class AtlasWidgetModule(private val ctx: ReactApplicationContext) : ReactContext
             promise.reject("ATLAS_WIDGETS", e)
         }
     }
+
+    /** Saves the offline feed widget's content (same JSON shape as setContent) and redraws the placed feed widgets. */
+    @ReactMethod
+    fun setFeedContent(json: String, promise: Promise) {
+        try {
+            val parsed = JSONObject(json)
+            ctx.getSharedPreferences(AtlasFeedWidgetProvider.PREFS, android.content.Context.MODE_PRIVATE)
+                .edit().putString(AtlasFeedWidgetProvider.KEY, parsed.toString()).apply()
+            AtlasFeedWidgetProvider.refreshAll(ctx)
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("ATLAS_WIDGETS", e)
+        }
+    }
 }
