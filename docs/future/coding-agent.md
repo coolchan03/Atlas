@@ -16,3 +16,9 @@ Plugs in at: desktop/lib/shell.cjs, src/coding, the Coder agent
 - A per-chat folder, so two coding chats can work in two projects.
 - Run the project's tests after each edit and feed the failure back.
 - Show a diff of every change and let the person undo it.
+
+## Resume an unfinished project (done, first slice)
+
+- The project screen has a Resume coding button. It reads the workspace files, the project's saved coding notes and every TODO or FIXME comment, opens a coding chat named "Resume: <project>", and types a brief into the message box for the person to read and send.
+- The brief asks the model to say what looks unfinished, then do the next step, planning first when the rest of the job is big.
+- Still to do: remember the last coding task and where it stopped (the chat may be gone), offer Resume on the Home screen for the project last worked on, and resume overnight without the person pressing send.
