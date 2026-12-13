@@ -1,0 +1,52 @@
+/**
+ * Editing a Word file, first draft. The file is read as Markdown, the exact edits are applied (each must match one place), and the
+ * result is saved as a NEW copy beside the original; the original is never touched. Because the copy is rebuilt from text, fonts,
+ * pictures, headers and page layout of a complex file are not kept. The reply says so. Other formats are not edited yet.
+ */
+import RNFS from 'react-native-fs';
+import type { ToolDefinition } from '../services/tools/types';
+import { applyExactEdits, type ExactEdit } from '../coding/exactEdit';
+import { extractOfficeMarkdown } from '../services/officeExtract';
+import { writeDocx } from '../services/docxExport';
+
+const MAX_CHARS = 200_000;
+const CUT_MARK = '[Content truncated due to length]';
+
+const dirOf = (p: string): string => p.slice(0, Math.max(0, p.lastIndexOf('/')));
+const stemOf = (p: string): string => p.slice(p.lastIndexOf('/') + 1).replace(/\.docx$/i, '');
+
+/** The edits the model gave, as a list the exact-edit rules accept. Anything that is not old/new text is dropped here so the rules can name it. */
+export function readEdits(raw: unknown): ExactEdit[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((e) => ({ old: (e as { old?: unknown })?.old as string, new: (e as { new?: unknown })?.new as string }));
+}
+
+export async function editWordDocument(path: string, raw: unknown): Promise<string> {
+  if (!/\.docx$/i.test(path)) return 'Only Word (.docx) files can be edited so far. Other formats can be read, not changed.';
+  const markdown = await extractOfficeMarkdown(path, '.docx', MAX_CHARS);
+  if (markdown.includes(CUT_MARK)) return 'This document is too long to edit safely. Nothing was changed.';
+  const result = applyExactEdits(markdown, readEdits(raw));
+  if (!result.ok) return `Nothing was changed. ${result.reason}`;
+  const stem = `${stemOf(path)} (edited)`;
+  const built = await writeDocx(stem, result.text);
+  const target = `${dirOf(path)}/${stem}.docx`;
+  await RNFS.copyFile(built, target);
+  return `Saved a copy with the edits: ${target}. The original is unchanged. The copy is rebuilt from text, so fonts, pictures, headers and page layout are not kept.`;
+}
+
+export const DOCUMENT_EDIT_TOOL_SPECS: ToolDefinition[] = [
+  {
+    id: 'edit_document', name: 'edit_document', displayName: 'Edit a Word document', icon: 'edit-3',
+    description: 'Change the text of a Word (.docx) file by exact replacement and save the result as a new copy next to it. Each edit gives the exact old text, which must appear once, and the new text. The original is never changed. Read the file first with read_file so the old text is exact.',
+    parameters: {
+      path: { type: 'string', description: 'Path to the .docx file', required: true },
+      edits: { type: 'array', description: 'A list of { "old": exact text to replace, "new": the replacement }', required: true },
+    },
+  },
+];
+
+export async function runDocumentEditTool(args: Record<string, unknown>): Promise<string> {
+  const path = typeof args.path === 'string' ? args.path.trim() : '';
+  if (!path) throw new Error('Missing required parameter: path');
+  return editWordDocument(path, args.edits);
+}
