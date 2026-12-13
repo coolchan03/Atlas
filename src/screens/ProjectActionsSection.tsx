@@ -4,7 +4,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
 import { elaborateProject, startBookFromProject, summarizeProject } from '../writing/projectActions';
-import { resumeCodingProject } from '../coding/resumeCodingProject';
+import { openResumedCoding } from '../coding/resumeCodingProject';
 import { useProjectStore } from '../stores/projectStore';
 
 interface Props { projectId: string }
@@ -14,11 +14,7 @@ type Action = 'summary' | 'book' | 'elaborate' | 'resume';
 /** Starts a coding chat that picks the unfinished project back up, with what it found already typed in the message box. */
 async function resume(projectId: string): Promise<string> {
   const name = useProjectStore.getState().projects.find((p) => p.id === projectId)?.name ?? 'this project';
-  const started = await resumeCodingProject(projectId, name);
-  if (!started) return 'Pick a model first, then resume the work.';
-  const { navigationRef } = require('../utils/navigationRef') as typeof import('../utils/navigationRef');
-  if (navigationRef.isReady()) navigationRef.navigate('Chat', { conversationId: started.conversationId, starter: started.brief });
-  return `Opened a coding chat for "${name}". Read the message in the box, then send it.`;
+  return openResumedCoding(projectId, name);
 }
 
 /** Things to do with what is in this project or folder: summarise it, start a book from it, or write a fuller version. */

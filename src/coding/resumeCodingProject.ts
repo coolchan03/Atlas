@@ -2,6 +2,7 @@
 import * as DT from '../atlasTools/deviceTools';
 import { useChatStore } from '../stores/chatStore';
 import { useAppStore } from '../stores/appStore';
+import type { Conversation } from '../types';
 import { loadCodingMemory } from './codingMemory';
 import { readRepoFiles } from './repoFiles';
 import { buildRepoMap } from './repoMap';
@@ -32,4 +33,25 @@ export async function resumeCodingProject(projectId: string, projectName: string
   const conversationId = chats.createConversation(modelId, `Resume: ${projectName}`, projectId, false, 'coding');
   chats.setActiveConversation(conversationId);
   return { conversationId, brief };
+}
+
+/** The project of the coding chat touched most recently, so Home can offer to carry on with it. Null when no coding chat has a project. */
+export function lastCodingProject(conversations: Conversation[], projects: { id: string; name: string }[]): { id: string; name: string } | null {
+  const chats = conversations
+    .filter((c) => c.kind === 'coding' && c.projectId && !c.isPrivate && !c.isArchived)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  for (const chat of chats) {
+    const project = projects.find((p) => p.id === chat.projectId);
+    if (project) return project;
+  }
+  return null;
+}
+
+/** Starts the resume chat and opens it, with the brief ready in the message box. Returns what to tell the person. */
+export async function openResumedCoding(projectId: string, projectName: string): Promise<string> {
+  const started = await resumeCodingProject(projectId, projectName);
+  if (!started) return 'Pick a model first, then resume the work.';
+  const { navigationRef } = require('../utils/navigationRef') as typeof import('../utils/navigationRef');
+  if (navigationRef.isReady()) navigationRef.navigate('Chat', { conversationId: started.conversationId, starter: started.brief });
+  return `Opened a coding chat for "${projectName}". Read the message in the box, then send it.`;
 }

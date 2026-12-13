@@ -7,6 +7,9 @@ import { useTheme, useThemedStyles } from '../../theme';
 import { createStyles } from './styles';
 import { startCodingChat } from '../../chats/startCodingChat';
 import { databaseBrowserAvailable } from '../../database/dbClient';
+import { lastCodingProject, openResumedCoding } from '../../coding/resumeCodingProject';
+import { useChatStore } from '../../stores/chatStore';
+import { useProjectStore } from '../../stores/projectStore';
 
 /** Home tiles for the offline tools: the feed, the coding rules, a learning path and resume tools. */
 const TOOLS = [
@@ -22,12 +25,16 @@ const TOOLS = [
   { screen: 'Browser', icon: 'globe', title: 'Browser', meta: 'Log in to a site yourself; watch and allow what Atlas does on it', id: 'home-browser' },
 ] as const;
 
-type ToolTile = { screen?: string; action?: 'coding-chat'; icon: string; title: string; meta: string; id: string; windowsOnly?: boolean };
+type ToolTile = { screen?: string; action?: 'coding-chat' | 'resume-coding'; project?: { id: string; name: string }; icon: string; title: string; meta: string; id: string; windowsOnly?: boolean };
 
 /** Opens a tile: a screen, or a new coding chat that is opened straight away. */
 function openTile(t: ToolTile, navigation: any): void {
   if (t.action === 'coding-chat') {
     navigation.getParent()?.navigate('Chat', { conversationId: startCodingChat() });
+    return;
+  }
+  if (t.action === 'resume-coding' && t.project) {
+    openResumedCoding(t.project.id, t.project.name).catch(() => undefined);
     return;
   }
   if (t.screen) navigation.getParent()?.navigate(t.screen);
@@ -37,9 +44,14 @@ export const HomeToolTiles: React.FC = () => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const conversations = useChatStore((s) => s.conversations);
+  const projects = useProjectStore((s) => s.projects);
+  const last = lastCodingProject(conversations, projects);
+  const resumeTile: ToolTile[] = last ? [{ action: 'resume-coding', project: last, icon: 'rotate-cw', title: `Resume coding: ${last.name}`, meta: 'Opens a coding chat that reads the project and carries on where it stopped', id: 'home-resume-coding' }] : [];
+  const tiles: ToolTile[] = [...resumeTile, ...TOOLS];
   return (
     <View>
-      {TOOLS.filter((t: ToolTile) => !t.windowsOnly || databaseBrowserAvailable()).map((t) => (
+      {tiles.filter((t: ToolTile) => !t.windowsOnly || databaseBrowserAvailable()).map((t) => (
         <AnimatedPressable
           key={t.id}
           style={styles.galleryCard}

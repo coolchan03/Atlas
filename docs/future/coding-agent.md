@@ -21,4 +21,5 @@ Plugs in at: desktop/lib/shell.cjs, src/coding, the Coder agent
 
 - The project screen has a Resume coding button. It reads the workspace files, the project's saved coding notes and every TODO or FIXME comment, opens a coding chat named "Resume: <project>", and types a brief into the message box for the person to read and send.
 - The brief asks the model to say what looks unfinished, then do the next step, planning first when the rest of the job is big.
-- Still to do: remember the last coding task and where it stopped (the chat may be gone), offer Resume on the Home screen for the project last worked on, and resume overnight without the person pressing send.
+- Built: the Home screen offers "Resume coding: <project>" for the project of the newest coding chat (src/coding/resumeCodingProject.ts, lastCodingProject). It opens a coding chat with the brief typed in.
+- Still to do: remember the last coding task and where it stopped when that chat has been deleted (the shortcut is found from existing chats, so it disappears with them), and resume overnight without the person pressing send.
