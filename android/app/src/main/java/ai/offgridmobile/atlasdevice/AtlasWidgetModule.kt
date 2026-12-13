@@ -37,4 +37,18 @@ class AtlasWidgetModule(private val ctx: ReactApplicationContext) : ReactContext
             promise.reject("ATLAS_WIDGETS", e)
         }
     }
+
+    /** Saves the designed widget (title, lines, colors, background, opacity, padding as JSON) and redraws the placed custom widgets. */
+    @ReactMethod
+    fun setCustomContent(json: String, promise: Promise) {
+        try {
+            val parsed = JSONObject(json)
+            ctx.getSharedPreferences(AtlasCustomWidgetProvider.PREFS, android.content.Context.MODE_PRIVATE)
+                .edit().putString(AtlasCustomWidgetProvider.KEY, parsed.toString()).apply()
+            AtlasCustomWidgetProvider.refreshAll(ctx)
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("ATLAS_WIDGETS", e)
+        }
+    }
 }

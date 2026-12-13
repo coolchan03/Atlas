@@ -156,14 +156,19 @@
           <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED" /></intent-filter>
       </receiver>
       <!-- Home-screen widget: the launcher adds it, and the app sets what it shows (AtlasWidgets) -->
-      <receiver android:name=".atlasdevice.AtlasWidgetProvider" android:exported="true" android:label="@string/app_name">
+      <receiver android:name=".atlasdevice.AtlasWidgetProvider" android:exported="true" android:label="@string/atlas_widget_label">
           <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
           <meta-data android:name="android.appwidget.provider" android:resource="@xml/atlas_widget_info" />
       </receiver>
       <!-- Home-screen widget for the offline feed: the app sets its text (AtlasWidgets.setFeedContent), a tap opens atlas://app/feed -->
-      <receiver android:name=".atlasdevice.AtlasFeedWidgetProvider" android:exported="true" android:label="@string/app_name">
+      <receiver android:name=".atlasdevice.AtlasFeedWidgetProvider" android:exported="true" android:label="@string/atlas_feed_widget_label">
           <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
           <meta-data android:name="android.appwidget.provider" android:resource="@xml/atlas_feed_widget_info" />
+      </receiver>
+      <!-- Home-screen widget the person designs in the app (AtlasWidgets.setCustomContent); a tap opens atlas://app/widgets -->
+      <receiver android:name=".atlasdevice.AtlasCustomWidgetProvider" android:exported="true" android:label="@string/atlas_custom_widget_label">
+          <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+          <meta-data android:name="android.appwidget.provider" android:resource="@xml/atlas_custom_widget_info" />
       </receiver>
       <receiver android:name=".atlasdevice.TaskAlarmBootReceiver" android:exported="true">
           <intent-filter>

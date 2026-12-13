@@ -25,6 +25,7 @@ export type RootStackParamList = {
   Emergency: undefined;
   OfflineLibrary: undefined;
   OfflineFeed: undefined;
+  WidgetDesigner: undefined;
   Database: undefined;
   People: undefined;
   CodeSandbox: undefined;

@@ -74,6 +74,7 @@ import { TeachBackScreen } from '../teachback/TeachBackScreen';
 import { RoundtableScreen } from '../roundtable/RoundtableScreen';
 import { PhotoStudioScreen } from '../photo/PhotoStudioScreen';
 import { OfflineFeedScreen } from '../offlineFeed/OfflineFeedScreen';
+import { WidgetDesignerScreen } from '../widgets/WidgetDesignerScreen';
 import { DatabaseScreen } from '../database/DatabaseScreen';
 import { PeopleScreen } from '../crm/PeopleScreen';
 import { CodingRulesScreen } from '../coding/CodingRulesScreen';
@@ -383,6 +384,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Emergency" component={EmergencyScreen} />
         <RootStack.Screen name="OfflineLibrary" component={OfflineLibraryScreen} />
         <RootStack.Screen name="OfflineFeed" component={OfflineFeedScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="WidgetDesigner" component={WidgetDesignerScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Database" component={DatabaseScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="People" component={PeopleScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="CodingRules" component={CodingRulesScreen} options={{ headerShown: false }} />

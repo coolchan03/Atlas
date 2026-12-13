@@ -53,6 +53,7 @@ import { startScheduler } from './src/schedule/runner';
 import { startWidgetSync } from './src/widgets/sync';
 import { startNextUpWidget } from './src/widgets/nextUp';
 import { startFeedWidget } from './src/widgets/feedWidget';
+import { startCustomWidget } from './src/widgets/customWidget';
 import { startGitHubProjectSync } from './src/services/github/githubProjects';
 import { startLiveAlerts } from './src/digest/liveAlerts';
 import { sweepOldScratch } from './src/services/cacheCleanup';
@@ -130,7 +131,7 @@ function App() {
   useEffect(() => startShareIntake(), []);
   useEffect(() => startAppLinks(), []);
   useEffect(() => startScheduler(), []);
-  useEffect(() => { startNextUpWidget(); startWidgetSync(); startFeedWidget(); startLiveAlerts(); startGitHubProjectSync(); }, []);
+  useEffect(() => { startNextUpWidget(); startWidgetSync(); startFeedWidget(); startCustomWidget(); startLiveAlerts(); startGitHubProjectSync(); }, []);
   useEffect(() => { sweepOldScratch().catch(logIgnored('App.tsx startup scratch sweep')); }, []);
   useEffect(() => startAutomaticBackup(), []);
   // Battery and heat watching run while the app is mounted and stop with it (they used to start on import and could never be stopped).

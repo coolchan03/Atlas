@@ -11,6 +11,7 @@ import { databaseBrowserAvailable } from '../../database/dbClient';
 /** Home tiles for the offline tools: the feed, the coding rules, a learning path and resume tools. */
 const TOOLS = [
   { screen: 'OfflineFeed', icon: 'rss', title: 'Offline feed', meta: 'Channels, posts and comment threads in the style of a forum site, all written on the phone. Tap Random feed to start', id: 'home-offline-feed' },
+  { screen: 'WidgetDesigner', icon: 'layout', title: 'Widget designer', meta: 'Design your own home-screen widget: pick what it shows, the colors and the background, and preview it here', id: 'home-widget-designer' },
   { screen: 'CodingRules', icon: 'code', title: 'Coding rules', meta: 'The rules every coding task in a project follows', id: 'home-coding-rules' },
   { screen: 'CodeSandbox', icon: 'terminal', title: 'Code sandbox', meta: 'Write JavaScript and run it on this phone', id: 'home-code-sandbox' },
   { action: 'coding-chat', icon: 'code', title: 'Coding chat', meta: 'A chat where every message is a coding task', id: 'home-coding-chat' },

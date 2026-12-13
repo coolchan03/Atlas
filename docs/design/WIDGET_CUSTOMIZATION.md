@@ -1,7 +1,13 @@
-# Customizable widgets (plan and foundations)
+# Customizable widgets (plan and first version)
 
-Status: foundations only. The design format and its checks exist in `src/widgets/design.ts`. The widget designer screen, the
-native renderer and the permission prompts are not built yet.
+Status: first version built, not yet checked on a phone. The design format and its checks are in `src/widgets/design.ts`. The designer
+screen is `src/widgets/WidgetDesignerScreen.tsx` (Home, "Widget designer"). The third native widget, `AtlasCustomWidgetProvider.kt`,
+draws a title and body lines with the chosen text colors, background, opacity and padding. In the launcher it is listed as "Atlas custom
+widget"; the other two are "Atlas next up" and "Atlas offline feed". Free placement of elements, per-element sizes and fonts are not built.
+
+Built in the first version: element list (add, remove, reorder), sources (next tasks, feed theme, feed posts, today's date),
+permissions for schedule and GitHub, live preview that ignores stale results, a design that is cleaned before it reaches the phone,
+and a redraw whenever the design changes and every 15 minutes. GitHub sources and calendar are not wired to a source yet.
 
 ## Goal
 

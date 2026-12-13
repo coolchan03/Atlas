@@ -1,5 +1,9 @@
 <resources>
     <string name="app_name">Atlas</string>
     <string name="atlas_widget_description">Atlas: a short note from the app</string>
+    <string name="atlas_widget_label">Atlas next up</string>
+    <string name="atlas_feed_widget_label">Atlas offline feed</string>
+    <string name="atlas_custom_widget_label">Atlas custom widget</string>
+    <string name="atlas_custom_widget_description">Atlas: a widget you design in the app, tap to edit it</string>
     <string name="atlas_feed_widget_description">Atlas: the newest offline feed, tap to open it</string>
 </resources>

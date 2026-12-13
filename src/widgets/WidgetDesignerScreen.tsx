@@ -1,0 +1,105 @@
+import React, { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { Button } from '../components/Button';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { useTheme } from '../theme';
+import { useCustomWidget } from './customStore';
+import { CUSTOM_SOURCES } from './customSources';
+import { currentPayload, pushCustomWidget, type CustomWidgetPayload } from './customWidget';
+import type { Permission } from './design';
+
+const PERMISSIONS: { id: Permission; label: string }[] = [{ id: 'schedule', label: 'Scheduled tasks' }, { id: 'github', label: 'GitHub' }];
+const asAlpha = (hex: string, opacity: number): string => `${hex}${Math.round(Math.min(1, Math.max(0, opacity)) * 255).toString(16).padStart(2, '0')}`;
+
+/** Design the home-screen widget: add text and lists from live sources, order them, pick colors, and allow what they read. */
+export const WidgetDesignerScreen: React.FC = () => {
+  const { colors } = useTheme();
+  const navigation = useNavigation();
+  const { design, granted, setDesign, addElement, updateElement, removeElement, moveElement, setGranted, reset } = useCustomWidget();
+  const [preview, setPreview] = useState<CustomWidgetPayload | null>(null);
+  const [placed, setPlaced] = useState<boolean | null>(null);
+  useEffect(() => {
+    // A slower, older calculation must not overwrite a newer one, so each run is dropped when the design changes again.
+    let current = true;
+    currentPayload().then((p) => { if (current) setPreview(p); }).catch(() => { if (current) setPreview(null); });
+    return () => { current = false; };
+  }, [design, granted]);
+  const field = [styles.input, { color: colors.text, borderColor: colors.border }];
+
+  return (
+    <SafeAreaView style={styles.fill} edges={['top']}>
+      <ScreenHeader title="Widget designer" onBack={() => navigation.goBack()} />
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <Text style={[styles.meta, { color: colors.textMuted }]}>This is how the widget looks. Add it from your home screen: touch and hold, Widgets, Atlas custom widget.</Text>
+        <View style={[styles.preview, { backgroundColor: asAlpha(design.background.color, design.background.opacity), padding: design.padding }]} testID="widget-preview">
+          <Text style={[styles.title, { color: preview?.titleColor ?? '#FFFFFF' }]}>{preview?.title ?? design.name}</Text>
+          {(preview?.lines ?? []).map((line, i) => <Text key={`${i}-${line}`} style={[styles.line, { color: preview?.bodyColor }]}>{line}</Text>)}
+        </View>
+
+        <Text style={[styles.heading, { color: colors.text }]}>Elements</Text>
+        {design.elements.length === 0 && <Text style={[styles.meta, { color: colors.textMuted }]} testID="widget-empty">No elements. Add one below.</Text>}
+        {design.elements.map((el, i) => (
+          <View key={`${el.kind}-${i}`} style={styles.item} testID={`widget-element-${i}`}>
+            <Text style={[styles.text, { color: colors.text }]}>
+              {i + 1}. {el.kind === 'divider' ? 'Divider' : `${el.kind === 'list' ? 'List' : 'Text'}: ${CUSTOM_SOURCES.find((s) => s.id === ('source' in el ? el.source : ''))?.label ?? ('text' in el && el.text ? el.text : 'fixed text')}`}
+            </Text>
+            {el.kind === 'text' && !el.source && <TextInput value={el.text ?? ''} onChangeText={(t) => updateElement(i, { text: t })} placeholder="Text to show" placeholderTextColor={colors.textMuted} style={field} testID={`widget-text-${i}`} />}
+            <TextInput value={el.color} onChangeText={(t) => updateElement(i, { color: t })} autoCapitalize="characters" placeholder="#RRGGBB" placeholderTextColor={colors.textMuted} style={field} testID={`widget-color-${i}`} />
+            <View style={styles.row}>
+              <Button title="Up" variant="outline" disabled={i === 0} onPress={() => moveElement(i, -1)} testID={`widget-up-${i}`} />
+              <Button title="Down" variant="outline" disabled={i === design.elements.length - 1} onPress={() => moveElement(i, 1)} testID={`widget-down-${i}`} />
+              <Button title="Remove" variant="outline" onPress={() => removeElement(i)} testID={`widget-remove-${i}`} />
+            </View>
+          </View>
+        ))}
+        <Text style={[styles.meta, { color: colors.textMuted }]}>Add an element:</Text>
+        {CUSTOM_SOURCES.map((s) => (
+          <View key={s.id} style={styles.row}>
+            <Button title={`Text: ${s.label}`} variant="outline" onPress={() => addElement({ kind: 'text', source: s.id, size: 'body', color: '#FFFFFF', align: 'start' })} testID={`widget-add-text-${s.id}`} />
+            <Button title={`List: ${s.label}`} variant="outline" onPress={() => addElement({ kind: 'list', source: s.id, max: 4, color: '#A7F3D0' })} testID={`widget-add-list-${s.id}`} />
+          </View>
+        ))}
+        <Button title="Add: your own text" variant="outline" onPress={() => addElement({ kind: 'text', text: 'Your text', size: 'body', color: '#FFFFFF', align: 'start' })} testID="widget-add-fixed" />
+        <Button title="Add: divider" variant="outline" onPress={() => addElement({ kind: 'divider', color: '#FFFFFF' })} testID="widget-add-divider" />
+
+        <Text style={[styles.heading, { color: colors.text }]}>Look</Text>
+        <TextInput value={design.name} onChangeText={(t) => setDesign({ name: t })} placeholder="Widget name" placeholderTextColor={colors.textMuted} style={field} testID="widget-name" />
+        <TextInput value={design.background.color} onChangeText={(t) => setDesign({ background: { ...design.background, color: t } })} autoCapitalize="characters" placeholder="Background #RRGGBB" placeholderTextColor={colors.textMuted} style={field} testID="widget-background" />
+        <View style={styles.row}>
+          <Button title="More see-through" variant="outline" onPress={() => setDesign({ background: { ...design.background, opacity: design.background.opacity - 0.1 } })} testID="widget-opacity-down" />
+          <Button title="Less see-through" variant="outline" onPress={() => setDesign({ background: { ...design.background, opacity: design.background.opacity + 0.1 } })} testID="widget-opacity-up" />
+        </View>
+        <View style={styles.row}>
+          <Button title="Less padding" variant="outline" onPress={() => setDesign({ padding: design.padding - 2 })} testID="widget-padding-down" />
+          <Button title="More padding" variant="outline" onPress={() => setDesign({ padding: design.padding + 2 })} testID="widget-padding-up" />
+        </View>
+
+        <Text style={[styles.heading, { color: colors.text }]}>What the widget may read</Text>
+        {PERMISSIONS.map((p) => (
+          <Button key={p.id} title={`${granted.includes(p.id) ? 'Allowed' : 'Not allowed'}: ${p.label}`} variant={granted.includes(p.id) ? 'primary' : 'outline'} onPress={() => setGranted(p.id, !granted.includes(p.id))} testID={`widget-permission-${p.id}`} />
+        ))}
+        <Button title="Send to the home-screen widget now" onPress={() => { pushCustomWidget().then(setPlaced).catch(() => setPlaced(false)); }} testID="widget-push" />
+        {placed === true && <Text style={[styles.meta, { color: colors.textMuted }]} testID="widget-pushed">Sent. If the widget is on your home screen it redraws now.</Text>}
+        {placed === false && <Text style={[styles.meta, { color: colors.textMuted }]} testID="widget-not-pushed">This phone did not take the widget. The preview above is still your design.</Text>}
+        <Button title="Start over" variant="outline" onPress={reset} testID="widget-reset" />
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  body: { padding: SPACING.md, gap: SPACING.sm },
+  preview: { borderRadius: 12, gap: SPACING.xs },
+  title: { ...TYPOGRAPHY.body },
+  line: { ...TYPOGRAPHY.bodySmall },
+  heading: { ...TYPOGRAPHY.h3, marginTop: SPACING.sm },
+  item: { gap: SPACING.xs, paddingVertical: SPACING.xs },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+  text: { ...TYPOGRAPHY.bodySmall },
+  meta: { ...TYPOGRAPHY.metaSmall },
+  input: { borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, ...TYPOGRAPHY.bodySmall },
+});

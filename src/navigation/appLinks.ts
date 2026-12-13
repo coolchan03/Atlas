@@ -3,8 +3,8 @@ import { navigationRef } from '../utils/navigationRef';
 import { useAppStore, useAuthStore, useChatStore } from '../stores';
 
 /** Where an atlas://app/<where> link goes (the launcher shortcuts use these). */
-export type AppLinkTarget = 'chat' | 'call' | 'record' | 'brief' | 'schedule' | 'feed';
-const TARGETS: AppLinkTarget[] = ['chat', 'call', 'record', 'brief', 'schedule', 'feed'];
+export type AppLinkTarget = 'chat' | 'call' | 'record' | 'brief' | 'schedule' | 'feed' | 'widgets';
+const TARGETS: AppLinkTarget[] = ['chat', 'call', 'record', 'brief', 'schedule', 'feed', 'widgets'];
 
 /** The target in a link like "atlas://app/call", or null for any other link. */
 export function appLinkTarget(url: string | null | undefined): AppLinkTarget | null {
@@ -27,6 +27,7 @@ export function flushAppLink(): void {
   else if (target === 'brief') navigationRef.navigate('DailyBrief');
   else if (target === 'schedule') navigationRef.navigate('Schedule');
   else if (target === 'feed') navigationRef.navigate('OfflineFeed');
+  else if (target === 'widgets') navigationRef.navigate('WidgetDesigner');
   else {
     const s = useAppStore.getState();
     const modelId = s.activeModelId || s.downloadedModels[0]?.id;
