@@ -154,3 +154,7 @@ Device checks still open: that a real GitHub-project chat lands on the Coder, an
 - Project chats used to get every project tool, whatever the project. They now get the ones for their kind (`PROJECT_KIND_TOOLS` in `src/services/tools/chatTools.ts`): school gets the maths and science helpers and source lookup, writing gets the continuity check, work gets case and source lookup, general and therapy get only the project's own documents. The Tools screen shows only those.
 - The weekly therapy card on Self check shows only when a project of the kind Therapy exists, and the session chat is filed in it.
 - Still open: app-wide default tools (web search, read link, knowledge base, step splitting) are on for every chat. Switching more of those off by default is a decision for the next round, because a fresh chat with no tools cannot look anything up.
+
+## Flaky test seen in CI, not reproduced
+
+- `__tests__/integration/recorder/recorderFlashcards.rendered.test.tsx` failed once in the publish gate of build 49147853821 with "Cannot read properties of undefined (reading 'getState')" after 294 ms, and passed in the build before and when run alone here. The stack points at a line that does not exist in the file it names (`sourceCheck.ts:157`), so the real source is not known. Likely an import-order problem (a store read before its module finished loading) under the full-suite load. Next step: run the whole suite with `--runInBand` and a log of module load order, or rerun the gate and see if it repeats. Nothing in the recorder code changed between the two builds.
