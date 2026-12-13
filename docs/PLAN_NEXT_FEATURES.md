@@ -23,18 +23,14 @@ Risk: every edit writes a new file, so keep the original and show a before and a
 | Humanize AI text | A pure pattern checker in TypeScript (em dashes, curly quotes, filler phrases, chatbot openers, forbidden words from docs/brand_tone_voice.md) that scores a draft and lists each hit, plus automatic fixes for the mechanical ones. Wire it as a tool for the Writer and a button in the document view. Framed as style cleanup. It is not a way to beat AI detectors and should not be sold as one. | Both | S |
 | Frontend design | A skill for the Coder agent: ask for a design brief first (product, audience, constraints), pick one clear style direction, write HTML and CSS, preview in the sandbox, then revise. Android previews in the sandbox page; Windows can also open the file in the browser. | Both | S |
 | Git | A playbook skill for the Coder agent. Windows: real git through the shell with the rules from the page (`--force-with-lease`, never force-push main, check before reset or rebase, conflict protocol). Add a shell guard that refuses a force push to main. Android has no git program, so the skill points at the GitHub tools (branches, commits, pull requests) instead. | Both (different tools) | S-M |
-| Stock analysis | The page did not load. You said you would build the stock agent yourself, so Atlas only supplies the plumbing: fetch a quote or filing page, the calculator for valuation math, spreadsheet export of the working. Every figure carries its source and date. | Both | S |
 
-## 3. Google Voice
-- Google has no public API for Google Voice (the phone service), so there is no clean integration.
-- Android: open the Google Voice app for a call or text with an intent when it is installed. Reading voicemail transcripts would need notification access and a phone to test on.
-- Windows: the browser agent working in the person's own signed-in Google Voice page. Fragile, and it may break Google's terms, so it would be opt-in and clearly labelled.
-- If "Google voice" meant Google's speech engines instead, say so; Atlas already has its own speech models.
-- Effort M, device needed for the Android parts.
+## 3. Parked
+
+- **Stock analysis page.** The source page did not load. Parked until the stock agent exists.
+- **Google Voice.** Parked until a Google API is found. Nothing in the app depends on it.
 
 ## Order
 1. Humanize checker, frontend-design skill, git skill (all S, no device needed).
 2. Document editing 1a, 1b, 1d, then 1c, 1f.
-3. Stock plumbing, Windows git guard.
-4. Google Voice Android intent, then the rest after a device check.
+3. Windows git guard, then the rest after a device check.
 5. Old .doc .xls .ppt on Windows.
