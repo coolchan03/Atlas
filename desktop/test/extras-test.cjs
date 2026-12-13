@@ -1,0 +1,98 @@
+'use strict';
+// Screen control, local SearXNG and VS Code link: the rules, run with stand-ins for PowerShell, downloads and processes.
+const assert = require('node:assert');
+const os = require('node:os');
+const fs = require('node:fs');
+const path = require('node:path');
+const { EventEmitter } = require('node:events');
+const screen = require('../lib/screen.cjs');
+const searxng = require('../lib/searxng.cjs');
+const vscode = require('../lib/vscode.cjs');
+const { lastJson, encode } = require('../lib/runps.cjs');
+
+(async () => {
+  // Keys: text is literal, combos are a short known list, closing a window is not sent.
+  assert.strictEqual(screen.literalKeys('a+b (c) {x} ^%~[y]'), 'a{+}b {(}c{)} {{}x{}} {^}{%}{~}{[}y{]}');
+  assert.strictEqual(screen.literalKeys('line1\nline2'), 'line1{ENTER}line2');
+  assert.strictEqual(screen.comboKeys('ctrl+s'), '^s');
+  assert.strictEqual(screen.comboKeys('Enter'), '{ENTER}');
+  assert.strictEqual(screen.comboKeys('ctrl+shift+t'), '^+t');
+  assert.strictEqual(screen.comboKeys('alt+f4'), null);
+  assert.strictEqual(screen.comboKeys('win+r'), null);
+  assert.strictEqual(screen.comboKeys('ctrl+'), null);
+
+  // Click targets: need a fresh look, an element from it or a point on its screen.
+  const look = { at: 1000, screen: { x: 0, y: 0, w: 1920, h: 1080 }, elements: [{ name: 'Save', type: 'Button', x: 100, y: 200, w: 80, h: 30, enabled: true }, { name: 'Off', type: 'Button', x: 0, y: 0, w: 10, h: 10, enabled: false }] };
+  assert.throws(() => screen.clickTarget(null, { element: 1 }), /Look at the screen first/);
+  assert.throws(() => screen.clickTarget(look, { element: 1 }, 1000 + screen.LOOK_MAX_AGE_MS + 1), /two minutes old/);
+  assert.deepStrictEqual(screen.clickTarget(look, { element: 1 }, 2000), { x: 140, y: 215, button: 'left', times: 1, label: 'Button "Save"' });
+  assert.throws(() => screen.clickTarget(look, { element: 3 }, 2000), /no element 3/);
+  assert.throws(() => screen.clickTarget(look, { element: 2 }, 2000), /greyed out/);
+  assert.throws(() => screen.clickTarget(look, { x: 1920, y: 5 }, 2000), /off the screen/);
+  assert.throws(() => screen.clickTarget(look, { x: 1.5, y: 5 }, 2000), /whole-number/);
+  assert.strictEqual(screen.clickTarget(look, { x: 5, y: 5, button: 'right', double: true }, 2000).times, 2);
+
+  // The controller: off and unapproved calls are refused before any script runs; a click clears the look.
+  const ran = [];
+  const fake = async (script, input) => { ran.push(input); return { code: 0, out: script.includes('UIAutomation') ? JSON.stringify({ window: 'Notepad', screen: look.screen, elements: look.elements, windows: [] }) : '{"ok":true}' }; };
+  const ctl = screen.create({ run: fake });
+  await assert.rejects(ctl.look({ enabled: false, approved: true }), /off/);
+  await assert.rejects(ctl.look({ enabled: true, approved: false }), /approved/);
+  assert.strictEqual(ran.length, 0);
+  const seen = await ctl.look({ enabled: true, approved: true });
+  assert.strictEqual(seen.window, 'Notepad');
+  const clicked = await ctl.click({ enabled: true, approved: true, element: 1 });
+  assert.strictEqual(clicked.x, 140);
+  await assert.rejects(ctl.click({ enabled: true, approved: true, element: 1 }), /Look at the screen first/);
+  await ctl.type({ enabled: true, approved: true, text: '50% off' });
+  assert.strictEqual(ran[ran.length - 1].keys, '50{%} off');
+  await assert.rejects(ctl.type({ enabled: true, approved: true, text: 'x'.repeat(screen.MAX_TYPE + 1) }), /more than/);
+
+  // PowerShell helper plumbing.
+  assert.deepStrictEqual(lastJson({ out: 'noise\n{"a":1}\n' }), { a: 1 });
+  assert.throws(() => lastJson({ out: '', err: 'Boom\nat line 1', code: 1 }), /Boom/);
+  assert.strictEqual(Buffer.from(encode('hi'), 'base64').toString('utf16le'), 'hi');
+
+  // SearXNG: settings turn on JSON and loopback; setup runs uv, downloads both zips once, and writes the marker.
+  const yaml = searxng.settingsYaml(8888, 'abc123; rm');
+  assert.match(yaml, /bind_address: "127\.0\.0\.1"/);
+  assert.match(yaml, /- json/);
+  assert.match(yaml, /secret_key: "abc123"/);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-'));
+  const files = new Set();
+  const calls = [];
+  const spawnFn = (cmd, args) => {
+    calls.push([path.basename(cmd), ...args]);
+    const p = new EventEmitter(); p.stdout = new EventEmitter(); p.stderr = new EventEmitter(); p.kill = () => {};
+    if (args[0] === 'venv') files.add(path.join(dir, 'venv', 'Scripts', 'python.exe'));
+    setImmediate(() => p.emit('close', 0));
+    return p;
+  };
+  const fetchFn = async (u) => ({ ok: !u.endsWith('/healthz') || calls.some((c) => c.includes('searx.webapp')), status: 200, arrayBuffer: async () => new ArrayBuffer(4) });
+  const ps = async (_s, input) => {
+    if (input.zip.endsWith('uv.zip')) files.add(path.join(dir, 'uv', 'uv.exe'));
+    else files.add(path.join(dir, 'src', 'searxng-master'));
+    return { code: 0, out: '{"ok":true}' };
+  };
+  const sx = searxng.create({ dir, spawnFn, fetchFn, ps, exists: (p) => files.has(p) || fs.existsSync(p) });
+  await assert.rejects(sx.start(), /not set up/);
+  const st = await sx.install();
+  assert.strictEqual(st.installed, true);
+  assert.deepStrictEqual(calls.map((c) => c[1]), ['venv', 'pip']);
+  assert.ok(fs.existsSync(path.join(dir, 'settings.yml')));
+  const up = await sx.start();
+  assert.strictEqual(up.running, true);
+  assert.strictEqual(up.url, 'http://127.0.0.1:8888');
+  sx.stop();
+
+  // VS Code: links use forward slashes and the line; only existing allowed paths open.
+  assert.strictEqual(vscode.fileLink('C:\\Users\\me\\my app\\a.ts', 12), 'vscode://file/C:/Users/me/my%20app/a.ts:12');
+  assert.strictEqual(vscode.fileLink('C:\\x', 0), 'vscode://file/C:/x');
+  let opened = null;
+  await vscode.open({ path: '/atlas/x', real: () => dir, openExternal: async (u) => { opened = u; } });
+  assert.match(opened, /^vscode:\/\/file\//);
+  await assert.rejects(vscode.open({ path: '/atlas/none', real: () => path.join(dir, 'none'), openExternal: async () => {} }), /does not exist/);
+  assert.strictEqual(vscode.find({ env: { LOCALAPPDATA: 'C:\\L' }, exists: () => false }).installed, false);
+
+  console.log('extras-test ok');
+})().catch((e) => { console.error(e); process.exit(1); });

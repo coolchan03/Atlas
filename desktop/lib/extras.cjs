@@ -1,0 +1,57 @@
+'use strict';
+/**
+ * IPC for the Windows-only helpers added after the first desktop build: screen control, the local SearXNG server and the
+ * VS Code link. Every channel is `ext:<name>` and returns a value or `{ __err }`, which preload turns back into a thrown error.
+ * Long jobs report progress on the `ext:event` channel. main.cjs calls `register` once and `stopAll` on quit.
+ */
+const path = require('node:path');
+const fs = require('node:fs');
+const screenLib = require('./screen.cjs');
+const searxngLib = require('./searxng.cjs');
+const vscodeLib = require('./vscode.cjs');
+
+let searx = null;
+
+/** A screenshot of the main screen, saved under the data folder; returns its virtual path. */
+async function captureScreen(electron, diskfs) {
+  const { desktopCapturer, screen } = electron;
+  const d = screen.getPrimaryDisplay();
+  const scale = Math.min(1, 1920 / (d.size.width * d.scaleFactor));
+  const size = { width: Math.round(d.size.width * d.scaleFactor * scale), height: Math.round(d.size.height * d.scaleFactor * scale) };
+  const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
+  const src = sources.find((s) => String(s.display_id) === String(d.id)) || sources[0];
+  if (!src) return null;
+  const virtual = `/atlas/screens/screen-${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
+  const real = diskfs.real(virtual);
+  fs.mkdirSync(path.dirname(real), { recursive: true });
+  fs.writeFileSync(real, src.thumbnail.toPNG());
+  return { path: virtual, width: size.width, height: size.height, scale };
+}
+
+function register({ ipcMain, electron, diskfs, userData, send }) {
+  const screen = screenLib.create({ capture: () => captureScreen(electron, diskfs) });
+  searx = searxngLib.create({ dir: path.join(userData, 'searxng'), onLog: (line) => send('ext:event', { kind: 'searxng', line }) });
+  const handlers = {
+    'screen:look': (req) => screen.look(req),
+    'screen:click': (req) => screen.click(req),
+    'screen:type': (req) => screen.type(req),
+    'screen:key': (req) => screen.key(req),
+    'searxng:status': () => searx.status(),
+    'searxng:install': () => searx.install(),
+    'searxng:start': () => searx.start(),
+    'searxng:stop': () => searx.stop(),
+    'vscode:find': () => vscodeLib.find(),
+    'vscode:open': (req) => vscodeLib.open({ ...req, real: diskfs.real }),
+  };
+  for (const [name, fn] of Object.entries(handlers)) {
+    ipcMain.handle(`ext:${name}`, async (_e, req) => {
+      try { return await fn(req || {}); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+    });
+  }
+}
+
+function stopAll() {
+  try { searx?.stop(); } catch { /* already stopped */ }
+}
+
+module.exports = { register, stopAll, captureScreen };

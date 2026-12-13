@@ -13,6 +13,7 @@ let nearby = null; // created once the secrets store is ready
 const secrets = require('./lib/secrets.cjs');
 const windowState = require('./lib/windowState.cjs');
 const proto = require('./lib/protocol.cjs');
+const extras = require('./lib/extras.cjs'); // screen control, local SearXNG, VS Code link
 
 const isDev = !app.isPackaged;
 // Multi-threaded WASM, WebGPU and big array buffers: Chromium switches the engine and the web app need.
@@ -322,10 +323,11 @@ app.whenReady().then(async () => {
   proto.registerHandlers(webDir());
   setupSession();
   registerIpc();
+  extras.register({ ipcMain, electron: require('electron'), diskfs, userData: data, send: (ch, ev) => win?.webContents.send(ch, ev) });
   buildMenu();
   createWindow();
   if (!isDev) setTimeout(() => void checkForUpdates(), 15000);
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
 app.on('window-all-closed', () => { llama.stopAll(); sd.stopAll(); voicebox.stop(); void nearby?.stop(); if (process.platform !== 'darwin') app.quit(); });
-app.on('before-quit', () => { quitting = true; llama.stopAll(); sd.stopAll(); voicebox.stop(); });
+app.on('before-quit', () => { quitting = true; llama.stopAll(); sd.stopAll(); voicebox.stop(); extras.stopAll(); });

@@ -1,0 +1,168 @@
+'use strict';
+/**
+ * Screen control for the Windows app: look at the screen, click, type and press keys.
+ *
+ * No third-party driver library is used, so there is no licence to clear: the screenshot comes from Electron's own
+ * desktopCapturer, and the mouse and keyboard go through Windows' user32 calls (SetCursorPos, mouse_event) and .NET's
+ * SendKeys, both part of Windows. The list of what is on screen comes from Windows UI Automation, also part of Windows.
+ *
+ * Rules kept here, whatever the renderer sends:
+ * - screen control must be turned on (the renderer passes `enabled`, read from settings) and every action approved;
+ * - a click needs a look taken in the last two minutes, and the point must lie inside the screen that look measured;
+ * - a click by number must name an element from that look, and is aimed at the element's centre;
+ * - typed text is capped and sent as literal characters (SendKeys specials are escaped), so text cannot become key combos.
+ */
+const { runPs, lastJson } = require('./runps.cjs');
+
+const LOOK_MAX_AGE_MS = 2 * 60 * 1000;
+const MAX_TYPE = 2000;
+const MAX_ELEMENTS = 150;
+
+const DPI = `Add-Type @"
+using System; using System.Runtime.InteropServices;
+public class AtlasM {
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
+}
+"@
+[AtlasM]::SetProcessDPIAware() | Out-Null
+Add-Type -AssemblyName System.Windows.Forms`;
+
+/** Lists the foreground window's visible, named controls and the open windows, as one JSON line. */
+const LOOK_SCRIPT = `${DPI}
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+$h = [AtlasM]::GetForegroundWindow()
+$root = [System.Windows.Automation.AutomationElement]::FromHandle($h)
+$all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+$els = New-Object System.Collections.ArrayList
+foreach ($e in $all) {
+  if ($els.Count -ge ${MAX_ELEMENTS}) { break }
+  $c = $e.Current
+  if ($c.IsOffscreen) { continue }
+  $r = $c.BoundingRectangle
+  if ($r.IsEmpty -or $r.Width -lt 2 -or $r.Height -lt 2) { continue }
+  $t = $c.ControlType.ProgrammaticName -replace 'ControlType\\.', ''
+  if (-not $c.Name -and $t -notin @('Edit','Button','ComboBox','CheckBox')) { continue }
+  [void]$els.Add([pscustomobject]@{ name = [string]$c.Name; type = $t; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; enabled = [bool]$c.IsEnabled })
+}
+$wins = Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -First 30 | ForEach-Object { [pscustomobject]@{ app = $_.ProcessName; title = $_.MainWindowTitle } }
+[pscustomobject]@{ window = [string]$root.Current.Name; screen = @{ x = $vs.X; y = $vs.Y; w = $vs.Width; h = $vs.Height }; elements = @($els); windows = @($wins) } | ConvertTo-Json -Depth 4 -Compress`;
+
+/** Moves the mouse to the point and presses the button (once or twice). */
+const CLICK_SCRIPT = `${DPI}
+$a = $env:ATLAS_ARG | ConvertFrom-Json
+$vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+if ($a.x -lt $vs.X -or $a.y -lt $vs.Y -or $a.x -ge ($vs.X + $vs.Width) -or $a.y -ge ($vs.Y + $vs.Height)) { throw 'The point is off the screen.' }
+[AtlasM]::SetCursorPos([int]$a.x, [int]$a.y) | Out-Null
+Start-Sleep -Milliseconds 60
+$down = 0x02; $up = 0x04
+if ($a.button -eq 'right') { $down = 0x08; $up = 0x10 }
+for ($i = 0; $i -lt [int]$a.times; $i++) { [AtlasM]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero); [AtlasM]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
+'{"ok":true}'`;
+
+/** Sends keys to the window that has the focus. The renderer-side code has already turned the text into a SendKeys string. */
+const KEYS_SCRIPT = `${DPI}
+$a = $env:ATLAS_ARG | ConvertFrom-Json
+[System.Windows.Forms.SendKeys]::SendWait([string]$a.keys)
+'{"ok":true}'`;
+
+/** Text as SendKeys reads it literally: each special character wrapped in braces, line breaks as Enter. */
+function literalKeys(text) {
+  return String(text).replace(/[+^%~(){}[\]]/g, (c) => `{${c}}`).replace(/\r?\n/g, '{ENTER}');
+}
+
+const NAMED_KEYS = {
+  enter: 'ENTER', return: 'ENTER', tab: 'TAB', esc: 'ESC', escape: 'ESC', backspace: 'BACKSPACE', delete: 'DELETE', del: 'DELETE',
+  up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', home: 'HOME', end: 'END', pageup: 'PGUP', pagedown: 'PGDN', space: ' ',
+  f1: 'F1', f2: 'F2', f3: 'F3', f4: 'F4', f5: 'F5', f6: 'F6', f7: 'F7', f8: 'F8', f9: 'F9', f10: 'F10', f11: 'F11', f12: 'F12',
+};
+const MODIFIERS = { ctrl: '^', control: '^', shift: '+', alt: '%' };
+
+/** A combo such as "ctrl+s", "enter" or "alt+f4" as a SendKeys string, or null when it is not one Atlas sends. */
+function comboKeys(combo) {
+  const parts = String(combo).toLowerCase().split('+').map((p) => p.trim()).filter(Boolean);
+  if (!parts.length || parts.length > 4) return null;
+  const key = parts.pop();
+  let prefix = '';
+  for (const m of parts) {
+    if (!MODIFIERS[m]) return null;
+    prefix += MODIFIERS[m];
+  }
+  if (prefix.includes('%') && key === 'f4') return null; // closing a window is done by the person
+  if (NAMED_KEYS[key]) return `${prefix}${NAMED_KEYS[key].length > 1 ? `{${NAMED_KEYS[key]}}` : NAMED_KEYS[key]}`;
+  if (/^[a-z0-9]$/.test(key)) return `${prefix}${key}`;
+  return null;
+}
+
+/** Where a click goes: an element from the last look (its centre) or a point, checked against that look's screen. */
+function clickTarget(look, req, now = Date.now()) {
+  if (!look) throw new Error('Look at the screen first (screen_look), then click.');
+  if (now - look.at > LOOK_MAX_AGE_MS) throw new Error('The last look is more than two minutes old. Look at the screen again first.');
+  let x;
+  let y;
+  let label;
+  if (req.element !== undefined && req.element !== null && req.element !== '') {
+    const n = Number(req.element);
+    const el = Number.isInteger(n) ? look.elements[n - 1] : undefined;
+    if (!el) throw new Error(`There is no element ${req.element} in the last look.`);
+    if (el.enabled === false) throw new Error(`Element ${n} (${el.name || el.type}) is greyed out.`);
+    x = Math.round(el.x + el.w / 2);
+    y = Math.round(el.y + el.h / 2);
+    label = `${el.type} "${el.name}"`;
+  } else {
+    x = Number(req.x);
+    y = Number(req.y);
+    if (!Number.isInteger(x) || !Number.isInteger(y)) throw new Error('Give an element number, or whole-number x and y.');
+    label = `the point ${x}, ${y}`;
+  }
+  const s = look.screen;
+  if (x < s.x || y < s.y || x >= s.x + s.w || y >= s.y + s.h) throw new Error(`${x}, ${y} is off the screen (${s.w} by ${s.h}).`);
+  const button = req.button === 'right' ? 'right' : 'left';
+  const times = req.double === true || req.double === 'true' ? 2 : 1;
+  return { x, y, button, times, label };
+}
+
+function create({ run = runPs, capture } = {}) {
+  let look = null;
+  const guard = (req) => {
+    if (!req || req.enabled !== true) throw new Error('Screen control is off. Turn it on under Coding rules first.');
+    if (req.approved !== true) throw new Error('The person has not approved this action.');
+  };
+  return {
+    async look(req) {
+      guard(req);
+      const data = lastJson(await run(LOOK_SCRIPT, {}, { timeoutMs: 30000 }));
+      look = { ...data, elements: Array.isArray(data.elements) ? data.elements : [], windows: Array.isArray(data.windows) ? data.windows : [], at: Date.now() };
+      const image = capture ? await capture().catch(() => null) : null;
+      return { ...look, image };
+    },
+    async click(req) {
+      guard(req);
+      const t = clickTarget(look, req);
+      lastJson(await run(CLICK_SCRIPT, { x: t.x, y: t.y, button: t.button, times: t.times }));
+      look = null; // the screen has changed: the next click needs a fresh look
+      return { clicked: t.label, x: t.x, y: t.y, button: t.button, times: t.times };
+    },
+    async type(req) {
+      guard(req);
+      const text = String(req.text ?? '');
+      if (!text) throw new Error('Nothing to type.');
+      if (text.length > MAX_TYPE) throw new Error(`That is more than ${MAX_TYPE} characters. Type it in parts.`);
+      lastJson(await run(KEYS_SCRIPT, { keys: literalKeys(text) }));
+      return { typed: text.length };
+    },
+    async key(req) {
+      guard(req);
+      const keys = comboKeys(req.combo);
+      if (!keys) throw new Error(`"${req.combo}" is not a key Atlas presses. Use Enter, Tab, Esc, arrows, F1 to F12, or ctrl/shift/alt with a letter or digit.`);
+      lastJson(await run(KEYS_SCRIPT, { keys }));
+      look = null;
+      return { pressed: String(req.combo) };
+    },
+  };
+}
+
+module.exports = { create, clickTarget, comboKeys, literalKeys, LOOK_MAX_AGE_MS, MAX_TYPE };
