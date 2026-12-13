@@ -86,5 +86,6 @@ export async function addSourceCheckNote(conversationId: string, reply: string, 
   let content: string;
   try { content = sourceCheckNote(await checkAgainstSources(reply, projectId)); }
   catch (e) { content = `Could not check against your sources: ${String((e as Error)?.message ?? e)}`; }
-  require('../stores/chatStore').useChatStore.getState().addMessage(conversationId, { role: 'assistant', content, isSystemInfo: true });
+  // The check ends after an await, so it can land when the store is gone (a test torn down, or a store faked without this export). Then there is nowhere to write the note.
+  require('../stores/chatStore').useChatStore?.getState().addMessage(conversationId, { role: 'assistant', content, isSystemInfo: true });
 }
