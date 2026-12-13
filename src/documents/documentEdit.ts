@@ -8,6 +8,7 @@ import type { ToolDefinition } from '../services/tools/types';
 import { applyExactEdits, type ExactEdit } from '../coding/exactEdit';
 import { extractOfficeMarkdown } from '../services/officeExtract';
 import { writeDocx } from '../services/docxExport';
+import { editSpreadsheet } from './spreadsheetEdit';
 
 const MAX_CHARS = 200_000;
 const CUT_MARK = '[Content truncated due to length]';
@@ -43,10 +44,20 @@ export const DOCUMENT_EDIT_TOOL_SPECS: ToolDefinition[] = [
       edits: { type: 'array', description: 'A list of { "old": exact text to replace, "new": the replacement }', required: true },
     },
   },
+  {
+    id: 'edit_spreadsheet', name: 'edit_spreadsheet', displayName: 'Edit an Excel spreadsheet', icon: 'grid',
+    description: 'Set cells in an Excel (.xlsx) file and save the result as a new copy next to it. Everything else in the file stays as it was. A value starting with = is a formula.',
+    parameters: {
+      path: { type: 'string', description: 'Path to the .xlsx file', required: true },
+      cells: { type: 'array', description: 'A list of { "cell": "B3", "value": text, number or =formula }', required: true },
+      sheet: { type: 'number', description: 'Worksheet number counted from 1 (default 1)' },
+    },
+  },
 ];
 
-export async function runDocumentEditTool(args: Record<string, unknown>): Promise<string> {
+export async function runDocumentEditTool(args: Record<string, unknown>, name = 'edit_document'): Promise<string> {
   const path = typeof args.path === 'string' ? args.path.trim() : '';
   if (!path) throw new Error('Missing required parameter: path');
+  if (name === 'edit_spreadsheet') return editSpreadsheet(path, args.cells, args.sheet);
   return editWordDocument(path, args.edits);
 }

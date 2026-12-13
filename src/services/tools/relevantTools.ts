@@ -34,6 +34,7 @@ const TRIGGERS: Record<string, RegExp> = {
   list_files: /\b(file|files|folder|directory|document|documents|download|downloads|list|show me what)\b/i,
   read_file: /\b(file|read|open|document|pdf|txt|csv|note|notes|contents?)\b/i,
   write_file: /\b(write|save|create|make|edit|file|document|markdown|csv|note|export|draft)\b/i,
+  edit_spreadsheet: /\b(edit|change|set|fill|update|fix)\b[^.]{0,40}\b(xlsx|excel|spreadsheet|cells?|workbook|sheet)\b/i,
   edit_document: /\b(edit|change|fix|replace|update|revise)\b[^.]{0,40}\b(docx|word|document|doc|file)\b/i,
   people_crm: /\b(keep in touch|check in|follow up|contact|client|clients|crm|catch up|reach out|who (should|do) i)\b/i,
   query_database: /\b(database|sqlite|sql|table|tables|query|\.db)\b/i,
