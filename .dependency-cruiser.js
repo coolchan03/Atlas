@@ -65,6 +65,7 @@ module.exports = {
           '(^|/)index\\.(ts|tsx)$', // barrel/entry files
           '^src/types/', // type barrels are legitimately import-only
           '^src/(bootstrap|shims|config)/', // wiring/shim/config shells reached outside the graph
+          '^src/future/', // empty slots for planned features, wired in on purpose when each is built
         ],
       },
       to: {},
