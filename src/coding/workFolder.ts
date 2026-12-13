@@ -74,5 +74,14 @@ export async function pathForChat(path: string, conversationId: string | undefin
   const conv = useChatStore.getState().conversations.find((c) => c.id === conversationId);
   if (!isCodingConversation(conv)) return path;
   if (!(await grant(folder))) return path;
-  return anchored ? path : inWorkFolder(path, folder);
+  if (!anchored) return inWorkFolder(path, folder);
+  if (!isInside(path, folder)) throw new Error(`A coding chat works inside ${folder}. That path is outside it. Use a path inside the work folder, or choose another folder in Coding rules.`);
+  return path;
+}
+
+/** Whether a path that names its own place (a drive path, or the virtual /C:/ form) is the work folder or something under it. */
+export function isInside(path: string, folder: string): boolean {
+  const norm = (p: string) => p.replace(/\\/g, '/').replace(/^\/+(?=[A-Za-z]:)/, '').replace(/\/+$/, '').toLowerCase();
+  const p = norm(path); const f = norm(folder);
+  return p === f || p.startsWith(`${f}/`);
 }

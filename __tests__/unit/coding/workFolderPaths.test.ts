@@ -1,4 +1,4 @@
-import { inWorkFolder, pathForChat, useWorkFolder, virtualFolder } from '../../../src/coding/workFolder';
+import { inWorkFolder, isInside, pathForChat, useWorkFolder, virtualFolder } from '../../../src/coding/workFolder';
 import { useChatStore } from '../../../src/stores/chatStore';
 
 const g = globalThis as { atlasHost?: unknown };
@@ -35,6 +35,15 @@ describe('work folder paths', () => {
       expect(await pathForChat('notes/plan.md', 'talk')).toBe('notes/plan.md');
       expect(await pathForChat('src/app.js', undefined)).toBe('src/app.js');
       expect(grant).toHaveBeenCalledWith(FOLDER);
+    });
+
+    it('refuses a path outside the work folder in a coding chat and allows one inside it', async () => {
+      expect(await pathForChat('C:\\code\\shop\\src\\a.js', 'code')).toBe('C:\\code\\shop\\src\\a.js');
+      await expect(pathForChat('C:\\Users\\me\\.ssh\\id_rsa', 'code')).rejects.toThrow('outside it');
+      await expect(pathForChat('/atlas/files/x.md', 'code')).rejects.toThrow('outside it');
+      expect(await pathForChat('D:\\other\\a.js', 'talk')).toBe('D:\\other\\a.js');
+      expect(isInside('/C:/code/shop/src/a.js', FOLDER)).toBe(true);
+      expect(isInside('C:\\code\\shopping\\a.js', FOLDER)).toBe(false);
     });
 
     it('leaves the path alone when the folder cannot be opened', async () => {
