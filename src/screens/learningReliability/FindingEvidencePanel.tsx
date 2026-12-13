@@ -4,6 +4,7 @@ import { useTheme } from '../../theme';
 import type { Finding } from '../../knowledge/schema';
 import { sectionStyles as s } from './sectionStyles';
 import { EmptyState } from '../../components/EmptyState';
+import { ErrorState } from '../../components/ErrorState';
 
 /** Read the actual record and its citations only when requested; never fabricate an evidence passage. */
 export function FindingEvidencePanel({ id }: { id: string }) {
@@ -28,7 +29,7 @@ export function FindingEvidencePanel({ id }: { id: string }) {
       <Text style={{ color: colors.primary }}>{open ? 'Hide source evidence' : 'Read source evidence'}</Text>
     </TouchableOpacity>
     {open && <View style={[s.card, { borderColor: colors.border }]}>
-      {!!error && <Text style={{ color: colors.error }}>{error}</Text>}
+      {!!error && <ErrorState message={String(error)} />}
       {!error && !finding && <Text style={{ color: colors.textMuted }}>Reading evidence...</Text>}
       {!!finding && <>
         <Text selectable style={[s.note, { color: colors.text }]}>{finding.finding}</Text>

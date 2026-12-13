@@ -12,7 +12,7 @@ it('shows which rubric criteria the draft skips', () => {
   const { RubricScreen } = require('../../src/screens/RubricScreen');
   const r = rtl.render(React.createElement(RubricScreen));
   rtl.fireEvent.press(r.getByTestId('rubric-run'));
-  expect(r.getByTestId('rubric-error').props.children).toMatch(/No criteria found/);
+  expect(r.getByText(/No criteria found/)).toBeTruthy();
 
   rtl.fireEvent.changeText(r.getByTestId('rubric-text'), '1. Explains the research design and justifies the sampling approach\n2. Applies ethical safeguards for participants');
   rtl.fireEvent.changeText(r.getByTestId('draft-text'), 'This study uses a case study research design. The sampling approach was purposive and justified by access.');

@@ -40,6 +40,7 @@ import { ResizableSplit } from '../components/ResizableSplit';
 import { useOffGrid } from '../atlasTools/offGrid';
 import { UndoRow, useUndo } from '../components/UndoRow';
 import { whatToTry } from '../utils/whatToTry';
+import { EmptyState } from '../components/EmptyState';
 /** The board's colored band is chosen by a square's kind; each format borrows one so formats read apart at a glance. */
 const BOARD_KIND: Record<SquareFormat, SpaceKind> = {
   lesson: 'lesson', quiz: 'speed', cards: 'story', match: 'wordsearch', order: 'podcast', practice: 'call',
@@ -190,7 +191,7 @@ export const TopicsScreen: React.FC = () => {
             </SwipeRow>
           );
         })}
-        {!courses.length && !form && <Text style={[styles.meta, { color: colors.textMuted }]} testID="topics-empty">No courses yet.</Text>}
+        {!courses.length && !form && <EmptyState icon="book-open" title="No courses yet" body="Add a course below and Atlas builds the lessons and questions." testID="topics-empty" />}
 
         {!form && <Button title="New course" onPress={() => setForm(true)} testID="course-new" />}
         {!form && <Button title="Open a course someone sent" variant="outline" onPress={openFile} testID="course-import" />}

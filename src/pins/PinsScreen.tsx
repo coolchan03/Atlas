@@ -8,6 +8,7 @@ import { MarkdownText } from '../components/MarkdownText';
 import { useChatStore, useProjectStore } from '../stores';
 import { isPublicPinSource } from './privacy';
 import { usePins } from './store';
+import { EmptyState } from '../components/EmptyState';
 
 /** Everything you pinned from any chat: read, copy, open the chat it came from, or unpin. */
 export const PinsScreen: React.FC = () => {
@@ -53,7 +54,7 @@ export const PinsScreen: React.FC = () => {
           <Text style={[styles.meta, { color: colors.textMuted }]}>Saved copy hidden: its source is private, protected, or unavailable.</Text>
           <TouchableOpacity onPress={() => remove(p.id)} testID={`pin-remove-${p.id}`}><Text style={{ color: colors.error }}>Unpin</Text></TouchableOpacity>
         </View>)}
-        {!pins.length && <Text style={[styles.meta, { color: colors.textMuted }]} testID="pins-empty">Nothing pinned yet. Open a message's menu in any chat and tap Pin.</Text>}
+        {!pins.length && <EmptyState icon="bookmark" title="Nothing pinned yet" body="Open a message's menu in any chat and tap Pin to keep it here." testID="pins-empty" />}
       </ScrollView>
     </SafeAreaView>
   );

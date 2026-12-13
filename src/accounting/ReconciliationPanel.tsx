@@ -6,6 +6,7 @@ import {useTheme} from '../theme';
 import {accountPath,type LedgerBook} from './book';
 import {display,rational} from './rational';
 import {evaluateReconciliation,MAX_RECONCILE_SPLITS,reconciliationAccounts,reconciliationRows,statementAmount,type StatementReconciliation} from './bookReconciliation';
+import { ErrorState } from '../components/ErrorState';
 
 const PAGE=40;
 function localDate():string {
@@ -58,7 +59,7 @@ export function ReconciliationPanel({book,disabled,otherChanges,onSave}:Props){
       {otherChanges>0&&<Text style={{color:colors.error}}>Export or remove the other queued changes before reconciling.</Text>}
       <Select label="Statement account" value={accountId} disabled={locked} options={[{id:'',label:'Select account'},...accounts]} onChange={id=>{setAccountId(id);reset();}}/>
       <TextInput value={date} onChangeText={value=>{setDate(value);reset();}} editable={!locked} maxLength={10} style={style} accessibilityLabel="Statement closing date" placeholder="YYYY-MM-DD" placeholderTextColor={colors.textMuted}/>
-      {!!error&&<Text style={{color:colors.error}}>{error}</Text>}
+      {!!error && <ErrorState message={String(error)} />}
       {data&&<>
         <Text style={{color:colors.text}}>Previously reconciled balance: {display(data.opening)} {data.account.commodity.replace('CURRENCY:','')}</Text>
         <TextInput value={opening} onChangeText={setOpening} editable={!locked} maxLength={32} style={style} accessibilityLabel="Opening statement balance" placeholder="Statement opening balance" placeholderTextColor={colors.textMuted}/>

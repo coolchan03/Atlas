@@ -8,6 +8,7 @@ import {accountPath,type LedgerBook} from './book';
 import {BOOK_AI_SYSTEM,createBookAIContext,parseBookAIProposal,type BookAIProposal} from './bookAIProposal';
 import type {BookEdit} from './bookEditPlan';
 import type {JournalInput} from './bookJournalPlan';
+import { ErrorState } from '../components/ErrorState';
 
 interface Props{
   book:LedgerBook; transactionId:string; disabled:boolean;
@@ -75,7 +76,7 @@ export function BookAIProposalPanel({book,transactionId,disabled,runWork,onQueue
       <TextInput value={query} onChangeText={v=>{setQuery(v);clear();}} editable={!disabled} maxLength={100} style={style} accessibilityLabel="AI account filter" placeholder="Optional account-name filter" placeholderTextColor={colors.textMuted}/>
       <TextInput value={request} onChangeText={v=>{setRequest(v);clear();}} editable={!disabled} maxLength={2000} multiline style={style} accessibilityLabel="Bookkeeping request" placeholder="Describe the correction or journal entry" placeholderTextColor={colors.textMuted}/>
       <Button title={working?'Generating local draft…':'Generate local proposal'} disabled={disabled||working||!request.trim()} onPress={()=>{generate();}} testID="gnucash-ai-generate"/>
-      {!!error&&<Text style={{color:colors.error}}>{error}</Text>}
+      {!!error && <ErrorState message={String(error)} />}
       {!!notice&&<Text style={{color:colors.textSecondary}}>{notice}</Text>}
       {renderProposal()}
     </>}

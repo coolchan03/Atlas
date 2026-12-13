@@ -7,6 +7,7 @@ import { appendNotebookEvidence,appendNotebookNote,NOTEBOOK_SECTIONS,notebookSou
 import { notebookSources,readNotebookSource,requireOpenNotebookProject,type NotebookSource } from '../services/notebookSources';
 import { useProjectStore } from '../stores/projectStore';
 import { isProtectedProjectUnlocked } from '../stores/protectionState';
+import { ErrorState } from './ErrorState';
 
 type Props={projectId:string;documentId?:number;text:string;onAdd:(text:string)=>void;onClose:()=>void};
 type FieldProps={label:string;value:string;onChange:(v:string)=>void;limit:number;id:string;multiline?:boolean};
@@ -23,7 +24,6 @@ function Choice({label,selected,onPress,id}:{label:string;selected:boolean;onPre
  return <TouchableOpacity accessibilityRole="radio" accessibilityState={{selected}} onPress={onPress} style={[s.choice,{borderColor:selected?colors.primary:colors.border}]} testID={id}><Text style={{color:colors.text}}>{label}</Text></TouchableOpacity>;
 }
 function NoteForm({text,onAdd,projectId}:{text:string;onAdd:(text:string)=>void;projectId:string}) {
- const {colors}=useTheme();
  const [section,setSection]=useState<NotebookSection>('question');
  const [note,setNote]=useState('');
  const [error,setError]=useState('');
@@ -31,7 +31,7 @@ function NoteForm({text,onAdd,projectId}:{text:string;onAdd:(text:string)=>void;
  return <View style={s.field}>
   <View style={s.row}>{(Object.keys(NOTEBOOK_SECTIONS) as NotebookSection[]).map(k=><Choice key={k} id={`notebook-section-${k}`} label={NOTEBOOK_SECTIONS[k]} selected={section===k} onPress={()=>setSection(k)}/>)}</View>
   <Field label="Note" value={note} onChange={setNote} limit={4000} id="notebook-note" multiline/>
-  {!!error&&<Text style={{color:colors.error}}>{error}</Text>}
+  {!!error && <ErrorState message={String(error)} />}
   <Button title="Add note" disabled={!note.trim()} onPress={add} testID="notebook-add-note"/>
  </View>;
 }
@@ -56,7 +56,7 @@ function SourcePicker({projectId,excludeId,onSource}:{projectId:string;excludeId
  return <View style={s.field}>
   <Field label="Filter documents in this project" value={search} onChange={setSearch} limit={120} id="notebook-source-filter"/>
   {busy&&<ActivityIndicator color={colors.primary}/>}
-  {!!error&&<Text style={{color:colors.error}}>{error}</Text>}
+  {!!error && <ErrorState message={String(error)} />}
   {!busy&&!found.length&&<Text style={{color:colors.textMuted}}>No matching documents. Add a readable source to the project first.</Text>}
   {found.slice(0,40).map(d=><Button key={d.id} title={d.name} variant="outline" disabled={busy} onPress={()=>{void choose(d.id);}} testID={`notebook-source-${d.id}`}/>)}
   {found.length>40&&<Text style={{color:colors.textSecondary}}>Showing 40 documents. Refine the filter to locate more.</Text>}
@@ -92,7 +92,7 @@ function EvidenceForm({projectId,text,onAdd,selected,change}:{projectId:string;t
   <Field label="Page, section or locator" value={locator} onChange={setLocator} limit={120} id="notebook-locator"/>
   <Field label="Verbatim supporting or contradictory passage" value={quote} onChange={setQuote} limit={1500} id="notebook-quote" multiline/>
   <View style={s.row}>{STATUS.map(v=><Choice key={v} label={v} selected={v===status} onPress={()=>setStatus(v)} id={`notebook-status-${v}`}/>)}</View>
-  {!!error&&<Text style={{color:colors.error}} testID="notebook-evidence-error">{error}</Text>}
+  {!!error && <ErrorState message={String(error)} testID="notebook-evidence-error" />}
   <Button title="Add evidence entry" onPress={()=>{void add();}} disabled={busy||!finding.trim()||!locator.trim()||!quote.trim()} loading={busy} testID="notebook-add-evidence"/>
  </View>;
 }

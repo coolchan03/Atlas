@@ -13,6 +13,7 @@ import { skillJobId, skillSteps } from './skillSteps';
 import { useNavigation } from '@react-navigation/native';
 import { SKILL_LIBRARY } from './library';
 import { OWN_CATEGORY, SKILL_CATEGORIES, categoryOf, type SkillCategory } from './skillCategories';
+import { EmptyState } from '../components/EmptyState';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
@@ -96,7 +97,7 @@ export const SkillsScreen: React.FC = () => {
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
           A skill tells Atlas how to do one kind of task. Open a group, add the ones you want and switch them on. Atlas uses a skill when your message fits it, or when you start a message with /skill-name.
         </Text>
-        {!skills.length && <Text style={[styles.meta, { color: colors.textMuted }]} testID="skills-empty">No skills added yet.</Text>}
+        {!skills.length && <EmptyState icon="zap" title="No skills added yet" body="Open a group above, add the ones you want and switch them on." testID="skills-empty" />}
 
         {!!pending && (
           <View style={[styles.card, { borderColor: colors.primary, backgroundColor: colors.surface }]} testID="skill-preview">

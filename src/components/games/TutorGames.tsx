@@ -11,6 +11,7 @@ import { acronymMatches, layoutConceptMap, similarity } from '../../study/games/
 import { useStudyStore } from '../../study/engine';
 import type { LearningTerm } from '../../study/learningGames';
 import { Banner, BAD, Card, Choice, Finished, GameButton, GOOD, SourceLinks, Title, useGameColors, useRecord, type GameProps } from './kit';
+import { ErrorState } from '../ErrorState';
 const COLOR_FFF = '#fff';
 const ALIGNSELF_FLEX_END = 'flex-end';
 const ALIGNSELF_FLEX_START = 'flex-start';
@@ -89,7 +90,7 @@ export function FeynmanGame({ result, projectId, onOpenSource }: GameProps) {
         style={[{ color: colors.text, backgroundColor: colors.surface }, literalStyles.s4]} />
       <GameButton label={busy ? 'Checking…' : 'Check my explanation'} disabled={busy || text.trim().split(/\s+/).length < 8} onPress={submit} />
       {busy && <Busy label="Comparing with your documents..." />}
-      {!!error && <Text style={{ color: BAD }}>{error}</Text>}
+      {!!error && <ErrorState message={String(error)} />}
       {grade && (
         <View>
           <Title>Score: {grade.score} / 10</Title>
@@ -143,7 +144,7 @@ export function TutorGame({ result }: GameProps) {
         ))}
         {busy && <Busy label="Tutor is thinking..." />}
       </ScrollView>
-      {!!error && <Text style={{ color: BAD }}>{error}</Text>}
+      {!!error && <ErrorState message={String(error)} />}
       <View style={literalStyles.s9}>
         <TextInput value={text} onChangeText={setText} placeholder="Your answer" placeholderTextColor={colors.textMuted} onSubmitEditing={send}
           style={[literalStyles.s10, { color: colors.text, backgroundColor: colors.surface }, literalStyles.s11]} />
@@ -187,7 +188,7 @@ export function LevelsGame({ result, projectId }: GameProps) {
         ))}
       </View>
       {busy && <Busy label={`Rewriting for ${LEVELS[level]}…`} />}
-      {!!error && <Text style={{ color: BAD }}>{error}</Text>}
+      {!!error && <ErrorState message={String(error)} />}
       {!!texts[level] && <Card><MarkdownText>{texts[level]}</MarkdownText></Card>}
     </View>
   );
@@ -221,7 +222,7 @@ export function MnemonicGame({ result, projectId }: GameProps) {
       <TextInput value={list} onChangeText={setList} multiline placeholder={'e.g.\nAirway\nBreathing\nCirculation'} placeholderTextColor={colors.textMuted}
         style={[{ color: colors.text, backgroundColor: colors.surface }, literalStyles.s16]} />
       <GameButton label={busy ? 'Making…' : 'Make mnemonics'} onPress={make} disabled={busy} />
-      {!!error && <Text style={{ color: BAD }}>{error}</Text>}
+      {!!error && <ErrorState message={String(error)} />}
       {results.map((r, i) => (
         <Card key={i}>
           <Text style={[{ color: colors.textMuted }, literalStyles.s17]}>{r.items.join(' · ')}</Text>

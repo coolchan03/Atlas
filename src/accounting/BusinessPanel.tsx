@@ -9,6 +9,7 @@ import { BusinessPlanningPanel } from './BusinessPlanningPanel';
 import { BusinessReceivablesPanel } from './BusinessReceivablesPanel';
 import { BusinessReportsPanel } from './BusinessReportsPanel';
 import { loadBusinessData, useBusinessData } from './businessStore';
+import { ErrorState } from '../components/ErrorState';
 
 /** Business features for one company: customers and vendors, planning, investments and reports. */
 type Section = 'documents' | 'planning' | 'investments' | 'reports';
@@ -31,7 +32,7 @@ export function BusinessPanel({ companyId, book, disabled, onQueue }: Props) {
   return <View style={styles.panel} testID="business-panel">
     <Text style={{ color: colors.text }}>Business</Text>
     <Text style={{ color: colors.textSecondary }}>Documents post as ordinary journals through the reviewed copy. Tax tables, budgets, lots and rates are kept in encrypted storage beside this company. Nothing here changes the original GnuCash file.</Text>
-    {error && <Text style={{ color: colors.error }}>Business data could not be opened: {error}</Text>}
+    {error && <ErrorState message={`Business data could not be opened: ${error}`} />}
     {SECTIONS.map(s => <Button key={s.id} title={section === s.id ? `Hide ${s.label.toLowerCase()}` : s.label} variant="outline" disabled={disabled} onPress={() => setSection(section === s.id ? '' : s.id)} testID={`business-section-${s.id}`} />)}
     {section === 'documents' && <BusinessReceivablesPanel book={book} taxTables={data.taxTables} disabled={disabled} onQueue={onQueue} />}
     {section === 'planning' && <BusinessPlanningPanel companyId={companyId} book={book} data={data} disabled={disabled} />}

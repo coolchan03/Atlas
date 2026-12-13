@@ -6,6 +6,7 @@ import { TWO_PANE_MIN_WIDTH } from '../layout/panePlanner';
 import { useProjectStore } from '../stores/projectStore';
 import { workspaceDocument, workspaceDocuments } from '../services/rag/documentWorkspace';
 import type { RagDocument } from '../services/rag';
+import { ErrorState } from './ErrorState';
 
 const PAGE = 6000;
 function Reader({ projectId }: { projectId: string }) {
@@ -35,7 +36,7 @@ function Reader({ projectId }: { projectId: string }) {
       <Text style={{ color: colors.text }}>{d.name}</Text>
     </TouchableOpacity>)}
     {loading && <Text style={{ color: colors.textMuted }}>Reading document...</Text>}
-    {!!error && <Text style={{ color: colors.error }}>{error}</Text>}
+    {!!error && <ErrorState message={String(error)} />}
     {!!text && <>
       <View style={styles.controls}>
         <TouchableOpacity disabled={page === 0} onPress={() => setPage(p => Math.max(0, p - 1))}><Text style={{ color: colors.primary }}>Previous</Text></TouchableOpacity>

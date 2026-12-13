@@ -6,6 +6,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { Button } from '../components/Button';
 import { checkDraft, parseRubric, type CriterionResult } from '../study/rubric';
+import { ErrorState } from '../components/ErrorState';
 const OK = '#16A34A';
 
 const st = StyleSheet.create({
@@ -40,7 +41,7 @@ export const RubricScreen: React.FC = () => {
         <Text style={[st.semi, st.top14, { color: colors.text }]}>Your draft</Text>
         <TextInput testID="draft-text" value={draft} onChangeText={setDraft} multiline style={box} placeholder="Paste your draft" placeholderTextColor={colors.textMuted} />
         <Button title="Check my draft" onPress={run} testID="rubric-run" style={st.top14} />
-        {!!error && <Text testID="rubric-error" style={[st.top10, { color: colors.error }]}>{error}</Text>}
+        {!!error && <ErrorState message={String(error)} testID="rubric-error" />}
         {results && (
           <View style={st.top14}>
             <Text testID="rubric-summary" style={[st.semi, { color: open.length ? colors.error : OK }]}>

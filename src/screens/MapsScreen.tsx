@@ -19,6 +19,7 @@ import {
   distanceM, bearingDeg, compassName, fmtDistance, fmtCoord, fileNameFor, freeSpaceBytes, RemoteEntry, LocalMap, GpsFix,
 } from '../atlasMaps/maps';
 import { listingBytes, mapState, roomFor, type MapState } from '../atlasMaps/mapUpdates';
+import { ErrorState } from '../components/ErrorState';
 const BACKGROUNDCOLOR_2A0000 = '#2A0000';
 const COLOR_FFF = '#fff';
 const BACKGROUNDCOLOR_1A0000 = '#1a0000';
@@ -99,7 +100,6 @@ const literalStyles = StyleSheet.create({
   s68: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
   s69: { fontSize: 12, marginTop: 14 },
   s70: { marginTop: 40 },
-  s71: { padding: 20 },
   s72: { borderRadius: 10, padding: 14, marginBottom: 6 },
   s73: { fontSize: 16, marginLeft: 10, flex: 1, textTransform: 'capitalize' },
 });
@@ -369,6 +369,7 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  const [listTry, setListTry] = useState(0);
   const refresh = () => installedMaps().then(setLocal).catch(() => setLocal([]));
   useEffect(() => { if (visible) { void refresh(); setPath(null); } }, [visible]);
   useEffect(() => {
@@ -377,7 +378,7 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
     setLoading(true); setErr(null);
     void browseMaps(path).then((e) => { if (alive) setEntries(e); }).catch((e) => { if (alive) setErr(String(e?.message || e)); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [path]);
+  }, [path, listTry]);
 
   const installedBytes = (e: RemoteEntry) => local.find((m) => m.path.endsWith(`/${fileNameFor(e.path)}`))?.size;
   const get = async (e: RemoteEntry) => {
@@ -476,7 +477,7 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
         ) : loading ? (
           <ActivityIndicator style={literalStyles.s70} color={accent} />
         ) : err ? (
-          <Text style={[{ color: colors.textSecondary }, literalStyles.s71]}>{err}</Text>
+          <ErrorState message={err} retry={{ onPress: () => setListTry((v) => v + 1) }} />
         ) : (
           <FlatList
             ListHeaderComponent={<Text style={[{ color: colors.textMuted }, literalStyles.s69]}>A smaller area uses less storage: pick a state or county instead of a whole country. Sizes are shown before you download. A map marked Update has a newer file.</Text>}

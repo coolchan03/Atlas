@@ -7,6 +7,7 @@ import { Button } from '../components/Button';
 import type { HeldChange } from './dependencyGate';
 import { approveStoredChange, listStoredHeldChanges, rejectStoredChange } from './heldChangesStore';
 import { logIgnored } from '../utils/logIgnored';
+import { ErrorState } from '../components/ErrorState';
 
 /** Lists coding drafts held because they add a package or change a lockfile. Nothing is written until the user approves. */
 export const DependencyApprovalCard: React.FC = () => {
@@ -55,7 +56,7 @@ export const DependencyApprovalCard: React.FC = () => {
           </View>
         </View>
       ))}
-      {!!error && <Text style={styles.error} testID="held-error">{error}</Text>}
+      {!!error && <ErrorState message={String(error)} testID="held-error" />}
     </View>
   );
 };

@@ -8,6 +8,7 @@ import { importZipPack } from '../atlasTools/packImport';
 import { TIERS, missingTierSubjects, packsForTier, tierBytes, type TierId } from '../atlasTools/emergencyTiers';
 import { whatToTry } from '../utils/whatToTry';
 import { EmptyState } from './EmptyState';
+import { ErrorState } from './ErrorState';
 
 const KEY = 'atlas-installed-packs';
 const mb = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
@@ -125,7 +126,7 @@ export function AtlasPacksSection() {
       <Text style={styles.bodyLibrary}>
         The Atlas books (medicine, survival, power, farming, rebuilding...) as text, for the AI to search offline. Each subject is a separate download into the "Atlas - Library" project. Use Wi-Fi.
       </Text>
-      {err && <Text style={styles.error}>{err} <Text style={styles.link} onPress={load}>Retry</Text></Text>}
+      {err && <ErrorState message={err} retry={{ onPress: load }} />}
       {packs === null && !err && <ActivityIndicator color={colors.primary} />}
       {packs?.length === 0 && <EmptyState icon="package" title="No packs published yet" body="Packs are being built on GitHub. Check back later." />}
       {packs?.map((p) => {

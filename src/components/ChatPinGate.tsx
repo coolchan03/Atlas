@@ -7,6 +7,7 @@ import { onProtectedChatsRelocked, unlockChat } from '../stores/encryptedChatSto
 import { useTheme } from '../theme';
 import { useNavigation } from '@react-navigation/native';
 import { formatWait, pinWaitRemaining, recordPinFailure, recordPinSuccess } from '../services/pinThrottle';
+import { ErrorState } from './ErrorState';
 const OPACITY_0_5 = 0.5;
 const OPACITY_1 = 1;
 const literalStyles = StyleSheet.create({
@@ -68,7 +69,7 @@ export function ChatPinGate({ conversationId }: { conversationId?: string | null
       <Text style={[{ color: colors.text }, literalStyles.s2]}>Locked conversation</Text>
       <Text style={{ color: colors.textSecondary }}>Enter this chat's PIN to open it.</Text>
       <TextInput value={pin} onChangeText={v => setPin(v.replace(/\D/g, '').slice(0, 12))} secureTextEntry keyboardType="number-pad" placeholder="4–12 digit PIN" placeholderTextColor={colors.textMuted} style={[{ color: colors.text }, literalStyles.s3, { borderColor: colors.border }]} />
-      {!!error && <Text style={{ color: colors.error }}>{error}</Text>}
+      {!!error && <ErrorState message={String(error)} />}
       <TouchableOpacity onPress={() => navigation.goBack()} style={literalStyles.s4}><Text style={[{ color: colors.text }, literalStyles.s5]}>Back to chats</Text></TouchableOpacity>
       <TouchableOpacity disabled={busy || pin.length < 4} onPress={() => submit(false)} style={[{ backgroundColor: colors.primary }, literalStyles.s6, { opacity: busy ? OPACITY_0_5 : OPACITY_1 }]}>
         <Text style={[{ color: colors.background }, literalStyles.s7]}>Unlock this chat</Text>

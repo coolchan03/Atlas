@@ -15,6 +15,7 @@ import type { ClaimStatus } from '../learning/evidenceGate';
 import { whatToTry } from '../utils/whatToTry';
 import { SourceDecayCard } from '../learning/SourceDecayCard';
 import { EmptyState } from '../components/EmptyState';
+import { ErrorState } from '../components/ErrorState';
 
 /** Human-facing evidence ledger, deliberately not a self-certifying learning loop. */
 export function LearningReliabilityScreen() {
@@ -66,7 +67,7 @@ export function LearningReliabilityScreen() {
       } />
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={[styles.intro, { color: colors.textSecondary }]}>This shows candidate claims and supporting source records. An AI judge saying PASS does not make a claim verified. The label “verified” means a person explicitly reviewed a source passage; it is not a guarantee of truth.</Text>
-        {Boolean(error) && <Text style={[styles.error, { color: colors.error }]}>{error}</Text>}
+        {Boolean(error) && <ErrorState message={String(error)} />}
         <View style={styles.stats}>
           {stat('candidate', 'Pending review')}{stat('disputed', 'Disputed')}{stat('verified', 'Manual review')}{stat('rejected', 'Rejected')}{stat('superseded', 'Superseded')}
         </View>
@@ -111,7 +112,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { padding: 15, paddingBottom: 60 },
   intro: { lineHeight: 19 },
-  error: { marginTop: 12 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', marginVertical: 14 },
   stat: { minWidth: 98, padding: 11, borderWidth: 1, borderRadius: 10, margin: 3 },
   statValue: { fontSize: 21, fontWeight: '700' },

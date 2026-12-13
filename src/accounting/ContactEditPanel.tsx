@@ -5,6 +5,7 @@ import {Select} from '../components/Select';
 import {useTheme} from '../theme';
 import {contactFields,applyContactCorrection,type ContactCorrection} from './bookContacts';
 import type {LedgerBook} from './book';
+import { ErrorState } from '../components/ErrorState';
 
 interface Props {book:LedgerBook;disabled:boolean;otherChanges:number;onSave:(edit:ContactCorrection)=>Promise<void>}
 export function ContactEditPanel({book,disabled,otherChanges,onSave}:Props){
@@ -37,7 +38,7 @@ export function ContactEditPanel({book,disabled,otherChanges,onSave}:Props){
         <TextInput value={name} onChangeText={setName} editable={!locked} style={style} accessibilityLabel="Business name" maxLength={2048}/>
         <TextInput value={notes} onChangeText={setNotes} editable={!locked} style={style} accessibilityLabel="Business notes" multiline maxLength={2048}/>
         <View style={styles.row}><Text style={{color:colors.text}}>Active</Text><Switch value={active} onValueChange={setActive} disabled={locked}/></View>
-        {!!error&&<Text style={{color:colors.textSecondary}}>{error}</Text>}
+        {!!error && <ErrorState message={String(error)} />}
         <Button title="Review and save contact copy" disabled={locked||!!error||!edit} onPress={()=>{if(edit)onSave(edit);}} testID="gnucash-contact-save"/>
       </>}
     </>}

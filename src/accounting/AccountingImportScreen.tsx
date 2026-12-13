@@ -18,6 +18,7 @@ import type { LedgerEntry } from './bankReconcile';
 import { BankReconcileView } from './BankReconcileView';
 import { CashRangeCard } from './CashRangeCard';
 import { forecastFromBook } from './cashInputs';
+import { ErrorState } from '../components/ErrorState';
 
 export interface AccountingImportParams { companyId: string; accountId: string }
 
@@ -91,7 +92,7 @@ export const AccountingImportScreen: React.FC<{ route: { params: AccountingImpor
       <ScrollView contentContainerStyle={styles.content} testID="accounting-import">
         <Text style={styles.meta}>CSV, OFX, QFX or QIF from your bank. The file is read on this device only.</Text>
         <Button title="Choose statement file" onPress={() => importFile().catch(logIgnored('import statement'))} testID="import-pick" />
-        {!!error && <Text style={styles.error} testID="import-error">{error}</Text>}
+        {!!error && <ErrorState message={String(error)} testID="import-error" />}
         {lines.length > 0 && (
           <Text style={styles.body} testID="import-summary">{`${fileName}: ${split.categorized.length} categorized, ${split.review.length} to review`}</Text>
         )}

@@ -6,6 +6,7 @@ import {createHistoryReviewSession,type ArchiveReport,type HistoryReview} from '
 import {readHistoryCheckpoint,saveHistoryCheckpoint,clearHistoryCheckpoint} from '../../learning/historyCheckpointStorage';
 import {learningKnowledgeDb as db} from '../../learning/knowledgeDb';
 import { logIgnored } from '../../utils/logIgnored';
+import { ErrorState } from '../../components/ErrorState';
 
 const PAGE=20;
 type Report=ReturnType<typeof db.reportPage>[number];
@@ -100,7 +101,7 @@ export function HistoricalReportsPanel({subjectId,revision,running}:{subjectId:s
           <Text selectable style={{color:colors.text}}>{c.b.question} · {new Date(c.b.at).toLocaleDateString()}{'\n'}{c.b.text}</Text>
         </View>)}
       </>}
-      {!!error&&<Text style={{color:colors.error}}>{error}</Text>}
+      {!!error && <ErrorState message={String(error)} />}
     </>}
   </View>;
 }

@@ -153,8 +153,7 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
         <View style={styles.centered}><ActivityIndicator color={colors.primary} /></View>
       ) : loadError ? (
         <View style={styles.centered}>
-          <Text style={styles.meta}>{loadError}</Text>
-          <Button title="Retry" onPress={() => setRetry(v => v + 1)} testID="project-doc-retry" />
+          <ErrorState message={loadError} retry={{ onPress: () => setRetry(v => v + 1) }} testID="project-doc-retry" />
         </View>
       ) : (
         <DocumentPanes wide={wide} tools={draftTools}>

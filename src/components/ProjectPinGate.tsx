@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useProjectStore } from '../stores/projectStore';
 import { isProtectedProjectUnlocked, unlockProject } from '../stores/protectedProjectStorage';
 import { formatWait, pinWaitRemaining, recordPinFailure, recordPinSuccess } from '../services/pinThrottle';
+import { ErrorState } from './ErrorState';
 const COLOR_FFF = '#fff';
 const literalStyles = StyleSheet.create({
   s1: { flex: 1, justifyContent: 'center', padding: 28, gap: 14 },
@@ -52,7 +53,7 @@ export function ProjectPinGate({ projectId }: { projectId: string }) {
       <TextInput secureTextEntry keyboardType="number-pad" value={pin} onChangeText={v => setPin(v.replace(/\D/g,'').slice(0,12))}
         placeholder="4–12 digit PIN" placeholderTextColor={colors.textMuted}
         style={[{ color: colors.text, borderColor: colors.border }, literalStyles.s3]} />
-      {!!error && <Text style={{ color: colors.error }}>{error}</Text>}
+      {!!error && <ErrorState message={String(error)} />}
       <TouchableOpacity onPress={() => navigation.goBack()} style={literalStyles.s4}><Text style={[{ color: colors.text }, literalStyles.s5]}>Back to projects</Text></TouchableOpacity>
       <TouchableOpacity disabled={busy || pin.length < 4} onPress={submit} style={[literalStyles.s6, { backgroundColor: colors.primary }]}>
         <Text style={literalStyles.s7}>{busy ? 'Unlocking…' : 'Unlock project'}</Text>

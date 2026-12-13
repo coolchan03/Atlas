@@ -12,6 +12,7 @@ import { LongRunTasks } from './LongRunTasks';
 import { backgroundQueue } from '../services/llmJobQueue';
 import { LiveChatCard } from './LiveChatCard';
 import { ScheduleScreen } from '../schedule/ScheduleScreen';
+import { EmptyState } from '../components/EmptyState';
 
 type Tab = 'running' | 'scheduled';
 
@@ -65,7 +66,7 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab }> = ({ initialTab = 
         <LiveChatCard />
         <BackgroundQueueControl />
         <LongRunTasks />
-        {tasks.length === 0 && <Text style={{ color: colors.textSecondary }} testID="tasks-empty">Nothing is running. Imports, downloads and other long jobs appear here while they work, and stay here if they fail.</Text>}
+        {tasks.length === 0 && <EmptyState icon="activity" title="Nothing is running" body="Imports, downloads and other long jobs appear here while they work, and stay here if they fail." testID="tasks-empty" />}
         {tasks.map((t) => {
           const pct = progressPercent(t);
           return (

@@ -6,6 +6,7 @@ import { TYPOGRAPHY, SPACING } from '../constants';
 import { useTeamStore } from '../teams/store';
 import { runTeamInProject } from '../teams/runner';
 import type { Team } from '../teams/types';
+import { ErrorState } from '../components/ErrorState';
 
 const KIND_LABEL: Record<string, string> = { draft: 'Draft', checks: 'Checks', review: 'Review', reply: 'Reply', revision: 'Revised draft' };
 
@@ -47,7 +48,7 @@ export const TeamRunPanel: React.FC<{ team: Team }> = ({ team }) => {
       <TouchableOpacity testID="team-run" onPress={start} disabled={running || !task.trim()} style={[styles.runBtn, (running || !task.trim()) && styles.disabled]}>
         {running ? <ActivityIndicator color={colors.primary} /> : <Text style={styles.runText}>Run team</Text>}
       </TouchableOpacity>
-      {error && <Text style={styles.error}>{error}</Text>}
+      {error && <ErrorState message={String(error)} />}
 
       {run && (
         <View testID="team-run-result">

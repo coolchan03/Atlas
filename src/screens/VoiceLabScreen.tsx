@@ -10,6 +10,7 @@ import {
 } from '../atlasVoice/voiceLab';
 import { readVoiceProfile } from '../atlasVoice/readAloud';
 import { useVoiceProfiles } from '../atlasVoice/profiles';
+import { ErrorState } from '../components/ErrorState';
 
 /** Hidden screen (tap the version in About seven times): a deeper test of the cloning voice. */
 export const VoiceLabScreen: React.FC = () => {
@@ -73,7 +74,7 @@ export const VoiceLabScreen: React.FC = () => {
           {busy ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: colors.primary }}>Run the test</Text>}
         </TouchableOpacity>
         {!labAvailable() && <Text style={[styles.small, { color: colors.error }]}>The lab needs the Android app with the cloning voice.</Text>}
-        {!!error && <Text style={[styles.small, { color: colors.error }]} testID="voice-lab-error">{error}</Text>}
+        {!!error && <ErrorState message={String(error)} testID="voice-lab-error" />}
 
         {result && (
           <View style={styles.results} testID="voice-lab-results">
