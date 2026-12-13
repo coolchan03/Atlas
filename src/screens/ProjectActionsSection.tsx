@@ -6,7 +6,6 @@ import { Button } from '../components/Button';
 import { elaborateProject, startBookFromProject, summarizeProject } from '../writing/projectActions';
 import { resumeCodingProject } from '../coding/resumeCodingProject';
 import { useProjectStore } from '../stores/projectStore';
-import { navigationRef } from '../utils/navigationRef';
 
 interface Props { projectId: string }
 
@@ -17,6 +16,7 @@ async function resume(projectId: string): Promise<string> {
   const name = useProjectStore.getState().projects.find((p) => p.id === projectId)?.name ?? 'this project';
   const started = await resumeCodingProject(projectId, name);
   if (!started) return 'Pick a model first, then resume the work.';
+  const { navigationRef } = require('../utils/navigationRef') as typeof import('../utils/navigationRef');
   if (navigationRef.isReady()) navigationRef.navigate('Chat', { conversationId: started.conversationId, starter: started.brief });
   return `Opened a coding chat for "${name}". Read the message in the box, then send it.`;
 }
