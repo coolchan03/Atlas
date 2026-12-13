@@ -22,6 +22,7 @@ export type OvernightStep = StepBase & (
   | { kind: 'summaries'; projectId: string }
   | { kind: 'book'; runId: string }
   | { kind: 'vacation'; language: string }
+  | { kind: 'miniapp'; name: string; brief: string }
   | { kind: 'compact' });
 
 export type StepState = 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
@@ -41,6 +42,8 @@ export interface OvernightActions {
   book(step: Extract<OvernightStep, { kind: 'book' }>): Promise<'done' | 'paused' | 'failed'>;
   /** Writes the trip word list of a language, with the model. Returns how many words were new. */
   vacation(step: Extract<OvernightStep, { kind: 'vacation' }>): Promise<number>;
+  /** Builds a mini-app page from its brief. Resolves with what to tell the person; rejects when no page was written. */
+  miniapp(step: Extract<OvernightStep, { kind: 'miniapp' }>): Promise<string>;
   /** Suggests the chats to compact and keeps them for approval. Returns how many were suggested; compacts nothing. */
   compact(): Promise<number>;
   /** Stops whatever the step is doing. A briefing cannot be cut short, so it finishes before the run ends. */
@@ -193,6 +196,10 @@ async function doStep(step: OvernightStep, actions: OvernightActions): Promise<s
     const ended = await actions.book(step);
     if (ended === 'done') return 'Book finished. The stages are saved as project documents.';
     throw new Error(ended === 'failed' ? 'The book stopped with an error. Open it to see why, then run it again.' : 'The book was paused. Run it again to carry on.');
+  }
+  if (step.kind === 'miniapp') {
+    const note = await actions.miniapp(step);
+    return note.split('\n')[0];
   }
   if (step.kind === 'vacation') {
     const added = await actions.vacation(step);

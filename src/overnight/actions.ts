@@ -36,6 +36,12 @@ export const overnightActions: OvernightActions = {
   vacation(step) {
     return makeVacationWords(step.language);
   },
+  async miniapp(step) {
+    const { buildMiniApp } = require('../miniapp/miniApp') as typeof import('../miniapp/miniApp');
+    const note = await buildMiniApp(step.name, step.brief);
+    if (/^(Say what|The model did not)/.test(note)) throw new Error(note);
+    return note;
+  },
   compact() {
     return Promise.resolve(proposeCompactions());
   },
@@ -98,6 +104,8 @@ function stepFor(item: PlanItem): OvernightStep | null {
     }
     case 'vacation':
       return { id: `vacation-${item.language}`, kind: 'vacation', label: `Trip words: ${item.language}`, language: item.language };
+    case 'miniapp':
+      return { id: `miniapp-${item.name}`, kind: 'miniapp', label: `Mini-app: ${item.name}`, name: item.name, brief: item.brief };
     case 'compact':
       return { id: 'compact-chats', kind: 'compact', label: 'Suggest chats to compact' };
   }

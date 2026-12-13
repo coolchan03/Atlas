@@ -15,6 +15,8 @@ export type PlanItem =
   /** Writes a book from its idea, stage by stage (see src/book). It carries on from where the book stopped. */
   | { kind: 'book'; runId: string; limit?: Limit }
   | { kind: 'vacation'; language: string }
+  /** Builds a one-page web app from a short brief, checks it in the code sandbox and saves it. */
+  | { kind: 'miniapp'; name: string; brief: string }
   /** Suggests which chats to compact. Nothing is compacted until the person approves the list. */
   | { kind: 'compact' };
 
@@ -30,6 +32,7 @@ export function itemKey(item: PlanItem): string {
     case 'summaries': return `summaries:${item.projectId}`;
     case 'book': return `book:${item.runId}`;
     case 'vacation': return `vacation:${item.language.toLocaleLowerCase()}`;
+    case 'miniapp': return `miniapp:${item.name.toLocaleLowerCase()}`;
     case 'compact': return 'compact';
   }
 }

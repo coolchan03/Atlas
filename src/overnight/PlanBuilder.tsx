@@ -19,12 +19,19 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
   const books = useBookRuns((s) => s.runs).filter((b) => b.status !== 'done');
   const projects = useProjectStore((s) => s.projects);
   const [language, setLanguage] = useState('');
+  const [appName, setAppName] = useState('');
+  const [appBrief, setAppBrief] = useState('');
   const [asText, setAsText] = useState(false);
   const has = (item: PlanItem) => items.some((x) => itemKey(x) === itemKey(item));
   const add = (item: PlanItem) => onChange(addItem(items, item));
   const addLanguage = () => {
     if (language.trim()) add({ kind: 'vacation', language: language.trim() });
     setLanguage('');
+  };
+  const addMiniApp = () => {
+    if (appName.trim() && appBrief.trim()) add({ kind: 'miniapp', name: appName.trim(), brief: appBrief.trim() });
+    setAppName('');
+    setAppBrief('');
   };
   const edit = (index: number, next: PlanItem) => onChange(replaceItem(items, index, next));
   if (asText) return (
@@ -67,6 +74,9 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
         {projects.map((p) => addButton(`summaries of ${p.name}`, { kind: 'summaries', projectId: p.id }, `overnight-add-summaries-${p.id}`))}
         <TextInput value={language} onChangeText={setLanguage} placeholder="Language to learn, e.g. Spanish" placeholderTextColor={colors.textMuted} testID="overnight-language-input" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
         <Button title="Add: trip words for this language" variant="outline" onPress={addLanguage} disabled={!language.trim()} testID="overnight-language-add" />
+        <TextInput value={appName} onChangeText={setAppName} placeholder="Mini-app name, e.g. Tip calculator" placeholderTextColor={colors.textMuted} testID="overnight-miniapp-name" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        <TextInput value={appBrief} onChangeText={setAppBrief} multiline placeholder="What it should do" placeholderTextColor={colors.textMuted} testID="overnight-miniapp-brief" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        <Button title="Add: build this mini-app" variant="outline" onPress={addMiniApp} disabled={!appName.trim() || !appBrief.trim()} testID="overnight-miniapp-add" />
       </>}
     </View>
   );
@@ -81,6 +91,7 @@ function describeItem(item: PlanItem): string {
     case 'summaries': return `Summaries of ${useProjectStore.getState().projects.find((p) => p.id === item.projectId)?.name ?? 'a project'}${item.limit?.minutes ? ', up to '.concat(String(item.limit.minutes), ' min') : ''}`;
     case 'book': return `Book: ${useBookRuns.getState().runs.find((r) => r.id === item.runId)?.title ?? 'a book'}${item.limit?.minutes ? ', up to '.concat(String(item.limit.minutes), ' min') : ''}`;
     case 'vacation': return `Trip words: ${item.language}`;
+    case 'miniapp': return `Mini-app: ${item.name}`;
     case 'compact': return 'Suggest chats to compact';
   }
 }

@@ -15,6 +15,7 @@ function fakes(overrides: Partial<OvernightActions> = {}): OvernightActions {
     summaries: jest.fn(async () => 'done' as const),
     book: jest.fn(async () => 'done' as const),
     vacation: jest.fn(async () => 0),
+    miniapp: jest.fn(async () => 'The page passed the checks.'),
     compact: jest.fn(async () => 0),
     stopStep: jest.fn(),
     ...overrides,
