@@ -16,10 +16,14 @@ interface Props {
   onOpenProjects: () => void;
   /** Optional: when given, a coding mode button is shown. */
   onCodingMode?: () => void;
+  /** Optional width in points (the Windows app lets the person drag it). */
+  width?: number;
+  /** Optional wrapper for each recent chat, such as a right-click menu in the Windows app. */
+  wrapChat?: (conversationId: string, row: React.ReactElement) => React.ReactNode;
 }
 
 /** Left rail for wide screens: new chat, projects, coding mode, and the most recent chats. Renders nothing on phones. */
-export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProjects, onCodingMode }) => {
+export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProjects, onCodingMode, width, wrapChat }) => {
   const { colors } = useTheme();
   const { isWide } = useWideLayout();
   const conversations = useChatStore((s) => s.conversations);
@@ -33,7 +37,7 @@ export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProject
     .slice(0, RECENT_LIMIT);
 
   return (
-    <View style={[styles.rail, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="side-rail">
+    <View style={[styles.rail, width ? { width } : null, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="side-rail">
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="New chat" onPress={onNewChat} style={styles.item} testID="side-rail-new-chat">
         <Icon name="plus" size={16} color={colors.primary} />
         <Text style={[styles.itemText, { color: colors.text }]}>New chat</Text>
@@ -50,11 +54,14 @@ export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProject
       ) : null}
       <Text style={[styles.label, { color: colors.textMuted }]}>Recent chats</Text>
       <ScrollView>
-        {recent.map((c) => (
-          <TouchableOpacity key={c.id} accessibilityRole="button" onPress={() => onOpenChat(c.id)} style={styles.item} testID={`side-rail-chat-${c.id}`}>
-            <Text style={[styles.itemText, { color: colors.text }]} numberOfLines={1}>{c.title}</Text>
-          </TouchableOpacity>
-        ))}
+        {recent.map((c) => {
+          const row = (
+            <TouchableOpacity key={c.id} accessibilityRole="button" onPress={() => onOpenChat(c.id)} style={styles.item} testID={`side-rail-chat-${c.id}`}>
+              <Text style={[styles.itemText, { color: colors.text }]} numberOfLines={1}>{c.title}</Text>
+            </TouchableOpacity>
+          );
+          return wrapChat ? <React.Fragment key={c.id}>{wrapChat(c.id, row)}</React.Fragment> : row;
+        })}
       </ScrollView>
     </View>
   );

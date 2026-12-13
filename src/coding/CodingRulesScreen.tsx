@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
+import { useWideLayout } from '../hooks/useWideLayout';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
@@ -55,10 +56,11 @@ export const CodingRulesScreen: React.FC<Props> = ({ projectId = '' }) => {
     }
   };
 
+  const wide = useWideLayout();
   return (
     <SafeAreaView style={styles.fill} edges={['top']}>
       <ScreenHeader title="Coding rules" />
-      <ScrollView contentContainerStyle={styles.body} testID="coding-rules-screen">
+      <ScrollView contentContainerStyle={[styles.body, wide.column]} testID="coding-rules-screen">
         <Text style={styles.meta}>{`Every coding task in this project follows ${CODING_RULES_FILE}.`}</Text>
         <TextInput
           value={rules}
