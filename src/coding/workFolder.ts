@@ -36,3 +36,43 @@ export async function chooseWorkFolder(): Promise<string | null> {
 
 /** The folder a shell command runs in: the one the call names, else the saved work folder, else nothing (the shell uses the home folder). */
 export const folderForCommand = (named?: string): string | undefined => named?.trim() || useWorkFolder.getState().folder || undefined;
+
+/** The folder as a virtual path the file layer accepts: C:\code\shop becomes /C:/code/shop. */
+export const virtualFolder = (folder: string): string => `/${folder.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '')}`;
+
+/** True for a path that already says where it is (absolute, a drive letter, or a UNC path), so it is left alone. */
+const isAnchored = (p: string): boolean => /^([\\/]|[A-Za-z]:)/.test(p.trim());
+
+/** A relative path from a coding chat, placed under the work folder. Anything else is returned as it was. */
+export function inWorkFolder(path: string, folder: string): string {
+  if (!folder || !path.trim() || isAnchored(path)) return path;
+  const rel = path.trim().replace(/\\/g, '/').replace(/^\.\//, '');
+  return rel.split('/').includes('..') ? path : `${virtualFolder(folder)}/${rel}`;
+}
+
+let granted = '';
+/** Opens the saved folder to the file layer once per run, so a folder chosen last time works after a restart. */
+async function grant(folder: string): Promise<boolean> {
+  if (granted === folder) return true;
+  const reply = await (host() as { grantFolder?: (d: string) => Promise<{ ok: boolean }> } | undefined)?.grantFolder?.(folder);
+  if (reply?.ok) granted = folder;
+  return !!reply?.ok;
+}
+
+/**
+ * The path a file tool should use in this chat. In a coding chat on Windows with a work folder chosen, a relative path means "in
+ * the work folder"; in every other chat the path is left alone. The chat store is loaded here, when needed, so this module stays
+ * out of the import cycle.
+ */
+export async function pathForChat(path: string, conversationId: string | undefined): Promise<string> {
+  const folder = useWorkFolder.getState().folder;
+  if (!folder || !workFolderAvailable() || !conversationId) return path;
+  const anchored = isAnchored(path);
+  // require, as other modules do for the chat store, keeps the import cycle out of the module graph.
+  const { useChatStore } = require('../stores/chatStore') as typeof import('../stores/chatStore');
+  const { isCodingConversation } = require('./codingChat') as typeof import('./codingChat');
+  const conv = useChatStore.getState().conversations.find((c) => c.id === conversationId);
+  if (!isCodingConversation(conv)) return path;
+  if (!(await grant(folder))) return path;
+  return anchored ? path : inWorkFolder(path, folder);
+}

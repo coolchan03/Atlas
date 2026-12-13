@@ -208,8 +208,11 @@ function registerIpc() {
   const dbCall = (fn) => (_e, ...args) => { try { return { ok: true, ...fn(...args) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } };
   ipcMain.handle('dev:pickFolder', async () => {
     const r = await dialog.showOpenDialog({ title: 'Choose the folder to code in', properties: ['openDirectory', 'createDirectory'] });
-    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+    if (r.canceled || !r.filePaths[0]) return null;
+    return diskfs.allowFolder(r.filePaths[0]);
   });
+  // A folder chosen in an earlier session is opened again without a dialog; the file layer checks it is still a folder.
+  ipcMain.handle('dev:grantFolder', (_e, dir) => { try { return { ok: true, folder: diskfs.allowFolder(dir) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } });
   ipcMain.handle('db:pick', async () => {
     const r = await dialog.showOpenDialog({ title: 'Open a database', properties: ['openFile'], filters: [{ name: 'SQLite', extensions: ['db', 'sqlite', 'sqlite3', 'db3'] }, { name: 'All files', extensions: ['*'] }] });
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];

@@ -27,6 +27,7 @@ import { WORK_TOOL_IDS, runWorkTool } from './workTools';
 import { ROLE_TOOL_IDS, runRoleTool } from '../../roles/roleTools';
 import { PLAN_FIRST_MESSAGE, hasPlan, markPlanned } from '../../coding/bigTaskPlan';
 import { isBigTask } from '../../coding/codingChat';
+import { pathForChat } from '../../coding/workFolder';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
   const durationMs = Date.now() - start;
@@ -122,18 +123,18 @@ async function dispatchTool(call: ToolCall): Promise<string> {
       return libraryToolAnswer(q);
     }
     case 'list_files':
-      return DT.listFiles(call.arguments?.path);
+      return DT.listFiles(typeof call.arguments?.path === 'string' ? await pathForChat(call.arguments.path, call.context?.conversationId) : call.arguments?.path);
     case 'read_file': {
       const p = requireString(call, 'path');
       if (!p) throw new Error('Missing required parameter: path');
-      return DT.readFile(p, Number(call.arguments?.offset) || 0);
+      return DT.readFile(await pathForChat(p, call.context?.conversationId), Number(call.arguments?.offset) || 0);
     }
     case 'write_file': {
       const p = requireString(call, 'path');
       if (!p) throw new Error('Missing required parameter: path');
       const body = arg(call, 'content');
       if (typeof body !== 'string' || !body.trim()) return EMPTY_WRITE;
-      return DT.writeFile(p, body, call.arguments?.append === true || call.arguments?.append === 'true');
+      return DT.writeFile(await pathForChat(p, call.context?.conversationId), body, call.arguments?.append === true || call.arguments?.append === 'true');
     }
     case 'create_web_page':
       return DT.createWebPage(String(call.arguments?.name ?? 'site'), String(call.arguments?.html ?? ''));

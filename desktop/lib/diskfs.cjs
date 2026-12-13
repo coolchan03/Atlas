@@ -44,6 +44,13 @@ function allow(absPath) {
   allowed.add(absPath);
   allowed.add(path.dirname(absPath));
 }
+/** Allows one folder and everything under it, but not the folder around it (allow() also opens the parent, which a work folder must not). */
+function allowFolder(dir) {
+  const real = path.resolve(String(dir));
+  if (!fs.existsSync(real) || !fs.statSync(real).isDirectory()) throw new Error('That folder was not found.');
+  allowed.add(real);
+  return real;
+}
 /** Virtual path for a real path (what the renderer should use). */
 function virtualFor(absPath) {
   const rel = path.relative(root, absPath);
@@ -117,4 +124,4 @@ const ops = {
   },
 };
 
-module.exports = { init, ops, real, norm, allow, virtualFor, getRoot: () => root };
+module.exports = { init, ops, real, norm, allow, allowFolder, virtualFor, getRoot: () => root };

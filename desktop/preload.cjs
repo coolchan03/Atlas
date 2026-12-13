@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('atlasHost', {
   openExternal: (url) => inv('shell:openExternal', url),
   shell: { run: (req) => inv('shell:run', req) },
   pickFolder: () => inv('dev:pickFolder'),
+  grantFolder: (dir) => inv('dev:grantFolder', dir),
   db: { pick: () => inv('db:pick'), schema: (file) => inv('db:schema', file), preview: (file, table) => inv('db:preview', file, table), query: (file, sql) => inv('db:query', file, sql) },
   voice: { start: (req) => inv('voice:start', req), request: (req) => inv('voice:request', req), stop: () => inv('voice:stop') },
   secrets: { get: (k) => inv('secrets:get', k), set: (k, v) => inv('secrets:set', k, v), remove: (k) => inv('secrets:remove', k) },
