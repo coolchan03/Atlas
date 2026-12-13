@@ -6,6 +6,7 @@ import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { useTheme, useThemedStyles } from '../../theme';
 import { createStyles } from './styles';
 import { startCodingChat } from '../../chats/startCodingChat';
+import { databaseBrowserAvailable } from '../../database/dbClient';
 
 /** Home tiles for the offline tools: the feed, the coding rules, a learning path and resume tools. */
 const TOOLS = [
@@ -15,10 +16,11 @@ const TOOLS = [
   { action: 'coding-chat', icon: 'code', title: 'Coding chat', meta: 'A chat where every message is a coding task', id: 'home-coding-chat' },
   { screen: 'LearningPath', icon: 'map', title: 'Learning path', meta: 'A week-by-week plan for a goal, with checkpoints', id: 'home-learning-path' },
   { screen: 'ResumeTools', icon: 'file-text', title: 'Resume tools', meta: 'Upload a resume or CV, tailor it to a posting, check it', id: 'home-resume-tools' },
+  { screen: 'Database', icon: 'database', title: 'Database browser', meta: 'Open a SQLite file and read its tables. Read only', id: 'home-database', windowsOnly: true },
   { screen: 'Browser', icon: 'globe', title: 'Browser', meta: 'Log in to a site yourself; watch and allow what Atlas does on it', id: 'home-browser' },
 ] as const;
 
-type ToolTile = { screen?: string; action?: 'coding-chat'; icon: string; title: string; meta: string; id: string };
+type ToolTile = { screen?: string; action?: 'coding-chat'; icon: string; title: string; meta: string; id: string; windowsOnly?: boolean };
 
 /** Opens a tile: a screen, or a new coding chat that is opened straight away. */
 function openTile(t: ToolTile, navigation: any): void {
@@ -35,7 +37,7 @@ export const HomeToolTiles: React.FC = () => {
   const styles = useThemedStyles(createStyles);
   return (
     <View>
-      {TOOLS.map((t) => (
+      {TOOLS.filter((t: ToolTile) => !t.windowsOnly || databaseBrowserAvailable()).map((t) => (
         <AnimatedPressable
           key={t.id}
           style={styles.galleryCard}

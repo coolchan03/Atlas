@@ -9,8 +9,8 @@ Plugs in at: desktop/lib/dbbrowse.cjs (done), a new screen (not built)
 - IPC and preload: `window.atlasDesktop.db.pick / schema / preview / query`. Every call returns `{ ok, ... }` or `{ ok: false, error }`.
 - `desktop/test/dbbrowse-test.cjs` runs in `npm test` against a real file.
 
+- `src/database/DatabaseScreen.tsx`: pick a file, tables on the left (above on a narrow window), rows on the right, a one-query box, Copy as CSV. Home shows the tile only in the Windows app. Rendered test: `__tests__/rntl/databaseScreen.test.tsx`.
+
 ## Still to do
-- A screen: pick a file, table list on the left, rows on the right, a query box under them.
-- Copy a result as CSV.
 - Write access, only after a prompt, if it is wanted at all.
 - Let the model read a result through a tool, with the same read-only rule.
