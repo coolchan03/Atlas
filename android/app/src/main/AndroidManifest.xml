@@ -69,7 +69,14 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- Lets the canvas widget list and open apps with a launcher icon (an app: tap). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
+    <!-- Lets the canvas widget open the clock app's alarm list (a system:alarms tap). A normal permission, granted at install. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
     <application
       android:name=".MainApplication"
@@ -114,7 +121,7 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="atlas" android:host="sync" />
         </intent-filter>
-        <!-- Launcher shortcuts (hold the Atlas icon): atlas://app/chat, call, record, brief -->
+        <!-- Launcher shortcuts and canvas widget taps: atlas://app/chat, call, record, brief, ask?q=..., run?task=... (see appLinks.ts) -->
         <intent-filter>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.DEFAULT" />

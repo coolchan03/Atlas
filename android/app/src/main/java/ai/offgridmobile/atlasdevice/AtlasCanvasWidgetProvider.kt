@@ -7,7 +7,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
@@ -19,7 +18,8 @@ import kotlin.math.sqrt
 /**
  * The free-form canvas widget. The app sends the worked-out design as JSON (AtlasWidgets.setCanvasContent); it is kept in
  * SharedPreferences and drawn into a picture by AtlasCanvasRenderer at the placed widget's size. A grid of 4 by 4 tap areas
- * sits over the picture: each opens what the top layer under its middle asks for (an app page, a web page, or a redraw).
+ * sits over the picture: each does what the top layer under its middle asks for (AtlasCanvasTaps: a web page, an Atlas page or
+ * question, a saved task, another app, a phone action or settings page, or a redraw).
  * When the design shows the time, the widget redraws itself about once a minute; with only the battery, every 15 minutes.
  */
 class AtlasCanvasWidgetProvider : AppWidgetProvider() {
@@ -34,7 +34,10 @@ class AtlasCanvasWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_TICK || intent.action == ACTION_REFRESH) refreshAll(context)
+        when (intent.action) {
+            ACTION_TICK, ACTION_REFRESH -> refreshAll(context)
+            AtlasCanvasTaps.ACTION_SYSTEM -> AtlasCanvasTaps.actInPlace(context, intent.getStringExtra(AtlasCanvasTaps.EXTRA_WHAT))
+        }
     }
 
     override fun onDisabled(context: Context) {
@@ -78,21 +81,6 @@ class AtlasCanvasWidgetProvider : AppWidgetProvider() {
             return Pair(max(1, w.toInt()), max(1, h.toInt()))
         }
 
-        private fun tapIntent(context: Context, target: String?, requestCode: Int): PendingIntent {
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            if (target == "refresh") {
-                val refresh = Intent(context, AtlasCanvasWidgetProvider::class.java).setAction(ACTION_REFRESH)
-                return PendingIntent.getBroadcast(context, requestCode, refresh, flags)
-            }
-            val open = when {
-                target != null && target.startsWith("https://") -> Intent(Intent.ACTION_VIEW, Uri.parse(target))
-                target != null && target.startsWith("atlas://app") -> Intent(Intent.ACTION_VIEW, Uri.parse(target)).setPackage(context.packageName)
-                else -> Intent(Intent.ACTION_VIEW, Uri.parse("atlas://app/canvas")).setPackage(context.packageName)
-            }
-            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            return PendingIntent.getActivity(context, requestCode, open, flags)
-        }
-
         fun draw(context: Context, manager: AppWidgetManager, id: Int) {
             val views = RemoteViews(context.packageName, R.layout.atlas_canvas_widget)
             val design = load(context)
@@ -104,7 +92,7 @@ class AtlasCanvasWidgetProvider : AppWidgetProvider() {
                 val px = ((i % GRID) + 0.5f) / GRID * w
                 val py = ((i / GRID) + 0.5f) / GRID * h
                 val target = design?.let { AtlasCanvasRenderer.tapAt(it, w, h, px, py) }
-                views.setOnClickPendingIntent(CELLS[i], tapIntent(context, target, id * CELLS.size + i))
+                views.setOnClickPendingIntent(CELLS[i], AtlasCanvasTaps.pendingFor(context, target, id * CELLS.size + i, ACTION_REFRESH))
             }
             manager.updateAppWidget(id, views)
         }

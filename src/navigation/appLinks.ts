@@ -1,47 +1,101 @@
-import { Linking } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { navigationRef } from '../utils/navigationRef';
 import { useAppStore, useAuthStore, useChatStore } from '../stores';
 
-/** Where an atlas://app/<where> link goes (the launcher shortcuts use these). */
-export type AppLinkTarget = 'chat' | 'call' | 'record' | 'brief' | 'schedule' | 'feed' | 'widgets' | 'canvas' | 'assist';
-/** 'assist' comes from AssistActivity when Atlas is the phone's assistant; it opens a new chat like 'chat'. */
-const TARGETS: AppLinkTarget[] = ['chat', 'call', 'record', 'brief', 'schedule', 'feed', 'widgets', 'canvas', 'assist'];
+/** Where an atlas://app/<where> link goes (the launcher shortcuts and the canvas widget use these). */
+export type AppLinkTarget = 'chat' | 'call' | 'record' | 'brief' | 'schedule' | 'feed' | 'widgets' | 'canvas' | 'assist' | 'ask' | 'run';
+/**
+ * 'assist' comes from AssistActivity when Atlas is the phone's assistant; it opens a new chat like 'chat'.
+ * 'ask' (atlas://app/ask?q=...) opens a new chat with the question typed in, not sent.
+ * 'run' (atlas://app/run?task=...) offers to run a saved scheduled task now. It always asks first, because any app or web page
+ * can open an atlas:// link.
+ */
+const TARGETS: AppLinkTarget[] = ['chat', 'call', 'record', 'brief', 'schedule', 'feed', 'widgets', 'canvas', 'assist', 'ask', 'run'];
+
+export interface AppLink { target: AppLinkTarget; text?: string }
+
+const MAX_TEXT = 300;
+
+function queryValue(query: string, key: string): string | undefined {
+  for (const part of query.split('&')) {
+    const [k, ...rest] = part.split('=');
+    if (k !== key) continue;
+    try {
+      return decodeURIComponent(rest.join('=').replace(/\+/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+/** The target and text of a link like "atlas://app/call" or "atlas://app/ask?q=hello", or null for any other link. */
+export function parseAppLink(url: string | null | undefined): AppLink | null {
+  const m = /^atlas:\/\/app\/([a-z]+)\/?(?:\?([^#]*))?$/i.exec(url ?? '');
+  const where = m?.[1].toLowerCase() as AppLinkTarget | undefined;
+  if (!where || !TARGETS.includes(where)) return null;
+  if (where === 'ask' || where === 'run') {
+    const text = queryValue(m?.[2] ?? '', where === 'ask' ? 'q' : 'task');
+    return text ? { target: where, text } : null;
+  }
+  return { target: where };
+}
 
 /** The target in a link like "atlas://app/call", or null for any other link. */
 export function appLinkTarget(url: string | null | undefined): AppLinkTarget | null {
-  const m = /^atlas:\/\/app\/([a-z]+)\/?$/i.exec(url ?? '');
-  const where = m?.[1].toLowerCase() as AppLinkTarget | undefined;
-  return where && TARGETS.includes(where) ? where : null;
+  return parseAppLink(url)?.target ?? null;
 }
 
-let waiting: AppLinkTarget | null = null;
+let waiting: AppLink | null = null;
+
+function openNewChat(starter?: string): void {
+  const s = useAppStore.getState();
+  const modelId = s.activeModelId || s.downloadedModels[0]?.id;
+  if (!modelId) { navigationRef.navigate('Main', { screen: 'ModelsTab' }); return; }
+  const conversationId = useChatStore.getState().createConversation(modelId);
+  navigationRef.navigate('Chat', starter ? { conversationId, starter } : { conversationId });
+}
+
+/** Opens the Schedule page and offers to run the saved task with that name (any case). */
+function offerTaskRun(name: string): void {
+  navigationRef.navigate('Schedule');
+  const { useSchedule } = require('../schedule/store');
+  const tasks = useSchedule.getState().tasks as Array<{ id: string; name: string }>;
+  const task = tasks.find((t) => t.name.trim().toLowerCase() === name.toLowerCase());
+  if (!task) { Alert.alert('No such task', `There is no saved task named "${name}".`); return; }
+  Alert.alert('Run this task now?', task.name, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Run', onPress: () => {
+      const { runTask } = require('../schedule/runner');
+      (runTask(task.id) as Promise<string | null>)
+        .then((error) => { if (error) Alert.alert('Could not run it', error); })
+        .catch((e: unknown) => Alert.alert('Could not run it', String(e)));
+    } },
+  ]);
+}
+
+const SCREENS: Partial<Record<AppLinkTarget, string>> = {
+  record: 'Recorder', brief: 'DailyBrief', schedule: 'Schedule', feed: 'OfflineFeed', widgets: 'WidgetDesigner', canvas: 'CanvasWidget',
+};
 
 /** Opens the screen a shortcut asked for, once the navigation is ready and the app is not locked behind a PIN. */
 export function flushAppLink(): void {
   if (!waiting || !navigationRef.isReady()) return;
   const auth = useAuthStore.getState();
   if (auth.isEnabled && auth.isLocked) return;
-  const target = waiting;
+  const { target, text } = waiting;
   waiting = null;
-  if (target === 'call') navigationRef.navigate('Call', {});
-  else if (target === 'record') navigationRef.navigate('Recorder');
-  else if (target === 'brief') navigationRef.navigate('DailyBrief');
-  else if (target === 'schedule') navigationRef.navigate('Schedule');
-  else if (target === 'feed') navigationRef.navigate('OfflineFeed');
-  else if (target === 'widgets') navigationRef.navigate('WidgetDesigner');
-  else if (target === 'canvas') navigationRef.navigate('CanvasWidget' as never);
-  else {
-    const s = useAppStore.getState();
-    const modelId = s.activeModelId || s.downloadedModels[0]?.id;
-    if (!modelId) { navigationRef.navigate('Main', { screen: 'ModelsTab' }); return; }
-    navigationRef.navigate('Chat', { conversationId: useChatStore.getState().createConversation(modelId) });
-  }
+  const screen = SCREENS[target];
+  if (screen) navigationRef.navigate(screen as never);
+  else if (target === 'call') navigationRef.navigate('Call', {});
+  else if (target === 'run' && text) offerTaskRun(text);
+  else openNewChat(target === 'ask' ? text : undefined);
 }
 
 export function openAppLink(url: string | null | undefined): void {
-  const target = appLinkTarget(url);
-  if (!target) return;
-  waiting = target;
+  const link = parseAppLink(url);
+  if (!link) return;
+  waiting = link;
   flushAppLink();
 }
 

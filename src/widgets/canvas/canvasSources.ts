@@ -14,7 +14,17 @@ export interface CanvasSource { id: string; label: string; needs: CanvasPermissi
 const WEATHER_MS = 30 * 60 * 1000;
 let weatherCache: { at: number; lines: string[] } | null = null;
 
-/** Weather where the phone last was: description, high, low, chance of rain, UV. Kept for half an hour. */
+/** A Feather icon name for a WMO weather code, so a widget can show the weather as an icon: $src(weather, 6)$. */
+export function weatherIcon(code: number): string {
+  if (code >= 95) return 'cloud-lightning';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'cloud-snow';
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return 'cloud-rain';
+  if (code >= 51 && code <= 57) return 'cloud-drizzle';
+  if (code >= 2) return 'cloud';
+  return 'sun';
+}
+
+/** Weather where the phone last was: description, high, low, chance of rain, UV, icon name. Kept for half an hour. */
 async function weatherLines(): Promise<string[]> {
   if (weatherCache && Date.now() - weatherCache.at < WEATHER_MS) return weatherCache.lines;
   const { useMaps } = require('../../atlasMaps/maps');
@@ -25,7 +35,7 @@ async function weatherLines(): Promise<string[]> {
   const w = await fetchWeather(fix.lat, fix.lon);
   if (!w) return weatherCache?.lines ?? ['Weather unavailable'];
   const unit = currentUnits().temp;
-  const lines = [w.description, fmtTemp(w.tempMaxC, unit), fmtTemp(w.tempMinC, unit), `${Math.round(w.precipProbPct)}%`, String(Math.round(w.uvMax))];
+  const lines = [w.description, fmtTemp(w.tempMaxC, unit), fmtTemp(w.tempMinC, unit), `${Math.round(w.precipProbPct)}%`, String(Math.round(w.uvMax)), weatherIcon(w.code)];
   weatherCache = { at: Date.now(), lines };
   return lines;
 }
@@ -42,7 +52,7 @@ function miniAppNames(): string[] {
 }
 
 export const EXTRA_SOURCES: CanvasSource[] = [
-  { id: 'weather', label: 'Weather where you are: description, high, low, rain chance, UV', needs: ['location'], read: weatherLines },
+  { id: 'weather', label: 'Weather where you are: description, high, low, rain chance, UV, icon name', needs: ['location'], read: weatherLines },
   { id: 'recentChats', label: 'Titles of your latest chats', needs: ['chats'], read: async () => recentChatTitles() },
   { id: 'miniApps', label: 'Mini-apps built overnight', needs: [], read: async () => miniAppNames() },
 ];

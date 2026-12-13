@@ -10,24 +10,29 @@ import { fillLive } from './formula';
 import { CANVAS_SOURCES } from './canvasSources';
 import { resolveCanvas, type CanvasRender } from './resolveCanvas';
 import { useCanvasWidget } from './canvasStore';
+import { TAP_HELP } from './canvasTaps';
+import { launchableApps, savedTaskNames } from './canvasApps';
 import type { FormulaContext } from './values';
 
 const FORMAT = [
   `A design is JSON: {"name", "width", "height" (canvas units, 50-1000), "background": {"color", "gradient": {"colors": [2-4 hex], "angle"}, "radius", "opacity"}, "tap", "layers": [...]} with up to ${MAX_LAYERS} layers, drawn first to last (later layers on top).`,
   'Every layer has "kind", "name", "x", "y", "w", "h", "rotation" (degrees), "opacity" (0-1), "hidden", "tap".',
   'kind shape: "shape" rect|oval|line, "fill": {"color", "gradient"}, "radius" (rounded corners), "stroke": {"color", "width"}, "shadow": {"color", "blur", "dx", "dy"}.',
-  'kind text: "text" (formulas between $ signs), "font" sans|serif|mono|condensed|rounded, "fontFile" (absolute .ttf path), "size", "bold", "italic", "color", "align" left|center|right, "maxLines", "shadow".',
-  'kind icon: "icon" (a Feather icon name like sun, battery, calendar; or a Material icon name with "set": "material"), "color".',
+  'Every layer may also have "visible": a formula; the layer shows only when it works out to something other than 0, no, false or nothing, for example "$bi(level) < 20$" or "$df(H) >= 18$".',
+  'kind text: "text" (formulas between $ signs; emoji and any Unicode symbol draw as they are), "font" sans|serif|mono|condensed|rounded, "fontFile" (absolute .ttf path), "size", "bold", "italic", "color", "align" left|center|right, "maxLines", "shadow".',
+  'kind icon: "icon" (a Feather icon name like sun, battery, calendar; or a Material icon name with "set": "material"; or a formula that gives a name, like $src(weather, 6)$ for the weather icon), "color".',
   'kind image: "path" (absolute path of a picture on the phone), "radius", "fit" cover|contain.',
   'kind progress: "style" ring|bar, "value" (a formula like $bi(level)$), "max", "color", "track", "thickness", "start" (ring start angle).',
-  'Colors are hex like #1E293B. "tap" is refresh, an app page (atlas://app/ then chat, call, record, brief, schedule, feed, widgets or canvas) or an https:// address.',
+  'Colors are hex like #1E293B, or a formula that gives one, like $if(bi(level) < 20, #EF4444, #34D399)$.',
+  'The widget on the phone is a picture redrawn from the design, so anything that can be drawn can be shown. "tap" is one of:',
+  ...TAP_HELP.map((t) => `- ${t}`),
 ].join('\n');
 
 export const CANVAS_TOOL_SPECS: ToolDefinition[] = [{
   id: 'canvas_widget_show',
   name: 'canvas_widget_show',
   displayName: 'Canvas widget: look',
-  description: 'The free-form home-screen widget: shapes, text, icons, pictures, progress rings and bars placed anywhere, with gradients, rounded corners, layers, fonts, tap actions and live formulas (time, battery, storage, weather, schedule). show returns the current design and how to write one; check works a design out without saving it. Save with design_canvas_widget.',
+  description: 'The free-form home-screen widget: shapes, text and emoji, icons, pictures, progress rings and bars placed anywhere, with gradients, rounded corners, layers, fonts, show-when rules, live formulas (time, battery, storage, weather, schedule) and tap actions (web pages, Atlas questions, saved AI tasks, other apps, torch, music, volume, settings pages). show returns the current design and how to write one; check works a design out without saving it; apps lists apps a tap can open. Save with design_canvas_widget.',
   icon: 'layout',
   parameters: {
     action: { type: 'string', description: 'show or check', enum: ['show', 'check'], required: true },
@@ -78,12 +83,18 @@ export async function runCanvasTool(args: Record<string, unknown>): Promise<stri
   const action = String(args.action ?? 'show');
   const store = useCanvasWidget.getState();
   if (action === 'reset') { store.reset(); return 'The canvas widget is back to the starting design.'; }
+  if (action === 'apps') {
+    const apps = await launchableApps();
+    if (!apps.length) return 'This device cannot list its apps. Use app:<package name> if you know it.';
+    return ['Apps a tap can open (use "tap": "app:<package>"):', ...apps.map((a) => `- ${a.label}: app:${a.package}`)].join('\n');
+  }
   if (action === 'show') {
+    const tasks = savedTaskNames();
     const sources = CANVAS_SOURCES.map((s) => `- ${s.id}: ${s.label}${s.needs.length ? ` (needs: ${s.needs.join(', ')}; allowed: ${s.needs.every((n) => store.granted.includes(n)) ? 'yes' : 'no'})` : ''}`);
     return [FORMAT, 'Formula functions:', ...FUNCTION_HELP.map((h) => `- ${h}`), 'Data sources for src():', ...sources,
-      'Current design:', JSON.stringify(store.design)].join('\n');
+      `Saved tasks for run: taps: ${tasks.length ? tasks.join(', ') : 'none yet'}`, 'Current design:', JSON.stringify(store.design)].join('\n');
   }
-  if (action !== 'check' && action !== 'set') return 'Use show or check with canvas_widget_show, set or reset with design_canvas_widget.';
+  if (action !== 'check' && action !== 'set') return 'Use show, check or apps with canvas_widget_show, set or reset with design_canvas_widget.';
   const parsed = parse(args.design);
   if (!parsed.design) return parsed.error ?? 'No design given.';
   if (action === 'set') store.setDesign(parsed.design);

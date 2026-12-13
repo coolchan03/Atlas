@@ -1,7 +1,7 @@
 /**
  * Edits one layer of the canvas widget by hand: where it sits, its size, turn and opacity, and the one or two things that make
- * it what it is (the text or formula, the color, the icon, the picture, the value). Every change goes through the store, which
- * cleans it, so a half-typed number simply keeps the last good value.
+ * it what it is (the text or formula, the color, the icon, the picture, the value), when it shows, and what a tap on it does.
+ * Every change goes through the store, which cleans it, so a half-typed number simply keeps the last good value.
  */
 import React from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
@@ -9,6 +9,7 @@ import { Button } from '../../components/Button';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { useTheme } from '../../theme';
 import type { Layer } from './canvasDesign';
+import { TapPicker } from './TapPicker';
 
 const NUMBERS: Array<{ key: 'x' | 'y' | 'w' | 'h' | 'rotation' | 'opacity'; label: string }> = [
   { key: 'x', label: 'Left' }, { key: 'y', label: 'Top' }, { key: 'w', label: 'Width' }, { key: 'h', label: 'Height' },
@@ -56,7 +57,7 @@ export const LayerEditor: React.FC<Props> = ({ layer, index, count, onChange, on
   return (
     <View style={[styles.box, { borderColor: colors.border }]} testID={`canvas-layer-${index}`}>
       <TextInput value={layer.name} onChangeText={(t) => onChange({ name: t })} style={[field, styles.name]} testID={`canvas-layer-name-${index}`} />
-      <Text style={[styles.meta, { color: colors.textMuted }]}>{layer.kind}{layer.hidden ? ', hidden' : ''}{layer.tap ? `, tap opens ${layer.tap}` : ''}</Text>
+      <Text style={[styles.meta, { color: colors.textMuted }]}>{layer.kind}{layer.hidden ? ', hidden' : ''}{layer.visible ? ', shows by a rule' : ''}</Text>
       <View style={styles.grid}>
         {NUMBERS.map((n) => (
           <View key={n.key} style={styles.cell}>
@@ -71,6 +72,10 @@ export const LayerEditor: React.FC<Props> = ({ layer, index, count, onChange, on
           <TextInput defaultValue={f.value} multiline={f.multiline} autoCapitalize="none" onChangeText={(t) => set(f.key, t)} style={field} testID={`canvas-layer-${f.key}-${index}`} />
         </View>
       ))}
+      <Text style={[styles.meta, { color: colors.textMuted }]}>Show only when (a formula, empty for always)</Text>
+      <TextInput defaultValue={layer.visible ?? ''} autoCapitalize="none" autoCorrect={false} placeholder="bi(level) < 20" placeholderTextColor={colors.textMuted}
+        onChangeText={(t) => onChange({ visible: t })} style={field} testID={`canvas-layer-visible-${index}`} />
+      <TapPicker value={layer.tap} onChange={(tap) => onChange({ tap })} testID={`canvas-layer-tap-${index}`} />
       {layer.kind === 'image' && <Button title={layer.path ? 'Change picture' : 'Choose picture'} variant="outline" size="small" onPress={onPickImage} testID={`canvas-layer-pick-${index}`} />}
       <View style={styles.row}>
         <Button title={layer.hidden ? 'Show' : 'Hide'} variant="outline" size="small" onPress={() => onChange({ hidden: !layer.hidden })} testID={`canvas-layer-hide-${index}`} />

@@ -63,4 +63,14 @@ class AtlasWidgetModule(private val ctx: ReactApplicationContext) : ReactContext
             promise.reject("ATLAS_WIDGETS", e)
         }
     }
+
+    /** Apps with a launcher icon as JSON [{label, package}], for the canvas widget's app: taps. */
+    @ReactMethod
+    fun listLaunchableApps(promise: Promise) {
+        try {
+            promise.resolve(AtlasCanvasTaps.launchableApps(ctx))
+        } catch (e: Exception) {
+            promise.reject("ATLAS_WIDGETS", e)
+        }
+    }
 }

@@ -15,6 +15,7 @@ import { useCanvasWidget } from './canvasStore';
 import { resolveCanvas, type CanvasRender } from './resolveCanvas';
 import { CanvasPreview } from './CanvasPreview';
 import { LayerEditor } from './LayerEditor';
+import { TapPicker } from './TapPicker';
 import type { CanvasPermission } from './canvasSources';
 import type { LayerKind } from './canvasDesign';
 import type { FormulaContext } from './values';
@@ -50,6 +51,9 @@ export const CanvasDesignerScreen: React.FC = () => {
   const [drawn, setDrawn] = useState<{ render: CanvasRender; ctx: FormulaContext } | null>(null);
   const [json, setJson] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // Bumped when layers move, go or are replaced, so each editor's typed fields start again from the layer now in its place.
+  const [version, setVersion] = useState(0);
+  const bump = (): void => setVersion((v) => v + 1);
   useEffect(() => {
     let current = true;
     resolveCanvas(design, new Set(granted)).then((r) => { if (current) setDrawn(r); }).catch(() => { if (current) setDrawn(null); });
@@ -62,6 +66,7 @@ export const CanvasDesignerScreen: React.FC = () => {
       const issues = setDesign(JSON.parse(json));
       setNote(issues.length ? `Saved with changes: ${issues.join('; ')}` : 'Saved.');
       setJson(null);
+      bump();
     } catch (e) {
       setNote(`That is not valid JSON: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -85,12 +90,15 @@ export const CanvasDesignerScreen: React.FC = () => {
         <Text style={[styles.heading, { color: colors.text }]}>Layers, back to front</Text>
         {design.layers.length === 0 && <Text style={muted}>No layers yet. Add one below.</Text>}
         {design.layers.map((layer, i) => (
-          <LayerEditor key={`${layer.kind}-${i}-${layer.name}`} layer={layer} index={i} count={design.layers.length} onChange={(p) => updateLayer(i, p)}
-            onMove={(d) => moveLayer(i, d)} onRemove={() => removeLayer(i)} onPickImage={() => choosePicture(i)} />
+          <LayerEditor key={`${version}-${i}-${layer.kind}`} layer={layer} index={i} count={design.layers.length} onChange={(p) => updateLayer(i, p)}
+            onMove={(d) => { moveLayer(i, d); bump(); }} onRemove={() => { removeLayer(i); bump(); }} onPickImage={() => choosePicture(i)} />
         ))}
         <View style={styles.row}>
           {KINDS.map((k) => <Button key={k.kind} title={`Add ${k.label.toLowerCase()}`} variant="outline" size="small" onPress={() => addLayer(k.kind)} testID={`canvas-add-${k.kind}`} />)}
         </View>
+
+        <Text style={[styles.heading, { color: colors.text }]}>Tapping anywhere else</Text>
+        <TapPicker key={`bg-${version}`} value={design.tap} onChange={(tap) => setDesign({ ...design, tap })} testID="canvas-tap" />
 
         <Text style={[styles.heading, { color: colors.text }]}>What the widget may read</Text>
         {PERMISSIONS.map((p) => (
@@ -113,7 +121,7 @@ export const CanvasDesignerScreen: React.FC = () => {
             </View>
           </>
         )}
-        <Button title="Start over" variant="outline" onPress={() => { reset(); setNote('Back to the starting design.'); }} testID="canvas-reset" />
+        <Button title="Start over" variant="outline" onPress={() => { reset(); bump(); setNote('Back to the starting design.'); }} testID="canvas-reset" />
       </ScrollView>
     </SafeAreaView>
   );

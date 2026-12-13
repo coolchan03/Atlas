@@ -3,6 +3,10 @@
  * model can write one and the person can edit it, and every value goes through normalizeCanvas before it is saved or drawn.
  * Text and progress values are formulas (see formula.ts), so a layer can show the time, the battery or a data source.
  */
+import { tapTarget } from './canvasTaps';
+
+export { tapTarget } from './canvasTaps';
+
 export const CANVAS_VERSION = 2;
 export const MAX_LAYERS = 40;
 
@@ -23,6 +27,8 @@ export interface Box {
   rotation: number;
   opacity: number;
   hidden: boolean;
+  /** A formula; the layer is left out while it works out to 0, no, false or empty. */
+  visible?: string;
   tap?: string;
 }
 
@@ -73,22 +79,16 @@ const pick = <T extends string>(v: unknown, options: T[], fallback: T): T => ((o
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
 const bool = (v: unknown): boolean => v === true;
 
-/** #RGB and #RRGGBB, any case, become #RRGGBB in capitals; anything else is the fallback. */
+/**
+ * #RGB and #RRGGBB, any case, become #RRGGBB in capitals; a formula between dollar signs (worked out at each refresh, for
+ * example "$if(bi(level) < 20, "#EF4444", "#34D399")$") is kept as written; anything else is the fallback.
+ */
 export function color(v: unknown, fallback: string): string {
   if (typeof v !== 'string') return fallback;
+  if (/^\$[\s\S]{1,300}\$$/.test(v.trim())) return v.trim();
   if (HEX.test(v)) return v.toUpperCase();
   if (SHORT_HEX.test(v)) return `#${v.slice(1).split('').map((c) => c + c).join('')}`.toUpperCase();
   return fallback;
-}
-
-/** A tap opens a page of the app, a web page, or refreshes the widget. Anything else is dropped. */
-export function tapTarget(v: unknown): string | undefined {
-  if (typeof v !== 'string') return undefined;
-  const t = v.trim();
-  if (t === 'refresh') return t;
-  if (/^atlas:\/\/app\/[a-z]+\/?$/.test(t)) return t;
-  if (/^https:\/\/[^\s"'<>]+$/.test(t)) return t.slice(0, 300);
-  return undefined;
 }
 
 /** A picture on the phone: an absolute path with no "..", or a file:// address of one. */
@@ -127,6 +127,8 @@ function box(e: Record<string, unknown>, design: { width: number; height: number
   };
   const tap = tapTarget(e.tap);
   if (tap) out.tap = tap;
+  const visible = str(e.visible, 300).trim();
+  if (visible) out.visible = visible;
   return out;
 }
 

@@ -49,3 +49,37 @@ it('lets the model look, check and save a design', async () => {
   expect(saved).toContain('Saved');
   expect(useCanvasWidget.getState().design.name).toBe('Mine');
 });
+
+it('sets taps and show-when rules by hand', async () => {
+  const { NativeModules } = require('react-native');
+  NativeModules.AtlasWidgets = { listLaunchableApps: jest.fn().mockResolvedValue(JSON.stringify([{ label: 'Music', package: 'com.example.music' }])) };
+  const screen = render(<CanvasDesignerScreen />);
+  await waitFor(() => expect(screen.getByTestId('canvas-preview')).toBeTruthy());
+  fireEvent.changeText(screen.getByTestId('canvas-layer-tap-0'), 'ask:What is on today?');
+  expect(useCanvasWidget.getState().design.layers[0].tap).toBe('ask:What is on today?');
+  fireEvent.changeText(screen.getByTestId('canvas-layer-tap-0'), 'https:/');
+  expect(useCanvasWidget.getState().design.layers[0].tap).toBeUndefined();
+  expect(screen.getByTestId('canvas-layer-tap-0-note').props.children).toContain('Not a tap');
+  fireEvent.press(screen.getByTestId('canvas-layer-tap-0-quick-system:torch'));
+  expect(useCanvasWidget.getState().design.layers[0].tap).toBe('system:torch');
+  fireEvent.press(screen.getByTestId('canvas-layer-tap-1-apps'));
+  await waitFor(() => expect(screen.getByText('Music')).toBeTruthy());
+  fireEvent.press(screen.getByText('Music'));
+  expect(useCanvasWidget.getState().design.layers[1].tap).toBe('app:com.example.music');
+  fireEvent.changeText(screen.getByTestId('canvas-layer-visible-0'), 'bi(level) < 20');
+  expect(useCanvasWidget.getState().design.layers[0].visible).toBe('bi(level) < 20');
+  fireEvent.changeText(screen.getByTestId('canvas-tap'), 'run:Morning news');
+  expect(useCanvasWidget.getState().design.tap).toBe('run:Morning news');
+  delete NativeModules.AtlasWidgets;
+});
+
+it('tells the model which apps a tap can open', async () => {
+  const { NativeModules } = require('react-native');
+  expect(await runCanvasTool({ action: 'apps' })).toContain('cannot list its apps');
+  NativeModules.AtlasWidgets = { listLaunchableApps: jest.fn().mockResolvedValue(JSON.stringify([{ label: 'Maps', package: 'com.example.maps' }])) };
+  expect(await runCanvasTool({ action: 'apps' })).toContain('Maps: app:com.example.maps');
+  delete NativeModules.AtlasWidgets;
+  const shown = await runCanvasTool({ action: 'show' });
+  expect(shown).toContain('system:<action>');
+  expect(shown).toContain('Saved tasks for run: taps');
+});
