@@ -16,7 +16,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Learn a language', route: 'Language', icon: 'book', keywords: 'lessons spanish french german course board words vocabulary' },
   { title: 'Practice call (language)', route: 'Call', icon: 'phone', keywords: 'speak talk conversation language practice call' },
   { title: 'Word book', route: 'WordBook', icon: 'bookmark', keywords: 'saved words vocabulary language' },
-  { title: 'Skills', route: 'Skills', icon: 'zap', keywords: 'skill skill.md claude openclaw agent instructions slash command import' },
+  { title: 'Skills', route: 'Skills', icon: 'zap', keywords: 'skill skill.md claude agent instructions slash command import' },
   { title: 'Daily briefing', route: 'DailyBrief', icon: 'sun', keywords: 'news podcast headlines topics avoid sports' },
   { title: 'Recorder', route: 'Recorder', icon: 'mic', keywords: 'record meeting transcript speakers audio' },
   { title: 'Appearance & AI style', route: 'Appearance', icon: 'sliders', keywords: 'theme dark mode light font text size color accent chat layout bubbles bottom bar tabs answer length tone' },

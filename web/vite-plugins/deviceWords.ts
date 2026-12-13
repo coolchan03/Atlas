@@ -1,9 +1,9 @@
 // The app's wording says "this phone" and "your phone" in hundreds of places, written for the Android build.
 // On the web and Windows builds those words are wrong, so they are swapped at build time: "device" in the browser,
-// "computer" in the Windows app. Files that talk about a second device on purpose (pairing, OpenClaw) are left alone.
+// "computer" in the Windows app. Files that talk about a second device on purpose (pairing) are left alone.
 import type { Plugin } from 'vite';
 
-const LEAVE_ALONE = /(OpenClaw|NearbySync|nearbySync|pairing|Pairing|\/survival\/|MapsScreen)/;
+const LEAVE_ALONE = /(NearbySync|nearbySync|pairing|Pairing|\/survival\/|MapsScreen)/;
 
 export function deviceWords(root: string, word: 'device' | 'computer'): Plugin {
   return {

@@ -8,7 +8,6 @@ import { lockedChatsNotOpen, exportBackup, importBackup, checkBackup } from '../
 import { exportProject, exportableProjects, importProject } from '../atlasTools/projectExport';
 import { lastBackupText, useBackupReminder } from '../atlasTools/backupReminder';
 import { NearbySyncSettings } from '../components/settings/NearbySyncSettings';
-import { OpenClawSettings } from '../components/settings/OpenClawSettings';
 import {ScopedBackupSection} from '../components/settings/ScopedBackupSection';
 import { AutomaticBackupSection } from '../components/settings/AutomaticBackupSection';
 import { HistoryImportSection } from '../components/settings/HistoryImportSection';
@@ -195,7 +194,6 @@ export const BackupScreen: React.FC = () => {
             <View style={styles.paneHalf}>
               <CompactLongChatsSection/>
               <NearbySyncSettings />
-              <OpenClawSettings />
               {ClonedVoices && <ClonedVoices />}
             </View>
           </View>
@@ -207,7 +205,6 @@ export const BackupScreen: React.FC = () => {
             <ChatFileImportSection/>
             <CompactLongChatsSection/>
             <NearbySyncSettings />
-            <OpenClawSettings />
             {ClonedVoices && <ClonedVoices />}
           </>
         )}

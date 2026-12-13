@@ -16,7 +16,6 @@ Legend: **full** = same as Android. **partial** = works with limits. **no** = no
 | LiteRT models, Qualcomm NPU, Hexagon, QNN | yes | no (hidden) | no (hidden). Windows machines have no NPU path here |
 | Vision (pictures to a model) | full | no (text only in WASM) | full with a vision model + projector |
 | Image generation | full | no (needs a child process) | yes, CPU verified (stable-diffusion.cpp, Vulkan on a GPU; SD 1.5, SD-Turbo, SDXL; import your own .safetensors / .gguf) |
-| OpenClaw on your computer (chat and tasks, Settings) | full | **partial**: the browser sends the request itself, so the gateway must allow the web app's origin (CORS). Without that the Test connection button says it cannot reach the computer | **full**: the app's main process sends the request, so no browser rule applies |
 | Code playground (JavaScript, TypeScript, Python, JSON; HTML and CSS previews; structure checks for Java, HTML and CSS) | full | **full**: the sandboxes and previews run in an iframe with scripts only, under the same network block | full (same pages, the desktop app's window) |
 | Offline device sync (chats, projects, agents, files between your devices) | phone to phone over Wi-Fi | no (a browser cannot listen for connections) | **yes**, PC to phone or PC to PC over the local network (the same encrypted protocol as the Android app; Settings > Backup & sync; the PC shows the QR code, the phone scans it; allow Atlas through the Windows firewall on private networks) |
 | Natural voices (Kokoro) | full | **full**: Kokoro-82M on WebGPU (WASM fallback), cached for offline use | full (same engine) |
@@ -72,7 +71,7 @@ Legend: **full** = same as Android. **partial** = works with limits. **no** = no
 
 ## Wording
 
-The app text says "this phone" and "your phone" in many places. The web and Windows builds swap those words when they are built (`web/vite-plugins/deviceWords.ts`): "device" on the web, "computer" in the Windows app. Files about pairing, OpenClaw, maps and survival content keep the original wording.
+The app text says "this phone" and "your phone" in many places. The web and Windows builds swap those words when they are built (`web/vite-plugins/deviceWords.ts`): "device" on the web, "computer" in the Windows app. Files about pairing, maps and survival content keep the original wording.
 
 ## Hidden on web and Windows
 
@@ -88,7 +87,7 @@ search palette, the sensors grid, Home tiles and widgets; each hidden entry has 
 | Compass | shown where the phone reports it | hidden | PCs have no compass |
 | Trail, Sensors | partial | removed | a desktop is not carried around and has no motion sensors |
 | Noise meter, Recorder | partial | shown | the microphone, where the browser or Windows allows it |
-| Screen control through OpenClaw | not built | not built | paused until OpenClaw's Windows node supports it |
+| Screen control (our own `computer` tool) | not built | not built | planned, see docs/MACHINE_CONTROL_RESEARCH.md |
 
 ## Windows to-do (paused while Android is finished)
 
@@ -101,5 +100,5 @@ search palette, the sensors grid, Home tiles and widgets; each hidden entry has 
 - **Shell access (rough draft):** `desktop/lib/shell.cjs` runs one PowerShell command with a time limit and an output cap, and
   refuses unless shell access is on and the person approved the command. Exposed as `atlasHost.shell.run` (preload) and
   `shell:run` (main). Test: `desktop/test/shell-test.cjs`. Now also: a chat tool `run_shell` (Windows only; hidden on Android and the web) in the "Computer commands" tool group. The tool gate asks before every command, the shell refuses a denylist (format or wipe a drive, delete a drive or system folder, shut down, boot or security settings), and output returns as the exit code plus the last 8,000 characters. Tests: `desktop/test/shell-test.cjs`, `__tests__/unit/tools/shellTool.test.ts`. Not done: a restricted job object, remembering an approved command, and the coding agent calling it for build and test steps.
-- OpenClaw screen control (paused until its Windows node supports it).
+- Screen control, our own version (see docs/MACHINE_CONTROL_RESEARCH.md).
 - Windows layout and keyboard shortcuts.

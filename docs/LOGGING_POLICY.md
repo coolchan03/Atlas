@@ -34,7 +34,7 @@ If both write `recv` but one ends in `error`, the reason line says which side re
 ## Windows and web
 
 The Windows app writes the same lines to its developer console (Help > Open the data folder has the files; the in-app Debug Logs screen works the same
-as on Android). The web build keeps them in the browser console. Desktop-only events are tagged `[VOICEBOX]`, `[SHELL]` and `[OPENCLAW]`.
+as on Android). The web build keeps them in the browser console. Desktop-only events are tagged `[VOICEBOX]` and `[SHELL]`.
 
 ## Rules for new code
 

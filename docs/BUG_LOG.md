@@ -57,7 +57,7 @@ Forensic pass over `src/`. Every hit from the mechanical scan is listed. Status:
 | 51 | promise-no-catch | `src/components/TabletDocumentPane.tsx:21` | NOT-A-BUG | Has an error callback that sets the error state |
 | 52 | promise-no-catch | `src/components/TabletDocumentPane.tsx:28` | NOT-A-BUG | Has an error callback that sets the error state |
 | 53 | promise-no-catch | `src/components/ChatInput/Voice.ts:85` | NOT-A-BUG | Awaited by ensureWhisperForTranscription, so a failure reaches the caller |
-| 54 | promise-no-catch | `src/components/settings/OpenClawSettings.tsx:28` | FIXED | A failed connection load was an unhandled rejection; now logged |
+| 54 | promise-no-catch | `src/components/settings/OpenClawSettings.tsx:28` | REMOVED | The file was deleted when the integration was dropped |
 | 55 | promise-no-catch | `src/components/games/TutorGames.tsx:169` | NOT-A-BUG | Chain ends in a catch that shows the error |
 | 56 | promise-no-catch | `src/atlasVoice/streamSpeech.ts:54` | NOT-A-BUG | The chain ends in a catch (line 60) that marks the voice unusable |
 | 57 | promise-no-catch | `src/atlasVoice/streamSpeech.ts:86` | NOT-A-BUG | Appends to the chain at line 54, which never rejects |

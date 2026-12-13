@@ -1,6 +1,6 @@
 import { logIgnored } from '../utils/logIgnored';
 /**
- * Reads a skill in the open Agent Skills format that Claude and OpenClaw both use: a SKILL.md with a short YAML header
+ * Reads a skill in the open Agent Skills format that Claude and other agent tools use: a SKILL.md with a short YAML header
  * (name and description) and the instructions below it. Pure, so it is tested without a device.
  * Only the header keys Atlas can use are read; anything else (metadata, allowed-tools...) is ignored, except what the skill
  * says it needs (programs it expects), which is shown so the person knows before adding it.
@@ -67,7 +67,9 @@ function neededPrograms(header: Record<string, string>, body: string): string[] 
   const meta = header.metadata;
   if (meta) {
     try {
-      const bins = JSON.parse(meta)?.openclaw?.requires?.bins ?? JSON.parse(meta)?.requires?.bins;
+      // Skills published by other tools list the programs they need under a tool-named key, or directly under 'requires'.
+      const parsed = JSON.parse(meta);
+      const bins = parsed?.openclaw?.requires?.bins ?? parsed?.requires?.bins;
       if (Array.isArray(bins)) bins.forEach((b) => typeof b === 'string' && found.add(b));
     } catch (skippedError) { /* metadata that is not JSON is ignored */ logIgnored('parseSkill.ts line 71')(skippedError); }
   }

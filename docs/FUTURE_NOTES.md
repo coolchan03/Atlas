@@ -78,17 +78,13 @@ Ideas for giving the app a role it can run end to end, with a person checking th
 
 Constraints to keep in mind: on-device models are slower and less reliable than hosted ones, so a role may need a hosted model for long tasks. Anything that touches the outside world needs an approval gate first.
 
-## OpenClaw
+## Windows machine control
 
-OpenClaw is a free, MIT-licensed, self-hosted AI agent. It runs on the person's own machine and connects an LLM to apps and chat services (WhatsApp, Telegram, Slack, Discord). Its code is public, and its skill marketplace is a known risk. Options, in order of risk:
-
-1. **Run OpenClaw on the person's own computer and connect the app to it.** The app sends tasks to it and shows the results. Lowest effort, and no code is copied. This is the first option to try.
-
-Recommendation: start with option 1. Check the license and the security notes before any code is copied.
+Atlas builds its own machine control: a `computer` tool, a permission gate and a coding agent on the Windows shell. The research notes are in docs/MACHINE_CONTROL_RESEARCH.md.
 
 ## Platforms
 
-- **Windows (worker).** The strongest place for long-running jobs. OpenClaw already runs on Windows, so this is mainly integration and a policy layer. Background services, a job queue that survives reboots, full file access, larger local models with a graphics card, and OpenClaw on the same machine. Street Advisory already targets Windows, so this is the natural home for roles. Limits still apply: UAC, Defender and sandboxing can block actions, and risky actions still need a yes.
+- **Windows (worker).** The strongest place for long-running jobs. Atlas supplies the job queue, the permission gate and the audit log itself. Background services, a job queue that survives reboots, full file access, larger local models with a graphics card, and our own machine control. Street Advisory already targets Windows, so this is the natural home for roles. Limits still apply: UAC, Defender and sandboxing can block actions, and risky actions still need a yes.
 - **Android (remote control and light roles).** Best as the front end: assign roles, watch progress, approve risky steps and read summaries. Short, private roles can run on the phone's local model. Long background work is limited by Doze, app standby and scoped storage, so it should not be the main worker.
 - **iOS.** Background work is strictly limited by the system, so long roles only run while the app is open, or they need a hosted model or a Windows worker. Widgets need native code. App Store rules limit running downloaded code.
 - **Web.** No practical on-device model for most phones or laptops. The web version would be a client for a model running on a home server or a hosted service. Storage and file access are limited.
@@ -98,7 +94,6 @@ Recommendation: start with option 1. Check the license and the security notes be
 - The phone pairs with the PC once (see "Foundations"). After that it sends a role to the PC, and the PC runs it as a Windows service.
 - The PC keeps the job queue, the audit log and the model. The phone holds a read-only copy of the summaries and sends approvals back.
 - If the phone is offline, the PC keeps running and queues any approval it needs. A risky step waits until the phone answers or a timeout stops it.
-- OpenClaw can run on the PC, with the phone as one of its chat channels, or the phone can call OpenClaw's gateway directly over the paired link.
 
 ## Interface
 
@@ -184,16 +179,16 @@ This is the area to build toward first. The long-term goal is to run all of your
 - **Build on the PC, drive from the phone.** Android builds (Gradle) and release steps run on the PC. The phone starts them, watches the progress and approves the publish.
 - **Multi-repo tasks.** A change that spans the app and its submodule is planned as one job with one checklist.
 
-### The OpenClaw coding path
+### The Windows coding path
 
-Roles on the PC are the executor. OpenClaw supplies tools, skills and chat channels, and the phone is the approval surface. The reviewer, ledgers and approval policy come from Street Advisory's design.
+Roles on the PC are the executor. Atlas supplies the tools and the shell, and the phone is the approval surface. The reviewer, ledgers and approval policy come from Street Advisory's design.
 
 - **Phase 1: one repo, one role, manual approval.** Every commit and PR needs a yes. This shows whether the role is worth trusting.
 - **Phase 2: unattended low-risk work.** Docs, test additions, lint fixes and dependency patch updates run without a yes, but are reviewed in the morning summary. Anything else still needs a yes.
 - **Phase 3: several roles on one repo.** A planner, an implementer and a reviewer, each with its own tools and limits.
 - **Measure before trusting.** Build a benchmark from your own past tasks in each repo, and only move a role to the next phase when it passes.
 - **Hosted model for hard tasks.** Local models are weaker at complex code. The router sends hard coding tasks to a hosted model when the user allows it.
-- **Skill review.** OpenClaw skills are a known risk. Only install skills you have read, and pin their versions.
+- **Skill review.** Skills from other people are a known risk. Only install skills you have read, and pin their versions.
 
 ### Limits to keep in mind
 
@@ -382,7 +377,7 @@ home or navigation bar freezes the screen, and the person circles, highlights or
 
 ## Missing, to add later (from the capability audit)
 
-Decision: OpenClaw is cancelled. Atlas builds its own machine control, permission gate and coding agent. See docs/OPENCLAW_FINDINGS.md for what was learned from its source.
+Decision: Atlas builds its own machine control, permission gate and coding agent. See docs/MACHINE_CONTROL_RESEARCH.md.
 
 ### Windows only
 - Desktop control: our own `computer` tool (screenshot, click, type, key, scroll, frame-checked coordinates), a permission gate (deny, allowlist, ask, auto, full) and a folder allowlist. Needs a vision model and a Windows test machine.

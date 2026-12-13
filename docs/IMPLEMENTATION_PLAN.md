@@ -6,7 +6,7 @@ Built: pure round loop (`src/teams/orchestrator.ts`), deterministic checks (`src
 
 ## Parked
 
-- **Role runner items (task queue, hand-off, notifications and hand-offs, limits, role profiles).** The pure cores are built and tested: `src/tasks/taskQueue.ts`, `src/tasks/handoff.ts`, `src/tasks/roleNotices.ts`, `src/roles/roleLimits.ts`, `src/roles/roleProfile.ts`. Nothing calls them, and no queue store exists to persist them. Needs Phase 2 item 11 (role runner) and the Phase 6 OpenClaw integration first. The notification part needs a device.
+- **Role runner items (task queue, hand-off, notifications and hand-offs, limits, role profiles).** The pure cores are built and tested: `src/tasks/taskQueue.ts`, `src/tasks/handoff.ts`, `src/tasks/roleNotices.ts`, `src/roles/roleLimits.ts`, `src/roles/roleProfile.ts`. Nothing calls them, and no queue store exists to persist them. Needs Phase 2 item 11 (role runner) and the Phase 6 our machine control integration first. The notification part needs a device.
 - **Secrets vault (jobs).** `src/secrets/redaction.ts` has the per-tool secret allowlist (`allowedSecretsFor`), but there is no encrypted key store and no role to give keys to. Needs a decision on the store (reuse the protected vault in `src/stores/protectedStudyVault.ts`, or a new keychain-backed store) and the role runner.
 - **Secure pairing.** QR pairing exists (`src/services/nearbySync/index.ts`, native `pair`). "Encrypt the link" and "keep working off the home network" are not specified: needs a decision on the threat model and the relay or overlay network, and a two-phone check on a device.
 - **How-to guidance.** Needs the owner's exact build, push and publish steps (from `docs/FUTURE_NOTES.md`), and a decision on whether it ships as a bundled skill or as prompt text, before it can be tested against the repo's steps.
@@ -34,7 +34,7 @@ Accounting, research and coding items from docs/WORK_ASSIGNMENTS.md that are not
 1. **Sync timeouts (device).** The likely causes are listed in the notes. The fix depends on which one happens on a real device, so pull the dev log from both phones first.
 2. **Promotion gate for lessons (open).** Still undecided. Build it only after the product owner decides.
 3. **Schema migrations.** Phase 2 and the book index need new tables. Each migration must keep existing data and have a rollback.
-4. **Windows worker scope.** Resolved in direction: OpenClaw runs on the PC, so the worker is OpenClaw plus our approval, audit and kill-switch layer. Confirm that OpenClaw's own approval and logging are enough before adding our layer.
+4. **Windows worker scope.** Resolved in direction: the worker is our own machine control plus our approval, audit and kill-switch layer.
 
 ## Phase 0: Known bugs and small fixes (S to M)
 
@@ -94,7 +94,7 @@ Roles need these before any of the area automations can run safely.
 8. **Clipboard and share sheet (S).** Foreground only, because Android limits background clipboard reads. Test: a result is shared to the sheet. (device)
 9. **Step plans with progress (M).** The model writes a plan, ticks steps, and shows progress. Test: a completed step is marked done.
 10. **Skill auto-use review (M).** Models know which skills exist and when to use them. Test: a matching request uses the right skill.
-11. **Role runner on the PC (M).** Mostly OpenClaw. We add the job queue state, approval policy and audit log on top (items 12 to 15 below). Depends on the OpenClaw integration in Phase 6.
+11. **Role runner on the PC (M).** We build the job queue state, approval policy and audit log (items 12 to 15 below), on our own machine control.
 12. **Approval policy (M).** A per-role allowlist and a fixed list of actions that always need a yes. Test: a blocked action is refused.
 13. **Audit log (M).** Every action, its input and result. Test: each action appears in the log.
 14. **Secrets vault (M).** Encrypted store, given per role. Test: a role without a key cannot read it.
@@ -147,7 +147,7 @@ Roles need these before any of the area automations can run safely.
 10. **Build on the PC, drive from the phone (L).** Depends on Phase 6.
 11. **Multi-repo tasks (M).** Test: a change spanning two repos has one checklist.
 12. **Bug triage from device logs (M).** Reuse the dev log sink. Test: a logged failing trace becomes a red test.
-16. **OpenClaw coding phase 2: unattended low-risk work (M).** Docs, test additions, lint fixes and patch-level dependency updates run without a yes, and appear in the morning summary. Test: a risky change still waits for a yes.
+16. **Windows coding phase 2: unattended low-risk work (M).** Docs, test additions, lint fixes and patch-level dependency updates run without a yes, and appear in the morning summary. Test: a risky change still waits for a yes.
 17. **Measure before trusting (M).** A benchmark from the repo's past tasks, and a role moves to the next phase only when it passes. Test: a failing benchmark blocks the phase change.
 18. **Hosted model for hard coding tasks (M).** Test: a hard task uses the hosted model only when the user allows it.
 13. **Rules from review comments (M).** Test: a recurring comment becomes a rule.
@@ -211,10 +211,10 @@ Sensor tools (from the owner's list). Each reads a phone sensor and shows what i
 
 ## Phase 6: Platforms and interface (M to L)
 
-1. **OpenClaw integration (L).** Option 1 only: the app connects to OpenClaw on the user's own computer. Test: a task sent to a fake gateway returns a result.
+1. **Windows machine control (L).** Our own `computer` tool, permission gate and coding agent on the Windows shell (see docs/MACHINE_CONTROL_RESEARCH.md). Test: a task against a fake driver returns a result.
 2. **Pairing over the local network and remotely (L).** Reuse the sync pairing. Test: a pairing code pairs two fake devices.
 3. **Side rail for tablets (M).** Recent chats, projects, new chat, coding mode. Test: tapping a project opens its chats.
-4. **Windows worker via OpenClaw (M).** Integration with OpenClaw on the PC, plus the approval, audit and kill-switch layer. Test: a role started from the phone runs on the PC and survives a restart. (device)
+4. **Windows worker (M).** Our own machine control on the PC, plus the approval, audit and kill-switch layer. Test: a role started from the phone runs on the PC and survives a restart. (device)
 5. **Web client (M to L).** A thin browser client for the same PC worker. The UI is modest. The real cost is secure remote access: login, TLS, device pairing and rate limits. It is not an easy add-on if it is exposed to the internet. Test: a login is required before any role is shown. Build only when asked.
 
 ## Deferred, your decision
@@ -229,7 +229,7 @@ Not cut by you. Kept out of the first build until you decide.
 - Direct bank connections in this app (the user is building them into their own accounting software).
 - Car valuation model (the user is building it as a separate agent).
 - Nearby device presence, dead-zone pathfinding, RPM from flicker, Wi-Fi Direct backpack node, FSK modem, optical beacon, fountain QR, acoustic diagnostics, pedestrian dead reckoning, backtracking, on-screen reading in other apps, stroke-order checks.
-- 3D model making and printing, retro game making, changelog generation, native parity checker, job inbox, weekly review, cost ledger per role, two looks, book index generation as a standalone feature (folded into the book index above), native modules in C++/Rust/Kotlin/Swift, copying OpenClaw code.
+- 3D model making and printing, retro game making, changelog generation, native parity checker, job inbox, weekly review, cost ledger per role, two looks, book index generation as a standalone feature (folded into the book index above), native modules in C++/Rust/Kotlin/Swift, copying our machine control code.
 
 ## Order of work
 

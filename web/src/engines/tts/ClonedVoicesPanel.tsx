@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme, useThemedStyles } from '../../../../src/theme';
-import { createStyles } from '../../../../src/components/settings/OpenClawSettings.styles';
+import { createStyles } from '../../../../src/components/settings/settingsPanelStyles';
 import { logIgnored } from '../../../../src/utils/logIgnored';
 import { createClonedVoice, installedVoicebox, removeVoicebox, startVoicebox } from './voicebox';
 

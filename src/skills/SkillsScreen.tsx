@@ -69,7 +69,7 @@ function CategoryCard({ category, skills, colors, onAdd, onRemove }: { category:
 }
 
 /**
- * Skills: reusable instructions in the open SKILL.md format (the one Claude and OpenClaw use). A skill is added after a preview;
+ * Skills: reusable instructions in the open SKILL.md format (the one Claude uses). A skill is added after a preview;
  * Atlas then follows it when a message clearly fits its description, or when you type /skill-name. The text files that come with a skill
  * (references, examples) are kept, and only the parts a request is about are shown to the model; scripts are not run, and a skill that
  * depends on programs (curl, python) will only get its instructions followed.

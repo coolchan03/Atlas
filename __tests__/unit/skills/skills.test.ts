@@ -12,7 +12,7 @@ description: Turn raw meeting notes into a short summary with decisions and acti
 2. List action items with an owner.
 `;
 
-const openclawStyle = `---
+const neededProgramsStyle = `---
 name: weather
 description: "Get the current weather and forecast for a city."
 user-invocable: false
@@ -38,8 +38,8 @@ describe('reading a skill', () => {
     expect(s.needs).toEqual([]);
   });
 
-  it('reads an OpenClaw style skill and says what it expects Atlas cannot run', () => {
-    const s = parseSkill(openclawStyle);
+  it('reads a skill that lists the programs it needs and says what it expects Atlas cannot run', () => {
+    const s = parseSkill(neededProgramsStyle);
     expect(s.name).toBe('weather');
     expect(s.description).toBe('Get the current weather and forecast for a city.');
     expect(s.userInvocable).toBe(false);

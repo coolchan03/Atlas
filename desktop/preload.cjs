@@ -45,7 +45,6 @@ contextBridge.exposeInMainWorld('atlasHost', {
   saveFile: (req) => inv('dialog:save', req),
   showItemInFolder: (p) => inv('shell:showItem', p),
   openExternal: (url) => inv('shell:openExternal', url),
-  openclaw: { chat: (req) => inv('openclaw:chat', req), agent: (req) => inv('openclaw:agent', req), status: () => inv('openclaw:status') },
   shell: { run: (req) => inv('shell:run', req) },
   voice: { start: (req) => inv('voice:start', req), request: (req) => inv('voice:request', req), stop: () => inv('voice:stop') },
   secrets: { get: (k) => inv('secrets:get', k), set: (k, v) => inv('secrets:set', k, v), remove: (k) => inv('secrets:remove', k) },
