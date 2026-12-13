@@ -16,23 +16,23 @@ Very rough. It says which version each feature goes in and where its code lives.
 ## Android, next version after that
 | Feature | Slot |
 |---|---|
-| Document editing (Word, Excel, PowerPoint, PDF) | `docs/future/document-editing.md` |
-| Watchers (earnings, competitors) | `docs/future/watchers.md`. Page watching already exists; presets and change summaries remain. |
+| Document editing (Word, Excel, PowerPoint, PDF) | `docs/future/document-editing.md`. Word, Excel and PowerPoint edits done as copies; PDF form filling remains. |
+| Watchers (earnings, competitors) | `docs/future/watchers.md`. Done: earnings and competitor ideas with was-X-now-Y prompts. A single list of everything watched remains. |
 | Personal CRM | `docs/future/crm.md`. First draft done: store, tool, People screen. |
-| Text adventure and game master | `docs/future/game-master.md` |
-| Overnight mini-app prototypes | `docs/future/mini-app-prototypes.md` |
+| Text adventure and game master | `docs/future/game-master.md`. First draft done: hidden Game Master agent with dice. |
+| Overnight mini-app prototypes | `docs/future/mini-app-prototypes.md`. `build_mini_app` done; the overnight step remains. |
 | Default assistant with circle-to-search style screen select | Not started. Needs a small fast vision model. |
 
 ## Windows, first release
 | Feature | Slot |
 |---|---|
 | Coding agent on a chosen folder | `docs/future/coding-agent.md`. Work folder, file tools in it and the path boundary are done. |
-| Machine control with permission modes | `docs/future/machine-control.md` |
+| Machine control with permission modes | `docs/future/machine-control.md`. Shell modes done; screenshot and click remain. |
 | Database browser | `docs/future/database-browser.md`. Done except write access. |
-| Local SearXNG search | `docs/future/searxng.md` |
-| Large-screen layout | `docs/WINDOWS_LARGE_SCREEN_UI.md` |
-| Pain-point mining | `docs/future/pain-point-mining.md` |
-| YouTube and Vercel tools | `docs/future/youtube-vercel.md` |
+| Local SearXNG search | `docs/future/searxng.md`. The app already merges several engines and takes a SearXNG server address; a bundled local server remains. |
+| Large-screen layout | `docs/WINDOWS_LARGE_SCREEN_UI.md`. Chat list on the left is done; panes, menus and tabs remain. |
+| Pain-point mining | `docs/future/pain-point-mining.md`. Skill done. |
+| YouTube and Vercel tools | `docs/future/youtube-vercel.md`. YouTube transcript done; Vercel status needs a token. |
 
 ## Web
 A trimmed version of the Android app. Anything that needs the file system, the shell or the microphone stays out.
