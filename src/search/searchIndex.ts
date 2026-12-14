@@ -109,7 +109,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'People, projects and places', route: 'Ontology', icon: 'share-2', keywords: 'ontology map graph entities people projects places links relationships knowledge' },
   { title: 'People', route: 'People', icon: 'users', keywords: 'crm contacts keep in touch friends follow up birthday reminders relationships' },
   { title: 'Literature review', route: 'LiteratureReview', icon: 'book', keywords: 'papers literature review research citations sources compare table academic' },
-  { title: 'How-to', route: 'HowTo', icon: 'help-circle', keywords: 'how to guide steps commands instructions setup help' },
+  { title: 'How-to steps in GitHub', route: 'GitHub', params: { howTo: true }, icon: 'help-circle', keywords: 'how to guide steps commands push pull build apk windows publish site' },
   { title: 'Code sandbox', route: 'CodeSandbox', icon: 'terminal', keywords: 'javascript run code playground sandbox script' },
   { title: 'Database browser', route: 'Database', icon: 'database', keywords: 'sqlite database tables sql query db file' },
   { title: 'GitHub', route: 'GitHub', icon: 'github', keywords: 'github repo issues pull requests code git' },

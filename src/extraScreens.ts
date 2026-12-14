@@ -10,7 +10,7 @@ import { startCanvasWidget } from './widgets/canvas/canvasSync';
 import { PdfFormScreen } from './pdfForms/PdfFormScreen';
 import { OntologyScreen } from './ontology/OntologyScreen';
 import { LiteratureReviewScreen } from './study/LiteratureReviewScreen';
-import { HowToScreen } from './howto/HowToScreen';
+import { HowToRedirect } from './howto/HowToSection';
 import { LessonCardsScreen } from './language/LessonCardsScreen';
 import { LookUpScreen } from './lookup/LookUpScreen';
 import { QuickAnswerScreen } from './quick/QuickAnswerScreen';
@@ -24,7 +24,8 @@ registerScreen({ name: 'CanvasWidget', component: CanvasDesignerScreen });
 registerScreen({ name: 'PdfForms', component: PdfFormScreen });
 registerScreen({ name: 'Ontology', component: OntologyScreen });
 registerScreen({ name: 'LiteratureReview', component: LiteratureReviewScreen });
-registerScreen({ name: 'HowTo', component: HowToScreen });
+// The how-to steps moved into the GitHub screen; the old address opens it.
+registerScreen({ name: 'HowTo', component: HowToRedirect });
 registerScreen({ name: 'LessonCards', component: LessonCardsScreen });
 registerScreen({ name: 'LookUp', component: LookUpScreen });
 registerScreen({ name: 'QuickAnswer', component: QuickAnswerScreen });

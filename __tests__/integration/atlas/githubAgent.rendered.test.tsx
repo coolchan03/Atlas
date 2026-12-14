@@ -115,3 +115,14 @@ it('refuses to merge a pull request Atlas did not open, without asking', async (
   expect(alert).not.toHaveBeenCalled();
   expect(calls.some((c) => c.startsWith('PUT'))).toBe(false);
 });
+
+it('keeps the how-to steps inside the GitHub screen, folded until opened', () => {
+  const rtl = requireRTL();
+  const React = require('react');
+  const { GitHubScreen } = require('../../../src/screens/GitHubScreen');
+  const r = rtl.render(React.createElement(GitHubScreen));
+  expect(r.queryByTestId('howto-push-pull')).toBeNull();
+  rtl.fireEvent.press(r.getByTestId('github-howto-toggle'));
+  expect(r.getByTestId('howto-push-pull')).toBeTruthy();
+  expect(r.getByTestId('howto-build-apk')).toBeTruthy();
+});

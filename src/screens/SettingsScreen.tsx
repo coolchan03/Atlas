@@ -151,7 +151,6 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'folder', title: 'Folder helper', desc: 'Ask about a folder of files, or tidy it into folders', screen: 'FolderHelper' as any },
                 { icon: 'zap', title: 'Quick answer', desc: 'A short answer from a web search, with its sources', screen: 'QuickAnswer' as any },
                 { icon: 'search', title: 'Look up', desc: 'Box part of a screenshot or photo to look it up, or select its text and copy it', screen: 'LookUp' as any },
-                { icon: 'help-circle', title: 'How-to', desc: 'Push and pull code, build the APK or Windows app, publish a site', screen: 'HowTo' as any },
                 { icon: 'layout', title: 'Canvas widget', desc: 'A free-form home-screen widget: shapes, text, icons, pictures, rings and live values', screen: 'CanvasWidget' as any },
                 { icon: 'file-text', title: 'PDF forms', desc: 'Fill in a PDF form and save a filled copy; signatures stay yours to add', screen: 'PdfForms' as any },
                 { icon: 'shield', title: 'Game sheets', desc: 'Character sheets for games with the AI game master, and a dice tray', screen: 'GameSheets' as any },

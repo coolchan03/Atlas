@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { NavigationRouteContext } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -10,6 +11,8 @@ import { loadGitHubToken, saveGitHubToken } from '../services/github/githubToken
 import { getUser, GitHubError } from '../services/github/githubApi';
 import { useLiveAlerts, checkLiveAlertsOnce } from '../digest/liveAlerts';
 import { EmptyState } from '../components/EmptyState';
+import { Fold } from '../components/Fold';
+import { HowToSection } from '../howto/HowToSection';
 
 const RULES = 'Atlas uses only the repos listed here. It changes files only on branches it makes, named atlas/, and never on the default branch. It merges only pull requests it opened. Every change asks you first.';
 
@@ -27,6 +30,8 @@ const errorText = (e: unknown): string => (e instanceof GitHubError || e instanc
 
 export const GitHubScreen: React.FC = () => {
   const { colors } = useTheme();
+  // Opened from search for the how-to steps: show them open.
+  const openHowTo = !!(React.useContext(NavigationRouteContext)?.params as { howTo?: boolean } | undefined)?.howTo;
   const repos = useGitHubRepos((st) => st.repos);
   const addRepo = useGitHubRepos((st) => st.add);
   const removeRepo = useGitHubRepos((st) => st.remove);
@@ -158,6 +163,10 @@ export const GitHubScreen: React.FC = () => {
           <Text style={[styles.action, { color: colors.primary }]}>Check now</Text>
         </TouchableOpacity> : null}
         {note ? <Text style={[styles.meta, { color: colors.text }]} testID="github-note">{note}</Text> : null}
+
+        <Fold title="How-to: push code, build the apps, publish a site" testID="github-howto" defaultOpen={openHowTo}>
+          <HowToSection />
+        </Fold>
       </ScrollView>
     </SafeAreaView>
   );
