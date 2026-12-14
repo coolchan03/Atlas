@@ -10,6 +10,7 @@ import { checkNumber, matchChecks, readCheckReply } from '../../../src/accountin
 import { classifyRows, combinedRows, emptyRules, reviewGroups, rowsToCsv, teach } from '../../../src/accounting/bankStatements/classify';
 import { processStatement, overlaps } from '../../../src/accounting/bankStatements/processStatement';
 import { readStatementFile, type PageReaders } from '../../../src/accounting/bankStatements/statementFile';
+import { addStatement, bookFiles, correct, emptyBook, loadBook, removeStatement, safeName, saveBook, setChart, viewBook } from '../../../src/accounting/bankStatements/clientBook';
 
 const text = (t: string): StatementPage => ({ text: t, source: 'text' });
 
@@ -261,5 +262,48 @@ describe('CSV files', () => {
     ] as never[]) as Array<{ statement: string; order: number }>;
     expect(rows.map((r) => `${r.statement}${r.order}`)).toEqual(['jan1', 'jan2', 'feb1']);
     expect(overlaps([{ fileName: 'a', account: '1', start: '2026-01-01', end: '2026-01-31' }, { fileName: 'b', account: '1', start: '2026-01-15', end: '2026-02-14' }, { fileName: 'c', account: '2', start: '2026-01-01', end: '2026-01-31' }])).toHaveLength(1);
+  });
+});
+
+describe("a client's book of statements", () => {
+  const RUNNING_FEB = [text(`Sample Community Bank
+Statement period: January 15, 2026 through February 14, 2026
+Account number: XXXXXX4821
+Beginning Balance 4,395.65
+01/20 Card Purchase 01/19 SQ *JOES COFFEE 4421 Portland OR Card 9917 -9.10 4,386.55
+02/02 Zelle Payment To Ana Ruiz Conf# 8812 -300.00 4,086.55
+02/10 Square Inc Deposit 260210 Brightwater Studio 1,200.00 5,286.55
+Ending Balance 5,286.55`)];
+
+  it('adds statements, catches the same one twice, and keeps a correction for later statements', () => {
+    const dec = processStatement('2026-01 checking.pdf', SECTIONED.slice(0, 2), emptyRules());
+    let { book, added } = addStatement(emptyBook(), dec, 's1', 1);
+    expect(added?.fileName).toBe('2026-01 checking.pdf');
+    expect(addStatement(book, processStatement('copy.pdf', SECTIONED.slice(0, 2), book.rules), 's2', 2).sameAs).toBe('2026-01 checking.pdf');
+    const coffee = viewBook(book)[0].rows.find((r) => r.vendor === "Joe's Coffee")!;
+    book = correct(book, { key: coffee.vendorKey, direction: 'out', category: 'Supplies' });
+    ({ book } = addStatement(book, processStatement('2026-02 checking.pdf', RUNNING_FEB, book.rules), 's3', 3));
+    const views = viewBook(book);
+    expect(views.map((v) => v.check.status)).toEqual(['ties', 'ties']);
+    expect(views.map((v) => v.csvName)).toEqual(['Account 4821 2025-12-15 to 2026-01-14.csv', 'Account 4821 2026-01-15 to 2026-02-14.csv']);
+    const febCoffee = views[1].rows.find((r) => r.vendorKey === coffee.vendorKey)!;
+    expect(febCoffee).toMatchObject({ category: 'Supplies', categoryFrom: 'you' });
+    const files = bookFiles(book, 'Brightwater Studio');
+    expect(files.map((f) => f.name)).toEqual([...views.map((v) => v.csvName), 'Brightwater Studio all statements.csv', 'Read me first.txt']);
+    const combined = files[2].content.trim().split('\n');
+    expect(combined).toHaveLength(1 + views[0].rows.length + views[1].rows.length);
+    expect(combined[1].startsWith('2025-12-19,')).toBe(true);
+    expect(files[3].content).toMatch(/All 2 statements tie out/);
+    expect(viewBook(removeStatement(book, 's1'))).toHaveLength(1);
+  });
+
+  it('reads back a saved book, and starts fresh from a damaged one', () => {
+    const { book } = addStatement(emptyBook(), processStatement('a.pdf', SECTIONED.slice(0, 2), emptyRules()), 's1', 1);
+    const back = loadBook(saveBook(setChart(book, ['Sales / income', 'Meals', 'Uncategorized'])));
+    expect(back.statements).toHaveLength(1);
+    expect(back.rules.chart).toEqual(['Sales / income', 'Meals', 'Uncategorized']);
+    expect(loadBook('{not json').statements).toEqual([]);
+    expect(loadBook(null).rules.chart.length).toBeGreaterThan(10);
+    expect(safeName('a/b:c*?.')).toBe('a b c');
   });
 });
