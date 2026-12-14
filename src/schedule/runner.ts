@@ -216,12 +216,21 @@ async function executeTask(id:string,{scheduledFor,attemptedAt}:{scheduledFor:nu
       ...(chatId ? { lastChatId: chatId, resultSeen: false } : {}),
       ...(task.repeat === 'once' ? { enabled: false } : {}),
     });
+    if (chatId) void tellWhatItFound(task.name, chatId);
     return null;
   } catch (e: any) {
     const message = String(e?.message || e);
     update(id, { lastError: message });
     return message;
   } finally { busy = false; }
+}
+
+/** A task that made a result chat says on the phone what it found (resultAlerts.ts decides whether a notice may show). */
+async function tellWhatItFound(name: string, chatId: string): Promise<void> {
+  try {
+    const { notifyResult, lastAnswerOf } = require('./resultAlerts') as typeof import('./resultAlerts');
+    await notifyResult(name, lastAnswerOf(chatId));
+  } catch (skippedError) { logIgnored('runner.ts result notice')(skippedError); }
 }
 
 /** Runs every task that is due, one after another. A task that failed is tried again after a while, not at once. */

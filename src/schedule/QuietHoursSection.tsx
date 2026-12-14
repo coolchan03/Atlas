@@ -4,6 +4,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { parseClock } from './due';
 import { useQuietHours } from './quietHours';
+import { useResultAlerts } from './resultAlerts';
 
 const minutesToText = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
@@ -14,6 +15,7 @@ export function QuietHoursSection() {
   const { colors } = useTheme();
   const quiet = useQuietHours((s) => s.quiet);
   const setQuiet = useQuietHours((s) => s.setQuiet);
+  const resultAlerts = useResultAlerts((s) => s.enabled);
   const [start, setStart] = useState(minutesToText(quiet.startMinute));
   const [end, setEnd] = useState(minutesToText(quiet.endMinute));
   const field = ({ value, onChange, stored, label, testID, commit }: TimeField) => (
@@ -42,6 +44,11 @@ export function QuietHoursSection() {
         </View>
       )}
       <Text style={[styles.note, { color: colors.textSecondary }]}>Scheduled tasks wait during these hours and run when they end.</Text>
+      <View style={styles.row}>
+        <Text style={[styles.label, { color: colors.text }]}>Tell me what a task found</Text>
+        <Switch accessibilityLabel="Tell me what a task found" value={resultAlerts} onValueChange={(v) => useResultAlerts.getState().setEnabled(v)} testID="result-alerts-switch" />
+      </View>
+      <Text style={[styles.note, { color: colors.textSecondary }]}>When a task Atlas ran finds something, a notification shows the start of it. Not during quiet hours.</Text>
     </View>
   );
 }
