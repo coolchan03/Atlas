@@ -1,5 +1,6 @@
 import { hasControlCharacter } from '../utils/controlCharacters';
 import { Alert, NativeModules, PermissionsAndroid } from 'react-native';
+import { askRemotely } from '../messaging/remoteApprovals';
 import RNFS from 'react-native-fs';
 import { rememberBeforeChange } from '../services/undo/undoLog';
 
@@ -48,14 +49,35 @@ export async function resolvePath(p?: string): Promise<string> {
 /** How long a question to the user waits. An unseen prompt (app in the background, another sheet on top) held the whole reply forever. @public */
 export const CONFIRM_TIMEOUT_MS = 2 * 60 * 1000;
 
+/** With a paired phone asked too, there is longer to answer: the person may be away from the computer. */
+export const CONFIRM_REMOTE_TIMEOUT_MS = 10 * 60 * 1000;
+
+/** Closes an open dialog on Windows once the phone has answered it. Phones have no such dialog to close. */
+function closeDialogTitled(title: string): void {
+  if (typeof document === 'undefined') return;
+  const open = Array.from(document.querySelectorAll('[role="alertdialog"]'));
+  const mine = open.reverse().find((d) => (d.textContent ?? '').startsWith(title));
+  mine?.remove();
+}
+
 export function confirm(title: string, message: string, ok = 'Allow'): Promise<boolean> {
+  const remote = askRemotely(title, message, ok);
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(false), CONFIRM_TIMEOUT_MS); // no answer counts as Deny
-    const answer = (v: boolean) => { clearTimeout(timer); resolve(v); };
+    let done = false;
+    const finish = (v: boolean, how: 'here' | 'remote' | 'timeout') => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (how === 'remote') closeDialogTitled(title);
+      else remote?.settle(how === 'timeout' ? 'timeout' : v ? 'here-yes' : 'here-no');
+      resolve(v);
+    };
+    const timer = setTimeout(() => finish(false, 'timeout'), remote ? CONFIRM_REMOTE_TIMEOUT_MS : CONFIRM_TIMEOUT_MS); // no answer counts as Deny
+    remote?.answer.then((v) => { if (v !== null) finish(v, 'remote'); });
     Alert.alert(title, message, [
-      { text: 'Deny', style: 'cancel', onPress: () => answer(false) },
-      { text: ok, onPress: () => answer(true) },
-    ], { cancelable: true, onDismiss: () => answer(false) });
+      { text: 'Deny', style: 'cancel', onPress: () => finish(false, 'here') },
+      { text: ok, onPress: () => finish(true, 'here') },
+    ], { cancelable: true, onDismiss: () => finish(false, 'here') });
   });
 }
 

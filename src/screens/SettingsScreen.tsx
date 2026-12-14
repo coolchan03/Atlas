@@ -142,6 +142,7 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'check-square', title: 'Approvals', desc: 'Drafts Atlas prepared for you. One tap opens the share sheet, nothing is sent before that', screen: 'Approvals' as const },
                 { icon: 'user', title: 'About you', desc: 'What Atlas knows about you: your details, standing instructions, saved memories, and web form autofill', screen: 'AboutYou' as const },
                 { icon: 'github', title: 'GitHub', desc: 'Let Atlas read your repos and make changes on its own branches, with your yes for each change', screen: 'GitHub' as const },
+                { icon: 'send', title: 'Telegram', desc: 'Message Atlas from your phone and approve commands and file changes from there', screen: 'Telegram' as any },
                 { icon: 'briefcase', title: 'Job applications', desc: 'Save postings, research the company, tailor your resume, draft cover letters and practise interviews', screen: 'Jobs' as any },
                 { icon: 'briefcase', title: 'My practice', desc: 'Your consulting, bookkeeping and tax clients: deadlines, time and invoices, intake, letters, pricing and setup', screen: 'MyPractice' as any },
                 { icon: 'users', title: 'People', desc: 'People to keep in touch with, next steps and check-in reminders', screen: 'People' as const },
@@ -154,7 +155,7 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'layout', title: 'Canvas widget', desc: 'A free-form home-screen widget: shapes, text, icons, pictures, rings and live values', screen: 'CanvasWidget' as any },
                 { icon: 'file-text', title: 'PDF forms', desc: 'Fill in a PDF form and save a filled copy; signatures stay yours to add', screen: 'PdfForms' as any },
                 { icon: 'shield', title: 'Game sheets', desc: 'Character sheets for games with the AI game master, and a dice tray', screen: 'GameSheets' as any },
-                { icon: 'database', title: 'Database browser', desc: 'Open a SQLite file read only: tables, rows and one SELECT at a time', screen: 'Database' as const },
+                { icon: 'database', title: 'Database browser', desc: 'Open a SQLite file: browse tables, ask in plain English or write SQL. Read only unless you turn on changes', screen: 'Database' as const },
               ],
             },
             {

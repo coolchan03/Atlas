@@ -11,7 +11,7 @@ import { shownOnly } from '../platform/featureSupport';
 import { SETTINGS_INDEX } from './settingsIndex.generated';
 
 /** Screens added with registerScreen (extraScreens.ts) are not in RootStackParamList, so they are named here. */
-type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper';
+type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper' | 'Telegram';
 interface Destination { title: string; route: keyof RootStackParamList | RegisteredRoute; params?: object; icon: string; keywords: string }
 
 /** Screens and settings pages, with the words people use for them. */
@@ -113,6 +113,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'How-to steps in GitHub', route: 'GitHub', params: { howTo: true }, icon: 'help-circle', keywords: 'how to guide steps commands push pull build apk windows publish site' },
   { title: 'Code sandbox', route: 'CodeSandbox', icon: 'terminal', keywords: 'javascript run code playground sandbox script' },
   { title: 'Database browser', route: 'Database', icon: 'database', keywords: 'sqlite database tables sql query db file' },
+  { title: 'Telegram', route: 'Telegram', icon: 'send', keywords: 'telegram phone message remote approve approvals whatsapp signal bot chat from phone away' },
   { title: 'GitHub', route: 'GitHub', icon: 'github', keywords: 'github repo issues pull requests code git' },
   { title: 'Browser', route: 'Browser', icon: 'globe', keywords: 'browser website sign in log in web page agent' },
   { title: 'Teams', route: 'Teams', icon: 'users', keywords: 'team agents roles group several agents work together' },

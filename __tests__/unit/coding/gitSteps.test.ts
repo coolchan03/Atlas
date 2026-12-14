@@ -77,7 +77,7 @@ describe('a pull request the person approves', () => {
     useGitSteps.setState({ branches: { c1: 'atlas/login' } });
     const { run, ran } = fakeGit();
     const open = jest.fn(async () => 'https://github.com/alex/atlas/pull/7');
-    const confirm = jest.fn(async () => true);
+    const confirm = jest.fn(async (..._args: string[]) => true);
     const reply = await openStepsPullRequest({ chatId: 'c1', folder: 'F', title: 'Login form', body: 'Adds it', run, confirm, open });
     expect(confirm.mock.calls[0][1]).toMatch(/Add the login form/);
     expect(ran).toContain("git push -u origin 'atlas/login'");

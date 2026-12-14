@@ -17,6 +17,7 @@ import { QuickAnswerScreen } from './quick/QuickAnswerScreen';
 import { FolderHelperScreen } from './folders/FolderHelperScreen';
 import { JobsScreen } from './jobs/JobsScreen';
 import { PracticeScreen } from './practice/PracticeScreen';
+import { TelegramScreen } from './messaging/TelegramScreen';
 
 registerScreen({ name: 'Watchers', component: WatchersScreen });
 registerScreen({ name: 'GameSheets', component: GameSheetsScreen });
@@ -32,6 +33,7 @@ registerScreen({ name: 'QuickAnswer', component: QuickAnswerScreen });
 registerScreen({ name: 'FolderHelper', component: FolderHelperScreen });
 registerScreen({ name: 'Jobs', component: JobsScreen });
 registerScreen({ name: 'MyPractice', component: PracticeScreen });
+registerScreen({ name: 'Telegram', component: TelegramScreen });
 
 // The canvas widget redraws itself on the phone; this keeps its data sources current while the app runs. Off without widget support.
 startCanvasWidget();
