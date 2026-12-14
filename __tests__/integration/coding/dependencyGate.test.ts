@@ -12,7 +12,7 @@ jest.mock('../../../src/atlasTools/deviceTools', () => {
   const readFile = jest.fn();
   // The coding tool reads whole files through readWholeText; here it reads the same fake files as readFile.
   const readWholeText = async (path: string) => { const text = String(await readFile(path)); return text.startsWith('File not found') ? null : text; };
-  return { readFile, readWholeText, writeFile: jest.fn() };
+  return { readFile, readWholeText, writeFile: jest.fn(), writeApprovedFile: jest.fn() };
 });
 
 const files = new Map<string, string>();
@@ -25,6 +25,7 @@ beforeEach(() => {
   files.set('package.json', EXISTING);
   (DT.readFile as jest.Mock).mockImplementation(async (p: string) => files.get(p) ?? 'File not found');
   (DT.writeFile as jest.Mock).mockResolvedValue('Wrote');
+  (DT.writeApprovedFile as jest.Mock).mockResolvedValue('Wrote');
   (completeSmallTask as jest.Mock).mockResolvedValue(
     JSON.stringify({ files: [{ path: 'package.json', content: WITH_NEW_DEP, summary: 'Adds left-pad.' }] }),
   );
@@ -43,11 +44,11 @@ it('holds a change that adds a dependency, then writes it once the user approves
   expect(DT.writeFile).toHaveBeenCalledWith('package.json', WITH_NEW_DEP, false);
 });
 
-it('keeps a held change when saving it is declined, instead of calling it written', async () => {
+it('keeps a held change when saving it fails, instead of calling it written', async () => {
   const { approveStoredChange } = require('../../../src/coding/heldChangesStore');
   await executeToolCall({ id: 'd2', name: 'coding_task', arguments: { task: 'Pad strings' } });
   const held = listHeldChanges().at(-1)!;
-  (DT.writeFile as jest.Mock).mockResolvedValueOnce('The user declined, or did not answer in time. Nothing was written.');
+  (DT.writeApprovedFile as jest.Mock).mockRejectedValueOnce(new Error('the disk is full.'));
 
   await expect(approveStoredChange(held.id)).rejects.toThrow('package.json was not written');
   expect(listHeldChanges().some((c) => c.id === held.id)).toBe(true);
