@@ -207,3 +207,32 @@ and a few things make it look unfinished. Top gaps, most important first:
 6. Accessibility: about half the screens label their buttons for screen readers; cover the rest and check text sizes.
 7. Speed and size: measure start time, memory and APK size on a mid-range phone and set limits for each release.
 8. Look: finish moving every screen to the Quiet look's spacing and type, and check each theme on every main screen.
+
+## Compared with OpenClaw, OpenCode, Claude, Gemini and ChatGPT (Dec 14)
+
+Looked at each one's public docs and feature lists, for ideas only. Items already above are left out.
+
+### Coding agent (built Dec 14 on claude/coding-agent-review; Device)
+
+| Item | Status |
+|---|---|
+| The coding tool reads and writes the chosen project folder on Windows, not the app's own storage | built |
+| Up to 24 tool rounds in a coding chat, so it can write, test, fix and test again | built |
+| search_code finds where a name is defined or used before a change | built |
+| Test-first and debug mode run the project's own test command (npm test, pytest) in the shell, behind the chat's yes for commands | built |
+| A declined save stops the run and says so; long files are edited whole; the model sees the files it changes | built |
+| Overnight and scheduled coding runs hold their files for approval instead of saving with nobody there | built |
+| A saved work plan counts as the plan a big job needs, also after a restart | built |
+
+### Not built, Alex picks first (most useful first)
+
+1. Show what a coding run changed, line by line, with one tap to undo it. OpenCode and Claude Code show every change; Atlas lists file names only.
+2. Feed type and lint errors back after each edit. OpenCode does this; Atlas only finds mistakes when tests run.
+3. Git steps in coding chats: a branch per task, a commit per step and a pull request the person approves. Claude Code and OpenClaw do this.
+4. Reach Atlas from Telegram, WhatsApp or Signal, and get its answers there. This is OpenClaw's main way in.
+5. Approve the PC's commands and held changes from the phone, with a notice when they wait. OpenClaw and Claude Code both do this.
+6. Talk while showing the camera or the screen, and have Atlas answer about what it sees. Gemini Live and ChatGPT voice do this.
+7. Mail and calendar connections, so briefs and reminders use what is in them. Gemini and ChatGPT both offer this.
+8. Your own commands and checks, such as "/review" or "run the tests after every edit". Claude Code and OpenCode have these.
+9. The on-device LiteRT engine still stops after 3 tool calls, so coding with that engine cannot loop yet.
+10. Approving a held overnight change asks once per file; one yes for the whole change would be enough.
