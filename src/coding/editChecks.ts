@@ -17,69 +17,105 @@ const JS_FILE = /\.(m?js|cjs|jsx|ts|tsx|mts|cts)$/i;
  */
 const BEFORE_REGEX = /(?:[(,=:[!&|?{;+\-*%~^]|=>|\b(?:return|typeof|case|in|of|delete|void|throw|new|else|do|yield|await))$/;
 
+interface Scan {
+  issues: CodeIssue[];
+  stack: { ch: string; line: number }[];
+  inBlock: boolean;
+  /** Inside the text of a template string. */
+  inTemplate: boolean;
+  /** For each "${" open inside a template string, the stack depth its "{" sits at, so its "}" goes back into the template. */
+  templateDepth: number[];
+  line: number;
+  /** The code read so far on this line, with strings and regexes left out, to tell a regex "/" from a division. */
+  code: string;
+}
+
+const PAIRS: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+
+/** Inside a template string: returns the index to go on from. */
+function scanTemplate(s: Scan, raw: string, i: number): number {
+  if (raw[i] === '\\') return i + 1;
+  if (raw[i] === '`') s.inTemplate = false;
+  else if (raw.startsWith('${', i)) {
+    s.inTemplate = false;
+    s.templateDepth.push(s.stack.length);
+    s.stack.push({ ch: '{', line: s.line });
+    return i + 1;
+  }
+  return i;
+}
+
+/** A quoted string: the index of its closing quote, or i itself when the quote is plain text. */
+function skipQuote(raw: string, i: number): number {
+  // A quote right after a letter or digit is an apostrophe in JSX text ("Couldn't"); code never puts one there.
+  if (/[A-Za-z0-9]/.test(raw[i - 1] ?? '')) return i;
+  let k = i + 1;
+  while (k < raw.length && raw[k] !== raw[i]) k += raw[k] === '\\' ? 2 : 1;
+  // No closing quote on this line: plain text, such as an apostrophe in JSX.
+  return k < raw.length ? k : i;
+}
+
+/** A regular expression starting at i: the index of its closing "/", or -1 when it does not close on this line. */
+function skipRegex(raw: string, i: number): number {
+  let k = i + 1; let inClass = false;
+  while (k < raw.length && (inClass || raw[k] !== '/')) {
+    if (raw[k] === '\\') k++; else if (raw[k] === '[') inClass = true; else if (raw[k] === ']') inClass = false;
+    k++;
+  }
+  return k < raw.length ? k : -1;
+}
+
+function bracket(s: Scan, ch: string): void {
+  if ('([{'.includes(ch)) { s.stack.push({ ch, line: s.line }); return; }
+  if (!(ch in PAIRS)) return;
+  const open = s.stack.pop();
+  if (!open || open.ch !== PAIRS[ch]) {
+    s.issues.push({ line: s.line, message: `"${ch}" does not match an earlier "${open ? open.ch : ch}".` });
+    if (open) s.stack.push(open);
+  } else if (ch === '}' && s.templateDepth.length && s.templateDepth[s.templateDepth.length - 1] === s.stack.length) {
+    s.templateDepth.pop();
+    s.inTemplate = true;
+  }
+}
+
+/** One character of code outside comments and template text: returns the index to go on from, or -1 at a line comment. */
+function scanCode(s: Scan, raw: string, i: number): number {
+  const ch = raw[i];
+  if (raw.startsWith('//', i)) return -1;
+  if (raw.startsWith('/*', i)) { s.inBlock = true; return i + 1; }
+  if (ch === '`') { s.inTemplate = true; return i; }
+  if (ch === '"' || ch === "'") return skipQuote(raw, i);
+  if (ch === '/' && BEFORE_REGEX.test(s.code.trimEnd() || '(')) {
+    const end = skipRegex(raw, i);
+    if (end >= 0) { s.code += ' '; return end; }
+  }
+  s.code += ch;
+  bracket(s, ch);
+  return i;
+}
+
+function scanLine(s: Scan, raw: string): void {
+  s.code = '';
+  for (let i = 0; i < raw.length; i++) {
+    if (s.inBlock) { if (raw.startsWith('*/', i)) { s.inBlock = false; i++; } continue; }
+    if (s.inTemplate) { i = scanTemplate(s, raw, i); continue; }
+    i = scanCode(s, raw, i);
+    if (i < 0) return;
+  }
+}
+
 /**
  * Brackets in JavaScript and TypeScript, ignoring comments, strings, template text and regular expressions. A quote starts a
  * string only when the string closes on the same line, so an apostrophe in JSX text ("Don't") is not read as one.
  */
 export function checkJsBrackets(source: string): CodeIssue[] {
-  const issues: CodeIssue[] = [];
-  const stack: { ch: string; line: number }[] = [];
-  const pairs: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+  const s: Scan = { issues: [], stack: [], inBlock: false, inTemplate: false, templateDepth: [], line: 0, code: '' };
   const lines = source.split('\n');
-  let inBlock = false;
-  // Each entry is a template string open at that depth; "${" inside it pushes a "{" that closes back into the template.
-  let inTemplate = false;
-  const templateDepth: number[] = [];
-  lines.forEach((raw, index) => {
-    const lineNo = index + 1;
-    let code = '';
-    for (let i = 0; i < raw.length; i++) {
-      const ch = raw[i];
-      if (inBlock) { if (raw.startsWith('*/', i)) { inBlock = false; i++; } continue; }
-      if (inTemplate) {
-        if (ch === '\\') { i++; continue; }
-        if (ch === '`') { inTemplate = false; continue; }
-        if (raw.startsWith('${', i)) { inTemplate = false; templateDepth.push(stack.length); stack.push({ ch: '{', line: lineNo }); i++; }
-        continue;
-      }
-      if (raw.startsWith('//', i)) break;
-      if (raw.startsWith('/*', i)) { inBlock = true; i++; continue; }
-      if (ch === '`') { inTemplate = true; continue; }
-      if (ch === '"' || ch === "'") {
-        // A quote right after a letter or digit is an apostrophe in JSX text ("Couldn't"); code never puts one there.
-        if (/[A-Za-z0-9]/.test(raw[i - 1] ?? '')) continue;
-        let k = i + 1;
-        while (k < raw.length && raw[k] !== ch) k += raw[k] === '\\' ? 2 : 1;
-        if (k < raw.length) { i = k; continue; }
-        // No closing quote on this line: plain text, such as an apostrophe in JSX.
-        continue;
-      }
-      if (ch === '/' && BEFORE_REGEX.test(code.trimEnd() || '(')) {
-        let k = i + 1; let inClass = false;
-        while (k < raw.length && (inClass || raw[k] !== '/')) {
-          if (raw[k] === '\\') k++; else if (raw[k] === '[') inClass = true; else if (raw[k] === ']') inClass = false;
-          k++;
-        }
-        if (k < raw.length) { i = k; code += ' '; continue; }
-      }
-      code += ch;
-      if ('([{'.includes(ch)) stack.push({ ch, line: lineNo });
-      else if (ch in pairs) {
-        const open = stack.pop();
-        if (!open || open.ch !== pairs[ch]) {
-          issues.push({ line: lineNo, message: `"${ch}" does not match an earlier "${open ? open.ch : ch}".` });
-          if (open) stack.push(open);
-        } else if (ch === '}' && templateDepth.length && templateDepth[templateDepth.length - 1] === stack.length) {
-          templateDepth.pop();
-          inTemplate = true;
-        }
-      }
-    }
-  });
-  for (const open of stack) issues.push({ line: open.line, message: `"${open.ch}" is never closed.` });
-  if (inBlock) issues.push({ line: lines.length, message: 'A /* comment is never closed.' });
-  if (inTemplate) issues.push({ line: lines.length, message: 'A ` template string is never closed.' });
-  return issues;
+  lines.forEach((raw, index) => { s.line = index + 1; scanLine(s, raw); });
+  for (const open of s.stack) s.issues.push({ line: open.line, message: `"${open.ch}" is never closed.` });
+  if (s.inBlock) s.issues.push({ line: lines.length, message: 'A /* comment is never closed.' });
+  if (s.inTemplate) s.issues.push({ line: lines.length, message: 'A ` template string is never closed.' });
+  return s.issues;
 }
 
 function checkJson(text: string): CodeIssue[] {
