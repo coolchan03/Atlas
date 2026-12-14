@@ -18,7 +18,8 @@ import { ExerciseView, type Attempt } from './Exercises';
 import { createStyles } from './LessonScreen.styles';
 import { playFeedback } from './sounds';
 import { HelpSheet, exerciseContext } from './HelpSheet';
-import { lessonTopicInput } from './lessonDeckInput';
+import { lessonCards, lessonCardsSubject, lessonTopicInput } from './lessonDeckInput';
+import { useReviewCards } from '../learning/reviewCardsStore';
 import { topicDeck, type TopicInput } from '../presentations/topicDeck';
 import { checkCells, withConjugation } from './conjugationTables';
 
@@ -254,6 +255,10 @@ function LessonDone({ title, result, summary, aiMade, onAgain, onRewrite, deck }
         <Button title="Back to the board" onPress={() => navigation.goBack()} testID="lesson-back" />
         <Button title="Practice again" variant="outline" onPress={onAgain} />
         <Button title="Make slides" variant="outline" testID="lesson-slides" onPress={() => navigation.navigate('Presentations', topicDeck(deck))} />
+        <Button title="Practise as cards" variant="outline" testID="lesson-cards" onPress={() => {
+          useReviewCards.getState().addCards(lessonCardsSubject(title), lessonCards(deck));
+          navigation.navigate('LessonCards', { title });
+        }} />
         {aiMade && (
           <TouchableOpacity onPress={onRewrite}><Text style={styles.meta}>Written by the AI on your phone. Wording looks wrong? Rewrite it.</Text></TouchableOpacity>
         )}

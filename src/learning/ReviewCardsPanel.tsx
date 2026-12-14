@@ -16,7 +16,7 @@ const GRADES: Array<{ outcome: Outcome; label: string }> = [
 ];
 
 /** Review cards made from a reading. A card shows its question, then the answer, then is graded so spacing decides when it returns. */
-export function ReviewCardsPanel({ subjectId, text, topic }: { subjectId: string; text: string; topic: string }) {
+export function ReviewCardsPanel({ subjectId, text, topic, canMake = true }: { subjectId: string; text: string; topic: string; /** False where the cards were made elsewhere, like a lesson's deck. */ canMake?: boolean }) {
   const { colors } = useTheme();
   const cards = useReviewCards((s) => s.cards[subjectId] ?? NO_CARDS);
   const addCards = useReviewCards((s) => s.addCards);
@@ -32,7 +32,7 @@ export function ReviewCardsPanel({ subjectId, text, topic }: { subjectId: string
 
   return (
     <View style={styles.section} testID="review-cards">
-      <Button title="Make cards" variant="outline" size="small" onPress={make} disabled={!text.trim()} testID="cards-make" />
+      {canMake && <Button title="Make cards" variant="outline" size="small" onPress={make} disabled={!text.trim()} testID="cards-make" />}
       {!!status && <Text style={[styles.note, { color: colors.textSecondary }]} testID="cards-status">{status}</Text>}
       {cards.map((card) => (
         <View key={card.id} style={styles.card} testID={`card-${card.id}`}>
