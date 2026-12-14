@@ -41,7 +41,7 @@ describe('playbook (ACE-style lessons with ExpeL counters)', () => {
     const pb = new Playbook(memoryKnowledgeDb());
     pb.add({ topic: T, kind: 'pitfall', text: 'Do not call an unpaid balance a write-off', source: 'failure' });
     expect(pb.list('Antibiotics')).toEqual([]);
-    expect(pb.select('Antibiotics', 'unpaid balance write-off', 500).ids).toEqual([]);
+    expect(pb.select('Antibiotics', 'unpaid balance write-off', { budgetTokens: 500 }).ids).toEqual([]);
   });
 
   it('a pass credits every lesson used; a failure blames only the lessons the reason is about', () => {
@@ -71,13 +71,16 @@ describe('playbook (ACE-style lessons with ExpeL counters)', () => {
     const pb = new Playbook(memoryKnowledgeDb());
     pb.add({ topic: T, kind: 'checklist', text: 'Scope the decision, then collect evidence, then compute', source: 'imported' });
     pb.add({ topic: T, kind: 'pitfall', text: 'Billed value is not cash collected', source: 'failure' });
-    pb.add({ topic: T, kind: 'strategy', text: 'Weather forecasts need a local station', source: 'manager' });
-    const sel = pb.select(T, 'How do billed value and cash collected differ?', 400);
+    pb.add({ topic: T, kind: 'pitfall', text: 'Weather forecasts need a local station', source: 'failure' });
+    pb.add({ topic: T, kind: 'strategy', text: 'State every assumption before the number', source: 'manager' });
+    const sel = pb.select(T, 'How do billed value and cash collected differ?', { budgetTokens: 400 });
     expect(sel.text).toContain('Billed value is not cash collected');
     expect(sel.text).toContain('Steps to follow:');
+    // A general rule of the subject is shown; a mistake about something else is not.
+    expect(sel.text).toContain('State every assumption');
     expect(sel.text).not.toContain('Weather');
     for (const id of sel.ids) expect(pb.get(id)!.uses).toBe(1);
-    expect(pb.select(T, 'billed value cash collected', 5).ids).toEqual([]);
+    expect(pb.select(T, 'billed value cash collected', { budgetTokens: 5 }).ids).toEqual([]);
   });
 
   it('gives at most one worked example by default (retrieved few-shot)', () => {
@@ -85,12 +88,12 @@ describe('playbook (ACE-style lessons with ExpeL counters)', () => {
       bullet({ id: 'e1', kind: 'example', text: 'Example question: utilization 11.2 of 40 hours. Worked answer: 28.0%.' }),
       bullet({ id: 'e2', kind: 'example', text: 'Example question: utilization 15.4 of 48 hours. Worked answer: 32.1%.' }),
     ];
-    expect(selectBullets(bullets, 'What is utilization for 12 of 40 hours?', 2000).ids).toHaveLength(1);
-    expect(selectBullets(bullets, 'What is utilization for 12 of 40 hours?', 2000, 2).ids).toHaveLength(2);
+    expect(selectBullets(bullets, 'What is utilization for 12 of 40 hours?', { budgetTokens: 2000 }).ids).toHaveLength(1);
+    expect(selectBullets(bullets, 'What is utilization for 12 of 40 hours?', { budgetTokens: 2000, maxExamples: 2 }).ids).toHaveLength(2);
   });
 
   it('the prompt block says lessons are not sources', () => {
-    const block = playbookBlock(selectBullets([bullet({})], 'Should we compare realization and collection before changing rates?', 500));
+    const block = playbookBlock(selectBullets([bullet({})], 'Should we compare realization and collection before changing rates?', { budgetTokens: 500 }));
     expect(block).toMatch(/not sources/);
     expect(block).toMatch(/never cite them/);
     expect(playbookBlock({ text: '', ids: [], approxTokens: 0 })).toBe('');

@@ -85,7 +85,7 @@ export interface LearnReport {
   gates?: { facts: 'pass' | 'fail' | 'unknown'; citations: 'pass' | 'fail' | 'unknown' };
 }
 
-interface PendingReport { itemId: string; q: string; report: string; sources: string }
+interface PendingReport { itemId: string; q: string; report: string; sources: string; playbookIds?: string[] }
 interface LearnedNote { q: string; answer: string; at: number; score?: number }
 
 export interface PerAgent {

@@ -14,6 +14,7 @@ import { MasteryStore } from './masteryStore';
 import { MemoryLedger } from './memoryLedger';
 import { budgetFor } from './workingContext';
 import { ExamStore } from './exams';
+import { Playbook } from './playbook';
 
 export type Role = 'learner' | 'judge' | 'manager';
 /** The one owner of the running cycle's flags, models and stop request. Every step reads and writes it here, never a copy. */
@@ -28,6 +29,12 @@ let statusListener: ((s: string) => void) | null = null;
 export const mastery = new MasteryStore(learningKnowledgeDb);
 export const memory = new MemoryLedger(learningKnowledgeDb);
 export const exams = new ExamStore(learningKnowledgeDb);
+/** Scored lessons the roles share across runs and across models (plain text, so any model can read them). */
+export const playbook = new Playbook(learningKnowledgeDb);
+/** Share of a step's prompt budget for playbook lessons. */
+export const PLAYBOOK_SHARE = 0.12;
+/** The model a role runs on, recorded beside the lessons it writes. */
+export const modelFor = (role: Role): string => ctl.roleModels[role] || ctl.baseModel || '';
 
 /** The ledger is optional storage: if it is unavailable the cycle still runs, with what it has. */
 export const safely = <T,>(job: () => T, fallback: T): T => { try { return job(); } catch (e) { logger.log(`[Learning] ledger unavailable: ${String(e)}`); return fallback; } };

@@ -64,6 +64,8 @@ const fromRow = (r: any): PlaybookBullet => ({
 
 /** What a step is given from the playbook: the text for the prompt and the ids it used, so the outcome can be credited to them. */
 export interface PlaybookSelection { text: string; ids: string[]; approxTokens: number }
+/** What a step uses when the playbook is unavailable. */
+export const EMPTY_SELECTION: PlaybookSelection = { text: '', ids: [], approxTokens: 0 };
 
 const HEADINGS: Record<PlaybookKind, string> = {
   checklist: 'Steps to follow',
@@ -79,13 +81,15 @@ const MIN_RELEVANCE = 0.12;
  * score of one or less is left out unless nothing better fits. At most `maxExamples` worked examples (retrieved few-shot examples,
  * as in ExpeL), because one or two good examples help and more crowd out the task.
  */
-export function selectBullets(bullets: PlaybookBullet[], question: string, budgetTokens: number, maxExamples = 1): PlaybookSelection {
+export interface SelectOptions { budgetTokens: number; maxExamples?: number }
+export function selectBullets(bullets: PlaybookBullet[], question: string, { budgetTokens, maxExamples = 1 }: SelectOptions): PlaybookSelection {
   const ranked = bullets
     .filter((b) => b.status === 'active' && scoreOf(b) > 0)
     .map((b) => {
       const rel = similarity(question, b.text);
-      // Checklists apply to every question of the subject; others must share words with it.
-      const relevance = b.kind === 'checklist' ? Math.max(rel, 0.3) : rel;
+      // Checklists apply to every question of the subject, and general strategies (rules like "check every number") to most, as in
+      // ACE, where the whole playbook is in context. Formulas, mistakes and examples must share words with the question.
+      const relevance = b.kind === 'checklist' ? Math.max(rel, 0.3) : b.kind === 'strategy' ? Math.max(rel, 0.15) : rel;
       return { b, relevance, weight: relevance * (1 + Math.min(scoreOf(b), 10) / 10) * (scoreOf(b) <= 1 ? 0.5 : 1) };
     })
     .filter((x) => x.relevance >= MIN_RELEVANCE)
@@ -155,8 +159,8 @@ export class Playbook {
   }
 
   /** The lessons for one step, with their use counted. */
-  select(topic: string, question: string, budgetTokens: number, maxExamples = 1): PlaybookSelection {
-    const selection = selectBullets(this.list(topic), question, budgetTokens, maxExamples);
+  select(topic: string, question: string, options: SelectOptions): PlaybookSelection {
+    const selection = selectBullets(this.list(topic), question, options);
     const now = isoNow();
     for (const id of selection.ids) this.db.sql('UPDATE atlas_playbook SET uses = uses + 1, last_used_at = ? WHERE id = ?', [now, id]);
     return selection;
