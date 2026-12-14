@@ -359,15 +359,18 @@ async function gatherStories(o: { interests: string[]; minutes: number; deep: bo
   const perInterest: Headline[][] = (await Promise.all(topics.map((topic) =>
     headlines({ topic, interests, seen: [], want: Math.ceil((budget * 2) / topics.length) + 2 }))))
     .map((hs) => hs.filter((h) => !avoided(h, avoid)));
+  // A few more than the length needs are read, so the script can keep going until it really reaches the length.
+  const want = Math.min(MAX_PICKED, Math.ceil(budget * 1.1) + 4);
   if (avoid.length) {
+    // The AI reads only the headlines that could be told (each topic's first few), not every headline fetched: on a slow phone
+    // each batch of 25 titles is a model call, and most fetched headlines are never used.
     onStep('Checking the headlines against your topics to avoid…');
-    const flat = perInterest.flatMap((list, interest) => list.map((h) => ({ interest, h })));
+    const perTopic = Math.ceil((want * 1.5) / Math.max(1, perInterest.length)) + 1;
+    const flat = perInterest.flatMap((list, interest) => list.slice(0, perTopic).map((h) => ({ interest, h })));
     const dropped = await aiScreen(flat.map(({ h }) => h.title), avoid);
     const gone = new Set([...dropped].map((i) => flat[i].h));
     perInterest.forEach((list, k) => { perInterest[k] = list.filter((h) => !gone.has(h)); });
   }
-  // A few more than the length needs are read, so the script can keep going until it really reaches the length.
-  const want = Math.min(MAX_PICKED, Math.ceil(budget * 1.1) + 4);
   const picked: Picked[] = [];
   // Stories about killings, shootings and deadly crashes go to the back of each topic's list, and only about one in ten of the calm stories' number is let through, unless a topic asks for them.
   const calm = !wantsViolentNews(interests);
@@ -399,9 +402,16 @@ async function gatherStories(o: { interests: string[]; minutes: number; deep: bo
 function offGridNow(): boolean { try { return require('./offGrid').offGridOn(); } catch { return false; } }
 
 /** The interests to cover: those that are not themselves something to avoid (by word lists, then by asking the AI). */
+// The interests and the topics to avoid rarely change, so the AI's answer is kept for the session: the news waits on it.
+const interestScreens = new Map<string, Set<number>>();
 async function wantedInterests(all: string[], avoid: string[]): Promise<string[]> {
   const byWords = all.filter((i) => !avoided({ title: i, desc: '' }, avoid));
-  const byAi = avoid.length && !offGridNow() ? await aiScreen(byWords, avoid) : new Set<number>();
+  const key = JSON.stringify([byWords, avoid]);
+  let byAi = interestScreens.get(key) ?? new Set<number>();
+  if (avoid.length && !offGridNow() && !interestScreens.has(key)) {
+    byAi = await aiScreen(byWords, avoid);
+    interestScreens.set(key, byAi);
+  }
   const wanted = byWords.filter((_, k) => !byAi.has(k));
   return wanted.length ? wanted : ['world news'];
 }
