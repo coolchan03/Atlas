@@ -854,6 +854,26 @@ See the end of this file (filled in after the final CI run).
 - 0.0.250: Workstation and accounting reliability. Company form state resets between runs; conflicting operations are blocked. Device-encrypted workflow history migrates legacy records only after verified read-back. Extract document fields with evidence and approve CSV exports; create editable project research notebooks. Retain prior chat summaries and reject context exhaustion explicitly. Invalid reasoning settings use a safe default.
 - 0.0.249: Accountant mode adds separate companies and accounts, account-specific categorization rules, statement years, and approval of new categories. Read-only GnuCash XML, gzip XML and SQLite imports preserve posted splits and exact rational amounts. Added trial balance, period income and expense, account registers, CSV exports and device-encrypted book storage. Physical-device import testing is still needed.
 
+- 0.0.266: The widget maker, client bank statements, a calmer Sensors screen, and Atlas that edits Office files and PDFs, works with databases and git, and answers from Telegram. Changes since 0.0.265 (build 573).
+  Widgets
+  - Make a widget in four steps: say what you want or pick a starter, see it and tap a part to change it, make quick changes, then put it on the home screen. Layers, formulas, values and data sit under Advanced.
+  - KWGT-style formulas, layers, values and switches, with each placed widget keeping its own design. Starters include a UV graph, a shuffle playlist and the latest news.
+  Work
+  - Client bank statements: read them, check they tie out to the balances, and get vendors, categories and check details, then write CSVs.
+  - Make new Word, Excel and PowerPoint files, and edit Word files without losing their look.
+  - Change PDFs: pages, new text and changed words. Changed words are taken out of the file itself, on Windows too.
+  - SQLite databases of any size on Windows: read only by default, with an edit mode that asks before each change and keeps a backup.
+  Coding
+  - Git steps in coding chats: a branch per chat and a commit per step. Atlas pushes and opens a pull request only after you say yes, and never merges.
+  - See what Atlas is doing step by step while it works, review each change line by line, and run your own check after every edit.
+  Everywhere
+  - Use Atlas from Telegram, and approve computer commands from your phone. Only your paired chat can answer, and no answer counts as no.
+  - The Sensors screen is calmer: a live graph and one rounded number per sensor, with less-used groups folded away.
+  - Real line charts, several series with a legend, and any table of numbers can be shown as a chart.
+  - Home search finds every page and setting and jumps to it. Windows keyboard shortcuts, with a list on Ctrl+/.
+  - Windows reads text in pictures with its own built-in reader. When a picture needs vision, the model's vision file comes back on by itself.
+  - Talk while showing your camera or your screen in the Windows app. A Forget everything about me button.
+
 - 0.0.265: A new look and icon, Atlas for Windows from a flash drive, and Teach AI learns from Street Advisory. Changes since 0.0.264 (build 570).
   New look
   - Quiet is the new default: calm graphite and warm paper surfaces with one amber accent, Space Grotesk headings and Inter text.
