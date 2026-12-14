@@ -83,3 +83,28 @@ it('keeps a failed report\'s reason as a mistake to avoid', async () => {
   expect(pitfalls.length).toBeGreaterThanOrEqual(1);
   expect(pitfalls[0]).toMatchObject({ source: 'failure' });
 });
+
+it('credits the lessons a report used when the person says it worked in real life, once, without verifying any fact', async () => {
+  mockReplies = happyModel();
+  const { engine, db, store, memory } = load();
+  const { Playbook } = require('../../../src/learning/playbook');
+  const { recordReportOutcome } = require('../../../src/learning/reportOutcome');
+  const book = new Playbook(db);
+  await engine.startLearning(AGENT);
+  store.getState().patch(AGENT, { bank: store.getState().get(AGENT).bank.map((b: any) => ({ ...b, status: 'approved', tries: 0 })) });
+  await engine.startLearning(AGENT);
+  const report = store.getState().get(AGENT).reportLog.find((r: any) => r.playbookIds?.length);
+  expect(report).toBeDefined();
+  const [lessonId] = report.playbookIds;
+  const before = book.get(lessonId).helpful;
+  const statusesBefore = JSON.stringify(db.sql('SELECT id, status FROM atlas_claims ORDER BY id').rows);
+
+  expect(recordReportOutcome(AGENT, report.id, { topic: 'Safe drinking water', worked: true, note: 'Used it on the camping trip.' })).toBe(true);
+  expect(book.get(lessonId).helpful).toBe(before + 1);
+  expect(memory.recentExperience('Safe drinking water').some((e: any) => e.outcome === 'worked in practice')).toBe(true);
+  expect(store.getState().get(AGENT).reportLog.find((r: any) => r.id === report.id).outcome).toMatchObject({ worked: true });
+  // One outcome per report, and the facts stay exactly as reviewed.
+  expect(recordReportOutcome(AGENT, report.id, { topic: 'Safe drinking water', worked: true })).toBe(false);
+  expect(book.get(lessonId).helpful).toBe(before + 1);
+  expect(JSON.stringify(db.sql('SELECT id, status FROM atlas_claims ORDER BY id').rows)).toBe(statusesBefore);
+});

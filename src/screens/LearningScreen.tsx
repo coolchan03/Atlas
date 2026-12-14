@@ -29,6 +29,7 @@ import { ModelChips } from '../components/ModelChips';
 import { QuestionImport } from './learningReliability/QuestionImport';
 import { ProjectZip } from './learningReliability/ProjectZip';
 import { StreetImport } from './learningReliability/StreetImport';
+import { ReportOutcome } from './learningReliability/ReportOutcome';
 import { HistoricalReportsPanel } from './learningReliability/HistoricalReportsPanel';
 import { phaseOf } from '../learning/phase';
 import { whatToTry } from '../utils/whatToTry';
@@ -381,6 +382,7 @@ export const LearningScreen: React.FC = () => {
               {isOpen && !!r.why && <Text style={styles.direction}>Judge: {r.why}</Text>}
               {isOpen && !!r.verificationReasons?.length && <Text style={styles.direction}>Independent checks: {r.verificationReasons.join('; ')}</Text>}
               {isOpen && !!r.sources && <Text style={styles.counts} selectable>Sources it had:{'\n'}{r.sources}</Text>}
+              {isOpen && <ReportOutcome agentId={agentId} topic={cfg.topic} report={r} />}
             </View>
             <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
           </TouchableOpacity>

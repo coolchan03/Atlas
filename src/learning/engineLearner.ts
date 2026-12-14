@@ -148,7 +148,7 @@ export async function writeReport(agent: Agent, cfg: LearnConfig, item: BankItem
     'learner',
   );
   L().log({ agentId: agent.id, kind: 'report', title: `Report: ${item.q.slice(0, 70)}`, body: report.slice(0, 2500) });
-  const entry: LearnReport = { id: `${item.id}:${item.tries + 1}`, itemId: item.id, q: item.q, text: report.slice(0, 8000), sources: src.slice(0, 3000), sourceList, at: Date.now(), status: 'waiting' };
+  const entry: LearnReport = { id: `${item.id}:${item.tries + 1}`, itemId: item.id, q: item.q, text: report.slice(0, 8000), sources: src.slice(0, 3000), sourceList, at: Date.now(), status: 'waiting', playbookIds: lessons.ids };
   // Archive original bytes before trimming the UI cache. If archival fails, keep the full local log.
   // Only reports not yet archived are written (the rest of the screen's list was archived when it was new): at thousands of reports, writing the last hundred again each time was most of the work.
   let archived = false;
