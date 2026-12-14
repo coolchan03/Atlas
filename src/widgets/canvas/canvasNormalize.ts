@@ -165,7 +165,10 @@ function group(b: Box, e: Record<string, unknown>, w: Walk): Layer {
 
 function series(b: Box, e: Record<string, unknown>, w: Walk): Layer {
   const item = w.depth < MAX_DEPTH ? normalizeLayer(e.item, { ...w, depth: w.depth + 1, index: 0 }) : null;
-  const count = typeof e.count === 'number' ? String(Math.round(num(e.count, [0, 60], 7))) : FORMULA.test(str(e.count, 400).trim()) ? str(e.count, 400).trim() : '7';
+  const given = str(e.count, 400).trim();
+  // A number, typed or as text like "13", or a formula giving one.
+  const count = typeof e.count === 'number' || /^\d+$/.test(given) ? String(Math.round(num(Number(e.count), [0, 60], 7)))
+    : FORMULA.test(given) ? given : '7';
   return { ...b, kind: 'series', item: item ?? textLayer(box({ name: 'Item', w: 40, h: 20 }, w.size, 0), { text: '$sx(index)$' }), count,
     cols: Math.round(num(e.cols, [1, 60], 60)), dx: num(e.dx, [-1000, 1000], 44), dy: num(e.dy, [-1000, 1000], 0) };
 }

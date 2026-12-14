@@ -17,22 +17,29 @@ const BG = { color: '#0F172A', gradient: { colors: ['#0F172A', '#1E293B'], angle
 const OPEN = '$gv(open) = 1$';
 const CLOSED = '$gv(open) = 0$';
 
+/** Today's UV for the hour that copy n of the series stands for: 7 AM for the first copy, 7 PM for the last. */
+const HOUR_UV = 'tc(split, wd(uv, list), ",", sx(index) + 7)';
+/** Pill height: 6 points per UV level, at least a thin dash, at most the top of the pill area. */
+const PILL_H = `max(4, min(64, round(${HOUR_UV} * 6)))`;
+/** Where the pills stand, as y from the top. */
+const BASE = 168;
+const formula = (body: string): string => ['$', body, '$'].join('');
+
+/** Laid out like Alex's own UV widget: a sun to tap, then UV now and today's max over one pill per hour from 7 AM to 7 PM. */
 const uv = {
-  name: 'UV today', width: 400, height: 200, background: BG, tap: 'toggle:open',
+  name: 'UV today', width: 400, height: 200, background: { color: '#00000000', radius: 0, opacity: 0 }, tap: 'toggle:open',
   globals: [{ name: 'open', kind: 'switch', value: '0' }],
   layers: [
-    { kind: 'icon', name: 'Sun', x: 24, y: 60, w: 80, h: 80, icon: 'sun', set: 'feather', color: '#FACC15', visible: CLOSED, f: { color: uvColor('wd(uv, now)') } },
-    { kind: 'text', name: 'UV now', x: 120, y: 44, w: 260, h: 80, text: 'UV $wd(uv, now)$', size: 56, bold: true, color: '#FFFFFF', visible: CLOSED, f: { color: uvColor('wd(uv, now)') } },
-    { kind: 'text', name: 'Max line', x: 120, y: 126, w: 260, h: 30, text: 'Max $wd(uv, max)$ at $wd(uv, maxtime, h:mm a)$', size: 18, color: '#CBD5E1', visible: CLOSED },
-    { kind: 'text', name: 'Hint', x: 120, y: 160, w: 260, h: 22, text: 'Tap for the day', size: 13, color: '#64748B', visible: CLOSED },
-    { kind: 'text', name: 'Chart title', x: 20, y: 12, w: 220, h: 28, text: 'UV today', size: 18, bold: true, color: '#FFFFFF', visible: OPEN },
-    { kind: 'text', name: 'Max big', x: 230, y: 6, w: 150, h: 40, text: 'Max $wd(uv, max)$', size: 26, bold: true, color: '#FFFFFF', align: 'right', visible: OPEN, f: { color: uvColor('wd(uv, max)') } },
-    { kind: 'text', name: 'Max time', x: 230, y: 42, w: 150, h: 22, text: 'at $wd(uv, maxtime, h:mm a)$', size: 14, color: '#CBD5E1', align: 'right', visible: OPEN },
-    { kind: 'chart', name: 'UV by hour', x: 20, y: 70, w: 360, h: 96, style: 'bars', values: '$wd(uv, list)$', min: '0', max: 'auto', color: '#22C55E',
-      stops: UV_STOPS, track: '#1E293B', gap: 0.2, hl: '$wd(uv, hour)$', hlColor: '#FFFFFF', visible: OPEN },
-    { kind: 'text', name: 'Start of day', x: 20, y: 170, w: 100, h: 20, text: '12 AM', size: 11, color: '#64748B', visible: OPEN },
-    { kind: 'text', name: 'Noon', x: 150, y: 170, w: 100, h: 20, text: 'Noon', size: 11, color: '#64748B', align: 'center', visible: OPEN },
-    { kind: 'text', name: 'End of day', x: 280, y: 170, w: 100, h: 20, text: '11 PM', size: 11, color: '#64748B', align: 'right', visible: OPEN },
+    { kind: 'shape', name: 'Outline', x: 6, y: 6, w: 388, h: 188, shape: 'rect', radius: 18, fill: { color: '#00000000' }, stroke: { color: '#9CA3AF', width: 1.5 } },
+    { kind: 'icon', name: 'Sun', x: 150, y: 50, w: 100, h: 100, icon: 'sun', set: 'feather', color: '#FACC15', visible: CLOSED, f: { color: uvColor('wi(uv)') } },
+    { kind: 'text', name: 'UV now and max', x: 20, y: 22, w: 360, h: 32, text: 'UV Now: $wi(uv)$   Max Today: $wf(0, uv)$', size: 22, color: '#FFFFFF', align: 'center', visible: OPEN },
+    { kind: 'text', name: 'Time of max', x: 20, y: 56, w: 360, h: 22, text: 'Highest at $wd(uv, maxtime, h:mm a)$', size: 13, color: '#CBD5E1', align: 'center', visible: OPEN },
+    { kind: 'series', name: 'Hours', x: 0, y: 0, w: 400, h: 200, count: 13, cols: 13, dx: 27, dy: 0, visible: OPEN,
+      item: { kind: 'shape', name: 'Hour', x: 31, y: BASE - 4, w: 14, h: 4, shape: 'rect', radius: 7, fill: { color: '#64748B' },
+        f: { h: formula(PILL_H), y: formula(`${BASE} - ${PILL_H}`), fill: uvColor(HOUR_UV) } } },
+    { kind: 'text', name: '7am', x: 13, y: 172, w: 50, h: 18, text: '7am', size: 11, color: '#FFFFFF', align: 'center', visible: OPEN },
+    { kind: 'text', name: '1pm', x: 175, y: 172, w: 50, h: 18, text: '1pm', size: 11, color: '#FFFFFF', align: 'center', visible: OPEN },
+    { kind: 'text', name: '7pm', x: 337, y: 172, w: 50, h: 18, text: '7pm', size: 11, color: '#FFFFFF', align: 'center', visible: OPEN },
   ],
 };
 
@@ -58,7 +65,7 @@ const news = {
 };
 
 export const CANVAS_PRESETS: CanvasPreset[] = [
-  { id: 'preset-uv', name: 'UV today', about: 'The UV level now; tap for today as a chart with the highest level and its time. Needs Weather where you are.', design: uv },
+  { id: 'preset-uv', name: 'UV today', about: 'A sun colored by the UV level. Tap for UV now, the day\'s max and when it peaks, with a pill for each hour from 7 AM to 7 PM. Needs Weather where you are.', design: uv },
   { id: 'preset-mix-1', name: 'Playlist one', about: 'Tap to shuffle your first YouTube Music playlist.', design: playlist('Playlist one', 'PLJuUPaDFJKsvetvZRLxopu_fVI7DiJHxG', '#7C3AED') },
   { id: 'preset-news', name: 'Latest news', about: 'Tap to play the newest news briefing.', design: news },
   { id: 'preset-mix-2', name: 'Playlist two', about: 'Tap to shuffle your second YouTube Music playlist.', design: playlist('Playlist two', 'PL9jg-lJdphCCEUhSPpns7HF4118lf3K3A', '#DB2777') },

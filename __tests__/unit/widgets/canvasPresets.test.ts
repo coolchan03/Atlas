@@ -34,21 +34,22 @@ describe('starter widgets', () => {
     }
   });
 
-  it('UV: shows the level now, and the day as a chart with the highest and its time when tapped', () => {
+  it('UV: a sun colored by the level now, and on tap UV now, the max, its time and a pill per hour from 7 AM to 7 PM', () => {
     const d = presetDesign(CANVAS_PRESETS[0]);
-    const closed = byName(renderWith(d, ctx('0')));
-    expect(closed['UV now'].text).toBe('UV 11.5');
-    expect(closed['UV now'].color).toBe('#A855F7');
-    expect(closed['Max line'].text).toBe('Max 11.5 at 1:00 PM');
+    const r = byName(renderWith(d, ctx('0')));
+    expect(r.Sun.color).toBe('#EF4444');
+    expect(r['UV now and max'].text).toBe('UV Now: 6   Max Today: 11.5');
+    expect(r['Time of max'].text).toBe('Highest at 1:00 PM');
     // The tap flips the widget's own switch on the phone, so which half shows is left to the phone.
-    expect(closed['UV by hour'].vis).toContain('gv("open") = 1');
-    expect(closed['UV now'].vis).toContain('gv("open") = 0');
-    const chart = closed['UV by hour'];
-    expect(String(chart.values).split(',')).toHaveLength(24);
-    expect(chart.hl).toBe('13');
-    expect(chart.min).toBe('0');
-    expect(closed['Max big'].color).toBe('#A855F7');
-    expect(closed['Max time'].text).toBe('at 1:00 PM');
+    expect(r.Sun.vis).toContain('gv("open") = 0');
+    expect(r.Hours.vis).toContain('gv("open") = 1');
+    const pills = (r.Hours.children as Array<Record<string, unknown>>).map((p) => ({ x: p.x, y: p.y, h: p.h, color: (p.fill as { color: string }).color }));
+    expect(pills).toHaveLength(13);
+    // 7 AM has no UV: a thin grey dash. 8 AM is 3.0: yellow. 1 PM is 11.5: purple, as tall as the area allows. 7 PM is 0 again.
+    expect(pills[0]).toEqual({ x: 31, y: 164, h: 4, color: '#64748B' });
+    expect(pills[1]).toEqual({ x: 58, y: 150, h: 18, color: '#FACC15' });
+    expect(pills[6]).toEqual({ x: 193, y: 104, h: 64, color: '#A855F7' });
+    expect(pills[12]).toEqual({ x: 355, y: 164, h: 4, color: '#64748B' });
     expect(UV_STOPS.map((s) => s.at)).toEqual([0, 0.5, 3, 6, 11]);
   });
 
@@ -76,5 +77,19 @@ describe('several designs on the phone', () => {
     const again = withSaved(twice, { name: 'One', design: twice[1].design }, 30);
     if (typeof again === 'string') throw new Error(again);
     expect(again.find((s) => s.name === 'One')?.design.id).toBe(a.id);
+  });
+});
+
+describe('series count', () => {
+  const countOf = (count: unknown): string => {
+    const d = normalizeCanvas({ id: 's', layers: [{ kind: 'series', count, item: { kind: 'text', text: '$sx(index)$' } }] }).design;
+    return (d.layers[0] as { count: string }).count;
+  };
+  it('takes a number, a number written as text, or a formula', () => {
+    expect(countOf(13)).toBe('13');
+    expect(countOf('13')).toBe('13');
+    expect(countOf(99)).toBe('60');
+    expect(countOf('$df(d)$')).toBe('$df(d)$');
+    expect(countOf('lots')).toBe('7');
   });
 });
