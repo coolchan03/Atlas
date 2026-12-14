@@ -142,6 +142,9 @@ jobs:
       - name: Apply the llama.rn patches (Prism Q1_0 family, MoE cache options)
         # Plain patch(1) through scripts/apply-llama-patches.sh: patch-package rejects these on a fresh install.
         run: scripts/apply-llama-patches.sh
+      - name: Check the Prism kernels (1-bit and ternary models)
+        # Builds the patched ggml for this runner's CPU and checks token lookups and matrix products on PQ1_0, PTQ1_0 and PQ2_0.
+        run: scripts/prism-kernels/check.sh
       - name: Reconciled feature contract gate
         run: |
           node scripts/release/check-reconciled-release.cjs
