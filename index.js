@@ -14,3 +14,5 @@ AppRegistry.registerComponent(appName, () => App);
 
 // A single bounded WorkManager job can wake the JS runtime without mounting an Activity.
 AppRegistry.registerHeadlessTask('AtlasScheduledWork', () => require('./src/schedule/headless').runHeadlessSchedule);
+// About hourly while a canvas widget is placed and the app is closed: reads the widget data again (AtlasCanvasRefresh.kt).
+AppRegistry.registerHeadlessTask('AtlasCanvasRefresh', () => require('./src/widgets/canvas/canvasSync').runCanvasRefresh);

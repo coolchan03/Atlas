@@ -49,7 +49,8 @@ One list of every feature and fix Alex asked for, gathered from the chats on Dec
 | KWGT-level canvas widget: layers, shapes, gradients, corners, icons, pictures, fonts, progress rings, formulas, data sources | built Dec 13. Device |
 | Tap actions: website, ask Atlas, AI task, other apps, torch, music, volume, settings pages | built Dec 13. Device |
 | The AI designs a widget from a description | built (canvas widget tool; the older make-widget idea is covered by it) |
-| Several canvas widgets at once | partial Dec 14: save up to 30 designs and switch between them; every placed widget shows the active design |
+| Several canvas widgets at once | built Dec 14: each placed widget keeps its own design, chosen in the maker. Device |
+| Alex's four widgets as starters: UV pills 7am to 7pm, two YouTube Music playlists on shuffle, latest news | built Dec 14. Device |
 | Export and import of widget designs | built Dec 14: share a design as text, paste one in |
 
 ## Windows
@@ -176,22 +177,26 @@ Already in Atlas: several companies' books (accounts, journal entries, bank impo
 | Business team Roundtable (CEO, CFO, marketing, compliance, sales) | Not yet | Worth adding, from the earlier list. Built: Business team Roundtable |
 | Website and marketing copy | Writing skills | Covered by the marketing skills on the earlier list |
 
-## Widget maker compared with KWGT (Dec 14; not built, Alex picks first)
+## Widget maker compared with KWGT (Dec 14; built Dec 14 unless marked)
 
-Already there: free placement, up to 40 layers, shapes (rectangle, oval, line), text with formulas, icons (Feather and Material),
-pictures, progress rings and bars, gradients, shadows, rounded corners, rotation, opacity, show-when formulas, live time, battery,
-storage, weather and Atlas data, tap actions (website, ask Atlas, saved AI task, other apps, system actions, settings pages),
-saved designs, share and paste as text, and designs written by the AI. Missing, most important first:
+Built Dec 14, all still to be tried on a phone:
 
-1. Each home-screen widget keeps its own design. Today every canvas widget shows the same one.
-2. Drag, pinch and resize layers on the canvas itself, with undo, duplicate and copy and paste. Today layers are edited by numbers.
-3. More phone data: calendar events, now playing (title, artist, cover), next alarm, notifications count, Wi-Fi and mobile signal,
-   steps, sunrise and sunset, moon phase, place name.
-4. Groups: move, hide and resize several layers together, and stack layers in rows or columns that grow with their text.
-5. Global values a design shares (a color, a size, a name) and taps that change them, for example to switch between two pages.
-6. More shapes: triangle, arc, polygon, star, and a path drawn from points; blur and color filters on pictures.
-7. A gallery of ready designs to start from, and import from a file as well as pasted text.
-8. Your own font files picked from the phone (the design format already has a slot for one).
+1. Each home-screen widget keeps its own design, with a list of placed widgets and a button to place a new one.
+2. Drag to move and pinch to resize on the canvas, undo and redo, duplicate, and groups that hold layers in rows, columns or free.
+3. Phone data: now playing with cover color and progress, notifications, Wi-Fi, mobile and Bluetooth state, ringer, dark mode,
+   brightness, next alarm, memory, battery temperature and voltage, sun and moon, calendar, hourly and daily weather incl. UV, web pages.
+4. Global values with taps that flip, cycle or set them, for pages, expanding panels and themes.
+5. Shapes: triangle, polygon, star, arc, crescent and SVG paths; blur, blend modes, color tints, rotation and scale; a formula on any property.
+6. Taps: apps, links, deep links and intent addresses, settings pages, media and volume, torch, broadcasts for Tasker, force update, block taps.
+7. Starter widgets to begin from, plus share and paste as text.
+8. Your own font file, typed in as its path on the phone. There is no file picker for fonts yet.
+
+Not built, and why:
+
+- Steps and other fitness data: needs Health Connect, not built yet.
+- Unread texts, missed calls and email counts: Android limits these to the default texting and phone apps.
+- CPU usage and data usage: Android hides CPU use from apps, and data usage needs a special access setting.
+- Other apps' home-screen shortcuts: only the phone's launcher can start them; Atlas can open apps, links and settings pages instead.
 
 ## Is Atlas professional and fully functional? (Dec 14; not built, Alex picks first)
 

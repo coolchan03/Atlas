@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld('atlasHost', {
     capabilities: () => inv('llama:capabilities'), start: (o) => inv('llama:start', o), stop: (id) => inv('llama:stop', id),
     onProgress: (cb) => on('llama:progress', cb),
   },
+  ocr: { available: ipcRenderer.sendSync('ocr:available'), read: (uris, opts) => inv('ocr:read', uris, opts) },
   image: {
     available: ipcRenderer.sendSync('image:available'),
     probe: (api) => inv('image:probe', api), status: () => inv('image:status'), cancel: () => inv('image:cancel'),

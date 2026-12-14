@@ -32,11 +32,22 @@ async function pageText(doc: any, i: number): Promise<string> {
   const tc = await page.getTextContent();
   let out = '';
   let lastY: number | null = null;
-  for (const it of tc.items as Array<{ str: string; transform: number[]; hasEOL?: boolean }>) {
+  let lastEnd: number | null = null;
+  for (const it of tc.items as Array<{ str: string; transform: number[]; width?: number; hasEOL?: boolean }>) {
     const y = it.transform?.[5];
-    if (lastY !== null && y !== undefined && Math.abs(y - lastY) > 2 && out && !out.endsWith('\n')) out += '\n';
+    const x = it.transform?.[4];
+    const size = Math.abs(it.transform?.[0] || it.transform?.[3] || 10) || 10;
+    if (lastY !== null && y !== undefined && Math.abs(y - lastY) > 2 && out && !out.endsWith('\n')) { out += '\n'; lastEnd = null; }
+    // Items on one line are separate runs of text: keep a gap between them, and a wide one between table columns,
+    // so a statement row reads "12/03   Card purchase   45.10" and not "12/03Card purchase45.10".
+    if (lastEnd !== null && x !== undefined && it.str && out && !/\s$/.test(out)) {
+      const gap = x - lastEnd;
+      if (gap > size * 1.5) out += '   ';
+      else if (gap > size * 0.15) out += ' ';
+    }
     out += it.str;
-    if (it.hasEOL) out += '\n';
+    if (it.hasEOL) { out += '\n'; lastEnd = null; }
+    else if (x !== undefined && typeof it.width === 'number') lastEnd = x + it.width;
     lastY = y ?? lastY;
   }
   page.cleanup();

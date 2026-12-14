@@ -39,8 +39,8 @@ describe('formulas', () => {
   });
   it('leaves the time and the battery for the phone, with a value now for the preview', () => {
     const out = expandText('$df(HH:mm)$ $bi(level)$%', ctx).text;
-    expect(out).toContain('\u0001df:HH:mm\u0002');
-    expect(liveUse(out)).toEqual({ clock: true, battery: true });
+    expect(out).toContain('\u0001x:df("HH:mm")\u0002');
+    expect(liveUse(out)).toMatchObject({ clock: true, battery: true, media: false });
     expect(fillLive(out, ctx)).toBe('09:07 82%');
   });
   it('reads a date pattern with spaces as one argument', () => {
@@ -54,7 +54,7 @@ describe('formulas', () => {
   });
   it('changes the case of live parts when the phone draws them', () => {
     const out = expandText('$up(df(EEE))$', ctx).text;
-    expect(out).toContain('|up\u0002');
+    expect(out).toContain('\u0001x:up(df("EEE"))\u0002');
     expect(fillLive(out, ctx)).toBe(formatDate(now, 'EEE').toUpperCase());
     expect(shown('$cap("hello world")$')).toBe('Hello World');
   });
@@ -105,7 +105,7 @@ describe('design checks', () => {
     expect(design.width).toBe(1000);
     expect(design.layers).toHaveLength(2);
     const text = design.layers[0];
-    expect(text.kind === 'text' && [text.size, text.opacity, text.align]).toEqual([200, 1, 'left']);
+    expect(text.kind === 'text' && [text.size, text.opacity, text.align]).toEqual([300, 1, 'left']);
     const shape = design.layers[1];
     expect(shape.kind === 'shape' && shape.fill.gradient?.colors).toEqual(['#000000', '#FFFFFF']);
     expect(shape.kind === 'shape' && shape.radius).toBe(0);
@@ -136,7 +136,7 @@ describe('drawing a design', () => {
     const render = renderWith(design, ctx);
     expect(render.layers.map((l) => l.k)).toEqual(['icon', 'progress']);
     expect(render.errors.join(' ')).toContain('no feather icon named nope');
-    expect(render.live).toEqual({ clock: false, battery: true });
+    expect(render.live).toMatchObject({ clock: false, battery: true });
     expect(describeRender(render, ctx)).toContain('Ring: 82 of 100');
   });
   it('reads only the sources its formulas name', () => {

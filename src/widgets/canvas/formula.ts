@@ -1,70 +1,58 @@
 /**
  * Widget formulas, in the spirit of KWGT: text between dollar signs is worked out, everything else is shown as written.
- * "$df(HH:mm)$" is the time, "Battery $bi(level)$%" the battery, "$src(nextUp, 1)$" the first line of a data source and
- * "$round(sd(free))$ GB free" does sums. "$$" shows a dollar sign.
+ * "$df(HH:mm)$" is the time, "Battery $bi(level)$%" the battery, "$src(nextUp, 1)$" the first line of a data source,
+ * "$if(wd(uv, max) >= 11, #7C3AED, #22C55E)$" a color, and "$$" a dollar sign.
  *
- * The time and the battery change while the app is closed, so they come out as live markers that the phone fills in each time it
- * redraws (see liveMarker). Everything else is worked out here, once per refresh. The language is evaluated by this small parser,
- * never by eval, so a formula can only call the functions listed in FUNCTIONS.
+ * Work is split in two. The app works out everything that only changes at a refresh (data sources, weather, the calendar, sums of
+ * those). What changes while the app is closed (the time, the battery, music, switches, see functionsLive.ts) is left as a short
+ * formula inside a live marker, \u0001x:formula\u0002, which the phone works out each time it redraws (CanvasFormula.kt). The
+ * language is read by a parser (formulaAst.ts), never by eval, so a formula can only call the functions listed here.
  */
-import { formatDate } from './dateFormat';
-import { FUNCTIONS } from './formulaFunctions';
-import { FormulaError, numeric, snapOf, toNumber, toText, truthy, type FormulaContext, type Value } from './values';
+import { NEEDS_FETCH, DATA, DATA_HELP } from './functionsData';
+import { LIVE, LIVE_HELP, LIVE_KIND, type LiveKind } from './functionsLive';
+import { PURE, PURE_HELP, matches, type Fn } from './functionsPure';
+import { callsIn, parse, print, type Node } from './formulaAst';
+import type { DataNeeds } from './canvasData';
+import { FormulaError, numeric, toNumber, toText, truthy, type FormulaContext, type Value } from './values';
+import { webUrlOk, MAX_URLS } from './webData';
 
 export { FormulaError, fmtNumber, toNumber, toText, truthy } from './values';
 export type { FormulaContext, Value } from './values';
+export { tokenize } from './formulaAst';
 
-/** What a formula used that the phone must keep current: a clock means a redraw each minute. */
-export interface LiveUse { clock: boolean; battery: boolean }
+/** The series a layer belongs to: sx(index) from 0 and sx(count). Worked out in the app, as each copy is laid out. */
+const SERIES: Record<string, Fn> = {
+  sx: (args, ctx) => {
+    const kind = toText(args[0] ?? 'index').toLowerCase();
+    if (kind === 'count') return ctx.series?.count ?? 1;
+    if (kind === 'index') return ctx.series?.index ?? 0;
+    throw new FormulaError('sx takes index or count');
+  },
+};
 
-type Tok = { t: 'num'; v: number } | { t: 'str'; v: string } | { t: 'id'; v: string } | { t: 'op'; v: string };
+const has = (table: Record<string, Fn>, name: string): boolean => Object.prototype.hasOwnProperty.call(table, name);
 
-const OPS = ['<=', '>=', '==', '!=', '&', '|', '<', '>', '+', '-', '*', '/', '%', '(', ')', ','];
-
-function readString(src: string, start: number): { value: string; end: number } {
-  const quote = src[start];
-  let value = '';
-  let i = start + 1;
-  while (i < src.length && src[i] !== quote) {
-    if (src[i] === '\\' && i + 1 < src.length) { value += src[i + 1] === 'n' ? '\n' : src[i + 1]; i += 2; continue; }
-    value += src[i];
-    i += 1;
-  }
-  if (i >= src.length) throw new FormulaError('a quote is not closed');
-  return { value, end: i + 1 };
-}
-
-export function tokenize(src: string): Tok[] {
-  const out: Tok[] = [];
-  let i = 0;
-  while (i < src.length) {
-    const rest = src.slice(i);
-    const space = /^\s+/.exec(rest);
-    if (space) { i += space[0].length; continue; }
-    const number = /^\d+(\.\d+)?/.exec(rest);
-    if (number) { out.push({ t: 'num', v: Number(number[0]) }); i += number[0].length; continue; }
-    // Identifiers may hold the letters of a date pattern too, so df(EEE d MMM) and df(HH:mm) read as one bare word.
-    const word = /^[A-Za-z_][A-Za-z0-9_.:']*/.exec(rest);
-    if (word) { out.push({ t: 'id', v: word[0] }); i += word[0].length; continue; }
-    if (src[i] === '"' || src[i] === "'") { const s = readString(src, i); out.push({ t: 'str', v: s.value }); i = s.end; continue; }
-    const op = OPS.find((o) => rest.startsWith(o));
-    if (!op) throw new FormulaError(`"${src[i]}" is not understood`);
-    out.push({ t: 'op', v: op });
-    i += op.length;
-  }
-  return out;
-}
+export const FUNCTION_HELP = [
+  ...LIVE_HELP, ...DATA_HELP, ...PURE_HELP,
+  'sx(index|count) inside a series: which copy this is, from 0, and how many there are',
+  'Only time, battery, phone state, network, music, notifications and gv() change between refreshes; everything else is read at each refresh',
+];
 
 function compare(op: string, a: Value, b: Value): number {
+  if (op === '~=') return matches(toText(a), toText(b)) ? 1 : 0;
   const both = numeric(a) && numeric(b);
-  const x = both ? toNumber(a) : String(snapOf(a));
-  const y = both ? toNumber(b) : String(snapOf(b));
-  const table: Record<string, boolean> = { '<': x < y, '>': x > y, '<=': x <= y, '>=': x >= y, '==': x === y, '!=': x !== y };
+  const x = both ? toNumber(a) : toText(a).toLowerCase();
+  const y = both ? toNumber(b) : toText(b).toLowerCase();
+  const table: Record<string, boolean> = { '<': x < y, '>': x > y, '<=': x <= y, '>=': x >= y, '=': x === y, '==': x === y, '!=': x !== y };
   return table[op] ? 1 : 0;
 }
 
-function arith(op: string, a: Value, b: Value): Value {
-  if (op === '+') return numeric(a) && numeric(b) && !(typeof a === 'string' || typeof b === 'string') ? toNumber(a) + toNumber(b) : toText(a) + toText(b);
+/** + adds two numbers and joins anything else as text: 2 + 3 is 5, "Now " + 5 is "Now 5". */
+function binary(op: string, a: Value, b: Value): Value {
+  if (op === '&') return truthy(a) && truthy(b) ? 1 : 0;
+  if (op === '|') return truthy(a) || truthy(b) ? 1 : 0;
+  if (op === '+') return typeof a === 'number' && typeof b === 'number' ? a + b : toText(a) + toText(b);
+  if (!['-', '*', '/', '%'].includes(op)) return compare(op, a, b);
   const x = toNumber(a);
   const y = toNumber(b);
   if ((op === '/' || op === '%') && y === 0) throw new FormulaError('division by zero');
@@ -73,138 +61,137 @@ function arith(op: string, a: Value, b: Value): Value {
   return op === '/' ? x / y : x % y;
 }
 
-/** A recursive-descent parser that works the value out as it reads. Precedence, low to high: | & comparisons + - * / % unary. */
-class Parser {
-  private i = 0;
-  constructor(private toks: Tok[], private ctx: FormulaContext) {}
+function functionFor(name: string): Fn {
+  for (const table of [PURE, LIVE, DATA, SERIES]) if (has(table, name)) return table[name];
+  throw new FormulaError(`there is no function named ${name}`);
+}
 
-  run(): Value {
-    if (!this.toks.length) return '';
-    const v = this.or();
-    if (this.i < this.toks.length) throw new FormulaError('unexpected text after the formula');
-    return v;
-  }
-
-  private peek(): Tok | undefined { return this.toks[this.i]; }
-  private isOp(...ops: string[]): string | null {
-    const t = this.peek();
-    return t && t.t === 'op' && ops.includes(t.v) ? t.v : null;
-  }
-  private expect(op: string): void {
-    if (!this.isOp(op)) throw new FormulaError(`expected "${op}"`);
-    this.i += 1;
-  }
-
-  private or(): Value {
-    let v = this.and();
-    while (this.isOp('|')) { this.i += 1; const r = this.and(); v = truthy(v) || truthy(r) ? 1 : 0; }
-    return v;
-  }
-  private and(): Value {
-    let v = this.comparison();
-    while (this.isOp('&')) { this.i += 1; const r = this.comparison(); v = truthy(v) && truthy(r) ? 1 : 0; }
-    return v;
-  }
-  private comparison(): Value {
-    let v = this.sum();
-    for (let op = this.isOp('<=', '>=', '==', '!=', '<', '>'); op; op = this.isOp('<=', '>=', '==', '!=', '<', '>')) {
-      this.i += 1;
-      v = compare(op, v, this.sum());
+/** The whole value now, live parts included: for the preview and for the phone's view of a design. */
+export function evaluateNode(n: Node, ctx: FormulaContext): Value {
+  switch (n.t) {
+    case 'lit': return n.v;
+    case 'neg': return -toNumber(evaluateNode(n.a, ctx));
+    case 'bin': return binary(n.op, evaluateNode(n.a, ctx), evaluateNode(n.b, ctx));
+    case 'call': {
+      if (n.name === 'if') {
+        if (n.args.length < 2) throw new FormulaError('if needs 2 values');
+        return truthy(evaluateNode(n.args[0], ctx)) ? evaluateNode(n.args[1], ctx) : n.args[2] ? evaluateNode(n.args[2], ctx) : '';
+      }
+      return functionFor(n.name)(n.args.map((a) => evaluateNode(a, ctx)), ctx);
     }
-    return v;
-  }
-  private sum(): Value {
-    let v = this.product();
-    for (let op = this.isOp('+', '-'); op; op = this.isOp('+', '-')) { this.i += 1; v = arith(op, v, this.product()); }
-    return v;
-  }
-  private product(): Value {
-    let v = this.unary();
-    for (let op = this.isOp('*', '/', '%'); op; op = this.isOp('*', '/', '%')) { this.i += 1; v = arith(op, v, this.unary()); }
-    return v;
-  }
-  private unary(): Value {
-    if (this.isOp('-')) { this.i += 1; return -toNumber(this.unary()); }
-    return this.primary();
-  }
-  private primary(): Value {
-    const t = this.peek();
-    if (!t) throw new FormulaError('the formula ends too early');
-    this.i += 1;
-    if (t.t === 'num' || t.t === 'str') return t.v;
-    if (t.t === 'op' && t.v === '(') { const v = this.or(); this.expect(')'); return v; }
-    if (t.t === 'id') return this.isOp('(') ? this.call(t.v) : t.v;
-    throw new FormulaError(`"${t.v}" is out of place`);
-  }
-  private call(name: string): Value {
-    this.expect('(');
-    const args: Value[] = [];
-    if (!this.isOp(')')) {
-      args.push(this.argument());
-      while (this.isOp(',')) { this.i += 1; args.push(this.argument()); }
-    }
-    this.expect(')');
-    const key = name.toLowerCase();
-    const fn = Object.prototype.hasOwnProperty.call(FUNCTIONS, key) ? FUNCTIONS[key] : undefined;
-    if (!fn) throw new FormulaError(`there is no function named ${name}`);
-    return fn(args, this.ctx);
-  }
-  /** A date pattern may hold spaces, as in df(EEE d MMM): adjacent bare words in one argument are joined with a space. */
-  private argument(): Value {
-    const words: string[] = [];
-    let j = this.i;
-    while (this.toks[j]?.t === 'id' && !this.opAt(j + 1, '(')) { words.push((this.toks[j] as { v: string }).v); j += 1; }
-    if (words.length > 1 && (j >= this.toks.length || this.opAt(j, ',') || this.opAt(j, ')'))) { this.i = j; return words.join(' '); }
-    return this.or();
-  }
-  private opAt(j: number, op: string): boolean {
-    const t = this.toks[j];
-    return !!t && t.t === 'op' && t.v === op;
+    default: return '';
   }
 }
 
-export function evaluate(src: string, ctx: FormulaContext): Value {
-  return new Parser(tokenize(src), ctx).run();
+export const evaluate = (src: string, ctx: FormulaContext): Value => evaluateNode(parse(src), ctx);
+
+type Reduced = { v: Value } | { n: Node };
+const nodeOf = (r: Reduced): Node => ('v' in r ? { t: 'lit', v: r.v } : r.n);
+const allValues = (rs: Reduced[]): Value[] | null => (rs.every((r) => 'v' in r) ? rs.map((r) => (r as { v: Value }).v) : null);
+
+/**
+ * Works out every part that does not change between refreshes, and leaves the rest as a tree for the phone. A data function given a
+ * live value (wf(gv(day), max)) cannot be worked out on the phone, so it is worked out once with today's value and `issues` says so.
+ */
+export function reduce(n: Node, ctx: FormulaContext, issues: string[]): Reduced {
+  if (n.t === 'lit') return { v: n.v };
+  if (n.t === 'neg') { const a = reduce(n.a, ctx, issues); return 'v' in a ? { v: -toNumber(a.v) } : { n: { t: 'neg', a: a.n } }; }
+  if (n.t === 'bin') {
+    const a = reduce(n.a, ctx, issues);
+    const b = reduce(n.b, ctx, issues);
+    return 'v' in a && 'v' in b ? { v: binary(n.op, a.v, b.v) } : { n: { t: 'bin', op: n.op, a: nodeOf(a), b: nodeOf(b) } };
+  }
+  if (n.name === 'if') {
+    if (n.args.length < 2) throw new FormulaError('if needs 2 values');
+    const cond = reduce(n.args[0], ctx, issues);
+    if ('v' in cond) return truthy(cond.v) ? reduce(n.args[1], ctx, issues) : n.args[2] ? reduce(n.args[2], ctx, issues) : { v: '' };
+    const rest = n.args.slice(1).map((a) => nodeOf(reduce(a, ctx, issues)));
+    return { n: { t: 'call', name: 'if', args: [cond.n, ...rest] } };
+  }
+  const args = n.args.map((a) => reduce(a, ctx, issues));
+  const values = allValues(args);
+  if (has(LIVE, n.name)) return { n: { t: 'call', name: n.name, args: args.map(nodeOf) } };
+  if (has(PURE, n.name)) return values ? { v: PURE[n.name](values, ctx) } : { n: { t: 'call', name: n.name, args: args.map(nodeOf) } };
+  if (values) return { v: functionFor(n.name)(values, ctx) };
+  issues.push(`${n.name}() is read once per refresh, so a value inside it that changes (like the time or a switch) is used as it is now`);
+  return { v: evaluateNode(n, ctx) };
 }
 
-/** A text with $...$ formulas worked out. A formula that fails shows "[error]" in place and its reason goes in `errors`. */
-export function expandText(text: string, ctx: FormulaContext): { text: string; errors: string[] } {
-  const errors: string[] = [];
-  let out = '';
+export const liveMarker = (n: Node): string => `\u0001x:${print(n)}\u0002`;
+
+/** One formula, worked out as far as the app can: a value, or a live marker for the phone. */
+export function formulaValue(src: string, ctx: FormulaContext, issues: string[]): Value {
+  const r = reduce(parse(src), ctx, issues);
+  return 'v' in r ? r.v : liveMarker(r.n);
+}
+
+/** Each $...$ in a text, with its inside, and the plain text around them. */
+export function segments(text: string): Array<{ plain: string } | { formula: string; raw: string }> {
+  const out: Array<{ plain: string } | { formula: string; raw: string }> = [];
   let i = 0;
   while (i < text.length) {
     const at = text.indexOf('$', i);
-    if (at < 0) { out += text.slice(i); break; }
-    out += text.slice(i, at);
-    if (text[at + 1] === '$') { out += '$'; i = at + 2; continue; }
+    if (at < 0) { out.push({ plain: text.slice(i) }); break; }
+    if (at > i) out.push({ plain: text.slice(i, at) });
+    if (text[at + 1] === '$') { out.push({ plain: '$' }); i = at + 2; continue; }
     const end = text.indexOf('$', at + 1);
-    if (end < 0) { out += text.slice(at); break; }
-    try {
-      out += toText(evaluate(text.slice(at + 1, end), ctx));
-    } catch (e) {
-      errors.push(`${text.slice(at, end + 1)}: ${e instanceof Error ? e.message : String(e)}`);
-      out += '[error]';
-    }
+    if (end < 0) { out.push({ plain: text.slice(at) }); break; }
+    out.push({ formula: text.slice(at + 1, end), raw: text.slice(at, end + 1) });
     i = end + 1;
   }
-  return { text: out, errors };
+  return out;
 }
 
-const MARKER = /\u0001([a-z]+):([^\u0001\u0002|]*)((?:\|[a-z]+)*)\u0002/g;
+/** A text with its $...$ formulas worked out. A formula that fails shows "[error]" in place and its reason goes in `errors`. */
+export function expandText(text: string, ctx: FormulaContext): { text: string; errors: string[] } {
+  const errors: string[] = [];
+  const out = segments(text).map((s) => {
+    if ('plain' in s) return s.plain;
+    try {
+      return toText(formulaValue(s.formula, ctx, errors));
+    } catch (e) {
+      errors.push(`${s.raw}: ${e instanceof Error ? e.message : String(e)}`);
+      return '[error]';
+    }
+  }).join('');
+  return { text: out, errors: Array.from(new Set(errors)) };
+}
 
-/** Fills in the live markers the way the phone would, for the preview: the time from `now` and the battery from the context. */
-export function fillLive(text: string, ctx: Pick<FormulaContext, 'now' | 'battery'>): string {
-  return text.replace(MARKER, (...groups: string[]) => {
-    const [, kind, arg, mods] = groups;
-    let v = '';
-    if (kind === 'df') v = formatDate(ctx.now, arg);
-    else if (kind === 'bi') v = arg === 'charging' ? (ctx.battery.charging ? 'Charging' : '') : String(Math.round(ctx.battery.level));
-    for (const mod of mods.split('|').filter(Boolean)) v = mod === 'up' ? v.toUpperCase() : mod === 'low' ? v.toLowerCase() : v.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
-    return v;
+const MARKER = /\u0001x:([^\u0001\u0002]*)\u0002/g;
+
+/** Works the live markers out the way the phone would, for the preview. */
+export function fillLive(text: string, ctx: FormulaContext): string {
+  return text.replace(MARKER, (_m, src: string) => {
+    try { return toText(evaluate(src, ctx)); } catch { return '[error]'; }
   });
 }
 
-/** Which live markers a worked-out text holds. */
+export type LiveUse = Record<LiveKind, boolean>;
+
+/** What the live markers in a worked-out text make the phone keep current. */
 export function liveUse(text: string): LiveUse {
-  return { clock: text.includes('\u0001df:'), battery: text.includes('\u0001bi:') };
+  const use: LiveUse = { clock: false, battery: false, media: false, notif: false, other: false };
+  for (const m of text.matchAll(MARKER)) {
+    try { callsIn(parse(m[1])).forEach((name) => { if (LIVE_KIND[name]) use[LIVE_KIND[name]] = true; }); } catch { use.other = true; }
+  }
+  return use;
 }
+
+/** What a design's texts make the app fetch before it works the formulas out: the weather, the place, the calendar, web pages. */
+export function dataNeeds(texts: string[]): DataNeeds {
+  const needs: DataNeeds = { weather: false, place: false, calendar: false, urls: [] };
+  const visit = (n: Node): void => {
+    if (n.t === 'call') {
+      const kind = NEEDS_FETCH[n.name];
+      if (kind === 'weather' || kind === 'place' || kind === 'calendar') needs[kind] = true;
+      const url = n.args[0];
+      if (kind === 'web' && url?.t === 'lit' && typeof url.v === 'string' && webUrlOk(url.v) && !needs.urls.includes(url.v) && needs.urls.length < MAX_URLS) needs.urls.push(url.v);
+      n.args.forEach(visit);
+    } else if (n.t === 'bin') { visit(n.a); visit(n.b); } else if (n.t === 'neg') visit(n.a);
+  };
+  for (const t of texts) for (const s of segments(t)) if ('formula' in s) { try { visit(parse(s.formula)); } catch { /* shown as an error elsewhere */ } }
+  return needs;
+}
+
+/** Every function name a formula may call, for the help and the parity test with the phone. */
+export const FUNCTION_NAMES = { pure: Object.keys(PURE), live: Object.keys(LIVE), data: Object.keys(DATA), series: Object.keys(SERIES) };

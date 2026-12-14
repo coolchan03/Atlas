@@ -14,6 +14,7 @@ import { openFile } from '../atlasTools/deviceTools';
 import { CLIENT_STAGES, addDeadline, dayText, duration, invoiceDraft, invoiceText, logTime, markBilled, money, parseDay, toCents, unbilled, type Billing, type Client } from './clients';
 import { INTAKE_TEMPLATES, fillTemplate, intakeText } from './practiceKit';
 import { usePractice } from './practiceStore';
+import { ClientStatements } from './ClientStatements';
 
 const BILLING: Array<{ id: Billing; label: string }> = [{ id: 'hourly', label: 'Hourly' }, { id: 'monthly', label: 'Monthly' }, { id: 'fixed', label: 'Fixed fee' }];
 
@@ -152,6 +153,7 @@ export const ClientDetail: React.FC<{ client: Client }> = ({ client }) => {
       <Deadlines client={client} put={put} styles={styles} />
       <Hours client={client} put={put} styles={styles} />
       <Paperwork client={client} put={put} styles={styles} />
+      <ClientStatements client={client} />
       <Text style={styles.label}>Notes</Text>
       <TextInput value={client.notes} onChangeText={(t) => put({ ...client, notes: t.slice(0, 4000) })} multiline style={[styles.input, styles.multi]} accessibilityLabel="Notes" testID="client-notes" />
       <TouchableOpacity onPress={() => confirmRemove('Remove this client?', `${client.name}, with their deadlines, time and notes, will be removed.`, () => remove(client.id))} accessibilityRole="button" accessibilityLabel={`Remove ${client.name}`} testID="client-remove">

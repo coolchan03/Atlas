@@ -1,0 +1,606 @@
+{
+ "now": 1799140023000,
+ "tz": "UTC",
+ "globals": {
+  "page": "2",
+  "name": "Alex",
+  "on": "1"
+ },
+ "battery": {
+  "level": 40,
+  "charging": false,
+  "temp": 31.5,
+  "volt": 4.1
+ },
+ "phone": {
+  "sys": {
+   "dark": 1,
+   "ringer": "vibrate",
+   "bright": 120,
+   "alarm": 1799145423000,
+   "wpcolor": "#334455"
+  },
+  "mem": {
+   "free": 3200000000,
+   "total": 8000000000
+  },
+  "net": {
+   "wifi": 1,
+   "type": "wifi",
+   "ssid": "",
+   "wsig": 3,
+   "csig": 2,
+   "air": 0,
+   "bt": 1
+  },
+  "media": {
+   "title": "Song",
+   "artist": "Band",
+   "album": "LP",
+   "app": "YouTube Music",
+   "state": "playing",
+   "pos": 75,
+   "len": 200,
+   "color": "#112233"
+  },
+  "notif": {
+   "count": 3,
+   "items": [
+    {
+     "app": "Mail",
+     "pkg": "com.mail",
+     "title": "Hi",
+     "text": "Hello there"
+    },
+    {
+     "app": "Chat",
+     "pkg": "com.chat",
+     "title": "Sam",
+     "text": "Lunch?"
+    }
+   ]
+  }
+ },
+ "cases": [
+  {
+   "src": "1 + 2 * 3",
+   "want": "n:7"
+  },
+  {
+   "src": "(1 + 2) * 3",
+   "want": "n:9"
+  },
+  {
+   "src": "-4 + 1",
+   "want": "n:-3"
+  },
+  {
+   "src": "10 / 4",
+   "want": "n:2.5"
+  },
+  {
+   "src": "10 % 4",
+   "want": "n:2"
+  },
+  {
+   "src": "7 / 3",
+   "want": "n:2.3333333333333335"
+  },
+  {
+   "src": "0.1 + 0.2",
+   "want": "n:0.30000000000000004"
+  },
+  {
+   "src": "2 - -3",
+   "want": "n:5"
+  },
+  {
+   "src": "\"a\" + 1",
+   "want": "s:a1"
+  },
+  {
+   "src": "1 + \"2\"",
+   "want": "s:12"
+  },
+  {
+   "src": "\"x\" + 2 * 3",
+   "want": "s:x6"
+  },
+  {
+   "src": "\"Abc\" = \"abc\"",
+   "want": "n:1"
+  },
+  {
+   "src": "\"abc\" == \"ABD\"",
+   "want": "n:0"
+  },
+  {
+   "src": "\"10\" > \"9\"",
+   "want": "n:1"
+  },
+  {
+   "src": "\"b\" > \"a\"",
+   "want": "n:1"
+  },
+  {
+   "src": "3 >= 3",
+   "want": "n:1"
+  },
+  {
+   "src": "2 <= 1",
+   "want": "n:0"
+  },
+  {
+   "src": "1 != 2",
+   "want": "n:1"
+  },
+  {
+   "src": "\"Rainy day\" ~= \"rain\"",
+   "want": "n:1"
+  },
+  {
+   "src": "\"snow\" ~= \"^s.o\"",
+   "want": "n:1"
+  },
+  {
+   "src": "1 & 0",
+   "want": "n:0"
+  },
+  {
+   "src": "1 | 0",
+   "want": "n:1"
+  },
+  {
+   "src": "\"\" | \"x\"",
+   "want": "n:1"
+  },
+  {
+   "src": "\"false\" & 1",
+   "want": "n:0"
+  },
+  {
+   "src": "if(1 > 2, \"a\", \"b\")",
+   "want": "s:b"
+  },
+  {
+   "src": "if(0, \"a\")",
+   "want": "s:"
+  },
+  {
+   "src": "if(gv(on), \"yes\", \"no\")",
+   "want": "s:yes"
+  },
+  {
+   "src": "gv(page) = 2",
+   "want": "n:1"
+  },
+  {
+   "src": "gv(page) + 1",
+   "want": "s:21"
+  },
+  {
+   "src": "gv(missing)",
+   "want": "s:"
+  },
+  {
+   "src": "round(3.14159, 2)",
+   "want": "n:3.14"
+  },
+  {
+   "src": "round(2.5)",
+   "want": "n:3"
+  },
+  {
+   "src": "floor(-1.5)",
+   "want": "n:-2"
+  },
+  {
+   "src": "ceil(1.1)",
+   "want": "n:2"
+  },
+  {
+   "src": "abs(-3)",
+   "want": "n:3"
+  },
+  {
+   "src": "sqrt(16)",
+   "want": "n:4"
+  },
+  {
+   "src": "pow(2, 10)",
+   "want": "n:1024"
+  },
+  {
+   "src": "min(3, 1, 2)",
+   "want": "n:1"
+  },
+  {
+   "src": "max(3, 1, 2)",
+   "want": "n:3"
+  },
+  {
+   "src": "num(\"42\")",
+   "want": "n:42"
+  },
+  {
+   "src": "fix(3.14159, 3)",
+   "want": "s:3.142"
+  },
+  {
+   "src": "fix(2)",
+   "want": "s:2"
+  },
+  {
+   "src": "up(\"hello world\")",
+   "want": "s:HELLO WORLD"
+  },
+  {
+   "src": "low(\"HeLLo\")",
+   "want": "s:hello"
+  },
+  {
+   "src": "cap(\"hello big world\")",
+   "want": "s:Hello Big World"
+  },
+  {
+   "src": "len(\"hello\")",
+   "want": "n:5"
+  },
+  {
+   "src": "trim(\"  hi  \")",
+   "want": "s:hi"
+  },
+  {
+   "src": "cut(\"Hello world\", 5)",
+   "want": "s:Hell…"
+  },
+  {
+   "src": "str(3.5)",
+   "want": "s:3.5"
+  },
+  {
+   "src": "dur(65)",
+   "want": "s:1:05"
+  },
+  {
+   "src": "dur(3725)",
+   "want": "s:1:02:05"
+  },
+  {
+   "src": "mu(log, 1000)",
+   "want": "n:3"
+  },
+  {
+   "src": "mu(sin, 30)",
+   "want": "n:0.5"
+  },
+  {
+   "src": "mu(max, 1, 5, 2)",
+   "want": "n:5"
+  },
+  {
+   "src": "tc(rev, \"abc\")",
+   "want": "s:cba"
+  },
+  {
+   "src": "tc(ell, \"abcdefghijk\", 5)",
+   "want": "s:abcd…"
+  },
+  {
+   "src": "tc(cut, \"abcdef\", 2, 3)",
+   "want": "s:cde"
+  },
+  {
+   "src": "tc(cut, \"abcdef\", -2)",
+   "want": "s:ef"
+  },
+  {
+   "src": "tc(reg, \"a1b22c\", \"[0-9]+\", \"#\")",
+   "want": "s:a#b#c"
+  },
+  {
+   "src": "tc(split, \"a,b,c\", \",\", 1)",
+   "want": "s:b"
+  },
+  {
+   "src": "tc(count, \"banana\", \"a\")",
+   "want": "n:3"
+  },
+  {
+   "src": "tc(utf, \"263A\")",
+   "want": "s:☺"
+  },
+  {
+   "src": "tc(len, \"four\")",
+   "want": "n:4"
+  },
+  {
+   "src": "ce(\"#FF0000\", alpha, 50)",
+   "want": "s:#80FF0000"
+  },
+  {
+   "src": "ce(\"#FF0000\", invert)",
+   "want": "s:#00FFFF"
+  },
+  {
+   "src": "ce(\"#FFFFFF\", contrast)",
+   "want": "s:#000000"
+  },
+  {
+   "src": "ce(\"#000000\", contrast)",
+   "want": "s:#FFFFFF"
+  },
+  {
+   "src": "ce(\"#FF0000\", mix, 50, \"#0000FF\")",
+   "want": "s:#800080"
+  },
+  {
+   "src": "ce(\"#FF0000\", lum, 20)",
+   "want": "s:#FF6666"
+  },
+  {
+   "src": "ce(\"#3366CC\", sat, -50)",
+   "want": "s:#737B8C"
+  },
+  {
+   "src": "ce(\"#FF0000\", hue, 120)",
+   "want": "s:#00FF00"
+  },
+  {
+   "src": "rgb(255, 128, 0)",
+   "want": "s:#FF8000"
+  },
+  {
+   "src": "rgb(0, 0, 0, 50)",
+   "want": "s:#80000000"
+  },
+  {
+   "src": "hsv(120, 100, 100)",
+   "want": "s:#00FF00"
+  },
+  {
+   "src": "hsv(200, 50, 80, 25)",
+   "want": "s:#4066AACC"
+  },
+  {
+   "src": "cm(100, 10, 20, 30)",
+   "want": "s:#0A141E"
+  },
+  {
+   "src": "ce(\"#ABC\", alpha, 100)",
+   "want": "s:#AABBCC"
+  },
+  {
+   "src": "df(HH:mm)",
+   "want": "s:09:07"
+  },
+  {
+   "src": "df(\"yyyy-MM-dd\")",
+   "want": "s:2027-01-05"
+  },
+  {
+   "src": "df(EEE d MMM)",
+   "want": "s:Tue 5 Jan"
+  },
+  {
+   "src": "df(h:mm a)",
+   "want": "s:9:07 AM"
+  },
+  {
+   "src": "df(HH:mm, \"2027-02-01 18:30\")",
+   "want": "s:18:30"
+  },
+  {
+   "src": "tf(\"2027-01-06\", d)",
+   "want": "n:0"
+  },
+  {
+   "src": "tf(\"2027-01-05 12:00\", h)",
+   "want": "n:2"
+  },
+  {
+   "src": "tf(\"2027-01-05 09:37\", m)",
+   "want": "n:29"
+  },
+  {
+   "src": "tf(\"2027-01-07 12:00\")",
+   "want": "s:2d 2h"
+  },
+  {
+   "src": "tf(\"2027-01-04\", d)",
+   "want": "n:-1"
+  },
+  {
+   "src": "tf(\"2027-01-05 10:12\", hm)",
+   "want": "s:1:04"
+  },
+  {
+   "src": "tf(\"2027-01-04 09:00\")",
+   "want": "s:1d ago"
+  },
+  {
+   "src": "up(df(EEE))",
+   "want": "s:TUE"
+  },
+  {
+   "src": "df(HH) >= 9 & df(HH) < 12",
+   "want": "n:1"
+  },
+  {
+   "src": "bi(level)",
+   "want": "n:40"
+  },
+  {
+   "src": "bi(status)",
+   "want": "s:Discharging"
+  },
+  {
+   "src": "bi(plugged)",
+   "want": "n:0"
+  },
+  {
+   "src": "bi(temp)",
+   "want": "n:31.5"
+  },
+  {
+   "src": "bi(volt)",
+   "want": "n:4.1"
+  },
+  {
+   "src": "bi(source)",
+   "want": "s:"
+  },
+  {
+   "src": "bi(nope)",
+   "want": "error"
+  },
+  {
+   "src": "bi(level) < 20",
+   "want": "n:0"
+  },
+  {
+   "src": "si(dark)",
+   "want": "n:1"
+  },
+  {
+   "src": "si(ringer)",
+   "want": "s:vibrate"
+  },
+  {
+   "src": "si(bright)",
+   "want": "n:120"
+  },
+  {
+   "src": "si(wpcolor)",
+   "want": "s:#334455"
+  },
+  {
+   "src": "si(alarm, HH:mm)",
+   "want": "s:10:37"
+  },
+  {
+   "src": "si(alarmmin)",
+   "want": "n:90"
+  },
+  {
+   "src": "si(nope)",
+   "want": "error"
+  },
+  {
+   "src": "rm(mfree)",
+   "want": "n:3.2"
+  },
+  {
+   "src": "rm(mtotal)",
+   "want": "n:8"
+  },
+  {
+   "src": "rm(mused)",
+   "want": "n:60"
+  },
+  {
+   "src": "rm(nope)",
+   "want": "error"
+  },
+  {
+   "src": "nc(wifi)",
+   "want": "n:1"
+  },
+  {
+   "src": "nc(type)",
+   "want": "s:wifi"
+  },
+  {
+   "src": "nc(ssid)",
+   "want": "s:"
+  },
+  {
+   "src": "nc(wsig)",
+   "want": "n:3"
+  },
+  {
+   "src": "nc(air)",
+   "want": "n:0"
+  },
+  {
+   "src": "nc(bt)",
+   "want": "n:1"
+  },
+  {
+   "src": "nc(nope)",
+   "want": "error"
+  },
+  {
+   "src": "mi(title)",
+   "want": "s:Song"
+  },
+  {
+   "src": "mi(artist)",
+   "want": "s:Band"
+  },
+  {
+   "src": "mi(app)",
+   "want": "s:YouTube Music"
+  },
+  {
+   "src": "mi(state)",
+   "want": "s:playing"
+  },
+  {
+   "src": "mi(pos)",
+   "want": "n:75"
+  },
+  {
+   "src": "mi(len)",
+   "want": "n:200"
+  },
+  {
+   "src": "mi(pct)",
+   "want": "n:38"
+  },
+  {
+   "src": "mi(postext)",
+   "want": "s:1:15"
+  },
+  {
+   "src": "mi(lentext)",
+   "want": "s:3:20"
+  },
+  {
+   "src": "mi(color)",
+   "want": "s:#112233"
+  },
+  {
+   "src": "mi(nope)",
+   "want": "error"
+  },
+  {
+   "src": "ni(count)",
+   "want": "n:3"
+  },
+  {
+   "src": "ni(count, com.chat)",
+   "want": "n:1"
+  },
+  {
+   "src": "ni(title, 1)",
+   "want": "s:Sam"
+  },
+  {
+   "src": "ni(text, 0)",
+   "want": "s:Hello there"
+  },
+  {
+   "src": "ni(app, 5)",
+   "want": "s:"
+  },
+  {
+   "src": "ni(nope)",
+   "want": "error"
+  },
+  {
+   "src": "if(mi(state) = playing, mi(artist), \"Paused\")",
+   "want": "s:Band"
+  }
+ ]
+}

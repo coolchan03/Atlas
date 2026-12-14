@@ -3,14 +3,14 @@ import { navigationRef } from '../utils/navigationRef';
 import { useAppStore, useAuthStore, useChatStore } from '../stores';
 
 /** Where an atlas://app/<where> link goes (the launcher shortcuts and the canvas widget use these). */
-export type AppLinkTarget = 'chat' | 'call' | 'record' | 'brief' | 'schedule' | 'feed' | 'widgets' | 'canvas' | 'assist' | 'ask' | 'run';
+export type AppLinkTarget = 'chat' | 'call' | 'record' | 'brief' | 'news' | 'schedule' | 'feed' | 'widgets' | 'canvas' | 'assist' | 'ask' | 'run';
 /**
  * 'assist' comes from AssistActivity when Atlas is the phone's assistant; it opens a new chat like 'chat'.
  * 'ask' (atlas://app/ask?q=...) opens a new chat with the question typed in, not sent.
  * 'run' (atlas://app/run?task=...) offers to run a saved scheduled task now. It always asks first, because any app or web page
  * can open an atlas:// link.
  */
-const TARGETS: AppLinkTarget[] = ['chat', 'call', 'record', 'brief', 'schedule', 'feed', 'widgets', 'canvas', 'assist', 'ask', 'run'];
+const TARGETS: AppLinkTarget[] = ['chat', 'call', 'record', 'brief', 'news', 'schedule', 'feed', 'widgets', 'canvas', 'assist', 'ask', 'run'];
 
 export interface AppLink { target: AppLinkTarget; text?: string }
 
@@ -74,6 +74,15 @@ function offerTaskRun(name: string): void {
   ]);
 }
 
+/** Plays the newest news briefing out loud, or opens the briefing page when there is none yet. */
+function playLatestNews(): void {
+  const { briefings, BRIEF_PROJECT } = require('../atlasTools/dailyBrief');
+  const list = (briefings() as Array<{ createdAt: number; podcast?: unknown[] }>).filter((r) => r.podcast?.length);
+  const latest = list.reduce<{ createdAt: number } | null>((best, r) => (!best || r.createdAt > best.createdAt ? r : best), null);
+  if (!latest) { navigationRef.navigate('DailyBrief'); return; }
+  navigationRef.navigate('Study', { projectId: BRIEF_PROJECT, openAt: latest.createdAt, autoPlay: true });
+}
+
 const SCREENS: Partial<Record<AppLinkTarget, string>> = {
   record: 'Recorder', brief: 'DailyBrief', schedule: 'Schedule', feed: 'OfflineFeed', widgets: 'WidgetDesigner', canvas: 'CanvasWidget',
 };
@@ -88,6 +97,7 @@ export function flushAppLink(): void {
   const screen = SCREENS[target];
   if (screen) navigationRef.navigate(screen as never);
   else if (target === 'call') navigationRef.navigate('Call', {});
+  else if (target === 'news') playLatestNews();
   else if (target === 'run' && text) offerTaskRun(text);
   else openNewChat(target === 'ask' ? text : undefined);
 }

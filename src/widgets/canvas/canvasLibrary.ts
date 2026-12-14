@@ -25,7 +25,10 @@ export function withSaved(list: SavedCanvas[], entry: { name: string; design: Ca
   if (!clean) return 'Give the design a name first.';
   const others = list.filter((s) => s.name.toLowerCase() !== clean.toLowerCase());
   if (others.length >= MAX_SAVED) return `You can keep up to ${MAX_SAVED} designs. Delete one first.`;
-  return [{ name: clean, design: normalizeCanvas(design).design, savedAt: now }, ...others];
+  // Each saved design needs its own id, so a placed widget showing one is never redrawn with another.
+  const taken = new Set(others.map((s) => s.design.id));
+  const id = taken.has(design.id) ? `${design.id.slice(0, 30)}-${now.toString(36)}` : design.id;
+  return [{ name: clean, design: normalizeCanvas({ ...design, id }).design, savedAt: now }, ...others];
 }
 
 /** The text to share: the design with a marker so a pasted copy is recognised. */

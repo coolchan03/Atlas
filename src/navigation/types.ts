@@ -53,7 +53,7 @@ export type RootStackParamList = {
   Trip: undefined;
   AskDocument: { file?: SharedFile } | undefined;
   LongRun: { /** Text put in the job box when the screen opens (offered from a chat message). */ starter?: string } | undefined;
-  Study: { projectId: string; openAt?: number };
+  Study: { projectId: string; openAt?: number; autoPlay?: boolean };
   Practice: { projectId: string; topic?: string };
   Planner: undefined;
   Rubric: undefined;

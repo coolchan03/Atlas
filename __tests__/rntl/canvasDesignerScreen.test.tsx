@@ -83,3 +83,37 @@ it('tells the model which apps a tap can open', async () => {
   expect(shown).toContain('system:<action>');
   expect(shown).toContain('Saved tasks for run: taps');
 });
+
+it('adds a starter, undoes a change, and places widgets', async () => {
+  const { NativeModules } = require('react-native');
+  const { useCanvasLibrary } = require('../../src/widgets/canvas/canvasLibrary');
+  useCanvasLibrary.setState({ saved: [] });
+  NativeModules.AtlasWidgets = {
+    setCanvasDesign: jest.fn().mockResolvedValue('x'),
+    listCanvasWidgets: jest.fn().mockResolvedValue(JSON.stringify([{ widget: 7, design: 'default', name: 'Clock and battery' }])),
+    assignCanvasWidget: jest.fn().mockResolvedValue(true),
+    pinCanvasWidget: jest.fn().mockResolvedValue(true),
+  };
+  useCanvasWidget.setState({ past: [], future: [] });
+  const screen = render(<CanvasDesignerScreen />);
+  await waitFor(() => expect(screen.getByText(/Widget 1: Clock and battery/)).toBeTruthy());
+  fireEvent.press(screen.getByTestId('canvas-starter-add-preset-uv'));
+  expect(useCanvasLibrary.getState().saved[0].name).toBe('UV today');
+  fireEvent.press(screen.getByTestId('canvas-add-chart'));
+  expect(useCanvasWidget.getState().design.layers.at(-1)?.kind).toBe('chart');
+  fireEvent.press(screen.getByTestId('canvas-undo'));
+  expect(useCanvasWidget.getState().design.layers).toHaveLength(DEFAULT_CANVAS.layers.length);
+  fireEvent.press(screen.getByTestId('canvas-placed-change-0'));
+  const uvId = useCanvasLibrary.getState().saved[0].design.id;
+  fireEvent.press(screen.getByTestId(`canvas-placed-pick-${uvId}`));
+  await waitFor(() => expect(NativeModules.AtlasWidgets.assignCanvasWidget).toHaveBeenCalledWith(7, uvId));
+  expect(NativeModules.AtlasWidgets.setCanvasDesign).toHaveBeenCalled();
+  fireEvent.press(screen.getByTestId('canvas-place'));
+  await waitFor(() => expect(NativeModules.AtlasWidgets.pinCanvasWidget).toHaveBeenCalledWith(DEFAULT_CANVAS.id));
+  fireEvent.press(screen.getByTestId('canvas-starter-use-preset-uv'));
+  expect(useCanvasWidget.getState().design.name).toBe('UV today');
+  fireEvent.press(screen.getByTestId('canvas-layer-more-0'));
+  fireEvent.changeText(screen.getByTestId('canvas-layer-f-0'), 'opacity: $if(gv(open) = 1, 1, 0.5)$');
+  expect(useCanvasWidget.getState().design.layers[0].f).toEqual({ opacity: '$if(gv(open) = 1, 1, 0.5)$' });
+  delete NativeModules.AtlasWidgets;
+});

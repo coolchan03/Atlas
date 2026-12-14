@@ -8,6 +8,7 @@ import { Button } from '../../components/Button';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { useTheme } from '../../theme';
 import { exportText, importText, useCanvasLibrary } from './canvasLibrary';
+import { CANVAS_PRESETS, presetDesign } from './canvasPresets';
 import type { CanvasDesign } from './canvasDesign';
 
 interface Props {
@@ -34,7 +35,7 @@ export const SavedDesigns: React.FC<Props> = ({ design, onUse, onNote }) => {
   };
   const use = (title: string, d: CanvasDesign): void => {
     const issues = onUse(d);
-    onNote(issues.length ? `${title} is on the widget, with changes: ${issues.join('; ')}` : `${title} is on the widget.`);
+    onNote(issues.length ? `Editing ${title}, with changes: ${issues.join('; ')}` : `Editing ${title}.`);
   };
   const bringIn = (): void => {
     if (pasted === null) return;
@@ -46,10 +47,27 @@ export const SavedDesigns: React.FC<Props> = ({ design, onUse, onNote }) => {
     onNote(got.issues.length ? `Added ${got.name}, with changes: ${got.issues.join('; ')}` : `Added ${got.name} to your designs.`);
   };
 
+  const addStarter = (index: number): void => {
+    const preset = CANVAS_PRESETS[index];
+    const problem = save(preset.name, presetDesign(preset));
+    onNote(problem ?? `${preset.name} is in your designs. Press Edit to change it, or put it on a widget under Widgets on your home screen.`);
+  };
+
   return (
     <View style={styles.box}>
+      <Text style={[styles.heading, { color: colors.text }]}>Starter widgets</Text>
+      {CANVAS_PRESETS.map((p, i) => (
+        <View key={p.id} style={styles.row} testID={`canvas-starter-${p.id}`}>
+          <View style={styles.grow}>
+            <Text style={[styles.text, { color: colors.text }]}>{p.name}</Text>
+            <Text style={[styles.meta, { color: colors.textMuted }]}>{p.about}</Text>
+          </View>
+          <Button title="Add" size="small" variant="outline" onPress={() => addStarter(i)} testID={`canvas-starter-add-${p.id}`} />
+          <Button title="Edit" size="small" variant="outline" onPress={() => use(p.name, presetDesign(p))} testID={`canvas-starter-use-${p.id}`} />
+        </View>
+      ))}
       <Text style={[styles.heading, { color: colors.text }]}>Saved designs</Text>
-      <Text style={[styles.meta, { color: colors.textMuted }]}>Every canvas widget on your home screen shows the design that is on the widget now.</Text>
+      <Text style={[styles.meta, { color: colors.textMuted }]}>Each canvas widget on your home screen can show a different design: pick it under Widgets on your home screen.</Text>
       <View style={styles.row}>
         <TextInput value={name} onChangeText={setName} placeholder="Name for this design" placeholderTextColor={colors.textMuted}
           style={[field, styles.grow]} testID="canvas-save-name" />
@@ -58,7 +76,7 @@ export const SavedDesigns: React.FC<Props> = ({ design, onUse, onNote }) => {
       {saved.map((s) => (
         <View key={s.name} style={styles.row} testID={`canvas-saved-${s.name}`}>
           <Text style={[styles.text, { color: colors.text }]} numberOfLines={1}>{s.name}</Text>
-          <Button title="Use" size="small" onPress={() => use(s.name, s.design)} testID={`canvas-use-${s.name}`} />
+          <Button title="Edit" size="small" onPress={() => use(s.name, s.design)} testID={`canvas-use-${s.name}`} />
           <Button title="Share" size="small" variant="outline" onPress={() => share(s.name, s.design)} />
           <Button title="Delete" size="small" variant="outline" onPress={() => { remove(s.name); onNote(`Deleted ${s.name}.`); }} testID={`canvas-delete-${s.name}`} />
         </View>

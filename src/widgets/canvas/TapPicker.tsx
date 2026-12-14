@@ -19,7 +19,16 @@ export const QUICK_TAPS: Array<{ label: string; value: string }> = [
   { label: 'Torch', value: 'system:torch' },
   { label: 'Play or pause', value: 'system:play_pause' },
   { label: 'Camera', value: 'system:camera' },
+  { label: 'Shuffle a playlist', value: 'shuffle:https://music.youtube.com/playlist?list=' },
+  { label: 'Latest news', value: 'atlas://app/news' },
+  { label: 'Next track', value: 'system:next_track' },
+  { label: 'Volume up', value: 'system:volume_up' },
+  { label: 'Flip a switch', value: 'toggle:' },
+  { label: 'Settings page', value: 'intent:android.settings.' },
+  { label: 'Tasker or broadcast', value: 'broadcast:' },
+  { label: 'Update data', value: 'update' },
   { label: 'Redraw', value: 'refresh' },
+  { label: 'Block taps', value: 'none' },
 ];
 
 /** The line under the box: what the tap will do, or why it will not be kept. */
@@ -48,7 +57,7 @@ export const TapPicker: React.FC<Props> = ({ value, testID, onChange }) => {
   return (
     <View style={styles.box}>
       <Text style={muted}>Tap does</Text>
-      <TextInput value={typed} onChangeText={set} autoCapitalize="none" autoCorrect={false} placeholder="https://, ask:, run:, app:, system:"
+      <TextInput value={typed} onChangeText={set} autoCapitalize="none" autoCorrect={false} placeholder="https://, ask:, run:, app:, system:, toggle:, shuffle:"
         placeholderTextColor={colors.textMuted} style={field} testID={testID} />
       <Text style={muted} testID={`${testID}-note`}>{tapNote(typed)}</Text>
       <View style={styles.row}>
