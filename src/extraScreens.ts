@@ -14,6 +14,7 @@ import { HowToScreen } from './howto/HowToScreen';
 import { LessonCardsScreen } from './language/LessonCardsScreen';
 import { LookUpScreen } from './lookup/LookUpScreen';
 import { JobsScreen } from './jobs/JobsScreen';
+import { PracticeScreen } from './practice/PracticeScreen';
 
 registerScreen({ name: 'Watchers', component: WatchersScreen });
 registerScreen({ name: 'GameSheets', component: GameSheetsScreen });
@@ -25,6 +26,7 @@ registerScreen({ name: 'HowTo', component: HowToScreen });
 registerScreen({ name: 'LessonCards', component: LessonCardsScreen });
 registerScreen({ name: 'LookUp', component: LookUpScreen });
 registerScreen({ name: 'Jobs', component: JobsScreen });
+registerScreen({ name: 'Practice', component: PracticeScreen });
 
 // The canvas widget redraws itself on the phone; this keeps its data sources current while the app runs. Off without widget support.
 startCanvasWidget();

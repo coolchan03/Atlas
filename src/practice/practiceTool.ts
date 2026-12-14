@@ -1,0 +1,71 @@
+/** The chat tool for the person's practice: add a client or lead, add a deadline, log time, list what is due. */
+import type { ToolDefinition } from '../services/tools/types';
+import { CLIENT_STAGES, addDeadline, deadlinesSoon, dueWords, duration, logTime, newClient, parseDay, unbilled, type Client, type ClientStage } from './clients';
+import { MAX_CLIENTS, usePractice } from './practiceStore';
+
+const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+export function findClient(clients: Client[], name: string): Client | null {
+  const n = name.toLowerCase();
+  const exact = clients.filter((c) => c.name.toLowerCase() === n);
+  if (exact.length === 1) return exact[0];
+  const hits = clients.filter((c) => c.name.toLowerCase().includes(n));
+  return hits.length === 1 ? hits[0] : null;
+}
+
+function clientAction(action: string, args: Record<string, unknown>, c: Client): string {
+  const { put } = usePractice.getState();
+  if (action === 'deadline') {
+    const due = parseDay(str(args.date));
+    if (due === null) throw new Error('date must be YYYY-MM-DD');
+    put(addDeadline(c, str(args.what), due));
+    return `Deadline for ${c.name} saved: ${str(args.what)} on ${str(args.date)}. A reminder comes three days before and on the day.`;
+  }
+  if (action === 'time') {
+    put(logTime(c, { minutes: Math.round(Number(args.minutes)), note: str(args.what) }));
+    return `Logged ${duration(Math.round(Number(args.minutes)))} for ${c.name}.`;
+  }
+  if (action === 'stage') {
+    const stage = str(args.stage) as ClientStage;
+    if (!CLIENT_STAGES.some((s) => s.id === stage)) throw new Error(`stage must be one of ${CLIENT_STAGES.map((s) => s.id).join(', ')}`);
+    put({ ...c, stage, updatedAt: Date.now() });
+    return `${c.name} is now ${stage}.`;
+  }
+  if (action === 'show') {
+    const open = unbilled(c).reduce((s, h) => s + h.minutes, 0);
+    return [`${c.name} (${c.stage})`, c.services.length ? `Services: ${c.services.join(', ')}` : '', `Unbilled time: ${duration(open)}`, ...c.deadlines.filter((d) => !d.done).map((d) => `Due ${new Date(d.due).toDateString()}: ${d.label}`), c.notes].filter(Boolean).join('\n');
+  }
+  throw new Error(`Unknown action: ${action}`);
+}
+
+export async function runPracticeTool(args: Record<string, unknown>): Promise<string> {
+  const action = str(args.action) || 'due';
+  const { clients } = usePractice.getState();
+  if (action === 'due') return deadlinesSoon(clients).map((d) => `${d.client.name}: ${d.deadline.label} ${dueWords(d.days)}`).join('\n') || 'Nothing is due in the next two weeks.';
+  if (action === 'list') return clients.map((c) => `${c.name} (${c.stage})`).join('\n') || 'No clients saved yet.';
+  const name = str(args.client);
+  if (!name) throw new Error('Missing required parameter: client');
+  if (action === 'add') {
+    if (findClient(clients, name)?.name.toLowerCase() === name.toLowerCase()) return `${name} is already saved.`;
+    const c = newClient(name, { stage: (str(args.stage) as ClientStage) || 'lead', services: str(args.what) ? [str(args.what)] : [] });
+    return usePractice.getState().add(c) ? `Saved ${c.name} as a ${c.stage}.` : `The list is full (${MAX_CLIENTS}).`;
+  }
+  const found = findClient(clients, name);
+  if (!found) return `No single client matches "${name}". Use list to see them.`;
+  return clientAction(action, args, found);
+}
+
+export const PRACTICE_TOOL_SPECS: ToolDefinition[] = [
+  {
+    id: 'practice_clients', name: 'practice_clients', displayName: 'My practice', icon: 'briefcase',
+    description: 'The person\'s own consulting, bookkeeping and tax clients. Actions: due (deadlines in the next two weeks), list, add (client, stage lead/proposal/active/past, what = service), show (client), deadline (client, what, date YYYY-MM-DD), time (client, minutes, what), stage (client, stage). Stays on this device. Filing dates are the ones the person gives; never state a tax deadline as fact without a source.',
+    parameters: {
+      action: { type: 'string', description: 'due, list, add, show, deadline, time or stage (default due)' },
+      client: { type: 'string', description: 'The client\'s name' },
+      what: { type: 'string', description: 'What is due, the work done, or the service' },
+      date: { type: 'string', description: 'YYYY-MM-DD, for deadline' },
+      minutes: { type: 'number', description: 'Minutes worked, for time' },
+      stage: { type: 'string', description: 'lead, proposal, active or past' },
+    },
+  },
+];

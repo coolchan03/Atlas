@@ -1,0 +1,96 @@
+/**
+ * The person's own practice: clients (leads to past), deadlines across clients, the setup checklist, a pricing helper,
+ * and finding clients. Everything stays on the device; Atlas drafts and the person sends.
+ */
+import React, { useState } from 'react';
+import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useThemedStyles } from '../theme/useThemedStyles';
+import type { ThemeColors } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { Button } from '../components/Button';
+import { EmptyState } from '../components/EmptyState';
+import { CLIENT_STAGES, deadlinesSoon, dueWords, newClient } from './clients';
+import { usePractice } from './practiceStore';
+import { ClientDetail } from './ClientDetail';
+import { DeadlinesTab, FindClientsTab, PricingTab, SetupTab } from './PracticeTabs';
+
+const TABS = [
+  { id: 'clients', label: 'Clients' }, { id: 'deadlines', label: 'Deadlines' }, { id: 'find', label: 'Find clients' },
+  { id: 'pricing', label: 'Pricing' }, { id: 'setup', label: 'Setup' },
+] as const;
+type Tab = typeof TABS[number]['id'];
+
+const ClientsTab: React.FC = () => {
+  const styles = useThemedStyles(createStyles);
+  const clients = usePractice((s) => s.clients);
+  const [name, setName] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const now = Date.now();
+  const next = new Map(deadlinesSoon(clients, now).map((d) => [d.client.id, d] as const).reverse());
+  const add = () => {
+    try { const c = newClient(name); if (!usePractice.getState().add(c)) throw new Error('The list is full.'); setName(''); setError(null); setOpen(c.id); }
+    catch (e) { setError((e as Error).message); }
+  };
+  return (
+    <View style={styles.box}>
+      <TextInput value={name} onChangeText={setName} placeholder="Client or lead name" style={styles.input} accessibilityLabel="Client name" testID="practice-client-name" />
+      <Button title="Add" onPress={add} disabled={!name.trim()} testID="practice-client-add" />
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {clients.length === 0 ? <EmptyState icon="briefcase" title="No clients yet" body="Add a lead or a client above. Each one keeps its deadlines, time, intake and letters." testID="practice-empty" /> : null}
+      {clients.map((c) => {
+        const due = next.get(c.id);
+        return (
+          <View key={c.id} style={styles.card} testID={`practice-client-${c.id}`}>
+            <TouchableOpacity onPress={() => setOpen(open === c.id ? null : c.id)} accessibilityRole="button" accessibilityState={{ expanded: open === c.id }} testID={`practice-open-${c.id}`}>
+              <Text style={styles.name}>{c.name}</Text>
+              <Text style={styles.meta}>{CLIENT_STAGES.find((s) => s.id === c.stage)?.label}{c.services.length ? `, ${c.services.join(', ')}` : ''}</Text>
+              {due ? <Text style={due.days < 0 ? styles.late : styles.due}>{`${due.deadline.label} ${dueWords(due.days)}`}</Text> : null}
+            </TouchableOpacity>
+            {open === c.id ? <ClientDetail client={c} /> : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+};
+
+export const PracticeScreen: React.FC = () => {
+  const styles = useThemedStyles(createStyles);
+  const [tab, setTab] = useState<Tab>('clients');
+  return (
+    <SafeAreaView style={styles.fill} edges={['top']}>
+      <ScreenHeader title="My practice" />
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" testID="practice-screen">
+        <View style={styles.tabs}>
+          {TABS.map((t) => (
+            <TouchableOpacity key={t.id} onPress={() => setTab(t.id)} accessibilityRole="tab" accessibilityState={{ selected: tab === t.id }} style={[styles.tab, tab === t.id && styles.tabOn]} testID={`practice-tab-${t.id}`}>
+              <Text style={tab === t.id ? styles.tabTextOn : styles.tabText}>{t.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {tab === 'clients' ? <ClientsTab /> : tab === 'deadlines' ? <DeadlinesTab /> : tab === 'find' ? <FindClientsTab /> : tab === 'pricing' ? <PricingTab /> : <SetupTab />}
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const createStyles = (colors: ThemeColors) => ({
+  fill: { flex: 1, backgroundColor: colors.background },
+  body: { padding: SPACING.lg, gap: SPACING.sm },
+  box: { gap: SPACING.sm },
+  tabs: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.xs, marginBottom: SPACING.sm },
+  tab: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
+  tabOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  tabText: { ...TYPOGRAPHY.bodySmall, color: colors.text },
+  tabTextOn: { ...TYPOGRAPHY.bodySmall, color: colors.background },
+  input: { ...TYPOGRAPHY.body, color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: SPACING.md },
+  card: { padding: SPACING.md, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, gap: SPACING.xs },
+  name: { ...TYPOGRAPHY.body, color: colors.text },
+  meta: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
+  due: { ...TYPOGRAPHY.bodySmall, color: colors.primary },
+  late: { ...TYPOGRAPHY.bodySmall, color: colors.error },
+  error: { ...TYPOGRAPHY.bodySmall, color: colors.error },
+});

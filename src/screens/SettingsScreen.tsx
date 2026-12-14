@@ -143,6 +143,7 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'user', title: 'About you', desc: 'What Atlas knows about you: your details, standing instructions, saved memories, and web form autofill', screen: 'AboutYou' as const },
                 { icon: 'github', title: 'GitHub', desc: 'Let Atlas read your repos and make changes on its own branches, with your yes for each change', screen: 'GitHub' as const },
                 { icon: 'briefcase', title: 'Job applications', desc: 'Save postings, research the company, tailor your resume, draft cover letters and practise interviews', screen: 'Jobs' as any },
+                { icon: 'briefcase', title: 'My practice', desc: 'Your consulting, bookkeeping and tax clients: deadlines, time and invoices, intake, letters, pricing and setup', screen: 'Practice' as any },
                 { icon: 'users', title: 'People', desc: 'People to keep in touch with, next steps and check-in reminders', screen: 'People' as const },
                 { icon: 'eye', title: 'Watchers', desc: 'Everything Atlas watches: web pages, GitHub repos, YouTube channels, company results and news', screen: 'Watchers' as any },
                 { icon: 'share-2', title: 'People, projects and places', desc: 'Who and what comes up across your chats, and how they connect', screen: 'Ontology' as any },

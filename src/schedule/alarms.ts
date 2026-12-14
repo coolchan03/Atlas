@@ -61,7 +61,8 @@ export async function syncAlarms(now = Date.now()): Promise<boolean> {
   const people = (require('../crm/crmReminders') as typeof import('../crm/crmReminders')).peopleAlarms((require('../crm/contactStore') as typeof import('../crm/contactStore')).useContacts.getState().contacts, now, quiet);
   // Job follow-ups and interview mornings (jobs/jobs.ts) ride on it too.
   const jobs = (require('../jobs/jobs') as typeof import('../jobs/jobs')).jobAlarms((require('../jobs/jobStore') as typeof import('../jobs/jobStore')).useJobs.getState().jobs, now).map((a) => ({ ...a, at: heldUntilAfterQuiet(quiet, a.at) }));
-  try { await module.setAlarms(JSON.stringify([...alarmsFor(useSchedule.getState().tasks, now, quiet), ...people, ...jobs])); return true; } catch { return false; /* alarms are a convenience */ }
+  const practice = (require('../practice/clients') as typeof import('../practice/clients')).practiceAlarms((require('../practice/practiceStore') as typeof import('../practice/practiceStore')).usePractice.getState().clients, now).map((a) => ({ ...a, at: heldUntilAfterQuiet(quiet, a.at) }));
+  try { await module.setAlarms(JSON.stringify([...alarmsFor(useSchedule.getState().tasks, now, quiet), ...people, ...jobs, ...practice])); return true; } catch { return false; /* alarms are a convenience */ }
 }
 
 export type NotificationStatus = 'ready' | 'off' | 'unavailable';
@@ -115,5 +116,9 @@ export function startAlarmSync(): () => void {
   const jobStore = (require('../jobs/jobStore') as typeof import('../jobs/jobStore')).useJobs;
   let lastJobs = jobKey(jobStore.getState().jobs);
   const stopJobs = jobStore.subscribe((s) => { const key = jobKey(s.jobs); if (key !== lastJobs) void syncAlarms(); lastJobs = key; });
-  return () => { stopTasks(); stopQuiet(); stopPeople(); stopJobs(); };
+  const practiceStore = (require('../practice/practiceStore') as typeof import('../practice/practiceStore')).usePractice;
+  const dueKey = (list: Array<{ deadlines: Array<{ id: string; due: number; done: boolean }> }>) => JSON.stringify(list.map((c) => c.deadlines.map((d) => [d.id, d.due, d.done])));
+  let lastDue = dueKey(practiceStore.getState().clients);
+  const stopPractice = practiceStore.subscribe((s) => { const key = dueKey(s.clients); if (key !== lastDue) void syncAlarms(); lastDue = key; });
+  return () => { stopTasks(); stopQuiet(); stopPeople(); stopJobs(); stopPractice(); };
 }

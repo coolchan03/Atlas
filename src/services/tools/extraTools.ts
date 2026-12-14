@@ -16,6 +16,7 @@ import { HOW_TO_TOOL_SPECS } from '../../howto/howToGuide';
 import { SAVE_LINK_TOOL_SPECS } from '../../knowledge/saveLink';
 import { COMPANY_WATCH_TOOL_SPECS } from '../../watch/companyWatchTool';
 import { JOB_TOOL_SPECS } from '../../jobs/jobTool';
+import { PRACTICE_TOOL_SPECS } from '../../practice/practiceTool';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...SCREEN_TOOL_SPECS,
@@ -31,6 +32,7 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...CANVAS_TOOL_SPECS,
   ...PDF_FORM_TOOL_SPECS,
   ...JOB_TOOL_SPECS,
+  ...PRACTICE_TOOL_SPECS,
 ];
 
 /** Permission groups for these tools, shown with the other groups on the tools screen (chatTools.ts). */
@@ -45,6 +47,7 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'ontology', label: 'People and projects', hint: 'Remember the people, projects and places from your chats and how they connect', tools: ['ontology'] },
   { id: 'howto', label: 'How-to steps', hint: 'Your steps for pushing code, building the APK or Windows app, and publishing a site', tools: ['how_to'] },
   { id: 'jobs', label: 'Job applications', hint: 'Save job postings, track each application\'s stage, and get follow-up and interview reminders. Atlas never applies or sends anything for you', tools: ['job_applications'] },
+  { id: 'practice', label: 'My practice', hint: 'Your consulting, bookkeeping and tax clients: deadlines, logged time and what is due', tools: ['practice_clients'] },
   { id: 'watchers', label: 'Watch channels', hint: 'Watch a YouTube channel and get notes on each new video from its captions', tools: ['watch_youtube_channel'] },
 ];
 
@@ -67,6 +70,7 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   save_link: /\b(save|keep|add|store)\b.*\b(link|page|article|url|this)\b|https?:\/\//i,
   ontology: /\b(who is|works? (on|at|with)|my (boss|friend|colleague|partner|client|sister|brother|mum|mom|dad)|remember (that|him|her|them)|project|people)\b/i,
   job_applications: /\b(jobs?|applications?|applied|apply|posting|interviews?|recruiter|hiring|offer|resume|cv|cover letter)\b/i,
+  practice_clients: /\b(clients?|leads?|practice|bookkeeping|engagement|billable|hours? (for|on)|log(ged)? \d+|deadlines?|due|filing|invoice)\b/i,
   watch_youtube_channel: /\b(youtube|channel|new videos?|subscribe|uploads?)\b/i,
 };
 
@@ -86,6 +90,7 @@ export async function runExtraTool(name: string, args: Record<string, unknown>, 
   if (name === 'design_canvas_widget' || name === 'canvas_widget_show') return (require('../../widgets/canvas/canvasTool') as typeof import('../../widgets/canvas/canvasTool')).runCanvasTool(args);
   if (name === 'pdf_form_fields' || name === 'pdf_form_fill') return (require('../../pdfForms/pdfFormTool') as typeof import('../../pdfForms/pdfFormTool')).runPdfFormTool(name, args);
   if (name === 'job_applications') return (require('../../jobs/jobTool') as typeof import('../../jobs/jobTool')).runJobTool(args);
+  if (name === 'practice_clients') return (require('../../practice/practiceTool') as typeof import('../../practice/practiceTool')).runPracticeTool(args);
   if (name === 'open_in_vscode') return (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args);
   throw new Error(`Unknown tool: ${name}`);
 }
