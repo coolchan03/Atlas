@@ -105,7 +105,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'PDF forms', route: 'PdfForms', icon: 'file-text', keywords: 'pdf form fill fields fillable application save copy' },
   { title: 'Watchers', route: 'Watchers', icon: 'eye', keywords: 'watch monitor page changes github repo youtube channel earnings competitor news alerts' },
   { title: 'Game sheets and dice', route: 'GameSheets', icon: 'hexagon', keywords: 'dnd dungeons dragons tabletop rpg character sheet dice roll game master gm text adventure' },
-  { title: 'Canvas widget designer', route: 'CanvasWidget', icon: 'layers', keywords: 'widget kwgt home screen design layers shapes progress ring weather battery clock tap action launcher' },
+  { title: 'Make a widget', route: 'CanvasWidget', icon: 'layers', keywords: 'canvas widget designer make build kwgt home screen design layers shapes progress ring weather battery clock tap action launcher uv playlist shuffle news starter music notifications tasker' },
   { title: 'Widget designer', route: 'WidgetDesigner', icon: 'layout', keywords: 'widget home screen simple colors background launcher' },
   { title: 'People, projects and places', route: 'Ontology', icon: 'share-2', keywords: 'ontology map graph entities people projects places links relationships knowledge' },
   { title: 'People', route: 'People', icon: 'users', keywords: 'crm contacts keep in touch friends follow up birthday reminders relationships' },

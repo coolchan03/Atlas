@@ -30,6 +30,7 @@ import { useKeyboardAwarePopover } from './useKeyboardAwarePopover';
 import { useAppStore } from '../../stores';
 import { useUiModeStore } from '../../stores';
 import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
+import { VISION_RELOAD_NOTE } from '../../services/visionComeback';
 
 interface ChatInputProps {
   /** Text put in the box when it appears (a project's quick start); the person edits and sends it. */
@@ -59,6 +60,8 @@ interface ChatInputProps {
   isRemote?: boolean;
   /** True when the active model IS a vision model but its projector isn't installed (repairable). */
   visionNeedsRepair?: boolean;
+  /** Present when the model's vision file is switched off, archived or detached: turns it back on and loads the model again. Resolves to whether vision is ready. */
+  onBringBackVision?: () => Promise<boolean>;
   activeSpotlight?: number | null;
   /** Opens the shared fullscreen image viewer when a pending (pre-send)
    * attachment thumbnail is tapped — the same handler in-message images use. */
@@ -88,8 +91,18 @@ const buildNoVisionAlert = (opts: {
   /** The active model IS a vision model but its projector (mmproj) isn't installed — repairable. */
   needsRepair?: boolean;
   onRepairVision?: () => void;
+  /** The vision file was set aside and can come back: the model is unloaded and loaded again with it. */
+  onComeBack?: () => void;
   dismiss: () => void;
 }): AlertState => {
+  if (opts.onComeBack && !opts.isRemote) {
+    const comeBack = opts.onComeBack;
+    return showAlert(
+      'Vision Is Off',
+      `${VISION_RELOAD_NOTE}\n\nAfter that you can pick the picture.`,
+      [{ text: 'Cancel', onPress: opts.dismiss }, { text: 'Load with vision', onPress: () => { opts.dismiss(); comeBack(); } }],
+    );
+  }
   if (opts.isRemote) {
     return showAlert(
       'Vision Not Supported',
@@ -139,13 +152,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   placeholder = 'Message',
   supportsVision = false,
   visionNeedsRepair = false,
+  onBringBackVision,
   conversationId,
   imageModelLoaded = false,
   onImageModeChange,
   onOpenSettings: _onOpenSettings,
-  queueCount = 0,
-  queuedTexts = [],
-  onClearQueue,
+  queueCount = 0, queuedTexts = [], onClearQueue,
   onToolsPress,
   enabledToolCount = 0,
   supportsToolCalling = false,
@@ -259,7 +271,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   const handleVisionPress = () => {
     if (!supportsVision) {
-      setAlertState(buildNoVisionAlert({ isRemote, needsRepair: visionNeedsRepair, onRepairVision, dismiss: () => setAlertState(hideAlert()) }));
+      const onComeBack = onBringBackVision ? () => { void onBringBackVision().then((ok) => { if (ok) handlePickImage(); }); } : undefined;
+      setAlertState(buildNoVisionAlert({ isRemote, needsRepair: visionNeedsRepair, onRepairVision, onComeBack, dismiss: () => setAlertState(hideAlert()) }));
       return;
     }
     handlePickImage();

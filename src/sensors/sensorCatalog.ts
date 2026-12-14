@@ -76,3 +76,30 @@ export function axisBars(type: number, v: number[] | undefined): Array<{ axis: s
   if (!scale || !v || v.length < 3) return null;
   return ['x', 'y', 'z'].map((axis, i) => ({ axis, value: v[i], fraction: Math.max(-1, Math.min(1, (Number.isFinite(v[i]) ? v[i] : 0) / scale)) }));
 }
+
+/** Sensors that report x, y and z: their graph draws one line per axis. */
+const TRIPLES = new Set([1, 4, 9, 10, 11, 15, 20]);
+/** Sensors whose one number is how strong the x, y and z reading is overall, and its unit. */
+const STRENGTH: Record<number, string> = { 1: 'm/s²', 4: 'rad/s', 9: 'm/s²', 10: 'm/s²' };
+
+/**
+ * The one short number shown for a sensor, rounded so it does not flicker: how strong a motion reading is, the light level, the
+ * pressure and so on. Empty for the direction sensors, whose graph says more than their numbers.
+ */
+export function readout(type: number, v: number[], units: Units): string {
+  const unit = STRENGTH[type];
+  if (unit) return `${fixed(Math.hypot(v[0], v[1], v[2]))} ${unit}`;
+  if (type === 2) return `${fixed(Math.hypot(v[0], v[1], v[2]), 0)} µT`;
+  if (TRIPLES.has(type)) return '';
+  const info = SENSOR_INFO[type];
+  return info ? info.show(v, units) : fixed(v[0]);
+}
+
+/** What a sensor's live graph draws from one reading: one value per line, or null when a graph does not suit it (on or off sensors, steps). */
+export function graphPoint(type: number, v: number[] | undefined): number[] | null {
+  if (!v?.length || !v.every(Number.isFinite)) return null;
+  if (TRIPLES.has(type)) return v.length >= 3 ? v.slice(0, 3) : null;
+  if (type === 2) return [Math.hypot(v[0], v[1], v[2])];
+  if ([8, 17, 18, 19, 29, 30].includes(type)) return null;
+  return [v[0]];
+}

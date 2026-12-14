@@ -11,8 +11,10 @@ import { ScreenBackground } from '../components/ScreenBackground';
 import { useMaps, watchPosition, fmtCoord, fmtDistance } from '../atlasMaps/maps';
 import { fmtTemp, fmtWind, useUnits } from '../atlasTools/units';
 import { PressureCard } from '../screens/compass/PressureCard';
-import { SENSOR_INFO, NEEDS_PERMISSION, labelOf, metaOf, groupSensors, axisBars } from './sensorCatalog';
-import { useSensors } from './useSensors';
+import { SENSOR_INFO, NEEDS_PERMISSION, labelOf, metaOf, groupSensors, readout, type ListedSensor } from './sensorCatalog';
+import { HISTORY_POINTS, useSensors } from './useSensors';
+import { Sparkline } from './Sparkline';
+import { Fold } from '../components/Fold';
 import { realBatteryTemp } from '../utils/batteryTemp';
 import { shownOnly } from '../platform/featureSupport';
 
@@ -33,18 +35,27 @@ const Live: React.FC<{ on: boolean; colors: { primary: string; border: string } 
   return <View accessibilityLabel={on ? 'Live' : 'No reading yet'} style={[styles.dot, { backgroundColor: fill, borderColor: fill }]} />;
 };
 
-/** One axis of an x/y/z reading: a centred bar that grows to the left for negative values and to the right for positive ones. */
-const AxisBar: React.FC<{ axis: string; fraction: number; colors: { primary: string; border: string; textMuted: string } }> = ({ axis, fraction, colors }) => {
-  const reach = Math.abs(fraction) * 50;
-  const left: `${number}%` = `${fraction >= 0 ? 50 : 50 - reach}%`;
-  const width: `${number}%` = `${reach}%`;
+/** Groups open when the screen opens; the rest are folded until tapped. */
+const OPEN_GROUPS = new Set(['environment', 'motion']);
+type Colors = ReturnType<typeof useTheme>['colors'];
+
+/** One sensor: its name, one rounded number, and a small graph of the last half minute when a graph suits it. */
+const SensorCard: React.FC<{ sensor: ListedSensor; value?: number[]; history?: number[][]; silent: boolean; colors: Colors; units: ReturnType<typeof useUnits> }> = ({ sensor, value, history, silent, colors, units }) => {
+  const info = SENSOR_INFO[sensor.type];
+  const waiting = silent ? (NEEDS_PERMISSION.has(sensor.type) ? 'Needs a permission Atlas does not ask for here' : 'No reading (permission needed or the phone does not report it)') : 'Waiting for a reading';
+  const lines = [colors.primary, colors.success, colors.info];
   return (
-    <View style={styles.axisRow}>
-      <Text style={[styles.axisName, { color: colors.textMuted }]}>{axis}</Text>
-      <View style={[styles.track, { backgroundColor: colors.border }]}>
-        <View style={[styles.fill2, { backgroundColor: colors.primary, width, left }]} />
+    <Card style={styles.card} testID={`sensor-${sensor.type}`}>
+      <View style={styles.head}>
+        <Icon name={metaOf(sensor.type).icon} size={16} color={colors.primary} />
+        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{labelOf(sensor)}</Text>
+        {value && <Text style={[styles.reading, { color: colors.text }]} testID={`sensor-value-${sensor.type}`}>{readout(sensor.type, value, units)}</Text>}
+        <Live on={!!value} colors={colors} />
       </View>
-    </View>
+      {!value && <Text style={[styles.meta, { color: colors.textSecondary }]} testID={`sensor-value-${sensor.type}`}>{waiting}</Text>}
+      {value && history && history.length > 1 && <Sparkline points={history} colors={lines} slots={HISTORY_POINTS} testID={`sensor-graph-${sensor.type}`} />}
+      <Text style={[styles.meta, { color: colors.textMuted }]}>{info?.hint ?? [sensor.name, sensor.vendor].filter(Boolean).join(', ')}</Text>
+    </Card>
   );
 };
 
@@ -53,7 +64,7 @@ export const SensorsScreen: React.FC = () => {
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
   const units = useUnits();
-  const { available, sensors, values, silent } = useSensors();
+  const { available, sensors, values, history, silent } = useSensors();
   const fix = useMaps((s) => s.lastFix);
   const [batteryTemp, setBatteryTemp] = useState<number | null>(null);
   const [gpsMessage, setGpsMessage] = useState('');
@@ -81,7 +92,7 @@ export const SensorsScreen: React.FC = () => {
       <ScreenBackground screenKey="Sensors" />
       <ScreenHeader title="Sensors" />
       <ScrollView contentContainerStyle={styles.body}>
-        <Text style={[styles.note, { color: colors.textSecondary }]}>Every sensor this phone has, reading live while this screen is open. Nothing is recorded or sent anywhere, except the air pressure history kept on this phone for the weather trend.</Text>
+        <Text style={[styles.note, { color: colors.textSecondary }]}>Every sensor this phone has, live while this screen is open. Graphs show the last half minute. Nothing is recorded or sent anywhere, except the air pressure history kept on this phone for the weather trend.</Text>
 
         <View style={styles.tools}>
           {shownOnly(TOOLS, (t) => t.to).map((t) => (
@@ -97,7 +108,7 @@ export const SensorsScreen: React.FC = () => {
           <View style={styles.head}><Icon name="map-pin" size={16} color={colors.primary} /><Text style={[styles.title, { color: colors.text }]}>GPS</Text><Live on={!!fix} colors={colors} /></View>
           {fix ? (
             <>
-              <Text style={[styles.reading, { color: colors.text }]}>{fmtCoord(fix.lat, fix.lon)}</Text>
+              <Text style={[styles.big, { color: colors.text }]}>{fmtCoord(fix.lat, fix.lon)}</Text>
               <Text style={[styles.meta, { color: colors.textSecondary }]}>
                 Accuracy {fmtDistance(fix.accuracy, units.imperial)}{gpsAltitude !== null ? ` · Height ${fmtDistance(gpsAltitude, units.imperial)}` : ''}{fix.speed > 0.5 ? ` · Speed ${fmtWind(fix.speed * 3.6, units.imperial)}` : ''}
               </Text>
@@ -112,33 +123,19 @@ export const SensorsScreen: React.FC = () => {
         {batteryTemp !== null && (
           <Card style={styles.card}>
             <View style={styles.head}><Icon name="battery-charging" size={16} color={colors.primary} /><Text style={[styles.title, { color: colors.text }]}>Battery temperature</Text></View>
-            <Text style={[styles.reading, { color: colors.text }]}>{fmtTemp(batteryTemp, units.temp)}</Text>
+            <Text style={[styles.big, { color: colors.text }]}>{fmtTemp(batteryTemp, units.temp)}</Text>
           </Card>
         )}
 
         {!available && <Text style={[styles.note, { color: colors.textSecondary }]} testID="sensors-unavailable">This build cannot list the phone's sensors. Update Atlas to see them.</Text>}
         {groupSensors(sensors).map((group) => (
-          <View key={group.id} style={styles.group}>
-            <Text style={[styles.section, { color: colors.textMuted }]}>{group.label.toUpperCase()}</Text>
-            {group.sensors.map((s) => {
-              const info = SENSOR_INFO[s.type];
-              const value = values[s.type];
-              const bars = axisBars(s.type, value);
-              const waiting = silent.includes(s.type) ? (NEEDS_PERMISSION.has(s.type) ? 'Needs a permission Atlas does not ask for here' : 'No reading (permission needed or the phone does not report it)') : 'Waiting for a reading…';
-              return (
-                <Card key={s.type} style={styles.card} testID={`sensor-${s.type}`}>
-                  <View style={styles.head}>
-                    <Icon name={metaOf(s.type).icon} size={16} color={colors.primary} />
-                    <Text style={[styles.title, { color: colors.text }]}>{labelOf(s)}</Text>
-                    <Live on={!!value} colors={colors} />
-                  </View>
-                  <Text style={[styles.reading, { color: value ? colors.text : colors.textSecondary }]} testID={`sensor-value-${s.type}`}>{value && info ? info.show(value, units) : value ? value.map((n) => n.toFixed(2)).join('  ') : waiting}</Text>
-                  {bars && bars.map((b) => <AxisBar key={b.axis} axis={b.axis} fraction={b.fraction} colors={colors} />)}
-                  <Text style={[styles.meta, { color: colors.textMuted }]}>{info?.hint ? `${info.hint}. ` : ''}{s.name}{s.vendor ? `, ${s.vendor}` : ''}</Text>
-                </Card>
-              );
-            })}
-          </View>
+          <Fold key={group.id} title={`${group.label} (${group.sensors.length})`} defaultOpen={OPEN_GROUPS.has(group.id)} testID={`sensor-group-${group.id}`}>
+            <View style={styles.group}>
+              {group.sensors.map((s) => (
+                <SensorCard key={s.type} sensor={s} value={values[s.type]} history={history[s.type]} silent={silent.includes(s.type)} colors={colors} units={units} />
+              ))}
+            </View>
+          </Fold>
         ))}
         {missing.length > 0 && (
           <Text style={[styles.note, { color: colors.textSecondary }]} testID="sensors-missing">Not found on this phone: {missing.map((t) => SENSOR_INFO[t].label).join(', ')}.</Text>
@@ -158,14 +155,11 @@ const styles = StyleSheet.create({
   section: { ...TYPOGRAPHY.label, letterSpacing: 1.2, marginTop: SPACING.md },
   head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.xs },
   title: { ...TYPOGRAPHY.h3, fontWeight: '400', flex: 1 },
-  reading: { ...TYPOGRAPHY.body, fontSize: 18, fontWeight: '400', letterSpacing: 0.2, marginBottom: 2 },
+  reading: { ...TYPOGRAPHY.body, fontWeight: '400' },
+  big: { ...TYPOGRAPHY.body, fontSize: 18, fontWeight: '400', letterSpacing: 0.2, marginBottom: 2 },
   meta: { ...TYPOGRAPHY.bodySmall, marginTop: 4 },
   dot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1 },
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   tile: { flexGrow: 1, flexBasis: '45%', minHeight: 64, borderWidth: 1, borderRadius: 8, padding: SPACING.md, gap: SPACING.xs, justifyContent: 'space-between' },
   tileText: { ...TYPOGRAPHY.bodySmall },
-  axisRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: 3 },
-  axisName: { ...TYPOGRAPHY.meta, width: 12 },
-  track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
-  fill2: { position: 'absolute', top: 0, bottom: 0 },
 });
