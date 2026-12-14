@@ -95,10 +95,10 @@ export async function addStatements(client: Client, picked: Array<{ name: string
       const year = yearFromName(file.name);
       const result = await documentService.withLocalCopy(file.uri, file.name, async (path) => {
         const text = await readStatementFile({ name: file.name, path }, deviceReaders((t) => progress(prefix + t)), year ?? new Date().getFullYear());
-        return processStatement(file.name, text.pages, saved.book.rules, { pictures: text.pictures, notes: text.notes, year });
+        return processStatement({ fileName: file.name, pages: text.pages }, saved.book.rules, { pictures: text.pictures, notes: text.notes, year });
       });
       if (!result.read.rows.length) { results.push({ fileName: file.name, outcome: 'failed', text: 'No transactions were found. If it is a scan, load a model that can see pictures and add it again.' }); continue; }
-      const outcome = addStatement(saved.book, result, localUniqueId('stmt'), Date.now());
+      const outcome = addStatement(saved.book, result, { id: localUniqueId('stmt'), at: Date.now() });
       if (outcome.sameAs) { results.push({ fileName: file.name, outcome: 'same', text: `Already added as ${outcome.sameAs}.` }); continue; }
       saved = await save(folder, { ...saved, book: outcome.book }, client.name);
       results.push({ fileName: file.name, outcome: 'added', text: result.check.headline });

@@ -145,18 +145,18 @@ describe('vendor and customer names', () => {
 
 describe('categories', () => {
   it('guesses only categories on the client chart', () => {
-    expect(guessCategory('SHELL OIL 5744', 'Shell', 'out', DEFAULT_CHART)).toEqual({ category: 'Fuel / gas', sure: true });
-    expect(guessCategory('ATM WITHDRAWAL', 'ATM cash withdrawal', 'out', DEFAULT_CHART).category).toBe("Owner's draws");
-    expect(guessCategory('MOBILE DEPOSIT', 'Mobile Deposit', 'in', DEFAULT_CHART).category).toBe('Sales / income');
+    expect(guessCategory({ description: 'SHELL OIL 5744', vendor: 'Shell', direction: 'out' }, DEFAULT_CHART)).toEqual({ category: 'Fuel / gas', sure: true });
+    expect(guessCategory({ description: 'ATM WITHDRAWAL', vendor: 'ATM cash withdrawal', direction: 'out' }, DEFAULT_CHART).category).toBe("Owner's draws");
+    expect(guessCategory({ description: 'MOBILE DEPOSIT', vendor: 'Mobile Deposit', direction: 'in' }, DEFAULT_CHART).category).toBe('Sales / income');
     const small = parseChart('Fuel / gas\nMeals, Owner\'s draws\nmeals');
     expect(small).toEqual(['Fuel / gas', 'Meals', "Owner's draws", 'Uncategorized']);
-    expect(guessCategory('AUTOZONE 1234', 'AutoZone', 'out', small)).toEqual({ category: 'Uncategorized', sure: false });
+    expect(guessCategory({ description: 'AUTOZONE 1234', vendor: 'AutoZone', direction: 'out' }, small)).toEqual({ category: 'Uncategorized', sure: false });
   });
 });
 
 describe('remembering corrections for a client', () => {
   it('applies a correction to every row from that vendor going the same way, and marks guesses', () => {
-    const result = processStatement('2026-01 checking.pdf', SECTIONED.slice(0, 2), emptyRules());
+    const result = processStatement({ fileName: '2026-01 checking.pdf', pages: SECTIONED.slice(0, 2) }, emptyRules());
     const coffee = result.rows.find((r) => r.vendor === "Joe's Coffee")!;
     expect(coffee.category).toBe('Meals');
     expect(coffee.categoryFrom).toBe('guess');
@@ -246,7 +246,7 @@ describe('layout of text read from a picture', () => {
 
 describe('CSV files', () => {
   it('writes one row per transaction with the sources, and makes formulas plain text', () => {
-    const result = processStatement('jan.pdf', [text('Beginning balance 10.00\n05/01 =HYPERLINK EVIL 1.00 DR\nEnding balance 9.00')], emptyRules(), { year: 2026 });
+    const result = processStatement({ fileName: 'jan.pdf', pages: [text('Beginning balance 10.00\n05/01 =HYPERLINK EVIL 1.00 DR\nEnding balance 9.00')] }, emptyRules(), { year: 2026 });
     const csv = rowsToCsv(result.rows.map((r) => ({ ...r, statement: 'jan.pdf' })));
     const [header, row] = csv.trim().split('\n');
     expect(header).toBe('Date,Description,Amount,Vendor or customer,Vendor source,Category,Category source,Check number,Check memo,Statement,Account,Page');
@@ -276,13 +276,13 @@ Beginning Balance 4,395.65
 Ending Balance 5,286.55`)];
 
   it('adds statements, catches the same one twice, and keeps a correction for later statements', () => {
-    const dec = processStatement('2026-01 checking.pdf', SECTIONED.slice(0, 2), emptyRules());
-    let { book, added } = addStatement(emptyBook(), dec, 's1', 1);
+    const dec = processStatement({ fileName: '2026-01 checking.pdf', pages: SECTIONED.slice(0, 2) }, emptyRules());
+    let { book, added } = addStatement(emptyBook(), dec, { id: 's1', at: 1 });
     expect(added?.fileName).toBe('2026-01 checking.pdf');
-    expect(addStatement(book, processStatement('copy.pdf', SECTIONED.slice(0, 2), book.rules), 's2', 2).sameAs).toBe('2026-01 checking.pdf');
+    expect(addStatement(book, processStatement({ fileName: 'copy.pdf', pages: SECTIONED.slice(0, 2) }, book.rules), { id: 's2', at: 2 }).sameAs).toBe('2026-01 checking.pdf');
     const coffee = viewBook(book)[0].rows.find((r) => r.vendor === "Joe's Coffee")!;
     book = correct(book, { key: coffee.vendorKey, direction: 'out', category: 'Supplies' });
-    ({ book } = addStatement(book, processStatement('2026-02 checking.pdf', RUNNING_FEB, book.rules), 's3', 3));
+    ({ book } = addStatement(book, processStatement({ fileName: '2026-02 checking.pdf', pages: RUNNING_FEB }, book.rules), { id: 's3', at: 3 }));
     const views = viewBook(book);
     expect(views.map((v) => v.check.status)).toEqual(['ties', 'ties']);
     expect(views.map((v) => v.csvName)).toEqual(['Account 4821 2025-12-15 to 2026-01-14.csv', 'Account 4821 2026-01-15 to 2026-02-14.csv']);
@@ -298,7 +298,7 @@ Ending Balance 5,286.55`)];
   });
 
   it('reads back a saved book, and starts fresh from a damaged one', () => {
-    const { book } = addStatement(emptyBook(), processStatement('a.pdf', SECTIONED.slice(0, 2), emptyRules()), 's1', 1);
+    const { book } = addStatement(emptyBook(), processStatement({ fileName: 'a.pdf', pages: SECTIONED.slice(0, 2) }, emptyRules()), { id: 's1', at: 1 });
     const back = loadBook(saveBook(setChart(book, ['Sales / income', 'Meals', 'Uncategorized'])));
     expect(back.statements).toHaveLength(1);
     expect(back.rules.chart).toEqual(['Sales / income', 'Meals', 'Uncategorized']);

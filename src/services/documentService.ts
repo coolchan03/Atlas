@@ -162,11 +162,11 @@ class DocumentService {
     return this.readContent(path, isPdf, { maxChars, forceMarkdown: true });
   }
 
-  /** Runs [use] with a readable path to a picked file; any temporary copy is removed afterwards. */
-  async withLocalCopy<T>(uri: string, fileName: string, use: (path: string) => Promise<T>): Promise<T> {
+  /** Runs [work] with a readable path to a picked file; any temporary copy is removed afterwards. */
+  async withLocalCopy<T>(uri: string, fileName: string, work: (path: string) => Promise<T>): Promise<T> {
     const resolved = await this.resolveContentUri(uri, fileName.replaceAll(/[\\/]/g, '_'));
     try {
-      return await use(resolved.path);
+      return await work(resolved.path);
     } finally {
       if (resolved.temporary) await RNFS.unlink(resolved.path).catch(() => undefined);
     }

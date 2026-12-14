@@ -140,30 +140,31 @@ function achName(text: string): string | null {
   return null;
 }
 
-/** The cleaned name and its key. Never empty: when nothing is left the whole description, tidied, is the name. */
-export function guessVendor(description: string): VendorGuess {
-  const upper = description.toUpperCase().replace(/\s+/g, ' ').trim();
+const named = (name: string): VendorGuess => ({ name, key: name.toUpperCase() });
+
+/** Lines whose payee is the bank itself or the person's own money: known brands, person-to-person apps, ATM, transfers, fees, interest, checks. */
+function specialLine(upper: string): VendorGuess | null {
   const known = KNOWN.find(([pattern]) => pattern.test(upper));
-  if (known) return { name: known[1], key: known[1].toUpperCase() };
+  if (known) return named(known[1]);
   const person = personPayment(upper);
-  if (person) {
-    const name = person.who ? titleCase(person.who.split(' ').filter(Boolean)) : person.service;
-    return { name, key: name.toUpperCase() };
-  }
+  if (person) return named(person.who ? titleCase(person.who.split(' ').filter(Boolean)) : person.service);
   if (/\bATM\b/.test(upper) && /\b(WITHDRAW|WDL|CASH)/.test(upper)) return { name: 'ATM cash withdrawal', key: 'ATM CASH' };
   if (/\b(TRANSFER|XFER)\b/.test(upper) && /\b(TO|FROM)\b/.test(upper) && /\b(CHK|CHECKING|SAV|SAVINGS|ACCT|ACCOUNT|X{2,}\d{4}|\*\d{4})\b/.test(upper)) {
     const last4 = upper.match(/(?:X{2,}|\*|\.\.\.)(\d{4})\b/)?.[1] ?? upper.match(/\b(\d{4})\b/)?.[1];
-    const name = `Transfer ${/\bFROM\b/.test(upper) ? 'from' : 'to'} account${last4 ? ` ending ${last4}` : ''}`;
-    return { name, key: name.toUpperCase() };
+    return named(`Transfer ${/\bFROM\b/.test(upper) ? 'from' : 'to'} account${last4 ? ` ending ${last4}` : ''}`);
   }
   if (/\b(SERVICE|MAINTENANCE|MONTHLY|OVERDRAFT|NSF|WIRE|ATM)\s+(FEE|CHARGE|CHG)\b/.test(upper)) return { name: 'Bank fee', key: 'BANK FEE' };
   if (/\bINTEREST\s+(PAID|EARNED|PAYMENT|CREDIT)\b/.test(upper)) return { name: 'Bank interest', key: 'BANK INTEREST' };
   const check = upper.match(/^CHECK\s*#?\s*(\d+)/);
   if (check) return { name: `Check ${check[1]}`, key: `CHECK ${check[1]}` };
-  const ach = achName(upper);
-  let text = ach ?? upper;
-  for (let pass = 0; pass < 3; pass++) for (const lead of LEAD) text = text.replace(lead, '');
-  text = text
+  return null;
+}
+
+/** The description with the bank's lead-ins, card numbers, references, dates, phone numbers and the card purchase's city and state taken off. */
+function stripNoise(text: string, isAch: boolean): string {
+  let out = text;
+  for (let pass = 0; pass < 3; pass++) for (const lead of LEAD) out = out.replace(lead, '');
+  return out
     .replace(/\b(X{2,}|\*{2,})\d{2,4}\b/g, ' ')
     .replace(/\bCARD\s*#?\s*\d{4}\b/g, ' ')
     .replace(/\b(CONF|REF|ID|TRACE|TRN|SEQ|AUTH)\s*[#:]?\s*\w+/g, ' ')
@@ -173,19 +174,23 @@ export function guessVendor(description: string): VendorGuess {
     .replace(/#\s*\d+/g, ' ')
     .replace(/\*[\w-]*/g, ' ')
     // A card purchase ends in the city and state; a company name from an ACH line does not ("INSURANCE CO" is not Colorado).
-    .replace(ach ? /$^/ : new RegExp(`\\s+(?:[A-Z]+\\s+){0,1}(${STATES})\\s*$`), ' ')
+    .replace(isAch ? /$^/ : new RegExp(`\\s+(?:[A-Z]+\\s+){0,1}(${STATES})\\s*$`), ' ')
     .replace(/\b\d{3,}\b/g, ' ')
     .replace(/[^A-Z0-9&' .-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  const words = text.split(' ').filter((w) => w && !/^[-.]+$/.test(w)).slice(0, 5);
-  if (!words.length) {
-    const fallback = titleCase(upper.split(' ').slice(0, 4));
-    return { name: fallback, key: upper.slice(0, 40) };
-  }
+}
+
+/** The cleaned name and its key. Never empty: when nothing is left the whole description, tidied, is the name. */
+export function guessVendor(description: string): VendorGuess {
+  const upper = description.toUpperCase().replace(/\s+/g, ' ').trim();
+  const special = specialLine(upper);
+  if (special) return special;
+  const ach = achName(upper);
+  const words = stripNoise(ach ?? upper, ach !== null).split(' ').filter((w) => w && !/^[-.]+$/.test(w)).slice(0, 5);
+  if (!words.length) return { name: titleCase(upper.split(' ').slice(0, 4)), key: upper.slice(0, 40) };
   if (words.length >= 2 && words[0].length >= 4 && words[0].endsWith('S') && !words[0].endsWith('SS') && PLACE_WORDS.test(words[1])) {
     words[0] = `${words[0].slice(0, -1)}'S`;
   }
-  const name = titleCase(words);
-  return { name, key: name.toUpperCase() };
+  return named(titleCase(words));
 }

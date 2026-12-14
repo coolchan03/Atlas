@@ -54,7 +54,7 @@ export function classifyRows(rows: StatementRow[], rules: ClientBookRules, pictu
     const taughtOnChart = taught ? onChart(chart, taught) : undefined;
     const base = { ...row, vendor, vendorKey: guess.key, vendorFrom, ...(check ? { checkNumber: check.number, ...(check.memo ? { checkMemo: check.memo } : {}) } : {}) };
     if (taughtOnChart) return { ...base, category: taughtOnChart, categoryFrom: 'you', categorySure: true };
-    const c = guessCategory(`${row.description} ${check?.memo ?? ''}`, vendor, direction, chart);
+    const c = guessCategory({ description: `${row.description} ${check?.memo ?? ''}`, vendor, direction }, chart);
     return { ...base, category: c.category, categoryFrom: 'guess', categorySure: c.sure };
   });
   return { rows: out, notes };

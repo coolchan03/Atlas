@@ -25,7 +25,8 @@ export function fingerprintOf(read: StatementRead): string {
   return [read.account ?? '', read.period?.start ?? first, read.period?.end ?? last, read.openingCents ?? '', read.closingCents ?? '', read.rows.length, read.rows.reduce((s, r) => s + r.cents, 0)].join('|');
 }
 
-export function processStatement(fileName: string, pages: StatementPage[], rules: ClientBookRules, extra: { pictures?: CheckPicture[]; notes?: string[]; year?: number } = {}): StatementResult {
+export function processStatement(file: { fileName: string; pages: StatementPage[] }, rules: ClientBookRules, extra: { pictures?: CheckPicture[]; notes?: string[]; year?: number } = {}): StatementResult {
+  const { fileName, pages } = file;
   const read = readStatement(pages, { year: extra.year ?? yearFromName(fileName) });
   const check = tieOut(read);
   const pictures = extra.pictures ?? [];

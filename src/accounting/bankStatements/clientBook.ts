@@ -83,7 +83,8 @@ export function viewBook(book: ClientBook): StatementView[] {
 export interface AddOutcome { book: ClientBook; added?: StoredStatement; sameAs?: string }
 
 /** Adds one processed statement, unless the same statement is already there (same account, period, balances and rows). */
-export function addStatement(book: ClientBook, result: StatementResult, id: string, at: number): AddOutcome {
+export function addStatement(book: ClientBook, result: StatementResult, stamp: { id: string; at: number }): AddOutcome {
+  const { id, at } = stamp;
   const same = book.statements.find((s) => s.fingerprint === result.fingerprint && result.read.rows.length > 0);
   if (same) return { book, sameAs: same.fileName };
   if (book.statements.length >= MAX_STATEMENTS) throw new Error(`A client can have up to ${MAX_STATEMENTS} statements. Remove some before adding more.`);
@@ -132,5 +133,5 @@ export function summaryText(views: StatementView[], clientName: string): string 
   const inC = views.reduce((n, v) => n + v.rows.filter((r) => r.cents > 0).reduce((s, r) => s + r.cents, 0), 0);
   const outC = views.reduce((n, v) => n + v.rows.filter((r) => r.cents < 0).reduce((s, r) => s + r.cents, 0), 0);
   lines.push(`Money in ${money(inC)}, money out ${money(-outC)}.`);
-  return lines.join('\n') + '\n';
+  return `${lines.join('\n')}\n`;
 }

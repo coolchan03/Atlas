@@ -36,7 +36,8 @@ const HAS_CHECKS = /\b(check|chk|ck)\s*(?:no\.?|#)?\s*\d{3,7}\b|\bchecks\s+(paid
 
 const isImage = (name: string): boolean => /\.(png|jpe?g|webp|bmp|tiff?|heic)$/i.test(name);
 
-async function pictureText(image: string, readers: PageReaders, label: string, notes: string[]): Promise<StatementPage> {
+async function pictureText(image: string, readers: PageReaders, where: { label: string; notes: string[] }): Promise<StatementPage> {
+  const { label, notes } = where;
   if (readers.ocr) {
     try {
       const text = piecesToText(await readers.ocr(image));
@@ -47,7 +48,9 @@ async function pictureText(image: string, readers: PageReaders, label: string, n
     const text = (await readers.vision(image, TRANSCRIBE)).replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
     return { text, source: 'vision' };
   }
-  notes.push(`${label} is a picture with no text, and this device has no text reader and no model that can see pictures loaded, so it was not read.`);
+  notes.push(readers.ocr
+    ? `${label} is a picture where the text reader found almost no text, and no model that can see pictures is loaded, so it was not read.`
+    : `${label} is a picture with no text, and this device has no text reader and no model that can see pictures loaded, so it was not read.`);
   return { text: '', source: 'ocr' };
 }
 
@@ -56,7 +59,7 @@ export async function readStatementFile(file: { name: string; path: string }, re
   const notes: string[] = [];
   if (isImage(file.name)) {
     readers.progress?.(`${file.name}: reading the picture`);
-    const page = await pictureText(file.path, readers, file.name, notes);
+    const page = await pictureText(file.path, readers, { label: file.name, notes });
     return { pages: [page], pictures: [], notes };
   }
   const count = await readers.pageCount(file.path);
@@ -68,7 +71,7 @@ export async function readStatementFile(file: { name: string; path: string }, re
     if (text.replace(/\s/g, '').length >= ENOUGH_TEXT) { pages.push({ text, source: 'text' }); continue; }
     const image = await readers.renderPage(file.path, i);
     drawn.set(i, image);
-    pages.push(await pictureText(image, readers, `Page ${i + 1}`, notes));
+    pages.push(await pictureText(image, readers, { label: `Page ${i + 1}`, notes }));
   }
   const hasChecks = pages.some((p) => HAS_CHECKS.test(p.text));
   const pictures: CheckPicture[] = [];

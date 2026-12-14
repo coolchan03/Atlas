@@ -106,7 +106,8 @@ export function onChart(chart: string[], name: string): string | undefined {
  * The first guess for a line, from its description and the cleaned vendor name. Only names on the chart are returned;
  * when the guess is not on this client's chart, or nothing fits, the result is Uncategorized and not sure.
  */
-export function guessCategory(description: string, vendor: string, direction: Direction, chart: string[]): CategoryGuess {
+export function guessCategory(line: { description: string; vendor: string; direction: Direction }, chart: string[]): CategoryGuess {
+  const { description, vendor, direction } = line;
   const text = `${description} ${vendor}`.toUpperCase();
   for (const rule of RULES) {
     if (rule.direction && rule.direction !== direction) continue;

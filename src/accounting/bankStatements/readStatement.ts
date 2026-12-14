@@ -152,6 +152,124 @@ function checkLine(line: string, year: number): { date: string; hasYear: boolean
   return d ? { date: d.iso, hasYear: d.hasYear, description: `Check ${m[1]}`, rest: d.rest } : null;
 }
 
+interface Pending { line: string; page: number; date: string; description: string }
+
+/** What has been read so far, line by line. */
+interface Reading {
+  year: number;
+  placeDate: (iso: string, hasYear: boolean) => string;
+  openingCents?: number;
+  closingCents?: number;
+  raws: Raw[];
+  unreadable: Array<{ page: number; line: string }>;
+  sections: Section[];
+  summary: { inCents?: number; outCents?: number };
+  section?: Section;
+  pending: Pending | null;
+  /** The last row, which a following line without an amount may continue. */
+  last: Raw | null;
+}
+
+/** A dated line whose amount never came: kept as unreadable so the tie-out can point at it. */
+function flush(st: Reading): void {
+  if (st.pending) { st.unreadable.push({ page: st.pending.page, line: st.pending.line }); st.pending = null; }
+}
+
+function push(st: Reading, r: Omit<Raw, 'continuations' | 'section'>): void {
+  const raw: Raw = { ...r, section: st.section, continuations: 0 };
+  st.raws.push(raw);
+  st.section?.rows.push(st.raws.length - 1);
+  st.last = raw;
+}
+
+const namedDirection = (line: string): Direction | undefined => {
+  const inside = IN_HEAD.test(line);
+  const outside = OUT_HEAD.test(line);
+  if (inside === outside) return undefined;
+  return inside ? 'in' : 'out';
+};
+
+/** Opening and closing balance lines, and section headings. True when the line was one. */
+function readFrame(st: Reading, line: string, lastAmount: number | null, page: number): boolean {
+  if (lastAmount !== null && !st.section?.skip) {
+    if (OPENING.test(line)) { flush(st); st.openingCents ??= lastAmount; st.last = null; return true; }
+    if (CLOSING.test(line)) { flush(st); st.closingCents = lastAmount; st.last = null; return true; }
+  }
+  const heading = sectionFrom(line, page);
+  if (!heading) return false;
+  flush(st);
+  st.section = heading;
+  st.sections.push(heading);
+  st.last = null;
+  return true;
+}
+
+/** A total line, or a line of the summary box before the first transaction. True when the line was one. */
+function readTotal(st: Reading, line: string, lastAmount: number): boolean {
+  const named = namedDirection(line);
+  const { section } = st;
+  if (/\btotal\b/i.test(line)) {
+    flush(st);
+    if (section && !section.skip && section.direction && section.totalCents === undefined && (!named || named === section.direction)) section.totalCents = Math.abs(lastAmount);
+    else if (named && !section) st.summary[named === 'in' ? 'inCents' : 'outCents'] = Math.abs(lastAmount);
+    st.last = null;
+    return true;
+  }
+  // The summary box before the first transaction: "Deposits and additions  3  $2,500.00".
+  if (named && !st.raws.length && !section && !/balance/i.test(line)) {
+    const key = named === 'in' ? 'inCents' : 'outCents';
+    st.summary[key] = (st.summary[key] ?? 0) + Math.abs(lastAmount);
+    return true;
+  }
+  return false;
+}
+
+/** A transaction line: a dated line, or a check line in the checks section. Its amount may come on a later line. */
+function readRow(st: Reading, start: { date: string; rest: string; check?: string }, page: number, line: string): void {
+  flush(st);
+  const found = amountsIn(start.rest);
+  const prefix = start.check ? `${start.check} ` : '';
+  if (!found.length) {
+    st.pending = { line, page, date: start.date, description: `${prefix}${start.rest}`.replace(/\s+/g, ' ').trim() };
+    return;
+  }
+  let description = `${prefix}${start.rest.slice(0, found[0].index)}`.replace(/\s+/g, ' ').trim();
+  if (st.section?.checks && /^\d{3,7}$/.test(description)) description = `Check ${description}`;
+  push(st, { date: start.date, description: description || (start.check ?? ''), amounts: found.map((f) => f.amount), page });
+}
+
+/** A line after a dated line that had no amount: it either brings the amount or adds to the description. */
+function readPending(st: Reading, pending: Pending, line: string, page: number): void {
+  const found = amountsIn(line);
+  if (!found.length) { pending.description += ` ${line}`; return; }
+  st.pending = null;
+  push(st, { date: pending.date, description: `${pending.description} ${line.slice(0, found[0].index)}`.replace(/\s+/g, ' ').trim(), amounts: found.map((f) => f.amount), page });
+}
+
+function readLine(st: Reading, line: string, page: number): void {
+  const amounts = amountsIn(line);
+  const lastAmount = amounts.length ? amounts[amounts.length - 1].amount.cents : null;
+  if (readFrame(st, line, lastAmount, page)) return;
+  const dated = leadingDate(line, st.year);
+  const check = !dated && st.section?.checks ? checkLine(line, st.year) : null;
+  if (!dated && !check) {
+    if (lastAmount !== null && readTotal(st, line, lastAmount)) return;
+  } else {
+    if (st.section?.skip) return;
+    const start = dated
+      ? { date: st.placeDate(dated.iso, dated.hasYear), rest: dated.rest }
+      : { date: st.placeDate(check!.date, check!.hasYear), rest: check!.rest, check: check!.description };
+    readRow(st, start, page, line);
+    return;
+  }
+  if (st.pending) { readPending(st, st.pending, line, page); return; }
+  const tail = st.last;
+  if (tail && !amounts.length && !NOISE.test(line) && tail.continuations < 2) {
+    tail.description = `${tail.description} ${line}`.replace(/\s+/g, ' ').trim();
+    tail.continuations += 1;
+  }
+}
+
 /**
  * Reads the pages into rows. `year` is used when the statement period gives none (the file name's year, or this year).
  * The order of rows is the order on the statement.
@@ -159,94 +277,25 @@ function checkLine(line: string, year: number): { date: string; hasYear: boolean
 export function readStatement(pages: StatementPage[], options: { year?: number } = {}): StatementRead {
   const all = pages.map((p) => p.text).join('\n');
   const period = findPeriod(all);
-  const year = period ? Number(period.end.slice(0, 4)) : (options.year ?? new Date().getFullYear());
-  const placeDate = (iso: string, hasYear: boolean): string => {
-    if (hasYear || !period || iso <= period.end) return iso;
-    return `${Number(iso.slice(0, 4)) - 1}${iso.slice(4)}`;
+  const st: Reading = {
+    year: period ? Number(period.end.slice(0, 4)) : (options.year ?? new Date().getFullYear()),
+    placeDate: (iso, hasYear) => (hasYear || !period || iso <= period.end ? iso : `${Number(iso.slice(0, 4)) - 1}${iso.slice(4)}`),
+    raws: [], unreadable: [], sections: [], summary: {}, pending: null, last: null,
   };
-  let openingCents: number | undefined;
-  let closingCents: number | undefined;
-  const raws: Raw[] = [];
-  const unreadable: Array<{ page: number; line: string }> = [];
-  const sections: Section[] = [];
-  const summary: { inCents?: number; outCents?: number } = {};
-  let section: Section | undefined;
-  let pending: { line: string; page: number; date: string; hasYear: boolean; description: string } | null = null;
-  let last: Raw | null = null;
-  const flush = () => { if (pending) { unreadable.push({ page: pending.page, line: pending.line }); pending = null; } };
-  const push = (r: Omit<Raw, 'continuations' | 'section'>) => {
-    const raw: Raw = { ...r, section, continuations: 0 };
-    raws.push(raw);
-    section?.rows.push(raws.length - 1);
-    last = raw;
-  };
-
   pages.forEach((p, index) => {
-    const page = index + 1;
-    last = null; // a new page never continues the last description of the page before
+    st.last = null; // a new page never continues the last description of the page before
     for (const rawLine of p.text.split(/\r?\n/)) {
-      const line = rawLine.replace(/\s+$/, '');
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      const amounts = amountsIn(trimmed);
-      const lastAmount = amounts.length ? amounts[amounts.length - 1].amount.cents : null;
-      if (OPENING.test(trimmed) && lastAmount !== null && !section?.skip) { flush(); if (openingCents === undefined) openingCents = lastAmount; last = null; continue; }
-      if (CLOSING.test(trimmed) && lastAmount !== null && !section?.skip) { flush(); closingCents = lastAmount; last = null; continue; }
-      const heading = sectionFrom(trimmed, page);
-      if (heading) { flush(); section = heading; sections.push(heading); last = null; continue; }
-      const dated = leadingDate(trimmed, year);
-      const check = !dated && section?.checks ? checkLine(trimmed, year) : null;
-      if (!dated && !check && lastAmount !== null && /\btotal\b/i.test(trimmed)) {
-        flush();
-        const named: Direction | undefined = IN_HEAD.test(trimmed) && !OUT_HEAD.test(trimmed) ? 'in' : OUT_HEAD.test(trimmed) && !IN_HEAD.test(trimmed) ? 'out' : undefined;
-        if (section && !section.skip && section.direction && section.totalCents === undefined && (!named || named === section.direction)) section.totalCents = Math.abs(lastAmount);
-        else if (named && !section) summary[named === 'in' ? 'inCents' : 'outCents'] = Math.abs(lastAmount);
-        last = null;
-        continue;
-      }
-      if (!dated && !check && lastAmount !== null && !raws.length && !section && !/balance/i.test(trimmed)) {
-        // The summary box before the first transaction: "Deposits and additions  3  $2,500.00".
-        const named: Direction | undefined = IN_HEAD.test(trimmed) && !OUT_HEAD.test(trimmed) ? 'in' : OUT_HEAD.test(trimmed) && !IN_HEAD.test(trimmed) ? 'out' : undefined;
-        if (named) { const key = named === 'in' ? 'inCents' : 'outCents'; summary[key] = (summary[key] ?? 0) + Math.abs(lastAmount); continue; }
-      }
-      if (section?.skip && (dated || check)) continue;
-      if (dated || check) {
-        flush();
-        const date = dated ? placeDate(dated.iso, dated.hasYear) : placeDate(check!.date, check!.hasYear);
-        const rest = dated ? dated.rest : check!.rest;
-        const found = amountsIn(rest);
-        const prefix = check ? `${check.description} ` : '';
-        if (found.length) {
-          let description = `${prefix}${rest.slice(0, found[0].index)}`.replace(/\s+/g, ' ').trim();
-          if (section?.checks && /^\d{3,7}$/.test(description)) description = `Check ${description}`;
-          push({ date, description: description || (check ? check.description : ''), amounts: found.map((f) => f.amount), page });
-        } else pending = { line: trimmed, page, date, hasYear: true, description: `${prefix}${rest}`.replace(/\s+/g, ' ').trim() };
-        continue;
-      }
-      if (pending) {
-        const found = amountsIn(trimmed);
-        if (found.length) {
-          const p0 = pending as { line: string; page: number; date: string; description: string };
-          const description = `${p0.description} ${trimmed.slice(0, found[0].index)}`.replace(/\s+/g, ' ').trim();
-          pending = null;
-          push({ date: p0.date, description, amounts: found.map((f) => f.amount), page });
-        } else (pending as { description: string; line: string }).description += ` ${trimmed}`;
-        continue;
-      }
-      const tail = last as Raw | null;
-      if (tail && !amounts.length && !NOISE.test(trimmed) && tail.continuations < 2) {
-        tail.description = `${tail.description} ${trimmed}`.replace(/\s+/g, ' ').trim();
-        tail.continuations += 1;
-      }
+      const line = rawLine.trim();
+      if (line) readLine(st, line, index + 1);
     }
   });
-  flush();
-  const { rows, balanceBreaks } = signRows(raws, openingCents);
-  const sectionTotals: SectionTotal[] = sections.filter((s) => s.direction && s.totalCents !== undefined && s.rows.length).map((s) => ({
+  flush(st);
+  const { rows, balanceBreaks } = signRows(st.raws, st.openingCents);
+  const sectionTotals: SectionTotal[] = st.sections.filter((s) => s.direction && s.totalCents !== undefined && s.rows.length).map((s) => ({
     label: s.label, direction: s.direction!, statedCents: s.totalCents!, page: s.page,
     rowsCents: s.rows.reduce((sum, i) => sum + Math.abs(rows[i].cents), 0),
   }));
-  return { rows, unreadable, openingCents, closingCents, period, account: findAccount(all), sectionTotals, summary, balanceBreaks, pageSources: pages.map((p) => p.source) };
+  return { rows, unreadable: st.unreadable, openingCents: st.openingCents, closingCents: st.closingCents, period, account: findAccount(all), sectionTotals, summary: st.summary, balanceBreaks, pageSources: pages.map((p) => p.source) };
 }
 
 /** True when most rows print two amounts and the last one is a balance. Checked on the sizes only, so unsigned amounts count. */
