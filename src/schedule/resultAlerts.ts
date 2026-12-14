@@ -32,16 +32,20 @@ export function resultNotice(taskName: string, answer: string): { title: string;
   return { title: `Atlas: ${taskName}`.slice(0, 80), body: body || 'A result is ready. Tap to open Atlas.' };
 }
 
-/** Shows the notice when the setting is on, the phone can show one and quiet hours are not on. True when it was shown. */
-export async function notifyResult(taskName: string, answer: string, now = Date.now()): Promise<boolean> {
+/** Shows a notice when the setting is on, the phone can show one and quiet hours are not on. True when it was shown. */
+export async function postNotice(notice: { id: string; title: string; body: string }, now = Date.now()): Promise<boolean> {
   if (Platform.OS !== 'android' || !useResultAlerts.getState().enabled || quietNow(now)) return false;
   const module = NativeModules.AtlasTaskAlarms as { postAlert?: (id: string, title: string, body: string) => Promise<boolean> } | undefined;
   if (!module?.postAlert) return false;
-  const { title, body } = resultNotice(taskName, answer);
-  try { return !!(await module.postAlert(`result-${now}`, title, body)); } catch (error) {
+  try { return !!(await module.postAlert(notice.id, notice.title, notice.body)); } catch (error) {
     logger.warn('[ResultAlerts] could not show the notice:', error instanceof Error ? error.message : String(error));
     return false;
   }
+}
+
+/** Shows what a task found (see postNotice for when it is shown). */
+export function notifyResult(taskName: string, answer: string, now = Date.now()): Promise<boolean> {
+  return postNotice({ id: `result-${now}`, ...resultNotice(taskName, answer) }, now);
 }
 
 /** The answer kept in a result chat: its last message from Atlas. */

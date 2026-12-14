@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RoleRunner, type RoleRunState } from './roleRunner';
 import { makeStepExecutor } from './roleStep';
+import { alertRoleChange } from './roleAlerts';
 
 const STORAGE_KEY = 'atlas.roleRunner.v1';
 
@@ -20,5 +21,6 @@ export const roleRunner = new RoleRunner({
   execute: makeStepExecutor(),
   now: () => Date.now(),
   // The runner mutates its state in place, so the projection gets a copy: a new reference is what makes the card re-render.
-  onChange: (state) => useRoleRunState.setState({ state: state ? { ...state } : null }),
+  // Hand-off notices (a question, a stop, the end of the list) go to the phone once each.
+  onChange: (state) => { useRoleRunState.setState({ state: state ? { ...state } : null }); alertRoleChange(state); },
 });
