@@ -135,3 +135,17 @@ describe('specialists with built-in knowledge', () => {
     expect(out.activeAgentId).toBeNull();
   });
 });
+
+describe('the Coder prompt', () => {
+  it('gives an untouched older Coder prompt the new one, and leaves an edited one alone', () => {
+    const { merge, DEFAULT_AGENTS } = load();
+    const { OLD_CODER_PROMPT } = require('../../../src/coding/coderPrompt');
+    const { CODER_AGENT } = require('../../../src/coding/coderAgent');
+    const seen = DEFAULT_AGENTS.map((d: any) => d.id);
+    const old = merge({ seenDefaults: seen, agents: [agent({ id: CODER_AGENT.id, systemPrompt: OLD_CODER_PROMPT })] }).agents[0];
+    expect(old.systemPrompt).toBe(CODER_AGENT.systemPrompt);
+    expect(old.systemPrompt).toContain('search_code');
+    const mine = merge({ seenDefaults: seen, agents: [agent({ id: CODER_AGENT.id, systemPrompt: 'my own coder' })] }).agents[0];
+    expect(mine.systemPrompt).toBe('my own coder');
+  });
+});

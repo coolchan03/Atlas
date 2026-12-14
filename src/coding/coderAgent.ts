@@ -8,7 +8,7 @@ const at = new Date(0).toISOString();
 export const CODER_AGENT: Agent = {
   id: CODER_AGENT_ID,
   name: 'Coder',
-  description: 'Writes and tests code in a sandbox. Plans a big job in steps first. The only agent that writes code',
+  description: 'Writes, runs and tests code (in a sandbox, or in your project folder on Windows). Plans a big job in steps first. The only agent that writes code',
   systemPrompt: CODER_PROMPT,
   temperature: 0.2,
   skills: ['frontend-design', 'git-playbook'],
