@@ -1,11 +1,14 @@
 /**
  * The database browser on Android. The person picks a SQLite file; a private copy is opened, so the original is never touched,
  * and the copy is also switched to query only. The same rules as the Windows browser apply: one SELECT (or WITH, EXPLAIN) at a
- * time, rows capped, long cells cut.
+ * time, one page of rows at a time (500 unless asked), long cells cut. The query itself runs on the whole database: only the page
+ * is read back, and the reply says how many rows there are in all.
  */
 import RNFS from 'react-native-fs';
 
 export const MAX_ROWS = 500;
+/** The most rows one page may ask for, used when saving every row to a file. */
+export const MAX_PAGE = 5000;
 const MAX_CELL = 2000;
 const COPY_DIR = `${RNFS.CachesDirectoryPath}/db-browser`;
 
@@ -33,9 +36,34 @@ export function cell(v: unknown): Cell {
   return String(v);
 }
 
-export function toRows(all: Array<Record<string, unknown>>): { columns: string[]; rows: Cell[][]; truncated: boolean } {
+export interface Page { offset?: number; limit?: number }
+export interface PageRows { columns: string[]; rows: Cell[][]; truncated: boolean; offset: number; total: number | null }
+
+/** The page asked for: from `offset`, at most `limit` rows (500 unless asked, never more than MAX_PAGE). */
+export function pageOf(page?: Page): { offset: number; limit: number } {
+  const offset = Math.max(0, Math.floor(Number(page?.offset) || 0));
+  const limit = Math.min(MAX_PAGE, Math.max(1, Math.floor(Number(page?.limit) || MAX_ROWS)));
+  return { offset, limit };
+}
+
+export function toRows(all: Array<Record<string, unknown>>, limit = MAX_ROWS): { columns: string[]; rows: Cell[][]; truncated: boolean } {
   const columns = all.length ? Object.keys(all[0]) : [];
-  return { columns, rows: all.slice(0, MAX_ROWS).map((r) => columns.map((c) => cell(r[c]))), truncated: all.length > MAX_ROWS };
+  return { columns, rows: all.slice(0, limit).map((r) => columns.map((c) => cell(r[c]))), truncated: all.length > limit };
+}
+
+/**
+ * One page of a SELECT or WITH query and its total. The query is wrapped, so SQLite runs it on the whole database and hands back
+ * only the page. EXPLAIN cannot be wrapped: its rows are few, and it is read whole and cut to the page.
+ */
+export function pageRows(db: Db, sql: string, page?: Page): PageRows {
+  const { offset, limit } = pageOf(page);
+  if (/^explain\b/i.test(sql)) {
+    return { ...toRows((db.executeSync(sql).rows ?? []).slice(offset), limit), offset, total: null };
+  }
+  const got = toRows(db.executeSync(`SELECT * FROM (${sql}) LIMIT ? OFFSET ?`, [limit + 1, offset]).rows ?? [], limit);
+  let total: number | null = null;
+  try { total = Number((db.executeSync(`SELECT COUNT(*) AS n FROM (${sql})`).rows ?? [])[0]?.n); } catch { total = null; }
+  return { ...got, offset, total: Number.isFinite(total) ? total : null };
 }
 
 function openCopy(file: string): Db {
@@ -86,14 +114,14 @@ export const phoneDbHost = {
       })),
     };
   }),
-  preview: async (file: string, table: string) => run(file, (db) => {
+  preview: async (file: string, table: string, page?: Page) => run(file, (db) => {
     const known = db.executeSync("SELECT 1 AS ok FROM sqlite_master WHERE type IN ('table','view') AND name = ?", [table]).rows ?? [];
     if (!known.length) throw new Error('That table is not in this database.');
-    return toRows(db.executeSync(`SELECT * FROM ${quote(table)} LIMIT ${MAX_ROWS + 1}`).rows ?? []);
+    return pageRows(db, `SELECT * FROM ${quote(table)}`, page);
   }),
-  query: async (file: string, sql: string) => {
+  query: async (file: string, sql: string, page?: Page) => {
     const problem = queryProblem(sql);
     if (problem) return { ok: false as const, error: problem };
-    return run(file, (db) => toRows(db.executeSync(String(sql).trim().replace(/;+\s*$/, '')).rows ?? []));
+    return run(file, (db) => pageRows(db, String(sql).trim().replace(/;+\s*$/, ''), page));
   },
 };

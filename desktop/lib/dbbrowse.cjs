@@ -2,11 +2,15 @@
 /**
  * Database browser for Windows, read only. Opens a SQLite file the person picked, lists its tables and columns, and runs one
  * SELECT at a time. The file is opened read only, so nothing here can change it, and a query that is not a single SELECT
- * (or WITH, EXPLAIN) is turned away before it reaches the file. Rows come back capped so a huge table cannot fill memory.
+ * (or WITH, EXPLAIN) is turned away before it reaches the file. Rows come back one page at a time (500 by default), so a huge
+ * table cannot fill memory, while the query itself runs on the whole database: a count, a sum or a filter sees every row, and
+ * the reply says how many rows there are in all so the screen can load more.
  */
 const fs = require('node:fs');
 
 const MAX_ROWS = 500;
+/** The most rows one page may ask for, used when saving every row to a file. */
+const MAX_PAGE = 5000;
 const MAX_CELL = 2000;
 
 function open(file) {
@@ -34,21 +38,38 @@ function cell(v) {
   return v;
 }
 
-/** Reads at most MAX_ROWS + 1 rows, one at a time where the runtime can, so a SELECT with no LIMIT on a huge table stays small. */
-function firstRows(statement, params) {
-  if (typeof statement.iterate !== 'function') return statement.all(...params).slice(0, MAX_ROWS + 1);
+/** Reads at most `limit` + 1 rows, one at a time where the runtime can, so only one page is ever in memory. */
+function firstRows(statement, params, limit) {
+  if (typeof statement.iterate !== 'function') return statement.all(...params).slice(0, limit + 1);
   const out = [];
   for (const row of statement.iterate(...params)) {
     out.push(row);
-    if (out.length > MAX_ROWS) break;
+    if (out.length > limit) break;
   }
   return out;
 }
 
-function rows(db, sql, params = []) {
-  const all = firstRows(db.prepare(sql), params);
+/** The page asked for: from `offset`, at most `limit` rows (500 unless asked, never more than MAX_PAGE). */
+function pageOf(page) {
+  const offset = Math.max(0, Math.floor(Number(page && page.offset) || 0));
+  const limit = Math.min(MAX_PAGE, Math.max(1, Math.floor(Number(page && page.limit) || MAX_ROWS)));
+  return { offset, limit };
+}
+
+/**
+ * One page of a SELECT or WITH query, and how many rows it has in all. The query is wrapped, so it runs on the whole
+ * database and only the page is read. EXPLAIN cannot be wrapped: its rows are few, and it is read from the start.
+ */
+function pageRows(db, sql, page) {
+  const { offset, limit } = pageOf(page);
+  const explain = /^explain\b/i.test(sql);
+  const all = explain
+    ? firstRows(db.prepare(sql), [], offset + limit).slice(offset)
+    : firstRows(db.prepare(`SELECT * FROM (${sql}) LIMIT ? OFFSET ?`), [limit + 1, offset], limit);
   const columns = all.length ? Object.keys(all[0]) : [];
-  return { columns, rows: all.slice(0, MAX_ROWS).map((r) => columns.map((c) => cell(r[c]))), truncated: all.length > MAX_ROWS };
+  let total = null;
+  if (!explain) { try { total = Number(db.prepare(`SELECT COUNT(*) AS n FROM (${sql})`).get().n); } catch { total = null; } }
+  return { columns, rows: all.slice(0, limit).map((r) => columns.map((c) => cell(r[c]))), truncated: all.length > limit, offset, total };
 }
 
 /** Tables and views in the file with their columns. */
@@ -64,22 +85,22 @@ function schema(file) {
   } finally { db.close(); }
 }
 
-/** The first rows of one table. */
-function preview(file, table) {
+/** One page of a table's rows (the first 500 unless asked). */
+function preview(file, table, page) {
   const db = open(file);
   try {
     const known = db.prepare("SELECT 1 FROM sqlite_master WHERE type IN ('table','view') AND name = ?").get(table);
     if (!known) throw new Error('That table is not in this database.');
-    return rows(db, `SELECT * FROM ${quote(table)} LIMIT ${MAX_ROWS + 1}`);
+    return pageRows(db, `SELECT * FROM ${quote(table)}`, page);
   } finally { db.close(); }
 }
 
-/** One read-only query. */
-function query(file, sql) {
+/** One read-only query, one page of its rows at a time. */
+function query(file, sql, page) {
   const problem = queryProblem(sql);
   if (problem) throw new Error(problem);
   const db = open(file);
-  try { return rows(db, String(sql).trim().replace(/;+\s*$/, '')); } finally { db.close(); }
+  try { return pageRows(db, String(sql).trim().replace(/;+\s*$/, ''), page); } finally { db.close(); }
 }
 
-module.exports = { schema, preview, query, queryProblem, MAX_ROWS };
+module.exports = { schema, preview, query, queryProblem, MAX_ROWS, MAX_PAGE };

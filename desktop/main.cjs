@@ -225,8 +225,8 @@ function registerIpc() {
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
   });
   ipcMain.handle('db:schema', dbCall((file) => ({ tables: dbBrowse.schema(file) })));
-  ipcMain.handle('db:preview', dbCall((file, table) => dbBrowse.preview(file, table)));
-  ipcMain.handle('db:query', dbCall((file, sql) => dbBrowse.query(file, sql)));
+  ipcMain.handle('db:preview', dbCall((file, table, page) => dbBrowse.preview(file, table, page)));
+  ipcMain.handle('db:query', dbCall((file, sql, page) => dbBrowse.query(file, sql, page)));
   const shellReq = (req) => ({ ...req, cwd: req.cwd || require('node:os').homedir(), enabled: req.enabled === true, approved: req.approved === true, folders: Array.isArray(req.folders) ? req.folders : [] });
   ipcMain.handle('shell:run', async (_e, req = {}) => {
     try { return await shellRun.runShell(shellReq(req)); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }

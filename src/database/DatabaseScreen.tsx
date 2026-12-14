@@ -10,10 +10,21 @@ import { EmptyState } from '../components/EmptyState';
 import { ErrorState } from '../components/ErrorState';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { logIgnored } from '../utils/logIgnored';
-import { databaseBrowserAvailable, loadSchema, pickDatabase, previewTable, rowsToCsv, runQuery } from './dbClient';
-import type { DbRows, DbTable } from './dbClient';
+import { databaseBrowserAvailable, loadSchema, PAGE_ROWS, pickDatabase, readAllRows, readPage, rowsToCsv } from './dbClient';
+import type { DbRows, DbSource, DbTable } from './dbClient';
 
 const cellText = (v: string | number | null): string => (v === null ? 'NULL' : String(v));
+/** Rows copied at most when copying a whole result, so the clipboard is not asked to hold more than it can. */
+export const COPY_ALL_CAP = 50_000;
+const count = (n: number): string => n.toLocaleString('en-US');
+
+/** "Showing 1,000 of 48,210 rows." The database can be any size; the screen shows it a page at a time. */
+export function shownText(result: DbRows): string {
+  const shown = result.rows.length;
+  if (shown === 0) return 'No rows.';
+  if (typeof result.total === 'number') return `Showing ${count(shown)} of ${count(result.total)} rows.`;
+  return result.truncated ? `Showing the first ${count(shown)} rows. More follow.` : `${count(shown)} rows.`;
+}
 
 /** Windows and Android. Opens a SQLite file read only: tables on one side, rows and a one-query box on the other. */
 export const DatabaseScreen: React.FC = () => {
@@ -22,6 +33,7 @@ export const DatabaseScreen: React.FC = () => {
   const [file, setFile] = useState<string | null>(null);
   const [tables, setTables] = useState<DbTable[]>([]);
   const [result, setResult] = useState<DbRows | null>(null);
+  const [source, setSource] = useState<DbSource | null>(null);
   const [sql, setSql] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,9 +50,27 @@ export const DatabaseScreen: React.FC = () => {
     setTables(await loadSchema(picked));
     setFile(picked); setResult(null); setSql('');
   });
-  const show = (table: string) => guard(async () => { if (file) { setResult(await previewTable(file, table)); setSql(`SELECT * FROM "${table}" LIMIT 100`); } });
-  const run = () => guard(async () => { if (file) setResult(await runQuery(file, sql)); });
-  const copyCsv = () => { if (result) { Clipboard.setString(rowsToCsv(result)); setCopied(true); } };
+  const load = async (from: DbSource) => {
+    if (!file) return;
+    setResult(await readPage(file, from, { offset: 0, limit: PAGE_ROWS }));
+    setSource(from);
+  };
+  const show = (table: string) => guard(async () => { await load({ table }); setSql(`SELECT * FROM "${table}"`); });
+  const run = () => guard(() => load({ sql }));
+  /** The next 500 rows of the same table or query, added under the ones already shown. */
+  const more = () => guard(async () => {
+    if (!file || !source || !result) return;
+    const next = await readPage(file, source, { offset: result.rows.length, limit: PAGE_ROWS });
+    setResult({ ...result, rows: [...result.rows, ...next.rows], truncated: next.truncated, total: next.total ?? result.total });
+  });
+  /** Every row of the result, not only the ones on screen, up to COPY_ALL_CAP. */
+  const copyCsv = () => guard(async () => {
+    if (!file || !source || !result) return;
+    const all = result.truncated ? await readAllRows(file, source, COPY_ALL_CAP) : { ...result, capped: false };
+    Clipboard.setString(rowsToCsv(all));
+    setCopied(true);
+    if (all.capped) setError(`Copied the first ${count(COPY_ALL_CAP)} rows. Narrow the query with WHERE to copy the rest.`);
+  });
 
   if (!databaseBrowserAvailable()) {
     return (
@@ -77,10 +107,10 @@ export const DatabaseScreen: React.FC = () => {
         <View style={isWide ? styles.wide : styles.narrow}>
           <ScrollView style={isWide ? styles.sideScroll : undefined}>{tableList}</ScrollView>
           <ScrollView style={styles.main} contentContainerStyle={styles.mainBody}>
-            <TextInput value={sql} onChangeText={setSql} multiline placeholder="SELECT * FROM table LIMIT 100" placeholderTextColor={styles.hint.color} style={styles.input} accessibilityLabel="Query" testID="db-sql" />
+            <TextInput value={sql} onChangeText={setSql} multiline placeholder="SELECT * FROM table WHERE ..." placeholderTextColor={styles.hint.color} style={styles.input} accessibilityLabel="Query" testID="db-sql" />
             <View style={styles.bar}>
               <Button title="Run query" onPress={() => { run().catch(logIgnored('db query')); }} disabled={busy || !sql.trim()} testID="db-run" />
-              <Button title={copied ? 'Copied' : 'Copy as CSV'} onPress={copyCsv} disabled={!result} testID="db-copy" />
+              <Button title={copied ? 'Copied' : 'Copy all as CSV'} onPress={() => { copyCsv().catch(logIgnored('db copy')); }} disabled={busy || !result} testID="db-copy" />
             </View>
             {result && (
               <ScrollView horizontal testID="db-result">
@@ -89,10 +119,12 @@ export const DatabaseScreen: React.FC = () => {
                   {result.rows.map((r, i) => (
                     <View key={i} style={styles.gridRow}>{r.map((v, j) => <Text key={j} style={styles.cell}>{cellText(v)}</Text>)}</View>
                   ))}
-                  {result.rows.length === 0 && <Text style={styles.hint}>No rows.</Text>}
-                  {result.truncated && <Text style={styles.hint}>Only the first 500 rows are shown.</Text>}
                 </View>
               </ScrollView>
+            )}
+            {result && <Text style={styles.hint} testID="db-count">{shownText(result)}</Text>}
+            {result?.truncated && (
+              <Button title={`Load ${PAGE_ROWS} more`} onPress={() => { more().catch(logIgnored('db more')); }} disabled={busy} testID="db-more" />
             )}
           </ScrollView>
         </View>

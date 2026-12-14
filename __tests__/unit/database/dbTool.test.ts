@@ -24,6 +24,24 @@ describe('query_database tool', () => {
     await expect(runDatabaseTool({})).rejects.toThrow('Missing required parameter: file');
   });
 
+  it('reads a large result 40 rows at a time, says the total, and reads on from an offset', async () => {
+    const all = Array.from({ length: 5000 }, (_, i) => [i]);
+    const query = jest.fn(async (_f: string, _sql: string, page?: { offset?: number; limit?: number }) => {
+      const offset = page?.offset ?? 0;
+      const limit = page?.limit ?? 500;
+      return { ok: true, columns: ['n'], rows: all.slice(offset, offset + limit), truncated: offset + limit < all.length, offset, total: all.length };
+    });
+    g.atlasHost = { db: { ...host().db, query } };
+    const first = await runDatabaseTool({ file: 'a.db', sql: 'SELECT n FROM big' });
+    expect(first).toContain('[rows 1 to 40 of 5000]');
+    expect(first).toContain('offset 40');
+    const later = await runDatabaseTool({ file: 'a.db', sql: 'SELECT n FROM big', offset: 4980 });
+    expect(later.split('\n')[1]).toBe('4980');
+    expect(later).toContain('[rows 4981 to 5000 of 5000]');
+    expect(later).not.toContain('offset 5000');
+    expect(query).toHaveBeenLastCalledWith('a.db', 'SELECT n FROM big', { offset: 4980, limit: 41 });
+  });
+
   it('is not offered outside the Windows app', () => {
     expect(toolOfferedHere(DATABASE_TOOL_SPECS[0])).toBe(false);
     g.atlasHost = { shell: { run: async () => ({}) } };
