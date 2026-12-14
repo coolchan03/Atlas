@@ -3,6 +3,8 @@ import { LessonChips } from '../LessonChips';
 import { sourcesFromSearch, type CheckedCitation } from '../../study/citations';
 import { quoteForAsk, useQuoteDraft } from '../../utils/quoteDraft';
 import { WhyAnswerSheet } from '../WhyAnswerSheet';
+
+const hasRemoteServer = (): boolean => { try { return require('../../stores').useRemoteServerStore.getState().servers.length > 0; } catch { return false; } };
 import { sourcesBefore, citedNumbers, markSources } from '../../study/replySources';
 import React, { useMemo, useState } from 'react';
 import { Alert, View, Text, TouchableOpacity, Clipboard } from 'react-native';
@@ -453,6 +455,13 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     const conversation = chat.conversations.find(c => c.id === chat.activeConversationId);
     if (conversation?.messages.some(m => m.id === message.id)) useQuoteDraft.getState().set(quoteForAsk(displayContent), conversation.id);
   };
+  const handleStronger = () => {
+    setShowActionMenu(false);
+    const chatId = useChatStore.getState().activeConversationId;
+    if (!chatId) return;
+    setAlertState(showAlert('Asking a stronger model', 'The answer is added to this chat when it arrives.'));
+    require('../../quick/strongerModel').askStronger(chatId, message.id).catch((e: unknown) => setAlertState(showAlert('Could not ask', e instanceof Error ? e.message : String(e))));
+  };
   const handleWhy = () => {
     setShowActionMenu(false);
     setShowWhy(true);
@@ -601,7 +610,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         onFeedback={(kind) => { setShowActionMenu(false); useReplyFeedback.getState().submit(kind, message.id, displayContent); Alert.alert('Saved for review', 'Nothing changes until you approve it in Approvals.'); }}
         onDelete={handleDelete}
         onSaveToProject={handleSaveToProject}
-        extras={{ pinned, onPin: handlePin, onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onWhy: isStreaming ? undefined : handleWhy, onAsk: isStreaming ? undefined : handleAsk, onBranch: onBranch ? handleBranch : undefined, onCompareBranch: onCompareBranch ? handleCompareBranch : undefined, onArtifact: !isUser && !isStreaming && message.role === 'assistant' ? handleArtifact : undefined }}
+        extras={{ pinned, onPin: handlePin, onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onWhy: isStreaming ? undefined : handleWhy, onAsk: isStreaming ? undefined : handleAsk, onBranch: onBranch ? handleBranch : undefined, onCompareBranch: onCompareBranch ? handleCompareBranch : undefined, onArtifact: !isUser && !isStreaming && message.role === 'assistant' ? handleArtifact : undefined, onStronger: !isUser && !isStreaming && hasRemoteServer() ? handleStronger : undefined }}
         onGenerateImage={handleGenerateImage}
         onSpeak={handleSpeak}
         onSelectText={handleSelectText}

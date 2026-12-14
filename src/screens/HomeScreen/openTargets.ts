@@ -9,6 +9,7 @@ export interface OpenTarget { id: string; label: string; route: string; params?:
 const SCREENS: OpenTarget[] = [
   { id: 'jobs', label: 'Job applications', route: 'Jobs', icon: 'briefcase', hint: 'Your applications, each with a company brief, tailored resume and cover letter' },
   { id: 'my-practice', label: 'My practice', route: 'MyPractice', icon: 'briefcase', hint: 'Clients, deadlines, logged time and invoices' },
+  { id: 'quick-answer', label: 'Quick answer', route: 'QuickAnswer', icon: 'zap', hint: 'A short answer from the web, with sources' },
   { id: 'lookup', label: 'Look up a picture', route: 'LookUp', icon: 'crop', hint: 'Circle part of a picture to ask about it, or copy its text' },
   { id: 'pdf-forms', label: 'PDF forms', route: 'PdfForms', icon: 'file-text', hint: 'Fill in a PDF form and save a filled copy' },
   { id: 'game-sheets', label: 'Game sheets', route: 'GameSheets', icon: 'hexagon', hint: 'Character sheets with a dice tray' },

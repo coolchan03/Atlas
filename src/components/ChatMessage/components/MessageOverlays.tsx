@@ -35,7 +35,7 @@ interface MessageOverlaysProps {
   onSpeak: () => void;
   onSelectText: () => void;
   onCloseAlert: () => void;
-  extras?: { pinned: boolean; onPin: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void; onBranch?: () => void; onCompareBranch?: () => void; onArtifact?: () => void };
+  extras?: { pinned: boolean; onPin: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void; onBranch?: () => void; onCompareBranch?: () => void; onArtifact?: () => void; onStronger?: () => void };
 }
 
 export const MessageOverlays: React.FC<MessageOverlaysProps> = ({

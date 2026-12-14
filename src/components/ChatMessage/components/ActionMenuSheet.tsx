@@ -33,7 +33,7 @@ interface ActionMenuSheetProps {
   /** When provided, shows a "Select text" item (chat mode) for partial copy. */
   onSelectText?: () => void;
   /** Pin this message to the Pinned page, and make slides from it. */
-  extras?: { pinned: boolean; onPin: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void; onBranch?: () => void; onCompareBranch?: () => void; onArtifact?: () => void };
+  extras?: { pinned: boolean; onPin: () => void; onSlides?: () => void; onCheck?: () => void; onSources?: () => void; onWhy?: () => void; onAsk?: () => void; onBranch?: () => void; onCompareBranch?: () => void; onArtifact?: () => void; onStronger?: () => void };
 }
 
 export function ActionMenuSheet({
@@ -190,6 +190,12 @@ export function ActionMenuSheet({
           <AnimatedPressable testID="action-compare-branch" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onCompareBranch}>
             <Icon name="columns" size={18} color={colors.textSecondary} />
             <Text style={styles.actionSheetText}>Compare branch replies</Text>
+          </AnimatedPressable>
+        )}
+        {extras?.onStronger && !isUser && (
+          <AnimatedPressable testID="action-stronger" hapticType="selection" style={styles.actionSheetItem} onPress={extras.onStronger}>
+            <Icon name="trending-up" size={18} color={colors.textSecondary} />
+            <Text style={styles.actionSheetText}>Ask a stronger model</Text>
           </AnimatedPressable>
         )}
         {extras?.onWhy && !isUser && (

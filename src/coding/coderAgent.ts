@@ -12,7 +12,7 @@ export const CODER_AGENT: Agent = {
   systemPrompt: CODER_PROMPT,
   temperature: 0.2,
   skills: ['frontend-design', 'git-playbook'],
-  enabledTools: [...CODER_CORE_TOOLS, 'write_file', 'remember', 'plan_worktree', 'pr_checklist', 'build_gate_plan', 'draft_coding_rule'],
+  enabledTools: [...CODER_CORE_TOOLS, 'write_file', 'remember', 'plan_worktree', 'pr_checklist', 'build_gate_plan', 'draft_coding_rule', 'debug_code', 'work_plan', 'read_tool_output'],
   createdAt: at,
   updatedAt: at,
 };

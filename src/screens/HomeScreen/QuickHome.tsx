@@ -70,6 +70,7 @@ const destinations: Destination[] = [
   { key: 'feed', label: 'Offline feed', hint: 'Channels, posts and comment threads written on the phone', icon: 'rss', screen: 'OfflineFeed', optional: true, ...TILE.violet },
   { key: 'jobs', label: 'Job applications', hint: 'Each posting with a company brief, tailored resume, cover letter and interview practice', icon: 'briefcase', screen: 'Jobs', optional: true, ...TILE.blue },
   { key: 'mypractice', label: 'My practice', hint: 'Clients, deadlines, logged time, invoices, letters and pricing', icon: 'clipboard', screen: 'MyPractice', optional: true, ...TILE.green },
+  { key: 'quick', label: 'Quick answer', hint: 'A short answer from the web, with sources', icon: 'zap', screen: 'QuickAnswer', optional: true, ...TILE.cyan },
   { key: 'lookup', label: 'Look up a picture', hint: 'Circle part of a picture to ask about it, or select and copy its text', icon: 'crop', screen: 'LookUp', optional: true, ...TILE.cyan },
   { key: 'roundtable', label: 'Roundtable', hint: 'Mock interview, resume roast, business team, idea stress test and more', icon: 'users', screen: 'Roundtable', optional: true, ...TILE.amber },
   { key: 'pdfforms', label: 'PDF forms', hint: 'Fill in a PDF form and save a filled copy', icon: 'file-text', screen: 'PdfForms', optional: true, ...TILE.blue },

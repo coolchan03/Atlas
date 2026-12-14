@@ -12,6 +12,7 @@ import { CODING_TASKS_TOOL_SPECS } from '../../coding/codingTaskList';
 import { WORK_PLAN_TOOL_SPECS } from '../../plans/workPlan';
 import { SEARCH_CHATS_TOOL_SPECS } from '../../search/chatRecall';
 import { READ_TOOL_OUTPUT_SPECS } from './outputStash';
+import { DEBUG_TOOL_SPECS } from '../../coding/debugMode';
 import { CANVAS_TOOL_SPECS } from '../../widgets/canvas/canvasTool';
 import { PDF_FORM_TOOL_SPECS } from '../../pdfForms/pdfFormTool';
 import { ONTOLOGY_TOOL_SPECS } from '../../ontology/ontologyTool';
@@ -35,6 +36,7 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...WORK_PLAN_TOOL_SPECS,
   ...SEARCH_CHATS_TOOL_SPECS,
   ...READ_TOOL_OUTPUT_SPECS,
+  ...DEBUG_TOOL_SPECS,
   ...CANVAS_TOOL_SPECS,
   ...PDF_FORM_TOOL_SPECS,
   ...JOB_TOOL_SPECS,
@@ -45,6 +47,7 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
 export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
   { id: 'screen', label: 'Screen control', hint: 'Windows app only: look at the screen, click, type and press keys. Turn on Screen control under Coding rules too. Each chat asks for your yes before it can act', tools: ['screen_look', 'screen_click', 'screen_type', 'screen_key'] },
   { id: 'devlinks', label: 'Developer links', hint: 'Open files in VS Code (Windows app), read Vercel deploy status (read only), and reverse engineering helpers: API calls from a HAR file, decode tokens, JSON to types, what a file is', tools: ['open_in_vscode', 'vercel_status', 'reverse_engineer'] },
+  { id: 'debug', label: 'Debug code', hint: 'Reproduces a bug, lists likely causes with evidence, fixes one at a time and proves the fix with your tests (asks first)', tools: ['debug_code'] },
   { id: 'longresults', label: 'Long results', hint: 'Keeps a result that is too long to show and lets the AI search or page through it', tools: ['read_tool_output'] },
   { id: 'recall', label: 'Search earlier chats', hint: 'The AI looks through your earlier chats for past work and decisions (never locked or private ones)', tools: ['search_chats'] },
   { id: 'workplan', label: 'Work plan', hint: 'A written goal, steps and notes for a long task, kept outside the chat so nothing is lost', tools: ['work_plan'] },
@@ -69,6 +72,7 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   open_in_vscode: /\b(vs ?code|visual studio code|open .{0,30}(editor|file|line))\b/i,
   vercel_status: /\b(vercel|deploy(ed|ment|ments|s)?|preview url|production build)\b/i,
   reverse_engineer: /\b(reverse[- ]?engineer\w*|har file|\.har\b|api (calls|endpoints)|endpoints|jwt|decode|base64|hex|json (to )?types?|typescript types?|what (kind of )?file|magic bytes|strings in)\b/i,
+  debug_code: /\b(debug|bug|error|exception|traceback|stack trace|crash\w*|fails?|failing|broken|not working|doesn'?t work|wrong output|undefined is not|typeerror|null)\b/i,
   read_tool_output: /[\s\S]/,
   search_chats: /\b(earlier|before|last time|previous(ly)?|we (made|said|decided|talked|discussed|wrote|built)|you (said|told|made|wrote)|remember|that (plan|script|chat|idea|list)|again|recall|other chat)\b/i,
   work_plan: /\b(plan|steps?|long|research|project|build|write|organi[sz]e|step by step|first|then|todo|to-do|checklist|keep track)\b/i,
@@ -94,6 +98,7 @@ const canvas: Runner = (args) => (require('../../widgets/canvas/canvasTool') as 
 
 /** Each runner is required on first use (require, not import(), so Jest runs it too). */
 const RUNNERS: Record<string, Runner> = {
+  debug_code: (args, c) => (require('../../coding/debugMode') as typeof import('../../coding/debugMode')).runDebugTool(args, c),
   read_tool_output: (args) => (require('./outputStash') as typeof import('./outputStash')).runReadToolOutput(args),
   search_chats: (args, c) => (require('../../search/chatRecall') as typeof import('../../search/chatRecall')).runSearchChatsTool(args, c?.conversationId),
   work_plan: (args, c) => (require('../../plans/workPlan') as typeof import('../../plans/workPlan')).runWorkPlanTool(args, c),
