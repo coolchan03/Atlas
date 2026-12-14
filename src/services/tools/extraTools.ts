@@ -11,11 +11,13 @@ import { REVERSE_TOOL_SPECS } from '../../devlinks/reverseEngineer';
 import { CODING_TASKS_TOOL_SPECS } from '../../coding/codingTaskList';
 import { CANVAS_TOOL_SPECS } from '../../widgets/canvas/canvasTool';
 import { PDF_FORM_TOOL_SPECS } from '../../pdfForms/pdfFormTool';
+import { ONTOLOGY_TOOL_SPECS } from '../../ontology/ontologyTool';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...SCREEN_TOOL_SPECS,
   ...VSCODE_TOOL_SPECS,
   ...YOUTUBE_WATCH_TOOL_SPECS,
+  ...ONTOLOGY_TOOL_SPECS,
   ...VERCEL_TOOL_SPECS,
   ...REVERSE_TOOL_SPECS,
   ...CODING_TASKS_TOOL_SPECS,
@@ -30,6 +32,7 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'tasklist', label: 'Task list', hint: 'A short list of steps for a coding job, ticked off as the work goes, shown in the chat', tools: ['coding_tasks'] },
   { id: 'canvaswidget', label: 'Canvas widget', hint: 'Design the free-form home-screen widget: shapes, text, icons, pictures, rings, gradients and live values. Asks before saving a design', tools: ['canvas_widget_show', 'design_canvas_widget'] },
   { id: 'pdfforms', label: 'PDF forms', hint: 'Read the fields of a PDF form and save a filled copy; the original is kept and signatures are left to you. Asks before saving', tools: ['pdf_form_fields', 'pdf_form_fill'] },
+  { id: 'ontology', label: 'People and projects', hint: 'Remember the people, projects and places from your chats and how they connect', tools: ['ontology'] },
   { id: 'watchers', label: 'Watch channels', hint: 'Watch a YouTube channel and get notes on each new video from its captions', tools: ['watch_youtube_channel'] },
 ];
 
@@ -47,6 +50,7 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   design_canvas_widget: /\b(widgets?|home ?screen|kwgt|clock face)\b/i,
   pdf_form_fields: /\b(pdf|forms?|fill(able)?|fields?)\b/i,
   pdf_form_fill: /\b(pdf|forms?|fill(able)? (in|out)?)\b/i,
+  ontology: /\b(who is|works? (on|at|with)|my (boss|friend|colleague|partner|client|sister|brother|mum|mom|dad)|remember (that|him|her|them)|project|people)\b/i,
   watch_youtube_channel: /\b(youtube|channel|new videos?|subscribe|uploads?)\b/i,
 };
 
@@ -56,6 +60,7 @@ export const EXTRA_TOOL_IDS = new Set(EXTRA_TOOL_SPECS.map((s) => s.id));
 export async function runExtraTool(name: string, args: Record<string, unknown>, context?: { projectId?: string; conversationId?: string }): Promise<string> {
   if (name === 'coding_tasks') return (require('../../coding/codingTaskList') as typeof import('../../coding/codingTaskList')).runCodingTasksTool(args, context?.conversationId);
   if (SCREEN_TOOL_IDS.has(name)) return (require('../../windowsHost/screenTools') as typeof import('../../windowsHost/screenTools')).runScreenTool(name, args);
+  if (name === 'ontology') return (require('../../ontology/ontologyTool') as typeof import('../../ontology/ontologyTool')).runOntologyTool(args);
   if (name === 'watch_youtube_channel') return (require('../../youtube/channelWatch') as typeof import('../../youtube/channelWatch')).runYoutubeWatchTool(args);
   if (name === 'vercel_status') return (require('../../devlinks/vercel') as typeof import('../../devlinks/vercel')).vercelStatus(args);
   if (name === 'reverse_engineer') return (require('../../devlinks/reverseEngineer') as typeof import('../../devlinks/reverseEngineer')).runReverseTool(args);
