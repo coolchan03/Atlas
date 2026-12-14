@@ -12,6 +12,7 @@ import { CODING_TASKS_TOOL_SPECS } from '../../coding/codingTaskList';
 import { CANVAS_TOOL_SPECS } from '../../widgets/canvas/canvasTool';
 import { PDF_FORM_TOOL_SPECS } from '../../pdfForms/pdfFormTool';
 import { ONTOLOGY_TOOL_SPECS } from '../../ontology/ontologyTool';
+import { HOW_TO_TOOL_SPECS } from '../../howto/howToGuide';
 import { SAVE_LINK_TOOL_SPECS } from '../../knowledge/saveLink';
 import { COMPANY_WATCH_TOOL_SPECS } from '../../watch/companyWatchTool';
 
@@ -20,6 +21,7 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...VSCODE_TOOL_SPECS,
   ...YOUTUBE_WATCH_TOOL_SPECS,
   ...ONTOLOGY_TOOL_SPECS,
+  ...HOW_TO_TOOL_SPECS,
   ...SAVE_LINK_TOOL_SPECS,
   ...COMPANY_WATCH_TOOL_SPECS,
   ...VERCEL_TOOL_SPECS,
@@ -39,6 +41,7 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'companywatch', label: 'Watch companies', hint: 'Follow a company\'s results (SEC filings) or the news about a competitor', tools: ['watch_company'] },
   { id: 'savelink', label: 'Save links', hint: 'Save a web page into the project so its chats can search it', tools: ['save_link'] },
   { id: 'ontology', label: 'People and projects', hint: 'Remember the people, projects and places from your chats and how they connect', tools: ['ontology'] },
+  { id: 'howto', label: 'How-to steps', hint: 'Your steps for pushing code, building the APK or Windows app, and publishing a site', tools: ['how_to'] },
   { id: 'watchers', label: 'Watch channels', hint: 'Watch a YouTube channel and get notes on each new video from its captions', tools: ['watch_youtube_channel'] },
 ];
 
@@ -57,6 +60,7 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   pdf_form_fields: /\b(pdf|forms?|fill(able)?|fields?)\b/i,
   pdf_form_fill: /\b(pdf|forms?|fill(able)? (in|out)?)\b/i,
   watch_company: /\b(earnings|results|quarterly|10-?[qk]|sec filings?|competitors?|rivals?|news about|keep an eye on|track)\b/i,
+  how_to: /\b(how (do|can|to) i? ?(push|pull|commit|merge|rebase|update|build|publish|deploy|release)|build (an? |the )?(apk|exe|installer)|publish (a |the |my )?(site|website|page|release)|github pages|git (push|pull))\b/i,
   save_link: /\b(save|keep|add|store)\b.*\b(link|page|article|url|this)\b|https?:\/\//i,
   ontology: /\b(who is|works? (on|at|with)|my (boss|friend|colleague|partner|client|sister|brother|mum|mom|dad)|remember (that|him|her|them)|project|people)\b/i,
   watch_youtube_channel: /\b(youtube|channel|new videos?|subscribe|uploads?)\b/i,
@@ -70,6 +74,7 @@ export async function runExtraTool(name: string, args: Record<string, unknown>, 
   if (SCREEN_TOOL_IDS.has(name)) return (require('../../windowsHost/screenTools') as typeof import('../../windowsHost/screenTools')).runScreenTool(name, args);
   if (name === 'watch_company') return (require('../../watch/companyWatchTool') as typeof import('../../watch/companyWatchTool')).runCompanyWatchTool(args);
   if (name === 'save_link') return (require('../../knowledge/saveLink') as typeof import('../../knowledge/saveLink')).saveLinkToProject(context?.projectId, String(args.url ?? ''));
+  if (name === 'how_to') return (require('../../howto/howToGuide') as typeof import('../../howto/howToGuide')).howToText(typeof args.topic === 'string' ? args.topic : undefined);
   if (name === 'ontology') return (require('../../ontology/ontologyTool') as typeof import('../../ontology/ontologyTool')).runOntologyTool(args);
   if (name === 'watch_youtube_channel') return (require('../../youtube/channelWatch') as typeof import('../../youtube/channelWatch')).runYoutubeWatchTool(args);
   if (name === 'vercel_status') return (require('../../devlinks/vercel') as typeof import('../../devlinks/vercel')).vercelStatus(args);
