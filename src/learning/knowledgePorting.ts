@@ -2,6 +2,7 @@ import type { LearningKnowledgeDb } from './knowledgeDb';
 import type { ClaimStatus } from './evidenceGate';
 import { INTERCHANGE_SCHEMA_VERSION, KNOWLEDGE_FORMAT, validateKnowledgeRecord, type PortableClaim, type PortableRecord } from './knowledgeInterchange';
 import { parseRecord } from '../utils/parseRecord';
+import { PLAYBOOK_KINDS, Playbook, type PlaybookKind } from './playbook';
 
 const head = <T extends string>(recordType: T, id: string) => ({ format: KNOWLEDGE_FORMAT, schemaVersion: INTERCHANGE_SCHEMA_VERSION, recordType, id }) as const;
 const rows = (db: LearningKnowledgeDb, sql: string, params: Array<string | number | null> = []): any[] => db.sql(sql, params).rows ?? [];
@@ -37,6 +38,9 @@ export function exportLedger(db: LearningKnowledgeDb, options: ExportOptions = {
   }
   for (const r of scope ? [] : rows(db, 'SELECT * FROM atlas_procedures')) {
     out.push({ ...head('procedure', r.id), topic: r.topic, method: r.method, status: r.verification_status, provenance: r.provenance, createdAt: r.created_at, updatedAt: r.updated_at });
+  }
+  for (const r of scope ? [] : rows(db, "SELECT * FROM atlas_playbook WHERE status = 'active'")) {
+    out.push({ ...head('playbook', r.id), topic: r.topic, kind: r.kind, text: r.text, helpful: Number(r.helpful), harmful: Number(r.harmful), source: r.source, model: text(r.author_model), createdAt: r.created_at, updatedAt: r.updated_at });
   }
   for (const r of scope ? [] : rows(db, 'SELECT * FROM atlas_exam_results')) {
     out.push({ ...head('exam_result', r.id), benchmarkVersion: r.benchmark_version, mode: r.mode, metrics: parseRecord(String(r.metrics_json), 'A saved exam result'), createdAt: r.created_at });
@@ -108,6 +112,12 @@ const IMPORTERS: ByType = {
     const provenance = r.provenance.startsWith('imported:') ? r.provenance : `imported: ${r.provenance}`;
     db.sql('INSERT INTO atlas_procedures (id,topic,method,verification_status,provenance,created_at,updated_at) VALUES (?,?,?,?,?,?,?)', [r.id, r.topic, r.method, 'unverified', provenance, r.createdAt, r.updatedAt]);
     return true;
+  },
+  playbook: (db, r) => {
+    if (!PLAYBOOK_KINDS.includes(r.kind as PlaybookKind)) throw new Error(`Unknown playbook kind ${r.kind}`);
+    // Counters come along (they are what the lesson earned elsewhere); a known lesson is skipped, so importing twice changes nothing.
+    const source = r.source.startsWith('imported:') ? r.source : `imported: ${r.source}`;
+    return new Playbook(db).add({ id: r.id, topic: r.topic, kind: r.kind as PlaybookKind, text: r.text, source, model: r.model ?? null, helpful: Number(r.helpful) || 0, harmful: Number(r.harmful) || 0, createdAt: r.createdAt, updatedAt: r.updatedAt, upvoteDuplicate: false }).added;
   },
   exam_result: (db, r) => {
     if (exists(db, { table: 'atlas_exam_results', column: 'id', id: r.id })) return false;

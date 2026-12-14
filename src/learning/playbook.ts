@@ -140,6 +140,8 @@ export class Playbook {
    * (ExpeL's UPVOTE) and nothing new is stored. Returns the id of the lesson that holds it and whether it was new.
    */
   add(input: { topic: string; kind: PlaybookKind; text: string; source: string; model?: string | null; id?: string; helpful?: number; harmful?: number;
+    /** Kept from an import, so a lesson keeps its age. */
+    createdAt?: string; updatedAt?: string;
     /** Off for imports: reading the same file twice must change nothing, so a copy of a known lesson is skipped, not counted as agreement. */
     upvoteDuplicate?: boolean }): { id: string; added: boolean } {
     const text = clip(input.text, input.kind);
@@ -154,7 +156,7 @@ export class Playbook {
     const id = input.id ?? newId();
     const now = isoNow();
     this.db.sql(`INSERT INTO atlas_playbook (id, topic, kind, text, helpful, harmful, uses, status, source, author_model, created_at, updated_at, last_used_at)
-      VALUES (?,?,?,?,?,?,0,'active',?,?,?,?,NULL)`, [id, input.topic, input.kind, text, Math.max(0, input.helpful ?? 0), Math.max(0, input.harmful ?? 0), input.source, input.model ?? null, now, now]);
+      VALUES (?,?,?,?,?,?,0,'active',?,?,?,?,NULL)`, [id, input.topic, input.kind, text, Math.max(0, input.helpful ?? 0), Math.max(0, input.harmful ?? 0), input.source, input.model ?? null, input.createdAt ?? now, input.updatedAt ?? input.createdAt ?? now]);
     return { id, added: true };
   }
 

@@ -6,6 +6,7 @@ import { MemoryLedger } from '../../../src/learning/memoryLedger';
 import { ExamStore } from '../../../src/learning/exams';
 import { buildTrainingSet, bucketOf, toSftJsonl } from '../../../src/learning/trainingExport';
 import { memoryKnowledgeDb } from '../../harness/memoryKnowledgeDb';
+import { Playbook } from '../../../src/learning/playbook';
 
 const src = (passage: string) => [{ n: 1, title: 'Water manual', kind: 'library', passage, retrievedAt: '2026-01-01T00:00:00.000Z' }];
 
@@ -17,6 +18,7 @@ function filled() {
   ingestClaims(db, { topic: 'water', question: 'How long to boil water?', reportId: 'r2', reportText: 'ANSWER: Boil the water for ten minutes. [1]', sources: src('Boil water for ten minutes.'), reportStatus: 'candidate', reportNote: '' });
   new MemoryLedger(db).recordExperience({ topic: 'water', attempt: 'Boil 10 minutes', outcome: 'failed', correction: 'One minute' });
   new MemoryLedger(db).saveProcedure({ topic: 'water', method: 'Check every number against the passage.', provenance: 'manager suggestion' });
+  new Playbook(db).add({ topic: 'water', kind: 'pitfall', text: 'Ten minutes is not what the manual says.', source: 'failure', model: 'small-model', helpful: 1 });
   new MasteryStore(db).record('s', { question: 'How long to boil water?', topic: 'water' }, 'partial');
   const exams = new ExamStore(db);
   exams.saveResult('baseline', { total: 1, correct: 0, accuracy: 0, outdatedAnswers: 0, unsupportedCitations: 0, repeatFailures: 0, averageSeconds: 1, items: [] });
@@ -28,7 +30,7 @@ const everything = { statuses: ['candidate', 'verified', 'disputed', 'superseded
 describe('exporting and importing the whole ledger', () => {
   it('carries claims with evidence, conflicts, history, experience, procedures, exam results and progress', () => {
     const types = new Set(exportLedger(filled(), everything).map((r) => r.recordType));
-    expect([...types].sort()).toEqual(['claim', 'claim_history', 'contradiction', 'exam_result', 'experience', 'mastery', 'procedure']);
+    expect([...types].sort()).toEqual(['claim', 'claim_history', 'contradiction', 'exam_result', 'experience', 'mastery', 'playbook', 'procedure']);
   });
 
   it('never exports exam questions', () => {
@@ -44,6 +46,7 @@ describe('exporting and importing the whole ledger', () => {
     const strip = (t: string) => t.split('\n').filter(Boolean).map((l) => {
       const o = JSON.parse(l);
       if (o.recordType === 'claim') return { ...o, status: o.status === 'candidate' ? 'x' : o.status, uncertainty: null };
+      if (o.recordType === 'playbook') return { ...o, source: o.source.replace('imported: ', '') };
       return o.recordType === 'procedure' ? { ...o, provenance: o.provenance.replace('imported: ', '') } : o;
     });
     expect(strip(again)).toEqual(strip(jsonl));
@@ -56,6 +59,12 @@ describe('exporting and importing the whole ledger', () => {
     const second = importLedger(fresh, records);
     expect(second.added).toBe(0);
     expect(second.skipped).toBe(records.length);
+  });
+
+  it('carries playbook lessons with their scores and the model that wrote them, marked as imported', () => {
+    const fresh = memoryKnowledgeDb();
+    importLedger(fresh, fromKnowledgeJsonl(toKnowledgeJsonl(exportLedger(filled(), everything))));
+    expect(new Playbook(fresh).list('water')[0]).toMatchObject({ kind: 'pitfall', helpful: 1, harmful: 0, model: 'small-model', source: 'imported: failure' });
   });
 
   it('never grants verified on import, keeps restrictive statuses, and keeps imported procedures unverified', () => {
