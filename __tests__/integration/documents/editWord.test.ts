@@ -31,11 +31,51 @@ describe('edit a Word document', () => {
     const home = `${RNFS.DocumentDirectoryPath}/notes.docx`;
     await RNFS.copyFile(built, home);
 
-    expect(await editWordDocument(home, [{ old: 'Alpha', new: 'Omega' }])).toMatch(/Nothing was changed\. Edit 1 matched more than once/);
+    expect(await editWordDocument(home, [{ old: 'Alpha', new: 'Omega' }])).toMatch(/Nothing was changed\. Edit 1 matched 2 places/);
     expect(await editWordDocument(home, [{ old: 'Delta', new: 'Omega' }])).toMatch(/did not match/);
-    expect(await editWordDocument(home, [])).toMatch(/No edits were given/);
+    expect(await editWordDocument(home, [])).toMatch(/No edits or additions were given/);
     expect(await editWordDocument(`${RNFS.DocumentDirectoryPath}/a.pdf`, [{ old: 'a', new: 'b' }])).toMatch(/Only Word/);
     await expect(runDocumentEditTool({})).rejects.toThrow('Missing required parameter: path');
     expect(await RNFS.exists(`${RNFS.DocumentDirectoryPath}/notes (edited).docx`)).toBe(false);
+  });
+
+  it('keeps the look: run formatting, other files in the package, and text split across runs', async () => {
+    installNativeBoundary({ fs: true });
+    const RNFS = require('react-native-fs');
+    const { zip } = require('react-native-zip-archive');
+    const { safeUnzip } = require('../../../src/utils/safeExtract');
+    const { editWordDocument } = require('../../../src/documents/documentEdit');
+    const src = `${RNFS.CachesDirectoryPath}/styled-src`;
+    const bold = '<w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/><w:b/><w:color w:val="1F3864"/></w:rPr>';
+    const doc = '<?xml version="1.0"?><w:document xmlns:w="w"><w:body>'
+      + `<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r>${bold}<w:t>Quarterly report</w:t></w:r></w:p>`
+      + '<w:p><w:r><w:t xml:space="preserve">Sales rose by </w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>twelve</w:t></w:r><w:r><w:t xml:space="preserve"> percent.</w:t></w:r></w:p>'
+      + '<w:p><w:r><w:drawing>PICTURE</w:drawing></w:r></w:p><w:sectPr><w:pgSz w:w="11906"/></w:sectPr></w:body></w:document>';
+    await RNFS.mkdir(`${src}/word/media`);
+    await RNFS.writeFile(`${src}/word/document.xml`, doc, 'utf8');
+    await RNFS.writeFile(`${src}/word/media/image1.png`, 'PNGDATA', 'utf8');
+    await RNFS.writeFile(`${src}/[Content_Types].xml`, '<Types/>', 'utf8');
+    const home = `${RNFS.DocumentDirectoryPath}/report.docx`;
+    await zip(src, home);
+
+    const reply: string = await editWordDocument(home, [
+      { old: 'Quarterly report', new: 'Yearly report' },
+      { old: 'rose by twelve percent', new: 'rose by 15 percent' },
+    ], [{ after: 'percent.', text: 'Costs stayed flat.' }]);
+    expect(reply).toContain('Fonts, pictures, tables and layout are kept');
+
+    const out = `${RNFS.CachesDirectoryPath}/styled-out`;
+    await safeUnzip(`${RNFS.DocumentDirectoryPath}/report (edited).docx`, out);
+    const xml: string = await RNFS.readFile(`${out}/word/document.xml`, 'utf8');
+    expect(xml).toContain(`<w:r>${bold}<w:t xml:space="preserve">Yearly report</w:t></w:r>`);
+    expect(xml).toContain('<w:pStyle w:val="Heading1"/>');
+    expect(xml).toContain('<w:t xml:space="preserve">Sales rose by 15 percent</w:t>');
+    expect(xml).toContain('<w:t xml:space="preserve">.</w:t>');
+    expect(xml).not.toContain('twelve');
+    expect(xml).toContain('<w:t xml:space="preserve">Costs stayed flat.</w:t>');
+    expect(xml.indexOf('Costs stayed flat.')).toBeLessThan(xml.indexOf('PICTURE'));
+    expect(xml).toContain('<w:drawing>PICTURE</w:drawing>');
+    expect(xml).toContain('<w:pgSz w:w="11906"/>');
+    expect(await RNFS.readFile(`${out}/word/media/image1.png`, 'utf8')).toBe('PNGDATA');
   });
 });

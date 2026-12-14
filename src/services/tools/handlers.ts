@@ -68,6 +68,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (ROLE_TOOL_IDS.has(call.name)) return runRoleTool(call.name, call.arguments ?? {});
   if (call.name === 'queue_for_approval') return (await import('../approvals/approvalQueue')).queueForApproval(call.arguments ?? {});
   if (call.name === 'run_shell') return (await import('./shellTool')).runShellTool(call.arguments ?? {});
+  if (call.name === 'create_document' || call.name === 'create_spreadsheet' || call.name === 'create_presentation') return (await import('../../documents/officeCreate')).runOfficeCreateTool(call.name, call.arguments ?? {});
   if (call.name === 'edit_document' || call.name === 'edit_spreadsheet' || call.name === 'edit_presentation') return (await import('../../documents/documentEdit')).runDocumentEditTool(call.arguments ?? {}, call.name);
   if (call.name === 'youtube_transcript') return (await import('../../youtube/fetchTranscript')).runYoutubeTool(call.arguments ?? {});
   if (call.name === 'statement_to_csv') return (await import('../../accounting/statementTool')).runStatementTool(call.arguments ?? {});
