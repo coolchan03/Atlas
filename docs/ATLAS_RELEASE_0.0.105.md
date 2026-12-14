@@ -864,7 +864,7 @@ See the end of this file (filled in after the final CI run).
   - A slow phone reading a long coding prompt is no longer stopped after 5 minutes. It gets up to 20 minutes before the first word, and 5 minutes without progress after that.
   - The news briefing makes fewer AI calls, so it is ready sooner.
   Widgets
-  - Canvas widget: design a home-screen widget freely, with layers, shapes, gradients, rounded corners, icons, pictures, fonts, progress rings and live values such as the time, battery, weather and next event. The AI can design one from a description.
+  - Canvas widget: design a home-screen widget freely, with layers, shapes, gradients, rounded corners, icons, pictures, fonts, progress rings and live values such as the time, battery, weather and your next scheduled tasks. The AI can design one from a description.
   - Taps on any part of the widget can open a website, ask Atlas a question, run a saved AI task, open another app, turn on the torch, control music and volume, or open a settings page.
   New on Android
   - Atlas can be chosen as the phone's assistant, and the assist gesture opens a new chat.
