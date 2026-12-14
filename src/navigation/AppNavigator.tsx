@@ -81,7 +81,7 @@ import { CodeSandboxScreen } from '../screens/CodeSandboxScreen';
 import { LearningPathScreen } from '../study/LearningPathScreen';
 import { ResumeToolsScreen } from '../resume/ResumeToolsScreen';
 import { CodePreviewScreen } from '../components/CodePreviewScreen';
-import { WideNavLayout } from './WideNavLayout';
+import { WideNavLayout, useChatFirstDesktop, HIDDEN_BAR } from './WideNavLayout';
 import { AccountingImportScreen } from '../accounting/AccountingImportScreen';
 import { TrailScreen } from '../trail/TrailScreen';
 import { CurrencyScreen } from '../currency/CurrencyScreen';
@@ -230,7 +230,7 @@ const MainTabs: React.FC = () => {
   const bar = density === 'compact' ? (labels ? 48 : 43) : density === 'spacious' ? (labels ? 70 : 57) : (labels ? 60 : 48);
   const tabBarHeight = bar + bottomInset;
   // Tablets, unfolded foldables and landscape phones get a side rail; compact phones keep the bar.
-  const { navigationRail } = useLayoutClass();
+  const { navigationRail } = useLayoutClass(); const chatFirst = useChatFirstDesktop(); // Windows chat first: the chat list is the navigation
   const barStyle = navigationRail
     ? {
       backgroundColor: colors.surface,
@@ -265,7 +265,7 @@ const MainTabs: React.FC = () => {
           tabBarShowLabel: labels,
           tabBarPosition: navigationRail ? 'left' : 'bottom',
           tabBarVariant: navigationRail ? 'material' : 'uikit',
-          tabBarStyle: barStyle,
+          tabBarStyle: chatFirst ? HIDDEN_BAR : barStyle,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarIcon: ({ focused }) => renderTabBarIcon(route.name, focused),

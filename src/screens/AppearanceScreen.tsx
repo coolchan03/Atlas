@@ -1,4 +1,5 @@
 /** Settings > Appearance & AI style: theme, background, accent, font, text size, bottom bar, and how the AI answers. */
+import { ChatFirstSetting } from '../windowsHost/ChatFirstSetting';
 import React from 'react';
 import { StyleSheet, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Button } from '../components/Button';
@@ -111,6 +112,7 @@ export const AppearanceScreen: React.FC = () => {
         <Button title={appearance.layoutMode === 'focus' ? 'Easy mode is on. Turn off' : 'Turn on easy mode'} testID="easy-mode" variant={appearance.layoutMode === 'focus' ? 'outline' : 'primary'}
           onPress={() => setLook(appearance.layoutMode === 'focus' ? { layoutMode: 'standard' } : { layoutMode: 'focus', chatLayout: 'clean', density: 'spacious' })} />
         <Text style={styles.note}>Easy mode shows only chat, learning and the briefing, with plain replies and larger spacing. One tap turns it off.</Text>
+        <ChatFirstSetting />
 
         <Text style={styles.label}>Style</Text>
         <Chips testID="skin" value={appearance.skin ?? 'none'}

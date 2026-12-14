@@ -1,6 +1,6 @@
 /**
  * The Windows app's window layout, kept per computer: how wide the chat list is (dragged with the divider) and which chats
- * are open as tabs across the top. Helpers are pure so the rules are tested without a store.
+ * are open as tabs across the top, whether it opens chat first, and whether the Tools list is unfolded. Helpers are pure so the rules are tested without a store.
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -36,6 +36,12 @@ interface DesktopLayout {
   setSidebarWidth: (w: number) => void;
   openTab: (id: string) => void;
   setTabs: (tabs: string[]) => void;
+  /** Chat first: a wide window opens on a chat and the chat list is the one navigation (on unless turned off). */
+  chatFirst: boolean;
+  /** Whether the Tools list in the chat list is unfolded. */
+  toolsOpen: boolean;
+  setChatFirst: (on: boolean) => void;
+  setToolsOpen: (open: boolean) => void;
 }
 
 export const useDesktopLayout = create<DesktopLayout>()(persist((set) => ({
@@ -44,4 +50,8 @@ export const useDesktopLayout = create<DesktopLayout>()(persist((set) => ({
   setSidebarWidth: (w) => set({ sidebarWidth: clampSidebar(w) }),
   openTab: (id) => set((s) => ({ tabs: withTab(s.tabs, id) })),
   setTabs: (tabs) => set({ tabs: tabs.slice(-MAX_TABS) }),
+  chatFirst: true,
+  toolsOpen: false,
+  setChatFirst: (on) => set({ chatFirst: on }),
+  setToolsOpen: (open) => set({ toolsOpen: open }),
 }), { name: 'atlas-desktop-layout', version: 1, storage: createJSONStorage(() => AsyncStorage) }));

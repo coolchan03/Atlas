@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { CommandPalette } from '../components/CommandPalette';
 import { currentTarget } from '../platform/featureSupport';
@@ -7,13 +7,29 @@ import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 import { PaneDivider } from '../windowsHost/PaneDivider';
 import { ChatTabs } from '../windowsHost/ChatTabs';
 import { SIDEBAR_DEFAULT, useDesktopLayout } from '../windowsHost/desktopLayout';
+import { navigationRef } from '../utils/navigationRef';
+import { showsDesktopSidebar, useChatFirstDesktop } from '../windowsHost/chatFirstLayout';
 
-/** A window at least this wide has room for the chat list beside the tab rail and the screen. */
-export const DESKTOP_SIDEBAR_MIN_WIDTH = 1100;
+export { DESKTOP_SIDEBAR_MIN_WIDTH, HIDDEN_BAR, showsDesktopSidebar, useChatFirstDesktop } from '../windowsHost/chatFirstLayout';
 
-/** The chat list shows only in the Windows app, and only when the window is wide enough. */
-export const showsDesktopSidebar = (target: string, width: number): boolean =>
-  target === 'windows' && width >= DESKTOP_SIDEBAR_MIN_WIDTH;
+let openedOnChat = false;
+/** Tab pages the app can open on. Opening on a chat replaces only these, never a page a link opened. */
+const START_TABS = new Set(['HomeTab', 'ChatsTab', 'ProjectsTab']);
+
+/** Once per run, when the app has opened on a tab page, moves to a new chat. Waits up to 3 seconds for navigation to be ready. */
+export function openOnChat(tries = 30): void {
+  if (openedOnChat) return;
+  if (!navigationRef.isReady()) {
+    if (tries > 0) setTimeout(() => openOnChat(tries - 1), 100);
+    return;
+  }
+  openedOnChat = true;
+  const name = navigationRef.getCurrentRoute()?.name;
+  if (name && START_TABS.has(name)) navigationRef.navigate('Chat' as never);
+}
+
+/** For tests: lets openOnChat run again. */
+export const resetOpenOnChat = (): void => { openedOnChat = false; };
 
 /**
  * Wide layouts (medium and expanded) have one navigation: the tab navigator's left rail (AppNavigator sets it). This wrapper adds
@@ -25,11 +41,13 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
   const { width } = useWindowDimensions();
   const sidebarWidth = useDesktopLayout((s) => s.sidebarWidth);
   const setSidebarWidth = useDesktopLayout((s) => s.setSidebarWidth);
+  const chatFirst = useChatFirstDesktop();
+  useEffect(() => { if (enabled && chatFirst) openOnChat(); }, [enabled, chatFirst]);
   if (!enabled) return <>{children}</>;
   const sidebar = showsDesktopSidebar(currentTarget(), width);
   return (
     <View style={sidebar ? styles.row : styles.fill}>
-      {sidebar ? <DesktopSidebar /> : null}
+      {sidebar ? <DesktopSidebar chatFirst={chatFirst} /> : null}
       {sidebar ? <PaneDivider width={sidebarWidth} onResize={setSidebarWidth} onReset={() => setSidebarWidth(SIDEBAR_DEFAULT)} /> : null}
       <View style={styles.fill}>
         {sidebar ? <ChatTabs /> : null}

@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AttachStep } from 'react-native-spotlight-tour';
 import { ModelSelectorModal } from '../../components';
 import { AnimatedEntry } from '../../components/AnimatedEntry';
+import { TryAsks } from '../../windowsHost/TryAsks';
 import { createStyles } from './styles';
 import { useTheme } from '../../theme';
 import { useSlot, SLOTS } from '../../bootstrap/slotRegistry';
@@ -234,6 +235,7 @@ export const EmptyChat: React.FC<{
           : 'This conversation is completely private. All processing happens on your device.'}
       </Text>
     </AnimatedEntry>
+    <TryAsks />
   </View>
 );
 

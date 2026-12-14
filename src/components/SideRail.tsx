@@ -20,10 +20,14 @@ interface Props {
   width?: number;
   /** Optional wrapper for each recent chat, such as a right-click menu in the Windows app. */
   wrapChat?: (conversationId: string, row: React.ReactElement) => React.ReactNode;
+  /** Optional: shown under the buttons, above the recent chats (the Windows app's folded Tools list). */
+  extra?: React.ReactNode;
+  /** Optional: shown at the foot of the rail (the Windows app's row of places). */
+  footer?: React.ReactNode;
 }
 
 /** Left rail for wide screens: new chat, projects, coding mode, and the most recent chats. Renders nothing on phones. */
-export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProjects, onCodingMode, width, wrapChat }) => {
+export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProjects, onCodingMode, width, wrapChat, extra, footer }) => {
   const { colors } = useTheme();
   const { isWide } = useWideLayout();
   const conversations = useChatStore((s) => s.conversations);
@@ -52,8 +56,9 @@ export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProject
           <Text style={[styles.itemText, { color: colors.text }]}>Coding mode</Text>
         </TouchableOpacity>
       ) : null}
+      {extra}
       <Text style={[styles.label, { color: colors.textMuted }]}>Recent chats</Text>
-      <ScrollView>
+      <ScrollView style={styles.recent}>
         {recent.map((c) => {
           const row = (
             <TouchableOpacity key={c.id} accessibilityRole="button" onPress={() => onOpenChat(c.id)} style={styles.item} testID={`side-rail-chat-${c.id}`}>
@@ -63,6 +68,7 @@ export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProject
           return wrapChat ? <React.Fragment key={c.id}>{wrapChat(c.id, row)}</React.Fragment> : row;
         })}
       </ScrollView>
+      {footer}
     </View>
   );
 };
@@ -72,4 +78,5 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
   itemText: { ...TYPOGRAPHY.body, flexShrink: 1 },
   label: { ...TYPOGRAPHY.meta, paddingHorizontal: SPACING.md, paddingTop: SPACING.md },
+  recent: { flex: 1 },
 });

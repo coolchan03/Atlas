@@ -34,3 +34,10 @@ Windows is its own app, not a stretched phone. The first slice is built: a chat 
 2. Resizable panes and window memory.
 3. Shortcuts and right-click menus.
 4. Tabs, drag and drop, tray.
+
+## Chat first (Dec 14)
+Alex asked for a chat-focused Windows app that shows the other features more quietly. It is on by default and can be turned off in Appearance.
+- The app opens on a chat instead of Home.
+- The bottom tab bar hides. The chat list on the left holds the recent chats, a folded Tools list (Schedule, Watchers, Daily brief, Ontology, Knowledge base, GitHub, Database, Roundtable, Literature review, Game sheets, How-to), one line on what is running, and a row of the other pages at the bottom.
+- An empty chat shows four things to try, which change each day.
+- Below 1100 pixels wide, or with the switch off, the earlier layout returns.

@@ -5,6 +5,7 @@ import { useChatStore } from '../stores';
 import { ACTION_HANDLERS } from './shortcutActions';
 import { ContextMenu } from '../windowsHost/ContextMenu';
 import { useDesktopLayout } from '../windowsHost/desktopLayout';
+import { SidebarPlaces, SidebarTools } from '../windowsHost/SidebarExtras';
 
 /**
  * The Windows app's chat list: new chat, projects, coding mode and recent chats down the left side, like a desktop chat app. It sits beside
@@ -24,7 +25,8 @@ const chatMenu = (conversationId: string) => {
   ];
 };
 
-export const DesktopSidebar: React.FC = () => {
+/** With chatFirst (the tab rail hidden) the list also carries the folded Tools and the row of places. */
+export const DesktopSidebar: React.FC<{ chatFirst?: boolean }> = ({ chatFirst = false }) => {
   const width = useDesktopLayout((s) => s.sidebarWidth);
   return (
     <SideRail
@@ -34,6 +36,8 @@ export const DesktopSidebar: React.FC = () => {
       onOpenProjects={() => open('Main', { screen: 'ProjectsTab' })}
       onCodingMode={() => ACTION_HANDLERS.newCodingChat?.()}
       wrapChat={(id, row) => <ContextMenu items={() => chatMenu(id)}>{row}</ContextMenu>}
+      extra={chatFirst ? <SidebarTools open={open} /> : undefined}
+      footer={chatFirst ? <SidebarPlaces open={open} /> : undefined}
     />
   );
 };

@@ -58,6 +58,7 @@ One list of every feature and fix Alex asked for, gathered from the chats on Dec
 |---|---|
 | Resizable chat list, chat tabs, right-click menus | built Dec 13. Device |
 | Desktop layouts for Settings, Projects and Coding | built Dec 14: two-column Settings, Projects list beside a preview, coding chats with a task and command side panel |
+| Chat-first layout (Alex, Dec 14: chat focused, other features shown more quietly) | built Dec 14: opens on a chat, the chat list holds folded Tools, a line on what is running and a row of the other pages, the tab bar hides, and an empty chat suggests things to try. Switch in Appearance. Device |
 | Default list of allowed commands includes node, python and npx | question to Alex, unchanged until answered |
 
 ## Android
