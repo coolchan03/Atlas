@@ -8,9 +8,11 @@ import {useAuthStore} from '../stores/authStore';
 import {closeLiveCamera,liveCameraAvailable,liveCameraStatus,openLiveCamera,observeLiveScene,sceneObservationSupported} from './liveCameraSession';
 import {speak} from './tts';
 import {useAtlasVoiceStore} from './store';
+import {DesktopLivePanel} from './DesktopLivePanel';
+import {desktopFramesAvailable} from './desktopFrames';
 type CameraProps=ViewProps&{sessionId:string;front:boolean;enabled:boolean};
 const Preview=Platform.OS==='android'&&liveCameraAvailable()?requireNativeComponent<CameraProps>('AtlasLiveCameraView'):null;
-export function LiveCameraPanel({supportsVision,onClose,canObserve=true,canSpeak=false}:{supportsVision:boolean;onClose:()=>void;canObserve?:boolean;canSpeak?:boolean}){
+function PhoneLivePanel({supportsVision,onClose,canObserve=true,canSpeak=false}:{supportsVision:boolean;onClose:()=>void;canObserve?:boolean;canSpeak?:boolean}){
   const {colors}=useTheme();
   const conversationId=useChatStore(s=>s.activeConversationId);
   const remote=useRemoteServerStore(s=>!!s.activeRemoteTextModelId);
@@ -90,5 +92,10 @@ export function LiveCameraPanel({supportsVision,onClose,canObserve=true,canSpeak
       <TouchableOpacity accessibilityRole="button" onPress={onClose} testID="live-camera-off"><Text style={{color:colors.primary}}>Camera off</Text></TouchableOpacity>
     </View>
   </View>;
+}
+type PanelProps={supportsVision:boolean;onClose:()=>void;canObserve?:boolean;canSpeak?:boolean};
+/** The phone uses its native camera; the Windows app shows the webcam or the screen. */
+export function LiveCameraPanel(props:PanelProps){
+  return Platform.OS!=='android'&&desktopFramesAvailable()?<DesktopLivePanel supportsVision={props.supportsVision} onClose={props.onClose}/>:<PhoneLivePanel {...props}/>;
 }
 const s=StyleSheet.create({container:{flex:1,alignSelf:'stretch',minHeight:180,gap:5},preview:{flex:1,minHeight:120,borderRadius:12,overflow:'hidden'},note:{fontSize:12,textAlign:'center'},row:{flexDirection:'row',justifyContent:'space-around',paddingVertical:8}});

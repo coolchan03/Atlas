@@ -28,6 +28,27 @@ async function captureScreen(electron, diskfs) {
   return { path: virtual, width: size.width, height: size.height, scale };
 }
 
+/**
+ * One frame of the main screen for a video call where the person chose to show their screen. Saved as a JPEG under the
+ * cache (the app deletes it once the model has used it), with a small preview for the call window. `previewOnly` skips the file.
+ */
+async function screenFrame(electron, diskfs, req) {
+  const { desktopCapturer, screen } = electron;
+  const d = screen.getPrimaryDisplay();
+  const scale = Math.min(1, 1280 / (d.size.width * d.scaleFactor));
+  const size = { width: Math.round(d.size.width * d.scaleFactor * scale), height: Math.round(d.size.height * d.scaleFactor * scale) };
+  const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
+  const src = sources.find((s) => String(s.display_id) === String(d.id)) || sources[0];
+  if (!src) return null;
+  const preview = src.thumbnail.resize({ width: 480 }).toDataURL();
+  if (req.previewOnly) return { preview };
+  const virtual = `/atlas/cache/live-frames/screen-${Date.now()}.jpg`;
+  const real = diskfs.real(virtual);
+  fs.mkdirSync(path.dirname(real), { recursive: true });
+  fs.writeFileSync(real, src.thumbnail.toJPEG(80));
+  return { path: virtual, preview };
+}
+
 function register({ ipcMain, electron, diskfs, userData, send }) {
   const screen = screenLib.create({ capture: () => captureScreen(electron, diskfs) });
   searx = searxngLib.create({ dir: path.join(userData, 'searxng'), onLog: (line) => send('ext:event', { kind: 'searxng', line }) });
@@ -36,6 +57,7 @@ function register({ ipcMain, electron, diskfs, userData, send }) {
     'screen:click': (req) => screen.click(req),
     'screen:type': (req) => screen.type(req),
     'screen:key': (req) => screen.key(req),
+    'screen:frame': (req) => screenFrame(electron, diskfs, req),
     'searxng:status': () => searx.status(),
     'searxng:install': () => searx.install(),
     'searxng:start': () => searx.start(),
@@ -54,4 +76,4 @@ function stopAll() {
   try { searx?.stop(); } catch { /* already stopped */ }
 }
 
-module.exports = { register, stopAll, captureScreen };
+module.exports = { register, stopAll, captureScreen, screenFrame };
