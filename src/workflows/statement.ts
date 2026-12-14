@@ -14,8 +14,8 @@ export interface ParsedStatement {
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const AMOUNT = /\(?-?\$?\s?\d{1,3}(?:,\d{3})*\.\d{2}\)?(?:\s?(?:CR|DR))?|\(?-?\$?\s?\d+\.\d{2}\)?(?:\s?(?:CR|DR))?/gi;
-const DATE_AT_START = /^\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d{1,2}\s+[A-Za-z]{3}[a-z]*\.?(?:\s+\d{2,4})?|[A-Za-z]{3}[a-z]*\.?\s+\d{1,2}(?:,?\s+\d{2,4})?)\b/;
+export const AMOUNT = /\(?-?\$?\s?\d{1,3}(?:,\d{3})*\.\d{2}\)?(?:\s?(?:CR|DR))?|\(?-?\$?\s?\d+\.\d{2}\)?(?:\s?(?:CR|DR))?/gi;
+export const DATE_AT_START = /^\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d{1,2}\s+[A-Za-z]{3}[a-z]*\.?(?:\s+\d{2,4})?|[A-Za-z]{3}[a-z]*\.?\s+\d{1,2}(?:,?\s+\d{2,4})?)\b/;
 
 /** "$1,234.50", "(45.00)", "-45.00", "45.00 CR", "45.00 DR" to signed cents. Credits are positive, debits negative. */
 export function toCents(text: string): number | null {
@@ -136,7 +136,8 @@ export function parseStatement(text: string, year = new Date().getFullYear()): P
   return { rows, unreadable, openingCents, closingCents };
 }
 
-const csvCell = (value: string | number): string => {
+/** One CSV cell: quoted when needed, and a cell that starts like a spreadsheet formula is made plain text. */
+export const csvCell = (value: string | number): string => {
   const raw = String(value);
   const s = startsLikeFormula(raw) && !/^-?\d+(?:\.\d+)?$/.test(raw) ? `'${raw}` : raw;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
