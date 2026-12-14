@@ -189,7 +189,7 @@ Built Dec 14, all still to be tried on a phone:
 5. Shapes: triangle, polygon, star, arc, crescent and SVG paths; blur, blend modes, color tints, rotation and scale; a formula on any property.
 6. Taps: apps, links, deep links and intent addresses, settings pages, media and volume, torch, broadcasts for Tasker, force update, block taps.
 7. Starter widgets to begin from, plus share and paste as text.
-8. Your own font files (the format has a slot for one).
+8. Your own font file, typed in as its path on the phone. There is no file picker for fonts yet.
 
 Not built, and why:
 
