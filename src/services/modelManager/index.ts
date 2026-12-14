@@ -35,6 +35,7 @@ import { validateGgufFile } from './ggufPreflight';
 import {
   type AttachmentKind, setAttachmentEnabled as applyEnabled, detachAttachment as applyDetach, archiveAttachment as applyArchive,
   restoreAttachment as applyRestore, dropAttachment, isFileShared, attachmentPath,
+  bringVisionBack as applyBringVisionBack, visionComebackFile,
 } from './attachments';
 import { restoreInProgressDownloads } from './restore';
 import {
@@ -503,6 +504,19 @@ class ModelManager {
     const archived = target?.engine === 'llama' ? target.archivedAttachments?.[kind] : undefined;
     if (archived && !(await RNFS.exists(archived.path))) throw new Error(`${archived.fileName} is no longer on this phone, so it cannot be restored.`);
     await this.changeLlama(modelId, m => applyRestore(m, kind));
+  }
+
+  /**
+   * Atlas: a picture needs vision and this model's picture file was switched off, archived or detached: it comes back on, so the next load
+   * starts it. Refuses when the file is no longer on the device. The caller reloads the model.
+   */
+  async bringVisionBack(modelId: string): Promise<{ ok: true } | { ok: false; reason: string }> {
+    const target = (await this.getDownloadedModels()).find(m => m.id === modelId);
+    if (target?.engine !== 'llama') return { ok: false, reason: 'This model has no vision file.' };
+    const file = visionComebackFile(target);
+    if (file && !(await RNFS.exists(file.path))) return { ok: false, reason: `${file.fileName} is no longer on this device, so vision cannot be turned back on.` };
+    await this.changeLlama(modelId, applyBringVisionBack);
+    return { ok: true };
   }
 
   /**

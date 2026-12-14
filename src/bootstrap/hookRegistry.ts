@@ -38,6 +38,9 @@ export const HOOKS = {
   messageCut: 'chat.messageCut',
   /** (modelId: string | null) => Promise<void> — make sure a text model is loaded (null: the one in use, else the first downloaded). */
   ensureTextModel: 'models.ensureText',
+  /** (messages: Message[], requireVision: boolean) => Promise<Message[] | undefined> — a request has pictures the loaded model cannot take:
+   *  bring its vision file back and load it again, or read the pictures as text. Undefined: send the messages as they are. */
+  picturesNeedVision: 'models.picturesNeedVision',
   /** (modelId: string) => void — an agent that has its own model was made active; the app loads that model in the background. */
   agentModelChosen: 'agent.modelChosen',
   /** () => boolean — whether a message can be spoken (TTS enabled + ready). */
