@@ -854,6 +854,32 @@ See the end of this file (filled in after the final CI run).
 - 0.0.250: Workstation and accounting reliability. Company form state resets between runs; conflicting operations are blocked. Device-encrypted workflow history migrates legacy records only after verified read-back. Extract document fields with evidence and approve CSV exports; create editable project research notebooks. Retain prior chat summaries and reject context exhaustion explicitly. Invalid reasoning settings use a safe default.
 - 0.0.249: Accountant mode adds separate companies and accounts, account-specific categorization rules, statement years, and approval of new categories. Read-only GnuCash XML, gzip XML and SQLite imports preserve posted splits and exact rational amounts. Added trial balance, period income and expense, account registers, CSV exports and device-encrypted book storage. Physical-device import testing is still needed.
 
+- 0.0.262: Crash fixes for 1-bit and ternary models, long messages and bank statements, a free-form home-screen widget maker, PDF form filling, and Windows screen control and private search. Changes since 0.0.261 (build 566).
+  Fixes
+  - 1-bit and ternary models no longer crash while loading. Two math errors in those models' engine, which gave wrong answers on some phones, are fixed too, and every build now checks that engine before it is released.
+  - Long messages and long documents no longer crash the app. Text sent to the search model is now cut to what it can hold.
+  - Converting a bank statement no longer crashes, and it reads the whole file, not the part that fit in the chat.
+  - Pairing two phones no longer fails when the inviting phone is still busy syncing.
+  - Sync still starts, and a book still opens, when one of their saved files was damaged.
+  - A slow phone reading a long coding prompt is no longer stopped after 5 minutes. It gets up to 20 minutes before the first word, and 5 minutes without progress after that.
+  - The news briefing makes fewer AI calls, so it is ready sooner.
+  Widgets
+  - Canvas widget: design a home-screen widget freely, with layers, shapes, gradients, rounded corners, icons, pictures, fonts, progress rings and live values such as the time, battery, weather and next event. The AI can design one from a description.
+  - Taps on any part of the widget can open a website, ask Atlas a question, run a saved AI task, open another app, turn on the torch, control music and volume, or open a settings page.
+  New on Android
+  - Atlas can be chosen as the phone's assistant, and the assist gesture opens a new chat.
+  - PDF forms: Atlas reads a form's fields and saves a filled copy, from a chat or by hand.
+  - Game sheets: edit character sheets with a dice tray beside them.
+  - People reminders arrive as notifications. A Watchers screen lists everything Atlas watches: web pages, GitHub repos and YouTube channels. The database browser opens a read-only copy on Android.
+  - Mini-apps built overnight are read out in the morning briefing, with an Open button.
+  Coding
+  - A task list shows in the chat while code is written, and ordinary coding tasks get a short review-and-fix pass.
+  - Vercel deploy status, YouTube channel watching and reverse engineering helpers are available as tools.
+  Windows
+  - Screen control: Atlas can look at the screen and click, type and press keys. Turn it on in settings, and each chat asks for your yes before it can act.
+  - Private search through a local SearXNG, which asks several search engines at once.
+  - Open a project in VS Code. Resize the chat list, use chat tabs across the top, and right-click chats and tabs.
+
 - 0.0.261: Bug fixes, tablet layouts, and the first web and Windows builds released alongside the Android app. Changes since 0.0.260 (build 428).
   Fixes
   - The chat box no longer disappears below the screen. Every chat in build 428 had this problem: the chat sat in a panel sized to the whole window, which is taller than the space under the header.
