@@ -1,0 +1,98 @@
+/**
+ * Gets the text of one statement file, page by page, the cheapest reliable way first:
+ * 1. the PDF's own text, when the page has it (exact, instant);
+ * 2. the device's text reader (OCR) on a picture of the page: ML Kit on Android, Windows OCR on a PC (fast, offline);
+ * 3. the loaded picture model, when there is no text reader or it found nothing.
+ * Pages that show pictures of paid checks are not read as transactions; the picture model reads the payee and memo from
+ * them instead. The readers are passed in, so this runs in tests without a phone or a PC.
+ */
+import { CHECK_PROMPT, looksLikeCheckPage, readCheckReply, type CheckPicture } from './checks';
+import { piecesToText, type OcrPiece } from './ocrLayout';
+import type { StatementPage } from './readStatement';
+
+export interface PageReaders {
+  /** Pages in a PDF. */
+  pageCount: (path: string) => Promise<number>;
+  /** The PDF's own text on one page (0-based), empty for a scan. */
+  pageText: (path: string, index: number) => Promise<string>;
+  /** One PDF page drawn as a picture; returns the picture's path. */
+  renderPage: (path: string, index: number) => Promise<string>;
+  /** The device's text reader on a picture, or undefined when this device has none. */
+  ocr?: (imagePath: string) => Promise<OcrPiece[]>;
+  /** The loaded picture model on a picture, or undefined when no model that can see pictures is loaded. */
+  vision?: (imagePath: string, prompt: string) => Promise<string>;
+  /** Removes a picture this module asked for, once it is read. */
+  discard?: (imagePath: string) => Promise<void>;
+  progress?: (text: string) => void;
+}
+
+export interface FileText { pages: StatementPage[]; pictures: CheckPicture[]; notes: string[] }
+
+/** Enough text on a page to trust the PDF's own text (a scan has none, or only a header stamped on it). */
+const ENOUGH_TEXT = 60;
+const TRANSCRIBE = 'Transcribe all the text on this bank statement page exactly as written, in reading order. Keep each table row on one line, with the cells separated by three spaces. Copy every number exactly. Do not summarise, explain or add anything.';
+const CHECK_PAGE_CUT = /\b(check\s+images?|images?\s+of\s+(paid\s+)?checks|check\s+copies|copies\s+of\s+checks|substitute\s+checks?)\b|\bpay\s+to\s+the\s+order\s+of\b/i;
+const HAS_CHECKS = /\b(check|chk|ck)\s*(?:no\.?|#)?\s*\d{3,7}\b|\bchecks\s+(paid|cleared)\b/i;
+
+const isImage = (name: string): boolean => /\.(png|jpe?g|webp|bmp|tiff?|heic)$/i.test(name);
+
+async function pictureText(image: string, readers: PageReaders, where: { label: string; notes: string[] }): Promise<StatementPage> {
+  const { label, notes } = where;
+  if (readers.ocr) {
+    try {
+      const text = piecesToText(await readers.ocr(image));
+      if (text.replace(/\s/g, '').length >= 20) return { text, source: 'ocr' };
+    } catch (e) { notes.push(`${label}: the text reader failed (${e instanceof Error ? e.message : 'unknown error'}).`); }
+  }
+  if (readers.vision) {
+    const text = (await readers.vision(image, TRANSCRIBE)).replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+    return { text, source: 'vision' };
+  }
+  notes.push(readers.ocr
+    ? `${label} is a picture where the text reader found almost no text, and no model that can see pictures is loaded, so it was not read.`
+    : `${label} is a picture with no text, and this device has no text reader and no model that can see pictures loaded, so it was not read.`);
+  return { text: '', source: 'ocr' };
+}
+
+/** Reads one file. `year` is for check dates written without a year. */
+export async function readStatementFile(file: { name: string; path: string }, readers: PageReaders, year: number): Promise<FileText> {
+  const notes: string[] = [];
+  if (isImage(file.name)) {
+    readers.progress?.(`${file.name}: reading the picture`);
+    const page = await pictureText(file.path, readers, { label: file.name, notes });
+    return { pages: [page], pictures: [], notes };
+  }
+  const count = await readers.pageCount(file.path);
+  const pages: StatementPage[] = [];
+  const drawn = new Map<number, string>();
+  for (let i = 0; i < count; i++) {
+    readers.progress?.(`${file.name}: page ${i + 1} of ${count}`);
+    const text = (await readers.pageText(file.path, i).catch(() => '')) ?? '';
+    if (text.replace(/\s/g, '').length >= ENOUGH_TEXT) { pages.push({ text, source: 'text' }); continue; }
+    const image = await readers.renderPage(file.path, i);
+    drawn.set(i, image);
+    pages.push(await pictureText(image, readers, { label: `Page ${i + 1}`, notes }));
+  }
+  const hasChecks = pages.some((p) => HAS_CHECKS.test(p.text));
+  const pictures: CheckPicture[] = [];
+  const checkPages: number[] = [];
+  for (let i = 0; i < pages.length; i++) {
+    const p = pages[i];
+    const cut = p.text.search(CHECK_PAGE_CUT);
+    if (cut < 0 && !(i > 0 && looksLikeCheckPage(p.text, hasChecks))) continue;
+    checkPages.push(i + 1);
+    pages[i] = { ...p, text: cut > 0 ? p.text.slice(0, cut) : '' };
+  }
+  if (checkPages.length && hasChecks) {
+    if (readers.vision) {
+      for (const page of checkPages) {
+        readers.progress?.(`${file.name}: reading check pictures on page ${page}`);
+        const image = drawn.get(page - 1) ?? await readers.renderPage(file.path, page - 1);
+        drawn.set(page - 1, image);
+        try { pictures.push(...readCheckReply(await readers.vision(image, CHECK_PROMPT), page, year)); } catch (e) { notes.push(`Check pictures on page ${page} could not be read (${e instanceof Error ? e.message : 'unknown error'}).`); }
+      }
+    } else notes.push(`Page${checkPages.length === 1 ? '' : 's'} ${checkPages.join(', ')} show${checkPages.length === 1 ? 's' : ''} check pictures. Load a model that can see pictures to read the payees from them, or type each payee in the review list.`);
+  }
+  for (const image of drawn.values()) await readers.discard?.(image).catch(() => undefined);
+  return { pages, pictures, notes };
+}
