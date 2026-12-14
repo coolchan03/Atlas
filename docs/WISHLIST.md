@@ -121,3 +121,40 @@ The linked projects were read only as inspiration. Several carry licences that b
 | Budibase (low-code internal apps) | Overnight mini-apps, multi-step helpers, database browser | Not needed |
 | promptflow (LLM flow builder) | Multi-step helpers and workflows | Not needed |
 | context-mode (keep big tool output out of the chat) | Tool results are cut at 24,000 characters | Worth adding: big results are saved aside and the model gets a summary it can search, so long jobs keep their memory |
+
+## Job search, Roundtable roles and everyday use (Alex, Dec 14; not built, Alex picks first)
+
+Alex is applying to jobs now and uses Claude and ChatGPT mainly to build apps, think through ideas and look things up, so those come first. Linked projects (agency-agents, ai-job-search, Smart-AI-Resume-Analyzer) were read only for ideas.
+
+### Job search
+
+| Idea | In Atlas today | Verdict |
+|---|---|---|
+| Application kit from a job posting: research the company, rewrite the resume for the role, write a cover letter, kept together per job | Resume review and a keyword check against a posting | Worth adding, first. The rewrite is shown before saving and every claim comes from the person's own resume |
+| Mock interview from the role description (hiring manager, future teammate, HR screener, CEO), with feedback on each answer | Roundtable has an Interview format, but it writes life stories | Worth adding, second. Works by voice too |
+| Resume roast: hiring manager, a recruiter skimming for six seconds, a rival applicant, CEO and an ATS checker critique it, then it is edited over rounds until they approve | Critique and revise format, review step on turns | Worth adding, third |
+| Application tracker: each job's stage, dates and a follow-up reminder | People reminders and the CRM | Worth adding, using the same reminders |
+| Salary negotiation practice with a recruiter | Nothing | Worth adding as a Roundtable format |
+| ATS score and skills gap (from Smart-AI-Resume-Analyzer) | Keyword check | Partly there, folds into the application kit |
+| Many specialist agent personas (agency-agents) | Twelve built-in agents | Partly there. A few could be added: product manager, frontend developer, security reviewer, growth marketer |
+
+### New Roundtable role sets
+
+| Format | Roles | For |
+|---|---|---|
+| Resume roast | Hiring manager, recruiter, rival applicant, CEO, ATS checker | Job search |
+| Mock interview | Hiring manager, teammate, HR screener, CEO | Job search |
+| Salary talk | Recruiter, coach | Job search |
+| App planning room | Product manager, engineer, designer, first user | Turns an app idea into a spec and task list the coding tool can start from |
+| Idea stress test | Investor, customer, competitor, engineer | Thinking an idea through before building |
+| Code review panel | Security, speed, readability reviewers | Before shipping code |
+| Business team | CEO, CFO, marketing, compliance, sales | From the earlier list |
+
+### Gaps for everyday use instead of Claude and ChatGPT
+
+| Gap | In Atlas today | Verdict |
+|---|---|---|
+| Quick answers that search first and show sources, with one tap to go deeper | Web search tool, deep research report | Worth adding: a quick-answer mode for "what is" questions |
+| Ask a stronger model for one hard question | A remote server can be set up | Worth adding: a button on a reply that asks the remote model the same thing |
+| From idea to app in one path | Coding agent, previews, overnight mini-apps | Worth adding: App planning room hands its spec to the coding tool, with the plan kept in a file |
+| Answer-first replies, prompt improver, search of old chats, debug mode | See the earlier list | Already on the list above |
