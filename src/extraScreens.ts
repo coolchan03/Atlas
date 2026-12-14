@@ -14,6 +14,7 @@ import { HowToScreen } from './howto/HowToScreen';
 import { LessonCardsScreen } from './language/LessonCardsScreen';
 import { LookUpScreen } from './lookup/LookUpScreen';
 import { QuickAnswerScreen } from './quick/QuickAnswerScreen';
+import { FolderHelperScreen } from './folders/FolderHelperScreen';
 import { JobsScreen } from './jobs/JobsScreen';
 import { PracticeScreen } from './practice/PracticeScreen';
 
@@ -27,6 +28,7 @@ registerScreen({ name: 'HowTo', component: HowToScreen });
 registerScreen({ name: 'LessonCards', component: LessonCardsScreen });
 registerScreen({ name: 'LookUp', component: LookUpScreen });
 registerScreen({ name: 'QuickAnswer', component: QuickAnswerScreen });
+registerScreen({ name: 'FolderHelper', component: FolderHelperScreen });
 registerScreen({ name: 'Jobs', component: JobsScreen });
 registerScreen({ name: 'MyPractice', component: PracticeScreen });
 

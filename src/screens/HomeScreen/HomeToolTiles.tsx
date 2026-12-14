@@ -16,6 +16,7 @@ const TOOLS = [
   { screen: 'OfflineFeed', icon: 'rss', title: 'Offline feed', meta: 'Channels, posts and comment threads in the style of a forum site, all written on the phone. Tap Random feed to start', id: 'home-offline-feed' },
   { screen: 'Jobs', icon: 'briefcase', title: 'Job applications', meta: 'Paste a posting: company brief, tailored resume, cover letter, mock interview and follow-ups', id: 'home-jobs' },
   { screen: 'MyPractice', icon: 'clipboard', title: 'My practice', meta: 'Clients, deadlines, logged time and invoices, intake lists, letters and pricing', id: 'home-my-practice' },
+  { screen: 'FolderHelper', icon: 'folder', title: 'Folder helper', meta: 'Ask about the files in a folder, or tidy it into folders (nothing is deleted)', id: 'home-folders' },
   { screen: 'QuickAnswer', icon: 'zap', title: 'Quick answer', meta: 'Searches the web first and answers in a few sentences with sources', id: 'home-quick' },
   { screen: 'LookUp', icon: 'crop', title: 'Look up a picture', meta: 'Circle part of a screenshot or photo to ask about it, or select and copy its text', id: 'home-lookup' },
   { screen: 'PdfForms', icon: 'file-text', title: 'PDF forms', meta: 'Fill in a PDF form by hand or from a chat and save a filled copy', id: 'home-pdf-forms' },
