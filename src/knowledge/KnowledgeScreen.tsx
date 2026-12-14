@@ -222,7 +222,7 @@ export const KnowledgeScreen: React.FC = () => {
                 <Button title="Save to Files" size="small" variant="ghost" onPress={() => copyOut(b)} />
               </View>
             ))}
-            <Text style={s.meta}>Exports use the Atlas learning interchange format. Street Advisory needs an adapter to read it; that adapter is not part of Atlas.</Text>
+            <Text style={s.meta}>Exports use the Atlas learning interchange format. To bring Street Advisory's knowledge into Atlas, use Bring in Street Advisory on a subject's Teach AI screen.</Text>
             {preview && (
               <View style={[s.card, { marginTop: SPACING.sm }]} testID="knowledge-import-preview">
                 {preview.report.valid ? (

@@ -116,3 +116,13 @@ describe('playbook (ACE-style lessons with ExpeL counters)', () => {
     expect(pb.get(a)!.status).toBe('retired');
   });
 });
+
+describe('worked examples and formulas', () => {
+  it('keeps two examples that differ only in their numbers', () => {
+    const pb = new Playbook(memoryKnowledgeDb());
+    pb.add({ topic: 'x', kind: 'example', text: 'Example question: utilization 11.2 of 40 hours. Worked answer: 28.0%.', source: 'imported' });
+    pb.add({ topic: 'x', kind: 'example', text: 'Example question: utilization 15.4 of 48 hours. Worked answer: 32.1%.', source: 'imported' });
+    expect(pb.list('x')).toHaveLength(2);
+    expect(pb.curate('x').merged).toBe(0);
+  });
+});

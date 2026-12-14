@@ -41,6 +41,14 @@ export interface PlaybookBullet {
 export const START_SCORE = 2;
 /** Two lessons this alike are the same lesson: the second one counts as agreement with the first. */
 export const SAME_LESSON = 0.8;
+/**
+ * Whether two lessons say the same thing. Worked examples and formulas differ in their numbers and symbols, which word overlap
+ * misses (two utilization cases share almost every word), so those count as the same only when their text is.
+ */
+export function sameLesson(kind: PlaybookKind, a: string, b: string): boolean {
+  if (kind === 'example' || kind === 'formula') return a.replace(/\s+/g, ' ').trim().toLowerCase() === b.replace(/\s+/g, ' ').trim().toLowerCase();
+  return similarity(a, b) >= SAME_LESSON;
+}
 /** The most active lessons kept per subject. Beyond it, the weakest and least used are retired (never deleted). */
 export const PLAYBOOK_CAP = 150;
 /** A lesson's text is kept short, so a small model's context holds several. */
@@ -148,7 +156,7 @@ export class Playbook {
     if (text.length < 8) throw new Error('A playbook lesson needs some text');
     if (!PLAYBOOK_KINDS.includes(input.kind)) throw new Error(`Unknown playbook kind ${input.kind}`);
     if (input.id && this.get(input.id)) return { id: input.id, added: false };
-    const same = this.list(input.topic).find((b) => b.kind === input.kind && similarity(b.text, text) >= SAME_LESSON);
+    const same = this.list(input.topic).find((b) => b.kind === input.kind && sameLesson(b.kind, b.text, text));
     if (same) {
       if (input.upvoteDuplicate !== false) this.db.sql('UPDATE atlas_playbook SET helpful = helpful + 1, updated_at = ? WHERE id = ?', [isoNow(), same.id]);
       return { id: same.id, added: false };
@@ -205,7 +213,7 @@ export class Playbook {
     const now = isoNow();
     for (const b of active) {
       if (scoreOf(b) <= 0) { this.retire(b.id); out.retired += 1; continue; }
-      const twin = kept.find((k) => k.kind === b.kind && similarity(k.text, b.text) >= SAME_LESSON);
+      const twin = kept.find((k) => k.kind === b.kind && sameLesson(k.kind, k.text, b.text));
       if (twin) {
         twin.helpful += b.helpful; twin.harmful += b.harmful; twin.uses += b.uses;
         this.db.sql('UPDATE atlas_playbook SET helpful = ?, harmful = ?, uses = ?, updated_at = ? WHERE id = ?', [twin.helpful, twin.harmful, twin.uses, now, twin.id]);
