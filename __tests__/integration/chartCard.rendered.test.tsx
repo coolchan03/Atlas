@@ -36,6 +36,9 @@ it('draws a real line for change over time, several series with a legend, and of
   expect(r.getByTestId('chart-legend')).toBeTruthy();
   expect(r.getByText('Sales')).toBeTruthy();
   expect(r.getByText(/14, 9/)).toBeTruthy();
+  const small = rtl.render(React.createElement(MarkdownText, null, '```chart\n{"type":"line","title":"Rate","labels":["a","b","c"],"values":[0.2,0.4,0.3]}\n```'));
+  const top = rtl.within(small.getByTestId('chart-line')).getAllByText(/\d/)[0];
+  expect(String(top.props.children)).toMatch(/^0\.4/);
   expect(parseChart('{"type":"bar","labels":["a","b"],"series":[{"name":"x","values":[1,2]},{"name":"y","values":[3]}]}').error).toMatch(/every label/);
 
   expect(cellNumber('$1,234.50')).toBe(1234.5);

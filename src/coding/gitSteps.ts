@@ -90,6 +90,20 @@ async function onBranch(run: Run, folder: string, branch: string): Promise<strin
   return switched.ok ? null : `Could not switch to the branch ${branch}: ${switched.out.split('\n')[0] || 'git said no'}.`;
 }
 
+/**
+ * The branch for a chat's first step: atlas/ and its task's words, with -2, -3 and so on when that branch is already there,
+ * so two chats with the same first words never commit onto one branch, and a branch of the person's own is never taken over.
+ */
+async function freshBranch(run: Run, folder: string, task: string): Promise<string> {
+  const base = branchFor(task);
+  for (let n = 1; n < 20; n += 1) {
+    const name = n === 1 ? base : `${base}-${n}`;
+    const taken = await git(run, folder, `rev-parse --verify --quiet ${psQuote(`refs/heads/${name}`)}`);
+    if (!taken.ok) return name;
+  }
+  return `${base}-${Date.now().toString(36)}`;
+}
+
 export interface CommitInput { chatId: string; folder: string; task: string; paths: string[]; run: Run; confirm: Confirm }
 
 /**
@@ -99,7 +113,7 @@ export interface CommitInput { chatId: string; folder: string; task: string; pat
 export async function commitStep({ chatId, folder, task, paths, run, confirm }: CommitInput): Promise<string> {
   const files = [...new Set(paths.filter(Boolean))];
   if (!files.length || !(await appliesHere(run, folder, confirm))) return '';
-  const branch = useGitSteps.getState().branches[chatId] ?? branchFor(task);
+  const branch = useGitSteps.getState().branches[chatId] ?? (await freshBranch(run, folder, task));
   const problem = await onBranch(run, folder, branch);
   if (problem) return `${problem} The files are saved, but this step was not committed.`;
   useGitSteps.getState().setBranch(chatId, branch);

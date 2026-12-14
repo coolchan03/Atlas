@@ -136,6 +136,8 @@ function change(file, sql, backupDir) {
     fs.mkdirSync(backupDir, { recursive: true });
     backup = path.join(backupDir, `${path.basename(file).replace(/\.[^.]+$/, '')}-${stamp()}${path.extname(file) || '.db'}`);
     fs.copyFileSync(file, backup);
+    // A database in WAL mode keeps its newest rows in a file beside it until they are folded in; copy that too, so the backup is whole.
+    if (fs.existsSync(`${file}-wal`)) fs.copyFileSync(`${file}-wal`, `${backup}-wal`);
   }
   const { DatabaseSync } = require('node:sqlite');
   const db = new DatabaseSync(file);

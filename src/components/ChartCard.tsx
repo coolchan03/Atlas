@@ -34,7 +34,9 @@ const LineChart: React.FC<{ spec: ChartSpec; fmt: (v: number) => string }> = ({ 
   const all = seriesOf(spec);
   const nums = all.flatMap((s) => s.values);
   const lo = Math.min(...nums, 0);
-  const hi = Math.max(...nums, lo + 1);
+  // Small values (0.2 to 0.4) keep their own scale; only a flat line gets a range of 1, so it is drawn at all.
+  const top = Math.max(...nums, lo);
+  const hi = top > lo ? top : lo + 1;
   const x = (i: number) => PAD + (i * (W - 2 * PAD)) / Math.max(1, spec.labels.length - 1);
   const y = (v: number) => H - PAD - ((v - lo) / (hi - lo)) * (H - 2 * PAD);
   return (

@@ -17,6 +17,14 @@ describe('making new Office files', () => {
     expect(xml).toContain('state="frozen"');
   });
 
+  it('keeps ZIP codes, long account numbers and stray control characters from breaking the sheet', () => {
+    const xml = xlsxParts(readSheets({ header: false, rows: [['02134', '1234567890123456', '-0.5', 'a\u0007b']] }), false)['xl/worksheets/sheet1.xml'];
+    expect(xml).toContain('<t xml:space="preserve">02134</t>');
+    expect(xml).toContain('<t xml:space="preserve">1234567890123456</t>');
+    expect(xml).toContain('<c r="C1"><v>-0.5</v></c>');
+    expect(xml).toContain('<t xml:space="preserve">ab</t>');
+  });
+
   it('reads slides, giving a title slide first and content slides after', () => {
     const slides = readSlides([{ title: 'Plan' }, { title: 'Steps', bullets: ['One', 'Two'] }, { layout: 'stat', title: '42%', subtitle: 'growth' }, {}]);
     expect(slides.map((s) => s.layout)).toEqual(['title', 'bullets', 'stat']);

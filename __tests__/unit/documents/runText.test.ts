@@ -37,6 +37,15 @@ describe('text edits that keep the look', () => {
     expect(addParagraphs(xml, [{ after: 'Cheese', text: 'x' }])).toEqual({ ok: false, reason: expect.stringContaining('no paragraph') });
   });
 
+  it('does not copy the section break that ends a section into a new paragraph', () => {
+    const xml = W('<w:p><w:pPr><w:jc w:val="center"/><w:sectPr><w:pgSz w:w="12240"/></w:sectPr></w:pPr><w:r><w:t>End of part one</w:t></w:r></w:p>');
+    const r = addParagraphs(xml, [{ after: 'End of part one', text: 'Note\u0001' }]);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.xml.split('<w:sectPr>')).toHaveLength(2);
+    expect(r.xml.split('<w:jc w:val="center"/>')).toHaveLength(3);
+    expect(segments(r.xml, 'word').map((s) => s.text)).toEqual(['End of part one', 'Note']);
+  });
+
   it('works on slide runs too', () => {
     const xml = '<p:sld><a:p><a:r><a:rPr b="1"/><a:t>Q3 </a:t></a:r><a:r><a:t>plan</a:t></a:r></a:p></p:sld>';
     const r = editRuns({ s: xml }, 'slide', [{ old: 'Q3 plan', new: 'Q4 plan' }]);

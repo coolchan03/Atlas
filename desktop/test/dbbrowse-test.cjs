@@ -71,5 +71,12 @@ assert.strictEqual(query(file, 'SELECT COUNT(*) FROM big').rows[0][0], BIG - 10)
 assert.throws(() => change(file, 'INSERT INTO people (id, name) VALUES (3, \'Again\')', null), /UNIQUE|constraint/i);
 assert.strictEqual(query(file, 'SELECT COUNT(*) FROM people').rows[0][0], 3);
 assert.throws(() => change(file, 'PRAGMA writable_schema=1', null), /not allowed/);
+// A database in WAL mode: the backup carries the rows still waiting in the -wal file.
+const walFile = path.join(dir, 'wal.db');
+const writer = new DatabaseSync(walFile);
+writer.exec("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE t (a); INSERT INTO t VALUES (1), (2);");
+const walBackup = change(walFile, 'INSERT INTO t VALUES (3)', backups).backup;
+writer.close();
+assert.strictEqual(query(walBackup, 'SELECT COUNT(*) FROM t').rows[0][0], 2);
 fs.rmSync(dir, { recursive: true, force: true });
 console.log('dbbrowse-test ok');

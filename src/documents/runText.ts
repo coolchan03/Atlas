@@ -16,7 +16,7 @@ interface Piece { start: number; end: number; open: string; text: string }
 interface Segment { pieces: Piece[]; text: string }
 
 const decode = (s: string): string => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
-const encode = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const encode = (s: string): string => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const tokenRe = (kind: RunKind): RegExp => (kind === 'word'
   ? /(<w:t(?:\s[^>]*)?>)([^<]*)<\/w:t>|<w:t\s*\/>|<\/w:p>/g
   : /(<a:t(?:\s[^>]*)?>)([^<]*)<\/a:t>|<\/a:p>/g);
@@ -118,7 +118,8 @@ export function addParagraphs(xml: string, adds: Array<{ after: string; text: st
     if (matches.length !== 1) return { ok: false, reason: matches.length ? `Addition ${i + 1}: that text is in ${matches.length} paragraphs. Give more of it.` : `Addition ${i + 1}: no paragraph holds that text.` };
     const para = matches[0][0];
     const open = /^<w:p\b[^>]*>/.exec(para)?.[0] ?? '<w:p>';
-    const pPr = /<w:pPr>[\s\S]*?<\/w:pPr>/.exec(para)?.[0] ?? '';
+    // The section settings that end a section live in its last paragraph; copied, they would start a new section.
+    const pPr = (/<w:pPr>[\s\S]*?<\/w:pPr>/.exec(para)?.[0] ?? '').replace(/<w:sectPr\b[\s\S]*?<\/w:sectPr>/g, '');
     const rPr = /<w:r\b[^>]*>\s*(<w:rPr>[\s\S]*?<\/w:rPr>)/.exec(para)?.[1] ?? '';
     const added = text.split(/\n{2,}/).map((p) => `${open.replace(/\sw14:paraId="[^"]*"|\sw14:textId="[^"]*"/g, '')}${pPr}<w:r>${rPr}${runXml('word', '<w:t>', p)}</w:r></w:p>`).join('');
     const at = (matches[0].index ?? 0) + para.length;

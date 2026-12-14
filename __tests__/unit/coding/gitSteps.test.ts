@@ -53,6 +53,13 @@ describe('a commit per step on a branch per chat', () => {
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(useGitSteps.getState().branches.c1).toBe('atlas/add-the-login-form');
   });
+  it('gives a new chat its own branch when one with the same name is already there', async () => {
+    const { run, ran } = fakeGit({ "git rev-parse --verify --quiet 'refs/heads/atlas/add-the-login-form'": 'Exit code 0.\nabc123' });
+    const line = await commitStep({ chatId: 'c2', folder: 'C:\\code\\app', task: 'Add the login form', paths: ['src/login.ts'], run, confirm: async () => true });
+    expect(line).toContain('on the branch atlas/add-the-login-form-2.');
+    expect(ran).toContain("git switch -c 'atlas/add-the-login-form-2'");
+    expect(useGitSteps.getState().branches.c2).toBe('atlas/add-the-login-form-2');
+  });
   it('does nothing when the person says no, outside a repo, or when turned off', async () => {
     const no = fakeGit();
     expect(await commitStep({ chatId: 'c', folder: 'F', task: 't', paths: ['a.ts'], run: no.run, confirm: async () => false })).toBe('');

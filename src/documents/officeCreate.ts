@@ -19,7 +19,7 @@ export interface SheetInput { name: string; rows: CellValue[][] }
 const MAX_SHEETS = 20;
 const MAX_ROWS = 20_000;
 const MAX_COLS = 200;
-const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const esc = (s: string): string => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** A1-style column letters for a column counted from 0. */
 export function columnLetters(n: number): string {
@@ -32,7 +32,10 @@ export function columnLetters(n: number): string {
 const cellValue = (v: unknown): CellValue => {
   if (typeof v === 'number') return v;
   const text = v === null || v === undefined ? '' : String(v);
-  return /^-?\d+(\.\d+)?$/.test(text.trim()) ? Number(text.trim()) : text;
+  const t = text.trim();
+  // A leading zero (a ZIP code, an ID) or more digits than Excel keeps exactly (an account number) stays text, as written.
+  const keepAsText = /^-?0\d/.test(t) || t.replace(/\D/g, '').length > 15;
+  return /^-?\d+(\.\d+)?$/.test(t) && !keepAsText ? Number(t) : text;
 };
 
 /** Sheet names Excel accepts: at most 31 characters, none of []:*?/\, and each one different. */
