@@ -8,6 +8,8 @@ import * as DT from '../atlasTools/deviceTools';
 import { logIgnored } from '../utils/logIgnored';
 import type { CodedFile } from './codingRole';
 import { recordRejection } from './rejectionRuleStore';
+import { inUndoRun } from '../services/undo/undoLog';
+import { changesText } from './lineDiff';
 import { approveHeldChange, holdChange, listHeldChanges, rejectHeldChange, restoreHeldChanges, type HeldChange } from './dependencyGate';
 
 const DIR = () => `${RNFS.DocumentDirectoryPath}/atlas-coding`;
@@ -64,14 +66,28 @@ export async function listStoredHeldChanges(): Promise<HeldChange[]> {
   return listHeldChanges();
 }
 
-/** Writes an approved draft into the workspace and drops it from the stored list. */
+/**
+ * Writes an approved draft into the workspace and drops it from the stored list. One press of Approve covers every file in the
+ * change, so the files are written without a second question each; together they form one run in Agent activity, so the whole
+ * change can be undone at once.
+ */
 export async function approveStoredChange(id: string): Promise<string[]> {
   await ready();
   try {
-    return await approveHeldChange(id, (path, content) => DT.writeFile(path, content, false).then(() => undefined));
+    return await inUndoRun(id, () => approveHeldChange(id, async (path, content) => { await DT.writeApprovedFile(path, content); }));
   } finally {
     await save();
   }
+}
+
+/** What a held change would do to each file, line by line, against what the files say now. */
+export async function heldChangeDiff(change: HeldChange, maxLines = 60): Promise<string> {
+  const changes = await Promise.all(change.files.map(async (f) => ({
+    path: f.path,
+    before: await DT.readWholeText(f.path).catch(() => null),
+    after: f.content,
+  })));
+  return changesText(changes, maxLines) || 'These files would stay as they are.';
 }
 
 /** Drops a refused draft from the stored list. A reason given by the person is saved as a rule for the change's repo. */

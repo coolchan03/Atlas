@@ -11,6 +11,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { AttachStep } from 'react-native-spotlight-tour';
 import { ChatInput, ThinkingIndicator, ModelFailureCard, ImageGenAdviceCard } from '../../components';
 import { ReplyEta } from '../../components/ReplyEta';
+import { LiveProgressPanel, RunSummaryCard } from '../../components/LiveProgressPanel';
 import { SlowReplyHint } from '../../components/SlowReplyHint';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { generationService } from '../../services';
@@ -205,6 +206,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             onScrollToIndexFailed={(info) => flatListRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true })}
             keyExtractor={(item) => item.id}
             extraData={interfaceMode}
+            ListFooterComponent={<RunSummaryCard runKey={activeChatId} />}
             contentContainerStyle={styles.messageList}
             onScroll={handleScroll}
             onContentSizeChange={(_w, h) => {
@@ -314,6 +316,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
       >
         {!codingPanel && <LiveShellCard />}
         <CodingTestBar conversationId={activeChatId} show={isCodingChat} />
+        <LiveProgressPanel runKey={activeChatId} phaseAlone={!!chat.activeModelInfo?.isRemote} />
         <ReplyEta remote={!!chat.activeModelInfo?.isRemote} />
         {!chat.activeModelInfo?.isRemote && <SlowReplyHint />}
         <AttachStep index={[3, 15]} fill>

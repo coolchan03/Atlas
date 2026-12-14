@@ -31,3 +31,31 @@ describe('keyboard shortcuts', () => {
     expect(Object.keys(SHORTCUTS).length).toBeGreaterThan(0);
   });
 });
+
+describe('more Windows shortcuts', () => {
+  const { describeCombo, SHORTCUT_LABELS } = require('../../../src/navigation/keyboardShortcuts');
+  it('binds the list, screens and back', () => {
+    expect(resolveShortcut({ key: '/', metaOrCtrl: true })).toBe('showShortcuts');
+    expect(resolveShortcut({ key: '1', metaOrCtrl: true })).toBe('goHome');
+    expect(resolveShortcut({ key: 'D', metaOrCtrl: true, shift: true })).toBe('openDatabase');
+    expect(resolveShortcut({ key: 'ArrowLeft', metaOrCtrl: false, alt: true })).toBe('goBack');
+  });
+  it('every shortcut has words for the list, and combos read like keys', () => {
+    for (const action of Object.values(SHORTCUTS)) expect(SHORTCUT_LABELS[action]).toBeTruthy();
+    expect(describeCombo('mod+shift+a')).toBe('Ctrl+Shift+A');
+    expect(describeCombo('mod+/', true)).toBe('Cmd+/');
+    expect(describeCombo('alt+arrowleft')).toBe('Alt+Left arrow');
+  });
+  it('the chat box sends on Enter on Windows, and keeps Shift+Enter and phones as a new line', () => {
+    const { sendsOnKey, composerKeyHandler } = require('../../../src/components/ChatInput/composerKeys');
+    expect(sendsOnKey({ key: 'Enter' }, 'web')).toBe(true);
+    expect(sendsOnKey({ key: 'Enter', ctrlKey: true }, 'web')).toBe(true);
+    expect(sendsOnKey({ key: 'Enter', shiftKey: true }, 'web')).toBe(false);
+    expect(sendsOnKey({ key: 'Enter', isComposing: true }, 'web')).toBe(false);
+    expect(sendsOnKey({ key: 'Enter' }, 'android')).toBe(false);
+    expect(sendsOnKey({ key: 'a' }, 'web')).toBe(false);
+    const send = jest.fn();
+    composerKeyHandler(send)({ nativeEvent: { key: 'a' } });
+    expect(send).not.toHaveBeenCalled();
+  });
+});

@@ -1,5 +1,5 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -11,6 +11,8 @@ import { JournalSection } from '../components/settings/JournalSection';
 import { ABOUT_FIELDS, useAboutMe } from '../stores/aboutMeStore';
 import { useAppStore } from '../stores/appStore';
 import type { AiStyle } from '../services/aiStyle';
+import { Button } from '../components/Button';
+import { forgetEverythingAboutMe, forgetSummary, whatWouldBeForgotten } from '../stores/forgetMe';
 
 /**
  * One place for what Atlas knows about you: the About you fields, standing instructions, saved memories,
@@ -24,6 +26,15 @@ export const AboutYouScreen: React.FC = () => {
   const updateSettings = useAppStore(s => s.updateSettings);
   const ai: AiStyle = settings.aiStyle ?? {};
   const setAi = (patch: Partial<AiStyle>) => updateSettings({ aiStyle: { ...ai, ...patch } });
+  const [forgotten, setForgotten] = useState<string | null>(null);
+  /** One button for everything Atlas keeps about you, after a confirm step that says what goes and what stays. */
+  const forgetAll = () => Alert.alert('Forget everything about you?', forgetSummary(whatWouldBeForgotten()), [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Forget everything', style: 'destructive', onPress: () => {
+      forgetEverythingAboutMe();
+      setForgotten('Done. Atlas no longer has anything saved about you on this device.');
+    } },
+  ]);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="about-you-screen">
@@ -45,6 +56,10 @@ export const AboutYouScreen: React.FC = () => {
         <MemoryManager />
         <JournalSection />
         <AutofillFields />
+        <Text style={styles.label}>Start fresh</Text>
+        <Text style={styles.note}>Removes every saved fact, your About you answers, what your helpers remember, your standing instructions, counselor notes and autofill details. Chats, documents, the journal and files stay.</Text>
+        <Button title="Forget everything about me" variant="outline" onPress={forgetAll} testID="forget-everything" />
+        {!!forgotten && <Text style={styles.note} testID="forget-everything-done">{forgotten}</Text>}
       </ScrollView>
     </SafeAreaView>
   );

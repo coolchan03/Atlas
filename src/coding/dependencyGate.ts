@@ -77,13 +77,24 @@ export function listHeldChanges(): HeldChange[] {
   return [...held.values()];
 }
 
-/** Writes a held draft after the user approves it. Throws when the id is unknown. */
+/** Writes a held draft after the user approves it. Throws when the id is unknown, or when a write fails or is declined (the rest stays held). */
 export async function approveHeldChange(id: string, writeFile: (path: string, content: string) => Promise<void>): Promise<string[]> {
   const change = held.get(id);
   if (!change) throw new Error(`No held change with id ${id}.`);
+  const done: string[] = [];
+  for (const file of change.files) {
+    try {
+      await writeFile(file.path, file.content);
+    } catch (error) {
+      // What was not written stays held, so the person can approve it again; nothing is lost and nothing is called written.
+      held.set(id, { ...change, files: change.files.filter((f) => !done.includes(f.path)) });
+      const why = error instanceof Error ? error.message : String(error);
+      throw new Error(`${file.path} was not written: ${why}${done.length ? ` Written: ${done.join(', ')}.` : ''} The rest is still held.`);
+    }
+    done.push(file.path);
+  }
   held.delete(id);
-  for (const file of change.files) await writeFile(file.path, file.content);
-  return change.files.map((f) => f.path);
+  return done;
 }
 
 /** Drops a held draft the user refuses. Returns false when the id is unknown. */

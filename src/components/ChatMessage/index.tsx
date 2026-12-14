@@ -1,3 +1,4 @@
+import { describeToolCall, describeToolResult } from '../../services/progress/toolLines';
 import { CitationChips } from '../CitationChips';
 import { LessonChips } from '../LessonChips';
 import { sourcesFromSearch, type CheckedCitation } from '../../study/citations';
@@ -68,7 +69,14 @@ function getToolLabel(toolName?: string, content?: string): string {
     case 'get_device_info': return 'Retrieved device info';
     case 'work_in_steps': { const n = content ? /^Done in (\d+) steps/.exec(content)?.[1] : null; return n ? `Did the job in ${n} steps` : 'Big job in steps'; }
     case 'ask_specialist': { const who = content ? /^Asked ([^.\n]+)\./.exec(content)?.[1] : null; return who ? `Asked ${who}` : 'Asked another agent'; }
-    default: return toolName || 'Tool result';
+    default: {
+      if (!toolName) return 'Tool result';
+      // A plain line for how the call went, such as "Ran the tests" or "Could not finish reading a.ts" with the reason.
+      const failed = /^Tool "[^"]+" failed \([a-z-]+\): ([\s\S]*?)\. It returned no data/.exec(content ?? '');
+      const empty = /^Tool "[^"]+" ran but returned no content/.test(content ?? '');
+      const line = describeToolResult(toolName, {}, failed ? { status: 'error', error: failed[1], content: '' } : { status: empty ? 'empty' : 'ok', content: content ?? '' });
+      return line.why ? `${line.text}. ${line.why}` : line.text;
+    }
   }
 }
 
@@ -156,6 +164,14 @@ const LiveSteps: React.FC = () => {
   return active && items.length ? <StepProgressList items={items} testID="chat-step-progress" /> : null;
 };
 
+/** The call as a plain line ("Searching the web for ..."); a tool with no line of its own shows its name and arguments. */
+function plainCall(name: string, rawArgs: string, preview: string): string {
+  let args: Record<string, unknown> = {};
+  try { args = JSON.parse(rawArgs) ?? {}; } catch { /* the preview below is used */ }
+  const line = describeToolCall(name, args);
+  return line.startsWith('Using ') && preview ? `${line}: ${preview.slice(0, 80)}` : line;
+}
+
 const ToolCallMessage: React.FC<{ message: Message; styles: any; colors: any }> = ({ message, styles, colors }) => (
   <View testID="tool-call-message" style={styles.systemInfoContainer}>
     {message.toolCalls?.map((tc, i) => {
@@ -166,7 +182,7 @@ const ToolCallMessage: React.FC<{ message: Message; styles: any; colors: any }> 
           <View style={styles.toolStatusRow}>
             <Icon name={getToolIcon(tc.name)} size={13} color={colors.primary} />
             <Text style={[styles.toolStatusText, { color: colors.primary }]} numberOfLines={1}>
-              Using {tc.name}{argsPreview ? `: ${argsPreview}` : ''}
+              {plainCall(tc.name, tc.arguments, argsPreview)}
             </Text>
           </View>
           {tc.name === 'work_in_steps' && <LiveSteps />}

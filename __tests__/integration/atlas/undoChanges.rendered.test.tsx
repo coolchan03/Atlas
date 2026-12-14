@@ -43,3 +43,29 @@ it('undoes a replaced file back to its old text, then undoes the creation', asyn
   expect(boundary).toBeTruthy();
   alert.mockRestore();
 });
+
+it('shows the lines a change added and removed, and hides them again', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const { writeFile } = require('../../../src/atlasTools/deviceTools');
+  const { useUndoLog } = require('../../../src/services/undo/undoLog');
+  const { AgentActivityScreen } = require('../../../src/screens/AgentActivityScreen');
+  const { Alert } = require('react-native');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((...args: unknown[]) => {
+    (args[2] as AlertButton[]).find((b) => b.style !== 'cancel')?.onPress?.();
+  });
+  await writeFile('notes.txt', 'one\ntwo\nthree');
+  await writeFile('notes.txt', 'one\n2\nthree\nfour');
+  const [replaced] = useUndoLog.getState().entries;
+  const view = rtl.render(React.createElement(AgentActivityScreen));
+  await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId(`changes-${replaced.id}`)); });
+  const diff = view.getByTestId(`diff-${replaced.id}`);
+  expect(diff.props.children).toContain('- two');
+  expect(diff.props.children).toContain('+ 2');
+  expect(diff.props.children).toContain('+ four');
+  expect(view.getByText('Hide changes')).toBeTruthy();
+  await rtl.act(async () => { rtl.fireEvent.press(view.getByTestId(`changes-${replaced.id}`)); });
+  expect(view.queryByTestId(`diff-${replaced.id}`)).toBeNull();
+  alert.mockRestore();
+});

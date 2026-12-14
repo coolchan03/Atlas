@@ -81,3 +81,19 @@ test('a step with a time budget is stopped when it runs out; that is a normal en
   ]);
   expect(useOvernight.getState().steps[0].detail).toMatch(/^Time limit reached \(1 min\)/);
 });
+
+test('the live view shows each overnight step and why one failed, and the summary lists what is left', async () => {
+  const live = require('../../src/services/progress/liveProgress');
+  const { OVERNIGHT_PROGRESS } = require('../../src/overnight/overnight');
+  const actions = fakes({ briefing: jest.fn(async () => { throw new Error('The model is not loaded.'); }) });
+  const course: OvernightStep = { id: 'course-cpa', kind: 'course', label: 'Levels of CPA', courseId: 'cpa', keys: ['a'] };
+  const done = runOvernight([course, briefingStep()], actions);
+  await jest.advanceTimersByTimeAsync(0);
+  await done;
+  const run = live.useLiveProgress.getState().runs[OVERNIGHT_PROGRESS];
+  expect(run.steps.map((s: any) => [s.text, s.outcome, s.why])).toEqual([
+    ['Levels of CPA', 'ok', '0 levels written.'],
+    ["Today's briefing", 'failed', 'The model is not loaded.'],
+  ]);
+  expect(run.left).toEqual(["Today's briefing"]);
+});

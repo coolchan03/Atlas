@@ -17,7 +17,12 @@ type NativeCamera={
   capture:(id:string)=>Promise<CameraFrame|null>;
   release:(uri:string)=>Promise<boolean>;
 };
-const bridge=():NativeCamera|undefined=>Platform.OS==='android'?NativeModules.AtlasLiveCamera:undefined;
+/** The Windows app has no native camera: frames come from the webcam or the screen (desktopFrames.ts). */
+const desktopBridge=():NativeCamera|undefined=>{
+  const d=require('./desktopFrames') as typeof import('./desktopFrames');
+  return d.desktopFramesAvailable()?{status:()=>d.desktopFrameStatus(),capture:()=>d.captureDesktopFrame(),release:(uri:string)=>d.releaseDesktopFrame(uri)}:undefined;
+};
+const bridge=():NativeCamera|undefined=>Platform.OS==='android'?NativeModules.AtlasLiveCamera:desktopBridge();
 let current:Session|null=null;
 export const liveCameraAvailable=()=>!!bridge()?.capture;
 export function openLiveCamera(conversationId:string|null):string {

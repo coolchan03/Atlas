@@ -220,13 +220,21 @@ function registerIpc() {
   });
   // A folder chosen in an earlier session is opened again without a dialog; the file layer checks it is still a folder.
   ipcMain.handle('dev:grantFolder', (_e, dir) => { try { return { ok: true, folder: diskfs.allowFolder(dir) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } });
+  const pickedDatabases = new Set();
   ipcMain.handle('db:pick', async () => {
     const r = await dialog.showOpenDialog({ title: 'Open a database', properties: ['openFile'], filters: [{ name: 'SQLite', extensions: ['db', 'sqlite', 'sqlite3', 'db3'] }, { name: 'All files', extensions: ['*'] }] });
-    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+    if (r.canceled || !r.filePaths[0]) return null;
+    pickedDatabases.add(r.filePaths[0]);
+    return r.filePaths[0];
   });
+  // Edit mode can change only a file the person picked in the open dialog this session, and a backup copy is kept first.
+  ipcMain.handle('db:change', dbCall((file, sql) => {
+    if (!pickedDatabases.has(file)) throw new Error('Open this database in the Database screen first. Only a file you picked there can be changed.');
+    return dbBrowse.change(file, sql, require('node:path').join(app.getPath('userData'), 'database-backups'));
+  }));
   ipcMain.handle('db:schema', dbCall((file) => ({ tables: dbBrowse.schema(file) })));
-  ipcMain.handle('db:preview', dbCall((file, table) => dbBrowse.preview(file, table)));
-  ipcMain.handle('db:query', dbCall((file, sql) => dbBrowse.query(file, sql)));
+  ipcMain.handle('db:preview', dbCall((file, table, page) => dbBrowse.preview(file, table, page)));
+  ipcMain.handle('db:query', dbCall((file, sql, page) => dbBrowse.query(file, sql, page)));
   const shellReq = (req) => ({ ...req, cwd: req.cwd || require('node:os').homedir(), enabled: req.enabled === true, approved: req.approved === true, folders: Array.isArray(req.folders) ? req.folders : [] });
   ipcMain.handle('shell:run', async (_e, req = {}) => {
     try { return await shellRun.runShell(shellReq(req)); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }

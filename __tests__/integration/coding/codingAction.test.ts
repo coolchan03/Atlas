@@ -35,7 +35,9 @@ it('writes the generated file to disk and returns only its path and summary to t
 
   expect(DT.writeFile).toHaveBeenCalledWith('src/generated/constants.ts', BIG_BODY, false);
   expect(result.error).toBeUndefined();
-  expect(result.content).toBe('src/generated/constants.ts: Constants for the 2000 lines.');
+  expect(result.content.split('\n')[0]).toBe('src/generated/constants.ts: Constants for the 2000 lines.');
+  // The chat gets counts of changed lines, never the lines themselves.
+  expect(result.content).toContain('src/generated/constants.ts: +2000 -0 (new file)');
   expect(result.content).not.toContain('line1999');
 });
 

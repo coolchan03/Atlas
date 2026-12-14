@@ -1,3 +1,4 @@
+import { composerKeyHandler } from './composerKeys';
 import React, { useState, useRef, useEffect } from 'react';
 import { useChatDrafts, recoverDraft, NEW_CHAT_DRAFT } from '../../chats/draftStore';
 import { useQuoteDraft } from '../../utils/quoteDraft';
@@ -156,9 +157,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   imageModelLoaded = false,
   onImageModeChange,
   onOpenSettings: _onOpenSettings,
-  queueCount = 0,
-  queuedTexts = [],
-  onClearQueue,
+  queueCount = 0, queuedTexts = [], onClearQueue,
   onToolsPress,
   enabledToolCount = 0,
   supportsToolCalling = false,
@@ -429,6 +428,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 editable={!disabled}
                 blurOnSubmit={false}
                 returnKeyType="default"
+                onKeyPress={composerKeyHandler(() => canSend && handleSend())}
               />
               {hasText && !disabled && <RewriteButton text={message} onResult={setMessage} colors={colors} />}
               {!disabled && (

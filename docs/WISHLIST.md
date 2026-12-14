@@ -212,3 +212,48 @@ and a few things make it look unfinished. Top gaps, most important first:
 6. Accessibility: about half the screens label their buttons for screen readers; cover the rest and check text sizes.
 7. Speed and size: measure start time, memory and APK size on a mid-range phone and set limits for each release.
 8. Look: finish moving every screen to the Quiet look's spacing and type, and check each theme on every main screen.
+
+## Compared with OpenClaw, OpenCode, Claude, Gemini and ChatGPT (Dec 14)
+
+Looked at each one's public docs and feature lists, for ideas only. Items already above are left out.
+
+### Coding agent (built Dec 14 on claude/coding-agent-review; Device)
+
+| Item | Status |
+|---|---|
+| The coding tool reads and writes the chosen project folder on Windows, not the app's own storage | built |
+| Up to 24 tool rounds in a coding chat, so it can write, test, fix and test again | built |
+| search_code finds where a name is defined or used before a change | built |
+| Test-first and debug mode run the project's own test command (npm test, pytest) in the shell, behind the chat's yes for commands | built |
+| A declined save stops the run and says so; long files are edited whole; the model sees the files it changes | built |
+| Overnight and scheduled coding runs hold their files for approval instead of saving with nobody there | built |
+| A saved work plan counts as the plan a big job needs, also after a restart | built |
+
+### The ten ideas (Alex: "You can add all of them"; built Dec 14 on claude/coding-agent-review unless marked; Device)
+
+| Item | Status |
+|---|---|
+| 1. Each coding change shown line by line in Agent activity, with one tap to undo | built |
+| 2. Type and lint errors fed back right after each edit | built |
+| 3. Git steps: a branch per coding chat, a commit per saved step, a pull request the person approves (never merged by Atlas) | built, Windows |
+| 4. Telegram: pair your own bot, message Atlas from the phone, answers kept in a chat called Telegram; no tools run from Telegram | built |
+| 4. WhatsApp and Signal | not possible: WhatsApp offers bots only to registered businesses, Signal has no bot accounts; the Telegram screen says so |
+| 5. Approve the PC's commands and file writes from the phone with Telegram buttons; the first answer counts, the other side is told | built |
+| 6. Talk while showing the camera or the screen: phone camera (built earlier) and, on Windows, the webcam or the screen | built |
+| 7. Mail and calendar: the phone's calendar already feeds the daily brief | partial: mail is not built |
+| 8. Your own commands and checks (/review, /test, a check after every edit) | built |
+| 9. LiteRT tool limit: coding chats get 8 tool calls per answer on LiteRT, other chats 3 | built |
+| 10. One yes approves a whole held overnight change | built |
+
+### Also built Dec 14 (Alex's later asks)
+
+- Live progress lines and a live step checklist while Atlas works, and a summary at the end.
+- Databases of any size: 500 rows is one page on screen, with Load more; the AI's own queries read the whole database.
+- More graphs (line charts, several series, any table of numbers as a chart) and pictures fetched live online with credit, never stored.
+- A "Forget everything about me" button with a confirm step; the GitHub how-to moved into the GitHub screen.
+- SQL on Windows only (removed from Android): read only by default, an edit mode with a backup first, the query shown before it runs, and a toggle between writing SQL yourself and asking in plain English (Ctrl+Shift+A, Ctrl+Enter runs).
+- Office files: Word edits keep fonts, pictures and layout; the AI creates new Word, Excel and PowerPoint files.
+- PDFs: rotate, remove, move and add pages, add text, change text, join files. Changed text is covered with a white box and new text, so the old words are still inside the file.
+- Windows keyboard shortcuts with a list on Ctrl+/; Enter sends in the chat box and Shift+Enter adds a line.
+- Home search finds every page, every setting (it opens the page and points at the setting) and words inside chats (it opens the chat at the match).
+- Fixed the canvas widget code that broke the Android build.

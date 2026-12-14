@@ -4,6 +4,7 @@
  * summary, the last few turns) and cleans the reply. The runner walks a format's steps, pauses for the person, stops on
  * request and jumps to the closing when a role says the work is done. Nothing here touches the screen.
  */
+import * as live from '../services/progress/liveProgress';
 import { formatById, type Role, type RoundtableFormat, type Step } from './formats';
 
 export interface Turn {
@@ -121,6 +122,7 @@ async function compact(s: Session, ask: Ask): Promise<Session> {
   const old = visible.slice(0, Math.max(0, visible.length - RECENT));
   const fresh = old.slice(s.summarized);
   if (fresh.length < COMPACT_AT) return s;
+  live.note(roundtableProgressKey(s.id), `Shortening the ${fresh.length} older turns into a summary, so the model keeps the whole story in mind.`);
   const text = await ask(
     'You shorten transcripts. Keep names, positions, decisions and open questions. Do not add anything.',
     `${s.summary ? ["So far: ", String(s.summary), "\n\n"].join("") : ''}New turns:\n${fresh.map(line).join('\n')}\n\nWrite the updated summary in at most four sentences.`,
@@ -135,6 +137,9 @@ const closingIndex = (steps: Step[], from: number): number => {
 
 type SwitchModel = (modelId: string | null) => Promise<void>;
 
+/** Where a Roundtable's live steps are kept, so its screen can show who is writing, what worked and what did not. */
+export const roundtableProgressKey = (id: string): string => `roundtable:${id}`;
+
 /**
  * Runs the steps from the cursor until the session needs the person, is stopped, fails or ends. A role with its own model has it
  * loaded just before its turn, only when the model changes, and the person's own model is put back however the run ends. A failed
@@ -142,9 +147,24 @@ type SwitchModel = (modelId: string | null) => Promise<void>;
  */
 export async function advance(session: Session, deps: Deps): Promise<Session> {
   let current: string | null = null;
+  const key = roundtableProgressKey(session.id);
   // `current` is set before the load, so a load that fails half way still gets the person's own model put back afterwards.
-  const switchTo: SwitchModel = async (id) => { if (!deps.useModel || id === current) return; current = id; await deps.useModel(id); };
-  try { return await advanceSteps(session, deps, switchTo); } finally { await switchTo(null).catch(() => undefined); }
+  const switchTo: SwitchModel = async (id) => {
+    if (!deps.useModel || id === current) return;
+    current = id;
+    const stepId = live.startStep(key, id ? 'Loading the model for the next speaker' : 'Putting your own model back');
+    try { await deps.useModel(id); live.endStep(key, stepId, { ok: true }); } catch (e) { live.endStep(key, stepId, { ok: false, why: String((e as Error)?.message ?? e).slice(0, 160) }); throw e; }
+  };
+  live.beginRun(key, 'Starting');
+  let end: Session = session;
+  try { end = await advanceSteps(session, deps, switchTo); return end; } finally {
+    await switchTo(null).catch(() => undefined);
+    const left = end.steps.length - end.cursor;
+    live.endRun(key, {
+      left: end.status === 'waiting' ? ['Your turn'] : left > 0 ? [`${left} more ${left === 1 ? 'step' : 'steps'}`] : [],
+      ...(end.status === 'stopped' ? { stopped: 'You stopped it.' } : end.status === 'error' ? { stopped: end.error ?? 'A turn failed.' } : {}),
+    });
+  }
 }
 
 async function advanceSteps(session: Session, deps: Deps, switchTo: SwitchModel): Promise<Session> {
@@ -157,15 +177,21 @@ async function advanceSteps(session: Session, deps: Deps, switchTo: SwitchModel)
     if (step.kind === 'player') return { ...s, status: 'waiting' };
     const role = s.roles.find((r) => r.id === step.role);
     if (!role) { s = { ...s, cursor: s.cursor + 1 }; continue; }
+    const key = roundtableProgressKey(s.id);
+    const where = `step ${s.cursor + 1} of ${s.steps.length}`;
+    let stepId = '';
     try {
       await switchTo(s.roleModels?.[role.id] ?? null);
       s = await compact(s, deps.ask);
       const visible = s.turns.filter((t) => !t.hidden);
+      stepId = live.startStep(key, step.kind === 'hidden' ? `${role.name} is updating the notes behind the scenes (${where})` : `${role.name} is writing (${where})`);
       const reply = await runRoleTurn({ role, step, format, topic: s.topic, notes: s.notes, state: s.state, summary: s.summary, recent: visible.slice(-RECENT), others: step.kind === 'hidden' ? [] : s.roles.filter((r) => r.id !== role.id).map((r) => r.name), limit: step.kind === 'hidden' ? MAX_STATE : MAX_REPLY }, deps.ask);
       if (!reply) throw new Error(`${role.name} did not answer.`);
       if (deps.shouldStop?.() && step.kind === 'say') return { ...s, status: 'stopped' }; // stopped while it was writing: drop the half turn
+      live.endStep(key, stepId, { ok: true, text: step.kind === 'hidden' ? `${role.name} updated the notes (${where})` : `${role.name} spoke (${where})` });
       s = await recordTurn(s, { role, step, reply }, deps);
     } catch (e) {
+      if (stepId) live.endStep(key, stepId, { ok: false, why: deps.shouldStop?.() ? 'Stopped.' : String((e as Error)?.message || e).slice(0, 160) });
       if (deps.shouldStop?.()) return { ...s, status: 'stopped' };
       return { ...s, status: 'error', error: String((e as Error)?.message || e).slice(0, 200) };
     }
@@ -202,14 +228,20 @@ const wantsPicture = (s: Session, role: Role, step: Step): boolean => !!s.pictur
 async function drawLast(s: Session, deps: Deps): Promise<Session> {
   if (!deps.illustrate) return s;
   const last = s.turns[s.turns.length - 1];
+  const key = roundtableProgressKey(s.id);
+  const stepId = live.startStep(key, `Drawing a picture for ${last.name}'s turn`);
   try {
     const image = await deps.illustrate(last, s);
+    live.endStep(key, stepId, image ? { ok: true, text: `Drew a picture for ${last.name}'s turn` } : { ok: false, why: 'No picture came back; the story goes on without it.' });
     if (!image) return s;
     const turns = s.turns.slice(0, -1).concat({ ...last, image });
     const drawn = { ...s, turns };
     deps.onUpdate?.(drawn);
     return drawn;
-  } catch { return s; }
+  } catch (e) {
+    live.endStep(key, stepId, { ok: false, why: `${String((e as Error)?.message ?? e).slice(0, 120)} The story goes on without it.` });
+    return s;
+  }
 }
 
 /** The person's turn at a waiting step. */

@@ -10,9 +10,11 @@ describe('app destination discovery', () => {
   });
   it('finds the newer screens and Roundtable rooms', () => {
     const routes = listDestinations().map(d => d.route);
-    for (const id of ['Jobs', 'MyPractice', 'LookUp', 'PdfForms', 'Watchers', 'GameSheets', 'CanvasWidget', 'Ontology', 'LiteratureReview', 'HowTo', 'People', 'CodeSandbox']) expect(routes).toContain(id);
+    for (const id of ['Jobs', 'MyPractice', 'LookUp', 'PdfForms', 'Watchers', 'GameSheets', 'CanvasWidget', 'Ontology', 'LiteratureReview', 'People', 'CodeSandbox']) expect(routes).toContain(id);
     const interview = searchEverything('mock interview', empty, 20).find(h => h.route === 'Roundtable');
     expect(interview?.params).toEqual({ formatId: 'mock-interview' });
+    expect(searchEverything('how to push', empty, 20).some(h => h.route === 'GitHub')).toBe(true);
+    expect(routes).not.toContain('HowTo');
     expect(searchEverything('circle to search', empty, 20).some(h => h.route === 'LookUp')).toBe(true);
     expect(searchEverything('invoice', empty, 20).some(h => h.route === 'MyPractice')).toBe(true);
     const ids = searchEverything('review', empty, 50).map(h => h.id);

@@ -111,5 +111,20 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   await assert.rejects(vscode.open({ path: '/atlas/none', real: () => path.join(dir, 'none'), openExternal: async () => {} }), /does not exist/);
   assert.strictEqual(vscode.find({ env: { LOCALAPPDATA: 'C:\\L' }, exists: () => false }).installed, false);
 
+  // A screen frame for a video call: a JPEG in the cache plus a small preview; previewOnly writes no file.
+  const { screenFrame } = require('../lib/extras.cjs');
+  const thumb = { resize: () => ({ toDataURL: () => 'data:image/png;base64,AAA' }), toJPEG: () => Buffer.from('jpeg') };
+  const fakeElectron = {
+    screen: { getPrimaryDisplay: () => ({ id: 1, size: { width: 2560, height: 1440 }, scaleFactor: 1 }) },
+    desktopCapturer: { getSources: async (o) => { assert.deepStrictEqual(o.thumbnailSize, { width: 1280, height: 720 }); return [{ display_id: '1', thumbnail: thumb }]; } },
+  };
+  const frameDir = fs.mkdtempSync(path.join(os.tmpdir(), 'frames-'));
+  const diskfs = { real: (v) => path.join(frameDir, v) };
+  const only = await screenFrame(fakeElectron, diskfs, { previewOnly: true });
+  assert.deepStrictEqual(only, { preview: 'data:image/png;base64,AAA' });
+  const frame = await screenFrame(fakeElectron, diskfs, {});
+  assert.match(frame.path, /^\/atlas\/cache\/live-frames\/screen-\d+\.jpg$/);
+  assert.strictEqual(fs.readFileSync(diskfs.real(frame.path), 'utf8'), 'jpeg');
+
   console.log('extras-test ok');
 })().catch((e) => { console.error(e); process.exit(1); });

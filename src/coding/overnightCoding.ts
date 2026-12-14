@@ -13,7 +13,8 @@ export async function runOvernightCoding(task: string): Promise<string> {
   const text = task.trim();
   if (!text) throw new Error('Say what the coding step should do.');
   const { runCodingTask } = require('./codingTool') as typeof import('./codingTool');
-  const reply = String(await runCodingTask(text, { review: true })).trim();
+  // Nobody is there to approve each file, so the run's files are held as one change for the morning.
+  const reply = String(await runCodingTask(text, { review: true, unattended: true, progressKey: 'overnight' })).trim();
   if (!reply) throw new Error('The coding agent gave an empty reply.');
   const app = useAppStore.getState();
   const modelId = app.activeModelId ?? app.loadedTextModelId ?? app.downloadedModels[0]?.id ?? '';

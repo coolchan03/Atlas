@@ -30,6 +30,8 @@ import { parseGemmaNativeToolCalls, parseToolCallsFromText } from './toolCallPar
 import { LIBRARY_TOOL_IDS } from './researchLibrary/tools';
 import { buildDateContext, buildExactTimeNote, nowParts } from './toolLoopTime';
 import { runGatedTool } from './tools/toolGate';
+import * as live from './progress/liveProgress';
+import { describeToolCall, describeToolResult } from './progress/toolLines';
 import { startTurn } from './tools/fetchedText';
 import { trackToolAbort } from './tools/killSwitch';
 import { parseRecord } from '../utils/parseRecord';
@@ -38,6 +40,21 @@ const MAX_TOOL_ITERATIONS = 3;
 const MAX_TOTAL_TOOL_CALLS = 5;
 const RESEARCH_TOOL_ITERATIONS = 6;
 const RESEARCH_TOTAL_TOOL_CALLS = 12;
+// A coding chat works in a loop: plan, write, run the tests, read the error, fix, run again. Three rounds cannot finish one
+// pass of that, so a chat that has the coding tool gets a longer budget. The loop guard (same call repeated) and the cost brake
+// (token budget) still stop a run that goes nowhere. On the phone each round re-reads the whole context, so the budget is smaller.
+const CODING_TOOL_ITERATIONS = { remote: 24, local: 10 };
+const CODING_TOTAL_TOOL_CALLS = { remote: 40, local: 16 };
+
+/** How many rounds and tool calls one turn may take. Pure, so the budget is tested without a model. */
+export function toolBudgetFor(enabledToolIds: string[], remote: boolean): { iterations: number; calls: number } {
+  if (enabledToolIds.includes('coding_task')) {
+    const where = remote ? 'remote' : 'local';
+    return { iterations: CODING_TOOL_ITERATIONS[where], calls: CODING_TOTAL_TOOL_CALLS[where] };
+  }
+  if (enabledToolIds.some((id) => (LIBRARY_TOOL_IDS as readonly string[]).includes(id))) return { iterations: RESEARCH_TOOL_ITERATIONS, calls: RESEARCH_TOTAL_TOOL_CALLS };
+  return { iterations: MAX_TOOL_ITERATIONS, calls: MAX_TOTAL_TOOL_CALLS };
+}
 // On-device: above this many tools, run a fast routing pass to pick the relevant ones
 // before generating (small models can't fit many schemas in context). Tunable.
 const TOOL_SELECTION_THRESHOLD = 5;
@@ -49,6 +66,14 @@ const MCP_TOOL_ROUTE_TOPK = 12;
 // tool calls we stop executing them and tell the model to answer, which prevents the KV cache
 // from overflowing the (small, ~4096) context window mid-turn → degenerate output / crash.
 const MAX_LITERT_TOOL_CALLS = 3;
+/**
+ * A coding chat needs more than 3 calls in one answer (read, write, check, test), so it gets more. Its tool results are short
+ * (the coding tool reports counts and the first failing line, not whole files), which keeps the native context in bounds.
+ */
+const MAX_LITERT_CODING_TOOL_CALLS = 8;
+const CODING_TOOL = /^(coding_task|coding_tasks|debug_code|search_code|run_shell)$/;
+export const liteRTToolCallLimit = (enabledToolIds: string[]): number =>
+  (enabledToolIds.some((id) => CODING_TOOL.test(id)) ? MAX_LITERT_CODING_TOOL_CALLS : MAX_LITERT_TOOL_CALLS);
 type StreamChunk = string | StreamToken;
 interface ToolLoopCallbacks {
   onToolCallStart?: (name: string, args: Record<string, any>) => void;
@@ -89,7 +114,8 @@ function getLastUserQuery(messages: Message[]): string {
 /** A tool that has not answered by now is stopped and reported to the model as a failure, so the turn can go on. */
 export const TOOL_TIMEOUT_MS = 3 * 60 * 1000;
 /** Tools that legitimately run for minutes (they search and read many pages, or make media). */
-const LONG_TOOL = /research|podcast|image|video|download|sync|backup|steps/i;
+// Coding tools write, review and test in one call, and a shell command can be a full build or test run.
+const LONG_TOOL = /research|podcast|image|video|download|sync|backup|steps|coding|debug|shell/i;
 export const toolTimeoutFor = (name: string): number => (LONG_TOOL.test(name) ? 10 * 60 * 1000 : TOOL_TIMEOUT_MS);
 
 const BUILT_IN_TOOL_IDS = new Set(AVAILABLE_TOOLS.map((t) => t.id));
@@ -152,6 +178,7 @@ async function runRound(ctx: ToolLoopContext, round: { calls: import('./tools/ty
 /** Ends a tool loop with a plain reason in the chat. The loop is not interrupted, so the chat stays usable. */
 function stopRun(ctx: ToolLoopContext, reason: string): { interrupted: false } {
   const chatStore = useChatStore.getState();
+  live.note(ctx.conversationId, `Stopped: ${reason.split('\n')[0].slice(0, 200)}`);
   chatStore.addMessage(ctx.conversationId, { role: 'assistant', content: reason });
   chatStore.setIsThinking(false);
   return { interrupted: false };
@@ -170,7 +197,9 @@ async function executeToolCalls(ctx: ToolLoopContext, toolCalls: import('./tools
     }
     if (ctx.projectId) tc.context = { projectId: ctx.projectId };
     ctx.callbacks?.onToolCallStart?.(tc.name, tc.arguments);
+    const stepId = live.startStep(ctx.conversationId, describeToolCall(tc.name, tc.arguments));
     const result = await executeToolCallSafely(tc, ctx.enabledToolIds, ctx.conversationId);
+    live.endStep(ctx.conversationId, stepId, describeToolResult(tc.name, tc.arguments, result));
     ctx.callbacks?.onToolCallComplete?.(tc.name, result);
     const toolResultMsg: Message = {
       id: `tool-result-${Date.now()}-${tc.id || tc.name}`, role: 'tool',
@@ -353,13 +382,16 @@ function buildLiteRTToolCallHandler(ctx: ToolLoopContext, conversationId: string
   // Per-turn counter: this closure is rebuilt once per generation, so it resets each new
   // message and the native loop reuses it for every tool call within the turn.
   let toolCallCount = 0;
+  const limit = liteRTToolCallLimit(ctx.enabledToolIds);
   return async (name: string, args: Record<string, unknown>): Promise<string> => {
     if (ctx.isAborted()) return 'Aborted';
     toolCallCount++;
-    if (toolCallCount > MAX_LITERT_TOOL_CALLS) {
-      return `Tool call limit reached (${MAX_LITERT_TOOL_CALLS} per response). Do not call any more tools. Answer now using the information you already have.`;
+    if (toolCallCount > limit) {
+      live.note(conversationId, `Stopped calling tools after ${limit} in one answer, so the model answers with what it has.`);
+      return `Tool call limit reached (${limit} per response). Do not call any more tools. Answer now using the information you already have.`;
     }
     ctx.callbacks?.onToolCallStart?.(name, args as Record<string, any>);
+    const stepId = live.startStep(conversationId, describeToolCall(name, args));
     const toolCall: ToolCall = { id: `native-tc-${Date.now()}`, name, arguments: args as Record<string, any> };
     if (ctx.projectId) (toolCall as any).context = { projectId: ctx.projectId };
     // Route EVERY outcome through the same contract as the JS loop: a throw becomes a
@@ -368,6 +400,7 @@ function buildLiteRTToolCallHandler(ctx: ToolLoopContext, conversationId: string
     // explicitly rather than sent as "" or a bare "Error: ...", so the model can't
     // mistake it for a successful answer.
     const result = await executeToolCallSafely(toolCall, ctx.enabledToolIds, ctx.conversationId);
+    live.endStep(conversationId, stepId, describeToolResult(name, args, result));
     ctx.callbacks?.onToolCallComplete?.(name, result);
     const resultContent = toolResultModelContent(result);
     const toolCallMsg: Message = { id: `tc-${Date.now()}-${name}`, role: 'assistant', content: '',
@@ -595,6 +628,7 @@ function buildStreamHandler(ctx: ToolLoopContext, state: ToolLoopState): ((data:
       state.thinkingDoneFired = true;
       ctx.onThinkingDone();
       ctx.callbacks?.onFirstToken?.();
+      live.setPhase(ctx.conversationId, 'Writing');
     }
     if (chunk.content) state.streamedContent += chunk.content;
     if (chunk.reasoningContent) state.reasoningContent += chunk.reasoningContent;
@@ -690,6 +724,25 @@ async function selectEffectiveSchemas(ctx: ToolLoopContext, builtInSchemas: any[
 export interface ToolLoopOutcome { interrupted: boolean }
 
 export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome> {
+  live.beginRun(ctx.conversationId);
+  let outcome: ToolLoopOutcome = { interrupted: false };
+  try {
+    outcome = await runToolLoopSteps(ctx);
+    return outcome;
+  } finally {
+    live.endRun(ctx.conversationId, { left: openPlanSteps(ctx.conversationId), ...(outcome.interrupted || ctx.isAborted() ? { stopped: 'You stopped it.' } : {}) });
+  }
+}
+
+/** The steps of this chat's written plan that are not done yet, for the summary at the end of a run. */
+function openPlanSteps(chatId: string): string[] {
+  try {
+    const plan = require('../plans/workPlan').usePlanStore.getState().plans[chatId] as import('../plans/workPlan').WorkPlan | undefined;
+    return plan ? plan.steps.filter((x) => !x.done).map((x) => x.text) : [];
+  } catch { return []; }
+}
+
+async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> {
   startTurn(ctx.conversationId);
   const chatStore = useChatStore.getState();
   const builtInSchemas = getToolsAsOpenAISchema(ctx.enabledToolIds);
@@ -698,10 +751,10 @@ export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome
   const effectiveSchemas = await selectEffectiveSchemas(ctx, builtInSchemas, extSchemas);
   ctx.onToolsRouted?.(effectiveSchemas.map((s: any) => s?.function?.name).filter(Boolean));
 
-  // Researching in a library takes several searches and readings; the tool results are bounded, so the loop may run longer than an ordinary turn.
-  const researching = ctx.enabledToolIds.some((id) => (LIBRARY_TOOL_IDS as readonly string[]).includes(id));
-  const maxIterations = researching ? RESEARCH_TOOL_ITERATIONS : MAX_TOOL_ITERATIONS;
-  const maxToolCalls = researching ? RESEARCH_TOTAL_TOOL_CALLS : MAX_TOTAL_TOOL_CALLS;
+  // Researching in a library and coding take many rounds; the tool results are bounded, so the loop may run longer than an ordinary turn.
+  const budget = toolBudgetFor(ctx.enabledToolIds, isUsingRemote(ctx.forceRemote));
+  const maxIterations = budget.iterations;
+  const maxToolCalls = budget.calls;
   const loopMessages = [...ctx.messages];
   const brakes: RunBrakes = { loopGuard: createLoopGuard(), costBrake: createCostBrake() };
   let totalToolCalls = 0;
@@ -713,6 +766,7 @@ export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome
 
     // Hit iteration or total-call cap — force one final text-only generation (no tools)
     if (iteration === maxIterations - 1 || totalToolCalls >= maxToolCalls) {
+      live.note(ctx.conversationId, `Reached the most tool calls one answer may make (${totalToolCalls}), so the model now answers with what it found.`);
       await forceFinalTextResponse(ctx, state, loopMessages);
       return { interrupted: false };
     }
@@ -720,6 +774,7 @@ export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome
     state.streamedContent = '';
     state.reasoningContent = '';
 
+    live.setPhase(ctx.conversationId, iteration === 0 ? 'Reading your message' : 'Reading what the last step found, and deciding what to do next');
     const onStream = buildStreamHandler(ctx, state);
     const { fullResponse, toolCalls, interrupted } = await callLLMWithRetry(loopMessages, effectiveSchemas, { onStream, forceRemote: ctx.forceRemote, conversationId: ctx.conversationId, ctx });
 

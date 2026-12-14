@@ -100,21 +100,22 @@ export async function runDebug(input: DebugInput, deps: DebugDeps): Promise<stri
 }
 
 /** The tool: wires the loop to the model, the workspace, the coding tool and saved test suites. */
-export async function runDebugTool(args: Record<string, unknown>, context?: { projectId?: string }): Promise<string> {
+export async function runDebugTool(args: Record<string, unknown>, context?: { projectId?: string; conversationId?: string }): Promise<string> {
   const error = typeof args.error === 'string' ? args.error.trim() : '';
   if (!error) throw new Error('Give the error message, stack trace or wrong behaviour to debug.');
   const { completeSmallTask } = require('../services/engines') as typeof import('../services/engines');
   const DT = require('../atlasTools/deviceTools') as typeof import('../atlasTools/deviceTools');
   const { runCodingTask } = require('./codingTool') as typeof import('./codingTool');
-  const { runSuiteTests } = require('./sandboxTestRunner') as typeof import('./sandboxTestRunner');
+  const { runCodingTests } = require('./sandboxTestRunner') as typeof import('./sandboxTestRunner');
+  const { pathForChat } = require('./workFolder') as typeof import('./workFolder');
   return runDebug({ error, task: typeof args.task === 'string' ? args.task : undefined, testCommand: typeof args.test_command === 'string' ? args.test_command : undefined }, {
     ask: (prompt) => completeSmallTask([{ id: `debug-${Date.now()}`, role: 'user', content: prompt, timestamp: Date.now() }], 'The model is busy writing a chat answer. Try again when it finishes.'),
     readFiles: async (paths) => {
-      const read = await Promise.all(paths.map(async (path) => ({ path, text: await DT.readFile(path).catch(() => '') })));
-      return read.filter((f) => f.text && !f.text.startsWith('File not found'));
+      const read = await Promise.all(paths.map(async (path) => ({ path, text: await pathForChat(path, context?.conversationId).then((p) => DT.readWholeText(p)).catch(() => null) })));
+      return read.filter((f): f is { path: string; text: string } => !!f.text);
     },
-    fix: (task) => runCodingTask(task, { projectId: context?.projectId }),
-    runTests: runSuiteTests,
+    fix: (task) => runCodingTask(task, { projectId: context?.projectId, conversationId: context?.conversationId }),
+    runTests: (command) => runCodingTests(command, context?.conversationId),
   });
 }
 
@@ -127,6 +128,6 @@ export const DEBUG_TOOL_SPECS: ToolDefinition[] = [{
   parameters: {
     error: { type: 'string', description: 'The error message, stack trace, failing test output or a description of the wrong behaviour', required: true },
     task: { type: 'string', description: 'Optional. What the code should do' },
-    test_command: { type: 'string', description: 'Optional. The name of a saved test suite (save one with run_code and save_as) that shows the bug. Without one the fix is not proven.' },
+    test_command: { type: 'string', description: 'Optional. The name of a saved test suite (save one with run_code and save_as) that shows the bug, or on the Windows app a test command such as npm test or pytest tests/test_cart.py. Without one the fix is not proven.' },
   },
 }];

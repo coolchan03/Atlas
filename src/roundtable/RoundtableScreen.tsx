@@ -1,3 +1,4 @@
+import { LiveProgressPanel, RunSummaryCard } from '../components/LiveProgressPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,7 +13,7 @@ import { speakAndWait, stop as stopSpeech, listVoices, keepScreenOn } from '../a
 import { castLine } from '../atlasVoice/podcastAudio';
 import { shareItem } from '../utils/shareItem';
 import { ROUNDTABLE_FORMATS, formatById, formatDraws, type RoundtableFormat } from './formats';
-import { advance, hostOf, speakerIndex, newSession, playerSays, progress, transcriptText, wrapUp, type Session } from './engine';
+import { advance, roundtableProgressKey, hostOf, speakerIndex, newSession, playerSays, progress, transcriptText, wrapUp, type Session } from './engine';
 import { useRoundtables } from './store';
 import { useAppStore } from '../stores/appStore';
 import { createLocalRoundtable, defaultRoundtableModel } from './localModel';
@@ -182,6 +183,8 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
         );
       })}
       {working && !!speaking && <View style={styles.row}><ActivityIndicator /><Text style={styles.hint} testID="roundtable-speaking">{speaking} is writing...</Text></View>}
+      {/* Each turn as it is written, a model load, a picture, and why a step did not work; then a summary once the run stops. */}
+      {working ? <LiveProgressPanel runKey={roundtableProgressKey(session.id)} planChatId={null} phaseAlone={false} testID="roundtable-live" /> : <RunSummaryCard runKey={roundtableProgressKey(session.id)} testID="roundtable-summary" />}
       {session.status === 'error' && <Text style={styles.error} testID="roundtable-error">{session.error}</Text>}
       {session.status === 'waiting' && (
         <View testID="roundtable-player">

@@ -23,7 +23,7 @@ it('finds a chat by what was said in it and opens it', () => {
   const screen = render(<SearchScreen />);
   fireEvent.changeText(screen.getByTestId('search-input'), 'sourdough');
   fireEvent.press(screen.getByTestId(`search-hit-chat-${id}`));
-  expect(mockNav.navigate).toHaveBeenCalledWith('Chat', { conversationId: id });
+  expect(mockNav.navigate).toHaveBeenCalledWith('Chat', { conversationId: id, find: 'sourdough' });
   expect(useChatStore.getState().activeConversationId).toBe(id);
 });
 
@@ -37,4 +37,19 @@ it('finds a settings page by what people call it, a model by name, and says when
   expect(screen.getByTestId('search-hit-model-q1')).toBeTruthy();
   fireEvent.changeText(screen.getByTestId('search-input'), 'zzzzqq');
   expect(screen.getByTestId('search-empty')).toBeTruthy();
+});
+
+it('finds a single setting, opens its page and says what to look for', () => {
+  const { FindOnPageBar } = require('../../../src/components/FindOnPageBar');
+  const { useFindOnPage } = require('../../../src/search/findOnPage');
+  const screen = render(<SearchScreen />);
+  fireEvent.changeText(screen.getByTestId('search-input'), 'passphrase lock');
+  expect(screen.getByText('Settings')).toBeTruthy();
+  expect(screen.getByText('In Security & PIN')).toBeTruthy();
+  fireEvent.press(screen.getByText('Passphrase Lock'));
+  expect(mockNav.navigate).toHaveBeenCalledWith('SecuritySettings', undefined);
+  const bar = render(<FindOnPageBar />);
+  expect(bar.getByText('Look for: Passphrase Lock')).toBeTruthy();
+  fireEvent.press(bar.getByTestId('find-on-page-close'));
+  expect(useFindOnPage.getState().text).toBeNull();
 });

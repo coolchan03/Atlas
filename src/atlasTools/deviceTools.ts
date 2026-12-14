@@ -1,5 +1,6 @@
 import { hasControlCharacter } from '../utils/controlCharacters';
 import { Alert, NativeModules, PermissionsAndroid } from 'react-native';
+import { askRemotely } from '../messaging/remoteApprovals';
 import RNFS from 'react-native-fs';
 import { rememberBeforeChange } from '../services/undo/undoLog';
 
@@ -37,6 +38,8 @@ export async function resolvePath(p?: string): Promise<string> {
   if (path.includes('/../') || path.endsWith('/..')) throw new Error('Paths with .. are not allowed.');
   const root = (await hasAllFiles()) ? await Native.storageRoot() : RNFS.ExternalDirectoryPath;
   const inside = (r: string) => path === r || path.startsWith(`${r}/`);
+  // The Windows coding work folder (a drive path in the /C:/ form). Required here, so the file layer stays out of the import cycle.
+  if ((require('../coding/workFolder') as typeof import('../coding/workFolder')).isWorkFolderPath(path)) return path;
   if (!inside(root) && !inside(RNFS.ExternalDirectoryPath) && !inside(RNFS.DocumentDirectoryPath)) {
     throw new Error(`Outside allowed storage. ${(await hasAllFiles()) ? '' : 'Turn on "All files access" in Settings > Assistant access to reach your other folders.'}`);
   }
@@ -46,14 +49,35 @@ export async function resolvePath(p?: string): Promise<string> {
 /** How long a question to the user waits. An unseen prompt (app in the background, another sheet on top) held the whole reply forever. @public */
 export const CONFIRM_TIMEOUT_MS = 2 * 60 * 1000;
 
+/** With a paired phone asked too, there is longer to answer: the person may be away from the computer. */
+export const CONFIRM_REMOTE_TIMEOUT_MS = 10 * 60 * 1000;
+
+/** Closes an open dialog on Windows once the phone has answered it. Phones have no such dialog to close. */
+function closeDialogTitled(title: string): void {
+  if (typeof document === 'undefined') return;
+  const open = Array.from(document.querySelectorAll('[role="alertdialog"]'));
+  const mine = open.reverse().find((d) => (d.textContent ?? '').startsWith(title));
+  mine?.remove();
+}
+
 export function confirm(title: string, message: string, ok = 'Allow'): Promise<boolean> {
+  const remote = askRemotely(title, message, ok);
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(false), CONFIRM_TIMEOUT_MS); // no answer counts as Deny
-    const answer = (v: boolean) => { clearTimeout(timer); resolve(v); };
+    let done = false;
+    const finish = (v: boolean, how: 'here' | 'remote' | 'timeout') => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (how === 'remote') closeDialogTitled(title);
+      else remote?.settle(how === 'timeout' ? 'timeout' : v ? 'here-yes' : 'here-no');
+      resolve(v);
+    };
+    const timer = setTimeout(() => finish(false, 'timeout'), remote ? CONFIRM_REMOTE_TIMEOUT_MS : CONFIRM_TIMEOUT_MS); // no answer counts as Deny
+    remote?.answer.then((v) => { if (v !== null) finish(v, 'remote'); });
     Alert.alert(title, message, [
-      { text: 'Deny', style: 'cancel', onPress: () => answer(false) },
-      { text: ok, onPress: () => answer(true) },
-    ], { cancelable: true, onDismiss: () => answer(false) });
+      { text: 'Deny', style: 'cancel', onPress: () => finish(false, 'here') },
+      { text: ok, onPress: () => finish(true, 'here') },
+    ], { cancelable: true, onDismiss: () => finish(false, 'here') });
   });
 }
 
@@ -71,7 +95,7 @@ export async function listFiles(path?: string): Promise<string> {
 export let lastFileRead = 0;
 
 /** How much file text fits in one tool result for the loaded model (about a third of its memory). */
-function readBudget(): number {
+export function readBudget(): number {
   try {
     const { llmService } = require('../services/llm');
     const ctx = Number(llmService.getPerformanceSettings?.()?.contextLength) || 4096;
@@ -115,6 +139,17 @@ export async function readFile(path: string, offset = 0): Promise<string> {
     : part;
 }
 
+/**
+ * The whole text of a file, for a tool that changes it. read_file pages a long file and adds a note at the end; a tool that
+ * edits the text and writes it back must never see that page, or the rest of the file would be lost. Null when the file
+ * does not exist.
+ */
+export async function readWholeText(path: string): Promise<string | null> {
+  const p = await resolvePath(path);
+  if (!(await RNFS.exists(p))) return null;
+  return RNFS.readFile(p, 'utf8');
+}
+
 export async function writeFile(path: string, content: string, append = false): Promise<string> {
   const p = await resolvePath(path);
   const exists = await RNFS.exists(p);
@@ -128,6 +163,19 @@ export async function writeFile(path: string, content: string, append = false): 
   await RNFS.mkdir(p.substring(0, p.lastIndexOf('/')));
   if (append && exists) await RNFS.appendFile(p, content, 'utf8');
   else await RNFS.writeFile(p, content, 'utf8');
+  return `Saved ${p} (${content.length} characters). ${change ? 'The person can undo this in Agent activity.' : 'This change is too big to undo.'}`;
+}
+
+/**
+ * Writes a file the person has already approved, as part of a held coding change they pressed Approve on. Their press covered the
+ * whole change and its files, so it is not asked again file by file. The old text is still kept, so it can be undone.
+ */
+export async function writeApprovedFile(path: string, content: string): Promise<string> {
+  const p = await resolvePath(path);
+  const exists = await RNFS.exists(p);
+  const change = await rememberBeforeChange(p, exists ? 'Replaced' : 'Created');
+  await RNFS.mkdir(p.substring(0, p.lastIndexOf('/')));
+  await RNFS.writeFile(p, content, 'utf8');
   return `Saved ${p} (${content.length} characters). ${change ? 'The person can undo this in Agent activity.' : 'This change is too big to undo.'}`;
 }
 

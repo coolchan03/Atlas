@@ -11,7 +11,12 @@ import { CodingRulesScreen } from '../../../src/coding/CodingRulesScreen';
 import { useCodingRunMeasure } from '../../../src/coding/codingRunMeasure';
 
 jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn() }));
-jest.mock('../../../src/atlasTools/deviceTools', () => ({ readFile: jest.fn(), writeFile: jest.fn() }));
+jest.mock('../../../src/atlasTools/deviceTools', () => {
+  const readFile = jest.fn();
+  // The coding tool reads whole files through readWholeText; here it reads the same fake files as readFile.
+  const readWholeText = async (path: string) => { const text = String(await readFile(path)); return text.startsWith('File not found') ? null : text; };
+  return { readFile, readWholeText, writeFile: jest.fn() };
+});
 
 const draftWith = (path: string, lines: number) => JSON.stringify({
   files: [{ path, content: Array.from({ length: lines }, (_, i) => `export const v${i} = ${i};`).join('\n'), summary: 'Generated module.' }],

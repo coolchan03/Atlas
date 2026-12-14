@@ -62,6 +62,35 @@ registerNativeModule('PDFExtractorModule', {
     return out.slice(0, maxChars).trim();
   },
   async pageCount(path: string) { return (await open(path)).numPages as number; },
+  /** Where `text` is on one page (0-based), as boxes in PDF points from the bottom left, with the font size. Same shape as Android. */
+  async findText(path: string, index: number, text: string) {
+    const doc = await open(path);
+    if (!text || index < 0 || index >= doc.numPages) return [];
+    const page = await doc.getPage(index + 1);
+    const tc = await page.getTextContent();
+    // Each character's place, spread evenly over its item; items are joined as one string so a match may cross items.
+    const chars: Array<{ x0: number; x1: number; y: number; size: number }> = [];
+    let all = '';
+    for (const it of tc.items as Array<{ str: string; transform: number[]; width?: number }>) {
+      const size = Math.abs(it.transform?.[0] || it.transform?.[3] || 10) || 10;
+      const x = it.transform?.[4] ?? 0;
+      const y = it.transform?.[5] ?? 0;
+      const step = it.str.length ? (it.width ?? size * 0.5 * it.str.length) / it.str.length : 0;
+      for (let i = 0; i < it.str.length; i++) chars.push({ x0: x + step * i, x1: x + step * (i + 1), y, size });
+      all += it.str;
+    }
+    page.cleanup();
+    const out: Array<{ left: number; right: number; bottom: number; top: number; fontSize: number }> = [];
+    for (let at = all.indexOf(text); at >= 0; at = all.indexOf(text, at + text.length)) {
+      const span = chars.slice(at, at + text.length);
+      const size = Math.max(...span.map((c) => c.size));
+      out.push({
+        left: Math.min(...span.map((c) => c.x0)), right: Math.max(...span.map((c) => c.x1)),
+        bottom: Math.min(...span.map((c) => c.y)) - size * 0.25, top: Math.max(...span.map((c) => c.y)) + size * 0.85, fontSize: size,
+      });
+    }
+    return out;
+  },
   async extractPages(path: string, start: number, count: number) {
     const doc = await open(path);
     const out: string[] = [];

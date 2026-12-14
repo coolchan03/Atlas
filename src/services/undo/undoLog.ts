@@ -94,6 +94,22 @@ export async function undoSince(since: number): Promise<string[]> {
   return lines;
 }
 
+/**
+ * The file's text before and after a change, to show what the change did: before is null when Atlas created the file, and
+ * after is null when the file is gone now. Throws when the saved text for the change is gone.
+ */
+export async function changeTexts(id: string): Promise<{ path: string; before: string | null; after: string | null }> {
+  const entry = useUndoLog.getState().entries.find((e) => e.id === id);
+  if (!entry) throw new Error('That change is no longer in the list.');
+  let before: string | null = null;
+  if (entry.existed) {
+    if (!(await RNFS.exists(backupPath(id)))) throw new Error('The saved text for that change is gone.');
+    before = await RNFS.readFile(backupPath(id), 'utf8');
+  }
+  const after = (await RNFS.exists(entry.path)) ? await RNFS.readFile(entry.path, 'utf8') : null;
+  return { path: entry.path, before, after };
+}
+
 /** Puts the file back the way it was before the change, and drops that change from the list. */
 export async function undoChange(id: string): Promise<string> {
   const entry = useUndoLog.getState().entries.find((e) => e.id === id);

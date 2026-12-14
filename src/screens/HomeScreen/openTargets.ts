@@ -19,7 +19,6 @@ const SCREENS: OpenTarget[] = [
   { id: 'people', label: 'People', route: 'People', icon: 'users', hint: 'Who to keep in touch with and when' },
   { id: 'ontology', label: 'People, projects and places', route: 'Ontology', icon: 'share-2', hint: 'The map Atlas keeps across chats' },
   { id: 'literature', label: 'Literature review', route: 'LiteratureReview', icon: 'book', hint: 'Papers for one review and what each is missing' },
-  { id: 'how-to', label: 'How-to', route: 'HowTo', icon: 'help-circle', hint: 'Steps and commands, ready to copy' },
   { id: 'roundtable', label: 'Roundtable', route: 'Roundtable', icon: 'message-circle', hint: 'Several AI roles talk a question through' },
   { id: 'resume-tools', label: 'Resume tools', route: 'ResumeTools', icon: 'file-text', hint: 'Upload, tailor and check a resume' },
   { id: 'schedule', label: 'Scheduled and overnight tasks', route: 'Schedule', icon: 'clock', hint: 'Tasks that run later, every day or overnight' },

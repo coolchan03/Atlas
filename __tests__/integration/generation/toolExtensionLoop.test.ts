@@ -178,3 +178,42 @@ describe('tool extension loop integration', () => {
     });
   });
 });
+
+describe('live progress while the loop runs', () => {
+  const { useLiveProgress, summaryLine } = require('../../../src/services/progress/liveProgress');
+  beforeEach(() => {
+    resetStores();
+    _clearExtensionsForTesting();
+    jest.clearAllMocks();
+    liteRTService.isModelLoaded.mockReturnValue(false);
+    llmService.isModelLoaded.mockReturnValue(true);
+    llmService.stopGeneration.mockResolvedValue(undefined);
+  });
+
+  it('shows each tool call as a plain step, and a summary at the end', async () => {
+    registerToolExtension(makeFakeExtension(jest.fn().mockResolvedValue({ name: MCP_TOOL_NAME, content: 'Found 4 results.', durationMs: 5 })));
+    llmService.generateResponseWithTools
+      .mockResolvedValueOnce({ fullResponse: `Let me look that up.<mcp_call>${MCP_TOOL_NAME}</mcp_call>`, toolCalls: [] })
+      .mockResolvedValueOnce({ fullResponse: 'Done.', toolCalls: [] });
+    const ctx = makeCtx();
+    await runToolLoop(ctx);
+    const run = useLiveProgress.getState().runs[ctx.conversationId];
+    expect(run.endedAt).toBeDefined();
+    // What the model said before the call is already in the chat, so the live lines hold only the steps.
+    expect(run.steps.map((s: any) => [s.outcome, s.text])).toEqual([['ok', 'Used mcp fake tool: 4 results']]);
+    expect(summaryLine(run)).toBe('1 step, all worked.');
+  });
+
+  it('marks a tool that throws as failed, with its reason', async () => {
+    registerToolExtension(makeFakeExtension(jest.fn().mockRejectedValue(new Error('The server is not connected. Try again later.'))));
+    llmService.generateResponseWithTools
+      .mockResolvedValueOnce({ fullResponse: `<mcp_call>${MCP_TOOL_NAME}</mcp_call>`, toolCalls: [] })
+      .mockResolvedValueOnce({ fullResponse: 'It did not work.', toolCalls: [] });
+    const ctx = makeCtx();
+    await runToolLoop(ctx);
+    const [step] = useLiveProgress.getState().runs[ctx.conversationId].steps;
+    expect(step.outcome).toBe('failed');
+    expect(step.text).toBe('Could not finish using mcp fake tool');
+    expect(step.why).toBe('The server is not connected.');
+  });
+});

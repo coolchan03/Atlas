@@ -39,6 +39,7 @@ import { ChatModalSection } from './ChatModalSection';
 import { ChatPinGate } from '../../components/ChatPinGate';
 import { ChatMessageArea } from './ChatMessageArea';
 import { ChatSearchBar } from './ChatSearchBar';
+import { useFindFromRoute } from './useFindFromRoute';
 import { messageMatches, stepMatch } from './chatSearch';
 import { TabletDocumentPane } from '../../components/TabletDocumentPane';
 import { ModelsManagerSheet, ModelRowType } from '../../components/models/ModelsManagerSheet';
@@ -66,6 +67,7 @@ export const ChatScreen: React.FC = () => {
   // Find in this chat: the matches are positions in the list as shown; the list jumps to the current one.
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  useFindFromRoute((q) => { setSearchOpen(true); setSearchQuery(q); });
   const [matchIndex, setMatchIndex] = useState(0);
   const matches = useMemo(() => messageMatches(chat.displayMessages, searchQuery), [chat.displayMessages, searchQuery]);
   const currentMatch = Math.min(matchIndex, Math.max(0, matches.length - 1));

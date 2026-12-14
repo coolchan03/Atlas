@@ -1,6 +1,6 @@
 /**
  * Which screens work on each build. One list, so the hub, the search palette, the sensors grid and Home all hide the
- * same things. Android has everything. A screen missing from SUPPORT works the same on every build.
+ * same things. Android has almost everything. A screen missing from SUPPORT works the same on every build.
  *
  * Levels:
  * - 'full'    works as on Android.
@@ -18,7 +18,7 @@ export function currentTarget(): BuildTarget {
   return (globalThis as { atlasHost?: unknown }).atlasHost ? 'windows' : 'web';
 }
 
-const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel }> = {
+const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel; android?: SupportLevel }> = {
   // The Voice Lab screen stays hidden on both. Windows clones voices from Settings > Backup > Cloned voices (voicebox server).
   // TODO(web): voice cloning needs KittenTTS / Pocket TTS, which have no WebAssembly build here yet.
   VoiceLab: { web: 'none', windows: 'none' },
@@ -37,8 +37,8 @@ const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel }> = {
   Sensors: { web: 'partial', windows: 'none' },
   // The microphone level works where the browser or Windows allows the microphone.
   NoiseMeter: { web: 'partial', windows: 'full' },
-  // The web build has no file access for SQLite; Windows uses the desktop shell and Android op-sqlite.
-  Database: { web: 'none', windows: 'full' },
+  // SQL is a Windows tool: the web build has no file access for SQLite, and the Android app leaves it out on purpose.
+  Database: { web: 'none', windows: 'full', android: 'none' },
   // TODO(web, windows): home-screen widgets exist only on Android; the designer would only show a preview.
   CanvasWidget: { web: 'none', windows: 'none' },
   // TODO(web, windows): the file shims do not read or write binary (base64) files yet, which filling a PDF needs.
@@ -46,7 +46,7 @@ const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel }> = {
 };
 
 export function supportLevel(screen: string, target: BuildTarget = currentTarget()): SupportLevel {
-  if (target === 'android') return 'full';
+  if (target === 'android') return SUPPORT[screen]?.android ?? 'full';
   return SUPPORT[screen]?.[target] ?? 'full';
 }
 

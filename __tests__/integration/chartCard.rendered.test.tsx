@@ -23,3 +23,36 @@ it('draws a pie with percentages that add to 100 and its source, and refuses mal
   expect(chartNote('what is 81% of 200?')).toMatch(/chart/);
   expect(chartNote('hello there')).toBe('');
 });
+
+it('draws a real line for change over time, several series with a legend, and offers a table of numbers as a chart', () => {
+  const rtl = requireRTL();
+  const React = require('react');
+  const { MarkdownText } = require('../../src/components/MarkdownText');
+  const { tableChart, cellNumber, parseChart } = require('../../src/study/chart');
+
+  const line = '```chart\n{"type":"line","title":"Sales and costs","labels":["Jan","Feb","Mar"],"series":[{"name":"Sales","values":[10,14,12]},{"name":"Costs","values":[8,9,11]}],"source":"the ledger"}\n```';
+  const r = rtl.render(React.createElement(MarkdownText, null, line));
+  expect(r.getByTestId('chart-line')).toBeTruthy();
+  expect(r.getByTestId('chart-legend')).toBeTruthy();
+  expect(r.getByText('Sales')).toBeTruthy();
+  expect(r.getByText(/14, 9/)).toBeTruthy();
+  expect(parseChart('{"type":"bar","labels":["a","b"],"series":[{"name":"x","values":[1,2]},{"name":"y","values":[3]}]}').error).toMatch(/every label/);
+
+  expect(cellNumber('$1,234.50')).toBe(1234.5);
+  expect(cellNumber('(40)')).toBe(-40);
+  expect(cellNumber('12%')).toBe(12);
+  expect(cellNumber('n/a')).toBeNull();
+  expect(tableChart([['Year', 'Revenue'], ['2023', '$10'], ['2024', '$14']])?.type).toBe('line');
+  expect(tableChart([['Item', 'Share'], ['Rent', '50%'], ['Food', '30%'], ['Other', '20%']])?.type).toBe('pie');
+  expect(tableChart([['City', 'People', 'Cars'], ['Oslo', '7', '3'], ['Bergen', '4', '2']])?.series).toHaveLength(2);
+  expect(tableChart([['Name', 'Role'], ['Ada', 'Writer'], ['Grace', 'Admiral']])).toBeNull();
+
+  const table = '| City | People |\n| --- | --- |\n| Oslo | 700 |\n| Bergen | 290 |';
+  const t = rtl.render(React.createElement(MarkdownText, null, table));
+  expect(t.queryByTestId('chart-card')).toBeNull();
+  rtl.fireEvent.press(t.getByTestId('table-chart-toggle'));
+  expect(t.getByTestId('chart-card')).toBeTruthy();
+  expect(t.getByText('Source: the table above')).toBeTruthy();
+  const words = rtl.render(React.createElement(MarkdownText, null, '| Name | Role |\n| --- | --- |\n| Ada | Writer |\n| Grace | Admiral |'));
+  expect(words.queryByTestId('table-chart-toggle')).toBeNull();
+});

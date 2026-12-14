@@ -15,6 +15,7 @@ import { expertKnowledgeNote } from '../../knowledge/chatHook';
 import { injectLibraryContext } from '../../services/researchLibrary/chatContext';
 import { LIBRARY_TOOL_IDS } from '../../services/researchLibrary/tools';
 import { chartNote } from '../../study/chart';
+import { pictureNote } from '../../study/images';
 import { skillsNote } from '../../skills/selectSkills';
 import { approvedSkillFor } from '../../skills/skillMeaning';
 import { pastedGitHubCode, forgetPastedCode } from './pasteCodeTurn';
@@ -544,7 +545,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
   }
   const conversation = useChatStore.getState().conversations.find(c => c.id === targetConversationId);
   const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, skillsFor(conversation?.agentId), agentSkillNames(conversation?.agentId)) });
-  const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText) + await pastedGitHubCode(messageText, targetConversationId);
+  const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText) + pictureNote(messageText, enabledTools ?? [], offGridOn()) + await pastedGitHubCode(messageText, targetConversationId);
   let researchMessage = messageText;
   let usedOfflineProjectEvidence = false;
   if (deps.researchMode) {
@@ -911,7 +912,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const messagesUpToUser = messages.slice(0, messages.findIndex((m: Message) => m.id === userMessage.id) + 1)
     .map(m => m.id === userMessage.id ? { ...m, content: messageText } : m);
   const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, skillsFor(conversation?.agentId), agentSkillNames(conversation?.agentId)) });
-  const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText) + await pastedGitHubCode(messageText, targetConversationId);
+  const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText) + pictureNote(messageText, enabledTools ?? [], offGridOn()) + await pastedGitHubCode(messageText, targetConversationId);
   const isRemote = !!useRemoteServerStore.getState().activeRemoteTextModelId;
   const activeTools = enabledTools;
   const basePrompt = await injectRagContext(conversation?.projectId, followUpQuery(messageText, conversation?.messages), rawPrompt, enabledTools);

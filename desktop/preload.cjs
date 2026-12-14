@@ -50,7 +50,7 @@ contextBridge.exposeInMainWorld('atlasHost', {
   shell: { run: (req) => inv('shell:run', req), start: (req) => inv('shell:start', req), stop: (id) => inv('shell:stop', id), onData: (cb) => on('shell:data', cb) },
   pickFolder: () => inv('dev:pickFolder'),
   grantFolder: (dir) => inv('dev:grantFolder', dir),
-  db: { pick: () => inv('db:pick'), schema: (file) => inv('db:schema', file), preview: (file, table) => inv('db:preview', file, table), query: (file, sql) => inv('db:query', file, sql) },
+  db: { pick: () => inv('db:pick'), schema: (file) => inv('db:schema', file), preview: (file, table, page) => inv('db:preview', file, table, page), query: (file, sql, page) => inv('db:query', file, sql, page), change: (file, sql) => inv('db:change', file, sql) },
   voice: { start: (req) => inv('voice:start', req), request: (req) => inv('voice:request', req), stop: () => inv('voice:stop') },
   secrets: { get: (k) => inv('secrets:get', k), set: (k, v) => inv('secrets:set', k, v), remove: (k) => inv('secrets:remove', k) },
   llama: {
