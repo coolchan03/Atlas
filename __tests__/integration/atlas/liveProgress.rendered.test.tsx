@@ -1,0 +1,40 @@
+/**
+ * The chat shows what Atlas is doing while it works: the step running now, each step that worked or did not (with why), a
+ * note on partial progress and the checklist. When the run ends, a one-line summary stays and opens to the details.
+ */
+import { installNativeBoundary, requireRTL } from '../../harness/nativeBoundary';
+
+it('shows the live steps while a run goes on, then the summary once it ends', async () => {
+  installNativeBoundary({ fs: true });
+  const rtl = requireRTL();
+  const React = require('react');
+  const live = require('../../../src/services/progress/liveProgress');
+  const { LiveProgressPanel, RunSummaryCard } = require('../../../src/components/LiveProgressPanel');
+
+  live.beginRun('c1');
+  const view = rtl.render(React.createElement(LiveProgressPanel, { runKey: 'c1' }));
+  expect(view.getByText(/^Reading your message/)).toBeTruthy();
+
+  rtl.act(() => {
+    live.endStep('c1', live.startStep('c1', 'Searching the web for "x"'), { ok: true, text: 'Searched the web for "x": 6 results' });
+    live.endStep('c1', live.startStep('c1', 'Running "npm test"'), { ok: false, why: 'cart total: expected 3 but got 2' });
+    live.note('c1', '1 of 2 files done; now b.ts.');
+    live.startStep('c1', 'Writing b.ts (2 of 2)');
+    live.setChecklist('c1', 'This coding step', ['Write the change', 'Check the files']);
+  });
+  expect(view.getByText('Searched the web for "x": 6 results')).toBeTruthy();
+  expect(view.getByText('cart total: expected 3 but got 2')).toBeTruthy();
+  expect(view.getByText('1 of 2 files done; now b.ts.')).toBeTruthy();
+  expect(view.getByText(/^Writing b\.ts \(2 of 2\) · \d+ s$/)).toBeTruthy();
+  expect(view.getByTestId('live-progress-checklist')).toBeTruthy();
+
+  rtl.act(() => { live.endRun('c1'); });
+  expect(view.queryByTestId('live-progress')).toBeNull();
+
+  const summary = rtl.render(React.createElement(RunSummaryCard, { runKey: 'c1' }));
+  expect(summary.getByText('3 steps: 1 worked, 2 did not, 2 things left.')).toBeTruthy();
+  expect(summary.queryByTestId('run-summary-details')).toBeNull();
+  rtl.fireEvent.press(summary.getByTestId('run-summary-toggle'));
+  expect(summary.getByTestId('run-summary-details')).toBeTruthy();
+  expect(summary.getByText(/Left to do: Write the change; Check the files/)).toBeTruthy();
+});

@@ -1,3 +1,4 @@
+import * as live from '../services/progress/liveProgress';
 import { buildRepoMap } from './repoMap';
 import { readRepoFiles } from './repoFiles';
 import { applyExactEdits } from './exactEdit';
@@ -134,6 +135,8 @@ export interface CodingTaskOptions {
    * reviews and tests them, then held as one change the person approves or rejects later.
    */
   unattended?: boolean;
+  /** Where the run's steps are shown (an overnight run's own key). Defaults to the chat, or the run going on now. */
+  progressKey?: string;
 }
 
 /** Test-first tries before the loop stops and reports the last failure. */
@@ -214,6 +217,7 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
 
   let heldMessage: string | null = null;
   const chatLines: string[] = [];
+  const show = codingProgress(opts);
   const ask = (content: string) => completeSmallTask([{ id: `coding-${Date.now()}`, role: 'user', content, timestamp: Date.now() } as Message], 'The model is busy writing a chat answer. Try the coding task again when it finishes.');
   // One model reply as a draft. An exact edit that does not match is sent back once with the file as it is now, since a model
   // that guessed the text usually gets it right when it can see it.
@@ -237,7 +241,8 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
       rules,
       memory,
       generate: async (prompt) => {
-        const draft = await draftFrom(prompt);
+        const draft = await show.step('Asking the model for the change', () => draftFrom(prompt), (d) => (d.files.length ? `The model sent changes for ${d.files.length} ${d.files.length === 1 ? 'file' : 'files'}` : 'The model sent no file changes'));
+        show.planWrites(draft.files.map((f) => f.path));
         // A draft that adds a package or changes a lockfile is held, and nothing is written until the user approves.
         const reasons = await findDependencyReasons(draft.files, files.read);
         if (reasons.length && !opts.unattended) {
@@ -249,35 +254,45 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
         }
         return draft;
       },
-      writeFile: async (path, content) => { await files.write(path, content); written.push({ path, content, summary: '' }); },
+      writeFile: async (path, content) => { await show.write(path, () => files.write(path, content)); written.push({ path, content, summary: '' }); },
     });
     if (result.paths.length) chatLines.push(result.chatMessage);
     if (heldMessage) throw new Error('held');
   };
 
+  // The plain run: write, check, and review when asked.
+  const writeAndCheck = async (): Promise<void> => {
+    show.checklist(['Write the change', 'Check the files for slips', ...(opts.review ? ['Review the change and fix what it finds'] : [])]);
+    await role(task);
+    show.done(0);
+    const left = await checkAndFix(task, { written, read: (p) => files.read(p).catch(() => null), role, show });
+    show.done(1, left ? 'Some possible problems are left' : undefined);
+    if (left) chatLines.push(`Possible problems the check after the edit still finds (it reads the code without running it):\n${left}`);
+    if (opts.review && written.length) { chatLines.push(await show.step('Reviewing the change', () => reviewWritten(task, { written, readText: files.read, role }), firstLine)); show.done(2); }
+  };
+  // Test-first: a failing test, then code until the test command passes.
+  const testFirst = async ({ command, runTests }: TestFirstOptions): Promise<void> => {
+    show.checklist(['Write a failing test', `Make the test pass (up to ${TEST_FIRST_ATTEMPTS} tries)`]);
+    let tries = 0;
+    const run = await runTestFirstLoop({
+      maxAttempts: TEST_FIRST_ATTEMPTS,
+      testCommand: command,
+      writeFailingTest: async () => { await role(`Write only a failing test for this task. Do not change other code.\n${task}`); show.done(0); },
+      implement: (_attempt, lastFailure) => role([task, 'Make the failing test pass.', lastFailure ? `The last test run failed with:\n${lastFailure}` : ''].filter(Boolean).join('\n')),
+      runTests: (cmd) => { tries += 1; return show.tests(cmd, tries, () => runTests(cmd)); },
+    });
+    if (run.status === 'passed') show.done(1, `Passed on try ${run.attempts}`); else show.mark(1, 'waiting', `Still failing after ${run.attempts} tries`);
+    chatLines.push(run.status === 'passed'
+      ? `Tests passed on attempt ${run.attempts}.`
+      : `${run.reason === 'same-failure' ? `Stopped after ${run.attempts} attempts: the last change left the same failure.` : `Tests still fail after ${run.attempts} attempts.`} Last failure:\n${run.lastFailure}`);
+  };
+  if (opts.testFirst && !opts.testFirst.command.trim()) return 'Test-first needs a test command.';
   try {
-    if (!opts.testFirst) {
-      await role(task);
-      const left = await checkAndFix(task, { written, read: (p) => files.read(p).catch(() => null), role });
-      if (left) chatLines.push(`Possible problems the check after the edit still finds (it reads the code without running it):\n${left}`);
-      if (opts.review && written.length) chatLines.push(await reviewWritten(task, { written, readText: files.read, role }));
-    } else {
-      const { command, runTests } = opts.testFirst;
-      if (!command.trim()) return 'Test-first needs a test command.';
-      const run = await runTestFirstLoop({
-        maxAttempts: TEST_FIRST_ATTEMPTS,
-        testCommand: command,
-        writeFailingTest: () => role(`Write only a failing test for this task. Do not change other code.\n${task}`),
-        implement: (_attempt, lastFailure) => role([task, 'Make the failing test pass.', lastFailure ? `The last test run failed with:\n${lastFailure}` : ''].filter(Boolean).join('\n')),
-        runTests,
-      });
-      chatLines.push(run.status === 'passed'
-        ? `Tests passed on attempt ${run.attempts}.`
-        : `${run.reason === 'same-failure' ? `Stopped after ${run.attempts} attempts: the last change left the same failure.` : `Tests still fail after ${run.attempts} attempts.`} Last failure:\n${run.lastFailure}`);
-    }
+    await (opts.testFirst ? testFirst(opts.testFirst) : writeAndCheck());
   } catch (error) {
-    if (heldMessage) return heldMessage;
+    if (heldMessage) { show.note('Stopped: the change adds a package or changes a lockfile, so it waits for your approval in Coding rules.'); return heldMessage; }
     if (error instanceof DeclinedWrite) {
+      show.note(`Stopped: ${error.message} was not written, because the write was declined.`);
       const saved = [...new Set(written.map((f) => f.path))];
       return `Stopped: ${error.message} was not written, because the write was declined or not answered in time.${saved.length ? ` Written before that: ${saved.join(', ')}.` : ' Nothing was written.'}`;
     }
@@ -294,20 +309,95 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
   return chatLines.join('\n');
 }
 
-interface CheckInput { written: CodedFile[]; read: (p: string) => Promise<string | null>; role: (t: string) => Promise<void> }
+interface CheckInput { written: CodedFile[]; read: (p: string) => Promise<string | null>; role: (t: string) => Promise<void>; show?: CodingProgress }
 /**
  * Checks the files the run wrote, right after the edit. When something is found, the coder gets one try to fix it, since a
  * check that reads code without running it can be wrong. Returns what is still found after that try, or '' when all is fine.
  */
-async function checkAndFix(task: string, { written, read, role }: CheckInput): Promise<string> {
+async function checkAndFix(task: string, { written, read, role, show }: CheckInput): Promise<string> {
   const current = async () => {
     const paths = [...new Set(written.map((f) => f.path))];
     return (await Promise.all(paths.map(async (path) => ({ path, text: (await read(path)) ?? '' })))).filter((f) => f.text);
   };
+  if (!written.length) return '';
+  const count = (report: string) => (report ? report.split('\n').length : 0);
   const found = editCheckReport(await current());
+  show?.result('Checking the written files for slips such as unclosed brackets', found
+    ? { ok: false, text: `The check found ${count(found)} possible ${count(found) === 1 ? 'problem' : 'problems'}; asking the coder to fix them once`, why: found.split('\n')[0] }
+    : { ok: true, text: 'Checked the written files: nothing found' });
   if (!found) return '';
   await role(`${task}\n\nA check of the files you just wrote found these possible problems:\n${found}\nFix each one that is a real mistake. Leave the code as it is where the check is wrong.`);
-  return editCheckReport(await current());
+  const left = editCheckReport(await current());
+  show?.result('Checking the files again after the fix', left
+    ? { ok: false, text: `${count(left)} possible ${count(left) === 1 ? 'problem is' : 'problems are'} still found`, why: left.split('\n')[0] }
+    : { ok: true, text: 'Checked again: the fix cleared every problem' });
+  return left;
+}
+
+const firstLine = (text: string): string => text.split('\n')[0].slice(0, 120);
+
+/** The coding run's steps, shown live under the coding call: a checklist, each model call, each file as it is written, and test runs. */
+interface CodingProgress {
+  checklist: (labels: string[]) => void;
+  done: (index: number, note?: string) => void;
+  mark: (index: number, state: 'waiting' | 'running' | 'done', note?: string) => void;
+  step: <T>(text: string, work: () => Promise<T>, after?: (value: T) => string) => Promise<T>;
+  result: (text: string, outcome: { ok: boolean; text: string; why?: string }) => void;
+  planWrites: (paths: string[]) => void;
+  write: (path: string, work: () => Promise<void>) => Promise<void>;
+  tests: (command: string, attempt: number, work: () => Promise<TestRunResult>) => Promise<TestRunResult>;
+  note: (text: string) => void;
+}
+
+function codingProgress(opts: CodingTaskOptions): CodingProgress {
+  const key = opts.progressKey ?? opts.conversationId ?? live.currentRunKey();
+  let planned: string[] = [];
+  let doneWrites: string[] = [];
+  const step: CodingProgress['step'] = async (text, work, after) => {
+    if (!key) return work();
+    const id = live.startStep(key, text, 'coding');
+    try {
+      const value = await work();
+      live.endStep(key, id, { ok: true, ...(after ? { text: after(value) } : {}) });
+      return value;
+    } catch (error) {
+      live.endStep(key, id, { ok: false, why: firstLine(String((error as Error)?.message ?? error)) });
+      throw error;
+    }
+  };
+  return {
+    checklist: (labels) => key && live.setChecklist(key, 'This coding step', labels),
+    done: (index, note) => key && live.markChecklist(key, index, { state: 'done', note }),
+    mark: (index, state, note) => key && live.markChecklist(key, index, { state, note, next: false }),
+    step,
+    result: (text, outcome) => { if (!key) return; const id = live.startStep(key, text, 'coding'); live.endStep(key, id, outcome); },
+    planWrites: (paths) => { planned = paths; doneWrites = []; },
+    write: async (path, work) => {
+      const at = planned.indexOf(path);
+      const of = planned.length > 1 && at >= 0 ? ` (${at + 1} of ${planned.length})` : '';
+      await step(`${opts.unattended ? 'Drafting' : 'Writing'} ${path}${of}`, work, () => `${opts.unattended ? 'Drafted' : 'Wrote'} ${path}${of}`);
+      if (key && !opts.unattended) live.fileChanged(key, path);
+      doneWrites.push(path);
+      const next = planned.find((p) => !doneWrites.includes(p));
+      // Partial progress, said plainly: what is done and what comes next.
+      if (key && next && doneWrites.length) live.note(key, `${doneWrites.length} of ${planned.length} files done; now ${next}.`, 'coding');
+    },
+    tests: async (command, attempt, work) => {
+      const text = `Running the tests${attempt > 1 ? ` again (try ${attempt})` : ''}: ${command}`;
+      if (!key) return work();
+      const id = live.startStep(key, text, 'coding');
+      try {
+        const run = await work();
+        const failing = run.output.split('\n').find((l) => /fail|error|expected/i.test(l)) ?? firstLine(run.output);
+        live.endStep(key, id, run.passed ? { ok: true, text: 'The tests passed' } : { ok: false, text: 'The tests failed', why: firstLine(failing || 'no output') });
+        return run;
+      } catch (error) {
+        live.endStep(key, id, { ok: false, why: firstLine(String((error as Error)?.message ?? error)) });
+        throw error;
+      }
+    },
+    note: (text) => key && live.note(key, text, 'coding'),
+  };
 }
 
 /** Holds an unattended run's files as one change for the person to approve or reject, and says so in the reply. */

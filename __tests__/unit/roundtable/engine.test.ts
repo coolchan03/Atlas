@@ -178,3 +178,25 @@ describe('a model for each role', () => {
     expect(formatDraws(fmt('roleplay'))).toBe(true);
   });
 });
+
+describe('live progress of a roundtable', () => {
+  const live = require('../../../src/services/progress/liveProgress');
+  const { roundtableProgressKey } = require('../../../src/roundtable/engine');
+
+  it('shows each speaker as a step with where the run is, and a summary when it ends', async () => {
+    const { ask } = scripted((system) => `${who(system)} makes a point.`);
+    const s = await advance(newSession(fmt('debate'), { topic: 'Cars downtown', rounds: 1, id: 'rt-1' }), { ask });
+    const run = live.useLiveProgress.getState().runs[roundtableProgressKey(s.id)];
+    expect(run.steps.filter((x: any) => x.outcome === 'ok').map((x: any) => x.text)[0]).toBe(`Pro spoke (step 1 of ${s.steps.length})`);
+    expect(run.endedAt).toBeDefined();
+    expect(live.summaryLine(run)).toMatch(/steps, all worked\.$/);
+  });
+
+  it('says which turn failed and why, and that the run stopped there', async () => {
+    const ask: Ask = async () => { throw new Error('The model ran out of memory.'); };
+    const s = await advance(newSession(fmt('debate'), { topic: 'Cars', rounds: 1, id: 'rt-2' }), { ask });
+    const run = live.useLiveProgress.getState().runs[roundtableProgressKey(s.id)];
+    expect(run.steps[0]).toMatchObject({ outcome: 'failed', why: 'The model ran out of memory.' });
+    expect(run.stopped).toBe('The model ran out of memory.');
+  });
+});

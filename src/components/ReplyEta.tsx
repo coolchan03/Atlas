@@ -4,6 +4,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { useChatStore } from '../stores/chatStore';
 import { useAppStore } from '../stores/appStore';
+import { useLiveProgress } from '../services/progress/liveProgress';
 import { estimateReply, fmtSec, roughTokens, useSpeedStats, ReplyEstimate } from '../atlasTools/speed';
 const literalStyles = StyleSheet.create({
   s1: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 3 },
@@ -39,6 +40,8 @@ export const ReplyEta: React.FC<{ remote?: boolean }> = ({ remote }) => {
   const outChars = useChatStore((s) => s.streamingMessage.length + s.streamingReasoningContent.length);
   const modelId = useAppStore((s) => s.activeModelId);
   const known = useSpeedStats((s) => !!(modelId && s.byModel[modelId]?.decode));
+  // Once a step has run, the live progress lines say what is happening, and this timer would only repeat "Reading".
+  const stepsRan = useLiveProgress((s) => { const r = convId ? s.runs[convId] : undefined; return !!r && !r.endedAt && r.steps.length > 0; });
   const [, tick] = useState(0);
   const run = useRef<{ start: number; est: ReplyEstimate | null; firstAt: number } | null>(null);
 
@@ -51,7 +54,7 @@ export const ReplyEta: React.FC<{ remote?: boolean }> = ({ remote }) => {
     return () => clearInterval(t);
   }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (remote || !busy || !run.current || (streamingFor && streamingFor !== convId)) return null;
+  if (remote || stepsRan || !busy || !run.current || (streamingFor && streamingFor !== convId)) return null;
   const r = run.current;
   const elapsed = (Date.now() - r.start) / 1000;
   if (outChars > 0 && !r.firstAt) r.firstAt = Date.now();

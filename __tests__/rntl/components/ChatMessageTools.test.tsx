@@ -53,7 +53,7 @@ describe('ChatMessage — Tool message rendering', () => {
       ['calculator', '42', /42/],
       ['get_current_datetime', '2026-02-24T10:30:00Z', /Retrieved date\/time/],
       ['get_device_info', '{"model":"iPhone 15"}', /Retrieved device info/],
-      ['custom_tool', 'result data', /custom_tool/],
+      ['custom_tool', 'result data', /^Used custom tool$/],
       [undefined, 'some result', /Tool result/],
     ] as const)('shows correct label for toolName="%s"', (toolName, content, expectedLabel) => {
       const { getByText } = renderToolResult(toolName as string | undefined, content);
@@ -181,7 +181,7 @@ describe('ChatMessage — Tool message rendering', () => {
       expect(getByText(/Let me check the docs\./)).toBeTruthy();
     });
 
-    it('shows "Using web_search" text with arguments preview', () => {
+    it('shows the call as a plain line with its query', () => {
       const message = makeMessage({
         role: 'assistant',
         content: '',
@@ -192,7 +192,7 @@ describe('ChatMessage — Tool message rendering', () => {
 
       const { getByText } = render(<ChatMessage message={message} />);
 
-      expect(getByText(/Using web_search.*react native/)).toBeTruthy();
+      expect(getByText('Searching the web for "react native"')).toBeTruthy();
     });
 
     it('shows multiple tool calls', () => {
@@ -207,8 +207,8 @@ describe('ChatMessage — Tool message rendering', () => {
 
       const { getByText } = render(<ChatMessage message={message} />);
 
-      expect(getByText(/Using web_search/)).toBeTruthy();
-      expect(getByText(/Using calculator/)).toBeTruthy();
+      expect(getByText('Searching the web for "first"')).toBeTruthy();
+      expect(getByText('Working out "2+2"')).toBeTruthy();
     });
 
     it('shows raw arguments when JSON parse fails', () => {
@@ -222,7 +222,7 @@ describe('ChatMessage — Tool message rendering', () => {
 
       const { getByText } = render(<ChatMessage message={message} />);
 
-      expect(getByText(/Using custom_tool.*not-valid-json/)).toBeTruthy();
+      expect(getByText('Using custom tool: not-valid-json')).toBeTruthy();
     });
 
     it('shows tool call without arguments preview when arguments are empty object', () => {
@@ -236,9 +236,7 @@ describe('ChatMessage — Tool message rendering', () => {
 
       const { getByText } = render(<ChatMessage message={message} />);
 
-      // With empty object, Object.values({}).join(', ') === ''
-      // So argsPreview is '' and the text should just be "Using get_current_datetime"
-      expect(getByText('Using get_current_datetime')).toBeTruthy();
+      expect(getByText('Checking the date and time')).toBeTruthy();
     });
 
     it('renders tool call without id (uses index as key)', () => {

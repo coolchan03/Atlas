@@ -9,6 +9,8 @@ import { overnightActions, planSteps } from './actions';
 import { hasUnfinishedSteps, resumeOvernight, runOvernight, stopOvernight, useOvernight, type OvernightActions, type StepView } from './overnight';
 import { scheduleOvernightPlan, type OvernightRepeat } from './scheduled';
 import { PlanBuilder } from './PlanBuilder';
+import { LiveProgressPanel, RunSummaryCard } from '../components/LiveProgressPanel';
+import { OVERNIGHT_PROGRESS } from './overnight';
 import { CompactionProposalCard } from './CompactionProposalCard';
 import { useSchedule } from '../schedule/store';
 import { describeTiming, parseClock } from '../schedule/due';
@@ -89,6 +91,8 @@ export function OvernightCard({ actions = overnightActions, onPlayVacation }: { 
           {!!s.detail && <Text style={[styles.meta, { color: colors.textMuted }]}>{s.detail}</Text>}
         </View>
       ))}
+      {/* What the running step is doing now, line by line; once the run ends, what worked, what did not and what is left. */}
+      {running ? <LiveProgressPanel runKey={OVERNIGHT_PROGRESS} planChatId={null} phaseAlone={false} testID="overnight-live" /> : <RunSummaryCard runKey={OVERNIGHT_PROGRESS} testID="overnight-summary" />}
     </Card>
   );
 }

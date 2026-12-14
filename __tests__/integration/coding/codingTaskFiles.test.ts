@@ -142,3 +142,40 @@ describe('the check right after an edit', () => {
     expect(reply).toContain('src/c.ts:1:');
   });
 });
+
+describe('live progress of a coding run', () => {
+  const live = require('../../../src/services/progress/liveProgress');
+  beforeEach(() => live.useLiveProgress.setState({ runs: {} }));
+
+  it('shows each file as it is written, what is done and what comes next, and ticks the checklist', async () => {
+    live.beginRun('chat-p');
+    model.mockResolvedValue(JSON.stringify({ files: [
+      { path: 'src/a.ts', content: 'export const a = 1;\n', summary: 'Adds a.' },
+      { path: 'src/b.ts', content: 'export const b = 2;\n', summary: 'Adds b.' },
+    ] }));
+    await runCodingTask('Add a and b', { progressKey: 'chat-p' });
+    const run = live.useLiveProgress.getState().runs['chat-p'];
+    expect(run.steps.map((s: any) => s.text)).toEqual([
+      'The model sent changes for 2 files',
+      'Wrote src/a.ts (1 of 2)',
+      '1 of 2 files done; now src/b.ts.',
+      'Wrote src/b.ts (2 of 2)',
+      'Checked the written files: nothing found',
+    ]);
+    expect(run.files).toEqual(['src/a.ts', 'src/b.ts']);
+    expect(run.checklist.items.map((i: any) => i.state)).toEqual(['done', 'done']);
+  });
+
+  it('shows a failed test run as failed, with the failing line, and the checklist says it is still failing', async () => {
+    live.beginRun('chat-t');
+    model.mockResolvedValue(JSON.stringify({ files: [{ path: 'src/t.ts', content: 'export const t = 1;\n', summary: 'Adds t.' }] }));
+    const runTests = jest.fn().mockResolvedValue({ passed: false, output: 'PASS other\nFAIL cart total: expected 3 but got 2' });
+    await runCodingTask('Make t pass', { progressKey: 'chat-t', testFirst: { command: 'npm test', runTests } });
+    const run = live.useLiveProgress.getState().runs['chat-t'];
+    const testSteps = run.steps.filter((s: any) => s.text === 'The tests failed');
+    expect(testSteps.length).toBeGreaterThan(0);
+    expect(testSteps[0]).toMatchObject({ outcome: 'failed', why: 'FAIL cart total: expected 3 but got 2' });
+    expect(run.checklist.items[1]).toMatchObject({ state: 'waiting' });
+    expect(run.checklist.items[1].note).toMatch(/^Still failing after \d tries$/);
+  });
+});

@@ -1,3 +1,4 @@
+import * as live from '../services/progress/liveProgress';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -31,6 +32,9 @@ export type RunState = 'idle' | 'running' | 'stopping' | 'done' | 'stopped';
 
 export interface StepView { id: string; label: string; state: StepState; detail: string }
 export interface OvernightView { status: RunState; plan: OvernightStep[]; steps: StepView[] }
+
+/** Where an overnight run's live steps are kept, so the card can show what the running step is doing. */
+export const OVERNIGHT_PROGRESS = 'overnight';
 
 /** The work each step kind does. The real ones live in actions.ts; the screen's tests pass fakes for the model calls only. */
 export interface OvernightActions {
@@ -132,6 +136,7 @@ async function drive(steps: OvernightStep[], initial: StepView[], actions: Overn
   holdScreenAwake('overnight-plan');
   let views = initial;
   project('running', views);
+  live.beginRun(OVERNIGHT_PROGRESS, 'Starting the plan');
   try {
     for (const step of steps) {
       if (stopRequested) {
@@ -152,17 +157,24 @@ async function drive(steps: OvernightStep[], initial: StepView[], actions: Overn
       }
       views = setStep(views, step.id, { state: 'running', detail: '' });
       project('running', views);
+      const stepId = live.startStep(OVERNIGHT_PROGRESS, step.label);
       try {
         const detail = await runStep(step, actions);
         views = setStep(views, step.id, { state: 'done', detail });
+        live.endStep(OVERNIGHT_PROGRESS, stepId, { ok: true, why: detail.split('\n')[0].slice(0, 160) });
       } catch (e) {
         views = setStep(views, step.id, { state: 'failed', detail: describeFailure(e) });
+        live.endStep(OVERNIGHT_PROGRESS, stepId, { ok: false, why: describeFailure(e).split('\n')[0].slice(0, 160) });
       }
       current = null;
       project(stopRequested ? 'stopping' : 'running', views);
     }
   } finally {
     releaseScreenAwake('overnight-plan');
+    live.endRun(OVERNIGHT_PROGRESS, {
+      left: views.filter((v) => v.state !== 'done').map((v) => v.label),
+      ...(stopRequested ? { stopped: 'The run was stopped.' } : {}),
+    });
     current = null;
     running = false;
     project(stopRequested ? 'stopped' : 'done', views);
