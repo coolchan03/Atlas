@@ -85,6 +85,23 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   assert.strictEqual(up.url, 'http://127.0.0.1:8888');
   sx.stop();
 
+  // A venv made on another drive letter is made again before starting; one that still points home is left alone.
+  const L = searxng.layout('E:\\Atlas\\AtlasData\\searxng');
+  assert.strictEqual(searxng.venvMoved(L, () => 'home = F:\\Atlas\\python\n', () => false), true);
+  assert.strictEqual(searxng.venvMoved(L, () => 'home = E:\\Atlas\\python\n', () => true), false);
+  assert.strictEqual(searxng.venvMoved(L, () => { throw new Error('none'); }, () => false), false);
+  const venvPython = path.join(dir, 'venv', 'Scripts', 'python.exe');
+  files.delete(venvPython); // the real venv files on the drive stand in from here
+  fs.mkdirSync(path.dirname(venvPython), { recursive: true });
+  fs.writeFileSync(venvPython, '');
+  fs.writeFileSync(path.join(dir, 'venv', 'pyvenv.cfg'), `home = ${path.join(dir, 'gone-python')}\n`);
+  calls.length = 0;
+  const again = await sx.start();
+  assert.strictEqual(again.running, true);
+  assert.deepStrictEqual(calls.map((c) => c[1]), ['venv', 'pip', '-m']);
+  assert.ok(!fs.existsSync(path.join(dir, 'venv', 'pyvenv.cfg')));
+  sx.stop();
+
   // VS Code: links use forward slashes and the line; only existing allowed paths open.
   assert.strictEqual(vscode.fileLink('C:\\Users\\me\\my app\\a.ts', 12), 'vscode://file/C:/Users/me/my%20app/a.ts:12');
   assert.strictEqual(vscode.fileLink('C:\\x', 0), 'vscode://file/C:/x');

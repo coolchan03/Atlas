@@ -10,7 +10,7 @@ npm ci
 npm run web                    # builds ../web with ATLAS_TARGET=desktop -> ../web/dist-desktop
 npm run llama                  # downloads llama-server.exe builds into resources/llama (LLAMA_VARIANTS=cpu,vulkan,cuda)
 npm start                      # run in dev
-npm run dist                   # Setup exe + Portable exe  (on Windows; CI does this)
+npm run dist                   # Setup exe + Portable exe  (on Windows; CI also makes the FlashDrive zip)
 npm run pack                   # unpacked app (dist/win-unpacked/Atlas.exe) - works on any OS
 ATLAS_SELFTEST=1 electron .    # start-up test; ATLAS_SELFTEST_LLM=1 also runs a model; ATLAS_LLAMA_DIR=test/fake-llama
 ```

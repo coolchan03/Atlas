@@ -1,7 +1,7 @@
 name: Build Atlas for Windows
 
 # Builds the Windows app (Electron around the web build, with llama.cpp's llama-server bundled for full-speed CPU / Vulkan /
-# optional CUDA inference): an installer (Atlas-<version>-Setup.exe), a no-install portable exe, and a plain zip.
+# optional CUDA inference): an installer (Atlas-<version>-Setup.exe), a no-install portable exe, and a zip that runs from a flash drive.
 # A test build keeps them as workflow files. Tick "publish" to attach them to a GitHub release (and feed in-app updates).
 on:
   push:
@@ -162,6 +162,23 @@ jobs:
           npx electron-builder --win nsis portable zip --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Mark the zip as the flash-drive copy
+        # desktop/lib/portable.cjs: a portable.txt beside Atlas.exe keeps every file it writes in AtlasData beside it.
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          foreach ($z in Get-ChildItem dist\*.zip) {
+            $a = [System.IO.Compression.ZipFile]::Open($z.FullName, 'Update')
+            $exe = $a.Entries | Where-Object { $_.Name -eq 'Atlas.exe' } | Select-Object -First 1
+            if (-not $exe) { $a.Dispose(); throw "No Atlas.exe in $($z.Name)" }
+            $dir = $exe.FullName.Substring(0, $exe.FullName.Length - $exe.Name.Length)
+            $w = New-Object System.IO.StreamWriter($a.CreateEntry($dir + 'portable.txt').Open())
+            $w.Write("This copy of Atlas keeps everything it saves in the AtlasData folder beside it, so the whole folder can live on a flash drive and move between PCs.")
+            $w.Close()
+            $a.Dispose()
+            Write-Host "Marked $($z.Name) at '$dir'"
+          }
       - name: List the outputs
         shell: bash
         run: ls -la desktop/dist
@@ -190,7 +207,7 @@ jobs:
           VERSION=$(node -p "require('./desktop/package.json').version")
           TAG="atlas-windows-${VERSION}-${{ github.run_number }}"
           FILES="desktop/dist/*.exe desktop/dist/*.zip desktop/dist/latest.yml desktop/dist/*.blockmap"
-          NOTES="Windows installer, portable exe and zip. Install the Setup exe, or run the Portable exe with no install. The AI engine (llama.cpp) is bundled; download a model inside the app."
+          NOTES="Windows installer, portable exe and flash-drive zip. Install the Setup exe, or run the Portable exe with no install. To run Atlas from a flash drive, unzip the FlashDrive zip onto the drive and run Atlas.exe there: chats, models and settings stay in the AtlasData folder beside it. The AI engine (llama.cpp) is bundled; download a model inside the app."
           # --latest=false: the Android app's updater reads /releases/latest and must keep finding the Android build there.
           gh release create "$TAG" --latest=false --target "${{ github.sha }}" --title "Atlas for Windows ${VERSION} (build ${{ github.run_number }})" --notes "$NOTES" $FILES
           # The installed Windows app looks for updates here, and only here (see desktop/package.json "publish").

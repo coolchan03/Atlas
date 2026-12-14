@@ -1,0 +1,17 @@
+/**
+ * The Windows app's own checks (flash-drive mode, local search, screen control) are plain Node scripts in desktop/test.
+ * Running them here keeps them in the main test run.
+ */
+import { execFileSync } from 'child_process';
+import path from 'path';
+
+const run = (name: string) => execFileSync(process.execPath, ['--no-warnings', path.join(__dirname, '../../../desktop/test', name)], { encoding: 'utf8', timeout: 60000 });
+
+describe('Windows app scripts', () => {
+  it('flash-drive mode keeps every folder beside the app', () => {
+    expect(run('portable-test.cjs')).toContain('portable-test: updates ok');
+  });
+  it('local search, screen control and VS Code rules hold', () => {
+    expect(run('extras-test.cjs')).toContain('extras-test ok');
+  });
+});

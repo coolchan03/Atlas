@@ -56,6 +56,17 @@ function layout(dir) {
   };
 }
 
+/**
+ * True when the Python the search engine's venv points at has gone, which happens when Atlas runs from a
+ * flash drive that now has another drive letter. The venv is then made again; downloads are kept.
+ */
+function venvMoved(L, read = (f) => fs.readFileSync(f, 'utf8'), exists = fs.existsSync) {
+  let cfg;
+  try { cfg = read(path.join(L.venv, 'pyvenv.cfg')); } catch { return false; }
+  const home = /^home\s*=\s*(.+)$/m.exec(cfg)?.[1]?.trim();
+  return !!home && !exists(home);
+}
+
 const EXPAND = `$a = $env:ATLAS_ARG | ConvertFrom-Json
 Expand-Archive -LiteralPath $a.zip -DestinationPath $a.dest -Force
 '{"ok":true}'`;
@@ -134,6 +145,11 @@ function create({ dir, onLog = () => {}, port = DEFAULT_PORT, fetchFn = (u) => f
     async start() {
       if (child && await health()) return this.status();
       if (!exists(L.marker)) throw new Error('Local SearXNG is not set up yet. Set it up under Web search first.');
+      if (venvMoved(L, undefined, exists)) {
+        say('The drive letter changed, so search is being set up again for this PC. Downloads already on the drive are reused.');
+        fs.rmSync(L.venv, { recursive: true, force: true });
+        await this.install();
+      }
       say('Starting local SearXNG');
       child = spawnFn(L.python, ['-m', 'searx.webapp'], { cwd: L.src, windowsHide: true, env: { ...process.env, SEARXNG_SETTINGS_PATH: L.settings, PYTHONPATH: L.src } });
       child.stdout?.on('data', (c) => String(c).split(/\r?\n/).filter(Boolean).forEach(say));
@@ -154,4 +170,4 @@ function create({ dir, onLog = () => {}, port = DEFAULT_PORT, fetchFn = (u) => f
   };
 }
 
-module.exports = { create, settingsYaml, layout, DEFAULT_PORT, UV_ZIP, SEARXNG_ZIP };
+module.exports = { create, settingsYaml, layout, venvMoved, DEFAULT_PORT, UV_ZIP, SEARXNG_ZIP };

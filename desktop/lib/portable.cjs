@@ -1,0 +1,78 @@
+'use strict';
+// Flash-drive mode: every file Atlas writes (chats, models, settings, caches, logs, temp files) stays in an
+// AtlasData folder next to the app, so the whole app runs from a USB drive and leaves nothing on the PC.
+// On: the portable exe, the zip (it ships a portable.txt marker), or any copy with an AtlasData folder beside it.
+const fs = require('node:fs');
+const path = require('node:path');
+
+const DATA_DIR = 'AtlasData';
+const MARKER = 'portable.txt';
+
+/** The folder portable data lives in, or null when Atlas runs as an installed app. */
+function portableDir({ env = process.env, execPath = process.execPath, exists = fs.existsSync } = {}) {
+  if (env.ATLAS_DATA_DIR) return path.resolve(env.ATLAS_DATA_DIR);
+  // The portable exe unpacks itself to a temp folder; electron-builder tells it where the exe really is.
+  if (env.PORTABLE_EXECUTABLE_DIR) return path.join(env.PORTABLE_EXECUTABLE_DIR, DATA_DIR);
+  const appDir = path.dirname(execPath);
+  if (exists(path.join(appDir, MARKER)) || exists(path.join(appDir, DATA_DIR))) return path.join(appDir, DATA_DIR);
+  return null;
+}
+
+/** Empties the drive's temp folder from the last run, so it does not grow. */
+function clearDir(dir) {
+  for (const name of fs.readdirSync(dir)) {
+    try { fs.rmSync(path.join(dir, name), { recursive: true, force: true }); } catch { /* still in use */ }
+  }
+}
+
+/**
+ * Points Electron's own folders, and the temp folder child programs use, at the drive.
+ * Call before the app is ready. Returns the data folder, or null when Atlas is installed
+ * or the drive can't be written to (then it runs as an installed app would).
+ */
+function setup(app, opts = {}) {
+  const dir = portableDir(opts);
+  if (!dir) return null;
+  const env = opts.env || process.env;
+  try {
+    const temp = path.join(dir, 'temp');
+    fs.mkdirSync(temp, { recursive: true });
+    clearDir(temp);
+    app.setPath('userData', dir);
+    app.setPath('sessionData', dir);
+    app.setPath('crashDumps', path.join(dir, 'crashes'));
+    app.setAppLogsPath(path.join(dir, 'logs'));
+    app.setPath('temp', temp);
+    env.TEMP = temp;
+    env.TMP = temp;
+    env.UV_CACHE_DIR = path.join(dir, 'cache', 'uv');
+    return dir;
+  } catch {
+    return null;
+  }
+}
+
+const RELEASES = 'https://api.github.com/repos/coolchan03/Atlas/releases?per_page=30';
+const newer = (a, b) => {
+  const x = a.split('.').map(Number);
+  const y = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+};
+
+/**
+ * The newest Windows release, for a flash-drive copy that the installer's updater can't update.
+ * Returns where to download it when it is newer than the running version.
+ */
+async function latestWindows(current, fetchFn = (u) => fetch(u)) {
+  const r = await fetchFn(RELEASES);
+  if (!r.ok) throw new Error(`GitHub answered ${r.status}.`);
+  for (const rel of await r.json()) {
+    const m = /^atlas-windows-(\d+\.\d+\.\d+)-\d+$/.exec(rel.tag_name || '');
+    if (!m || rel.draft || rel.prerelease) continue;
+    return newer(m[1], current) ? { available: true, version: m[1], url: rel.html_url, portable: true } : { available: false, portable: true };
+  }
+  return { available: false, portable: true };
+}
+
+module.exports = { portableDir, setup, latestWindows, DATA_DIR, MARKER };

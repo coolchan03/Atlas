@@ -14,6 +14,10 @@ const secrets = require('./lib/secrets.cjs');
 const windowState = require('./lib/windowState.cjs');
 const proto = require('./lib/protocol.cjs');
 const extras = require('./lib/extras.cjs'); // screen control, local SearXNG, VS Code link
+const portable = require('./lib/portable.cjs');
+
+// Flash-drive mode moves every folder Atlas writes to beside the app. It has to run before anything reads them.
+const portableData = portable.setup(app);
 
 const isDev = !app.isPackaged;
 // Multi-threaded WASM, WebGPU and big array buffers: Chromium switches the engine and the web app need.
@@ -31,6 +35,7 @@ let tray = null;
 let quitting = false;
 let busy = false; // the page reports downloads / generation in flight: closing the window then hides it instead of quitting
 let toldAboutTray = false;
+let portableUpdate = null; // the newest release a flash-drive copy was told about
 const launchUrl = process.argv.slice(1).find((a) => /^atlas:\/\//i.test(a)) || null; // an atlas:// link that started the app
 let pendingOpen = process.argv.slice(isDev ? 2 : 1).filter((a) => /\.(gguf|txt|md|pdf|json)$/i.test(a) && fs.existsSync(a));
 
@@ -287,6 +292,7 @@ function registerIpc() {
   ipcMain.handle('win:titlebar', () => undefined);
   ipcMain.handle('update:check', async () => checkForUpdates());
   ipcMain.handle('update:install', async () => {
+    if (portableData) { if (portableUpdate?.url) await shell.openExternal(portableUpdate.url); return { portable: true }; }
     try {
       const { autoUpdater } = require('electron-updater');
       await autoUpdater.downloadUpdate(); // the download started by the check is shared, not repeated
@@ -297,6 +303,11 @@ function registerIpc() {
 
 async function checkForUpdates() {
   if (isDev) return { available: false };
+  // The updater installs into the PC's app folders, so a flash-drive copy is told where the new version is
+  // and updated by copying the new files over the old ones; AtlasData beside them is kept.
+  if (portableData) {
+    try { portableUpdate = await portable.latestWindows(app.getVersion()); return portableUpdate; } catch (e) { return { available: false, error: String(e.message || e) }; }
+  }
   try {
     const { autoUpdater } = require('electron-updater');
     autoUpdater.autoDownload = true;
@@ -325,7 +336,8 @@ app.on('open-file', (e, p) => { e.preventDefault(); if (win) sendOpenFile(p); el
 
 app.whenReady().then(async () => {
   nativeTheme.themeSource = 'dark';
-  try { app.setAsDefaultProtocolClient('atlas'); } catch { /* not allowed (portable build, dev run) */ }
+  // A copy on a flash drive leaves no trace on the PC, so it doesn't claim atlas:// links in the registry.
+  if (!portableData) try { app.setAsDefaultProtocolClient('atlas'); } catch { /* not allowed (dev run) */ }
   const data = app.getPath('userData');
   diskfs.init(path.join(data, 'data'));
   secrets.init(data);
