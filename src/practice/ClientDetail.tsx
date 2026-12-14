@@ -3,7 +3,7 @@
  * engagement letter. Letters, questionnaires and invoices are drafts the person reads and sends; Atlas sends nothing.
  */
 import React, { useState } from 'react';
-import { Clipboard, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Clipboard, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -18,6 +18,10 @@ import { usePractice } from './practiceStore';
 const BILLING: Array<{ id: Billing; label: string }> = [{ id: 'hourly', label: 'Hourly' }, { id: 'monthly', label: 'Monthly' }, { id: 'fixed', label: 'Fixed fee' }];
 
 type Styles = ReturnType<typeof createStyles>;
+
+/** Asks before something is removed for good. */
+const confirmRemove = (title: string, message: string, go: () => void) =>
+  Alert.alert(title, message, [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: go }]);
 const Chips: React.FC<{ items: Array<{ id: string; label: string }>; on: (id: string) => boolean; pick: (id: string) => void; prefix: string; styles: Styles }> = ({ items, on, pick, prefix, styles }) => (
   <View style={styles.chips}>
     {items.map((i) => (
@@ -41,7 +45,7 @@ const Deadlines: React.FC<{ client: Client; put: (c: Client) => void; styles: St
     <>
       <Text style={styles.label}>Deadlines</Text>
       {client.deadlines.map((d) => (
-        <TouchableOpacity key={d.id} onPress={() => put({ ...client, deadlines: client.deadlines.map((x) => (x.id === d.id ? { ...x, done: !x.done } : x)) })} accessibilityRole="checkbox" accessibilityState={{ checked: d.done }} testID={`client-deadline-${d.id}`}>
+        <TouchableOpacity key={d.id} onPress={() => put({ ...client, deadlines: client.deadlines.map((x) => (x.id === d.id ? { ...x, done: !x.done } : x)) })} onLongPress={() => confirmRemove('Remove this deadline?', d.label, () => put({ ...client, deadlines: client.deadlines.filter((x) => x.id !== d.id) }))} accessibilityRole="checkbox" accessibilityState={{ checked: d.done }} accessibilityHint="Tap to mark done, hold to remove" testID={`client-deadline-${d.id}`}>
           <Text style={d.done ? styles.done : styles.text}>{`${d.done ? 'Done' : dayText(d.due)}  ${d.label}`}</Text>
         </TouchableOpacity>
       ))}
@@ -75,7 +79,12 @@ const Hours: React.FC<{ client: Client; put: (c: Client) => void; styles: Styles
       <Text style={styles.label}>Billable time</Text>
       {client.billing === 'hourly' ? (
         <>
-          {open.map((h) => <Text key={h.id} style={styles.text}>{`${dayText(h.day)}  ${duration(h.minutes)}  ${h.note}`}</Text>)}
+          {open.map((h) => (
+            <TouchableOpacity key={h.id} onLongPress={() => confirmRemove('Remove this time?', `${duration(h.minutes)} ${h.note}`.trim(), () => put({ ...client, hours: client.hours.filter((x) => x.id !== h.id) }))} accessibilityHint="Hold to remove" testID={`client-time-${h.id}`}>
+              <Text style={styles.text}>{`${dayText(h.day)}  ${duration(h.minutes)}  ${h.note}`}</Text>
+            </TouchableOpacity>
+          ))}
+          {open.length ? <Text style={styles.meta}>Hold a time entry to remove it.</Text> : null}
           <TextInput value={minutes} onChangeText={setMinutes} keyboardType="number-pad" placeholder="Minutes worked" style={styles.input} accessibilityLabel="Minutes worked" testID="client-minutes" />
           <TextInput value={note} onChangeText={setNote} placeholder="What you did" style={styles.input} accessibilityLabel="What you did" testID="client-time-note" />
           <Button title="Log time" variant="outline" onPress={log} disabled={!minutes.trim()} testID="client-log-time" />
@@ -93,7 +102,7 @@ const Paperwork: React.FC<{ client: Client; put: (c: Client) => void; styles: St
   const me = useAboutMe((s) => s.about.name);
   const [letter, setLetter] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const useIntake = (id: string) => {
+  const startIntake = (id: string) => {
     const t = INTAKE_TEMPLATES.find((x) => x.id === id);
     if (!t) return;
     const have = new Set(client.intake.map((d) => d.name));
@@ -104,7 +113,7 @@ const Paperwork: React.FC<{ client: Client; put: (c: Client) => void; styles: St
   return (
     <>
       <Text style={styles.label}>Intake</Text>
-      <Chips items={INTAKE_TEMPLATES} on={() => false} pick={useIntake} prefix="client-intake" styles={styles} />
+      <Chips items={INTAKE_TEMPLATES} on={() => false} pick={startIntake} prefix="client-intake" styles={styles} />
       {client.intake.map((d) => (
         <TouchableOpacity key={d.name} onPress={() => put({ ...client, intake: client.intake.map((x) => (x.name === d.name ? { ...x, received: !x.received } : x)) })} accessibilityRole="checkbox" accessibilityState={{ checked: d.received }} testID={`client-doc-${d.name}`}>
           <Text style={d.received ? styles.done : styles.text}>{`${d.received ? 'Received' : 'Waiting'}  ${d.name}`}</Text>
@@ -128,13 +137,16 @@ const Paperwork: React.FC<{ client: Client; put: (c: Client) => void; styles: St
 export const ClientDetail: React.FC<{ client: Client }> = ({ client }) => {
   const styles = useThemedStyles(createStyles);
   const { put, remove } = usePractice.getState();
+  const [services, setServices] = useState(client.services.join(', '));
+  // Saved when the field is left, so a comma being typed is not dropped.
+  const saveServices = () => put({ ...client, services: services.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12) });
   const [fee, setFee] = useState(client.feeCents ? money(client.feeCents).replace(/,/g, '') : '');
   const saveFee = () => { const cents = toCents(fee); if (cents !== null) put({ ...client, feeCents: cents }); };
   return (
     <View style={styles.box} testID={`client-detail-${client.id}`}>
       <Chips items={CLIENT_STAGES} on={(id) => client.stage === id} pick={(id) => put({ ...client, stage: id as Client['stage'] })} prefix="client-stage" styles={styles} />
       <TextInput value={client.contact} onChangeText={(t) => put({ ...client, contact: t.slice(0, 200) })} placeholder="Email or phone" style={styles.input} accessibilityLabel="Contact" testID="client-contact" />
-      <TextInput value={client.services.join(', ')} onChangeText={(t) => put({ ...client, services: t.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 12) })} placeholder="Services, separated by commas" style={styles.input} accessibilityLabel="Services" testID="client-services" />
+      <TextInput value={services} onChangeText={setServices} onBlur={saveServices} onSubmitEditing={saveServices} placeholder="Services, separated by commas" style={styles.input} accessibilityLabel="Services" testID="client-services" />
       <Chips items={BILLING} on={(id) => client.billing === id} pick={(id) => put({ ...client, billing: id as Billing })} prefix="client-billing" styles={styles} />
       <TextInput value={fee} onChangeText={setFee} onBlur={saveFee} onSubmitEditing={saveFee} keyboardType="decimal-pad" placeholder={client.billing === 'hourly' ? 'Hourly rate' : 'Fee'} style={styles.input} accessibilityLabel="Fee" testID="client-fee" />
       <Deadlines client={client} put={put} styles={styles} />
@@ -142,7 +154,7 @@ export const ClientDetail: React.FC<{ client: Client }> = ({ client }) => {
       <Paperwork client={client} put={put} styles={styles} />
       <Text style={styles.label}>Notes</Text>
       <TextInput value={client.notes} onChangeText={(t) => put({ ...client, notes: t.slice(0, 4000) })} multiline style={[styles.input, styles.multi]} accessibilityLabel="Notes" testID="client-notes" />
-      <TouchableOpacity onPress={() => remove(client.id)} accessibilityRole="button" accessibilityLabel={`Remove ${client.name}`} testID="client-remove">
+      <TouchableOpacity onPress={() => confirmRemove('Remove this client?', `${client.name}, with their deadlines, time and notes, will be removed.`, () => remove(client.id))} accessibilityRole="button" accessibilityLabel={`Remove ${client.name}`} testID="client-remove">
         <Text style={styles.meta}>Remove this client</Text>
       </TouchableOpacity>
     </View>

@@ -77,7 +77,7 @@ const destinations: Destination[] = [
   { key: 'pdfforms', label: 'PDF forms', hint: 'Fill in a PDF form and save a filled copy', icon: 'file-text', screen: 'PdfForms', optional: true, ...TILE.blue },
   { key: 'watchers', label: 'Watchers', hint: 'Web pages, GitHub repos, YouTube channels and company results Atlas watches', icon: 'eye', screen: 'Watchers', optional: true, ...TILE.teal },
   { key: 'gamesheets', label: 'Game sheets', hint: 'Character sheets and a dice tray for the game master', icon: 'hexagon', screen: 'GameSheets', optional: true, ...TILE.rose },
-  { key: 'canvas', label: 'Widget designer', hint: 'Design a phone home-screen widget layer by layer', icon: 'layout', screen: 'CanvasWidget', optional: true, ...TILE.violet },
+  { key: 'canvas', label: 'Canvas widget designer', hint: 'Design a phone home-screen widget layer by layer', icon: 'layout', screen: 'CanvasWidget', optional: true, ...TILE.violet },
   { key: 'people', label: 'People', hint: 'Who to keep in touch with, and reminders when it has been a while', icon: 'users', screen: 'People', optional: true, ...TILE.pink },
   { key: 'map', label: 'People, projects and places', hint: 'The map Atlas keeps across chats', icon: 'share-2', screen: 'Ontology', optional: true, ...TILE.blue },
   { key: 'litreview', label: 'Literature review', hint: 'Papers for one review and what each is missing', icon: 'book', screen: 'LiteratureReview', optional: true, ...TILE.amber },

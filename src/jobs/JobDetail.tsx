@@ -3,7 +3,7 @@
  * interview or a resume roast. Everything here is a draft for the person; Atlas never applies or sends anything.
  */
 import React, { useState } from 'react';
-import { Clipboard, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Clipboard, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
@@ -24,27 +24,35 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
   const files = useResumeFiles((s) => s.files);
   const name = useAboutMe((s) => s.about.name);
   const { update, stage, remove } = useJobs.getState();
-  const [resumeId, setResumeId] = useState(job.resumeId ?? files[0]?.id);
   const [busy, setBusy] = useState<Busy>(null);
   const [note, setNote] = useState<string | null>(null);
-  const resume = files.find((f) => f.id === resumeId);
+  // The job's saved resume, or the first one when none is saved yet or the saved one was removed.
+  const resume = files.find((f) => f.id === job.resumeId) ?? files[0];
+  const resumeId = resume?.id;
+  const pickResume = (id: string) => update(job.id, { resumeId: id });
+  /** Asks before replacing something already written for this job. */
+  const confirmReplace = (what: string, has: boolean, go: () => void) => {
+    if (!has) { go(); return; }
+    Alert.alert(`Replace the ${what}?`, `The ${what} below and any edits to it will be replaced.`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Replace', style: 'destructive', onPress: go }]);
+  };
+  const confirmRemove = () => Alert.alert('Remove this job?', `${job.title} at ${job.company}, with its brief, letter and notes, will be removed.`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => remove(job.id) }]);
 
   const run = async (kind: Exclude<Busy, null>, work: () => Promise<string>) => {
     setBusy(kind); setNote(null);
     try { setNote(await work()); } catch (e) { setNote(e instanceof Error ? e.message : 'That did not work. Try again.'); } finally { setBusy(null); }
   };
-  const research = () => run('research', async () => { update(job.id, { companyBrief: await researchCompany(job) }); return 'Company brief added below. Check the sources before you rely on it.'; });
+  const research = () => confirmReplace('company brief', !!job.companyBrief, () => run('research', async () => { update(job.id, { companyBrief: await researchCompany(job) }); return 'Company brief added below. Check the sources before you rely on it.'; }));
   const tailor = () => run('tailor', async () => {
     if (!resume) throw new Error('Add a resume in Resume tools first.');
     const id = await tailorResume({ resumeText: resume.text, posting: job.posting, baseName: `${resume.name} - ${job.company}`, kind: resume.kind });
-    update(job.id, { resumeId: id }); setResumeId(id);
+    update(job.id, { resumeId: id });
     return 'A tailored copy is saved in Resume tools. Read it before you send it: it uses only what your resume says.';
   });
-  const letter = () => run('letter', async () => {
+  const letter = () => confirmReplace('cover letter', !!job.coverLetter, () => run('letter', async () => {
     if (!resume) throw new Error('Add a resume in Resume tools first.');
     update(job.id, { coverLetter: await writeCoverLetter(job, resume.text, name ?? '') });
     return 'Cover letter drafted below. Fill in anything in [brackets] and edit it before you send it.';
-  });
+  }));
   const practise = (formatId: string) => nav.navigate('Roundtable', { formatId, topic: `${job.title} at ${job.company}`, notes: practiceNotes(job, resume?.text ?? '') });
 
   return (
@@ -61,7 +69,7 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
       {files.length ? (
         <View style={styles.chips}>
           {files.map((f) => (
-            <TouchableOpacity key={f.id} onPress={() => setResumeId(f.id)} accessibilityRole="radio" accessibilityState={{ selected: f.id === resumeId }} style={[styles.chip, f.id === resumeId && styles.chipOn]} testID={`job-resume-${f.id}`}>
+            <TouchableOpacity key={f.id} onPress={() => pickResume(f.id)} accessibilityRole="radio" accessibilityState={{ selected: f.id === resumeId }} style={[styles.chip, f.id === resumeId && styles.chipOn]} testID={`job-resume-${f.id}`}>
               <Text style={f.id === resumeId ? styles.chipTextOn : styles.chipText} numberOfLines={1}>{f.name}</Text>
             </TouchableOpacity>
           ))}
@@ -89,7 +97,7 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
       ) : null}
       <Text style={styles.label}>Notes</Text>
       <TextInput value={job.notes} onChangeText={(t) => update(job.id, { notes: t.slice(0, 4000) })} multiline style={[styles.input, styles.multi]} placeholder="Who you spoke to, what they said" accessibilityLabel="Notes" testID="job-notes" />
-      <TouchableOpacity onPress={() => remove(job.id)} accessibilityRole="button" accessibilityLabel={`Remove ${job.title} at ${job.company}`} testID="job-remove">
+      <TouchableOpacity onPress={confirmRemove} accessibilityRole="button" accessibilityLabel={`Remove ${job.title} at ${job.company}`} testID="job-remove">
         <Text style={styles.meta}>Remove this job</Text>
       </TouchableOpacity>
     </View>

@@ -20,3 +20,9 @@ it('refuses a stage it does not know and a job it cannot pick out', async () => 
   expect(await runJobTool({ action: 'show', job: 'Analyst' })).toMatch(/No single saved job/);
   expect(findJob(useJobs.getState().jobs, 'acme labs')?.company).toBe('Acme Labs');
 });
+
+it('asks what to note instead of adding an empty note', async () => {
+  await runJobTool({ action: 'add', posting: 'Analyst at Northwind\nSQL' });
+  await expect(runJobTool({ action: 'note', job: 'Northwind', note: '  ' })).rejects.toThrow('Say what to note.');
+  expect(useJobs.getState().jobs[0].notes).toBe('');
+});

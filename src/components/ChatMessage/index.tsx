@@ -4,7 +4,6 @@ import { sourcesFromSearch, type CheckedCitation } from '../../study/citations';
 import { quoteForAsk, useQuoteDraft } from '../../utils/quoteDraft';
 import { WhyAnswerSheet } from '../WhyAnswerSheet';
 
-const hasRemoteServer = (): boolean => { try { return require('../../stores').useRemoteServerStore.getState().servers.length > 0; } catch { return false; } };
 import { sourcesBefore, citedNumbers, markSources } from '../../study/replySources';
 import React, { useMemo, useState } from 'react';
 import { Alert, View, Text, TouchableOpacity, Clipboard } from 'react-native';
@@ -41,6 +40,9 @@ import { ResumeResultCard } from '../../resume/ResumeResultCard';
 import { RESUME_TOOL_IDS } from '../../resume/resumeTools';
 import { RoleStatusCard } from '../../roles/RoleStatusCard';
 import { ROLE_TOOL_IDS } from '../../roles/roleTools';
+
+/** The "Ask a stronger model" action shows only when a computer or cloud model is set up. */
+const hasRemoteServer = (): boolean => { try { return require('../../stores').useRemoteServerStore.getState().servers.length > 0; } catch { return false; } };
 
 function getToolIcon(toolName?: string): string {
   switch (toolName) {

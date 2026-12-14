@@ -3,6 +3,7 @@ jest.mock('../../src/services/pdf/pdfExport', () => ({ writePdf: jest.fn(async (
 jest.mock('../../src/atlasTools/deviceTools', () => ({ openFile: jest.fn(async () => undefined) }));
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { PracticeScreen } from '../../src/practice/PracticeScreen';
 import { usePractice } from '../../src/practice/practiceStore';
 import { writePdf } from '../../src/services/pdf/pdfExport';
@@ -49,4 +50,26 @@ it('works out prices on the pricing tab', () => {
   expect(screen.getByTestId('pricing-hourly').props.children).toMatch(/Hourly rate: [\d,]+\.\d\d/);
   fireEvent.changeText(screen.getByTestId('pricing-hours'), '0');
   expect(screen.queryByTestId('pricing-hourly')).toBeNull();
+});
+
+it('keeps commas while services are typed, and asks before removing a deadline or the client', () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => { buttons?.find((b) => b.text === 'Remove')?.onPress?.(); });
+  const screen = render(<PracticeScreen />);
+  fireEvent.changeText(screen.getByTestId('practice-client-name'), 'Birch Studio');
+  fireEvent.press(screen.getByTestId('practice-client-add'));
+  fireEvent.changeText(screen.getByTestId('client-services'), 'Bookkeeping, ');
+  expect(screen.getByTestId('client-services').props.value).toBe('Bookkeeping, ');
+  fireEvent.changeText(screen.getByTestId('client-services'), 'Bookkeeping, Payroll');
+  fireEvent(screen.getByTestId('client-services'), 'blur');
+  expect(usePractice.getState().clients[0].services).toEqual(['Bookkeeping', 'Payroll']);
+  fireEvent.changeText(screen.getByTestId('client-deadline-label'), 'Sales tax');
+  fireEvent.changeText(screen.getByTestId('client-deadline-date'), '2030-01-15');
+  fireEvent.press(screen.getByTestId('client-deadline-add'));
+  const [d] = usePractice.getState().clients[0].deadlines;
+  fireEvent(screen.getByTestId(`client-deadline-${d.id}`), 'longPress');
+  expect(usePractice.getState().clients[0].deadlines).toHaveLength(0);
+  fireEvent.press(screen.getByTestId('client-remove'));
+  expect(alert).toHaveBeenCalledWith('Remove this client?', expect.any(String), expect.any(Array));
+  expect(usePractice.getState().clients).toHaveLength(0);
+  alert.mockRestore();
 });

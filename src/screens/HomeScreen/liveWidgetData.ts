@@ -23,7 +23,7 @@ export function jobsSummary(jobs: Job[], now = Date.now()): LiveSummary {
   if (!open.length) return { title: 'Job applications', lines: ['No open applications. Tap to add a posting.'] };
   const interviews = open.filter((j) => j.interviewAt !== undefined && j.interviewAt >= now).sort((a, b) => (a.interviewAt ?? 0) - (b.interviewAt ?? 0));
   const lines = [
-    ...interviews.map((j) => `Interview: ${j.company}, ${new Date(j.interviewAt ?? 0).toDateString()}`),
+    ...interviews.map((j) => `Interview: ${j.company}, ${new Date(j.interviewAt ?? 0).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}`),
     ...followUpsDue(open, now).map((j) => `Follow up: ${j.title} at ${j.company}`),
   ];
   return { title: plural(open.length, 'open application'), lines: (lines.length ? lines : ['Nothing to follow up today.']).slice(0, LINES) };

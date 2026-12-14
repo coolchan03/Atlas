@@ -22,7 +22,11 @@ export function stashOutput(tool: string, text: string, callId?: string): string
   const id = `out-${counter}`;
   kept.set(id, { id, tool, text });
   if (callId) byCall.set(callId, id);
-  while (kept.size > MAX_KEPT) kept.delete(kept.keys().next().value as string);
+  while (kept.size > MAX_KEPT) {
+    const oldest = kept.keys().next().value as string;
+    kept.delete(oldest);
+    for (const [call, stashed] of byCall) if (stashed === oldest) byCall.delete(call);
+  }
   return id;
 }
 

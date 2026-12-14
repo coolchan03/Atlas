@@ -38,7 +38,10 @@ function jobAction(action: string, args: Record<string, unknown>, job: Job): str
     store.update(job.id, { interviewAt: at, stage: 'interview' });
     return `Interview with ${job.company} saved. A reminder comes that morning.`;
   }
-  if (action === 'note') { store.update(job.id, { notes: `${job.notes}\n${str(args.note)}`.trim().slice(0, 4000) }); return `Note added to ${job.company}.`; }
+  if (action === 'note') {
+    if (!str(args.note).trim()) throw new Error('Say what to note.');
+    store.update(job.id, { notes: `${job.notes}\n${str(args.note)}`.trim().slice(0, 4000) }); return `Note added to ${job.company}.`;
+  }
   if (action === 'show') return [jobLine(job), job.notes, job.companyBrief ? `Company brief:\n${job.companyBrief}` : '', `Posting:\n${job.posting.slice(0, 3000)}`].filter(Boolean).join('\n\n');
   throw new Error(`Unknown action: ${action}`);
 }

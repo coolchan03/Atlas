@@ -10,6 +10,10 @@ export interface DesktopTool { id: string; label: string; icon: string; screen: 
 
 /** Features that work in the Windows app, as quiet links in the chat list's Tools section. */
 export const DESKTOP_TOOLS: DesktopTool[] = [
+  { id: 'jobs', label: 'Job applications', icon: 'briefcase', screen: 'Jobs' },
+  { id: 'practice', label: 'My practice', icon: 'clipboard', screen: 'MyPractice' },
+  { id: 'quick', label: 'Quick answer', icon: 'zap', screen: 'QuickAnswer' },
+  { id: 'folders', label: 'Folder helper', icon: 'folder', screen: 'FolderHelper' },
   { id: 'schedule', label: 'Overnight and scheduled', icon: 'moon', screen: 'Schedule' },
   { id: 'watchers', label: 'Watchers', icon: 'eye', screen: 'Watchers' },
   { id: 'brief', label: 'Daily brief', icon: 'sun', screen: 'DailyBrief' },
@@ -17,7 +21,7 @@ export const DESKTOP_TOOLS: DesktopTool[] = [
   { id: 'knowledge', label: 'Knowledge base', icon: 'book', screen: 'KnowledgeBase' },
   { id: 'github', label: 'GitHub', icon: 'github', screen: 'GitHub' },
   { id: 'database', label: 'Database browser', icon: 'database', screen: 'Database' },
-  { id: 'roundtable', label: 'Ask several models', icon: 'users', screen: 'Roundtable' },
+  { id: 'roundtable', label: 'Roundtable', icon: 'users', screen: 'Roundtable' },
   { id: 'literature', label: 'Literature reviews', icon: 'book-open', screen: 'LiteratureReview' },
   { id: 'games', label: 'Game sheets and dice', icon: 'box', screen: 'GameSheets' },
   { id: 'howto', label: 'How-to', icon: 'help-circle', screen: 'HowTo' },

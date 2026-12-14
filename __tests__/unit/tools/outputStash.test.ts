@@ -22,3 +22,16 @@ describe('big tool results kept aside', () => {
     expect(() => runReadToolOutput({ id: 'out-99' })).toThrow('No kept result');
   });
 });
+
+describe('kept results stay bounded', () => {
+  beforeEach(() => clearStash());
+
+  it('forgets a tool call once its result is dropped, so a repeat call is kept again', () => {
+    const first = stashOutput('x', 'first', 'call-0');
+    for (let i = 1; i <= 25; i++) stashOutput('x', `r${i}`, `call-${i}`);
+    expect(() => runReadToolOutput({ id: first, offset: 0 })).toThrow('No kept result');
+    const again = stashOutput('x', 'first', 'call-0');
+    expect(again).not.toBe(first);
+    expect(runReadToolOutput({ id: again, offset: 0 })).toContain('first');
+  });
+});
