@@ -26,6 +26,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { codingModeHandler } from './codingModeSend';
 import { useCodingChat } from './useCodingChat';
+import { useBringBackVision } from './useBringBackVision';
 import { CodingTestBar } from '../../coding/CodingTestBar';
 import { LiveShellCard } from '../../coding/LiveShellCard';
 import { CodingSplit, useCodingPanel } from '../../coding/CodingSidePanel';
@@ -161,6 +162,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
     prevIsStreamingRef.current = isStreaming;
   }, [isStreaming]);
   const activeModelRepoId = chat.activeModelId?.split('/').slice(0, 2).join('/');
+  const bringBackVision = useBringBackVision(chat.activeModel, chat.activeModelInfo.isRemote);
   const handleRepairVision = activeModelRepoId
     ? () => tabNav.navigate('DownloadManager')
     : undefined;
@@ -324,6 +326,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             isGenerating={chat.isStreaming || chat.isThinking || !!chat.researchStatus}
             supportsVision={chat.supportsVision}
             visionNeedsRepair={chat.visionNeedsRepair}
+            onBringBackVision={bringBackVision}
             conversationId={chat.activeConversationId}
             imageModelLoaded={chat.imageModelLoaded}
             onOpenSettings={() => chat.setShowSettingsPanel(true)}

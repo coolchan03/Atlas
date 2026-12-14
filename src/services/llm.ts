@@ -824,8 +824,21 @@ class LLMService {
       try { return await run(); } finally { await leaveStage(); }
     } finally { releaseScreenAwake('native-completion'); }
   }
-  async generateResponse(messages: Message[], options?: { onStream?: StreamCallback; onComplete?: CompleteCallback; disableThinking?: boolean; maxTokens?: number; requireVision?: boolean }): Promise<string> {
+  /**
+   * A request with pictures while this model cannot take them: its set-aside vision file comes back on and the model is loaded again
+   * with it (the person is told first), or, with no vision file at all, the pictures are read as text. Undefined: send as it is.
+   */
+  private async preparePictures(messages: Message[], requireVision: boolean): Promise<Message[] | undefined> {
+    if (this.isGenerating || this.supportsVision() || !messages.some(m => m.attachments?.some(a => a.type === 'image'))) return undefined;
+    try { return await callHook<Promise<Message[] | undefined>>(HOOKS.picturesNeedVision, messages, requireVision); } catch (e) {
+      logger.warn('[LLM] getting vision ready for pictures failed:', e);
+      return undefined;
+    }
+  }
+
+  async generateResponse(input: Message[], options?: { onStream?: StreamCallback; onComplete?: CompleteCallback; disableThinking?: boolean; maxTokens?: number; requireVision?: boolean }): Promise<string> {
     const { onStream, onComplete, ...opts } = options ?? {};
+    const messages = (await this.preparePictures(input, !!opts.requireVision)) ?? input;
     if (opts.requireVision && this.vulkanLoaded) throw new Error('This inference backend cannot inspect images.');
     if (this.vulkanLoaded) {
       if (this.isGenerating) throw new Error('Generation already in progress');
@@ -926,7 +939,8 @@ class LLMService {
     this.activeCompletionPromise = completionWork.then(() => { }, () => { });
     try { return await completionWork; } finally { this.isGenerating = false; this.activeCompletionPromise = null; }
   }
-  async generateResponseWithTools(messages: Message[], options: { tools: any[]; onStream?: StreamCallback; onComplete?: CompleteCallback }): Promise<{ fullResponse: string; toolCalls: ToolCall[]; interrupted?: boolean }> {
+  async generateResponseWithTools(input: Message[], options: { tools: any[]; onStream?: StreamCallback; onComplete?: CompleteCallback }): Promise<{ fullResponse: string; toolCalls: ToolCall[]; interrupted?: boolean }> {
+    const messages = (await this.preparePictures(input, false)) ?? input;
     if (this.vulkanLoaded) {
       // Do not silently unload a GPU-only model and reload it on CPU for tools.
       // A caller must explicitly select CPU (or an auto-fallback policy) first.

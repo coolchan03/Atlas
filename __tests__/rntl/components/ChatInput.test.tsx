@@ -596,6 +596,21 @@ describe('ChatInput', () => {
       expect(result.getByText('Vision Not Supported')).toBeTruthy();
     });
 
+    it('offers to load the model again with its vision file when that file was set aside', async () => {
+      const onBringBackVision = jest.fn(async () => true);
+      const result = render(
+        <ChatInput {...defaultProps} supportsVision={false} onBringBackVision={onBringBackVision} />
+      );
+
+      pressAttachPhoto(result);
+
+      expect(result.getByText('Vision Is Off')).toBeTruthy();
+      expect(result.getByText(/unloaded and loaded again with its vision file/)).toBeTruthy();
+      fireEvent.press(result.getByText('Load with vision'));
+      await waitFor(() => expect(onBringBackVision).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(result.getByText('Add Image')).toBeTruthy());
+    });
+
     it('opens image picker when pressing photo with vision support', () => {
       const result = render(
         <ChatInput {...defaultProps} supportsVision={true} />

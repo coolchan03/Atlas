@@ -13,5 +13,6 @@ export function registerAtlasHooks(): void {
     try { return (projectStoreRef().getState().projects as Array<{ id: string; pinVerifier?: string }>).filter((p) => p.pinVerifier).map((p) => p.id); } catch { return []; }
   });
   registerHook(HOOKS.generationActive, () => { try { return !!require('../services/llm').llmService.isCurrentlyGenerating(); } catch { return false; } });
+  registerHook(HOOKS.picturesNeedVision, (messages: unknown[], requireVision: boolean) => require('../services/visionComeback').preparePictures(messages, requireVision));
   registerHook(HOOKS.messageCut, (latest: number, budget: number) => { require('../services/longMessageNotice').postLongMessageNotice(latest, budget); });
 }

@@ -89,6 +89,8 @@ export interface LlamaDownloadedModel extends DownloadedModelBase {
   mmProjDetached?: boolean;
   /** Atlas: same for the MTP draft file. */
   draftDetached?: boolean;
+  /** Atlas: the picture file that was detached, kept so it can come back on when a picture needs it. */
+  detachedVision?: ArchivedAttachment;
   /** Atlas: attachments set aside for later. The files stay on the phone; the model does not use them. */
   archivedAttachments?: { vision?: ArchivedAttachment; draft?: ArchivedAttachment };
 }
