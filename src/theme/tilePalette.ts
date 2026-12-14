@@ -3,7 +3,7 @@ export interface TileColors { tint: string; tintDark: string; color: [string, st
 export const TILE: Record<'sky' | 'blue' | 'amber' | 'violet' | 'teal' | 'green' | 'red' | 'rose' | 'pink' | 'cyan', TileColors> = {
   sky: { tint: '#DBF0FF', tintDark: '#12283A', color: ['#1D4ED8', '#60A5FA'] },
   blue: { tint: '#E6EEFB', tintDark: '#14243D', color: ['#1D4ED8', '#60A5FA'] },
-  amber: { tint: '#FFF0D4', tintDark: '#33260F', color: ['#B3620F', '#F2A93B'] },
+  amber: { tint: '#FBEBD6', tintDark: '#33260F', color: ['#A34E06', '#F0A53A'] },
   violet: { tint: '#EDE5FF', tintDark: '#241A3D', color: ['#6D28D9', '#A78BFA'] },
   teal: { tint: '#E4F2F0', tintDark: '#10302C', color: ['#0F766E', '#2DD4BF'] },
   green: { tint: '#E1F6E8', tintDark: '#12291C', color: ['#047857', '#34D399'] },

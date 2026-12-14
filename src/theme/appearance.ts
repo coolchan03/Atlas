@@ -64,7 +64,7 @@ const surfaces = (c: [string, string, string, string, string, string]): Surfaces
   ({ background: c[0], surface: c[1], surfaceLight: c[2], surfaceHover: c[3], border: c[4], borderLight: c[5], divider: c[2] });
 
 export const SKINS: Skin[] = [
-  { id: 'classic', name: 'Atlas classic', hint: 'The look before Dec 2026: cream paper, deep navy at night and book-style headings', look: { palette: 'atlas-classic', accent: 'classic-amber', font: 'classic' }, shape: { radius: 1, minBorder: 0, shadow: 'none' } },
+  { id: 'classic', name: 'Atlas classic', hint: 'The original Atlas look: cream paper by day, deep navy at night and book-style headings', look: { palette: 'atlas-classic', accent: 'classic-amber', font: 'classic' }, shape: { radius: 1, minBorder: 0, shadow: 'none' } },
   { id: 'aero', name: 'Aero glass', hint: 'Glossy blue panels with soft shadows, like Windows Vista and 7', look: { palette: 'aero', accent: 'aeroblue', font: 'sans', chatLayout: 'bubbles' }, shape: { radius: 1.4, minBorder: 1, shadow: 'soft' } },
   { id: 'retro', name: 'Retro desktop', hint: 'Silver boxes, square corners and heavy borders, like Windows 95', look: { palette: 'win95', accent: 'navy95', font: 'sans', chatLayout: 'bubbles' }, shape: { radius: 0, minBorder: 2, shadow: 'none' } },
   { id: 'terminal', name: 'Green terminal', hint: 'Black screen, green text, 8-bit pixel font, no rounded corners', look: { palette: 'terminal', accent: 'lime', font: 'pixel', chatLayout: 'clean' }, shape: { radius: 0, minBorder: 1, shadow: 'none' } },
@@ -78,7 +78,7 @@ export const shapeOf = (skin?: SkinId): SkinShape => SKINS.find((k) => k.id === 
 
 export const PALETTES: Array<{ id: PaletteId; name: string; light?: Surfaces; dark?: Surfaces }> = [
   { id: 'classic', name: 'Quiet (default)' },
-  // The look before Dec 2026: cream paper by day, deep navy at night.
+  // The original Atlas look: cream paper by day, deep navy at night.
   { id: 'atlas-classic', name: 'Atlas classic',
     light: surfaces(['#FBF8F2', '#F3EDE1', '#EAE2D2', '#E1D7C4', '#E4DACA', '#D6CAB5']),
     dark: surfaces(['#0D1321', '#151D2E', '#1C2639', '#243049', '#222C40', '#2C3850']) },

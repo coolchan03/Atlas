@@ -45,7 +45,8 @@ export const HOW_TO_TOPICS: HowToTopic[] = [
     title: 'Build the Windows app',
     steps: [
       'On GitHub open Actions, then the Windows workflow, then Run workflow, and pick the branch.',
-      'Without Publish, the installer, the portable exe and a zip are kept on the run page.',
+      'Without Publish, the installer, the portable exe and the flash-drive zip are kept on the run page.',
+      'To run Atlas from a flash drive, unzip the FlashDrive zip onto the drive and open Atlas.exe there. Chats, models and settings stay in the AtlasData folder beside it.',
       'With Publish ticked they are attached to a GitHub release.',
       'Leave the CUDA box off unless you need it: Vulkan already covers NVIDIA, AMD and Intel graphics.',
     ],
