@@ -16,7 +16,7 @@ export const TEXT_FILE = /\.(ts|tsx|js|jsx|mjs|cjs|py|kt|kts|java|swift|go|rs|rb
 
 export async function readRepoFiles(root: string, pattern: RegExp = CODE_FILE): Promise<RepoFile[]> {
   const found: string[] = [];
-  await collect(root, 0, found, pattern);
+  await collect(root, 0, { found, pattern });
   const files: RepoFile[] = [];
   for (const path of found.slice(0, MAX_FILES)) {
     try {
@@ -29,12 +29,16 @@ export async function readRepoFiles(root: string, pattern: RegExp = CODE_FILE): 
   return files;
 }
 
-async function collect(dir: string, depth: number, found: string[], pattern: RegExp): Promise<void> {
+/** What a walk gathers into: the paths found so far, and which file names count. */
+interface Walk { found: string[]; pattern: RegExp }
+
+async function collect(dir: string, depth: number, walk: Walk): Promise<void> {
+  const { found, pattern } = walk;
   if (depth > MAX_DEPTH || found.length >= MAX_FILES) return;
   const items = await RNFS.readDir(dir).catch(() => []);
   for (const item of items) {
     if (item.isDirectory()) {
-      if (!SKIP_FOLDERS.has(item.name)) await collect(item.path, depth + 1, found, pattern);
+      if (!SKIP_FOLDERS.has(item.name)) await collect(item.path, depth + 1, walk);
     } else if (pattern.test(item.name)) {
       found.push(item.path);
     }
