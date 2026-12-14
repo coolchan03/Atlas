@@ -43,6 +43,10 @@ export const overnightActions: OvernightActions = {
     (require('../miniapp/miniAppResults') as typeof import('../miniapp/miniAppResults')).recordBuild(step.name, note);
     return note;
   },
+  async code(step) {
+    const { runOvernightCoding } = require('../coding/overnightCoding') as typeof import('../coding/overnightCoding');
+    return runOvernightCoding(step.task);
+  },
   compact() {
     return Promise.resolve(proposeCompactions());
   },
@@ -105,6 +109,8 @@ function stepFor(item: PlanItem): OvernightStep | null {
     }
     case 'vacation':
       return { id: `vacation-${item.language}`, kind: 'vacation', label: `Trip words: ${item.language}`, language: item.language };
+    case 'code':
+      return { id: `code-${item.task.slice(0, 40)}`, kind: 'code', label: `Coding: ${item.task.slice(0, 60)}`, task: item.task };
     case 'miniapp':
       return { id: `miniapp-${item.name}`, kind: 'miniapp', label: `Mini-app: ${item.name}`, name: item.name, brief: item.brief };
     case 'compact':

@@ -23,6 +23,7 @@ export type OvernightStep = StepBase & (
   | { kind: 'book'; runId: string }
   | { kind: 'vacation'; language: string }
   | { kind: 'miniapp'; name: string; brief: string }
+  | { kind: 'code'; task: string }
   | { kind: 'compact' });
 
 export type StepState = 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
@@ -44,6 +45,8 @@ export interface OvernightActions {
   vacation(step: Extract<OvernightStep, { kind: 'vacation' }>): Promise<number>;
   /** Builds a mini-app page from its brief. Resolves with what to tell the person; rejects when no page was written. */
   miniapp(step: Extract<OvernightStep, { kind: 'miniapp' }>): Promise<string>;
+  /** Runs a coding task with the coding agent and keeps the result as a chat. Resolves with its first line. Optional: older fakes leave it out. */
+  code?(step: Extract<OvernightStep, { kind: 'code' }>): Promise<string>;
   /** Suggests the chats to compact and keeps them for approval. Returns how many were suggested; compacts nothing. */
   compact(): Promise<number>;
   /** Stops whatever the step is doing. A briefing cannot be cut short, so it finishes before the run ends. */
@@ -182,6 +185,13 @@ async function runStep(step: OvernightStep, actions: OvernightActions): Promise<
   }
 }
 
+/** The steps whose action says what it made in words: a coding task and a mini-app. */
+function textStep(step: Extract<OvernightStep, { kind: 'code' | 'miniapp' }>, actions: OvernightActions): Promise<string> {
+  if (step.kind === 'miniapp') return actions.miniapp(step);
+  if (!actions.code) return Promise.reject(new Error('Coding steps are not available here.'));
+  return actions.code(step);
+}
+
 async function doStep(step: OvernightStep, actions: OvernightActions): Promise<string> {
   if (step.kind === 'briefing') { await actions.briefing(); return 'Briefing ready.'; }
   if (step.kind === 'course') {
@@ -197,10 +207,7 @@ async function doStep(step: OvernightStep, actions: OvernightActions): Promise<s
     if (ended === 'done') return 'Book finished. The stages are saved as project documents.';
     throw new Error(ended === 'failed' ? 'The book stopped with an error. Open it to see why, then run it again.' : 'The book was paused. Run it again to carry on.');
   }
-  if (step.kind === 'miniapp') {
-    const note = await actions.miniapp(step);
-    return note.split('\n')[0];
-  }
+  if (step.kind === 'code' || step.kind === 'miniapp') return (await textStep(step, actions)).split('\n')[0];
   if (step.kind === 'vacation') {
     const added = await actions.vacation(step);
     return added ? `${added} new word${added === 1 ? '' : 's'} saved.` : 'Already saved.';

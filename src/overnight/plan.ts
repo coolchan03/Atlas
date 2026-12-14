@@ -17,6 +17,8 @@ export type PlanItem =
   | { kind: 'vacation'; language: string }
   /** Builds a one-page web app from a short brief, checks it in the code sandbox and saves it. */
   | { kind: 'miniapp'; name: string; brief: string }
+  /** A coding task for the coding agent, run while the person sleeps. Its result is kept as a chat; dependency changes still wait for a yes. */
+  | { kind: 'code'; task: string }
   /** Suggests which chats to compact. Nothing is compacted until the person approves the list. */
   | { kind: 'compact' };
 
@@ -33,6 +35,7 @@ export function itemKey(item: PlanItem): string {
     case 'book': return `book:${item.runId}`;
     case 'vacation': return `vacation:${item.language.toLocaleLowerCase()}`;
     case 'miniapp': return `miniapp:${item.name.toLocaleLowerCase()}`;
+    case 'code': return `code:${item.task.trim().toLocaleLowerCase()}`;
     case 'compact': return 'compact';
   }
 }

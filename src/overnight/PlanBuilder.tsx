@@ -22,6 +22,7 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
   const [language, setLanguage] = useState('');
   const [appName, setAppName] = useState('');
   const [appBrief, setAppBrief] = useState('');
+  const [codeTask, setCodeTask] = useState('');
   const [asText, setAsText] = useState(false);
   const [bookNote, setBookNote] = useState('');
   const [startingBook, setStartingBook] = useState(false);
@@ -35,6 +36,10 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
     if (appName.trim() && appBrief.trim()) add({ kind: 'miniapp', name: appName.trim(), brief: appBrief.trim() });
     setAppName('');
     setAppBrief('');
+  };
+  const addCode = () => {
+    if (codeTask.trim()) add({ kind: 'code', task: codeTask.trim() });
+    setCodeTask('');
   };
   const edit = (index: number, next: PlanItem) => onChange(replaceItem(items, index, next));
   // Tapping a project that is already in the plan, or holding it, starts a book from its chats and files and adds that book to the plan.
@@ -94,6 +99,8 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
         <TextInput value={appName} onChangeText={setAppName} placeholder="Mini-app name, e.g. Tip calculator" placeholderTextColor={colors.textMuted} testID="overnight-miniapp-name" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
         <TextInput value={appBrief} onChangeText={setAppBrief} multiline placeholder="What it should do" placeholderTextColor={colors.textMuted} testID="overnight-miniapp-brief" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
         <Button title="Add: build this mini-app" variant="outline" onPress={addMiniApp} disabled={!appName.trim() || !appBrief.trim()} testID="overnight-miniapp-add" />
+        <TextInput value={codeTask} onChangeText={setCodeTask} multiline placeholder="Coding task, e.g. add tests for the parser and fix what fails" placeholderTextColor={colors.textMuted} testID="overnight-code-task" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+        <Button title="Add: do this coding task" variant="outline" onPress={addCode} disabled={!codeTask.trim()} testID="overnight-code-add" />
       </>}
     </View>
   );
@@ -109,6 +116,7 @@ function describeItem(item: PlanItem): string {
     case 'book': return `Book: ${useBookRuns.getState().runs.find((r) => r.id === item.runId)?.title ?? 'a book'}${item.limit?.minutes ? ', up to '.concat(String(item.limit.minutes), ' min') : ''}`;
     case 'vacation': return `Trip words: ${item.language}`;
     case 'miniapp': return `Mini-app: ${item.name}`;
+    case 'code': return `Coding: ${item.task.slice(0, 60)}`;
     case 'compact': return 'Suggest chats to compact';
   }
 }
