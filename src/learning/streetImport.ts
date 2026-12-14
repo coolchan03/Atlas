@@ -1,8 +1,10 @@
 /**
  * Street Advisory into Atlas. Street Advisory (the Windows/USB law-firm pricing advisor) keeps what it learned as reviewed knowledge
  * capsules, a lifecycle index, report feedback, a governed question ledger, a reference school (formulas, dated market data, made-up
- * practice cases), a methodology and role guides. This turns one Street export into Atlas records, so Atlas can replace Street without
- * losing any of it. Pure: it reads a map of file path to text and returns records; the caller writes them in one transaction.
+ * practice cases), a methodology and role guides. This reads those files exactly as Street writes them, so nothing has to change on
+ * the Street side: its folder (StreetAdvisoryData, Application, or the whole Street Advisory folder), a ZIP of that folder, or the
+ * knowledge ZIP Street's own dashboard exports (manifest.json plus records/). Pure: it reads a map of file path to text and returns
+ * records; the caller writes them in one transaction.
  *
  * What each part becomes, and why:
  * - Accepted capsules become claims. Never verified: Street's judge accepted them, nobody reviewed them on this device. A capsule
@@ -15,7 +17,8 @@
  */
 import { INTERCHANGE_SCHEMA_VERSION, KNOWLEDGE_FORMAT, type PortableClaim, type PortablePlaybook, type PortableRecord } from './knowledgeInterchange';
 
-export const STREET_EXPORT_FORMAT = 'street-advisory-export-for-atlas';
+/** The bundle Street's own dashboard writes with its knowledge export. */
+export const STREET_BUNDLE_TYPE = 'street-advisory-knowledge-bundle';
 
 /** What one Street export gave, for the person to see before and after. */
 export interface StreetImportPlan {
@@ -30,7 +33,7 @@ const head = <T extends string>(recordType: T, id: string) => ({ format: KNOWLED
 const str = (v: unknown, max = 2000): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const norm = (p: string) => p.replace(/\\/g, '/').replace(/^\.?\//, '');
 
-/** Finds files by the end of their path, so an export zip and a copied StreetAdvisoryData folder both work. */
+/** Finds files by the end of their path, so Street's folder, a ZIP of it and Street's knowledge export all work. */
 function pick(files: Record<string, string>, test: (path: string) => boolean): Array<[string, string]> {
   return Object.entries(files).map(([p, t]) => [norm(p), t] as [string, string]).filter(([p]) => test(p)).sort(([a], [b]) => a.localeCompare(b));
 }
@@ -53,8 +56,12 @@ interface Ctx { topic: string; now: string; plan: StreetImportPlan }
 
 function lifecycle(files: Record<string, string>, skipped: string[]): Map<string, Json> {
   const out = new Map<string, Json>();
-  for (const [p, t] of pick(files, (x) => x.endsWith('lifecycle-index.json'))) {
-    for (const e of parse(p, t, skipped)?.entries ?? []) if (e && typeof e.capsuleId === 'string') out.set(e.capsuleId, e);
+  const add = (entries: unknown) => { for (const e of Array.isArray(entries) ? entries : []) if (e && typeof e.capsuleId === 'string') out.set(e.capsuleId, e); };
+  for (const [p, t] of pick(files, (x) => x.endsWith('lifecycle-index.json'))) add(parse(p, t, skipped)?.entries);
+  // Street's own knowledge export carries the lifecycle inside its manifest.
+  for (const [p, t] of pick(files, (x) => /(^|\/)manifest\.json$/.test(x))) {
+    const m = parse(p, t, skipped);
+    if (m?.bundleType === STREET_BUNDLE_TYPE) add(m.lifecycleEntries);
   }
   return out;
 }
@@ -71,7 +78,7 @@ function capsuleNote(item: Json, entry: Json | undefined): string {
 function capsules(files: Record<string, string>, ctx: Ctx): void {
   const { plan } = ctx;
   const index = lifecycle(files, plan.skipped);
-  for (const [p, t] of pick(files, (x) => /knowledge\/records\/[0-9a-f]{64}\.json$/i.test(x))) {
+  for (const [p, t] of pick(files, (x) => /(^|\/)records\/[0-9a-f]{64}\.json$/i.test(x))) {
     const item = parse(p, t, plan.skipped);
     if (!item) continue;
     const id = p.split('/').pop()!.replace(/\.json$/i, '');
@@ -91,7 +98,6 @@ function capsules(files: Record<string, string>, ctx: Ctx): void {
       createdAt: at, updatedAt: at, uncertainty: capsuleNote(item, entry),
       citations: evidence.map((passage: string, i: number) => ({ citation_number: i + 1, source_id: `street:${id}:evidence:${i + 1}`, title: 'Evidence Street Advisory recorded', kind: 'imported', passage, retrieved_at: at })),
     });
-    if (status === 'candidate') plan.counts.capsules += 1; else plan.counts.retiredCapsules += 1;
   }
 }
 
@@ -113,7 +119,7 @@ function formulas(data: Json, ctx: Ctx): void {
   const { plan } = ctx;
   for (const f of data.formulaLibrary ?? []) {
     const text = [`${str(f.name, 120)}: ${str(f.formula, 300)}.`, str(f.definition, 400), ...(f.cautions ?? []).map((c: unknown) => `Caution: ${str(c, 300)}`)].filter(Boolean).join(' ');
-    if (str(f.name) && str(f.formula)) { plan.records.push(lesson(ctx, 'formula', { text, source: 'formula' })); plan.counts.formulas += 1; }
+    if (str(f.name) && str(f.formula)) { plan.records.push(lesson(ctx, 'formula', { text, source: 'formula' })); }
   }
 }
 
@@ -130,7 +136,6 @@ function marketFacts(data: Json, ctx: Ctx): void {
       uncertainty: ['Imported from Street Advisory\'s market data; not reviewed on this device.', `Retrieved ${at}.`, str(m.caveat, 500), str(m.quality, 400) && `Source quality: ${str(m.quality, 400)}`].filter(Boolean).join(' '),
       citations: [{ citation_number: 1, source_id: `street:market-source:${str(m.id, 120)}`, title: str(m.sourceName, 200), url: str(m.sourceUrl, 600) || null, kind: 'web', publication_date: str(m.published, 40) || null, retrieved_at: at }],
     });
-    plan.counts.marketFacts += 1;
   }
 }
 
@@ -140,7 +145,7 @@ function practiceCases(data: Json, ctx: Ctx): void {
     if (!str(pr.prompt) || !str(pr.workedAnswer)) continue;
     const errors = (pr.commonErrors ?? []).map((e: unknown) => str(e, 120)).filter(Boolean).join('; ');
     const text = `Made-up practice case, not market evidence. Example question: ${str(pr.prompt, 700)} Worked answer: ${str(pr.workedAnswer, 600)}${errors ? ` Common mistakes: ${errors}.` : ''}`;
-    plan.records.push(lesson(ctx, 'example', { text, source: 'practice case' })); plan.counts.examples += 1;
+    plan.records.push(lesson(ctx, 'example', { text, source: 'practice case' }));
   }
 }
 
@@ -159,10 +164,10 @@ function methodology(files: Record<string, string>, ctx: Ctx): void {
   if (!data) return;
   for (const s of data.stages ?? []) {
     if (!str(s.name) || !str(s.controllerGate)) continue;
-    plan.records.push(lesson(ctx, 'checklist', { text: `${str(s.name, 120)}: ${str(s.controllerGate, 400)}`, source: 'methodology' })); plan.counts.methodSteps += 1;
+    plan.records.push(lesson(ctx, 'checklist', { text: `${str(s.name, 120)}: ${str(s.controllerGate, 400)}`, source: 'methodology' }));
   }
   for (const [rule, on] of Object.entries(data.truthBoundary ?? {})) {
-    if (on === true && TRUTH_RULES[rule]) { plan.records.push(lesson(ctx, 'pitfall', { text: TRUTH_RULES[rule], source: 'truth rule' })); plan.counts.methodSteps += 1; }
+    if (on === true && TRUTH_RULES[rule]) { plan.records.push(lesson(ctx, 'pitfall', { text: TRUTH_RULES[rule], source: 'truth rule' })); }
   }
 }
 
@@ -174,7 +179,7 @@ function guides(files: Record<string, string>, ctx: Ctx): void {
       const m = /^\s*(?:\d+[.)]|[-*•])\s+(.+)$/.exec(raw);
       const text = m ? m[1].replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim() : '';
       if (text.length < 25) continue;
-      ctx.plan.records.push(lesson(ctx, 'strategy', { text: text.slice(0, 500), source: `guide ${name}` })); ctx.plan.counts.guideLessons += 1;
+      ctx.plan.records.push(lesson(ctx, 'strategy', { text: text.slice(0, 500), source: `guide ${name}` }));
     }
   }
 }
@@ -192,7 +197,6 @@ function feedback(files: Record<string, string>, ctx: Ctx): void {
         ...head('experience', `street:feedback:${stableId(`${row.reportId}\n${at}\n${row.outcome}`)}`), topic: ctx.topic,
         attempt: `Street Advisory report ${str(row.reportId, 120)}`, outcome: `street feedback: ${str(row.outcome, 60)}`, correction: said || null, createdAt: at,
       });
-      ctx.plan.counts.feedback += 1;
     }
   }
 }
@@ -207,7 +211,6 @@ function approvedQuestions(files: Record<string, string>, ctx: Ctx): void {
       seen.add(text.toLowerCase()); ctx.plan.questions.push(text);
     }
   }
-  ctx.plan.counts.questions = ctx.plan.questions.length;
 }
 
 /**
@@ -227,7 +230,17 @@ export function planStreetImport(files: Record<string, string>, topic: string, n
   // Two guide lines can say the same thing: keep one record per id.
   const byId = new Map(plan.records.map((r) => [`${r.recordType}:${r.id}`, r]));
   plan.records = [...byId.values()];
-  if (!plan.records.length && !plan.questions.length) throw new Error('This does not look like a Street Advisory export: no findings, school data, guides, feedback or questions were found.');
+  // Counted after merging, because Street keeps copies of the same files (the drive and the PC, Application and its source).
+  const n = (test: (r: PortableRecord) => boolean) => plan.records.filter(test).length;
+  const kind = (k: string) => (r: PortableRecord) => r.recordType === 'playbook' && r.kind === k;
+  plan.counts = {
+    capsules: n((r) => r.recordType === 'claim' && !r.id.startsWith('street:market:') && r.status === 'candidate'),
+    retiredCapsules: n((r) => r.recordType === 'claim' && !r.id.startsWith('street:market:') && r.status !== 'candidate'),
+    marketFacts: n((r) => r.recordType === 'claim' && r.id.startsWith('street:market:')),
+    formulas: n(kind('formula')), examples: n(kind('example')), methodSteps: n(kind('checklist')) + n(kind('pitfall')),
+    guideLessons: n(kind('strategy')), feedback: n((r) => r.recordType === 'experience'), questions: plan.questions.length,
+  };
+  if (!plan.records.length && !plan.questions.length) throw new Error('No Street Advisory knowledge was found here: no findings, school data, guides, feedback or questions. Pick the Street Advisory folder, a ZIP of it, or the knowledge ZIP Street\'s dashboard exports.');
   return plan;
 }
 

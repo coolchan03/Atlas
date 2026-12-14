@@ -80,7 +80,49 @@ describe('bringing Street Advisory into Atlas', () => {
   });
 
   it('refuses files that are not from Street Advisory, and a missing subject', () => {
-    expect(() => planStreetImport({ 'notes.txt': 'hello' }, T)).toThrow(/does not look like a Street Advisory export/);
+    expect(() => planStreetImport({ 'notes.txt': 'hello' }, T)).toThrow(/No Street Advisory knowledge was found here/);
     expect(() => planStreetImport(files(), '  ')).toThrow(/subject/);
+  });
+
+  it('reads the knowledge ZIP that Street\'s dashboard already exports, with its lifecycle marks', () => {
+    const bundle = {
+      'manifest.json': JSON.stringify({ schemaVersion: 2, bundleType: 'street-advisory-knowledge-bundle', records: [hash('a')], artifacts: [],
+        lifecycleEntries: [{ capsuleId: hash('a'), classification: 'HYPOTHESIS', retrievalState: 'ACTIVE' }] }),
+      [`records/${hash('a')}.json`]: capsule(hash('a')),
+    };
+    const plan = planStreetImport(bundle, T, NOW);
+    expect(plan.counts.capsules).toBe(1);
+    const claim = plan.records.find((r: any) => r.id === `street:${hash('a')}`) as any;
+    expect(claim.status).toBe('candidate');
+    expect(claim.uncertainty).toMatch(/hypothesis/);
+  });
+
+  it('counts a capsule once when the folder holds two copies of it', () => {
+    const both = { ...files(), [`StreetAdvisoryData/learner-scopes/default/learning/knowledge/records/${hash('a')}.json`]: capsule(hash('a')) };
+    const plan = planStreetImport(both, T, NOW);
+    expect(plan.counts.capsules).toBe(1);
+    expect(plan.records.filter((r: any) => r.id === `street:${hash('a')}`)).toHaveLength(1);
+  });
+
+  it('walks a Street folder, reading only its knowledge files and never entering model or runtime folders', async () => {
+    const { readStreetFolder } = require('../../../src/learning/streetImportZip');
+    const tree: Record<string, string[]> = {
+      '/drive': ['StreetAdvisoryData/', 'Runtime/', 'models/', 'README.txt'],
+      '/drive/StreetAdvisoryData': ['learning/'],
+      '/drive/StreetAdvisoryData/learning': ['knowledge/'],
+      '/drive/StreetAdvisoryData/learning/knowledge': ['records/', 'lifecycle-index.json'],
+      '/drive/StreetAdvisoryData/learning/knowledge/records': [`${hash('a')}.json`, 'notes.json'],
+    };
+    const entered: string[] = [];
+    const fs = {
+      readDir: async (dir: string) => { entered.push(dir); return (tree[dir] || []).map((n) => ({ name: n.replace(/\/$/, ''), path: `${dir}/${n.replace(/\/$/, '')}`, size: 10, isDirectory: () => n.endsWith('/') })); },
+      readFile: async (p: string) => `read:${p}`,
+    };
+    const found = await readStreetFolder('/drive/', fs);
+    expect(Object.keys(found).sort()).toEqual([
+      'StreetAdvisoryData/learning/knowledge/lifecycle-index.json',
+      `StreetAdvisoryData/learning/knowledge/records/${hash('a')}.json`,
+    ]);
+    expect(entered.some((d) => /Runtime|models/.test(d))).toBe(false);
   });
 });

@@ -25,9 +25,11 @@ tombstones.jsonl  deletions that must stay deleted
 - Tombstones delete the matching local records and stop them returning on a later import.
 
 ## Street Advisory
-**Atlas replaces Street Advisory; knowledge moves one way, Street to Atlas.** On the Street drive, `Maintenance\EXPORT-STREET-FOR-ATLAS`
-zips Street's learning data (accepted capsules, lifecycle index, report feedback, approved questions) with its school data,
-methodology and role guides. In Atlas, a subject's Teach AI screen has **Bring in Street Advisory**, which reads that zip
+**Atlas replaces Street Advisory; knowledge moves one way, Street to Atlas, and Street itself is not changed.** In Atlas, a
+subject's Teach AI screen has **Bring in Street Advisory**. It reads Street's files as Street keeps them: pick the Street
+Advisory folder (or `StreetAdvisoryData` inside it), a ZIP of that folder, or the knowledge ZIP that Street's dashboard already
+exports (`manifest.json` plus `records/`). It reads only the accepted capsules, lifecycle index, report feedback, evolution
+ledger, `street-school.json`, the methodology file and the role guides, and skips models, runtimes, logs and backups
 (`streetImport.ts`, `streetImportZip.ts`). What each part becomes:
 
 - Accepted capsules: claims, never verified. Caution, time-sensitive and hypothesis marks go in the claim's note. Superseded and
@@ -37,5 +39,5 @@ methodology and role guides. In Atlas, a subject's Teach AI screen has **Bring i
 - Practice problems: worked examples in the playbook, marked as made up. They never become claims.
 - Report feedback: experience records. Questions Street's judge and manager approved: study questions.
 
-Importing the same zip twice adds nothing. The export from Atlas to Street is still not supported: Street's capsule hashes and
-judge/manager approvals can only be made by Street, so Atlas exports stay `adapter-required` for Street.
+Importing the same files twice, or a folder that holds two copies of the same capsule, adds nothing twice. The export from
+Atlas to Street is still not supported: Street's capsule hashes and judge/manager approvals can only be made by Street, so Atlas exports stay `adapter-required` for Street.
