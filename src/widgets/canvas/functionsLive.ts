@@ -35,7 +35,7 @@ export function timeUntil(target: number, now: number, unit: string): Value {
     case 'h': return sign * Math.floor(abs / 36e5);
     case 'm': return sign * Math.floor(abs / 6e4);
     case 's': return sign * Math.floor(abs / 1e3);
-    case 'hm': return (ms < 0 ? '-' : '') + duration(Math.floor(abs / 6e4) * 60).replace(/:\d\d$/, '').replace(/^(\d+)$/, '0:$1');
+    case 'hm': return `${ms < 0 ? '-' : ''}${Math.floor(abs / 36e5)}:${String(Math.floor((abs % 36e5) / 6e4)).padStart(2, '0')}`;
     case 'auto': case '': {
       const d = Math.floor(abs / 864e5);
       const h = Math.floor((abs % 864e5) / 36e5);
