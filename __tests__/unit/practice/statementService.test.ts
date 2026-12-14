@@ -14,7 +14,7 @@ jest.mock('react-native-fs', () => ({
   },
 }));
 jest.mock('../../../src/atlasTools/deviceTools', () => ({ workspaceDir: async () => '/ws' }));
-jest.mock('../../../src/services/documentService', () => ({ documentService: { withLocalCopy: async (uri: string, _n: string, use: (p: string) => Promise<unknown>) => use(uri) } }));
+jest.mock('../../../src/services/documentService', () => ({ documentService: { withLocalCopy: async (uri: string, _n: string, work: (p: string) => Promise<unknown>) => work(uri) } }));
 jest.mock('../../../src/services/pdfExtractor', () => ({
   pdfPageCount: async (p: string) => mockPdfs[p].length,
   pdfExtractPages: async (p: string, i: number, n: number) => mockPdfs[p].slice(i, i + n),
