@@ -8,9 +8,9 @@ import { Platform } from 'react-native';
 import { FONTS, TYPOGRAPHY } from '../constants';
 import type { ThemeColors } from './palettes';
 
-export type PaletteId = 'classic' | 'black' | 'forest' | 'ocean' | 'dusk' | 'paper' | 'mocha' | 'mint' | 'sakura' | 'graphite' | 'sunset' | 'contrast' | 'lavender' | 'peach' | 'navy' | 'terminal' | 'midnight' | 'dune' | 'rosewater' | 'aero' | 'win95' | 'ios' | 'mac' | 'xp' | 'material' | 'neon';
-export type AccentId = 'amber' | 'emerald' | 'blue' | 'violet' | 'rose' | 'teal' | 'red' | 'slate' | 'multi' | 'orange' | 'lime' | 'cyan' | 'indigo' | 'fuchsia' | 'gold' | 'aeroblue' | 'iosblue' | 'navy95' | 'xpgreen' | 'hotpink';
-export type FontId = 'atlas' | 'sans' | 'serif' | 'mono' | 'pixel' | 'condensed' | 'light' | 'medium' | 'casual';
+export type PaletteId = 'classic' | 'atlas-classic' | 'black' | 'forest' | 'ocean' | 'dusk' | 'paper' | 'mocha' | 'mint' | 'sakura' | 'graphite' | 'sunset' | 'contrast' | 'lavender' | 'peach' | 'navy' | 'terminal' | 'midnight' | 'dune' | 'rosewater' | 'aero' | 'win95' | 'ios' | 'mac' | 'xp' | 'material' | 'neon';
+export type AccentId = 'amber' | 'classic-amber' | 'emerald' | 'blue' | 'violet' | 'rose' | 'teal' | 'red' | 'slate' | 'multi' | 'orange' | 'lime' | 'cyan' | 'indigo' | 'fuchsia' | 'gold' | 'aeroblue' | 'iosblue' | 'navy95' | 'xpgreen' | 'hotpink';
+export type FontId = 'atlas' | 'classic' | 'sans' | 'serif' | 'mono' | 'pixel' | 'condensed' | 'light' | 'medium' | 'casual';
 export type TextSizeId = 'small' | 'normal' | 'large' | 'xlarge';
 export type LayoutMode = 'standard' | 'simple' | 'compact' | 'colorful' | 'grid' | 'focus';
 type Density = 'comfortable' | 'compact' | 'spacious';
@@ -32,7 +32,7 @@ export const LAYOUT_MODES: Array<{ id: LayoutMode; name: string; hint: string }>
 
 /** Shape of the interface: how round the corners are, how heavy the borders, and whether boxes cast a shadow. */
 export interface SkinShape { radius: number; minBorder: number; shadow: 'none' | 'soft' | 'glow'; /** Extra rounded: buttons, chips and inputs are pills and square icon controls are circles; cards and panels keep large, content-safe corners. */ pill?: boolean }
-export type SkinId = 'aero' | 'retro' | 'terminal' | 'mac' | 'xp' | 'ios' | 'material' | 'neon';
+export type SkinId = 'classic' | 'aero' | 'retro' | 'terminal' | 'mac' | 'xp' | 'ios' | 'material' | 'neon';
 export interface Skin { id: SkinId; name: string; hint: string; look: Partial<Appearance>; shape: SkinShape }
 const SKIN_DEFAULT_SHAPE: SkinShape = { radius: 1, minBorder: 0, shadow: 'none' };
 
@@ -64,6 +64,7 @@ const surfaces = (c: [string, string, string, string, string, string]): Surfaces
   ({ background: c[0], surface: c[1], surfaceLight: c[2], surfaceHover: c[3], border: c[4], borderLight: c[5], divider: c[2] });
 
 export const SKINS: Skin[] = [
+  { id: 'classic', name: 'Atlas classic', hint: 'The look before Dec 2026: cream paper, deep navy at night and book-style headings', look: { palette: 'atlas-classic', accent: 'classic-amber', font: 'classic' }, shape: { radius: 1, minBorder: 0, shadow: 'none' } },
   { id: 'aero', name: 'Aero glass', hint: 'Glossy blue panels with soft shadows, like Windows Vista and 7', look: { palette: 'aero', accent: 'aeroblue', font: 'sans', chatLayout: 'bubbles' }, shape: { radius: 1.4, minBorder: 1, shadow: 'soft' } },
   { id: 'retro', name: 'Retro desktop', hint: 'Silver boxes, square corners and heavy borders, like Windows 95', look: { palette: 'win95', accent: 'navy95', font: 'sans', chatLayout: 'bubbles' }, shape: { radius: 0, minBorder: 2, shadow: 'none' } },
   { id: 'terminal', name: 'Green terminal', hint: 'Black screen, green text, 8-bit pixel font, no rounded corners', look: { palette: 'terminal', accent: 'lime', font: 'pixel', chatLayout: 'clean' }, shape: { radius: 0, minBorder: 1, shadow: 'none' } },
@@ -76,7 +77,11 @@ export const SKINS: Skin[] = [
 export const shapeOf = (skin?: SkinId): SkinShape => SKINS.find((k) => k.id === skin)?.shape ?? SKIN_DEFAULT_SHAPE;
 
 export const PALETTES: Array<{ id: PaletteId; name: string; light?: Surfaces; dark?: Surfaces }> = [
-  { id: 'classic', name: 'Atlas' },
+  { id: 'classic', name: 'Quiet (default)' },
+  // The look before Dec 2026: cream paper by day, deep navy at night.
+  { id: 'atlas-classic', name: 'Atlas classic',
+    light: surfaces(['#FBF8F2', '#F3EDE1', '#EAE2D2', '#E1D7C4', '#E4DACA', '#D6CAB5']),
+    dark: surfaces(['#0D1321', '#151D2E', '#1C2639', '#243049', '#222C40', '#2C3850']) },
   { id: 'black', name: 'True black',
     light: surfaces(['#FFFFFF', '#F4F4F4', '#EAEAEA', '#DDDDDD', '#E2E2E2', '#D0D0D0']),
     dark: surfaces(['#000000', '#0E0E0E', '#181818', '#222222', '#1E1E1E', '#2A2A2A']) },
@@ -156,7 +161,8 @@ export const PALETTES: Array<{ id: PaletteId; name: string; light?: Surfaces; da
 
 type Accent = Pick<ThemeColors, 'primary' | 'primaryDark' | 'primaryLight'>;
 export const ACCENTS: Array<{ id: AccentId; name: string; light: Accent; dark: Accent }> = [
-  { id: 'amber', name: 'Amber', light: { primary: '#B3620F', primaryDark: '#8F4C08', primaryLight: '#D98E3A' }, dark: { primary: '#F2A93B', primaryDark: '#D98E1F', primaryLight: '#F8C56E' } },
+  { id: 'amber', name: 'Amber', light: { primary: '#A34E06', primaryDark: '#823E05', primaryLight: '#C9722A' }, dark: { primary: '#F0A53A', primaryDark: '#D48C22', primaryLight: '#F6C474' } },
+  { id: 'classic-amber', name: 'Classic amber', light: { primary: '#B3620F', primaryDark: '#8F4C08', primaryLight: '#D98E3A' }, dark: { primary: '#F2A93B', primaryDark: '#D98E1F', primaryLight: '#F8C56E' } },
   { id: 'emerald', name: 'Emerald', light: { primary: '#047857', primaryDark: '#065F46', primaryLight: '#10B981' }, dark: { primary: '#34D399', primaryDark: '#10B981', primaryLight: '#6EE7B7' } },
   { id: 'blue', name: 'Blue', light: { primary: '#1D4ED8', primaryDark: '#1E3A8A', primaryLight: '#3B82F6' }, dark: { primary: '#60A5FA', primaryDark: '#3B82F6', primaryLight: '#93C5FD' } },
   { id: 'violet', name: 'Violet', light: { primary: '#6D28D9', primaryDark: '#5B21B6', primaryLight: '#8B5CF6' }, dark: { primary: '#A78BFA', primaryDark: '#8B5CF6', primaryLight: '#C4B5FD' } },
@@ -195,9 +201,12 @@ export const sectionColor = (route: string, isDark: boolean): string | undefined
  * replace them all, so on those phones every choice looked the same. "Atlas" keeps the
  * system look. Other platforms use their system families.
  */
-const bundled = (file: string, system: string) => (Platform.OS === 'android' ? file : system);
+/** A font shipped with the app: Android names the file, the Windows app (web) loads it with @font-face (web/index.html) and falls back to the system font. */
+const bundled = (file: string, system: string) => (Platform.OS === 'android' ? file : Platform.OS === 'web' ? `${file}, ${system}` : system);
 export const FONT_CHOICES: Array<{ id: FontId; name: string; heading: string; body: string }> = [
-  { id: 'atlas', name: 'Atlas', heading: 'serif', body: 'sans-serif' },
+  // The default: Space Grotesk headings over Inter text (the bundled fonts on Android and in the Windows app).
+  { id: 'atlas', name: 'Quiet (default)', heading: bundled('AtlasGrotesk', 'sans-serif'), body: bundled('AtlasClean', 'sans-serif') },
+  { id: 'classic', name: 'Atlas classic', heading: 'serif', body: 'sans-serif' },
   { id: 'sans', name: 'Clean', heading: bundled('AtlasClean', 'sans-serif'), body: bundled('AtlasClean', 'sans-serif') },
   { id: 'serif', name: 'Book', heading: bundled('AtlasBook', 'serif'), body: bundled('AtlasBook', 'serif') },
   { id: 'mono', name: 'Terminal', heading: bundled('AtlasMono', 'monospace'), body: bundled('AtlasMono', 'monospace') },
@@ -224,7 +233,8 @@ export function applyAppearanceColors(base: ThemeColors, isDark: boolean, appear
   const ac = accent && (isDark ? accent.dark : accent.light);
   const custom = appearance.custom && (isDark ? appearance.custom.dark : appearance.custom.light);
   const colorful = appearance.layoutMode === 'colorful';
-  const colorfulAccent = isDark ? ACCENTS[3].dark : ACCENTS[5].light;
+  const accentOf = (id: AccentId) => ACCENTS.find((x) => x.id === id)!;
+  const colorfulAccent = isDark ? accentOf('violet').dark : accentOf('teal').light;
   const colorfulSurfaces = isDark
     ? surfaces(['#11152B', '#211D38', '#252F43', '#303950', '#3E4160', '#545B77'])
     : surfaces(['#F3F6FF', '#FFF9EC', '#E8F6F3', '#DFF0FF', '#D4DEED', '#B6CEED']);

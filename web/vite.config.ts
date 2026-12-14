@@ -127,7 +127,7 @@ export default defineConfig(({ mode }) => {
               injectRegister: false,
               manifest: false, // public/manifest.webmanifest is hand written
               injectManifest: {
-                globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2,ttf,wasm}'],
+                globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2,ttf,otf,wasm}'],
                 maximumFileSizeToCacheInBytes: 64 * 1024 * 1024,
               },
               devOptions: { enabled: false },

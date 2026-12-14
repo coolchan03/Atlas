@@ -10,7 +10,7 @@ function show(text: string, action: string, onAction: () => void) {
   hide();
   el = document.createElement('div');
   el.setAttribute('role', 'status');
-  el.style.cssText = `position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:2147482000;max-width:460px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#141414;color:#EDEDED;border:1px solid #2c2c2c;border-radius:8px;padding:10px 12px;font:13px ${FONT};box-shadow:0 6px 24px rgba(0,0,0,.45)`;
+  el.style.cssText = `position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:2147482000;max-width:460px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#141414;color:#EDEBE6;border:1px solid #262D3A;border-radius:8px;padding:10px 12px;font:13px ${FONT};box-shadow:0 6px 24px rgba(0,0,0,.45)`;
   const t = document.createElement('span');
   t.textContent = text;
   const row = document.createElement('span');
@@ -18,12 +18,12 @@ function show(text: string, action: string, onAction: () => void) {
   const mk = (label: string, color: string, fn: () => void) => {
     const b = document.createElement('button');
     b.textContent = label;
-    b.style.cssText = `font:13px ${FONT};padding:6px 10px;border-radius:6px;border:1px solid #2c2c2c;background:#0A0A0A;color:${color};cursor:pointer`;
+    b.style.cssText = `font:13px ${FONT};padding:6px 10px;border-radius:6px;border:1px solid #262D3A;background:#171C25;color:${color};cursor:pointer`;
     b.onclick = fn;
     return b;
   };
-  row.appendChild(mk(action, '#34d399', onAction));
-  row.appendChild(mk('Later', '#9a9a9a', () => { try { sessionStorage.setItem(DISMISS, '1'); } catch { /* ok */ } hide(); }));
+  row.appendChild(mk(action, '#F0A53A', onAction));
+  row.appendChild(mk('Later', '#7D8290', () => { try { sessionStorage.setItem(DISMISS, '1'); } catch { /* ok */ } hide(); }));
   el.append(t, row);
   document.body.appendChild(el);
 }

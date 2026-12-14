@@ -19,7 +19,7 @@ export default function Slider({ value = 0, minimumValue = 0, maximumValue = 1, 
         step={step || (maximumValue - minimumValue) / 1000}
         value={v}
         disabled={disabled}
-        style={{ width: '100%', accentColor: minimumTrackTintColor ?? thumbTintColor ?? '#34d399' }}
+        style={{ width: '100%', accentColor: minimumTrackTintColor ?? thumbTintColor ?? '#F0A53A' }}
         onChange={(e) => { const n = Number(e.target.value); setV(n); onValueChange?.(n); }}
         onPointerUp={() => onSlidingComplete?.(v)}
         onKeyUp={() => onSlidingComplete?.(v)}

@@ -1,18 +1,32 @@
 <div align="center">
 
-<img src="src/assets/logo.png" alt="Atlas" width="120" />
+<img src="web/public/icons/icon-256.png" alt="Atlas" width="112" />
 
 # Atlas
 
-### An offline AI, library and field guide for your phone or tablet
+### A private AI assistant that runs on your own phone and PC
 
-**For emergencies, travel and life off the grid, for becoming an expert at anything, and for a private assistant you can talk to. Everything runs on the device. No internet needed once it is set up.**
+Chat, code, research, plan a job search or a small business, and keep working with no signal. Models run on the device, and nothing leaves it unless you use a web tool or connect a computer or cloud model.
 
-[**Download the latest Android app (APK)**](https://github.com/coolchan03/Atlas/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/coolchan03/Atlas?label=Android&color=F0A53A&labelColor=0F131A)](https://github.com/coolchan03/Atlas/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-installer%20and%20portable-F0A53A?labelColor=0F131A)](https://github.com/coolchan03/Atlas/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-B4B7BF?labelColor=0F131A)](LICENSE)
+
+[**Download for Android**](https://github.com/coolchan03/Atlas/releases/latest) &nbsp;&middot;&nbsp; [**Download for Windows**](https://github.com/coolchan03/Atlas/releases) &nbsp;&middot;&nbsp; [**Open the web app**](https://coolchan03.github.io/Atlas/)
 
 </div>
 
 ---
+
+## What it is good at
+
+| | |
+|---|---|
+| **Chat and code** <br> Local models through llama.cpp, coding chats with a task list and a review pass, overnight coding loops, GitHub, VS Code and a code sandbox. | **Work** <br> A kit for each job you apply to (company brief, tailored resume, cover letter, mock interview) and a practice manager for consultants and bookkeepers. |
+| **Research and learning** <br> Quick answers with sources, private multi-engine search, literature reviews, study guides, quizzes and podcasts made from your own documents. | **Roundtable** <br> Several AI roles talk a question through: a business team, an idea stress test, a code review panel, a resume roast, debates and games. |
+| **Runs while you sleep** <br> Scheduled and overnight tasks, watchers for pages, repos, channels and company filings, and a morning briefing. | **Off the grid** <br> Emergency cards, the Survival Manual, offline maps, encyclopedias and phrases, all with no internet once set up. |
+
+Make it look the way you like: the default Quiet look, Atlas classic, more than twenty palettes, skins from Windows 95 to Material You, ten fonts, your own picture behind every screen, or a theme you import.
 
 ## Install
 
@@ -64,6 +78,7 @@ Roles take turns on your phone's model, each under its own persona, and you join
 - **Language role-play** – practice a real situation in another language while a coach corrects each message.
 - **Interview** – the app asks about a memory or a person, one question at a time, then writes the story using only what you said.
 - **Lesson for a child** – a short story at the child's age, then a gentle quiz.
+- **Work rooms** – Mock interview, Resume roast, Salary talk, Business team (CEO, CFO, marketing, compliance and sales), App planning with a Start building button, Idea stress test, Code review panel, Peer review and Class from a document.
 
 For a debate podcast where each side is a different model, run a Debate with a model for each role, then press Make an audio episode. Every role keeps its own voice when you press Listen (a fourth speaker, as in the writers' room, is the first voice at a higher pitch). A finished session can become an audio episode in the podcast player, and every session is saved so a game can be continued. Long sessions stay inside a small model's memory because older turns are folded into a short summary.
 
@@ -83,6 +98,11 @@ Pick a project and get a study guide, flashcards, a quiz, a mind map, an answer 
 
 ### Also
 Image generation, vision models, models on a computer on your Wi-Fi (Ollama, LM Studio), backup and restore, low-battery mode, and layouts for phones, foldables and large tablets.
+
+### Work: job search and your own practice
+- **Job applications** – paste a posting and Atlas keeps its kit together: a company brief with sources, a resume tailored only from what your resume says, a cover letter draft, follow-up reminders and the interview date. Practise with **Mock interview**, **Resume roast** and **Salary talk** in Roundtable.
+- **My practice** – for consultants, bookkeepers and tax preparers: clients from lead to past, deadlines with reminders, logged time and invoice PDFs, intake questionnaires and document lists, engagement letters from your own template, a setup checklist and a pricing helper. Tax and legal notes say where to check them and are not professional advice.
+- **Folder helper** – ask any model about the documents in a folder, or tidy it into folders by kind or topic, with undo. Nothing is deleted.
 
 ## Privacy
 Chats, documents, notes, locations and voice stay on your device. The internet is only used when you download something or use a web tool, and off-grid mode turns web tools off completely.

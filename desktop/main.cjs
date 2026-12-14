@@ -90,7 +90,7 @@ function createWindow() {
     ...ws.state,
     minWidth: 360, minHeight: 520,
     show: false,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: '#0F131A',
     title: 'Atlas',
     icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true,

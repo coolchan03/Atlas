@@ -14,77 +14,79 @@ export type ThemeShadows = {
 };
 
 // ── Light palette ──────────────────────────────────────────────────
+// "Quiet instrument": a warm paper ground, white cards, ink text and one amber accent.
 export const COLORS_LIGHT = {
   // Primary accent
-  primary: '#B3620F',
-  primaryDark: '#8F4C08',
-  primaryLight: '#D98E3A',
+  primary: '#A34E06',
+  primaryDark: '#823E05',
+  primaryLight: '#C9722A',
 
   // Backgrounds
-  background: '#FBF8F2',
-  surface: '#F3EDE1',
-  surfaceLight: '#EAE2D2',
-  surfaceHover: '#E1D7C4',
+  background: '#F6F5F1',
+  surface: '#FFFFFF',
+  surfaceLight: '#ECEAE4',
+  surfaceHover: '#E3E0D8',
 
   // Text hierarchy
-  text: '#1D1A16',
-  textSecondary: '#5A534A',
-  textMuted: '#8C8478',
-  textDisabled: '#C4BBAD',
+  text: '#16181D',
+  textSecondary: '#4A4F5A',
+  textMuted: '#6B7080',
+  textDisabled: '#B9BCC4',
 
   // Borders
-  border: '#E4DACA',
-  borderLight: '#D6CAB5',
-  borderFocus: '#B3620F',
+  border: '#DEDBD3',
+  borderLight: '#CFCBC1',
+  borderFocus: '#A34E06',
 
   // Semantic colors
   success: '#4D7C0F',
-  warning: '#1D1A16',
+  warning: '#16181D',
   error: '#DC2626',
   trending: '#D97706',
   errorBackground: 'rgba(220, 38, 38, 0.10)',
-  info: '#5A534A',
+  info: '#4A4F5A',
 
   // Special
   overlay: 'rgba(0, 0, 0, 0.4)',
-  divider: '#EAE2D2',
+  divider: '#ECEAE4',
 };
 
 // ── Dark palette ───────────────────────────────────────────────────
+// "Quiet instrument" at night: graphite ink, raised panels a step lighter, and the same amber, brighter.
 export const COLORS_DARK = {
   // Primary accent
-  primary: '#F2A93B',
-  primaryDark: '#D98E1F',
-  primaryLight: '#F8C56E',
+  primary: '#F0A53A',
+  primaryDark: '#D48C22',
+  primaryLight: '#F6C474',
 
   // Backgrounds
-  background: '#0D1321',
-  surface: '#151D2E',
-  surfaceLight: '#1C2639',
-  surfaceHover: '#243049',
+  background: '#0F131A',
+  surface: '#171C25',
+  surfaceLight: '#202734',
+  surfaceHover: '#283041',
 
   // Text hierarchy
-  text: '#F4EFE6',
-  textSecondary: '#B7B2A8',
-  textMuted: '#857F75',
-  textDisabled: '#4A4F5C',
+  text: '#EDEBE6',
+  textSecondary: '#B4B7BF',
+  textMuted: '#7D8290',
+  textDisabled: '#464C59',
 
   // Borders
-  border: '#222C40',
-  borderLight: '#2C3850',
-  borderFocus: '#F2A93B',
+  border: '#262D3A',
+  borderLight: '#313949',
+  borderFocus: '#F0A53A',
 
   // Semantic colors
   success: '#A3C76B',
-  warning: '#F4EFE6',
+  warning: '#EDEBE6',
   error: '#C75050',
   trending: '#F59E0B',
   errorBackground: 'rgba(239, 68, 68, 0.15)',
-  info: '#B7B2A8',
+  info: '#B4B7BF',
 
   // Special
-  overlay: 'rgba(5, 8, 15, 0.75)',
-  divider: '#1A2335',
+  overlay: 'rgba(5, 8, 12, 0.75)',
+  divider: '#1E2430',
 };
 
 // ── Light shadows ────────────────────────────────────────────────────
@@ -101,7 +103,7 @@ export const SHADOWS_LIGHT: ThemeShadows = {
     boxShadow: '0px 4px 18px 0px rgba(0,0,0,0.35)',
   },
   glow: {
-    boxShadow: '0px 0px 12px 0px rgba(179,98,15,0.25)',
+    boxShadow: '0px 0px 12px 0px rgba(163,78,6,0.25)',
   },
 };
 
@@ -117,7 +119,7 @@ export const SHADOWS_DARK: ThemeShadows = {
     boxShadow: '0px 0px 10px 0px rgba(255,255,255,0.25)',
   },
   glow: {
-    boxShadow: '0px 0px 8px 0px rgba(242,169,59,0.30)',
+    boxShadow: '0px 0px 8px 0px rgba(240,165,58,0.30)',
   },
 };
 
@@ -145,7 +147,7 @@ export function createElevation(colors: ThemeColors) {
       borderColor: colors.borderLight,
       borderRadius: 16,
       blur: {
-        ios: { blurAmount: 10, blurType: colors.background === '#0D1321' ? 'dark' : 'light' },
+        ios: { blurAmount: 10, blurType: colors.background === '#0F131A' ? 'dark' : 'light' },
         android: { overlayColor: colors.overlay },
       },
     },
@@ -155,7 +157,7 @@ export function createElevation(colors: ThemeColors) {
       borderColor: colors.primary,
       borderRadius: 16,
       blur: {
-        ios: { blurAmount: 15, blurType: colors.background === '#0D1321' ? 'dark' : 'light' },
+        ios: { blurAmount: 15, blurType: colors.background === '#0F131A' ? 'dark' : 'light' },
         android: { overlayColor: colors.overlay },
       },
     },

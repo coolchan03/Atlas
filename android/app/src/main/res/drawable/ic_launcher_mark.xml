@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Atlas mark: a two-tone navigation arrow (the "A") with an AI sparkle. Same geometry as the
-     legacy PNGs; keep inside the 66dp safe zone. -->
+<!-- Atlas mark, North needle: an amber compass needle in a thin ring. Inside the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#FFFFC86B" android:pathData="M54,30L34,77L54,66.5Z" />
-    <path android:fillColor="#FFF08A24" android:pathData="M54,30L74,77L54,66.5Z" />
-    <path android:fillColor="#FFFFF4DC"
-        android:pathData="M72,29L73.32,33.68L78,35L73.32,36.32L72,41L70.68,36.32L66,35L70.68,33.68Z" />
+    <path android:strokeColor="#FF2A3242" android:strokeWidth="1.88" android:fillColor="#00000000" android:pathData="M54,25.81a28.19,28.19 0,1 1,0,56.38a28.19,28.19 0,1 1,0,-56.38" />
+    <path android:fillColor="#FF3A4456" android:pathData="M54.00,84.07L63.40,52.12L54.00,56.82Z" />
+    <path android:fillColor="#FF2A3242" android:pathData="M54.00,84.07L44.60,52.12L54.00,56.82Z" />
+    <path android:fillColor="#FFF0A53A" android:pathData="M54.00,23.93L63.40,55.88L54.00,51.18Z" />
+    <path android:fillColor="#FFC97F1E" android:pathData="M54.00,23.93L44.60,55.88L54.00,51.18Z" />
 </vector>
