@@ -3,11 +3,12 @@
  * pages (found by their name or by what people call them: "dark mode", "delete files", "PIN"). Pure, so ranking is tested
  * without a device. Locked chats and the hidden course project are never searched.
  */
-export type SearchKind = 'screen' | 'chat' | 'project' | 'model' | 'document' | 'agent' | 'tool';
+export type SearchKind = 'screen' | 'setting' | 'chat' | 'project' | 'model' | 'document' | 'agent' | 'tool';
 export interface SearchHit { kind: SearchKind; id: string; title: string; detail?: string; route: string; params?: object; icon: string; score: number }
 
 import type {RootStackParamList} from '../navigation/types';
 import { shownOnly } from '../platform/featureSupport';
+import { SETTINGS_INDEX } from './settingsIndex.generated';
 
 /** Screens added with registerScreen (extraScreens.ts) are not in RootStackParamList, so they are named here. */
 type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper';
@@ -119,12 +120,42 @@ const DESTINATIONS: Destination[] = [
   { title: 'About you', route: 'AboutYou', icon: 'user', keywords: 'about me profile preferences personal details memory' },
   { title: 'Agent activity', route: 'AgentActivity', icon: 'activity', keywords: 'agent log what did it do actions history' },
   { title: 'Tool audit', route: 'ToolAudit', icon: 'list', keywords: 'tools used audit log calls history' },
+  { title: 'Home', route: 'Main', params: { screen: 'HomeTab' }, icon: 'home', keywords: 'home start overview quick starts' },
+  { title: 'Chats', route: 'Main', params: { screen: 'ChatsTab' }, icon: 'message-circle', keywords: 'all chats conversations history list' },
+  { title: 'Workspace', route: 'Main', params: { screen: 'ProjectsTab' }, icon: 'folder', keywords: 'workspace projects agents study' },
+  { title: 'Models', route: 'Main', params: { screen: 'ModelsTab' }, icon: 'cpu', keywords: 'models download import manage' },
+  { title: 'Settings', route: 'Main', params: { screen: 'SettingsTab' }, icon: 'settings', keywords: 'settings preferences options heat guard low battery' },
+  { title: 'Download a model', route: 'ModelDownload', icon: 'download', keywords: 'first model download recommended get started' },
+  { title: 'Trip phrase planner', route: 'VacationBasics', icon: 'map-pin', keywords: 'trip vacation holiday phrases plan travel language basics' },
+  { title: 'Music score editor', route: 'ScoreEditor', icon: 'music', keywords: 'sheet music score notes edit compose notation' },
   { title: 'Crossword', route: 'Crossword', icon: 'grid', keywords: 'crossword puzzle game words' },
   { title: 'Word search', route: 'WordSearch', icon: 'search', keywords: 'word search puzzle game' },
 ];
 
 /** The screens the search can open, for the AI that picks one (askWhere.ts). */
 export const listDestinations = (): Array<{ title: string; route: string; params?: object; icon: string; keywords: string }> => shownOnly(DESTINATIONS, (d) => d.route);
+
+const TAB_ROUTES = new Set(['HomeTab', 'ChatsTab', 'ProjectsTab', 'ModelsTab', 'SettingsTab', 'BriefTab']);
+
+/** Where a page lives: a tab is opened through Main, a screen by its own name. */
+function pageOf(route: string): { title: string; route: string; params?: object } | null {
+  if (TAB_ROUTES.has(route)) {
+    const d = DESTINATIONS.find((x) => x.route === 'Main' && (x.params as { screen?: string })?.screen === route);
+    return { title: d?.title ?? (route === 'BriefTab' ? 'Daily briefing' : route), route: 'Main', params: { screen: route } };
+  }
+  const d = DESTINATIONS.find((x) => x.route === route && !x.params);
+  return d ? { title: d.title, route: d.route } : null;
+}
+
+/**
+ * Single settings (a switch, a slider, a choice) on pages the search can open. Settings that sit on a page needing
+ * an item (one agent, one project) are left out: there is no one page to open.
+ */
+export const listSettings = (): Array<{ label: string; route: string; params?: object; page: string }> =>
+  shownOnly([...SETTINGS_INDEX], (s) => s.route).flatMap((s) => {
+    const page = pageOf(s.route);
+    return page ? [{ label: s.label, route: page.route, params: page.params, page: page.title }] : [];
+  });
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '');
 
@@ -187,6 +218,29 @@ function toolHits(tools: NonNullable<SearchData['tools']>, q: string, words: str
   });
 }
 
+function settingHits(q: string, words: string[]): SearchHit[] {
+  return listSettings().flatMap((st) => {
+    const score = rank(st.label, q, words) * 3;
+    return score ? [{ kind: 'setting' as const, id: `${st.route}:${JSON.stringify(st.params ?? {})}:${st.label}`, title: st.label, detail: `In ${st.page}`, route: st.route, params: st.params, icon: 'sliders', score }] : [];
+  });
+}
+
+/** Chats by title or by what was said. Opening one carries the words, so the chat jumps to the first message that says them. */
+function chatHits(raw: string, data: SearchData): SearchHit[] {
+  const q = norm(raw);
+  const words = q.split(/\s+/).filter(Boolean);
+  return data.conversations.flatMap((c) => {
+    if (!canSearchChat(c, data.projects)) return [];
+    const byTitle = rank(c.title, q, words);
+    const said = c.messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.isSystemInfo && norm(m.content).includes(q));
+    if (!byTitle && !said.length) return [];
+    const count = said.length > 1 ? `${said.length} matches. ` : '';
+    const detail = said.length ? `${count}${snippet(said[0].content, q)}` : undefined;
+    const params = said.length ? { conversationId: c.id, find: raw } : { conversationId: c.id };
+    return [{ kind: 'chat' as const, id: c.id, title: c.title || 'Chat', detail, route: 'Chat', params, icon: 'message-circle', score: byTitle ? byTitle * 3 : 1 }];
+  });
+}
+
 export function searchEverything(query: string, data: SearchData, limit = 6): SearchHit[] {
   const q = norm(query.trim());
   if (q.length < 2) return [];
@@ -197,20 +251,14 @@ export function searchEverything(query: string, data: SearchData, limit = 6): Se
     const score = Math.max(rank(d.title, q, words) * 3, rank(d.keywords, q, words) * 2, words.length > 1 ? 0 : (norm(d.keywords).split(/\s+/).some((k) => k.startsWith(q)) ? 4 : 0));
     if (score) hits.push({ kind: 'screen', id: d.params ? `${d.route}:${JSON.stringify(d.params)}` : d.route, title: d.title, route: d.route, params: d.params, icon: d.icon, score });
   }
-  for (const c of data.conversations) {
-    if (!canSearchChat(c, data.projects)) continue;
-    const byTitle = rank(c.title, q, words);
-    const said = c.messages.find((m) => (m.role === 'user' || m.role === 'assistant') && !m.isSystemInfo && norm(m.content).includes(q));
-    if (byTitle || said) {
-      hits.push({ kind: 'chat', id: c.id, title: c.title || 'Chat', detail: byTitle ? undefined : snippet(said!.content, q), route: 'Chat', params: { conversationId: c.id }, icon: 'message-circle', score: byTitle ? byTitle * 3 : 1 });
-    }
-  }
+  hits.push(...settingHits(q, words), ...chatHits(query.trim(), data));
   for (const p of data.projects) { const hit = projectHit(p, q, words); if (hit) hits.push(hit); }
   for (const m of data.models) {
     const score = rank(m.name, q, words) * 3;
     if (score) hits.push({ kind: 'model', id: m.id, title: m.name, route: 'ModelTest', params: { modelId: m.id }, icon: 'cpu', score });
   }
   hits.push(...agentHits(data.agents ?? [], q, words), ...toolHits(data.tools ?? [], q, words));
-  const order: SearchKind[] = ['screen', 'chat', 'project', 'model', 'agent', 'tool'];
-  return order.flatMap((k) => hits.filter((h) => h.kind === k).sort((a, b) => b.score - a.score).slice(0, limit));
+  const order: SearchKind[] = ['screen', 'setting', 'chat', 'project', 'model', 'agent', 'tool'];
+  // Chats get more room: what was said in them is what people search for most.
+  return order.flatMap((k) => hits.filter((h) => h.kind === k).sort((a, b) => b.score - a.score).slice(0, k === 'chat' ? limit * 3 : limit));
 }

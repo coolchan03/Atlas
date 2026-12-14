@@ -9,13 +9,14 @@ import { canSearchChat, searchEverything, type SearchHit, type SearchKind } from
 import { commandHits } from './commandPalette';
 import { useCommandPalette } from '../stores/commandPaletteStore';
 import { askWhere } from './askWhere';
+import { useFindOnPage } from './findOnPage';
 import { searchDocuments } from './documentSearch';
 import { useAgentStore } from '../stores/agentStore';
 import { AVAILABLE_TOOLS } from '../services/tools/registry';
 
-const HEADINGS: Record<SearchKind, string> = { screen: 'Screens and settings', chat: 'Chats', project: 'Projects', model: 'Models', document: 'Documents', agent: 'Agents', tool: 'Tools' };
+const HEADINGS: Record<SearchKind, string> = { screen: 'Pages', setting: 'Settings', chat: 'Chats', project: 'Projects', model: 'Models', document: 'Documents', agent: 'Agents', tool: 'Tools' };
 
-/** One box that finds chats (and what was said in them), projects, models, and every screen and settings page. */
+/** One box that finds chats (and what was said in them), projects, models, every page, and every single setting. */
 export const SearchScreen: React.FC = () => {
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
@@ -48,6 +49,7 @@ export const SearchScreen: React.FC = () => {
       useChatStore.getState().setActiveConversation(h.id);
     }
     if (h.kind === 'screen') useCommandPalette.getState().visited(h.route);
+    if (h.kind === 'setting') useFindOnPage.getState().show(h.title);
     navigation.navigate(h.route, h.params);
   };
   const kinds = (Object.keys(HEADINGS) as SearchKind[]).filter((k) => hits.some((h) => h.kind === k));

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { CommandPalette } from '../components/CommandPalette';
 import { ShortcutsList } from '../components/ShortcutsList';
+import { FindOnPageBar } from '../components/FindOnPageBar';
 import { currentTarget } from '../platform/featureSupport';
 import { DesktopSidebar } from './DesktopSidebar';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
@@ -44,7 +45,7 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
   const setSidebarWidth = useDesktopLayout((s) => s.setSidebarWidth);
   const chatFirst = useChatFirstDesktop();
   useEffect(() => { if (enabled && chatFirst) openOnChat(); }, [enabled, chatFirst]);
-  if (!enabled) return <>{children}</>;
+  if (!enabled) return <>{children}<FindOnPageBar /></>;
   const sidebar = showsDesktopSidebar(currentTarget(), width);
   return (
     <View style={sidebar ? styles.row : styles.fill}>
@@ -56,6 +57,7 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
       </View>
       <CommandPalette />
       <ShortcutsList />
+      <FindOnPageBar />
     </View>
   );
 };

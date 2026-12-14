@@ -28,7 +28,7 @@ describe('search everything', () => {
     const said = searchEverything('sourdough', data).find((h) => h.kind === 'chat')!;
     expect(said.id).toBe('c2');
     expect(said.detail).toMatch(/sourdough/);
-    expect(said.params).toEqual({ conversationId: 'c2' });
+    expect(said.params).toEqual({ conversationId: 'c2', find: 'sourdough' });
   });
 
   it('finds projects and models, never the hidden course project, and ignores very short queries', () => {
