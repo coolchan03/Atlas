@@ -20,7 +20,7 @@ export { braveSearch };
 import { forceHttps, isBlockedUrl } from './urlSafety';
 import { evaluateExpression } from '../../utils/arithmetic';
 import { runCodingTask } from '../../coding/codingTool';
-import { runSuiteTests } from '../../coding/sandboxTestRunner';
+import { runCodingTests } from '../../coding/sandboxTestRunner';
 import { PERSON_TOOL_NAMES } from './personTools';
 import { RESUME_TOOL_IDS, runResumeTool } from '../../resume/resumeTools';
 import { WORK_TOOL_IDS, runWorkTool } from './workTools';
@@ -89,9 +89,9 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     if (chatId && isBigTask(task) && !hasPlan(chatId)) return PLAN_FIRST_MESSAGE;
     const remember = typeof call.arguments?.remember === 'string' ? call.arguments.remember : undefined;
     const testFirst = call.arguments?.test_first === true
-      ? { command: typeof call.arguments.test_command === 'string' ? call.arguments.test_command : '', runTests: runSuiteTests }
+      ? { command: typeof call.arguments.test_command === 'string' ? call.arguments.test_command : '', runTests: (command: string) => runCodingTests(command, chatId) }
       : undefined;
-    return runCodingTask(task, { projectId: call.context?.projectId, remember, testFirst, review: call.arguments?.review === true });
+    return runCodingTask(task, { projectId: call.context?.projectId, conversationId: chatId, remember, testFirst, review: call.arguments?.review === true });
   }
   switch (call.name) {
     case 'web_search': {

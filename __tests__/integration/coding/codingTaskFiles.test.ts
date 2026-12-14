@@ -1,0 +1,122 @@
+/**
+ * How coding_task reads and writes the project's files: it shows the model the files the task names, retries an exact edit that
+ * did not match, stops when a write is declined, holds an unattended run's files instead of writing them, and writes into the
+ * work folder in a Windows coding chat. Fakes sit at the device boundary only: the model call and the file calls.
+ */
+import * as DT from '../../../src/atlasTools/deviceTools';
+import { completeSmallTask } from '../../../src/services/engines';
+import { runCodingTask, pathsInTask, currentFilesBlock } from '../../../src/coding/codingTool';
+import { listHeldChanges } from '../../../src/coding/dependencyGate';
+import { useWorkFolder } from '../../../src/coding/workFolder';
+import { useChatStore } from '../../../src/stores/chatStore';
+
+jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn() }));
+jest.mock('../../../src/atlasTools/deviceTools', () => ({
+  readFile: jest.fn(),
+  readWholeText: jest.fn(),
+  writeFile: jest.fn(),
+  readBudget: () => 6000,
+}));
+
+const files = new Map<string, string>();
+const model = completeSmallTask as jest.Mock;
+const promptOf = (call: number): string => model.mock.calls[call][0][0].content;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  files.clear();
+  (DT.readFile as jest.Mock).mockImplementation(async (p: string) => files.get(p) ?? `File not found: ${p}`);
+  (DT.readWholeText as jest.Mock).mockImplementation(async (p: string) => files.get(p) ?? null);
+  (DT.writeFile as jest.Mock).mockImplementation(async (p: string, c: string) => { files.set(p, c); return `Wrote ${p}`; });
+});
+
+describe('the files a task names', () => {
+  it('finds paths in the task text, without links or node_modules', () => {
+    expect(pathsInTask('Fix the total in src/cart.ts and update ./README.md, see https://x.io/a.js and node_modules/a/b.js'))
+      .toEqual(['src/cart.ts', 'README.md']);
+  });
+
+  it('shows each file as it is now, within the budget, and leaves out files that do not exist', async () => {
+    const read = async (p: string) => (p === 'a.ts' ? 'x'.repeat(1000) : null);
+    const block = await currentFilesBlock(['a.ts', 'missing.ts'], read, 600);
+    expect(block).toContain('--- a.ts (as it is now)');
+    expect(block).toContain('the rest of the file is not shown');
+    expect(block).not.toContain('missing.ts');
+    expect(await currentFilesBlock(['missing.ts'], read, 600)).toBe('');
+  });
+
+  it('puts the current text of a named file in the coding prompt', async () => {
+    files.set('src/cart.ts', 'export const total = (xs: number[]) => xs.length;');
+    model.mockResolvedValue(JSON.stringify({ files: [{ path: 'src/cart.ts', content: 'export const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);', summary: 'Sums.' }] }));
+    await runCodingTask('Make total in src/cart.ts add the numbers');
+    expect(promptOf(0)).toContain('xs.length');
+  });
+});
+
+it('edits a long file from its whole text, so nothing past the first page is lost', async () => {
+  const long = `${'// line\n'.repeat(3000)}export const end = 1;\n`;
+  files.set('src/big.ts', long);
+  model.mockResolvedValue(JSON.stringify({ files: [{ path: 'src/big.ts', edits: [{ old: 'export const end = 1;', new: 'export const end = 2;' }], summary: 'Bumps end.' }] }));
+  await runCodingTask('Set end to 2 in src/big.ts');
+  expect(files.get('src/big.ts')).toBe(long.replace('end = 1', 'end = 2'));
+});
+
+it('sends an edit that did not match back once with the file as it is, and writes the second try', async () => {
+  files.set('src/a.ts', 'const greeting = "hi";\n');
+  model
+    .mockResolvedValueOnce(JSON.stringify({ files: [{ path: 'src/a.ts', edits: [{ old: 'const greet = "hi";', new: 'const greet = "hello";' }], summary: '' }] }))
+    .mockResolvedValueOnce(JSON.stringify({ files: [{ path: 'src/a.ts', edits: [{ old: 'const greeting = "hi";', new: 'const greeting = "hello";' }], summary: 'Says hello.' }] }));
+  const reply = await runCodingTask('Say hello');
+  expect(model).toHaveBeenCalledTimes(2);
+  expect(promptOf(1)).toContain('could not be applied');
+  expect(promptOf(1)).toContain('const greeting = "hi";');
+  expect(files.get('src/a.ts')).toBe('const greeting = "hello";\n');
+  expect(reply).toContain('src/a.ts');
+});
+
+it('stops and says so when the person declines a write, instead of reporting it written', async () => {
+  (DT.writeFile as jest.Mock).mockImplementation(async (p: string, c: string) => {
+    if (p === 'src/b.ts') return 'The user declined writing src/b.ts.';
+    files.set(p, c);
+    return `Wrote ${p}`;
+  });
+  model.mockResolvedValue(JSON.stringify({ files: [
+    { path: 'src/a.ts', content: 'a', summary: 'A.' },
+    { path: 'src/b.ts', content: 'b', summary: 'B.' },
+  ] }));
+  const reply = await runCodingTask('Write a and b');
+  expect(reply).toContain('Stopped: src/b.ts was not written');
+  expect(reply).toContain('Written before that: src/a.ts');
+  expect(files.has('src/b.ts')).toBe(false);
+});
+
+it('holds an unattended run for approval and writes nothing while nobody is there', async () => {
+  files.set('src/a.ts', 'old');
+  model.mockResolvedValue(JSON.stringify({ files: [{ path: 'src/a.ts', content: 'new', summary: 'Updates a.' }] }));
+  const before = listHeldChanges().length;
+  const reply = await runCodingTask('Update src/a.ts', { unattended: true });
+  expect(DT.writeFile).not.toHaveBeenCalledWith('src/a.ts', expect.anything(), expect.anything());
+  expect(files.get('src/a.ts')).toBe('old');
+  expect(reply).toContain('Held for your approval');
+  const held = listHeldChanges();
+  expect(held.length).toBe(before + 1);
+  expect(held[held.length - 1].files.map((f: { path: string }) => f.path)).toEqual(['src/a.ts']);
+});
+
+describe('in a Windows coding chat with a work folder', () => {
+  const g = globalThis as { atlasHost?: unknown };
+  beforeEach(() => {
+    useWorkFolder.setState({ folder: 'C:\\code\\shop' });
+    g.atlasHost = { pickFolder: async () => 'C:\\code\\shop', grantFolder: jest.fn().mockResolvedValue({ ok: true }) };
+    useChatStore.setState({ conversations: [{ id: 'code', kind: 'coding', messages: [] } as never] });
+  });
+  afterEach(() => { delete g.atlasHost; useWorkFolder.setState({ folder: '' }); });
+
+  it('reads and writes the files in the work folder', async () => {
+    files.set('/C:/code/shop/src/a.ts', 'export const a = 1;');
+    model.mockResolvedValue(JSON.stringify({ files: [{ path: 'src/a.ts', edits: [{ old: 'a = 1', new: 'a = 2' }], summary: 'Bumps a.' }] }));
+    await runCodingTask('Set a to 2 in src/a.ts', { conversationId: 'code' });
+    expect(promptOf(0)).toContain('export const a = 1;');
+    expect(DT.writeFile).toHaveBeenCalledWith('/C:/code/shop/src/a.ts', 'export const a = 2;', false);
+  });
+});

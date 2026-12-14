@@ -73,7 +73,7 @@ export async function listFiles(path?: string): Promise<string> {
 export let lastFileRead = 0;
 
 /** How much file text fits in one tool result for the loaded model (about a third of its memory). */
-function readBudget(): number {
+export function readBudget(): number {
   try {
     const { llmService } = require('../services/llm');
     const ctx = Number(llmService.getPerformanceSettings?.()?.contextLength) || 4096;
@@ -115,6 +115,17 @@ export async function readFile(path: string, offset = 0): Promise<string> {
   return end < t.length || start > 0
     ? `${part}\n\n(Showing characters ${start}-${end} of ${t.length}. To read more, call read_file again with offset=${end}.)`
     : part;
+}
+
+/**
+ * The whole text of a file, for a tool that changes it. read_file pages a long file and adds a note at the end; a tool that
+ * edits the text and writes it back must never see that page, or the rest of the file would be lost. Null when the file
+ * does not exist.
+ */
+export async function readWholeText(path: string): Promise<string | null> {
+  const p = await resolvePath(path);
+  if (!(await RNFS.exists(p))) return null;
+  return RNFS.readFile(p, 'utf8');
 }
 
 export async function writeFile(path: string, content: string, append = false): Promise<string> {

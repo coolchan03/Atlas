@@ -12,7 +12,12 @@ import { DependencyApprovalCard } from '../../../src/coding/DependencyApprovalCa
 import { useRejectionRules } from '../../../src/coding/rejectionRuleStore';
 
 jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn() }));
-jest.mock('../../../src/atlasTools/deviceTools', () => ({ readFile: jest.fn(), writeFile: jest.fn() }));
+jest.mock('../../../src/atlasTools/deviceTools', () => {
+  const readFile = jest.fn();
+  // The coding tool reads whole files through readWholeText; here it reads the same fake files as readFile.
+  const readWholeText = async (path: string) => { const text = String(await readFile(path)); return text.startsWith('File not found') ? null : text; };
+  return { readFile, readWholeText, writeFile: jest.fn() };
+});
 
 const packageDraft = JSON.stringify({ files: [{ path: 'package.json', content: '{"dependencies":{"left-pad":"1.3.0"}}', summary: 'adds left-pad' }] });
 const plainDraft = JSON.stringify({ files: [{ path: 'src/totals.ts', content: 'export const total = 0;', summary: 'Totals stub.' }] });

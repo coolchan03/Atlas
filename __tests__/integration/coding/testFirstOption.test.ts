@@ -7,10 +7,12 @@ import { completeSmallTask } from '../../../src/services/engines';
 import { runCodingTask, TEST_FIRST_ATTEMPTS } from '../../../src/coding/codingTool';
 
 jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn() }));
-jest.mock('../../../src/atlasTools/deviceTools', () => ({
-  readFile: jest.fn(),
-  writeFile: jest.fn(),
-}));
+jest.mock('../../../src/atlasTools/deviceTools', () => {
+  const readFile = jest.fn();
+  // The coding tool reads whole files through readWholeText; here it reads the same fake files as readFile.
+  const readWholeText = async (path: string) => { const text = String(await readFile(path)); return text.startsWith('File not found') ? null : text; };
+  return { readFile, readWholeText, writeFile: jest.fn() };
+});
 
 beforeEach(() => {
   jest.clearAllMocks();

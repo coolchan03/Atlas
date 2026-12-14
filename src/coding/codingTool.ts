@@ -33,7 +33,7 @@ export const CODING_TOOL_DEF: ToolDefinition = {
     task: { type: 'string', description: 'What to build, in full: the files wanted and what each should do', required: true },
     remember: { type: 'string', description: 'Optional. A short note to keep for this project, such as a decision or a past failure. Later coding tasks in this project read it.' },
     test_first: { type: 'boolean', description: 'Optional. Write a failing test first, then code until the test command passes (up to 3 tries).' },
-    test_command: { type: 'string', description: 'When test_first is on: the name of a saved test suite (save one with run_code and save_as). The phone runs it after each try.' },
+    test_command: { type: 'string', description: 'When test_first is on: the name of a saved test suite (save one with run_code and save_as), or on the Windows app a command such as npm test or pytest, run in the work folder after each try (exit code 0 passes).' },
     review: { type: 'boolean', description: 'Optional. After writing, review the files for bugs and missing pieces and fix what the review finds (up to 2 rounds). Use it for anything more than a small change.' },
   },
 };
@@ -46,14 +46,39 @@ const OUTPUT_FORMAT = [
   'Each "old" must appear exactly once in the file, so include enough surrounding text to make it unique.',
 ].join('\n');
 
-/** The files and top-level names of the workspace, for the prompt. Empty when the folder cannot be read, so the task still runs. */
-async function projectMap(): Promise<string> {
+/** The files and top-level names of the project folder, for the prompt. Empty when the folder cannot be read, so the task still runs. */
+async function projectMap(root: string | null): Promise<string> {
   try {
-    const map = buildRepoMap(await readRepoFiles(await DT.workspaceDir()));
+    const map = buildRepoMap(await readRepoFiles(root ?? await DT.workspaceDir()));
     return map ? `Project files and their top-level names:\n${map}` : '';
   } catch {
     return '';
   }
+}
+
+/** Paths a task names, like src/app.ts or notes/plan.md. At most six, so a long task cannot pull in the whole project. */
+export function pathsInTask(task: string): string[] {
+  // Links are taken out first, so a web address in the task is not read as a file.
+  const found = task.replace(/\b[a-z][a-z+.-]*:\/\/\S+/gi, ' ').match(/[\w@.-]+(?:\/[\w@.-]+)*\.(?:tsx?|jsx?|mjs|cjs|py|rb|go|rs|java|kt|kts|swift|c|cc|cpp|h|cs|php|html?|css|scss|json|ya?ml|toml|md|sh|ps1|sql|xml|gradle)\b/g) ?? [];
+  return [...new Set(found.map((p) => p.replace(/^\.\//, '')).filter((p) => !/node_modules/.test(p)))].slice(0, 6);
+}
+
+/**
+ * The current text of the files a task names, for the prompt, so the model edits what is really there instead of guessing the
+ * "old" text of an exact edit. Bounded by `budget` characters in all; a file that does not exist yet is left out.
+ */
+export async function currentFilesBlock(paths: string[], read: (path: string) => Promise<string | null>, budget: number): Promise<string> {
+  const parts: string[] = [];
+  let left = budget;
+  for (const path of paths) {
+    if (left < 400) break;
+    const text = await read(path).catch(() => null);
+    if (text === null) continue;
+    const shown = text.length > left ? `${text.slice(0, left)}\n[... the rest of the file is not shown; send whole-file content only if you have read all of it]` : text;
+    left -= Math.min(text.length, left);
+    parts.push(`--- ${path} (as it is now)\n${shown}`);
+  }
+  return parts.length ? `Files the task names, as they are now. Copy "old" text for edits exactly from here:\n${parts.join('\n\n')}` : '';
 }
 
 /** Turns each file's exact edits into its full text, from the file as it is now. A refused edit stops the draft, so nothing is written. */
@@ -100,6 +125,13 @@ export interface CodingTaskOptions {
   testFirst?: TestFirstOptions;
   /** Review the written files and fix what the review finds (codeReview.ts). */
   review?: boolean;
+  /** The chat the task runs in. In a coding chat on Windows with a work folder, the files go in the work folder. */
+  conversationId?: string;
+  /**
+   * Nobody is there to say yes (an overnight or scheduled run). Nothing is written: the files are kept in memory while the run
+   * reviews and tests them, then held as one change the person approves or rejects later.
+   */
+  unattended?: boolean;
 }
 
 /** Test-first tries before the loop stops and reports the last failure. */
@@ -119,40 +151,97 @@ export async function runCodingTask(task: string, opts: CodingTaskOptions = {}):
   }
 }
 
+/** A write the person said no to (or did not answer). The run stops there, and the chat says what was and was not written. */
+class DeclinedWrite extends Error {}
+
+interface ProjectFiles {
+  read: (path: string) => Promise<string | null>;
+  write: (path: string, content: string) => Promise<void>;
+  /** Files written only in memory by an unattended run, to be held for approval at the end. */
+  pending: Map<string, string>;
+  /** The file as it is on disk, ignoring what this run holds in memory. */
+  onDisk: (path: string) => Promise<string | null>;
+  /** Where a project path really is: in the work folder for a Windows coding chat, else the path as given. */
+  place: (path: string) => Promise<string>;
+}
+
+/** Where the task's files are read and written: the project folder on disk, or memory for an unattended run. */
+function projectFiles(opts: CodingTaskOptions): ProjectFiles {
+  const { pathForChat } = require('./workFolder') as typeof import('./workFolder');
+  const place = (path: string) => (opts.conversationId ? pathForChat(path, opts.conversationId) : Promise.resolve(path));
+  const pending = new Map<string, string>();
+  const fromDisk = async (path: string) => DT.readWholeText(await place(path)).catch(() => null);
+  return {
+    pending,
+    place,
+    onDisk: fromDisk,
+    read: async (path) => (pending.has(path) ? pending.get(path)! : fromDisk(path)),
+    write: async (path, content) => {
+      if (opts.unattended) { pending.set(path, content); return; }
+      const reply = await DT.writeFile(await place(path), content, false);
+      if (/^The user declined/.test(String(reply))) throw new DeclinedWrite(path);
+    },
+  };
+}
+
+/** Characters of current file text the coding prompt may carry, from the loaded model's memory. */
+const fileBudget = (): number => { try { return DT.readBudget(); } catch { return 6000; } };
+
 async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written: CodedFile[]): Promise<string> {
-  const readText = async (path: string) => {
+  // App files (the rules file, project notes) live in the app's workspace; the project's own files may be in the work folder.
+  const readApp = async (path: string) => {
     const text = await DT.readFile(path);
     return text.startsWith('File not found') ? null : text;
   };
+  const files = projectFiles(opts);
   const projectId = opts.projectId ?? '';
   // The note is kept even if the model reply fails, so a lesson from a failed task is not lost.
   // A note that could not be saved must not stop the task it came from.
   if (opts.remember) await saveCodingNote(projectId, opts.remember, (path, line) => DT.writeFile(path, line, true).then(() => undefined)).catch(logIgnored('saving a coding note'));
-  const rules = await loadCodingRules(readText);
+  const rules = await loadCodingRules(readApp);
+  const { workRootForChat } = require('./workFolder') as typeof import('./workFolder');
+  const root = opts.conversationId ? await workRootForChat(opts.conversationId).catch(() => null) : null;
   // Notes from earlier tasks, then the rules the person set by rejecting changes in this repo.
-  const memory = [await loadCodingMemory(projectId, readText), rejectionNotes(rejectionRulesFor(projectId)), await projectMap()].filter((s) => s.trim()).join('\n\n');
+  const memory = [await loadCodingMemory(projectId, readApp), rejectionNotes(rejectionRulesFor(projectId)), await projectMap(root)].filter((s) => s.trim()).join('\n\n');
 
   let heldMessage: string | null = null;
   const chatLines: string[] = [];
+  const ask = (content: string) => completeSmallTask([{ id: `coding-${Date.now()}`, role: 'user', content, timestamp: Date.now() } as Message], 'The model is busy writing a chat answer. Try the coding task again when it finishes.');
+  // One model reply as a draft. An exact edit that does not match is sent back once with the file as it is now, since a model
+  // that guessed the text usually gets it right when it can see it.
+  const draftFrom = async (prompt: string): Promise<CodingDraft> => {
+    const full = `${prompt}\n\n${OUTPUT_FORMAT}`;
+    try {
+      return await withEdits(parseCodingDraft(await ask(full)), files.read);
+    } catch (error) {
+      const failed = /^Could not edit (\S+?)\. /.exec(String((error as Error)?.message));
+      const current = failed ? await files.read(failed[1]) : null;
+      if (!failed || current === null) throw error;
+      const retry = `${full}\n\nYour last reply could not be applied: ${(error as Error).message}\nHere is ${failed[1]} exactly as it is now. Copy each "old" text exactly from it, or send the whole file as "content":\n${current.slice(0, fileBudget())}`;
+      return withEdits(parseCodingDraft(await ask(retry)), files.read);
+    }
+  };
   // One model call and its file writes. A held draft stops the run: nothing is written, and the caller returns the held message.
   const role = async (text: string): Promise<void> => {
+    const seen = await currentFilesBlock([...new Set([...pathsInTask(text), ...written.map((f) => f.path)])], files.read, fileBudget());
     const result = await runCodingRole({
-      task: text,
+      task: seen ? `${text}\n\n${seen}` : text,
       rules,
       memory,
       generate: async (prompt) => {
-        const message: Message = { id: `coding-${Date.now()}`, role: 'user', content: `${prompt}\n\n${OUTPUT_FORMAT}`, timestamp: Date.now() };
-        const draft = await withEdits(parseCodingDraft(await completeSmallTask([message], 'The model is busy writing a chat answer. Try the coding task again when it finishes.')), readText);
+        const draft = await draftFrom(prompt);
         // A draft that adds a package or changes a lockfile is held, and nothing is written until the user approves.
-        const reasons = await findDependencyReasons(draft.files, readText);
-        if (reasons.length) {
-          const change = await holdChangeStored(draft.files, reasons, projectId);
+        const reasons = await findDependencyReasons(draft.files, files.read);
+        if (reasons.length && !opts.unattended) {
+          // Held under the path it will be written to, so approving it later writes into the work folder, not the app's storage.
+          const placed = await Promise.all(draft.files.map(async (f) => ({ ...f, path: await files.place(f.path) })));
+          const change = await holdChangeStored(placed, reasons, projectId);
           heldMessage = `Held for your approval (${change.id}): ${reasons.join('; ')}. Nothing was written yet.`;
           return { files: [] };
         }
         return draft;
       },
-      writeFile: async (path, content) => { await DT.writeFile(path, content, false); written.push({ path, content, summary: '' }); },
+      writeFile: async (path, content) => { await files.write(path, content); written.push({ path, content, summary: '' }); },
     });
     if (result.paths.length) chatLines.push(result.chatMessage);
     if (heldMessage) throw new Error('held');
@@ -161,7 +250,7 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
   try {
     if (!opts.testFirst) {
       await role(task);
-      if (opts.review && written.length) chatLines.push(await reviewWritten(task, { written, readText, role }));
+      if (opts.review && written.length) chatLines.push(await reviewWritten(task, { written, readText: files.read, role }));
     } else {
       const { command, runTests } = opts.testFirst;
       if (!command.trim()) return 'Test-first needs a test command.';
@@ -178,9 +267,22 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
     }
   } catch (error) {
     if (heldMessage) return heldMessage;
+    if (error instanceof DeclinedWrite) {
+      const saved = [...new Set(written.map((f) => f.path))];
+      return `Stopped: ${error.message} was not written, because the write was declined or not answered in time.${saved.length ? ` Written before that: ${saved.join(', ')}.` : ' Nothing was written.'}`;
+    }
     throw error;
   }
+  if (opts.unattended && files.pending.size) return holdUnattended(files, projectId, chatLines);
   return chatLines.length ? chatLines.join('\n') : 'No files were written.';
+}
+
+/** Holds an unattended run's files as one change for the person to approve or reject, and says so in the reply. */
+async function holdUnattended(files: ProjectFiles, projectId: string, chatLines: string[]): Promise<string> {
+  const drafted = [...files.pending].map(([path, content]) => ({ path, content, summary: '' }));
+  const reasons = ['Written while you were away; check the files before they are saved', ...await findDependencyReasons(drafted, files.onDisk).catch(() => [])];
+  const change = await holdChangeStored(drafted, reasons, projectId);
+  return [`Held for your approval (${change.id}): nothing was saved yet. Approve or reject it in Coding rules.`, ...chatLines].join('\n');
 }
 
 /** Reviews the files this run wrote, as they are on disk now, and lets the coder fix what the review finds. */

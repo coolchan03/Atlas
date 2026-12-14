@@ -68,7 +68,10 @@ export async function listStoredHeldChanges(): Promise<HeldChange[]> {
 export async function approveStoredChange(id: string): Promise<string[]> {
   await ready();
   try {
-    return await approveHeldChange(id, (path, content) => DT.writeFile(path, content, false).then(() => undefined));
+    return await approveHeldChange(id, async (path, content) => {
+      const reply = await DT.writeFile(path, content, false);
+      if (/^The user declined/.test(String(reply))) throw new Error('the save was declined or not answered in time.');
+    });
   } finally {
     await save();
   }
