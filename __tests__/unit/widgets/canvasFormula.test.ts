@@ -122,8 +122,8 @@ describe('shape and chart geometry', () => {
     expect(values).toEqual([0, 5, 10, 0]);
     const range = chartRange(values, 'auto', 'auto');
     expect(range).toEqual({ lo: 0, hi: 10 });
-    const bars = barBoxes(values, { w: 70, h: 100 }, { gap: 10, range });
-    expect(bars[2]).toEqual({ x: 40, y: 0, w: 10, h: 100 });
+    const bars = barBoxes(values, { w: 80, h: 100 }, { gap: 0.5, range });
+    expect(bars[2]).toEqual({ x: 45, y: 0, w: 10, h: 100 });
     expect(bars[1].h).toBe(50);
   });
 });

@@ -78,16 +78,19 @@ export function chartRange(values: number[], min: string, max: string): { lo: nu
   return { lo, hi: hiRaw > lo ? hiRaw : lo + 1 };
 }
 
-/** Each bar's box inside a chart w by h: equal widths with `gap` between, heights from the bottom. */
 export type Range = { lo: number; hi: number };
 
+/** Each bar's box inside a chart w by h: equal slots, `gap` the empty share of each, heights from the bottom. */
 export function barBoxes(values: number[], { w, h }: Size, { gap, range }: { gap: number; range: Range }): Array<{ x: number; y: number; w: number; h: number }> {
   const n = values.length;
   if (!n) return [];
-  const bw = Math.max(0.5, (w - gap * (n - 1)) / n);
+  // Each bar sits in the middle of its own slot; gap is the share of the slot left empty, 0 to 0.9.
+  const slot = w / n;
+  const g = Math.max(0, Math.min(0.9, gap));
+  const bw = Math.max(0.5, slot * (1 - g));
   return values.map((v, i) => {
     const f = Math.max(0, Math.min(1, (v - range.lo) / (range.hi - range.lo)));
-    return { x: r3(i * (bw + gap)), y: r3(h - f * h), w: r3(bw), h: r3(f * h) };
+    return { x: r3(i * slot + (slot - bw) / 2), y: r3(h - f * h), w: r3(bw), h: r3(f * h) };
   });
 }
 

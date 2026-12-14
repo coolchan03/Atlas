@@ -137,7 +137,10 @@ function textLayer(b: Box, e: Record<string, unknown>): Layer {
 }
 
 function chartLayer(b: Box, e: Record<string, unknown>): Layer {
-  const bound = (v: unknown): string => (typeof v === 'number' && Number.isFinite(v) ? String(v) : FORMULA.test(str(v, 400).trim()) ? str(v, 400).trim() : 'auto');
+  const bound = (v: unknown): string => {
+    const t = typeof v === 'number' ? String(v) : str(v, 400).trim();
+    return (t !== '' && Number.isFinite(Number(t))) || FORMULA.test(t) ? t : 'auto';
+  };
   const hl = str(e.hl, 400).trim();
   return { ...b, kind: 'chart', style: pick(e.style, ['bars', 'line', 'area'], 'bars'), values: str(e.values, 600) || '1,3,2,5,4',
     min: bound(e.min), max: bound(e.max), color: color(e.color, '#38BDF8'), ...optional('stops', stops(e.stops)),

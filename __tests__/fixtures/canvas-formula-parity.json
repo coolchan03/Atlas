@@ -6,6 +6,61 @@
   "name": "Alex",
   "on": "1"
  },
+ "battery": {
+  "level": 40,
+  "charging": false,
+  "temp": 31.5,
+  "volt": 4.1
+ },
+ "phone": {
+  "sys": {
+   "dark": 1,
+   "ringer": "vibrate",
+   "bright": 120,
+   "alarm": 1799145423000,
+   "wpcolor": "#334455"
+  },
+  "mem": {
+   "free": 3200000000,
+   "total": 8000000000
+  },
+  "net": {
+   "wifi": 1,
+   "type": "wifi",
+   "ssid": "",
+   "wsig": 3,
+   "csig": 2,
+   "air": 0,
+   "bt": 1
+  },
+  "media": {
+   "title": "Song",
+   "artist": "Band",
+   "album": "LP",
+   "app": "YouTube Music",
+   "state": "playing",
+   "pos": 75,
+   "len": 200,
+   "color": "#112233"
+  },
+  "notif": {
+   "count": 3,
+   "items": [
+    {
+     "app": "Mail",
+     "pkg": "com.mail",
+     "title": "Hi",
+     "text": "Hello there"
+    },
+    {
+     "app": "Chat",
+     "pkg": "com.chat",
+     "title": "Sam",
+     "text": "Lunch?"
+    }
+   ]
+  }
+ },
  "cases": [
   {
    "src": "1 + 2 * 3",
@@ -370,6 +425,182 @@
   {
    "src": "df(HH) >= 9 & df(HH) < 12",
    "want": "n:1"
+  },
+  {
+   "src": "bi(level)",
+   "want": "n:40"
+  },
+  {
+   "src": "bi(status)",
+   "want": "s:Discharging"
+  },
+  {
+   "src": "bi(plugged)",
+   "want": "n:0"
+  },
+  {
+   "src": "bi(temp)",
+   "want": "n:31.5"
+  },
+  {
+   "src": "bi(volt)",
+   "want": "n:4.1"
+  },
+  {
+   "src": "bi(source)",
+   "want": "s:"
+  },
+  {
+   "src": "bi(nope)",
+   "want": "error"
+  },
+  {
+   "src": "bi(level) < 20",
+   "want": "n:0"
+  },
+  {
+   "src": "si(dark)",
+   "want": "n:1"
+  },
+  {
+   "src": "si(ringer)",
+   "want": "s:vibrate"
+  },
+  {
+   "src": "si(bright)",
+   "want": "n:120"
+  },
+  {
+   "src": "si(wpcolor)",
+   "want": "s:#334455"
+  },
+  {
+   "src": "si(alarm, HH:mm)",
+   "want": "s:10:37"
+  },
+  {
+   "src": "si(alarmmin)",
+   "want": "n:90"
+  },
+  {
+   "src": "si(nope)",
+   "want": "error"
+  },
+  {
+   "src": "rm(mfree)",
+   "want": "n:3.2"
+  },
+  {
+   "src": "rm(mtotal)",
+   "want": "n:8"
+  },
+  {
+   "src": "rm(mused)",
+   "want": "n:60"
+  },
+  {
+   "src": "rm(nope)",
+   "want": "error"
+  },
+  {
+   "src": "nc(wifi)",
+   "want": "n:1"
+  },
+  {
+   "src": "nc(type)",
+   "want": "s:wifi"
+  },
+  {
+   "src": "nc(ssid)",
+   "want": "s:"
+  },
+  {
+   "src": "nc(wsig)",
+   "want": "n:3"
+  },
+  {
+   "src": "nc(air)",
+   "want": "n:0"
+  },
+  {
+   "src": "nc(bt)",
+   "want": "n:1"
+  },
+  {
+   "src": "nc(nope)",
+   "want": "error"
+  },
+  {
+   "src": "mi(title)",
+   "want": "s:Song"
+  },
+  {
+   "src": "mi(artist)",
+   "want": "s:Band"
+  },
+  {
+   "src": "mi(app)",
+   "want": "s:YouTube Music"
+  },
+  {
+   "src": "mi(state)",
+   "want": "s:playing"
+  },
+  {
+   "src": "mi(pos)",
+   "want": "n:75"
+  },
+  {
+   "src": "mi(len)",
+   "want": "n:200"
+  },
+  {
+   "src": "mi(pct)",
+   "want": "n:38"
+  },
+  {
+   "src": "mi(postext)",
+   "want": "s:1:15"
+  },
+  {
+   "src": "mi(lentext)",
+   "want": "s:3:20"
+  },
+  {
+   "src": "mi(color)",
+   "want": "s:#112233"
+  },
+  {
+   "src": "mi(nope)",
+   "want": "error"
+  },
+  {
+   "src": "ni(count)",
+   "want": "n:3"
+  },
+  {
+   "src": "ni(count, com.chat)",
+   "want": "n:1"
+  },
+  {
+   "src": "ni(title, 1)",
+   "want": "s:Sam"
+  },
+  {
+   "src": "ni(text, 0)",
+   "want": "s:Hello there"
+  },
+  {
+   "src": "ni(app, 5)",
+   "want": "s:"
+  },
+  {
+   "src": "ni(nope)",
+   "want": "error"
+  },
+  {
+   "src": "if(mi(state) = playing, mi(artist), \"Paused\")",
+   "want": "s:Band"
   }
  ]
 }

@@ -268,6 +268,14 @@ export function renderWith(design: CanvasDesign, ctx: FormulaContext): CanvasRen
   };
 }
 
+/** Each top layer of a design drawn on its own, null where it is hidden: one entry per layer, for finding what was tapped. */
+export function eachDrawn(design: CanvasDesign, ctx: FormulaContext): Array<RenderLayer | null> {
+  const run = new Run([]);
+  const globals = Object.fromEntries(design.globals.map((g) => [g.name, g.value]));
+  const inner: FormulaContext = { ...ctx, globals: { ...globals, ...(ctx.globals ?? {}) } };
+  return design.layers.map((l) => renderLayer(l, inner, run));
+}
+
 /** Every formula of a design (texts, values, colors, icons, paths, property formulas, visibility), to find what it reads. */
 export function designTexts(design: CanvasDesign): string[] {
   const out: string[] = [design.background.color, ...(design.background.gradient?.colors ?? [])];
