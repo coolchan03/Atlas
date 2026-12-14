@@ -1,4 +1,5 @@
-import { ChartBlock } from './ChartCard';
+import { ChartBlock, ChartCard } from './ChartCard';
+import { tableChart } from '../study/chart';
 import { CodePreview } from './CodePreview';
 import React, { useCallback, useMemo } from 'react';
 import { Clipboard, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -153,10 +154,20 @@ function TableBlock({ node, styles, children }: { node: any; styles: any; childr
   const { colors } = useTheme();
   const fit = useTablePrefs((s) => s.fit);
   const setFit = useTablePrefs((s) => s.setFit);
+  // A table of numbers by label can also be drawn as a chart, under the table, when the person asks for it.
+  const chart = useMemo(() => tableChart(tableRows(node)), [node]);
+  const [showChart, setShowChart] = React.useState(false);
   const toggle = (
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel={fit ? 'Show wide table' : 'Fit table to screen'} testID="table-fit-toggle" onPress={() => setFit(!fit)}>
-      <Text style={[copyStyles.label, { color: colors.primary }]}>{fit ? 'Wide view' : 'Fit to screen'}</Text>
-    </TouchableOpacity>
+    <>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={fit ? 'Show wide table' : 'Fit table to screen'} testID="table-fit-toggle" onPress={() => setFit(!fit)}>
+        <Text style={[copyStyles.label, { color: colors.primary }]}>{fit ? 'Wide view' : 'Fit to screen'}</Text>
+      </TouchableOpacity>
+      {chart && (
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={showChart ? 'Hide chart' : 'Show as chart'} testID="table-chart-toggle" onPress={() => setShowChart(!showChart)}>
+          <Text style={[copyStyles.label, { color: colors.primary }]}>{showChart ? 'Hide chart' : 'Show as chart'}</Text>
+        </TouchableOpacity>
+      )}
+    </>
   );
   return (
     <View key={node.key}>
@@ -171,6 +182,7 @@ function TableBlock({ node, styles, children }: { node: any; styles: any; childr
         { label: 'Copy table', text: () => tableToTsv(tableRows(node)) },
         { label: 'Copy as Markdown', text: () => tableToMarkdown(tableRows(node)) },
       ]} />
+      {chart && showChart && <ChartCard spec={chart} />}
     </View>
   );
 }
