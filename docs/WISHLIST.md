@@ -158,3 +158,20 @@ Alex is applying to jobs now and uses Claude and ChatGPT mainly to build apps, t
 | Ask a stronger model for one hard question | A remote server can be set up | Worth adding: a button on a reply that asks the remote model the same thing |
 | From idea to app in one path | Coding agent, previews, overnight mini-apps | Worth adding: App planning room hands its spec to the coding tool, with the plan kept in a file |
 | Answer-first replies, prompt improver, search of old chats, debug mode | See the earlier list | Already on the list above |
+
+## Alex's consulting and bookkeeping/tax business (Dec 14; not built, Alex picks first)
+
+Already in Atlas: several companies' books (accounts, journal entries, bank import and reconciliation, receivables, budgets, cash forecast, invoices as PDF, contractor payment totals, tax-period summary, month-end checklist), the Accountant agent, the CPA course, people reminders and company watchers. Legal and tax answers say they are not professional advice and point to the source.
+
+| Idea | In Atlas today | Verdict |
+|---|---|---|
+| Client list for the practice: each client's books, documents, deadlines and notes in one place | Several companies' books, separate from contacts | Worth adding, first |
+| Deadline calendar per client (filing and payment dates the person enters or confirms), with reminders | Scheduled tasks and reminders | Worth adding |
+| Client intake: a questionnaire and a list of documents to gather, sent by the person | Nothing | Worth adding |
+| Proposals and engagement letters from the person's own templates, shown for review; signing stays with them and the client | Nothing | Worth adding |
+| Time and billable hours per client, turned into an invoice | Invoices as PDF, no time tracking | Worth adding |
+| Business setup checklist (registration, licences, insurance, bank account, software) the person confirms for their own state | Nothing | Worth adding, as a checklist with sources, not advice |
+| Finding clients: an ideal-client profile, outreach drafts the person sends, a simple pipeline | CRM and people reminders | Worth adding, using the CRM |
+| Pricing: hourly, fixed or monthly packages, with a break-even check | Scenarios workflow (break-even) | Partly there; a pricing helper is worth adding |
+| Business team Roundtable (CEO, CFO, marketing, compliance, sales) | Not yet | Worth adding, from the earlier list |
+| Website and marketing copy | Writing skills | Covered by the marketing skills on the earlier list |
