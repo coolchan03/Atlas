@@ -103,4 +103,53 @@ function query(file, sql, page) {
   try { return pageRows(db, String(sql).trim().replace(/;+\s*$/, ''), page); } finally { db.close(); }
 }
 
-module.exports = { schema, preview, query, queryProblem, MAX_ROWS, MAX_PAGE };
+/**
+ * Edit mode. One statement that changes the database (INSERT, UPDATE, DELETE, REPLACE, CREATE, ALTER, DROP), run only after the
+ * person turned on edit mode and said yes to the exact query. Anything that reaches past this one file (ATTACH, DETACH, PRAGMA,
+ * VACUUM INTO, load_extension) is turned away.
+ */
+const CHANGE_START = /^(insert|update|delete|replace|create|alter|drop)\b/i;
+const NEVER = /\b(attach|detach|pragma|vacuum|load_extension)\b/i;
+
+function changeProblem(sql) {
+  const text = String(sql ?? '').replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '').trim().replace(/;+\s*$/, '');
+  if (!text) return 'Write a query first.';
+  if (text.includes(';')) return 'Run one change at a time.';
+  if (NEVER.test(text)) return 'That kind of statement is not allowed here, because it reaches past this database file.';
+  if (!CHANGE_START.test(text)) return 'Only INSERT, UPDATE, DELETE, REPLACE, CREATE, ALTER or DROP run as a change.';
+  return null;
+}
+
+const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
+
+/**
+ * Runs one change. A backup copy of the whole file goes to `backupDir` first, so the change can be undone by hand, and the change
+ * runs inside a transaction, so a failure leaves the file as it was. Returns how many rows changed and where the backup is.
+ */
+function change(file, sql, backupDir) {
+  const problem = changeProblem(sql);
+  if (problem) throw new Error(problem);
+  if (typeof file !== 'string' || !fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error('That database file was not found.');
+  const path = require('node:path');
+  let backup = null;
+  if (backupDir) {
+    fs.mkdirSync(backupDir, { recursive: true });
+    backup = path.join(backupDir, `${path.basename(file).replace(/\.[^.]+$/, '')}-${stamp()}${path.extname(file) || '.db'}`);
+    fs.copyFileSync(file, backup);
+  }
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(file);
+  try {
+    db.exec('BEGIN');
+    try {
+      const out = db.prepare(String(sql).trim().replace(/;+\s*$/, '')).run();
+      db.exec('COMMIT');
+      return { changes: Number(out.changes) || 0, backup };
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+  } finally { db.close(); }
+}
+
+module.exports = { schema, preview, query, queryProblem, change, changeProblem, MAX_ROWS, MAX_PAGE };

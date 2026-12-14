@@ -50,7 +50,7 @@ const LINES: Record<string, Lines> = {
   ask_specialist: { now: (a) => `Asking ${named(a.specialist ?? a.agent, 'another agent')}`, done: (a) => `Asked ${named(a.specialist ?? a.agent, 'another agent')}` },
   calculator: { now: (a) => `Working out${quoted(a.expression)}`, done: (a) => `Worked out${quoted(a.expression)}` },
   get_current_datetime: { now: () => 'Checking the date and time', done: () => 'Checked the date and time' },
-  query_database: { now: (a) => (a.sql ? 'Querying the database' : `Reading the table ${named(a.table, 'list')}`), done: () => 'Read the database' },
+  query_database: { now: (a) => (a.sql ? 'Querying the database' : `Reading the table ${named(a.table, 'list')}`), done: (a) => (typeof a.sql === 'string' && /^\s*(insert|update|delete|replace|create|alter|drop)\b/i.test(a.sql) ? 'Asked to change the database' : 'Read the database') },
   read_spreadsheet: { now: (a) => `Reading ${fileName(a.path ?? a.file)}`, done: (a) => `Read ${fileName(a.path ?? a.file)}` },
   find_image: { now: (a) => `Looking for a picture of${quoted(a.query ?? a.subject)}`, done: () => 'Looked for a picture' },
   search_knowledge_base: { now: (a) => `Searching your documents for${quoted(a.query)}`, done: (a) => `Searched your documents for${quoted(a.query)}` },

@@ -1,10 +1,12 @@
-/** Each build hides the screens it cannot run, from one list, and Android hides nothing. */
+/** Each build hides the screens it cannot run, from one list. Android hides only the database browser, since SQL is a Windows tool. */
 import { isScreenShown, shownOnly, supportLevel } from '../../../src/platform/featureSupport';
 import { listDestinations } from '../../../src/search/searchIndex';
 
 describe('feature support by build', () => {
-  it('shows everything on Android', () => {
+  it('shows everything on Android but the database browser', () => {
     for (const s of ['VoiceLab', 'MetalDetector', 'Pedometer', 'StormWatch', 'Compass']) expect(isScreenShown(s, 'android')).toBe(true);
+    expect(isScreenShown('Database', 'android')).toBe(false);
+    expect(isScreenShown('Database', 'windows')).toBe(true);
   });
   it('removes sensor tools a desktop does not have on Windows, keeps the microphone ones', () => {
     for (const s of ['MetalDetector', 'Compass', 'Pedometer', 'StormWatch', 'Trail', 'Sensors']) expect(isScreenShown(s, 'windows')).toBe(false);

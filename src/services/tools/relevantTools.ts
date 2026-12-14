@@ -43,7 +43,7 @@ const TRIGGERS: Record<string, RegExp> = {
   game_sheet: /\b(character sheet|hit points|\bhp\b|inventory|my (items|allies)|text adventure|tabletop|dungeon|campaign)\b/i,
   build_mini_app: /\b(mini[- ]?app|prototype|little (app|tool|page)|small (app|tool|page)|build me (an? )?(app|tool|page|calculator|tracker))\b/i,
   people_crm: /\b(keep in touch|check in|follow up|contact|client|clients|crm|catch up|reach out|who (should|do) i)\b/i,
-  query_database: /\b(database|sqlite|sql|table|tables|query|\.db)\b/i,
+  query_database: /\b(database|databases|sqlite|sql|table|tables|query|records|\.db)\b/i,
   run_shell: /\b(command|powershell|terminal|shell|run|install|npm|git|build|compile|script|folder|directory|tests?|pip|dotnet|cargo)\b/i,
   create_web_page: /\b(web ?page|website|html|landing|site|page)\b/i,
   open_file: /\b(open|show|view|display)\b/i,

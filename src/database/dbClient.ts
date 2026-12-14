@@ -1,9 +1,8 @@
 /**
- * Talks to the Windows desktop shell's database browser (desktop/lib/dbbrowse.cjs). It is read only: the shell opens the file
- * read only and refuses anything but one SELECT. On Android the phone host opens a private copy of the file the same way. On the web
- * there is no host, so the browser is not offered.
+ * Talks to the Windows desktop shell's database browser (desktop/lib/dbbrowse.cjs). Read only by default: the shell opens the
+ * file read only and refuses anything but one SELECT. In edit mode one change at a time may run, after the person says yes to the
+ * exact query, and the shell keeps a backup copy first. SQL is Windows only: Android and the web have no host, so it is not offered.
  */
-import { Platform } from 'react-native';
 
 export interface DbColumn { name: string; type: string; primaryKey: boolean }
 export interface DbTable { name: string; type: string; columns: DbColumn[] }
@@ -24,19 +23,21 @@ interface DbHost {
   schema: (file: string) => Promise<Reply<{ tables: DbTable[] }>>;
   preview: (file: string, table: string, page?: DbPage) => Promise<Reply<DbRows>>;
   query: (file: string, sql: string, page?: DbPage) => Promise<Reply<DbRows>>;
+  /** Edit mode: one change, with a backup copy of the file kept first. */
+  change?: (file: string, sql: string) => Promise<Reply<DbChange>>;
 }
+/** What one change did: rows changed, and where the backup copy of the file from before it is. */
+export interface DbChange { changes: number; backup: string | null }
 
-/** The Windows shell's browser, or on Android the phone one (phoneDbHost.ts), which opens a private copy of the picked file. */
-const host = (): DbHost | undefined =>
-  (globalThis as { atlasHost?: { db?: DbHost } }).atlasHost?.db
-  ?? (Platform.OS === 'android' ? (require('./phoneDbHost') as typeof import('./phoneDbHost')).phoneDbHost as DbHost : undefined);
+/** The Windows shell's browser. */
+const host = (): DbHost | undefined => (globalThis as { atlasHost?: { db?: DbHost } }).atlasHost?.db;
 
-/** True in the Windows app and on Android. */
+/** True in the Windows app. */
 export const databaseBrowserAvailable = (): boolean => typeof host()?.pick === 'function';
 
 const need = (): DbHost => {
   const h = host();
-  if (!h) throw new Error('The database browser runs in the Windows app and on Android.');
+  if (!h) throw new Error('The database browser runs in the Windows app.');
   return h;
 };
 
@@ -49,6 +50,19 @@ export const pickDatabase = (): Promise<string | null> => need().pick();
 export const loadSchema = async (file: string): Promise<DbTable[]> => unwrap(await need().schema(file)).tables;
 export const previewTable = async (file: string, table: string, page?: DbPage): Promise<DbRows> => unwrap(await need().preview(file, table, page));
 export const runQuery = async (file: string, sql: string, page?: DbPage): Promise<DbRows> => unwrap(await need().query(file, sql, page));
+
+/** Runs one change (INSERT, UPDATE, DELETE, CREATE and the like). Callers ask the person first and show them the query. */
+export async function changeDatabase(file: string, sql: string): Promise<DbChange> {
+  const h = need();
+  if (!h.change) throw new Error('This version of the app cannot change databases yet.');
+  return unwrap(await h.change(file, sql));
+}
+
+/** Whether a statement only reads, or changes the database. Comments are ignored. */
+export function statementKind(sql: string): 'read' | 'change' {
+  const text = String(sql ?? '').replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+  return /^(insert|update|delete|replace|create|alter|drop|attach|detach|pragma|vacuum)\b/i.test(text) ? 'change' : 'read';
+}
 
 /** What a result is read from: a table's rows, or a query. */
 export type DbSource = { table: string } | { sql: string };
