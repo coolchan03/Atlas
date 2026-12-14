@@ -175,3 +175,35 @@ Already in Atlas: several companies' books (accounts, journal entries, bank impo
 | Pricing: hourly, fixed or monthly packages, with a break-even check | Scenarios workflow (break-even) | Partly there; a pricing helper is worth adding. Built: My practice pricing with break-even |
 | Business team Roundtable (CEO, CFO, marketing, compliance, sales) | Not yet | Worth adding, from the earlier list. Built: Business team Roundtable |
 | Website and marketing copy | Writing skills | Covered by the marketing skills on the earlier list |
+
+## Widget maker compared with KWGT (Dec 14; not built, Alex picks first)
+
+Already there: free placement, up to 40 layers, shapes (rectangle, oval, line), text with formulas, icons (Feather and Material),
+pictures, progress rings and bars, gradients, shadows, rounded corners, rotation, opacity, show-when formulas, live time, battery,
+storage, weather and Atlas data, tap actions (website, ask Atlas, saved AI task, other apps, system actions, settings pages),
+saved designs, share and paste as text, and designs written by the AI. Missing, most important first:
+
+1. Each home-screen widget keeps its own design. Today every canvas widget shows the same one.
+2. Drag, pinch and resize layers on the canvas itself, with undo, duplicate and copy and paste. Today layers are edited by numbers.
+3. More phone data: calendar events, now playing (title, artist, cover), next alarm, notifications count, Wi-Fi and mobile signal,
+   steps, sunrise and sunset, moon phase, place name.
+4. Groups: move, hide and resize several layers together, and stack layers in rows or columns that grow with their text.
+5. Global values a design shares (a color, a size, a name) and taps that change them, for example to switch between two pages.
+6. More shapes: triangle, arc, polygon, star, and a path drawn from points; blur and color filters on pictures.
+7. A gallery of ready designs to start from, and import from a file as well as pasted text.
+8. Your own font files picked from the phone (the design format already has a slot for one).
+
+## Is Atlas professional and fully functional? (Dec 14; not built, Alex picks first)
+
+Atlas does far more than most apps and has 12,000+ automated tests, but most of it has never been tried on a real phone or PC,
+and a few things make it look unfinished. Top gaps, most important first:
+
+1. Device testing: a written check of the main flows on a phone and a PC before each release, and fixes for what it finds.
+2. The main branch: releases are built from claude/remaining-features while main is months behind, so the GitHub front page,
+   README and code people see are out of date. Merge it to main and release from main.
+3. First run: one short guided start (pick a model, try a chat, turn on what you want) instead of every feature at once.
+4. Settings: group the many switches into a few clear sections with search, and hide the rarely used ones under Advanced.
+5. Crash and error reports: the app keeps a local crash journal; add a one-tap way to send it with a bug report.
+6. Accessibility: about half the screens label their buttons for screen readers; cover the rest and check text sizes.
+7. Speed and size: measure start time, memory and APK size on a mid-range phone and set limits for each release.
+8. Look: finish moving every screen to the Quiet look's spacing and type, and check each theme on every main screen.
