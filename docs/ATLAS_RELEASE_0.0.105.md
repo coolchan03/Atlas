@@ -854,6 +854,28 @@ See the end of this file (filled in after the final CI run).
 - 0.0.250: Workstation and accounting reliability. Company form state resets between runs; conflicting operations are blocked. Device-encrypted workflow history migrates legacy records only after verified read-back. Extract document fields with evidence and approve CSV exports; create editable project research notebooks. Retain prior chat summaries and reject context exhaustion explicitly. Invalid reasoning settings use a safe default.
 - 0.0.249: Accountant mode adds separate companies and accounts, account-specific categorization rules, statement years, and approval of new categories. Read-only GnuCash XML, gzip XML and SQLite imports preserve posted splits and exact rational amounts. Added trial balance, period income and expense, account registers, CSV exports and device-encrypted book storage. Physical-device import testing is still needed.
 
+- 0.0.264: Job applications, a practice manager for consultants and bookkeepers, new Roundtable rooms, quick answers with sources, a folder helper, and a chat-first Windows layout. Changes since 0.0.263 (build 569).
+  Jobs
+  - Paste a job posting to start its kit: a company brief with sources, a resume tailored from your own resume, a cover letter draft, follow-up reminders and the interview date.
+  - Mock interview, Resume roast and Salary talk rooms practise with a hiring manager, a recruiter, HR and the CEO, using only facts from your resume.
+  My practice
+  - Clients from lead to past, deadlines with reminders, logged time and invoice PDFs, intake questionnaires and document lists, engagement letters from your own template, a setup checklist, ways to find clients and a pricing helper. Tax and legal notes say where to check them and are not professional advice.
+  Roundtable
+  - New rooms: Business team, App planning (with Start building, which opens a coding chat on the plan), Idea stress test, Code review panel, Peer review and Class from a document.
+  - New specialists: Product Manager, Security Reviewer and Frontend Developer.
+  Everyday
+  - Quick answer: a short answer from the web with numbered sources, and a button to go deeper in a chat.
+  - Ask a stronger model on any reply, when a computer or cloud model is set up.
+  - Straight to the point replies, a better prompt from the pencil on your message, search across all chats, and a debug mode for code.
+  - Long tasks keep their plan in a file, and very long tool results are kept aside for the model to page through.
+  - Folder helper: ask any model about the documents in a folder, or tidy it into folders by kind or topic, with undo. Nothing is deleted.
+  Home and search
+  - New home widgets: Offline feed, Job applications, Client deadlines, Watchers, and Open a screen for any newer screen or Roundtable room. Search finds every new screen and room.
+  Windows
+  - Chat first: on a wide window the app opens on a chat, the chat list is the navigation, and tools, places and things to try sit quietly around it.
+  Fixes from the audit
+  - Removing a job or a client, and replacing a company brief or cover letter, ask first. The services field keeps commas while you type. Deadlines and time entries can be removed by holding them. A job remembers the resume you chose.
+
 - 0.0.263: Look up part of a screenshot or select and copy its words, people and projects remembered across chats, watchers with real sources, phone notices, and wider Windows layouts. Changes since 0.0.262 (build 568).
   Fixes
   - Text handed to a new chat from Share, Ask later, the weekly session card, Learning and resumed coding projects shows in the message box again. It had been dropped since 0.0.253.
