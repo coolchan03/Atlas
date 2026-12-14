@@ -59,7 +59,9 @@ export async function syncAlarms(now = Date.now()): Promise<boolean> {
   const quiet = useQuietHours.getState().quiet;
   // People reminders (crm/crmReminders.ts) ride on the same alarm list, so one hand-over sets both.
   const people = (require('../crm/crmReminders') as typeof import('../crm/crmReminders')).peopleAlarms((require('../crm/contactStore') as typeof import('../crm/contactStore')).useContacts.getState().contacts, now, quiet);
-  try { await module.setAlarms(JSON.stringify([...alarmsFor(useSchedule.getState().tasks, now, quiet), ...people])); return true; } catch { return false; /* alarms are a convenience */ }
+  // Job follow-ups and interview mornings (jobs/jobs.ts) ride on it too.
+  const jobs = (require('../jobs/jobs') as typeof import('../jobs/jobs')).jobAlarms((require('../jobs/jobStore') as typeof import('../jobs/jobStore')).useJobs.getState().jobs, now).map((a) => ({ ...a, at: heldUntilAfterQuiet(quiet, a.at) }));
+  try { await module.setAlarms(JSON.stringify([...alarmsFor(useSchedule.getState().tasks, now, quiet), ...people, ...jobs])); return true; } catch { return false; /* alarms are a convenience */ }
 }
 
 export type NotificationStatus = 'ready' | 'off' | 'unavailable';
@@ -109,5 +111,9 @@ export function startAlarmSync(): () => void {
     if (key !== lastPeople) void syncAlarms();
     lastPeople = key;
   });
-  return () => { stopTasks(); stopQuiet(); stopPeople(); };
+  const jobKey = (list: Array<{ id: string; stage: string; followUpAt?: number; interviewAt?: number }>) => JSON.stringify(list.map((j) => [j.id, j.stage, j.followUpAt, j.interviewAt]));
+  const jobStore = (require('../jobs/jobStore') as typeof import('../jobs/jobStore')).useJobs;
+  let lastJobs = jobKey(jobStore.getState().jobs);
+  const stopJobs = jobStore.subscribe((s) => { const key = jobKey(s.jobs); if (key !== lastJobs) void syncAlarms(); lastJobs = key; });
+  return () => { stopTasks(); stopQuiet(); stopPeople(); stopJobs(); };
 }

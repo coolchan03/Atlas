@@ -1,0 +1,22 @@
+import { runJobTool, findJob } from '../../../src/jobs/jobTool';
+import { useJobs } from '../../../src/jobs/jobStore';
+
+beforeEach(() => useJobs.setState({ jobs: [] }));
+
+it('saves a posting, moves it along and lists it', async () => {
+  expect(await runJobTool({ action: 'add', posting: 'Staff Accountant at Lakeside Health\nGAAP' })).toMatch(/Saved Staff Accountant at Lakeside Health/);
+  expect(await runJobTool({ action: 'stage', job: 'Lakeside', stage: 'applied' })).toMatch(/applied/);
+  const [job] = useJobs.getState().jobs;
+  expect(job.appliedAt).toBeDefined();
+  expect(await runJobTool({ action: 'list' })).toMatch(/Applied/);
+  expect(await runJobTool({ action: 'follow_up', job: 'Lakeside Health', date: '2026-12-20' })).toMatch(/2026-12-20/);
+  expect(new Date(useJobs.getState().jobs[0].followUpAt!).getDate()).toBe(20);
+});
+
+it('refuses a stage it does not know and a job it cannot pick out', async () => {
+  await runJobTool({ action: 'add', posting: 'Analyst at Acme' });
+  await runJobTool({ action: 'add', posting: 'Analyst at Acme Labs' });
+  await expect(runJobTool({ action: 'stage', job: 'Acme', stage: 'hired' })).rejects.toThrow(/stage must be/);
+  expect(await runJobTool({ action: 'show', job: 'Analyst' })).toMatch(/No single saved job/);
+  expect(findJob(useJobs.getState().jobs, 'acme labs')?.company).toBe('Acme Labs');
+});

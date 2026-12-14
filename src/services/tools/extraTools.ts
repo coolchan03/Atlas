@@ -15,6 +15,7 @@ import { ONTOLOGY_TOOL_SPECS } from '../../ontology/ontologyTool';
 import { HOW_TO_TOOL_SPECS } from '../../howto/howToGuide';
 import { SAVE_LINK_TOOL_SPECS } from '../../knowledge/saveLink';
 import { COMPANY_WATCH_TOOL_SPECS } from '../../watch/companyWatchTool';
+import { JOB_TOOL_SPECS } from '../../jobs/jobTool';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...SCREEN_TOOL_SPECS,
@@ -29,6 +30,7 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...CODING_TASKS_TOOL_SPECS,
   ...CANVAS_TOOL_SPECS,
   ...PDF_FORM_TOOL_SPECS,
+  ...JOB_TOOL_SPECS,
 ];
 
 /** Permission groups for these tools, shown with the other groups on the tools screen (chatTools.ts). */
@@ -42,6 +44,7 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'savelink', label: 'Save links', hint: 'Save a web page into the project so its chats can search it', tools: ['save_link'] },
   { id: 'ontology', label: 'People and projects', hint: 'Remember the people, projects and places from your chats and how they connect', tools: ['ontology'] },
   { id: 'howto', label: 'How-to steps', hint: 'Your steps for pushing code, building the APK or Windows app, and publishing a site', tools: ['how_to'] },
+  { id: 'jobs', label: 'Job applications', hint: 'Save job postings, track each application\'s stage, and get follow-up and interview reminders. Atlas never applies or sends anything for you', tools: ['job_applications'] },
   { id: 'watchers', label: 'Watch channels', hint: 'Watch a YouTube channel and get notes on each new video from its captions', tools: ['watch_youtube_channel'] },
 ];
 
@@ -63,6 +66,7 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   how_to: /\b(how (do|can|to) i? ?(push|pull|commit|merge|rebase|update|build|publish|deploy|release)|build (an? |the )?(apk|exe|installer)|publish (a |the |my )?(site|website|page|release)|github pages|git (push|pull))\b/i,
   save_link: /\b(save|keep|add|store)\b.*\b(link|page|article|url|this)\b|https?:\/\//i,
   ontology: /\b(who is|works? (on|at|with)|my (boss|friend|colleague|partner|client|sister|brother|mum|mom|dad)|remember (that|him|her|them)|project|people)\b/i,
+  job_applications: /\b(jobs?|applications?|applied|apply|posting|interviews?|recruiter|hiring|offer|resume|cv|cover letter)\b/i,
   watch_youtube_channel: /\b(youtube|channel|new videos?|subscribe|uploads?)\b/i,
 };
 
@@ -81,6 +85,7 @@ export async function runExtraTool(name: string, args: Record<string, unknown>, 
   if (name === 'reverse_engineer') return (require('../../devlinks/reverseEngineer') as typeof import('../../devlinks/reverseEngineer')).runReverseTool(args);
   if (name === 'design_canvas_widget' || name === 'canvas_widget_show') return (require('../../widgets/canvas/canvasTool') as typeof import('../../widgets/canvas/canvasTool')).runCanvasTool(args);
   if (name === 'pdf_form_fields' || name === 'pdf_form_fill') return (require('../../pdfForms/pdfFormTool') as typeof import('../../pdfForms/pdfFormTool')).runPdfFormTool(name, args);
+  if (name === 'job_applications') return (require('../../jobs/jobTool') as typeof import('../../jobs/jobTool')).runJobTool(args);
   if (name === 'open_in_vscode') return (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args);
   throw new Error(`Unknown tool: ${name}`);
 }

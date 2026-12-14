@@ -25,14 +25,14 @@ const clampRounds = (f: RoundtableFormat, n: number) => (Number.isFinite(n) ? Ma
 type Styles = ReturnType<typeof createStyles>;
 
 /** Pick a format, a topic and how long it runs; or go back to a saved one. */
-const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) => void; styles: Styles; initialTopic?:string }> = ({ onStart, onOpen, styles, initialTopic }) => {
+const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) => void; styles: Styles; initialTopic?:string; initialFormat?:string; initialNotes?:string }> = ({ onStart, onOpen, styles, initialTopic, initialFormat, initialNotes }) => {
   const { colors } = useTheme();
   const wide = useWideLayout(760);
   const saved = useRoundtables((s) => s.sessions);
-  const [format, setFormat] = useState<RoundtableFormat>(ROUNDTABLE_FORMATS[0]);
+  const [format, setFormat] = useState<RoundtableFormat>(formatById(initialFormat ?? '') ?? ROUNDTABLE_FORMATS[0]);
   const [topic, setTopic] = useState(initialTopic??'');
-  const [notes, setNotes] = useState('');
-  const [rounds, setRounds] = useState(ROUNDTABLE_FORMATS[0].defaultRounds);
+  const [notes, setNotes] = useState(initialNotes ?? '');
+  const [rounds, setRounds] = useState((formatById(initialFormat ?? '') ?? ROUNDTABLE_FORMATS[0]).defaultRounds);
   const [pictures, setPictures] = useState(false);
   const [roleModels, setRoleModels] = useState<Record<string, string>>({});
   const models = useAppStore((s) => s.downloadedModels);
@@ -188,7 +188,7 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
 /** Roles take turns on one model: pick a format, give it a topic, watch it run, and join in where the format asks you to. */
 export const RoundtableScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
-  const route=React.useContext(NavigationRouteContext) as {params?:{topic?:string}}|undefined;
+  const route=React.useContext(NavigationRouteContext) as {params?:{topic?:string;formatId?:string;notes?:string}}|undefined;
   const [session, setSession] = useState<Session | null>(null);
   const [working, setWorking] = useState(false);
   // Each run has its own stop flag, and only the current run may touch the screen: leaving or starting another one can never
@@ -229,7 +229,7 @@ export const RoundtableScreen: React.FC = () => {
       {session
         ? <RunView session={session} working={working} styles={styles} onRun={(s) => { run(s); }} onStop={halt} onLeave={leave}
           onSend={(text) => { const next = playerSays(session, text); keep(next); void run(next); }} />
-        : <SetupView styles={styles} initialTopic={route?.params?.topic} onStart={(s) => { run(s); }} onOpen={setSession} />}
+        : <SetupView styles={styles} initialTopic={route?.params?.topic} initialFormat={route?.params?.formatId} initialNotes={route?.params?.notes} onStart={(s) => { run(s); }} onOpen={setSession} />}
     </SafeAreaView>
   );
 };

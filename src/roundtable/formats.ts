@@ -3,6 +3,7 @@
  * and what they are asked to do). The engine runs the steps one after another with one model, each role under its own
  * persona. A format never decides how a turn is run: adding one is a new entry here and nothing else.
  */
+import { CAREER_FORMATS } from './careerFormats';
 
 export interface Role {
   id: string;
@@ -298,6 +299,7 @@ export const ROUNDTABLE_FORMATS: RoundtableFormat[] = [
       say('editor', 'Check the final draft against the topic and the notes. Begin with "APPROVED" if it is right and needs no change. Otherwise list what is still wrong.', { reviews: 'writer', closing: true }),
     ],
   },
+  ...CAREER_FORMATS,
 ];
 
 /** Whether a format has anything worth drawing: a role that narrates, or a turn marked as drawable. */
