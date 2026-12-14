@@ -26,6 +26,7 @@ import { deleteProjectWithUndo } from '../projects/undoProjectDelete';
 import { Project } from '../types';
 import { listRows, type Row } from '../stores/projectTree';
 import { RootStackParamList, MainTabParamList } from '../navigation/types';
+import { ProjectPreviewPane } from '../projects/ProjectPreviewPane';
 
 type NavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'ProjectsTab'>,
@@ -36,7 +37,9 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const navigation = useNavigation<NavigationProp>();
   const focusTrigger = useFocusTrigger();
   const { colors } = useTheme();
-  const wide = useWideLayout();
+  const wide = useWideLayout(1400);
+  // A list beside a preview needs room: tablets in portrait keep the single list.
+  const split = wide.width >= 1000;
   const styles = useThemedStyles(createStyles);
   const { projects: everyProject, updateProject } = useProjectStore();
   // Learn a language has its own tab and screen: its chats are reached from there.
@@ -52,8 +55,12 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     return conversations.filter((c) => c.projectId === projectId).length;
   };
 
+  // Wide windows (1000 or more across) show the clicked project in a pane beside the list; phones open it.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const openProject = (project: Project) => navigation.navigate('ProjectDetail', { projectId: project.id });
   const handleProjectPress = (project: Project) => {
-    navigation.navigate('ProjectDetail', { projectId: project.id });
+    if (split) setSelectedId(project.id);
+    else openProject(project);
   };
 
   const handleDeleteProject = (project: Project) => {
@@ -103,7 +110,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         <AnimatedListItem
           index={index}
           trigger={focusTrigger}
-          style={[styles.projectItem, { marginLeft: row.depth * SPACING.lg }]}
+          style={[styles.projectItem, { marginLeft: row.depth * SPACING.lg }, split && item.id === selectedId && styles.projectItemSelected]}
           onPress={() => handleProjectPress(item)}
           testID={`project-row-${item.id}`}
         >
@@ -189,15 +196,22 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           </AnimatedEntry>
         </View>
       ) : (
-        <FlatList
-          data={listRows(projects, openFolders, (a, b) => Number(!!b.isPinned) - Number(!!a.isPinned) || b.updatedAt.localeCompare(a.updatedAt))}
-          renderItem={renderProject}
-          keyExtractor={(row) => row.project.id}
-          extraData={openFolders}
-          contentContainerStyle={[styles.list, wide.column]}
-          showsVerticalScrollIndicator={false}
-          removeClippedSubviews={Platform.OS !== 'android'}
-        />
+        <View style={split ? [staticStyles.split, wide.column] : [staticStyles.fill, wide.column]}>
+          <FlatList
+            style={split ? staticStyles.listPane : undefined}
+            data={listRows(projects, openFolders, (a, b) => Number(!!b.isPinned) - Number(!!a.isPinned) || b.updatedAt.localeCompare(a.updatedAt))}
+            renderItem={renderProject}
+            keyExtractor={(row) => row.project.id}
+            extraData={[openFolders, selectedId]}
+            contentContainerStyle={styles.list}
+            showsVerticalScrollIndicator={false}
+            removeClippedSubviews={Platform.OS !== 'android'}
+          />
+          {split && (
+            <ProjectPreviewPane project={projects.find((p) => p.id === selectedId) ?? null} conversations={conversations}
+              onOpenProject={openProject} onOpenChat={(conversationId) => navigation.navigate('Chat', { conversationId })} />
+          )}
+        </View>
       )}
       <CustomAlert {...alertState} onClose={() => setAlertState(hideAlert())} />
     </SafeAreaView>
@@ -239,6 +253,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     padding: SPACING.lg,
     paddingTop: SPACING.lg,
   },
+  projectItemSelected: { borderWidth: 1, borderColor: colors.primary },
   projectItem: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
@@ -353,4 +368,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
 
 const staticStyles = StyleSheet.create({
   h1: { padding: 10 },
+  fill: { flex: 1 },
+  split: { flex: 1, flexDirection: 'row', paddingHorizontal: SPACING.md },
+  listPane: { flexGrow: 0, flexBasis: 420, flexShrink: 0 },
 });

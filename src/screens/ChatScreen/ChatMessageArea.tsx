@@ -28,6 +28,7 @@ import { codingModeHandler } from './codingModeSend';
 import { useCodingChat } from './useCodingChat';
 import { CodingTestBar } from '../../coding/CodingTestBar';
 import { LiveShellCard } from '../../coding/LiveShellCard';
+import { CodingSplit, useCodingPanel } from '../../coding/CodingSidePanel';
 
 export type ChatMessageAreaProps = {
   flatListRef: React.RefObject<FlatList | null>;
@@ -165,6 +166,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   const isCodingChat = useCodingChat(chat.activeConversationId, chat.activeProject);
   const activeChatId = chat.activeConversationId;
   const codingHandler = codingModeHandler(chat.activeConversationId, chat.activeProject?.id);
+  const codingPanel = useCodingPanel(isCodingChat);
   return (
     <>
       <PersonQuestionCard />
@@ -184,6 +186,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
           );
         })()
       ) : (
+        <CodingSplit show={codingPanel} chatId={activeChatId}>
         <ReadableColumn>
           <FlatList
             ref={flatListRef}
@@ -224,6 +227,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             removeClippedSubviews={Platform.OS !== 'android'}
           />
         </ReadableColumn>
+        </CodingSplit>
       )}
       {chat.showScrollToBottom && chat.displayMessages.length > 0 && (
         <Animated.View entering={FadeIn.duration(150)} style={scrollToBottomStyle}>
@@ -299,7 +303,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         onLayout={(e) => setInputHeight(e.nativeEvent.layout.height)}
         style={[staticStyles.composer, { backgroundColor: colors.background, paddingBottom: footerPaddingBottom }]}
       >
-        <LiveShellCard />
+        {!codingPanel && <LiveShellCard />}
         <CodingTestBar conversationId={activeChatId} show={isCodingChat} />
         <ReplyEta remote={!!chat.activeModelInfo?.isRemote} />
         {!chat.activeModelInfo?.isRemote && <SlowReplyHint />}
