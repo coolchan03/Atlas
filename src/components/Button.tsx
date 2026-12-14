@@ -13,6 +13,8 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 interface ButtonProps {
   title: string;
   onPress: () => void;
+  /** Optional: what holding the button down does. */
+  onLongPress?: () => void;
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
   size?: 'small' | 'medium' | 'large';
   /** Highlighted state for toggle buttons */
@@ -28,6 +30,7 @@ interface ButtonProps {
 export const Button: React.FC<ButtonProps> = ({
   title,
   onPress,
+  onLongPress,
   variant = 'primary',
   size = 'medium',
   active = false,
@@ -63,6 +66,7 @@ export const Button: React.FC<ButtonProps> = ({
     <TouchableOpacity
       style={buttonStyles}
       onPress={onPress}
+      onLongPress={onLongPress}
       disabled={disabled || loading}
       activeOpacity={0.7}
       testID={testID}

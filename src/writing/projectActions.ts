@@ -78,12 +78,58 @@ export async function elaborateProject(projectId: string): Promise<string> {
   return `Saved an elaboration of ${source.documents} document${source.documents === 1 ? '' : 's'} as "${ELABORATION_DOC}". The originals were not changed.${cutNote(source.cut)}`;
 }
 
-/** Starts a book run in this project, using what is already in it as the idea. It can then be added to the overnight plan. */
+/** Characters of a book's starting idea: the project's chats and its files share this, so neither crowds the other out. */
+const BOOK_SOURCE_LIMIT = 8000;
+
+/** What was said in a project's chats (and in the chats of the projects inside it), oldest chat first, cut to `limit` characters. Locked chats are skipped. */
+export function gatherProjectChats(projectId: string, limit = SOURCE_LIMIT): { text: string; chats: number; cut: boolean } {
+  const { useChatStore } = require('../stores/chatStore') as typeof import('../stores/chatStore');
+  const { isChatUnlocked } = require('../stores/encryptedChatStorage') as typeof import('../stores/encryptedChatStorage');
+  const { isProtectedProjectUnlocked } = require('../stores/protectionState') as typeof import('../stores/protectionState');
+  const scope = new Set(scopeOf(projectId).filter((id) => {
+    const project = useProjectStore.getState().projects.find((p) => p.id === id);
+    return !project?.pinVerifier || isProtectedProjectUnlocked(id);
+  }));
+  const chats = useChatStore.getState().conversations
+    .filter((c) => c.projectId && scope.has(c.projectId) && (!c.pinVerifier || isChatUnlocked(c.id)))
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  const parts: string[] = [];
+  let total = 0;
+  let used = 0;
+  let cut = false;
+  for (const chat of chats) {
+    const lines = chat.messages
+      .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content.trim())
+      .map((m) => `${m.role === 'user' ? 'Me' : 'Atlas'}: ${m.content.trim()}`);
+    if (!lines.length) continue;
+    if (total >= limit) { cut = true; break; }
+    const text = `# Chat: ${chat.title}\n${lines.join('\n')}`;
+    const piece = text.length > limit - total ? text.slice(0, limit - total) : text;
+    if (piece.length < text.length) cut = true;
+    parts.push(piece);
+    total += piece.length;
+    used += 1;
+  }
+  return { text: parts.join('\n\n'), chats: used, cut };
+}
+
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * Starts a book run in this project, using its chats and the files saved in it as the idea. A book already being written for the project is
+ * returned instead of a second one. The run can then be added to the overnight plan.
+ */
 export async function startBookFromProject(projectId: string): Promise<{ message: string; runId?: string }> {
   const project = useProjectStore.getState().projects.find((p) => p.id === projectId);
   if (!project) return { message: 'That project is gone.' };
-  const source = await gatherProjectText(projectId, 6000);
-  if (!source.text) return { message: EMPTY };
-  const runId = useBookRuns.getState().add({ projectId, title: project.name, premise: source.text });
-  return { runId, message: `Started the book "${project.name}" from ${source.documents} document${source.documents === 1 ? '' : 's'}. Add it to the overnight plan to have it written overnight.${cutNote(source.cut)}` };
+  const existing = useBookRuns.getState().runs.find((r) => r.projectId === projectId && r.status !== 'done');
+  if (existing) return { runId: existing.id, message: `The book "${existing.title}" is already being written from this project.` };
+  const files = await gatherProjectText(projectId, BOOK_SOURCE_LIMIT);
+  const chats = gatherProjectChats(projectId, BOOK_SOURCE_LIMIT - Math.min(files.text.length, BOOK_SOURCE_LIMIT / 2));
+  const fileText = files.text.slice(0, BOOK_SOURCE_LIMIT - chats.text.length);
+  if (!fileText && !chats.text) return { message: 'There is nothing in this project to read yet. Add a chat or a file first.' };
+  const premise = [chats.text && `From the chats:\n${chats.text}`, fileText && `From the files:\n${fileText}`].filter(Boolean).join('\n\n');
+  const runId = useBookRuns.getState().add({ projectId, title: project.name, premise });
+  const cut = files.cut || chats.cut || fileText.length < files.text.length;
+  return { runId, message: `Started the book "${project.name}" from ${plural(chats.chats, 'chat')} and ${plural(files.documents, 'file')}. Add it to the overnight plan to have it written overnight.${cutNote(cut)}` };
 }

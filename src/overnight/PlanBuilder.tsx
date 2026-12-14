@@ -9,6 +9,7 @@ import { useLongRuns } from '../longrun/store';
 import { useBookRuns } from '../book/bookRun';
 import { useProjectStore } from '../stores/projectStore';
 import { PlanTextEditor } from './PlanTextEditor';
+import { startBookFromProject } from '../writing/projectActions';
 import { addItem, itemKey, limitText, moveItem, parseLimit, removeItem, replaceItem, type PlanItem } from './plan';
 
 /** What the person has put in the plan, in the order it runs. Each item can be moved, limited, or given a start time. */
@@ -22,6 +23,8 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
   const [appName, setAppName] = useState('');
   const [appBrief, setAppBrief] = useState('');
   const [asText, setAsText] = useState(false);
+  const [bookNote, setBookNote] = useState('');
+  const [startingBook, setStartingBook] = useState(false);
   const has = (item: PlanItem) => items.some((x) => itemKey(x) === itemKey(item));
   const add = (item: PlanItem) => onChange(addItem(items, item));
   const addLanguage = () => {
@@ -34,15 +37,27 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
     setAppBrief('');
   };
   const edit = (index: number, next: PlanItem) => onChange(replaceItem(items, index, next));
+  // Tapping a project that is already in the plan, or holding it, starts a book from its chats and files and adds that book to the plan.
+  const bookFrom = (projectId: string) => {
+    if (startingBook) return;
+    setStartingBook(true);
+    setBookNote('Starting the book...');
+    startBookFromProject(projectId)
+      .then((r) => { setBookNote(r.message); if (r.runId) onChange(addItem(items, { kind: 'book', runId: r.runId })); })
+      .catch((e: unknown) => setBookNote(e instanceof Error ? e.message : 'The book could not be started.'))
+      .finally(() => setStartingBook(false));
+  };
   if (asText) return (
     <View style={styles.stack}>
       <Button title="Back to the steps" variant="outline" onPress={() => setAsText(false)} testID="plan-text-close" />
       <PlanTextEditor items={items} onChange={onChange} disabled={disabled} />
     </View>
   );
-  const addButton = (title: string, item: PlanItem, testID: string) => (
-    <Button key={testID} title={has(item) ? `Added: ${title}` : `Add: ${title}`} variant={has(item) ? 'primary' : 'outline'} disabled={disabled} onPress={() => add(item)} testID={testID} />
+  const planButton = ({ title, item, testID, onAgain }: { title: string; item: PlanItem; testID: string; onAgain?: () => void }) => (
+    <Button key={testID} title={has(item) ? `Added: ${title}` : `Add: ${title}`} variant={has(item) ? 'primary' : 'outline'} disabled={disabled}
+      onPress={() => (has(item) && onAgain ? onAgain() : add(item))} onLongPress={onAgain} testID={testID} />
   );
+  const addButton = (title: string, item: PlanItem, testID: string) => planButton({ title, item, testID });
   return (
     <View style={styles.stack}>
       <Text style={[styles.text, { color: colors.text }]}>Order of the plan. Steps run from the top down.</Text>
@@ -71,7 +86,9 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
         {pausedRuns.map((j) => addButton(`Long run, ${j.instruction.slice(0, 40)}`, { kind: 'longrun', jobId: j.id }, `overnight-add-longrun-${j.id}`))}
         {books.map((b) => addButton(`write the book ${b.title}`, { kind: 'book', runId: b.id }, `overnight-add-book-${b.id}`))}
         {addButton('suggest chats to compact', { kind: 'compact' }, 'overnight-add-compact')}
-        {projects.map((p) => addButton(`summaries of ${p.name}`, { kind: 'summaries', projectId: p.id }, `overnight-add-summaries-${p.id}`))}
+        {projects.length > 0 && <Text style={[styles.meta, { color: colors.textMuted }]}>Tap a project again, or hold it, to write a book from its chats and files.</Text>}
+        {projects.map((p) => planButton({ title: `summaries of ${p.name}`, item: { kind: 'summaries', projectId: p.id }, testID: `overnight-add-summaries-${p.id}`, onAgain: () => bookFrom(p.id) }))}
+        {!!bookNote && <Text style={[styles.meta, { color: colors.textMuted }]} testID="overnight-book-note">{bookNote}</Text>}
         <TextInput value={language} onChangeText={setLanguage} placeholder="Language to learn, e.g. Spanish" placeholderTextColor={colors.textMuted} testID="overnight-language-input" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
         <Button title="Add: trip words for this language" variant="outline" onPress={addLanguage} disabled={!language.trim()} testID="overnight-language-add" />
         <TextInput value={appName} onChangeText={setAppName} placeholder="Mini-app name, e.g. Tip calculator" placeholderTextColor={colors.textMuted} testID="overnight-miniapp-name" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />

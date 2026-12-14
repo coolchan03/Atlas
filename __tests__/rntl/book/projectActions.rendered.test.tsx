@@ -71,3 +71,42 @@ it('lists a book inside the writing folder by its path and starts it from its do
   await waitFor(() => expect(screen.getByTestId('book-notice')).toBeTruthy());
   expect(useBookRuns.getState().runs).toHaveLength(1);
 });
+
+describe('a book from a project chats and files', () => {
+  const { useChatStore } = require('../../../src/stores/chatStore');
+  const msg = (role: string, content: string) => ({ id: `${role}-${content.length}`, role, content, timestamp: 1 });
+
+  beforeEach(() => {
+    useChatStore.setState({ conversations: [
+      { id: 'c1', title: 'Plot ideas', projectId: 'novel', createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z', modelId: 'm', messages: [msg('user', 'Mara keeps a lighthouse logbook.'), msg('assistant', 'The logbook could hide the keeper clue.'), msg('system', 'hidden system text')] },
+      { id: 'c2', title: 'Locked', projectId: 'novel', pinVerifier: 'v', createdAt: '2026-12-02T00:00:00Z', updatedAt: '2026-12-02T00:00:00Z', modelId: 'm', messages: [msg('user', 'a private locked note')] },
+      { id: 'c3', title: 'Elsewhere', projectId: 'other', createdAt: '2026-12-03T00:00:00Z', updatedAt: '2026-12-03T00:00:00Z', modelId: 'm', messages: [msg('user', 'not this project')] },
+    ] });
+  });
+  afterEach(() => useChatStore.setState({ conversations: [] }));
+
+  it('uses the chat messages and the files, skips locked chats, and does not start a second book for the same project', async () => {
+    const { startBookFromProject } = require('../../../src/writing/projectActions');
+    const first = await startBookFromProject('novel');
+    expect(first.message).toMatch(/from 1 chat and 1 file/);
+    const premise = useBookRuns.getState().runs[0].premise;
+    expect(premise).toContain('Me: Mara keeps a lighthouse logbook.');
+    expect(premise).toContain('Atlas: The logbook could hide the keeper clue.');
+    expect(premise).toContain('Mara finds the lighthouse locked.');
+    expect(premise).not.toContain('hidden system text');
+    expect(premise).not.toContain('a private locked note');
+    expect(premise).not.toContain('not this project');
+
+    const again = await startBookFromProject('novel');
+    expect(again.runId).toBe(first.runId);
+    expect(useBookRuns.getState().runs).toHaveLength(1);
+  });
+
+  it('starts a book from chats alone when the project has no files', async () => {
+    useChatStore.setState({ conversations: [{ id: 'c4', title: 'Only chat', projectId: 'empty', createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z', modelId: 'm', messages: [msg('user', 'A story about a fox.')] }] });
+    const { startBookFromProject } = require('../../../src/writing/projectActions');
+    const r = await startBookFromProject('empty');
+    expect(r.message).toMatch(/from 1 chat and 0 files/);
+    expect(useBookRuns.getState().runs[0].premise).toContain('A story about a fox.');
+  });
+});
