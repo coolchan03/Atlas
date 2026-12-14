@@ -1,6 +1,7 @@
 /** The manager: reviews the learner and the judge against the original task and steers the next step. */
 import { Agent } from '../stores/agentStore';
-import { newItem, LearnConfig } from './store';
+import { LearnConfig } from './store';
+import { judgeAddedQuestions } from './engineLearner';
 import { learningKnowledgeDb } from './knowledgeDb';
 import { onTask } from './cycleRules';
 import { waveDigest, waveReports, waveTally } from './wave';
@@ -46,7 +47,8 @@ export async function managerReview(agent: Agent, cfg: LearnConfig): Promise<voi
   drops.forEach((n) => L().updateItem(agent.id, open[n - 1].id, { status: 'dropped', reason: 'Manager: off the task' }));
   // The Manager steers the cycle but never replaces the question being studied: a new question must stay on the task.
   const adds = tagged(out, 'ADD').filter((a) => a.length > 8 && !/^none/i.test(a) && onTask(a, cfg.topic, st.bank)).slice(0, 3);
-  if (adds.length) L().addItems(agent.id, adds.map((q) => newItem(q, st.round, 'approved')));
+  // A new question needs the judge's approval too before it is studied.
+  if (adds.length) await judgeAddedQuestions(agent, cfg, adds);
   const lessons = tagged(out, 'LESSON').filter((l) => !/^none/i.test(l)).slice(0, 12);
   // Delta updates (ACE): the manager adds lessons, code merges and scores them, so a rewrite never drops what was learned.
   safely(() => { for (const l of lessons) playbook.add({ topic: cfg.topic, kind: 'strategy', text: l.slice(0, 300), source: 'manager', model: modelFor('manager') }); playbook.curate(cfg.topic); }, undefined);
@@ -58,7 +60,7 @@ export async function managerReview(agent: Agent, cfg: LearnConfig): Promise<voi
   L().log({
     agentId: agent.id, kind: 'manager',
     title: `Manager: ${onTrack === false ? 'drifting, steering back' : 'on track'}`,
-    body: `${statusLine}\nDirection: ${direction || '-'}\nJudge note: ${judgeNote || '-'}${drops.length ? '\nDropped: '.concat(String(drops.map((n) => open[n - 1]?.q).join('; '))) : ''}${adds.length ? '\nAdded: '.concat(String(adds.join('; '))) : ''}\n\nLessons${cfg.mode === 'session' ? ' (this session)' : ''}:\n${lessons.map((l) => '- '.concat(String(l))).join('\n') || '(unchanged)'}`,
+    body: `${statusLine}\nDirection: ${direction || '-'}\nJudge note: ${judgeNote || '-'}${drops.length ? '\nDropped: '.concat(String(drops.map((n) => open[n - 1]?.q).join('; '))) : ''}${adds.length ? '\nAsked the judge to add: '.concat(String(adds.join('; '))) : ''}\n\nLessons${cfg.mode === 'session' ? ' (this session)' : ''}:\n${lessons.map((l) => '- '.concat(String(l))).join('\n') || '(unchanged)'}`,
   });
   L().patch(agent.id, { judgesSinceManager: 0, pendingFindings: [], direction, judgeNote, onTrack });
 }

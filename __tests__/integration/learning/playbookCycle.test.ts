@@ -108,3 +108,21 @@ it('credits the lessons a report used when the person says it worked in real lif
   expect(book.get(lessonId).helpful).toBe(before + 1);
   expect(JSON.stringify(db.sql('SELECT id, status FROM atlas_claims ORDER BY id').rows)).toBe(statusesBefore);
 });
+
+it('studies a question the manager adds only after the judge approves it, as Street Advisory requires', async () => {
+  const questionReviews: string[] = [];
+  mockReplies = (system, user) => {
+    if (system.startsWith('You are the manager')) return 'STATUS: ON TRACK\nDIRECTION: keep going\nJUDGE NOTE: fine\nDROP: none\nADD: How long should boiled water cool before drinking it safely?\nADD: How long should water be boiled at high altitude to be safe?\nLESSON: none';
+    if (system.startsWith('You are the judge. You check that study questions')) {
+      questionReviews.push(user);
+      if (user.includes('The manager wants to add')) return '1: APPROVE\n2: REJECT - the manual says nothing about altitude';
+    }
+    return happyModel()(system, user);
+  };
+  const { engine, store } = load();
+  await engine.startLearning(AGENT);
+  const bank = store.getState().get(AGENT).bank;
+  expect(questionReviews.some((u) => u.includes('The manager wants to add'))).toBe(true);
+  expect(bank.find((b: any) => /cool before drinking/.test(b.q)).status).toMatch(/approved|answered|uncertain/);
+  expect(bank.find((b: any) => /high altitude/.test(b.q))).toMatchObject({ status: 'rejected', reason: expect.stringMatching(/altitude/) });
+});

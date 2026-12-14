@@ -167,6 +167,35 @@ export async function writeReport(agent: Agent, cfg: LearnConfig, item: BankItem
   L().updateItem(agent.id, item.id, { tries: item.tries + 1 });
 }
 
+/**
+ * Questions the manager adds go to the judge before they are studied, as in Street Advisory where a new question needs both the
+ * manager's and the judge's approval. The same deterministic checks run first. Returns how many were approved.
+ */
+export async function judgeAddedQuestions(agent: Agent, cfg: LearnConfig, questions: string[]): Promise<number> {
+  const st = L().get(agent.id);
+  const items = questions.map((q) => newItem(q, st.round, 'pending'));
+  if (!items.length) return 0;
+  L().addItems(agent.id, items);
+  const known = st.bank.map((b) => b.q);
+  const verdict = await ask(
+    `You are the judge. You check that study questions stay on the task, are specific, safe and not duplicates.${st.judgeNote ? '\nManager\'s note to you: '.concat(String(st.judgeNote)) : ''}`,
+    `TASK: ${cfg.topic}\n\nThe manager wants to add these questions:\n${numbered(items)}\n\nFor EVERY question write one line: "<number>: APPROVE" or "<number>: REJECT - <short reason>". ${questionRubric(cfg.judgeStrictness)}`,
+    'judge',
+  );
+  const r = rulings(verdict, items.length);
+  let approved = 0;
+  items.forEach((it, i) => {
+    const check = checkQuestion(it.q, cfg.topic, [...known, ...items.slice(0, i).map((x) => x.q)]);
+    const v = r.get(i + 1);
+    if (!check.ok) L().updateItem(agent.id, it.id, { status: 'rejected', reason: check.reason });
+    else if (!v) L().updateItem(agent.id, it.id, { status: 'uncertain', reason: 'Judge did not rule on the manager\'s question' });
+    else if (v.ok) { L().updateItem(agent.id, it.id, { status: 'approved' }); approved += 1; }
+    else L().updateItem(agent.id, it.id, { status: 'rejected', reason: `Judge: ${v.reason || 'rejected'}` });
+  });
+  L().log({ agentId: agent.id, kind: 'judge', title: `Judge on the manager's questions: ${approved} of ${items.length} approved`, body: verdict.slice(0, 1500) });
+  return approved;
+}
+
 export async function saveNote(agent: Agent, cfg: LearnConfig, note: { q: string; answer: string }): Promise<void> {
   const { q, answer } = note;
   if (cfg.mode !== 'keep' || !cfg.projectId) return;
