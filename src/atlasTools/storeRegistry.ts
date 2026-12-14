@@ -18,6 +18,7 @@ const STORES: Record<string, () => any> = {
   'atlas-custom-widget': () => require('../widgets/customStore').useCustomWidget,
   'atlas-canvas-widget': () => require('../widgets/canvas/canvasStore').useCanvasWidget,
   'atlas-canvas-library': () => require('../widgets/canvas/canvasLibrary').useCanvasLibrary,
+  'atlas-literature-reviews': () => require('../study/literatureStore').useLiteratureReviews,
   'atlas-answer-strictness': () => require('../study/answerStrictnessStore').useAnswerStrictness,
   'local-llm-chat-storage': () => require('../stores/chatStore').useChatStore,
   'remote-servers': () => require('../stores/remoteServerStore').useRemoteServerStore,

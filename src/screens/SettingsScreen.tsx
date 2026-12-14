@@ -145,6 +145,7 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'users', title: 'People', desc: 'People to keep in touch with, next steps and check-in reminders', screen: 'People' as const },
                 { icon: 'eye', title: 'Watchers', desc: 'Everything Atlas watches: web pages, GitHub repos, YouTube channels, company results and news', screen: 'Watchers' as any },
                 { icon: 'share-2', title: 'People, projects and places', desc: 'Who and what comes up across your chats, and how they connect', screen: 'Ontology' as any },
+                { icon: 'book-open', title: 'Literature reviews', desc: 'Papers side by side, what each still lacks, and APA references from your entries', screen: 'LiteratureReview' as any },
                 { icon: 'layout', title: 'Canvas widget', desc: 'A free-form home-screen widget: shapes, text, icons, pictures, rings and live values', screen: 'CanvasWidget' as any },
                 { icon: 'file-text', title: 'PDF forms', desc: 'Fill in a PDF form and save a filled copy; signatures stay yours to add', screen: 'PdfForms' as any },
                 { icon: 'shield', title: 'Game sheets', desc: 'Character sheets for games with the AI game master, and a dice tray', screen: 'GameSheets' as any },

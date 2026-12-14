@@ -5,7 +5,7 @@ export const RESTORABLE_STORE_KEYS = new Set([
   // Review cards, vacation pauses, agent team runs and draft versions.
   'atlas-review-cards', 'atlas-vacation-pauses', 'atlas-teams-storage', 'atlas-draft-history', 'atlas-book-pipeline', 'atlas-language-trips', 'atlas-answer-strictness', 'atlas-contacts', 'atlas-ontology', 'atlas-result-alerts',
   'atlas-custom-widget',
-  'atlas-canvas-widget', 'atlas-canvas-library',
+  'atlas-canvas-widget', 'atlas-canvas-library', 'atlas-literature-reviews',
   'atlas-game-sheets',
   'local-llm-chat-storage', 'local-llm-app-storage', 'local-llm-project-storage',
   'atlas-agent-storage', 'atlas-learning', 'atlas-study', 'atlas-voice-settings',

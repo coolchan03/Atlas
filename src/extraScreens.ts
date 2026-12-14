@@ -9,12 +9,14 @@ import { CanvasDesignerScreen } from './widgets/canvas/CanvasDesignerScreen';
 import { startCanvasWidget } from './widgets/canvas/canvasSync';
 import { PdfFormScreen } from './pdfForms/PdfFormScreen';
 import { OntologyScreen } from './ontology/OntologyScreen';
+import { LiteratureReviewScreen } from './study/LiteratureReviewScreen';
 
 registerScreen({ name: 'Watchers', component: WatchersScreen });
 registerScreen({ name: 'GameSheets', component: GameSheetsScreen });
 registerScreen({ name: 'CanvasWidget', component: CanvasDesignerScreen });
 registerScreen({ name: 'PdfForms', component: PdfFormScreen });
 registerScreen({ name: 'Ontology', component: OntologyScreen });
+registerScreen({ name: 'LiteratureReview', component: LiteratureReviewScreen });
 
 // The canvas widget redraws itself on the phone; this keeps its data sources current while the app runs. Off without widget support.
 startCanvasWidget();
