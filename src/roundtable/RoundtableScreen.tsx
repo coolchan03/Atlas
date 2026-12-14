@@ -20,6 +20,8 @@ import { saveEpisode } from './episode';
 import { NavigationRouteContext, useNavigation } from '@react-navigation/native';
 import { canDraw, illustrateScene } from './illustrate';
 import { resolveDocumentPath } from '../utils/resolveDocumentPath';
+import { startCodingChat } from '../chats/startCodingChat';
+import { buildStarter, canStartBuilding } from './buildHandoff';
 
 const clampRounds = (f: RoundtableFormat, n: number) => (Number.isFinite(n) ? Math.max(1, Math.min(f.maxRounds, Math.round(n))) : f.defaultRounds);
 type Styles = ReturnType<typeof createStyles>;
@@ -107,11 +109,12 @@ const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) 
 
 
 /** The buttons under the transcript: what can be done depends on whether it is running, stopped, finished or failed. */
-const Actions: React.FC<{ session: Session; working: boolean; listening: boolean; hasTurns: boolean; title: string; onRun: (s: Session) => void; onStop: () => void; onListen: () => void; onEpisode: () => void; onLeave: () => void; styles: Styles }> = ({ session, working, listening, hasTurns, title, onRun, onStop, onListen, onEpisode, onLeave, styles }) => {
+const Actions: React.FC<{ session: Session; working: boolean; listening: boolean; hasTurns: boolean; title: string; onRun: (s: Session) => void; onStop: () => void; onListen: () => void; onEpisode: () => void; onLeave: () => void; onBuild: () => void; styles: Styles }> = ({ session, working, listening, hasTurns, title, onRun, onStop, onListen, onEpisode, onLeave, onBuild, styles }) => {
   if (working) return <View style={styles.actions}><Button title="Stop" variant="outline" onPress={onStop} testID="roundtable-stop" /></View>;
   const retry = session.status === 'stopped' || session.status === 'error';
   return (
     <View style={styles.actions}>
+      {canStartBuilding(session) && <Button title="Start building" onPress={onBuild} testID="roundtable-build" />}
       {retry && <Button title={session.status === 'error' ? 'Try again' : 'Continue'} onPress={() => onRun(session)} testID="roundtable-continue" />}
       {session.status !== 'done' && <Button title="Wrap up" variant="outline" onPress={() => onRun(wrapUp(session))} testID="roundtable-wrapup" />}
       {hasTurns && <Button title={listening ? 'Stop listening' : 'Listen'} variant="outline" onPress={onListen} testID="roundtable-listen" />}
@@ -121,6 +124,13 @@ const Actions: React.FC<{ session: Session; working: boolean; listening: boolean
     </View>
   );
 };
+
+/** Open a coding chat with the planning room's plan as its first message. */
+function startBuilding(session: Session, navigation: { navigate: (...a: any[]) => void }): void {
+  const id = startCodingChat();
+  if (!id) { Alert.alert('No model', 'Download or pick a text model first.'); return; }
+  navigation.navigate('Chat', { conversationId: id, starter: buildStarter(session) });
+}
 
 /** The transcript, whose turn it is, and what the person can do now. */
 const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session) => void; onStop: () => void; onSend: (text: string) => void; onLeave: () => void; styles: Styles }> = ({ session, working, onRun, onStop, onSend, onLeave, styles }) => {
@@ -180,7 +190,7 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
           <Button title="Send" onPress={() => { onSend(reply); setReply(''); }} disabled={!reply.trim() || working} testID="roundtable-send" />
         </View>
       )}
-      <Actions session={session} working={working} listening={listening} hasTurns={!!turns.length} title={`${fmt?.label}: ${session.topic}`} onRun={onRun} onStop={onStop} onListen={() => { listen(); }} onEpisode={() => navigation.navigate('Study', saveEpisode(session))} onLeave={onLeave} styles={styles} />
+      <Actions session={session} working={working} listening={listening} hasTurns={!!turns.length} title={`${fmt?.label}: ${session.topic}`} onRun={onRun} onStop={onStop} onListen={() => { listen(); }} onEpisode={() => navigation.navigate('Study', saveEpisode(session))} onLeave={onLeave} onBuild={() => startBuilding(session, navigation)} styles={styles} />
     </ScrollView>
   );
 };
