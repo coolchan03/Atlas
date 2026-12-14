@@ -25,13 +25,36 @@ class CanvasFormulaParityTest {
         TimeZone.setDefault(TimeZone.getTimeZone(f.optString("tz", "UTC")))
         Locale.setDefault(Locale.US)
         val globals = f.getJSONObject("globals").let { g -> g.keys().asSequence().associateWith { g.getString(it) } }
-        val ctx = CanvasFormula.Ctx(Date(f.getLong("now")), globals) { _, _ -> "" }
+        val now = Date(f.getLong("now"))
+        val ctx = CanvasFormula.Ctx(now, globals, CanvasPhone(snap(f), { now }))
         val cases = f.getJSONArray("cases")
         for (i in 0 until cases.length()) {
             val c = cases.getJSONObject(i)
             val got = runCatching { shown(CanvasFormula.evaluate(c.getString("src"), ctx)) }.getOrDefault("error")
             assertEquals(c.getString("src"), c.getString("want"), got)
         }
+    }
+
+    private fun map(o: JSONObject?): Map<String, Any> =
+        o?.keys()?.asSequence()?.associateWith { k -> o.get(k).let { if (it is Number) it.toDouble() else it } } ?: emptyMap()
+
+    /** The phone reading the app's cases use, from the fixture. */
+    private fun snap(f: JSONObject): CanvasPhone.Snap {
+        val b = f.getJSONObject("battery")
+        val p = f.getJSONObject("phone")
+        val mem = p.optJSONObject("mem")
+        val items = p.getJSONObject("notif").getJSONArray("items")
+        val notes = (0 until items.length()).map { items.getJSONObject(it) }
+            .map { CanvasPhone.Note(it.getString("app"), it.getString("pkg"), it.getString("title"), it.getString("text")) }
+        return CanvasPhone.Snap(
+            battery = CanvasPhone.Battery(b.getDouble("level"), b.getBoolean("charging"), b.optDouble("temp"), b.optDouble("volt"), null),
+            sys = map(p.optJSONObject("sys")),
+            mem = mem?.let { Pair(it.getDouble("free"), it.getDouble("total")) },
+            net = map(p.optJSONObject("net")),
+            media = map(p.optJSONObject("media")),
+            notes = notes,
+            noteCount = p.getJSONObject("notif").getInt("count"),
+        )
     }
 
     @Test

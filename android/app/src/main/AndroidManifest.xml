@@ -69,6 +69,9 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- Lets a canvas widget's shuffle tap open a playlist in YouTube Music or YouTube when installed. -->
+        <package android:name="com.google.android.apps.youtube.music" />
+        <package android:name="com.google.android.youtube" />
         <!-- Lets the canvas widget list and open apps with a launcher icon (an app: tap). -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -195,6 +198,26 @@
           <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
           <meta-data android:name="android.appwidget.provider" android:resource="@xml/atlas_canvas_widget_info" />
       </receiver>
+      <!-- The canvas widget's own taps, ticks and placing callbacks; private, so no other app can trigger them. -->
+      <receiver android:name=".atlasdevice.AtlasCanvasTapReceiver" android:exported="false" />
+      <!-- Optional: lets canvas widgets show the song playing and notification counts. The user turns it on in Android's settings. -->
+      <service
+          android:name=".atlasdevice.AtlasCanvasListener"
+          android:exported="true"
+          android:label="@string/atlas_canvas_listener_label"
+          android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+          <intent-filter>
+              <action android:name="android.service.notification.NotificationListenerService" />
+          </intent-filter>
+      </service>
+      <!-- A canvas widget's shuffle tap: opens a playlist in its music app, then turns on shuffle where allowed. -->
+      <activity
+          android:name=".atlasdevice.AtlasCanvasShuffle"
+          android:exported="false"
+          android:excludeFromRecents="true"
+          android:noHistory="true"
+          android:taskAffinity=""
+          android:theme="@android:style/Theme.Translucent.NoTitleBar" />
       <receiver android:name=".atlasdevice.TaskAlarmBootReceiver" android:exported="true">
           <intent-filter>
               <action android:name="android.intent.action.BOOT_COMPLETED" />
