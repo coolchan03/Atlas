@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -9,6 +9,7 @@ import { EmptyState } from '../components/EmptyState';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { useSchedule } from '../schedule/store';
 import { watcherRows, type WatcherRow } from './watchers';
+import { NewWatchBox } from './NewWatchBox';
 
 /**
  * Everything Atlas watches, on one screen: web pages, GitHub repos, YouTube channels, company results and news. Each row says what it watches, when
@@ -23,6 +24,15 @@ export const WatchersScreen: React.FC = () => {
   const update = useSchedule((s) => s.update);
   const remove = useSchedule((s) => s.remove);
   const rows = watcherRows(tasks);
+  const [checking, setChecking] = useState<string | null>(null);
+  const checkNow = async (row: WatcherRow) => {
+    setChecking(row.id);
+    try {
+      const { runTask } = require('../schedule/runner') as typeof import('../schedule/runner');
+      const error = await runTask(row.id);
+      if (error) Alert.alert('The check did not run', error);
+    } finally { setChecking(null); }
+  };
 
   const confirmRemove = (row: WatcherRow) => Alert.alert('Stop watching?', `${row.name} will be removed.`, [
     { text: 'Cancel', style: 'cancel' },
@@ -32,9 +42,10 @@ export const WatchersScreen: React.FC = () => {
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenHeader title="Watchers" />
-      <ScrollView contentContainerStyle={[styles.body, wide.column]} testID="watchers-screen">
+      <ScrollView contentContainerStyle={[styles.body, wide.column]} testID="watchers-screen" keyboardShouldPersistTaps="handled">
+        <NewWatchBox />
         {!rows.length ? (
-          <EmptyState icon="eye" title="Nothing is watched yet" body={'Ask in a chat, for example "watch this page for changes", "watch this YouTube channel" or "watch AAPL earnings".'} testID="watchers-empty" />
+          <EmptyState icon="eye" title="Nothing is watched yet" body={'Add one above, or ask in a chat, for example "watch this page for changes" or "watch AAPL earnings".'} testID="watchers-empty" />
         ) : rows.map((row) => (
           <View key={row.id} style={[styles.row, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={`watcher-${row.id}`}>
             <View style={styles.top}>
@@ -52,6 +63,9 @@ export const WatchersScreen: React.FC = () => {
                   <Text style={[styles.link, { color: colors.primary }]}>Open last result</Text>
                 </TouchableOpacity>
               ) : null}
+              <TouchableOpacity accessibilityRole="button" disabled={checking !== null} onPress={() => { void checkNow(row); }} testID={`watcher-check-${row.id}`}>
+                <Text style={[styles.link, { color: colors.primary }]}>{checking === row.id ? 'Checking...' : 'Check now'}</Text>
+              </TouchableOpacity>
               <TouchableOpacity accessibilityRole="button" onPress={() => confirmRemove(row)}>
                 <Text style={[styles.link, { color: colors.error }]}>Remove</Text>
               </TouchableOpacity>
