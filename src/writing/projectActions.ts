@@ -14,6 +14,9 @@ const SOURCE_LIMIT = 12000;
 export const SUMMARY_DOC = 'Summary';
 export const ELABORATION_DOC = 'Elaboration';
 
+/** True for a document these actions wrote ("Summary", "Summary of Chapter 2"), which is never read back in as a source. */
+export const isActionResult = (name: string): boolean => [SUMMARY_DOC, ELABORATION_DOC].some((d) => name === d || name.startsWith(`${d} of `));
+
 export interface ProjectText { text: string; documents: number; cut: boolean }
 
 const ask = (prompt: string): Promise<string> =>
@@ -35,7 +38,7 @@ export async function gatherProjectText(projectId: string, limit = SOURCE_LIMIT)
   for (const id of scopeOf(projectId)) {
     const docs = await ragService.getDocumentsByProject(id);
     for (const doc of docs as { id: number; name: string }[]) {
-      if (doc.name === SUMMARY_DOC || doc.name === ELABORATION_DOC) continue;
+      if (isActionResult(doc.name)) continue;
       if (total >= limit) { cut = true; continue; }
       const text = String(await ragService.readDocumentText(id, doc.id)).trim();
       if (!text) continue;

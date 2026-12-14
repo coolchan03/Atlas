@@ -22,6 +22,7 @@ import { conversationToPlainText, hasShareableTurns } from '../utils/chatExport'
 import { chatDocumentMarkdown, chooseAndWriteWordDocument } from '../services/chatDocument';
 import { safeFileName, saveMarkdown, saveText } from '../study/exportFiles';
 import { whatToTry } from '../utils/whatToTry';
+import { chatWorkMenu } from '../chats/chatWorkMenu';
 
 
 /** `onDeleted` runs after a chat is deleted (an open chat uses it to leave the screen). */
@@ -122,6 +123,7 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
                 .then((file) => (file ? shareItem({ title: menuTarget.title, file }) : null))
                 .catch((e) => Alert.alert('Could not save the Word document', whatToTry(e)));
             }))}
+            {hasShareableTurns(menuTarget) && menuAction('book', 'Summarise or write a book', () => finishMenu(() => chatWorkMenu(menuTarget)))}
             {hasShareableTurns(menuTarget) && menuAction('share-2', 'Share to an app', () => finishMenu(() => {
               void shareItem({ title: menuTarget.title, text: chatDocumentMarkdown(menuTarget) });
             }))}
