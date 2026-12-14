@@ -854,6 +854,31 @@ See the end of this file (filled in after the final CI run).
 - 0.0.250: Workstation and accounting reliability. Company form state resets between runs; conflicting operations are blocked. Device-encrypted workflow history migrates legacy records only after verified read-back. Extract document fields with evidence and approve CSV exports; create editable project research notebooks. Retain prior chat summaries and reject context exhaustion explicitly. Invalid reasoning settings use a safe default.
 - 0.0.249: Accountant mode adds separate companies and accounts, account-specific categorization rules, statement years, and approval of new categories. Read-only GnuCash XML, gzip XML and SQLite imports preserve posted splits and exact rational amounts. Added trial balance, period income and expense, account registers, CSV exports and device-encrypted book storage. Physical-device import testing is still needed.
 
+- 0.0.263: Look up part of a screenshot or select and copy its words, people and projects remembered across chats, watchers with real sources, phone notices, and wider Windows layouts. Changes since 0.0.262 (build 568).
+  Fixes
+  - Text handed to a new chat from Share, Ask later, the weekly session card, Learning and resumed coding projects shows in the message box again. It had been dropped since 0.0.253.
+  Look up
+  - Share a screenshot or photo to Atlas, or open Look up in Settings. Draw a box around something and a chat asks what it is and searches the web for it.
+  - Select text: Atlas reads the words in the picture on the phone, with no network. Tap the lines you want, then copy them or search them.
+  New on Android
+  - Atlas keeps the people, projects and places that come up across chats, with named links between them, and answers questions about them.
+  - Watchers: add a watch on the Watchers screen and check any watch now. Earnings watchers read company filings (SEC EDGAR) and competitor watchers read news feeds.
+  - A scheduled task that finds something, and a role that needs an answer, stops or finishes, says so in a phone notification.
+  - Save a link into a project's knowledge.
+  - Overnight plans: tap a project again, or hold it, to write a book from its chats and files. A plan can also include a coding step.
+  - Summarise, expand or start a book from one chat or one document.
+  - Literature reviews: papers side by side, what each still lacks, and APA references.
+  - A card deck for each language lesson, from the lesson's end screen.
+  - Role grades are kept for each model, and a role started on an unchecked or weak model says so first.
+  - A How-to page: push and pull code, build the APK or the Windows app, publish a site.
+  Widgets
+  - Keep up to 30 named canvas designs, switch between them, share one as text and paste one in. Every placed canvas widget shows the design in use.
+  Coding
+  - When a step of a big coding job fails, the checked step list shows.
+  Windows
+  - Shell commands stay inside allowed folders, and a live view shows a running command's output with a Stop button.
+  - On a wide window, Projects shows a preview beside the list, coding chats show the task list and command output in a side panel, and Settings uses two columns.
+
 - 0.0.262: Crash fixes for 1-bit and ternary models, long messages and bank statements, a free-form home-screen widget maker, PDF form filling, and Windows screen control and private search. Changes since 0.0.261 (build 566).
   Fixes
   - 1-bit and ternary models no longer crash while loading. Two math errors in those models' engine, which gave wrong answers on some phones, are fixed too, and every build now checks that engine before it is released.
