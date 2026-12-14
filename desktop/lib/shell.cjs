@@ -6,10 +6,13 @@
  * - the working folder must be a real folder the person has allowed (the caller checks it);
  * - nothing runs without a fresh approval from the person: the renderer asks before every call.
  * - a short denylist turns away the commands that wipe a drive, change boot or security settings, or shut the PC down, even when approved.
+ * - when the person lists allowed folders, a command runs only in one of them or a folder inside one;
+ * - a running command streams its output and can be stopped (startShell).
  * TODO: running in a restricted job object.
  */
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
+const path = require('node:path');
 
 const TIMEOUT_MS = 30 * 60 * 1000; // long builds and installs are normal for a coding agent
 const OUTPUT_CAP = 4 * 1024 * 1024;
@@ -32,28 +35,75 @@ function blockedReason(command) {
   return null;
 }
 
-function runShell({ command, cwd, enabled, approved }) {
-  if (!enabled) return Promise.reject(new Error('Shell access is off. Turn it on in Settings first.'));
-  if (!approved) return Promise.reject(new Error('The person has not approved this command.'));
-  if (typeof command !== 'string' || !command.trim() || command.length > 4000) return Promise.reject(new Error('The command is empty or too long.'));
-  const blocked = blockedReason(command);
-  if (blocked) return Promise.reject(new Error(`Atlas does not run commands that do ${blocked}.`));
-  if (!cwd || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) return Promise.reject(new Error('Choose a folder that exists.'));
-  return new Promise((resolve) => {
-    const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { cwd, windowsHide: true });
-    let out = '';
-    let truncated = false;
-    const add = (chunk) => {
-      if (out.length >= OUTPUT_CAP) { truncated = true; return; }
-      out += chunk.toString('utf8');
-      if (out.length > OUTPUT_CAP) { out = out.slice(0, OUTPUT_CAP); truncated = true; }
-    };
-    child.stdout.on('data', add);
-    child.stderr.on('data', add);
-    const timer = setTimeout(() => child.kill(), TIMEOUT_MS);
-    child.on('error', (e) => { clearTimeout(timer); resolve({ code: -1, output: String(e.message || e), truncated }); });
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code: code ?? -1, output: out, truncated }); });
+/** True when `cwd` is one of the allowed folders or inside one. An empty list allows any folder (the person set no limit). */
+function folderAllowed(cwd, folders) {
+  if (!Array.isArray(folders) || !folders.length) return true;
+  const real = (p) => { try { return path.resolve(fs.realpathSync(p)); } catch { return path.resolve(p); } };
+  const same = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+  const target = real(cwd);
+  return folders.filter((f) => typeof f === 'string' && f.trim()).some((f) => {
+    const root = real(f.trim());
+    const rel = path.relative(root, target);
+    return same(root, target) || (!!rel && !rel.startsWith('..') && !path.isAbsolute(rel));
   });
 }
 
-module.exports = { runShell, blockedReason, TIMEOUT_MS, OUTPUT_CAP };
+/** Why a request may not run, or null. Checks are in the order the person would want to hear them. */
+function refusalFor({ command, cwd, enabled, approved, folders }) {
+  if (!enabled) return 'Shell access is off. Turn it on in Settings first.';
+  if (!approved) return 'The person has not approved this command.';
+  if (typeof command !== 'string' || !command.trim() || command.length > 4000) return 'The command is empty or too long.';
+  const blocked = blockedReason(command);
+  if (blocked) return `Atlas does not run commands that do ${blocked}.`;
+  if (!cwd || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) return 'Choose a folder that exists.';
+  if (!folderAllowed(cwd, folders)) return `The folder ${cwd} is outside the folders allowed under Coding rules.`;
+  return null;
+}
+
+/** PowerShell on Windows; a plain shell elsewhere (development builds and tests). */
+const shellFor = (command) => (process.platform === 'win32'
+  ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command]]
+  : ['/bin/sh', ['-c', command]]);
+
+/**
+ * Starts a command and streams its output through onData as it arrives. Returns `done`, which resolves with the exit code and the
+ * kept output, and `stop`, which ends the command (and on Windows the programs it started). A refused request rejects `done`.
+ */
+function startShell(req, onData = () => {}) {
+  const refusal = refusalFor(req);
+  if (refusal) return { done: Promise.reject(new Error(refusal)), stop: () => false };
+  const [program, args] = shellFor(req.command);
+  const child = spawn(program, args, { cwd: req.cwd, windowsHide: true, detached: process.platform !== 'win32' });
+  let out = '';
+  let truncated = false;
+  let stopped = false;
+  let closed = false;
+  const add = (chunk) => {
+    const text = chunk.toString('utf8');
+    try { onData(text); } catch { /* a closed window must not stop the command's bookkeeping */ }
+    if (out.length >= OUTPUT_CAP) { truncated = true; return; }
+    out += text;
+    if (out.length > OUTPUT_CAP) { out = out.slice(0, OUTPUT_CAP); truncated = true; }
+  };
+  child.stdout.on('data', add);
+  child.stderr.on('data', add);
+  const kill = () => {
+    if (closed || child.exitCode !== null || child.signalCode !== null) return false;
+    if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true }).on('error', () => child.kill());
+    else { try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill(); } }
+    return true;
+  };
+  const timer = setTimeout(kill, TIMEOUT_MS);
+  const done = new Promise((resolve) => {
+    child.on('error', (e) => { closed = true; clearTimeout(timer); resolve({ code: -1, output: String(e.message || e), truncated, stopped }); });
+    child.on('close', (code) => { closed = true; clearTimeout(timer); resolve({ code: code ?? -1, output: out, truncated, stopped }); });
+  });
+  return { done, stop: () => { const did = kill(); if (did) stopped = true; return did; } };
+}
+
+/** Runs a command to the end and returns its result: the older one-shot call, kept for callers that do not stream. */
+function runShell(req) {
+  return startShell(req).done;
+}
+
+module.exports = { runShell, startShell, refusalFor, folderAllowed, blockedReason, TIMEOUT_MS, OUTPUT_CAP };

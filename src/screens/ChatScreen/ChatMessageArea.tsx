@@ -27,6 +27,7 @@ import { RootStackParamList } from '../../navigation/types';
 import { codingModeHandler } from './codingModeSend';
 import { useCodingChat } from './useCodingChat';
 import { CodingTestBar } from '../../coding/CodingTestBar';
+import { LiveShellCard } from '../../coding/LiveShellCard';
 
 export type ChatMessageAreaProps = {
   flatListRef: React.RefObject<FlatList | null>;
@@ -298,6 +299,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         onLayout={(e) => setInputHeight(e.nativeEvent.layout.height)}
         style={[staticStyles.composer, { backgroundColor: colors.background, paddingBottom: footerPaddingBottom }]}
       >
+        <LiveShellCard />
         <CodingTestBar conversationId={activeChatId} show={isCodingChat} />
         <ReplyEta remote={!!chat.activeModelInfo?.isRemote} />
         {!chat.activeModelInfo?.isRemote && <SlowReplyHint />}

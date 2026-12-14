@@ -7,8 +7,13 @@ import type { ToolDefinition } from './types';
 import { folderForCommand } from '../../coding/workFolder';
 import { decideShell, useShellPolicy } from './shellPolicy';
 
-type ShellReply = { code?: number; output?: string; truncated?: boolean; __err?: { message: string } };
-type ShellHost = { shell?: { run: (req: Record<string, unknown>) => Promise<ShellReply> } };
+type ShellReply = { code?: number; output?: string; truncated?: boolean; stopped?: boolean; __err?: { message: string } };
+type ShellHost = { shell?: {
+  run: (req: Record<string, unknown>) => Promise<ShellReply>;
+  start?: (req: Record<string, unknown>) => Promise<ShellReply>;
+  stop?: (id: string) => Promise<boolean>;
+  onData?: (cb: (id: string, chunk: string) => void) => () => void;
+} };
 
 const host = (): ShellHost | undefined => (globalThis as { atlasHost?: ShellHost }).atlasHost;
 
@@ -34,12 +39,55 @@ export async function runShellCommand(command: string, folder?: string): Promise
   const { mode, allowed } = useShellPolicy.getState();
   const decision = decideShell(mode, allowed, command);
   if (!decision.allowed) return `The command did not run. ${decision.reason}`;
-  const reply = await run({ command, cwd: folderForCommand(folder), enabled: true, approved: true });
+  let reply: ShellReply;
+  try {
+    reply = await runWatched({ command, cwd: folderForCommand(folder), folders: useShellPolicy.getState().folders ?? [] });
+  } catch (error) {
+    return `The command did not run: ${error instanceof Error ? error.message : String(error)}`;
+  }
   if (reply.__err) return `The command did not run: ${reply.__err.message}`;
+  const partial = String(reply.output ?? '').trim() ? `\n${String(reply.output).slice(-REPLY_CHARS)}` : '';
+  if (reply.stopped) return `The person stopped the command.${partial}`;
   const out = String(reply.output ?? '');
   const shown = out.length > REPLY_CHARS ? `[earlier output left out]\n${out.slice(-REPLY_CHARS)}` : out;
   const note = reply.truncated ? '\n[the command printed more than the app keeps; the end was cut]' : '';
   return `Exit code ${reply.code ?? -1}.${shown.trim() ? `\n${shown}` : '\n(no output)'}${note}`;
+}
+
+let lastId = 0;
+
+/**
+ * Runs the command with its output shown live in the chat when the desktop app can stream it, and with a plain run otherwise.
+ * The live view's Stop button ends the command through stopLiveShell.
+ */
+async function runWatched(req: { command: string; cwd?: string; folders: string[] }): Promise<ShellReply> {
+  const shell = host()?.shell;
+  const base = { ...req, enabled: true, approved: true };
+  if (!shell?.start || !shell.onData) return shell!.run(base);
+  const { useLiveShell } = require('./liveShell') as typeof import('./liveShell');
+  const id = `sh-${Date.now()}-${++lastId}`;
+  const live = useLiveShell.getState();
+  live.begin({ id, command: req.command, folder: req.cwd ?? 'home folder' });
+  const off = shell.onData((from, chunk) => { if (from === id) useLiveShell.getState().append(id, chunk); });
+  try {
+    const reply = await shell.start({ ...base, id });
+    useLiveShell.getState().finish(id, { code: reply.code ?? -1, stopped: reply.stopped });
+    return reply;
+  } catch (error) {
+    useLiveShell.getState().finish(id, { code: -1 });
+    throw error;
+  } finally {
+    off();
+  }
+}
+
+/** Stops the command shown in the live view. True when one was running. */
+export async function stopLiveShell(): Promise<boolean> {
+  const { useLiveShell } = require('./liveShell') as typeof import('./liveShell');
+  const current = useLiveShell.getState().current;
+  const stop = host()?.shell?.stop;
+  if (!current?.running || !stop) return false;
+  return stop(current.id);
 }
 
 /** The tool's definition, spread into the tool list by registry.ts. */

@@ -221,9 +221,21 @@ function registerIpc() {
   ipcMain.handle('db:schema', dbCall((file) => ({ tables: dbBrowse.schema(file) })));
   ipcMain.handle('db:preview', dbCall((file, table) => dbBrowse.preview(file, table)));
   ipcMain.handle('db:query', dbCall((file, sql) => dbBrowse.query(file, sql)));
+  const shellReq = (req) => ({ ...req, cwd: req.cwd || require('node:os').homedir(), enabled: req.enabled === true, approved: req.approved === true, folders: Array.isArray(req.folders) ? req.folders : [] });
   ipcMain.handle('shell:run', async (_e, req = {}) => {
-    try { return await shellRun.runShell({ ...req, cwd: req.cwd || require('node:os').homedir(), enabled: req.enabled === true, approved: req.approved === true }); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+    try { return await shellRun.runShell(shellReq(req)); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }
   });
+  // The live command view: output is sent to the page as it arrives, and the Stop button ends the command by its id.
+  const runningShells = new Map();
+  ipcMain.handle('shell:start', async (e, req = {}) => {
+    const id = String(req.id || '');
+    if (!id || runningShells.has(id)) return { __err: { message: 'Each command needs its own id.' } };
+    const sender = e.sender;
+    const job = shellRun.startShell(shellReq(req), (chunk) => { if (!sender.isDestroyed()) sender.send('shell:data', id, chunk); });
+    runningShells.set(id, job);
+    try { return await job.done; } catch (err) { return { __err: { message: String(err && err.message || err) } }; } finally { runningShells.delete(id); }
+  });
+  ipcMain.handle('shell:stop', (_e, id) => { const job = runningShells.get(String(id)); return job ? job.stop() : false; });
   // Voice lab and cloner: the voicebox server runs only when the renderer says voice is on, and is reached through allowed routes only.
   ipcMain.handle('voice:start', async (_e, req = {}) => {
     try { if (req.enabled !== true) throw new Error('The voice lab is off. Turn it on in Settings first.'); return await voicebox.start({ command: req.command, args: Array.isArray(req.args) ? req.args : [], dataDir: req.dataDir }); } catch (e) { return { __err: { message: String(e && e.message || e) } }; }

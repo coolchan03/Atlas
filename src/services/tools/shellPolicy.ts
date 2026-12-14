@@ -5,6 +5,7 @@
  * - allowlist: only commands built from programs on the allow list run, and chaining or sub-commands are refused, so an allowed program
  *   cannot be used to start a disallowed one;
  * - full: any command runs once the chat is allowed. The desktop shell still turns away commands that wipe a drive or power off the PC.
+ * Apart from the mode, a list of folders can limit where commands run; the desktop shell refuses any other folder.
  * Pure rules; shellTool.ts applies them and the store below keeps the choice.
  */
 import { create } from 'zustand';
@@ -38,13 +39,23 @@ export function decideShell(mode: ShellMode, allowed: string[], command: string)
 interface ShellPolicyState {
   mode: ShellMode;
   allowed: string[];
+  /** Folders commands may run in (and folders inside them). Empty: any folder. */
+  folders: string[];
   setMode: (mode: ShellMode) => void;
   setAllowed: (allowed: string[]) => void;
+  setFolders: (folders: string[]) => void;
+}
+
+/** Cleans a typed folder list: one per line or comma, trimmed, no trailing slash, no repeats. */
+export function cleanFolders(folders: string[]): string[] {
+  return [...new Set(folders.map((f) => f.trim().replace(/[\\/]+$/, '')).filter(Boolean))];
 }
 
 export const useShellPolicy = create<ShellPolicyState>()(persist((set) => ({
   mode: 'ask',
   allowed: DEFAULT_ALLOWED,
+  folders: [],
   setMode: (mode) => set({ mode }),
+  setFolders: (folders) => set({ folders: cleanFolders(folders) }),
   setAllowed: (allowed) => set({ allowed: [...new Set(allowed.map((a) => a.trim().toLowerCase()).filter(Boolean))] }),
 }), { name: 'atlas-shell-policy', version: 1, storage: createJSONStorage(() => AsyncStorage) }));

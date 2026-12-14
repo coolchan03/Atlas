@@ -12,6 +12,7 @@ const listeners = new Map();
 ipcRenderer.on('image:progress', (_e, ev) => { for (const cb of listeners.get('image:progress') || []) cb(ev); });
 ipcRenderer.on('nearby:message', (_e, m) => { for (const cb of listeners.get('nearby:message') || []) cb(m); });
 ipcRenderer.on('ext:event', (_e, ev) => { for (const cb of listeners.get('ext:event') || []) cb(ev); });
+ipcRenderer.on('shell:data', (_e, id, chunk) => { for (const cb of listeners.get('shell:data') || []) cb(id, chunk); });
 ipcRenderer.on('llama:progress', (_e, id, pct) => { for (const cb of listeners.get('llama:progress') || []) cb(id, pct); });
 // Files opened before the page has registered a listener (a double click that launched the app) are kept and delivered later.
 const waitingOpen = [];
@@ -46,7 +47,7 @@ contextBridge.exposeInMainWorld('atlasHost', {
   saveFile: (req) => inv('dialog:save', req),
   showItemInFolder: (p) => inv('shell:showItem', p),
   openExternal: (url) => inv('shell:openExternal', url),
-  shell: { run: (req) => inv('shell:run', req) },
+  shell: { run: (req) => inv('shell:run', req), start: (req) => inv('shell:start', req), stop: (id) => inv('shell:stop', id), onData: (cb) => on('shell:data', cb) },
   pickFolder: () => inv('dev:pickFolder'),
   grantFolder: (dir) => inv('dev:grantFolder', dir),
   db: { pick: () => inv('db:pick'), schema: (file) => inv('db:schema', file), preview: (file, table) => inv('db:preview', file, table), query: (file, sql) => inv('db:query', file, sql) },

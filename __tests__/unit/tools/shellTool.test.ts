@@ -20,7 +20,7 @@ it('is offered in the Windows app and passes the command and folder to the shell
   expect(getToolsAsOpenAISchema(['run_shell'])).toHaveLength(1);
   const reply = await runShellTool({ command: 'npm run build', folder: 'C:\\work\\app' });
   expect(reply).toBe('Exit code 0.\nbuilt ok\n');
-  expect(run).toHaveBeenCalledWith({ command: 'npm run build', cwd: 'C:\\work\\app', enabled: true, approved: true });
+  expect(run).toHaveBeenCalledWith({ command: 'npm run build', cwd: 'C:\\work\\app', folders: [], enabled: true, approved: true });
 });
 
 it('says why a refused command did not run, and asks for a command when none is given', async () => {

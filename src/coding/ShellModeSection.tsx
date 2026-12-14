@@ -19,9 +19,12 @@ export const ShellModeSection: React.FC = () => {
   const mode = useShellPolicy((s) => s.mode);
   const allowed = useShellPolicy((s) => s.allowed);
   const [text, setText] = useState(allowed.join(', '));
+  const folders = useShellPolicy((s) => s.folders ?? []);
+  const [folderText, setFolderText] = useState(folders.join('\n'));
   if (!shellAvailable()) return null;
   const current = MODES.find((m) => m.id === mode) ?? MODES[1];
   const saveList = () => useShellPolicy.getState().setAllowed(text.split(/[,\n]/));
+  const saveFolders = () => useShellPolicy.getState().setFolders(folderText.split(/\n/));
   return (
     <View style={styles.wrap} testID="shell-mode">
       <Text style={[styles.title, { color: colors.text }]}>Shell commands</Text>
@@ -41,6 +44,11 @@ export const ShellModeSection: React.FC = () => {
           </View>
         </>
       )}
+      <Text style={[styles.meta, { color: colors.textSecondary }]}>Folders commands may run in, one per line. Leave empty to allow any folder.</Text>
+      <TextInput value={folderText} onChangeText={setFolderText} onBlur={saveFolders} multiline autoCapitalize="none" autoCorrect={false}
+        placeholder={'C:\\Users\\me\\projects'} placeholderTextColor={colors.textMuted}
+        style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="shell-folders" />
+      <Button title="Save folders" size="small" onPress={saveFolders} testID="shell-folders-save" />
     </View>
   );
 };
