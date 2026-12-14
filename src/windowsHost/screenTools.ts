@@ -62,7 +62,7 @@ export const SCREEN_TOOL_SPECS: ToolDefinition[] = [
   },
   {
     id: 'screen_click', name: 'screen_click', displayName: 'Click on the screen', icon: 'mouse-pointer', windowsOnly: true,
-    description: 'Click a control from the last screen_look by its number (preferred), or a point x,y on the screen. The look must be under two minutes old. The person approves each click.',
+    description: 'Click a control from the last screen_look by its number (preferred), or a point x,y on the screen. The look must be under two minutes old. Runs only in a chat where the person has allowed screen control.',
     parameters: {
       element: { type: 'number', description: 'Number of the control from the last look' },
       x: { type: 'number', description: 'Screen x, only when there is no number' },
