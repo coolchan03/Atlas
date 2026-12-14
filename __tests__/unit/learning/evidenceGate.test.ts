@@ -1,4 +1,4 @@
-import { assessReport, citedNumbers, parseJudgeScore, taxErrorSignals } from '../../../src/learning/evidenceGate';
+import { assessReport, citedNumbers, parseJudgeScore, taxErrorSignals, arithmeticSignals } from '../../../src/learning/evidenceGate';
 
 const source = [{ n: 1, title: 'Section 199A', kind: 'statute', passage: 'The rule exists in the code. Qualified business income, deduction and AGI rules apply.', locator: '26 USC 199A' }];
 
@@ -112,5 +112,20 @@ describe('a cited passage that says the opposite', () => {
   it('does not treat an unrelated negation in the passage as a contradiction', () => {
     const r = assessReport({ text: 'ANSWER: The limit for a business meal is 50 percent [1].', sources: passage, ...judged });
     expect(r.reasons.join(' ')).not.toContain('contradicted');
+  });
+});
+
+describe('the arithmetic is rechecked in code, as Street Advisory does', () => {
+  const rateSource = [{ n: 1, title: 'Firm data', kind: 'data', passage: 'A lawyer had 40 available hours and billed 11.2.', locator: 'timesheet' }];
+
+  it('fails the facts gate on a wrong sum, even when the judge passed it with full marks', () => {
+    const r = assessReport({ text: 'ANSWER: Utilization is 11.2 / 40 = 0.38 [1].', sources: rateSource, judgeLine: '1: PASS 10/10', judgePass: true, strictness: 'lenient' });
+    expect(r.gates.facts).toBe('fail');
+    expect(r.status).toBe('disputed');
+    expect(r.reasons.join(' ')).toContain('works out to 0.28');
+  });
+
+  it('leaves a right sum and citation numbers alone', () => {
+    expect(arithmeticSignals('ANSWER: Utilization is 11.2 / 40 = 0.28 [1], and 3 + 4 = 7 [2].')).toEqual([]);
   });
 });
