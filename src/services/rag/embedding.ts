@@ -16,6 +16,27 @@ export function clampForEmbedding(text: string): string {
   const half = Math.floor(MAX_EMBED_CHARS / 2);
   return `${text.slice(0, half)}\n${text.slice(text.length - half)}`;
 }
+/**
+ * The slot is counted in tokens, and the character cut above guesses 3 characters a token. Figures and punctuation (a bank
+ * statement, a table, code) run nearer one token a character, so 1,200 of them overflow the slot and abort the native model.
+ * The text is measured with the model's own tokenizer and cut again until it fits under this many tokens.
+ */
+export const MAX_EMBED_TOKENS = 480;
+type Tokenizer = { tokenize?: (text: string) => Promise<{ tokens?: unknown[] }> };
+/** Cuts text until the embedding model's own tokenizer counts it under the slot. Falls back to a short cut if counting fails. */
+export async function fitEmbeddingTokens(context: Tokenizer, text: string): Promise<string> {
+  let fitted = clampForEmbedding(text);
+  if (typeof context.tokenize !== 'function') return fitted;
+  for (let tries = 0; tries < 4; tries++) {
+    let count: number;
+    try { count = (await context.tokenize(fitted))?.tokens?.length ?? 0; } catch { return fitted.slice(0, MAX_EMBED_TOKENS / 2); }
+    if (count <= MAX_EMBED_TOKENS) return fitted;
+    const keep = Math.max(1, Math.floor(fitted.length * (MAX_EMBED_TOKENS / count) * 0.9));
+    const half = Math.ceil(keep / 2);
+    fitted = keep >= fitted.length ? fitted.slice(0, fitted.length - 1) : `${fitted.slice(0, half)}\n${fitted.slice(fitted.length - (keep - half))}`;
+  }
+  return fitted.slice(0, MAX_EMBED_TOKENS / 2);
+}
 const EMBEDDING_PARALLEL = 2;
 /** Residency key for the embedding model so it's accounted for in the RAM budget. */
 const EMBEDDING_RESIDENT_KEY = 'embedding';
@@ -129,12 +150,12 @@ class EmbeddingService {
     return destPath;
   }
 
-  embed(text:string):Promise<number[]>{return this.schedule(()=>this.embedOne(clampForEmbedding(text)));}
+  embed(text:string):Promise<number[]>{return this.schedule(()=>this.embedOne(text));}
 
   private async embedOne(text: string): Promise<number[]> {
     if (!this.context) throw new Error('Embedding model not loaded. Call load() first.');
     try {
-      const result = await (this.context as any).embedding(clampForEmbedding(text));
+      const result = await (this.context as any).embedding(await fitEmbeddingTokens(this.context as Tokenizer, text));
       // Never persist embedding values derived from private document content.
       logger.log(`[WIRE-EMBED] dimension ${result?.embedding?.length ?? 0}`);
       return validateVector(result.embedding);
@@ -160,7 +181,9 @@ class EmbeddingService {
     const context=this.context;
     if(!context)throw new Error('Embedding model not loaded. Call load() first.');
     // Deduplicate within this request only (never persist private document strings or vectors).
-    const unique=[...new Set(texts.map(clampForEmbedding))];
+    const fitted:string[]=[];
+    for(const text of texts)fitted.push(await fitEmbeddingTokens(context as Tokenizer,text));
+    const unique=[...new Set(fitted)];
     const parallel=context.parallel;
     const vectors:number[][]=[];
     if(unique.length>1&&typeof parallel?.enable==='function'&&typeof parallel?.embedding==='function'&&typeof parallel?.disable==='function'){
@@ -170,7 +193,7 @@ class EmbeddingService {
         // A build that cannot enable parallel mode can still use the ordinary API, if safely disabled.
         try{await parallel.disable();}catch(e){await this.releaseContext();throw e;}
         for(const text of unique)vectors.push(await this.embedOne(text));
-        return texts.map(text=>vectors[unique.indexOf(clampForEmbedding(text))].slice());
+        return fitted.map(text=>vectors[unique.indexOf(text)].slice());
       }
       try{
         for(let i=0;i<unique.length;i+=EMBEDDING_PARALLEL){
@@ -189,7 +212,7 @@ class EmbeddingService {
       }
     }else for(const text of unique)vectors.push(await this.embedOne(text));
     const byText=new Map(unique.map((text,i)=>[text,vectors[i]]));
-    return texts.map(text=>byText.get(clampForEmbedding(text))!.slice());
+    return fitted.map(text=>byText.get(text)!.slice());
   }
 
   unload():Promise<void>{return this.schedule(()=>this.releaseContext());}
