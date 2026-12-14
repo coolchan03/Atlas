@@ -12,6 +12,7 @@
  */
 import type { ToolCall, ToolResult, ToolErrorCategory } from './types';
 import { stripInjection } from '../../learning/sourceSafety';
+import { stashOutput } from './outputStash';
 
 /** Best-effort classification of a failure from its message (one place this lives). */
 export function classifyToolError(err: unknown): ToolErrorCategory {
@@ -80,7 +81,9 @@ export function toolResultModelContent(result: ToolResult): string {
   const note = removed > 0 ? `\n\n[${removed} instruction-like ${removed === 1 ? 'sentence was' : 'sentences were'} removed from the "${result.name}" result.]` : '';
   if (content.length > MAX_TOOL_RESULT_CHARS) {
     const kept = content.slice(0, MAX_TOOL_RESULT_CHARS);
-    return `${kept}\n\n[Tool "${result.name}" result truncated: showing the first ${MAX_TOOL_RESULT_CHARS} of ${content.length} characters. The result was too large to send in full - ask a more specific follow-up if you need more.]${note}`;
+    const id = stashOutput(result.name, content, result.toolCallId);
+    const lines = content.split('\n').length;
+    return `${kept}\n\n[Tool "${result.name}" result truncated: showing the first ${MAX_TOOL_RESULT_CHARS} of ${content.length} characters (${lines} lines). The whole result is kept as "${id}": call read_tool_output with id "${id}" and a query to find lines in it, or an offset to read the next part.]${note}`;
   }
   return `${content}${note}`;
 }

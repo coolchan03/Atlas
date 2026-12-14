@@ -10,6 +10,8 @@ import { VERCEL_TOOL_SPECS } from '../../devlinks/vercel';
 import { REVERSE_TOOL_SPECS } from '../../devlinks/reverseEngineer';
 import { CODING_TASKS_TOOL_SPECS } from '../../coding/codingTaskList';
 import { WORK_PLAN_TOOL_SPECS } from '../../plans/workPlan';
+import { SEARCH_CHATS_TOOL_SPECS } from '../../search/chatRecall';
+import { READ_TOOL_OUTPUT_SPECS } from './outputStash';
 import { CANVAS_TOOL_SPECS } from '../../widgets/canvas/canvasTool';
 import { PDF_FORM_TOOL_SPECS } from '../../pdfForms/pdfFormTool';
 import { ONTOLOGY_TOOL_SPECS } from '../../ontology/ontologyTool';
@@ -31,6 +33,8 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...REVERSE_TOOL_SPECS,
   ...CODING_TASKS_TOOL_SPECS,
   ...WORK_PLAN_TOOL_SPECS,
+  ...SEARCH_CHATS_TOOL_SPECS,
+  ...READ_TOOL_OUTPUT_SPECS,
   ...CANVAS_TOOL_SPECS,
   ...PDF_FORM_TOOL_SPECS,
   ...JOB_TOOL_SPECS,
@@ -41,6 +45,8 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
 export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
   { id: 'screen', label: 'Screen control', hint: 'Windows app only: look at the screen, click, type and press keys. Turn on Screen control under Coding rules too. Each chat asks for your yes before it can act', tools: ['screen_look', 'screen_click', 'screen_type', 'screen_key'] },
   { id: 'devlinks', label: 'Developer links', hint: 'Open files in VS Code (Windows app), read Vercel deploy status (read only), and reverse engineering helpers: API calls from a HAR file, decode tokens, JSON to types, what a file is', tools: ['open_in_vscode', 'vercel_status', 'reverse_engineer'] },
+  { id: 'longresults', label: 'Long results', hint: 'Keeps a result that is too long to show and lets the AI search or page through it', tools: ['read_tool_output'] },
+  { id: 'recall', label: 'Search earlier chats', hint: 'The AI looks through your earlier chats for past work and decisions (never locked or private ones)', tools: ['search_chats'] },
   { id: 'workplan', label: 'Work plan', hint: 'A written goal, steps and notes for a long task, kept outside the chat so nothing is lost', tools: ['work_plan'] },
   { id: 'tasklist', label: 'Task list', hint: 'A short list of steps for a coding job, ticked off as the work goes, shown in the chat', tools: ['coding_tasks'] },
   { id: 'canvaswidget', label: 'Canvas widget', hint: 'Design the free-form home-screen widget: shapes, text, icons, pictures, rings, gradients and live values. Asks before saving a design', tools: ['canvas_widget_show', 'design_canvas_widget'] },
@@ -63,6 +69,8 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   open_in_vscode: /\b(vs ?code|visual studio code|open .{0,30}(editor|file|line))\b/i,
   vercel_status: /\b(vercel|deploy(ed|ment|ments|s)?|preview url|production build)\b/i,
   reverse_engineer: /\b(reverse[- ]?engineer\w*|har file|\.har\b|api (calls|endpoints)|endpoints|jwt|decode|base64|hex|json (to )?types?|typescript types?|what (kind of )?file|magic bytes|strings in)\b/i,
+  read_tool_output: /[\s\S]/,
+  search_chats: /\b(earlier|before|last time|previous(ly)?|we (made|said|decided|talked|discussed|wrote|built)|you (said|told|made|wrote)|remember|that (plan|script|chat|idea|list)|again|recall|other chat)\b/i,
   work_plan: /\b(plan|steps?|long|research|project|build|write|organi[sz]e|step by step|first|then|todo|to-do|checklist|keep track)\b/i,
   coding_tasks: /\b(code|coding|build|implement|refactor|fix|feature|app|steps?|task list|todo|plan)\b/i,
   canvas_widget_show: /\b(widgets?|home ?screen|kwgt|clock face)\b/i,
@@ -80,22 +88,36 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
 
 export const EXTRA_TOOL_IDS = new Set(EXTRA_TOOL_SPECS.map((s) => s.id));
 
-/** Runs one of the tools above. Each runner is required on first use (require, not import(), so Jest runs it too). */
-export async function runExtraTool(name: string, args: Record<string, unknown>, context?: { projectId?: string; conversationId?: string }): Promise<string> {
-  if (name === 'work_plan') return (require('../../plans/workPlan') as typeof import('../../plans/workPlan')).runWorkPlanTool(args, context);
-  if (name === 'coding_tasks') return (require('../../coding/codingTaskList') as typeof import('../../coding/codingTaskList')).runCodingTasksTool(args, context?.conversationId);
+type Ctx = { projectId?: string; conversationId?: string };
+type Runner = (args: Record<string, unknown>, context?: Ctx) => string | Promise<string>;
+const canvas: Runner = (args) => (require('../../widgets/canvas/canvasTool') as typeof import('../../widgets/canvas/canvasTool')).runCanvasTool(args);
+
+/** Each runner is required on first use (require, not import(), so Jest runs it too). */
+const RUNNERS: Record<string, Runner> = {
+  read_tool_output: (args) => (require('./outputStash') as typeof import('./outputStash')).runReadToolOutput(args),
+  search_chats: (args, c) => (require('../../search/chatRecall') as typeof import('../../search/chatRecall')).runSearchChatsTool(args, c?.conversationId),
+  work_plan: (args, c) => (require('../../plans/workPlan') as typeof import('../../plans/workPlan')).runWorkPlanTool(args, c),
+  coding_tasks: (args, c) => (require('../../coding/codingTaskList') as typeof import('../../coding/codingTaskList')).runCodingTasksTool(args, c?.conversationId),
+  watch_company: (args) => (require('../../watch/companyWatchTool') as typeof import('../../watch/companyWatchTool')).runCompanyWatchTool(args),
+  save_link: (args, c) => (require('../../knowledge/saveLink') as typeof import('../../knowledge/saveLink')).saveLinkToProject(c?.projectId, String(args.url ?? '')),
+  how_to: (args) => (require('../../howto/howToGuide') as typeof import('../../howto/howToGuide')).howToText(typeof args.topic === 'string' ? args.topic : undefined),
+  ontology: (args) => (require('../../ontology/ontologyTool') as typeof import('../../ontology/ontologyTool')).runOntologyTool(args),
+  watch_youtube_channel: (args) => (require('../../youtube/channelWatch') as typeof import('../../youtube/channelWatch')).runYoutubeWatchTool(args),
+  vercel_status: (args) => (require('../../devlinks/vercel') as typeof import('../../devlinks/vercel')).vercelStatus(args),
+  reverse_engineer: (args) => (require('../../devlinks/reverseEngineer') as typeof import('../../devlinks/reverseEngineer')).runReverseTool(args),
+  design_canvas_widget: canvas,
+  canvas_widget_show: canvas,
+  pdf_form_fields: (args) => (require('../../pdfForms/pdfFormTool') as typeof import('../../pdfForms/pdfFormTool')).runPdfFormTool('pdf_form_fields', args),
+  pdf_form_fill: (args) => (require('../../pdfForms/pdfFormTool') as typeof import('../../pdfForms/pdfFormTool')).runPdfFormTool('pdf_form_fill', args),
+  job_applications: (args) => (require('../../jobs/jobTool') as typeof import('../../jobs/jobTool')).runJobTool(args),
+  practice_clients: (args) => (require('../../practice/practiceTool') as typeof import('../../practice/practiceTool')).runPracticeTool(args),
+  open_in_vscode: (args) => (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args),
+};
+
+/** Runs one of the tools above. */
+export async function runExtraTool(name: string, args: Record<string, unknown>, context?: Ctx): Promise<string> {
   if (SCREEN_TOOL_IDS.has(name)) return (require('../../windowsHost/screenTools') as typeof import('../../windowsHost/screenTools')).runScreenTool(name, args);
-  if (name === 'watch_company') return (require('../../watch/companyWatchTool') as typeof import('../../watch/companyWatchTool')).runCompanyWatchTool(args);
-  if (name === 'save_link') return (require('../../knowledge/saveLink') as typeof import('../../knowledge/saveLink')).saveLinkToProject(context?.projectId, String(args.url ?? ''));
-  if (name === 'how_to') return (require('../../howto/howToGuide') as typeof import('../../howto/howToGuide')).howToText(typeof args.topic === 'string' ? args.topic : undefined);
-  if (name === 'ontology') return (require('../../ontology/ontologyTool') as typeof import('../../ontology/ontologyTool')).runOntologyTool(args);
-  if (name === 'watch_youtube_channel') return (require('../../youtube/channelWatch') as typeof import('../../youtube/channelWatch')).runYoutubeWatchTool(args);
-  if (name === 'vercel_status') return (require('../../devlinks/vercel') as typeof import('../../devlinks/vercel')).vercelStatus(args);
-  if (name === 'reverse_engineer') return (require('../../devlinks/reverseEngineer') as typeof import('../../devlinks/reverseEngineer')).runReverseTool(args);
-  if (name === 'design_canvas_widget' || name === 'canvas_widget_show') return (require('../../widgets/canvas/canvasTool') as typeof import('../../widgets/canvas/canvasTool')).runCanvasTool(args);
-  if (name === 'pdf_form_fields' || name === 'pdf_form_fill') return (require('../../pdfForms/pdfFormTool') as typeof import('../../pdfForms/pdfFormTool')).runPdfFormTool(name, args);
-  if (name === 'job_applications') return (require('../../jobs/jobTool') as typeof import('../../jobs/jobTool')).runJobTool(args);
-  if (name === 'practice_clients') return (require('../../practice/practiceTool') as typeof import('../../practice/practiceTool')).runPracticeTool(args);
-  if (name === 'open_in_vscode') return (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args);
-  throw new Error(`Unknown tool: ${name}`);
+  const run = RUNNERS[name];
+  if (!run) throw new Error(`Unknown tool: ${name}`);
+  return run(args, context);
 }
