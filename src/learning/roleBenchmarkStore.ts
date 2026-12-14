@@ -10,16 +10,17 @@ import { measureRole, type BenchmarkRole, type RoleBenchmarkResult } from './rol
 interface BenchmarkState {
   results: Partial<Record<BenchmarkRole, RoleBenchmarkResult>>;
   measuring: BenchmarkRole | null;
-  measure: (role: BenchmarkRole, ask: (question: string) => Promise<string>) => Promise<RoleBenchmarkResult>;
+  measure: (role: BenchmarkRole, ask: (question: string) => Promise<string>, modelId?: string | null) => Promise<RoleBenchmarkResult>;
 }
 
 export const useRoleBenchmarks = create<BenchmarkState>()(persist((set) => ({
   results: {},
   measuring: null,
-  measure: async (role, ask) => {
+  measure: async (role, ask, modelId) => {
     set({ measuring: role });
     try {
-      const result = await measureRole(role, ask);
+      const measured = await measureRole(role, ask);
+      const result = modelId ? { ...measured, modelId } : measured;
       set((s) => ({ results: { ...s.results, [role]: result } }));
       return result;
     } finally {

@@ -67,8 +67,22 @@ async function startRole(args: Record<string, unknown>): Promise<string> {
   if (goals.length === 0) throw new Error('Missing required parameter: tasks (one task per line)');
   const profile = profileFrom(args);
   await roleRunner.start(profile, goals);
+  const warning = gradeWarning();
   await roleRunner.run();
-  return roleStatusText(roleRunner.current());
+  const status = roleStatusText(roleRunner.current());
+  return warning ? `${warning}\n\n${status}` : status;
+}
+
+/** A warning when the active model is weak at roles, or was never checked (see roleBenchmark.ts). */
+function gradeWarning(): string | null {
+  try {
+    const { roleGradeWarning } = require('../learning/roleBenchmark') as typeof import('../learning/roleBenchmark');
+    const { useRoleBenchmarks } = require('../learning/roleBenchmarkStore') as typeof import('../learning/roleBenchmarkStore');
+    const { useAppStore } = require('../stores') as typeof import('../stores');
+    return roleGradeWarning('role', useRoleBenchmarks.getState().results.role, useAppStore.getState().activeModelId);
+  } catch {
+    return null;
+  }
 }
 
 async function answerRole(args: Record<string, unknown>): Promise<string> {

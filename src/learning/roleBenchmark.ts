@@ -37,7 +37,7 @@ const CODING_ITEMS: ExamItem[] = [
 
 export const ROLE_BENCHMARKS: Record<BenchmarkRole, ExamItem[]> = { role: HELPER_ITEMS, coding: CODING_ITEMS };
 
-export interface RoleBenchmarkResult { correct: number; total: number; at: string }
+export interface RoleBenchmarkResult { correct: number; total: number; at: string; /** The model that took the check, when known. */ modelId?: string }
 
 /** Runs a role's benchmark through the exam grader. `ask` is the model call: it gets a question and returns the answer. */
 export async function measureRole(role: BenchmarkRole, ask: (question: string) => Promise<string>, now: () => Date = () => new Date()): Promise<RoleBenchmarkResult> {
@@ -48,6 +48,24 @@ export async function measureRole(role: BenchmarkRole, ask: (question: string) =
     giveUpAfter: ROLE_BENCHMARKS[role].length + 1,
   });
   return { correct: metrics.correct, total: metrics.total, at: now().toISOString() };
+}
+
+/** Below this share of right answers, a role run on the model starts with a warning. */
+export const ROLE_PASS_MARK = 0.6;
+
+/**
+ * The warning a role run starts with when the model it runs on is weak at the role, or was never checked. Null when the model
+ * passed. A grade taken by another model does not count for this one.
+ */
+export function roleGradeWarning(role: BenchmarkRole, result: RoleBenchmarkResult | undefined, modelId: string | null): string | null {
+  const label = ROLE_LABEL[role].toLowerCase();
+  if (!result || result.total === 0 || (modelId && result.modelId && result.modelId !== modelId)) {
+    return `This model has not taken the ${label} check yet, so check its results closely. You can measure it on the Models screen under Pass rate by role.`;
+  }
+  if (result.correct / result.total < ROLE_PASS_MARK) {
+    return `Warning: this model got only ${passRateText(result)} on the ${label} check, so its work may be wrong. A stronger model is safer for this role.`;
+  }
+  return null;
 }
 
 /** "3 of 5 (60%)", or the words "Not measured" when there is no result yet. */

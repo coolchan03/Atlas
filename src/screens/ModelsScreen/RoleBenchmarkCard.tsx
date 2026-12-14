@@ -37,7 +37,10 @@ export const RoleBenchmarkCard: React.FC = () => {
         title={measuring ? 'Measuring' : 'Measure roles'}
         variant="outline"
         disabled={measuring !== null}
-        onPress={() => { measure('role', ask).then(() => measure('coding', ask)).catch(logIgnored('measure role benchmarks')); }}
+        onPress={() => {
+          const modelId = (require('../../stores') as typeof import('../../stores')).useAppStore.getState().activeModelId;
+          measure('role', ask, modelId).then(() => measure('coding', ask, modelId)).catch(logIgnored('measure role benchmarks'));
+        }}
         testID="role-benchmark-measure"
       />
     </View>

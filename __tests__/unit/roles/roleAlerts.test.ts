@@ -23,3 +23,14 @@ describe('role hand-off notices', () => {
     expect(pendingRoleAlerts(limit, true, new Set())[0].body).toBe('Time limit reached.');
   });
 });
+
+describe('role grade warning', () => {
+  const { roleGradeWarning } = require('../../../src/learning/roleBenchmark') as typeof import('../../../src/learning/roleBenchmark');
+  it('warns for a weak or unchecked model and stays quiet for a passing one', () => {
+    expect(roleGradeWarning('role', undefined, 'm1')).toMatch(/has not taken the helper role check/);
+    expect(roleGradeWarning('role', { correct: 2, total: 5, at: '', modelId: 'm1' }, 'm1')).toMatch(/^Warning: this model got only 2 of 5 \(40%\)/);
+    expect(roleGradeWarning('role', { correct: 4, total: 5, at: '', modelId: 'm2' }, 'm1')).toMatch(/has not taken/);
+    expect(roleGradeWarning('role', { correct: 4, total: 5, at: '', modelId: 'm1' }, 'm1')).toBeNull();
+    expect(roleGradeWarning('role', { correct: 3, total: 5, at: '' }, 'm1')).toBeNull();
+  });
+});
