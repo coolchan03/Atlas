@@ -21,6 +21,7 @@ import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from
 import { createStyles, PILL_ICON_SIZE } from './styles';
 import { QueueRow } from './Toolbar';
 import { AttachmentPreview, useAttachments } from './Attachments';
+import { takeForChat } from '../../lookup/lookupBox';
 import { useVoiceInput } from './Voice';
 import { buildVoiceNoteHandlers } from './voiceNoteSend';
 import { QuickSettingsPopover, AttachPickerPopover } from './Popovers';
@@ -180,7 +181,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const attachmentsRef = useRef<MediaAttachment[]>([]);
   const hasText = message.length > 0;
 
-  const { attachments, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, addAudioAttachment } = useAttachments(setAlertState);
+  const { attachments, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, addAudioAttachment, addImage } = useAttachments(setAlertState);
+  useEffect(() => { const held = takeForChat(conversationId); if (held) addImage(held); }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
   attachmentsRef.current = attachments;
   const interfaceMode = useUiModeStore((s) => s.interfaceMode);
   const isAudioMode = interfaceMode === 'audio';

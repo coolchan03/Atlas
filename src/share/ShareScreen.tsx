@@ -71,10 +71,16 @@ export const ShareScreen: React.FC = () => {
       </View>
       <ScrollView contentContainerStyle={styles.body}>
         {kind === 'picture' ? (
-          <TouchableOpacity style={[styles.action, { borderColor: colors.border }]} onPress={() => navigation.replace('Translator', { picture: file })} testID="share-translate-picture" accessibilityRole="button">
-            <Icon name="camera" size={18} color={colors.primary} />
-            <Text style={[styles.label, { color: colors.text }]}>Read and translate the text in the picture</Text>
-          </TouchableOpacity>
+          <>
+            <TouchableOpacity style={[styles.action, { borderColor: colors.border }]} onPress={() => navigation.replace('LookUp', { picture: file })} testID="share-lookup-picture" accessibilityRole="button">
+              <Icon name="search" size={18} color={colors.primary} />
+              <Text style={[styles.label, { color: colors.text }]}>Look up something in the picture</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.action, { borderColor: colors.border }]} onPress={() => navigation.replace('Translator', { picture: file })} testID="share-translate-picture" accessibilityRole="button">
+              <Icon name="camera" size={18} color={colors.primary} />
+              <Text style={[styles.label, { color: colors.text }]}>Read and translate the text in the picture</Text>
+            </TouchableOpacity>
+          </>
         ) : (
           <Text style={[styles.preview, { color: colors.textSecondary, borderColor: colors.border, backgroundColor: colors.surface }]} numberOfLines={12} testID="share-preview">
             {file && !hasText ? fileError || 'Reading the file…' : kept}

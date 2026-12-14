@@ -14,21 +14,21 @@ One list of every feature and fix Alex asked for, gathered from the chats on Dec
 | Persistent cross-session memory | built earlier (About you, chat memory, ontology below) |
 | Subagent spawning and model routing, limited | built as limited specialist consult and measured model routing; real sub-agents dropped |
 | Self-improving agent | built earlier (learning cycles, review loops) |
-| Proactive agent | partial: suggestions in chat; phone notification open (see below) |
-| Ontology (people, projects, places, named links across chats) | open: being rebuilt (the paused chat's copy is not pushed) |
+| Proactive agent | built Dec 14: suggestions in chat, plus a phone notice when a scheduled result or a role hand-off needs you |
+| Ontology (people, projects, places, named links across chats) | built Dec 14: tool to add and query, with a screen |
 | Vercel and reverse engineering | built (deploy status tool, reverse engineering helpers) |
 | GitHub and VS Code | built (GitHub tools, open in VS Code on Windows) |
-| Desktop control (Windows) | partial: look, click, type and keys built (device); folder limits and a live command view with Stop open |
+| Desktop control (Windows) | built: look, click, type and keys; folder limits and a live command view with Stop (Dec 14). Needs a Windows PC to try |
 | YouTube watcher | built (channel watcher, Watchers screen) |
 | Multi-engine search on Windows (SearXNG) | built (local SearXNG provider and setup). Device |
 | End-to-end repo and shell execution | built (Windows shell with modes, work folder, repo map). Device |
-| Driving coding loops while you sleep | partial: coding tasks can be scheduled; overnight coding step open |
+| Driving coding loops while you sleep | built Dec 14: overnight plans have a coding step; loops stop when they make no progress |
 | Overnight mini-app prototyping | built (overnight step, result in the morning briefing) |
-| Link-to-RAG knowledge base | partial: links read in chat; saving a link into a project open |
+| Link-to-RAG knowledge base | built Dec 14: save_link reads a page and files it in a project's knowledge |
 | Automated personal CRM | built (People screen, due reminders as notifications, widget source) |
 | Conversational RL training | dropped |
 | Pain-point mining (last 30 days skill) | built (skill) |
-| AI earnings and competitor watchers | partial: ideas on the Schedule screen; real sources open |
+| AI earnings and competitor watchers | built Dec 14: company filings (SEC EDGAR) and news feeds, on the Watchers screen |
 | Local SQLite and GUI bridges | built (database browser, Windows and Android read-only copy) |
 | Interactive text adventure and tabletop GM | built (Game Master agent, game sheets screen, dice tray) |
 
@@ -49,15 +49,15 @@ One list of every feature and fix Alex asked for, gathered from the chats on Dec
 | KWGT-level canvas widget: layers, shapes, gradients, corners, icons, pictures, fonts, progress rings, formulas, data sources | built Dec 13. Device |
 | Tap actions: website, ask Atlas, AI task, other apps, torch, music, volume, settings pages | built Dec 13. Device |
 | The AI designs a widget from a description | built (canvas widget tool; the older make-widget idea is covered by it) |
-| Several canvas widgets at once | open |
-| Export and import of widget designs | open |
+| Several canvas widgets at once | partial Dec 14: save up to 30 designs and switch between them; every placed widget shows the active design |
+| Export and import of widget designs | built Dec 14: share a design as text, paste one in |
 
 ## Windows
 
 | Item | Status |
 |---|---|
 | Resizable chat list, chat tabs, right-click menus | built Dec 13. Device |
-| Desktop layouts for Settings, Projects and Coding | open |
+| Desktop layouts for Settings, Projects and Coding | built Dec 14: two-column Settings, Projects list beside a preview, coding chats with a task and command side panel |
 | Default list of allowed commands includes node, python and npx | question to Alex, unchanged until answered |
 
 ## Android
@@ -65,10 +65,10 @@ One list of every feature and fix Alex asked for, gathered from the chats on Dec
 | Item | Status |
 |---|---|
 | Atlas as the default assistant | built Dec 13. Device |
-| Circle-to-search style lookup | open |
+| Circle-to-search style lookup | built Dec 14: share a screenshot or photo to Atlas, draw a box, and a chat asks what it is and searches for it. Android only reads the screen through a share, so it starts from a screenshot. Device |
 | PDF form filling | built Dec 13 |
 | Book from a project's chats and files, from the overnight plan | built Dec 14 |
-| Book pipeline finish (audit item 22) | open |
+| Book pipeline finish (audit item 22) | built Dec 14: summarise, expand or write a book from a single chat or draft, and from a project folder in overnight tasks |
 | News briefing speed | improved Dec 14 (fewer AI calls). Device |
 | Music prep speed (audit item 10) | open, needs a device to measure |
 
@@ -88,13 +88,13 @@ One list of every feature and fix Alex asked for, gathered from the chats on Dec
 
 | Item | Status |
 |---|---|
-| Hand-off notification | open |
-| Literature review screen | open |
-| One how-to page | open |
-| Grades per role | open |
-| A card deck per language lesson | open |
-| "Built so far" row placement in accounting | open |
-| Audit task 18 | open |
+| Hand-off notification | built Dec 14 |
+| Literature review screen | built Dec 14: papers matrix, gaps, APA references, share |
+| One how-to page | built Dec 14: how_to tool and screen (push, update, build APK and Windows, publish site) |
+| Grades per role | built Dec 14: grades kept per model; a role warns when the model is unmeasured or under 60% |
+| A card deck per language lesson | built Dec 14: Practise as cards at the end of a lesson |
+| "Built so far" row placement in accounting | settled: it stays a notes row at the end of the section (docs/FUTURE_NOTES.md), not a screen |
+| Audit task 18 | unknown until the paused chat pushes docs/AUDIT_76.md; graded checks per role, the likely match, is built |
 
 ## Dropped or parked
 

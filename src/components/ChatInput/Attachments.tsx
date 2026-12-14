@@ -190,7 +190,12 @@ export function useAttachments(setAlertState: (state: AlertState) => void) {
 
   const clearAttachments = () => setAttachments([]);
 
-  return { attachments, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, addAudioAttachment };
+  /** A picture handed over by another screen (Look up part of a picture). */
+  const addImage = (image: { uri: string; width: number; height: number }) => {
+    setAttachments(prev => [...prev, { id: nextAttachmentId(), type: 'image', uri: image.uri, mimeType: 'image/jpeg', width: image.width, height: image.height, fileName: 'lookup.jpg' }]);
+  };
+
+  return { attachments, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, addAudioAttachment, addImage };
 }
 
 // ─── AttachmentPreview component ─────────────────────────────────────────────
