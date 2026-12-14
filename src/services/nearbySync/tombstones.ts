@@ -93,3 +93,8 @@ export function applyTombstones<T extends { id: string; updatedAt: string; name?
   }
   return output;
 }
+/** Saved deletions, or none when the saved copy is missing or damaged, so a bad copy cannot stop sync from starting. */
+export function readTombstones(saved: string | null): Tombstones {
+  if (!saved) return emptyTombstones();
+  try { return validateTombstones(JSON.parse(saved)); } catch { return emptyTombstones(); }
+}

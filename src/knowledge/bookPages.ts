@@ -26,7 +26,13 @@ async function epubText(path: string): Promise<string> {
 }
 
 async function textPages(path: string, kind: Exclude<BookKind, 'pdf'>): Promise<string[]> {
-  if (await RNFS.exists(sidecar(path))) return JSON.parse(await RNFS.readFile(sidecar(path), 'utf8'));
+  if (await RNFS.exists(sidecar(path))) {
+    // A sidecar cut short (the app closed while writing it) is rebuilt instead of stopping the book from opening.
+    try {
+      const saved: unknown = JSON.parse(await RNFS.readFile(sidecar(path), 'utf8'));
+      if (Array.isArray(saved) && saved.length && saved.every((p) => typeof p === 'string')) return saved as string[];
+    } catch { /* rebuilt below */ }
+  }
   const text = kind === 'epub' ? await epubText(path) : await RNFS.readFile(path, 'utf8');
   const pages = paginateText(text);
   if (!pages.length) throw new Error('There is no readable text in that file.');

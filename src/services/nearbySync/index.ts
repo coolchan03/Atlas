@@ -9,7 +9,7 @@ import { collectProjectFiles, restoreProjectFiles } from '../../atlasTools/proje
 import { markSent, mergeAgents, mergeConversations, mergeProjects, sharedSyncTime, validateSnapshot } from './merge';
 import type { SyncSnapshot } from './merge';
 import { keepRemovedItems } from './removedItems';
-import { applyTombstones, captureRemovals, combineTombstones, emptyTombstones, validateTombstones } from './tombstones';
+import { applyTombstones, captureRemovals, combineTombstones, emptyTombstones, readTombstones, validateTombstones } from './tombstones';
 import type { Tombstones, SyncKind } from './tombstones';
 import { applyStores, localStores } from './stores';
 import { applySecrets, localSecrets } from './secrets';
@@ -344,7 +344,7 @@ class NearbySyncService {
     });
     await this.hydrated();
     const savedDeletions = await AsyncStorage.getItem(DELETED_PREF);
-    this.deleted = savedDeletions ? validateTombstones(JSON.parse(savedDeletions)) : emptyTombstones();
+    this.deleted = readTombstones(savedDeletions);
     this.watchStores();
     this.enabled = await AsyncStorage.getItem(PREF) === 'true';
     this.shareSecrets = await AsyncStorage.getItem(SHARE_SECRETS_PREF) === 'true';
