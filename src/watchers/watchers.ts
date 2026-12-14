@@ -4,9 +4,9 @@
  */
 import type { ScheduledTask, TaskKind } from '../schedule/store';
 
-export const WATCH_KINDS: TaskKind[] = ['watch', 'github', 'youtube'];
+export const WATCH_KINDS: TaskKind[] = ['watch', 'github', 'youtube', 'earnings', 'news'];
 
-const KIND_LABEL: Partial<Record<TaskKind, string>> = { watch: 'Web page', github: 'GitHub', youtube: 'YouTube channel' };
+const KIND_LABEL: Partial<Record<TaskKind, string>> = { watch: 'Web page', github: 'GitHub', youtube: 'YouTube channel', earnings: 'Earnings (SEC filings)', news: 'News' };
 
 export interface WatcherRow {
   id: string;
@@ -35,7 +35,7 @@ export function whenText(t: Pick<ScheduledTask, 'repeat' | 'hour' | 'minute' | '
 
 export function targetText(t: ScheduledTask): string {
   if (t.kind === 'watch') return t.url ?? t.prompt;
-  if (t.kind === 'youtube') return t.url ?? t.prompt;
+  if (t.kind === 'youtube' || t.kind === 'earnings' || t.kind === 'news') return t.url ?? t.prompt;
   return t.prompt.split('\n')[0].slice(0, 120);
 }
 

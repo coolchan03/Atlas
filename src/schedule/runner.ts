@@ -158,6 +158,18 @@ async function runYoutubeWatch(task: ScheduledTask, options: RunOptions): Promis
   return r.text ? { chatId: await keepAsChat(task, r.text, options.headless), lastText: r.lastText } : { lastText: r.lastText };
 }
 
+/** An earnings watch (SEC filings) or a news watch: only new items make a chat. */
+async function runCompanyWatch(task: ScheduledTask, options: RunOptions): Promise<TaskResult> {
+  if (offGridOn()) throw new Error('The watch did not run: off-grid mode is on.');
+  const watch = require('../watch/companyWatch') as typeof import('../watch/companyWatch');
+  const { askModel } = require('../study/engine');
+  const deps = { fetcher: (u: string, init?: { headers?: Record<string, string> }) => fetch(u, init), ask: askModel };
+  const r = task.kind === 'earnings'
+    ? await watch.checkEarnings({ ticker: task.url ?? '', lastText: task.lastText, prompt: task.prompt }, deps)
+    : await watch.checkNews({ query: task.url ?? '', lastText: task.lastText, prompt: task.prompt }, deps);
+  return r.text ? { chatId: await keepAsChat(task, r.text, options.headless), lastText: r.lastText } : { lastText: r.lastText };
+}
+
 async function doTask(task: ScheduledTask, options:RunOptions): Promise<TaskResult> {
   if(!await permitted(options))throw new Error('Background task deferred.');
   if (task.kind === 'overnight') {
@@ -168,6 +180,7 @@ async function doTask(task: ScheduledTask, options:RunOptions): Promise<TaskResu
   if (task.kind === 'watch') return runWatch(task, options);
   if (task.kind === 'github') return runGitHubWatch(task, options);
   if (task.kind === 'youtube') return runYoutubeWatch(task, options);
+  if (task.kind === 'earnings' || task.kind === 'news') return runCompanyWatch(task, options);
   if (task.kind === 'coding') return runScheduledCoding(task, options);
   if (task.kind === 'briefing') {
     const { makeBriefing, todaysBrief } = require('../atlasTools/dailyBrief');

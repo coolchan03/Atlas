@@ -11,7 +11,7 @@ import { useSchedule } from '../schedule/store';
 import { watcherRows, type WatcherRow } from './watchers';
 
 /**
- * Everything Atlas watches, on one screen: web pages, GitHub repos and YouTube channels. Each row says what it watches, when
+ * Everything Atlas watches, on one screen: web pages, GitHub repos, YouTube channels, company results and news. Each row says what it watches, when
  * it looks and when it last looked; a switch pauses it, and the last result opens as a chat. New watches come from a chat
  * ("watch this page", "watch this channel") or from Scheduled tasks.
  */
@@ -34,7 +34,7 @@ export const WatchersScreen: React.FC = () => {
       <ScreenHeader title="Watchers" />
       <ScrollView contentContainerStyle={[styles.body, wide.column]} testID="watchers-screen">
         {!rows.length ? (
-          <EmptyState icon="eye" title="Nothing is watched yet" body={'Ask in a chat, for example "watch this page for changes" or "watch this YouTube channel".'} testID="watchers-empty" />
+          <EmptyState icon="eye" title="Nothing is watched yet" body={'Ask in a chat, for example "watch this page for changes", "watch this YouTube channel" or "watch AAPL earnings".'} testID="watchers-empty" />
         ) : rows.map((row) => (
           <View key={row.id} style={[styles.row, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={`watcher-${row.id}`}>
             <View style={styles.top}>

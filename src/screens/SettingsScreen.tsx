@@ -143,7 +143,7 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'user', title: 'About you', desc: 'What Atlas knows about you: your details, standing instructions, saved memories, and web form autofill', screen: 'AboutYou' as const },
                 { icon: 'github', title: 'GitHub', desc: 'Let Atlas read your repos and make changes on its own branches, with your yes for each change', screen: 'GitHub' as const },
                 { icon: 'users', title: 'People', desc: 'People to keep in touch with, next steps and check-in reminders', screen: 'People' as const },
-                { icon: 'eye', title: 'Watchers', desc: 'Everything Atlas watches: web pages, GitHub repos and YouTube channels', screen: 'Watchers' as any },
+                { icon: 'eye', title: 'Watchers', desc: 'Everything Atlas watches: web pages, GitHub repos, YouTube channels, company results and news', screen: 'Watchers' as any },
                 { icon: 'share-2', title: 'People, projects and places', desc: 'Who and what comes up across your chats, and how they connect', screen: 'Ontology' as any },
                 { icon: 'layout', title: 'Canvas widget', desc: 'A free-form home-screen widget: shapes, text, icons, pictures, rings and live values', screen: 'CanvasWidget' as any },
                 { icon: 'file-text', title: 'PDF forms', desc: 'Fill in a PDF form and save a filled copy; signatures stay yours to add', screen: 'PdfForms' as any },
