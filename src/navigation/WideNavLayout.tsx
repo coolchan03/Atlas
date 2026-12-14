@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { CommandPalette } from '../components/CommandPalette';
+import { ShortcutsList } from '../components/ShortcutsList';
 import { currentTarget } from '../platform/featureSupport';
 import { DesktopSidebar } from './DesktopSidebar';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
@@ -54,6 +55,7 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
         {children}
       </View>
       <CommandPalette />
+      <ShortcutsList />
     </View>
   );
 };

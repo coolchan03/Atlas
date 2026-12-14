@@ -1,6 +1,7 @@
 import { navigationRef } from '../utils/navigationRef';
 import { startCodingChat } from '../chats/startCodingChat';
-import { useCommandPaletteOpen } from './commandPaletteOpen';
+import { useCommandPaletteOpen, useShortcutsListOpen } from './commandPaletteOpen';
+import { isScreenShown } from '../platform/featureSupport';
 import type { ShortcutAction } from './keyboardShortcuts';
 import type { PaletteItem } from './commandPalette';
 
@@ -11,13 +12,23 @@ export const ACTION_HANDLERS: Partial<Record<ShortcutAction, () => void>> = {
   newCodingChat: () => { const id = startCodingChat(); navigationRef.navigate('Chat', id ? { conversationId: id } : undefined); },
   searchChats: () => navigationRef.navigate('Search'),
   openSettings: () => navigationRef.navigate('Main', { screen: 'SettingsTab' }),
+  showShortcuts: () => useShortcutsListOpen.getState().setOpen(true),
+  goHome: () => navigationRef.navigate('Main', { screen: 'HomeTab' }),
+  goChats: () => navigationRef.navigate('Main', { screen: 'ChatsTab' }),
+  goWorkspace: () => navigationRef.navigate('Main', { screen: 'ProjectsTab' }),
+  goModels: () => navigationRef.navigate('Main', { screen: 'ModelsTab' }),
+  openDatabase: () => { if (isScreenShown('Database')) navigationRef.navigate('Database'); },
+  openGitHub: () => navigationRef.navigate('GitHub'),
+  goBack: () => { if (navigationRef.canGoBack()) navigationRef.goBack(); },
 };
 
 /** Palette entries for the actions that have a handler. Ids are action ids. */
 export const PALETTE_ITEMS: PaletteItem[] = [
   { id: 'newChat', label: 'New chat', kind: 'action', keywords: ['chat', 'conversation'] },
   { id: 'newCodingChat', label: 'New coding chat', kind: 'action', keywords: ['code', 'programming', 'chat'] },
-  { id: 'searchChats', label: 'Search chats', kind: 'action', keywords: ['find', 'history'] },
+  { id: 'searchChats', label: 'Search everything', kind: 'action', keywords: ['find', 'history', 'settings', 'pages'] },
+  { id: 'showShortcuts', label: 'Keyboard shortcuts', kind: 'action', keywords: ['keys', 'hotkeys'] },
+  { id: 'openGitHub', label: 'GitHub', kind: 'screen', keywords: ['code', 'repo', 'push'] },
   { id: 'openSettings', label: 'Settings', kind: 'screen', keywords: ['preferences'] },
 ];
 

@@ -10,3 +10,9 @@ export const useCommandPaletteOpen = create<PaletteOpenState>()((set) => ({
   open: false,
   setOpen: (open) => set({ open }),
 }));
+
+/** Whether the keyboard shortcuts list is showing. Opened by Ctrl+/ or from the command list. */
+export const useShortcutsListOpen = create<PaletteOpenState>()((set) => ({
+  open: false,
+  setOpen: (open) => set({ open }),
+}));
