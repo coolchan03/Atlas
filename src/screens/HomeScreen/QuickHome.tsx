@@ -18,13 +18,14 @@ import { HomeSearch, HomeStudyCard } from './HomeStudyCard';
 import { TILE } from '../../theme/tilePalette';
 import { pick } from '../../utils/pick';
 import { shownOnly } from '../../platform/featureSupport';
+import { openTarget } from './openTargets';
 
 type Props = { navigation: any; mode: LayoutMode };
 type Destination = { key: string; label: string; hint: string; icon: string; tab?: string; screen?: string; action?: 'load'; optional?: boolean; /** A widget the person made: pressing it runs this instead of opening a screen. */ widget?: HomeShortcut; tint: string; tintDark: string; color: [string, string] };
 const WIDGET_COLORS = [TILE.sky, TILE.green, TILE.amber, TILE.violet, TILE.teal, TILE.rose, TILE.pink, TILE.cyan, TILE.red, TILE.blue];
-const WIDGET_HINT: Record<string, string> = { call: 'Starts a call', chat: 'Opens a chat', 'resume-last': 'Back to your last chat', 'resume-most': 'Back to your most-used chat', 'model-picker': 'Pick the AI model', 'music-studio': 'Music Studio', 'music-player': 'Your music', learning: 'Teach the AI', 'learning-status': 'Learning progress', 'daily-brief': 'Daily briefing', recorder: 'Recorder', compass: 'Compass', 'read-aloud': 'Read aloud', course: 'Opens a course', project: 'Opens a project', practice: 'Practice', review: 'Questions to review' };
+const WIDGET_HINT: Record<string, string> = { call: 'Starts a call', chat: 'Opens a chat', 'resume-last': 'Back to your last chat', 'resume-most': 'Back to your most-used chat', 'model-picker': 'Pick the AI model', 'music-studio': 'Music Studio', 'music-player': 'Your music', learning: 'Teach the AI', 'learning-status': 'Learning progress', 'daily-brief': 'Daily briefing', recorder: 'Recorder', compass: 'Compass', 'read-aloud': 'Read aloud', course: 'Opens a course', project: 'Opens a project', practice: 'Practice', review: 'Questions to review', feed: 'The newest offline feed', jobs: 'Job applications', clients: 'Client deadlines', watchers: 'What Atlas watches', open: 'Opens a screen' };
 /** A widget the person made, shown as a tile like the built-in ones. */
-export const widgetTile = (w: HomeShortcut, index: number): Destination => ({ key: `widget-${w.id}`, label: w.title, hint: WIDGET_HINT[w.action || 'chat'] ?? 'Home widget', icon: widgetIcon(w), widget: w, ...WIDGET_COLORS[index % WIDGET_COLORS.length] });
+export const widgetTile = (w: HomeShortcut, index: number): Destination => ({ key: `widget-${w.id}`, label: w.title, hint: (w.action === 'open' ? openTarget(w.target)?.hint : undefined) ?? WIDGET_HINT[w.action || 'chat'] ?? 'Home widget', icon: widgetIcon(w), widget: w, ...WIDGET_COLORS[index % WIDGET_COLORS.length] });
 const destinations: Destination[] = [
   { key: 'chat', label: 'Chat', hint: 'Talk with your local AI', icon: 'message-circle', tab: 'ChatsTab', ...TILE.sky },
   { key: 'call', label: 'Call', hint: 'Talk hands-free with an agent you choose, using a model and project folder you choose', icon: 'phone', screen: 'CallSetup', ...TILE.sky },
@@ -66,6 +67,20 @@ const destinations: Destination[] = [
   { key: 'atlashub', label: 'Atlas tools', hint: 'Maps, phrases, compass, off-grid mode', icon: 'compass', screen: 'AtlasHub', optional: true, ...TILE.blue },
   { key: 'sensors', label: 'Sensors', hint: 'Every sensor on this phone: GPS, pressure, light, motion and more', icon: 'cpu', screen: 'Sensors', optional: true, ...TILE.cyan },
   { key: 'compass', label: 'Compass', hint: 'Works with no signal, uses phone sensors', icon: 'compass', screen: 'Compass', optional: true, ...TILE.violet },
+  { key: 'feed', label: 'Offline feed', hint: 'Channels, posts and comment threads written on the phone', icon: 'rss', screen: 'OfflineFeed', optional: true, ...TILE.violet },
+  { key: 'jobs', label: 'Job applications', hint: 'Each posting with a company brief, tailored resume, cover letter and interview practice', icon: 'briefcase', screen: 'Jobs', optional: true, ...TILE.blue },
+  { key: 'mypractice', label: 'My practice', hint: 'Clients, deadlines, logged time, invoices, letters and pricing', icon: 'clipboard', screen: 'MyPractice', optional: true, ...TILE.green },
+  { key: 'lookup', label: 'Look up a picture', hint: 'Circle part of a picture to ask about it, or select and copy its text', icon: 'crop', screen: 'LookUp', optional: true, ...TILE.cyan },
+  { key: 'roundtable', label: 'Roundtable', hint: 'Mock interview, resume roast, business team, idea stress test and more', icon: 'users', screen: 'Roundtable', optional: true, ...TILE.amber },
+  { key: 'pdfforms', label: 'PDF forms', hint: 'Fill in a PDF form and save a filled copy', icon: 'file-text', screen: 'PdfForms', optional: true, ...TILE.blue },
+  { key: 'watchers', label: 'Watchers', hint: 'Web pages, GitHub repos, YouTube channels and company results Atlas watches', icon: 'eye', screen: 'Watchers', optional: true, ...TILE.teal },
+  { key: 'gamesheets', label: 'Game sheets', hint: 'Character sheets and a dice tray for the game master', icon: 'hexagon', screen: 'GameSheets', optional: true, ...TILE.rose },
+  { key: 'canvas', label: 'Widget designer', hint: 'Design a phone home-screen widget layer by layer', icon: 'layout', screen: 'CanvasWidget', optional: true, ...TILE.violet },
+  { key: 'people', label: 'People', hint: 'Who to keep in touch with, and reminders when it has been a while', icon: 'users', screen: 'People', optional: true, ...TILE.pink },
+  { key: 'map', label: 'People, projects and places', hint: 'The map Atlas keeps across chats', icon: 'share-2', screen: 'Ontology', optional: true, ...TILE.blue },
+  { key: 'litreview', label: 'Literature review', hint: 'Papers for one review and what each is missing', icon: 'book', screen: 'LiteratureReview', optional: true, ...TILE.amber },
+  { key: 'schedule', label: 'Scheduled tasks', hint: 'Tasks that run later, every day or overnight', icon: 'clock', screen: 'Schedule', optional: true, ...TILE.amber },
+  { key: 'sandbox', label: 'Code sandbox', hint: 'Write JavaScript and run it here', icon: 'terminal', screen: 'CodeSandbox', optional: true, ...TILE.green },
   { key: 'settings', label: 'Settings', hint: 'Personalize Atlas', icon: 'settings', tab: 'SettingsTab', ...TILE.rose },
 ];
 const FOCUS = ['chat', 'language', 'brief'];

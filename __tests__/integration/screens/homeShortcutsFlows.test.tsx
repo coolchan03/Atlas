@@ -2,7 +2,7 @@ import { installNativeBoundary, requireRTL } from '../../harness/nativeBoundary'
 import { explore } from '../../harness/monkey';
 import { seedApp } from '../../harness/monkeySeed';
 
-const ACTIONS = ['chat', 'call', 'resume-last', 'resume-most', 'model-picker', 'music-studio', 'music-player', 'learning', 'learning-status', 'daily-brief', 'recorder', 'compass', 'read-aloud', 'course', 'project', 'practice', 'review'];
+const ACTIONS = ['chat', 'call', 'resume-last', 'resume-most', 'model-picker', 'music-studio', 'music-player', 'learning', 'learning-status', 'daily-brief', 'recorder', 'compass', 'read-aloud', 'course', 'project', 'practice', 'review', 'feed', 'jobs', 'clients', 'watchers', 'open'];
 
 async function setup(o: { profile?: 'full' | 'empty' | 'busy'; broken?: boolean; loadFails?: boolean } = {}) {
   jest.resetModules();
@@ -15,7 +15,7 @@ async function setup(o: { profile?: 'full' | 'empty' | 'busy'; broken?: boolean;
   const { useHomeShortcuts } = require('../../../src/screens/HomeScreen/homeShortcutStore');
   const { useChatStore } = require('../../../src/stores/chatStore');
   const base = { title: 'W' };
-  const shortcuts = ACTIONS.map((action, i) => ({ id: `s${i}`, title: `Widget ${action}`, action, tone: 'balanced', agentId: ids.agent, projectId: ids.project, conversationId: action === 'chat' ? ids.chat : undefined, modelId: action === 'call' ? ids.model : undefined, courseId: 'none' }));
+  const shortcuts = ACTIONS.map((action, i) => ({ id: `s${i}`, title: `Widget ${action}`, action, tone: 'balanced', agentId: ids.agent, projectId: ids.project, conversationId: action === 'chat' ? ids.chat : undefined, modelId: action === 'call' ? ids.model : undefined, courseId: 'none', target: action === 'open' ? 'room-mock-interview' : undefined }));
   shortcuts.push({ ...base, id: 'bad1', action: 'chat', title: 'Removed chat', conversationId: 'gone', tone: 'balanced' } as never);
   shortcuts.push({ ...base, id: 'bad2', action: 'call', title: 'Missing model', modelId: 'not-installed', tone: 'warm' } as never);
   if (o.broken) useChatStore.setState({ conversations: [] });

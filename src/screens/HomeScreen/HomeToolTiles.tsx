@@ -14,6 +14,13 @@ import { useProjectStore } from '../../stores/projectStore';
 /** Home tiles for the offline tools: the feed, the coding rules, a learning path and resume tools. */
 const TOOLS = [
   { screen: 'OfflineFeed', icon: 'rss', title: 'Offline feed', meta: 'Channels, posts and comment threads in the style of a forum site, all written on the phone. Tap Random feed to start', id: 'home-offline-feed' },
+  { screen: 'Jobs', icon: 'briefcase', title: 'Job applications', meta: 'Paste a posting: company brief, tailored resume, cover letter, mock interview and follow-ups', id: 'home-jobs' },
+  { screen: 'MyPractice', icon: 'clipboard', title: 'My practice', meta: 'Clients, deadlines, logged time and invoices, intake lists, letters and pricing', id: 'home-my-practice' },
+  { screen: 'LookUp', icon: 'crop', title: 'Look up a picture', meta: 'Circle part of a screenshot or photo to ask about it, or select and copy its text', id: 'home-lookup' },
+  { screen: 'PdfForms', icon: 'file-text', title: 'PDF forms', meta: 'Fill in a PDF form by hand or from a chat and save a filled copy', id: 'home-pdf-forms' },
+  { screen: 'Watchers', icon: 'eye', title: 'Watchers', meta: 'Everything Atlas watches: pages, repos, channels and company results', id: 'home-watchers' },
+  { screen: 'GameSheets', icon: 'hexagon', title: 'Game sheets', meta: 'Character sheets and a dice tray for the game master', id: 'home-game-sheets' },
+  { screen: 'CanvasWidget', icon: 'layers', title: 'Canvas widget', meta: 'Layers, shapes, live values and tap actions for a phone widget', id: 'home-canvas-widget' },
   { screen: 'WidgetDesigner', icon: 'layout', title: 'Widget designer', meta: 'Design your own home-screen widget: pick what it shows, the colors and the background, and preview it here', id: 'home-widget-designer' },
   { screen: 'CodingRules', icon: 'code', title: 'Coding rules', meta: 'The rules every coding task in a project follows', id: 'home-coding-rules' },
   { screen: 'CodeSandbox', icon: 'terminal', title: 'Code sandbox', meta: 'Write JavaScript and run it on this phone', id: 'home-code-sandbox' },

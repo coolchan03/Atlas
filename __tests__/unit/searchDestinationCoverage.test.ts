@@ -5,7 +5,18 @@ describe('app destination discovery', () => {
     const routes = listDestinations().map(d => d.route);
     for (const id of ['VoiceLab', 'CallSetup', 'BackgroundSettings', 'AssistantAccess', 'SelfCheck', 'DrugReference',
       'CpaPrep', 'Rubric', 'Pins', 'Learning', 'NoiseMeter', 'MetalDetector', 'Pedometer']) expect(routes).toContain(id);
-    expect(new Set(routes).size).toBe(routes.length);
+    const keys = listDestinations().map(d => `${d.route}:${JSON.stringify(d.params ?? {})}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+  it('finds the newer screens and Roundtable rooms', () => {
+    const routes = listDestinations().map(d => d.route);
+    for (const id of ['Jobs', 'MyPractice', 'LookUp', 'PdfForms', 'Watchers', 'GameSheets', 'CanvasWidget', 'Ontology', 'LiteratureReview', 'HowTo', 'People', 'CodeSandbox']) expect(routes).toContain(id);
+    const interview = searchEverything('mock interview', empty, 20).find(h => h.route === 'Roundtable');
+    expect(interview?.params).toEqual({ formatId: 'mock-interview' });
+    expect(searchEverything('circle to search', empty, 20).some(h => h.route === 'LookUp')).toBe(true);
+    expect(searchEverything('invoice', empty, 20).some(h => h.route === 'MyPractice')).toBe(true);
+    const ids = searchEverything('review', empty, 50).map(h => h.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
   it('finds actions by common aliases', () => {
     expect(searchEverything('voice clone', empty, 20).some(h => h.route === 'VoiceLab')).toBe(true);

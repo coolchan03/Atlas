@@ -25,6 +25,8 @@ import { ReadAloudWidget } from './ReadAloudWidget';
 import { selectResumeConversation, shortcutDestination, useHomeShortcuts, widgetIcon, WIDGET_ICONS, type HomeShortcut, type HomeWidgetAction } from './homeShortcutStore';
 import { whatToTry } from '../../utils/whatToTry';
 import { shownOnly } from '../../platform/featureSupport';
+import { LIVE_KINDS, LiveWidget, type LiveKind } from './LiveWidgets';
+import { OPEN_TARGETS, openTarget } from './openTargets';
 
 type Choice = { id: string; label: string };
 type Details = Omit<HomeShortcut, 'id'>;
@@ -47,6 +49,11 @@ const WIDGET_ACTIONS: Array<{ id: HomeWidgetAction; label: string }> = [
   { id: 'project', label: 'Open a project' },
   { id: 'practice', label: 'Practice a project' },
   { id: 'review', label: 'Questions to review' },
+  { id: 'feed', label: 'Offline feed' },
+  { id: 'jobs', label: 'Job applications' },
+  { id: 'clients', label: 'Client deadlines' },
+  { id: 'watchers', label: 'Watchers' },
+  { id: 'open', label: 'Open a screen' },
 ];
 const actionLabel = (action: HomeWidgetAction | undefined) => WIDGET_ACTIONS.find((a) => a.id === (action || 'chat'))?.label || 'Open chat';
 const inChat = (action?: HomeWidgetAction) => action === 'call' || action === 'chat' || !action;
@@ -61,7 +68,20 @@ const SCREEN_FOR_ACTION: Partial<Record<HomeWidgetAction, string>> = {
   recorder: 'Recorder',
   compass: 'Compass',
   'read-aloud': 'ReadAloud',
+  feed: 'OfflineFeed',
+  jobs: 'Jobs',
+  clients: 'MyPractice',
+  watchers: 'Watchers',
 };
+
+/** The line under a widget that is not a chat or call: what it does and what it points at. */
+function otherSubtitle(widget: HomeShortcut, ctx: { dueNow: number | null; courses: Array<{ id: string; title: string }>; projects: Array<{ id: string; name: string }> }): string {
+  const a = widget.action;
+  const course = a === 'course' ? ctx.courses.find((c) => c.id === widget.courseId)?.title : undefined;
+  const project = a === 'project' || a === 'practice' ? ctx.projects.find((p) => p.id === widget.projectId)?.name : undefined;
+  const target = a === 'open' ? openTarget(widget.target)?.label ?? 'screen removed' : undefined;
+  return [actionLabel(a), ctx.dueNow === null ? undefined : `${ctx.dueNow} due`, course, project, target].filter(Boolean).join(' · ');
+}
 
 /** Title and message for the first reason a chat widget cannot start, or null when it can. */
 function launchProblem(
@@ -135,6 +155,7 @@ export function useShortcutLauncher(navigation: any) {
       if (screen) { openScreen(screen); return; }
       if (action === 'course' && shortcut.courseId) { openScreen('TopicBoard', { courseId: shortcut.courseId }); return; }
       if (action === 'project' && shortcut.projectId) { openScreen('ProjectDetail', { projectId: shortcut.projectId }); return; }
+      if (action === 'open') { const t = openTarget(shortcut.target); if (t) openScreen(t.route, t.params); else Alert.alert('Screen not found', 'Edit this widget to choose another screen.'); return; }
       if (action === 'review') { openScreen('Practice'); return; }
       if (action === 'practice') { openScreen('Practice', shortcut.projectId ? { projectId: shortcut.projectId } : undefined); return; }
       if (action === 'model-picker') { navigation.navigate('ModelsTab', { initialTab: 'text' }); return; }
@@ -200,6 +221,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
     }
     if (draft.action === 'course' && !draft.courseId) { Alert.alert('Choose a course', 'Pick the course this widget opens.'); return; }
     if (draft.action === 'project' && !draft.projectId) { Alert.alert('Choose a project', 'Pick the project this widget opens.'); return; }
+    if (draft.action === 'open' && !openTarget(draft.target)) { Alert.alert('Choose a screen', 'Pick the screen this widget opens.'); return; }
     if (editingId) updateShortcut(editingId, draft); else addShortcut(draft);
     closeEditor();
   };
@@ -233,14 +255,14 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
                 <Text style={[styles.small, { color: colors.textSecondary }]}>{inChat(widget.action)
                   ? [widget.action === 'call' ? 'Call' : 'Chat', agent, localModels.find((m) => m.id === widget.modelId)?.name, projects.find((p) => p.id === widget.projectId)?.name,
                     widget.conversationId ? (conversations.find((c) => c.id === widget.conversationId)?.title.slice(0, 22) ?? 'chat removed') : undefined, voice].filter(Boolean).join(' · ')
-                  : [actionLabel(widget.action), dueNow === null ? undefined : `${dueNow} due`, widget.action === 'course' ? courses.find((c) => c.id === widget.courseId)?.title : undefined,
-                    widget.action === 'project' || widget.action === 'practice' ? projects.find((p) => p.id === widget.projectId)?.name : undefined].filter(Boolean).join(' · ')}</Text>
+                  : otherSubtitle(widget, { dueNow, courses, projects })}</Text>
               </TouchableOpacity>
               {isMusicPlayer && <MusicPlayerWidget openStudio={() => openScreen('MusicStudio')}/>}
               {isLearning && <LearningReliabilityWidget openLearning={() => openScreen('LearningReliability')}/>}
               {isReader && <ReadAloudWidget openReader={() => openScreen('ReadAloud')}/>}
+              {LIVE_KINDS.includes(widget.action as LiveKind) && <LiveWidget kind={widget.action as LiveKind} open={() => openScreen(SCREEN_FOR_ACTION[widget.action as LiveKind] ?? 'Home')} />}
             </View>
-            {(inChat(widget.action) || ['course', 'project', 'practice'].includes(widget.action ?? '')) && <TouchableOpacity onPress={() => startEdit(widget)} accessibilityLabel={`Edit ${widget.title}`} testID={`edit-shortcut-${widget.id}`}><Icon name="edit-2" size={18} color={colors.textMuted} /></TouchableOpacity>}
+            {(inChat(widget.action) || ['course', 'project', 'practice', 'open'].includes(widget.action ?? '')) && <TouchableOpacity onPress={() => startEdit(widget)} accessibilityLabel={`Edit ${widget.title}`} testID={`edit-shortcut-${widget.id}`}><Icon name="edit-2" size={18} color={colors.textMuted} /></TouchableOpacity>}
             <TouchableOpacity onPress={() => {
               const index = shortcuts.findIndex((x) => x.id === widget.id);
               undo.remove(widget.title, () => removeShortcut(widget.id), () => useHomeShortcuts.setState((s) => ({ shortcuts: [...s.shortcuts.slice(0, index), widget, ...s.shortcuts.slice(index)] })));
@@ -283,6 +305,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
             </View>
             {select({ caption: 'Conversation style', value: draft.tone, setter: (tone) => update({ tone: (tone || 'balanced') as ChatTonePreset }), choices: CHAT_TONES.map((t) => ({ id: t.id, label: t.name })) })}
           </>}
+          {draft.action === 'open' && select({ caption: 'Screen to open', value: draft.target, setter: (target) => update({ target, title: draft.title || openTarget(target)?.label || '' }), choices: shownOnly(OPEN_TARGETS, (t) => t.route).map((t) => ({ id: t.id, label: t.label })) })}
           {draft.action === 'course' && select({ caption: 'Course', value: draft.courseId, setter: (courseId) => update({ courseId }), choices: courses.map((c) => ({ id: c.id, label: c.title.slice(0, 26) })) })}
           {(draft.action === 'project' || draft.action === 'practice') && select({ caption: 'Project', value: draft.projectId, setter: (projectId) => update({ projectId }),
             choices: [...(draft.action === 'practice' ? [{ id: '', label: 'All projects' }] : []), ...projects.map((p) => ({ id: p.id, label: p.name }))] })}

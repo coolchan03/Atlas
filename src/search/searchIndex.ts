@@ -9,7 +9,9 @@ export interface SearchHit { kind: SearchKind; id: string; title: string; detail
 import type {RootStackParamList} from '../navigation/types';
 import { shownOnly } from '../platform/featureSupport';
 
-interface Destination { title: string; route: keyof RootStackParamList; params?: object; icon: string; keywords: string }
+/** Screens added with registerScreen (extraScreens.ts) are not in RootStackParamList, so they are named here. */
+type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp';
+interface Destination { title: string; route: keyof RootStackParamList | RegisteredRoute; params?: object; icon: string; keywords: string }
 
 /** Screens and settings pages, with the words people use for them. */
 const DESTINATIONS: Destination[] = [
@@ -60,7 +62,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Knowledge base', route: 'Knowledge', icon: 'book-open', keywords: 'documents pdf notes ask my files practice questions' },
   { title: 'Planner', route: 'Planner', icon: 'calendar', keywords: 'exam dates study schedule day by day plan' },
   { title: 'Multi-step helpers', route: 'Workflows', icon: 'list', keywords: 'helper workflow steps bank statement recipe split bill calculator reply writer' },
-  { title: 'Scheduled tasks', route: 'Schedule', icon: 'clock', keywords: 'schedule remind later repeat daily task alarm automatic background messages outgoing incoming' },
+  { title: 'Scheduled tasks', route: 'Schedule', icon: 'clock', keywords: 'schedule remind later repeat daily task alarm automatic background messages outgoing incoming overnight while i sleep night coding loop mini app book prototype' },
   { title: 'Atlas tools', route: 'AtlasHub', icon: 'compass', keywords: 'hub maps phrases compass off-grid emergency survival' },
   { title: 'Sensors', route: 'Sensors', icon: 'cpu', keywords: 'gps pressure light motion accelerometer sensors phone' },
   { title: 'Tools', route: 'Tools', icon: 'tool', keywords: 'web search calculator tools enable' },
@@ -85,6 +87,38 @@ const DESTINATIONS: Destination[] = [
   { title: 'Pedometer', route: 'Pedometer', icon: 'activity', keywords: 'steps walking step count exercise fitness sensor' },
   { title: 'Stitching and knitting', route: 'FieldGuides', icon: 'scissors', keywords: 'sew sewing stitch knit knitting purl bind off craft guide' },
   { title: 'Field calculators', route: 'FieldCalc', icon: 'sun', keywords: 'solar panel watts sizing radio line of sight fresnel calculator' },
+  { title: 'Job applications', route: 'Jobs', icon: 'briefcase', keywords: 'job jobs apply application posting role company research cover letter follow up interview hiring tracker career' },
+  { title: 'Mock interview', route: 'Roundtable', params: { formatId: 'mock-interview' }, icon: 'users', keywords: 'interview practice prep questions hiring manager hr ceo behavioral job' },
+  { title: 'Resume roast', route: 'Roundtable', params: { formatId: 'resume-roast' }, icon: 'users', keywords: 'resume cv roast critique review improve edit ats recruiter hiring manager' },
+  { title: 'Salary talk', route: 'Roundtable', params: { formatId: 'salary-talk' }, icon: 'users', keywords: 'salary negotiation offer pay raise compensation practice recruiter' },
+  { title: 'Business team', route: 'Roundtable', params: { formatId: 'business-team' }, icon: 'users', keywords: 'business ceo cfo marketing compliance sales startup advice board strategy' },
+  { title: 'App planning room', route: 'Roundtable', params: { formatId: 'app-planning' }, icon: 'users', keywords: 'app plan product manager design engineer spec feature mvp build' },
+  { title: 'Idea stress test', route: 'Roundtable', params: { formatId: 'idea-stress' }, icon: 'users', keywords: 'idea test investor customer competitor critique validate pitch' },
+  { title: 'Code review panel', route: 'Roundtable', params: { formatId: 'code-review' }, icon: 'users', keywords: 'code review security performance readability pull request diff' },
+  { title: 'Peer review', route: 'Roundtable', params: { formatId: 'peer-review' }, icon: 'users', keywords: 'paper peer review methods literature essay thesis research academic' },
+  { title: 'Class from a document', route: 'Roundtable', params: { formatId: 'class' }, icon: 'users', keywords: 'class lesson teacher classmate quiz document learn study' },
+  { title: 'My practice', route: 'MyPractice', icon: 'clipboard', keywords: 'clients consulting bookkeeping tax business practice deadlines invoice billable hours time tracking engagement letter proposal intake pricing rates setup ein ptin leads' },
+  { title: 'Look up a picture', route: 'LookUp', icon: 'crop', keywords: 'circle to search screenshot photo picture select copy text ocr lens identify what is this' },
+  { title: 'PDF forms', route: 'PdfForms', icon: 'file-text', keywords: 'pdf form fill fields fillable application save copy' },
+  { title: 'Watchers', route: 'Watchers', icon: 'eye', keywords: 'watch monitor page changes github repo youtube channel earnings competitor news alerts' },
+  { title: 'Game sheets and dice', route: 'GameSheets', icon: 'hexagon', keywords: 'dnd dungeons dragons tabletop rpg character sheet dice roll game master gm text adventure' },
+  { title: 'Canvas widget designer', route: 'CanvasWidget', icon: 'layers', keywords: 'widget kwgt home screen design layers shapes progress ring weather battery clock tap action launcher' },
+  { title: 'Widget designer', route: 'WidgetDesigner', icon: 'layout', keywords: 'widget home screen simple colors background launcher' },
+  { title: 'People, projects and places', route: 'Ontology', icon: 'share-2', keywords: 'ontology map graph entities people projects places links relationships knowledge' },
+  { title: 'People', route: 'People', icon: 'users', keywords: 'crm contacts keep in touch friends follow up birthday reminders relationships' },
+  { title: 'Literature review', route: 'LiteratureReview', icon: 'book', keywords: 'papers literature review research citations sources compare table academic' },
+  { title: 'How-to', route: 'HowTo', icon: 'help-circle', keywords: 'how to guide steps commands instructions setup help' },
+  { title: 'Code sandbox', route: 'CodeSandbox', icon: 'terminal', keywords: 'javascript run code playground sandbox script' },
+  { title: 'Database browser', route: 'Database', icon: 'database', keywords: 'sqlite database tables sql query db file' },
+  { title: 'GitHub', route: 'GitHub', icon: 'github', keywords: 'github repo issues pull requests code git' },
+  { title: 'Browser', route: 'Browser', icon: 'globe', keywords: 'browser website sign in log in web page agent' },
+  { title: 'Teams', route: 'Teams', icon: 'users', keywords: 'team agents roles group several agents work together' },
+  { title: 'Approvals', route: 'Approvals', icon: 'check-square', keywords: 'approve allow pending actions permission ask first' },
+  { title: 'About you', route: 'AboutYou', icon: 'user', keywords: 'about me profile preferences personal details memory' },
+  { title: 'Agent activity', route: 'AgentActivity', icon: 'activity', keywords: 'agent log what did it do actions history' },
+  { title: 'Tool audit', route: 'ToolAudit', icon: 'list', keywords: 'tools used audit log calls history' },
+  { title: 'Crossword', route: 'Crossword', icon: 'grid', keywords: 'crossword puzzle game words' },
+  { title: 'Word search', route: 'WordSearch', icon: 'search', keywords: 'word search puzzle game' },
 ];
 
 /** The screens the search can open, for the AI that picks one (askWhere.ts). */
@@ -159,7 +193,7 @@ export function searchEverything(query: string, data: SearchData, limit = 6): Se
 
   for (const d of shownOnly(DESTINATIONS, (x) => x.route)) {
     const score = Math.max(rank(d.title, q, words) * 3, rank(d.keywords, q, words) * 2, words.length > 1 ? 0 : (norm(d.keywords).split(/\s+/).some((k) => k.startsWith(q)) ? 4 : 0));
-    if (score) hits.push({ kind: 'screen', id: d.route, title: d.title, route: d.route, params: d.params, icon: d.icon, score });
+    if (score) hits.push({ kind: 'screen', id: d.params ? `${d.route}:${JSON.stringify(d.params)}` : d.route, title: d.title, route: d.route, params: d.params, icon: d.icon, score });
   }
   for (const c of data.conversations) {
     if (!canSearchChat(c, data.projects)) continue;
