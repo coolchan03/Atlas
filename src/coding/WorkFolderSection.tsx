@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
 import { chooseWorkFolder, useWorkFolder, workFolderAvailable } from './workFolder';
+import { useGitSteps } from './gitSteps';
 
 /** Windows only: the folder coding chats run their commands in. Hidden on Android and the web, where there is no folder dialog. */
 export const WorkFolderSection: React.FC = () => {
@@ -13,6 +14,7 @@ export const WorkFolderSection: React.FC = () => {
   const afterEdit = useWorkFolder((s) => s.afterEdit);
   const setAfterEdit = useWorkFolder((s) => s.setAfterEdit);
   const [check, setCheck] = useState(afterEdit);
+  const gitSteps = useGitSteps((s) => s.enabled);
   const [error, setError] = useState<string | null>(null);
   if (!workFolderAvailable()) return null;
   const choose = () => { setError(null); chooseWorkFolder().catch((e) => setError(String((e as Error)?.message || e))); };
@@ -40,6 +42,15 @@ export const WorkFolderSection: React.FC = () => {
         testID="after-edit-check"
       />
       <Button title="Save check" onPress={() => setAfterEdit(check)} disabled={check.trim() === afterEdit} testID="after-edit-save" />
+      <View style={styles.row}>
+        <View style={styles.fill}>
+          <Text style={[styles.label, { color: colors.text }]}>Git steps</Text>
+          <Text style={[styles.meta, { color: colors.textSecondary }]}>
+            In a work folder that is a git repo: a branch for each coding chat, a commit for each step with only the files Atlas wrote, and a pull request only when you approve it. Atlas asks once per folder, and never merges.
+          </Text>
+        </View>
+        <Switch value={gitSteps} onValueChange={(on) => useGitSteps.getState().setEnabled(on)} accessibilityLabel="Git steps" testID="git-steps-switch" />
+      </View>
     </View>
   );
 };
@@ -48,5 +59,8 @@ const styles = StyleSheet.create({
   wrap: { gap: SPACING.sm },
   title: { ...TYPOGRAPHY.h3 },
   meta: { ...TYPOGRAPHY.bodySmall },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  fill: { flex: 1 },
+  label: { ...TYPOGRAPHY.body },
   input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, padding: SPACING.sm },
 });

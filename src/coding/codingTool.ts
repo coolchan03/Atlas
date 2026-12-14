@@ -195,6 +195,19 @@ function projectFiles(opts: CodingTaskOptions): ProjectFiles {
   };
 }
 
+/** Git steps (gitSteps.ts): commits this step's files on the chat's branch, in the Windows work folder. '' when they do not apply. */
+async function commitWritten(task: string, written: CodedFile[], opts: CodingTaskOptions): Promise<string> {
+  if (opts.unattended || !opts.conversationId || !written.length) return '';
+  const { shellAvailable, runShellCommand } = require('../services/tools/shellTool') as typeof import('../services/tools/shellTool');
+  const { useWorkFolder } = require('./workFolder') as typeof import('./workFolder');
+  const folder = useWorkFolder.getState().folder;
+  if (!shellAvailable() || !folder) return '';
+  const { commitStep } = require('./gitSteps') as typeof import('./gitSteps');
+  // Only paths inside the project: git is run from the work folder.
+  const paths = written.map((f) => f.path).filter((p) => !/^([a-zA-Z]:|[\\/])/.test(p));
+  return commitStep({ chatId: opts.conversationId, folder, task, paths, run: runShellCommand, confirm: DT.confirm }).catch(() => '');
+}
+
 /** Characters of current file text the coding prompt may carry, from the loaded model's memory. */
 const fileBudget = (): number => { try { return DT.readBudget(); } catch { return 6000; } };
 
@@ -291,6 +304,8 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
   if (opts.testFirst && !opts.testFirst.command.trim()) return 'Test-first needs a test command.';
   try {
     await (opts.testFirst ? testFirst(opts.testFirst) : writeAndCheck());
+    const committed = await commitWritten(task, written, opts);
+    if (committed) { chatLines.push(committed); show.note(committed); }
   } catch (error) {
     if (heldMessage) { show.note('Stopped: the change adds a package or changes a lockfile, so it waits for your approval in Coding rules.'); return heldMessage; }
     if (error instanceof DeclinedWrite) {

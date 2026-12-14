@@ -41,6 +41,7 @@ export const NOT_BACKED_UP: Record<string, string> = {
   'atlas-desktop-layout': 'the width of the chat list and the open chat tabs in one Windows window',
   'atlas-miniapp-results': 'paths of mini-app pages built overnight on this device, read by the next morning briefing',
   'atlas-live-progress': 'the step lines of the last runs on this device, shown while Atlas works and as a short summary after; they describe what happened here, not data to carry to another device',
+  'atlas-git-steps': 'the git steps switch, the yes or no per work folder and each coding chat\'s branch; folders are paths on this computer',
   'atlas-database': 'whether database edit mode is on and which database file was last opened; the file is a path on this device, and edit mode should be switched on again by hand on a new device',
   'atlas-coding-task-lists': 'a short step list for a coding job while it runs; it means nothing after the job or on another device',
   'atlas-shell-policy': 'how much the shell tool may do on this one computer; a restore must not widen it on another computer, so it is set again there',

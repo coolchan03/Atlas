@@ -15,7 +15,7 @@ export const CODING_ONLY_TOOLS: readonly string[] = [
  * test. run_shell is offered on the Windows app only (the tool list leaves Windows-only tools out elsewhere), so there the Coder
  * builds and runs the project's real tests; each chat still asks the person before its first command.
  */
-export const CODER_CORE_TOOLS: readonly string[] = ['step_plan', 'coding_task', 'run_code', 'run_checks', 'check_page', 'read_file', 'list_files', 'search_code', 'run_shell'];
+export const CODER_CORE_TOOLS: readonly string[] = ['step_plan', 'coding_task', 'run_code', 'run_checks', 'check_page', 'read_file', 'list_files', 'search_code', 'run_shell', 'git_pull_request'];
 
 interface ChatLike { kind?: string; agentId?: string | null }
 interface ProjectLike { githubRepo?: string | null }

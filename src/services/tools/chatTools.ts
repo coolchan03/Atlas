@@ -51,7 +51,7 @@ export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools
   { id: 'music', label: 'Make music', hint: 'Ask for a tune and a hidden composer with dozens of instruments writes and plays it (instrumental only)', tools: ['make_music'] },
   { id: 'steps', label: 'Big jobs in steps', hint: 'A request with several parts, or a long text, is split into small steps and done one at a time, so a small model is not overwhelmed', tools: ['work_in_steps'] },
   { id: 'agents', label: 'Ask other agents', hint: 'The assistant can ask a specialist (chef, accountant, repair helper) and pass their answer on. It asks you first, every time', tools: ['ask_specialist'] },
-  { id: 'computer', label: 'Computer commands', hint: 'Windows app only: run PowerShell commands to build, test and install (asks before every command, and refuses ones that wipe drives or shut the PC down)', tools: ['run_shell', 'query_database'] },
+  { id: 'computer', label: 'Computer commands', hint: 'Windows app only: run PowerShell commands to build, test and install (asks before every command, and refuses ones that wipe drives or shut the PC down)', tools: ['run_shell', 'query_database', 'git_pull_request'] },
   { id: 'people', label: 'People to keep in touch with', hint: 'A private list of people: who they are, what was said, what to do next, and who is due for a check-in. Stays on this device', tools: ['people_crm'] },
   { id: 'games', label: 'Games', hint: 'A character sheet for text adventures and tabletop games: hit points, items and allies kept outside the chat', tools: ['game_sheet'] },
   { id: 'memory', label: 'Memory', hint: 'Remember things about you', tools: ['remember'] },
