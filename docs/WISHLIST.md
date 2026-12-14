@@ -229,15 +229,31 @@ Looked at each one's public docs and feature lists, for ideas only. Items alread
 | Overnight and scheduled coding runs hold their files for approval instead of saving with nobody there | built |
 | A saved work plan counts as the plan a big job needs, also after a restart | built |
 
-### Not built, Alex picks first (most useful first)
+### The ten ideas (Alex: "You can add all of them"; built Dec 14 on claude/coding-agent-review unless marked; Device)
 
-1. Show what a coding run changed, line by line, with one tap to undo it. OpenCode and Claude Code show every change; Atlas lists file names only.
-2. Feed type and lint errors back after each edit. OpenCode does this; Atlas only finds mistakes when tests run.
-3. Git steps in coding chats: a branch per task, a commit per step and a pull request the person approves. Claude Code and OpenClaw do this.
-4. Reach Atlas from Telegram, WhatsApp or Signal, and get its answers there. This is OpenClaw's main way in.
-5. Approve the PC's commands and held changes from the phone, with a notice when they wait. OpenClaw and Claude Code both do this.
-6. Talk while showing the camera or the screen, and have Atlas answer about what it sees. Gemini Live and ChatGPT voice do this.
-7. Mail and calendar connections, so briefs and reminders use what is in them. Gemini and ChatGPT both offer this.
-8. Your own commands and checks, such as "/review" or "run the tests after every edit". Claude Code and OpenCode have these.
-9. The on-device LiteRT engine still stops after 3 tool calls, so coding with that engine cannot loop yet.
-10. Approving a held overnight change asks once per file; one yes for the whole change would be enough.
+| Item | Status |
+|---|---|
+| 1. Each coding change shown line by line in Agent activity, with one tap to undo | built |
+| 2. Type and lint errors fed back right after each edit | built |
+| 3. Git steps: a branch per coding chat, a commit per saved step, a pull request the person approves (never merged by Atlas) | built, Windows |
+| 4. Telegram: pair your own bot, message Atlas from the phone, answers kept in a chat called Telegram; no tools run from Telegram | built |
+| 4. WhatsApp and Signal | not possible: WhatsApp offers bots only to registered businesses, Signal has no bot accounts; the Telegram screen says so |
+| 5. Approve the PC's commands and file writes from the phone with Telegram buttons; the first answer counts, the other side is told | built |
+| 6. Talk while showing the camera or the screen: phone camera (built earlier) and, on Windows, the webcam or the screen | built |
+| 7. Mail and calendar: the phone's calendar already feeds the daily brief | partial: mail is not built |
+| 8. Your own commands and checks (/review, /test, a check after every edit) | built |
+| 9. LiteRT tool limit: coding chats get 8 tool calls per answer on LiteRT, other chats 3 | built |
+| 10. One yes approves a whole held overnight change | built |
+
+### Also built Dec 14 (Alex's later asks)
+
+- Live progress lines and a live step checklist while Atlas works, and a summary at the end.
+- Databases of any size: 500 rows is one page on screen, with Load more; the AI's own queries read the whole database.
+- More graphs (line charts, several series, any table of numbers as a chart) and pictures fetched live online with credit, never stored.
+- A "Forget everything about me" button with a confirm step; the GitHub how-to moved into the GitHub screen.
+- SQL on Windows only (removed from Android): read only by default, an edit mode with a backup first, the query shown before it runs, and a toggle between writing SQL yourself and asking in plain English (Ctrl+Shift+A, Ctrl+Enter runs).
+- Office files: Word edits keep fonts, pictures and layout; the AI creates new Word, Excel and PowerPoint files.
+- PDFs: rotate, remove, move and add pages, add text, change text, join files. Changed text is covered with a white box and new text, so the old words are still inside the file.
+- Windows keyboard shortcuts with a list on Ctrl+/; Enter sends in the chat box and Shift+Enter adds a line.
+- Home search finds every page, every setting (it opens the page and points at the setting) and words inside chats (it opens the chat at the match).
+- Fixed the canvas widget code that broke the Android build.
