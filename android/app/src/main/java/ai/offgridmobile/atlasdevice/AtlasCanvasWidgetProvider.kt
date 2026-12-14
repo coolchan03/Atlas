@@ -152,7 +152,7 @@ class AtlasCanvasWidgetProvider : AppWidgetProvider() {
         /** A minute tick while a clock is shown, every 15 minutes for the battery or phone state, none otherwise. Inexact, to spare the battery. */
         fun scheduleTick(context: Context) {
             val manager = alarms(context) ?: return
-            val kinds = ids(context).mapNotNull { AtlasCanvasStore.designFor(context, it) }.flatMap { AtlasCanvasRenderer.kindsOf(it) }.toSet()
+            val kinds = ids(context).asList().mapNotNull { AtlasCanvasStore.designFor(context, it) }.flatMap { AtlasCanvasRenderer.kindsOf(it) }.toSet()
             val now = System.currentTimeMillis()
             val next = when {
                 "clock" in kinds -> now - now % 60_000 + 60_000
