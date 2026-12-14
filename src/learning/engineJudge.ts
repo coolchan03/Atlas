@@ -8,7 +8,7 @@ import { DEFAULT_STRICTNESS, reportRubric } from './strictness';
 import { learningKnowledgeDb } from './knowledgeDb';
 import { ingestClaims } from './claimIngest';
 import { waveDigest, waveReports } from './wave';
-import { L, ask, mastery, memory, safely, status } from './engineShared';
+import { L, ask, mastery, memory, modelFor, playbook, safely, status } from './engineShared';
 import { rulings, tagged } from './engineParse';
 
 /** Records the judge's ruling on the newest report written for a question. */
@@ -27,7 +27,7 @@ export function waveContext(agentId: string, batchIds: string[]): string {
   return digest ? `\n\nTHE OTHER REPORTS OF THIS WAVE, already written. Check the reports above against them: say so in your reason if a report contradicts one of these, or only repeats it.\n${digest}` : '';
 }
 
-type ReportIn = { itemId: string; q: string; report: string; sources: string };
+type ReportIn = { itemId: string; q: string; report: string; sources: string; playbookIds?: string[] };
 type Ruling = { ok: boolean; reason: string };
 type Assessment = ReturnType<typeof assessReport>;
 /** One report, already ruled on, with what it was judged from. */
@@ -53,6 +53,19 @@ function keepKnowledge(ruled: Ruled): void {
   } catch (e) { L().log({ agentId: agent.id, kind: 'error', title: 'Knowledge storage needs attention', body: String(e) }); }
 }
 
+/**
+ * Credits the playbook lessons a report was written with (ExpeL-style counters) and, when it failed, keeps the judge's reason as a
+ * lesson to avoid next time (Reflexion: a short written reflection on a failure, reused in later attempts).
+ */
+function learnFromRuling(topic: string, rep: ReportIn, ruled: { v: Ruling; assessment: Assessment }): void {
+  const passed = ruled.v.ok && ruled.assessment.status !== 'disputed';
+  const reason = plainReason(ruled.v.reason) || ruled.assessment.reasons[0] || '';
+  safely(() => {
+    if (rep.playbookIds?.length) playbook.credit(rep.playbookIds, { passed, reason });
+    if (!passed && reason.trim().length >= 20) playbook.add({ topic, kind: 'pitfall', text: reason.trim().slice(0, 300), source: 'failure', model: modelFor('judge') });
+  }, undefined);
+}
+
 /** One report's ruling, applied to its question: passed, retried once with feedback, or failed. Returns whether it passed and its score. */
 function judgeOne(batch: Batch, rep: ReportIn, i: number): { pass: boolean; score?: number } {
   const { agent, cfg, verdict } = batch;
@@ -76,6 +89,7 @@ function judgeOne(batch: Batch, rep: ReportIn, i: number): { pass: boolean; scor
     return { pass: false, score };
   }
   const concept = { question: rep.q, topic: cfg.topic };
+  learnFromRuling(cfg.topic, rep, { v, assessment });
   if (!v.ok || assessment.status === 'disputed') {
     safely(() => {
       memory.recordExperience({ topic: cfg.topic, attempt: rep.q, outcome: v.ok ? 'disputed' : 'failed', correction: plainReason(v.reason) || assessment.reasons[0] });
@@ -117,6 +131,7 @@ export async function judgeReports(agent: Agent, cfg: LearnConfig): Promise<void
     if (out.pass) pass++;
   });
   const lessons = tagged(verdict, 'LESSON');
+  safely(() => { for (const l of lessons) playbook.add({ topic: cfg.topic, kind: 'strategy', text: l.slice(0, 300), source: 'judge', model: modelFor('judge') }); }, undefined);
   const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
   L().log({ agentId: agent.id, kind: 'judge', title: `Judge: ${pass}/${reps.length} reports pass`, body: verdict.slice(0, 2500) });
   const cur = L().get(agent.id);

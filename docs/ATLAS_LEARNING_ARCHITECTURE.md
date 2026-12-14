@@ -69,12 +69,13 @@ Processor use is not measured, because JavaScript cannot read it.
 ## Exports
 
 `atlas-knowledge-jsonl`, schema 1, one record per line: `claim` (with citations), `contradiction`, `claim_history`,
-`experience`, `procedure`, `exam_result`, `mastery`. Export is deterministic. Import validates every line, ignores ids it already
+`experience`, `procedure`, `playbook`, `exam_result`, `mastery`. Export is deterministic. Import validates every line, ignores ids it already
 has, refuses conflicting copies, and runs in one transaction. **Import never grants `verified`**: a claim that arrives verified is
 stored as a candidate with a note, because verification means a review on this device. Passages are left out unless asked for.
 Exam questions are never exported.
 
-Street Advisory can read the JSONL directly. It has not been tested against Street's own bundle format, which needs an adapter.
+Street Advisory's knowledge comes into Atlas through its own importer (see `ATLAS_LEARNING_INTERCHANGE.md`). How lessons are kept and
+scored is in `ATLAS_PLAYBOOK_LEARNING.md`.
 
 ## Training data
 

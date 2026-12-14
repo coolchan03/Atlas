@@ -10,7 +10,8 @@ import { learningKnowledgeDb } from './knowledgeDb';
 import { mayRewrite, pruneBank } from './cycleRules';
 import { KNOWLEDGE_SHARE, buildWorkingContext } from './workingContext';
 import { cardNotes, loadCards } from './knowledgeCards';
-import { L, ask, ctl, exams, safely, status, stepBudget } from './engineShared';
+import { L, PLAYBOOK_SHARE, ask, ctl, exams, playbook, safely, status, stepBudget } from './engineShared';
+import { EMPTY_SELECTION, playbookBlock } from './playbook';
 import { numbered, rulings, tagged } from './engineParse';
 import { research } from './engineResearch';
 
@@ -138,13 +139,16 @@ export async function writeReport(agent: Agent, cfg: LearnConfig, item: BankItem
   status('Learner is writing a report…');
   // What is already stored about this question: background to avoid repeating or contradicting it, never a source to cite.
   const known = buildWorkingContext({ question: item.q, topic: cfg.topic, notes: cardNotes(await loadCards(cfg.topic, agent.id).catch(() => [])), budgetTokens: stepBudget(KNOWLEDGE_SHARE) }).text;
+  // Lessons that worked or failed before, chosen for this question (ACE playbook, ExpeL counters).
+  const lessons = safely(() => playbook.select(cfg.topic, item.q, { budgetTokens: stepBudget(PLAYBOOK_SHARE) }), EMPTY_SELECTION);
+  const lessonText = playbookBlock(lessons);
   const report = await ask(
     learnerSystem(agent, st, cfg),
-    `${src ? 'SOURCES:\n'.concat(String(src), '\n\n') : 'No sources found: use what you know, and say so.\n\n'}${known ? 'ALREADY STORED (background only, NOT a source: do not cite it, and say if the sources contradict it):\n'.concat(String(known), '\n\n') : ''}TASK: ${cfg.topic}\nQUESTION: ${item.q}\n${item.feedback ? 'Judge feedback on your last try: '.concat(String(item.feedback), '\n') : ''}\nWrite a simple report:\nANSWER: 2-5 plain sentences.\nKEY POINTS: 2-4 short bullets.\nREASONING: why this is right, step by step, and which source supports it. Cite each source you use by its number in square brackets, like [1]. Draw on as many of the available sources as fit - do not rely on only one.\nUNSURE: anything you could not confirm (or "nothing").`,
+    `${src ? 'SOURCES:\n'.concat(String(src), '\n\n') : 'No sources found: use what you know, and say so.\n\n'}${known ? 'ALREADY STORED (background only, NOT a source: do not cite it, and say if the sources contradict it):\n'.concat(String(known), '\n\n') : ''}${lessonText}TASK: ${cfg.topic}\nQUESTION: ${item.q}\n${item.feedback ? 'Judge feedback on your last try: '.concat(String(item.feedback), '\n') : ''}\nWrite a simple report:\nANSWER: 2-5 plain sentences.\nKEY POINTS: 2-4 short bullets.\nREASONING: why this is right, step by step, and which source supports it. Cite each source you use by its number in square brackets, like [1]. Draw on as many of the available sources as fit - do not rely on only one.\nUNSURE: anything you could not confirm (or "nothing").`,
     'learner',
   );
   L().log({ agentId: agent.id, kind: 'report', title: `Report: ${item.q.slice(0, 70)}`, body: report.slice(0, 2500) });
-  const entry: LearnReport = { id: `${item.id}:${item.tries + 1}`, itemId: item.id, q: item.q, text: report.slice(0, 8000), sources: src.slice(0, 3000), sourceList, at: Date.now(), status: 'waiting' };
+  const entry: LearnReport = { id: `${item.id}:${item.tries + 1}`, itemId: item.id, q: item.q, text: report.slice(0, 8000), sources: src.slice(0, 3000), sourceList, at: Date.now(), status: 'waiting', playbookIds: lessons.ids };
   // Archive original bytes before trimming the UI cache. If archival fails, keep the full local log.
   // Only reports not yet archived are written (the rest of the screen's list was archived when it was new): at thousands of reports, writing the last hundred again each time was most of the work.
   let archived = false;
@@ -156,11 +160,40 @@ export async function writeReport(agent: Agent, cfg: LearnConfig, item: BankItem
   } catch (e) { logger.log(`[Learning] report archival unavailable: ${String(e)}`); }
   L().patch(agent.id, {
     reportLog: archived ? [entry, ...(st.reportLog ?? [])].slice(0, REPORTS_ON_SCREEN) : [entry, ...(st.reportLog ?? [])],
-    pendingReports: [...st.pendingReports, { itemId: item.id, q: item.q, report: report.slice(0, 1600), sources: src.slice(0, 1200) }],
+    pendingReports: [...st.pendingReports, { itemId: item.id, q: item.q, report: report.slice(0, 1600), sources: src.slice(0, 1200), playbookIds: lessons.ids }],
     reportsSinceJudge: st.reportsSinceJudge + 1,
     totalReports: st.totalReports + 1,
   });
   L().updateItem(agent.id, item.id, { tries: item.tries + 1 });
+}
+
+/**
+ * Questions the manager adds go to the judge before they are studied, as in Street Advisory where a new question needs both the
+ * manager's and the judge's approval. The same deterministic checks run first. Returns how many were approved.
+ */
+export async function judgeAddedQuestions(agent: Agent, cfg: LearnConfig, questions: string[]): Promise<number> {
+  const st = L().get(agent.id);
+  const items = questions.map((q) => newItem(q, st.round, 'pending'));
+  if (!items.length) return 0;
+  L().addItems(agent.id, items);
+  const known = st.bank.map((b) => b.q);
+  const verdict = await ask(
+    `You are the judge. You check that study questions stay on the task, are specific, safe and not duplicates.${st.judgeNote ? '\nManager\'s note to you: '.concat(String(st.judgeNote)) : ''}`,
+    `TASK: ${cfg.topic}\n\nThe manager wants to add these questions:\n${numbered(items)}\n\nFor EVERY question write one line: "<number>: APPROVE" or "<number>: REJECT - <short reason>". ${questionRubric(cfg.judgeStrictness)}`,
+    'judge',
+  );
+  const r = rulings(verdict, items.length);
+  let approved = 0;
+  items.forEach((it, i) => {
+    const check = checkQuestion(it.q, cfg.topic, [...known, ...items.slice(0, i).map((x) => x.q)]);
+    const v = r.get(i + 1);
+    if (!check.ok) L().updateItem(agent.id, it.id, { status: 'rejected', reason: check.reason });
+    else if (!v) L().updateItem(agent.id, it.id, { status: 'uncertain', reason: 'Judge did not rule on the manager\'s question' });
+    else if (v.ok) { L().updateItem(agent.id, it.id, { status: 'approved' }); approved += 1; }
+    else L().updateItem(agent.id, it.id, { status: 'rejected', reason: `Judge: ${v.reason || 'rejected'}` });
+  });
+  L().log({ agentId: agent.id, kind: 'judge', title: `Judge on the manager's questions: ${approved} of ${items.length} approved`, body: verdict.slice(0, 1500) });
+  return approved;
 }
 
 export async function saveNote(agent: Agent, cfg: LearnConfig, note: { q: string; answer: string }): Promise<void> {

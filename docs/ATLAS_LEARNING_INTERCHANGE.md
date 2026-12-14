@@ -25,8 +25,19 @@ tombstones.jsonl  deletions that must stay deleted
 - Tombstones delete the matching local records and stop them returning on a later import.
 
 ## Street Advisory
-**Not verified.** This is not a Street Advisory knowledge bundle. Street uses `schemaVersion 2`
-(`street-advisory-knowledge-bundle`, `manifest.json`, `records/<sha256>.json`, `artifacts/`) with capsule hashes and judge/manager
-approvals that only Street can produce. Atlas does not fabricate them. The manifest marks this package `adapter-required`: Street
-needs an adapter that reads this format and runs its own review. No Street validator was available here, so no test against it
-has been run. To build the adapter, Street's validator and bundle writer are needed.
+**Atlas replaces Street Advisory; knowledge moves one way, Street to Atlas, and Street itself is not changed.** In Atlas, a
+subject's Teach AI screen has **Bring in Street Advisory**. It reads Street's files as Street keeps them: pick the Street
+Advisory folder (or `StreetAdvisoryData` inside it), a ZIP of that folder, or the knowledge ZIP that Street's dashboard already
+exports (`manifest.json` plus `records/`). It reads only the accepted capsules, lifecycle index, report feedback, evolution
+ledger, `street-school.json`, the methodology file and the role guides, and skips models, runtimes, logs and backups
+(`streetImport.ts`, `streetImportZip.ts`). What each part becomes:
+
+- Accepted capsules: claims, never verified. Caution, time-sensitive and hypothesis marks go in the claim's note. Superseded and
+  retired capsules arrive as superseded and rejected, kept for history only.
+- Market data: claims with the source page and the date it was retrieved.
+- Formulas, methodology steps, truth rules and role guides: playbook lessons.
+- Practice problems: worked examples in the playbook, marked as made up. They never become claims.
+- Report feedback: experience records. Questions Street's judge and manager approved: study questions.
+
+Importing the same files twice, or a folder that holds two copies of the same capsule, adds nothing twice. The export from
+Atlas to Street is still not supported: Street's capsule hashes and judge/manager approvals can only be made by Street, so Atlas exports stay `adapter-required` for Street.

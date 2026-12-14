@@ -3,7 +3,7 @@ import { extractCandidateClaims, KNOWLEDGE_DDL, KNOWLEDGE_SCHEMA_VERSION } from 
 describe('non-destructive knowledge database schema', () => {
   it('creates separate claim, source, evidence, report, history, experience and procedure stores', () => {
     const sql = KNOWLEDGE_DDL.join('\n');
-    expect(KNOWLEDGE_SCHEMA_VERSION).toBe(2);
+    expect(KNOWLEDGE_SCHEMA_VERSION).toBe(3);
     for (const name of [
       'atlas_sources', 'atlas_claims', 'atlas_evidence', 'atlas_claim_history',
       'atlas_report_archive', 'atlas_experience', 'atlas_procedures', 'atlas_exam_results',

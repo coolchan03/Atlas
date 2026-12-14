@@ -1,10 +1,11 @@
 /** The manager: reviews the learner and the judge against the original task and steers the next step. */
 import { Agent } from '../stores/agentStore';
-import { newItem, LearnConfig } from './store';
+import { LearnConfig } from './store';
+import { judgeAddedQuestions } from './engineLearner';
 import { learningKnowledgeDb } from './knowledgeDb';
 import { onTask } from './cycleRules';
 import { waveDigest, waveReports, waveTally } from './wave';
-import { L, ask, mastery, memory, safely, status } from './engineShared';
+import { L, ask, mastery, memory, modelFor, playbook, safely, status } from './engineShared';
 import { numbered, tagged } from './engineParse';
 
 // ------------------------------------------------------------------ 3. manager
@@ -29,12 +30,13 @@ export async function managerReview(agent: Agent, cfg: LearnConfig): Promise<voi
   const measured = safely(() => {
     const counts = learningKnowledgeDb.getReliabilitySnapshot().counts;
     const m = mastery.summary(agent.id);
+    const book = playbook.summary(cfg.topic);
     const repeats = memory.repeatFailures(cfg.topic).map((r) => `${r.attempt} (${r.times} times)`);
-    return `Claims: ${counts.candidate} unreviewed, ${counts.disputed} disputed, ${counts.verified} verified.\nOpen conflicts between claims: ${learningKnowledgeDb.openContradictions(20).length}.\nConcepts tracked: ${m.tracked}, due for review: ${m.due}, mastered: ${m.mastered}.\nMistakes repeated: ${repeats.join('; ') || 'none'}.`;
+    return `Claims: ${counts.candidate} unreviewed, ${counts.disputed} disputed, ${counts.verified} verified.\nOpen conflicts between claims: ${learningKnowledgeDb.openContradictions(20).length}.\nConcepts tracked: ${m.tracked}, due for review: ${m.due}, mastered: ${m.mastered}.\nMistakes repeated: ${repeats.join('; ') || 'none'}.\nPlaybook: ${book.active} lessons in use, ${book.retired} retired.${book.weakest.length ? ' Lessons that led to failed reports: '.concat(book.weakest.join('; '), '.') : ''}`;
   }, 'Not available.');
   const out = await ask(
     'You are the manager. You make sure the learner and the judge stay on the ORIGINAL task. You catch drift, a judge that is too harsh or too lenient, and gaps in the study plan. You never approve unsafe or unsupported lessons. Prefer resolving contradictions, missing foundations, old rules and repeated failures before creating new topics. Do not treat an LLM judge score as proof.',
-    `ORIGINAL TASK: ${cfg.topic}\n\nMeasured state of what has been learned:\n${measured}\n\n${waveForManager(agent.id)}Unresolved/failed questions (research new evidence before repeating):\n${unresolved.map((b) => '- '.concat(String(b.q), ': ', String(b.reason || b.status))).join('\n') || '(none)'}\n\nOpen questions:\n${numbered(open).slice(0, 1500) || '(none)'}\n\nRejected by the judge:\n${st.bank.filter((b) => b.status === 'rejected').slice(-6).map((b) => '- '.concat(String(b.q), ' (', String(b.reason), ')')).join('\n') || '(none)'}\n\nRecent work:\n${recent.map((e) => String(e.title).concat('\n', String(e.body.slice(0, 450)))).join('\n\n').slice(0, 3200)}\n\nJudge findings:\n${st.pendingFindings.join('\n').slice(0, 1500)}\n\nCurrent lessons:\n${currentLessons || '(none)'}\n\nReply with exactly these parts:\nSTATUS: ON TRACK or DRIFTING, and one sentence why\nDIRECTION: one sentence telling the learner what to focus on next\nJUDGE NOTE: one sentence on how the judge should judge (too harsh, too lenient, or fine)\nDROP: number of an open question that is off the task (one line each, or none)\nADD: a missing question that matters for the task (0-3 lines)\nLESSON: the full lesson list, one per line, at most 12, merged and corrected`,
+    `ORIGINAL TASK: ${cfg.topic}\n\nMeasured state of what has been learned:\n${measured}\n\n${waveForManager(agent.id)}Unresolved/failed questions (research new evidence before repeating):\n${unresolved.map((b) => '- '.concat(String(b.q), ': ', String(b.reason || b.status))).join('\n') || '(none)'}\n\nOpen questions:\n${numbered(open).slice(0, 1500) || '(none)'}\n\nRejected by the judge:\n${st.bank.filter((b) => b.status === 'rejected').slice(-6).map((b) => '- '.concat(String(b.q), ' (', String(b.reason), ')')).join('\n') || '(none)'}\n\nRecent work:\n${recent.map((e) => String(e.title).concat('\n', String(e.body.slice(0, 450)))).join('\n\n').slice(0, 3200)}\n\nJudge findings:\n${st.pendingFindings.join('\n').slice(0, 1500)}\n\nCurrent lessons:\n${currentLessons || '(none)'}\n\nReply with exactly these parts:\nSTATUS: ON TRACK or DRIFTING, and one sentence why\nDIRECTION: one sentence telling the learner what to focus on next\nJUDGE NOTE: one sentence on how the judge should judge (too harsh, too lenient, or fine)\nDROP: number of an open question that is off the task (one line each, or none)\nADD: a missing question that matters for the task (0-3 lines)\nLESSON: a new or corrected lesson that is not already in the playbook, one per line (0-4 lines). Do not repeat the lessons already kept: they are scored and merged for you.`,
     'manager',
   );
   const statusLine = tagged(out, 'STATUS')[0] || '';
@@ -45,8 +47,11 @@ export async function managerReview(agent: Agent, cfg: LearnConfig): Promise<voi
   drops.forEach((n) => L().updateItem(agent.id, open[n - 1].id, { status: 'dropped', reason: 'Manager: off the task' }));
   // The Manager steers the cycle but never replaces the question being studied: a new question must stay on the task.
   const adds = tagged(out, 'ADD').filter((a) => a.length > 8 && !/^none/i.test(a) && onTask(a, cfg.topic, st.bank)).slice(0, 3);
-  if (adds.length) L().addItems(agent.id, adds.map((q) => newItem(q, st.round, 'approved')));
-  const lessons = tagged(out, 'LESSON').slice(0, 12);
+  // A new question needs the judge's approval too before it is studied.
+  if (adds.length) await judgeAddedQuestions(agent, cfg, adds);
+  const lessons = tagged(out, 'LESSON').filter((l) => !/^none/i.test(l)).slice(0, 12);
+  // Delta updates (ACE): the manager adds lessons, code merges and scores them, so a rewrite never drops what was learned.
+  safely(() => { for (const l of lessons) playbook.add({ topic: cfg.topic, kind: 'strategy', text: l.slice(0, 300), source: 'manager', model: modelFor('manager') }); playbook.curate(cfg.topic); }, undefined);
   // Strategies the Manager suggests are kept as unverified procedural memory, apart from facts.
   safely(() => lessons.forEach((method) => memory.saveProcedure({ topic: cfg.topic, method, provenance: 'manager suggestion' })), undefined);
   // Model-generated lessons are suggestions, not independently verified facts.
@@ -55,7 +60,7 @@ export async function managerReview(agent: Agent, cfg: LearnConfig): Promise<voi
   L().log({
     agentId: agent.id, kind: 'manager',
     title: `Manager: ${onTrack === false ? 'drifting, steering back' : 'on track'}`,
-    body: `${statusLine}\nDirection: ${direction || '-'}\nJudge note: ${judgeNote || '-'}${drops.length ? '\nDropped: '.concat(String(drops.map((n) => open[n - 1]?.q).join('; '))) : ''}${adds.length ? '\nAdded: '.concat(String(adds.join('; '))) : ''}\n\nLessons${cfg.mode === 'session' ? ' (this session)' : ''}:\n${lessons.map((l) => '- '.concat(String(l))).join('\n') || '(unchanged)'}`,
+    body: `${statusLine}\nDirection: ${direction || '-'}\nJudge note: ${judgeNote || '-'}${drops.length ? '\nDropped: '.concat(String(drops.map((n) => open[n - 1]?.q).join('; '))) : ''}${adds.length ? '\nAsked the judge to add: '.concat(String(adds.join('; '))) : ''}\n\nLessons${cfg.mode === 'session' ? ' (this session)' : ''}:\n${lessons.map((l) => '- '.concat(String(l))).join('\n') || '(unchanged)'}`,
   });
   L().patch(agent.id, { judgesSinceManager: 0, pendingFindings: [], direction, judgeNote, onTrack });
 }

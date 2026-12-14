@@ -28,6 +28,8 @@ import { SessionReviewSheet } from '../components/SessionReviewSheet';
 import { ModelChips } from '../components/ModelChips';
 import { QuestionImport } from './learningReliability/QuestionImport';
 import { ProjectZip } from './learningReliability/ProjectZip';
+import { StreetImport } from './learningReliability/StreetImport';
+import { ReportOutcome } from './learningReliability/ReportOutcome';
 import { HistoricalReportsPanel } from './learningReliability/HistoricalReportsPanel';
 import { phaseOf } from '../learning/phase';
 import { whatToTry } from '../utils/whatToTry';
@@ -380,6 +382,7 @@ export const LearningScreen: React.FC = () => {
               {isOpen && !!r.why && <Text style={styles.direction}>Judge: {r.why}</Text>}
               {isOpen && !!r.verificationReasons?.length && <Text style={styles.direction}>Independent checks: {r.verificationReasons.join('; ')}</Text>}
               {isOpen && !!r.sources && <Text style={styles.counts} selectable>Sources it had:{'\n'}{r.sources}</Text>}
+              {isOpen && <ReportOutcome agentId={agentId} topic={cfg.topic} report={r} />}
             </View>
             <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
           </TouchableOpacity>
@@ -463,6 +466,8 @@ export const LearningScreen: React.FC = () => {
       {!folded['own-questions'] && <QuestionImport subjectId={agentId} onAdded={() => undefined} />}
       {foldHead('project-zip', 'Export or open this project as a ZIP')}
       {!folded['project-zip'] && <ProjectZip projectId={cfg.projectId} />}
+      {foldHead('street-import', 'Bring in Street Advisory')}
+      {!folded['street-import'] && <StreetImport agentId={agentId} topic={cfg.topic} disabled={running} />}
 
       <Text style={styles.label}>Question bank</Text>
       <Text style={styles.note}>The learner writes it, the judge approves or rejects (the learner can argue back once), the manager can drop or add questions. Tap a question to open it. You can then approve it, reject it or remove it yourself.</Text>

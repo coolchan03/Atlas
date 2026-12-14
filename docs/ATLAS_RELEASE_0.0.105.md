@@ -854,7 +854,7 @@ See the end of this file (filled in after the final CI run).
 - 0.0.250: Workstation and accounting reliability. Company form state resets between runs; conflicting operations are blocked. Device-encrypted workflow history migrates legacy records only after verified read-back. Extract document fields with evidence and approve CSV exports; create editable project research notebooks. Retain prior chat summaries and reject context exhaustion explicitly. Invalid reasoning settings use a safe default.
 - 0.0.249: Accountant mode adds separate companies and accounts, account-specific categorization rules, statement years, and approval of new categories. Read-only GnuCash XML, gzip XML and SQLite imports preserve posted splits and exact rational amounts. Added trial balance, period income and expense, account registers, CSV exports and device-encrypted book storage. Physical-device import testing is still needed.
 
-- 0.0.265: A new look and icon, and Atlas for Windows runs from a flash drive. Changes since 0.0.264 (build 570).
+- 0.0.265: A new look and icon, Atlas for Windows from a flash drive, and Teach AI learns from Street Advisory. Changes since 0.0.264 (build 570).
   New look
   - Quiet is the new default: calm graphite and warm paper surfaces with one amber accent, Space Grotesk headings and Inter text.
   - New North needle app icon on Android, Windows and the web app.
@@ -866,6 +866,12 @@ See the end of this file (filled in after the final CI run).
   - A flash-drive copy checks GitHub for newer Windows versions and opens the download page, since the installer's updater can't update it.
   - Saved API keys are locked to the Windows account that saved them, so enter them again on a new PC.
   - The zip that was called Setup.zip is now FlashDrive.zip.
+  Teach AI
+  - Bring in Street Advisory's knowledge, read straight from its folder or a ZIP of it, with nothing changed on the Street side. Its findings and market facts arrive unverified for your review, its formulas, method and guides become lessons, and its approved questions join the question bank.
+  - Each subject keeps a playbook of lessons. The learner reads it, the judge scores the lessons that helped or hurt, and the manager adds new ones.
+  - The numbers in a report are rechecked in code before the report can pass.
+  - Under a report you can say whether it worked when you used it. That scores the lessons it used and never marks a fact as checked.
+  - Questions the manager adds now need the judge's approval.
 
 - 0.0.264: Job applications, a practice manager for consultants and bookkeepers, new Roundtable rooms, quick answers with sources, a folder helper, and a chat-first Windows layout. Changes since 0.0.263 (build 569).
   Jobs

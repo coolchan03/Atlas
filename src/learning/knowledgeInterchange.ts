@@ -2,7 +2,8 @@
  * Portable, database-agnostic Atlas knowledge interchange v1 (JSONL), one record per line.
  * Do not export raw private documents or copyrighted passages without consent.
  *
- * Record types: claim (with its citations), contradiction, claim_history, experience, procedure, exam_result and mastery.
+ * Record types: claim (with its citations), contradiction, claim_history, experience, procedure, playbook (a scored lesson),
+ * exam_result and mastery.
  * Exam questions are never exported, so an exam cannot leak into another system's training data.
  */
 import type { ClaimStatus } from './evidenceGate';
@@ -37,6 +38,11 @@ interface PortableExperience extends Header {
 interface PortableProcedure extends Header {
   recordType: 'procedure'; topic: string; method: string; status: string; provenance: string; createdAt: string; updatedAt: string;
 }
+/** A scored lesson from the playbook: plain text any model can read, with how often reports that used it passed or failed. */
+export interface PortablePlaybook extends Header {
+  recordType: 'playbook'; topic: string; kind: string; text: string; helpful: number; harmful: number; source: string;
+  model?: string | null; createdAt: string; updatedAt: string;
+}
 interface PortableExamResult extends Header {
   recordType: 'exam_result'; benchmarkVersion: string; mode: string; metrics: Record<string, unknown>; createdAt: string;
 }
@@ -44,7 +50,7 @@ interface PortableMastery extends Header {
   recordType: 'mastery'; subjectId: string; topic: string; question: string; strength: number; streak: number; attempts: number;
   lastAt?: string | null; nextReview: string; lastOutcome?: string | null;
 }
-export type PortableRecord = PortableClaim | PortableContradiction | PortableHistory | PortableExperience | PortableProcedure | PortableExamResult | PortableMastery;
+export type PortableRecord = PortableClaim | PortableContradiction | PortableHistory | PortableExperience | PortableProcedure | PortablePlaybook | PortableExamResult | PortableMastery;
 
 /** The text fields every record type must have, so a malformed or half-empty line is refused rather than guessed at. */
 const REQUIRED: Record<PortableRecord['recordType'], string[]> = {
@@ -53,6 +59,7 @@ const REQUIRED: Record<PortableRecord['recordType'], string[]> = {
   claim_history: ['id', 'claimId', 'actor', 'reason', 'at'],
   experience: ['id', 'topic', 'attempt', 'outcome', 'createdAt'],
   procedure: ['id', 'topic', 'method', 'status', 'provenance', 'createdAt', 'updatedAt'],
+  playbook: ['id', 'topic', 'kind', 'text', 'source', 'createdAt', 'updatedAt'],
   exam_result: ['id', 'benchmarkVersion', 'mode', 'createdAt'],
   mastery: ['id', 'subjectId', 'topic', 'question', 'nextReview'],
 };

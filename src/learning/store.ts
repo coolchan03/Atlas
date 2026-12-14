@@ -83,9 +83,13 @@ export interface LearnReport {
   /** The judge's six separate scores, and the two gates (facts, citations) that decide acceptance on their own. */
   dimensions?: import('./judgeDimensions').Dimensions;
   gates?: { facts: 'pass' | 'fail' | 'unknown'; citations: 'pass' | 'fail' | 'unknown' };
+  /** The playbook lessons the report was written with, so a later real-world outcome can credit them. */
+  playbookIds?: string[];
+  /** What happened when the person used the report in real life (Street Advisory's outcome feedback). Never changes a fact's status. */
+  outcome?: { worked: boolean; note?: string; at: number };
 }
 
-interface PendingReport { itemId: string; q: string; report: string; sources: string }
+interface PendingReport { itemId: string; q: string; report: string; sources: string; playbookIds?: string[] }
 interface LearnedNote { q: string; answer: string; at: number; score?: number }
 
 export interface PerAgent {

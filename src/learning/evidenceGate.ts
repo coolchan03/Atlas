@@ -7,6 +7,7 @@
 import { gateFromScore, parseDimensions, verdictMatchesScore, type Dimensions, type GateState } from './judgeDimensions';
 import { checkSupport, claimSentences, contradictedBy } from './claimText';
 import { thresholdsFor, type Strictness, type Thresholds } from './strictness';
+import { findArithmeticMismatches } from '../services/numberRecheck';
 
 export type ClaimStatus = 'candidate' | 'verified' | 'disputed' | 'superseded' | 'rejected';
 
@@ -135,6 +136,15 @@ function factsGate(input: { alarms: string[]; mark: number | undefined; reasons:
   return input.alarms.length ? 'fail' : markState;
 }
 
+/**
+ * Street Advisory's rule that the controller, not the model, owns the arithmetic: every sum a report states ("40 x 0.28 = 12")
+ * is recomputed in code, and a wrong one fails the facts gate however well the judge scored it.
+ */
+export function arithmeticSignals(report: string): string[] {
+  return findArithmeticMismatches(report.replace(/\[(\d+)\]/g, ''))
+    .map((m) => `Arithmetic is wrong: "${m.expression}" works out to ${m.computed}, not ${m.stated}`);
+}
+
 export function assessReport(input: {
   text: string;
   sources?: EvidenceSource[];
@@ -156,7 +166,7 @@ export function assessReport(input: {
   if (invalid.length) reasons.push(`Unknown citation numbers: ${invalid.join(', ')}`);
   const cited = citedSourceNumbers.map((n) => sourceMap.get(n)).filter((x): x is EvidenceSource => Boolean(x));
   if (cited.some((s) => !s.passage?.trim())) reasons.push('Cited source lacks a stored passage or original locator');
-  const alarms = taxErrorSignals(input.text);
+  const alarms = [...taxErrorSignals(input.text), ...arithmeticSignals(input.text)];
   reasons.push(...alarms);
 
   const gates = {
