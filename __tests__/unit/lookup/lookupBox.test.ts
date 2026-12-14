@@ -27,6 +27,7 @@ describe('look up part of a picture', () => {
 
   it('drops a picture nobody took after two minutes', () => {
     holdForChat('chat-1', { uri: 'x', width: 1, height: 1 }, 0);
-    expect(takeForChat(undefined, 3 * 60 * 1000)).toBeNull();
+    expect(takeForChat(undefined, 1)).toBeNull();
+    expect(takeForChat('chat-1', 3 * 60 * 1000)).toBeNull();
   });
 });

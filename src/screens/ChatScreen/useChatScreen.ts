@@ -424,7 +424,7 @@ export const useChatScreen = () => {
     supportsToolCalling, supportsThinking,
     debugInfo, alertState, setAlertState,
     showScrollToBottom, setShowScrollToBottom,
-    isClassifying, animateLastN, queueCount, queuedTexts, starter: route.params?.starter,
+    isClassifying, animateLastN, queueCount, queuedTexts, starter: route.params?.starter, starterFor: route.params?.conversationId,
     viewerImageUri, setViewerImageUri, imageGenState,
     researchMode, setResearchMode, researchDepth, setResearchDepth, researchStatus,
     enabledTools, handleToggleTool, toolsReachable,

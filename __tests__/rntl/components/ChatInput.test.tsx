@@ -1962,4 +1962,18 @@ describe('ChatInput', () => {
       expect(useQuoteDraft.getState().text).toBe('');
     });
   });
+  describe('a picture handed over by Look up', () => {
+    it('is attached to the box of the chat it was cut for, once', () => {
+      const { holdForChat } = require('../../../src/lookup/lookupBox');
+      holdForChat('chat-lookup', { uri: 'file:///files/attachments/lookup-1.jpg', width: 300, height: 200 });
+      const other = render(<ChatInput {...defaultProps} conversationId="chat-other" supportsVision />);
+      expect(other.queryByTestId('attachments-container')).toBeNull();
+      other.unmount();
+      const mine = render(<ChatInput {...defaultProps} conversationId="chat-lookup" supportsVision />);
+      expect(mine.getByTestId('attachments-container')).toBeTruthy();
+      mine.unmount();
+      const again = render(<ChatInput {...defaultProps} conversationId="chat-lookup" supportsVision />);
+      expect(again.queryByTestId('attachments-container')).toBeNull();
+    });
+  });
 });

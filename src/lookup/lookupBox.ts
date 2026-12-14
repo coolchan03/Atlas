@@ -59,10 +59,13 @@ export function holdForChat(conversationId: string, image: PendingImage, now = D
   pending = { conversationId, image, at: now };
 }
 
-/** The picture waiting for this chat's message box, taken once. A new chat's box has no id yet, so it takes any. */
+/**
+ * The picture waiting for this chat's message box, taken once by the box of that chat. The chat screen can show a box
+ * before it switches to the new chat; that box gets nothing, so the picture is still there for the right one.
+ */
 export function takeForChat(conversationId: string | null | undefined, now = Date.now()): PendingImage | null {
   if (!pending || now - pending.at > PENDING_MS) { pending = null; return null; }
-  if (conversationId && conversationId !== pending.conversationId) return null;
+  if (conversationId !== pending.conversationId) return null;
   const { image } = pending;
   pending = null;
   return image;

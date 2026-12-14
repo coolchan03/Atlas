@@ -118,8 +118,15 @@ const ModelStatusBar: React.FC<{ loading: boolean; classifying: boolean; modelNa
   return null;
 };
 
-function composerScope(chat: ChatMessageAreaProps['chat']) {
-  return { key: chat.activeConversationId ?? 'new-chat-composer', starter: chat.activeConversationId ? undefined : chat.starter };
+/**
+ * The message box's identity and the text it opens with. A starter handed over by another screen (Share, Look up, Ask
+ * later, Learning) belongs to the chat it was made for, and only while that chat has no messages, so it never lands in
+ * another chat's box and is not put back after it was sent. A starter for a new chat with no id shows only there.
+ */
+export function composerScope(chat: Pick<ChatMessageAreaProps['chat'], 'activeConversationId' | 'starter' | 'starterFor' | 'displayMessages'>) {
+  const key = chat.activeConversationId ?? 'new-chat-composer';
+  const mine = chat.starterFor ? chat.starterFor === chat.activeConversationId && chat.displayMessages.length === 0 : !chat.activeConversationId;
+  return { key, starter: mine ? chat.starter : undefined };
 }
 
 /** The kind of the open chat, or undefined when it is not saved yet. */

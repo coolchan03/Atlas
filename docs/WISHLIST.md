@@ -65,7 +65,7 @@ One list of every feature and fix Alex asked for, gathered from the chats on Dec
 | Item | Status |
 |---|---|
 | Atlas as the default assistant | built Dec 13. Device |
-| Circle-to-search style lookup | built Dec 14: share a screenshot or photo to Atlas, draw a box, and a chat asks what it is and searches for it. Android only reads the screen through a share, so it starts from a screenshot. Device |
+| Circle-to-search style lookup | built Dec 14: share a screenshot or photo to Atlas (or open Look up in Settings), draw a box to ask what it is, or switch to Select text to tap lines, copy them or search them. Words are read on the phone, offline. Android only lets an app see the screen through a share, so it starts from a screenshot. Device |
 | PDF form filling | built Dec 13 |
 | Book from a project's chats and files, from the overnight plan | built Dec 14 |
 | Book pipeline finish (audit item 22) | built Dec 14: summarise, expand or write a book from a single chat or draft, and from a project folder in overnight tasks |
