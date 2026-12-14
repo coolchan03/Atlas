@@ -37,3 +37,13 @@ export function imagesMarkdown(images: FoundImage[]): string {
   const items = images.map((i) => `![${i.title}](${i.thumb})\n${i.title}${i.description ? ': '.concat(String(i.description)) : ''}\nBy ${i.author ?? 'unknown'}, ${i.license}. ${i.page}`);
   return `${items.join('\n\n')}\n\nThese are search matches from Wikimedia Commons, not checked against your question. Look at each one before relying on it.`;
 }
+
+const WANTS_PICTURE = /\b(picture|image|photo|diagram|illustrat\w*|what does .* look like|looks? like|anatomy|parts of (a|an|the)|structure of|how does .* work|explain (how|what))\b/i;
+
+/**
+ * A short instruction about pictures, added to the prompt only when the message is about how something looks or works. Pictures are
+ * found live with find_image and shown by their web link; Atlas never saves them, and with no internet the answer still stands in words.
+ */
+export const pictureNote = (message: string, toolIds: readonly string[], offline = false): string => (!offline && toolIds.includes('find_image') && WANTS_PICTURE.test(message)
+  ? '\n\nWhen a picture would make the explanation clearer, call find_image and put the best match in your answer as ![what it shows](its link), followed by its credit line (author and licence). Pictures load live from the internet when the answer is read, so the words must make sense without them. Never invent a picture link.'
+  : '');

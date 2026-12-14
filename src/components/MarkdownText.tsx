@@ -1,6 +1,7 @@
 import { ChartBlock, ChartCard } from './ChartCard';
 import { tableChart } from '../study/chart';
 import { CodePreview } from './CodePreview';
+import { LivePicture } from './LivePicture';
 import React, { useCallback, useMemo } from 'react';
 import { Clipboard, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Markdown from '@ronradtke/react-native-markdown-display';
@@ -191,6 +192,11 @@ const copyRules = {
   table: (node: any, children: any, ...[, styles]: any[]) => <TableBlock key={node.key} node={node} styles={styles}>{children}</TableBlock>,
 };
 
+/** A picture in an answer loads live each time it is shown; only its link is kept in the chat. */
+const pictureRules = {
+  image: (node: any) => <LivePicture key={node.key} src={String(node.attributes?.src ?? '')} alt={node.attributes?.alt ?? node.content} />,
+};
+
 const offlineRules = {
   link: (node: any, children: any, ...[, styles]: any[]) => <Text key={node.key} style={styles.link}>{children}</Text>,
   image: (node: any) => <Text key={node.key}>[Image omitted in offline preview]</Text>,
@@ -220,7 +226,7 @@ export function MarkdownText({ children, dimmed, accentTerms, offlineOnly }: Mar
 
   const processed = useMemo(() => preprocessMarkdown(children), [children]);
   const rules = useMemo(
-    () => ({ link: createLinkRule(handleLinkPress), ...selectableRules, ...copyRules, ...(offlineOnly ? offlineRules : {}) }),
+    () => ({ link: createLinkRule(handleLinkPress), ...selectableRules, ...copyRules, ...pictureRules, ...(offlineOnly ? offlineRules : {}) }),
     [handleLinkPress, offlineOnly],
   );
 
