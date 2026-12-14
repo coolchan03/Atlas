@@ -100,3 +100,24 @@ One list of every feature and fix Alex asked for, gathered from the chats on Dec
 ## Dropped or parked
 
 Conversational RL training, real sub-agents, OpenClaw itself (Atlas has its own machine control), stock analysis, Google Voice, secrets vault, session recovery, light roles, iOS, PIN pairing, design-token sweep of hard-coded font sizes.
+
+## Ideas from Alex, Dec 14 (not built; Alex picks first)
+
+The linked projects were read only as inspiration. Several carry licences that bar copying (CC BY-NC, ELv2), so anything added is written fresh.
+
+| Idea | In Atlas today | Verdict |
+|---|---|---|
+| Answer-first replies with numbered steps (like i-have-adhd) | No reply-style setting | Worth adding: a "Straight to the point" switch in chat settings that works with any model |
+| Prompt improver on the pencil icon | Only for picture prompts | Worth adding: an Improve button in the message box that rewrites what you typed, shown before sending |
+| Marketing and copywriting skills | Writing coach, tone rewrite and email reply skills; SKILL.md import exists | Worth adding: a small built-in set (copywriting, SEO basics, ads, pricing) |
+| Plans saved to files on long tasks | Big coding jobs show a checked step list; big requests run in steps | Worth adding: the plan is written to the project folder and read again when the chat runs long |
+| Memory search across every chat | Remember tool, ontology, and a chat search screen for the person | Worth adding: a tool the model uses to search old chats itself |
+| Business helper with CEO, CFO and others | Roundtable roles (debate, writers' room, red team), accounting, scenarios, people reminders | Worth adding: a "Business team" Roundtable (CEO, CFO, marketing, compliance, sales) plus business skills. Compliance answers say they are not legal advice |
+| Proper code debugging | Test-first loop, review-and-fix pass, coding loops | Worth adding: a debug mode that reproduces the bug, reads the error, tests one cause at a time and proves the fix |
+| Local file organizer and asking about files on the computer, any model | Work-folder organizer, documents folder for courses, knowledge base from links, Windows shell with folder limits | Worth adding: pick a folder on Windows or the phone, Atlas indexes it, answers questions and suggests a tidy-up for your yes. Text works with any model; pictures need one that can see |
+| openclaude (coding agent for many model providers) | Atlas already has its coding agent, tools and providers | Not needed |
+| OpenMAIC (AI classroom from a topic or document) | Tutor, student and quiz Roundtable, lessons, course screens | Partly there. Optional: "make a class from this document" with slides and a quiz |
+| academic-research-skills (research, paper writing, peer review) | Literature review screen, APA, rubric and matrix tools | Partly there. Worth adding: a simulated peer review Roundtable |
+| Budibase (low-code internal apps) | Overnight mini-apps, multi-step helpers, database browser | Not needed |
+| promptflow (LLM flow builder) | Multi-step helpers and workflows | Not needed |
+| context-mode (keep big tool output out of the chat) | Tool results are cut at 24,000 characters | Worth adding: big results are saved aside and the model gets a summary it can search, so long jobs keep their memory |
