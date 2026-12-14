@@ -37,6 +37,8 @@ export async function resolvePath(p?: string): Promise<string> {
   if (path.includes('/../') || path.endsWith('/..')) throw new Error('Paths with .. are not allowed.');
   const root = (await hasAllFiles()) ? await Native.storageRoot() : RNFS.ExternalDirectoryPath;
   const inside = (r: string) => path === r || path.startsWith(`${r}/`);
+  // The Windows coding work folder (a drive path in the /C:/ form). Required here, so the file layer stays out of the import cycle.
+  if ((require('../coding/workFolder') as typeof import('../coding/workFolder')).isWorkFolderPath(path)) return path;
   if (!inside(root) && !inside(RNFS.ExternalDirectoryPath) && !inside(RNFS.DocumentDirectoryPath)) {
     throw new Error(`Outside allowed storage. ${(await hasAllFiles()) ? '' : 'Turn on "All files access" in Settings > Assistant access to reach your other folders.'}`);
   }

@@ -77,7 +77,31 @@ export async function pathForChat(path: string, conversationId: string | undefin
   if (climbs(path)) throw new Error(`A coding chat works inside ${folder}. Paths with .. could leave it, so give the path from the work folder without ..`);
   if (!anchored) return inWorkFolder(path, folder);
   if (!isInside(path, folder)) throw new Error(`A coding chat works inside ${folder}. That path is outside it. Use a path inside the work folder, or choose another folder in Coding rules.`);
-  return path;
+  // The file layer takes the virtual form (/C:/code/shop/a.js); a backslash path would be refused there as an invalid path.
+  return virtualFolder(path.replace(/^\/+(?=[A-Za-z]:)/, ''));
+}
+
+/**
+ * The folder a coding chat's files live in, in the virtual form the file layer takes: the work folder in a coding chat on Windows,
+ * else null (the chat uses the app's workspace). The folder is opened to the file layer first.
+ */
+export async function workRootForChat(conversationId: string | undefined): Promise<string | null> {
+  const folder = useWorkFolder.getState().folder;
+  if (!folder || !workFolderAvailable() || !conversationId) return null;
+  const { useChatStore } = require('../stores/chatStore') as typeof import('../stores/chatStore');
+  const { isCodingConversation } = require('./codingChat') as typeof import('./codingChat');
+  const conv = useChatStore.getState().conversations.find((c) => c.id === conversationId);
+  if (!isCodingConversation(conv)) return null;
+  return (await grant(folder)) ? virtualFolder(folder) : null;
+}
+
+/**
+ * True for a path in the virtual form (/C:/code/shop/a.js) inside the saved work folder, on Windows only. The file layer accepts
+ * these besides its own storage; the desktop side checks again that the folder was opened to it.
+ */
+export function isWorkFolderPath(path: string): boolean {
+  const folder = useWorkFolder.getState().folder;
+  return !!folder && workFolderAvailable() && /^\/[A-Za-z]:\//.test(path) && isInside(path, folder);
 }
 
 /** True when a path has a .. step, which could climb out of any folder. */

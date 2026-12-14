@@ -38,7 +38,7 @@ describe('work folder paths', () => {
     });
 
     it('refuses a path outside the work folder in a coding chat and allows one inside it', async () => {
-      expect(await pathForChat('C:\\code\\shop\\src\\a.js', 'code')).toBe('C:\\code\\shop\\src\\a.js');
+      expect(await pathForChat('C:\\code\\shop\\src\\a.js', 'code')).toBe('/C:/code/shop/src/a.js');
       await expect(pathForChat('C:\\Users\\me\\.ssh\\id_rsa', 'code')).rejects.toThrow('outside it');
       await expect(pathForChat('/atlas/files/x.md', 'code')).rejects.toThrow('outside it');
       expect(await pathForChat('D:\\other\\a.js', 'talk')).toBe('D:\\other\\a.js');
@@ -54,5 +54,39 @@ describe('work folder paths', () => {
       useWorkFolder.setState({ folder: 'C:\\gone' });
       expect(await pathForChat('src/app.js', 'code')).toBe('src/app.js');
     });
+  });
+});
+
+describe('the work folder as the file layer sees it', () => {
+  const FOLDER2 = 'C:\\code\\app';
+  beforeEach(() => {
+    useWorkFolder.setState({ folder: FOLDER2 });
+    g.atlasHost = { pickFolder: async () => FOLDER2, grantFolder: jest.fn().mockResolvedValue({ ok: true }) };
+    useChatStore.setState({ conversations: [{ id: 'code', kind: 'coding', messages: [] } as never, { id: 'talk', messages: [] } as never] });
+  });
+  afterEach(() => { delete g.atlasHost; useWorkFolder.setState({ folder: '' }); });
+
+  it('gives a coding chat its work folder as the root, and other chats none', async () => {
+    const { workRootForChat } = require('../../../src/coding/workFolder');
+    expect(await workRootForChat('code')).toBe('/C:/code/app');
+    expect(await workRootForChat('talk')).toBeNull();
+    expect(await workRootForChat(undefined)).toBeNull();
+  });
+
+  it('lets the file layer take paths inside the work folder and nothing beside it', async () => {
+    const { isWorkFolderPath } = require('../../../src/coding/workFolder');
+    const DT = require('../../../src/atlasTools/deviceTools');
+    expect(isWorkFolderPath('/C:/code/app/src/a.ts')).toBe(true);
+    expect(isWorkFolderPath('/C:/code/apple/a.ts')).toBe(false);
+    expect(isWorkFolderPath('/C:/Windows/system32/x.dll')).toBe(false);
+    await expect(DT.resolvePath('/C:/code/app/src/a.ts')).resolves.toBe('/C:/code/app/src/a.ts');
+    await expect(DT.resolvePath('/C:/Windows/system32/x.dll')).rejects.toThrow();
+    await expect(DT.resolvePath('/C:/code/app/../../Windows/x.dll')).rejects.toThrow('..');
+  });
+
+  it('takes no drive path when there is no Windows host', async () => {
+    delete g.atlasHost;
+    const { isWorkFolderPath } = require('../../../src/coding/workFolder');
+    expect(isWorkFolderPath('/C:/code/app/src/a.ts')).toBe(false);
   });
 });
