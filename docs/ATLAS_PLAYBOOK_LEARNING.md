@@ -27,6 +27,17 @@ and facts. Swapping the learner, judge or manager model keeps everything learned
 
 Score = 2 + helpful - harmful. A lesson starts at 2 and is retired at 0.
 
+## Taken from Street Advisory
+
+Three rules Street Advisory's learning had and Atlas lacked are now in Atlas:
+
+- **Code owns the arithmetic.** Every sum a report states is recomputed in code (`arithmeticSignals` in `evidenceGate.ts`). A
+  wrong one fails the facts gate, however the judge scored the report.
+- **Real-world outcomes.** An open report asks whether it worked when the person used it. The answer credits the lessons the
+  report was written with and is kept as experience (`reportOutcome.ts`). Like Street's feedback ledger, it never verifies a fact.
+- **Two approvals for a new question.** A question the manager adds goes through the same checks and a judge ruling before it is
+  studied (`judgeAddedQuestions` in `engineLearner.ts`).
+
 ## Why this method
 
 | Paper | What Atlas takes from it |
