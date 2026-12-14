@@ -101,28 +101,28 @@ One list of every feature and fix Alex asked for, gathered from the chats on Dec
 
 Conversational RL training, real sub-agents, OpenClaw itself (Atlas has its own machine control), stock analysis, Google Voice, secrets vault, session recovery, light roles, iOS, PIN pairing, design-token sweep of hard-coded font sizes.
 
-## Ideas from Alex, Dec 14 (not built; Alex picks first)
+## Ideas from Alex, Dec 14 (built Dec 14 unless marked not needed)
 
 The linked projects were read only as inspiration. Several carry licences that bar copying (CC BY-NC, ELv2), so anything added is written fresh.
 
 | Idea | In Atlas today | Verdict |
 |---|---|---|
-| Answer-first replies with numbered steps (like i-have-adhd) | No reply-style setting | Worth adding: a "Straight to the point" switch in chat settings that works with any model |
-| Prompt improver on the pencil icon | Only for picture prompts | Worth adding: an Improve button in the message box that rewrites what you typed, shown before sending |
-| Marketing and copywriting skills | Writing coach, tone rewrite and email reply skills; SKILL.md import exists | Worth adding: a small built-in set (copywriting, SEO basics, ads, pricing) |
-| Plans saved to files on long tasks | Big coding jobs show a checked step list; big requests run in steps | Worth adding: the plan is written to the project folder and read again when the chat runs long |
-| Memory search across every chat | Remember tool, ontology, and a chat search screen for the person | Worth adding: a tool the model uses to search old chats itself |
-| Business helper with CEO, CFO and others | Roundtable roles (debate, writers' room, red team), accounting, scenarios, people reminders | Worth adding: a "Business team" Roundtable (CEO, CFO, marketing, compliance, sales) plus business skills. Compliance answers say they are not legal advice |
-| Proper code debugging | Test-first loop, review-and-fix pass, coding loops | Worth adding: a debug mode that reproduces the bug, reads the error, tests one cause at a time and proves the fix |
-| Local file organizer and asking about files on the computer, any model | Work-folder organizer, documents folder for courses, knowledge base from links, Windows shell with folder limits | Worth adding: pick a folder on Windows or the phone, Atlas indexes it, answers questions and suggests a tidy-up for your yes. Text works with any model; pictures need one that can see |
+| Answer-first replies with numbered steps (like i-have-adhd) | No reply-style setting | Worth adding: a "Straight to the point" switch in chat settings that works with any model. Built: Straight to the point, in Appearance |
+| Prompt improver on the pencil icon | Only for picture prompts | Worth adding: an Improve button in the message box that rewrites what you typed, shown before sending. Built: Better prompt for the AI, first item under the pencil in the message box |
+| Marketing and copywriting skills | Writing coach, tone rewrite and email reply skills; SKILL.md import exists | Worth adding: a small built-in set (copywriting, SEO basics, ads, pricing). Built: copywriting, SEO basics, ad copy, pricing page and social posts skills |
+| Plans saved to files on long tasks | Big coding jobs show a checked step list; big requests run in steps | Worth adding: the plan is written to the project folder and read again when the chat runs long. Built: work_plan tool, kept in the project's Plan document and added to the prompt |
+| Memory search across every chat | Remember tool, ontology, and a chat search screen for the person | Worth adding: a tool the model uses to search old chats itself. Built: search_chats tool (private chats skipped) |
+| Business helper with CEO, CFO and others | Roundtable roles (debate, writers' room, red team), accounting, scenarios, people reminders | Worth adding: a "Business team" Roundtable (CEO, CFO, marketing, compliance, sales) plus business skills. Compliance answers say they are not legal advice. Built: Business team Roundtable |
+| Proper code debugging | Test-first loop, review-and-fix pass, coding loops | Worth adding: a debug mode that reproduces the bug, reads the error, tests one cause at a time and proves the fix. Built: debug_code tool for the Coder (reproduce, diagnose, fix one cause, rerun) |
+| Local file organizer and asking about files on the computer, any model | Work-folder organizer, documents folder for courses, knowledge base from links, Windows shell with folder limits | Worth adding: pick a folder on Windows or the phone, Atlas indexes it, answers questions and suggests a tidy-up for your yes. Text works with any model; pictures need one that can see. Built: Folder helper screen (ask with any model, tidy by kind or topic, undo) |
 | openclaude (coding agent for many model providers) | Atlas already has its coding agent, tools and providers | Not needed |
-| OpenMAIC (AI classroom from a topic or document) | Tutor, student and quiz Roundtable, lessons, course screens | Partly there. Optional: "make a class from this document" with slides and a quiz |
-| academic-research-skills (research, paper writing, peer review) | Literature review screen, APA, rubric and matrix tools | Partly there. Worth adding: a simulated peer review Roundtable |
+| OpenMAIC (AI classroom from a topic or document) | Tutor, student and quiz Roundtable, lessons, course screens | Partly there. Optional: "make a class from this document" with slides and a quiz. Built: Class from a document Roundtable |
+| academic-research-skills (research, paper writing, peer review) | Literature review screen, APA, rubric and matrix tools | Partly there. Worth adding: a simulated peer review Roundtable. Built: Peer review Roundtable |
 | Budibase (low-code internal apps) | Overnight mini-apps, multi-step helpers, database browser | Not needed |
 | promptflow (LLM flow builder) | Multi-step helpers and workflows | Not needed |
-| context-mode (keep big tool output out of the chat) | Tool results are cut at 24,000 characters | Worth adding: big results are saved aside and the model gets a summary it can search, so long jobs keep their memory |
+| context-mode (keep big tool output out of the chat) | Tool results are cut at 24,000 characters | Worth adding: big results are saved aside and the model gets a summary it can search, so long jobs keep their memory. Built: long results kept aside, read_tool_output pages through them |
 
-## Job search, Roundtable roles and everyday use (Alex, Dec 14; not built, Alex picks first)
+## Job search, Roundtable roles and everyday use (Alex, Dec 14; built Dec 14)
 
 Alex is applying to jobs now and uses Claude and ChatGPT mainly to build apps, think through ideas and look things up, so those come first. Linked projects (agency-agents, ai-job-search, Smart-AI-Resume-Analyzer) were read only for ideas.
 
@@ -130,13 +130,13 @@ Alex is applying to jobs now and uses Claude and ChatGPT mainly to build apps, t
 
 | Idea | In Atlas today | Verdict |
 |---|---|---|
-| Application kit from a job posting: research the company, rewrite the resume for the role, write a cover letter, kept together per job | Resume review and a keyword check against a posting | Worth adding, first. The rewrite is shown before saving and every claim comes from the person's own resume |
-| Mock interview from the role description (hiring manager, future teammate, HR screener, CEO), with feedback on each answer | Roundtable has an Interview format, but it writes life stories | Worth adding, second. Works by voice too |
-| Resume roast: hiring manager, a recruiter skimming for six seconds, a rival applicant, CEO and an ATS checker critique it, then it is edited over rounds until they approve | Critique and revise format, review step on turns | Worth adding, third |
-| Application tracker: each job's stage, dates and a follow-up reminder | People reminders and the CRM | Worth adding, using the same reminders |
-| Salary negotiation practice with a recruiter | Nothing | Worth adding as a Roundtable format |
-| ATS score and skills gap (from Smart-AI-Resume-Analyzer) | Keyword check | Partly there, folds into the application kit |
-| Many specialist agent personas (agency-agents) | Twelve built-in agents | Partly there. A few could be added: product manager, frontend developer, security reviewer, growth marketer |
+| Application kit from a job posting: research the company, rewrite the resume for the role, write a cover letter, kept together per job | Resume review and a keyword check against a posting | Worth adding, first. The rewrite is shown before saving and every claim comes from the person's own resume. Built: Jobs screen and job tool |
+| Mock interview from the role description (hiring manager, future teammate, HR screener, CEO), with feedback on each answer | Roundtable has an Interview format, but it writes life stories | Worth adding, second. Works by voice too. Built: Mock interview Roundtable |
+| Resume roast: hiring manager, a recruiter skimming for six seconds, a rival applicant, CEO and an ATS checker critique it, then it is edited over rounds until they approve | Critique and revise format, review step on turns | Worth adding, third. Built: Resume roast Roundtable |
+| Application tracker: each job's stage, dates and a follow-up reminder | People reminders and the CRM | Worth adding, using the same reminders. Built: Jobs screen stages and follow-up reminders |
+| Salary negotiation practice with a recruiter | Nothing | Worth adding as a Roundtable format. Built: Salary talk Roundtable |
+| ATS score and skills gap (from Smart-AI-Resume-Analyzer) | Keyword check | Partly there, folds into the application kit. Built: part of the job kit |
+| Many specialist agent personas (agency-agents) | Twelve built-in agents | Partly there. A few could be added: product manager, frontend developer, security reviewer, growth marketer. Built: product manager, security reviewer, frontend developer, growth marketer |
 
 ### New Roundtable role sets
 
@@ -154,24 +154,24 @@ Alex is applying to jobs now and uses Claude and ChatGPT mainly to build apps, t
 
 | Gap | In Atlas today | Verdict |
 |---|---|---|
-| Quick answers that search first and show sources, with one tap to go deeper | Web search tool, deep research report | Worth adding: a quick-answer mode for "what is" questions |
-| Ask a stronger model for one hard question | A remote server can be set up | Worth adding: a button on a reply that asks the remote model the same thing |
-| From idea to app in one path | Coding agent, previews, overnight mini-apps | Worth adding: App planning room hands its spec to the coding tool, with the plan kept in a file |
+| Quick answers that search first and show sources, with one tap to go deeper | Web search tool, deep research report | Worth adding: a quick-answer mode for "what is" questions. Built: Quick answer screen |
+| Ask a stronger model for one hard question | A remote server can be set up | Worth adding: a button on a reply that asks the remote model the same thing. Built: Ask a stronger model in a reply's menu |
+| From idea to app in one path | Coding agent, previews, overnight mini-apps | Worth adding: App planning room hands its spec to the coding tool, with the plan kept in a file. Built: App planning room has Start building |
 | Answer-first replies, prompt improver, search of old chats, debug mode | See the earlier list | Already on the list above |
 
-## Alex's consulting and bookkeeping/tax business (Dec 14; not built, Alex picks first)
+## Alex's consulting and bookkeeping/tax business (Dec 14; built Dec 14 as My practice)
 
 Already in Atlas: several companies' books (accounts, journal entries, bank import and reconciliation, receivables, budgets, cash forecast, invoices as PDF, contractor payment totals, tax-period summary, month-end checklist), the Accountant agent, the CPA course, people reminders and company watchers. Legal and tax answers say they are not professional advice and point to the source.
 
 | Idea | In Atlas today | Verdict |
 |---|---|---|
-| Client list for the practice: each client's books, documents, deadlines and notes in one place | Several companies' books, separate from contacts | Worth adding, first |
-| Deadline calendar per client (filing and payment dates the person enters or confirms), with reminders | Scheduled tasks and reminders | Worth adding |
-| Client intake: a questionnaire and a list of documents to gather, sent by the person | Nothing | Worth adding |
-| Proposals and engagement letters from the person's own templates, shown for review; signing stays with them and the client | Nothing | Worth adding |
-| Time and billable hours per client, turned into an invoice | Invoices as PDF, no time tracking | Worth adding |
-| Business setup checklist (registration, licences, insurance, bank account, software) the person confirms for their own state | Nothing | Worth adding, as a checklist with sources, not advice |
-| Finding clients: an ideal-client profile, outreach drafts the person sends, a simple pipeline | CRM and people reminders | Worth adding, using the CRM |
-| Pricing: hourly, fixed or monthly packages, with a break-even check | Scenarios workflow (break-even) | Partly there; a pricing helper is worth adding |
-| Business team Roundtable (CEO, CFO, marketing, compliance, sales) | Not yet | Worth adding, from the earlier list |
+| Client list for the practice: each client's books, documents, deadlines and notes in one place | Several companies' books, separate from contacts | Worth adding, first. Built: My practice |
+| Deadline calendar per client (filing and payment dates the person enters or confirms), with reminders | Scheduled tasks and reminders | Worth adding. Built: My practice deadlines with reminders |
+| Client intake: a questionnaire and a list of documents to gather, sent by the person | Nothing | Worth adding. Built: My practice intake list (the person sends it) |
+| Proposals and engagement letters from the person's own templates, shown for review; signing stays with them and the client | Nothing | Worth adding. Built: My practice letters from the person's templates, drafts only |
+| Time and billable hours per client, turned into an invoice | Invoices as PDF, no time tracking | Worth adding. Built: My practice time and invoice text |
+| Business setup checklist (registration, licences, insurance, bank account, software) the person confirms for their own state | Nothing | Worth adding, as a checklist with sources, not advice. Built: My practice setup checklist (not legal advice) |
+| Finding clients: an ideal-client profile, outreach drafts the person sends, a simple pipeline | CRM and people reminders | Worth adding, using the CRM. Built: My practice ideal client, outreach drafts and pipeline |
+| Pricing: hourly, fixed or monthly packages, with a break-even check | Scenarios workflow (break-even) | Partly there; a pricing helper is worth adding. Built: My practice pricing with break-even |
+| Business team Roundtable (CEO, CFO, marketing, compliance, sales) | Not yet | Worth adding, from the earlier list. Built: Business team Roundtable |
 | Website and marketing copy | Writing skills | Covered by the marketing skills on the earlier list |
