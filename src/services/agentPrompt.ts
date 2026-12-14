@@ -45,8 +45,9 @@ export function resolveAgentPrompt(projectPrompt: string | undefined, fallback: 
     ? '\n\nPROJECT FILES: this chat belongs to a project whose documents every chat in it shares. Update the project documents without being asked:\n- After completing a task or subtask: append a brief note to "Current Progress" (mode "append").\n- After making a decision: record it in "Decisions" (mode "append").\n- After learning something the next chat will need: add it to the relevant document (mode "append" or "replace").\nDo this at the end of each substantive response. Tell the user in one short line what you saved. Read search_knowledge_base before answering questions about the project.'
     : '';
   // This is a lower-priority hint only, not a replacement for an agent's persona or sampling settings.
+  const plan = require('../plans/workPlan').planPromptNote(context.conversationId ?? chatState.activeConversationId);
   const tone = require('./chatTone').chatToneNote(currentChat?.tonePreset, agent?.temperature !== undefined);
-  if (!agent || !agent.systemPrompt.trim()) return tone + (projectPrompt?.trim() || fallback) + lp + about + style + phoneNote + projectGuard + feedbackRules + projectFiles;
-  return tone + agentPromptWithLessons(agent, agentMemories) + (projectPrompt?.trim() ? `\n\nProject notes:\n${projectPrompt.trim()}` : '') + lp + about + style + phoneNote + projectGuard + feedbackRules + projectFiles;
+  if (!agent || !agent.systemPrompt.trim()) return tone + (projectPrompt?.trim() || fallback) + lp + about + style + phoneNote + projectGuard + feedbackRules + projectFiles + plan;
+  return tone + agentPromptWithLessons(agent, agentMemories) + (projectPrompt?.trim() ? `\n\nProject notes:\n${projectPrompt.trim()}` : '') + lp + about + style + phoneNote + projectGuard + feedbackRules + projectFiles + plan;
 }
 

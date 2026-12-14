@@ -9,6 +9,7 @@ import { YOUTUBE_WATCH_TOOL_SPECS } from '../../youtube/channelWatch';
 import { VERCEL_TOOL_SPECS } from '../../devlinks/vercel';
 import { REVERSE_TOOL_SPECS } from '../../devlinks/reverseEngineer';
 import { CODING_TASKS_TOOL_SPECS } from '../../coding/codingTaskList';
+import { WORK_PLAN_TOOL_SPECS } from '../../plans/workPlan';
 import { CANVAS_TOOL_SPECS } from '../../widgets/canvas/canvasTool';
 import { PDF_FORM_TOOL_SPECS } from '../../pdfForms/pdfFormTool';
 import { ONTOLOGY_TOOL_SPECS } from '../../ontology/ontologyTool';
@@ -29,6 +30,7 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...VERCEL_TOOL_SPECS,
   ...REVERSE_TOOL_SPECS,
   ...CODING_TASKS_TOOL_SPECS,
+  ...WORK_PLAN_TOOL_SPECS,
   ...CANVAS_TOOL_SPECS,
   ...PDF_FORM_TOOL_SPECS,
   ...JOB_TOOL_SPECS,
@@ -39,6 +41,7 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
 export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
   { id: 'screen', label: 'Screen control', hint: 'Windows app only: look at the screen, click, type and press keys. Turn on Screen control under Coding rules too. Each chat asks for your yes before it can act', tools: ['screen_look', 'screen_click', 'screen_type', 'screen_key'] },
   { id: 'devlinks', label: 'Developer links', hint: 'Open files in VS Code (Windows app), read Vercel deploy status (read only), and reverse engineering helpers: API calls from a HAR file, decode tokens, JSON to types, what a file is', tools: ['open_in_vscode', 'vercel_status', 'reverse_engineer'] },
+  { id: 'workplan', label: 'Work plan', hint: 'A written goal, steps and notes for a long task, kept outside the chat so nothing is lost', tools: ['work_plan'] },
   { id: 'tasklist', label: 'Task list', hint: 'A short list of steps for a coding job, ticked off as the work goes, shown in the chat', tools: ['coding_tasks'] },
   { id: 'canvaswidget', label: 'Canvas widget', hint: 'Design the free-form home-screen widget: shapes, text, icons, pictures, rings, gradients and live values. Asks before saving a design', tools: ['canvas_widget_show', 'design_canvas_widget'] },
   { id: 'pdfforms', label: 'PDF forms', hint: 'Read the fields of a PDF form and save a filled copy; the original is kept and signatures are left to you. Asks before saving', tools: ['pdf_form_fields', 'pdf_form_fill'] },
@@ -60,6 +63,7 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   open_in_vscode: /\b(vs ?code|visual studio code|open .{0,30}(editor|file|line))\b/i,
   vercel_status: /\b(vercel|deploy(ed|ment|ments|s)?|preview url|production build)\b/i,
   reverse_engineer: /\b(reverse[- ]?engineer\w*|har file|\.har\b|api (calls|endpoints)|endpoints|jwt|decode|base64|hex|json (to )?types?|typescript types?|what (kind of )?file|magic bytes|strings in)\b/i,
+  work_plan: /\b(plan|steps?|long|research|project|build|write|organi[sz]e|step by step|first|then|todo|to-do|checklist|keep track)\b/i,
   coding_tasks: /\b(code|coding|build|implement|refactor|fix|feature|app|steps?|task list|todo|plan)\b/i,
   canvas_widget_show: /\b(widgets?|home ?screen|kwgt|clock face)\b/i,
   design_canvas_widget: /\b(widgets?|home ?screen|kwgt|clock face)\b/i,
@@ -78,6 +82,7 @@ export const EXTRA_TOOL_IDS = new Set(EXTRA_TOOL_SPECS.map((s) => s.id));
 
 /** Runs one of the tools above. Each runner is required on first use (require, not import(), so Jest runs it too). */
 export async function runExtraTool(name: string, args: Record<string, unknown>, context?: { projectId?: string; conversationId?: string }): Promise<string> {
+  if (name === 'work_plan') return (require('../../plans/workPlan') as typeof import('../../plans/workPlan')).runWorkPlanTool(args, context);
   if (name === 'coding_tasks') return (require('../../coding/codingTaskList') as typeof import('../../coding/codingTaskList')).runCodingTasksTool(args, context?.conversationId);
   if (SCREEN_TOOL_IDS.has(name)) return (require('../../windowsHost/screenTools') as typeof import('../../windowsHost/screenTools')).runScreenTool(name, args);
   if (name === 'watch_company') return (require('../../watch/companyWatchTool') as typeof import('../../watch/companyWatchTool')).runCompanyWatchTool(args);
