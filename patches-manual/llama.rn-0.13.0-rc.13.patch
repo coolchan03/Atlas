@@ -1,6 +1,6 @@
 diff --git a/node_modules/llama.rn/android/build.gradle b/node_modules/llama.rn/android/build.gradle
---- a/node_modules/llama.rn/android/build.gradle	2026-12-06 03:39:37.054771236 +0000
-+++ b/node_modules/llama.rn/android/build.gradle	2026-12-06 03:39:37.096985916 +0000
+--- a/node_modules/llama.rn/android/build.gradle
++++ b/node_modules/llama.rn/android/build.gradle
 @@ -96,7 +96,10 @@
  def reactNativeArchitectures() {
    def value = project.getProperties().get("reactNativeArchitectures")
@@ -14,8 +14,8 @@ diff --git a/node_modules/llama.rn/android/build.gradle b/node_modules/llama.rn/
  
  // Detect RN Version, ref from:
 diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/include/ggml.h b/node_modules/llama.rn/vendor/llama.cpp/ggml/include/ggml.h
---- a/node_modules/llama.rn/vendor/llama.cpp/ggml/include/ggml.h	2026-12-06 03:39:37.040572791 +0000
-+++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/include/ggml.h	2026-12-06 03:39:37.087459785 +0000
+--- a/node_modules/llama.rn/vendor/llama.cpp/ggml/include/ggml.h
++++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/include/ggml.h
 @@ -259,8 +259,12 @@
          GGML_TYPE_NVFP4   = 40, // NVFP4 (4 blocks, E4M3 scale)
          GGML_TYPE_Q1_0    = 41,
@@ -41,8 +41,8 @@ diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/include/ggml.h b/node_m
      };
  
 diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-common.h b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-common.h
---- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-common.h	2026-12-06 03:39:37.039934849 +0000
-+++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-common.h	2026-12-06 03:39:37.087015729 +0000
+--- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-common.h
++++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-common.h
 @@ -191,6 +191,39 @@
  } block_q2_0;
  static_assert(sizeof(block_q2_0) == sizeof(ggml_half) + QK2_0 / 4, "wrong q2_0 block size/padding");
@@ -84,9 +84,9 @@ diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-common.h b/nod
  typedef struct {
      ggml_half d;           // delta
 diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/ggml-cpu.c b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/ggml-cpu.c
---- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/ggml-cpu.c	2026-12-06 03:39:37.017337211 +0000
-+++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/ggml-cpu.c	2026-12-06 03:39:37.069296558 +0000
-@@ -240,6 +240,28 @@
+--- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -240,6 +240,24 @@
          .vec_dot_type             = GGML_TYPE_Q8_0,
          .nrows                    = 1,
      },
@@ -98,27 +98,23 @@ diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/ggml-cpu.c
 +    },
 +    [GGML_TYPE_PQ2_0] = {
 +        .from_float               = quantize_row_pq2_0,
-+        .vec_dot                  = ggml_vec_dot_pq2_0_q8_K,
-+        .vec_dot_type             = GGML_TYPE_Q8_K,
++        .vec_dot                  = ggml_vec_dot_pq2_0_q8_0,
++        .vec_dot_type             = GGML_TYPE_Q8_0,
 +        .nrows                    = 1,
 +    },
 +    [GGML_TYPE_PTQ1_0] = {
 +        .from_float               = quantize_row_ptq1_0,
 +        .vec_dot                  = ggml_vec_dot_ptq1_0_q8_0,
 +        .vec_dot_type             = GGML_TYPE_Q8_0,
-+#if defined (__ARM_FEATURE_MATMUL_INT8)
-+        .nrows                    = 2,
-+#else
-+        .nrows                    = 1,
-+#endif
++        .nrows                    = 1, // the ported kernel is generic and computes one row; 2 would leave rows unset on i8mm phones
 +    },
      [GGML_TYPE_Q4_0] = {
          .from_float               = quantize_row_q4_0,
          .vec_dot                  = ggml_vec_dot_q4_0_q8_0,
 diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.c b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.c
---- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.c	2026-12-06 03:39:37.018223944 +0000
-+++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.c	2026-12-06 03:39:37.069903711 +0000
-@@ -1385,3 +1385,150 @@
+--- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.c
++++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.c
+@@ -1385,3 +1385,153 @@
      assert(k % QK_K == 0);
      quantize_iq4_xs(x, y, 1, k, NULL);
  }
@@ -233,8 +229,10 @@ diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.c b
 +    *s = sumf;
 +}
 +
-+void ggml_vec_dot_pq2_0_q8_K_generic(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc) {
-+    assert(n % QK_K == 0);
++void ggml_vec_dot_pq2_0_q8_0_generic(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc) {
++    // Paired with Q8_0 (32 wide), not Q8_K (256 wide): a PQ2_0 row is any multiple of 128, and a Q8_K row would stop
++    // short of an odd last 128, so the last group read past the quantized activations.
++    assert(n % QK_PQ2_0 == 0);
 +    assert(nrc == 1);
 +    UNUSED(nrc);
 +    UNUSED(bx);
@@ -242,23 +240,24 @@ diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.c b
 +    UNUSED(bs);
 +
 +    const block_pq2_0 * GGML_RESTRICT x = vx;
-+    const block_q8_K  * GGML_RESTRICT y = vy;
++    const block_q8_0  * GGML_RESTRICT y = vy;
 +    const int nb = n / QK_PQ2_0;
 +
 +    float sumf = 0.0f;
 +    for (int i = 0; i < nb; i++) {
-+        const block_q8_K * GGML_RESTRICT yb = &y[i >> 1];
-+        const int8_t * GGML_RESTRICT q8 = yb->qs + 128 * (i & 1);
-+        int sumi = 0;
++        float sumi = 0.0f;
 +        for (int k = 0; k < 4; k++) {
++            const block_q8_0 * GGML_RESTRICT yb = &y[i * 4 + k];
++            int sumk = 0;
 +            for (int b = 0; b < 8; b++) {
 +                const uint8_t byte = x[i].qs[8 * k + b];
 +                for (int j = 0; j < 4; j++) {
-+                    sumi += (((byte >> (2 * j)) & 3) - 1) * q8[32 * k + 4 * b + j];
++                    sumk += (((byte >> (2 * j)) & 3) - 1) * yb->qs[4 * b + j];
 +                }
 +            }
++            sumi += GGML_CPU_FP16_TO_FP32(yb->d) * (float) sumk;
 +        }
-+        sumf += (GGML_CPU_FP16_TO_FP32(x[i].d) * yb->d) * (float) sumi;
++        sumf += GGML_CPU_FP16_TO_FP32(x[i].d) * sumi;
 +    }
 +    *s = sumf;
 +}
@@ -267,11 +266,11 @@ diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.c b
 +void quantize_row_pq2_0(const float * GGML_RESTRICT x, void * GGML_RESTRICT y, int64_t k) { quantize_row_pq2_0_ref(x, y, k); }
 +void quantize_row_ptq1_0(const float * GGML_RESTRICT x, void * GGML_RESTRICT y, int64_t k) { quantize_row_ptq1_0_ref(x, y, k); }
 +void ggml_vec_dot_pq1_0_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc) { ggml_vec_dot_pq1_0_q8_0_generic(n, s, bs, vx, bx, vy, by, nrc); }
-+void ggml_vec_dot_pq2_0_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc) { ggml_vec_dot_pq2_0_q8_K_generic(n, s, bs, vx, bx, vy, by, nrc); }
++void ggml_vec_dot_pq2_0_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc) { ggml_vec_dot_pq2_0_q8_0_generic(n, s, bs, vx, bx, vy, by, nrc); }
 +void ggml_vec_dot_ptq1_0_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc) { ggml_vec_dot_ptq1_0_q8_0_generic(n, s, bs, vx, bx, vy, by, nrc); }
 diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.h b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.h
---- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.h	2026-12-06 03:39:37.019309628 +0000
-+++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.h	2026-12-06 03:39:37.070412220 +0000
+--- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.h
++++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.h
 @@ -106,3 +106,14 @@
  #ifdef __cplusplus
  }
@@ -282,14 +281,14 @@ diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/quants.h b
 +void quantize_row_pq2_0(const float * GGML_RESTRICT x, void * GGML_RESTRICT y, int64_t k);
 +void quantize_row_ptq1_0(const float * GGML_RESTRICT x, void * GGML_RESTRICT y, int64_t k);
 +void ggml_vec_dot_pq1_0_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc);
-+void ggml_vec_dot_pq2_0_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc);
++void ggml_vec_dot_pq2_0_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc);
 +void ggml_vec_dot_ptq1_0_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc);
 +void ggml_vec_dot_pq1_0_q8_0_generic(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc);
-+void ggml_vec_dot_pq2_0_q8_K_generic(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc);
++void ggml_vec_dot_pq2_0_q8_0_generic(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc);
 +void ggml_vec_dot_ptq1_0_q8_0_generic(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc);
 diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-quants.c b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-quants.c
---- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-quants.c	2026-12-06 03:39:37.019489843 +0000
-+++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-quants.c	2026-12-06 03:39:37.070956542 +0000
+--- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-quants.c
++++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-quants.c
 @@ -5770,3 +5770,208 @@
  
      return true;
@@ -500,8 +499,8 @@ diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-quants.c b/nod
 +    return nrow * row_size;
 +}
 diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-quants.h b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-quants.h
---- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-quants.h	2026-12-06 03:39:37.040030639 +0000
-+++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-quants.h	2026-12-06 03:39:37.087102244 +0000
+--- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-quants.h
++++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-quants.h
 @@ -15,6 +15,12 @@
  
  // Quantization
@@ -536,8 +535,8 @@ diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-quants.h b/nod
  GGML_API size_t quantize_q4_1(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrows, int64_t n_per_row, const float * imatrix);
  GGML_API size_t quantize_q5_0(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrows, int64_t n_per_row, const float * imatrix);
 diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml.c b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml.c
---- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml.c	2026-12-06 03:39:37.019575636 +0000
-+++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml.c	2026-12-06 03:39:37.071029486 +0000
+--- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml.c
++++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml.c
 @@ -699,6 +699,30 @@
          .to_float                 = (ggml_to_float_t) dequantize_row_q2_0,
          .from_float_ref           = (ggml_from_float_t) quantize_row_q2_0_ref,
@@ -589,3 +588,16 @@ diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml.c b/node_modul
          case GGML_TYPE_Q2_0:    result = quantize_q2_0   (src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
          case GGML_TYPE_Q4_0:    result = quantize_q4_0   (src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
          case GGML_TYPE_Q4_1:    result = quantize_q4_1   (src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
+diff --git a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/ops.cpp b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/ops.cpp
+--- a/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/ops.cpp
++++ b/node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu/ops.cpp
+@@ -5560,6 +5560,9 @@
+ 
+     switch (src0->type) {
+         case GGML_TYPE_Q1_0:
++        case GGML_TYPE_PQ1_0:   // Prism types: a ternary or 1-bit token table is read here on the first decode
++        case GGML_TYPE_PQ2_0:
++        case GGML_TYPE_PTQ1_0:
+         case GGML_TYPE_Q2_0:
+         case GGML_TYPE_Q4_0:
+         case GGML_TYPE_Q4_1:
