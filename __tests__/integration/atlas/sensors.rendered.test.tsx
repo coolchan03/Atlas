@@ -41,10 +41,20 @@ it('shows each sensor the phone has with its reading, names the ones it lacks, a
   const view = rtl.render(React.createElement(SensorsScreen));
   expect(await view.findByTestId('sensor-5')).toBeTruthy();
   expect(view.getAllByTestId('sensor-6')).toHaveLength(1); // one entry per type, not one per wake-up copy
-  await rtl.act(async () => { listeners.forEach((fn) => { fn({ type: 5, values: [312] }); fn({ type: 6, values: [1009.4] }); fn({ type: 4, values: [0.1, 0, 0] }); }); });
-  expect(view.getByTestId('sensor-value-5').props.children).toBe('312 lux');
+  const send = async (): Promise<void> => {
+    await rtl.act(async () => { listeners.forEach((fn) => { fn({ type: 5, values: [312] }); fn({ type: 6, values: [1009.4] }); fn({ type: 4, values: [0.1234, 0, 0] }); }); });
+  };
+  await send();
+  // Readings are taken twice a second and rounded, so the numbers settle enough to read.
+  await rtl.waitFor(() => expect(view.getByTestId('sensor-value-5').props.children).toBe('312 lux'));
+  expect(view.getByTestId('sensor-value-4').props.children).toBe('0.1 rad/s');
+  await send();
+  await rtl.waitFor(() => expect(view.getByTestId('sensor-graph-4')).toBeTruthy());
   expect(view.getByTestId('sensor-value-6').props.children).toBe('1009.4 hPa');
   expect(view.getByText(/Not found on this phone: Proximity, Humidity, Air temperature/)).toBeTruthy();
+  // Less-used groups start folded away.
+  expect(view.queryByTestId('sensor-21')).toBeNull();
+  rtl.fireEvent.press(view.getByTestId('sensor-group-other-toggle'));
   expect(view.getByTestId('sensor-value-21').props.children).toMatch(/permission/);
   // GPS height and pressure height, side by side.
   expect(view.getByText(/GPS: 120 m/)).toBeTruthy();
