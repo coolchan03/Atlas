@@ -1,8 +1,7 @@
 /**
- * The canvas widget designer: a preview drawn from the same design the phone gets (tap it to pick a layer and try its taps, drag
- * to move, pinch to resize), the layers to edit by hand, the widget's own values, starter widgets and saved designs, which design
- * each placed widget shows, and what the widget may read. The quickest way to a design is to ask Atlas in a chat; this screen is
- * for looking at it and fine-tuning.
+ * The canvas widget designer: a box to describe the widget in plain words, a preview drawn from the same design the phone gets
+ * (tap it to pick a layer and try its taps, drag to move, pinch to resize), then folded sections for the layers, starter and saved
+ * designs, which design each placed widget shows, taps, the widget's own values, what it may read, and the JSON.
  */
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -22,6 +21,8 @@ import { useCanvasLibrary } from './canvasLibrary';
 import { openNotificationAccess } from './canvasSync';
 import { TapPicker } from './TapPicker';
 import { SavedDesigns } from './SavedDesigns';
+import { DescribeWidget } from './DescribeWidget';
+import { Fold } from '../../components/Fold';
 import type { CanvasPermission } from './canvasSources';
 import type { LayerKind } from './canvasDesign';
 import type { FormulaContext } from './values';
@@ -100,7 +101,7 @@ export const CanvasDesignerScreen: React.FC = () => {
     <SafeAreaView style={styles.fill} edges={['top']}>
       <ScreenHeader title="Canvas widget" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Text style={muted}>Add it from your home screen: touch and hold, Widgets, Atlas canvas. Or ask Atlas in a chat, for example: make my widget show the time, the battery as a ring and the weather.</Text>
+        <DescribeWidget design={design} onNote={setNote} onDesign={(d) => { const issues = setDesign(d); setSelected(null); bump(); return issues; }} />
         {drawn && (
           <CanvasStage design={design} render={drawn.render} ctx={drawn.ctx} width={Math.min(width - SPACING.lg * 2, 480)} selected={selected}
             onSelect={setSelected} onChange={(i, p) => { updateLayer(i, p); bump(); }} onNote={setNote} />
@@ -115,51 +116,65 @@ export const CanvasDesignerScreen: React.FC = () => {
         )}
         {note && <Text style={muted} testID="canvas-note">{note}</Text>}
 
-        <Text style={[styles.heading, { color: colors.text }]}>Layers, back to front</Text>
-        {design.layers.length === 0 && <Text style={muted}>No layers yet. Add one below.</Text>}
-        {design.layers.map((layer, i) => (
-          <LayerEditor key={`${version}-${i}-${layer.kind}`} layer={layer} path={[i]} count={design.layers.length} selected={selected === i} actions={actions} />
-        ))}
-        <View style={styles.row}>
-          {KINDS.map((k) => <Button key={k.kind} title={`Add ${k.label.toLowerCase()}`} variant="outline" size="small" onPress={() => addLayer(k.kind)} testID={`canvas-add-${k.kind}`} />)}
-        </View>
-
-        <Text style={[styles.heading, { color: colors.text }]}>The widget's own values</Text>
-        <GlobalsEditor key={`g-${version}`} globals={design.globals} onChange={(globals) => setDesign({ ...design, globals })} />
-
-        <Text style={[styles.heading, { color: colors.text }]}>Tapping anywhere else</Text>
-        <TapPicker key={`bg-${version}`} value={design.tap} onChange={(tap) => setDesign({ ...design, tap })} testID="canvas-tap" />
-
-        <Text style={[styles.heading, { color: colors.text }]}>What the widget may read</Text>
-        {PERMISSIONS.map((p) => (
-          <View key={p.id} style={styles.switchRow}>
-            <Text style={[styles.text, { color: colors.text }]}>{p.label}</Text>
-            <Switch value={granted.includes(p.id)} onValueChange={(on) => setGranted(p.id, on)} testID={`canvas-allow-${p.id}`} />
-          </View>
-        ))}
-        <Text style={muted}>The song playing and your notifications need Android's notification access for Atlas. The Wi-Fi name also needs location.</Text>
-        <Button title="Allow music and notifications" variant="outline" size="small" testID="canvas-allow-notifications"
-          onPress={() => { openNotificationAccess().then((ok) => { if (!ok) setNote('This device has no page for that.'); }).catch(() => undefined); }} />
-
-        <Text style={[styles.heading, { color: colors.text }]}>Widgets on your home screen</Text>
-        <PlacedWidgets designs={choices} onNote={setNote} />
-
-        <SavedDesigns design={design} onUse={(d) => { const issues = setDesign(d); bump(); return issues; }} onNote={setNote} />
-
-        <Text style={[styles.heading, { color: colors.text }]}>Design as JSON</Text>
-        {json === null ? (
-          <Button title="Edit as JSON" variant="outline" onPress={() => setJson(JSON.stringify(design, null, 2))} testID="canvas-json-open" />
-        ) : (
-          <>
-            <TextInput value={json} onChangeText={setJson} multiline autoCapitalize="none" autoCorrect={false}
-              style={[styles.json, { color: colors.text, borderColor: colors.border }]} testID="canvas-json" />
+        <Fold key={`layers-${selected ?? 'none'}`} title={`Layers (${design.layers.length})`} defaultOpen={selected !== null} testID="canvas-fold-layers">
+          <View style={styles.section}>
+            <Text style={muted}>Back to front. The layer picked on the preview is marked.</Text>
+            {design.layers.map((layer, i) => (
+              <LayerEditor key={`${version}-${i}-${layer.kind}`} layer={layer} path={[i]} count={design.layers.length} selected={selected === i} actions={actions} />
+            ))}
             <View style={styles.row}>
-              <Button title="Save" onPress={applyJson} testID="canvas-json-save" />
-              <Button title="Cancel" variant="outline" onPress={() => setJson(null)} />
+              {KINDS.map((k) => <Button key={k.kind} title={`Add ${k.label.toLowerCase()}`} variant="outline" size="small" onPress={() => addLayer(k.kind)} testID={`canvas-add-${k.kind}`} />)}
             </View>
-          </>
-        )}
-        <Button title="Start over" variant="outline" onPress={() => { reset(); bump(); setNote('Back to the starting design.'); }} testID="canvas-reset" />
+          </View>
+        </Fold>
+
+        <Fold title="Starter widgets and saved designs" testID="canvas-fold-designs">
+          <SavedDesigns design={design} onUse={(d) => { const issues = setDesign(d); bump(); return issues; }} onNote={setNote} />
+        </Fold>
+
+        <Fold title="Widgets on your home screen" testID="canvas-fold-placed">
+          <View style={styles.section}>
+            <Text style={muted}>Add one from your home screen: touch and hold, Widgets, Atlas canvas. Each one can show a different design.</Text>
+            <PlacedWidgets designs={choices} onNote={setNote} />
+          </View>
+        </Fold>
+
+        <Fold title="Taps, values and what it may read" testID="canvas-fold-settings">
+          <View style={styles.section}>
+            <Text style={[styles.label, { color: colors.text }]}>Tapping anywhere else</Text>
+            <TapPicker key={`bg-${version}`} value={design.tap} onChange={(tap) => setDesign({ ...design, tap })} testID="canvas-tap" />
+            <Text style={[styles.label, { color: colors.text }]}>The widget's own values</Text>
+            <GlobalsEditor key={`g-${version}`} globals={design.globals} onChange={(globals) => setDesign({ ...design, globals })} />
+            <Text style={[styles.label, { color: colors.text }]}>What the widget may read</Text>
+            {PERMISSIONS.map((p) => (
+              <View key={p.id} style={styles.switchRow}>
+                <Text style={[styles.text, { color: colors.text }]}>{p.label}</Text>
+                <Switch value={granted.includes(p.id)} onValueChange={(on) => setGranted(p.id, on)} testID={`canvas-allow-${p.id}`} />
+              </View>
+            ))}
+            <Text style={muted}>The song playing and your notifications need Android's notification access for Atlas. The Wi-Fi name also needs location.</Text>
+            <Button title="Allow music and notifications" variant="outline" size="small" testID="canvas-allow-notifications"
+              onPress={() => { openNotificationAccess().then((ok) => { if (!ok) setNote('This device has no page for that.'); }).catch(() => undefined); }} />
+          </View>
+        </Fold>
+
+        <Fold title="Advanced: the design as JSON, start over" testID="canvas-fold-advanced">
+          <View style={styles.section}>
+            {json === null ? (
+              <Button title="Edit as JSON" variant="outline" onPress={() => setJson(JSON.stringify(design, null, 2))} testID="canvas-json-open" />
+            ) : (
+              <>
+                <TextInput value={json} onChangeText={setJson} multiline autoCapitalize="none" autoCorrect={false}
+                  style={[styles.json, { color: colors.text, borderColor: colors.border }]} testID="canvas-json" />
+                <View style={styles.row}>
+                  <Button title="Save" onPress={applyJson} testID="canvas-json-save" />
+                  <Button title="Cancel" variant="outline" onPress={() => setJson(null)} />
+                </View>
+              </>
+            )}
+            <Button title="Start over" variant="outline" onPress={() => { reset(); bump(); setNote('Back to the starting design.'); }} testID="canvas-reset" />
+          </View>
+        </Fold>
       </ScrollView>
     </SafeAreaView>
   );
@@ -168,7 +183,8 @@ export const CanvasDesignerScreen: React.FC = () => {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   body: { padding: SPACING.lg, gap: SPACING.md },
-  heading: { ...TYPOGRAPHY.h3 },
+  label: { ...TYPOGRAPHY.body },
+  section: { gap: SPACING.md },
   text: { ...TYPOGRAPHY.body, flex: 1 },
   meta: { ...TYPOGRAPHY.meta },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },

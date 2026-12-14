@@ -24,11 +24,15 @@ it('works out typed fields and gradient ends', () => {
 it('shows the layers, adds one and saves a design typed as JSON', async () => {
   const screen = render(<CanvasDesignerScreen />);
   await waitFor(() => expect(screen.getByTestId('canvas-preview')).toBeTruthy());
+  // The layers start folded away, so the screen opens on the describe box and the preview.
+  expect(screen.queryByTestId('canvas-layer-0')).toBeNull();
+  fireEvent.press(screen.getByTestId('canvas-fold-layers-toggle'));
   expect(screen.getByTestId(`canvas-layer-${DEFAULT_CANVAS.layers.length - 1}`)).toBeTruthy();
   fireEvent.press(screen.getByTestId('canvas-add-shape'));
   expect(useCanvasWidget.getState().design.layers).toHaveLength(DEFAULT_CANVAS.layers.length + 1);
   fireEvent.press(screen.getByTestId('canvas-layer-hide-0'));
   expect(useCanvasWidget.getState().design.layers[0].hidden).toBe(true);
+  fireEvent.press(screen.getByTestId('canvas-fold-advanced-toggle'));
   fireEvent.press(screen.getByTestId('canvas-json-open'));
   fireEvent.changeText(screen.getByTestId('canvas-json'), JSON.stringify({ name: 'Tiny', layers: [{ kind: 'text', text: 'Hi' }, { kind: 'blob' }] }));
   fireEvent.press(screen.getByTestId('canvas-json-save'));
@@ -55,6 +59,7 @@ it('sets taps and show-when rules by hand', async () => {
   NativeModules.AtlasWidgets = { listLaunchableApps: jest.fn().mockResolvedValue(JSON.stringify([{ label: 'Music', package: 'com.example.music' }])) };
   const screen = render(<CanvasDesignerScreen />);
   await waitFor(() => expect(screen.getByTestId('canvas-preview')).toBeTruthy());
+  fireEvent.press(screen.getByTestId('canvas-fold-layers-toggle'));
   fireEvent.changeText(screen.getByTestId('canvas-layer-tap-0'), 'ask:What is on today?');
   expect(useCanvasWidget.getState().design.layers[0].tap).toBe('ask:What is on today?');
   fireEvent.changeText(screen.getByTestId('canvas-layer-tap-0'), 'https:/');
@@ -68,6 +73,7 @@ it('sets taps and show-when rules by hand', async () => {
   expect(useCanvasWidget.getState().design.layers[1].tap).toBe('app:com.example.music');
   fireEvent.changeText(screen.getByTestId('canvas-layer-visible-0'), 'bi(level) < 20');
   expect(useCanvasWidget.getState().design.layers[0].visible).toBe('bi(level) < 20');
+  fireEvent.press(screen.getByTestId('canvas-fold-settings-toggle'));
   fireEvent.changeText(screen.getByTestId('canvas-tap'), 'run:Morning news');
   expect(useCanvasWidget.getState().design.tap).toBe('run:Morning news');
   delete NativeModules.AtlasWidgets;
@@ -96,6 +102,9 @@ it('adds a starter, undoes a change, and places widgets', async () => {
   };
   useCanvasWidget.setState({ past: [], future: [] });
   const screen = render(<CanvasDesignerScreen />);
+  fireEvent.press(screen.getByTestId('canvas-fold-placed-toggle'));
+  fireEvent.press(screen.getByTestId('canvas-fold-designs-toggle'));
+  fireEvent.press(screen.getByTestId('canvas-fold-layers-toggle'));
   await waitFor(() => expect(screen.getByText(/Widget 1: Clock and battery/)).toBeTruthy());
   fireEvent.press(screen.getByTestId('canvas-starter-add-preset-uv'));
   expect(useCanvasLibrary.getState().saved[0].name).toBe('UV today');
