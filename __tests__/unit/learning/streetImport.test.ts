@@ -4,35 +4,35 @@ import { Playbook } from '../../../src/learning/playbook';
 import { MemoryLedger } from '../../../src/learning/memoryLedger';
 import { memoryKnowledgeDb } from '../../harness/memoryKnowledgeDb';
 
-const T = 'Law-firm pricing';
+const T = 'Bakery pricing';
 const NOW = '2026-12-14T00:00:00.000Z';
 const hash = (c: string) => c.repeat(64);
 const capsule = (id: string, over: Record<string, unknown> = {}) => JSON.stringify({
   schemaVersion: 1, capsuleId: id, status: 'accepted', createdAt: '2026-10-01T00:00:00Z',
-  core: { question: 'Does a 5% rate rise lower realization?', evidence: ['Firm data: realization fell from 91% to 88% after the last rise.'], finding: 'Realization fell three points after the last rise.', uncertainty: 'One firm, one year.', nextAction: 'Track it monthly.' },
+  core: { question: 'Does a price rise lower repeat orders?', evidence: ['Shop ledger: repeat orders fell from 60 to 54 after the last rise.'], finding: 'Repeat orders fell after the last rise.', uncertainty: 'One shop, one year.', nextAction: 'Track it monthly.' },
   review: { louisDecision: 'ACCEPT', caineGate: 'PASS' }, ...over,
 });
 const files = (): Record<string, string> => ({
   [`StreetAdvisoryData/learning/knowledge/records/${hash('a')}.json`]: capsule(hash('a')),
-  [`StreetAdvisoryData/learning/knowledge/records/${hash('b')}.json`]: capsule(hash('b'), { core: { question: 'Old question about rates?', finding: 'An old finding.', evidence: [] } }),
+  [`StreetAdvisoryData/learning/knowledge/records/${hash('b')}.json`]: capsule(hash('b'), { core: { question: 'Old question about prices?', finding: 'An old finding.', evidence: [] } }),
   [`StreetAdvisoryData/learning/knowledge/records/${hash('c')}.json`]: capsule(hash('c'), { status: 'rejected' }),
   'StreetAdvisoryData/learning/knowledge/lifecycle-index.json': JSON.stringify({ schemaVersion: 1, entries: [
     { capsuleId: hash('a'), classification: 'TIME_SENSITIVE', retrievalState: 'CAUTION' },
     { capsuleId: hash('b'), classification: 'CURRENT', retrievalState: 'SUPERSEDED', supersededBy: hash('a') },
   ] }),
-  'StreetAdvisoryData/learning/feedback/outcomes.jsonl': `${JSON.stringify({ recordedAt: '2026-11-01T00:00:00Z', reportId: 'R-7', sourceType: 'client-feedback', outcome: 'adopted', rating: 4, feedback: 'Used the tiered rate plan.' })}\nnot json\n`,
+  'StreetAdvisoryData/learning/feedback/outcomes.jsonl': `${JSON.stringify({ recordedAt: '2026-11-01T00:00:00Z', reportId: 'R-7', sourceType: 'client-feedback', outcome: 'adopted', rating: 4, feedback: 'Used the tiered price plan.' })}\nnot json\n`,
   'StreetAdvisoryData/learning/evolution/ledger.json': JSON.stringify({ questions: [
-    { question: 'How should a firm phase in a rate increase for legacy clients?', status: 'approved' },
+    { question: 'How should a bakery phase in a price rise for regular customers?', status: 'approved' },
     { question: 'Is this still waiting for review?', status: 'awaiting-judge' },
   ] }),
   'Application/data/street-school.json': JSON.stringify({
-    marketSnapshotAsOf: '2026-08-28',
-    formulaLibrary: [{ id: 'utilization', name: 'Utilization rate', formula: 'billable_hours / available_hours', definition: 'Share of available time billed.', cautions: ['Use the same denominator.'] }],
-    marketData: [{ id: 'clio-2025-utilization', metric: 'Average utilization rate', value: 38, unit: 'percent', period: '2025', geography: 'United States', sourceName: 'Clio Legal Trends benchmarks', sourceUrl: 'https://www.clio.com/resources/legal-trends/benchmarks/', published: '2025', retrieved: '2026-08-28', caveat: 'Platform-derived benchmark.' }],
-    practiceProblems: [{ id: 'SA-P001', synthetic: true, prompt: 'A lawyer has 40 available hours and bills 11.2. What is utilization?', workedAnswer: 'Utilization = 11.2 / 40 = 28.0%.', commonErrors: ['denominator'] }],
+    marketSnapshotAsOf: '2026-01-01',
+    formulaLibrary: [{ id: 'sell-through', name: 'Sell-through', formula: 'loaves_sold / loaves_baked', definition: 'Share of the day\'s bake that sold.', cautions: ['Count the same day for both.'] }],
+    marketData: [{ id: 'example-sell-through', metric: 'Average sell-through', value: 80, unit: 'percent', period: '2025', geography: 'Example town', sourceName: 'Example survey', sourceUrl: 'https://example.com/survey', published: '2025', retrieved: '2026-01-01', caveat: 'Made up for this test.' }],
+    practiceProblems: [{ id: 'T-1', synthetic: true, prompt: 'A bakery bakes 50 loaves and sells 41. What is sell-through?', workedAnswer: 'Sell-through = 41 / 50 = 82%.', commonErrors: ['denominator'] }],
   }),
-  'Application/data/methodology.default.json': JSON.stringify({ stages: [{ id: 'scope', name: 'Scope the decision', controllerGate: 'Define the decision and the unknowns before analysis.' }], truthBoundary: { missingEvidenceRemainsUnknown: true, notARule: true } }),
-  'Application/agent-guides/STREET-METHODOLOGY.md': '# Street\n\n1. **Scope the decision.** State the decision and its unknowns.\n- short\n',
+  'Application/data/methodology.default.json': JSON.stringify({ stages: [{ id: 'frame', name: 'Frame the question', controllerGate: 'Write down what must be decided and what is unknown.' }], truthBoundary: { checkEveryTotal: true, notOn: false, 'not a key': true } }),
+  'Application/agent-guides/STREET-METHODOLOGY.md': '# Guide\n\n1. **Frame the question.** Write down what must be decided first.\n- short\n',
   'Application/models/huge.gguf': 'not read',
 });
 
@@ -41,7 +41,7 @@ describe('bringing Street Advisory into Atlas', () => {
     const plan = planStreetImport(files(), T, NOW);
     expect(plan.counts).toEqual({ capsules: 1, retiredCapsules: 1, marketFacts: 1, formulas: 1, examples: 1, methodSteps: 2, guideLessons: 1, feedback: 1, questions: 1 });
     expect(plan.records.every((r: any) => !('topic' in r) || r.topic === T)).toBe(true);
-    expect(plan.questions).toEqual(['How should a firm phase in a rate increase for legacy clients?']);
+    expect(plan.questions).toEqual(['How should a bakery phase in a price rise for regular customers?']);
     expect(plan.skipped.some((s) => /not an accepted/.test(s))).toBe(true);
     expect(plan.skipped.some((s) => /line 2: not valid JSON/.test(s))).toBe(true);
     expect(describeStreetImport(plan.counts)).toContain('1 finding');
@@ -54,17 +54,17 @@ describe('bringing Street Advisory into Atlas', () => {
     expect(live.status).toBe('candidate');
     expect(live.uncertainty).toMatch(/caution/);
     expect(live.uncertainty).toMatch(/time-sensitive/);
-    expect(live.citations[0].passage).toContain('realization fell');
+    expect(live.citations[0].passage).toContain('repeat orders fell');
     expect(claims.find((c) => c.id === `street:${hash('b')}`).status).toBe('superseded');
-    const market = claims.find((c) => c.id === 'street:market:clio-2025-utilization');
-    expect(market.citations[0]).toMatchObject({ url: 'https://www.clio.com/resources/legal-trends/benchmarks/', retrieved_at: '2026-08-28' });
+    const market = claims.find((c) => c.id === 'street:market:example-sell-through');
+    expect(market.citations[0]).toMatchObject({ url: 'https://example.com/survey', retrieved_at: '2026-01-01' });
   });
 
   it('keeps made-up practice cases out of the facts, marked as made up', () => {
     const plan = planStreetImport(files(), T, NOW);
     const example = plan.records.find((r: any) => r.recordType === 'playbook' && r.kind === 'example') as any;
     expect(example.text).toMatch(/^Made-up practice case, not market evidence/);
-    expect(plan.records.filter((r: any) => r.recordType === 'claim').some((c: any) => /11\.2/.test(c.claim))).toBe(false);
+    expect(plan.records.filter((r: any) => r.recordType === 'claim').some((c: any) => /41 \/ 50/.test(c.claim))).toBe(false);
   });
 
   it('writes into the ledger once: importing the same export again adds nothing', () => {

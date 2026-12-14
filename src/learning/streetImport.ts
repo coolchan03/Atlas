@@ -153,13 +153,8 @@ function practiceCases(data: Json, ctx: Ctx): void {
   }
 }
 
-const TRUTH_RULES: Record<string, string> = {
-  controllerOwnsArithmetic: 'Work every number out step by step from the inputs; never estimate a figure you can calculate.',
-  missingEvidenceRemainsUnknown: 'When an input is missing, say it is unknown; never fill it with a plausible number or a partial total.',
-  rawFeedbackNeverAutoPromotes: 'Client or operator feedback is evidence about how advice worked, not proof of a fact.',
-  syntheticPracticeNeverBecomesMarketEvidence: 'Never cite a made-up practice case as market evidence.',
-  actionsMustBeTraceableToReviewedFinding: 'Every recommended action must trace back to a reviewed finding.',
-};
+/** A truth rule's own name in the person's file, in plain words ("missingEvidenceRemainsUnknown" to "missing evidence remains unknown"). Atlas ships no rule text of its own. */
+const ruleWords = (key: string): string => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
 
 function methodology(files: Record<string, string>, ctx: Ctx): void {
   const { plan } = ctx;
@@ -171,7 +166,7 @@ function methodology(files: Record<string, string>, ctx: Ctx): void {
     plan.records.push(lesson(ctx, 'checklist', { text: `${str(s.name, 120)}: ${str(s.controllerGate, 400)}`, source: 'methodology' }));
   }
   for (const [rule, on] of Object.entries(data.truthBoundary ?? {})) {
-    if (on === true && TRUTH_RULES[rule]) { plan.records.push(lesson(ctx, 'pitfall', { text: TRUTH_RULES[rule], source: 'truth rule' })); }
+    if (on === true && /^[a-z][A-Za-z0-9]{5,79}$/.test(rule)) plan.records.push(lesson(ctx, 'pitfall', { text: `Street Advisory rule: ${ruleWords(rule)}.`, source: 'truth rule' }));
   }
 }
 
