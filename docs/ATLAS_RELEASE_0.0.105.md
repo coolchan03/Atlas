@@ -854,6 +854,19 @@ See the end of this file (filled in after the final CI run).
 - 0.0.250: Workstation and accounting reliability. Company form state resets between runs; conflicting operations are blocked. Device-encrypted workflow history migrates legacy records only after verified read-back. Extract document fields with evidence and approve CSV exports; create editable project research notebooks. Retain prior chat summaries and reject context exhaustion explicitly. Invalid reasoning settings use a safe default.
 - 0.0.249: Accountant mode adds separate companies and accounts, account-specific categorization rules, statement years, and approval of new categories. Read-only GnuCash XML, gzip XML and SQLite imports preserve posted splits and exact rational amounts. Added trial balance, period income and expense, account registers, CSV exports and device-encrypted book storage. Physical-device import testing is still needed.
 
+- 0.0.265: A new look and icon, and Atlas for Windows runs from a flash drive. Changes since 0.0.264 (build 570).
+  New look
+  - Quiet is the new default: calm graphite and warm paper surfaces with one amber accent, Space Grotesk headings and Inter text.
+  - New North needle app icon on Android, Windows and the web app.
+  - Every palette, accent, font, skin, background picture and imported theme still works. The Atlas classic skin brings back the earlier look in one tap.
+  Windows from a flash drive
+  - New FlashDrive zip: unzip it onto a flash drive and run Atlas.exe there. Chats, models, settings, caches and logs stay in the AtlasData folder beside it, and Atlas writes nothing to the PC's own folders.
+  - It keeps working when the drive gets a different letter on another PC. Local search sets itself up again for the new letter and reuses what it already downloaded.
+  - The Portable exe now keeps its data beside itself too. The zip starts faster from a drive, because the exe unpacks itself to the PC's temp folder each time.
+  - A flash-drive copy checks GitHub for newer Windows versions and opens the download page, since the installer's updater can't update it.
+  - Saved API keys are locked to the Windows account that saved them, so enter them again on a new PC.
+  - The zip that was called Setup.zip is now FlashDrive.zip.
+
 - 0.0.264: Job applications, a practice manager for consultants and bookkeepers, new Roundtable rooms, quick answers with sources, a folder helper, and a chat-first Windows layout. Changes since 0.0.263 (build 569).
   Jobs
   - Paste a job posting to start its kit: a company brief with sources, a resume tailored from your own resume, a cover letter draft, follow-up reminders and the interview date.
