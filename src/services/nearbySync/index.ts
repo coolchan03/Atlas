@@ -22,7 +22,9 @@ import { useRecordings } from '../../atlasRecorder/store';
 import { codeForLink, formatCode } from '../../pairing/pairingCode';
 
 /** How long the inviting phone waits for the person to confirm the code. The native side gives up after about 105 seconds. */
-const PAIRING_CONFIRM_MS = 90 * 1000;
+// The inviting phone's native side waits 105 s for this phone's answer (AtlasNearbySyncModule). The code check and the wait for a
+// running sync happen at the same time and both end by 75 s, leaving time to merge and answer before the native side gives up.
+const PAIRING_CONFIRM_MS = 75 * 1000;
 const PAIRING_WAIT_MS = 45 * 1000; // joining a pairing waits this long for a running background sync
 const PREF = 'atlas-sync-enabled-v1';
 const SHARE_SECRETS_PREF = 'atlas-sync-share-credentials-v1';
@@ -284,8 +286,11 @@ class NearbySyncService {
       if (message.newPair) {
         this.pairing = true; // no background sync starts while the person checks the code
         try {
-          if (!(await this.confirmPairing())) throw new Error('The pairing code was not confirmed on this phone');
-          if (!(await this.waitUntilIdle(PAIRING_WAIT_MS))) throw new Error('A sync with another phone is still running. Try pairing again in a minute.');
+          // A running background sync finishes while the person compares the codes, instead of after.
+          const idle = this.waitUntilIdle(PAIRING_WAIT_MS);
+          const confirmed = await this.confirmPairing();
+          if (!confirmed) throw new Error('The pairing code was not confirmed on this phone');
+          if (!(await idle)) throw new Error('A sync with another phone is still running. Try pairing again in a minute.');
         } finally { this.pairing = false; }
         this.inviteLink = null;
       }
