@@ -31,8 +31,27 @@ export function convertStatementText(text: string, year?: number): StatementRepo
 
 const dollars = (cents: number): string => `${cents < 0 ? '-' : ''}${Math.floor(Math.abs(cents) / 100)}.${String(Math.abs(cents) % 100).padStart(2, '0')}`;
 
+/** The marker the document reader adds when it cut a file to fit the chat model's context. */
+const CUT_MARK = '[Content truncated due to length]';
+/** The statement tool reads the whole file with code, so it is not bound by the chat model's context. */
+const WHOLE_FILE_CHARS = 2_000_000;
+
+/**
+ * An attached document keeps only what fits the chat model (about twice the context length in characters), so a long
+ * statement arrives cut short and the balance check fails on missing rows. The tool reads the saved file again in full.
+ */
+async function wholeText(found: { name: string; text: string; uri?: string }): Promise<string> {
+  if (!found.uri || !found.text.includes(CUT_MARK)) return found.text;
+  try {
+    const { documentService } = require('../services/documentService') as typeof import('../services/documentService');
+    return await documentService.textFromPicked(found.uri, found.name, WHOLE_FILE_CHARS);
+  } catch {
+    return found.text;
+  }
+}
+
 /** The newest attached document of the open chat, or the one with this name. */
-function attachedStatement(fileName: string): { name: string; text: string } | null {
+function attachedStatement(fileName: string): { name: string; text: string; uri?: string } | null {
   const chat = useChatStore.getState();
   const conversation = chat.conversations.find((c) => c.id === chat.activeConversationId);
   const want = fileName.trim().toLowerCase();
@@ -40,7 +59,7 @@ function attachedStatement(fileName: string): { name: string; text: string } | n
     for (const a of message.attachments ?? []) {
       if (a.type !== 'document') continue;
       if (want && !(a.fileName ?? '').toLowerCase().includes(want)) continue;
-      return { name: a.fileName ?? 'statement', text: a.textContent ?? '' };
+      return { name: a.fileName ?? 'statement', text: a.textContent ?? '', uri: a.uri };
     }
   }
   return null;
@@ -68,7 +87,7 @@ export async function runStatementTool(args: Record<string, unknown>): Promise<s
     return `"${found.name}" has no readable text, so it is probably a scan. Attach each page as a photo instead and read the transactions from the pictures, then use this tool again with the text you read.`;
   }
   const year = Number(args.year) || undefined;
-  const report = convertStatementText(found.text, year);
+  const report = convertStatementText(pasted ? found.text : await wholeText(found), year);
   if (!report.parsed.rows.length) return `Found no transactions in "${found.name}". The lines may not start with a date. Show the first lines of the statement to the person and ask how it is laid out.`;
   const stem = (found.name.replace(/\.[^.]+$/, '') || 'statement').replace(/[^\w.-]+/g, '_');
   const DT = require('../atlasTools/deviceTools') as typeof import('../atlasTools/deviceTools');
