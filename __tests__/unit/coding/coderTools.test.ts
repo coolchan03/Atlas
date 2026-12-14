@@ -92,3 +92,14 @@ it('counts a saved work plan as the plan a big coding job needs', async () => {
   await runWorkPlanTool({ action: 'set', goal: 'Build the shop site', steps: 'Pages\nCart\nCheckout' }, { conversationId: 'plan-chat' });
   expect(hasPlan('plan-chat')).toBe(true);
 });
+
+it('still counts a saved work plan after a restart, but not one whose steps are all done', () => {
+  const { usePlanStore } = require('../../../src/plans/workPlan');
+  usePlanStore.setState({ plans: {
+    open: { goal: 'Shop', steps: [{ text: 'Cart', done: false }], notes: [], updatedAt: 1 },
+    finished: { goal: 'Blog', steps: [{ text: 'Posts', done: true }], notes: [], updatedAt: 1 },
+  } });
+  expect(hasPlan('open')).toBe(true);
+  expect(hasPlan('finished')).toBe(false);
+  expect(hasPlan('none')).toBe(false);
+});
