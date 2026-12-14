@@ -8,7 +8,7 @@ import type { DataSource, Permission } from '../design';
 import type { FormulaContext } from './values';
 
 /** The canvas widget adds one permission to the designer's: showing chat titles on the home screen. */
-export type CanvasPermission = Permission | 'chats';
+export type CanvasPermission = Permission | 'chats' | 'web';
 export interface CanvasSource { id: string; label: string; needs: CanvasPermission[]; read: () => Promise<string[]> }
 
 const WEATHER_MS = 30 * 60 * 1000;

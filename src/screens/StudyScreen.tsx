@@ -379,6 +379,14 @@ export const StudyScreen: React.FC = () => {
     setPlaying(null);
     if (finished) { setResumeAt(0); if (isBrief) { useBriefPrefs.getState().set({ listened: null }); setMedia('off'); } }
   };
+  // Opened from a widget's "latest news" tap: play the briefing once the voices are known.
+  const autoPlayed = useRef(false);
+  React.useEffect(() => {
+    if (route.params?.autoPlay !== true || autoPlayed.current || !view?.podcast || !voices.length) return;
+    autoPlayed.current = true;
+    const items = view.podcast.map((l) => ({ text: l.text, ...castVoice(l.host, view.hosts ?? 2) }));
+    void play(items, resumeAt, { audioKey: `${projectId}-${view.createdAt}`, storyStarts: view.storyStarts ?? [] });
+  }, [view, voices]); // eslint-disable-line react-hooks/exhaustive-deps -- plays once, when the briefing and voices are ready
   const halt = () => {
     playToken.current++; stopRef.current = true; stop(); stopPodcastAudio();
     if (nativePlayer.isAvailable()) nativePlayer.stop();

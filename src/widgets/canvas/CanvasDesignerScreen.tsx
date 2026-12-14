@@ -82,7 +82,7 @@ export const CanvasDesignerScreen: React.FC = () => {
       <ScreenHeader title="Canvas widget" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={muted}>Add it from your home screen: touch and hold, Widgets, Atlas canvas. Or ask Atlas in a chat, for example: make my widget show the time, the battery as a ring and the weather.</Text>
-        {drawn && <CanvasPreview render={drawn.render} live={drawn.ctx} width={Math.min(width - SPACING.lg * 2, 480)} />}
+        {drawn && <CanvasPreview render={drawn.render} ctx={drawn.ctx} width={Math.min(width - SPACING.lg * 2, 480)} />}
         {!!drawn?.render.errors.length && (
           <View testID="canvas-errors">{drawn.render.errors.map((e) => <Text key={e} style={[styles.meta, { color: colors.error }]}>{e}</Text>)}</View>
         )}

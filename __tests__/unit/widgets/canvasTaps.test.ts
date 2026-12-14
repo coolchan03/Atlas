@@ -3,6 +3,8 @@ import { renderWith, designTexts } from '../../../src/widgets/canvas/resolveCanv
 import { normalizeCanvas } from '../../../src/widgets/canvas/canvasDesign';
 import { weatherIcon, sourcesNamed } from '../../../src/widgets/canvas/canvasSources';
 import type { FormulaContext } from '../../../src/widgets/canvas/values';
+import { fillLive } from '../../../src/widgets/canvas/formula';
+import { liveLayer } from '../../../src/widgets/canvas/CanvasPreview';
 
 const ctx: FormulaContext = {
   now: new Date(2027, 0, 5, 19, 7, 3),
@@ -29,7 +31,7 @@ describe('canvas widget taps', () => {
     expect(tapTarget('geo:0,0?q=coffee')).toBe('geo:0,0?q=coffee');
   });
   it('turns down taps it cannot vouch for', () => {
-    for (const bad of ['http://example.com', 'javascript:alert(1)', 'atlas://app/delete', 'atlas://sync?id=1', 'ask:', 'run:  ', 'app:notapackage',
+    for (const bad of ['javascript:alert(1)', 'atlas://app/delete', 'atlas://sync?id=1', 'ask:', 'run:  ', 'app:notapackage',
       'system:format_phone', 'intent:android.intent.action.DELETE', 'tel:call-me', 'file:///sdcard/x', 42, null]) {
       expect(tapTarget(bad)).toBeUndefined();
     }
@@ -46,10 +48,15 @@ describe('canvas widget taps', () => {
 });
 
 describe('formula colors, icons and show-when rules', () => {
-  it('works out a color formula now', () => {
+  it('works out a color formula now, and leaves one that changes with the battery for the phone', () => {
+    const now = renderWith(design([{ kind: 'text', name: 'Hot', text: 'x', color: '$if(3 > 2, "#EF4444", "#34D399")$' }]), ctx);
+    expect(now.layers[0]).toMatchObject({ k: 'text', color: '#EF4444' });
     const d = design([{ kind: 'text', name: 'Low', text: 'x', color: '$if(bi(level) < 20, "#EF4444", "#34D399")$' }]);
     const r = renderWith(d, ctx);
-    expect(r.layers[0]).toMatchObject({ k: 'text', color: '#EF4444' });
+    const l = r.layers[0] as { color: string };
+    expect(l.color).toContain('\u0001x:');
+    expect(fillLive(l.color, ctx)).toBe('#EF4444');
+    expect(fillLive(l.color, { ...ctx, battery: { ...ctx.battery, level: 90 } })).toBe('#34D399');
     expect(r.errors).toEqual([]);
   });
   it('falls back to white when a color formula gives no color', () => {
@@ -63,7 +70,13 @@ describe('formula colors, icons and show-when rules', () => {
       { kind: 'text', name: 'Morning', text: 'Good morning', visible: 'df(H) < 12' },
       { kind: 'text', name: 'Always', text: 'Hi' },
     ]);
-    expect(renderWith(d, ctx).layers.map((l) => l.name)).toEqual(['Charge me', 'Always']);
+    const layers = renderWith(d, ctx).layers;
+    expect(layers.map((l) => l.name)).toEqual(['Charge me', 'Morning', 'Always']);
+    expect(liveLayer(layers[0], ctx)).not.toBeNull();
+    expect(liveLayer(layers[1], ctx)).toBeNull();
+    expect(liveLayer(layers[0], { ...ctx, battery: { ...ctx.battery, level: 90 } })).toBeNull();
+    const hidden = renderWith(design([{ kind: 'text', name: 'Never', text: 'x', visible: '1 > 2' }]), ctx);
+    expect(hidden.layers).toEqual([]);
   });
   it('draws the weather icon from the weather source', () => {
     const d = design([{ kind: 'icon', name: 'Sky', icon: '$src(weather, 6)$' }]);
