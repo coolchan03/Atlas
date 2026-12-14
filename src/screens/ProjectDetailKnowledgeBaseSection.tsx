@@ -16,6 +16,7 @@ import { useProjectStore } from '../stores/projectStore';
 import type { RagDocument } from '../services/rag';
 import { isPickerStuck } from '../utils/pickerErrorUtils';
 import { EmptyState } from '../components/EmptyState';
+import { AddLinkBox } from '../knowledge/AddLinkBox';
 
 const formatFileSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`;
@@ -123,6 +124,8 @@ export const KnowledgeBaseSection: React.FC<KBSectionProps> = ({ projectId, colo
           <Icon name="chevron-right" size={16} color={colors.textMuted} style={styles.navIcon} />
         </View>
       </TouchableOpacity>
+
+      <AddLinkBox projectId={projectId} onSaved={() => { void loadKbDocs(); }} />
 
       {indexingFile && (
         <View style={styles.kbIndexing}>
