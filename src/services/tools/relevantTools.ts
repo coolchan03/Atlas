@@ -37,6 +37,7 @@ const TRIGGERS: Record<string, RegExp> = {
   write_file: /\b(write|save|create|make|edit|file|document|markdown|csv|note|export|draft)\b/i,
   edit_presentation: /\b(edit|change|fix|replace|update|revise)\b[^.]{0,40}\b(pptx|powerpoint|slides?|deck|presentation)\b/i,
   edit_spreadsheet: /\b(edit|change|set|fill|update|fix)\b[^.]{0,40}\b(xlsx|excel|spreadsheet|cells?|workbook|sheet)\b/i,
+  edit_pdf: /\b(edit|change|rotate|turn|remove|delete|move|reorder|add|insert|merge|join|combine|stamp|write|fix|replace)\b[^.]{0,50}\bpdfs?\b|\bpdfs?\b[^.]{0,50}\b(pages?|rotate|merge|reorder)\b/i,
   create_document: /\b(make|create|write|draft|new|build|generate)\b[^.]{0,40}\b(docx|word (?:doc|document|file)|word)\b/i,
   create_spreadsheet: /\b(make|create|new|build|generate|put)\b[^.]{0,40}\b(xlsx|excel|spreadsheet|workbook)\b/i,
   create_presentation: /\b(make|create|new|build|generate)\b[^.]{0,40}\b(pptx|powerpoint|deck|slides|presentation)\b/i,

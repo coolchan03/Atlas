@@ -128,6 +128,57 @@ class PDFExtractorModule(reactContext: ReactApplicationContext) : ReactContextBa
     }
 
     /**
+     * Where `text` is on one page (0-based): one box per place it appears, in PDF points with the origin at the bottom left, plus the
+     * font size there. Used to cover old words and write new ones over them. A box of a match that runs onto a second line spans both.
+     */
+    @ReactMethod
+    fun findText(filePath: String, pageIndex: Double, text: String, promise: Promise) {
+        Thread {
+            try {
+                val file = File(filePath)
+                if (!file.exists()) { safeReject(promise, "PDF_ERROR", "File not found: $filePath"); return@Thread }
+                val core = PdfiumCore(reactApplicationContext)
+                val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                val doc = core.newDocument(fd)
+                val result = Arguments.createArray()
+                val index = pageIndex.toInt()
+                if (text.isNotEmpty() && index >= 0 && index < doc.getPageCount()) {
+                    val page = doc.openPage(index)
+                    val textPage = page.openTextPage()
+                    val count = textPage.textPageCountChars()
+                    val all = if (count > 0) textPage.textPageGetText(0, count) ?: "" else ""
+                    var at = all.indexOf(text)
+                    while (at >= 0) {
+                        var left = Float.MAX_VALUE; var right = -Float.MAX_VALUE
+                        var bottom = Float.MAX_VALUE; var top = -Float.MAX_VALUE
+                        for (i in at until minOf(at + text.length, count)) {
+                            val box = textPage.textPageGetCharBox(i) ?: continue
+                            if (box.right <= box.left && box.top <= box.bottom) continue
+                            left = minOf(left, box.left); right = maxOf(right, box.right)
+                            bottom = minOf(bottom, box.bottom); top = maxOf(top, box.top)
+                        }
+                        if (left < right) {
+                            val m = Arguments.createMap()
+                            m.putDouble("left", left.toDouble()); m.putDouble("right", right.toDouble())
+                            m.putDouble("bottom", bottom.toDouble()); m.putDouble("top", top.toDouble())
+                            m.putDouble("fontSize", textPage.getFontSize(at))
+                            result.pushMap(m)
+                        }
+                        at = all.indexOf(text, at + text.length)
+                    }
+                    textPage.close()
+                    page.close()
+                }
+                doc.close()
+                fd.close()
+                safeResolve(promise, result)
+            } catch (e: Exception) {
+                safeReject(promise, "PDF_ERROR", "Failed to find the text: ${e.message}", e)
+            }
+        }.start()
+    }
+
+    /**
      * Draws one page (0-based) as a PNG in the app cache, `maxWidth` pixels wide at most, and resolves its path. Used to read a
      * scanned page with the vision model.
      */
