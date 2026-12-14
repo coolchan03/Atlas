@@ -14,8 +14,8 @@ export interface SqlAdapter {
 }
 
 const KNOWLEDGE_DB_NAME = 'atlas_learning_knowledge.db';
-/** 2 adds contradictions, mastery and exam items. Opening an older database only adds tables; nothing is dropped or rewritten. */
-export const KNOWLEDGE_SCHEMA_VERSION = 2;
+/** 2 adds contradictions, mastery and exam items. 3 adds the playbook. Opening an older database only adds tables; nothing is dropped or rewritten. */
+export const KNOWLEDGE_SCHEMA_VERSION = 3;
 
 export const KNOWLEDGE_DDL = [
   `CREATE TABLE IF NOT EXISTS atlas_sources (
@@ -72,6 +72,13 @@ export const KNOWLEDGE_DDL = [
   `CREATE TABLE IF NOT EXISTS atlas_exam_items (
     id TEXT PRIMARY KEY, subject_id TEXT NOT NULL, topic TEXT NOT NULL, question TEXT NOT NULL,
     expected_json TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  // Lessons the learner reads before each report, scored by outcomes (see playbook.ts). Plain text: any model can read them.
+  `CREATE TABLE IF NOT EXISTS atlas_playbook (
+    id TEXT PRIMARY KEY, topic TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL,
+    helpful INTEGER NOT NULL DEFAULT 0, harmful INTEGER NOT NULL DEFAULT 0, uses INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active', source TEXT NOT NULL, author_model TEXT,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL, last_used_at TEXT)`,
+  `CREATE INDEX IF NOT EXISTS idx_atlas_playbook_topic ON atlas_playbook(topic, status)`,
 ];
 
 export interface ReliabilityClaim {
