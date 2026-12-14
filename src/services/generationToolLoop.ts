@@ -38,6 +38,21 @@ const MAX_TOOL_ITERATIONS = 3;
 const MAX_TOTAL_TOOL_CALLS = 5;
 const RESEARCH_TOOL_ITERATIONS = 6;
 const RESEARCH_TOTAL_TOOL_CALLS = 12;
+// A coding chat works in a loop: plan, write, run the tests, read the error, fix, run again. Three rounds cannot finish one
+// pass of that, so a chat that has the coding tool gets a longer budget. The loop guard (same call repeated) and the cost brake
+// (token budget) still stop a run that goes nowhere. On the phone each round re-reads the whole context, so the budget is smaller.
+const CODING_TOOL_ITERATIONS = { remote: 24, local: 10 };
+const CODING_TOTAL_TOOL_CALLS = { remote: 40, local: 16 };
+
+/** How many rounds and tool calls one turn may take. Pure, so the budget is tested without a model. */
+export function toolBudgetFor(enabledToolIds: string[], remote: boolean): { iterations: number; calls: number } {
+  if (enabledToolIds.includes('coding_task')) {
+    const where = remote ? 'remote' : 'local';
+    return { iterations: CODING_TOOL_ITERATIONS[where], calls: CODING_TOTAL_TOOL_CALLS[where] };
+  }
+  if (enabledToolIds.some((id) => (LIBRARY_TOOL_IDS as readonly string[]).includes(id))) return { iterations: RESEARCH_TOOL_ITERATIONS, calls: RESEARCH_TOTAL_TOOL_CALLS };
+  return { iterations: MAX_TOOL_ITERATIONS, calls: MAX_TOTAL_TOOL_CALLS };
+}
 // On-device: above this many tools, run a fast routing pass to pick the relevant ones
 // before generating (small models can't fit many schemas in context). Tunable.
 const TOOL_SELECTION_THRESHOLD = 5;
@@ -89,7 +104,8 @@ function getLastUserQuery(messages: Message[]): string {
 /** A tool that has not answered by now is stopped and reported to the model as a failure, so the turn can go on. */
 export const TOOL_TIMEOUT_MS = 3 * 60 * 1000;
 /** Tools that legitimately run for minutes (they search and read many pages, or make media). */
-const LONG_TOOL = /research|podcast|image|video|download|sync|backup|steps/i;
+// Coding tools write, review and test in one call, and a shell command can be a full build or test run.
+const LONG_TOOL = /research|podcast|image|video|download|sync|backup|steps|coding|debug|shell/i;
 export const toolTimeoutFor = (name: string): number => (LONG_TOOL.test(name) ? 10 * 60 * 1000 : TOOL_TIMEOUT_MS);
 
 const BUILT_IN_TOOL_IDS = new Set(AVAILABLE_TOOLS.map((t) => t.id));
@@ -698,10 +714,10 @@ export async function runToolLoop(ctx: ToolLoopContext): Promise<ToolLoopOutcome
   const effectiveSchemas = await selectEffectiveSchemas(ctx, builtInSchemas, extSchemas);
   ctx.onToolsRouted?.(effectiveSchemas.map((s: any) => s?.function?.name).filter(Boolean));
 
-  // Researching in a library takes several searches and readings; the tool results are bounded, so the loop may run longer than an ordinary turn.
-  const researching = ctx.enabledToolIds.some((id) => (LIBRARY_TOOL_IDS as readonly string[]).includes(id));
-  const maxIterations = researching ? RESEARCH_TOOL_ITERATIONS : MAX_TOOL_ITERATIONS;
-  const maxToolCalls = researching ? RESEARCH_TOTAL_TOOL_CALLS : MAX_TOTAL_TOOL_CALLS;
+  // Researching in a library and coding take many rounds; the tool results are bounded, so the loop may run longer than an ordinary turn.
+  const budget = toolBudgetFor(ctx.enabledToolIds, isUsingRemote(ctx.forceRemote));
+  const maxIterations = budget.iterations;
+  const maxToolCalls = budget.calls;
   const loopMessages = [...ctx.messages];
   const brakes: RunBrakes = { loopGuard: createLoopGuard(), costBrake: createCostBrake() };
   let totalToolCalls = 0;
