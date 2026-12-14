@@ -3,6 +3,7 @@ import './downloadManager';
 import './device';
 import './tts';
 import './pdf';
+import './textReader';
 import './alarms';
 import './presentation';
 import './kiwix';

@@ -15,6 +15,7 @@ const windowState = require('./lib/windowState.cjs');
 const proto = require('./lib/protocol.cjs');
 const extras = require('./lib/extras.cjs'); // screen control, local SearXNG, VS Code link
 const portable = require('./lib/portable.cjs');
+const ocr = require('./lib/ocr.cjs'); // text in pictures with the reader built into Windows
 
 // Flash-drive mode moves every folder Atlas writes to beside the app. It has to run before anything reads them.
 const portableData = portable.setup(app);
@@ -260,6 +261,14 @@ function registerIpc() {
   });
   ipcMain.handle('llama:stop', (_e, id) => llama.stop(id));
   ipcMain.handle('system:info', () => llama.systemInfo());
+  // Text in pictures (scanned statements, receipts): Windows' own reader, no download. Paths come in as virtual paths or file URIs.
+  ipcMain.on('ocr:available', (e) => { e.returnValue = ocr.available(); });
+  ipcMain.handle('ocr:read', async (_e, uris, opts = {}) => {
+    try {
+      const list = (Array.isArray(uris) ? uris : [uris]).map((u) => diskfs.real(decodeURI(String(u).replace(/^file:\/\//i, ''))));
+      return await ocr.readPictures(list, { language: opts && opts.language });
+    } catch (e) { return { __err: { message: String(e && e.message || e), code: 'OCR' } }; }
+  });
   // Image generation (stable-diffusion.cpp). `available` is read synchronously at startup: it decides whether the app offers image models at all.
   ipcMain.on('image:available', (e) => { e.returnValue = sd.available(); });
   ipcMain.handle('image:probe', (_e, api) => sd.probe(api));

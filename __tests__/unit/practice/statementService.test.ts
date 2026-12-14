@@ -1,0 +1,92 @@
+/** A client's statements end to end on made-up PDFs: read, tie out, check pictures, corrections kept, files written. */
+const mockFiles = new Map<string, string>();
+const mockPdfs: Record<string, string[]> = {};
+const mockVision = { reply: '' };
+
+jest.mock('react-native-fs', () => ({
+  __esModule: true,
+  default: {
+    exists: async (p: string) => mockFiles.has(p),
+    readFile: async (p: string) => mockFiles.get(p) ?? '',
+    writeFile: async (p: string, c: string) => { mockFiles.set(p, c); },
+    unlink: async (p: string) => { mockFiles.delete(p); },
+    mkdir: async () => undefined,
+  },
+}));
+jest.mock('../../../src/atlasTools/deviceTools', () => ({ workspaceDir: async () => '/ws' }));
+jest.mock('../../../src/services/documentService', () => ({ documentService: { withLocalCopy: async (uri: string, _n: string, work: (p: string) => Promise<unknown>) => work(uri) } }));
+jest.mock('../../../src/services/pdfExtractor', () => ({
+  pdfPageCount: async (p: string) => mockPdfs[p].length,
+  pdfExtractPages: async (p: string, i: number, n: number) => mockPdfs[p].slice(i, i + n),
+  pdfRenderPage: async (_p: string, i: number) => `/cache/pdf-page-${i}.png`,
+}));
+jest.mock('../../../src/services/textReader', () => ({ readPictureText: async () => undefined, toUri: (p: string) => p }));
+jest.mock('../../../src/services/llm', () => ({ llmService: { isModelLoaded: () => true, supportsVision: () => true, generateResponse: async (m: Array<{ content: string }>) => (m[0].content.startsWith('This page shows pictures of paid bank checks') ? mockVision.reply : '') } }));
+jest.mock('../../../src/services/llmJobQueue', () => ({ runBackgroundJob: (fn: () => unknown) => fn() }));
+
+import { addStatements, correctVendor, forgetStatement, openBook } from '../../../src/practice/statementService';
+
+const PAGES = [
+  `Sample Community Bank
+Statement period: December 15, 2025 through January 14, 2026
+Account number: XXXXXX4821
+Beginning Balance $2,000.00
+Ending Balance $1,737.65
+ELECTRONIC WITHDRAWALS
+12/28 Card Purchase 12/27 SQ *JOES COFFEE 4421 Portland OR Card 9917 12.35
+Total Electronic Withdrawals $12.35`,
+  `Sample Community Bank   Account XXXXXX4821   Page 2 of 3
+CHECKS PAID
+Check number   Date paid   Amount
+1043 12/22 250.00
+Total Checks Paid $250.00`,
+  `Page 3 of 3
+Check Images
+The pictures below show the front of each check paid this period.
+#1043 $250.00 12/22/2025`,
+];
+
+const client = { id: 'c1', name: 'Brightwater Studio' } as Parameters<typeof openBook>[0];
+const folder = '/ws/Clients/Brightwater Studio/Bank statements';
+
+beforeEach(() => {
+  mockFiles.clear();
+  mockPdfs['/picked/dec.pdf'] = PAGES;
+  mockPdfs['/picked/again.pdf'] = PAGES;
+  mockPdfs['/picked/blank.pdf'] = ['', ''];
+  mockVision.reply = '[{"number":"1043","amount":"250.00","payee":"Greenline Lawn","memo":"Dec mowing"}]';
+});
+
+it('adds statements, skips a repeat and unreadable files, and writes the CSVs', async () => {
+  const progress: string[] = [];
+  const { state, results } = await addStatements(client, [
+    { name: '2026-01 checking.pdf', uri: '/picked/dec.pdf' },
+    { name: 'again.pdf', uri: '/picked/again.pdf' },
+    { name: 'blank.pdf', uri: '/picked/blank.pdf' },
+    { name: 'notes.docx', uri: '/picked/notes.docx' },
+  ], (t) => progress.push(t));
+  expect(results.map((r) => r.outcome)).toEqual(['added', 'same', 'failed', 'failed']);
+  expect(results[0].text).toMatch(/^Ties out/);
+  expect(progress[0]).toBe('1 of 4, 2026-01 checking.pdf: page 1 of 3');
+  const check = state.views[0].rows.find((r) => r.checkNumber === '1043')!;
+  expect(check).toMatchObject({ vendor: 'Greenline Lawn', vendorFrom: 'picture', checkMemo: 'Dec mowing' });
+  expect([...mockFiles.keys()].sort()).toEqual([
+    `${folder}/.atlas-statements.json`,
+    `${folder}/Account 4821 2025-12-15 to 2026-01-14.csv`,
+    `${folder}/Brightwater Studio all statements.csv`,
+    `${folder}/Read me first.txt`,
+  ]);
+});
+
+it('keeps a correction for the client and removes a statement with its CSV', async () => {
+  await addStatements(client, [{ name: 'dec.pdf', uri: '/picked/dec.pdf' }], () => undefined);
+  const coffee = (await openBook(client)).views[0].rows.find((r) => r.vendor === "Joe's Coffee")!;
+  const fixed = await correctVendor(client, { key: coffee.vendorKey, direction: 'out', vendor: 'Blue Door Coffee', category: 'Supplies' });
+  expect(fixed.views[0].rows.find((r) => r.vendorKey === coffee.vendorKey)).toMatchObject({ vendor: 'Blue Door Coffee', category: 'Supplies', categoryFrom: 'you' });
+  expect(mockFiles.get(`${folder}/Brightwater Studio all statements.csv`)).toContain('Blue Door Coffee,Your rule,Supplies,Your rule');
+  const reopened = await openBook(client);
+  expect(reopened.book.rules.vendorNames[coffee.vendorKey]).toBe('Blue Door Coffee');
+  const after = await forgetStatement(client, reopened.book.statements[0].id);
+  expect(after.views).toHaveLength(0);
+  expect(mockFiles.has(`${folder}/Account 4821 2025-12-15 to 2026-01-14.csv`)).toBe(false);
+});
