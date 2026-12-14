@@ -16,6 +16,7 @@ import { resolveCanvas, type CanvasRender } from './resolveCanvas';
 import { CanvasPreview } from './CanvasPreview';
 import { LayerEditor } from './LayerEditor';
 import { TapPicker } from './TapPicker';
+import { SavedDesigns } from './SavedDesigns';
 import type { CanvasPermission } from './canvasSources';
 import type { LayerKind } from './canvasDesign';
 import type { FormulaContext } from './values';
@@ -107,6 +108,8 @@ export const CanvasDesignerScreen: React.FC = () => {
             <Switch value={granted.includes(p.id)} onValueChange={(on) => setGranted(p.id, on)} testID={`canvas-allow-${p.id}`} />
           </View>
         ))}
+
+        <SavedDesigns design={design} onUse={(d) => { const issues = setDesign(d); bump(); return issues; }} onNote={setNote} />
 
         <Text style={[styles.heading, { color: colors.text }]}>Design as JSON</Text>
         {json === null ? (
