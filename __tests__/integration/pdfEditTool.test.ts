@@ -20,7 +20,7 @@ describe('the edit_pdf tool', () => {
     expect((await PDFDocument.load(await RNFS.readFile(home, 'base64'))).getPageCount()).toBe(2);
 
     expect(await runPdfEditTool({ path: 'scan.pdf', steps: [{ op: 'burn' }] })).toMatch(/not known: burn/);
-    expect(await runPdfEditTool({ path: 'scan.pdf', steps: [{ op: 'change_text', old: 'a', new: 'b' }] })).toMatch(/^Nothing was changed\. Changing words in a PDF is not available here/);
+    expect(await runPdfEditTool({ path: 'scan.pdf', steps: [{ op: 'change_text', old: 'a', new: 'b' }] })).toMatch(/^Nothing was changed\. "a" was not found/); // words change without the phone's reader now, so a missing word says so
     expect(await runPdfEditTool({ path: 'notes.txt', steps: [] })).toMatch(/Only PDF files/);
   });
 });
