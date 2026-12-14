@@ -246,6 +246,9 @@ export const AppearanceScreen: React.FC = () => {
 
         {fold('ai', 'AI style', <>
         <Text style={styles.note}>Applies to every chat, agent and project. A project or agent can still add its own instructions.</Text>
+        <Text style={styles.label}>Straight to the point</Text>
+        <Chips testID="ai-answer-first" value={!!ai.answerFirst} onPick={answerFirst => setAi({ answerFirst })}
+          options={[{ id: false, name: 'Off' }, { id: true, name: 'Answer first, then numbered steps' }]} />
         <Text style={styles.label}>How much it says</Text>
         <Chips testID="ai-length" value={ai.length ?? 'balanced'} onPick={length => setAi({ length })} options={AI_LENGTHS} />
         <Text style={styles.label}>Tone</Text>

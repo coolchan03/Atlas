@@ -10,6 +10,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { currentCompose, finishCompose } from '../services/compose/composeRequest';
+import { RewriteButton } from '../components/RewriteButton';
 
 export const ComposeScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -34,6 +35,7 @@ export const ComposeScreen: React.FC = () => {
         </TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{request?.title ?? 'Compose'}</Text>
         <View style={styles.actions}>
+          {!empty && <RewriteButton text={text} onResult={setText} colors={colors} />}
           {!!request?.offerSaveOnly && (
             <TouchableOpacity onPress={() => close(false)} disabled={empty} accessibilityRole="button" accessibilityLabel="Save without sending again" testID="compose-save-only" style={styles.action}>
               <Text style={[styles.actionText, { color: empty ? colors.textMuted : colors.primary }]}>Save only</Text>

@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { generateId } from '../utils/generateId';
 import { COUNSELOR_PROMPT } from './counselorPrompt';
 import { CODER_AGENT } from '../coding/coderAgent';
+import { EXTRA_AGENTS } from './extraAgents';
 import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import { lowPowerActive, useLowPower } from '../atlasTools/lowPowerState';
 import { answerCapFor } from './projectDefaults';
@@ -302,6 +303,7 @@ VOICE: Measured and thoughtful. Short questions to draw out the real issue. Advi
     updatedAt: now(),
   },
   CODER_AGENT,
+  ...EXTRA_AGENTS,
 ];
 
 interface AgentState {

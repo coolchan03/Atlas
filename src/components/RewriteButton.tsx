@@ -15,7 +15,11 @@ const literalStyles = StyleSheet.create({
 });
 
 
-const ACTIONS: { label: string; instruction: string }[] = [
+/** Turns what the person typed into a clear prompt for an AI, without answering it or adding facts. */
+export const IMPROVE_PROMPT = 'Rewrite it as a clear, complete request to an AI assistant, written as the user (first person). Say the goal first, then the context the user gave, any limits, and the form the answer should take (for example a numbered list, a table or code). Keep every fact the user gave and add no new facts. Where something important is missing, add a short placeholder in square brackets, like [your city]. Do not answer the request.';
+
+export const ACTIONS: { label: string; instruction: string }[] = [
+  { label: 'Better prompt for the AI', instruction: IMPROVE_PROMPT },
   { label: 'Fix grammar & spelling', instruction: 'Fix grammar, spelling and punctuation. Keep the wording and meaning otherwise the same.' },
   { label: 'Shorter', instruction: 'Make it shorter and clearer. Keep the meaning.' },
   { label: 'Longer / more detail', instruction: 'Expand it with a bit more detail, in the same voice.' },
@@ -54,7 +58,7 @@ export function RewriteButton({ text, onResult, colors }: { text: string; onResu
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <TouchableOpacity activeOpacity={1} onPress={() => setOpen(false)} style={literalStyles.s2}>
           <View style={[{ backgroundColor: colors.surface }, literalStyles.s3]}>
-            <Text style={[{ color: colors.textSecondary }, literalStyles.s4]}>Rewrite your message (on this phone, before sending)</Text>
+            <Text style={[{ color: colors.textSecondary }, literalStyles.s4]}>Rewrite or improve your message before it is sent</Text>
             {ACTIONS.map((a) => (
               <TouchableOpacity key={a.label} onPress={() => run(a.instruction)} style={[literalStyles.s5, { borderTopColor: colors.border }]}>
                 <Text style={[{ color: colors.text }, literalStyles.s6]}>{a.label}</Text>

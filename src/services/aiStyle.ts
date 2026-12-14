@@ -17,6 +17,8 @@ export interface AiStyle {
   emoji?: AiEmoji | boolean;
   /** Ask a follow-up question at the end of answers. Unset means only when the answer truly needs one. */
   followUps?: boolean;
+  /** Straight to the point: the answer in the first sentence, then numbered steps, no preamble or recap. */
+  answerFirst?: boolean;
   /** Free-text standing instructions ("Always use metric units"). */
   custom?: string;
 }
@@ -64,9 +66,13 @@ function followUpNote(followUps: boolean | undefined): string {
   return followUps === false ? 'Never end with a follow-up question or an offer to do more.' : NO_IDLE_QUESTIONS;
 }
 
+/** For people who want the answer before anything else (the "Straight to the point" switch). */
+export const ANSWER_FIRST = 'Put the answer itself in the first sentence. If there are steps, give them next as a short numbered list, one action per step. No introduction, no restating the question, no recap at the end, no filler.';
+
 /** The prompt note for the user's AI style (it always says not to end with idle questions unless the user turned them on). */
 export function aiStyleNote(style?: AiStyle): string {
   const parts = [
+    style?.answerFirst ? ANSWER_FIRST : '',
     style?.length && style.length !== 'balanced' ? LENGTH_NOTE[style.length] : '',
     style?.tone && style.tone !== 'neutral' ? TONE_NOTE[style.tone] : '',
     style?.level ? LEVEL_NOTE[style.level] : '',

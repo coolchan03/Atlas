@@ -17,8 +17,10 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
     names: ['math-steps', 'decision-helper', 'fact-check-careful', 'grounded-answers', 'first-principles', 'steelman-redteam', 'morphological-analysis'] },
   { id: 'life', title: 'Plan your life', hint: 'Trips, meals and your day',
     names: ['trip-planner', 'recipe-from-ingredients', 'daily-planner'] },
+  { id: 'business', title: 'Marketing and business', hint: 'Copy, search listings, ads, prices and social posts',
+    names: ['copywriting', 'seo-basics', 'ad-copy', 'pricing-page', 'social-posts'] },
   { id: 'jobs', title: 'Multi-step jobs', hint: 'Work through a job step by step: statements, repairs, dinner, letters, contracts and more',
-    names: ['bank-statement-to-csv', 'pain-point-mining', 'git-playbook', 'repair-helper', 'dinner-from-what-i-have', 'explain-this-letter', 'writing-coach', 'how-does-this-work', 'contract-reader', 'meeting-followups', 'bill-and-warranty-reminders'] },
+    names: ['bank-statement-to-csv', 'pain-point-mining', 'git-playbook', 'repair-helper', 'dinner-from-what-i-have', 'explain-this-letter', 'writing-coach', 'how-does-this-work', 'contract-reader', 'meeting-followups', 'bill-and-warranty-reminders', 'debug-code'] },
 ];
 
 /** Skills the person added themselves, which belong to no ready-made group. */
