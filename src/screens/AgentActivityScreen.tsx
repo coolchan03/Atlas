@@ -8,7 +8,8 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { agentActivity, ActivityEntry, ActivityStatus, formatActivity } from '../services/agentActivity';
 import { runSavedSuite } from '../services/sandbox/sandboxTools';
 import { useTestSuites } from '../services/sandbox/testSuites';
-import { undoChange, undoRun, useUndoLog } from '../services/undo/undoLog';
+import { changeTexts, undoChange, undoRun, useUndoLog } from '../services/undo/undoLog';
+import { changesText } from '../coding/lineDiff';
 
 /** The name the person sees for each tool. */
 const LABEL: Record<string, string> = {
@@ -85,6 +86,8 @@ const ChangesSection: React.FC = () => {
   const { colors } = useTheme();
   const entries = useUndoLog((st) => st.entries);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  // The lines a change added and removed, shown under it on a tap. The file as it is now counts, so later edits show too.
+  const [shown, setShown] = useState<Record<string, string>>({});
   if (entries.length === 0) return null;
   const undo = (id: string) => {
     undoChange(id)
@@ -96,6 +99,12 @@ const ChangesSection: React.FC = () => {
     undoRun(run)
       .then((lines) => setNotes((n) => ({ ...n, [run]: lines.join('\n') || 'Nothing to undo.' })))
       .catch((e: Error) => setNotes((n) => ({ ...n, [run]: e.message })));
+  };
+  const toggleChanges = (id: string) => {
+    if (shown[id] !== undefined) { setShown((s) => { const next = { ...s }; delete next[id]; return next; }); return; }
+    changeTexts(id)
+      .then(({ path, before, after }) => setShown((s) => ({ ...s, [id]: after === null ? 'The file is gone now.' : changesText([{ path, before, after }], 200) || 'No lines differ now.' })))
+      .catch((e: Error) => setShown((s) => ({ ...s, [id]: e.message })));
   };
   const runs = [...new Set(entries.map((e) => e.run).filter((r): r is string => !!r))];
   return (
@@ -116,10 +125,16 @@ const ChangesSection: React.FC = () => {
         <View key={e.id} style={styles.suite} testID={`change-${e.id}`}>
           <View style={styles.rowTop}>
             <Text style={[styles.description, { color: colors.text }]} numberOfLines={2}>{`${e.note}: ${e.path}`}</Text>
-            <TouchableOpacity onPress={() => undo(e.id)} accessibilityRole="button" accessibilityLabel={`Undo change to ${e.path}`} testID={`undo-${e.id}`}>
-              <Text style={[styles.action, { color: colors.primary }]}>Undo</Text>
-            </TouchableOpacity>
+            <View style={styles.actions}>
+              <TouchableOpacity onPress={() => toggleChanges(e.id)} accessibilityRole="button" accessibilityLabel={`Show the lines changed in ${e.path}`} testID={`changes-${e.id}`}>
+                <Text style={[styles.action, { color: colors.primary }]}>{shown[e.id] !== undefined ? 'Hide changes' : 'Show changes'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => undo(e.id)} accessibilityRole="button" accessibilityLabel={`Undo change to ${e.path}`} testID={`undo-${e.id}`}>
+                <Text style={[styles.action, { color: colors.primary }]}>Undo</Text>
+              </TouchableOpacity>
+            </View>
           </View>
+          {shown[e.id] !== undefined ? <Text style={[styles.diff, { color: colors.text }]} selectable testID={`diff-${e.id}`}>{shown[e.id]}</Text> : null}
           {notes[e.id] ? <Text style={[styles.meta, { color: colors.textSecondary }]}>{notes[e.id]}</Text> : null}
         </View>
       ))}
@@ -189,6 +204,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: SPACING.lg },
   suite: { gap: SPACING.xs, paddingTop: SPACING.xs },
   action: { ...TYPOGRAPHY.bodySmall },
+  diff: { ...TYPOGRAPHY.meta, fontFamily: 'monospace' },
   twoPane: { flexDirection: 'row' as const, gap: 16 },
   paneHalf: { flex: 1 },
 });

@@ -22,6 +22,8 @@ import { runTestFirstLoop, type TestRunResult } from './testFirstLoop';
 import { parseRecord } from '../utils/parseRecord';
 import { logIgnored } from '../utils/logIgnored';
 import { reviewCodingRun, fixTask } from './codeReview';
+import { changeCounts } from './lineDiff';
+import { editCheckReport } from './editChecks';
 
 export const CODING_TOOL_DEF: ToolDefinition = {
   id: 'coding_task',
@@ -163,6 +165,8 @@ interface ProjectFiles {
   onDisk: (path: string) => Promise<string | null>;
   /** Where a project path really is: in the work folder for a Windows coding chat, else the path as given. */
   place: (path: string) => Promise<string>;
+  /** Each written file as it was before this run first wrote it (null when the run created it), to show what changed. */
+  before: Map<string, string | null>;
 }
 
 /** Where the task's files are read and written: the project folder on disk, or memory for an unattended run. */
@@ -170,13 +174,17 @@ function projectFiles(opts: CodingTaskOptions): ProjectFiles {
   const { pathForChat } = require('./workFolder') as typeof import('./workFolder');
   const place = (path: string) => (opts.conversationId ? pathForChat(path, opts.conversationId) : Promise.resolve(path));
   const pending = new Map<string, string>();
+  const before = new Map<string, string | null>();
   const fromDisk = async (path: string) => DT.readWholeText(await place(path)).catch(() => null);
   return {
     pending,
     place,
+    before,
     onDisk: fromDisk,
     read: async (path) => (pending.has(path) ? pending.get(path)! : fromDisk(path)),
     write: async (path, content) => {
+      // Only for showing what changed: a file that cannot be read here counts as new, and the write below still decides.
+      if (!before.has(path)) before.set(path, pending.has(path) ? pending.get(path)! : await fromDisk(path).catch(() => null));
       if (opts.unattended) { pending.set(path, content); return; }
       const reply = await DT.writeFile(await place(path), content, false);
       if (/^The user declined/.test(String(reply))) throw new DeclinedWrite(path);
@@ -250,6 +258,8 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
   try {
     if (!opts.testFirst) {
       await role(task);
+      const left = await checkAndFix(task, { written, read: (p) => files.read(p).catch(() => null), role });
+      if (left) chatLines.push(`Possible problems the check after the edit still finds (it reads the code without running it):\n${left}`);
       if (opts.review && written.length) chatLines.push(await reviewWritten(task, { written, readText: files.read, role }));
     } else {
       const { command, runTests } = opts.testFirst;
@@ -274,7 +284,30 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
     throw error;
   }
   if (opts.unattended && files.pending.size) return holdUnattended(files, projectId, chatLines);
-  return chatLines.length ? chatLines.join('\n') : 'No files were written.';
+  if (!chatLines.length) return 'No files were written.';
+  // The last text this run wrote to each file is what the file holds now.
+  const lastWritten = new Map(written.map((f) => [f.path, f.content]));
+  const changed = [...files.before].filter(([path]) => lastWritten.has(path)).map(([path, was]) => ({ path, before: was, after: lastWritten.get(path)! }));
+  // Counts only: the chat model's memory is small, and the lines themselves are one tap away in Agent activity.
+  const counts = changeCounts(changed);
+  if (counts) chatLines.push(`Lines changed:\n${counts}\nThe changes can be seen line by line, and this whole run undone, in Agent activity.`);
+  return chatLines.join('\n');
+}
+
+interface CheckInput { written: CodedFile[]; read: (p: string) => Promise<string | null>; role: (t: string) => Promise<void> }
+/**
+ * Checks the files the run wrote, right after the edit. When something is found, the coder gets one try to fix it, since a
+ * check that reads code without running it can be wrong. Returns what is still found after that try, or '' when all is fine.
+ */
+async function checkAndFix(task: string, { written, read, role }: CheckInput): Promise<string> {
+  const current = async () => {
+    const paths = [...new Set(written.map((f) => f.path))];
+    return (await Promise.all(paths.map(async (path) => ({ path, text: (await read(path)) ?? '' })))).filter((f) => f.text);
+  };
+  const found = editCheckReport(await current());
+  if (!found) return '';
+  await role(`${task}\n\nA check of the files you just wrote found these possible problems:\n${found}\nFix each one that is a real mistake. Leave the code as it is where the check is wrong.`);
+  return editCheckReport(await current());
 }
 
 /** Holds an unattended run's files as one change for the person to approve or reject, and says so in the reply. */

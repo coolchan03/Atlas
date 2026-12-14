@@ -28,7 +28,7 @@ it('runs the typed task on the project and saves the request and the reply to th
 
   expect(DT.writeFile).toHaveBeenCalledWith('src/hello.ts', 'export const hello = 1;', false);
   expect(addMessage).toHaveBeenNthCalledWith(1, 'conv-1', { role: 'user', content: 'Coding task: Add a hello constant' });
-  expect(addMessage).toHaveBeenLastCalledWith('conv-1', { role: 'assistant', content: 'src/hello.ts: Greeting constant.' });
+  expect(addMessage).toHaveBeenLastCalledWith('conv-1', { role: 'assistant', content: expect.stringMatching(/^src\/hello\.ts: Greeting constant\.\nLines changed:\nsrc\/hello\.ts: \+1 -0 \(new file\)/) });
 });
 
 it('saves the failure to the chat when the model reply has no file list', async () => {

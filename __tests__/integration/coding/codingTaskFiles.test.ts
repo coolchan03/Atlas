@@ -120,3 +120,25 @@ describe('in a Windows coding chat with a work folder', () => {
     expect(DT.writeFile).toHaveBeenCalledWith('/C:/code/shop/src/a.ts', 'export const a = 2;', false);
   });
 });
+
+describe('the check right after an edit', () => {
+  it('sends a bracket left open back to the coder once, and says nothing when the fix is clean', async () => {
+    model
+      .mockResolvedValueOnce(JSON.stringify({ files: [{ path: 'src/b.ts', content: 'export function f() {\n  return 1;\n', summary: 'Adds f.' }] }))
+      .mockResolvedValueOnce(JSON.stringify({ files: [{ path: 'src/b.ts', content: 'export function f() {\n  return 1;\n}\n', summary: 'Closes f.' }] }));
+    const reply = await runCodingTask('Add f to src/b.ts');
+    expect(model).toHaveBeenCalledTimes(2);
+    expect(promptOf(1)).toContain('src/b.ts:1:');
+    expect(files.get('src/b.ts')).toContain('}\n');
+    expect(reply).not.toContain('Possible problems');
+    expect(reply).toContain('src/b.ts: +3 -0 (new file)');
+  });
+
+  it('tries one fix only, then tells the person what the check still finds', async () => {
+    model.mockResolvedValue(JSON.stringify({ files: [{ path: 'src/c.ts', content: 'const x = [1, 2;\n', summary: 'Adds x.' }] }));
+    const reply = await runCodingTask('Add x to src/c.ts');
+    expect(model).toHaveBeenCalledTimes(2);
+    expect(reply).toContain('Possible problems the check after the edit still finds');
+    expect(reply).toContain('src/c.ts:1:');
+  });
+});
