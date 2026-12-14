@@ -48,6 +48,7 @@ export async function runPlannedCoding(job: { task: string; projectId: string; c
       post(`Step ${i + 1} of ${titles.length} done: ${title}\n${lines}`);
     } catch (e) {
       post(`Step ${i + 1} of ${titles.length} failed: ${title}\n${String((e as Error)?.message || e)}\nThe steps before it are written. Fix the problem and ask for the rest.`);
+      post(runDraftingTool('step_plan', { titles: JSON.stringify(titles), done: JSON.stringify(done) }));
       return;
     }
   }
