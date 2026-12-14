@@ -49,10 +49,11 @@ describe('work folder paths', () => {
       await expect(pathForChat('src/../../secret.txt', 'code')).rejects.toThrow('without ..');
     });
 
-    it('leaves the path alone when the folder cannot be opened', async () => {
+    it('says so when the folder cannot be opened, instead of writing the files somewhere else', async () => {
       grant.mockResolvedValueOnce({ ok: false });
-      useWorkFolder.setState({ folder: 'C:\\gone' });
-      expect(await pathForChat('src/app.js', 'code')).toBe('src/app.js');
+      useWorkFolder.setState({ folder: 'E:\\gone' });
+      await expect(pathForChat('src/app.js', 'code')).rejects.toThrow('could not be opened');
+      expect(await pathForChat('src/app.js', 'talk')).toBe('src/app.js');
     });
   });
 });

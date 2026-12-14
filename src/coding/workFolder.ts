@@ -73,7 +73,9 @@ export async function pathForChat(path: string, conversationId: string | undefin
   const { isCodingConversation } = require('./codingChat') as typeof import('./codingChat');
   const conv = useChatStore.getState().conversations.find((c) => c.id === conversationId);
   if (!isCodingConversation(conv)) return path;
-  if (!(await grant(folder))) return path;
+  // A folder that cannot be opened (a flash drive that is out, or got another drive letter) must not send the files to the app's
+  // own storage while commands still run in the folder, so the chat is told plainly instead.
+  if (!(await grant(folder))) throw new Error(`The work folder ${folder} could not be opened. If it is on a flash drive, plug it in, or choose the folder again in Coding rules.`);
   if (climbs(path)) throw new Error(`A coding chat works inside ${folder}. Paths with .. could leave it, so give the path from the work folder without ..`);
   if (!anchored) return inWorkFolder(path, folder);
   if (!isInside(path, folder)) throw new Error(`A coding chat works inside ${folder}. That path is outside it. Use a path inside the work folder, or choose another folder in Coding rules.`);
