@@ -24,8 +24,10 @@ it('works out typed fields and gradient ends', () => {
 it('shows the layers, adds one and saves a design typed as JSON', async () => {
   const screen = render(<CanvasDesignerScreen />);
   await waitFor(() => expect(screen.getByTestId('canvas-preview')).toBeTruthy());
-  // The layers start folded away, so the screen opens on the describe box and the preview.
+  // Everything beyond the quick changes starts folded away under Advanced.
   expect(screen.queryByTestId('canvas-layer-0')).toBeNull();
+  expect(screen.queryByTestId('canvas-fold-layers')).toBeNull();
+  fireEvent.press(screen.getByTestId('canvas-fold-more-toggle'));
   fireEvent.press(screen.getByTestId('canvas-fold-layers-toggle'));
   expect(screen.getByTestId(`canvas-layer-${DEFAULT_CANVAS.layers.length - 1}`)).toBeTruthy();
   fireEvent.press(screen.getByTestId('canvas-add-shape'));
@@ -59,6 +61,7 @@ it('sets taps and show-when rules by hand', async () => {
   NativeModules.AtlasWidgets = { listLaunchableApps: jest.fn().mockResolvedValue(JSON.stringify([{ label: 'Music', package: 'com.example.music' }])) };
   const screen = render(<CanvasDesignerScreen />);
   await waitFor(() => expect(screen.getByTestId('canvas-preview')).toBeTruthy());
+  fireEvent.press(screen.getByTestId('canvas-fold-more-toggle'));
   fireEvent.press(screen.getByTestId('canvas-fold-layers-toggle'));
   fireEvent.changeText(screen.getByTestId('canvas-layer-tap-0'), 'ask:What is on today?');
   expect(useCanvasWidget.getState().design.layers[0].tap).toBe('ask:What is on today?');
@@ -73,7 +76,7 @@ it('sets taps and show-when rules by hand', async () => {
   expect(useCanvasWidget.getState().design.layers[1].tap).toBe('app:com.example.music');
   fireEvent.changeText(screen.getByTestId('canvas-layer-visible-0'), 'bi(level) < 20');
   expect(useCanvasWidget.getState().design.layers[0].visible).toBe('bi(level) < 20');
-  fireEvent.press(screen.getByTestId('canvas-fold-settings-toggle'));
+  // What a tap on the whole widget does is a quick change, always in view.
   fireEvent.changeText(screen.getByTestId('canvas-tap'), 'run:Morning news');
   expect(useCanvasWidget.getState().design.tap).toBe('run:Morning news');
   delete NativeModules.AtlasWidgets;
@@ -90,7 +93,7 @@ it('tells the model which apps a tap can open', async () => {
   expect(shown).toContain('Saved tasks for run: taps');
 });
 
-it('adds a starter, undoes a change, and places widgets', async () => {
+it('starts from a starter, saves it, undoes a change, and places widgets', async () => {
   const { NativeModules } = require('react-native');
   const { useCanvasLibrary } = require('../../src/widgets/canvas/canvasLibrary');
   useCanvasLibrary.setState({ saved: [] });
@@ -102,27 +105,54 @@ it('adds a starter, undoes a change, and places widgets', async () => {
   };
   useCanvasWidget.setState({ past: [], future: [] });
   const screen = render(<CanvasDesignerScreen />);
-  fireEvent.press(screen.getByTestId('canvas-fold-placed-toggle'));
-  fireEvent.press(screen.getByTestId('canvas-fold-designs-toggle'));
-  fireEvent.press(screen.getByTestId('canvas-fold-layers-toggle'));
   await waitFor(() => expect(screen.getByText(/Widget 1: Clock and battery/)).toBeTruthy());
-  fireEvent.press(screen.getByTestId('canvas-starter-add-preset-uv'));
-  expect(useCanvasLibrary.getState().saved[0].name).toBe('UV today');
+  fireEvent.press(screen.getByTestId('canvas-fold-more-toggle'));
+  fireEvent.press(screen.getByTestId('canvas-fold-layers-toggle'));
   fireEvent.press(screen.getByTestId('canvas-add-chart'));
   expect(useCanvasWidget.getState().design.layers.at(-1)?.kind).toBe('chart');
   fireEvent.press(screen.getByTestId('canvas-undo'));
   expect(useCanvasWidget.getState().design.layers).toHaveLength(DEFAULT_CANVAS.layers.length);
+  fireEvent.press(screen.getByTestId('canvas-pick-preset-uv'));
+  expect(useCanvasWidget.getState().design.name).toBe('UV today');
+  fireEvent.press(screen.getByTestId('canvas-undo'));
+  expect(useCanvasWidget.getState().design.name).toBe(DEFAULT_CANVAS.name);
+  fireEvent.press(screen.getByTestId('canvas-redo'));
+  fireEvent.changeText(screen.getByTestId('canvas-save-name'), 'UV today');
+  fireEvent.press(screen.getByTestId('canvas-save'));
+  expect(useCanvasLibrary.getState().saved[0].name).toBe('UV today');
   fireEvent.press(screen.getByTestId('canvas-placed-change-0'));
   const uvId = useCanvasLibrary.getState().saved[0].design.id;
   fireEvent.press(screen.getByTestId(`canvas-placed-pick-${uvId}`));
   await waitFor(() => expect(NativeModules.AtlasWidgets.assignCanvasWidget).toHaveBeenCalledWith(7, uvId));
   expect(NativeModules.AtlasWidgets.setCanvasDesign).toHaveBeenCalled();
   fireEvent.press(screen.getByTestId('canvas-place'));
-  await waitFor(() => expect(NativeModules.AtlasWidgets.pinCanvasWidget).toHaveBeenCalledWith(DEFAULT_CANVAS.id));
-  fireEvent.press(screen.getByTestId('canvas-starter-use-preset-uv'));
-  expect(useCanvasWidget.getState().design.name).toBe('UV today');
+  await waitFor(() => expect(NativeModules.AtlasWidgets.pinCanvasWidget).toHaveBeenCalledWith(uvId));
   fireEvent.press(screen.getByTestId('canvas-layer-more-0'));
   fireEvent.changeText(screen.getByTestId('canvas-layer-f-0'), 'opacity: $if(gv(open) = 1, 1, 0.5)$');
   expect(useCanvasWidget.getState().design.layers[0].f).toEqual({ opacity: '$if(gv(open) = 1, 1, 0.5)$' });
   delete NativeModules.AtlasWidgets;
+});
+
+it('makes the quick changes and asks for what the widget reads', async () => {
+  useCanvasWidget.setState({ granted: [] });
+  const screen = render(<CanvasDesignerScreen />);
+  await waitFor(() => expect(screen.getByTestId('canvas-preview')).toBeTruthy());
+  fireEvent.press(screen.getByTestId('canvas-quick-bg-2563EB'));
+  expect(useCanvasWidget.getState().design.background).toMatchObject({ color: '#2563EB', opacity: 1 });
+  expect(useCanvasWidget.getState().design.background.gradient).toBeUndefined();
+  fireEvent.press(screen.getByTestId('canvas-quick-bg-none'));
+  expect(useCanvasWidget.getState().design.background.opacity).toBe(0);
+  fireEvent.press(screen.getByTestId('canvas-quick-corners-0'));
+  expect(useCanvasWidget.getState().design.background.radius).toBe(0);
+  const before = useCanvasWidget.getState().design.layers.find((l) => l.kind === 'text');
+  fireEvent.press(screen.getByTestId('canvas-quick-bigger'));
+  const after = useCanvasWidget.getState().design.layers.find((l) => l.kind === 'text');
+  expect(after?.kind === 'text' && before?.kind === 'text' && after.size > before.size).toBe(true);
+  fireEvent.press(screen.getByTestId('canvas-quick-text-F59E0B'));
+  expect(useCanvasWidget.getState().design.layers.filter((l) => l.kind === 'text').every((l) => l.kind === 'text' && (l.color === '#F59E0B' || l.color.includes('$')))).toBe(true);
+  // The UV starter reads the weather, so the screen offers to allow it right there.
+  fireEvent.press(screen.getByTestId('canvas-pick-preset-uv'));
+  fireEvent.press(await screen.findByTestId('canvas-need-location'));
+  expect(useCanvasWidget.getState().granted).toContain('location');
+  await waitFor(() => expect(screen.queryByTestId('canvas-need-location')).toBeNull());
 });

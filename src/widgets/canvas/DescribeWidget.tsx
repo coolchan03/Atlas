@@ -3,7 +3,7 @@
  * the design or changes the one on screen. The result is saved like any edit, so Undo brings the earlier design back.
  */
 import React, { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { useTheme } from '../../theme';
@@ -47,7 +47,6 @@ export const DescribeWidget: React.FC<Props> = ({ design, onDesign, onNote, ask 
 
   return (
     <View style={styles.box}>
-      <Text style={[styles.label, { color: colors.text }]}>Describe your widget</Text>
       <TextInput value={text} onChangeText={setText} multiline editable={!busy} testID="canvas-describe"
         placeholder="For example: today's UV as colored bars from 7am to 7pm, or make the clock bigger and blue"
         placeholderTextColor={colors.textMuted} style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
@@ -61,7 +60,6 @@ export const DescribeWidget: React.FC<Props> = ({ design, onDesign, onNote, ask 
 
 const styles = StyleSheet.create({
   box: { gap: SPACING.sm },
-  label: { ...TYPOGRAPHY.h3 },
   input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, padding: SPACING.sm, minHeight: 64, textAlignVertical: 'top' },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
 });

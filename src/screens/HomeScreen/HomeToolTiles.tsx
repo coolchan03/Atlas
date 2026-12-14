@@ -22,7 +22,7 @@ const TOOLS = [
   { screen: 'PdfForms', icon: 'file-text', title: 'PDF forms', meta: 'Fill in a PDF form by hand or from a chat and save a filled copy', id: 'home-pdf-forms' },
   { screen: 'Watchers', icon: 'eye', title: 'Watchers', meta: 'Everything Atlas watches: pages, repos, channels and company results', id: 'home-watchers' },
   { screen: 'GameSheets', icon: 'hexagon', title: 'Game sheets', meta: 'Character sheets and a dice tray for the game master', id: 'home-game-sheets' },
-  { screen: 'CanvasWidget', icon: 'layers', title: 'Canvas widget', meta: 'Layers, shapes, live values and tap actions for a phone widget', id: 'home-canvas-widget' },
+  { screen: 'CanvasWidget', icon: 'layers', title: 'Make a widget', meta: 'Describe it or pick a starter, then tweak it', id: 'home-canvas-widget' },
   { screen: 'WidgetDesigner', icon: 'layout', title: 'Widget designer', meta: 'Design your own home-screen widget: pick what it shows, the colors and the background, and preview it here', id: 'home-widget-designer' },
   { screen: 'CodingRules', icon: 'code', title: 'Coding rules', meta: 'The rules every coding task in a project follows', id: 'home-coding-rules' },
   { screen: 'CodeSandbox', icon: 'terminal', title: 'Code sandbox', meta: 'Write JavaScript and run it on this phone', id: 'home-code-sandbox' },

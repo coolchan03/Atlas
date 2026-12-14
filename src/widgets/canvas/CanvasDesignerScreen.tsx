@@ -1,41 +1,33 @@
 /**
- * The canvas widget designer: a box to describe the widget in plain words, a preview drawn from the same design the phone gets
- * (tap it to pick a layer and try its taps, drag to move, pinch to resize), then folded sections for the layers, starter and saved
- * designs, which design each placed widget shows, taps, the widget's own values, what it may read, and the JSON.
+ * Making a home-screen widget, in four steps. 1: say what it should show, or start from a starter or saved design. 2: see it as the
+ * phone will draw it, and tap a part to change its words, color or size. 3: the few changes most people want (background,
+ * corners, words, what a tap does, saving it). 4: put it on the home screen. Layers, formulas, values, what it may read, saved
+ * designs and the JSON are all still here, folded under Advanced.
  */
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Button } from '../../components/Button';
+import { Fold } from '../../components/Fold';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { useTheme } from '../../theme';
 import { useCanvasWidget } from './canvasStore';
 import { resolveCanvas, type CanvasRender } from './resolveCanvas';
 import { CanvasStage } from './CanvasStage';
-import { LayerEditor, type LayerActions } from './LayerEditor';
-import { GlobalsEditor } from './GlobalsEditor';
+import type { LayerActions } from './LayerEditor';
 import { PlacedWidgets } from './PlacedWidgets';
 import { useCanvasLibrary } from './canvasLibrary';
 import { openNotificationAccess } from './canvasSync';
-import { TapPicker } from './TapPicker';
-import { SavedDesigns } from './SavedDesigns';
 import { DescribeWidget } from './DescribeWidget';
-import { Fold } from '../../components/Fold';
-import type { CanvasPermission } from './canvasSources';
-import type { LayerKind } from './canvasDesign';
+import { StarterPicker } from './StarterPicker';
+import { QuickSettings } from './QuickSettings';
+import { PickedPart } from './PickedPart';
+import { CanvasAdvanced, PERMISSIONS } from './CanvasAdvanced';
+import { designNeeds } from './canvasQuick';
+import type { CanvasDesign } from './canvasDesign';
 import type { FormulaContext } from './values';
-
-const PERMISSIONS: Array<{ id: CanvasPermission; label: string }> = [
-  { id: 'schedule', label: 'Scheduled tasks' }, { id: 'people', label: 'People due for contact' }, { id: 'location', label: 'Weather where you are' },
-  { id: 'calendar', label: 'Your calendar' }, { id: 'chats', label: 'Titles of your latest chats' }, { id: 'web', label: 'Web pages and feeds' },
-  { id: 'github', label: 'GitHub' },
-];
-const KINDS: Array<{ kind: LayerKind; label: string }> = [
-  { kind: 'shape', label: 'Shape' }, { kind: 'text', label: 'Text' }, { kind: 'icon', label: 'Icon' }, { kind: 'image', label: 'Picture' }, { kind: 'progress', label: 'Progress' },
-  { kind: 'chart', label: 'Chart' }, { kind: 'group', label: 'Group' }, { kind: 'series', label: 'Series' },
-];
 
 /** Lets the person pick a picture and keeps a copy where the widget can read it. Null when they cancel. */
 async function pickPicture(): Promise<string | null> {
@@ -52,17 +44,37 @@ async function pickPicture(): Promise<string | null> {
   }
 }
 
+/** What the design reads that the person has not allowed yet, each with a button to allow it. */
+const Needs: React.FC<{ design: CanvasDesign; onNote: (note: string) => void }> = ({ design, onNote }) => {
+  const { colors } = useTheme();
+  const { granted, setGranted } = useCanvasWidget();
+  const needs = designNeeds(design);
+  const missing = PERMISSIONS.filter((p) => needs.permissions.includes(p.id) && !granted.includes(p.id));
+  if (!missing.length && !needs.notifications) return null;
+  return (
+    <View style={styles.section} testID="canvas-needs">
+      {!!missing.length && <Text style={[styles.meta, { color: colors.text }]}>This widget needs your OK to read: {missing.map((p) => p.label.toLowerCase()).join(', ')}.</Text>}
+      <View style={styles.row}>
+        {missing.map((p) => <Button key={p.id} title={`Allow ${p.label.toLowerCase()}`} size="small" onPress={() => setGranted(p.id, true)} testID={`canvas-need-${p.id}`} />)}
+        {needs.notifications && (
+          <Button title="Allow music and notifications" size="small" variant="outline" testID="canvas-need-notifications"
+            onPress={() => { openNotificationAccess().then((ok) => { if (!ok) onNote('This device has no page for that.'); }).catch(() => undefined); }} />
+        )}
+      </View>
+    </View>
+  );
+};
+
 export const CanvasDesignerScreen: React.FC = () => {
   const { colors } = useTheme();
   const navigation = useNavigation();
   const { width } = useWindowDimensions();
-  const { design, granted, past, future, setDesign, updateLayer, addLayer, removeLayer, moveLayer, duplicateLayer, setGranted, undo, redo, reset } = useCanvasWidget();
+  const { design, granted, past, future, setDesign, updateLayer, addLayer, removeLayer, moveLayer, duplicateLayer, undo, redo } = useCanvasWidget();
   const saved = useCanvasLibrary((s) => s.saved);
   const [selected, setSelected] = useState<number | null>(null);
   const [drawn, setDrawn] = useState<{ render: CanvasRender; ctx: FormulaContext } | null>(null);
-  const [json, setJson] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  // Bumped when layers move, go or are replaced, so each editor's typed fields start again from the layer now in its place.
+  // Bumped when layers move, go or are replaced, so typed fields start again from what is now in their place.
   const [version, setVersion] = useState(0);
   const bump = (): void => setVersion((v) => v + 1);
   useEffect(() => {
@@ -71,109 +83,59 @@ export const CanvasDesignerScreen: React.FC = () => {
     return () => { current = false; };
   }, [design, granted]);
 
-  const applyJson = (): void => {
-    if (json === null) return;
-    try {
-      const issues = setDesign(JSON.parse(json));
-      setNote(issues.length ? `Saved with changes: ${issues.join('; ')}` : 'Saved.');
-      setJson(null);
-      bump();
-    } catch (e) {
-      setNote(`That is not valid JSON: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  };
-  const choosePicture = (at: number[]): void => {
-    pickPicture().then((path) => { if (path) updateLayer(at, { path }); }).catch((e) => setNote(e instanceof Error ? e.message : String(e)));
-  };
+  const replace = (d: CanvasDesign): string[] => { const issues = setDesign(d); setSelected(null); bump(); return issues; };
   const actions: LayerActions = {
     change: (at, p) => updateLayer(at, p),
     move: (at, d) => { moveLayer(at, d); bump(); },
     remove: (at) => { removeLayer(at); setSelected(null); bump(); },
     duplicate: (at) => { duplicateLayer(at); bump(); },
     add: (kind, into) => { addLayer(kind, into); bump(); },
-    pickImage: choosePicture,
+    pickImage: (at) => { pickPicture().then((path) => { if (path) updateLayer(at, { path }); }).catch((e) => setNote(e instanceof Error ? e.message : String(e))); },
   };
   const history = (step: () => void): void => { step(); setSelected(null); bump(); };
   const choices = [{ id: design.id, name: `${design.name} (editing)` }, ...saved.filter((x) => x.design.id !== design.id).map((x) => ({ id: x.design.id, name: x.name }))];
   const muted = [styles.meta, { color: colors.textMuted }];
+  const step = [styles.step, { color: colors.text }];
+  const picked = selected !== null ? design.layers[selected] : undefined;
 
   return (
     <SafeAreaView style={styles.fill} edges={['top']}>
-      <ScreenHeader title="Canvas widget" onBack={() => navigation.goBack()} />
+      <ScreenHeader title="Make a widget" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <DescribeWidget design={design} onNote={setNote} onDesign={(d) => { const issues = setDesign(d); setSelected(null); bump(); return issues; }} />
+        <Text style={step}>1. Say what you want</Text>
+        <DescribeWidget design={design} onNote={setNote} onDesign={replace} />
+        <Text style={muted}>Or start from one of these:</Text>
+        <StarterPicker onUse={(d, name) => {
+          const issues = replace(d);
+          setNote(issues.length ? `Started from ${name}, with changes: ${issues.join('; ')}` : `Started from ${name}. Undo goes back.`);
+        }} />
+
+        <Text style={step}>2. See it</Text>
         {drawn && (
           <CanvasStage design={design} render={drawn.render} ctx={drawn.ctx} width={Math.min(width - SPACING.lg * 2, 480)} selected={selected}
             onSelect={setSelected} onChange={(i, p) => { updateLayer(i, p); bump(); }} onNote={setNote} />
         )}
-        <Text style={muted}>Tap the preview to pick a layer and try its tap. Drag a picked layer to move it, pinch to resize it.</Text>
+        <Text style={muted}>Tap a part to change it. Drag it to move it, pinch to resize it.</Text>
         <View style={styles.row}>
           <Button title="Undo" variant="outline" size="small" disabled={!past.length} onPress={() => history(undo)} testID="canvas-undo" />
           <Button title="Redo" variant="outline" size="small" disabled={!future.length} onPress={() => history(redo)} testID="canvas-redo" />
         </View>
+        {note && <Text style={muted} testID="canvas-note">{note}</Text>}
         {!!drawn?.render.errors.length && (
           <View testID="canvas-errors">{drawn.render.errors.map((e) => <Text key={e} style={[styles.meta, { color: colors.error }]}>{e}</Text>)}</View>
         )}
-        {note && <Text style={muted} testID="canvas-note">{note}</Text>}
+        <Needs design={design} onNote={setNote} />
+        {picked && selected !== null && <PickedPart key={`${version}-${selected}`} layer={picked} index={selected} actions={actions} onDone={() => setSelected(null)} />}
 
-        <Fold key={`layers-${selected ?? 'none'}`} title={`Layers (${design.layers.length})`} defaultOpen={selected !== null} testID="canvas-fold-layers">
-          <View style={styles.section}>
-            <Text style={muted}>Back to front. The layer picked on the preview is marked.</Text>
-            {design.layers.map((layer, i) => (
-              <LayerEditor key={`${version}-${i}-${layer.kind}`} layer={layer} path={[i]} count={design.layers.length} selected={selected === i} actions={actions} />
-            ))}
-            <View style={styles.row}>
-              {KINDS.map((k) => <Button key={k.kind} title={`Add ${k.label.toLowerCase()}`} variant="outline" size="small" onPress={() => addLayer(k.kind)} testID={`canvas-add-${k.kind}`} />)}
-            </View>
-          </View>
-        </Fold>
+        <Text style={step}>3. Quick changes</Text>
+        <QuickSettings design={design} version={version} onNote={setNote} onChange={(d) => { setDesign(d); bump(); }} />
 
-        <Fold title="Starter widgets and saved designs" testID="canvas-fold-designs">
-          <SavedDesigns design={design} onUse={(d) => { const issues = setDesign(d); bump(); return issues; }} onNote={setNote} />
-        </Fold>
+        <Text style={step}>4. Put it on your home screen</Text>
+        <Text style={muted}>Touch and hold your home screen, then Widgets, Atlas canvas. Each one can show a different saved widget: pick it here.</Text>
+        <PlacedWidgets designs={choices} onNote={setNote} />
 
-        <Fold title="Widgets on your home screen" testID="canvas-fold-placed">
-          <View style={styles.section}>
-            <Text style={muted}>Add one from your home screen: touch and hold, Widgets, Atlas canvas. Each one can show a different design.</Text>
-            <PlacedWidgets designs={choices} onNote={setNote} />
-          </View>
-        </Fold>
-
-        <Fold title="Taps, values and what it may read" testID="canvas-fold-settings">
-          <View style={styles.section}>
-            <Text style={[styles.label, { color: colors.text }]}>Tapping anywhere else</Text>
-            <TapPicker key={`bg-${version}`} value={design.tap} onChange={(tap) => setDesign({ ...design, tap })} testID="canvas-tap" />
-            <Text style={[styles.label, { color: colors.text }]}>The widget's own values</Text>
-            <GlobalsEditor key={`g-${version}`} globals={design.globals} onChange={(globals) => setDesign({ ...design, globals })} />
-            <Text style={[styles.label, { color: colors.text }]}>What the widget may read</Text>
-            {PERMISSIONS.map((p) => (
-              <View key={p.id} style={styles.switchRow}>
-                <Text style={[styles.text, { color: colors.text }]}>{p.label}</Text>
-                <Switch value={granted.includes(p.id)} onValueChange={(on) => setGranted(p.id, on)} testID={`canvas-allow-${p.id}`} />
-              </View>
-            ))}
-            <Text style={muted}>The song playing and your notifications need Android's notification access for Atlas. The Wi-Fi name also needs location.</Text>
-            <Button title="Allow music and notifications" variant="outline" size="small" testID="canvas-allow-notifications"
-              onPress={() => { openNotificationAccess().then((ok) => { if (!ok) setNote('This device has no page for that.'); }).catch(() => undefined); }} />
-          </View>
-        </Fold>
-
-        <Fold title="Advanced: the design as JSON, start over" testID="canvas-fold-advanced">
-          <View style={styles.section}>
-            {json === null ? (
-              <Button title="Edit as JSON" variant="outline" onPress={() => setJson(JSON.stringify(design, null, 2))} testID="canvas-json-open" />
-            ) : (
-              <>
-                <TextInput value={json} onChangeText={setJson} multiline autoCapitalize="none" autoCorrect={false}
-                  style={[styles.json, { color: colors.text, borderColor: colors.border }]} testID="canvas-json" />
-                <View style={styles.row}>
-                  <Button title="Save" onPress={applyJson} testID="canvas-json-save" />
-                  <Button title="Cancel" variant="outline" onPress={() => setJson(null)} />
-                </View>
-              </>
-            )}
-            <Button title="Start over" variant="outline" onPress={() => { reset(); bump(); setNote('Back to the starting design.'); }} testID="canvas-reset" />
-          </View>
+        <Fold title="Advanced: layers, formulas, values and data" testID="canvas-fold-more">
+          <CanvasAdvanced selected={selected} version={version} bump={bump} actions={actions} onNote={setNote} />
         </Fold>
       </ScrollView>
     </SafeAreaView>
@@ -183,11 +145,8 @@ export const CanvasDesignerScreen: React.FC = () => {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   body: { padding: SPACING.lg, gap: SPACING.md },
-  label: { ...TYPOGRAPHY.body },
-  section: { gap: SPACING.md },
-  text: { ...TYPOGRAPHY.body, flex: 1 },
+  step: { ...TYPOGRAPHY.h2, fontWeight: '400' },
+  section: { gap: SPACING.sm },
   meta: { ...TYPOGRAPHY.meta },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  json: { ...TYPOGRAPHY.meta, borderWidth: 1, borderRadius: 8, padding: SPACING.sm, minHeight: 200, fontFamily: 'monospace' },
 });

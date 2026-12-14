@@ -1,6 +1,6 @@
 /**
- * Saved designs on the canvas designer: save the current design under a name, put a saved one on the widget, share one as text,
- * paste one in, or delete it. Every placed canvas widget shows the design that is on the widget now.
+ * Saved designs, under Advanced on the canvas designer: edit a saved one, share one as text, paste one in, or delete it. Saving
+ * under a name is in the quick settings, and starting from a starter or a saved design is the row of cards at the top.
  */
 import React, { useState } from 'react';
 import { Share, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -8,7 +8,6 @@ import { Button } from '../../components/Button';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { useTheme } from '../../theme';
 import { exportText, importText, useCanvasLibrary } from './canvasLibrary';
-import { CANVAS_PRESETS, presetDesign } from './canvasPresets';
 import type { CanvasDesign } from './canvasDesign';
 
 interface Props {
@@ -21,15 +20,9 @@ interface Props {
 export const SavedDesigns: React.FC<Props> = ({ design, onUse, onNote }) => {
   const { colors } = useTheme();
   const { saved, save, remove } = useCanvasLibrary();
-  const [name, setName] = useState('');
   const [pasted, setPasted] = useState<string | null>(null);
   const field = [styles.input, { color: colors.text, borderColor: colors.border }];
 
-  const saveCurrent = (): void => {
-    const problem = save(name, design);
-    onNote(problem ?? `Saved as ${name.trim()}.`);
-    if (!problem) setName('');
-  };
   const share = (title: string, d: CanvasDesign): void => {
     Share.share({ title, message: exportText(title, d) }).catch((e) => onNote(e instanceof Error ? e.message : String(e)));
   };
@@ -47,32 +40,9 @@ export const SavedDesigns: React.FC<Props> = ({ design, onUse, onNote }) => {
     onNote(got.issues.length ? `Added ${got.name}, with changes: ${got.issues.join('; ')}` : `Added ${got.name} to your designs.`);
   };
 
-  const addStarter = (index: number): void => {
-    const preset = CANVAS_PRESETS[index];
-    const problem = save(preset.name, presetDesign(preset));
-    onNote(problem ?? `${preset.name} is in your designs. Press Edit to change it, or put it on a widget under Widgets on your home screen.`);
-  };
-
   return (
     <View style={styles.box}>
-      <Text style={[styles.heading, { color: colors.text }]}>Starter widgets</Text>
-      {CANVAS_PRESETS.map((p, i) => (
-        <View key={p.id} style={styles.row} testID={`canvas-starter-${p.id}`}>
-          <View style={styles.grow}>
-            <Text style={[styles.text, { color: colors.text }]}>{p.name}</Text>
-            <Text style={[styles.meta, { color: colors.textMuted }]}>{p.about}</Text>
-          </View>
-          <Button title="Add" size="small" variant="outline" onPress={() => addStarter(i)} testID={`canvas-starter-add-${p.id}`} />
-          <Button title="Edit" size="small" variant="outline" onPress={() => use(p.name, presetDesign(p))} testID={`canvas-starter-use-${p.id}`} />
-        </View>
-      ))}
-      <Text style={[styles.heading, { color: colors.text }]}>Saved designs</Text>
-      <Text style={[styles.meta, { color: colors.textMuted }]}>Each canvas widget on your home screen can show a different design: pick it under Widgets on your home screen.</Text>
-      <View style={styles.row}>
-        <TextInput value={name} onChangeText={setName} placeholder="Name for this design" placeholderTextColor={colors.textMuted}
-          style={[field, styles.grow]} testID="canvas-save-name" />
-        <Button title="Save" size="small" onPress={saveCurrent} testID="canvas-save" />
-      </View>
+      {!saved.length && <Text style={[styles.meta, { color: colors.textMuted }]}>Nothing saved yet. Save a widget under Quick changes.</Text>}
       {saved.map((s) => (
         <View key={s.name} style={styles.row} testID={`canvas-saved-${s.name}`}>
           <Text style={[styles.text, { color: colors.text }]} numberOfLines={1}>{s.name}</Text>
@@ -101,11 +71,9 @@ export const SavedDesigns: React.FC<Props> = ({ design, onUse, onNote }) => {
 
 const styles = StyleSheet.create({
   box: { gap: SPACING.sm },
-  heading: { ...TYPOGRAPHY.h3 },
   text: { ...TYPOGRAPHY.body, flex: 1 },
   meta: { ...TYPOGRAPHY.meta },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: SPACING.sm },
-  grow: { flex: 1 },
   input: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs },
   json: { ...TYPOGRAPHY.meta, minHeight: 120, fontFamily: 'monospace' },
 });
