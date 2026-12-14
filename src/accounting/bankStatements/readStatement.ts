@@ -168,6 +168,8 @@ interface Reading {
   pending: Pending | null;
   /** The last row, which a following line without an amount may continue. */
   last: Raw | null;
+  /** The page being read, from 1. */
+  page: number;
 }
 
 /** A dated line whose amount never came: kept as unreadable so the tie-out can point at it. */
@@ -190,12 +192,12 @@ const namedDirection = (line: string): Direction | undefined => {
 };
 
 /** Opening and closing balance lines, and section headings. True when the line was one. */
-function readFrame(st: Reading, line: string, lastAmount: number | null, page: number): boolean {
+function readFrame(st: Reading, line: string, lastAmount: number | null): boolean {
   if (lastAmount !== null && !st.section?.skip) {
     if (OPENING.test(line)) { flush(st); st.openingCents ??= lastAmount; st.last = null; return true; }
     if (CLOSING.test(line)) { flush(st); st.closingCents = lastAmount; st.last = null; return true; }
   }
-  const heading = sectionFrom(line, page);
+  const heading = sectionFrom(line, st.page);
   if (!heading) return false;
   flush(st);
   st.section = heading;
@@ -225,8 +227,9 @@ function readTotal(st: Reading, line: string, lastAmount: number): boolean {
 }
 
 /** A transaction line: a dated line, or a check line in the checks section. Its amount may come on a later line. */
-function readRow(st: Reading, start: { date: string; rest: string; check?: string }, page: number, line: string): void {
+function readRow(st: Reading, start: { date: string; rest: string; check?: string }, line: string): void {
   flush(st);
+  const { page } = st;
   const found = amountsIn(start.rest);
   const prefix = start.check ? `${start.check} ` : '';
   if (!found.length) {
@@ -239,17 +242,17 @@ function readRow(st: Reading, start: { date: string; rest: string; check?: strin
 }
 
 /** A line after a dated line that had no amount: it either brings the amount or adds to the description. */
-function readPending(st: Reading, pending: Pending, line: string, page: number): void {
+function readPending(st: Reading, pending: Pending, line: string): void {
   const found = amountsIn(line);
   if (!found.length) { pending.description += ` ${line}`; return; }
   st.pending = null;
-  push(st, { date: pending.date, description: `${pending.description} ${line.slice(0, found[0].index)}`.replace(/\s+/g, ' ').trim(), amounts: found.map((f) => f.amount), page });
+  push(st, { date: pending.date, description: `${pending.description} ${line.slice(0, found[0].index)}`.replace(/\s+/g, ' ').trim(), amounts: found.map((f) => f.amount), page: st.page });
 }
 
-function readLine(st: Reading, line: string, page: number): void {
+function readLine(st: Reading, line: string): void {
   const amounts = amountsIn(line);
   const lastAmount = amounts.length ? amounts[amounts.length - 1].amount.cents : null;
-  if (readFrame(st, line, lastAmount, page)) return;
+  if (readFrame(st, line, lastAmount)) return;
   const dated = leadingDate(line, st.year);
   const check = !dated && st.section?.checks ? checkLine(line, st.year) : null;
   if (!dated && !check) {
@@ -259,10 +262,10 @@ function readLine(st: Reading, line: string, page: number): void {
     const start = dated
       ? { date: st.placeDate(dated.iso, dated.hasYear), rest: dated.rest }
       : { date: st.placeDate(check!.date, check!.hasYear), rest: check!.rest, check: check!.description };
-    readRow(st, start, page, line);
+    readRow(st, start, line);
     return;
   }
-  if (st.pending) { readPending(st, st.pending, line, page); return; }
+  if (st.pending) { readPending(st, st.pending, line); return; }
   const tail = st.last;
   if (tail && !amounts.length && !NOISE.test(line) && tail.continuations < 2) {
     tail.description = `${tail.description} ${line}`.replace(/\s+/g, ' ').trim();
@@ -280,13 +283,14 @@ export function readStatement(pages: StatementPage[], options: { year?: number }
   const st: Reading = {
     year: period ? Number(period.end.slice(0, 4)) : (options.year ?? new Date().getFullYear()),
     placeDate: (iso, hasYear) => (hasYear || !period || iso <= period.end ? iso : `${Number(iso.slice(0, 4)) - 1}${iso.slice(4)}`),
-    raws: [], unreadable: [], sections: [], summary: {}, pending: null, last: null,
+    raws: [], unreadable: [], sections: [], summary: {}, pending: null, last: null, page: 1,
   };
   pages.forEach((p, index) => {
     st.last = null; // a new page never continues the last description of the page before
+    st.page = index + 1;
     for (const rawLine of p.text.split(/\r?\n/)) {
       const line = rawLine.trim();
-      if (line) readLine(st, line, index + 1);
+      if (line) readLine(st, line);
     }
   });
   flush(st);

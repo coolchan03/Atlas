@@ -56,7 +56,8 @@ function unreadableHint(read: StatementRead): string | undefined {
 }
 
 /** Rows that would explain a gap: one counted twice or given the wrong sign, signs that are guesses, pages from pictures. */
-function gapHints(rows: StatementRow[], differenceCents: number, unsure: StatementRow[], pictures: number[]): string[] {
+function gapHints(rows: StatementRow[], differenceCents: number, doubt: { unsure: StatementRow[]; pictures: number[] }): string[] {
+  const { unsure, pictures } = doubt;
   const where: string[] = [];
   const flipped = rows.filter((r) => -2 * r.cents === differenceCents);
   const doubled = rows.filter((r) => -r.cents === differenceCents);
@@ -94,7 +95,7 @@ export function tieOut(read: StatementRead): TieOut {
     return { status: 'ties', netCents, inCents, outCents, differenceCents, headline: `Ties out: ${money(openingCents)} plus ${rows.length} transactions is ${money(closingCents)}, the closing balance.`, where: [], notes };
   }
   return {
-    status: 'off', netCents, inCents, outCents, differenceCents, where: [...where, ...gapHints(rows, differenceCents, unsure, pictures)], notes,
+    status: 'off', netCents, inCents, outCents, differenceCents, where: [...where, ...gapHints(rows, differenceCents, { unsure, pictures })], notes,
     headline: `Off by ${money(Math.abs(differenceCents))}: ${money(openingCents)} plus the transactions (${money(netCents)}) is ${money(openingCents + netCents)}, but the closing balance is ${money(closingCents)}.`,
   };
 }
