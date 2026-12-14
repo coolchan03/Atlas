@@ -179,3 +179,33 @@ describe('live progress of a coding run', () => {
     expect(run.checklist.items[1].note).toMatch(/^Still failing after \d tries$/);
   });
 });
+
+describe('your own check after every edit', () => {
+  const runner = require('../../../src/coding/sandboxTestRunner');
+  afterEach(() => { useWorkFolder.setState({ afterEdit: '' }); jest.restoreAllMocks(); });
+
+  it('runs the check after the edit, gives the coder one fix when it fails, and says how it ended', async () => {
+    useWorkFolder.getState().setAfterEdit('npm run lint');
+    const check = jest.spyOn(runner, 'runCodingTests')
+      .mockResolvedValueOnce({ passed: false, output: 'Exit code 1.\nsrc/a.ts:1 no-var: Unexpected var' })
+      .mockResolvedValueOnce({ passed: true, output: 'Exit code 0.' });
+    model
+      .mockResolvedValueOnce(JSON.stringify({ files: [{ path: 'src/a.ts', content: 'var a = 1;\n', summary: 'Adds a.' }] }))
+      .mockResolvedValueOnce(JSON.stringify({ files: [{ path: 'src/a.ts', content: 'export const a = 1;\n', summary: 'Uses const.' }] }));
+    const reply = await runCodingTask('Add a', { conversationId: 'chat-lint' });
+    expect(check).toHaveBeenCalledWith('npm run lint', 'chat-lint');
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(promptOf(1)).toContain('no-var: Unexpected var');
+    expect(files.get('src/a.ts')).toBe('export const a = 1;\n');
+    expect(reply).toContain('Your check after the edit (npm run lint) failed once; the coder fixed it and it passed.');
+  });
+
+  it('runs no check when none is set, and none in an unattended run', async () => {
+    const check = jest.spyOn(runner, 'runCodingTests');
+    model.mockResolvedValue(JSON.stringify({ files: [{ path: 'src/b.ts', content: 'export const b = 1;\n', summary: 'Adds b.' }] }));
+    await runCodingTask('Add b');
+    useWorkFolder.getState().setAfterEdit('npm run lint');
+    await runCodingTask('Add b', { unattended: true });
+    expect(check).not.toHaveBeenCalled();
+  });
+});

@@ -9,13 +9,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface WorkFolderState {
   folder: string;
+  /** A command run after every coding edit, such as "npm run lint" or "npx tsc --noEmit". Empty for none. */
+  afterEdit: string;
   setFolder: (folder: string) => void;
+  setAfterEdit: (command: string) => void;
   clear: () => void;
 }
 
 export const useWorkFolder = create<WorkFolderState>()(persist((set) => ({
   folder: '',
+  afterEdit: '',
   setFolder: (folder) => set({ folder: folder.trim() }),
+  setAfterEdit: (command) => set({ afterEdit: command.replace(/[\r\n]+/g, ' ').trim().slice(0, 300) }),
   clear: () => set({ folder: '' }),
 }), { name: 'atlas-work-folder', storage: createJSONStorage(() => AsyncStorage) }));
 

@@ -268,6 +268,8 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
     const left = await checkAndFix(task, { written, read: (p) => files.read(p).catch(() => null), role, show });
     show.done(1, left ? 'Some possible problems are left' : undefined);
     if (left) chatLines.push(`Possible problems the check after the edit still finds (it reads the code without running it):\n${left}`);
+    const checked = await runAfterEditCheck(task, { written, role, show, chatId: opts.conversationId, unattended: opts.unattended });
+    if (checked) chatLines.push(checked);
     if (opts.review && written.length) { chatLines.push(await show.step('Reviewing the change', () => reviewWritten(task, { written, readText: files.read, role }), firstLine)); show.done(2); }
   };
   // Test-first: a failing test, then code until the test command passes.
@@ -335,6 +337,31 @@ async function checkAndFix(task: string, { written, read, role, show }: CheckInp
 }
 
 const firstLine = (text: string): string => text.split('\n')[0].slice(0, 120);
+
+/** The last lines of a command's output, where the error usually is. */
+const tail = (text: string, lines = 25): string => text.split('\n').slice(-lines).join('\n');
+
+interface AfterEditInput { written: CodedFile[]; role: (t: string) => Promise<void>; show: CodingProgress; chatId?: string; unattended?: boolean }
+/**
+ * The person's own check after every edit (Coding rules, "Check after every edit"), such as a lint or type check. It runs in the
+ * shell behind the chat's yes for commands. When it fails, the coder gets one try to fix what it reported, and it runs again.
+ * Returns a line for the chat, or '' when no check is set, nothing was written, or the run has nobody to approve commands.
+ */
+async function runAfterEditCheck(task: string, { written, role, show, chatId, unattended }: AfterEditInput): Promise<string> {
+  const { useWorkFolder } = require('./workFolder') as typeof import('./workFolder');
+  const command = useWorkFolder.getState().afterEdit.trim();
+  if (!command || !written.length || unattended) return '';
+  const { runCodingTests } = require('./sandboxTestRunner') as typeof import('./sandboxTestRunner');
+  const run = (again: boolean) => show.step(`Running your check after the edit${again ? ' again' : ''}: ${command}`, () => runCodingTests(command, chatId), (r) => (r.passed ? 'Your check passed' : 'Your check found problems'));
+  let result: TestRunResult;
+  try { result = await run(false); } catch (error) { return `Your check after the edit (${command}) did not run: ${firstLine(String((error as Error)?.message ?? error))}`; }
+  if (result.passed) return `Your check after the edit (${command}) passed.`;
+  await role(`${task}\n\nThe check "${command}" failed after your edit with:\n${tail(result.output)}\nFix what it reports in the files you changed.`);
+  result = await run(true);
+  return result.passed
+    ? `Your check after the edit (${command}) failed once; the coder fixed it and it passed.`
+    : `Your check after the edit (${command}) still fails after one fix. Last output:\n${tail(result.output, 12)}`;
+}
 
 /** The coding run's steps, shown live under the coding call: a checklist, each model call, each file as it is written, and test runs. */
 interface CodingProgress {
