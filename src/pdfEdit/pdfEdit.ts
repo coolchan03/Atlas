@@ -1,12 +1,14 @@
 /**
  * Changing a PDF: turn, remove, move and add pages, join another PDF on, write new text on a page, and change words that are there.
- * A PDF has no paragraphs to rewrite, so changing words covers the old ones with a white box and writes the new ones over it, in a
- * standard font at the same size. The reply says that plainly: the old words are hidden, not taken out of the file, so this is no
- * way to remove private information. The result is a NEW copy beside the original, which is never changed.
+ * Changing words takes the old ones out of the page's drawing instructions (pdfTextRemove.ts), so they are gone from the file and
+ * not just covered, then writes the new ones in their place in a standard font at the same size. Words that cannot be taken out
+ * (in a scan, an embedded part of the page, or a font whose letters cannot be read) are refused, and nothing is changed. The
+ * result is a NEW copy beside the original, which is never changed.
  * Steps run in the order given; page numbers count from 1 and mean the pages as they are at that step. Word changes are made
  * first, on the original page numbers, because finding the words needs the original file.
  */
 import { degrees, PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
+import { countWords, removeWords } from './pdfTextRemove';
 
 export interface TextBox { left: number; right: number; bottom: number; top: number; fontSize: number }
 /** Finds where words are on one page of the original file (0-based page), as boxes from the bottom left. */
@@ -96,20 +98,28 @@ function drawLines(on: { page: PDFPage; font: PDFFont }, text: string, at: { x: 
   }
 }
 
+/** Takes the old words out of the file and writes the new ones where they were. Returns the page it changed. */
 async function changeWords(ctx: Ctx, step: Extract<PdfStep, { op: 'change_text' }>, find: FindText): Promise<number> {
   const { doc, font } = ctx;
-  if (!step.old) throw new Error('A word change needs the old text.');
+  if (!step.old.trim()) throw new Error('A word change needs the old text.');
+  if (step.page !== undefined && (step.page < 1 || step.page > doc.getPageCount())) throw new Error(`There is no page ${step.page}. The file has ${doc.getPageCount()} pages.`);
   const pages = step.page ? [step.page - 1] : doc.getPages().map((_, i) => i);
-  const hits: Array<{ page: number; box: TextBox }> = [];
-  for (const p of pages) for (const box of await find(p, step.old)) hits.push({ page: p, box });
-  if (!hits.length) throw new Error(`"${step.old}" was not found${step.page ? ` on page ${step.page}` : ''}. It may be a scan, or written differently.`);
-  if (hits.length > 1) throw new Error(`"${step.old}" is in ${hits.length} places. Give the page, or more of the words around it.`);
-  const { page: index, box } = hits[0];
-  const page = doc.getPage(index);
-  const size = box.fontSize > 0 ? box.fontSize : (box.top - box.bottom) * 0.8;
-  const width = Math.max(box.right - box.left, widthOf(font, step.new, size));
-  page.drawRectangle({ x: box.left - 1, y: box.bottom - 1, width: width + 2, height: box.top - box.bottom + 2, color: rgb(1, 1, 1) });
-  drawLines({ page, font }, step.new, { x: box.left, y: box.bottom + (box.top - box.bottom - size) / 2 + size * 0.2, size });
+  // Fonts that earlier steps drew with are only written into the file on save; write them now so their letters can be read.
+  await doc.flush();
+  const counts = pages.map((p) => ({ page: p, n: countWords(doc, p, step.old) }));
+  const total = counts.reduce((sum, c) => sum + c.n, 0);
+  const where = step.page ? ` on page ${step.page}` : '';
+  if (!total) {
+    // The phone's PDF reader can see words this cannot take out: say which, so the person knows it is there.
+    const seen = (await Promise.all(pages.map((p) => find(p, step.old).catch(() => [] as TextBox[])))).flat().length;
+    throw new Error(seen
+      ? `"${step.old}" is${where} in the PDF, but in a part this cannot take words out of (an embedded part of the page, or a font whose letters cannot be read). Nothing was changed.`
+      : `"${step.old}" was not found${where}. It may be a scan, or written differently.`);
+  }
+  if (total > 1) throw new Error(`"${step.old}" is in ${total} places. Give the page, or more of the words around it.`);
+  const index = (counts.find((c) => c.n === 1) as { page: number }).page;
+  const at = removeWords(doc, index, step.old);
+  if (step.new.trim()) drawLines({ page: doc.getPage(index), font }, step.new, { x: at.x, y: at.y, size: at.size > 0 ? at.size : 12 });
   return index + 1;
 }
 

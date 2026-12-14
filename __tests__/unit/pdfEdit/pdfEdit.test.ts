@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { editPdf, readSteps } from '../../../src/pdfEdit/pdfEdit';
+import { countWords, pageLetters } from '../../../src/pdfEdit/pdfTextRemove';
 
 /** A PDF whose pages are 100, 200, 300... points wide, so each page can be told apart after a step. */
 async function sample(pages: number): Promise<string> {
@@ -38,7 +39,8 @@ describe('changing a PDF', () => {
     await expect(editPdf(pdf, [{ op: 'move', order: [1] }], none)).rejects.toThrow('list every page once');
     await expect(editPdf(pdf, [{ op: 'rotate', pages: [1], degrees: 45 }], none)).rejects.toThrow('90, 180 or 270');
     await expect(editPdf(pdf, [{ op: 'add_text', page: 1, text: '你好' }], none)).rejects.toThrow('standard PDF fonts');
-    await expect(editPdf(pdf, [{ op: 'change_text', old: 'x', new: 'y' }], { ...none, find: async () => [{ left: 1, right: 2, bottom: 1, top: 2, fontSize: 9 }] })).rejects.toThrow('is in 2 places');
+    // The phone's reader sees words the file's own text does not hold (an embedded part, an unreadable font): say so, change nothing.
+    await expect(editPdf(pdf, [{ op: 'change_text', old: 'x', new: 'y' }], { ...none, find: async () => [{ left: 1, right: 2, bottom: 1, top: 2, fontSize: 9 }] })).rejects.toThrow('cannot take words out of');
   });
 
   it('writes new text on a page', async () => {
@@ -47,16 +49,25 @@ describe('changing a PDF', () => {
     expect(out.base64.length).toBeGreaterThan((await sample(1)).length);
   });
 
-  it('changes words found once, and refuses when they are missing or repeated', async () => {
+  it('takes changed words out of the file, keeps the words around them in place, and refuses when they are missing or repeated', async () => {
     const doc = await PDFDocument.create();
     const page = doc.addPage([400, 400]);
-    page.drawText('Total due: 40', { x: 50, y: 300, size: 12, font: await doc.embedFont(StandardFonts.Helvetica) });
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    page.drawText('Total due: 40', { x: 50, y: 300, size: 12, font });
+    page.drawText('Paid: 40', { x: 50, y: 280, size: 12, font });
     const pdf = await doc.saveAsBase64();
-    const find = jest.fn(async (_page: number, text: string) => (text === '40' ? [{ left: 113, right: 126, bottom: 298, top: 311, fontSize: 12 }] : text === 'Total' ? [{ left: 1, right: 2, bottom: 1, top: 2, fontSize: 12 }, { left: 1, right: 2, bottom: 1, top: 2, fontSize: 12 }] : []));
-    const changed = await editPdf(pdf, [{ op: 'change_text', old: '40', new: '45' }], { find, readPdf: none.readPdf });
-    expect(changed.done).toEqual(['changed "40" on page 1']);
-    expect(changed.changedWords).toBe(true);
+    const find = jest.fn(async () => []);
+    await expect(editPdf(pdf, [{ op: 'change_text', old: '40', new: '45' }], { find, readPdf: none.readPdf })).rejects.toThrow('is in 2 places');
     await expect(editPdf(pdf, [{ op: 'change_text', old: '99', new: '1' }], { find, readPdf: none.readPdf })).rejects.toThrow('was not found');
-    await expect(editPdf(pdf, [{ op: 'change_text', old: 'Total', new: 'Sum' }], { find, readPdf: none.readPdf })).rejects.toThrow('is in 2 places');
+    const changed = await editPdf(pdf, [{ op: 'change_text', old: 'Total due: 40', new: 'Total due: 45' }], { find, readPdf: none.readPdf });
+    expect(changed.done).toEqual(['changed "Total due: 40" on page 1']);
+    const out = await PDFDocument.load(changed.base64);
+    expect(countWords(out, 0, 'Total due: 40')).toBe(0);
+    expect(countWords(out, 0, 'Total due: 45')).toBe(1);
+    expect(countWords(out, 0, 'Paid: 40')).toBe(1);
+    const letters = pageLetters(out, 0);
+    const fortyFive = letters.findIndex((l, i) => l.text === '4' && letters[i + 1]?.text === '5');
+    expect(letters[fortyFive - 11]).toMatchObject({ text: 'T', x: 50, y: 300 });
+    expect(letters.find((l) => l.text === 'P')).toMatchObject({ x: 50, y: 280 });
   });
 });
