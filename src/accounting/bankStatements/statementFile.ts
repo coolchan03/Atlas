@@ -21,6 +21,8 @@ export interface PageReaders {
   ocr?: (imagePath: string) => Promise<OcrPiece[]>;
   /** The loaded picture model on a picture, or undefined when no model that can see pictures is loaded. */
   vision?: (imagePath: string, prompt: string) => Promise<string>;
+  /** On a reconciliation retry, use the page image first even when the PDF has selectable text. */
+  forceVision?: boolean;
   /** Removes a picture this module asked for, once it is read. */
   discard?: (imagePath: string) => Promise<void>;
   progress?: (text: string) => void;
@@ -38,6 +40,12 @@ const isImage = (name: string): boolean => /\.(png|jpe?g|webp|bmp|tiff?|heic)$/i
 
 async function pictureText(image: string, readers: PageReaders, where: { label: string; notes: string[] }): Promise<StatementPage> {
   const { label, notes } = where;
+  if (readers.forceVision && readers.vision) {
+    try {
+      const text = (await readers.vision(image, TRANSCRIBE)).replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+      if (text.replace(/\s/g, '').length >= 20) return { text, source: 'vision' };
+    } catch (e) { notes.push(`${label}: the picture model failed (${e instanceof Error ? e.message : 'unknown error'}).`); }
+  }
   if (readers.ocr) {
     try {
       const text = piecesToText(await readers.ocr(image));
@@ -54,6 +62,20 @@ async function pictureText(image: string, readers: PageReaders, where: { label: 
   return { text: '', source: 'ocr' };
 }
 
+async function readPdfPage({ filePath, index, readers, notes, drawn }: { filePath: string; index: number; readers: PageReaders; notes: string[]; drawn: Map<number, string> }): Promise<StatementPage> {
+  const text = (await readers.pageText(filePath, index).catch(() => '')) ?? '';
+  if (!readers.forceVision && text.replace(/\s/g, '').length >= ENOUGH_TEXT) return { text, source: 'text' };
+  const image = await readers.renderPage(filePath, index);
+  drawn.set(index, image);
+  try {
+    return await pictureText(image, readers, { label: `Page ${index + 1}`, notes });
+  } catch (error) {
+    for (const drawnImage of drawn.values()) await readers.discard?.(drawnImage).catch(() => undefined);
+    drawn.clear();
+    throw error;
+  }
+}
+
 /** Reads one file. `year` is for check dates written without a year. */
 export async function readStatementFile(file: { name: string; path: string }, readers: PageReaders, year: number): Promise<FileText> {
   const notes: string[] = [];
@@ -67,11 +89,7 @@ export async function readStatementFile(file: { name: string; path: string }, re
   const drawn = new Map<number, string>();
   for (let i = 0; i < count; i++) {
     readers.progress?.(`${file.name}: page ${i + 1} of ${count}`);
-    const text = (await readers.pageText(file.path, i).catch(() => '')) ?? '';
-    if (text.replace(/\s/g, '').length >= ENOUGH_TEXT) { pages.push({ text, source: 'text' }); continue; }
-    const image = await readers.renderPage(file.path, i);
-    drawn.set(i, image);
-    pages.push(await pictureText(image, readers, { label: `Page ${i + 1}`, notes }));
+    pages.push(await readPdfPage({ filePath: file.path, index: i, readers, notes, drawn }));
   }
   const hasChecks = pages.some((p) => HAS_CHECKS.test(p.text));
   const pictures: CheckPicture[] = [];

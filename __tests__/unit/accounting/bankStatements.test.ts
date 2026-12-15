@@ -231,6 +231,19 @@ describe('reading a file page by page', () => {
     expect(file.notes.join(' ')).toMatch(/Page 3 shows check pictures\. Load a model that can see pictures/);
     expect(file.pictures).toEqual([]);
   });
+
+  it('can force selectable PDF pages through the picture model on a reconciliation retry', async () => {
+    const seen: string[] = [];
+    const readers = pdf([SECTIONED[0].text], {
+      forceVision: true,
+      vision: async (image, prompt) => { seen.push(`${image}:${prompt.startsWith('Transcribe')}`); return SECTIONED[0].text; },
+      discard: async (image) => { seen.push(`discard:${image}`); },
+    });
+    const file = await readStatementFile({ name: 'jan.pdf', path: '/x/jan.pdf' }, readers, 2026);
+    expect(file.pages[0]).toMatchObject({ text: SECTIONED[0].text, source: 'vision' });
+    expect(seen).toContain('/cache/page-0.png:true');
+    expect(seen).toContain('discard:/cache/page-0.png');
+  });
 });
 
 describe('layout of text read from a picture', () => {

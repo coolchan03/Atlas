@@ -26,11 +26,12 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 | **Research and learning** <br> Quick answers with sources, private multi-engine search, literature reviews, study guides, quizzes and podcasts made from your own documents. | **Roundtable** <br> Several AI roles talk a question through: a business team, an idea stress test, a code review panel, a resume roast, debates and games. |
 | **Runs while you sleep** <br> Scheduled and overnight tasks, watchers for pages, repos, channels and company filings, and a morning briefing. | **Off the grid** <br> Emergency cards, the Survival Manual, offline maps, encyclopedias and phrases, all with no internet once set up. |
 
-## New in 0.0.266
+## New in 0.0.267
 
 - **Widget maker** – design your own home-screen widgets the way KWGT does: layers, shapes, charts, groups and repeating rows, a formula on any property, live phone data (time, battery, music, notifications, Wi-Fi, weather, UV, calendar, sun and moon, web pages) and taps that open apps, links and settings, control music, flip switches or run Tasker. Drag and pinch on the canvas, undo, and give every widget on your home screen its own design. Starters include an hourly UV widget, playlist shuffle buttons and a latest-news button.
 - **Bank statements to CSV** – batch upload for a client, a check that each statement runs from its opening to its closing balance, vendor and category guesses that remember your fixes, and one combined CSV per client.
 - **Circle to search** reads the text in a picture so you can select it and copy it.
+- Model diagnostics now serialize through the model lifecycle manager, prevent overlapping LiteRT replies, and leave loaded-model tracking consistent for the next model launch.
 
 Make it look the way you like: the default Quiet look, Atlas classic, more than twenty palettes, skins from Windows 95 to Material You, ten fonts, your own picture behind every screen, or a theme you import.
 

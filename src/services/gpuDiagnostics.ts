@@ -17,6 +17,7 @@ import { forgetVerdicts, formatOutputReport, judgeText, type OutputCheck } from 
 import { describeFileVerdict, judgeFile } from './knownModelFiles';
 import { describeAgainstExpected, resolveExpected, type Expected } from './expectedChecksum';
 import logger from '../utils/logger';
+import { activeModelService } from './activeModelService';
 
 interface SweepSetting { label: string; backend: 'cpu' | 'opencl'; gpuLayers: number; flashAttn: boolean; cpuRepack?: boolean; nBatch?: number; mtp?: boolean }
 interface SweepStep { setting: SweepSetting; ok: boolean; loadSeconds: number; error?: string; check?: OutputCheck; note?: string; scan?: string[] }
@@ -140,39 +141,40 @@ export async function runModelSweep(model: LlamaDownloadedModel, opts: { layers?
   const files: string[] = [];
   let scanned = false;
   let vision: SweepResult['vision'];
-  try {
-    await forgetVerdicts(model.filePath);
-    await llmService.unloadModel();
-    // The checksum or Hugging Face link the person gave (read from the page's small pointer; needs the internet only for a link).
-    const given = opts.expected ? await resolveExpected(opts.expected) : null;
-    if (given && 'error' in given) files.push(`Checksum you gave: ${given.error}`);
-    say('Checking the model file against its published checksum (a minute or two)…');
-    files.push(await checkFile(model.filePath, 'Model file', given && !('error' in given) ? given : undefined));
-    say(`  ${files[0]}`);
-    if (model.mmProjPath && await RNFS.exists(model.mmProjPath)) files.push(await checkFile(model.mmProjPath, 'Picture file'));
-    if (model.draftPath && await RNFS.exists(model.draftPath)) files.push(await checkFile(model.draftPath, 'MTP file'));
-    for (const setting of sweepSettings(opts.layers, { mtp: !!model.draftPath })) {
-      if (opts.shouldStop?.()) { say('Stopped.'); break; }
-      say(`Trying: ${setting.label}`);
-      const step = await runStep(model, setting, !scanned);
-      if (step.scan) scanned = true;
-      steps.push(step);
-      say(describeStep(step));
-      await llmService.unloadModel();
+  return activeModelService.runTextModelDiagnostics(async () => {
+    try {
+      await forgetVerdicts(model.filePath);
+      // The checksum or Hugging Face link the person gave (read from the page's small pointer; needs the internet only for a link).
+      const given = opts.expected ? await resolveExpected(opts.expected) : null;
+      if (given && 'error' in given) files.push(`Checksum you gave: ${given.error}`);
+      say('Checking the model file against its published checksum (a minute or two)…');
+      files.push(await checkFile(model.filePath, 'Model file', given && !('error' in given) ? given : undefined));
+      say(`  ${files[0]}`);
+      if (model.mmProjPath && await RNFS.exists(model.mmProjPath)) files.push(await checkFile(model.mmProjPath, 'Picture file'));
+      if (model.draftPath && await RNFS.exists(model.draftPath)) files.push(await checkFile(model.draftPath, 'MTP file'));
+      for (const setting of sweepSettings(opts.layers, { mtp: !!model.draftPath })) {
+        if (opts.shouldStop?.()) { say('Stopped.'); break; }
+        say(`Trying: ${setting.label}`);
+        const step = await runStep(model, setting, !scanned);
+        if (step.scan) scanned = true;
+        steps.push(step);
+        say(describeStep(step));
+        await llmService.unloadModel();
+      }
+      const best = steps.find((s) => s.ok && s.setting.backend === 'opencl')?.setting;
+      const target = best ?? steps.find((s) => s.ok)?.setting;
+      const projector = model.mmProjPath && await RNFS.exists(model.mmProjPath) ? model.mmProjPath : undefined;
+      if (projector && target && !opts.shouldStop?.()) {
+        say(`Picture check with the projector, on: ${target.label}`);
+        vision = await runPictureStep(model, projector, target);
+        say(vision?.ok ? `  works: "${vision.reply}"` : `  FAILED: ${vision?.error}`);
+        await llmService.unloadModel();
+      }
+      return { steps, files, vision, best, report: formatSweepReport(model, { steps, vision, files }) };
+    } finally {
+      useAppStore.getState().updateSettings({ ...saved, cpuRepack: saved.cpuRepack } as any);
     }
-    const best = steps.find((s) => s.ok && s.setting.backend === 'opencl')?.setting;
-    const target = best ?? steps.find((s) => s.ok)?.setting;
-    const projector = model.mmProjPath && await RNFS.exists(model.mmProjPath) ? model.mmProjPath : undefined;
-    if (projector && target && !opts.shouldStop?.()) {
-      say(`Picture check with the projector, on: ${target.label}`);
-      vision = await runPictureStep(model, projector, target);
-      say(vision?.ok ? `  works: "${vision.reply}"` : `  FAILED: ${vision?.error}`);
-      await llmService.unloadModel();
-    }
-    return { steps, files, vision, best, report: formatSweepReport(model, { steps, vision, files }) };
-  } finally {
-    useAppStore.getState().updateSettings({ ...saved, cpuRepack: saved.cpuRepack } as any);
-  }
+  });
 }
 
 function formatSweepReport(model: Pick<LlamaDownloadedModel, 'fileName'>, parts: { steps: SweepStep[]; vision?: SweepResult['vision']; files?: string[] }): string {

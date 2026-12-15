@@ -6,7 +6,7 @@
 import { useAppStore, useChatStore } from '../stores';
 import { askModel } from '../study/engine';
 import { trackTask } from '../tasks/taskRegistry';
-import { executeToolCall } from './tools';
+import { executeToolCall } from './tools/handlers';
 import { runGatedTool } from './tools/toolGate';
 import { workThroughSteps } from './stepRunner';
 import type { StepResult } from './stepRunner';

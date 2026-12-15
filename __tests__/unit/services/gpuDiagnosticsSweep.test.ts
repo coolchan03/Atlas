@@ -1,5 +1,6 @@
 /** The GPU test sweep with the model loader scripted: which settings work, the picture check, stopping, the report. */
 const mockLoad = jest.fn(async (..._a: unknown[]) => undefined);
+const mockRunDiagnostics = jest.fn(async (run: () => Promise<unknown>) => run());
 const mockState = { check: { ok: true, reason: '', text: 'Hello there', tokens: [{ id: 5, topProbability: 0.9 }], tokensPerSecond: 7, firstTokenMs: 90 } as any, vision: true, reply: 'red', short: 'ok', mtp: false };
 jest.mock('../../../src/services/llm', () => ({
   llmService: {
@@ -8,6 +9,9 @@ jest.mock('../../../src/services/llm', () => ({
     getShortPromptStatus: () => mockState.short, scanPromptLengths: async () => ['1 token: wrong', '8 tokens: right'],
     supportsVision: () => mockState.vision, generateResponse: async () => mockState.reply, isMtpActive: () => mockState.mtp,
   },
+}));
+jest.mock('../../../src/services/activeModelService', () => ({
+  activeModelService: { runTextModelDiagnostics: (run: () => Promise<unknown>) => mockRunDiagnostics(run) },
 }));
 
 import { installNativeBoundary } from '../../harness/nativeBoundary';
@@ -20,7 +24,7 @@ function load() {
   boundary.fs!.seedFile('/models/draft.gguf', 1024);
   return { diag: require('../../../src/services/gpuDiagnostics'), model: { fileName: 'm.gguf', filePath: '/models/m.gguf', mmProjPath: '/models/proj.gguf', draftPath: '/models/draft.gguf' } as any };
 }
-beforeEach(() => { mockLoad.mockClear(); Object.assign(mockState, { check: { ok: true, reason: '', text: 'Hello there', tokens: [{ id: 5, topProbability: 0.9 }], tokensPerSecond: 7, firstTokenMs: 90 }, vision: true, reply: 'red', short: 'ok', mtp: false }); });
+beforeEach(() => { mockLoad.mockClear(); mockRunDiagnostics.mockClear(); Object.assign(mockState, { check: { ok: true, reason: '', text: 'Hello there', tokens: [{ id: 5, topProbability: 0.9 }], tokensPerSecond: 7, firstTokenMs: 90 }, vision: true, reply: 'red', short: 'ok', mtp: false }); });
 
 describe('sweepSettings', () => {
   it('tries the CPU three ways, then each GPU layer count, then a one-token prompt, and optionally the MTP file', () => {
@@ -36,6 +40,7 @@ describe('runModelSweep', () => {
     const { diag, model } = load();
     const lines: string[] = [];
     const result = await diag.runModelSweep(model, { layers: [8], onProgress: (l: string) => lines.push(l) });
+    expect(mockRunDiagnostics).toHaveBeenCalledTimes(1);
     expect(result.steps.length).toBe(diag.sweepSettings([8], { mtp: true }).length);
     expect(result.steps.every((s: any) => s.ok)).toBe(true);
     expect(result.best?.backend).toBe('opencl');

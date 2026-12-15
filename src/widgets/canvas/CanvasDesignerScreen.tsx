@@ -15,7 +15,7 @@ import { SPACING, TYPOGRAPHY } from '../../constants';
 import { useTheme } from '../../theme';
 import { useCanvasWidget } from './canvasStore';
 import { resolveCanvas, type CanvasRender } from './resolveCanvas';
-import { CanvasStage } from './CanvasStage';
+import { CanvasStage } from './CanvasStageView';
 import type { LayerActions } from './LayerEditor';
 import { PlacedWidgets } from './PlacedWidgets';
 import { useCanvasLibrary } from './canvasLibrary';

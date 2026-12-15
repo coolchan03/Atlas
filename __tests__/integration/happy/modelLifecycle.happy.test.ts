@@ -46,4 +46,31 @@ describe('happy — model lifecycle (load / unload / delete)', () => {
     useAppStore.getState().removeDownloadedModel('llm');
     expect(useAppStore.getState().downloadedModels.find((m: { id: string }) => m.id === 'llm')).toBeUndefined();
   });
+
+  it('serializes a diagnostic native load and clears its temporary residency afterward', async () => {
+    const boundary = installNativeBoundary({ llama: true, fs: true, ram: { platform: 'android', totalBytes: 12 * GB, availBytes: 8 * GB } });
+    requireRTL();
+
+    const { activeModelService } = require('../../../src/services/activeModelService');
+    const { modelResidencyManager } = require('../../../src/services/modelResidency');
+    const { llmService } = require('../../../src/services/llm');
+    const { hardwareService } = require('../../../src/services/hardware');
+    const { useAppStore } = require('../../../src/stores');
+
+    boundary.fs!.seedFile('/models/small.gguf', 500 * 1024 * 1024);
+    await hardwareService.refreshMemoryInfo();
+    const model = createDownloadedModel({ id: 'llm', engine: 'llama', filePath: '/models/small.gguf', fileSize: 500 * 1024 * 1024 });
+    useAppStore.setState({ downloadedModels: [model], activeModelId: null });
+
+    await activeModelService.loadTextModel('llm');
+    expect(modelResidencyManager.isResident('text')).toBe(true);
+    await activeModelService.runTextModelDiagnostics(async () => {
+      expect(modelResidencyManager.isResident('text')).toBe(false);
+      await llmService.loadModel(model.filePath);
+    });
+
+    expect(llmService.isModelLoaded()).toBe(false);
+    expect(activeModelService.getLoadedModelIds().textModelId).toBeNull();
+    expect(modelResidencyManager.isResident('text')).toBe(false);
+  });
 });

@@ -9,9 +9,7 @@ import { hardwareService } from '../hardware';
 import { modelResidencyManager } from '../modelResidency';
 import { OverridableMemoryError, ImageModelIncompleteError } from '../modelLoadErrors';
 import { validateImageModelDir } from '../../utils/imageModelIntegrity';
-import { remoteServerManager } from '../remoteServerManager';
-import { useAppStore, useRemoteServerStore } from '../../stores';
-import logger from '../../utils/logger';
+import { useAppStore } from '../../stores';
 import { autoPickAccelerationForModel } from '../../atlasTools/accel';
 import { holdScreenAwake, releaseScreenAwake } from '../../atlasTools/runtimePower';
 import { recordTextLoadDuration } from './runtimeInfo';
@@ -30,6 +28,7 @@ import {
 } from './memory';
 import { doLoadTextModel, doLoadImageModel, checkImageModelCanLoad } from './loaders';
 import { nativeLoadGate } from '../nativeLoadGate';
+import { ejectAllModels } from './ejectAllModels';
 import {
   getResourceUsage as _getResourceUsage,
   syncWithNativeState as _syncWithNativeState,
@@ -411,33 +410,38 @@ class ActiveModelService {
     }
     return results;
   }
+
   /**
-   * Free ALL model memory: unload local text+image AND disconnect any remote model.
-   * THE single owning side-effect for "Eject All" — every screen dispatches this
-   * instead of re-implementing the unload sequence (which is how one screen wired it
-   * and another stubbed it). Returns how many models were unloaded. Logged for the
-   * [MODEL-SM] trace.
+   * Run a multi-step native LLM diagnostic without letting normal model loads,
+   * unloads, or memory evictions interleave with it. Diagnostics call the engine
+   * directly because each step deliberately changes low-level settings; keep that
+   * exceptional access inside the same residency lock and clear the regular
+   * service's residency projection before returning.
    */
-  async ejectAll(): Promise<{ count: number }> {
-    const remote = useRemoteServerStore.getState();
-    const hasRemote = !!(remote.activeRemoteTextModelId || remote.activeRemoteImageModelId);
-    logger.log(`[MODEL-SM] ejectAll → start hasRemote=${hasRemote}`);
-    // Evict from RAM but keep the chosen models selected for on-demand reload.
-    const results = await this.unloadAllModels(true);
-    let count = (results.textUnloaded ? 1 : 0) + (results.imageUnloaded ? 1 : 0);
-    // Evict sidecars too: they are not covered by unloadAllModels.
-    for (const r of modelResidencyManager.getResidents()) {
-      const ejected = await modelResidencyManager.evictByKey(r.key);
-      logger.log(`[MODEL-SM] ejectAll → sidecar ${r.type} (${r.key}) evicted=${ejected}`);
-      if (ejected) count += 1;
-    }
-    if (hasRemote) {
-      remoteServerManager.clearActiveRemoteModel();
-      count += 1;
-    }
-    logger.log(`[MODEL-SM] ejectAll → done count=${count}`);
-    return { count };
+  async runTextModelDiagnostics<T>(run: () => Promise<T>): Promise<T> {
+    return modelResidencyManager.runExclusive('text-model-diagnostics', async () => {
+      nativeLoadGate.assertIdle();
+      if (llmService.isCurrentlyGenerating() || liteRTService.isCurrentlyGenerating()) {
+        throw new Error('Wait for the current reply to finish before testing model settings.');
+      }
+      await this.doUnloadTextModelLocked(true);
+      await this.doUnloadImageModelLocked(true);
+      modelResidencyManager.release('text');
+      modelResidencyManager.release('image');
+      try {
+        return await run();
+      } finally {
+        try {
+          if (llmService.isModelLoaded()) await llmService.unloadModel();
+        } finally {
+          this.setLoadedText(null);
+          modelResidencyManager.release('text');
+          this.notifyListeners();
+        }
+      }
+    });
   }
+  async ejectAll(): Promise<{ count: number }> { return ejectAllModels((keep) => this.unloadAllModels(keep)); }
   async getResourceUsage(): Promise<ResourceUsage> {
     return _getResourceUsage();
   }

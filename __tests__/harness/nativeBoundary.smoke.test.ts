@@ -42,6 +42,24 @@ describe('nativeBoundary harness — injection mechanism', () => {
     expect(result).toBe(''); // empty final turn — the exact Q5 precondition
   });
 
+  it('tracks a pending reply, rejects overlapping turns, and clears the busy state when stopped', async () => {
+    const boundary = installNativeBoundary();
+    const { liteRTService } = require('../../src/services/litert');
+    await liteRTService.loadModel('/m', 'gpu', {});
+    boundary.litert.scriptHang();
+
+    const firstError = jest.fn();
+    await liteRTService.sendMessage('first', { onToken: jest.fn(), onReasoning: jest.fn(), onComplete: jest.fn(), onError: firstError });
+    expect(liteRTService.isCurrentlyGenerating()).toBe(true);
+    const secondError = jest.fn();
+    await liteRTService.sendMessage('second', { onToken: jest.fn(), onReasoning: jest.fn(), onComplete: jest.fn(), onError: secondError });
+    expect(firstError).not.toHaveBeenCalled();
+    expect(secondError).toHaveBeenCalledWith(expect.objectContaining({ message: 'A LiteRT reply is already being written.' }));
+
+    await liteRTService.stopGeneration();
+    expect(liteRTService.isCurrentlyGenerating()).toBe(false);
+  });
+
   it('installs a stateful FS that the REAL whisperService.listDownloadedModels reads (overrides the dumb stub)', async () => {
     const boundary = installNativeBoundary({ fs: true });
     // Seed ABOVE the MIN_MODEL_FILE_SIZE (10MB) floor — listDownloadedModels drops sub-floor

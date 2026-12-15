@@ -7,7 +7,7 @@ it('shrinks the squares to the measured width and keeps their titles at one size
   installNativeBoundary({ fs: true });
   const rtl = requireRTL();
   const React = require('react');
-  const { Board } = require('../../src/language/Board');
+  const { Board } = require('../../src/language/LearningBoardView');
   const { SPACING } = require('../../src/constants');
   const view = rtl.render(React.createElement(Board, { spaces, isDone: () => false, isOpen: (i: number) => i < 2, current: 0, onPress: jest.fn() }));
   const widthOf = () => {

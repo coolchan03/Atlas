@@ -15,7 +15,7 @@ import { useAppStore } from '../stores';
 import { LANGUAGE_PROJECT_ID } from './tutor';
 import { unitsForLevel } from './curriculum';
 import { useLanguage, usePrepareLive } from './store';
-import { Board } from './Board';
+import { Board } from './LearningBoardView';
 import { VerbTables } from './VerbTables';
 import { createStyles } from './LanguageScreen.styles';
 import { Select } from '../components/Select';

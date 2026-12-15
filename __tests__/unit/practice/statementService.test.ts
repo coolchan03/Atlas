@@ -1,7 +1,7 @@
 /** A client's statements end to end on made-up PDFs: read, tie out, check pictures, corrections kept, files written. */
 const mockFiles = new Map<string, string>();
 const mockPdfs: Record<string, string[]> = {};
-const mockVision = { reply: '' };
+const mockVision = { reply: '', transcripts: {} as Record<string, string> };
 
 jest.mock('react-native-fs', () => ({
   __esModule: true,
@@ -21,7 +21,11 @@ jest.mock('../../../src/services/pdfExtractor', () => ({
   pdfRenderPage: async (_p: string, i: number) => `/cache/pdf-page-${i}.png`,
 }));
 jest.mock('../../../src/services/textReader', () => ({ readPictureText: async () => undefined, toUri: (p: string) => p }));
-jest.mock('../../../src/services/llm', () => ({ llmService: { isModelLoaded: () => true, supportsVision: () => true, generateResponse: async (m: Array<{ content: string }>) => (m[0].content.startsWith('This page shows pictures of paid bank checks') ? mockVision.reply : '') } }));
+jest.mock('../../../src/services/llm', () => ({ llmService: { isModelLoaded: () => true, supportsVision: () => true, generateResponse: async (m: Array<{ content: string; attachments?: Array<{ uri: string }> }>) => {
+  if (m[0].content.startsWith('This page shows pictures of paid bank checks')) return mockVision.reply;
+  if (m[0].content.startsWith('Transcribe all the text')) return mockVision.transcripts[m[0].attachments?.[0]?.uri ?? ''] ?? '';
+  return '';
+} } }));
 jest.mock('../../../src/services/llmJobQueue', () => ({ runBackgroundJob: (fn: () => unknown) => fn() }));
 
 import { addStatements, correctVendor, forgetStatement, openBook } from '../../../src/practice/statementService';
@@ -55,6 +59,7 @@ beforeEach(() => {
   mockPdfs['/picked/again.pdf'] = PAGES;
   mockPdfs['/picked/blank.pdf'] = ['', ''];
   mockVision.reply = '[{"number":"1043","amount":"250.00","payee":"Greenline Lawn","memo":"Dec mowing"}]';
+  mockVision.transcripts = {};
 });
 
 it('adds statements, skips a repeat and unreadable files, and writes the CSVs', async () => {
@@ -89,4 +94,24 @@ it('keeps a correction for the client and removes a statement with its CSV', asy
   const after = await forgetStatement(client, reopened.book.statements[0].id);
   expect(after.views).toHaveLength(0);
   expect(mockFiles.has(`${folder}/Account 4821 2025-12-15 to 2026-01-14.csv`)).toBe(false);
+});
+
+it('re-reads a selectable PDF with the picture model when figures fail reconciliation, and accepts only a proved tie', async () => {
+  const textLayer = `Sample Community Bank\nAccount number: 4821\nBeginning Balance 100.00\nELECTRONIC WITHDRAWALS\n01/02 Coffee Shop 14.00\nTotal Electronic Withdrawals 14.00\nEnding Balance 90.00`;
+  const visualLayer = textLayer.replace('14.00', '10.00').replace('14.00', '10.00');
+  mockPdfs['/picked/off.pdf'] = [textLayer];
+  mockVision.transcripts['/cache/pdf-page-0.png'] = visualLayer;
+
+  const progress: string[] = [];
+  const corrected = await addStatements(client, [{ name: 'off.pdf', uri: '/picked/off.pdf' }], (t) => progress.push(t));
+  expect(corrected.state.views[0].check.status).toBe('ties');
+  expect(corrected.state.views[0].rows[0].cents).toBe(-1000);
+  expect(progress.join(' ')).toMatch(/Re-reading the PDF pages with the picture model/);
+
+  mockPdfs['/picked/off.pdf'] = [textLayer];
+  mockVision.transcripts['/cache/pdf-page-0.png'] = textLayer;
+  const unresolved = await addStatements(client, [{ name: 'off.pdf', uri: '/picked/off.pdf' }], () => undefined);
+  const unresolvedView = unresolved.state.views.find((view) => view.rows.some((row) => row.cents === -1400))!;
+  expect(unresolvedView.check.status).toBe('off');
+  expect(unresolvedView.notes.join(' ')).toMatch(/picture-model re-read also did not prove/);
 });

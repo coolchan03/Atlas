@@ -14,7 +14,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 import { CrosswordScreen } from '../../../src/language/CrosswordScreen';
-import { Board } from '../../../src/language/Board';
+import { Board } from '../../../src/language/LearningBoardView';
 import { boardFor } from '../../../src/language/board';
 import { useLanguage } from '../../../src/language/store';
 import { languageService } from '../../../src/language/languageService';

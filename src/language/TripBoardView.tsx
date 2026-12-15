@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme, useThemedStyles } from '../theme';
-import { Board } from './Board';
+import { Board } from './LearningBoardView';
 import { CulturePresentation } from './CulturePresentation';
 import { tripBoardFor, sectionIndexOf, tripKey, TRIP_LEVELS, type TripLevel } from './tripBoard';
 import { cultureNotesFor } from './tripCulture';
