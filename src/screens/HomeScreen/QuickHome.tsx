@@ -76,7 +76,6 @@ const destinations: Destination[] = [
   { key: 'roundtable', label: 'Roundtable', hint: 'Mock interview, resume roast, business team, idea stress test and more', icon: 'users', screen: 'Roundtable', optional: true, ...TILE.amber },
   { key: 'pdfforms', label: 'PDF forms', hint: 'Fill in a PDF form and save a filled copy', icon: 'file-text', screen: 'PdfForms', optional: true, ...TILE.blue },
   { key: 'watchers', label: 'Watchers', hint: 'Web pages, GitHub repos, YouTube channels and company results Atlas watches', icon: 'eye', screen: 'Watchers', optional: true, ...TILE.teal },
-  { key: 'gamesheets', label: 'Game sheets', hint: 'Character sheets and a dice tray for the game master', icon: 'hexagon', screen: 'GameSheets', optional: true, ...TILE.rose },
   { key: 'canvas', label: 'Make a widget', hint: 'Describe a home-screen widget or start from a starter', icon: 'layout', screen: 'CanvasWidget', optional: true, ...TILE.violet },
   { key: 'people', label: 'People', hint: 'Who to keep in touch with, and reminders when it has been a while', icon: 'users', screen: 'People', optional: true, ...TILE.pink },
   { key: 'map', label: 'People, projects and places', hint: 'The map Atlas keeps across chats', icon: 'share-2', screen: 'Ontology', optional: true, ...TILE.blue },

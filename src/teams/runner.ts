@@ -60,8 +60,10 @@ function saveTranscript({ conversationId, entries, open }: SaveInput): void {
   chats.addMessage(conversationId, { role: 'assistant', content: tail });
 }
 
-/** The tools that need the person's yes: every tool that changes something, goes online or sends. */
-const approvalTools = (): string[] => AVAILABLE_TOOLS.map((t) => t.name).filter((n) => needsApproval(classifyTool(n)));
+/** Only pre-authorize tools explicitly assigned to team members, never the entire tool catalog. */
+export const approvalToolsForTeam = (team: { members: Pick<TeamMember, 'tools'>[] }): string[] =>
+  [...new Set(team.members.flatMap((member) => member.tools))]
+    .filter((name) => AVAILABLE_TOOLS.some((tool) => tool.name === name) && needsApproval(classifyTool(name)));
 
 /** Runs a team on a task, saves the run to the project, and records the result for the Teams screen. */
 export async function runTeamInProject(teamId: string, task: string): Promise<TeamRunRecord> {
@@ -70,7 +72,7 @@ export async function runTeamInProject(teamId: string, task: string): Promise<Te
   const agents = useAgentStore.getState().agents;
   const documents = await projectDocumentNames(team.projectId);
   const conversationId = openChat(team.name, task, team.projectId);
-  if (conversationId && team.memberToolsAllowed) allowToolsForChat(conversationId, approvalTools());
+  if (conversationId && team.memberToolsAllowed) allowToolsForChat(conversationId, approvalToolsForTeam(team));
   const deps = {
     ask: askModel,
     run: (call: Parameters<typeof executeToolCall>[0], chatId: string | undefined) => runGatedTool(call, chatId, () => executeToolCall(call)),

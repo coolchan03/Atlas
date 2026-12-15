@@ -19,6 +19,10 @@ export function currentTarget(): BuildTarget {
 }
 
 const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel; android?: SupportLevel }> = {
+  // Telegram bot runs only in the Windows desktop host.
+  Telegram: { web: 'none', windows: 'full', android: 'none' },
+  // Game sheets remain available through game chat tools; keep the standalone screen out of default navigation.
+  GameSheets: { web: 'none', windows: 'none', android: 'none' },
   // The Voice Lab screen stays hidden on both. Windows clones voices from Settings > Backup > Cloned voices (voicebox server).
   // TODO(web): voice cloning needs KittenTTS / Pocket TTS, which have no WebAssembly build here yet.
   VoiceLab: { web: 'none', windows: 'none' },
