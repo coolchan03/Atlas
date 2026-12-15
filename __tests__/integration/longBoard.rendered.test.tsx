@@ -5,7 +5,7 @@ it('draws a 147-square board in the snake, with START and FINISH, the pawn on th
   installNativeBoundary({ fs: true });
   const rtl = requireRTL();
   const React = require('react');
-  const { Board } = require('../../src/language/Board');
+  const { Board } = require('../../src/language/LearningBoardView');
   const { chapterSquares } = require('../../src/topics/chapterSequence');
   const squares = Array.from({ length: 24 }, (_, i) => chapterSquares(`Topic ${i + 1}`, `Area ${Math.floor(i / 8) + 1}`, 'for the exam')).flat()
     .map((s: any, i: number) => ({ key: `s${i + 1}`, kind: s.checkpoint ? 'checkpoint' : 'lesson', title: s.title, icon: 'book' }));

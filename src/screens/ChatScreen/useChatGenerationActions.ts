@@ -33,9 +33,10 @@ import { thinkingNote } from '../../atlasTools/thinking';
 import { AlertState, showAlert, hideAlert } from '../../components';
 import { generationSession } from '../../services/generationSession';
 import { APP_CONFIG } from '../../constants';
+import { buildToolSystemPromptHint } from '../../services/tools/registry';
 import {
   llmService, intentClassifier, generationService, imageGenerationService,
-  ImageGenerationState, buildToolSystemPromptHint,
+  ImageGenerationState,
   contextCompactionService, ragService, retrievalService,
 } from '../../services';
 import { getToolExtensions } from '../../services/tools/extensions';

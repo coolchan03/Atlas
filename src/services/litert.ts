@@ -64,6 +64,7 @@ interface LiteRTGenerationCallbacks {
 
 class LiteRTService {
   private loaded = false;
+  private generating = false;
   private loadedModelPath: string | null = null;
   private modelSupportsAudio = false;
   private activeBackend: LiteRTBackend | null = null;
@@ -303,6 +304,8 @@ class LiteRTService {
     media?: { imageUris?: string[]; audioUris?: string[] },
   ): Promise<void> {
     if (!this.isAvailable() || !this.loaded) { callbacks.onError(new Error('No LiteRT model loaded')); return; }
+    if (this.generating) { callbacks.onError(new Error('A LiteRT reply is already being written.')); return; }
+    this.generating = true;
 
     // Reset accumulators
     this.currentContent = '';
@@ -330,6 +333,7 @@ class LiteRTService {
       }),
       this.emitter!.addListener(EVENT_COMPLETE, (benchmarkJson: string) => {
         logger.log(TAG, `sendMessage — complete, content=${this.currentContent.length} chars`);
+        this.generating = false;
         this.clearSubscriptions();
 
         this.currentToolCallHandler = null;
@@ -379,6 +383,7 @@ class LiteRTService {
       }),
       this.emitter!.addListener(EVENT_ERROR, (message: string) => {
         logger.log(TAG, `sendMessage — error: ${message}`);
+        this.generating = false;
         this.clearSubscriptions();
 
         this.currentToolCallHandler = null;
@@ -418,6 +423,7 @@ class LiteRTService {
         await LiteRTModule.sendMessage(text, null);
       }
     } catch (e) {
+      this.generating = false;
       this.clearSubscriptions();
       const err = e instanceof Error ? e : new Error(String(e));
       logger.log(TAG, `sendMessage — native error: ${err.message}`);
@@ -494,6 +500,7 @@ class LiteRTService {
     // the message rewind requires a fresh native conversation.
     try { await LiteRTModule.stopGeneration(); }
     catch (e) { logger.log(TAG, `stopGeneration — error (ignored): ${String(e)}`); }
+    finally { this.generating = false; }
   }
 
   // ---------------------------------------------------------------------------
@@ -518,6 +525,7 @@ class LiteRTService {
       nativeLoadGate.block('Native LiteRT cleanup failed. Restart Atlas before loading another model.');
       if (requireSuccess) throw e;
     } finally {
+      this.generating = false;
       this.loaded = false;
       this.loadedModelPath = null;
       this.modelSupportsAudio = false;
@@ -531,6 +539,10 @@ class LiteRTService {
 
   isModelLoaded(): boolean {
     return this.loaded;
+  }
+
+  isCurrentlyGenerating(): boolean {
+    return this.generating;
   }
 
   getLoadedModelPath(): string | null {

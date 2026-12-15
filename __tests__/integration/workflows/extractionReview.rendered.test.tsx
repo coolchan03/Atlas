@@ -1,6 +1,6 @@
 import React from 'react';
 import { render,fireEvent } from '@testing-library/react-native';
-import { ExtractionReview } from '../../../src/workflows/ExtractionReview';
+import { ExtractionReview } from '../../../src/workflows/ExtractionReviewView';
 import { matchExtraction } from '../../../src/workflows/extraction';
 
 it('opens correction controls and sends only the explicit field and quote for review',()=>{

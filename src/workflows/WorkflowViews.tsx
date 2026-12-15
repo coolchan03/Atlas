@@ -1,5 +1,5 @@
 import { PhotoFill } from './PhotoFill';
-import { ExtractionReview } from './ExtractionReview';
+import { ExtractionReview } from './ExtractionReviewView';
 import type { ExtractionEdit } from './extractionReview';
 import { CompanyWorkspace } from '../accounting/CompanyWorkspace';
 import React from 'react';

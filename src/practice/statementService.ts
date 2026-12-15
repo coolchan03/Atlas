@@ -46,6 +46,15 @@ async function save(folder: string, saved: Saved, clientName: string): Promise<S
 
 const visionReady = (): boolean => { try { return llmService.isModelLoaded() && llmService.supportsVision(); } catch { return false; } };
 
+function visuallyReconciles(result: ReturnType<typeof processStatement>): boolean {
+  const { read, check } = result;
+  return check.status === 'ties' && read.pageSources.every((source) => source === 'vision') &&
+    read.unreadable.length === 0 && read.balanceBreaks.length === 0 &&
+    read.sectionTotals.every((section) => section.statedCents === section.rowsCents) &&
+    (read.summary.inCents === undefined || read.summary.inCents === check.inCents) &&
+    (read.summary.outCents === undefined || read.summary.outCents === check.outCents);
+}
+
 async function askPictureModel(imagePath: string, prompt: string): Promise<string> {
   return runBackgroundJob(async () => {
     const msg = { id: localUniqueId('stmt'), role: 'user' as const, content: prompt, timestamp: Date.now(), attachments: [{ id: localUniqueId('img'), type: 'image' as const, uri: toUri(imagePath), mimeType: 'image/png' }] };
@@ -54,7 +63,7 @@ async function askPictureModel(imagePath: string, prompt: string): Promise<strin
 }
 
 /** The device's ways of reading a page. Pictures drawn from a PDF are removed once read; the person's own files never are. */
-function deviceReaders(progress: (text: string) => void): PageReaders {
+function deviceReaders(progress: (text: string) => void, forceVision = false): PageReaders {
   const drawn = new Set<string>();
   return {
     pageCount: (path) => pdfPageCount(path),
@@ -62,6 +71,7 @@ function deviceReaders(progress: (text: string) => void): PageReaders {
     renderPage: async (path, index) => { const image = await pdfRenderPage(path, index, RENDER_WIDTH); drawn.add(image); return image; },
     ocr: async (image) => { const pieces = await readPictureText(image); if (!pieces) throw new Error('No text reader on this device'); return pieces; },
     vision: visionReady() ? askPictureModel : undefined,
+    forceVision,
     discard: async (image) => { if (drawn.delete(image)) await RNFS.unlink(image.replace(/^file:\/\//, '')).catch(() => undefined); },
     progress,
   };
@@ -94,8 +104,27 @@ export async function addStatements(client: Client, picked: Array<{ name: string
     try {
       const year = yearFromName(file.name);
       const result = await documentService.withLocalCopy(file.uri, file.name, async (path) => {
-        const text = await readStatementFile({ name: file.name, path }, deviceReaders((t) => progress(prefix + t)), year ?? new Date().getFullYear());
-        return processStatement({ fileName: file.name, pages: text.pages }, saved.book.rules, { pictures: text.pictures, notes: text.notes, year });
+        const readersProgress = (t: string) => progress(prefix + t);
+        const firstRead = await readStatementFile({ name: file.name, path }, deviceReaders(readersProgress), year ?? new Date().getFullYear());
+        let statement = processStatement({ fileName: file.name, pages: firstRead.pages }, saved.book.rules, { pictures: firstRead.pictures, notes: firstRead.notes, year });
+        if (file.name.toLowerCase().endsWith('.pdf') && statement.check.status === 'off' && visionReady()) {
+          readersProgress('The balances do not tie. Re-reading the PDF pages with the picture model to check the extracted figures.');
+          try {
+            const visualRead = await readStatementFile({ name: file.name, path }, deviceReaders(readersProgress, true), year ?? new Date().getFullYear());
+            const visualStatement = processStatement({ fileName: file.name, pages: visualRead.pages }, saved.book.rules, { pictures: visualRead.pictures, notes: visualRead.notes, year });
+            if (visuallyReconciles(visualStatement)) statement = visualStatement;
+            else statement = {
+              ...statement,
+              notes: [...statement.notes, `The picture-model re-read also did not prove the statement balances (${visualStatement.check.headline}). The original extracted figures are kept for review.`],
+            };
+          } catch (e) {
+            statement = {
+              ...statement,
+              notes: [...statement.notes, `The picture-model re-read could not finish (${e instanceof Error ? e.message : 'unknown error'}). The original extracted figures are kept for review.`],
+            };
+          }
+        }
+        return statement;
       });
       if (!result.read.rows.length) { results.push({ fileName: file.name, outcome: 'failed', text: 'No transactions were found. If it is a scan, load a model that can see pictures and add it again.' }); continue; }
       const outcome = addStatement(saved.book, result, { id: localUniqueId('stmt'), at: Date.now() });

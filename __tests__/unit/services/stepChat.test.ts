@@ -1,7 +1,7 @@
 const mockAsk = jest.fn();
 jest.mock('../../../src/study/engine', () => ({ askModel: (...a: unknown[]) => mockAsk(...a) }));
 const mockTool = jest.fn();
-jest.mock('../../../src/services/tools', () => ({ executeToolCall: (...a: unknown[]) => mockTool(...a) }));
+jest.mock('../../../src/services/tools/handlers', () => ({ executeToolCall: (...a: unknown[]) => mockTool(...a) }));
 
 import { useChatStore, useAppStore } from '../../../src/stores';
 import { runStepsInChat, stepSummary, enabledToolsFor } from '../../../src/services/stepChat';

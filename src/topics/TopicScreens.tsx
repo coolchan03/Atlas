@@ -9,7 +9,7 @@ import { useTheme } from '../theme';
 import { useAppStore, useChatStore, useProjectStore } from '../stores';
 import { Button } from '../components/Button';
 import { ForceLoadModel } from '../components/ForceLoadModel';
-import { Board } from '../language/Board';
+import { Board } from '../language/LearningBoardView';
 import type { Space, SpaceKind } from '../language/board';
 import { FORMATS, type CourseRequest, type SquareContent, type SquareFormat } from './formats';
 import { courseProgress, useTopics, type Course } from './store';
