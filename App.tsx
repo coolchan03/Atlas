@@ -6,7 +6,7 @@
 import { useTasks } from './src/tasks/taskRegistry';
 import 'react-native-gesture-handler';
 import React, { useEffect, useState, useCallback } from 'react';
-import { ActivityIndicator, AppState, Image, View, StyleSheet, LogBox } from 'react-native';
+import { ActivityIndicator, AppState, Image, View, StyleSheet } from 'react-native';
 import { SystemBars } from 'react-native-edge-to-edge';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -71,8 +71,6 @@ connectMusicControls();
 autoPickAcceleration();
 startCtxRecovery();
 startTextAppearance(); // font and text size apply to every Text without a restart
-
-LogBox.ignoreAllLogs(); // Suppress all logs
 
 // The app-wide log (every build): the end of the last session is kept for a crash report, and an uncaught error is written to the log before the app handles it.
 void loadPreviousSession();

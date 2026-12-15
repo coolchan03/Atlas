@@ -1,6 +1,6 @@
 {
   "name": "atlas-web",
-  "version": "0.0.267",
+  "version": "0.0.268",
   "private": true,
   "type": "module",
   "description": "Atlas for the web (PWA): the React Native app compiled with react-native-web.",
@@ -38,5 +38,8 @@
     "vite": "^7.0.0",
     "vite-plugin-pwa": "^1.0.0",
     "workbox-window": "^7.3.0"
+  },
+  "overrides": {
+    "tar": "8.1.8"
   }
 }

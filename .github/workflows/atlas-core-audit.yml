@@ -43,7 +43,11 @@ jobs:
         run: node scripts/release/check-version-consistency.cjs
       - name: Type check
         run: ./node_modules/.bin/tsc --noEmit -p .
-      - name: Lint (ESLint on src)
-        run: ./node_modules/.bin/eslint src --quiet
+      - name: Lint (ESLint on the app and tests)
+        run: ./node_modules/.bin/eslint . --quiet
+      - name: Check module boundaries and dependency cycles
+        run: npm run depcruise
+      - name: Verify generated settings search index
+        run: node scripts/build-settings-index.cjs --check
       - name: Run all available core regression tests
         run: ./node_modules/.bin/jest --ci --maxWorkers=3 --coverage=false --silent

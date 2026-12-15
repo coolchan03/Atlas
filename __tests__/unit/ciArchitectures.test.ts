@@ -17,8 +17,8 @@ const ALL = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'];
 function matrixFor(ctx: { event: string; publish?: boolean; all?: boolean; minify?: boolean; chip?: string; test?: string; arm64?: boolean; allAbis?: boolean }): string[] {
   const inner = (apk.strategy.matrix.abi as string).replace(/^\$\{\{\s*/, '').replace(/\s*\}\}$/, '');
   const inputs = { publish: ctx.publish ?? false, all_architectures: ctx.all ?? false, minify_trial: ctx.minify ?? false, qnn_chip: ctx.chip ?? '', test_abis: ctx.test ?? '', arm64_only: ctx.arm64 ?? false };
-  // eslint-disable-next-line no-new-func
   const needs = { plan: { outputs: { all_abis: ctx.allAbis ? 'true' : 'false' } } };
+  // eslint-disable-next-line no-new-func -- evaluate the checked-in GitHub expression using only local test inputs
   return new Function('fromJSON', 'github', 'inputs', 'needs', `return ${inner};`)(JSON.parse, { event_name: ctx.event }, inputs, needs);
 }
 

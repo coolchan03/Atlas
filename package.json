@@ -1,6 +1,6 @@
 {
   "name": "offgrid-mobile",
-  "version": "0.0.267",
+  "version": "0.0.268",
   "private": true,
   "scripts": {
     "android": "react-native run-android --mode=debug --appId ai.offgridmobile.dev",
@@ -19,7 +19,7 @@
     "test:android": "cd android && ./gradlew :app:testDebugUnitTest",
     "test:ios": "cd ios && xcodebuild test -workspace OffgridMobile.xcworkspace -scheme OffgridMobile -destination 'platform=iOS Simulator,name=iPhone 16e' -only-testing:OffgridMobileTests | (xcpretty 2>/dev/null || cat)",
     "postinstall": "patch-package && scripts/apply-llama-patches.sh",
-    "depcruise": "depcruise src --config .dependency-cruiser.js",
+    "depcruise": "depcruise src --config .dependency-cruiser.js --ignore-known .dependency-cruiser-known-violations.json",
     "knip": "knip"
   },
   "dependencies": {

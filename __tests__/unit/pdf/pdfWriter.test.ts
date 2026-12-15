@@ -1,4 +1,5 @@
-import { writeFileSync } from 'fs';
+import { mkdtempSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
 import { join } from 'path';
 import { buildPdf, layoutPages, markdownToBlocks, asciiText, wrapLine } from '../../../src/services/pdf/pdfWriter';
 
@@ -63,7 +64,8 @@ describe('buildPdf', () => {
 
   it('writes a file a PDF reader accepts (sample kept for a manual check)', () => {
     const pdf = buildPdf(markdownToBlocks('# Sample\n\nHello.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n---\n\n## Slide\n\n- point'), 'Sample', 'slides');
-    writeFileSync(join(process.env.PDF_SAMPLE_DIR ?? '/tmp', 'atlas-sample.pdf'), pdf, 'latin1');
+    const sampleDir = process.env.PDF_SAMPLE_DIR ?? mkdtempSync(join(tmpdir(), 'atlas-pdf-'));
+    writeFileSync(join(sampleDir, 'atlas-sample.pdf'), pdf, 'latin1');
     expect(pdf).toContain('/Type /Page ');
   });
 });

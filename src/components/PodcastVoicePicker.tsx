@@ -15,7 +15,7 @@ const ROLES = ['Host A (anchor)', 'Host B', 'Host C'];
 type Styles = ReturnType<typeof createStyles>;
 
 /** One voice button. Memoized so a tap redraws only the buttons that changed. */
-const VoiceChip = memo(function VoiceChip({ role, roleIndex, voiceKey, label, on, onPick, onRemove, styles, color }: {
+const VoiceChip = memo(function VoiceChipComponent({ role, roleIndex, voiceKey, label, on, onPick, onRemove, styles, color }: {
   role: string; roleIndex: number; voiceKey: string; label: string; on: boolean;
   onPick: (role: number, key: string) => void; onRemove?: (key: string) => void; styles: Styles; color: string;
 }) {

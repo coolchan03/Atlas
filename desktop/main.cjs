@@ -195,7 +195,8 @@ function registerIpc() {
     if (r.canceled || !r.filePaths.length) return null;
     const out = [];
     for (const p of r.filePaths) {
-      diskfs.allow(p);
+      if (req.directory) diskfs.allowFolder(p);
+      else diskfs.allow(p);
       let size = 0;
       try { size = fs.statSync(p).size; } catch { /* folder */ }
       out.push({ path: diskfs.virtualFor(p), name: path.basename(p), size, type: null });

@@ -12,6 +12,8 @@ let resourcesDir = '';
 let real = (p) => p; // virtual path -> real path (diskfs.real)
 let virtual = (p) => p; // real path -> virtual path (diskfs.virtualFor)
 let progressSink = () => {};
+let spawnProcess = spawn;
+let spawnSyncProcess = spawnSync;
 let capsCache = null;
 let running = null;
 let cancelled = false;
@@ -22,6 +24,18 @@ function init(dir, opts) {
   real = opts.real;
   virtual = opts.virtual;
   progressSink = opts.onProgress || (() => {});
+  spawnProcess = opts.spawnProcess || spawn;
+  spawnSyncProcess = opts.spawnSyncProcess || spawnSync;
+}
+
+/** Resolve both sides before comparing so symlinks cannot smuggle files into the model's support folder. */
+function isWithinRealPath(rootDir, candidate) {
+  try {
+    const rootPath = fs.realpathSync(rootDir);
+    const targetPath = fs.realpathSync(candidate);
+    const relative = path.relative(rootPath, targetPath);
+    return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+  } catch { return false; }
 }
 
 const EXE_NAMES = process.platform === 'win32' ? ['sd-cli.exe', 'sd.exe'] : ['sd-cli', 'sd'];
@@ -62,7 +76,7 @@ function probe(api) {
   if (!exe) {
     return { enumerated: false, backend: `${api} (unverified)`, detail: api === 'vulkan' ? 'The Vulkan image engine is not in this build' : 'The Windows app uses Vulkan', nativeOutput: '' };
   }
-  const r = spawnSync(exe, ['--list-devices'], { encoding: 'utf8', timeout: 30000, windowsHide: true, cwd: path.dirname(exe) });
+  const r = spawnSyncProcess(exe, ['--list-devices'], { encoding: 'utf8', timeout: 30000, windowsHide: true, cwd: path.dirname(exe) });
   const output = `${r.stdout || ''}\n${r.stderr || ''}`;
   const timedOut = r.error && r.error.code === 'ETIMEDOUT';
   const nativeOutput = summarize(output, r.status ?? -1, !!timedOut);
@@ -134,7 +148,8 @@ function readRuntimeConfig(dir, support) {
     if (item.kind !== 'config' || item.enabled === false || String(item.name).toLowerCase() !== 'atlas-runtime.json') continue;
     if (result) throw new Error('Only one enabled atlas-runtime.json can be attached.');
     const file = real(item.path);
-    if (!path.resolve(file).startsWith(path.resolve(dir, 'support') + path.sep) || !fs.statSync(file).isFile()) throw new Error('Missing or unsafe atlas-runtime.json attachment.');
+    const supportRoot = path.join(dir, 'support');
+    if (!isWithinRealPath(dir, supportRoot) || !isWithinRealPath(supportRoot, file) || !fs.statSync(file).isFile()) throw new Error('Missing or unsafe atlas-runtime.json attachment.');
     const json = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (json.schema !== 'atlas-native-image/v1') throw new Error('atlas-runtime.json requires schema "atlas-native-image/v1"');
     if (json.sampling_method && !SAMPLERS.includes(json.sampling_method)) throw new Error(`Unsupported native sampling_method '${json.sampling_method}'`);
@@ -244,7 +259,7 @@ async function generate(req) {
   for (const item of manifest.support || []) {
     if (item.enabled === false) continue;
     const file = path.resolve(real(item.path));
-    if (!file.startsWith(supportRoot + path.sep) || !fs.existsSync(file)) throw new Error(`Missing or unsafe attached ${item.kind} file`);
+    if (!isWithinRealPath(dir, supportRoot) || !isWithinRealPath(supportRoot, file) || !fs.existsSync(file)) throw new Error(`Missing or unsafe attached ${item.kind} file`);
     if (item.kind === 'lora') {
       if (params.skipLoRA) continue;
       const name = path.basename(file, path.extname(file));
@@ -275,7 +290,7 @@ async function generate(req) {
 
   const startedAt = Date.now();
   status = { running: true, stage: `Starting ${wantGpu ? 'Vulkan' : 'CPU'}`, computeBackend: wantGpu ? 'Vulkan' : 'CPU', deviceLabel, step: 0, totalSteps: steps, startedAt, lastStepAt: 0, lastOutputAt: startedAt };
-  const child = spawn(exe, args, { cwd: path.dirname(exe), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawnProcess(exe, args, { cwd: path.dirname(exe), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   running = child;
   const tail = [];
   let stalled = false, shaderFailed = false, reported = 0;
