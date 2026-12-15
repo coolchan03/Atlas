@@ -8,11 +8,10 @@
  * does NOT catch the `engine === 'litert'` VALUE branch (an ESLint no-restricted-syntax rule
  * guards that) or DRY drift / logic bugs. Complements the hygiene standard; does not replace it.
  *
- * The tree is CLEAN — zero violations, no baseline file. Every rule is fully enforced with no
- * exceptions; any new violation fails `npm run depcruise` (CI + pre-push). If you ever must adopt
- * a new strict rule onto legacy debt, baseline it (`depcruise --output-type baseline >
- * .dependency-cruiser-known-violations.json` + run the gate with `--ignore-known`) and burn it
- * down — never regenerate a baseline to hide a fresh violation.
+ * The current graph has 107 known violations captured in
+ * `.dependency-cruiser-known-violations.json`. `npm run depcruise` ignores only those exact
+ * findings; a new violation fails CI. Remove baseline entries as their code is fixed. Never
+ * regenerate the baseline to hide a fresh violation.
  */
 module.exports = {
   forbidden: [

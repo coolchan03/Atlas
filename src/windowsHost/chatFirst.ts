@@ -23,7 +23,6 @@ export const DESKTOP_TOOLS: DesktopTool[] = [
   { id: 'database', label: 'Database browser', icon: 'database', screen: 'Database' },
   { id: 'roundtable', label: 'Roundtable', icon: 'users', screen: 'Roundtable' },
   { id: 'literature', label: 'Literature reviews', icon: 'book-open', screen: 'LiteratureReview' },
-  { id: 'games', label: 'Game sheets and dice', icon: 'box', screen: 'GameSheets' },
 ];
 
 /** The places of the app other than chats, as a small row at the foot of the chat list, in the person's own order. */

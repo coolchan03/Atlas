@@ -1689,7 +1689,7 @@ describe('ChatMessage: source numbers for project documents', () => {
 describe('ChatMessage: why this answer', () => {
   it('opens a sheet with the memories, the numbered sources (chips open the quote) and the settings the reply came from', () => {
     const message = { ...createAssistantMessage('The rate is 5% [1].'), generationMeta: { gpu: false, cacheType: 'q8_0', modelName: 'Model A', lessonsUsed: ['General'], sources: [{ title: 'Tax guide (part 2)', quote: 'The rate is 5%.' }] } } as any;
-    const { getByTestId, queryByTestId, getByText } = render(<ChatMessage message={message} showActions={true} />);
+    const { getByTestId, queryByTestId } = render(<ChatMessage message={message} showActions={true} />);
     expect(queryByTestId('why-answer')).toBeNull();
     fireEvent(getByTestId('assistant-message'), 'longPress');
     fireEvent.press(getByTestId('action-why'));

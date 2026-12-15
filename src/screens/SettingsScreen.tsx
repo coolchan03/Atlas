@@ -154,7 +154,6 @@ export const SettingsScreen: React.FC = () => {
                 { icon: 'search', title: 'Look up', desc: 'Box part of a screenshot or photo to look it up, or select its text and copy it', screen: 'LookUp' as any },
                 { icon: 'layout', title: 'Make a widget', desc: 'Describe a home-screen widget or start from a starter, then tweak it', screen: 'CanvasWidget' as any },
                 { icon: 'file-text', title: 'PDF forms', desc: 'Fill in a PDF form and save a filled copy; signatures stay yours to add', screen: 'PdfForms' as any },
-                { icon: 'shield', title: 'Game sheets', desc: 'Character sheets for games with the AI game master, and a dice tray', screen: 'GameSheets' as any },
                 { icon: 'database', title: 'Database browser', desc: 'Open a SQLite file: browse tables, ask in plain English or write SQL. Read only unless you turn on changes', screen: 'Database' as const },
               ],
             },

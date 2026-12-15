@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawn, spawnSync } = require('node:child_process');
 const sd = require('../lib/sd.cjs');
 
 assert.equal(sd.parseStep('  |=====>   | 3/8 - 1.20s/it', 8), 3);
@@ -30,14 +31,34 @@ assert.throws(() => sd.buildArgs({ ...base, family: 'flux', variant: 'base', par
 
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-sd-'));
+  const fakeSd = path.join(__dirname, 'fake-sd');
+  if (process.platform === 'win32') {
+    // Windows production binaries are .exe files; the shared test fixture is a Node script.
+    // Copy it with the production name and invoke it through the current Node executable.
+    for (const variant of ['cpu', 'vulkan']) {
+      const variantDir = path.join(dir, 'fake-sd', variant);
+      fs.mkdirSync(variantDir, { recursive: true });
+      const fixture = path.join(fakeSd, variant, 'sd-cli');
+      fs.copyFileSync(fixture, path.join(variantDir, 'sd-cli'));
+      fs.copyFileSync(fixture, path.join(variantDir, 'sd-cli.exe'));
+    }
+  }
   const model = path.join(dir, 'model');
-  fs.mkdirSync(model, { recursive: true });
+  fs.mkdirSync(path.join(model, 'support'), { recursive: true });
   fs.writeFileSync(path.join(model, 'model.safetensors'), Buffer.from('x'));
   fs.writeFileSync(path.join(model, 'atlas-image.json'), JSON.stringify({ family: 'sd15', variant: 'base', primary: 'model.safetensors', support: [] }));
   const steps = [];
   // Virtual paths (/atlas/...) live under the temp folder, as the app's disk file system maps them under its data folder.
   const real = (p) => (p.startsWith('/atlas/') ? path.join(dir, 'data', p) : p);
-  sd.init(path.join(__dirname, 'fake-sd'), { real, virtual: (p) => p, onProgress: (e) => steps.push(e) });
+  const runFixture = (exe, args, options) => process.platform === 'win32'
+    ? spawn(process.execPath, [exe.replace(/\.exe$/i, ''), ...args], options)
+    : spawn(exe, args, options);
+  const runFixtureSync = (exe, args, options) => process.platform === 'win32'
+    ? spawnSync(process.execPath, [exe.replace(/\.exe$/i, ''), ...args], options)
+    : spawnSync(exe, args, options);
+  sd.init(process.platform === 'win32' ? path.join(dir, 'fake-sd') : fakeSd, {
+    real, virtual: (p) => p, onProgress: (e) => steps.push(e), spawnProcess: runFixture, spawnSyncProcess: runFixtureSync,
+  });
   assert.equal(sd.available(), true);
   assert.equal(sd.probe('vulkan').enumerated, true);
   for (const computeBackend of ['vulkan', 'cpu']) {
@@ -56,6 +77,19 @@ assert.throws(() => sd.buildArgs({ ...base, family: 'flux', variant: 'base', par
   // missing components
   fs.writeFileSync(path.join(model, 'atlas-image.json'), JSON.stringify({ family: 'flux', variant: 'base', primary: 'model.safetensors', support: [] }));
   await assert.rejects(sd.generate({ modelDir: model, outputDir: path.join(dir, 'out'), params: { prompt: 'x' } }), /missing required components: vae, clip_l, t5xxl/);
+  const externalConfig = path.join(dir, 'outside-runtime.json');
+  const linkedConfig = path.join(model, 'support', 'atlas-runtime.json');
+  fs.writeFileSync(externalConfig, JSON.stringify({ schema: 'atlas-native-image/v1' }));
+  try {
+    fs.symlinkSync(externalConfig, linkedConfig, 'file');
+    fs.writeFileSync(path.join(model, 'atlas-image.json'), JSON.stringify({
+      family: 'sd15', variant: 'base', primary: 'model.safetensors',
+      support: [{ kind: 'config', name: 'atlas-runtime.json', path: linkedConfig }],
+    }));
+    await assert.rejects(sd.generate({ modelDir: model, outputDir: path.join(dir, 'out'), params: { prompt: 'x' } }), /unsafe attached config/);
+  } catch (e) {
+    if (e.code !== 'EPERM' && e.code !== 'EACCES' && e.code !== 'ENOTSUP') throw e;
+  }
   fs.rmSync(dir, { recursive: true, force: true });
   console.log('SD TEST PASSED');
 })().catch((e) => { console.error(e); console.log('SD TEST FAILED'); process.exit(1); });

@@ -13,7 +13,6 @@ const SCREENS: OpenTarget[] = [
   { id: 'quick-answer', label: 'Quick answer', route: 'QuickAnswer', icon: 'zap', hint: 'A short answer from the web, with sources' },
   { id: 'lookup', label: 'Look up a picture', route: 'LookUp', icon: 'crop', hint: 'Circle part of a picture to ask about it, or copy its text' },
   { id: 'pdf-forms', label: 'PDF forms', route: 'PdfForms', icon: 'file-text', hint: 'Fill in a PDF form and save a filled copy' },
-  { id: 'game-sheets', label: 'Game sheets', route: 'GameSheets', icon: 'hexagon', hint: 'Character sheets with a dice tray' },
   { id: 'canvas', label: 'Make a widget', route: 'CanvasWidget', icon: 'layout', hint: 'Describe a home-screen widget or start from a starter' },
   { id: 'widget-designer', label: 'Simple widget designer', route: 'WidgetDesigner', icon: 'square', hint: 'Pick what the phone widget shows and its colors' },
   { id: 'people', label: 'People', route: 'People', icon: 'users', hint: 'Who to keep in touch with and when' },

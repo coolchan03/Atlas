@@ -16,8 +16,8 @@ try {
 // Raise RNTL's async-util timeout (waitFor/findBy) from the 1s default to 5s. Under heavy
 // parallelism (the pre-push --findRelatedTests run fans hundreds of Message-importing
 // suites across all workers), the 1s default starves — a genuinely-passing waitFor poll
-// doesn't get scheduled in time and flakes. 5s is load-tolerant yet well under the 10s
-// jest testTimeout, so passing tests stay fast and only starved ones get grace. Removes a
+// doesn't get scheduled in time and flakes. 5s is load-tolerant and stays under the test
+// timeout in jest.config.js, so passing tests stay fast and only starved ones get grace. Removes a
 // whole class of load-dependent flakiness without changing any assertion.
 try {
   require('@testing-library/react-native').configure({ asyncUtilTimeout: 5000 });
@@ -615,6 +615,3 @@ afterEach(() => {
   const g = globalThis as unknown as { __RTL_CLEANUP__?: () => void };
   if (g.__RTL_CLEANUP__) { try { g.__RTL_CLEANUP__(); } catch { /* already torn down */ } g.__RTL_CLEANUP__ = undefined; }
 });
-
-// Global timeout for async operations
-jest.setTimeout(10000);

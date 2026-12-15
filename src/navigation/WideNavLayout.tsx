@@ -46,7 +46,7 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
   const setSidebarWidth = useDesktopLayout((s) => s.setSidebarWidth);
   const chatFirst = useChatFirstDesktop();
   useEffect(() => { if (enabled && chatFirst) openOnChat(); }, [enabled, chatFirst]);
-  if (!enabled) return <>{children}<FindOnPageBar /><TelegramBridgeHost /></>;
+  if (!enabled) return <>{children}<FindOnPageBar />{currentTarget() === 'windows' ? <TelegramBridgeHost /> : null}</>;
   const sidebar = showsDesktopSidebar(currentTarget(), width);
   return (
     <View style={sidebar ? styles.row : styles.fill}>
@@ -59,7 +59,7 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
       <CommandPalette />
       <ShortcutsList />
       <FindOnPageBar />
-      <TelegramBridgeHost />
+      {currentTarget() === 'windows' ? <TelegramBridgeHost /> : null}
     </View>
   );
 };

@@ -6,15 +6,15 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const allowed = new Map();
 
 let root = '';
-const allowed = new Set();
 const writers = new Map();
 let writerSeq = 1;
 
 function init(dataRoot) {
-  root = dataRoot;
-  fs.mkdirSync(root, { recursive: true });
+  fs.mkdirSync(dataRoot, { recursive: true });
+  root = fs.realpathSync(dataRoot);
 }
 const norm = (p) => {
   const parts = [];
@@ -32,24 +32,58 @@ function real(virtual) {
   if (m) {
     const abs = path.win32.normalize(`${m[1]}:${m[2] || '\\'}`);
     if (!isAllowed(abs)) throw Object.assign(new Error(`Access to ${abs} has not been granted`), { code: 'EACCES' });
-    return abs;
+    return canonicalPath(abs);
   }
   // POSIX absolute paths from a dialog (macOS / Linux dev runs) are treated the same way.
-  if (path.isAbsolute(virtual) && !p.startsWith('/atlas') && allowedHas(p)) return p;
-  return path.join(root, ...p.split('/').filter(Boolean));
+  if (path.isAbsolute(virtual) && !p.startsWith('/atlas') && allowedHas(p)) return canonicalPath(p);
+  const target = path.join(root, ...p.split('/').filter(Boolean));
+  const canonical = canonicalPath(target);
+  if (!isWithin(root, canonical)) throw Object.assign(new Error('The requested path leaves Atlas data.'), { code: 'EACCES' });
+  return canonical;
 }
-const allowedHas = (p) => [...allowed].some((a) => p === a || p.startsWith(a.endsWith(path.sep) || a.endsWith('/') ? a : a + path.sep) || p.startsWith(a + '/'));
-const isAllowed = (abs) => [...allowed].some((a) => abs === a || abs.toLowerCase().startsWith(a.toLowerCase().replace(/[\\/]*$/, '') + path.win32.sep));
+/** Resolve existing symlinks, including parents of files that will be created later. */
+function canonicalPath(input) {
+  let probe = path.resolve(input);
+  const rest = [];
+  while (true) {
+    try {
+      fs.lstatSync(probe);
+      return path.resolve(fs.realpathSync(probe), ...rest.reverse());
+    } catch (error) {
+      if (error && error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
+      const parent = path.dirname(probe);
+      if (parent === probe) throw error;
+      rest.push(path.basename(probe));
+      probe = parent;
+    }
+  }
+}
+const samePath = (a, b) => process.platform === 'win32'
+  ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase()
+  : path.resolve(a) === path.resolve(b);
+function isWithin(rootPath, targetPath) {
+  const from = process.platform === 'win32' ? path.resolve(rootPath).toLowerCase() : path.resolve(rootPath);
+  const to = process.platform === 'win32' ? path.resolve(targetPath).toLowerCase() : path.resolve(targetPath);
+  if (from === to) return true;
+  const rel = path.relative(from, to);
+  return !!rel && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+const allowedHas = (p) => isAllowed(p);
+const isAllowed = (abs) => {
+  const target = canonicalPath(abs);
+  return [...allowed].some(([grant, directory]) => samePath(grant, target) || (directory && isWithin(grant, target)));
+};
 function allow(absPath) {
-  allowed.add(absPath);
-  allowed.add(path.dirname(absPath));
+  const canonical = canonicalPath(absPath);
+  allowed.set(canonical, fs.statSync(canonical).isDirectory());
 }
-/** Allows one folder and everything under it, but not the folder around it (allow() also opens the parent, which a work folder must not). */
+/** Allows one folder and everything under it, but not the folder around it. */
 function allowFolder(dir) {
-  const real = path.resolve(String(dir));
-  if (!fs.existsSync(real) || !fs.statSync(real).isDirectory()) throw new Error('That folder was not found.');
-  allowed.add(real);
-  return real;
+  let canonical;
+  try { canonical = canonicalPath(String(dir)); } catch { throw new Error('That folder was not found.'); }
+  if (!fs.existsSync(canonical) || !fs.statSync(canonical).isDirectory()) throw new Error('That folder was not found.');
+  allowed.set(canonical, true);
+  return canonical;
 }
 /** Virtual path for a real path (what the renderer should use). */
 function virtualFor(absPath) {

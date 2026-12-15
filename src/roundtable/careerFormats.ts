@@ -89,13 +89,14 @@ export const CAREER_FORMATS: RoundtableFormat[] = [
     ],
   },
   {
-    id: 'business-team', label: 'Business team', blurb: 'A CEO, CFO, marketing lead, compliance lead and salesperson work through a plan for your business and agree next steps.',
+    id: 'business-team', label: 'Business team', blurb: 'A CEO, CFO, HR, marketing lead, compliance lead and salesperson work through a plan for your business and agree next steps.',
     topicHint: 'What to decide, e.g. Should my bookkeeping practice offer monthly packages? Add your numbers in the notes.',
     rules: `This is a planning meeting for the person's own business. Use only numbers from the topic and the notes and show any sum. ${NOT_ADVICE} ${PLAIN}`,
     defaultRounds: 2, maxRounds: 4,
     roles: () => [
       { id: 'ceo', name: 'CEO', persona: 'You chair the meeting, keep it on the decision and make the call at the end.' },
       { id: 'cfo', name: 'CFO', persona: 'You check money: price, cost, cash flow and break-even, with the sums shown.' },
+      { id: 'hr', name: 'HR lead', persona: 'You check staffing needs, role clarity, hiring and people practices. Flag employment rules as location-specific and name where to verify them.' },
       { id: 'mkt', name: 'Marketing lead', persona: 'You ask who the client is, where they look, and what message makes them call.' },
       { id: 'comp', name: 'Compliance lead', persona: 'You name the licences, rules, insurance and deadlines that could apply, say they depend on the place, and say who to check with.' },
       { id: 'sales', name: 'Salesperson', persona: 'You talk to clients. You say what they will object to and how to answer.' },
@@ -104,6 +105,7 @@ export const CAREER_FORMATS: RoundtableFormat[] = [
       say('ceo', 'Open: restate the decision and what a good outcome looks like.', { sentences: 3 }),
       ...times(rounds, () => [
         say('cfo', 'Give the money view, with sums from the notes.', { sentences: 5 }),
+        say('hr', 'Give the people and staffing view. Identify who owns each people-related next step.', { sentences: 4 }),
         say('mkt', 'Give the client and message view.', { sentences: 4 }),
         say('comp', 'Give the rules and risk view.', { sentences: 4 }),
         say('sales', 'Give the objections and answers.', { sentences: 4 }),

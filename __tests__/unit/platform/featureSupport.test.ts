@@ -18,6 +18,12 @@ describe('feature support by build', () => {
     expect(isScreenShown('Compass', 'web')).toBe(true);
     expect(isScreenShown('VoiceLab', 'web')).toBe(false);
   });
+  it('shows Telegram only on Windows and keeps Game Sheets discoverable by intent', () => {
+    expect(isScreenShown('Telegram', 'windows')).toBe(true);
+    expect(isScreenShown('Telegram', 'android')).toBe(false);
+    expect(isScreenShown('Telegram', 'web')).toBe(false);
+    for (const target of ['android', 'web', 'windows'] as const) expect(isScreenShown('GameSheets', target)).toBe(true);
+  });
   it('leaves screens that are not listed alone', () => {
     expect(supportLevel('Chat', 'web')).toBe('full');
     expect(shownOnly([{ to: 'Chat' }, { to: 'Pedometer' }, { to: undefined }], (x) => x.to, 'windows')).toEqual([{ to: 'Chat' }, { to: undefined }]);
