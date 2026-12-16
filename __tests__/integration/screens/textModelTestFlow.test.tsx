@@ -24,11 +24,15 @@ function setup(s: S = {}) {
 
   const active = {
     checkMemoryForModel: jest.fn(async () => s.mem ?? { canLoad: true, severity: 'ok', requiredMemoryGB: 3, availableMemoryGB: 8 }),
-    loadTextModel: jest.fn(async () => { if (s.loadThrows) throw new Error(s.loadThrows); }), unloadTextModel: jest.fn(async () => undefined),
+    loadTextModel: jest.fn(async (id: string) => {
+      if (s.loadThrows) throw new Error(s.loadThrows);
+      require('../../../src/stores').useAppStore.getState().setActiveModelId(id);
+    }), unloadTextModel: jest.fn(async () => undefined),
+    selectTextModel: jest.fn((id: string) => { require('../../../src/stores').useAppStore.getState().setActiveModelId(id); }),
   };
   jest.doMock('../../../src/services/activeModelService', () => ({ activeModelService: active }));
   const llm = {
-    isCurrentlyGenerating: () => !!s.generating, generateResponse: jest.fn(async () => s.reply ?? 'Rivers wind slowly toward the sea.'),
+    isCurrentlyGenerating: () => !!s.generating, stopGeneration: jest.fn(async (): Promise<void> => undefined), generateResponse: jest.fn(async () => s.reply ?? 'Rivers wind slowly toward the sea.'),
     generateWithMaxTokens: jest.fn(async () => { if (s.readThrows) throw new Error('prefill unsupported'); return 'stones'; }),
     getPerformanceStats: () => ({ lastDecodeTokensPerSecond: s.tps ?? 12, lastTokensPerSecond: s.tps ?? 12 }),
     getGpuInfo: () => ({ gpu: !!s.gpu, gpuBackend: s.gpu ? 'OpenCL' : '', gpuLayers: 20, totalLayers: 32, reasonNoGPU: s.gpu ? '' : 'no accelerator' }),
@@ -37,7 +41,7 @@ function setup(s: S = {}) {
   };
   jest.doMock('../../../src/services/llm', () => ({ llmService: llm }));
   const lite = {
-    invalidateConversation: jest.fn(), generateRaw: jest.fn(async () => 'A river paragraph.'), getLastBenchmarkStats: () => ({ decodeTokensPerSecond: s.tps ?? 8, prefillTokensPerSecond: 60 }),
+    invalidateConversation: jest.fn(), stopGeneration: jest.fn(async () => undefined), generateRaw: jest.fn(async () => 'A river paragraph.'), getLastBenchmarkStats: () => ({ decodeTokensPerSecond: s.tps ?? 8, prefillTokensPerSecond: 60 }),
     getContextUsage: () => ({ max: 8192 }), getActiveBackend: () => s.liteBackend ?? 'gpu',
   };
   jest.doMock('../../../src/services/litert', () => ({ liteRTService: lite }));
@@ -112,6 +116,39 @@ describe('the text model test', () => {
     await press('Test again');
     await press(/Switch back to Previous model/);
     expect(useAppStore.getState().activeModelId).toBe('prev');
+  });
+
+  it('stops an in-flight test and restores the prior model selection when leaving the screen', async () => {
+    const h = setup();
+    let finishReply!: (text: string) => void;
+    h.llm.generateResponse.mockImplementation(() => new Promise<string>((resolve) => { finishReply = resolve; }));
+    h.llm.stopGeneration.mockImplementation(async () => finishReply('Stopped.'));
+    await h.rtl.act(async () => { h.rtl.fireEvent.press(h.view.getByText('Start test')); });
+    await h.rtl.waitFor(() => expect(h.llm.generateResponse).toHaveBeenCalled());
+
+    h.view.unmount();
+    await h.rtl.waitFor(() => expect(h.active.selectTextModel).toHaveBeenCalledWith('prev'));
+    expect(h.llm.stopGeneration).toHaveBeenCalled();
+    expect(h.active.unloadTextModel).toHaveBeenCalledWith(false);
+  });
+
+  it('waits for native model loading to settle before releasing the test model on exit', async () => {
+    const h = setup();
+    let finishLoad!: () => void;
+    h.active.loadTextModel.mockImplementation((id: string) => new Promise<void>((resolve) => {
+      finishLoad = () => {
+        h.useAppStore.getState().setActiveModelId(id);
+        resolve();
+      };
+    }));
+    await h.rtl.act(async () => { h.rtl.fireEvent.press(h.view.getByText('Start test')); });
+    await h.rtl.waitFor(() => expect(h.active.loadTextModel).toHaveBeenCalled());
+
+    h.view.unmount();
+    finishLoad();
+    await h.rtl.waitFor(() => expect(h.active.selectTextModel).toHaveBeenCalledWith('prev'));
+    expect(h.llm.generateResponse).not.toHaveBeenCalled();
+    expect(h.active.unloadTextModel).toHaveBeenCalledWith(false);
   });
 
   it('warns about slow models and an empty reply, a failed read measurement, and a CPU fallback', async () => {

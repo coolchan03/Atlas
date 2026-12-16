@@ -4,9 +4,9 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current code: `main` includes PR #45 (personal notes and restricted prompt privacy); tool-policy fix is in PR #46.
-- Windows release: build 81, published from the current code line. Installer, portable EXE and flash-drive ZIP are attached at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
-- Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with one `Atlas-584.apk` asset (SHA-256 `65d5562e1a7a2e82449e07f34786fc39cd95a38692da5f5474b50725167652a9`).
+- Current development branch: `fix/model-test-lifecycle`, stacked on PR #46. PR #45 is merged; PR #46 has a fresh CI run pending after its checklist conflict was resolved. PRs #47–#50 remain open.
+- Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
+- Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
 
 ## Requirements checklist
@@ -20,7 +20,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 | Preserve private-chat persistence and prevent incognito retrieval | Partial | Chat persistence excludes private chats; tool audit/approvals and note corpus have privacy filters. PR #45 fixes global Ask-my-notes admission of project/PIN-protected chats. Follow-up audit also found and fixes persistent About You profile fields reaching incognito/PIN chats through the system prompt; unit + assembled-prompt integration coverage added. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
 | Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; this checkpoint removes all project chats from the global personal-notes index. Need review every retrieval/index/export path and add intentional shared-library permission flow. |
 | Permission presets and operation previews for sensitive writes | Partial | PR #46 fixes an explicit-disabled-tools fallback in multi-step chat and preserves intentionally empty chat tool lists. Central policy/approval and audit infrastructure exists. Verify every destructive/file/network/tool path uses central enforcement and previews show before/after diffs. |
-| Atlantis identity, with Atlas as the offline emergency agent | Not started | App currently identifies as Atlas (`app.json`, Android launcher label, Electron `productName`, menus, documentation). Preserve app IDs, storage locations, deep links and update channels while designing migration; no rebrand or Atlas-agent relocation landed. Store/trademark availability also unchecked. |
+| Atlantis identity, with Atlas as the offline emergency agent | In progress | PR #50 updates app labels, desktop product name, web metadata and icons while preserving app IDs, storage paths, deep links and release tags. Remaining: PR CI, a complete visible-string audit, platform build validation, Windows installed-upgrade/portable validation and Atlas emergency-agent behavior. |
 | Agent/tool/skill consolidation and discovery | Partial / unaudited | Existing registries and capability-specific modules exist. Need inventory duplicates, classify tools vs skills vs agents vs project resources, and improve discoverability without rebuilding working utilities. |
 | Project templates, business practice workspace and roundtable | Partial / unaudited | CRM, roles, business tools and project support exist. CEO/CFO/HR roundtable defaults, lead tracking and project-wide memory need requirement-by-requirement runtime verification. |
 | Windows desktop menus, panels, layout, search and session restoration | Partial | Native application menu exists (#40). User deferred visual redesign for discussion; do not claim the desktop UX overhaul is complete. Audit and document behavior before implementation. |
@@ -44,6 +44,14 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Verification: targeted tests passed (2 suites, 4 tests); ESLint passed; full `npx tsc --noEmit` passed.
 - Changes were committed in PR #45 (`dc23b7c6e`) and merged after CI passed. The repository showed no required review rule.
 
+## Bank statement and Markdown conversion audit
+
+- The regular document path converts CSV/Office content to Markdown tables when the setting is enabled; the statement tool independently returns a Markdown table preview and saves the full CSV, so the chat does not display the transactions as one comma-filled paragraph.
+- `readStatementOnDevice` reads selectable PDF text first and sends pages with little/no text through device OCR. If the balance check is off or dated rows are unreadable, it retries with a loaded vision model and adopts that result only when the full reconciliation ties. If vision still cannot prove it, the original extraction remains and the failure is disclosed.
+- The statement output already uses the requested five fields (MM/DD/YYYY, full description, guessed vendor/customer, guessed account/category, signed amount); code performs cent-exact row and balance calculations, while guess fields are labeled.
+- Verification: statement parser/reader and CSV suites passed (2 suites, 37 tests), covering selectable and scanned pages, OCR fallback, an explicit vision re-read seam, exact columns, CSV escaping, completeness, and failure-to-tie reporting.
+- Remaining test gap: no single integration test currently exercises `readStatementOnDevice`'s end-to-end OCR -> conditional vision retry -> accepted/rejected reconciliation decision with its runtime services. The runtime behavior has been traced statically and the lower seams are covered.
+
 ## This batch: explicit tool disable behavior (PR #46)
 
 - `stepChat.enabledToolsFor` now uses the shared conversation tool policy. An agent with an explicitly empty tool list cannot fall back to app defaults during multi-step execution.
@@ -51,17 +59,20 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Added unit and integration tests confirming disabled tools are absent from offered tools and are not called.
 - CI passed on PR #46 before the privacy PR merged. The merge exposed an `ATLANTIS_MODERNIZATION_STATUS.md` conflict; this update retains PR #45's current status and adds the #46 audit evidence. A fresh CI run is required after this rebase.
 
-## Next priorities
-
-1. Finish the PR #46 merge conflict update, rerun CI, and complete the stacked model/project work in dependency order.
-2. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with unit and integration tests.
-3. Continue the Atlantis identity tranche without changing package/application IDs or storage paths; the branding PR is tracked separately.
-4. Continue in the master plan's order; do not treat the checklist or CI pass as completion of the whole app audit.
-
 ## Model-start lifecycle audit checkpoint
 
 - The text-model test screen loads through `activeModelService`; public text load/unload operations use the shared FIFO `modelResidencyManager` lock. Windows llama-server tracks children and awaits termination in `stopChild` on unload/shutdown (#42). This confirms protections exist, but does not reproduce the user's model-test/close/new-model failure.
-- Follow-up: inspect `desktop/lib/childLifecycle.cjs`, exercise rapid test/close/switch sequences on Windows, and test crash/timeout cleanup. Do not close the known issue based on static inspection alone.
+- Confirmed screen bug: rerunning a completed model test replaced the saved prior model ID with the test model itself, removing the “switch back” path. Leaving the screen during a test only marked it cancelled; an in-flight generation continued and the test model remained resident.
+- `src/screens/ModelTestScreen.tsx` now preserves the original model across repeat tests. On screen teardown during a test, it stops only the test's active text engine, unloads the test model if it is still selected, and restores the prior selection. If another model has taken over, teardown leaves it alone.
+- Added integration coverage in `__tests__/integration/screens/textModelTestFlow.test.tsx` for repeating a test, unmounting during native model loading, interrupting generation, releasing the test model, and restoring the previous selection. Verification: 11 tests passed; ESLint and full `npx tsc --noEmit` passed.
+- Windows app-close/relaunch and rapid test/close/switch still need packaged runtime validation; this screen fix does not establish that child-process shutdown is the only possible cause of the user's report.
+
+## Next priorities
+
+1. Finish the #46 merge conflict update and pass fresh CI, then align and complete the stacked #47–#49 changes.
+2. Pass CI and continue the Atlantis rebrand on PR #50, including visible-string and installed-upgrade audits.
+3. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with tests.
+4. Continue through the master plan; do not treat this checklist or a CI pass as completion of the entire app audit.
 
 ## Known external validation limits
 
