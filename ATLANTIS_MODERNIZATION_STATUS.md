@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/explicit-tool-disable`, based on `main`; permission fix in review preparation.
+- Current development branch: `fix/explicit-tool-disable`, based on `main`; PR #46 is open with CI running.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
 
 ## Requirements checklist
@@ -33,7 +33,14 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Project tool capabilities remain defaults when a chat has no explicit tool list. Once the user saves a chat-specific list, including an empty list, project defaults are no longer silently re-added.
 - Added unit tests for agent and project list behavior plus integration coverage that executes the actual step-chat flow and verifies disabled tools are neither offered nor called.
 - Verification: targeted Jest passed (3 suites, 15 tests); ESLint passed for all changed source/tests; full `npx tsc --noEmit` passed.
-- PR has not yet been created; review and CI checks remain outstanding.
+- PR #46 is open; CI and automated review are outstanding.
+
+## Attachment audit follow-up
+
+- Re-traced the chat picker and Windows drop handlers through `Attachments.tsx`, `useDesktopFileDrop.ts`, the Electron `pathForDroppedFile` preload bridge, and `documentService.processDocumentFromPath`.
+- Existing unit coverage exercises text/CSV/Office extraction, supported and unsupported formats, file-size limits, decoded names, and multi-file attachment IDs. Existing rendered coverage exercises attachment preview behavior. Electron's dropped-file unit test verifies only real file paths are granted.
+- Verification in this checkpoint: 2 Jest suites, 22 tests passed; `node desktop/test/dropped-file-test.cjs` passed. This validates parser and path-authorization seams, not actual packaged Windows RNFS access or a user's picker/drop-to-model round trip. That remains a manual acceptance gap.
+- No additional attachment code defect was confirmed from this trace, so no speculative change was made. Windows end-to-end file-type, unusual-path, persistence, and unique-sentence retrieval validation remains outstanding.
 
 ## Personal notes retrieval boundary (PR #45)
 
@@ -50,8 +57,8 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Next priorities
 
-1. Open a focused PR for tool permission enforcement and run full CI/review gates.
-2. Refresh and finish PR #45 CI and automated review; address comments and merge only when required gates are green.
+1. Finish PR #46 CI and automated review; address comments and merge only when required gates are green.
+2. PR #45 CI is green; wait for automated review, address comments, then merge only when required gates are green.
 3. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with unit and integration tests.
 4. Continue the rebrand audit without changing package/application IDs or data paths until compatibility and migration behavior are proven.
 5. Continue in the master plan's order; do not treat the checklist or CI pass as completion of the whole app audit.
