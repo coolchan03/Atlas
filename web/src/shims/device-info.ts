@@ -38,7 +38,7 @@ export const getSystemVersion = () => '14';
 export const getVersion = () => (globalThis as any).__ATLAS_VERSION__ ?? '0.0.0';
 export const getBuildNumber = () => '1';
 export const getBundleId = () => 'ai.atlas.web';
-export const getApplicationName = () => 'Atlas';
+export const getApplicationName = () => 'Atlantis';
 export const isEmulator = async () => false;
 export const isEmulatorSync = () => false;
 export const isTablet = () => Math.min(window.innerWidth, window.innerHeight) >= 600;

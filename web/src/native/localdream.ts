@@ -159,7 +159,7 @@ async function adoptDownloadedCheckpoint(dir: string) {
   // The folder name says SDXL for the catalog's SDXL files, whose general.architecture is the generic "sd" of every Stable Diffusion GGUF.
   let family = /sdxl|xl[-_]?(base|turbo)/.test(hint) ? 'sdxl' : info.family;
   if (family === 'unknown') family = /sd[-_]?turbo|stable[-_]?diffusion|sd[-_]?v?1|sd15/.test(hint) ? 'sd15' : 'unknown';
-  if (!SUPPORTED.includes(family)) throw new Error('Cannot identify a supported image architecture. Atlas will not guess and render corrupt images.');
+  if (!SUPPORTED.includes(family)) throw new Error('Cannot identify a supported image architecture. Atlantis will not guess and render corrupt images.');
   const ext = /\.gguf$/i.test(file.name) ? 'gguf' : 'safetensors';
   await backend.move(file.path, `${dir}/model.${ext}`);
   await writeManifest(dir, { family, variant: variantOf(`${hint}${file.name}`), primary: `model.${ext}`, support: [] });
@@ -183,8 +183,8 @@ if (host()) registerNativeModule('LocalDreamModule', {
     const info = await inspectFile(p.uri, p.fileName);
     if (info.kind === 'lora') throw new Error('This file is a LoRA. Attach it to an image model instead of importing it as a checkpoint.');
     if (!SUPPORTED.includes(info.family)) {
-      throw new Error(info.family === 'auraflow' ? 'AuraFlow / Pony V7 is not supported by this Atlas native engine yet.'
-        : 'Cannot identify a supported image architecture. Atlas will not guess and render corrupt images.');
+      throw new Error(info.family === 'auraflow' ? 'AuraFlow / Pony V7 is not supported by this Atlantis native engine yet.'
+        : 'Cannot identify a supported image architecture. Atlantis will not guess and render corrupt images.');
     }
     const ext = p.fileName.toLowerCase().endsWith('.gguf') ? 'gguf' : 'safetensors';
     const dir = norm(p.modelDir);

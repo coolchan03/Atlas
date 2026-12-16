@@ -24,7 +24,7 @@ click(submenu('Tools'), 'Search Everything');
 click(submenu('Tools'), 'Settings');
 click(submenu('Tools'), 'Keyboard Shortcuts');
 click(submenu('Help'), 'Open the data folder');
-click(submenu('Help'), 'Atlas on GitHub');
+click(submenu('Help'), 'Atlantis on GitHub');
 assert.deepEqual(actions, ['newChat', 'newCodingChat', 'goWorkspace', 'openCommandPalette', 'searchChats', 'openSettings', 'showShortcuts']);
 assert.equal(dataFolderOpened, true);
 assert.equal(githubOpened, true);

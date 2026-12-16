@@ -122,7 +122,7 @@ registerNativeModule('AtlasVideo', {
     const slides = JSON.parse(slidesJson) as SlideSpec[];
     const { mime, ext } = pickMime();
     const blob = await record(slides, mime);
-    const safe = (title || 'Atlas slides').replace(/[^\w .-]+/g, '').trim().slice(0, 60) || 'Atlas slides';
+    const safe = (title || 'Atlantis slides').replace(/[^\w .-]+/g, '').trim().slice(0, 60) || 'Atlantis slides';
     const name = `${safe}.${ext}`;
     const out = `/atlas/files/exports/${name}`;
     await fs().mkdir('/atlas/files/exports');
