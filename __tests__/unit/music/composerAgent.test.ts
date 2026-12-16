@@ -263,7 +263,7 @@ describe('reading the ways a small model really writes a score', () => {
     expect(r.score.notes).toHaveLength(7);
   });
   it('says what it found when there is not enough to play', () => {
-    expect(() => parseAgentScore('Sure! Here is a lovely song about the rain.')).toThrow(/replied "Sure! Here is a lovely song/);
+    expect(() => parseAgentScore('Sure! Here is a lovely song about the rain.')).toThrow('The composer did not write enough playable notes (no score lines found).');
     expect(() => parseAgentScore('NOTE C4 0 1 0.5 piano\nNOTE X9 0 1 0.5 piano')).toThrow(/1 usable, 1 lines it wrote could not be read/);
   });
 });

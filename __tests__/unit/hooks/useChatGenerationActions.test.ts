@@ -867,6 +867,32 @@ describe('startGenerationFn', () => {
     expect(generationSession.getConversationId()).toBeNull();
   });
 
+  it('keeps persistent learning and expert knowledge out of a private chat prompt', async () => {
+    const { useLearningStore, blankState } = require('../../../src/learning/store');
+    const previousLearningState = useLearningStore.getState().state;
+    const { NO_AGENT } = require('../../../src/learning/agents');
+    const { useAgentStore } = require('../../../src/stores/agentStore');
+    const pasteCodeTurn = require('../../../src/screens/ChatScreen/pasteCodeTurn');
+    useAgentStore.setState({ activeAgentId: null });
+    useLearningStore.setState({ state: { [NO_AGENT]: { ...blankState(), lessons: '- PRIVATE SAVED LEARNING MUST NOT APPEAR' } } });
+    const expertSpy = jest.spyOn(require('../../../src/knowledge/chatHook'), 'expertKnowledgeNote');
+    const pasteSpy = jest.spyOn(pasteCodeTurn, 'pastedGitHubCode').mockResolvedValue('');
+    const userMessage = { id: 'private-msg', role: 'user', content: 'How do I file my taxes?', timestamp: 1 };
+    mockChatStoreGetState.mockReturnValue({ conversations: [{ id: 'conv-1', isPrivate: true, messages: [userMessage] }], updateCompactionState: jest.fn() });
+
+    try {
+      await startGenerationFn(makeGenerationDeps(), { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: userMessage.content });
+      expect(expertSpy).toHaveBeenCalledWith(userMessage.content, { sessionOnly: true });
+      expect(pasteSpy).toHaveBeenCalledWith(userMessage.content, 'conv-1', { persist: false });
+      const sentMessages = mockGenerateResponse.mock.calls.at(-1)?.[1] ?? [];
+      expect(sentMessages.map((m: any) => m.content).join('\n')).not.toContain('PRIVATE SAVED LEARNING MUST NOT APPEAR');
+    } finally {
+      useLearningStore.setState({ state: previousLearningState });
+      expertSpy.mockRestore();
+      pasteSpy.mockRestore();
+    }
+  });
+
   it('clears cache when the context is nearly full', async () => {
     mockGetContextDebugInfo.mockResolvedValueOnce({ truncatedCount: 0, contextUsagePercent: 97 });
     mockGetLoadedModelPath.mockReturnValue('/path/model.gguf');
@@ -1339,6 +1365,18 @@ describe('generateWithCompactionRetry — context full error path', () => {
     const deps = makeGenerationDeps();
     await startGenerationFn(deps, { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: 'hi' });
     expect(deps.setAlertState).toHaveBeenCalledWith(expect.objectContaining({ title: 'Generation Error' }));
+  });
+
+  it('does not persist a context summary for a session-only chat', async () => {
+    mockGenerateResponse.mockRejectedValueOnce(new Error('context full'));
+    mockIsContextFullError.mockReturnValue(true);
+    const conv = { id: 'conv-1', isPrivate: true, messages: [{ id: 'm1', role: 'user', content: 'private text', timestamp: 0 }] };
+    mockChatStoreGetState.mockReturnValue({ conversations: [conv], updateCompactionState: jest.fn() });
+
+    await startGenerationFn(makeGenerationDeps(), { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: 'private text' });
+
+    expect(mockCompact).not.toHaveBeenCalled();
+    expect(mockGenerateResponse).toHaveBeenCalledTimes(1);
   });
 
   it('retries with compacted messages on context full error', async () => {

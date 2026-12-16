@@ -58,7 +58,7 @@ async function collect(walk: Walk, entries: DirEntry[], depth: number): Promise<
 export interface PastedCode { id: string; files: Collected[]; skipped: number; problem?: string }
 
 /** Reads a pasted link into a scratch folder. Returns what was written, or a problem the model is told about. */
-export async function fetchPastedLink(link: GitHubLink): Promise<PastedCode> {
+export async function fetchPastedLink(link: GitHubLink, options: { persist?: boolean } = {}): Promise<PastedCode> {
   const full = `${link.owner}/${link.repo}`;
   const id = localUniqueId('gh-paste');
   const none = { id, files: [], skipped: 0 };
@@ -75,14 +75,16 @@ export async function fetchPastedLink(link: GitHubLink): Promise<PastedCode> {
       await collect(walk, await listDirectory(conn, link.path, link.ref), 0);
     }
     const out = walk;
-    const dir = pasteDirFor(id);
-    await RNFS.mkdir(dir);
-    for (const f of out.files) {
-      const rel = safeRelativePath(f.path);
-      if (!rel) continue;
-      const target = `${dir}/${rel}`;
-      await RNFS.mkdir(target.slice(0, target.lastIndexOf('/')));
-      await RNFS.writeFile(target, f.text, 'utf8');
+    if (options.persist !== false) {
+      const dir = pasteDirFor(id);
+      await RNFS.mkdir(dir);
+      for (const f of out.files) {
+        const rel = safeRelativePath(f.path);
+        if (!rel) continue;
+        const target = `${dir}/${rel}`;
+        await RNFS.mkdir(target.slice(0, target.lastIndexOf('/')));
+        await RNFS.writeFile(target, f.text, 'utf8');
+      }
     }
     return { id, files: out.files, skipped: out.skipped };
   } catch (error) {

@@ -149,8 +149,8 @@ function blockedImageForNonVisionModel(deps: GenerationDeps, attachments?: Media
 /** Conversations already told about Long run, so the offer is made once. */
 const longRunOffered = new Set<string>();
 /** A message about a folder or a great many documents gets one offer to open Long run, which works through them unattended. The chat carries on either way. */
-function offerLongRun(deps: GenerationDeps, conversationId: string, messageText: string): void {
-  if (longRunOffered.has(conversationId) || !wantsLongRun(messageText)) return;
+function offerLongRun(deps: GenerationDeps, conversationId: string, messageText: string, sessionOnly = false): void {
+  if (sessionOnly || longRunOffered.has(conversationId) || !wantsLongRun(messageText)) return;
   longRunOffered.add(conversationId);
   deps.setAlertState(showAlert(
     'This looks like a job for Long run',
@@ -491,7 +491,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   })
     + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
     + locationNote()
-    + learnedNote(messageText)
+    + learnedNote(messageText, { sessionOnly: !!conversation?.isPrivate })
     + skillsNote(messageText, skillsFor(conversation?.agentId), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: agentSkillNames(conversation?.agentId), approved: turn.approved, activationAvailable: enabledTools.includes('activate_skill') })
     + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
   return { enabledTools, rawPrompt, localToolSupport };
@@ -553,7 +553,12 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
   }
   const conversation = useChatStore.getState().conversations.find(c => c.id === targetConversationId);
   const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, skillsFor(conversation?.agentId), agentSkillNames(conversation?.agentId)) });
-  const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText) + pictureNote(messageText, enabledTools ?? [], offGridOn()) + await pastedGitHubCode(messageText, targetConversationId);
+  const sessionOnly = !!conversation?.isPrivate;
+  const rawPrompt = promptBase
+    + await expertKnowledgeNote(messageText, { sessionOnly })
+    + chartNote(messageText)
+    + pictureNote(messageText, enabledTools ?? [], offGridOn())
+    + await pastedGitHubCode(messageText, targetConversationId, { persist: !sessionOnly });
   let researchMessage = messageText;
   let usedOfflineProjectEvidence = false;
   if (deps.researchMode) {
@@ -564,7 +569,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
         contextLength: llmService.getPerformanceSettings().contextLength || useAppStore.getState().settings.contextLength,
         onStatus: (status) => deps.setResearchStatus?.(status),
         depth: deps.researchDepth ?? 'deep',
-        projectId: conversation?.projectId,
+        projectId: sessionOnly ? undefined : conversation?.projectId,
       });
       usedOfflineProjectEvidence = brief.sources.some(s => s.evidenceType === 'project document');
       // The evidence pack exists only inside this inference context, never in saved user messages.
@@ -581,7 +586,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     }
     researchInFlight = false;
   }
-  offerLongRun(deps, targetConversationId, messageText);
+  offerLongRun(deps, targetConversationId, messageText, sessionOnly);
   // A message that asks for several things, or is long next to the model's memory, is done in small steps first and the model writes its
   // answer from that work (the saved message is unchanged). Otherwise a message longer than the model can hold is read in parts as notes.
   const localReady = !deps.activeModelInfo?.isRemote && llmService.isModelLoaded();
@@ -643,7 +648,12 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
       if(frame&&liveCameraActive(targetConversationId)) {
         await generationService.generateLocalCameraResponse(targetConversationId,camera.withCameraFrame(messagesForContext,frame));
       } else {
-        turnStopped = await generateWithCompactionRetry({ id: targetConversationId, prompt: systemPrompt, messages: messagesForContext }, activeTools, conversation?.projectId, !!deps.researchMode);
+        turnStopped = await generateWithCompactionRetry(
+          { id: targetConversationId, prompt: systemPrompt, messages: messagesForContext },
+          activeTools,
+          conversation?.isPrivate ? undefined : conversation?.projectId,
+          !!deps.researchMode || !!conversation?.isPrivate,
+        );
       }
     } finally { if(frame)await camera.releaseCameraFrame(frame.uri); }
   } catch (error: any) {
@@ -922,7 +932,12 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const messagesUpToUser = messages.slice(0, messages.findIndex((m: Message) => m.id === userMessage.id) + 1)
     .map(m => m.id === userMessage.id ? { ...m, content: messageText } : m);
   const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, skillsFor(conversation?.agentId), agentSkillNames(conversation?.agentId)) });
-  const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText) + pictureNote(messageText, enabledTools ?? [], offGridOn()) + await pastedGitHubCode(messageText, targetConversationId);
+  const sessionOnly = !!conversation?.isPrivate;
+  const rawPrompt = promptBase
+    + await expertKnowledgeNote(messageText, { sessionOnly })
+    + chartNote(messageText)
+    + pictureNote(messageText, enabledTools ?? [], offGridOn())
+    + await pastedGitHubCode(messageText, targetConversationId, { persist: !sessionOnly });
   const isRemote = !!useRemoteServerStore.getState().activeRemoteTextModelId;
   const activeTools = enabledTools;
   const basePrompt = await injectRagContext(conversation?.projectId, followUpQuery(messageText, conversation?.messages), rawPrompt, enabledTools, !!conversation?.isPrivate);
@@ -938,7 +953,12 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   );
   const { prefix, filtered } = applyCompactionPrefix(conversation, systemPrompt, messagesUpToUser);
   try {
-    await generateWithCompactionRetry({ id: targetConversationId, prompt: systemPrompt, messages: [...prefix, ...filtered] }, activeTools, conversation?.projectId);
+    await generateWithCompactionRetry(
+      { id: targetConversationId, prompt: systemPrompt, messages: [...prefix, ...filtered] },
+      activeTools,
+      conversation?.isPrivate ? undefined : conversation?.projectId,
+      !!conversation?.isPrivate,
+    );
   } catch (error: any) {
     const msg = error?.message || 'Failed to generate response';
     const isContextOverflow = msg.includes('too long') || msg.includes('Exceeding the maximum number of tokens') || msg.includes('Input token ids');
