@@ -17,6 +17,11 @@ describe('extractPairingLink', () => {
     expect(extractPairingLink('atlas://sync?id=abc')).toBe('atlas://sync?id=abc');
   });
 
+  it('stops at the fixed-length invitation key before following prose', () => {
+    const link = `atlas://sync?id=device1234&ip=192.168.1.20&port=47839&key=${'A'.repeat(43)}`;
+    expect(extractPairingLink(`${link}\nThanks for helping`)).toBe(link);
+  });
+
   it('canonicalizes Android repeated IP parameters to the same cross-platform confirmation code', () => {
     const android = `atlas://sync?id=device1234&port=47839&ip=192.168.1.20&ip=10.0.0.4&key=${'a'.repeat(43)}`;
     const windows = `atlas://sync?id=device1234&ip=192.168.1.20&ip=10.0.0.4&port=47839&key=${'a'.repeat(43)}`;
