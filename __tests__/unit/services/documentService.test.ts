@@ -626,12 +626,14 @@ describe('DocumentService', () => {
     it('processes PDF using native extractor', async () => {
       mockedRNFS.exists.mockResolvedValue(true);
       mockedRNFS.stat.mockResolvedValue({ size: 2000, isFile: () => true } as any);
-      mockedPdfExtractor.extractText.mockResolvedValue('Page 1 text\n\nPage 2 text');
+      const selectableText = 'Page 1 contains selectable bank statement details and the account description.\n\nPage 2 contains the remaining selectable statement details.';
+      mockedPdfExtractor.extractText.mockResolvedValue(selectableText);
 
       const result = await documentService.processDocumentFromPath('/path/to/doc.pdf');
 
       expect(mockedPdfExtractor.extractText).toHaveBeenCalledWith('/path/to/doc.pdf', expect.any(Number));
-      expect(result!.textContent).toBe('Page 1 text\n\nPage 2 text');
+      expect(result!.textContent).toBe(selectableText);
+      expect(mockedPdfPageCount).not.toHaveBeenCalled();
     });
 
     it('truncates large PDF text at 50K chars', async () => {
