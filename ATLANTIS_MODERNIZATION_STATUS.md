@@ -264,13 +264,19 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 - Audit found local model paths, runtime command/environment paths, directory entries, and raw filesystem exception text in Android image-engine logs or rejected promises. The shared `SafePromise` fallback also logged a rejected message if the React Native bridge had already shut down.
 - Android image-engine diagnostics now omit those paths and exception details; UI rejections retain concise operation-level messages. `SafePromise` logs only the rejection code after bridge teardown.
-- Diff whitespace checks and a focused source scan pass. Android compilation is unavailable because Java/JAVA_HOME is absent. Full GitHub CI [49925546422](https://github.com/coolchan03/Atlas/actions/runs/49925546422) is pending; native platform validation remains open.
+- Diff whitespace checks and a focused source scan pass. Android compilation is unavailable because Java/JAVA_HOME is absent; native platform validation remains open.
 
 ## Mixed selectable-text and scanned PDF attachment OCR (pushed in `1bd6f38c7`)
 
 - Audit found the general attachment path returned as soon as aggregate PDF text exceeded 60 characters. A PDF with readable pages and one or more scanned pages could therefore omit the scanned pages from initial chat context.
 - Initial conversion now inspects native text page by page within the context budget. Fully selectable PDFs retain the original extracted text; sparse pages trigger page-labeled on-device OCR. Remaining pages stay available through bounded attachment retrieval.
 - Validation: document service suite (67 tests), PDF learning/document suite (12 tests), scanned attachment rendered regression (1 test), full TypeScript, changed-file ESLint, and `git diff --check` pass. Physical device OCR quality and latency remain unverified.
+
+## LiteRT native error and model-path redaction (local follow-up)
+
+- Audit found the LiteRT native engine logged the local model path and passed raw exception messages from model load, media reads, generation, conversation reset, unload, and memory failures into logs or JS error events.
+- Those diagnostics now keep operation names and exception classes while omitting file paths and exception contents. This keeps prompt/media details out of native logs and user-visible error callbacks.
+- Source scan and whitespace checks pass. Native Android compilation could not run because Java/JAVA_HOME is absent; focused runtime/native validation remains open.
 
 ## Next priorities
 

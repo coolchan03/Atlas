@@ -117,7 +117,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
     @ReactMethod
     fun loadModel(modelPath: String, backendStr: String, visionEnabled: Boolean, audioEnabled: Boolean, maxNumTokens: Int, promise: Promise) {
         val safe = SafePromise(promise, TAG)
-        Log.i(TAG, "loadModel — path=$modelPath backend=$backendStr vision=$visionEnabled audio=$audioEnabled maxNumTokens=$maxNumTokens")
+        Log.i(TAG, "loadModel — backend=$backendStr vision=$visionEnabled audio=$audioEnabled maxNumTokens=$maxNumTokens")
 
         scope.launch {
             try {
@@ -149,8 +149,8 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
                 }
                 safe.resolve(result)
             } catch (e: Exception) {
-                Log.e(TAG, "loadModel — all backends failed: ${e.message}", e)
-                safe.reject("LITERT_LOAD_ERROR", "Failed to load model: ${e.message}", e)
+                Log.e(TAG, "loadModel — all backends failed (${e.javaClass.simpleName})")
+                safe.reject("LITERT_LOAD_ERROR", "Failed to load model")
             }
         }
     }
@@ -197,11 +197,11 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
             engine = eng
             true
         } catch (e: Exception) {
-            Log.w(TAG, "initializeWithFallback — $name failed: ${e.message}")
+            Log.w(TAG, "initializeWithFallback — $name failed (${e.javaClass.simpleName})")
             // Close the local engine attempt — not the module-level `engine` field,
             // which belongs to a previous successful load and must not be touched here.
             try { eng?.close() } catch (closeEx: Exception) {
-                Log.w(TAG, "initializeWithFallback — $name engine close error: ${closeEx.message}")
+                Log.w(TAG, "initializeWithFallback — $name engine close failed (${closeEx.javaClass.simpleName})")
             }
             false
         }
@@ -294,8 +294,8 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
                 debugLog("conversation ready — historyTurns=${initialMessages.size} tools=${toolProviders.size} maxTokenBudget=$configuredMaxTokens")
                 safe.resolve(null)
             } catch (e: Exception) {
-                Log.e(TAG, "resetConversation — error: ${e.message}", e)
-                safe.reject("LITERT_CONV_ERROR", "Failed to reset conversation: ${e.message}", e)
+                Log.e(TAG, "resetConversation — error (${e.javaClass.simpleName})")
+                safe.reject("LITERT_CONV_ERROR", "Failed to reset conversation")
             }
         }
     }
@@ -320,7 +320,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
             debugLog("context — prefill=${b.lastPrefillTokenCount} decoded=${b.lastDecodeTokenCount} total=$contextUsed/$configuredMaxTokens ttft=${b.timeToFirstTokenInSecond}s decode=${b.lastDecodeTokensPerSecond}tok/s")
             """{"ttft":${b.timeToFirstTokenInSecond},"decodeTokensPerSecond":${b.lastDecodeTokensPerSecond},"prefillTokensPerSecond":${b.lastPrefillTokensPerSecond},"prefillTokenCount":${b.lastPrefillTokenCount},"decodeTokenCount":${b.lastDecodeTokenCount},"maxNumTokens":$configuredMaxTokens,"initTimeSeconds":${b.initTimeInSecond}}"""
         } catch (e: Exception) {
-            Log.w(TAG, "getBenchmarkInfo failed: ${e.message}")
+            Log.w(TAG, "getBenchmarkInfo failed (${e.javaClass.simpleName})")
             ""
         }
     }
@@ -357,9 +357,9 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
             }
             Contents.of(*contents.toTypedArray())
         } catch (e: Exception) {
-            Log.e(TAG, "sendMessage — failed to read media: ${e.message}", e)
-            sendEvent(EVENT_ERROR, "Failed to read media: ${e.message}")
-            safe.reject("LITERT_MEDIA_ERROR", "Failed to read media: ${e.message}", e)
+            Log.e(TAG, "sendMessage — failed to read media (${e.javaClass.simpleName})")
+            sendEvent(EVENT_ERROR, "Failed to read media")
+            safe.reject("LITERT_MEDIA_ERROR", "Failed to read media")
             null
         }
     }
@@ -431,13 +431,13 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
                     sendEvent(EVENT_COMPLETE, "")
                     safe.resolve(null)
                 } catch (e: OutOfMemoryError) {
-                    Log.e(TAG, "sendMessage — OOM: ${e.message}")
+                    Log.e(TAG, "sendMessage — out of memory")
                     sendEvent(EVENT_ERROR, "Out of memory processing image")
                     safe.reject("LITERT_OOM", "Out of memory processing image", null)
                 } catch (e: Exception) {
-                    Log.e(TAG, "sendMessage — error: ${e.message}", e)
-                    sendEvent(EVENT_ERROR, e.message ?: "Unknown error")
-                    safe.reject("LITERT_GEN_ERROR", "Generation failed: ${e.message}", e)
+                    Log.e(TAG, "sendMessage — error (${e.javaClass.simpleName})")
+                    sendEvent(EVENT_ERROR, "Generation failed")
+                    safe.reject("LITERT_GEN_ERROR", "Generation failed")
                 } finally {
                     currentJob = null
                 }
@@ -479,7 +479,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
         try {
             conversation?.cancelProcess()
         } catch (e: Exception) {
-            Log.w(TAG, "stopGeneration — cancelProcess error: ${e.message}")
+            Log.w(TAG, "stopGeneration — cancelProcess failed (${e.javaClass.simpleName})")
         }
         Log.i(TAG, "stopGeneration — done")
         safe.resolve(null)
@@ -502,8 +502,8 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
                 Log.i(TAG, "unloadModel — done")
                 safe.resolve(null)
             } catch (e: Exception) {
-                Log.e(TAG, "unloadModel — error: ${e.message}", e)
-                safe.reject("LITERT_UNLOAD_ERROR", "Could not release the native model: ${e.message}", e)
+                Log.e(TAG, "unloadModel — error (${e.javaClass.simpleName})")
+                safe.reject("LITERT_UNLOAD_ERROR", "Could not release the native model")
             }
         }
     }
@@ -541,13 +541,13 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
         try {
             conv.cancelProcess()
         } catch (e: Exception) {
-            Log.w(TAG, "closeConversationSafely — cancelProcess error: ${e.message}")
+            Log.w(TAG, "closeConversationSafely — cancelProcess failed (${e.javaClass.simpleName})")
         }
         try {
             conv.close()
             Log.d(TAG, "closeConversationSafely — closed")
         } catch (e: Exception) {
-            Log.w(TAG, "closeConversationSafely — error: ${e.message}")
+            Log.w(TAG, "closeConversationSafely — error (${e.javaClass.simpleName})")
             if (strict) throw e
         }
     }
@@ -562,7 +562,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
             engine = null
         } catch (e: Exception) {
             cleanupFailed = true
-            Log.w(TAG, "cleanupEngine — release failed: ${e.message}")
+            Log.w(TAG, "cleanupEngine — release failed (${e.javaClass.simpleName})")
             throw e
         }
     }
@@ -600,7 +600,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
             }
             safe.resolve(result)
         } catch (e: Exception) {
-            safe.reject("MEM_ERROR", "Failed to get memory info: ${e.message}", e)
+            safe.reject("MEM_ERROR", "Failed to get memory info")
         }
     }
 
@@ -650,7 +650,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
             }
             safe
         } catch (e: Exception) {
-            Log.w(TAG, "resolveSafeMaxTokens — failed, using requested $requested: ${e.message}")
+            Log.w(TAG, "resolveSafeMaxTokens — failed, using requested $requested (${e.javaClass.simpleName})")
             requested
         }
     }
@@ -714,7 +714,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
                 }
             }.also { Log.i(TAG, "parseHistoryMessages — replaying ${it.size} turns") }
         } catch (e: Exception) {
-            Log.w(TAG, "parseHistoryMessages — failed: ${e.message}")
+            Log.w(TAG, "parseHistoryMessages — failed (${e.javaClass.simpleName})")
             emptyList()
         }
     }
@@ -784,7 +784,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
             debugLog("buildToolProviders — registered ${providers.size} tools: [${toolsArray.mapNotNull { it.asJsonObject.getAsJsonObject("function")?.get("name")?.asString }.joinToString()}]")
             providers
         } catch (e: Exception) {
-            debugLog("buildToolProviders — failed to parse toolsJson: ${e.message}")
+            debugLog("buildToolProviders — invalid tool schema (${e.javaClass.simpleName})")
             emptyList()
         }
     }
@@ -795,7 +795,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
                 .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
                 .emit(eventName, data)
         } catch (e: Exception) {
-            Log.w(TAG, "sendEvent — failed to emit $eventName: ${e.message}")
+            Log.w(TAG, "sendEvent — failed to emit $eventName (${e.javaClass.simpleName})")
         }
     }
 
@@ -807,7 +807,7 @@ class LiteRTModule(private val reactContext: ReactApplicationContext) :
     override fun onCatalystInstanceDestroy() {
         Log.i(TAG, "onCatalystInstanceDestroy — cleaning up")
         scope.cancel()
-        runBlocking { try { cleanupEngine() } catch (e: Exception) { Log.w(TAG, "Destroy cleanup failed: ${e.message}") } }
+        runBlocking { try { cleanupEngine() } catch (e: Exception) { Log.w(TAG, "Destroy cleanup failed (${e.javaClass.simpleName})") } }
         super.onCatalystInstanceDestroy()
     }
 }
