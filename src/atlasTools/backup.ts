@@ -49,6 +49,9 @@ function portableStoreValue(key: string, raw: string): string | null {
     // its title-less placeholder plus ciphertext: never with readable messages or a title.
     const { isPortableProjectBlob } = require('../stores/protectedProjectStorage');
     parsed.state[collection] = parsed.state[collection].flatMap((item: any) => {
+      // Incognito chats are session-only, even in password-protected backups. Never let a
+      // backup become a persistence path for a conversation the user asked not to retain.
+      if (isChats && item.isPrivate) return [];
       if (!item.pinVerifier && !item.protectedBlob) return [item];
       // A protected project travels only as a PIN-sealed portable blob with no readable fields.
       if (!isChats) {
