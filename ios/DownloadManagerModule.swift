@@ -235,10 +235,10 @@ class DownloadManagerModule: RCTEventEmitter {
       var resourceValues = URLResourceValues()
       resourceValues.isExcludedFromBackup = true
       try mutableURL.setResourceValues(resourceValues)
-      NSLog("[DownloadManager] Excluded from backup: %@", url.path)
+      NSLog("[DownloadManager] Excluded downloaded file from backup")
       return true
     } catch {
-      NSLog("[DownloadManager] Failed to exclude from backup %@: %@", url.path, error.localizedDescription)
+      NSLog("[DownloadManager] Failed to exclude downloaded file from backup (%@)", String(describing: type(of: error)))
       return false
     }
   }
@@ -456,7 +456,7 @@ class DownloadManagerModule: RCTEventEmitter {
       let data = try JSONEncoder().encode(payload)
       UserDefaults.standard.set(data, forKey: storageKey)
     } catch {
-      NSLog("[DownloadManager] Failed to persist download state: %@", error.localizedDescription)
+        NSLog("[DownloadManager] Failed to persist download state (%@)", String(describing: type(of: error)))
     }
   }
 
@@ -475,7 +475,7 @@ class DownloadManagerModule: RCTEventEmitter {
         nextDownloadId = max(maxId + 1, nextDownloadId)
         NSLog("[DownloadManager] Loaded %d persisted downloads", restored.count)
       } catch {
-        NSLog("[DownloadManager] Failed to decode persisted state: %@", error.localizedDescription)
+        NSLog("[DownloadManager] Failed to decode persisted state (%@)", String(describing: type(of: error)))
       }
     }
   }
@@ -603,7 +603,6 @@ extension DownloadManagerModule {
   @objc func startDownload(_ params: NSDictionary,
                            resolver resolve: @escaping RCTPromiseResolveBlock,
                            rejecter reject: @escaping RCTPromiseRejectBlock) {
-    NSLog("[DownloadManager] startDownload called with params: %@", params)
 
     guard let urlString = params["url"] as? String,
           let url = URL(string: urlString),
@@ -625,8 +624,8 @@ extension DownloadManagerModule {
       return id
     }
 
-    NSLog("[DownloadManager] Starting download #%@: url=%@, fileName=%@, modelId=%@, totalBytes=%lld, modelType=%@",
-          downloadId, urlString, fileName, modelId, totalBytes, modelType)
+    NSLog("[DownloadManager] Starting download #%@ (%lld bytes, type=%@)",
+          downloadId, totalBytes, modelType)
 
     let task = session.downloadTask(with: makeDownloadRequest(url))
     task.taskDescription = encodeTaskDescription(TaskDescription(
@@ -683,7 +682,6 @@ extension DownloadManagerModule {
   @objc func startMultiFileDownload(_ params: NSDictionary,
                                     resolver resolve: @escaping RCTPromiseResolveBlock,
                                     rejecter reject: @escaping RCTPromiseRejectBlock) {
-    NSLog("[DownloadManager] startMultiFileDownload called with params: %@", params)
 
     guard let filesArray = params["files"] as? [[String: Any]],
           let fileName = params["fileName"] as? String,
@@ -701,8 +699,8 @@ extension DownloadManagerModule {
       return id
     }
 
-    NSLog("[DownloadManager] Starting multi-file download #%@: %d files, totalBytes=%lld, dest=%@",
-          downloadId, filesArray.count, totalBytes, destinationDir)
+    NSLog("[DownloadManager] Starting multi-file download #%@: %d files, totalBytes=%lld",
+          downloadId, filesArray.count, totalBytes)
 
     let fileManager = FileManager.default
     try? fileManager.createDirectory(atPath: destinationDir, withIntermediateDirectories: true)
@@ -731,8 +729,8 @@ extension DownloadManagerModule {
         totalBytes: totalBytes
       ))
 
-      NSLog("[DownloadManager] File %d/%d: task#%d, relativePath=%@, size=%lld, url=%@",
-            index + 1, filesArray.count, task.taskIdentifier, relativePath, fileSize, urlString)
+      NSLog("[DownloadManager] File %d/%d: task#%d, size=%lld",
+            index + 1, filesArray.count, task.taskIdentifier, fileSize)
 
       let fileTask = FileTask(
         url: url,
@@ -826,8 +824,8 @@ extension DownloadManagerModule {
     queue.sync {
       NSLog("[DownloadManager] getActiveDownloads: %d downloads in state", downloads.count)
       let result = downloads.values.map { info -> [String: Any] in
-        NSLog("[DownloadManager]   -> #%@: %@ status=%@ bytes=%lld/%lld",
-              info.downloadId, info.fileName, info.status, info.bytesDownloaded, info.totalBytes)
+        NSLog("[DownloadManager]   -> #%@ status=%@ bytes=%lld/%lld",
+              info.downloadId, info.status, info.bytesDownloaded, info.totalBytes)
         var entry: [String: Any] = [
           "downloadId": info.downloadId,
           "fileName": info.fileName,
@@ -876,7 +874,7 @@ extension DownloadManagerModule {
                                    resolver resolve: @escaping RCTPromiseResolveBlock,
                                    rejecter reject: @escaping RCTPromiseRejectBlock) {
     let id = downloadId
-    NSLog("[DownloadManager] moveCompletedDownload #%@ -> %@", id, targetPath)
+    NSLog("[DownloadManager] Finalizing download #%@", id)
 
     // Read download info with a short sync read, then do heavy I/O async
     // so the RN bridge thread is not blocked during large file moves.
@@ -890,7 +888,7 @@ extension DownloadManagerModule {
     }
 
     if info.isMultiFile {
-      NSLog("[DownloadManager] Multi-file download already at: %@", info.multiFileDestDir ?? "nil")
+      NSLog("[DownloadManager] Multi-file download already staged")
       let destDir = info.multiFileDestDir ?? targetPath
       DownloadManagerModule.excludeFromBackup(at: URL(fileURLWithPath: destDir))
       // Multi-file: no heavy I/O — just cleanup state and resolve immediately
@@ -910,7 +908,7 @@ extension DownloadManagerModule {
 
     // Perform heavy file I/O on a background queue so the JS thread stays free
     DispatchQueue.global(qos: .userInitiated).async {
-      NSLog("[DownloadManager] Moving from %@ to %@ (background)", localUri, targetPath)
+      NSLog("[DownloadManager] Moving completed download (background)")
 
       let fileManager = FileManager.default
       let sourceURL = URL(fileURLWithPath: localUri)
@@ -924,7 +922,7 @@ extension DownloadManagerModule {
           try fileManager.moveItem(at: sourceURL, to: targetURL)
           NSLog("[DownloadManager] File moved successfully")
         } catch {
-          NSLog("[DownloadManager] moveItem failed: %@, trying copyItem", error.localizedDescription)
+          NSLog("[DownloadManager] Move failed (%@); trying copy", String(describing: type(of: error)))
           try fileManager.copyItem(at: sourceURL, to: targetURL)
           try? fileManager.removeItem(at: sourceURL)
           NSLog("[DownloadManager] File copied successfully")
@@ -936,8 +934,8 @@ extension DownloadManagerModule {
           resolve(targetPath)
         }
       } catch {
-        NSLog("[DownloadManager] copyItem also failed: %@", error.localizedDescription)
-        reject("MOVE_FAILED", "Failed to move file: \(error.localizedDescription)", error)
+        NSLog("[DownloadManager] Copy failed (%@)", String(describing: type(of: error)))
+        reject("MOVE_FAILED", "Failed to move downloaded file", nil)
       }
     }
   }
@@ -948,7 +946,7 @@ extension DownloadManagerModule {
     rejecter reject: @escaping RCTPromiseRejectBlock
   ) {
     guard DownloadManagerModule.isPathWithinAppSandbox(path) else {
-      NSLog("[DownloadManager] excludePathFromBackup: path outside sandbox: %@", path)
+      NSLog("[DownloadManager] Refused backup exclusion outside app sandbox")
       reject("INVALID_PATH", "Path is outside the app sandbox", nil)
       return
     }
@@ -1093,7 +1091,7 @@ extension DownloadManagerModule {
   }
 
   fileprivate func handleCompletion(taskId: Int, location: URL) {
-    NSLog("[DownloadManager] handleCompletion: task#%d, location=%@", taskId, location.path)
+    NSLog("[DownloadManager] handleCompletion: task#%d", taskId)
     queue.async(flags: .barrier) {
       guard let downloadId = self.taskToDownloadId[taskId],
             var info = self.downloads[downloadId] else {
@@ -1102,8 +1100,8 @@ extension DownloadManagerModule {
       }
 
       let fileManager = FileManager.default
-      NSLog("[DownloadManager] handleCompletion for download#%@ (%@), isMultiFile=%d, hasListeners=%d",
-            downloadId, info.fileName, info.isMultiFile ? 1 : 0, self.hasListeners ? 1 : 0)
+      NSLog("[DownloadManager] handleCompletion for download#%@, isMultiFile=%d, hasListeners=%d",
+            downloadId, info.isMultiFile ? 1 : 0, self.hasListeners ? 1 : 0)
 
       if info.isMultiFile {
         self.handleMultiFileTaskCompletion(
@@ -1131,7 +1129,7 @@ extension DownloadManagerModule {
     let destPath = "\(fileTask.destinationDir)/\(fileTask.relativePath)"
     let destURL = URL(fileURLWithPath: destPath)
 
-    NSLog("[DownloadManager] Moving file task#%d: %@ -> %@", taskId, location.path, destPath)
+    NSLog("[DownloadManager] Moving completed file task#%d", taskId)
 
     let parentDir = destURL.deletingLastPathComponent()
     try? fileManager.createDirectory(at: parentDir, withIntermediateDirectories: true)
@@ -1139,16 +1137,14 @@ extension DownloadManagerModule {
 
     do {
       try fileManager.moveItem(at: location, to: destURL)
-      NSLog("[DownloadManager] File moved: %@", fileTask.relativePath)
+      NSLog("[DownloadManager] Multi-file item moved")
     } catch {
-      NSLog("[DownloadManager] moveItem failed for %@: %@, trying copy",
-            fileTask.relativePath, error.localizedDescription)
+      NSLog("[DownloadManager] Multi-file move failed (%@); trying copy", String(describing: type(of: error)))
       do {
         try fileManager.copyItem(at: location, to: destURL)
-        NSLog("[DownloadManager] File copied: %@", fileTask.relativePath)
+        NSLog("[DownloadManager] Multi-file item copied")
       } catch {
-        NSLog("[DownloadManager] Failed to save file %@: %@",
-              fileTask.relativePath, error.localizedDescription)
+        NSLog("[DownloadManager] Failed to save multi-file item (%@)", String(describing: type(of: error)))
       }
     }
 
@@ -1204,11 +1200,11 @@ extension DownloadManagerModule {
     let destURL = URL(fileURLWithPath: destPath)
     try? fileManager.removeItem(at: destURL)
 
-    NSLog("[DownloadManager] Moving single file: %@ -> %@", location.path, destPath)
+    NSLog("[DownloadManager] Moving completed single-file download")
 
     do {
       try fileManager.moveItem(at: location, to: destURL)
-      NSLog("[DownloadManager] Single file saved to: %@", destPath)
+      NSLog("[DownloadManager] Single-file download saved")
       // Exclude the staged file itself from backup (per-file flag; the dir flag is not inherited by
       // files created later). These are large model artifacts we never want in an iCloud backup.
       DownloadManagerModule.excludeFromBackup(at: destURL)
@@ -1235,7 +1231,7 @@ extension DownloadManagerModule {
         NSLog("[DownloadManager] Download#%@ completed but hasListeners=false, NOT sending event!", downloadId)
       }
     } catch {
-      NSLog("[DownloadManager] Failed to move single file: %@", error.localizedDescription)
+      NSLog("[DownloadManager] Failed to move single file (%@)", String(describing: type(of: error)))
       info.status = "failed"
       taskToDownloadId.removeValue(forKey: taskId)
       downloads[downloadId] = info
@@ -1248,14 +1244,14 @@ extension DownloadManagerModule {
           "bytesDownloaded": NSNumber(value: info.bytesDownloaded),
           "totalBytes": NSNumber(value: info.totalBytes),
           "status": "failed",
-          "reason": "Failed to save download: \(error.localizedDescription)"
+          "reason": "Failed to save downloaded file"
         ] as [String: Any])
       }
     }
   }
 
   fileprivate func handleError(taskId: Int, error: Error?) {
-    NSLog("[DownloadManager] handleError: task#%d, error=%@", taskId, error?.localizedDescription ?? "nil")
+    NSLog("[DownloadManager] handleError: task#%d (%@)", taskId, error.map { String(describing: type(of: $0)) } ?? "no error detail")
     queue.async(flags: .barrier) {
       guard let downloadId = self.taskToDownloadId[taskId],
             var info = self.downloads[downloadId] else {
@@ -1263,8 +1259,8 @@ extension DownloadManagerModule {
         return
       }
 
-      NSLog("[DownloadManager] Download#%@ (%@) FAILED: %@",
-            downloadId, info.fileName, error?.localizedDescription ?? "Unknown")
+      NSLog("[DownloadManager] Download#%@ failed (%@)",
+            downloadId, error.map { String(describing: type(of: $0)) } ?? "unknown error")
 
       if info.isMultiFile {
         NSLog("[DownloadManager] Cancelling all remaining tasks for multi-file download#%@", downloadId)
@@ -1289,7 +1285,7 @@ extension DownloadManagerModule {
           "bytesDownloaded": NSNumber(value: info.bytesDownloaded),
           "totalBytes": NSNumber(value: info.totalBytes),
           "status": "failed",
-          "reason": error?.localizedDescription ?? "Unknown error"
+          "reason": "Download failed"
         ] as [String: Any])
       } else {
         NSLog("[DownloadManager] Download#%@ errored but hasListeners=false, NOT sending event!", downloadId)
@@ -1325,8 +1321,7 @@ class DownloadSessionDelegate: NSObject, URLSessionDownloadDelegate {
   func urlSession(_: URLSession,
                   downloadTask: URLSessionDownloadTask,
                   didFinishDownloadingTo location: URL) {
-    NSLog("[DownloadManager] Delegate: didFinishDownloadingTo for task#%d at %@",
-          downloadTask.taskIdentifier, location.path)
+    NSLog("[DownloadManager] Delegate: download finished for task#%d", downloadTask.taskIdentifier)
 
     // CRITICAL: The file at `location` is deleted by URLSession as soon as this method returns.
     // We must copy it to a safe location SYNCHRONOUSLY before returning. That location must be
@@ -1339,18 +1334,18 @@ class DownloadSessionDelegate: NSObject, URLSessionDownloadDelegate {
 
     do {
       try fileManager.copyItem(at: location, to: safeURL)
-      NSLog("[DownloadManager] Delegate: copied temp file to safe location: %@", safeTmp)
+      NSLog("[DownloadManager] Delegate: copied temporary file to staging")
       module?.handleCompletion(taskId: downloadTask.taskIdentifier, location: safeURL)
     } catch {
-      NSLog("[DownloadManager] Delegate: FAILED to copy temp file: %@", error.localizedDescription)
+      NSLog("[DownloadManager] Delegate: failed to copy temporary file (%@)", String(describing: type(of: error)))
       module?.handleError(taskId: downloadTask.taskIdentifier, error: error)
     }
   }
 
   func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
     if let error = error {
-      NSLog("[DownloadManager] Delegate: didCompleteWithError for task#%d: %@",
-            task.taskIdentifier, error.localizedDescription)
+      NSLog("[DownloadManager] Delegate: task#%d failed (%@)",
+            task.taskIdentifier, String(describing: type(of: error)))
       module?.handleError(taskId: task.taskIdentifier, error: error)
     } else {
       NSLog("[DownloadManager] Delegate: didCompleteWithError for task#%d: NO error (success)",

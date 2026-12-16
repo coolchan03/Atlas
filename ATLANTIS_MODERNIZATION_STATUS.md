@@ -284,6 +284,12 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Core ML load and generation failures now send operation-level messages and log only the error class; successful behavior and model selection are unchanged.
 - Source review and `git diff --check` pass. Swift compilation and on-device failure-path validation remain outstanding.
 
+## iOS download manager diagnostic privacy (local follow-up)
+
+- Audit found selected download parameters (URLs, filenames and destinations), temporary file paths, and low-level filesystem/network error descriptions in native logs and download-error events.
+- Download diagnostics and error reasons now omit those values while preserving download IDs, byte counts and operation states. Functional payloads still include the paths the app needs to complete a download.
+- Source scan and `git diff --check` pass. Swift compilation and on-device download/recovery validation remain open.
+
 ## Next priorities
 
 1. Continue the privacy audit through every store/export path and indirect tool, sync, background job, search/index and diagnostics channel; add adversarial regressions for confirmed paths. Recheck all persistent log sinks after the voice/text excerpts found in this pass.
