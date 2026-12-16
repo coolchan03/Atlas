@@ -7,7 +7,7 @@ The detailed scope is `ATLANTIS_MODERNIZATION_MASTER_PLAN.txt` in the existing `
 - [ ] Rebrand Atlas to Atlantis, including backward-compatible identity and emergency Atlas agent migration. Not started; requires identifier, migration, and name availability audit before product-facing changes.
 - [x] Windows document attachment picker and drag/drop route files through existing parsing and chat attachment handling.
 - [ ] Finish Windows attachment acceptance coverage. Scoped read of long files and a unique sentence across chat turns are implemented and integration-tested; multiple files, very large files, external drives, spaces, persistence, and physical Windows testing remain.
-- [ ] Complete incognito review for persistent memory, retrieval, indexing, background tasks, exports, backups, sync, and indirect tool paths. Tool audit entries are now session-only for incognito/protected chats and cleared when those chats are deleted; the remaining paths still need review.
+- [ ] Complete incognito review for persistent memory, retrieval, indexing, background tasks, exports, backups, sync, and indirect tool paths. Tool audit entries and per-chat tool approvals are now session-only for incognito/protected/unknown chats and cleared when chats are deleted; the remaining paths still need review.
 - [ ] Complete project-scoped retrieval and operation-bound approvals/action history review.
 - [ ] Measure RAM, load latency, prompt processing, generation speed, retrieval accuracy, and answer quality before inference tuning.
 - [ ] Consolidate capability discovery, agent/project assignment, task relevance, validation, and per-action permissions.
@@ -36,10 +36,10 @@ The detailed scope is `ATLANTIS_MODERNIZATION_MASTER_PLAN.txt` in the existing `
 - `src/services/documentService.ts` reads bounded text sections or up to four PDF pages from the persisted attachment source. The model can continue with a returned character offset or PDF page offset.
 - `read_attached_document` is a read-only tool in the Files capability group and is added to project defaults. Existing tool-group and safe-mode controls still decide whether the model receives it.
 - `src/screens/ChatScreen/useChatGenerationActions.ts` restores attachment references into later-turn context when that capability is enabled. Statement holdback notices now include the attachment reference.
-- `src/services/tools/toolGate.ts` and `src/services/tools/toolAudit.ts` keep tool events for incognito, protected, or unknown chat scopes in memory only; deleting a chat removes its ephemeral audit entries through `src/stores/chatStore.ts`.
+- `src/services/tools/chatPrivacy.ts`, `toolGate.ts`, `toolAudit.ts`, and `toolApprovals.ts` keep audit events and tool approvals for incognito, protected, or unknown chat scopes in memory only; deleting a chat removes its ephemeral records through `src/stores/chatStore.ts`.
 - Integration test confirms a unique late sentence is retrievable through the tool and that unknown attachment IDs are rejected; tool selection/policy unit tests pass.
 - Scanned PDFs with no selectable text are identified page by page but are not OCR-processed in this batch. OCR/vision fallback, external-drive access, and physical Windows validation remain open.
-- Focused Jest run: 3 suites / 14 tests passed, including private tool audit persistence behavior. `npx tsc --noEmit` and ESLint on all changed TypeScript files passed.
+- Focused Jest run: 3 suites / 15 tests passed, including attachment retrieval, private audit handling, and approval persistence. `npx tsc --noEmit`, ESLint on all changed TypeScript files, and `git diff --check` passed.
 
 ## Next priorities
 

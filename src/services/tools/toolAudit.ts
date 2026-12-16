@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ToolRiskClass } from './toolPolicy';
+import { isSessionOnlyChat } from './chatPrivacy';
 
 export type ToolAuditStatus = 'ok' | 'empty' | 'error' | 'refused';
 
@@ -51,7 +52,7 @@ function prepend(entries: ToolAuditEntry[], entry: Omit<ToolAuditEntry, 'id'>): 
 }
 
 export function persistentToolAuditEntries(entries: ToolAuditEntry[]): ToolAuditEntry[] {
-  return entries.filter((entry) => !entry.ephemeral);
+  return entries.filter((entry) => !entry.ephemeral && !isSessionOnlyChat(entry.chatId));
 }
 
 export const useToolAudit = create<ToolAuditState>()(persist((set) => ({

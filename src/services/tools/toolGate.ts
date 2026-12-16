@@ -9,6 +9,7 @@ import { isToolAllowedForChat } from './toolApprovals';
 import { isToolKillSwitchEngaged } from './killSwitch';
 import { useToolAudit, summarizeToolInput, type ToolAuditStatus } from './toolAudit';
 import { hasFetchedTextThisTurn, markFetchedText } from './fetchedText';
+import { isSessionOnlyChat } from './chatPrivacy';
 
 function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefined): string | undefined {
   if (isToolKillSwitchEngaged()) return 'Tool use is turned off by the kill switch, so the tool was not run.';
@@ -23,18 +24,6 @@ function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefine
 
 interface AuditEvent { call: ToolCall; risk: ToolRiskClass; chatId: string | undefined; status: ToolAuditStatus; startMs: number }
 
-function sessionOnly(chatId: string | undefined): boolean {
-  if (!chatId) return false;
-  try {
-    const chat = require('../../stores/chatStore').useChatStore.getState().conversations.find((item: { id: string }) => item.id === chatId);
-    if (!chat) return true;
-    if (chat.isPrivate || chat.pinVerifier || chat.protectedBlob) return true;
-    if (!chat.projectId) return false;
-    const project = require('../../stores/projectStore').useProjectStore.getState().getProject(chat.projectId);
-    return !project || !!project.pinVerifier || !!project.protectedBlob;
-  } catch { return true; }
-}
-
 function audit({ call, risk, chatId, status, startMs }: AuditEvent): void {
   const event = {
     tool: call.name,
@@ -46,7 +35,7 @@ function audit({ call, risk, chatId, status, startMs }: AuditEvent): void {
     chatId,
   };
   const store = useToolAudit.getState();
-  if (sessionOnly(chatId)) store.recordSession(event);
+  if (isSessionOnlyChat(chatId)) store.recordSession(event);
   else store.record(event);
 }
 
