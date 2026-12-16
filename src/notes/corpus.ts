@@ -7,6 +7,7 @@ import { useChatStore } from '../stores/chatStore';
 import { useRecordings } from '../atlasRecorder/store';
 import { useTrips } from '../trip/store';
 import { splitIntoParts } from '../workflows/longText';
+import type { Conversation } from '../types';
 
 const PIECE = 700;
 const MAX = 300;
@@ -15,12 +16,17 @@ export interface NotePassage { text: string; /** Where it came from, e.g. "Journ
 
 const pieces = (text: string): string[] => (text.trim() ? splitIntoParts(text.trim(), PIECE) : []);
 
+/** Personal notes are a cross-chat index, so project and protected-chat content must stay in its own scope. */
+export function isPersonalNoteChat(conversation: Pick<Conversation, 'isPrivate' | 'pinVerifier' | 'protectedBlob' | 'projectId'>): boolean {
+  return !conversation.isPrivate && !conversation.pinVerifier && !conversation.protectedBlob && !conversation.projectId;
+}
+
 /** Collects the passages from this phone's stores. */
 export function collectNotes(): NotePassage[] {
   const out: NotePassage[] = [];
   for (const e of useJournal.getState().entries) for (const p of pieces(e.text)) out.push({ text: p, source: `Journal ${e.day}`, at: Date.parse(`${e.day}T12:00:00`) || 0 });
   for (const c of useChatStore.getState().conversations) {
-    if (c.isPrivate) continue;
+    if (!isPersonalNoteChat(c)) continue;
     const said = c.messages.filter((m) => !m.isSystemInfo && (m.role === 'user' || m.role === 'assistant') && m.content.trim())
       .map((m) => `${m.role === 'user' ? 'Me' : 'AI'}: ${m.content}`).join('\n');
     const at = Date.parse(c.updatedAt) || 0;

@@ -4,7 +4,9 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/project-child-sharing`, stacked on `fix/explicit-project-sharing` (PR #48), which is stacked on model-test lifecycle PR #47 and tool-permission PR #46. PRs #45–#48 remain open pending automated review; CI is green on #45–#47 and running on #48.
+- Current development branch: `fix/project-child-sharing`, stacked on PR #48, #47 and #46. PR #45 is merged; PR #46–#50 remain open with updated CI runs pending on refreshed branches.
+- Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
+- Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
 
 ## Requirements checklist
@@ -15,32 +17,32 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 | Windows chat attachment path, including document parsing and large-document retrieval | Partial | #41 fixed Windows file drops/routing; #43 added long-document retrieval; #44 added on-device OCR for scanned PDFs. Still needs end-to-end Windows user testing with PDF, DOCX, TXT, CSV and XLSX, unusual paths, multiple/large files, retries, persistence and unique-sentence retrieval. |
 | Android regular ARM64 APK from current code | Complete for packaging | Build 584 is published with a single ARM64 APK; physical-device install/use still needs validation. |
 | Windows release from current code | Complete for packaging | Build 81 release is published with setup, portable and flash-drive assets. Physical user-machine validation remains. |
-| Preserve private-chat persistence and prevent incognito retrieval | Partial | PR #45 fixes global Ask-my-notes admission of project/PIN-protected chats and omits About You/profile, saved facts, journal context, and agent memories from private/PIN prompts. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
+| Preserve private-chat persistence and prevent incognito retrieval | Partial | Merged PR #45 blocks project/PIN-protected chats from global Ask-my-notes and omits About You/profile, saved facts, journal context and agent memories from private/PIN prompts. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
 | Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; PR #45 removes project chats from the global personal-notes index. This batch adds a per-project descendant-document sharing permission to RAG scope. Still review every retrieval/index/export path and migrate legacy folder-sharing choices deliberately. |
 | Permission presets and operation previews for sensitive writes | Partial | Central tool policy/approval infrastructure exists. This batch fixes two confirmed tool-list bypasses. Still verify every destructive/file/network/tool path uses central enforcement and previews show before/after diffs. |
-| Atlantis identity, with Atlas as the offline emergency agent | Not started | App currently identifies as Atlas. Preserve app IDs, storage locations, deep links and update channels while designing migration; no rebrand or Atlas-agent relocation landed. |
+| Atlantis identity, with Atlas as the offline emergency agent | In progress | PR #50 updates app labels, desktop product name, web metadata and icons while preserving app IDs, storage paths, deep links and release tags. Remaining: CI, full visible-string audit, platform builds, Windows installed-upgrade/portable validation and Atlas emergency-agent behavior. |
 | Agent/tool/skill consolidation and discovery | Partial / unaudited | Existing registries and capability-specific modules exist. Need inventory duplicates, classify tools vs skills vs agents vs project resources, and improve discoverability without rebuilding working utilities. |
 | Project templates, business practice workspace and roundtable | Partial / unaudited | CRM, roles, business tools and project support exist. CEO/CFO/HR roundtable defaults, lead tracking and project-wide memory need requirement-by-requirement runtime verification. |
-| Windows desktop menus, panels, layout, search and session restoration | Partial | Native application menu exists. User deferred visual redesign for discussion; do not claim the desktop UX overhaul is complete. Audit and document behavior before implementation. |
+| Windows desktop menus, panels, layout, search and session restoration | Partial | Native application menu exists (#40). User deferred visual redesign for discussion; do not claim the desktop UX overhaul is complete. Audit and document behavior before implementation. |
 | Reusable widgets, artifacts, generated-code viewer and safe execution | Partial / unaudited | Existing widget, artifact and sandbox modules exist. Verify inline/expanded surfaces, versioning, code viewer controls, and actual isolation before describing execution as sandboxed. |
 | Themes, Easy Mode, Diagnostics, Android/tablet/foldable polish | Partial / unaudited | Existing theme and diagnostics infrastructure exists. Preserve terminal and iMessage styles; inspect existing Easy Mode/diagnostics rather than duplicating. Physical device, foldable, accessibility and battery/RAM checks remain. |
 | Memory/context/RAM efficiency benchmarks | Partial / unaudited | Existing memory budgeting, compaction, retrieval and model residency code exists. Need baseline and measured idle/peak RAM, TTFT, prompt processing, token speed, retrieval quality and answer quality before tuning. |
 | Cross-platform/device validation and lower-priority requirements | Not verified | CI tests are not proof of behavior on physical Android phones/tablets or Windows user machines. Track each device-only scenario and limitation explicitly. |
 
-## This batch: tool permission enforcement
+## This batch: personal notes retrieval boundary
 
-- `stepChat.enabledToolsFor` now uses the shared conversation tool policy, so an assigned agent with an empty tool list cannot fall back to global app defaults during multi-step execution.
-- Project tool capabilities remain defaults when a chat has no explicit tool list. Once the user saves a chat-specific list, including an empty list, project defaults are no longer silently re-added.
-- Added unit tests for agent and project list behavior plus integration coverage that executes the actual step-chat flow and verifies disabled tools are neither offered nor called.
-- Verification: targeted Jest passed (3 suites, 15 tests); ESLint passed for all changed source/tests; full `npx tsc --noEmit` passed.
-- PR #46 is open; CI and automated review are outstanding.
+- `src/notes/corpus.ts` now limits its global personal-chat index to ordinary, unfiled chats. Project conversations and private/PIN-protected conversations cannot enter this corpus.
+- `src/notes/AskNotesScreen.tsx` now explains that boundary to users.
+- Added unit, store-to-corpus integration, and rendered Ask-my-notes coverage under `__tests__/unit/notes/` and `__tests__/integration/`; fixtures include ordinary, project, incognito, individually PIN-protected and sealed chats.
+- Verification: focused Jest suites passed (3 suites, 3 tests); ESLint passed; full `npx tsc --noEmit` passed.
+- PR #45 merged to `main` as `3bab0b0c7`; CI passed. No GitHub review was submitted; the branch had no required review rule.
 
-## Attachment audit follow-up
+## Follow-up: persistent profile in restricted chat prompts
 
-- Re-traced the chat picker and Windows drop handlers through `Attachments.tsx`, `useDesktopFileDrop.ts`, the Electron `pathForDroppedFile` preload bridge, and `documentService.processDocumentFromPath`.
-- Existing unit coverage exercises text/CSV/Office extraction, supported and unsupported formats, file-size limits, decoded names, and multi-file attachment IDs. Existing rendered coverage exercises attachment preview behavior. Electron's dropped-file unit test verifies only real file paths are granted.
-- Verification in this checkpoint: 2 Jest suites, 22 tests passed; `node desktop/test/dropped-file-test.cjs` passed. This validates parser and path-authorization seams, not actual packaged Windows RNFS access or a user's picker/drop-to-model round trip. That remains a manual acceptance gap.
-- No additional attachment code defect was confirmed from this trace, so no speculative change was made. Windows end-to-end file-type, unusual-path, persistence, and unique-sentence retrieval validation remains outstanding.
+- `src/services/memoryPrompt.ts` now returns no About You/profile, saved facts, journal context, or agent memories for private, PIN-protected, sealed, missing, or mismatched chat scopes. Remote-model permission behavior for ordinary chats remains unchanged.
+- Added unit coverage for the scope and memory builder, plus `__tests__/integration/privacy/privateMemoryPrompt.integration.test.ts` to verify assembled prompts for incognito and chat-PIN cases. Project PIN restrictions are covered by the pure scope rule.
+- Verification: targeted tests passed (2 suites, 4 tests); ESLint passed; full `npx tsc --noEmit` passed.
+- Changes were committed in PR #45 (`dc23b7c6e`) and merged after CI passed. The repository showed no required review rule.
 
 ## Bank statement and Markdown conversion audit
 
@@ -50,13 +52,12 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Verification: statement parser/reader and CSV suites passed (2 suites, 37 tests), covering selectable and scanned pages, OCR fallback, an explicit vision re-read seam, exact columns, CSV escaping, completeness, and failure-to-tie reporting.
 - Remaining test gap: no single integration test currently exercises `readStatementOnDevice`'s end-to-end OCR -> conditional vision retry -> accepted/rejected reconciliation decision with its runtime services. The runtime behavior has been traced statically and the lower seams are covered.
 
-## Personal notes retrieval boundary (PR #45)
+## This batch: explicit tool disable behavior (PR #46)
 
-- `src/notes/corpus.ts` limits its global personal-chat index to ordinary, unfiled chats. Project conversations and private/PIN-protected conversations cannot enter this corpus.
-- `src/notes/AskNotesScreen.tsx` explains that boundary to users.
-- `src/services/memoryPrompt.ts` returns no About You/profile, saved facts, journal context, or agent memories for private, PIN-protected, sealed, missing, or mismatched chat scopes. Ordinary remote-model consent behavior remains unchanged.
-- Added unit, store-to-corpus integration, rendered Ask-my-notes coverage, and assembled-prompt integration coverage for incognito/PIN cases.
-- PR #45 remains separate and open; its review/CI status must be refreshed before merge.
+- `stepChat.enabledToolsFor` now uses the shared conversation tool policy. An agent with an explicitly empty tool list cannot fall back to app defaults during multi-step execution.
+- Project capabilities remain defaults when a chat has no explicit list. A saved chat-specific list, including an empty one, no longer silently re-adds project defaults.
+- Added unit and integration tests confirming disabled tools are absent from offered tools and are not called.
+- CI passed on PR #46 before PR #45 merged. The status file conflict is resolved on the updated base; the fresh CI run is still pending.
 
 ## Model-start lifecycle audit checkpoint
 
@@ -84,10 +85,10 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Next priorities
 
-1. Obtain automated review for PR #45–#48; address comments and merge only after repository gates are green. Review decisions remain empty.
-2. Open and validate the child-to-parent sharing follow-up stacked on PR #48.
-3. Audit background incognito persistence paths and remaining project-memory consumers.
-4. Continue the rebrand audit without changing package/application IDs or data paths until compatibility and migration behavior are proven; keep following the master plan order.
+1. Pass the new CI runs and complete PRs #46–#49 in dependency order, resolving any new stack conflicts.
+2. Pass CI on PR #50 and finish its visible-string/platform migration audit.
+3. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with tests.
+4. Continue through the master plan; the visual redesign remains deferred for discussion, and this checklist is not completion of the full app audit.
 
 ## Known external validation limits
 
