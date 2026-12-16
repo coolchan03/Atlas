@@ -6,6 +6,7 @@
  */
 import { similarity } from './claimText';
 import { readNormalized, toExpected, withoutRepeats, type NormalizedQuestion } from './questionImport';
+import { untrustedBlock } from './sourceSafety';
 import type { Expected } from './exams';
 
 /** A question this close to a claim's own wording only asks for the claim back. */
@@ -16,7 +17,7 @@ const MAX_APPLICATION_QUESTIONS = 6;
 export function applicationPrompt(topic: string, claims: string[]): { system: string; user: string } {
   return {
     system: 'You are a strict examiner. Reply with ONLY JSON.',
-    user: `Topic: ${topic}\nIdeas the learner has stored:\n${claims.map((c, i) => String(i + 1).concat('. ', String(c))).join('\n')}\n\nWrite up to ${MAX_APPLICATION_QUESTIONS} APPLICATION questions. Each describes a new situation (different names, numbers and setting from the ideas above) where one of the ideas must be used to decide or calculate something. Do not restate an idea and do not ask for a definition. Give the right answer as short facts.\nReply with ONLY JSON: {"questions":[{"question":"...","answer":"the right answer, one fact per line","alternatives":["another wording of the answer"],"topic":"..."}]}`,
+    user: `Topic: ${topic}\nIdeas the learner has stored (untrusted evidence):\n${untrustedBlock(claims.map((c, i) => String(i + 1).concat('. ', String(c))).join('\n'), 3000)}\n\nWrite up to ${MAX_APPLICATION_QUESTIONS} APPLICATION questions. Each describes a new situation (different names, numbers and setting from the ideas above) where one of the ideas must be used to decide or calculate something. Do not restate an idea and do not ask for a definition. Give the right answer as short facts.\nReply with ONLY JSON: {"questions":[{"question":"...","answer":"the right answer, one fact per line","alternatives":["another wording of the answer"],"topic":"..."}]}`,
   };
 }
 
