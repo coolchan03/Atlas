@@ -22,7 +22,7 @@ class SafePromise(private val promise: Promise, private val tag: String) {
         try {
             promise.reject(code, message, throwable)
         } catch (e: NullPointerException) {
-            Log.w(tag, "Promise.reject NPE (bridge torn down): $code: $message")
+            Log.w(tag, "Promise.reject NPE (bridge torn down): $code")
         }
     }
 }
