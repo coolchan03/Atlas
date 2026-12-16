@@ -4,8 +4,12 @@
  * Uses the real persisted queue store; only the device storage is the test harness's.
  */
 import { useOfflineSendQueue } from '../../../src/services/chat/offlineSendQueue';
+import { useChatStore } from '../../../src/stores/chatStore';
 
-beforeEach(() => useOfflineSendQueue.setState({ items: [] }));
+beforeEach(() => {
+  useOfflineSendQueue.setState({ items: [] });
+  useChatStore.setState({ conversations: [{ id: 'chat-a', messages: [] }] } as any);
+});
 
 it('keeps a queued message until it is removed after a successful send', () => {
   const queue = useOfflineSendQueue.getState();
