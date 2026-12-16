@@ -4,6 +4,7 @@ import { askRemotely } from '../messaging/remoteApprovals';
 import RNFS from 'react-native-fs';
 import { rememberBeforeChange } from '../services/undo/undoLog';
 import { isSessionOnlyChat } from '../services/tools/chatPrivacy';
+import { changesText } from '../coding/lineDiff';
 
 /**
  * Atlas assistant tools: files, web pages, calendar, memory.
@@ -151,17 +152,41 @@ export async function readWholeText(path: string): Promise<string | null> {
   return RNFS.readFile(p, 'utf8');
 }
 
+async function previewFileWrite({ path, exists, append, content }: { path: string; exists: boolean; append: boolean; content: string }): Promise<{ before: string | null; text: string }> {
+  let before: string | null = null;
+  if (exists) {
+    const bytes = Number((await RNFS.stat(path)).size);
+    if (Number.isFinite(bytes) && bytes > MAX_FILE_TEXT) throw new Error('This file is too large to preview safely.');
+    before = await RNFS.readFile(path, 'utf8');
+    if (before.length > MAX_FILE_TEXT) throw new Error('This file is too large to preview safely.');
+  }
+  const after = append && before !== null ? before + content : content;
+  if (after.length > MAX_FILE_TEXT) throw new Error('The proposed file is too large to preview safely.');
+  return { before, text: changesText([{ path, before, after }], 12) || `${path}: no text lines would change` };
+}
+
+async function sameAsPreview(path: string, existed: boolean, before: string | null): Promise<boolean> {
+  if (await RNFS.exists(path) !== existed) return false;
+  if (!existed) return true;
+  try { return await RNFS.readFile(path, 'utf8') === before; }
+  catch { return false; }
+}
+
 export async function writeFile(path: string, content: string, options: boolean | { append?: boolean; conversationId?: string } = false): Promise<string> {
   const append = typeof options === 'boolean' ? options : !!options.append;
   const conversationId = typeof options === 'boolean' ? undefined : options.conversationId;
   const p = await resolvePath(path);
   const exists = await RNFS.exists(p);
+  let preview: { before: string | null; text: string };
+  try { preview = await previewFileWrite({ path: p, exists, append, content }); }
+  catch (error) { return `Nothing was written because Atlas could not prepare a safe preview: ${(error as Error).message}`; }
   const ok = await confirm(
     append ? 'Add to file?' : exists ? 'Replace file?' : 'Create file?',
-    `${p}\n\n${content.slice(0, 400)}${content.length > 400 ? '\n…' : ''}`,
+    `${p}\n\nChanges to review (+ added, - removed):\n${preview.text}`,
     append ? 'Add' : exists ? 'Replace' : 'Create',
   );
   if (!ok) return 'The user declined, or did not answer in time. Nothing was written.';
+  if (!(await sameAsPreview(p, exists, preview.before))) return 'The file changed after the preview. Nothing was written; ask again to review the current file.';
   const change = await rememberBeforeChange(p, append ? 'Added to' : exists ? 'Replaced' : 'Created', conversationId);
   await RNFS.mkdir(p.substring(0, p.lastIndexOf('/')));
   if (append && exists) await RNFS.appendFile(p, content, 'utf8');

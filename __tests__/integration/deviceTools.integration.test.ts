@@ -74,6 +74,35 @@ describe('device tools: files', () => {
     await tools.writeFile('notes.txt', 'y'.repeat(500));
     expect((await RNFS.readFile(`${ws}/notes.txt`, 'utf8')).length).toBe(500);
   });
+  it('shows removed and added lines in the replacement approval prompt', async () => {
+    const { tools, RNFS, Alert } = load();
+    const ws = await tools.workspaceDir();
+    await RNFS.writeFile(`${ws}/review.txt`, 'keep this\nremove this\n', 'utf8');
+    let approvalText = '';
+    jest.spyOn(Alert, 'alert').mockImplementation(((_title: string, message: string, buttons: any[]) => {
+      approvalText = message;
+      buttons.find((button) => button.text === 'Replace').onPress();
+    }) as never);
+
+    await tools.writeFile('review.txt', 'keep this\nadd this\n');
+
+    expect(approvalText).toContain('- remove this');
+    expect(approvalText).toContain('+ add this');
+    expect(await RNFS.readFile(`${ws}/review.txt`, 'utf8')).toBe('keep this\nadd this\n');
+  });
+  it('refuses to overwrite a file changed while its replacement preview is open', async () => {
+    const { tools, RNFS, Alert } = load();
+    const ws = await tools.workspaceDir();
+    await RNFS.writeFile(`${ws}/review.txt`, 'original\n', 'utf8');
+    jest.spyOn(Alert, 'alert').mockImplementation(((_title: string, _message: string, buttons: any[]) => {
+      void RNFS.writeFile(`${ws}/review.txt`, 'changed by the person\n', 'utf8').then(() => buttons.find((button) => button.text === 'Replace').onPress());
+    }) as never);
+
+    const result = await tools.writeFile('review.txt', 'model replacement\n');
+
+    expect(result).toMatch(/changed after the preview/);
+    expect(await RNFS.readFile(`${ws}/review.txt`, 'utf8')).toBe('changed by the person\n');
+  });
   it('does not save private-chat file contents or undo history in persistent storage', async () => {
     const { tools, RNFS, Alert } = load();
     const { useChatStore } = require('../../src/stores/chatStore');
