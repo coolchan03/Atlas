@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Atlas: offline AI, library and field guide",
-  "short_name": "Atlas",
-  "description": "An offline AI, library and field guide. The model runs on your device, nothing is sent anywhere.",
+  "name": "Atlantis: local-first AI workspace",
+  "short_name": "Atlantis",
+  "description": "A local-first AI workspace with on-device models, projects, tools and the built-in Atlas emergency agent.",
   "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",
@@ -126,14 +126,14 @@
       "sizes": "1280x800",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "Atlas home on a computer"
+      "label": "Atlantis home on a computer"
     },
     {
       "src": "screenshots/narrow.png",
       "sizes": "412x860",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Atlas home on a phone"
+      "label": "Atlantis home on a phone"
     }
   ]
 }

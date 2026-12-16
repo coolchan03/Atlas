@@ -25,15 +25,15 @@ export const AgentStatusBanner: React.FC = () => {
   // Once Stop is pressed the banner says so at once, even while the cancelled call is still unwinding.
   const working = active.length > 0 && !stoppedNote;
   const text = working
-    ? `Atlas is working: ${active[0].summary}`
-    : 'Atlas stopped. It will not browse or run code for two minutes.';
+    ? `Atlantis is working: ${active[0].summary}`
+    : 'Atlantis stopped. It will not browse or run code for two minutes.';
 
   return (
     <View pointerEvents="box-none" style={styles.wrap}>
       <View style={[styles.bar, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="agent-status">
         <Text style={[styles.text, { color: colors.text }]} numberOfLines={2}>{text}</Text>
         {working && (
-          <TouchableOpacity onPress={stop} accessibilityRole="button" accessibilityLabel="Stop Atlas" style={styles.stop} testID="agent-stop">
+          <TouchableOpacity onPress={stop} accessibilityRole="button" accessibilityLabel="Stop Atlantis" style={styles.stop} testID="agent-stop">
             <Icon name="square" size={14} color={colors.error} />
             <Text style={[styles.stopText, { color: colors.error }]}>Stop</Text>
           </TouchableOpacity>
