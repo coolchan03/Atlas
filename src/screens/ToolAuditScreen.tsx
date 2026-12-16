@@ -14,18 +14,19 @@ const STATUS_LABEL: Record<ToolAuditEntry['status'], string> = {
   refused: 'refused',
 };
 
-/** Every tool call on this phone, newest first. Refused calls are listed too. */
+/** Persisted tool calls on this phone, newest first. Session-only calls stay out of the global history. */
 export const ToolAuditScreen: React.FC = () => {
   const { colors } = useTheme();
   const entries = useToolAudit((st) => st.entries);
+  const visibleEntries = entries.filter((entry) => !entry.ephemeral);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="tool-audit-screen">
       <ScreenHeader title="Tool audit" />
       <ScrollView contentContainerStyle={styles.list}>
-        {entries.length === 0 ? (
+        {visibleEntries.length === 0 ? (
           <EmptyState icon="tool" title="No tool calls yet" body="Tool calls appear here after Atlas uses one in a chat." testID="tool-audit-empty" />
-        ) : entries.map((entry) => (
+        ) : visibleEntries.map((entry) => (
           <View key={entry.id} style={[styles.row, { borderColor: colors.border }]} testID={`tool-audit-${entry.id}`}>
             <Text style={[styles.title, { color: colors.text }]}>{entry.tool}</Text>
             <Text style={[styles.meta, { color: colors.textSecondary }]}>
