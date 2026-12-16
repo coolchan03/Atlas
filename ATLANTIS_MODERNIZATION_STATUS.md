@@ -196,6 +196,13 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Both diagnostics now record only transcript length and capture state. Regression tests confirm sensitive sample text still reaches the UI callback but never appears in log output.
 - Verification: Whisper service, realtime hook and composer suites passed (3 suites / 72 tests across the current privacy batch); TypeScript, changed-file ESLint and `git diff --check` pass. Run full CI after pushing; continue scanning all log and diagnostics sinks for user content.
 
+## Additional model/voice content removed from logs (current follow-up)
+
+- The next diagnostics scan found that malformed lesson responses were logged with their first and last excerpts. Music fallback logs also included raw reply excerpts; the music trace kept excerpts and parser errors that repeated the model's response; and the hidden voice lab wrote its user-supplied test sentence into the persistent log report.
+- Lesson and music diagnostics now retain lengths, structured failure reasons and a content-free response-shape label. The music score parser no longer quotes unparseable model text in errors. Voice-lab reports retain quality measurements and sentence-derived findings but omit the sentence itself.
+- Regression coverage verifies a private sample response is absent from music diagnostics and that voice-lab output excludes its sample sentence. Full TypeScript and changed-file ESLint passed; both focused suites passed (2 suites / 9 tests). `git diff --check` passed. This scan does not establish that every error path throughout the app is content-free; continue auditing persistent logger sinks and error construction.
+- Validation is local so far. The prior full GitHub CI run is for `cf13199e6`; the changes in this section must be committed and checked by CI.
+
 ## Project-scoped Business Roundtables and capability discovery (pushed in PR #53)
 
 - The Business project quick start now opens the existing six-role Business team Roundtable directly (CEO, CFO, HR, marketing, compliance and sales). It retrieves only topic-relevant project passages and uses the existing injection-filtered project evidence formatter; no new agent engine was added.
@@ -205,7 +212,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Next priorities
 
-1. Continue the incognito audit through every store/export path and indirect tool, sync, background job, search/index and diagnostics channel; add adversarial regressions for confirmed paths.
+1. Continue the privacy audit through every store/export path and indirect tool, sync, background job, search/index and diagnostics channel; add adversarial regressions for confirmed paths. Recheck all persistent log sinks after the voice/text excerpts found in this pass.
 2. Complete attachment acceptance coverage on Android and Windows devices for PDFs, Office files, TXT/CSV, unusual paths, large/multiple files, retries, and model-visible unique text.
 3. Validate real Windows↔Android pairing, matching-code confirmation, sharing, deletions/tombstones, locked/private boundaries and credential settings; the current regression is mocked UI/bridge coverage only.
 4. Continue the learning-loop gaps listed above; audit every sensitive operation for central approval and before/after previews; benchmark context/RAM and retrieval quality; audit artifact/widget/code-view integration and sandboxing; finish Android/tablet/accessibility/battery and Windows installed/portable behavior.
