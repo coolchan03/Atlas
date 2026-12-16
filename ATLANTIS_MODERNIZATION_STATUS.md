@@ -42,6 +42,14 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Verification in this checkpoint: 2 Jest suites, 22 tests passed; `node desktop/test/dropped-file-test.cjs` passed. This validates parser and path-authorization seams, not actual packaged Windows RNFS access or a user's picker/drop-to-model round trip. That remains a manual acceptance gap.
 - No additional attachment code defect was confirmed from this trace, so no speculative change was made. Windows end-to-end file-type, unusual-path, persistence, and unique-sentence retrieval validation remains outstanding.
 
+## Bank statement and Markdown conversion audit
+
+- The regular document path converts CSV/Office content to Markdown tables when the setting is enabled; the statement tool independently returns a Markdown table preview and saves the full CSV, so the chat does not display the transactions as one comma-filled paragraph.
+- `readStatementOnDevice` reads selectable PDF text first and sends pages with little/no text through device OCR. If the balance check is off or dated rows are unreadable, it retries with a loaded vision model and adopts that result only when the full reconciliation ties. If vision still cannot prove it, the original extraction remains and the failure is disclosed.
+- The statement output already uses the requested five fields (MM/DD/YYYY, full description, guessed vendor/customer, guessed account/category, signed amount); code performs cent-exact row and balance calculations, while guess fields are labeled.
+- Verification: statement parser/reader and CSV suites passed (2 suites, 37 tests), covering selectable and scanned pages, OCR fallback, an explicit vision re-read seam, exact columns, CSV escaping, completeness, and failure-to-tie reporting.
+- Remaining test gap: no single integration test currently exercises `readStatementOnDevice`'s end-to-end OCR -> conditional vision retry -> accepted/rejected reconciliation decision with its runtime services. The runtime behavior has been traced statically and the lower seams are covered.
+
 ## Personal notes retrieval boundary (PR #45)
 
 - `src/notes/corpus.ts` limits its global personal-chat index to ordinary, unfiled chats. Project conversations and private/PIN-protected conversations cannot enter this corpus.
