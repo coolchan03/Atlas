@@ -54,8 +54,9 @@ describe('AppearanceScreen', () => {
     expect(useAppStore.getState().settings.appearance?.palette).toBeUndefined();
   });
 
-  it('picking a style sets the colors, font, chat style and shape together, and Atlas puts it back', () => {
+  it('picking a style sets the colors, font, chat style and shape together, and Atlantis puts it back', () => {
     const view = render(<AppearanceScreen />);
+    expect(view.getByText('Atlantis')).toBeTruthy();
     fireEvent.press(view.getByTestId('skin-ios'));
     expect(useAppStore.getState().settings.appearance).toMatchObject({ skin: 'ios', palette: 'ios', accent: 'iosblue', font: 'sans', chatLayout: 'bubbles' });
     fireEvent.press(view.getByTestId('skin-retro'));

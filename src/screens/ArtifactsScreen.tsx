@@ -32,7 +32,7 @@ function ArtifactExportBar({format,busy,dirty,runExport}:{format:ArtifactFormat;
   </>;
 }
 function shareArtifact(artifact:Artifact,version:string) {
-  Alert.alert('Share a copy?','The selected revision will leave Atlas through the system share sheet. Only share with people and apps you trust.',[{text:'Cancel',style:'cancel'},{text:'Share',onPress:()=>{
+  Alert.alert('Share a copy?','The selected revision will leave Atlantis through the system share sheet. Only share with people and apps you trust.',[{text:'Cancel',style:'cancel'},{text:'Share',onPress:()=>{
     const latest=useArtifacts.getState().artifacts.find(a=>a.id===artifact.id);
     const revision=latest?.revisions.find(r=>r.id===version);
     if(!latest||!revision||(latest.source&&!isPublicPinSource(latest.source.conversationId,livePinScope()))){Alert.alert('Cannot share','This revision or its original source is unavailable or protected.');return;}
@@ -133,7 +133,7 @@ export function ArtifactsScreen(){
   return <SafeAreaView style={[s.flex,s.page,{backgroundColor:colors.background}]} edges={['top','bottom']}>
     {item||creating?<ArtifactEditor key={item?.id ?? 'new'} artifact={item} draft={draft} close={()=>{setSelected(null);setCreating(false);setDraft(undefined);}}/>:<>
       <View style={s.bar}><TouchableOpacity onPress={()=>navigation.goBack()} accessibilityRole="button"><Text style={{color:colors.primary}}>Back</Text></TouchableOpacity><Text style={[s.heading,s.flex,{color:colors.text}]}>Artifacts</Text><Button title="New" size="small" onPress={()=>setCreating(true)} testID="artifact-new"/></View>
-      <Text style={[s.note,{color:colors.textMuted}]}>A local library of explicitly saved drafts and replies. Not a PIN vault or part of backup/sync. Export important drafts explicitly to your Atlas workspace.</Text>
+      <Text style={[s.note,{color:colors.textMuted}]}>A local library of explicitly saved drafts and replies. Not a PIN vault or part of backup/sync. Export important drafts explicitly to your Atlantis workspace.</Text>
       <TextInput value={query} onChangeText={setQuery} placeholder="Search artifacts" placeholderTextColor={colors.textMuted} style={[s.input,{color:colors.text,borderColor:colors.border}]}/>
       <FlatList data={artifacts.filter(a=>a.title.toLowerCase().includes(query.trim().toLowerCase()))} keyExtractor={a=>a.id} keyboardShouldPersistTaps="handled"
         ListEmptyComponent={<Text style={[s.note,{color:colors.textMuted}]}>No matching artifacts. Create a draft or save a completed ordinary chat reply.</Text>}

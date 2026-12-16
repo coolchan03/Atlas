@@ -36,7 +36,7 @@ describe('reading versions and releases', () => {
   it('offers only a newer, published release with an APK', () => {
     const { mod } = load();
     expect(mod.updateFromRelease(release(), 100, ARM)).toMatchObject({ build: 120, apkUrl: 'https://x/a.apk', size: 1000, notes: 'Fixed things.' });
-    expect(mod.updateFromRelease(release({ name: '' }), 100, ARM).name).toBe('Atlas build 120');
+    expect(mod.updateFromRelease(release({ name: '' }), 100, ARM).name).toBe('Atlantis build 120');
     expect(mod.updateFromRelease(release(), 120, ARM)).toBeNull();
     expect(mod.updateFromRelease(release(), null, ARM)).toBeNull();
     expect(mod.updateFromRelease(release({ draft: true }), 100, ARM)).toBeNull();
@@ -110,7 +110,7 @@ describe('the once-a-day notice', () => {
     fetchOf(200, release());
     const alert = alertSpy();
     await t.mod.announceUpdateOnce();
-    expect(alert).toHaveBeenCalledWith('A newer Atlas is ready', expect.stringContaining('Atlas 120'), expect.any(Array));
+    expect(alert).toHaveBeenCalledWith('A newer Atlantis is ready', expect.stringContaining('Atlas 120'), expect.any(Array));
     await t.mod.announceUpdateOnce();
     expect(alert).toHaveBeenCalledTimes(1);
   });

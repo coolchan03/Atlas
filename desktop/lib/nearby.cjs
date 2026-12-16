@@ -164,7 +164,7 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false 
     socket.setTimeout(IO_TIMEOUT, () => socket.destroy(new Error('The other device did not answer')));
     try {
       await new Promise((resolve, reject) => {
-        const t = setTimeout(() => reject(new Error('Could not reach the other device. Check that Atlas is open on it and both are on the same network.')), 8000);
+        const t = setTimeout(() => reject(new Error('Could not reach the other device. Check that Atlantis is open on it and both are on the same network.')), 8000);
         socket.once('connect', () => { clearTimeout(t); resolve(); });
         socket.once('error', (e) => { clearTimeout(t); reject(e); });
       });

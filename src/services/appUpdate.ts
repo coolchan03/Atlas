@@ -20,31 +20,32 @@ export const buildFromTag = (tag: string | undefined): number | null => {
   return m ? Number(m[1]) : null;
 };
 
-/** The update a release offers, or null when it is not newer, has no APK, or is not an Atlas build. */
+/** The update a release offers, or null when it is not newer, has no APK, or is not an Atlantis build. */
 /** The release text without the install blurb, so "What is new" shows only what changed. */
 const whatIsNew = (body: unknown): string => String(body ?? '').replace(/^Install this APK[^\n]*\n?/i, '').trim();
 
 /**
- * The APK for this phone's CPU type. A release holds one APK per CPU type: the 64-bit ARM build is Atlas-<build>.apk, the others
- * carry their CPU type in the name (Atlas-<build>-x86_64.apk). The first CPU type the phone runs that has a build wins, and a
+ * The APK for this phone's CPU type. Accept both legacy Atlas and current Atlantis asset names during the branding transition.
+ * A release holds one APK per CPU type: the 64-bit ARM build is Atlantis-<build>.apk, the others carry their CPU type in the name.
+ * The first CPU type the phone runs that has a build wins, and a
  * build for any other CPU type is never picked: installing it would fail or run the wrong code.
  */
 export function apkForAbis(assets: any[], abis: string[]): any | null {
   for (const abi of abis) {
-    const name = abi === 'arm64-v8a' ? /^Atlas-\d+(-arm64-v8a)?\.apk$/i : new RegExp(`-${abi}\\.apk$`, 'i');
+    const name = abi === 'arm64-v8a' ? /^(?:Atlas|Atlantis)-\d+(-arm64-v8a)?\.apk$/i : new RegExp(`^(?:Atlas|Atlantis)-\\d+-${abi}\\.apk$`, 'i');
     const apk = assets.find((a: any) => name.test(a?.name ?? '') && a?.browser_download_url);
     if (apk) return apk;
   }
   return null;
 }
 
-/** The update a release offers for this phone's CPU types, or null when it is not newer, has no APK for this CPU, or is not an Atlas build. */
+/** The update a release offers for this phone's CPU types, or null when it is not newer, has no APK for this CPU, or is not an Atlantis build. */
 export function updateFromRelease(release: any, currentBuild: number | null, abis: string[]): UpdateInfo | null {
   const build = buildFromTag(release?.tag_name);
   if (build === null || currentBuild === null || build <= currentBuild || release?.draft || release?.prerelease) return null;
   const apk = apkForAbis(release.assets ?? [], abis);
   if (!apk) return null;
-  return { build, tag: release.tag_name, name: release.name || `Atlas build ${build}`, apkUrl: apk.browser_download_url, size: Number(apk.size) || 0, notes: whatIsNew(release.body) };
+  return { build, tag: release.tag_name, name: release.name || `Atlantis build ${build}`, apkUrl: apk.browser_download_url, size: Number(apk.size) || 0, notes: whatIsNew(release.body) };
 }
 
 export function installedBuild(): number | null {
@@ -126,7 +127,7 @@ export async function announceUpdateOnce(): Promise<void> {
     const { update } = await checkForUpdate();
     if (!update || (await AsyncStorage.getItem(SKIP_KEY)) === String(update.build)) return;
     const { Alert } = require('react-native');
-    Alert.alert('A newer Atlas is ready', `${update.name} is published. Install it from Settings > App updates.`, [
+    Alert.alert('A newer Atlantis is ready', `${update.name} is published. Install it from Settings > App updates.`, [
       { text: 'Later', style: 'cancel' },
       { text: 'Skip this version', onPress: () => { void AsyncStorage.setItem(SKIP_KEY, String(update.build)); } },
       { text: 'Open', onPress: () => { try { require('../utils/navigationRef').navigationRef.navigate('Main', { screen: 'SettingsTab' }); } catch (skippedError) { /* not ready */ logIgnored('appUpdate.ts line 100')(skippedError); } } },

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 13+ themed icon: the needle in one color (the launcher tints it). -->
+<!-- Android themed icon: monochrome A-shaped pediment and clam. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M54.00,23.93L63.40,55.88L54.00,51.18L44.60,55.88Z" />
-    <path android:fillColor="#99FFFFFF" android:pathData="M54.00,84.07L63.40,52.12L54.00,56.82L44.60,52.12Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,18 L83,45 H25 ZM34,44h13L27,89H14zM61,44h13L94,89H81zM12,89h17v3H12zM79,89h17v3H79z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M42,78 C42,70 47,64 52,64 C52,59 55,56 58,59 C63,58 66,64 66,68 C72,70 74,75 73,79 C66,83 49,83 42,78 Z" />
 </vector>

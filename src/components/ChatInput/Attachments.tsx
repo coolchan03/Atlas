@@ -110,7 +110,7 @@ export function useAttachments(setAlertState: (state: AlertState) => void, priva
     setDocumentStates(prev => ({ ...prev, [id]: 'processing' }));
     try {
       const attachment = await documentService.processDocumentFromPath(uri, fileName, { persist: !privateChat });
-      if (!attachment) throw new Error('Atlas could not extract readable content from this file.');
+      if (!attachment) throw new Error('Atlantis could not extract readable content from this file.');
       const source = retrySources.current.get(id);
       if (!source) return attachment;
       if (attachment.id !== id) { retrySources.current.delete(id); retrySources.current.set(attachment.id, source); }

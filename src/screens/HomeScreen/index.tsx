@@ -155,7 +155,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <Text style={styles.title}>Atlas</Text>
+              <Text style={styles.title}>Atlantis</Text>
               {showIcon && <PulsatingIcon onPress={openSheet} />}
             </View>
           </View>

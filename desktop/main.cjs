@@ -20,8 +20,10 @@ const { createApplicationMenu } = require('./lib/applicationMenu.cjs');
 const { allowDroppedFile } = require('./lib/droppedFile.cjs');
 const { registerGracefulShutdown } = require('./lib/gracefulShutdown.cjs');
 
-// Flash-drive mode moves every folder Atlas writes to beside the app. It has to run before anything reads them.
+// Flash-drive mode moves every folder Atlantis writes to beside the app. It has to run before anything reads them.
 const portableData = portable.setup(app);
+// Preserve installed Atlas data after the visible product name changes; portable mode already points at AtlasData.
+portable.preserveInstalledUserData(app, portableData, 'Atlas');
 
 const isDev = !app.isPackaged;
 // Multi-threaded WASM, WebGPU and big array buffers: Chromium switches the engine and the web app need.
@@ -62,7 +64,7 @@ function sdDir() {
   return path.join(__dirname, 'resources', 'sd');
 }
 
-/** A file Windows opened with Atlas (double click on a .gguf): made reachable, then handed to the app as a virtual path. */
+/** A file Windows opened with Atlantis (double click on a .gguf): made reachable, then handed to the app as a virtual path. */
 function sendOpenFile(p) {
   try { diskfs.allow(p); win?.webContents.send('app:open-file', diskfs.virtualFor(p)); } catch { /* ignore */ }
 }
@@ -84,9 +86,9 @@ function createTray() {
   if (tray) return;
   const icon = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 16, height: 16 });
   tray = new Tray(icon);
-  tray.setToolTip('Atlas');
+  tray.setToolTip('Atlantis');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open Atlas', click: showWindow },
+    { label: 'Open Atlantis', click: showWindow },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]));
@@ -100,7 +102,7 @@ function createWindow() {
     minWidth: 360, minHeight: 520,
     show: false,
     backgroundColor: '#0F131A',
-    title: 'Atlas',
+    title: 'Atlantis',
     icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: false,
     webPreferences: {
@@ -116,7 +118,7 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) void shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); if (/^https?:/i.test(url)) void shell.openExternal(url); } });
   win.webContents.on('did-finish-load', () => { for (const p of pendingOpen.splice(0)) sendOpenFile(p); });
-  // While a download or a reply is in progress, closing the window keeps Atlas running in the tray so the work finishes.
+  // While a download or a reply is in progress, closing the window keeps Atlantis running in the tray so the work finishes.
   win.on('close', (e) => {
     if (quitting || !busy) return;
     e.preventDefault();
@@ -124,7 +126,7 @@ function createWindow() {
     createTray();
     if (!toldAboutTray && Notification.isSupported()) {
       toldAboutTray = true;
-      new Notification({ title: 'Atlas is still working', body: 'It keeps running in the tray until the work is done. Quit from the tray icon.' }).show();
+      new Notification({ title: 'Atlantis is still working', body: 'It keeps running in the tray until the work is done. Quit from the tray icon.' }).show();
     }
   });
   win.on('closed', () => { win = null; });
@@ -379,7 +381,7 @@ app.whenReady().then(async () => {
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
 app.on('window-all-closed', () => {
-  void llama.stopAll().catch((error) => console.error('[Atlas] llama-server shutdown failed:', error));
+  void llama.stopAll().catch((error) => console.error('[Atlantis] llama-server shutdown failed:', error));
   sd.stopAll(); voicebox.stop();
   if (process.platform === 'darwin') void nearby?.stop();
   else app.quit();
@@ -393,6 +395,6 @@ registerGracefulShutdown(app, async () => {
   ]);
   voicebox.stop(); extras.stopAll();
   for (const result of results) {
-    if (result.status === 'rejected') console.error('[Atlas] Shutdown task failed:', result.reason);
+    if (result.status === 'rejected') console.error('[Atlantis] Shutdown task failed:', result.reason);
   }
 });

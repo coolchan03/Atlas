@@ -8,6 +8,8 @@ describe('About you screen', () => {
     const view = render(<AboutYouScreen />);
     expect(view.getByTestId('ai-custom')).toBeTruthy();
     expect(view.getByTestId('autofill-fields')).toBeTruthy();
+    expect(view.getByText('Tell Atlantis everything about you')).toBeTruthy();
+    expect(view.getByText(/Atlantis fills an empty form field/)).toBeTruthy();
   });
 
   it('puts standing instructions into the system prompt', () => {

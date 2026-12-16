@@ -269,7 +269,7 @@ const ModelDetailView: React.FC<DetailProps> = ({
           renderItem={renderFileItem}
           keyExtractor={item => item.name}
           contentContainerStyle={styles.listContent}
-          ListEmptyComponent={<Card style={styles.emptyCard}><EmptyState icon="file" title="No compatible files found" body="This model needs a file format Atlas can read. Try another model." /></Card>}
+          ListEmptyComponent={<Card style={styles.emptyCard}><EmptyState icon="file" title="No compatible files found" body="This model needs a file format Atlantis can read. Try another model." /></Card>}
         />
       )}
       <CustomAlert {...alertState} onClose={() => setAlertState(hideAlert())} />

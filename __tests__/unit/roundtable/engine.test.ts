@@ -11,6 +11,11 @@ const scripted = (answer: (system: string, user: string) => string) => {
 const who = (system: string) => /You are (\w[\w ]*?)\./.exec(system)?.[1] ?? '?';
 
 describe('roundtable engine', () => {
+  it('keeps optional project context on a new session', () => {
+    const s = newSession(fmt('business-team'), { topic: 'Hire a bookkeeper', projectId: 'practice-1' });
+    expect(s.projectId).toBe('practice-1');
+  });
+
   it('runs a debate in order and ends with the judge, each role under its own persona', async () => {
     const { ask, prompts } = scripted((system) => `${who(system)} makes a point about it.`);
     const s = await advance(newSession(fmt('debate'), { topic: 'Cars downtown', rounds: 2 }), { ask });

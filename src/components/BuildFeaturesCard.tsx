@@ -13,7 +13,7 @@ export function BuildFeaturesCard() {
   if (currentTarget() === 'windows') {
     return (
       <View style={styles.box} testID="build-features">
-        <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>This version of Atlas</Text>
+        <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>This version of Atlantis</Text>
         <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="build-abi">Windows desktop build. Local GGUF models use llama.cpp with CPU or Vulkan acceleration.</Text>
         <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>Android phone NPU and LiteRT engines are not part of the Windows build.</Text>
       </View>
@@ -22,7 +22,7 @@ export function BuildFeaturesCard() {
   const missing = caps.features.filter((f) => !f.available);
   return (
     <View style={styles.box} testID="build-features">
-      <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>This version of Atlas</Text>
+      <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>This version of Atlantis</Text>
       <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="build-abi">
         {caps.unknown ? 'Built for this phone.' : `Built for ${caps.abiName} (${caps.abi}).`}
         {missing.length ? ` ${missing.length} feature${missing.length === 1 ? ' is' : 's are'} not in this version.` : caps.unknown ? '' : ' Every feature is included.'}

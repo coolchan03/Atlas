@@ -427,7 +427,7 @@
 				DEVELOPMENT_TEAM = 84V6KCAC49;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = OffgridMobile/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Off Grid AI Debug";
+				INFOPLIST_KEY_CFBundleDisplayName = "Atlantis Debug";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -459,7 +459,7 @@
 				CURRENT_PROJECT_VERSION = 1794344428;
 				DEVELOPMENT_TEAM = 84V6KCAC49;
 				INFOPLIST_FILE = OffgridMobile/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Off Grid AI";
+				INFOPLIST_KEY_CFBundleDisplayName = "Atlantis";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (

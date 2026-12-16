@@ -91,7 +91,7 @@ export function HomeSearch({ navigation, tiles, onTile }: { navigation: any; til
   return (
     <View style={styles.search}>
       <TextInput value={query} onChangeText={setQuery} placeholder="Search screens, courses, projects, chats" placeholderTextColor={colors.textMuted} testID="home-search"
-        style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} accessibilityLabel="Search Atlas" returnKeyType="search" />
+        style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} accessibilityLabel="Search Atlantis" returnKeyType="search" />
       {hits.map((h) => (
         <TouchableOpacity key={`${h.kind}-${h.id}`} onPress={() => open(h)} style={styles.row} testID={`home-hit-${h.kind}-${h.id}`} accessibilityRole="button">
           <Text style={[styles.title, styles.grow, { color: colors.text }]} numberOfLines={1}>{h.label}</Text>

@@ -1,6 +1,6 @@
-# How to build and publish Atlas
+# How to build and publish Atlantis
 
-This is the owner's guide for getting a new Atlas APK. It covers what happens when you push, what to check, and how to publish. Nothing here needs a computer with Android tools installed: the build runs on GitHub's servers.
+This is the owner's guide for getting a new Atlantis APK. It covers what happens when you push, what to check, and how to publish. Nothing here needs a computer with Android tools installed: the build runs on GitHub's servers.
 
 ## 1. Get the code onto GitHub
 
@@ -14,13 +14,13 @@ Pushes are only accepted when the code passes the checks in `.husky/pre-push`, w
 
 ## 2. Watch the build
 
-On GitHub, open the Actions tab and choose "Build Atlas APK". Each ABI (CPU type) builds as its own job. A run passes when every job passes, and a failed job names the step that broke.
+On GitHub, open the Actions tab and choose "Build Atlantis APK". Each ABI (CPU type) builds as its own job. A run passes when every job passes, and a failed job names the step that broke.
 
 The first few steps check the code before the long build starts: the feature contract gate, the TypeScript gate, and the source lint gate. A failure there is almost always a code problem, and the log shows the file and line.
 
 ## 3. Download the APK
 
-When the build passes, the APK is uploaded as a workflow artifact on that run. Open the run's Summary page and download the file named `Atlas-<run number>.apk`.
+When the build passes, the APK is uploaded as a workflow artifact on that run. Open the run's Summary page and download the file named `Atlantis-<run number>.apk`.
 
 ## 4. Install it on the phone
 
@@ -30,7 +30,7 @@ Copy the APK to the phone, open it, and allow installs from that source when And
 
 Publishing creates a GitHub release with the APK attached. Only run this when you want the APK shared:
 
-1. Open Actions, choose "Build Atlas APK", and press "Run workflow".
+1. Open Actions, choose "Build Atlantis APK", and press "Run workflow".
 2. Turn on `publish`, then press "Run workflow" again.
 3. The release appears under Releases, named after the run number.
 

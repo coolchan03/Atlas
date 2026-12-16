@@ -337,7 +337,7 @@ describe('HomeScreen', () => {
 
     it('shows app title', () => {
       const { getByText } = renderHomeScreen();
-      expect(getByText('Atlas')).toBeTruthy();
+      expect(getByText('Atlantis')).toBeTruthy();
     });
 
     it('shows Text and Image model card labels', () => {

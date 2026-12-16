@@ -54,7 +54,7 @@ function refusalFor({ command, cwd, enabled, approved, folders }) {
   if (!approved) return 'The person has not approved this command.';
   if (typeof command !== 'string' || !command.trim() || command.length > 4000) return 'The command is empty or too long.';
   const blocked = blockedReason(command);
-  if (blocked) return `Atlas does not run commands that do ${blocked}.`;
+  if (blocked) return `Atlantis does not run commands that do ${blocked}.`;
   if (!cwd || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) return 'Choose a folder that exists.';
   if (!folderAllowed(cwd, folders)) return `The folder ${cwd} is outside the folders allowed under Coding rules.`;
   return null;

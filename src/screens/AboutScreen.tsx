@@ -83,14 +83,14 @@ export const AboutScreen: React.FC = () => {
         {/* App identity */}
         <View style={styles.heroSection}>
           <Image source={require('../assets/logo.png')} style={staticStyles.appIcon} />
-          <Text style={styles.appName}>Atlas</Text>
+          <Text style={styles.appName}>Atlantis</Text>
           <TouchableOpacity activeOpacity={1} onPress={secretTap} accessible={false} testID="about-version-tap">
             <Text style={styles.version} testID="about-version">Version {appVersionLabel()}</Text>
           </TouchableOpacity>
           <Text style={styles.runtimeInfo}>llama.rn {packageJson.dependencies['llama.rn']} · llama.rn build {BuildInfo.number}</Text>
           <Text style={styles.runtimeInfo}>LLM runtime: {llamaRuntimeStatus}</Text>
           <Text style={styles.description}>
-            Your offline assistant, library and field guide. Runs on this device and keeps working with no internet.
+            A local-first AI workspace with on-device models, connected tools and the built-in Atlas emergency agent.
           </Text>
         </View>
 

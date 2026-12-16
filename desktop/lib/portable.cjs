@@ -52,6 +52,12 @@ function setup(app, opts = {}) {
   }
 }
 
+/** Keep an installed app's existing userData directory after its display/product name changes. */
+function preserveInstalledUserData(app, portableData, legacyName = 'Atlas') {
+  if (portableData) return;
+  app.setPath('userData', path.join(app.getPath('appData'), legacyName));
+}
+
 const RELEASES = 'https://api.github.com/repos/coolchan03/Atlas/releases?per_page=30';
 const newer = (a, b) => {
   const x = a.split('.').map(Number);
@@ -75,4 +81,4 @@ async function latestWindows(current, fetchFn = (u) => fetch(u)) {
   return { available: false, portable: true };
 }
 
-module.exports = { portableDir, setup, latestWindows, DATA_DIR, MARKER };
+module.exports = { portableDir, setup, preserveInstalledUserData, latestWindows, DATA_DIR, MARKER };

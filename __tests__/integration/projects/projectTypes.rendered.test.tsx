@@ -55,6 +55,16 @@ it('offers quick starts on a School project that open a new chat with the reques
   expect(call[1].starter).toMatch(/Quiz me on my documents/);
 });
 
+it('offers a business roundtable from a Business project and keeps it project-scoped', () => {
+  const project = useProjectStore.getState().createProject({ name: 'Northstar Books', description: 'Monthly bookkeeping practice', systemPrompt: '', kind: 'business' });
+  mockParams = { projectId: project.id };
+  const screen = render(<ProjectDetailScreen />);
+  fireEvent.press(screen.getByTestId('project-start-business-roundtable'));
+  expect(mockNav.navigate).toHaveBeenCalledWith('Roundtable', expect.objectContaining({
+    formatId: 'business-team', topic: project.name, projectId: project.id,
+  }));
+});
+
 it('has no quick starts on a general project', () => {
   const project = useProjectStore.getState().createProject({ name: 'Notes', description: '', systemPrompt: '' });
   mockParams = { projectId: project.id };

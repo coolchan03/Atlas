@@ -59,6 +59,6 @@ function fakeChild(kill) {
   assert.equal(appExited, true, 'the app quits after cleanup completes');
 
   await llama.shutdown();
-  await assert.rejects(llama.start({}), /Atlas is shutting down/);
+  await assert.rejects(llama.start({}), /Atlantis is shutting down/);
   console.log('lifecycle-test ok');
 })().catch((error) => { console.error(error); process.exit(1); });

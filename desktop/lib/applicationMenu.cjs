@@ -44,7 +44,7 @@ function createApplicationMenu({ sendAction, openDataFolder, openGitHub }) {
       label: 'Help',
       submenu: [
         { label: 'Open the data folder', click: openDataFolder },
-        { label: 'Atlas on GitHub', click: openGitHub },
+        { label: 'Atlantis on GitHub', click: openGitHub },
       ],
     },
   ];
