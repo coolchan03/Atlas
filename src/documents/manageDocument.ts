@@ -45,43 +45,59 @@ function editFormat(args: Record<string, unknown>, path: string): 'word' | 'spre
 }
 
 export async function runManageDocument(args: Record<string, unknown>, conversationId?: string): Promise<string> {
+  switch (requiredText(args, 'action')) {
+    case 'read_attachment': return readAttachment(args, conversationId);
+    case 'read':
+    case 'open':
+    case 'save':
+    case 'edit': return manageExistingDocument(args, conversationId);
+    case 'create': return createDocument(args, conversationId);
+    default: throw new Error('Choose read, read_attachment, open, save, edit or create.');
+  }
+}
+
+async function readAttachment(args: Record<string, unknown>, conversationId?: string): Promise<string> {
+  const id = requiredText(args, 'attachment_id');
+  if (!conversationId) throw new Error('An active chat is required to read an attachment.');
+  const conversation = require('../stores/chatStore').useChatStore.getState().conversations.find((item: { id: string }) => item.id === conversationId);
+  return require('../services/chat/attachmentReader').readConversationAttachment(conversation, id, Number(args.offset) || 0);
+}
+
+async function manageExistingDocument(args: Record<string, unknown>, conversationId?: string): Promise<string> {
   const action = requiredText(args, 'action');
-  if (action === 'read_attachment') {
-    const id = requiredText(args, 'attachment_id');
-    if (!conversationId) throw new Error('An active chat is required to read an attachment.');
-    const conversation = require('../stores/chatStore').useChatStore.getState().conversations.find((item: { id: string }) => item.id === conversationId);
-    return require('../services/chat/attachmentReader').readConversationAttachment(conversation, id, Number(args.offset) || 0);
-  }
-  if (action === 'read' || action === 'open' || action === 'save' || action === 'edit') {
-    const path = await pathForChat(requiredText(args, 'path'), conversationId);
-    if (action === 'read') return editFormat(args, path) === 'spreadsheet' && /\.csv$/i.test(path)
-      ? DT.readSpreadsheetText(path)
-      : DT.readFile(path, Number(args.offset) || 0);
-    if (action === 'open') return DT.openFile(path);
-    if (action === 'save') {
-      const content = typeof args.content === 'string' ? args.content : '';
-      if (!content.trim()) return 'Nothing was written. Give the document text in content.';
-      return DT.writeFile(path, content, { append: args.append === true || args.append === 'true', conversationId });
-    }
-    const format = editFormat(args, path);
-    if (format === 'pdf') return require('../pdfEdit/pdfEditTool').runPdfEditTool({ ...args, path });
-    if (format === 'word' || format === 'spreadsheet' || format === 'presentation') {
-      const name = format === 'word' ? 'edit_document' : format === 'spreadsheet' ? 'edit_spreadsheet' : 'edit_presentation';
-      return require('./documentEdit').runDocumentEditTool({ ...args, path }, name);
-    }
-    if (typeof args.content !== 'string' || !args.content.trim()) throw new Error('For a text edit, provide the complete updated text in content.');
-    return DT.writeFile(path, args.content, { conversationId });
-  }
-  if (action === 'create') {
-    const format = requiredText(args, 'format');
-    if (format === 'pdf') return require('../services/pdf/pdfTool').runWritePdfTool(args);
-    const ext = format === 'word' ? 'docx' : format === 'spreadsheet' ? 'xlsx' : format === 'presentation' ? 'pptx' : '';
-    if (!ext) throw new Error('Choose word, spreadsheet, presentation or pdf for a new document.');
-    const title = String(args.title ?? 'Document').trim() || 'Document';
-    const requestedPath = typeof args.path === 'string' && args.path.trim() ? args.path : `${title}.${ext}`;
-    const path = await pathForChat(requestedPath, conversationId);
-    const name = format === 'word' ? 'create_document' : format === 'spreadsheet' ? 'create_spreadsheet' : 'create_presentation';
-    return require('./officeCreate').runOfficeCreateTool(name, { ...args, path });
-  }
-  throw new Error('Choose read, read_attachment, open, save, edit or create.');
+  const path = await pathForChat(requiredText(args, 'path'), conversationId);
+  if (action === 'read') return editFormat(args, path) === 'spreadsheet' && /\.csv$/i.test(path)
+    ? DT.readSpreadsheetText(path)
+    : DT.readFile(path, Number(args.offset) || 0);
+  if (action === 'open') return DT.openFile(path);
+  if (action === 'save') return saveTextFile(args, path, conversationId);
+  return editDocument(args, path, conversationId);
+}
+
+async function saveTextFile(args: Record<string, unknown>, path: string, conversationId?: string): Promise<string> {
+  const content = typeof args.content === 'string' ? args.content : '';
+  if (!content.trim()) return 'Nothing was written. Give the document text in content.';
+  return DT.writeFile(path, content, { append: args.append === true || args.append === 'true', conversationId });
+}
+
+async function editDocument(args: Record<string, unknown>, path: string, conversationId?: string): Promise<string> {
+  const format = editFormat(args, path);
+  if (format === 'pdf') return require('../pdfEdit/pdfEditTool').runPdfEditTool({ ...args, path });
+  const officeNames: Record<string, string> = { word: 'edit_document', spreadsheet: 'edit_spreadsheet', presentation: 'edit_presentation' };
+  if (officeNames[format]) return require('./documentEdit').runDocumentEditTool({ ...args, path }, officeNames[format]);
+  if (typeof args.content !== 'string' || !args.content.trim()) throw new Error('For a text edit, provide the complete updated text in content.');
+  return DT.writeFile(path, args.content, { conversationId });
+}
+
+async function createDocument(args: Record<string, unknown>, conversationId?: string): Promise<string> {
+  const format = requiredText(args, 'format');
+  if (format === 'pdf') return require('../services/pdf/pdfTool').runWritePdfTool(args);
+  const extensions: Record<string, string> = { word: 'docx', spreadsheet: 'xlsx', presentation: 'pptx' };
+  const names: Record<string, string> = { word: 'create_document', spreadsheet: 'create_spreadsheet', presentation: 'create_presentation' };
+  const ext = extensions[format];
+  if (!ext) throw new Error('Choose word, spreadsheet, presentation or pdf for a new document.');
+  const title = String(args.title ?? 'Document').trim() || 'Document';
+  const requestedPath = typeof args.path === 'string' && args.path.trim() ? args.path : `${title}.${ext}`;
+  const path = await pathForChat(requestedPath, conversationId);
+  return require('./officeCreate').runOfficeCreateTool(names[format], { ...args, path });
 }
