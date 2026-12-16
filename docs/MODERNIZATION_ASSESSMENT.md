@@ -7,6 +7,7 @@ This is a sequencing assessment of the 28-part proposal in the December 2026 aud
 - Keep the Windows file picker and document conversion path; code tracing confirms selected documents are parsed, stored in the app's virtual filesystem, appended to the user turn, and passed into text generation. The code does not yet expose clear per-file processing states or support drag-and-drop in chat, so those remain concrete gaps rather than evidence that all attachments are unavailable to the model.
 - Run attached statement PDFs through the shared page reader even when some selectable text exists. Mixed PDFs may contain scanned pages; the former shortcut skipped page OCR. Platform OCR remains the first fallback, vision re-reading is conditional on a failed tie-out, and exact cents arithmetic remains authoritative.
 - Keep the confirmed Windows and cross-platform corrections in the audit PR: pairing availability and matching, honest Windows model/backend descriptions, and hiding unsupported launcher widgets.
+- Resolve Windows shell identity before the Android-first web shim in `currentTarget()`. Otherwise Windows-only navigation, integrations, and capability gates can behave like Android even though Electron is present.
 - Keep permission enforcement, project boundaries, and incognito restrictions ahead of convenience features. These need targeted threat-boundary reviews and tests before broader capability exposure.
 
 ## Existing systems to refine instead of duplicate

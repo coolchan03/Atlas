@@ -14,6 +14,8 @@ Updated 2026-12-16. This is the tracked follow-up list because GitHub Issues are
 - [x] Block private chats from project assignment at creation and move time; exclude any legacy private chat's project documents, project instructions, project tools, and research libraries from generation.
 - [x] Return a Markdown table preview in the chat and save the full checked CSV with `Date (MM/DD/YYYY)`, `Full bank description`, `Vendor/customer (guess)`, `Account/category (guess)`, and signed `Amount`.
 - [x] Expose the Windows native menu bar and route its working chat, navigation, search, settings, and shortcut commands through the existing action registry; add a desktop menu test.
+- [x] Detect the Electron/Windows host before the Android-first web shim in `currentTarget()`, so Windows-only routing and capability gates resolve correctly.
+- [x] Add Windows chat document drag-and-drop through Electron's `webUtils` bridge and the existing processing, privacy, retry, and unsupported-file handling.
 
 ## Product work in progress and future phases
 
@@ -39,7 +41,7 @@ Updated 2026-12-16. This is the tracked follow-up list because GitHub Issues are
 - Revisit saved-chat encryption and protected-chat parity on Windows/iOS, and evaluate a memory-hard KDF for portable backups.
 - Fix repository TypeScript check setup for Node test files missing `child_process` type declarations; this is currently a known unrelated repo-wide `tsc --noEmit` failure.
 - Inspect user-visible error handling and feature wiring on physical platforms; the static/automated audit does not prove every screen/backend/model/file works on every device.
-- Add document selective retrieval for large attachments, chat drag-and-drop on Windows, and a Windows end-to-end unique-sentence attachment test. Current extraction is bounded and delivered to the model, but not selectively retrieved from the full source.
+- Add document selective retrieval for large attachments and a Windows end-to-end unique-sentence attachment test. Current extraction is bounded and delivered to the model, but not selectively retrieved from the full source.
 
 ## Audited in the broad pass
 

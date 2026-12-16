@@ -13,6 +13,24 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  dropHint: {
+    position: 'absolute' as const,
+    zIndex: 10,
+    top: 4,
+    left: 12,
+    right: 12,
+    alignItems: 'center' as const,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 8,
+    backgroundColor: `${colors.primary}20`,
+  },
+  dropHintText: {
+    color: colors.primary,
+    fontSize: 12,
+    fontFamily: FONTS.mono,
+  },
   // Attachment previews row
   attachmentsContainer: {
     marginBottom: 6,
