@@ -17,7 +17,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 | Windows chat attachment path, including document parsing and large-document retrieval | Partial | #41 fixed Windows file drops/routing; #43 added long-document retrieval; #44 added on-device OCR for scanned PDFs. Windows packaged shell and real small-model startup checks passed in CI. Still needs end-to-end Windows user testing with PDF, DOCX, TXT, CSV and XLSX, unusual paths, multiple/large files, retries, persistence and unique-sentence retrieval. |
 | Android regular ARM64 APK from current code | Complete for packaging | [Build 584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584) is published with a single ARM64 APK; CI's Kotlin compile, release APK build, size, native runtime and release identity gates passed. Physical-device install/use still needs validation. |
 | Windows release from current code | Complete for packaging | [Build 81 release](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81) is published with setup, portable and flash-drive assets. CI verified packaged startup, bundled llama-server response, and device-sync page flows. |
-| Preserve private-chat persistence and prevent incognito retrieval | Partial | Chat persistence excludes private chats; tool audit/approvals and note corpus have privacy filters. This checkpoint fixes Ask-my-notes admitting project/PIN-protected chats. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
+| Preserve private-chat persistence and prevent incognito retrieval | Partial | Chat persistence excludes private chats; tool audit/approvals and note corpus have privacy filters. PR #45 fixes global Ask-my-notes admission of project/PIN-protected chats. Follow-up audit also found and fixes persistent About You profile fields reaching incognito/PIN chats through the system prompt; unit + assembled-prompt integration coverage added. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
 | Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; this checkpoint removes all project chats from the global personal-notes index. Need review every retrieval/index/export path and add intentional shared-library permission flow. |
 | Permission presets and operation previews for sensitive writes | Partial | Tool policy/approval and audit infrastructure exists. Verify every destructive/file/network/tool path uses the central enforcement layer and previews show before/after diffs; cover bypass tests. |
 | Atlantis identity, with Atlas as the offline emergency agent | Not started | App currently identifies as Atlas (`app.json`, Android launcher label, Electron `productName`, menus, documentation). Preserve app IDs, storage locations, deep links and update channels while designing migration; no rebrand or Atlas-agent relocation landed. Store/trademark availability also unchecked. |
@@ -37,9 +37,16 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Verification: focused Jest suites passed (3 suites, 3 tests); ESLint passed; full `npx tsc --noEmit` passed.
 - PR #45 is open. As of 2026-12-16, its two core CI runs were pending and no review decision was recorded; the latest workflow API request was rate-limited, so CI/review is not marked complete.
 
+## Follow-up: persistent profile in restricted chat prompts
+
+- `src/services/memoryPrompt.ts` now returns no About You/profile, saved facts, journal context, or agent memories for private, PIN-protected, sealed, missing, or mismatched chat scopes. Remote-model permission behavior for ordinary chats remains unchanged.
+- Added unit coverage for the scope and memory builder, plus `__tests__/integration/privacy/privateMemoryPrompt.integration.test.ts` to verify assembled prompts for incognito and chat-PIN cases. Project PIN restrictions are covered by the pure scope rule.
+- Verification: targeted tests passed (2 suites, 4 tests); ESLint passed; full TypeScript check was running at the time of this update.
+- PR #45 CI/review is still pending. The new changes are local and must be committed/pushed after TypeScript completes.
+
 ## Next priorities
 
-1. Finish PR #45 CI and automated review, address any findings, and merge once all required gates are green.
+1. Finish TypeScript, commit/push the memory-prompt privacy fix to PR #45, then finish CI and automated review, address findings, and merge only when required gates are green.
 2. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with unit and integration tests.
 3. Continue the rebrand audit without changing package/application IDs or data paths until compatibility and migration behavior are proven.
 4. Continue in the master plan's order; do not treat the checklist or CI pass as completion of the whole app audit.
