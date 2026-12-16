@@ -31,6 +31,8 @@ const readSeconds = (chars: number): number | null => {
 
 export function useAttachments(setAlertState: (state: AlertState) => void) {
   const [attachments, setAttachments] = useState<MediaAttachment[]>([]);
+  const [documentStates, setDocumentStates] = useState<Record<string, 'processing' | 'ready' | 'failed'>>({});
+  const retrySources = useRef(new Map<string, { uri: string; name: string }>());
   const isPickingRef = useRef(false);
 
   const addAttachments = (assets: Asset[]) => {
@@ -50,6 +52,8 @@ export function useAttachments(setAlertState: (state: AlertState) => void) {
 
   const removeAttachment = (id: string) => {
     setAttachments(prev => prev.filter(a => a.id !== id));
+    retrySources.current.delete(id);
+    setDocumentStates(prev => { const next = { ...prev }; delete next[id]; return next; });
   };
 
   const pickFromLibrary = async () => {
@@ -102,6 +106,23 @@ export function useAttachments(setAlertState: (state: AlertState) => void) {
   };
 
   /** Reads each picked file in turn. A file that cannot be read does not stop the others; the problems are reported together. */
+  const readOne = async (id: string, uri: string, fileName: string) => {
+    setDocumentStates(prev => ({ ...prev, [id]: 'processing' }));
+    try {
+      const attachment = await documentService.processDocumentFromPath(uri, fileName);
+      if (!attachment) throw new Error('Atlas could not extract readable content from this file.');
+      const source = retrySources.current.get(id);
+      if (!source) return attachment;
+      if (attachment.id !== id) { retrySources.current.delete(id); retrySources.current.set(attachment.id, source); }
+      setAttachments(prev => [...prev.filter(a => a.id !== id && a.id !== attachment.id), attachment]);
+      setDocumentStates(prev => { const next = { ...prev }; delete next[id]; next[attachment.id] = 'ready'; return next; });
+      return attachment;
+    } catch (error) {
+      setDocumentStates(prev => ({ ...prev, [id]: 'failed' }));
+      throw error;
+    }
+  };
+
   const readPicked = async (files: { uri: string; name?: string | null }[]) => {
     const unsupported: string[] = [];
     const failed: { name: string; reason: string }[] = [];
@@ -109,18 +130,29 @@ export function useAttachments(setAlertState: (state: AlertState) => void) {
     for (const file of files) {
       const fileName = file.name || 'document';
       if (!documentService.isSupported(fileName)) { unsupported.push(fileName); continue; }
+      const id = nextAttachmentId();
+      retrySources.current.set(id, { uri: file.uri, name: fileName });
+      setAttachments(prev => [...prev, { id, type: 'document', uri: file.uri, fileName }]);
       try {
-        const attachment = await documentService.processDocumentFromPath(file.uri, fileName);
-        if (!attachment) { failed.push({ name: fileName, reason: 'It could not be read.' }); continue; }
-        setAttachments(prev => [...prev, attachment]);
+        const attachment = await readOne(id, file.uri, fileName);
         const secs = readSeconds((attachment.textContent || '').length);
         if (secs !== null && secs > 45) big.push({ id: attachment.id, name: fileName, secs });
       } catch (readError) {
         logIgnored(`Attachments read ${fileName}`)(readError);
-        failed.push({ name: fileName, reason: (readError as Error)?.message || 'It could not be read.' });
+        failed.push({ name: fileName, reason: (readError as Error)?.message || 'It could not be read. Retry from the attachment.' });
       }
     }
     return { unsupported, failed, big };
+  };
+
+  const retryAttachment = async (id: string) => {
+    const source = retrySources.current.get(id);
+    if (!source) return;
+    try { await readOne(id, source.uri, source.name); }
+    catch (error) {
+      logIgnored(`Attachments retry ${source.name}`)(error);
+      setAlertState(showAlert('Could not read file', (error as Error)?.message || 'Try selecting the file again.', [{ text: 'OK' }]));
+    }
   };
 
   const reportPicked = ({ unsupported, failed, big }: Awaited<ReturnType<typeof readPicked>>) => {
@@ -188,28 +220,34 @@ export function useAttachments(setAlertState: (state: AlertState) => void) {
     setAttachments(prev => [...prev, attachment]);
   };
 
-  const clearAttachments = () => setAttachments([]);
-
   /** A picture handed over by another screen (Look up part of a picture). */
   const addImage = (image: { uri: string; width: number; height: number }) => {
     setAttachments(prev => [...prev, { id: nextAttachmentId(), type: 'image', uri: image.uri, mimeType: 'image/jpeg', width: image.width, height: image.height, fileName: 'lookup.jpg' }]);
   };
 
-  return { attachments, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, addAudioAttachment, addImage };
+  const clearAttachments = () => {
+    setAttachments([]);
+    setDocumentStates({});
+    retrySources.current.clear();
+  };
+
+  return { attachments, documentStates, retryAttachment, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, addAudioAttachment, addImage };
 }
 
 // ─── AttachmentPreview component ─────────────────────────────────────────────
 
 interface AttachmentPreviewProps {
   attachments: MediaAttachment[];
+  documentStates?: Record<string, 'processing' | 'ready' | 'failed'>;
   onRemove: (id: string) => void;
+  onRetry?: (id: string) => void;
   /** Tapping an image thumbnail opens the shared fullscreen image viewer (same
    * handler the in-message generated/attached images use). Optional so the
    * component still renders without a viewer wired up. */
   onImagePress?: (uri: string) => void;
 }
 
-export const AttachmentPreview: React.FC<AttachmentPreviewProps> = ({ attachments, onRemove, onImagePress }) => {
+export const AttachmentPreview: React.FC<AttachmentPreviewProps> = ({ attachments, documentStates = {}, onRemove, onRetry, onImagePress }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
@@ -249,6 +287,13 @@ export const AttachmentPreview: React.FC<AttachmentPreviewProps> = ({ attachment
                 {attachment.fileName || 'Document'}
               </Text>
               {(() => { const s = readSeconds((attachment.textContent || '').length); return s !== null && s > 5 ? <Text style={[styles.documentName, literalStyles.s1]}>~{fmtSec(s)} to read</Text> : null; })()}
+              {documentStates[attachment.id] === 'processing' && <Text style={styles.attachmentStatus}>Processing…</Text>}
+              {documentStates[attachment.id] === 'ready' && <Text style={styles.attachmentStatus}>Ready</Text>}
+              {documentStates[attachment.id] === 'failed' && (
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Retry reading ${attachment.fileName || 'document'}`} onPress={() => onRetry?.(attachment.id)}>
+                  <Text style={[styles.attachmentStatus, { color: colors.error }]}>Failed · Retry</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
           <TouchableOpacity
