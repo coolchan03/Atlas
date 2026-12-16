@@ -95,6 +95,14 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Extended `web/scripts/nearby-ui-test.mjs` to simulate an incoming phone-pair request after creating a Windows invitation and assert that the confirmation code appears and matches the invitation code.
 - Verification: production web build completed and the Playwright nearby UI check passed (`matchingCode: true`). This exercises the desktop host bridge and rendered UI, but not a real Windows Firewall/hotspot or physical Android-to-Windows network exchange; keep that as a device validation item.
 
+## Business project and roundtable continuity
+
+- Confirmed My Practice already tracks leads, proposals, active clients, deadlines, time, invoices, intake, outreach drafts, pricing and setup. The Business team roundtable already includes CEO, CFO, HR, marketing, compliance and sales roles. These capabilities did not need duplicate implementations.
+- Added a Business project type with grounded instructions and project quick starts. Its roundtable action opens the existing Business team format with project title, description and project ID.
+- A completed Business team session started from a project is now archived once as a conversation in that same project's chat list, preserving project visibility and conversation history. Other roundtables and sessions started outside projects keep their existing behavior.
+- Verification: project type rendered tests and roundtable engine tests passed (45 tests total); full TypeScript and ESLint checks passed. These changes are in PR #50 and still require refreshed GitHub CI.
+- My Practice's client records remain in their existing device-wide store; they are not yet project-specific records. Project-wide business planning and roundtable history now live in the project, while client tracking remains in My Practice.
+
 ## Next priorities
 
 1. Finish PR #50 regression CI, review its visible-string/platform migration, then merge it.

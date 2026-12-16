@@ -1,8 +1,8 @@
 /**
  * Kinds of project. A kind sets the starting instructions the AI follows in that project's chats and the quick starts shown
- * on its page (each opens a new chat with the request already typed). Language learning is not here: it has its own tab.
+ * on its page (each opens a relevant chat or tool). Language learning is not here: it has its own tab.
  */
-export type ProjectKind = 'general' | 'school' | 'work' | 'writing' | 'therapy';
+export type ProjectKind = 'general' | 'school' | 'work' | 'business' | 'writing' | 'therapy';
 
 interface QuickStart { label: string; icon: string; prompt: string }
 export interface ProjectTypeDef { id: ProjectKind; name: string; icon: string; hint: string; instructions: string; starts: QuickStart[] }
@@ -27,6 +27,16 @@ export const PROJECT_TYPES: ProjectTypeDef[] = [
       { label: 'Action items', icon: 'check-square', prompt: 'From my notes, list the action items with an owner and a due date where they are mentioned.' },
       { label: 'Draft an email', icon: 'mail', prompt: 'Draft a short professional email for me. First ask who it is for and what I need.' },
       { label: 'Meeting agenda', icon: 'users', prompt: 'Write a 30 minute meeting agenda for this project with a time for each item.' },
+    ],
+  },
+  {
+    id: 'business', name: 'Business', icon: 'briefcase', hint: 'Plans, decisions, leads and notes for your business',
+    instructions: 'You are a practical business planning partner. Keep advice grounded in facts the person provides and the project documents. Label estimates and assumptions. For legal, tax, employment or financial rules, say they depend on location and date and identify where to verify them. Turn decisions into clear next steps with owners and dates only when known.',
+    starts: [
+      { label: 'Business roundtable', icon: 'users', prompt: 'Open the Business team roundtable for this project.' },
+      { label: 'Review a decision', icon: 'check-circle', prompt: 'Help me make a decision for this business. Ask for any missing facts that could change the answer, then compare the options and list the risks.' },
+      { label: 'Plan next steps', icon: 'calendar', prompt: 'Use the information available in this project to list business priorities and practical next steps. Separate confirmed facts from assumptions and ask me for anything missing.' },
+      { label: 'Review leads', icon: 'user-plus', prompt: 'Help me review my business leads and decide the next follow-up for each one. Ask me to provide or confirm the lead list if it is not available in this chat.' },
     ],
   },
   {

@@ -16,6 +16,7 @@ import { ROUNDTABLE_FORMATS, formatById, formatDraws, type RoundtableFormat } fr
 import { advance, roundtableProgressKey, hostOf, speakerIndex, newSession, playerSays, progress, transcriptText, wrapUp, type Session } from './engine';
 import { useRoundtables } from './store';
 import { useAppStore } from '../stores/appStore';
+import { useChatStore } from '../stores/chatStore';
 import { createLocalRoundtable, defaultRoundtableModel } from './localModel';
 import { saveEpisode } from './episode';
 import { NavigationRouteContext, useNavigation } from '@react-navigation/native';
@@ -28,7 +29,7 @@ const clampRounds = (f: RoundtableFormat, n: number) => (Number.isFinite(n) ? Ma
 type Styles = ReturnType<typeof createStyles>;
 
 /** Pick a format, a topic and how long it runs; or go back to a saved one. */
-const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) => void; styles: Styles; initialTopic?:string; initialFormat?:string; initialNotes?:string }> = ({ onStart, onOpen, styles, initialTopic, initialFormat, initialNotes }) => {
+const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) => void; styles: Styles; initialTopic?:string; initialFormat?:string; initialNotes?:string; projectId?:string }> = ({ onStart, onOpen, styles, initialTopic, initialFormat, initialNotes, projectId }) => {
   const { colors } = useTheme();
   const wide = useWideLayout(760);
   const saved = useRoundtables((s) => s.sessions);
@@ -44,7 +45,7 @@ const SetupView: React.FC<{ onStart: (s: Session) => void; onOpen: (s: Session) 
   const start = () => {
     try { defaultRoundtableModel(); } catch (e) { Alert.alert('No local model',(e as Error).message); return; }
     if (!topic.trim()) { Alert.alert('Add a topic first', format.topicHint); return; }
-    onStart(newSession(format, { topic, rounds: shown, notes, pictures: canIllustrate && pictures, roleModels }));
+    onStart(newSession(format, { topic, rounds: shown, notes, pictures: canIllustrate && pictures, roleModels, projectId }));
   };
   return (
     <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled" testID="roundtable-setup">
@@ -201,7 +202,7 @@ const RunView: React.FC<{ session: Session; working: boolean; onRun: (s: Session
 /** Roles take turns on one model: pick a format, give it a topic, watch it run, and join in where the format asks you to. */
 export const RoundtableScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
-  const route=React.useContext(NavigationRouteContext) as {params?:{topic?:string;formatId?:string;notes?:string}}|undefined;
+  const route=React.useContext(NavigationRouteContext) as {params?:{topic?:string;formatId?:string;notes?:string;projectId?:string}}|undefined;
   const [session, setSession] = useState<Session | null>(null);
   const [working, setWorking] = useState(false);
   // Each run has its own stop flag, and only the current run may touch the screen: leaving or starting another one can never
@@ -226,6 +227,17 @@ export const RoundtableScreen: React.FC = () => {
       useRoundtables.getState().save(from);
       const done = await advance(from, { ask: local.ask, shouldStop: () => mine.stopped, onUpdate: (s) => { useRoundtables.getState().save(s); if (live()) setSession(s); }, useModel: local.useModel, modelUsed: local.modelUsed, illustrate: (turn, sess) => illustrateScene(turn, sess, local.ask) });
       if (live()) keep(done); else useRoundtables.getState().save(done); // a run that was left still keeps what it wrote, without touching the screen
+      if (done.formatId === 'business-team' && done.projectId && done.status === 'done' && done.turns.some((t) => !t.hidden) && !done.savedToChat) {
+        const chats = useChatStore.getState();
+        const title = `Roundtable: ${formatById(done.formatId)?.label ?? 'Session'} — ${done.topic}`.slice(0, 120);
+        const modelId = useAppStore.getState().activeModelId || useAppStore.getState().downloadedModels[0]?.id || '';
+        if (modelId) {
+          const chatId = chats.createConversation(modelId, title, done.projectId);
+          chats.addMessage(chatId, { role: 'user', content: `Business team roundtable\n\nTopic: ${done.topic}\n\nProject notes: ${done.notes || '(none)'}` });
+          chats.addMessage(chatId, { role: 'assistant', content: transcriptText(done) });
+          useRoundtables.getState().save({ ...done, savedToChat: true });
+        }
+      }
     } finally {
       try { await local.restore(); } catch(e) { if(live())Alert.alert('Roundtable model restoration',(e as Error).message); }
       if (current.current===mine) { current.current=null; setWorking(false); keepScreenOn(false, 'roundtable'); }
@@ -242,7 +254,7 @@ export const RoundtableScreen: React.FC = () => {
       {session
         ? <RunView session={session} working={working} styles={styles} onRun={(s) => { run(s); }} onStop={halt} onLeave={leave}
           onSend={(text) => { const next = playerSays(session, text); keep(next); void run(next); }} />
-        : <SetupView styles={styles} initialTopic={route?.params?.topic} initialFormat={route?.params?.formatId} initialNotes={route?.params?.notes} onStart={(s) => { run(s); }} onOpen={setSession} />}
+        : <SetupView styles={styles} initialTopic={route?.params?.topic} initialFormat={route?.params?.formatId} initialNotes={route?.params?.notes} projectId={route?.params?.projectId} onStart={(s) => { run(s); }} onOpen={setSession} />}
     </SafeAreaView>
   );
 };

@@ -197,7 +197,11 @@ export const ProjectDetailScreen: React.FC = () => {
           <Text style={styles.startsLabel}>{projectType(project.kind).name} quick starts</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.startsRow}>
             {projectType(project.kind).starts.map((q) => (
-              <TouchableOpacity key={q.label} style={styles.start} onPress={() => handleNewChat(q.prompt)} testID={`project-start-${q.label.toLowerCase().replace(/\s+/g, '-')}`} accessibilityLabel={`${q.label}: start a chat`}>
+              <TouchableOpacity key={q.label} style={styles.start} onPress={() => {
+                if (project.kind === 'business' && q.label === 'Business roundtable') {
+                  navigation.navigate('Roundtable', { formatId: 'business-team', topic: project.name, notes: project.description, projectId });
+                } else handleNewChat(q.prompt);
+              }} testID={`project-start-${q.label.toLowerCase().replace(/\s+/g, '-')}`} accessibilityLabel={`${q.label}: start a chat`}>
                 <Icon name={q.icon} size={14} color={colors.primary} />
                 <Text style={styles.startText}>{q.label}</Text>
               </TouchableOpacity>
