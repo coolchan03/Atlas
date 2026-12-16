@@ -39,6 +39,12 @@ assert.equal(nearby.isPrivate('8.8.8.8'), false);
   assert.deepEqual((await b.peers()).map((p) => p.id), [a.ownId]);
   assert.deepEqual((await a.peers()).map((p) => p.id), [b.ownId]);
 
+  const multiAddressInvite = (await a.invitation()).replace('ip=127.0.0.1', 'ip=127.0.0.2&ip=127.0.0.1');
+  const multiAddressJoiner = nearby.create({ store: memory(), port: 0, address: '127.0.0.1', allowLoopback: true, onMessage: () => {} });
+  const multiAddressPairing = await multiAddressJoiner.pair(multiAddressInvite, 'multi address');
+  assert.equal(multiAddressPairing.payload, 'A answers: multi address', 'pairing tries later IP fields after the first address fails');
+  await multiAddressJoiner.stop();
+
   // the invitation works once
   const c = nearby.create({ store: memory(), port: 0, address: '127.0.0.1', allowLoopback: true, onMessage: () => {} });
   await assert.rejects(c.pair(invite, 'late'));
@@ -77,6 +83,7 @@ assert.equal(nearby.isPrivate('8.8.8.8'), false);
   proxy.close(); await d.stop();
 
   await a.unpair(b.ownId);
+  await a.unpair(multiAddressJoiner.ownId);
   assert.deepEqual((await a.peers()).map((x) => x.id), [d.ownId], 'only the unpaired device is gone');
   await assert.rejects(a.sync(b.ownId, 'gone'), /not been paired/);
   await a.stop(); await b.stop(); await c.stop();

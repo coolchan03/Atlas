@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { extractPairingLink } from '../../services/nearbySync/pairingLink';
+import { canonicalPairingLink, extractPairingLink } from '../../services/nearbySync/pairingLink';
 import { codeForLink, formatCode } from '../../pairing/pairingCode';
 import { Alert, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -57,7 +57,7 @@ export function NearbySyncSettings() {
       Alert.alert('Invalid invitation', 'Scan or paste an Atlas QR pairing invitation.');
       return;
     }
-    const shown = formatCode(codeForLink(link));
+    const shown = formatCode(codeForLink(canonicalPairingLink(link)));
     const go = await new Promise<boolean>((resolve) => Alert.alert('Check the code',
       `This code must match the one on the other phone: ${shown}`, [
         { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },

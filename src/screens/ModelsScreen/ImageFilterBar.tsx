@@ -6,6 +6,7 @@ import { createStyles } from './styles';
 import { BackendFilter, ImageFilterDimension } from './types';
 import { BACKEND_OPTIONS, SD_VERSION_OPTIONS, STYLE_OPTIONS } from './constants';
 import { imageBackendLabel } from '../../utils/imageBackend';
+import { currentTarget } from '../../platform/featureSupport';
 
 interface Props {
   backendFilter: BackendFilter;
@@ -56,7 +57,7 @@ const FilterExpandedSection: React.FC<ExpandedSectionProps> = ({
     return (
       <View style={styles.filterExpandedContent}>
         <View style={styles.filterChipWrap}>
-          {BACKEND_OPTIONS.map(option => (
+          {BACKEND_OPTIONS.filter((option) => currentTarget() !== 'windows' || option.key !== 'qnn').map(option => (
             <TouchableOpacity
               key={option.key}
               style={[styles.filterChip, backendFilter === option.key && styles.filterChipActive]}

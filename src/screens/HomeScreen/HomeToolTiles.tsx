@@ -10,6 +10,7 @@ import { databaseBrowserAvailable } from '../../database/dbClient';
 import { lastCodingProject, openResumedCoding } from '../../coding/resumeCodingProject';
 import { useChatStore } from '../../stores/chatStore';
 import { useProjectStore } from '../../stores/projectStore';
+import { shownOnly } from '../../platform/featureSupport';
 
 /** Home tiles for the offline tools: the feed, the coding rules, a learning path and resume tools. */
 const TOOLS = [
@@ -56,7 +57,7 @@ export const HomeToolTiles: React.FC = () => {
   const projects = useProjectStore((s) => s.projects);
   const last = lastCodingProject(conversations, projects);
   const resumeTile: ToolTile[] = last ? [{ action: 'resume-coding', project: last, icon: 'rotate-cw', title: `Resume coding: ${last.name}`, meta: 'Opens a coding chat that reads the project and carries on where it stopped', id: 'home-resume-coding' }] : [];
-  const tiles: ToolTile[] = [...resumeTile, ...TOOLS];
+  const tiles: ToolTile[] = shownOnly<ToolTile>([...resumeTile, ...TOOLS], (tile) => tile.screen);
   return (
     <View>
       {tiles.filter((t: ToolTile) => !t.windowsOnly || databaseBrowserAvailable()).map((t) => (

@@ -201,13 +201,21 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false 
       if (uri.protocol !== 'atlas:' || uri.hostname !== 'sync') throw new Error('Not an Atlas pairing invitation');
       const id = uri.searchParams.get('id');
       if (!id) throw new Error('Missing paired device');
-      const ip = uri.searchParams.get('ip') || '';
       const p = Number(uri.searchParams.get('port')) || 0;
       const secret = unb64(uri.searchParams.get('key') || '');
+      const addresses = uri.searchParams.getAll('ip').filter(Boolean);
       if (id === ownId || !ID_RE.test(id)) throw new Error('Invalid peer ID');
       if (secret.length !== 32) throw new Error('Invalid pairing key');
+      if (!addresses.length) throw new Error('Pairing invitation has no local network address');
       await ensureServer(); // the other device connects back to this one to sync later
-      const result = await exchange(ip, p, secret, payload, id);
+      let result;
+      let ip = '';
+      let lastError;
+      for (const address of addresses) {
+        try { result = await exchange(address, p, secret, payload, id); ip = address; break; }
+        catch (error) { lastError = error; }
+      }
+      if (result === undefined) throw (lastError || new Error('Could not reach the other device'));
       peerStore(id, ip, p, secret);
       return { peerId: id, payload: result, transport: 'wifi' };
     },

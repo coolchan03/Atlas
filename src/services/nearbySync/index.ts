@@ -20,6 +20,8 @@ import { receiveVoiceRef, sendMissingVoiceRefs, voiceRefsOnPhone } from './voice
 import { clearStagedDocuments, docsOnPhone, receiveDocFile, receivingProgress, receiveDocInfo, sendMissingDocs, INLINE_BYTES } from './projectDocs';
 import { useRecordings } from '../../atlasRecorder/store';
 import { codeForLink, formatCode } from '../../pairing/pairingCode';
+import { canonicalPairingLink } from './pairingLink';
+import { nearbyAvailableFor } from './availability';
 
 /** How long the inviting phone waits for the person to confirm the code. The native side gives up after about 105 seconds. */
 // The inviting phone's native side waits 105 s for this phone's answer (AtlasNearbySyncModule). The code check and the wait for a
@@ -59,7 +61,7 @@ export interface NearbyStatus {
   pairingCheck?: { code: string };
 }
 type Incoming = { requestId: string; peerId: string; payload: string; newPair: boolean };
-export const nearbyAvailable = Platform.OS === 'android' && Boolean(NativeModules.AtlasNearbySync);
+export const nearbyAvailable = nearbyAvailableFor(Platform.OS, Boolean(NativeModules.AtlasNearbySync), Boolean((globalThis as { atlasHost?: unknown }).atlasHost));
 const native = (): NativeNearby => {
   if (!nearbyAvailable) throw new Error('Offline peer sync needs the updated Android build.');
   return NativeModules.AtlasNearbySync as NativeNearby;
@@ -377,7 +379,7 @@ class NearbySyncService {
     if (enabled) this.schedulePush();
   }
   async setEnabled(enabled: boolean) {
-    if (!nearbyAvailable) throw new Error('Offline sync requires Android.');
+    if (!nearbyAvailable) throw new Error('Offline sync needs the Windows desktop app or updated Android build.');
     this.enabled = enabled;
     await AsyncStorage.setItem(PREF, enabled ? 'true' : 'false');
     this.publish({ enabled, lastError: undefined });
@@ -408,7 +410,7 @@ class NearbySyncService {
    */
   private confirmPairing(): Promise<boolean> {
     if (!this.inviteLink) return Promise.reject(new Error('This phone is not showing an invitation any more. Make a new link here and scan that one.'));
-    const code = formatCode(codeForLink(this.inviteLink));
+    const code = formatCode(codeForLink(canonicalPairingLink(this.inviteLink)));
     syncLog(this.deviceId, '', `pairing-code-shown ${code}`);
     this.publish({ pairingCheck: { code } });
     return new Promise<boolean>((resolve) => {
@@ -480,7 +482,6 @@ class NearbySyncService {
 }
 export const nearbySync = new NearbySyncService();
 
-/** True when this build has the in-app QR scanner (Android). */
 export const qrScanAvailable = Platform.OS === 'android' && Boolean(NativeModules.AtlasQrScanner);
 
 /**

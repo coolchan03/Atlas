@@ -43,6 +43,8 @@ const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel; androi
   Database: { web: 'none', windows: 'full', android: 'none' },
   // TODO(web, windows): home-screen widgets exist only on Android; the designer would only show a preview.
   CanvasWidget: { web: 'none', windows: 'none' },
+  // WidgetDesigner only previews Android launcher widgets, which Windows cannot install.
+  WidgetDesigner: { web: 'none', windows: 'none', android: 'none' },
   // TODO(web, windows): the file shims do not read or write binary (base64) files yet, which filling a PDF needs.
   PdfForms: { web: 'none', windows: 'none' },
 };

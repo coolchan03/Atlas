@@ -4,11 +4,21 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { buildCapabilities } from '../services/buildCapabilities';
+import { currentTarget } from '../platform/featureSupport';
 
 /** This version of Atlas: the CPU type it was built for, and every feature that depends on native code with whether it is in this build. */
 export function BuildFeaturesCard() {
   const { colors } = useTheme();
   const caps = buildCapabilities();
+  if (currentTarget() === 'windows') {
+    return (
+      <View style={styles.box} testID="build-features">
+        <Text style={{ color: colors.text, ...TYPOGRAPHY.h3 }}>This version of Atlas</Text>
+        <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }} testID="build-abi">Windows desktop build. Local GGUF models use llama.cpp with CPU or Vulkan acceleration.</Text>
+        <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>Android phone NPU and LiteRT engines are not part of the Windows build.</Text>
+      </View>
+    );
+  }
   const missing = caps.features.filter((f) => !f.available);
   return (
     <View style={styles.box} testID="build-features">

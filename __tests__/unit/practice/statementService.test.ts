@@ -1,7 +1,7 @@
 /** A client's statements end to end on made-up PDFs: read, tie out, check pictures, corrections kept, files written. */
 const mockFiles = new Map<string, string>();
 const mockPdfs: Record<string, string[]> = {};
-const mockVision = { reply: '', transcripts: {} as Record<string, string> };
+const mockVision = { reply: '', transcripts: {} as Record<string, string>, transcriptionCalls: 0 };
 
 jest.mock('react-native-fs', () => ({
   __esModule: true,
@@ -23,7 +23,7 @@ jest.mock('../../../src/services/pdfExtractor', () => ({
 jest.mock('../../../src/services/textReader', () => ({ readPictureText: async () => undefined, toUri: (p: string) => p }));
 jest.mock('../../../src/services/llm', () => ({ llmService: { isModelLoaded: () => true, supportsVision: () => true, generateResponse: async (m: Array<{ content: string; attachments?: Array<{ uri: string }> }>) => {
   if (m[0].content.startsWith('This page shows pictures of paid bank checks')) return mockVision.reply;
-  if (m[0].content.startsWith('Transcribe all the text')) return mockVision.transcripts[m[0].attachments?.[0]?.uri ?? ''] ?? '';
+  if (m[0].content.startsWith('Transcribe all the text')) { mockVision.transcriptionCalls += 1; return mockVision.transcripts[m[0].attachments?.[0]?.uri ?? ''] ?? ''; }
   return '';
 } } }));
 jest.mock('../../../src/services/llmJobQueue', () => ({ runBackgroundJob: (fn: () => unknown) => fn() }));
@@ -60,6 +60,7 @@ beforeEach(() => {
   mockPdfs['/picked/blank.pdf'] = ['', ''];
   mockVision.reply = '[{"number":"1043","amount":"250.00","payee":"Greenline Lawn","memo":"Dec mowing"}]';
   mockVision.transcripts = {};
+  mockVision.transcriptionCalls = 0;
 });
 
 it('adds statements, skips a repeat and unreadable files, and writes the CSVs', async () => {
@@ -71,6 +72,7 @@ it('adds statements, skips a repeat and unreadable files, and writes the CSVs', 
     { name: 'notes.docx', uri: '/picked/notes.docx' },
   ], (t) => progress.push(t));
   expect(results.map((r) => r.outcome)).toEqual(['added', 'same', 'failed', 'failed']);
+  expect(mockVision.transcriptionCalls).toBe(0); // selectable statement text tied; no vision page re-read
   expect(results[0].text).toMatch(/^Ties out/);
   expect(progress[0]).toBe('1 of 4, 2026-01 checking.pdf: page 1 of 3');
   const check = state.views[0].rows.find((r) => r.checkNumber === '1043')!;
@@ -104,6 +106,7 @@ it('re-reads a selectable PDF with the picture model when figures fail reconcili
 
   const progress: string[] = [];
   const corrected = await addStatements(client, [{ name: 'off.pdf', uri: '/picked/off.pdf' }], (t) => progress.push(t));
+  expect(mockVision.transcriptionCalls).toBe(1); // first vision transcription happens only after the tie-out fails
   expect(corrected.state.views[0].check.status).toBe('ties');
   expect(corrected.state.views[0].rows[0].cents).toBe(-1000);
   expect(progress.join(' ')).toMatch(/Re-reading the PDF pages with the picture model/);

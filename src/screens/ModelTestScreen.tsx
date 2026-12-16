@@ -20,6 +20,7 @@ import { ImageModelTestScreen } from './ImageModelTestScreen';
 import { ModelGradesCard } from '../components/ModelGradesCard';
 import { exams } from '../learning/engine';
 import { isOverridableMemoryError } from '../utils/modelLoadErrors';
+import { currentTarget } from '../platform/featureSupport';
 import { cancelTuning, tuneDevice, type TuneOutcome, type TuneProgress } from '../services/deviceTuner';
 import { EmptyState } from '../components/EmptyState';
 const COLOR_FFF = '#fff';
@@ -66,7 +67,7 @@ const STEPS: Array<Pick<Step, 'key' | 'title'>> = [
   { key: 'speed', title: 'Writing speed' },
   { key: 'read', title: 'Reading speed (long documents)' },
   { key: 'ctx', title: 'Memory size (context)' },
-  { key: 'accel', title: 'GPU / NPU' },
+  { key: 'accel', title: currentTarget() === 'windows' ? 'CPU / GPU' : 'GPU / NPU' },
   { key: 'extras', title: 'Abilities' },
 ];
 
@@ -211,7 +212,7 @@ const TextModelTestScreen: React.FC = () => {
         try { hasNpu = (await hardwareService.getAccelerationCapability()).hasNpu; } catch (skippedError) { /* unknown */ logIgnored('ModelTestScreen.tsx line 207')(skippedError); }
         const npuFormat = /(?:^|[-_.])(q4_0|q8_0)(?:[-_.]|$)/i.test(model.fileName || '');
         const fileQuant = (model.fileName || '').match(/(?:^|[-_.])(i?q\d[\w]*?|f16|bf16)(?=\.gguf$|$)/i)?.[1]?.toUpperCase();
-        if (hasNpu && !npuFormat && !llmService.supportsVision()) setFaster(`This phone has an NPU, but this file's format${fileQuant ? ' ('.concat(String(fileQuant), ')') : ''} cannot use it. Download the file ending in Q4_0.gguf (or Q8_0) of the same model to run it on the NPU, usually much faster.`);
+        if (hasNpu && !npuFormat && !llmService.supportsVision()) setFaster(`This device has an NPU, but this file's format${fileQuant ? ' ('.concat(String(fileQuant), ')') : ''} cannot use it. Download the file ending in Q4_0.gguf (or Q8_0) of the same model to run it on the NPU, usually much faster.`);
         const quant = /q4_k/i.test(model.fileName || '') ? ' Q4_K GPU performance depends on native backend support.' : '';
         const note = llmService.getBackendFallbackNotice();
         if (llmService.isCpuForFileType()) set('accel', 'warn', 'CPU fallback: this model quantization is not eligible for the selected accelerator. OpenCL and Hexagon support different formats.');
@@ -303,7 +304,7 @@ const TextModelTestScreen: React.FC = () => {
         <Text style={[{ color: colors.text }, literalStyles.s4]}>Test model</Text>
       </View>
       <ScrollView contentContainerStyle={literalStyles.s5}>
-        {!model ? <EmptyState icon="cpu" title="This model is not on the phone" body="It may have been deleted. Open My models to test another one." action={{ label: 'Go back', onPress: () => navigation.goBack() }} testID="model-test-missing" /> : (
+        {!model ? <EmptyState icon="cpu" title="This model is not on this device" body="It may have been deleted. Open My models to test another one." action={{ label: 'Go back', onPress: () => navigation.goBack() }} testID="model-test-missing" /> : (
           <>
             <View style={card}>
               <Text style={[{ color: colors.text }, literalStyles.s6]}>{model.name}</Text>
@@ -323,7 +324,7 @@ const TextModelTestScreen: React.FC = () => {
             {model.engine === 'llama' && (
               <View style={card} testID="model-tune">
                 <Text style={[{ color: colors.text }, literalStyles.s14]}>Find the best settings</Text>
-                <Text style={[{ color: colors.textSecondary }, literalStyles.s15]}>Loads this model a few ways (automatic GPU or NPU, and the CPU with different thread counts), times a short reply each way and keeps the fastest. Takes a few minutes. Your chat is not touched.</Text>
+                <Text style={[{ color: colors.textSecondary }, literalStyles.s15]}>{currentTarget() === 'windows' ? 'Loads this model with the available GPU and CPU settings, times a short reply each way and keeps the fastest. Takes a few minutes. Your chat is not touched.' : 'Loads this model a few ways (automatic GPU or NPU, and the CPU with different thread counts), times a short reply each way and keeps the fastest. Takes a few minutes. Your chat is not touched.'}</Text>
                 <View style={literalStyles.deepRow}>
                   <Text style={[{ color: colors.textSecondary }, literalStyles.deepText]}>Also time batch sizes with a long prompt (a few minutes longer; speeds up reading what you send)</Text>
                   <Switch value={deepTune} onValueChange={setDeepTune} disabled={tuneBusy} testID="model-tune-deep" />

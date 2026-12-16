@@ -11,6 +11,12 @@ const LINK = /atlas:\/\/sync\?(?:[\r\n\t]*[A-Za-z0-9_\-.~%&=+/:])+/;
  * Cutting the link after the key stops words that follow a line break, or a full stop, from being read as part of it.
  */
 const KEY_LENGTH = 43;
+const KEY_MARKER = 'key=';
+
+function trimInvitationTail(link: string): string {
+  const keyAt = link.lastIndexOf(KEY_MARKER);
+  return keyAt < 0 ? link.replace(/[.,;:!?)]+$/, '') : link.slice(0, keyAt + KEY_MARKER.length + KEY_LENGTH);
+}
 
 /** The invitation link in the text, or null when there is none. Wrapping whitespace inside the link is removed. */
 export function extractPairingLink(text: string | null | undefined): string | null {
@@ -18,7 +24,21 @@ export function extractPairingLink(text: string | null | undefined): string | nu
   const found = LINK.exec(text);
   if (!found) return null;
   const link = found[0].replace(/\s+/g, '');
-  const keyAt = link.indexOf('key=');
-  if (keyAt < 0) return link.replace(/[.,;:!?)]+$/, '');
-  return link.slice(0, keyAt + 'key='.length + KEY_LENGTH);
+  return canonicalPairingLink(link);
+}
+
+/** Canonicalizes URL parameter order and repeated Android IP fields for code matching across platforms. */
+export function canonicalPairingLink(link: string): string {
+  try {
+    const uri = new URL(link);
+    if (uri.protocol !== 'atlas:' || uri.hostname !== 'sync') return link;
+    const id = uri.searchParams.get('id');
+    const port = uri.searchParams.get('port');
+    const key = uri.searchParams.get('key');
+    if (!id || !port || !key || key.length !== KEY_LENGTH) return trimInvitationTail(link);
+    const addresses = uri.searchParams.getAll('ip').filter(Boolean);
+    return `atlas://sync?id=${encodeURIComponent(id)}&ip=${addresses.map(encodeURIComponent).join('&ip=')}&port=${encodeURIComponent(port)}&key=${encodeURIComponent(key)}`;
+  } catch {
+    return trimInvitationTail(link);
+  }
 }
