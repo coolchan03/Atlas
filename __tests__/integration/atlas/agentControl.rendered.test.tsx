@@ -55,7 +55,7 @@ it('exports the activity log as text, and stops a running program when the perso
   const running = runSandboxTool({ code: 'await new Promise((r) => setTimeout(r, 200)); return 1;' });
   running.catch(() => undefined);
   await rtl.act(async () => { await pause(20); });
-  expect(banner.getByText(/Atlas is working: await new Promise/)).toBeTruthy();
+  expect(banner.getByText(/Atlantis is working: await new Promise/)).toBeTruthy();
 
   await rtl.act(async () => { rtl.fireEvent.press(banner.getByTestId('agent-stop')); });
   await expect(running).rejects.toThrow('The person stopped the agent');

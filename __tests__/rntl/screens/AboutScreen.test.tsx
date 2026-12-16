@@ -1,5 +1,5 @@
 /**
- * Atlas About screen keeps project identity + a single source-code link.
+ * Atlantis About screen keeps project identity + a single source-code link.
  */
 import React from 'react';
 import { Linking } from 'react-native';
@@ -20,17 +20,17 @@ jest.mock('llama.rn', () => ({
 
 import { AboutScreen } from '../../../src/screens/AboutScreen';
 
-describe('AboutScreen — Atlas identity', () => {
+describe('AboutScreen — Atlantis identity', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('renders Atlas identity and the open-source row', () => {
+  it('renders Atlantis identity and the open-source row', () => {
     const { getByText } = render(<AboutScreen />);
-    expect(getByText('Atlas')).toBeTruthy();
+    expect(getByText('Atlantis')).toBeTruthy();
     expect(getByText('Open Source')).toBeTruthy();
     expect(getByText('View the source on GitHub')).toBeTruthy();
   });
 
-  it('opens the Atlas fork source when Open Source is tapped', () => {
+  it('opens the Atlas source repository when Open Source is tapped', () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
     const { getByText } = render(<AboutScreen />);
     fireEvent.press(getByText('Open Source'));
