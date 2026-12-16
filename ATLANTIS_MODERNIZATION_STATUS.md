@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Windows sync and incognito privacy fixes are pushed. Full GitHub CI run [49897139188](https://github.com/coolchan03/Atlas/actions/runs/49897139188) passed on code commit `0b7e1e5bb`: type check, lint, dependency boundaries, settings index and all available core regression tests. The latest transcript-log and composer-transition hardening are locally verified and need fresh CI after push.
+- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Windows sync and incognito privacy fixes are pushed. Full GitHub CI run [49901645770](https://github.com/coolchan03/Atlas/actions/runs/49901645770) passed on `cf13199e6`: type check, lint, dependency boundaries, settings index and all available core regression tests. The next content-free diagnostics hardening is pushed as `4fa4abc8d`; its full CI run [49904080372](https://github.com/coolchan03/Atlas/actions/runs/49904080372) was queued at this checkpoint.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -201,7 +201,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - The next diagnostics scan found that malformed lesson responses were logged with their first and last excerpts. Music fallback logs also included raw reply excerpts; the music trace kept excerpts and parser errors that repeated the model's response; and the hidden voice lab wrote its user-supplied test sentence into the persistent log report.
 - Lesson and music diagnostics now retain lengths, structured failure reasons and a content-free response-shape label. The music score parser no longer quotes unparseable model text in errors. Voice-lab reports retain quality measurements and sentence-derived findings but omit the sentence itself.
 - Regression coverage verifies a private sample response is absent from music diagnostics and that voice-lab output excludes its sample sentence. Full TypeScript and changed-file ESLint passed; both focused suites passed (2 suites / 9 tests). `git diff --check` passed. This scan does not establish that every error path throughout the app is content-free; continue auditing persistent logger sinks and error construction.
-- Validation is local so far. The prior full GitHub CI run is for `cf13199e6`; the changes in this section must be committed and checked by CI.
+- The changes are pushed in `4fa4abc8d`. Full GitHub CI run [49904080372](https://github.com/coolchan03/Atlas/actions/runs/49904080372) was queued at this checkpoint; the previous full run [49901645770](https://github.com/coolchan03/Atlas/actions/runs/49901645770) passed for `cf13199e6`.
 
 ## Project-scoped Business Roundtables and capability discovery (pushed in PR #53)
 
