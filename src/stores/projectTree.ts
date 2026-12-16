@@ -1,8 +1,8 @@
 /**
- * Projects inside projects (folders). A project can sit inside another with `parentId`; the folder then lists what is inside it, and what is
- * inside it can use the folder's own documents (the textbooks you keep once, for every exam inside a CPA folder). Pure, so it is tested without a screen.
+ * Projects inside projects (folders). A project can sit inside another with `parentId`; folder hierarchy is independent from the explicit
+ * document-sharing permissions. Pure, so it is tested without a screen.
  */
-export interface TreeNode { id: string; parentId?: string }
+export interface TreeNode { id: string; parentId?: string; shareDocumentsWithChildren?: boolean }
 
 export const childrenOf = <T extends TreeNode>(projects: T[], id: string): T[] => projects.filter((p) => p.parentId === id);
 
@@ -15,8 +15,15 @@ export function ancestorsOf(projects: TreeNode[], id: string): string[] {
   return out;
 }
 
-/** The project and the folders around it: where its documents are searched. */
-export const scopeIds = (projects: TreeNode[], id: string): string[] => [id, ...ancestorsOf(projects, id)];
+/** The project and folders that explicitly share their documents with descendants. */
+export function scopeIds(projects: TreeNode[], id: string): string[] {
+  const byId = new Map(projects.map((project) => [project.id, project]));
+  return [id, ...ancestorsOf(projects, id).filter((ancestorId) => {
+    const ancestor = byId.get(ancestorId);
+    // Preserve sharing for existing folder trees. New projects always persist an explicit choice.
+    return ancestor?.shareDocumentsWithChildren !== false;
+  })];
+}
 
 /** Whether putting `id` inside `parentId` would make a loop (a folder inside itself or inside something it holds). */
 export const wouldLoop = (projects: TreeNode[], id: string, parentId: string): boolean => parentId === id || ancestorsOf(projects, parentId).includes(id);

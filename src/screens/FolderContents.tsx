@@ -12,11 +12,12 @@ export const FolderContents: React.FC<{ projectId: string; onOpen: (id: string) 
   const projects = useProjectStore((s) => s.projects);
   const inside = childrenOf(projects, projectId);
   const parent = projects.find((p) => p.id === projects.find((x) => x.id === projectId)?.parentId);
+  const parentShares = parent?.shareDocumentsWithChildren !== false;
   return (
     <View style={styles.box} testID="folder-contents">
       {!!parent && (
         <TouchableOpacity onPress={() => onOpen(parent.id)} accessibilityRole="button" testID="folder-parent">
-          <Text style={{ color: colors.textMuted }}>Inside the folder <Text style={{ color: colors.primary }}>{parent.name}</Text>, which shares its documents with this project.</Text>
+          <Text style={{ color: colors.textMuted }}>Inside the folder <Text style={{ color: colors.primary }}>{parent.name}</Text>{parentShares ? ', whose documents are shared with this project.' : ', whose documents are not shared with this project.'}</Text>
         </TouchableOpacity>
       )}
       {inside.length > 0 && <Text style={[styles.head, { color: colors.textSecondary }]}>Inside this project</Text>}

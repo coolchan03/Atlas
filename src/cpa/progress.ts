@@ -4,7 +4,7 @@
  * the same question again and again cannot raise it. Pure, from the practice results.
  */
 import type { Exercise, Progress } from '../study/exercises';
-import { scopeIds } from '../stores/projectTree';
+import { ancestorsOf } from '../stores/projectTree';
 
 const UNDERSTOOD_MIN_QUESTIONS = 5;
 export const UNDERSTOOD_SHARE = 0.8;
@@ -15,7 +15,10 @@ export interface Evidence { questions: number; rightLast: number; status: Unders
 /** A project and the folders around it: older questions kept in the folder (before each exam had its own project) still count for the exams inside it. */
 export function projectIdsFor(projectId: string | undefined): string[] {
   if (!projectId) return [];
-  try { return scopeIds(require('../stores/storeRefs').projectStoreRef().getState().projects, projectId); } catch { return [projectId]; }
+  try {
+    const projects = require('../stores/storeRefs').projectStoreRef().getState().projects;
+    return [projectId, ...ancestorsOf(projects, projectId)];
+  } catch { return [projectId]; }
 }
 
 export function topicEvidence(exercises: Exercise[], progress: Record<string, Progress>, scope: { topic: string; projectId?: string; examCode?: string }): Evidence {

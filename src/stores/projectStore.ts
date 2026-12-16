@@ -98,6 +98,7 @@ export const useProjectStore = create<ProjectState>()(
       createProject: (projectData) => {
         const project: Project = {
           ...projectData,
+          shareDocumentsWithChildren: projectData.shareDocumentsWithChildren ?? false,
           id: generateId(),
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),

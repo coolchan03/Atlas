@@ -19,7 +19,7 @@ function ensureCpaProject(): string {
     ?? projects.projects.find((p) => CPA_PROJECT_NAMES.includes(p.name))?.id
     ?? projects.createProject({
       name: CPA_PROJECT_NAME, description: 'All your CPA textbooks, notes, question banks and study packs, for FAR, AUD, REG and your discipline. Each exam keeps its own questions and scores.',
-      systemPrompt: tutorPrompt('FAR', 'the CPA exam sections').replace('FAR (the CPA exam sections)', 'the CPA exams (FAR, AUD, REG and your discipline)'), icon: '#1D4ED8',
+      systemPrompt: tutorPrompt('FAR', 'the CPA exam sections').replace('FAR (the CPA exam sections)', 'the CPA exams (FAR, AUD, REG and your discipline)'), icon: '#1D4ED8', shareDocumentsWithChildren: true,
     } as any).id;
   if (known !== id) useCpa.getState().setGroupProject(id);
   return id;
@@ -43,7 +43,7 @@ function ensureFolder(name: string, code: ExamCode, description?: string): strin
   const projects = useProjectStore.getState();
   return projects.projects.find((p) => p.name === name)?.id ?? projects.createProject({
     name, description: description ?? `Your textbooks, notes and question banks for ${examLabel(code)}. Each exam keeps its own questions and scores.`,
-    systemPrompt: tutorPrompt(code, examLabel(code)), icon: '#1D4ED8',
+    systemPrompt: tutorPrompt(code, examLabel(code)), icon: '#1D4ED8', ...(description ? { shareDocumentsWithChildren: true } : {}),
   } as any).id;
 }
 

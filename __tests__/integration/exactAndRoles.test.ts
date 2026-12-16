@@ -61,7 +61,7 @@ it('a project inside a folder searches the folder\'s documents too, and a siblin
   const { ragService } = require('../../src/services/rag');
   const { useProjectStore } = require('../../src/stores/projectStore');
   const make = (name: string, parentId?: string) => useProjectStore.getState().createProject({ name, description: '', systemPrompt: '', ...(parentId ? { parentId } : {}) }).id;
-  const folder = make('CPA Study');
+  const folder = useProjectStore.getState().createProject({ name: 'CPA Study', description: '', systemPrompt: '', shareDocumentsWithChildren: true }).id;
   const far = make('FAR', folder);
   const aud = make('AUD', folder);
   const alone = make('Alone');

@@ -14,13 +14,13 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 | Requirement | Status | Evidence / remaining work |
 |---|---|---|
 | Repository instructions and master plan read | Complete | `AGENTS.md` and the entire master plan read on this checkpoint. |
-| Windows chat attachment path, including document parsing and large-document retrieval | Partial | #41 fixed Windows file drops/routing; #43 added long-document retrieval; #44 added on-device OCR for scanned PDFs. Windows packaged shell and real small-model startup checks passed in CI. Still needs end-to-end Windows user testing with PDF, DOCX, TXT, CSV and XLSX, unusual paths, multiple/large files, retries, persistence and unique-sentence retrieval. |
-| Android regular ARM64 APK from current code | Complete for packaging | [Build 584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584) is published with a single ARM64 APK; CI's Kotlin compile, release APK build, size, native runtime and release identity gates passed. Physical-device install/use still needs validation. |
-| Windows release from current code | Complete for packaging | [Build 81 release](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81) is published with setup, portable and flash-drive assets. CI verified packaged startup, bundled llama-server response, and device-sync page flows. |
-| Preserve private-chat persistence and prevent incognito retrieval | Partial | Chat persistence excludes private chats; tool audit/approvals and note corpus have privacy filters. PR #45 fixes global Ask-my-notes admission of project/PIN-protected chats. Follow-up audit also found and fixes persistent About You profile fields reaching incognito/PIN chats through the system prompt; unit + assembled-prompt integration coverage added. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
-| Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; this checkpoint removes all project chats from the global personal-notes index. Need review every retrieval/index/export path and add intentional shared-library permission flow. |
-| Permission presets and operation previews for sensitive writes | Partial | PR #46 fixes an explicit-disabled-tools fallback in multi-step chat and preserves intentionally empty chat tool lists. Central policy/approval and audit infrastructure exists. Verify every destructive/file/network/tool path uses central enforcement and previews show before/after diffs. |
-| Atlantis identity, with Atlas as the offline emergency agent | In progress | PR #50 updates app labels, desktop product name, web metadata and icons while preserving app IDs, storage paths, deep links and release tags. Remaining: PR CI, a complete visible-string audit, platform build validation, Windows installed-upgrade/portable validation and Atlas emergency-agent behavior. |
+| Windows chat attachment path, including document parsing and large-document retrieval | Partial | #41 fixed Windows file drops/routing; #43 added long-document retrieval; #44 added on-device OCR for scanned PDFs. Still needs end-to-end Windows user testing with PDF, DOCX, TXT, CSV and XLSX, unusual paths, multiple/large files, retries, persistence and unique-sentence retrieval. |
+| Android regular ARM64 APK from current code | Complete for packaging | Build 584 is published with a single ARM64 APK; physical-device install/use still needs validation. |
+| Windows release from current code | Complete for packaging | Build 81 release is published with setup, portable and flash-drive assets. Physical user-machine validation remains. |
+| Preserve private-chat persistence and prevent incognito retrieval | Partial | Merged PR #45 blocks project/PIN-protected chats from global Ask-my-notes and omits About You/profile, saved facts, journal context and agent memories from private/PIN prompts. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
+| Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; PR #45 removes project chats from the global personal-notes index. This batch adds a per-project descendant-document sharing permission to RAG scope. Still review every retrieval/index/export path and migrate legacy folder-sharing choices deliberately. |
+| Permission presets and operation previews for sensitive writes | Partial | Central tool policy/approval infrastructure exists. This batch fixes two confirmed tool-list bypasses. Still verify every destructive/file/network/tool path uses central enforcement and previews show before/after diffs. |
+| Atlantis identity, with Atlas as the offline emergency agent | In progress | PR #50 updates app labels, desktop product name, web metadata and icons while preserving app IDs, storage paths, deep links and release tags. Remaining: CI, full visible-string audit, platform builds, Windows installed-upgrade/portable validation and Atlas emergency-agent behavior. |
 | Agent/tool/skill consolidation and discovery | Partial / unaudited | Existing registries and capability-specific modules exist. Need inventory duplicates, classify tools vs skills vs agents vs project resources, and improve discoverability without rebuilding working utilities. |
 | Project templates, business practice workspace and roundtable | Partial / unaudited | CRM, roles, business tools and project support exist. CEO/CFO/HR roundtable defaults, lead tracking and project-wide memory need requirement-by-requirement runtime verification. |
 | Windows desktop menus, panels, layout, search and session restoration | Partial | Native application menu exists (#40). User deferred visual redesign for discussion; do not claim the desktop UX overhaul is complete. Audit and document behavior before implementation. |
@@ -57,7 +57,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - `stepChat.enabledToolsFor` now uses the shared conversation tool policy. An agent with an explicitly empty tool list cannot fall back to app defaults during multi-step execution.
 - Project capabilities remain defaults when a chat has no explicit list. A saved chat-specific list, including an empty one, no longer silently re-adds project defaults.
 - Added unit and integration tests confirming disabled tools are absent from offered tools and are not called.
-- CI passed on PR #46 before the privacy PR merged. The merge exposed an `ATLANTIS_MODERNIZATION_STATUS.md` conflict; this update retains PR #45's current status and adds the #46 audit evidence. A fresh CI run is required after this rebase.
+- CI passed on PR #46 before PR #45 merged. The status file conflict is resolved on the updated base; the fresh CI run is still pending.
 
 ## Model-start lifecycle audit checkpoint
 
@@ -67,12 +67,21 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Added integration coverage in `__tests__/integration/screens/textModelTestFlow.test.tsx` for repeating a test, unmounting during native model loading, interrupting generation, releasing the test model, and restoring the previous selection. Verification: 11 tests passed; ESLint and full `npx tsc --noEmit` passed.
 - Windows app-close/relaunch and rapid test/close/switch still need packaged runtime validation; this screen fix does not establish that child-process shutdown is the only possible cause of the user's report.
 
+## Explicit project document-sharing audit checkpoint
+
+- Confirmed that RAG previously included every ancestor project's documents whenever a project was nested. There was no per-folder permission; the folder UI described this as automatic sharing. This allowed knowledge to flow into nested project contexts without a separate sharing control.
+- Added `Project.shareDocumentsWithChildren` and a project edit switch. New projects persist sharing off by default; a project owner can grant its documents to projects nested beneath it. Folder pages now show whether the parent shares its documents.
+- `scopeIds` and the central RAG `scopeOf` now omit ancestors whose sharing is disabled. Existing project records without the new field retain their prior folder-sharing behavior. New CPA study folders that are designed to share textbooks opt in explicitly; CPA practice progress continues to follow folder hierarchy independently of document permission.
+- All new projects now default sharing off in the store, not just the project editor; existing stored projects without the flag preserve their previous sharing. CPA-generated study folders explicitly enable textbook sharing. CPA practice progress remains grouped by folder hierarchy independently from RAG document scope.
+- Folder-based RAG tests now opt into sharing explicitly. Verification after the refinements: 3 suites, 16 tests passed across project tree, CPA scope/setup and RAG retrieval; changed-file ESLint, full `npx tsc --noEmit`, and `git diff --check` passed.
+- Further audit found writing-project actions gather all descendant documents and chats outside RAG retrieval. Their user-invoked folder summarization/book workflow is intentional functionality, but it currently has no per-child permission. Track this as a follow-up before calling project isolation complete. A rendered test for the project editor switch also remains. This batch is on PR #48 stacked on PR #47; it is not yet integrated.
+
 ## Next priorities
 
-1. Finish the #46 merge conflict update and pass fresh CI, then align and complete the stacked #47–#49 changes.
-2. Pass CI and continue the Atlantis rebrand on PR #50, including visible-string and installed-upgrade audits.
+1. Pass the new CI runs and complete PRs #46–#49 in dependency order, resolving any new stack conflicts.
+2. Pass CI on PR #50 and finish its visible-string/platform migration audit.
 3. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with tests.
-4. Continue through the master plan; do not treat this checklist or a CI pass as completion of the entire app audit.
+4. Continue through the master plan; the visual redesign remains deferred for discussion, and this checklist is not completion of the full app audit.
 
 ## Known external validation limits
 

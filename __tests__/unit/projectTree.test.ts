@@ -13,6 +13,15 @@ describe('projects inside projects', () => {
     expect(descendantsOf(all, 'cpa').map((x) => x.id).sort()).toEqual(['aud', 'far', 'leases']);
   });
 
+  it('includes ancestor documents only when that folder has not disabled descendant sharing', () => {
+    const isolated = [{ id: 'library', shareDocumentsWithChildren: false }, { id: 'course', parentId: 'library' }];
+    expect(scopeIds(isolated, 'course')).toEqual(['course']);
+    const explicitlyShared = [{ id: 'library', shareDocumentsWithChildren: true }, { id: 'course', parentId: 'library' }];
+    expect(scopeIds(explicitlyShared, 'course')).toEqual(['course', 'library']);
+    // Missing flags retain the established behavior for existing folder trees.
+    expect(scopeIds([{ id: 'legacy' }, { id: 'old-child', parentId: 'legacy' }], 'old-child')).toEqual(['old-child', 'legacy']);
+  });
+
   it('refuses a loop, and cannot hang on bad data', () => {
     expect(wouldLoop(all, 'cpa', 'leases')).toBe(true);
     expect(wouldLoop(all, 'cpa', 'cpa')).toBe(true);
@@ -33,6 +42,19 @@ describe('projects inside projects', () => {
 });
 
 describe('the project store with folders', () => {
+  it('applies document sharing settings to the live RAG scope', () => {
+    jest.resetModules();
+    const { useProjectStore } = require('../../src/stores');
+    const { scopeOf } = require('../../src/services/rag/scope');
+    useProjectStore.setState({ projects: [] });
+    const library = useProjectStore.getState().createProject({ name: 'Library', description: '', systemPrompt: '', shareDocumentsWithChildren: false });
+    const isolated = useProjectStore.getState().createProject({ name: 'Private project', description: '', systemPrompt: '', parentId: library.id });
+    expect(isolated.shareDocumentsWithChildren).toBe(false);
+    expect(scopeOf(isolated.id)).toEqual([isolated.id]);
+    useProjectStore.getState().updateProject(library.id, { shareDocumentsWithChildren: true });
+    expect(scopeOf(isolated.id)).toEqual([isolated.id, library.id]);
+  });
+
   it('moves what is inside a deleted folder up instead of deleting it, and refuses a loop', () => {
     jest.resetModules();
     const { useProjectStore } = require('../../src/stores'); // loads the chat store too, which a deleted project's chats are un-filed from
