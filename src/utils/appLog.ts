@@ -1,4 +1,5 @@
 import { logIgnored } from './logIgnored';
+import { redactForSharing } from './explainError';
 /**
  * The app-wide log: every `logger.*` line is kept (newest 3000 in memory, and a rolling file of about a megabyte on the phone) in EVERY
  * build, not only in development, so "Share all logs" in About can hand over what actually happened instead of a description of it.
@@ -50,6 +51,16 @@ const show = (a: unknown): string => {
 const PRIVATE = /transcri(?:pt|ption)/i;
 const withoutWords = (message: string): string => (PRIVATE.test(message) && message.includes(':') ? `${message.slice(0, message.indexOf(':') + 1)} [words left out]` : message);
 
+/** Redact sensitive diagnostics before they enter memory or persistent storage, not only when exported. */
+export function sanitizeAppLogText(message: string): string {
+  return redactForSharing(withoutWords(message));
+}
+
+/** Upgrade the persisted log tail as it is loaded, so older unredacted lines are not re-shared. */
+export function sanitizeAppLogHistory(text: string): string {
+  return text.split('\n').map(sanitizeAppLogText).join('\n');
+}
+
 function filePath(): string | null {
   try { return `${require('react-native-fs').DocumentDirectoryPath}/atlas-app.log`; } catch { return null; }
 }
@@ -83,7 +94,7 @@ async function writeNow(): Promise<void> {
 /** Keeps one log line. Called by the logger for every line. */
 export function noteAppLog(level: AppLogLine['level'], args: unknown[]): void {
   try {
-    const message = withoutWords(args.map(show).join(' ')).slice(0, MAX_LINE_CHARS);
+    const message = sanitizeAppLogText(args.map(show).join(' ')).slice(0, MAX_LINE_CHARS);
     const at = Date.now();
     ring.push({ at, level, message });
     if (ring.length > MAX_LINES) ring.splice(0, ring.length - MAX_LINES);
@@ -112,9 +123,10 @@ async function readPrevious(path: string): Promise<void> {
     if (!(await RNFS.exists(path))) return;
     const text: string = await RNFS.readFile(path, 'utf8');
     const recent = keepRecent(text);
+    const sanitized = sanitizeAppLogHistory(recent);
     // Drop the closed-out lines from the file too, so it only ever holds the last half hour.
-    if (recent.length !== text.length) await RNFS.writeFile(path, recent, 'utf8').catch(() => undefined);
-    previousSession = recent.slice(-FILE_CAP_BYTES);
+    if (sanitized !== text) await RNFS.writeFile(path, sanitized, 'utf8').catch(() => undefined);
+    previousSession = sanitized.slice(-FILE_CAP_BYTES);
   } catch { previousSession = ''; }
 }
 export const previousSessionLog = (): string => previousSession;
