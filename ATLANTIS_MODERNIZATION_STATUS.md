@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Full CI [49917327090](https://github.com/coolchan03/Atlas/actions/runs/49917327090) passed on its then-current head `095d4dde8`. Local commits `ad1902dfa` and `73ed763c0` bind bank statement attachment lookup to its originating chat and fail closed when scope is missing; statement tests pass. A Windows picker-URI regression test also passes. The branch was merged with updated `main` (`66a246694`, including the Atlantis identity tranche) to resolve GitHub's merge conflict. The merged result type-checks and changed-file lint passes; focused regression tests are being rerun, then the branch needs pushing and fresh full CI. This checkpoint is not yet validated on GitHub.
+- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Full CI [49917327090](https://github.com/coolchan03/Atlas/actions/runs/49917327090) passed on its then-current head `095d4dde8`. Local commits `ad1902dfa` and `73ed763c0` bind bank statement attachment lookup to its originating chat and fail closed when scope is missing; statement tests pass. A Windows picker-URI regression test also passes. The branch was merged with updated `main` (`66a246694`, including the Atlantis identity tranche) to resolve GitHub's merge conflict and pushed in `f4efe2a8b`. Full push-triggered core CI [49920691364](https://github.com/coolchan03/Atlas/actions/runs/49920691364) passed; the duplicate pull-request-triggered run [49920699243](https://github.com/coolchan03/Atlas/actions/runs/49920699243) is still completing. The new imported-question prompt-boundary follow-up is local and needs fresh validation.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -155,11 +155,11 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Added unit regressions for successful Android URI staging, cleanup on parse failure, and a picker-reported failure. Added an integration path that stages an Android `content://` URI, persists it, then reads its unique text through the chat attachment tool. Focused validation: 72 tests passed across document service, chat attachment retrieval, and prompt source-safety suites; the chat approval-switch regression also passes. TypeScript, changed-file ESLint, and diff checks pass.
 - This confirms and fixes a real Android code-path defect, but does not prove it explains every reported Android/Windows attachment failure. Physical-device picker/storage checks and the full Windows acceptance matrix remain open.
 
-## Scanned PDF initial-context OCR fallback (current local HEAD; full CI pending)
+## Scanned PDF initial-context OCR fallback (pushed in `e5cf8abf0`)
 
 - Initial PDF conversion previously used only the native selectable-text extractor; OCR ran only when a later `read_attached_document` call fetched pages. The model could therefore receive empty attachment context for a scanned PDF before asking for page retrieval.
-- The local follow-up keeps native text extraction as the fast path. If it returns under 60 non-whitespace characters, the document service reads page text in bounded four-page batches and OCRs pages with little/no selectable text through the existing on-device reader. The resulting page-labeled text enters the normal Markdown conversion and context truncation path.
-- Added regression coverage for an image-only scanned PDF; focused document and attachment retrieval tests pass (2 suites / 70 tests). TypeScript, changed-file ESLint and `git diff --check` pass. This has not been validated on a physical device and does not implement a vision-based quality/confidence fallback.
+- Native selectable-text extraction remains the fast path. If it returns under 60 non-whitespace characters, the document service reads page text in bounded four-page batches and OCRs pages with little/no selectable text through the existing on-device reader. The resulting page-labeled text enters the normal Markdown conversion and context truncation path.
+- Added regression coverage for an image-only scanned PDF; focused document and attachment retrieval tests pass (2 suites / 70 tests). Full CI [49917327090](https://github.com/coolchan03/Atlas/actions/runs/49917327090) passes on the parent checkpoint. This has not been validated on a physical device and does not implement a vision-based quality/confidence fallback.
 
 ## Model load test/close reliability audit (diagnosed, device reproduction open)
 
@@ -171,6 +171,12 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Manager and Judge prompts now place report-derived text, source excerpts, prior findings, stored lesson text, and manager notes in bounded escaped `<untrusted_data>` blocks. Injection-like sentences are filtered before wrapping. Manager directions and lesson suggestions are also filtered and bounded; directions must still pass the existing task-scope check before use.
 - Added unit coverage for filtering, escaping wrapper tags, and size bounds. This is a prompt-boundary hardening step; it does not add verified-fact summaries, a multi-variant promotion gate, automatic A–G benchmarking, priority scoring, or a task lifecycle ledger.
 - Focused source-safety tests pass. A broader learning-engine integration audit and the remaining learning architecture gaps are still required.
+
+## Imported learning-question prompt boundary (local follow-up)
+
+- Audit found that pasted exam/question text and topic labels were inserted raw into the question-import model request. A malicious question could therefore be interpreted as an instruction during normalization.
+- The importer now places those fields inside escaped `<untrusted_data>` boundaries and explicitly tells the model to transcribe them as source content. It preserves exact text rather than filtering command-like sentences; escaped HTML entities are restored in normalized output.
+- Focused tests cover prompt injection text, wrapper-closing attempts, exact wording restoration and normal imported question behavior (3 suites / 10 tests). Local TypeScript, changed-file ESLint and diff checks pass; GitHub CI for this follow-up remains pending.
 
 ## Text-file replacement preview and stale-write guard (pushed batch)
 
@@ -184,32 +190,32 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - `nearbyAvailableFor` now recognizes Android with its native module and Windows with the desktop host. `NearbySyncService` selects the correct event subscription, and the error message names both supported hosts.
 - Added a Windows-rendered regression that enables sync, requests an invitation, injects a pairing request through the desktop bridge, checks the displayed confirmation code, and exercises cancellation. Focused pairing suites passed (2 suites / 7 tests). Full typecheck, changed-file ESLint, focused Jest suites (2 suites / 7 tests), and `git diff --check` pass. The host adapter was extracted into `nearbySync/transport.ts` to keep the sync service within the repository line-count rule. Real Windows/Android device validation remains required.
 
-## Incognito backup exclusion (current follow-up)
+## Incognito backup exclusion (pushed privacy batch)
 
 - Audit finding: `portableStoreValue` protected PIN-sealed chats but passed ordinary records through unchanged, including conversations marked `isPrivate`. The live chat store's partializer already omits incognito chats, so ordinary current exports were filtered earlier; however, import did not independently reject an incognito record carried in an older or crafted encrypted backup, allowing it to be written into persistent chat storage.
 - Backup serialization/import now drops `isPrivate` conversations at the shared boundary. Regression coverage verifies an incognito entry is omitted even from a contaminated export input and rejected when restoring an older encrypted backup.
 - Verification: `__tests__/unit/services/lockedChatBackup.test.ts` passed (1 suite / 6 tests). Broader backup and privacy-path audit continues; this is not yet a complete incognito guarantee.
 
-## Incognito background compaction isolation (current follow-up)
+## Incognito background compaction isolation (pushed privacy batch)
 
 - Audit finding: overnight compaction candidate selection included every conversation and persisted candidate IDs in `overnight-compaction-proposal`. A stale proposal could also be manually approved later. This retained session-only chat metadata and allowed a background job to process that chat.
 - Proposal generation now excludes private, protected and unknown chat scopes using the shared session-only policy. Approval rechecks the scope before running, so a stale ID cannot bypass the check.
 - On hydration, saved proposal IDs are pruned after chat, project and proposal stores finish loading. This removes private and deleted-chat IDs left by older versions while retaining valid ordinary proposals; it avoids pruning against an unhydrated chat/project store.
 - Verification: `__tests__/integration/overnightCompactApproval.test.ts` passed (1 suite / 3 tests), including new-proposal exclusion, stale-approval refusal and migration cleanup. Full TypeScript, changed-file ESLint and diff checks pass. Continue auditing background scheduling and every other persistent metadata store.
 
-## Incognito composer draft isolation (current follow-up)
+## Incognito composer draft isolation (pushed privacy batch)
 
 - Audit finding: `ChatInput` restored and wrote unsent drafts to the global plaintext `chat-drafts` AsyncStorage store for every conversation, even when `privateChat` was true.
 - Private chats now skip draft recovery, clear any legacy saved draft, and do not persist new composer text. Switching the same mounted composer into or out of private mode clears its text; entering incognito also clears the prior key, including the shared new-chat draft key.
-- Verification: `__tests__/rntl/components/ChatInput.draftRecovery.test.tsx` passed (1 suite / 5 tests), including legacy-draft cleanup, no persistence of newly typed private text, and transition cleanup. Full TypeScript, changed-file ESLint and diff checks pass. Run full CI after pushing; continue auditing other composer/recovery paths.
+- Verification: `__tests__/rntl/components/ChatInput.draftRecovery.test.tsx` passed (1 suite / 5 tests), including legacy-draft cleanup, no persistence of newly typed private text, and transition cleanup. Full TypeScript, changed-file ESLint and diff checks pass. Continue auditing other composer/recovery paths.
 
-## Transcript content removed from diagnostics (current follow-up)
+## Transcript content removed from diagnostics (pushed privacy batch)
 
 - Audit finding: both `whisperService`'s file fallback and `useWhisperTranscription`'s realtime callback logged the first 50 transcript characters. The app logger records these diagnostics persistently, so voice content could survive outside the chat privacy boundary.
 - Both diagnostics now record only transcript length and capture state. Regression tests confirm sensitive sample text still reaches the UI callback but never appears in log output.
-- Verification: Whisper service, realtime hook and composer suites passed (3 suites / 72 tests across the current privacy batch); TypeScript, changed-file ESLint and `git diff --check` pass. Run full CI after pushing; continue scanning all log and diagnostics sinks for user content.
+- Verification: Whisper service, realtime hook and composer suites passed (3 suites / 72 tests across the privacy batch); TypeScript, changed-file ESLint and `git diff --check` pass. Continue scanning all log and diagnostics sinks for user content.
 
-## Additional model/voice content removed from logs (current follow-up)
+## Additional model/voice content removed from logs (pushed in `4fa4abc8d`)
 
 - The next diagnostics scan found that malformed lesson responses were logged with their first and last excerpts. Music fallback logs also included raw reply excerpts; the music trace kept excerpts and parser errors that repeated the model's response; and the hidden voice lab wrote its user-supplied test sentence into the persistent log report.
 - Lesson and music diagnostics now retain lengths, structured failure reasons and a content-free response-shape label. The music score parser no longer quotes unparseable model text in errors. Voice-lab reports retain quality measurements and sentence-derived findings but omit the sentence itself.
@@ -220,13 +226,13 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 - Audit finding: `fetchWithTimeout` and both streaming HTTP transports logged full server error bodies and propagated them through thrown errors. A local or remote server can echo parts of a prompt or request into an error body; callers may then log the error again. OpenAI-compatible stream errors also logged and propagated the full server message.
 - HTTP errors now keep the status and response-body length, while the OpenAI-compatible provider keeps only protocol type/code and message length. No body/message text is written to persistent logs or surfaced through the provider error callback.
-- Verification: the HTTP client and OpenAI-compatible provider suites passed (2 suites / 159 tests), including a sentinel check against thrown errors and app logs. Full TypeScript, changed-file ESLint and `git diff --check` passed. This code is in the next pushed follow-up; full CI is pending. Existing providers may still receive arbitrary error strings from other non-HTTP/native layers, so the general error/log surface remains part of the audit.
+- Verification: the HTTP client and OpenAI-compatible provider suites passed (2 suites / 159 tests), including a sentinel check against thrown errors and app logs. Full TypeScript, changed-file ESLint and `git diff --check` passed. Existing providers may still receive arbitrary error strings from other non-HTTP/native layers, so the general error/log surface remains part of the audit.
 
 ## Endpoint and local-file diagnostic redaction (current follow-up)
 
 - Audit finding: logs included full remote endpoint URLs (which may contain credentials or query tokens), attachment/document file paths and names, voice recording output paths, and requested URLs on web-read failures. These entries are included in the app's persistent shareable log.
 - Endpoint logs now keep only protocol and host. Attachment/document and recording logs omit paths/names; read_url failures retain only the error class. This preserves high-level diagnostics without copying user-specific locations or URL secrets into logs.
-- Verification: the endpoint sanitizer has a regression for userinfo, path, query and fragment removal. Eight affected suites passed (8 suites / 262 tests), plus TypeScript, changed-file ESLint and `git diff --check`. This batch is being pushed; full CI is pending. The app has many native and file-system error paths outside these specific sinks, which remain under review.
+- Verification: the endpoint sanitizer has a regression for userinfo, path, query and fragment removal. Eight affected suites passed (8 suites / 262 tests), plus TypeScript, changed-file ESLint and `git diff --check`. Full CI [49901645770](https://github.com/coolchan03/Atlas/actions/runs/49901645770) passes on the combined privacy checkpoint. The app has many native and file-system error paths outside these specific sinks, which remain under review.
 
 ## Project-scoped Business Roundtables and capability discovery (pushed in PR #53)
 
@@ -242,11 +248,11 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Added regression coverage for prompt/memory isolation, ephemeral GitHub copies and compaction behavior. The new private-chat test restores its shared learning-store fixture to prevent state leaking into later tests. The music parser test now asserts the sanitized error instead of the raw-response excerpt.
 - Verification: affected Jest suites passed (5 suites / 147 tests); changed-file ESLint reported 0 errors (two warnings in the music test file); full TypeScript passed; `git diff --check` passed. Full GitHub CI [49909080566](https://github.com/coolchan03/Atlas/actions/runs/49909080566) passed. Continue auditing private-chat side effects, including tool persistence and background tasks.
 
-## Session-only persistence and diagnostic sink follow-up (current local work)
+## Session-only persistence and diagnostic sink follow-up (pushed in `e795da09f`)
 
 - A second pass found that preemptive `autoCompress` could still save a summary during an incognito generation even though context-overflow retry was blocked. It also found private IDs and raw model/tool errors could reach app, release and crash diagnostics; step-based tools could receive a stale project ID from malformed conversation state.
 - Private chats now skip preemptive saved-history compression; project scope is stripped from step-tool calls; tool calls carry the chat ID through the handler boundary. Generation-related IDs and errors are redacted, and the central logger plus release/crash journal omit diagnostic messages during private/protected generation. Private image-generation work also runs under the same diagnostic suppression scope.
-- The persistent device-wide role runner (`start_role`, `role_status`, `answer_role`, `stop_role`, `needs_person`) is now hidden and runtime-blocked in private/protected chats. Added regressions for auto-compression exclusion, private step-tool scope, role-runner isolation, redacted diagnostic IDs/errors, omission from release/crash journals, and private image-generation diagnostics. Verification: earlier privacy batch had 6 focused suites / 205 tests; latest local additions pass 3 suites / 82 tests (the runtime gate now individually covers all five persistent role tools), local TypeScript, changed-file ESLint and `git diff --check`. Role-runner and image-diagnostic changes are local and not yet pushed; the pushed predecessor passed full CI in [49912880421](https://github.com/coolchan03/Atlas/actions/runs/49912880421). A fresh full CI run is needed for these local changes.
+- The persistent device-wide role runner (`start_role`, `role_status`, `answer_role`, `stop_role`, `needs_person`) is hidden and runtime-blocked in private/protected chats. Regression coverage includes auto-compression exclusion, private step-tool scope, role-runner isolation, redacted diagnostic IDs/errors, omission from release/crash journals, and private image-generation diagnostics. The full core suite and static checks passed in [49915051660](https://github.com/coolchan03/Atlas/actions/runs/49915051660); later additions are included in the pushed PR branch and are being checked on its rebased head. Continue auditing other persistence and diagnostic paths.
 
 ## Next priorities
 
