@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ToolRiskClass } from './toolPolicy';
+import { isSessionOnlyChat } from './chatPrivacy';
 
 export type ToolAuditStatus = 'ok' | 'empty' | 'error' | 'refused';
 
@@ -18,6 +19,8 @@ export interface ToolAuditEntry {
   at: number;
   durationMs: number;
   chatId?: string;
+  /** Session-only event from an incognito or protected chat; never written to AsyncStorage. */
+  ephemeral?: boolean;
 }
 
 const MAX_ENTRIES = 500;
@@ -39,17 +42,27 @@ export function summarizeToolInput(args: Record<string, unknown> | undefined): s
 interface ToolAuditState {
   entries: ToolAuditEntry[];
   record: (entry: Omit<ToolAuditEntry, 'id'>) => void;
+  recordSession: (entry: Omit<ToolAuditEntry, 'id'>) => void;
+  forgetChat: (chatId: string) => void;
   clear: () => void;
+}
+
+function prepend(entries: ToolAuditEntry[], entry: Omit<ToolAuditEntry, 'id'>): ToolAuditEntry[] {
+  return [{ ...entry, id: `audit-${entry.at}-${entries.length}-${Math.random().toString(36).slice(2, 8)}` }, ...entries].slice(0, MAX_ENTRIES);
+}
+
+export function persistentToolAuditEntries(entries: ToolAuditEntry[]): ToolAuditEntry[] {
+  return entries.filter((entry) => !entry.ephemeral && !isSessionOnlyChat(entry.chatId));
 }
 
 export const useToolAudit = create<ToolAuditState>()(persist((set) => ({
   entries: [],
-  record: (entry) => set((s) => ({
-    entries: [{ ...entry, id: `audit-${entry.at}-${s.entries.length}-${Math.random().toString(36).slice(2, 8)}` }, ...s.entries].slice(0, MAX_ENTRIES),
-  })),
+  record: (entry) => set((s) => ({ entries: prepend(s.entries, { ...entry, ephemeral: false }) })),
+  recordSession: (entry) => set((s) => ({ entries: prepend(s.entries, { ...entry, ephemeral: true }) })),
+  forgetChat: (chatId) => set((s) => ({ entries: s.entries.filter((entry) => !(entry.ephemeral && entry.chatId === chatId)) })),
   clear: () => set({ entries: [] }),
 }), {
   name: 'atlas-tool-audit',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ entries: s.entries }),
+  partialize: (s) => ({ entries: persistentToolAuditEntries(s.entries) }),
 }));

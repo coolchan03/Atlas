@@ -198,7 +198,7 @@ export const useChatStore = create<ChatState>()(
       },
 
       deleteConversation: (conversationId) => {
-        set((state) => ({
+        require('../services/tools/toolAudit').useToolAudit.getState().forgetChat(conversationId); require('../services/tools/toolApprovals').useToolApprovals.getState().forgetChat(conversationId); require('../services/chat/offlineSendQueue').useOfflineSendQueue.getState().removeChat(conversationId); set((state) => ({
           conversations: state.conversations.filter((c) => c.id !== conversationId),
           activeConversationId: state.activeConversationId === conversationId ? null : state.activeConversationId,
         }));

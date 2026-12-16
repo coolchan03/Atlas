@@ -81,6 +81,13 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'run_code') return (await import('../sandbox/sandboxTools')).runSandboxTool(call.arguments ?? {});
   if (call.name === 'check_page') return (await import('../sandbox/sandboxTools')).runCheckPageTool(call.arguments ?? {});
   if (call.name === 'run_checks') return (await import('../sandbox/sandboxTools')).runChecksTool(call.arguments ?? {});
+  if (call.name === 'read_attached_document') {
+    const attachmentId = requireString(call, 'attachment_id');
+    if (!attachmentId || !call.context?.conversationId) throw new Error('An attachment reference and active chat are required.');
+    const conversation = require('../../stores/chatStore').useChatStore.getState().conversations
+      .find((item: { id: string }) => item.id === call.context?.conversationId);
+    return require('../chat/attachmentReader').readConversationAttachment(conversation, attachmentId, Number(call.arguments?.offset) || 0);
+  }
   // Research-library tools (library_search, library_read ...) live in their own module.
   if (call.name.startsWith('library_')) return (await import('../researchLibrary/tools')).runLibraryTool(call.name, call.arguments, call.context?.projectId);
   // Coding tasks write files into the workspace and reply with paths only (see src/coding/codingTool.ts).

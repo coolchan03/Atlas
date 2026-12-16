@@ -34,6 +34,7 @@ const TRIGGERS: Record<string, RegExp> = {
   update_project_document: /\b(update|add|note|log|progress|document|append|write down|record)\b/i,
   list_files: /\b(file|files|folder|directory|document|documents|download|downloads|list|show me what)\b/i,
   read_file: /\b(file|read|open|document|pdf|txt|csv|note|notes|contents?)\b/i,
+  read_attached_document: /\b(attachment|attached|document|pdf|word|spreadsheet|excel|workbook|file|statement|transaction|ledger|deposit|withdrawal|payment|account|reconcil\w*|balance|closing|page|section|earlier|later|beginning|ending|last|first|specific|find|search|look for|locate)\b/i,
   write_file: /\b(write|save|create|make|edit|file|document|markdown|csv|note|export|draft)\b/i,
   edit_presentation: /\b(edit|change|fix|replace|update|revise)\b[^.]{0,40}\b(pptx|powerpoint|slides?|deck|presentation)\b/i,
   edit_spreadsheet: /\b(edit|change|set|fill|update|fix)\b[^.]{0,40}\b(xlsx|excel|spreadsheet|cells?|workbook|sheet)\b/i,
@@ -90,12 +91,13 @@ const TRIGGERS: Record<string, RegExp> = {
 };
 
 /** Tools worth sending with this message. `used` are tool names already used in the chat. */
-export function relevantTools(message: string, enabled: string[], opts: { used?: string[]; projectHasDocs?: boolean } = {}): string[] {
+export function relevantTools(message: string, enabled: string[], opts: { used?: string[]; projectHasDocs?: boolean; chatHasAttachments?: boolean } = {}): string[] {
   const used = new Set(opts.used ?? []);
   return enabled.filter((tool) => {
     if (used.has(tool)) return true;
     const trigger = TRIGGERS[tool] ?? EXTRA_TRIGGERS[tool];
     if (!trigger) return true; // not a built-in tool: kept (servers' tools are routed on their own)
+    if (tool === 'read_attached_document' && opts.chatHasAttachments) return true;
     if (tool === 'search_knowledge_base' || tool === 'update_project_document') return !!opts.projectHasDocs; // in a project they are always on offer
     return trigger.test(message);
   });

@@ -148,6 +148,10 @@ const mockFormatForPrompt = retrievalService.formatForPrompt as jest.Mock;
 
 
 const mockChatStoreGetState = jest.fn(() => ({ conversations: [] as any[], updateCompactionState: jest.fn() }));
+jest.mock('../../../src/stores/storeRefs', () => ({
+  chatStoreRef: () => ({ getState: () => mockChatStoreGetState() }),
+  projectStoreRef: () => ({ getState: () => ({ getProject: mockProjectStoreGetProject }) }),
+}));
 jest.mock('../../../src/stores/chatStore', () => ({
   useChatStore: { getState: () => mockChatStoreGetState() },
 }));
@@ -683,6 +687,7 @@ describe('handleSendFn', () => {
   it('keeps a text message sent with no model, to send once a model is selected', async () => {
     const { useOfflineSendQueue } = require('../../../src/services/chat/offlineSendQueue');
     useOfflineSendQueue.setState({ items: [] });
+    mockChatStoreGetState.mockReturnValue({ conversations: [{ id: 'conv-queue', messages: [] }], updateCompactionState: jest.fn() });
     const deps = makeGenerationDeps({ activeModel: undefined, hasActiveModel: false, activeConversationId: 'conv-queue' });
     await handleSendFn(deps, {
       text: 'hello',
@@ -693,6 +698,7 @@ describe('handleSendFn', () => {
     expect(deps.setAlertState).toHaveBeenCalledWith(expect.objectContaining({ title: 'Saved to send later' }));
     expect(useOfflineSendQueue.getState().items).toEqual([expect.objectContaining({ conversationId: 'conv-queue', text: 'hello' })]);
     useOfflineSendQueue.setState({ items: [] });
+    mockChatStoreGetState.mockReturnValue({ conversations: [], updateCompactionState: jest.fn() });
   });
 
   it('shows alert when no activeModel and there is no open chat to keep the message in', async () => {

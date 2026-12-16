@@ -9,6 +9,7 @@ import { isToolAllowedForChat } from './toolApprovals';
 import { isToolKillSwitchEngaged } from './killSwitch';
 import { useToolAudit, summarizeToolInput, type ToolAuditStatus } from './toolAudit';
 import { hasFetchedTextThisTurn, markFetchedText } from './fetchedText';
+import { isSessionOnlyChat } from './chatPrivacy';
 
 function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefined): string | undefined {
   if (isToolKillSwitchEngaged()) return 'Tool use is turned off by the kill switch, so the tool was not run.';
@@ -24,7 +25,7 @@ function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefine
 interface AuditEvent { call: ToolCall; risk: ToolRiskClass; chatId: string | undefined; status: ToolAuditStatus; startMs: number }
 
 function audit({ call, risk, chatId, status, startMs }: AuditEvent): void {
-  useToolAudit.getState().record({
+  const event = {
     tool: call.name,
     risk,
     inputSummary: summarizeToolInput(call.arguments),
@@ -32,7 +33,10 @@ function audit({ call, risk, chatId, status, startMs }: AuditEvent): void {
     at: Date.now(),
     durationMs: Math.max(0, Date.now() - startMs),
     chatId,
-  });
+  };
+  const store = useToolAudit.getState();
+  if (isSessionOnlyChat(chatId)) store.recordSession(event);
+  else store.record(event);
 }
 
 /** Runs `run` only if the kill switch is off and the person allowed this risk class for the chat. Every outcome is audited. */

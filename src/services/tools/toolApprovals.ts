@@ -5,12 +5,14 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isSessionOnlyChat } from './chatPrivacy';
 
 interface ToolApprovalState {
   /** chat id -> tool names the person allowed for that chat */
   allowedByChat: Record<string, string[]>;
   allowForChat: (chatId: string, tool: string) => void;
   revokeForChat: (chatId: string, tool: string) => void;
+  forgetChat: (chatId: string) => void;
   /** Takes back every yes given to every chat. The kill switch calls this. */
   clearAll: () => void;
 }
@@ -25,12 +27,21 @@ export const useToolApprovals = create<ToolApprovalState>()(persist((set) => ({
   revokeForChat: (chatId, tool) => set((s) => ({
     allowedByChat: { ...s.allowedByChat, [chatId]: (s.allowedByChat[chatId] ?? []).filter((t) => t !== tool) },
   })),
+  forgetChat: (chatId) => set((s) => {
+    const allowedByChat = { ...s.allowedByChat };
+    delete allowedByChat[chatId];
+    return { allowedByChat };
+  }),
   clearAll: () => set({ allowedByChat: {} }),
 }), {
   name: 'atlas-tool-approvals',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ allowedByChat: s.allowedByChat }),
+  partialize: (s) => ({ allowedByChat: persistentToolApprovals(s.allowedByChat) }),
 }));
+
+export function persistentToolApprovals(allowedByChat: Record<string, string[]>): Record<string, string[]> {
+  return Object.fromEntries(Object.entries(allowedByChat).filter(([chatId]) => !isSessionOnlyChat(chatId)));
+}
 
 /** True when the person allowed this tool for this chat. A call with no chat is never allowed. */
 export function isToolAllowedForChat(chatId: string | undefined, tool: string): boolean {

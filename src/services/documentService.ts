@@ -8,7 +8,7 @@ import logger from '../utils/logger';
 import { Platform } from 'react-native';
 import RNFS from 'react-native-fs';
 import { MediaAttachment } from '../types';
-import { pdfExtractor } from './pdfExtractor';
+import { pdfExtractor, pdfExtractPages, pdfPageCount } from './pdfExtractor';
 import { useAppStore } from '../stores/appStore';
 import { APP_CONFIG } from '../constants';
 import { OFFICE_EXTENSIONS, extractOffice, extractOfficeMarkdown } from './officeExtract';
@@ -196,6 +196,34 @@ class DocumentService {
       ok = await RNFS.exists(persistentPath);
     } catch (skippedError) { /* fall back to original path */ logIgnored('documentService.ts line 186')(skippedError); }
     return { id, uri: ok ? persistentPath : resolvedPath };
+  }
+
+  /** Read one bounded section of a chat attachment without sending the entire source into the model context. */
+  async readAttachmentChunk(attachment: MediaAttachment, offset: number, maxChars: number): Promise<string> {
+    if (attachment.type !== 'document' || !attachment.uri) throw new Error('This chat attachment has no readable document source.');
+    const start = Math.max(0, Math.floor(offset) || 0);
+    const size = Math.max(1, Math.min(40000, Math.floor(maxChars) || 12000));
+    const ext = `.${(attachment.fileName || '').split('.').pop()?.toLowerCase()}`;
+    return this.withLocalCopy(attachment.uri, attachment.fileName || 'document', async (path) => {
+      if (ext === PDF_EXTENSION) {
+        const pages = await pdfPageCount(path);
+        if (start >= pages) return `No more PDF pages are available (document has ${pages} pages).`;
+        const count = Math.min(4, pages - start);
+        const text = await pdfExtractPages(path, start, count);
+        const sections = text.map((page, i) => `### Page ${start + i + 1}\n${page || '[No selectable text on this page]'}`);
+        return `${sections.join('\n\n')}\n\n[Showing pages ${start + 1}-${start + count} of ${pages}. Use offset=${start + count} to continue.]`;
+      }
+      const end = start + size;
+      const all = await this.readContent(path, false, { maxChars: end + 1 });
+      if (start >= all.length) return `No more document text is available (readable text has ${all.length} characters).`;
+      const next = Math.min(end, all.length);
+      const truncated = all.includes('[Content truncated due to length]');
+      const page = all.slice(start, next);
+      const count = truncated ? ' or more' : ` of ${all.length}`;
+      return next < all.length || truncated
+        ? `${page}\n\n[Showing characters ${start}-${next}${count}. Use offset=${next} to continue.]`
+        : page;
+    });
   }
 
   /**
