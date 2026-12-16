@@ -1,4 +1,4 @@
-import { ToolDefinition } from './types'; import { EXTRA_TOOL_SPECS } from './extraTools';
+import { ToolDefinition } from './types'; import { EXTRA_TOOL_SPECS } from './extraTools'; import { ATTACHMENT_TOOL_SPECS } from './attachmentToolSpecs';
 import { GITHUB_TOOL_SPECS } from '../github/githubToolSpecs';
 import { SANDBOX_TOOL_SPECS } from '../sandbox/sandboxToolSpecs';
 import { DRAFT_TOOL_SPECS } from './draftToolSpecs';
@@ -9,7 +9,7 @@ import { ROLE_TOOL_SPECS } from './roleToolSpecs';
 import { CODING_TOOL_DEF } from '../../coding/codingTool';
 import { GAME_SHEET_TOOL_SPECS } from '../../game/gameSheetTool'; import { STATEMENT_TOOL_SPECS } from '../../accounting/statementTool'; import { PDF_TOOL_SPECS } from '../pdf/pdfTool'; import { toolOfferedHere, SHELL_TOOL_SPECS } from './shellTool'; import { DATABASE_TOOL_SPECS } from '../../database/dbTool'; import { CRM_TOOL_SPECS } from '../../crm/crmTool'; import { DOCUMENT_EDIT_TOOL_SPECS } from '../../documents/documentEdit'; import { OFFICE_CREATE_TOOL_SPECS } from '../../documents/officeCreate'; import { PDF_EDIT_TOOL_SPECS } from '../../pdfEdit/pdfEditTool'; import { GIT_STEPS_TOOL_SPECS } from '../../coding/gitStepsTool'; import { MINI_APP_TOOL_SPECS } from '../../miniapp/miniApp'; import { YOUTUBE_TOOL_SPECS } from '../../youtube/fetchTranscript';
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
-  ...RESUME_TOOL_SPECS,
+  ...RESUME_TOOL_SPECS, ...ATTACHMENT_TOOL_SPECS,
   ...WORK_TOOL_SPECS,
   ...ROLE_TOOL_SPECS,
   {

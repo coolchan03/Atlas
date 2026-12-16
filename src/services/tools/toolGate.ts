@@ -23,8 +23,20 @@ function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefine
 
 interface AuditEvent { call: ToolCall; risk: ToolRiskClass; chatId: string | undefined; status: ToolAuditStatus; startMs: number }
 
+function sessionOnly(chatId: string | undefined): boolean {
+  if (!chatId) return false;
+  try {
+    const chat = require('../../stores/chatStore').useChatStore.getState().conversations.find((item: { id: string }) => item.id === chatId);
+    if (!chat) return true;
+    if (chat.isPrivate || chat.pinVerifier || chat.protectedBlob) return true;
+    if (!chat.projectId) return false;
+    const project = require('../../stores/projectStore').useProjectStore.getState().getProject(chat.projectId);
+    return !project || !!project.pinVerifier || !!project.protectedBlob;
+  } catch { return true; }
+}
+
 function audit({ call, risk, chatId, status, startMs }: AuditEvent): void {
-  useToolAudit.getState().record({
+  const event = {
     tool: call.name,
     risk,
     inputSummary: summarizeToolInput(call.arguments),
@@ -32,7 +44,10 @@ function audit({ call, risk, chatId, status, startMs }: AuditEvent): void {
     at: Date.now(),
     durationMs: Math.max(0, Date.now() - startMs),
     chatId,
-  });
+  };
+  const store = useToolAudit.getState();
+  if (sessionOnly(chatId)) store.recordSession(event);
+  else store.record(event);
 }
 
 /** Runs `run` only if the kill switch is off and the person allowed this risk class for the chat. Every outcome is audited. */

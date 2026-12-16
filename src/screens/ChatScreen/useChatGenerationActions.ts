@@ -163,12 +163,15 @@ function appendAttachmentText(text: string, attachments?: MediaAttachment[]): st
   return attachments.filter(a => a.type === 'document' && a.textContent)
     .reduce((acc, doc) => `${acc}${documentForMessage(doc, text)}`, text);
 }
-function buildMessagesForContext(conversationId: string, messageText: string, systemPrompt: string): Message[] {
+function buildMessagesForContext(conversationId: string, messageText: string, systemPrompt: string, canReadAttachments = false): Message[] {
   const conversation = useChatStore.getState().conversations.find(c => c.id === conversationId);
   const allMessages = (conversation?.messages || []).filter(m => !m.isSystemInfo);
   const { prefix, filtered } = applyCompactionPrefix(conversation, systemPrompt, allMessages);
   const lastMsg = filtered.at(-1);
-  const userMessageForContext = (lastMsg?.role === 'user' ? { ...lastMsg, content: messageText } : lastMsg) as Message;
+  const attachmentReferences = canReadAttachments
+    ? require('../../services/chat/attachmentReader').attachmentReferencesForConversation(conversation, messageText)
+    : '';
+  const userMessageForContext = (lastMsg?.role === 'user' ? { ...lastMsg, content: `${messageText}${attachmentReferences}` } : lastMsg) as Message;
   return [...prefix, ...filtered.slice(0, -1), userMessageForContext];
 }
 /** The modality of a turn. Resolved ONCE from user intent when the turn is created, recorded on
@@ -475,6 +478,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   const enabledTools = deps.settings.trimTools === false ? allowed : relevantTools(messageText, allowed, {
     used: (conversation?.messages ?? []).slice(-10).flatMap((m: any) => (m.toolCalls ?? []).map((c: any) => c.name)),
     projectHasDocs: !!projectId,
+    chatHasAttachments: (conversation?.messages ?? []).some((m: any) => m.attachments?.some((a: MediaAttachment) => a.type === 'document')),
   });
 
   // A project with research libraries always carries the library tools: attaching one is the explicit choice to research in it.
@@ -629,7 +633,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     deps.activeModel,
     { isRemote },
   );
-  const messagesForContext = buildMessagesForContext(targetConversationId, researchMessage, systemPrompt);
+  const messagesForContext = buildMessagesForContext(targetConversationId, researchMessage, systemPrompt, activeTools.includes('read_attached_document'));
   deps.setResearchStatus?.(null);
   await prepareContext(setDebugInfo, systemPrompt, messagesForContext);
   try {

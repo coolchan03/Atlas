@@ -1,6 +1,7 @@
 import { relevantTools } from '../../src/services/tools/relevantTools';
+import { classifyTool, needsApproval } from '../../src/services/tools/toolPolicy';
 
-const ALL = ['web_search', 'calculator', 'get_current_datetime', 'my_location', 'add_calendar_event', 'write_file', 'draft_message', 'remember', 'search_knowledge_base', 'mcp_server_tool'];
+const ALL = ['web_search', 'calculator', 'get_current_datetime', 'my_location', 'add_calendar_event', 'write_file', 'draft_message', 'remember', 'search_knowledge_base', 'read_attached_document', 'mcp_server_tool'];
 
 describe('sending only the tools a message needs', () => {
   it('sends none of the built-in tools for small talk, and keeps tools from servers', () => {
@@ -16,6 +17,13 @@ describe('sending only the tools a message needs', () => {
   });
   it('keeps a tool already used in this chat for the follow-up', () => {
     expect(relevantTools('and for 300?', ALL, { used: ['calculator'] })).toContain('calculator');
+  });
+  it('offers scoped attachment reading for document questions and treats it as read-only', () => {
+    expect(relevantTools('Find the unique sentence near the end of the attached document', ALL)).toContain('read_attached_document');
+    expect(relevantTools('and what about the fees?', ['read_attached_document'], { chatHasAttachments: true })).toContain('read_attached_document');
+    expect(relevantTools('and what about the fees?', ['read_attached_document'])).toEqual([]);
+    expect(classifyTool('read_attached_document')).toBe('read');
+    expect(needsApproval(classifyTool('read_attached_document'))).toBe(false);
   });
   it('keeps knowledge-base search only in a project that has documents', () => {
     expect(relevantTools('summarise my notes', ALL, { projectHasDocs: true })).toContain('search_knowledge_base');
