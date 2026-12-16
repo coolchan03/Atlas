@@ -89,6 +89,12 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Added unit coverage for copy rejection and for a copy operation that resolves without producing a destination. Added `desktop/test/attachment-durability-test.cjs`, which copies a uniquely marked file from a path containing spaces, reloads the desktop filesystem module to simulate a fresh process, verifies the app-data copy remains readable, and confirms the old external grant is gone.
 - Verification: 3 focused Jest suites passed (164 tests); the complete desktop test suite passed. TypeScript, changed-file ESLint and `git diff --check` passed. PR #52 is open; its current GitHub checks are pending.
 
+## Windows pairing-code visibility audit
+
+- The pairing-confirmation code UI already exists in `NearbySyncSettings`; an incoming first-pair event updates the shared service status, and the open sync panel renders the code beside its confirmation button.
+- Extended `web/scripts/nearby-ui-test.mjs` to simulate an incoming phone-pair request after creating a Windows invitation and assert that the confirmation code appears and matches the invitation code.
+- Verification: production web build completed and the Playwright nearby UI check passed (`matchingCode: true`). This exercises the desktop host bridge and rendered UI, but not a real Windows Firewall/hotspot or physical Android-to-Windows network exchange; keep that as a device validation item.
+
 ## Next priorities
 
 1. Finish PR #50 regression CI, review its visible-string/platform migration, then merge it.
