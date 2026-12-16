@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`; PRs #45–#52 are merged and PR #53 is open at `430668333d82a6b85ccd390ce6bef1f14ce11250`. PR #53 adds privacy-scoped persistence and learning, an Installed skills capability, Business project workspaces/roundtables, sensitive text-file previews, and native diagnostic redaction. Its core CI [run 49929593431](https://github.com/coolchan03/Atlas/actions/runs/49929593431) was pending at the last verified check; verify its current result before merge. This branch redacts app-log and crash-journal entries before persistence and sanitizes retained legacy logs on read. The first log batch passed 4 suites/19 tests; the crash-journal follow-up passed 3 suites/9 tests; TypeScript, changed-file ESLint and `git diff --check` pass locally. Real Windows/Android attachment tests, model relaunch reproduction, cross-device sync, and physical device/performance validation remain open.
+- Current development branch: `fix/private-chat-task-retention`; PRs #45–#52 are merged and PR #53 is open (latest verified CI at commit `940bc8a98`: [run 49929955684](https://github.com/coolchan03/Atlas/actions/runs/49929955684) queued; later local changes still need their own CI). This branch redacts app-log and crash-journal entries before persistence, sanitizes retained legacy logs on read, and prevents private-session diagnostics from bypassing the central guard into the development viewer/file. The focused diagnostics batch passed 4 suites/11 tests; TypeScript, changed-file ESLint and `git diff --check` pass locally. Real Windows/Android attachment tests, model relaunch reproduction, cross-device sync, and physical device/performance validation remain open.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -21,6 +21,12 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - `src/utils/crashJournal.ts` now redacts each selected state-machine/error line and event before buffering it for disk. Reading older retained crash journals sanitizes and rewrites them before presenting them to the support report.
 - `__tests__/unit/utils/crashJournalLaunches.test.ts` verifies a newly written path, token and email are absent when the prior-launch journal is read. Related release-journal and app-log tests passed: 3 suites, 9 tests.
 - `npx tsc --noEmit`, changed-file ESLint and `git diff --check` passed locally. Native fatal reporting still needs real-device verification, including ensuring useful stack/engine context survives redaction.
+
+## Follow-up: prevent development logger privacy bypass
+
+- Audit found the `App.tsx` development logger wrapper continued writing directly to the in-memory debug viewer and dev-only disk logs even when the wrapped application logger suppressed private-session diagnostics.
+- Added `src/utils/developmentLogTap.ts` and wired `App.tsx` through its guard so private/protected session log lines never reach any of those three sinks. Ordinary development diagnostics retain their existing behavior.
+- `__tests__/unit/utils/developmentLogTap.test.ts` covers both suppression and ordinary logging. The combined privacy suites passed (4 suites, 11 tests); TypeScript, changed-file ESLint and `git diff --check` passed locally.
 
 ## Requirements checklist
 
