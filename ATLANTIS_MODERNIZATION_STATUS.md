@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `feat/atlantis-branding` for PR #50. PRs #45–#49 and #51 are merged. PR #52 is open; its core push and pull-request checks passed. PR #50's last committed core checks passed, and its Windows package build passed on the preceding committed version; the current visible-string follow-up is not yet committed or validated in CI.
+- Current development branch: `feat/atlantis-branding` for PR #50. PRs #45–#49, #51 and #52 are merged. PR #52's attachment durability fix passed both core checks. The visible-string follow-up is committed as `e50de34ce`; fresh PR checks and Windows packaging are running for it.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK. PR #50 renames the next public release title and APK asset to Atlantis; the tag and internal signed artifact name stay unchanged. The workflow supports a one-APK publish using `arm64_only=true`.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -14,7 +14,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 | Requirement | Status | Evidence / remaining work |
 |---|---|---|
 | Repository instructions and master plan read | Complete | `AGENTS.md` and the entire master plan read on this checkpoint. |
-| Windows chat attachment path, including document parsing and large-document retrieval | Partial | #41 fixed Windows file drops/routing; #43 added long-document retrieval; #44 added on-device OCR for scanned PDFs. PR #52 fixes silent fallback to an external or temporary URI when the durable copy fails and adds restart coverage; both core push and PR checks pass. Still needs end-to-end Windows user testing with PDF, DOCX, TXT, CSV and XLSX, unusual paths, multiple/large files, retries and unique-sentence retrieval. |
+| Windows chat attachment path, including document parsing and large-document retrieval | Partial | #41 fixed Windows file drops/routing; #43 added long-document retrieval; #44 added on-device OCR for scanned PDFs. Merged PR #52 (`dae2de0d8`) fixes silent fallback to an external or temporary URI when the durable copy fails and adds restart coverage. Still needs end-to-end Windows user testing with PDF, DOCX, TXT, CSV and XLSX, unusual paths, multiple/large files, retries and unique-sentence retrieval. |
 | Android regular ARM64 APK from current code | Complete for packaging | Build 584 is published with a single ARM64 APK; physical-device install/use still needs validation. |
 | Windows release from current code | Complete for packaging | Build 81 release is published with setup, portable and flash-drive assets. Physical user-machine validation remains. |
 | Preserve private-chat persistence and prevent incognito retrieval | Partial | Merged PR #45 blocks project/PIN-protected chats from global Ask-my-notes and omits About You/profile, saved facts, journal context and agent memories from private/PIN prompts. Merged PR #51 hides ephemeral private-chat tool calls from the global Tool Audit screen. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
@@ -51,6 +51,13 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - The statement output already uses the requested five fields (MM/DD/YYYY, full description, guessed vendor/customer, guessed account/category, signed amount); code performs cent-exact row and balance calculations, while guess fields are labeled.
 - Verification: statement parser/reader and CSV suites passed (2 suites, 37 tests), covering selectable and scanned pages, OCR fallback, an explicit vision re-read seam, exact columns, CSV escaping, completeness, and failure-to-tie reporting.
 - Remaining test gap: no single integration test currently exercises `readStatementOnDevice`'s end-to-end OCR -> conditional vision retry -> accepted/rejected reconciliation decision with its runtime services. The runtime behavior has been traced statically and the lower seams are covered.
+
+## Windows attachment durability fix (PR #52)
+
+- `src/services/documentService.ts` now rejects an attachment if its persistent app-data copy cannot be completed and verified by file size. It removes partial copies and reports the failure instead of registering the original temporary/external URI as a ready document.
+- Added coverage for copy errors, missing/truncated copies, and a desktop restart simulation with a filename containing spaces. The restart test confirms the app-data copy remains readable after the original external grant is unavailable.
+- Push and pull-request core checks passed; PR #52 merged to `main` as `dae2de0d848320f13ab7b606a7a829710826eef1`.
+- Remaining: exercise the Windows picker and chat with real PDF, DOCX, TXT, CSV and XLSX files, including external drives, multiple/large files, retries and unique-sentence retrieval.
 
 ## This batch: explicit tool disable behavior (PR #46)
 
@@ -105,8 +112,8 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Next priorities
 
-1. Commit/push the visible-string follow-up; pass fresh core CI and exact-commit Windows packaging on PR #50, then merge it.
-2. Merge PR #52 after its passing core CI; complete manual Windows attachment coverage later.
+1. Pass fresh core CI and exact-commit Windows packaging on PR #50, then merge it.
+2. Complete manual Windows attachment coverage for PDF, DOCX, TXT, CSV and XLSX, including multiple, large, external-drive and retry cases.
 3. Audit remaining cross-scope retrieval, export, indexing and persistence paths against incognito/project isolation; fix confirmed leaks with tests.
 4. Continue through the master plan; the visual redesign remains deferred for discussion, and this checklist is not completion of the full app audit.
 
