@@ -633,7 +633,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     deps.activeModel,
     { isRemote },
   );
-  const messagesForContext = buildMessagesForContext(targetConversationId, researchMessage, systemPrompt, activeTools.includes('read_attached_document'));
+  const messagesForContext = buildMessagesForContext(targetConversationId, researchMessage, systemPrompt, activeTools.includes('manage_document') || activeTools.includes('read_attached_document'));
   deps.setResearchStatus?.(null);
   await prepareContext(setDebugInfo, systemPrompt, messagesForContext);
   try {

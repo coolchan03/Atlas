@@ -1,6 +1,6 @@
 import { useProjectStore } from '../../src/stores/projectStore';
-import { applyProjectScope, withGroup, groupIsOn, TOOL_GROUPS, PROJECT_TOOL_IDS, toolsForConversation } from '../../src/services/tools/chatTools';
-import { AVAILABLE_TOOLS } from '../../src/services/tools';
+import { applyProjectScope, withGroup, groupIsOn, TOOL_GROUPS, PROJECT_TOOL_IDS, toolsForConversation, canonicalizeToolIds } from '../../src/services/tools/chatTools';
+import { AVAILABLE_TOOLS, getToolsAsOpenAISchema } from '../../src/services/tools';
 
 describe('tool permission groups', () => {
   it('only name tools that exist', () => {
@@ -19,6 +19,19 @@ describe('tool permission groups', () => {
     expect(TOOL_GROUPS.find((g) => g.id === 'skills')?.tools).toEqual(['activate_skill']);
     expect(withGroup([], ['activate_skill'], true)).toEqual(['activate_skill']);
     expect(withGroup(['activate_skill'], ['activate_skill'], false)).toEqual([]);
+  });
+  it('migrates legacy file capabilities to one visible document capability', () => {
+    expect(canonicalizeToolIds(['web_search', 'read_file', 'write_file', 'edit_document', 'read_spreadsheet']))
+      .toEqual(['web_search', 'manage_document']);
+    expect(AVAILABLE_TOOLS.find((tool) => tool.id === 'manage_document')?.hidden).toBeFalsy();
+    for (const id of ['read_file', 'write_file', 'open_file', 'edit_document', 'read_spreadsheet']) {
+      expect(AVAILABLE_TOOLS.find((tool) => tool.id === id)?.hidden).toBe(true);
+    }
+    const ids = getToolsAsOpenAISchema(['read_file', 'write_file', 'manage_document']).map((tool) => tool.function.name);
+    expect(ids).toEqual(['manage_document']);
+  });
+  it('sends legacy chat document choices as one current capability', () => {
+    expect(toolsForConversation({ enabledTools: ['read_file', 'write_file', 'web_search'] })).toEqual(['manage_document', 'web_search']);
   });
   it('keeps study, maths and project-document tools out of regular chats', () => {
     const all = ['web_search', 'study_math', 'science_data', 'study_helpers', 'update_project_document', 'search_knowledge_base', 'practice_clients'];

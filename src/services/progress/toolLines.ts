@@ -37,6 +37,7 @@ const LINES: Record<string, Lines> = {
   write_file: { now: (a) => `Writing ${fileName(a.path)}`, done: (a) => `Wrote ${fileName(a.path)}` },
   list_files: { now: (a) => `Looking at the files in ${named(a.path ?? a.folder, 'the folder')}`, done: () => 'Listed the files' },
   open_file: { now: (a) => `Opening ${fileName(a.path)}`, done: (a) => `Opened ${fileName(a.path)}` },
+  manage_document: { now: (a) => `${String(a.action ?? 'Working with')} ${fileName(a.path ?? a.title ?? 'document')}`, done: (a) => `${String(a.action ?? 'Finished')} ${fileName(a.path ?? a.title ?? 'document')}` },
   coding_task: { now: (a) => `Writing code:${quoted(a.task)}`, done: () => 'Finished the coding step' },
   coding_tasks: { now: () => 'Working through several coding tasks', done: () => 'Finished the coding tasks' },
   debug_code: { now: () => 'Looking for the cause of the bug', done: () => 'Finished looking into the bug' },

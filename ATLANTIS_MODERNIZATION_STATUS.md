@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`. PRs #45–#49, #51, #52 and #50 are merged; PR #53 is open and its latest CI is pending.
+- Current development branch: `fix/private-chat-task-retention`. PRs #45–#49, #51, #52 and #50 are merged; PR #53 is open. The latest GitHub TypeScript/Jest check on commit `1b13eba1b` passed.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -138,12 +138,19 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Still missing against `docs/design/AUTONOMOUS_LEARNING_ARCHITECTURE.md`: fidelity-checked consolidation of verified claims into concise fact summaries with source-version links; a measured multi-variant promotion gate; automatic A–G benchmark harness; priority scoring; and a complete task lifecycle ledger. Current exams measure whether approved stored memory/sources help, but do not by themselves prove each memory change helped.
 - `docs/design/LEARNING_ARCHITECTURE_AUDIT.md` remains the detailed gap map. Build on the existing provenance-rich claims, playbook and knowledge-card views; avoid duplicating memory structures without a demonstrated retrieval need.
 
+## Consolidated document capability (current batch)
+
+- Replaced the model-facing split across file read/write/open, attachment read, Office/PDF edit/create, CSV read and PDF create with one `manage_document` capability. Its actions cover reading workspace files and chat attachments, opening files, saving text, editing supported formats and creating Word, spreadsheet, presentation and PDF documents. Existing format implementations remain the back-end; legacy handlers stay registered for stored compatibility but their schemas and picker entries are hidden.
+- Saved app, agent and chat tool selections migrate old document tool IDs to `manage_document`; project chats receive the unified capability by default. Attachment follow-up retrieval recognizes the consolidated capability. Document tools are task-relevant filtered. Reads are non-mutating; open, save, edit and create calls require the existing per-chat approval gate. Text file writes still show the existing path/content preview before creating or replacing files.
+- Added behavior and integration coverage for old tool-choice migration, schema hiding, CSV/file routing, chat-scoped writes, empty-write refusal, attachment follow-up availability and approval behavior. Focused validation: 5 Jest suites / 37 tests passed; TypeScript, changed-file ESLint and `git diff --check` passed. This batch is implemented locally but not yet committed or pushed.
+- Remaining validation: inspect format-specific preview and replacement behavior for PDF and Office writes, verify Windows attachment access with a unique sentence through model context, and run the broader relevant tool/project/attachment suites.
+
 ## Next priorities
 
-1. Connect the dedicated multi-agent Business roundtable to project context with project-safe session storage and project-wide memory updates.
-2. Consolidate document/file actions and progressively disclose specialized tools; keep destructive operations behind previews/approval.
+1. Finish and commit the document capability consolidation; validate replacement previews and Windows attachment context end to end.
+2. Connect the dedicated multi-agent Business roundtable to project context with project-safe session storage and project-wide memory updates.
 3. Continue the requested learning-loop work with evidence-backed memory consolidation and evaluation, then implement the remaining capability, artifact and platform requests in master-plan order.
-4. After the requested feature batch, resume the broad privacy, retrieval, export, indexing and background-persistence audit. The visual redesign remains deferred for discussion; this checklist is not completion of the full app audit.
+4. After the requested feature batch, resume the broad privacy, retrieval, export, indexing and background-persistence audit. The visual redesign and rebrand remain deferred to the end; this checklist is not completion of the full app audit.
 
 ## Known external validation limits
 

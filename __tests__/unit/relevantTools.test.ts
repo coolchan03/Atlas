@@ -28,6 +28,10 @@ describe('sending only the tools a message needs', () => {
     expect(classifyTool('read_attached_document')).toBe('read');
     expect(needsApproval(classifyTool('read_attached_document'))).toBe(false);
   });
+  it('keeps the consolidated document tool available for a follow-up about a chat attachment', () => {
+    expect(relevantTools('and what about the fees?', ['manage_document'], { chatHasAttachments: true })).toContain('manage_document');
+    expect(relevantTools('and what about the fees?', ['manage_document'])).toEqual([]);
+  });
   it('keeps knowledge-base search only in a project that has documents', () => {
     expect(relevantTools('summarise my notes', ALL, { projectHasDocs: true })).toContain('search_knowledge_base');
     expect(relevantTools('summarise my notes', ALL)).not.toContain('search_knowledge_base');

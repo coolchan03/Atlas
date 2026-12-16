@@ -11,7 +11,7 @@ import { AVAILABLE_TOOLS } from '../../services/tools/registry';
 import { toolOfferedHere } from '../../services/tools/shellTool';
 import { useAppStore, useChatStore } from '../../stores';
 import { useAgentStore } from '../../stores/agentStore';
-import { resetChatTools, toggleChatTool, toolSourceFor, toolsForConversation, setChatToolGroup, withGroup, groupIsOn, TOOL_GROUPS, toolSections, PROJECT_TOOL_IDS, projectKindOf, projectToolIdsFor } from '../../services/tools/chatTools';
+import { resetChatTools, toggleChatTool, toolSourceFor, toolsForConversation, setChatToolGroup, withGroup, groupIsOn, TOOL_GROUPS, toolSections, PROJECT_TOOL_IDS, projectKindOf, projectToolIdsFor, canonicalizeToolIds } from '../../services/tools/chatTools';
 import { useToolApprovals, setToolAllowedForChat, allowToolsForChat } from '../../services/tools/toolApprovals';
 import { useToolKillSwitch } from '../../services/tools/killSwitch';
 import { classifyTool, needsApproval } from '../../services/tools/toolPolicy';
@@ -101,7 +101,7 @@ export const ToolsScreen: React.FC = () => {
   const conv = useChatStore(st => (conversationId ? st.conversations.find(c => c.id === conversationId) : undefined));
   const agentName = useAgentStore(st => st.agents.find(a => a.id === conv?.agentId)?.name);
   const appTools = useAppStore(st => st.settings.enabledTools);
-  const enabledTools = conv ? toolsForConversation(conv) : appTools || [];
+  const enabledTools = conv ? toolsForConversation(conv) : canonicalizeToolIds(appTools || []);
   const source = conv ? toolSourceFor(conv) : null;
   const updateSettings = useAppStore(st => st.updateSettings);
   const safeMode = !!useAppStore(st => st.settings.safeMode);
@@ -109,7 +109,7 @@ export const ToolsScreen: React.FC = () => {
 
   const handleToggleTool = (toolId: string) => {
     if (conv) { toggleChatTool(conv.id, toolId); return; }
-    const cur = useAppStore.getState().settings.enabledTools || [];
+    const cur = canonicalizeToolIds(useAppStore.getState().settings.enabledTools || []);
     updateSettings({
       enabledTools: cur.includes(toolId) ? cur.filter(id => id !== toolId) : [...cur, toolId],
     });
@@ -117,10 +117,10 @@ export const ToolsScreen: React.FC = () => {
 
   const inProject = !conv || !!conv.projectId;
   const kindTools = projectToolIdsFor(projectKindOf(conv?.projectId));
-  const shownTools = AVAILABLE_TOOLS.filter(t => toolOfferedHere(t) && (!PROJECT_TOOL_IDS.includes(t.id) || (inProject && (!conv || kindTools.includes(t.id)))));
+  const shownTools = AVAILABLE_TOOLS.filter(t => !t.hidden && toolOfferedHere(t) && (!PROJECT_TOOL_IDS.includes(t.id) || (inProject && (!conv || kindTools.includes(t.id)))));
   const toggleGroup = (tools: string[], on: boolean) => {
     if (conv) { setChatToolGroup(conv.id, tools, on); return; }
-    updateSettings({ enabledTools: withGroup(useAppStore.getState().settings.enabledTools || [], tools, on) });
+    updateSettings({ enabledTools: withGroup(canonicalizeToolIds(useAppStore.getState().settings.enabledTools || []), tools, on) });
   };
   const allGroupTools = TOOL_GROUPS.flatMap(g => g.tools);
 

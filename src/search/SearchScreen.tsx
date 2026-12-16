@@ -30,7 +30,7 @@ export const SearchScreen: React.FC = () => {
   const recent = useCommandPalette(s => s.recent);
   const commandMode = !query.trim() || query.trimStart().startsWith('>');
   const hits = useMemo(
-    () => commandMode ? commandHits(query, favorites, recent) : [...searchEverything(query, { conversations, projects, agents, tools: AVAILABLE_TOOLS, models: models.map((m) => ({ id: m.id, name: m.name })) }), ...searchDocuments(query, projects)],
+    () => commandMode ? commandHits(query, favorites, recent) : [...searchEverything(query, { conversations, projects, agents, tools: AVAILABLE_TOOLS.filter(t => !t.hidden), models: models.map((m) => ({ id: m.id, name: m.name })) }), ...searchDocuments(query, projects)],
     [query, commandMode, favorites, recent, conversations, projects, models, agents],
   );
   const [suggested, setSuggested] = useState<{ query: string; hits: SearchHit[] } | null>(null);

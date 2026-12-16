@@ -27,7 +27,11 @@ const SEND_TOOLS = new Set(['browse_click', 'browse_type']);
 const SEND_PATTERN = /^github_(create|comment|merge|post|close|reopen|review|push|delete)/;
 const NETWORK_PATTERN = /^github_/;
 
-export function classifyTool(name: string): ToolRiskClass {
+export function classifyTool(name: string, args?: Record<string, unknown>): ToolRiskClass {
+  if (name === 'manage_document') {
+    const action = args?.action;
+    return action === 'read' || action === 'read_attachment' ? 'read' : 'write';
+  }
   if (SEND_TOOLS.has(name) || SEND_PATTERN.test(name)) return 'send';
   if (NETWORK_TOOLS.has(name) || NETWORK_PATTERN.test(name) || EXTRA_NETWORK_TOOLS.has(name)) return 'network';
   if (READ_TOOLS.has(name) || EXTRA_READ_TOOLS.has(name)) return 'read';

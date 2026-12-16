@@ -42,7 +42,7 @@ function audit({ call, risk, chatId, status, startMs }: AuditEvent): void {
 /** Runs `run` only if the kill switch is off and the person allowed this risk class for the chat. Every outcome is audited. */
 export async function runGatedTool(call: ToolCall, chatId: string | undefined, run: () => Promise<ToolResult>): Promise<ToolResult> {
   const start = Date.now();
-  const risk = classifyTool(call.name);
+  const risk = classifyTool(call.name, call.arguments);
   const refusal = refusalFor(call.name, risk, chatId);
   if (refusal) {
     audit({ call, risk, chatId, status: 'refused', startMs: start });

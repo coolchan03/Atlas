@@ -16,6 +16,22 @@ beforeEach(() => {
 });
 
 describe('tool approval policy', () => {
+  it('allows managed document reads without approval but requires approval for open and write actions', async () => {
+    const read: ToolCall = { id: 'doc-read', name: 'manage_document', arguments: { action: 'read' } };
+    const open: ToolCall = { id: 'doc-open', name: 'manage_document', arguments: { action: 'open' } };
+    const save: ToolCall = { id: 'doc-save', name: 'manage_document', arguments: { action: 'save' } };
+    const run = jest.fn(async () => doneResult('manage_document'));
+
+    await runGatedTool(read, CHAT, run);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect((await runGatedTool(open, CHAT, run)).error).toMatch(/needs the person's yes/);
+    expect((await runGatedTool(save, CHAT, run)).error).toMatch(/needs the person's yes/);
+
+    useToolApprovals.getState().allowForChat(CHAT, 'manage_document');
+    await runGatedTool(open, CHAT, run);
+    await runGatedTool(save, CHAT, run);
+    expect(run).toHaveBeenCalledTimes(3);
+  });
   it('refuses a send tool call without approval and runs it once the chat allows that tool', async () => {
     const call: ToolCall = { id: 'c1', name: 'browse_click', arguments: { selector: '#send' } };
     const run = jest.fn(async () => doneResult('browse_click'));

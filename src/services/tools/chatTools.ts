@@ -38,7 +38,7 @@ export const PROJECT_KIND_TOOLS: Record<string, string[]> = {
 export const projectToolIdsFor = (kind?: string): string[] => [...PROJECT_BASE_TOOL_IDS, ...(PROJECT_KIND_TOOLS[kind ?? 'general'] ?? [])];
 
 /** Project chats also get these by default: reading the project's files and remembering things. Other chats keep their own choice. */
-export const PROJECT_DEFAULT_TOOL_IDS = ['read_file', 'read_attached_document', 'list_files', 'remember'];
+export const PROJECT_DEFAULT_TOOL_IDS = ['manage_document', 'list_files', 'remember'];
 
 /**
  * Permissions in a few switches instead of one per tool. Atlas only sends the model the tools a message could use
@@ -47,7 +47,7 @@ export const PROJECT_DEFAULT_TOOL_IDS = ['read_file', 'read_attached_document', 
 export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
   { id: 'facts', label: 'Check facts and the web', hint: 'Search the web, open links, know the date and time, use the calculator, look up FDA drug labels, check the latest accounting standards', tools: ['web_search', 'read_url', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'drug_label', 'standards_check'] },
   { id: 'calendar', label: 'Calendar', hint: 'Read your events, and add one (asks first)', tools: ['calendar_events', 'add_calendar_event'] },
-  { id: 'files', label: 'Files', hint: 'List and read files and chat attachments; write and open files, build web pages (asks before writing)', tools: ['list_files', 'read_file', 'read_attached_document', 'write_file', 'edit_document', 'edit_spreadsheet', 'edit_presentation', 'create_document', 'create_spreadsheet', 'create_presentation', 'edit_pdf', 'build_mini_app', 'youtube_transcript', 'create_web_page', 'open_file', 'coding_task', 'read_spreadsheet', 'ask_person', 'statement_to_csv'] },
+  { id: 'files', label: 'Files', hint: 'List and work with files and chat attachments; changes and opening files require approval', tools: ['list_files', 'manage_document', 'build_mini_app', 'youtube_transcript', 'create_web_page', 'coding_task', 'read_spreadsheet', 'ask_person', 'statement_to_csv'] },
   { id: 'roles', label: 'Roles', hint: 'Start a role that works through a task list under time, step and spending limits, and waits when it needs you', tools: ['start_role', 'role_status', 'answer_role', 'stop_role'] },
   { id: 'music', label: 'Make music', hint: 'Ask for a tune and a hidden composer with dozens of instruments writes and plays it (instrumental only)', tools: ['make_music'] },
   { id: 'steps', label: 'Big jobs in steps', hint: 'A request with several parts, or a long text, is split into small steps and done one at a time, so a small model is not overwhelmed', tools: ['work_in_steps'] },
@@ -117,10 +117,21 @@ export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): st
   // Project capabilities are defaults, not a permission override. Once the user has
   // saved a chat-specific list, honor it exactly (subject to project kind and coder limits).
   const includeProjectDefaults = !!projectId && !Array.isArray(conv?.enabledTools);
-  const scoped = gateCodingTools(applyProjectScope(chosenTools(conv, appDefaults), !!projectId, {
+  const scoped = gateCodingTools(applyProjectScope(canonicalizeToolIds(chosenTools(conv, appDefaults)), !!projectId, {
     kind: projectKindOf(projectId), includeProjectDefaults,
   }), conv);
   return projectId && projectKindOf(projectId) !== 'business' ? scoped.filter((t) => t !== 'practice_clients') : scoped;
+}
+
+const LEGACY_DOCUMENT_TOOL_IDS = new Set(['read_file', 'read_attached_document', 'write_file', 'open_file', 'edit_document', 'edit_spreadsheet', 'edit_presentation', 'edit_pdf', 'create_document', 'create_spreadsheet', 'create_presentation', 'read_spreadsheet', 'write_pdf']);
+/** Migrate saved tool choices so old installs gain one Files permission switch. */
+export function canonicalizeToolIds(ids: string[]): string[] {
+  const migrated: string[] = [];
+  for (const id of ids) {
+    const normalized = LEGACY_DOCUMENT_TOOL_IDS.has(id) ? 'manage_document' : id;
+    if (!migrated.includes(normalized)) migrated.push(normalized);
+  }
+  return migrated;
 }
 
 function chosenTools(conv: ChatLike, appDefaults?: string[]): string[] {

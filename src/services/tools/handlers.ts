@@ -29,6 +29,7 @@ import { PLAN_FIRST_MESSAGE, hasPlan, markPlanned } from '../../coding/bigTaskPl
 import { isBigTask } from '../../coding/codingChat';
 import { pathForChat } from '../../coding/workFolder';
 import { EXTRA_TOOL_IDS, runExtraTool } from './extraTools';
+import { runManageDocument } from '../../documents/manageDocument';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
   const durationMs = Date.now() - start;
@@ -103,6 +104,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
       .find((item: { id: string }) => item.id === call.context?.conversationId);
     return require('../chat/attachmentReader').readConversationAttachment(conversation, attachmentId, Number(call.arguments?.offset) || 0);
   }
+  if (call.name === 'manage_document') return runManageDocument(call.arguments ?? {}, call.context?.conversationId);
   // Research-library tools (library_search, library_read ...) live in their own module.
   if (call.name.startsWith('library_')) return (await import('../researchLibrary/tools')).runLibraryTool(call.name, call.arguments, call.context?.projectId);
   // Coding tasks write files into the workspace and reply with paths only (see src/coding/codingTool.ts).

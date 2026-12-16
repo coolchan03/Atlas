@@ -6,11 +6,14 @@ import { PERSON_TOOL_SPECS } from './personToolSpecs';
 import { RESUME_TOOL_SPECS } from './resumeToolSpecs';
 import { WORK_TOOL_SPECS } from './workToolSpecs';
 import { SKILL_TOOL_SPECS } from '../../skills/skillToolSpec';
+import { MANAGE_DOCUMENT_TOOL } from '../../documents/manageDocument';
+import { LEGACY_FILE_TOOL_SPECS } from './legacyFileToolSpecs';
 import { ROLE_TOOL_SPECS } from './roleToolSpecs';
 import { CODING_TOOL_DEF } from '../../coding/codingTool';
 import { GAME_SHEET_TOOL_SPECS } from '../../game/gameSheetTool'; import { STATEMENT_TOOL_SPECS } from '../../accounting/statementTool'; import { PDF_TOOL_SPECS } from '../pdf/pdfTool'; import { toolOfferedHere, SHELL_TOOL_SPECS } from './shellTool'; import { DATABASE_TOOL_SPECS } from '../../database/dbTool'; import { CRM_TOOL_SPECS } from '../../crm/crmTool'; import { DOCUMENT_EDIT_TOOL_SPECS } from '../../documents/documentEdit'; import { OFFICE_CREATE_TOOL_SPECS } from '../../documents/officeCreate'; import { PDF_EDIT_TOOL_SPECS } from '../../pdfEdit/pdfEditTool'; import { GIT_STEPS_TOOL_SPECS } from '../../coding/gitStepsTool'; import { MINI_APP_TOOL_SPECS } from '../../miniapp/miniApp'; import { YOUTUBE_TOOL_SPECS } from '../../youtube/fetchTranscript';
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   ...RESUME_TOOL_SPECS, ...ATTACHMENT_TOOL_SPECS,
+  MANAGE_DOCUMENT_TOOL,
   ...WORK_TOOL_SPECS,
   ...ROLE_TOOL_SPECS,
   {
@@ -239,23 +242,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     description: 'List files and folders on the phone. Default is the Atlas workspace folder.', icon: 'folder',
     parameters: { path: { type: 'string', description: 'Folder path (optional, relative to the workspace or absolute)' } },
   },
-  {
-    id: 'read_file', name: 'read_file', displayName: 'Read file',
-    description: 'Read a text file (txt, md, html, csv, json, code) or the text of a PDF/Word file on the phone.', icon: 'file-text',
-    parameters: {
-      path: { type: 'string', description: 'File path', required: true },
-      offset: { type: 'number', description: 'Character position to start from, for long files (default 0)' },
-    },
-  },
-  {
-    id: 'write_file', name: 'write_file', displayName: 'Write file',
-    description: 'Create or change a text/markdown/html/csv file on the phone. The user is asked to approve first.', icon: 'edit',
-    parameters: {
-      path: { type: 'string', description: 'File path, e.g. notes/plan.md', required: true },
-      content: { type: 'string', description: 'Full file content', required: true },
-      append: { type: 'boolean', description: 'true to add to the end instead of replacing' },
-    },
-  },
+  ...LEGACY_FILE_TOOL_SPECS,
   {
     id: 'create_web_page', name: 'create_web_page', displayName: 'Build web page',
     description: 'Build a web page or small website (complete HTML with CSS/JS inside) and open it for preview. The user approves first.', icon: 'globe',
@@ -263,11 +250,6 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       name: { type: 'string', description: 'Site name', required: true },
       html: { type: 'string', description: 'Complete HTML document', required: true },
     },
-  },
-  {
-    id: 'open_file', name: 'open_file', displayName: 'Open file',
-    description: 'Open a file on the phone in the right app (browser, document viewer).', icon: 'external-link',
-    parameters: { path: { type: 'string', description: 'File path', required: true } },
   },
   {
     id: 'calendar_events', name: 'calendar_events', displayName: 'Read calendar',
@@ -465,9 +447,12 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   CODING_TOOL_DEF, ...EXTRA_TOOL_SPECS,
 ];
 
+const LEGACY_DOCUMENT_TOOLS = new Set(['read_file', 'read_attached_document', 'write_file', 'open_file', 'edit_document', 'edit_spreadsheet', 'edit_presentation', 'edit_pdf', 'create_document', 'create_spreadsheet', 'create_presentation', 'read_spreadsheet', 'write_pdf']);
+AVAILABLE_TOOLS.forEach((tool) => { if (LEGACY_DOCUMENT_TOOLS.has(tool.id)) tool.hidden = true; });
+
 export function getToolsAsOpenAISchema(enabledToolIds: string[]) {
   return AVAILABLE_TOOLS
-    .filter(tool => enabledToolIds.includes(tool.id) && toolOfferedHere(tool))
+    .filter(tool => !tool.hidden && enabledToolIds.includes(tool.id) && toolOfferedHere(tool))
     .map(tool => ({
       type: 'function' as const,
       function: {
@@ -493,7 +478,7 @@ export function getToolsAsOpenAISchema(enabledToolIds: string[]) {
     }));
 }
 export function buildToolSystemPromptHint(enabledToolIds: string[]): string {
-  const enabledTools = AVAILABLE_TOOLS.filter(t => enabledToolIds.includes(t.id));
+  const enabledTools = AVAILABLE_TOOLS.filter(t => !t.hidden && enabledToolIds.includes(t.id));
   if (enabledTools.length === 0) return '';
   const toolList = enabledTools.map(t => `- ${t.name}: ${t.describe?.() ?? t.description}`).join('\n');
   return `\n\nTools available:\n${toolList}\nUse these tools proactively and precisely - call the right tool at the right moment rather than guessing or saying you cannot help.`;
