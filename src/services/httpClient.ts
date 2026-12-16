@@ -46,6 +46,11 @@ const DEFAULT_RETRY_DELAY = 1000; // 1 second
 
 const SAFE_TO_REPEAT = new Set(['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']);
 
+/** Server error bodies can echo a request, so expose only the status and body length to callers and persistent logs. */
+function httpError(status: number, body: string): Error {
+  return new Error(body ? `HTTP ${status}: server returned an error body (${body.length} characters)` : `HTTP ${status}: Unknown error`);
+}
+
 /** Reads the response body (JSON when the server says so, else text). */
 async function readBody<T>(response: Response): Promise<T> {
   const contentType = response.headers.get('content-type') || '';
@@ -86,7 +91,7 @@ export async function fetchWithTimeout<T = unknown>(
 
       if (!response.ok) {
         const errorText = await response.text().catch(() => 'Unknown error');
-        throw new Error(`HTTP ${response.status}: ${errorText}`);
+        throw httpError(response.status, errorText === 'Unknown error' ? '' : errorText);
       }
       return await readBody<T>(response);
     } catch (error) {
@@ -168,10 +173,8 @@ export async function createStreamingRequest(
             reject(err);
           }
         } else {
-          // Log the full server error body — a bare "HTTP 400" is undiagnosable; the body
-          // (e.g. llama.cpp's "failed to parse grammar") is what tells you what to fix.
-          logger.error(`[HttpClient] HTTP ${xhr.status} error body: ${xhr.responseText || '(empty)'}`);
-          reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText || 'Unknown error'}`));
+          logger.error(`[HttpClient] HTTP ${xhr.status}; server error body length=${xhr.responseText.length}`);
+          reject(httpError(xhr.status, xhr.responseText));
         }
       }
     };
@@ -281,10 +284,8 @@ export async function createNDJSONStreamingRequest(
           }
           resolve();
         } else {
-          // Log the full server error body — a bare "HTTP 400" is undiagnosable; the body
-          // (e.g. llama.cpp's "failed to parse grammar") is what tells you what to fix.
-          logger.error(`[HttpClient] HTTP ${xhr.status} error body: ${xhr.responseText || '(empty)'}`);
-          reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText || 'Unknown error'}`));
+          logger.error(`[HttpClient] HTTP ${xhr.status}; server error body length=${xhr.responseText.length}`);
+          reject(httpError(xhr.status, xhr.responseText));
         }
       }
     };

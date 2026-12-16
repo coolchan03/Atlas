@@ -7,6 +7,7 @@
 
 import { OpenAICompatibleProvider, createOpenAIProvider } from '../../../../src/services/providers/openAICompatibleProvider';
 import * as httpClient from '../../../../src/services/httpClient';
+import { appLogLines, clearAppLog } from '../../../../src/utils/appLog';
 
 // Mock httpClient
 jest.mock('../../../../src/services/httpClient', () => ({
@@ -558,9 +559,10 @@ describe('OpenAICompatibleProvider', () => {
     });
 
     it('handles stream error message and calls onError', async () => {
+      clearAppLog();
       const mockStream = httpClient.createStreamingRequest as jest.Mock;
       mockStream.mockImplementation((_url, _req, onEvent) => {
-        onEvent({ data: '{"error":{"message":"rate limit exceeded"}}' });
+        onEvent({ data: '{"error":{"message":"PRIVATE-CHAT-SENTINEL rate limit exceeded","type":"server_error","code":"429"}}' });
         return Promise.resolve();
       });
 
@@ -572,7 +574,9 @@ describe('OpenAICompatibleProvider', () => {
         { onToken: jest.fn(), onComplete, onError }
       );
 
-      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'rate limit exceeded' }));
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('server_error/429') }));
+      expect(onError.mock.calls[0][0].message).not.toContain('PRIVATE-CHAT-SENTINEL');
+      expect(appLogLines().map((line) => line.message).join('\n')).not.toContain('PRIVATE-CHAT-SENTINEL');
       expect(onComplete).not.toHaveBeenCalled();
     });
 

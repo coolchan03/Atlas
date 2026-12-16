@@ -17,6 +17,7 @@ import {
   createStreamingRequest,
   createNDJSONStreamingRequest,
 } from '../../../src/services/httpClient';
+import { appLogLines, clearAppLog } from '../../../src/utils/appLog';
 
 // Mock React Native FS
 jest.mock('react-native-fs', () => ({
@@ -27,6 +28,7 @@ jest.mock('react-native-fs', () => ({
 }));
 
 describe('httpClient', () => {
+  beforeEach(() => clearAppLog());
   // ─── SSE Parsing Tests ─────────────────────────────────────────────────────
 
   describe('parseSSEStream', () => {
@@ -326,6 +328,23 @@ describe('httpClient', () => {
 
       await expect(fetchWithTimeout('http://test.com/missing', { timeout: 5000 }))
         .rejects.toThrow('HTTP 404');
+    });
+
+    it('does not retain server error bodies that may echo a private request', async () => {
+      const privateText = 'PRIVATE-CHAT-SENTINEL account details';
+      jest.spyOn(global, 'fetch').mockResolvedValue({
+        ok: false,
+        status: 400,
+        text: () => Promise.resolve(privateText),
+      } as Response);
+
+      let errorText = '';
+      try { await fetchWithTimeout('http://test.com/error', { timeout: 5000 }); }
+      catch (error) { errorText = String(error); }
+
+      expect(errorText).toMatch(/HTTP 400/);
+      expect(errorText).not.toContain(privateText);
+      expect(appLogLines().map((line) => line.message).join('\n')).not.toContain(privateText);
     });
 
     it('should timeout after specified duration', async () => {
