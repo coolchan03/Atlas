@@ -57,6 +57,23 @@ describe('tool approval policy', () => {
     expect(run).toHaveBeenCalledTimes(1);
     expect(ran.content).toBe('browse_click done');
   });
+  it('requires a chat-specific yes before reading precise device location', async () => {
+    const locationChat = 'ordinary-location-chat';
+    useChatStore.setState({ conversations: [{ id: locationChat, isPrivate: false }], activeConversationId: locationChat } as any);
+    const call: ToolCall = { id: 'location-read', name: 'my_location', arguments: {} };
+    const run = jest.fn(async () => doneResult('my_location'));
+
+    const refused = await runGatedTool(call, locationChat, run);
+    expect(run).not.toHaveBeenCalled();
+    expect(refused.error).toMatch(/needs the person's yes/);
+
+    useToolApprovals.getState().allowForChat(locationChat, 'my_location');
+    const allowed = await runGatedTool(call, locationChat, run);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(allowed.content).toBe('my_location done');
+    const [entry] = useToolAudit.getState().entries;
+    expect(entry).toMatchObject({ tool: 'my_location', risk: 'sensitive-read', status: 'ok' });
+  });
 });
 
 describe('tool audit log', () => {

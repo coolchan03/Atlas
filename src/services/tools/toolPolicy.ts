@@ -1,17 +1,17 @@
 /**
- * Risk class of each tool call. Only `read` runs without a yes from the person.
+ * Risk class of each tool call. Only ordinary `read` runs without a yes from the person.
  * Anything not listed here is `write`, so a new or unknown tool (including MCP tools) needs approval by default.
  */
 import { EXTRA_NETWORK_TOOLS, EXTRA_READ_TOOLS } from './extraPolicy';
 
-export type ToolRiskClass = 'read' | 'write' | 'network' | 'send';
+export type ToolRiskClass = 'read' | 'sensitive-read' | 'write' | 'network' | 'send';
 
 const READ_TOOLS = new Set([
   'calculator', 'random_number', 'roll_dice', 'game_sheet', 'get_current_datetime', 'get_device_info',
   'activate_skill',
   'search_knowledge_base', 'search_offline_library', 'library_search', 'library_find_reference',
   'library_read', 'library_versions', 'library_related', 'library_status', 'list_files', 'read_file', 'read_attached_document',
-  'calendar_events', 'my_location', 'learned_knowledge', 'list_maps', 'map_places', 'study_math',
+  'calendar_events', 'learned_knowledge', 'list_maps', 'map_places', 'study_math',
   'study_helpers', 'role_status', 'needs_person', 'check_continuity', 'morning_digest', 'ask_person', 'read_spreadsheet',
   'read_receipt', 'check_expense', 'contractor_report', 'month_end_status', 'tax_year_gaps', 'literature_table', 'replication_plan', 'plan_worktree', 'pr_checklist', 'check_writing_style', 'review_skill', 'triage_log', 'invoice_total', 'check_docs_drift',
   'check_chapter_budgets', 'export_book', 'lesson_slides', 'check_pass_rates', 'draft_coding_rule', 'step_plan', 'build_gate_plan',
@@ -28,6 +28,7 @@ const SEND_PATTERN = /^github_(create|comment|merge|post|close|reopen|review|pus
 const NETWORK_PATTERN = /^github_/;
 
 export function classifyTool(name: string, args?: Record<string, unknown>): ToolRiskClass {
+  if (name === 'my_location') return 'sensitive-read';
   if (name === 'manage_document') {
     const action = args?.action;
     return action === 'read' || action === 'read_attachment' ? 'read' : 'write';

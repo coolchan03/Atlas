@@ -18,6 +18,10 @@ describe('sending only the tools a message needs', () => {
   it('keeps a tool already used in this chat for the follow-up', () => {
     expect(relevantTools('and for 300?', ALL, { used: ['calculator'] })).toContain('calculator');
   });
+  it('requires approval before a tool reads precise device location', () => {
+    expect(classifyTool('my_location')).toBe('sensitive-read');
+    expect(needsApproval(classifyTool('my_location'))).toBe(true);
+  });
   it('keeps enabled skill activation available for the model to choose', () => {
     expect(relevantTools('hello', ['activate_skill'])).toEqual(['activate_skill']);
   });

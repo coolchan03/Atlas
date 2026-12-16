@@ -132,8 +132,8 @@ const ChatApprovalSwitch: React.FC<{ chatId: string; tools: { id: string }[]; al
   return (
     <View style={styles.toolRow} testID="tool-approve-all-row">
       <View style={styles.toolInfo}>
-        <Text style={styles.toolName}>Allow tools that change things in this chat</Text>
-        <Text style={styles.toolDescription}>Tools that can change things or reach outside the phone run in this chat only while this is on.</Text>
+        <Text style={styles.toolName}>Allow sensitive tools in this chat</Text>
+        <Text style={styles.toolDescription}>Tools that change things, reach outside the phone, or read sensitive information run only while this is on.</Text>
       </View>
       <Switch testID="tool-approve-all" value={all} onValueChange={(v) => setAllApprovedForChat(chatId, ids, v)}
         trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={all ? colors.primary : colors.textMuted} />
