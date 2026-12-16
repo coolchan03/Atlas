@@ -32,6 +32,7 @@ import { useUiModeStore } from '../../stores';
 import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { VISION_RELOAD_NOTE } from '../../services/visionComeback';
 
+
 interface ChatInputProps {
   /** Text put in the box when it appears (a project's quick start); the person edits and sends it. */
   starterText?: string;
@@ -194,7 +195,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const attachmentsRef = useRef<MediaAttachment[]>([]);
   const hasText = message.length > 0;
 
-  const { attachments, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, addAudioAttachment, addImage } = useAttachments(setAlertState);
+  const { attachments, documentStates, retryAttachment, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, addAudioAttachment, addImage } = useAttachments(setAlertState);
   useEffect(() => { const held = takeForChat(conversationId); if (held) addImage(held); }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
   attachmentsRef.current = attachments;
   const interfaceMode = useUiModeStore((s) => s.interfaceMode);
@@ -234,7 +235,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     updateAppSettings(require('../../atlasTools/thinking').nextLevel(appSettings));
   };
 
-  const canSend = (message.trim().length > 0 || longPaste.held.length > 0 || attachments.length > 0) && !disabled;
+  const canSend = (message.trim().length > 0 || longPaste.held.length > 0 || attachments.length > 0) && !disabled && !attachments.some(a => a.type === 'document' && documentStates[a.id] !== 'ready');
 
   const handleSend = () => {
     logger.log(`[COMPOSER-SM] handleSend canSend=${canSend} disabled=${disabled} hasText=${message.trim().length > 0} attachments=${attachments.length} imageMode=${imageMode}`);
@@ -401,7 +402,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   return (
     <View style={styles.container}>
       <LongPasteChip chars={longPaste.held.length} onRemove={longPaste.clear} />
-      <AttachmentPreview attachments={attachments} onRemove={removeAttachment} onImagePress={onImagePress} />
+      <AttachmentPreview attachments={attachments} documentStates={documentStates} onRetry={retryAttachment} onRemove={removeAttachment} onImagePress={onImagePress} />
       <QueueRow
         queueCount={queueCount}
         queuedTexts={queuedTexts}

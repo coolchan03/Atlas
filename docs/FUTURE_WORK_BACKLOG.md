@@ -9,6 +9,7 @@ Updated 2026-12-15. This is the tracked follow-up list because GitHub Issues are
 - [x] Make Windows try every advertised local IP in an Android invitation, rather than only the first address.
 - [x] Align Windows navigation and model settings with desktop capabilities: hide launcher widget tools, remove phone NPU/OpenCL choices and wording, and explain that LiteRT models are Android-only while GGUF runs through llama.cpp.
 - [x] Reuse My Practice's selectable-text → Windows/Android OCR → vision-on-unresolved-tie reader for bank statements requested from chat.
+- [x] Show chat document attachments as processing, ready, or failed; allow retrying failed extraction and prevent sending until every document is ready. The status and retry URI remain composer-local.
 - [x] Return a Markdown table preview in the chat and save the full checked CSV with `Date (MM/DD/YYYY)`, `Full bank description`, `Vendor/customer (guess)`, `Account/category (guess)`, and signed `Amount`.
 
 ## Product work to discuss before implementation
@@ -35,6 +36,7 @@ Updated 2026-12-15. This is the tracked follow-up list because GitHub Issues are
 - Revisit saved-chat encryption and protected-chat parity on Windows/iOS, and evaluate a memory-hard KDF for portable backups.
 - Fix repository TypeScript check setup for Node test files missing `child_process` type declarations; this is currently a known unrelated repo-wide `tsc --noEmit` failure.
 - Inspect user-visible error handling and feature wiring on physical platforms; the static/automated audit does not prove every screen/backend/model/file works on every device.
+- Add document selective retrieval for large attachments, chat drag-and-drop on Windows, and a Windows end-to-end unique-sentence attachment test. Current extraction is bounded and delivered to the model, but not selectively retrieved from the full source.
 
 ## Audited in the broad pass
 
@@ -51,4 +53,4 @@ Updated 2026-12-15. This is the tracked follow-up list because GitHub Issues are
 - No line-by-line manual review of every line in the repository; the broad pass used targeted source review, import/dependency graph analysis, tests, CI, and feature-path tracing.
 - No physical-device matrix for Android/iOS/Windows hardware, every GGUF/vision projector, GPU driver, LiteRT file, or OCR quality.
 - No production authentication, privacy, threat-model, or external penetration test.
-- The latest APK build 579 and Windows release 0.0.268 were published from the prior merged audit commit; the changes above are a follow-up and require the next Windows and Android release after merge.
+- Windows version 0.0.268 build 70 is published from audit merge `2cb7f1f`; it contains the statement, platform capability, and pairing fixes, not a desktop UI redesign. Android build 580 (all four ABIs) completed and published before the ARM64-only preference was applied; a newer ARM64-only build 581 is now in progress.

@@ -22,10 +22,10 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   },
   attachmentPreview: {
     position: 'relative' as const,
-    width: 60,
-    height: 60,
+    width: 84,
+    height: 78,
     borderRadius: 8,
-    overflow: 'hidden' as const,
+    overflow: 'visible' as const,
   },
   attachmentImage: {
     width: '100%' as const,
@@ -45,6 +45,13 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     color: colors.textMuted,
     textAlign: 'center' as const,
     marginTop: 4,
+  },
+  attachmentStatus: {
+    fontSize: 9,
+    fontFamily: FONTS.mono,
+    color: colors.textMuted,
+    textAlign: 'center' as const,
+    marginTop: 2,
   },
   removeAttachment: {
     position: 'absolute' as const,

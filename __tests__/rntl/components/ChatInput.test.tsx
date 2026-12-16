@@ -844,6 +844,21 @@ describe('ChatInput', () => {
       });
     });
 
+    it('shows a failed document and retries extraction in the composer', async () => {
+      mockPick.mockResolvedValue([{ uri: 'file:///mock/retry.txt', name: 'retry.txt', type: 'text/plain', size: 20 }]);
+      mockProcessDocument.mockRejectedValueOnce(new Error('Temporary read error')).mockResolvedValueOnce({
+        id: 'retry-success', type: 'document' as const, uri: 'file:///mock/retry.txt', fileName: 'retry.txt', textContent: 'Recovered content', fileSize: 20,
+      });
+      const result = render(<ChatInput {...defaultProps} />);
+      pressAttachDocument(result);
+      await waitFor(() => expect(result.getByText('Failed · Retry')).toBeTruthy());
+      fireEvent.press(result.getByText('OK'));
+      fireEvent.press(result.getByLabelText('Retry reading retry.txt'));
+      await waitFor(() => expect(result.getByText('Ready')).toBeTruthy());
+      expect(mockProcessDocument).toHaveBeenCalledTimes(2);
+      expect(mockProcessDocument).toHaveBeenLastCalledWith('file:///mock/retry.txt', 'retry.txt');
+    });
+
     it('sends message with document attachment', async () => {
       mockPick.mockResolvedValue([{
         uri: 'file:///mock/notes.txt',
@@ -935,7 +950,7 @@ describe('ChatInput', () => {
         expect(mockPick).toHaveBeenCalled();
       });
 
-      expect(result.queryByTestId('attachments-container')).toBeNull();
+      await waitFor(() => expect(result.getByText('Failed · Retry')).toBeTruthy());
 
       mockProcessDocument.mockResolvedValue({
         id: 'doc-1',
