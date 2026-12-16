@@ -1,0 +1,69 @@
+ATLANTIS — MASTER REBRAND AND MODERNIZATION PLAN
+Repository: https://github.com/coolchan03/Atlas
+Design reference: https://github.com/nicohodt/claude-code-ui-ux-skill
+Status: Requirements document; audit repository before assuming any feature is missing.
+
+MISSION
+Modernize the existing local-first Atlas application into Atlantis, a polished customizable AI workspace for Windows, Android, tablets and foldables. This is NOT a rewrite. Preserve existing data, capabilities, themes, and working systems. Implement, test and commit improvements in small integrated batches. Do not stop at a plan. Maintain an evidence-based checklist with complete, partial, blocked and unstarted items.
+
+REBRAND
+- Atlantis is the main application identity, with new user-facing name, logo/icon, splash screen, onboarding, navigation, titles, documentation, and metadata as appropriate.
+- Atlas remains a built-in specialist agent for offline emergency assistance and preparedness. Move the old Atlas screen, Off-Grid Mode and Offline Library into that agent's dedicated workspace, rather than exposing them as main app navigation. Preserve direct, easy emergency access, including offline access.
+- Preserve data, settings, themes, installed models, projects, agents, file paths, and updates. Audit package IDs, application identifiers, signing, migrations, deep links and storage paths before changing them; prefer backward-compatible migrations. Do not rename the GitHub repository automatically.
+- Keep Atlantis branding subtle, theme-compatible and not forcibly ocean-themed. Check name/trademark/store availability before publication.
+
+P0: AUDIT AND FIX CONFIRMED WINDOWS ATTACHMENT FAILURE
+- Inventory existing Windows/Android UI, attachment pipeline, agents, tools, skills, projects, memory, incognito, context, inference, widgets, diagnostics, Easy Mode, task decomposition, themes, tests and CI. Classify each as working, partial, broken, missing or duplicate. Do not reimplement working functionality.
+- Fix Windows chat documents: trace file picker and drag-drop -> path/permissions -> storage -> parsing -> chat registration -> context/retrieval/tool execution -> model. PDF, DOCX, TXT, CSV, XLSX and existing supported formats must work. Display selected/processing/ready/error status and retry; prevent unsupported or failed documents being represented as read. Test a document with a unique sentence and confirm it is actually accessible to the model. Cover external drives, spaces in filenames, multiple files, large files, and persistence across chat turns. Reuse parsers and support selective retrieval for large files.
+
+P0: PRIVACY, PERMISSIONS AND ISOLATION
+- Incognito: prohibit persistent memory reads/writes, prior-chat search, project knowledge retrieval, automatic indexing, profile learning, persistent chat logs/backups/sync and retention by background jobs. Allow session-only context, permitted tools, and explicitly selected session files. Explicitly warn before persistent exports/changes. Enforce in storage/retrieval/tool layers, not merely prompts. Clear session data as supported; document OS limitations and cloud transmission. Test indirect tool bypasses.
+- Isolate project memories, files and retrieval scopes by default. Allow intentional shared libraries with explicit permissions.
+- Reuse permission infrastructure for Standard, Incognito, Read-only, Workspace and authorized Autonomous presets. Add operation previews for sensitive changes, showing files, actions, risks and approval. Maintain an accurate action history, isolated and ephemeral in incognito.
+
+P0: CONTEXT, MEMORY AND RAM EFFICIENCY
+- Preserve full chat archives; send only relevant recent context and retrieved history. Use incremental structured memory, hybrid lexical/semantic search, hierarchical retrieval, deduplication, provenance, confidence, freshness/expiration, revision history and reversible updates. Living project knowledge documents hold goals, decisions, status, tasks, blockers and source links. Do not substitute memory for executable tools or deterministic calculations.
+- Implement selective context editing/old tool-output eviction while retaining records where allowed; stable prompt prefixes, compatible prompt/KV caching, dynamic context budgets and response-token reserve. Avoid repeated full-chat compression as default. Use existing task decomposition/checkpoint systems; DO NOT build another one.
+- Audit actual inference runtime before implementing KV-cache quantization, mmap, lazy model/embedding loading, cache eviction, streaming file processing, resource-aware concurrency and low-memory handling. Benchmark peak/idle RAM, time to first token, prompt processing, tokens/sec, retrieval accuracy and answer quality. Offer existing/refined efficiency/balanced/performance controls and a context/memory inspector.
+- Cache parsed documents and expensive tool results by content fingerprint; invalidate on source change and enforce privacy/project scopes. Incrementally index changed content only. Budget tool CPU/RAM/network/storage/time and prioritize foreground inference.
+
+P0/P1: CONSOLIDATED CAPABILITIES, AGENTS AND PROJECTS
+- Distinguish executable tools, procedural skills, agent configurations, project resources, widgets and artifacts. Audit and consolidate duplicate implementations into a central capability registry. Simple utilities should not need elaborate skills. Preserve specialized procedures where useful.
+- Expose capabilities via user search/force-enable, agent assignment, project assignment or task-based discovery. Hide irrelevant controls, but permit discovery of all authorized compatible tools and widgets. Progressive disclosure: small discovery interface then load detailed tool schemas on demand. Enforce validation and permissions outside the model.
+- Reuse shared infrastructure for general, business/accounting, coding, research and Atlas emergency agents. Coding tools should be prominent in coding agents/projects but available on explicit request elsewhere.
+- Projects contain default agent/model, permissions, linked files, scoped memory, tasks, artifacts, widgets, knowledge and layout. Templates may include business, accounting, coding, research and blank. Do not duplicate engines.
+
+P1: REAL WINDOWS DESKTOP UX
+- Traditional menu bar: File, Edit, View, Project, Agent, Tools, Help with conventional commands (new/open/import/export, undo/find/preferences, panels/zoom, project resources, agent switching, tool library/diagnostics, shortcuts/about).
+- Desktop-oriented sidebar, central chat and optional dockable workspace; resizable panels, tabs, multiple documents, native-feeling context menus, keyboard shortcuts/command palette, drag-drop, window resizing, DPI/accessibility, saved layouts, session restoration and multiwindow where practical. Adapt gracefully to narrow windows and retain mobile-native interaction on Android/foldables.
+- Search chats, commands, agents, tools, projects, documents and settings; support natural-language setting search. Preserve scroll positions, drafts and predictable Escape/right-click behavior.
+
+P1: WIDGETS, ARTIFACTS AND CODE
+- One reusable widget architecture for inline chat, expanded workspace and standalone utilities. Charts, tables, calculators, file previews, dashboards, editor, terminal, model manager, task center, memory/diagnostics should be discoverable by agents and accessible manually. Pin outputs to project dashboards without copying state.
+- Central artifact library for generated documents, code, reports, spreadsheets, charts and images, with project/chat references, versions and export. Generated code appears as a compact expandable viewer with filename, language, syntax highlighting, line numbers, copy, save, edit, search and diff. Optional code execution only with real sandbox isolation, resource/network/filesystem controls and explicit permission; do not mislabel unsafe execution as sandboxed.
+- Action history must distinguish proposed, attempted and completed operations; integrate with tool logs and task records rather than duplicate them.
+
+P2: THEMES, CHAT AND PLATFORM POLISH
+- Preserve existing 80s terminal theme, iMessage chat appearance and all other implemented themes. Separate app theme, conversation renderer and workspace layout so users can mix them. Support theme previews, density, accessibility/reduced motion and safe config import/export. Do not allow theme code execution.
+- Refine conversation search, rename, archive, folders, branching/edit/regenerate/bookmarks if already available or justified; avoid rebuilding.
+- Audit existing Easy Mode and Diagnostics Center and refine, DO NOT create duplicates. Diagnostics should cover inference, RAM, cache, context, indexing, attachments, tools and errors without exposing incognito content.
+- Windows: desktop menus and reliable attachments, desktop-only integrations. Android: touch/keyboard insets, battery and RAM. Tablets/foldables: responsive panes and folding/resizing. Preserve existing voice and periodic camera-still features; improve multimodal efficiency with chunking, frame selection and bounded temporary buffers.
+
+EXPLICIT EXCLUSIONS
+- Do NOT add an agent simulation mode.
+- Do NOT add a new interrupted-inference recovery subsystem (preserve existing functionality).
+- Do NOT add a new model compatibility checker (preserve existing functionality).
+- Do NOT rebuild existing task decomposition, Easy Mode or Diagnostics Center.
+- Do NOT reintroduce previously removed/deferred features such as Android notification replies, native text-to-music, or phone OpenAI-compatible API server unless separately requested.
+
+IMPLEMENTATION ORDER AND PROCESS
+1. Read this entire document and the current repository instructions; inspect current code and establish an audit/checklist and baseline.
+2. Fix confirmed Windows attachments; add regression tests.
+3. Rebrand Atlantis with Atlas emergency agent migration, preserving data and accessible emergency shortcut.
+4. Enforce incognito/project privacy and tool permissions.
+5. Consolidate tools, skills, agents, projects and context/memory infrastructure.
+6. Modernize Windows desktop shell and unify widgets/artifacts/code views.
+7. Refine themes, Easy Mode, diagnostics, mobile/foldable UX and performance.
+8. Run cross-platform builds/tests and benchmark. Fix regressions and document limitations.
+
+For every batch: inspect, implement, test, commit, update checklist with exact files, results, unfinished items and next priorities. Use separate worktrees for safe parallel work; do not overwrite user changes. Do not claim tests ran unless they did. Do not stop after planning; continue implementation while feasible. If blocked, document the precise blocker and next executable step. Completion requires integrated, tested rebrand and agreed P0/P1 functionality, no critical regressions, and honest documentation of remaining lower-priority work.

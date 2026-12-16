@@ -8,7 +8,9 @@ import logger from '../utils/logger';
 import { Platform } from 'react-native';
 import RNFS from 'react-native-fs';
 import { MediaAttachment } from '../types';
-import { pdfExtractor, pdfExtractPages, pdfPageCount } from './pdfExtractor';
+import { pdfExtractor, pdfExtractPages, pdfPageCount, pdfRenderPage } from './pdfExtractor';
+import { readPictureText } from './textReader';
+import { piecesToText } from '../accounting/bankStatements/ocrLayout';
 import { useAppStore } from '../stores/appStore';
 import { APP_CONFIG } from '../constants';
 import { OFFICE_EXTENSIONS, extractOffice, extractOfficeMarkdown } from './officeExtract';
@@ -26,6 +28,25 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 // Persistent directory for attached documents
 const ATTACHMENTS_DIR = `${RNFS.DocumentDirectoryPath}/attachments`;
+
+/** Read a scanned PDF page with the device OCR after selectable text extraction comes up empty. */
+async function pdfPageTextWithOcr(path: string, index: number, selectableText: string): Promise<{ text: string; source: 'selectable text' | 'on-device OCR' }> {
+  if (selectableText.replace(/\s/g, '').length >= 60) return { text: selectableText, source: 'selectable text' };
+  let image: string | undefined;
+  try {
+    image = await pdfRenderPage(path, index, 2000);
+    const pieces = await readPictureText(image);
+    const ocrText = piecesToText(pieces ?? []);
+    return ocrText.replace(/\s/g, '').length >= 20
+      ? { text: ocrText, source: 'on-device OCR' }
+      : { text: selectableText, source: 'selectable text' };
+  } catch (error) {
+    logIgnored('documentService PDF OCR')(error);
+    return { text: selectableText, source: 'selectable text' };
+  } finally {
+    if (image) await RNFS.unlink(image.replace(/^file:\/\//, '')).catch(() => undefined);
+  }
+}
 
 interface ResolvedDocument { path: string; temporary: boolean }
 
@@ -210,7 +231,12 @@ class DocumentService {
         if (start >= pages) return `No more PDF pages are available (document has ${pages} pages).`;
         const count = Math.min(4, pages - start);
         const text = await pdfExtractPages(path, start, count);
-        const sections = text.map((page, i) => `### Page ${start + i + 1}\n${page || '[No selectable text on this page]'}`);
+        const sections: string[] = [];
+        for (let i = 0; i < text.length; i++) {
+          const page = await pdfPageTextWithOcr(path, start + i, text[i] ?? '');
+          const source = page.source === 'on-device OCR' ? ' (on-device OCR)' : '';
+          sections.push(`### Page ${start + i + 1}${source}\n${page.text || '[No selectable text or readable on-device OCR text on this page]'}`);
+        }
         return `${sections.join('\n\n')}\n\n[Showing pages ${start + 1}-${start + count} of ${pages}. Use offset=${start + count} to continue.]`;
       }
       const end = start + size;
