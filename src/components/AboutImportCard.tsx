@@ -51,7 +51,7 @@ export const AboutImportCard: React.FC = () => {
 
   return (
     <View style={styles.card} testID="about-import">
-      <Text style={[styles.title, { color: colors.text }]}>Tell Atlas everything about you</Text>
+      <Text style={[styles.title, { color: colors.text }]}>Tell Atlantis everything about you</Text>
       <Text style={[styles.note, { color: colors.textSecondary }]}>
         Paste one long answer: a summary from another assistant, a bio, anything. The model on this device condenses it into short facts you can read and remove below, or you can keep every sentence. Each chat uses only the facts that fit the message.
       </Text>

@@ -88,13 +88,13 @@ function buildArgs(o, port, variant) {
 }
 
 function assertAcceptingStarts() {
-  if (!acceptingStarts) throw new Error('Atlas is shutting down; model startup is no longer available.');
+  if (!acceptingStarts) throw new Error('Atlantis is shutting down; model startup is no longer available.');
 }
 
 async function start(o) {
   assertAcceptingStarts();
   const caps = capabilities();
-  if (!caps.available) throw new Error('This build of Atlas has no bundled llama.cpp engine.');
+  if (!caps.available) throw new Error('This build of Atlantis has no bundled llama.cpp engine.');
   const wantGpu = (o.n_gpu_layers ?? 99) !== 0;
   const order = wantGpu ? ['cuda', 'vulkan', 'cpu'] : ['cpu'];
   const tried = [];

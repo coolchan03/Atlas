@@ -6,7 +6,7 @@ import { useSiteGrants } from '../services/browser/siteGrants';
 
 const hostOf = (url: string): string => url.replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
 
-/** Turn on submitting applications for the site that is open, and see what Atlas has sent. */
+/** Turn on submitting applications for the site that is open, and see what Atlantis has sent. */
 export const ApplySitesSection: React.FC<{ address: string }> = ({ address }) => {
   const { colors } = useTheme();
   const host = hostOf(address);
@@ -28,12 +28,12 @@ export const ApplySitesSection: React.FC<{ address: string }> = ({ address }) =>
       </View>
       {host !== '' && (
         <View style={styles.row}>
-          <Text style={[styles.text, { color: colors.text }]}>{`Let Atlas submit applications on ${host} without asking`}</Text>
+          <Text style={[styles.text, { color: colors.text }]}>{`Let Atlantis submit applications on ${host} without asking`}</Text>
           <Switch value={on} onValueChange={(v) => (v ? allowApply(host) : stopApply(host))} testID="apply-switch" />
         </View>
       )}
       <Text style={[styles.note, { color: colors.textSecondary }]}>
-        When this is on, Atlas presses Submit and Apply by itself on that site. It never presses a payment, purchase, delete, transfer, agree, sign or sign-up button; those still ask. A sent application cannot be taken back, so each one is listed below.
+        When this is on, Atlantis presses Submit and Apply by itself on that site. It never presses a payment, purchase, delete, transfer, agree, sign or sign-up button; those still ask. A sent application cannot be taken back, so each one is listed below.
       </Text>
       {hosts.filter((h) => h !== host).map((h) => (
         <View key={h} style={styles.row}>

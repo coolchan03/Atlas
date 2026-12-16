@@ -31,7 +31,7 @@ export const StorageItemsSection: React.FC = () => {
   const total = groups.reduce((sum, g) => sum + g.items.reduce((s, i) => s + i.bytes, 0), 0);
   return (
     <>
-      <Text style={[styles.meta, { color: colors.textSecondary }]} testID="storage-total">Atlas keeps {size(total)} in the lists below.</Text>
+      <Text style={[styles.meta, { color: colors.textSecondary }]} testID="storage-total">Atlantis keeps {size(total)} in the lists below.</Text>
       {groups.map((group) => (
         <Card key={group.id} style={styles.card} testID={`storage-group-${group.id}`}>
           <Text style={[styles.title, { color: colors.text }]}>{group.title} ({size(group.items.reduce((s, i) => s + i.bytes, 0))})</Text>

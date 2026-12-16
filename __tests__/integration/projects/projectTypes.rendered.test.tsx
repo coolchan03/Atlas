@@ -61,7 +61,9 @@ it('opens a project-scoped Business Roundtable and project-only lead tracking', 
   mockParams = { projectId: project.id };
   const screen = render(<ProjectDetailScreen />);
   fireEvent.press(screen.getByTestId('project-start-business-roundtable'));
-  expect(mockNav.navigate).toHaveBeenCalledWith('Roundtable', { formatId: 'business-team', projectId: project.id });
+  expect(mockNav.navigate).toHaveBeenCalledWith('Roundtable', {
+    formatId: 'business-team', topic: project.name, notes: project.description, projectId: project.id,
+  });
   fireEvent.press(screen.getByTestId('project-business-practice'));
   expect(mockNav.navigate).toHaveBeenCalledWith('MyPractice', { projectId: project.id });
 });

@@ -192,7 +192,7 @@ export function useModelsScreen() {
         setImportProgress({ fraction: 0, fileName: resolvedFiles[0].name });
         const voiceId = await importVoiceAt(resolvedFiles[0].uri, resolvedFiles[0].name);
         await selectVoice(voiceId, 0).catch(() => undefined);
-        setAlertState(showAlert('Voice added', 'Atlas now speaks with it. Change it under Settings, then Voice.'));
+        setAlertState(showAlert('Voice added', 'Atlantis now speaks with it. Change it under Settings, then Voice.'));
         return;
       }
 

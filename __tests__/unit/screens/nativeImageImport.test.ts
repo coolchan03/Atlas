@@ -34,8 +34,8 @@ describe('inspecting a file', () => {
     const { mod, native } = load();
     expect(await mod.inspectNativeImageFile('file:///a.safetensors', 'a.safetensors')).toEqual({ kind: 'image', family: 'sdxl' });
     expect(native!.inspectAtlasImageFile).toHaveBeenCalledWith({ uri: 'file:///a.safetensors', fileName: 'a.safetensors' });
-    await expect(load({ os: 'ios' }).mod.inspectNativeImageFile('u', 'n')).rejects.toThrow('require the Android');
-    await expect(load({ module: null }).mod.inspectNativeImageFile('u', 'n')).rejects.toThrow('require the Android');
+    await expect(load({ os: 'ios' }).mod.inspectNativeImageFile('u', 'n')).rejects.toThrow('require the Atlantis Android app');
+    await expect(load({ module: null }).mod.inspectNativeImageFile('u', 'n')).rejects.toThrow('require the Atlantis Android app');
   });
 });
 

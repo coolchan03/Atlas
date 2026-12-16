@@ -122,7 +122,7 @@ export const GitHubScreen: React.FC = () => {
           ) : null}
         </View>
 
-        <Text style={[styles.section, { color: colors.text }]}>Repos Atlas may use</Text>
+        <Text style={[styles.section, { color: colors.text }]}>Repos Atlantis may use</Text>
         <View style={styles.addRow}>
           <TextInput
             value={repoInput}

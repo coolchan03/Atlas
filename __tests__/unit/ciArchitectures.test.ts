@@ -97,7 +97,7 @@ describe('publishing', () => {
 
   it('needs the 64-bit ARM APK on the release to publish, and only warns about another CPU type that is missing', () => {
     const run: string = wf.jobs.finish.steps[0].run;
-    expect(run).toContain('Atlas-${{ github.run_number }}\\.apk$');
+    expect(run).toContain('Atlantis-${{ github.run_number }}\\.apk$');
     expect(run).toMatch(/exit 1/);
     for (const abi of ['armeabi-v7a', 'x86_64', 'x86']) expect(run).toContain(abi);
     expect(run).toContain('::warning title=Missing APK::');
@@ -105,7 +105,7 @@ describe('publishing', () => {
     expect(run).toContain('--prerelease');
   });
 
-  it('names each APK by its CPU type, and keeps the 64-bit ARM build file named Atlas-apk (the official publish workflow takes it)', () => {
+  it('names public APKs for Atlantis and keeps the internal signed artifact name compatible with the official publish workflow', () => {
     expect(named(/Rename APK/).run).toContain("format('-{0}', steps.abis.outputs.abis)");
     const upload = steps.find((s) => s.uses?.startsWith('actions/upload-artifact') && s.with?.name === "${{ (inputs.minify_trial == true && 'Atlas-apk-R8-TRIAL') || (inputs.qnn_chip != '' && format('Atlas-apk-LEAN-{0}', inputs.qnn_chip)) || 'Atlas-apk' }}");
     expect(upload.if).toContain("matrix.abi == 'arm64-v8a'");

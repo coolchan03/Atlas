@@ -89,7 +89,7 @@ export function wavToChunk(bytes: Uint8Array): Chunk {
       const start = pos + 8;
       const end = Math.min(bytes.length, start + (size === 0xffffffff || size === 0 ? bytes.length : size)); // a streamed WAV may not know its length
       const step = bits / 8;
-      if (!((format === 1 && bits === 16) || (format === 3 && bits === 32))) throw new Error('The voice server returned audio in a format Atlas cannot play.');
+      if (!((format === 1 && bits === 16) || (format === 3 && bits === 32))) throw new Error('The voice server returned audio in a format Atlantis cannot play.');
       const frames = Math.floor((end - start) / (step * channels));
       const samples = new Float32Array(frames);
       for (let i = 0; i < frames; i++) {

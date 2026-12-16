@@ -244,7 +244,18 @@ export const RoundtableScreen: React.FC = () => {
     keepScreenOn(true, 'roundtable'); // several model turns in a row: don't let the phone sleep and pause it
     try {
       persist(from);
-      const done = await advance(from, { ask: local.ask, shouldStop: () => mine.stopped, onUpdate: (s) => { persist(s); if (live()) setSession(s); }, useModel: local.useModel, modelUsed: local.modelUsed, illustrate: (turn, sess) => illustrateScene(turn, sess, local.ask) });
+      let done = await advance(from, { ask: local.ask, shouldStop: () => mine.stopped, onUpdate: (s) => { persist(s); if (live()) setSession(s); }, useModel: local.useModel, modelUsed: local.modelUsed, illustrate: (turn, sess) => illustrateScene(turn, sess, local.ask) });
+      if (done.formatId === 'business-team' && done.projectId && done.status === 'done' && done.turns.some((t) => !t.hidden) && !done.savedToChat) {
+        const chats = useChatStore.getState();
+        const title = `Roundtable: ${formatById(done.formatId)?.label ?? 'Session'} — ${done.topic}`.slice(0, 120);
+        const modelId = useAppStore.getState().activeModelId || useAppStore.getState().downloadedModels[0]?.id || '';
+        if (modelId) {
+          const chatId = chats.createConversation(modelId, title, done.projectId);
+          chats.addMessage(chatId, { role: 'user', content: `Business team roundtable\n\nTopic: ${done.topic}\n\nProject notes: ${done.notes || '(none)'}` });
+          chats.addMessage(chatId, { role: 'assistant', content: transcriptText(done) });
+          done = { ...done, savedToChat: true };
+        }
+      }
       if (live()) keep(done); else persist(done); // a run that was left still keeps what it wrote, without touching the screen
     } catch (error) {
       const failed = { ...from, status: 'error' as const, error: (error as Error).message };

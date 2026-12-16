@@ -86,7 +86,7 @@ export const ReadAloudScreen: React.FC = () => {
       <ScreenHeader title="Read aloud" />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={[styles.note, { color: colors.textSecondary }]}>
-          Paste text or open a document and Atlas reads it to you. The voice runs on this phone; nothing is sent anywhere.
+          Paste text or open a document and Atlantis reads it to you. The voice runs on this phone; nothing is sent anywhere.
         </Text>
         {!available && <Text style={[styles.note, { color: colors.error }]}>Reading aloud needs the Android voice engine, which is not available in this build.</Text>}
 

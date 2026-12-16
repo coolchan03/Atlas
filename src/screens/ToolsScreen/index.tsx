@@ -217,7 +217,7 @@ export const ToolsScreen: React.FC = () => {
         <View testID="tool-groups" style={styles.scopeNote}>
           <Text style={styles.toolName}>Permissions in one tap</Text>
           <Text style={styles.toolDescription}>
-            Turn on what this {conv ? 'chat' : 'app'} may use. Atlas only gives the model the tools a message could need, so you can leave many on.
+            Turn on what this {conv ? 'chat' : 'app'} may use. Atlantis only gives the model the tools a message could need, so you can leave many on.
             {conv && !conv.projectId ? ' Study, maths and project-document tools are used inside projects only.' : ''}
           </Text>
           {TOOL_GROUPS.map(g => {

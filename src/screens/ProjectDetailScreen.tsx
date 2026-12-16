@@ -216,7 +216,7 @@ export const ProjectDetailScreen: React.FC = () => {
                 if (q.roundtable) {
                   if (project?.pinVerifier && !isProtectedProjectUnlocked(project.id)) { handleNewChat(q.prompt); return; }
                   if (!hasModels) { handleNewChat(q.prompt); return; }
-                  navigation.navigate('Roundtable', { formatId: q.formatId, projectId });
+                  navigation.navigate('Roundtable', { formatId: q.formatId, topic: project?.name, notes: project?.description, projectId });
                 } else handleNewChat(q.prompt);
               }} testID={`project-start-${q.label.toLowerCase().replace(/\s+/g, '-')}`} accessibilityLabel={`${q.label}: start a chat`}>
                 <Icon name={q.icon} size={14} color={colors.primary} />

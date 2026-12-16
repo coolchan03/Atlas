@@ -16,7 +16,7 @@ export function ModelRoutingSection() {
       <Text style={[s.heading, s.flex, { color: colors.text }]}>Smart local text routing</Text>
       <Switch value={prefs.enabled} onValueChange={enabled => prefs.setRouting({ enabled })} testID="model-routing-enabled"/>
     </View>
-    <Text style={[s.note, { color: colors.textSecondary }]}>Optional. Atlas matches simple questions and complex requests to the installed models you choose. It keeps your current model for ambiguous requests, remote chats and media conversations. Model loading still uses the normal memory safeguards.</Text>
+    <Text style={[s.note, { color: colors.textSecondary }]}>Optional. Atlantis matches simple questions and complex requests to the installed models you choose. It keeps your current model for ambiguous requests, remote chats and media conversations. Model loading still uses the normal memory safeguards.</Text>
     <TouchableOpacity accessibilityRole="button" onPress={() => setEditing(editing === 'quickModelId' ? null : 'quickModelId')} testID="route-quick-picker">
       <Text style={{ color: colors.primary }}>Quick questions: {label(prefs.quickModelId)}</Text>
     </TouchableOpacity>

@@ -179,7 +179,7 @@ export const DocumentPreviewScreen: React.FC = () => {
     loadContent();
   }, [loadContent]);
 
-  /** Saves the document as a Markdown file in the Atlas workspace (Converted/<name>.md). */
+  /** Saves the document as a Markdown file in the Atlantis workspace (Converted/<name>.md). */
   const saveMarkdown = async () => {
     if (!content) return;
     try {

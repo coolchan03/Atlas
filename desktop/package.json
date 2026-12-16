@@ -1,10 +1,10 @@
 {
   "name": "atlas-desktop",
-  "productName": "Atlas",
+  "productName": "Atlantis",
   "version": "0.0.268",
   "private": true,
-  "description": "Atlas for Windows: an offline AI, library and field guide.",
-  "author": "Atlas",
+  "description": "Atlantis for Windows: a local-first AI workspace with on-device models and connected tools.",
+  "author": "Atlantis",
   "license": "MIT",
   "main": "main.cjs",
   "scripts": {
@@ -27,7 +27,7 @@
   },
   "build": {
     "appId": "ai.atlas.desktop",
-    "productName": "Atlas",
+    "productName": "Atlantis",
     "copyright": "MIT",
     "directories": {
       "output": "dist",
@@ -81,7 +81,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "Atlas-${version}-FlashDrive.${ext}",
+      "artifactName": "Atlantis-${version}-FlashDrive.${ext}",
       "fileAssociations": [
         {
           "ext": "gguf",
@@ -93,16 +93,16 @@
       ]
     },
     "portable": {
-      "artifactName": "Atlas-${version}-Portable.${ext}"
+      "artifactName": "Atlantis-${version}-Portable.${ext}"
     },
     "nsis": {
-      "artifactName": "Atlas-${version}-Setup.${ext}",
+      "artifactName": "Atlantis-${version}-Setup.${ext}",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Atlas",
+      "shortcutName": "Atlantis",
       "deleteAppDataOnUninstall": false
     },
     "publish": [
@@ -113,7 +113,7 @@
     ],
     "protocols": [
       {
-        "name": "Atlas",
+        "name": "Atlantis",
         "schemes": [
           "atlas"
         ]

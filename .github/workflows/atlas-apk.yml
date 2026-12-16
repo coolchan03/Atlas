@@ -1,4 +1,4 @@
-name: Build Atlas APK
+name: Build Atlantis APK
 
 # Builds installable Android APKs, one for each CPU type (64-bit ARM, 32-bit ARM, x86_64 and x86), each in its own job, and publishes them
 # together on one Releases page entry so the right one can be downloaded for each phone or emulator. A test build (no publish ticked) is 64-bit ARM
@@ -84,7 +84,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           node scripts/release/latest-notes.cjs > release-notes.md
-          if ! gh release create atlas-${{ github.run_number }} --draft --target ${{ github.sha }} --title "Atlas build ${{ github.run_number }}" --notes-file release-notes.md; then
+          if ! gh release create atlas-${{ github.run_number }} --draft --target ${{ github.sha }} --title "Atlantis build ${{ github.run_number }}" --notes-file release-notes.md; then
             echo "::error title=Release not created::Creating the release was refused (HTTP 403 means this repository gives workflows read-only access). Set Settings > Actions > General > Workflow permissions to Read and write permissions, then run this again."
             exit 1
           fi
@@ -509,7 +509,7 @@ jobs:
       - name: Rename APK
         run: |
           mkdir -p out
-          cp android/app/build/outputs/apk/release/app-release.apk out/Atlas${{ (inputs.minify_trial == true && '-R8-TRIAL-NOT-FOR-RELEASE-') || (inputs.qnn_chip != '' && format('-LEAN-{0}-', inputs.qnn_chip)) || '-' }}${{ github.run_number }}${{ steps.abis.outputs.multiarch == 'true' && format('-{0}', steps.abis.outputs.abis) || '' }}.apk
+          cp android/app/build/outputs/apk/release/app-release.apk out/Atlantis${{ (inputs.minify_trial == true && '-R8-TRIAL-NOT-FOR-RELEASE-') || (inputs.qnn_chip != '' && format('-LEAN-{0}-', inputs.qnn_chip)) || '-' }}${{ github.run_number }}${{ steps.abis.outputs.multiarch == 'true' && format('-{0}', steps.abis.outputs.abis) || '' }}.apk
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'schedule' && matrix.abi == 'arm64-v8a'
         with:
@@ -554,7 +554,7 @@ jobs:
         run: |
           node scripts/release/latest-notes.cjs > release-notes.md
           if ! gh release create atlas-${{ github.run_number }} out/*.apk --latest \
-            --target ${{ github.sha }} --title "Atlas build ${{ github.run_number }}" \
+            --target ${{ github.sha }} --title "Atlantis build ${{ github.run_number }}" \
             --notes-file release-notes.md; then
             echo "::error title=Release not created::The APK was built, signed and checked, and is saved as the build file Atlas-apk on this run (kept 3 days). Creating the release was refused (HTTP 403 means this repository gives workflows read-only access). Set Settings > Actions > General > Workflow permissions to Read and write permissions, then re-run this job."
             exit 1
@@ -601,12 +601,12 @@ jobs:
           set -uo pipefail
           assets="$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name')"
           echo "Assets on the release:"; echo "$assets"
-          if ! echo "$assets" | grep -q "^Atlas-${{ github.run_number }}\.apk$"; then
+          if ! echo "$assets" | grep -q "^Atlantis-${{ github.run_number }}\.apk$"; then
             echo "::error title=Not published::The 64-bit ARM APK is not on the release, so it stays a draft. Re-run the failed job, then run this again."
             exit 1
           fi
           for abi in armeabi-v7a x86_64 x86; do
-            echo "$assets" | grep -q "^Atlas-${{ github.run_number }}-$abi\.apk$" || echo "::warning title=Missing APK::The $abi APK is not on the release (its job did not finish). Re-run that job to add it."
+            echo "$assets" | grep -q "^Atlantis-${{ github.run_number }}-$abi\.apk$" || echo "::warning title=Missing APK::The $abi APK is not on the release (its job did not finish). Re-run that job to add it."
           done
           kind="--latest"
           if [ "${{ inputs.prerelease }}" = "true" ]; then kind="--prerelease"; fi

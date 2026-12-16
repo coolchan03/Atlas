@@ -13,14 +13,14 @@ export function MemoryReviewCard() {
   const { set, approve, dismiss } = useAutoMemory.getState();
   const toggle = (enabledNext: boolean) => {
     if (!enabledNext) { set({ enabled: false }); return; }
-    Alert.alert('Automatic memory', 'Atlas can notice explicit preferences and offer to remember them. This feature does not send messages to a cloud service. Therapy facts always require approval. Approved items are added to the general About You profile and may be included in other chats; avoid approving very private information.', [
+    Alert.alert('Automatic memory', 'Atlantis can notice explicit preferences and offer to remember them. This feature does not send messages to a cloud service. Therapy facts always require approval. Approved items are added to the general About You profile and may be included in other chats; avoid approving very private information.', [
       { text: 'Cancel' }, { text: 'Enable', onPress: () => set({ enabled: true }) },
     ]);
   };
   return (
     <View style={[styles.card, { backgroundColor: colors.surface }]} testID="memory-review-card">
       <Text style={[styles.title, { color: colors.text }]}>Remember about me</Text>
-      <Text style={[styles.note, { color: colors.textSecondary }]}>Atlas can notice lasting facts in your messages. Review them below; you can delete saved memories in About You. Private and PIN-locked chat messages are never scanned by this feature. Approved memories go into About You and can be used in other chats; do not save details you wish to keep restricted to therapy.</Text>
+      <Text style={[styles.note, { color: colors.textSecondary }]}>Atlantis can notice lasting facts in your messages. Review them below; you can delete saved memories in About You. Private and PIN-locked chat messages are never scanned by this feature. Approved memories go into About You and can be used in other chats; do not save details you wish to keep restricted to therapy.</Text>
       <View style={styles.row}>
         <Text style={[styles.note, styles.flex, { color: colors.text }]}>Suggest memories from chats</Text>
         <Switch value={enabled} onValueChange={toggle} />

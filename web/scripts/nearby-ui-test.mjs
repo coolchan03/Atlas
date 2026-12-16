@@ -8,11 +8,13 @@ const b = await chromium.launch({ args: ['--no-sandbox'] });
 const ctx = await b.newContext({ viewport: { width: 412, height: 860 } });
 await ctx.addInitScript(() => {
   const id = 'ab12cd34ef56ab12cd34ef56ab12cd34';
+  let receive;
   window.atlasHost = { nearby: {
-    available: true, onMessage() {}, start: async () => ({ deviceId: id, port: 47839, address: '192.168.1.5' }), stop: async () => true,
+    available: true, onMessage(callback) { receive = callback; }, start: async () => ({ deviceId: id, port: 47839, address: '192.168.1.5' }), stop: async () => true,
     invitation: async () => `atlas://sync?id=${id}&ip=192.168.1.5&port=47839&key=${'A'.repeat(43)}`,
     pair: async () => ({}), sync: async () => ({}), respond: async () => true, peers: async () => [], unpair: async () => true,
   } };
+  window.__nearbyIncoming = (message) => receive?.(message);
 });
 const errors = [];
 const p = await ctx.newPage();
@@ -36,7 +38,7 @@ for (let i = 0; i < 25 && !found; i++) {
   if (!found) await p.mouse.wheel(0, 500).then(() => p.waitForTimeout(200));
 }
 console.log('section visible:', found);
-let toggled = false, qr = false;
+let toggled = false, qr = false, matchingCode = false;
 if (found) {
   await p.locator('[data-testid="nearby-sync-toggle"]').first().click({ force: true });
   await p.waitForTimeout(1200);
@@ -45,11 +47,17 @@ if (found) {
     await p.getByText('Show pairing QR code').first().click();
     await p.waitForTimeout(1500);
     qr = (await p.getByText(/Valid for 10 minutes/).count()) > 0;
+    if (qr) {
+      await p.evaluate(() => window.__nearbyIncoming({ requestId: 'desktop-pair-test', peerId: 'phone-peer-1234', payload: '{}', newPair: true }));
+      const inviteCode = (await p.getByTestId('nearby-pairing-code').innerText()).replace(/^Code:\s*/, '').trim();
+      const confirmCode = (await p.getByTestId('nearby-pairing-check-code').innerText()).replace(/^Code:\s*/, '').trim();
+      matchingCode = inviteCode === confirmCode;
+    }
   }
 }
 await p.screenshot({ path: process.env.NEARBY_SHOT || '/tmp/nearby.png' });
-console.log(JSON.stringify({ found, toggled, qr, errors }));
-const ok = found && toggled && qr && !errors.length;
+console.log(JSON.stringify({ found, toggled, qr, matchingCode, errors }));
+const ok = found && toggled && qr && matchingCode && !errors.length;
 console.log(ok ? 'NEARBY UI TEST PASSED' : 'NEARBY UI TEST FAILED');
 process.exitCode = ok ? 0 : 1;
 await b.close();

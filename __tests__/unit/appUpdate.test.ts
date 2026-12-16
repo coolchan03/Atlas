@@ -20,6 +20,11 @@ describe('knowing about a newer Atlas', () => {
     expect(updateFromRelease(release({ assets }), 143, ['riscv64'])).toBeNull();
     expect(updateFromRelease(release({ assets }), 143, [])).toBeNull();
   });
+  it('recognizes the Atlantis release filename while retaining legacy Atlas compatibility', () => {
+    const current = { name: 'Atlantis-145.apk', browser_download_url: 'https://e/atlantis.apk', size: 2 };
+    expect(updateFromRelease(release({ tag_name: 'atlas-145', assets: [current] }), 144, ARM)?.apkUrl).toBe(current.browser_download_url);
+    expect(updateFromRelease(release(), 143, ARM)?.apkUrl).toBe(apk.browser_download_url);
+  });
 
   it('reads the build number from the version name and from a release tag', () => {
     expect(buildFromVersion('0.0.147 (build 143)')).toBe(143);

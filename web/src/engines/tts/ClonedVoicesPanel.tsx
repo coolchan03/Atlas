@@ -63,7 +63,7 @@ export const ClonedVoicesPanel: React.FC = () => {
   return (
     <View style={styles.section} testID="cloned-voices-panel">
       <Text style={styles.title}>Cloned voices</Text>
-      <Text style={styles.hint}>Point Atlas at the voice server program on this computer, start it, then add a voice from a short WAV recording and the words said in it. Some voice engines have non-commercial weights, so check the licence of the one you install.</Text>
+      <Text style={styles.hint}>Point Atlantis at the voice server program on this computer, start it, then add a voice from a short WAV recording and the words said in it. Some voice engines have non-commercial weights, so check the licence of the one you install.</Text>
       <TextInput style={styles.input} value={program} onChangeText={setProgram} placeholder="Path to the voice server program" placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} testID="voicebox-program" />
       <TouchableOpacity style={styles.button} onPress={start} disabled={busy || !program.trim()} testID="voicebox-start"><Text style={styles.buttonText}>Start voice server</Text></TouchableOpacity>
       <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Name for the voice" placeholderTextColor={colors.textMuted} testID="voicebox-name" />

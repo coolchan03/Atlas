@@ -1,4 +1,4 @@
-// A small DOM banner (outside React, so it works before / without the app tree): "Install Atlas" when the
+// A small DOM banner (outside React, so it works before / without the app tree): "Install Atlantis" when the
 // browser offers installation, and "Update ready" when a new version has been downloaded in the background.
 import { subscribePwa, promptInstall, applyUpdate } from './register';
 
@@ -34,8 +34,8 @@ export function startBanner() {
   subscribePwa((s) => {
     let dismissed = false;
     try { dismissed = sessionStorage.getItem(DISMISS) === '1'; } catch { /* ok */ }
-    if (s.updateReady) show('A new version of Atlas is ready.', 'Update', applyUpdate);
-    else if (s.canInstall && !s.installed && !dismissed) show('Install Atlas to use it offline, like an app.', 'Install', () => { void promptInstall().then(hide); });
+    if (s.updateReady) show('A new version of Atlantis is ready.', 'Update', applyUpdate);
+    else if (s.canInstall && !s.installed && !dismissed) show('Install Atlantis to use it offline, like an app.', 'Install', () => { void promptInstall().then(hide); });
     else hide();
   });
 }

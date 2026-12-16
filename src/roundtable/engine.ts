@@ -17,8 +17,10 @@ type SessionStatus = 'running' | 'waiting' | 'stopped' | 'done' | 'error';
 
 export interface Session {
   id: string;
-  /** Business sessions belong to a project and are persisted inside its protected metadata. */
+  /** The project whose context this session belongs to, when started from a project. */
   projectId?: string;
+  /** Whether a completed project business roundtable has been archived in its project's chats. */
+  savedToChat?: boolean;
   formatId: string;
   topic: string;
   notes: string;
@@ -58,10 +60,10 @@ const MAX_REPLY = 1400;
 /** The longest shared state kept: the mystery's case file (about 200 words) is the largest the formats ask for. */
 const MAX_STATE = 1800;
 
-export function newSession(format: RoundtableFormat, opts: { topic: string; rounds?: number; notes?: string; id?: string; pictures?: boolean; roleModels?: Record<string, string> }): Session {
+export function newSession(format: RoundtableFormat, opts: { topic: string; rounds?: number; notes?: string; id?: string; pictures?: boolean; roleModels?: Record<string, string>; projectId?: string }): Session {
   const rounds = Math.max(1, Math.min(format.maxRounds, Math.round(opts.rounds ?? format.defaultRounds)));
   return {
-    id: opts.id ?? `rt-${Date.now().toString(36)}`, formatId: format.id, topic: opts.topic.trim(), notes: (opts.notes ?? '').trim(),
+    id: opts.id ?? `rt-${Date.now().toString(36)}`, ...(opts.projectId ? { projectId: opts.projectId } : {}), formatId: format.id, topic: opts.topic.trim(), notes: (opts.notes ?? '').trim(),
     roles: format.roles(opts.topic), steps: format.plan(rounds), cursor: 0, turns: [], summary: '', summarized: 0, state: '', status: 'running', createdAt: Date.now(), ...(opts.pictures ? { pictures: true } : {}),
     ...(opts.roleModels && Object.keys(opts.roleModels).length ? { roleModels: opts.roleModels } : {}),
   };

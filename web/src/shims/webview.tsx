@@ -56,7 +56,7 @@ const WebView = forwardRef<WebViewHandle, WebViewProps>(function WebView(props, 
   return (
     <iframe
       ref={frame}
-      title="Atlas page"
+      title="Atlantis page"
       sandbox="allow-scripts allow-forms allow-popups"
       {...(html !== undefined ? { srcDoc: html } : { src: uri ?? 'about:blank' })}
       onLoad={() => onLoadEnd?.()}

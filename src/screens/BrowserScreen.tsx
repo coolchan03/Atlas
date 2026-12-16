@@ -81,7 +81,7 @@ export const BrowserScreen: React.FC = () => {
       {sites.length > 0 && (
         <View style={[styles.sites, { borderColor: colors.border }]} testID="browser-sites">
           <Text style={[styles.description, { color: colors.textSecondary }]}>
-            Atlas acts on these sites without asking, for routine presses. Purchases, payments, deletes and sends always ask.
+            Atlantis acts on these sites without asking, for routine presses. Purchases, payments, deletes and sends always ask.
           </Text>
           {sites.map((host) => (
             <View key={host} style={styles.siteRow}>
