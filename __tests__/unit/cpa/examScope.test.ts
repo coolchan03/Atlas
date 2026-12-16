@@ -1,6 +1,6 @@
 import { addToPractice } from '../../../src/cpa/importQuestions';
 import { organizeCpaInOneProject, previewExamScope, setupAllCpaExams, setupCpaExam, stampExamScope } from '../../../src/cpa/setup';
-import { topicEvidence } from '../../../src/cpa/progress';
+import { projectIdsFor, topicEvidence } from '../../../src/cpa/progress';
 import { useCpa } from '../../../src/cpa/store';
 import { useProjectStore } from '../../../src/stores/projectStore';
 import { useExerciseStore } from '../../../src/study/exercises';
@@ -13,12 +13,19 @@ beforeEach(() => {
 });
 
 describe('UX-05 exam scope', () => {
+  it('keeps practice progress grouped by folder independently from document sharing permissions', () => {
+    const folder = useProjectStore.getState().createProject({ name: 'Study folder', description: '', systemPrompt: '', shareDocumentsWithChildren: false });
+    const exam = useProjectStore.getState().createProject({ name: 'Exam', description: '', systemPrompt: '', parentId: folder.id });
+    expect(projectIdsFor(exam.id)).toEqual([exam.id, folder.id]);
+  });
+
   it('setting up the core exams puts them all in ONE project, CPA Study, made automatically', () => {
     setupAllCpaExams();
     expect(Object.keys(useCpa.getState().exams).sort()).toEqual(['AUD', 'FAR', 'REG']);
     // One CPA Study folder, with a project inside it for each exam.
     const projects = useProjectStore.getState().projects;
     const folder = projects.find((p) => p.name === 'CPA Study')!;
+    expect(folder.shareDocumentsWithChildren).toBe(true); // CPA exam projects intentionally share the study library
     expect(projects.filter((p) => !p.parentId).map((p) => p.name)).toEqual(['CPA Study']);
     const inside = projects.filter((p) => p.parentId === folder.id);
     expect(inside.map((p) => p.name).sort()).toEqual(['AUD: Auditing and Attestation', 'FAR: Financial Accounting and Reporting', 'REG: Taxation and Regulation']);

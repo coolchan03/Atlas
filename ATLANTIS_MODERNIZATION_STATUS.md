@@ -70,15 +70,16 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 - Confirmed that RAG previously included every ancestor project's documents whenever a project was nested. There was no per-folder permission; the folder UI described this as automatic sharing. This allowed knowledge to flow into nested project contexts without a separate sharing control.
 - Added `Project.shareDocumentsWithChildren` and a project edit switch. New projects persist sharing off by default; a project owner can grant its documents to projects nested beneath it. Folder pages now show whether the parent shares its documents.
-- `scopeIds` and the central RAG `scopeOf` now omit ancestors whose sharing is disabled. Existing project records without the new field retain their prior folder-sharing behavior, preserving the established CPA/textbook workflow until the owner changes the setting.
-- Verification: project-tree unit tests passed (6 tests), including end-to-end `scopeOf` checks for denied and allowed sharing. Changed-file ESLint, full `npx tsc --noEmit`, and `git diff --check` passed.
-- Remaining: audit non-RAG consumers of ancestor project knowledge and add a rendered test for changing the setting in the project editor. This batch is on a new PR stacked on PR #47; it is not yet integrated.
+- `scopeIds` and the central RAG `scopeOf` now omit ancestors whose sharing is disabled. Existing project records without the new field retain their prior folder-sharing behavior. New CPA study folders that are designed to share textbooks opt in explicitly; CPA practice progress continues to follow folder hierarchy independently of document permission.
+- All new projects now default sharing off in the store, not just the project editor; existing stored projects without the flag preserve their previous sharing. CPA-generated study folders explicitly enable textbook sharing. CPA practice progress remains grouped by folder hierarchy independently from RAG document scope.
+- Folder-based RAG tests now opt into sharing explicitly. Verification after the refinements: 3 suites, 16 tests passed across project tree, CPA scope/setup and RAG retrieval; changed-file ESLint, full `npx tsc --noEmit`, and `git diff --check` passed.
+- Further audit found writing-project actions gather all descendant documents and chats outside RAG retrieval. Their user-invoked folder summarization/book workflow is intentional functionality, but it currently has no per-child permission. Track this as a follow-up before calling project isolation complete. A rendered test for the project editor switch also remains. This batch is on PR #48 stacked on PR #47; it is not yet integrated.
 
 ## Next priorities
 
 1. Obtain automated review for PR #45, #46 and #47; address comments and merge only after the repository gates are green. Their latest CI runs are green, but review decisions remain empty.
 2. Run CI and obtain automated review for the explicit project-sharing change stacked on PR #47.
-3. Audit non-RAG consumers of project ancestor data and background incognito persistence paths; fix confirmed scope leaks with unit/integration tests.
+3. Add explicit child-to-parent sharing for folder writing actions that gather descendant documents/chats; audit background incognito persistence paths.
 4. Continue the rebrand audit without changing package/application IDs or data paths until compatibility and migration behavior are proven; keep following the master plan order.
 
 ## Known external validation limits

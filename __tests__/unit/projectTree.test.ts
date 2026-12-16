@@ -49,6 +49,7 @@ describe('the project store with folders', () => {
     useProjectStore.setState({ projects: [] });
     const library = useProjectStore.getState().createProject({ name: 'Library', description: '', systemPrompt: '', shareDocumentsWithChildren: false });
     const isolated = useProjectStore.getState().createProject({ name: 'Private project', description: '', systemPrompt: '', parentId: library.id });
+    expect(isolated.shareDocumentsWithChildren).toBe(false);
     expect(scopeOf(isolated.id)).toEqual([isolated.id]);
     useProjectStore.getState().updateProject(library.id, { shareDocumentsWithChildren: true });
     expect(scopeOf(isolated.id)).toEqual([isolated.id, library.id]);

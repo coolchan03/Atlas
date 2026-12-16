@@ -1,6 +1,6 @@
 /**
- * Projects inside projects (folders). A project can sit inside another with `parentId`; the folder then lists what is inside it, and what is
- * inside it can use the folder's own documents (the textbooks you keep once, for every exam inside a CPA folder). Pure, so it is tested without a screen.
+ * Projects inside projects (folders). A project can sit inside another with `parentId`; folder hierarchy is independent from the explicit
+ * document-sharing permissions. Pure, so it is tested without a screen.
  */
 export interface TreeNode { id: string; parentId?: string; shareDocumentsWithChildren?: boolean }
 
