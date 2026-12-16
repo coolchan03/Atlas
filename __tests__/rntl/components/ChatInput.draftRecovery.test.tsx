@@ -3,7 +3,7 @@
  * but an expired draft is not. Rendered through ChatInput, the same entry point the person types into.
  */
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import { useChatDrafts } from '../../../src/chats/draftStore';
 import { DRAFT_MAX_AGE_MS } from '../../../src/chats/draftRecovery';
 import { ChatInput } from '../../../src/components/ChatInput';
@@ -76,5 +76,17 @@ describe('ChatInput draft recovery', () => {
     useChatDrafts.setState({ drafts: { 'chat-3': 'for chat three' }, savedAt: { 'chat-3': Date.now() } });
     const { getByTestId } = render(<ChatInput onSend={jest.fn()} conversationId="chat-4" />);
     expect(getByTestId('chat-input').props.value).toBe('');
+  });
+
+  it('does not recover or persist an incognito chat draft', () => {
+    useChatDrafts.setState({ drafts: { 'private-chat': 'old private draft' }, savedAt: { 'private-chat': Date.now() } });
+    const { getByTestId } = render(<ChatInput onSend={jest.fn()} conversationId="private-chat" privateChat />);
+    const input = getByTestId('chat-input');
+    expect(input.props.value).toBe('');
+    expect(useChatDrafts.getState().drafts['private-chat']).toBeUndefined();
+
+    fireEvent.changeText(input, 'new private thought');
+
+    expect(useChatDrafts.getState().drafts['private-chat']).toBeUndefined();
   });
 });
