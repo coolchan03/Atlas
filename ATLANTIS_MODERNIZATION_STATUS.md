@@ -290,6 +290,12 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Download diagnostics and error reasons now omit those values while preserving download IDs, byte counts and operation states. Functional payloads still include the paths the app needs to complete a download.
 - Source scan and `git diff --check` pass. Swift compilation and on-device download/recovery validation remain open.
 
+## Android download diagnostic privacy (local follow-up)
+
+- Audit found Android download logs included remote URLs, local paths, filenames, Content-Range headers and raw exception text. Download manager promises could also return filesystem exception details.
+- Worker diagnostics now retain IDs, byte counts, HTTP status and operation states while omitting URLs, filenames, local paths and raw exception messages. Download error callbacks and manager rejections use generic reasons; required functional download payloads remain unchanged.
+- Focused source scan and `git diff --check` pass. Android compilation/device recovery validation remain outstanding because this environment has no Java toolchain.
+
 ## Next priorities
 
 1. Continue the privacy audit through every store/export path and indirect tool, sync, background job, search/index and diagnostics channel; add adversarial regressions for confirmed paths. Recheck all persistent log sinks after the voice/text excerpts found in this pass.
