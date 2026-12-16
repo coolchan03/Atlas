@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`, based on `main` after PR #52 merged. PRs #45–#49, #51 and #52 are merged; PR #50 remains open with refreshed core and Windows package checks running on commit `6ed70b8a1`.
+- Current development branch: `fix/private-chat-task-retention`, based on `main` after PR #52 merged. PRs #45–#49, #51 and #52 are merged; PR #50 remains open with refreshed core and Windows package checks running on commit `783419133`.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -18,7 +18,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 | Android regular ARM64 APK from current code | Complete for packaging | Build 584 is published with a single ARM64 APK; physical-device install/use still needs validation. |
 | Windows release from current code | Complete for packaging | Build 81 release is published with setup, portable and flash-drive assets. Physical user-machine validation remains. |
 | Preserve private-chat persistence and prevent incognito retrieval | Partial | Merged PR #45 blocks project/PIN-protected chats from global Ask-my-notes and omits About You/profile, saved facts, journal context and agent memories from private/PIN prompts. Merged PR #51 filters ephemeral private-chat tool calls from global Tool Audit history. This branch fixes two more confirmed paths: generated step progress persisted in Task Center without chat privacy metadata, and a global widget source exposed project/locked chat titles. Continue auditing exports, backups, indexing, sync, diagnostics and tool side effects. |
-| Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; PR #45 removes project chats from the global personal-notes index; merged PRs #48–#49 add explicit descendant document sharing and child-to-parent content sharing. Still review every retrieval/index/export path and migrate legacy folder-sharing choices deliberately. |
+| Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; PR #45 removes project chats from the global personal-notes index; merged PRs #48–#49 add explicit descendant document sharing and child-to-parent content sharing. This branch also scopes learned claims and claim conflict checks to their archived subject, and learned-knowledge answers to the active project. Still review every retrieval/index/export path and migrate legacy folder-sharing choices deliberately. |
 | Permission presets and operation previews for sensitive writes | Partial | Central tool policy/approval infrastructure exists. Merged PR #46 fixes two confirmed tool-list bypasses. Still verify every destructive/file/network/tool path uses central enforcement and previews show before/after diffs. |
 | Atlantis identity, with Atlas as the offline emergency agent | In progress | PR #50 updates app labels, desktop product name, web metadata and icons while preserving app IDs, storage paths, deep links and release tags. Remaining: CI, full visible-string audit, platform builds, Windows installed-upgrade/portable validation and Atlas emergency-agent behavior. |
 | Agent/tool/skill consolidation and discovery | Partial / unaudited | Existing registries and capability-specific modules exist. Need inventory duplicates, classify tools vs skills vs agents vs project resources, and improve discoverability without rebuilding working utilities. |
@@ -96,12 +96,26 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - `src/widgets/canvas/canvasSources.ts` now limits the global recent-chat source to ordinary, unfiled, unarchived chats; project, incognito, locked and sealed chat titles are excluded.
 - Added regressions in task registry, step-chat and widget source tests. Verification: 3 focused Jest suites passed (22 tests); changed-file ESLint, full TypeScript and `git diff --check` passed. GitHub validation is pending after the PR is opened.
 
+## Project-scoped autonomous learning retrieval (current branch)
+
+- Audit finding: learned-knowledge answers read claims across every learning subject, even when a chat supplied a project ID. Claim ingest also compared reports from projects on the same topic, allowing unrelated projects to create false conflicts or share supporting sources. Legacy claims without an archived owner were included in every project-scoped read.
+- `src/learning/askLearned.ts` now selects only learning subjects assigned to the active project; ordinary chats see only global learning subjects. It retrieves claims through the selected subject's archived reports. `knowledgeDb.ts` scoped claim queries now exclude unarchived legacy data, whose owner cannot be inferred safely. `claimIngest.ts` scopes duplicate and contradiction checks the same way; the Judge passes its subject ID.
+- Added regressions for project/global learned answers and same-topic claims across project subjects.
+- Verification: all learning tests passed (56 suites, 370 tests); `npx tsc --noEmit` passed. Changed-file ESLint and final diff check are pending before commit.
+
+## Autonomous learning loop audit
+
+- The existing loop is substantial and should be preserved: Learner/Judge/Manager roles, held-out application exams in baseline/source/memory modes, evidence and deterministic gates, spaced recall with deterministic grading, failure diagnosis/re-study, bounded topic-relevant working context, source provenance, interruption checkpoints, and model/resource controls are already present.
+- Existing fast-memory-like layer: the per-topic playbook selects bounded procedural strategies/examples and scores them from report outcomes; hot knowledge cards are views of the provenance-rich claim/finding stores, not independently trusted summaries. Existing slow-memory-like layer: full reports, claims, evidence, history, contradictions, experiences, and procedures.
+- Still missing against `docs/design/AUTONOMOUS_LEARNING_ARCHITECTURE.md`: an explicit fidelity-checked consolidation of verified claims into concise fact summaries with source-version links; a measured multi-variant promotion gate; automatic A–G benchmark harness; priority scoring; and a complete task lifecycle ledger. Current exams measure whether approved stored memory/sources help, but don't by themselves prove each memory change helped.
+- `docs/design/LEARNING_ARCHITECTURE_AUDIT.md` remains the detailed gap map. New memory tables and migrations are deferred until a concrete retrieval/consolidation use case and migration behavior are specified; avoid duplicating the current playbook and knowledge cards.
+
 ## Next priorities
 
 1. Finish PR #50 regression CI and exact-commit Windows packaging, review its visible-string/platform migration, then merge it.
-2. Open and validate the incognito task-retention/widget-source fix; continue manual Windows attachment scenarios when a Windows runtime/user document is available.
+2. Finish changed-file lint/diff validation for this branch, update its PR scope, push and validate the private-task/widget and project-learning isolation changes together.
 3. Audit remaining incognito/project retrieval, export, indexing and background persistence paths; fix confirmed leaks with tests.
-4. Continue the master plan in priority order; the visual redesign remains deferred for discussion, and this checklist is not completion of the full app audit.
+4. Continue the learning loop gaps with capped agent lessons and a low-risk consolidation/evaluation design, then return to the master plan in priority order. The visual redesign remains deferred for discussion; this checklist is not completion of the full app audit.
 
 ## Known external validation limits
 

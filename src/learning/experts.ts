@@ -39,6 +39,8 @@ export function bestExpert(message: string, experts: ExpertView[]): ExpertView |
 
 export const GENERAL_CHARS = 600;
 export const EXPERT_CHARS = 1400;
+/** Ordinary agents use the same bounded prompt budget as a named expert. */
+export const AGENT_LESSONS_CHARS = EXPERT_CHARS;
 
 /** The prompt note: the general lessons, plus the best-matching expert's lessons when the message is about its subject. */
 export function expertsNote(message: string, general: string, experts: ExpertView[]): string {

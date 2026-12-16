@@ -11,6 +11,7 @@ import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import { lowPowerActive, useLowPower } from '../atlasTools/lowPowerState';
 import { answerCapFor } from './projectDefaults';
 import { inBackgroundWork } from '../services/backgroundWork';
+import { AGENT_LESSONS_CHARS } from '../learning/experts';
 
 /**
  * Agents (Atlas): reusable personas, each with its own system prompt.
@@ -461,7 +462,7 @@ export function fillUserName(prompt: string): string {
 export function agentPromptWithLessons(agent: Agent, selectedMemories?: string[]): string {
   const lessons = agent.lessons?.trim();
   const base = fillUserName(agent.systemPrompt.trim());
-  let p = lessons ? `${base}\n\nLessons learned from practice (follow these):\n${lessons}` : base;
+  let p = lessons ? `${base}\n\nLessons learned from practice (follow these):\n${lessons.slice(-AGENT_LESSONS_CHARS)}` : base;
   const memories: string[] = selectedMemories ?? require('../services/memoryPrompt').defaultAgentMemories(agent);
   if (memories.length) p += `\n\nWhat you know about the user (they asked you to remember):\n${memories.map((m: string) => '- '.concat(String(m))).join('\n')}`;
   return p;

@@ -67,4 +67,30 @@ describe('putting a report into the knowledge ledger', () => {
     const normal = ingestClaims(db, base({ reportId: 'r3', reportText: 'ANSWER: Boil the water for 7 minutes. [1]', sources: [source(1, 'Boil water for 7 minutes.')] }));
     expect(normal.contradictions).toBe(1);
   });
+
+  it('compares and deduplicates claims only within the learning subject when a scope is supplied', () => {
+    const db = memoryKnowledgeDb();
+    const archive = (id: string, subjectId: string) => db.archiveReport(subjectId, {
+      id, q: 'How long should water be boiled?', text: '', sources: '', at: Date.now(), status: 'waiting',
+    });
+    const ingest = (subjectId: string, reportId: string, minutes: string) => {
+      archive(reportId, subjectId);
+      return ingestClaims(db, base({
+        subjectId,
+        reportId,
+        reportText: `ANSWER: Boil water for ${minutes} minutes to make it safe. [1]`,
+        sources: [source(1, `Boil water for ${minutes} minutes to make it safe.`)],
+      }));
+    };
+
+    ingest('project-a', 'a1', 'one');
+    const bFirst = ingest('project-b', 'b1', 'two');
+    const bConflict = ingest('project-b', 'b2', 'ten');
+
+    expect(bFirst.contradictions).toBe(0);
+    expect(status(db, 'a1:claim:1')).toBe('candidate');
+    expect(bConflict.contradictions).toBe(1);
+    expect(db.knownClaims('water', 50, 'project-a').map((c) => c.id)).toEqual(['a1:claim:1']);
+    expect(db.knownClaims('water', 50, 'project-b').map((c) => c.id).sort()).toEqual(['b1:claim:1', 'b2:claim:1']);
+  });
 });

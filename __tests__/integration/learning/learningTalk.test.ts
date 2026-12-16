@@ -59,7 +59,7 @@ describe('talking to what was learned', () => {
   it('answers from what was learned, with its status and where it came from', async () => {
     await learn();
     const { askLearned } = require('../../../src/learning/askLearned');
-    const out = await askLearned('How long should water be boiled to make it safe?');
+    const out = await askLearned('How long should water be boiled to make it safe?', 'p1');
     expect(out).toContain('What was learned that bears on this question');
     expect(out).toMatch(/learned, not yet reviewed|checked by you|DISPUTED/);
     expect(out).toContain('boil');
@@ -76,6 +76,33 @@ describe('talking to what was learned', () => {
     require('../../../src/atlasTools/offGridState').useOffGrid?.setState?.({ on: true });
     const offGrid = await connectedSources('p1');
     expect(offGrid.join(' ')).not.toContain('web_search');
+  });
+
+  it('only returns claims from the current project or from global learning subjects', async () => {
+    const { db, store } = await learn();
+    const addClaim = (agentId: string, projectId: string, reportId: string, claimText: string) => {
+      store.getState().setConfig(agentId, { topic: 'Safe drinking water', projectId });
+      db.archiveReport(agentId, { id: reportId, q: 'How long should water be boiled?', text: claimText, sources: '', at: Date.now(), status: 'waiting' });
+      db.saveCandidate({
+        id: `${reportId}:claim:1`, topic: 'Safe drinking water', question: 'How long should water be boiled?',
+        claimText, reportId, status: 'candidate', uncertainty: '', sources: [], citedNumbers: [],
+      });
+    };
+    addClaim('agent-p2', 'p2', 'p2-report', 'Boil water for five minutes to make it safe.');
+    addClaim('agent-global', '', 'global-report', 'Boil water for two minutes to make it safe.');
+    const { askLearned } = require('../../../src/learning/askLearned');
+
+    const p1 = await askLearned('How long should water be boiled to make it safe?', 'p1');
+    const p2 = await askLearned('How long should water be boiled to make it safe?', 'p2');
+    const global = await askLearned('How long should water be boiled to make it safe?');
+
+    expect(p1).toContain('one minute');
+    expect(p1).not.toContain('five minutes');
+    expect(p1).not.toContain('two minutes');
+    expect(p2).toContain('five minutes');
+    expect(p2).not.toContain('one minute');
+    expect(global).toContain('two minutes');
+    expect(global).not.toContain('five minutes');
   });
 
   it('tells the model to say it does not know when there is nothing learned and nothing connected', async () => {

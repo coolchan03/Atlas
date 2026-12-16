@@ -42,7 +42,7 @@ function keepKnowledge(ruled: Ruled): void {
   // In particular: no automatic saveNote(), notes[], or agent lesson promotion here.
   try {
     const stored = ingestClaims(learningKnowledgeDb, {
-      topic: cfg.topic, question: rep.q, reportId: original?.id ?? rep.itemId, reportText: full,
+      subjectId: agent.id, topic: cfg.topic, question: rep.q, reportId: original?.id ?? rep.itemId, reportText: full,
       sources: original?.sourceList ?? [], reportStatus: assessment.status === 'disputed' ? 'disputed' : 'candidate', reportNote: reason,
       settling: item.kind === 'resolve', profile: profileFor(cfg.profileId, cfg.customProfile, (original?.sourceList ?? []).map((x) => x.title)), guide: cfg.sourceGuide,
     });
