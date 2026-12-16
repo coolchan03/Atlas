@@ -7,13 +7,27 @@ import { ToolAuditScreen } from '../../../src/screens/ToolAuditScreen';
 import { useToolAudit } from '../../../src/services/tools/toolAudit';
 import { useToolApprovals } from '../../../src/services/tools/toolApprovals';
 import { runGatedTool } from '../../../src/services/tools/toolGate';
+import { useChatStore } from '../../../src/stores/chatStore';
 
 beforeEach(() => {
   useToolAudit.setState({ entries: [] });
   useToolApprovals.setState({ allowedByChat: {} });
+  useChatStore.setState({ conversations: [] } as any);
+});
+
+it('keeps private-chat tool calls out of the global audit screen', async () => {
+  useChatStore.setState({ conversations: [{ id: 'private-audit', isPrivate: true, messages: [] }] } as any);
+  await runGatedTool({ id: 'private-call', name: 'read_attached_document', arguments: { attachment_id: 'sensitive.pdf' } }, 'private-audit',
+    async () => ({ name: 'read_attached_document', content: 'read', durationMs: 1 }));
+
+  const screen = render(<ToolAuditScreen />);
+  expect(screen.queryByText('read_attached_document')).toBeNull();
+  expect(screen.queryByText('attachment_id=sensitive.pdf')).toBeNull();
+  expect(screen.getByText('No tool calls yet')).toBeTruthy();
 });
 
 it('shows a tool call in the audit list, newest first', async () => {
+  useChatStore.setState({ conversations: [{ id: 'chat-audit', isPrivate: false, messages: [] }] } as any);
   const empty = render(<ToolAuditScreen />);
   expect(empty.getByText('No tool calls yet')).toBeTruthy();
 
