@@ -331,6 +331,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             visionNeedsRepair={chat.visionNeedsRepair}
             onBringBackVision={bringBackVision}
             conversationId={chat.activeConversationId}
+            privateChat={!!chat.activeConversation?.isPrivate}
             imageModelLoaded={chat.imageModelLoaded}
             onOpenSettings={() => chat.setShowSettingsPanel(true)}
             queueCount={chat.queueCount}

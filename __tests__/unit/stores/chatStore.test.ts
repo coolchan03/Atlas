@@ -110,6 +110,11 @@ describe('chatStore', () => {
       expect(getChatState().conversations[0].projectId).toBe('project-123');
     });
 
+    it('does not allow a private chat to inherit a project', () => {
+      const { createConversation } = useChatStore.getState();
+      expect(() => createConversation('test-model-id', undefined, 'project-123', true)).toThrow(/private chats cannot be created inside a project/i);
+    });
+
     it('preserves streaming state when creating conversation', () => {
       const store = useChatStore.getState();
 
@@ -218,6 +223,13 @@ describe('chatStore', () => {
   });
 
   describe('setConversationProject', () => {
+    it('does not allow a private chat to join any project', () => {
+      const { createConversation, setConversationProject } = useChatStore.getState();
+      const id = createConversation('test-model', undefined, undefined, true);
+      expect(() => setConversationProject(id, 'project-123')).toThrow(/private chats cannot join projects/i);
+      expect(getChatState().conversations[0].projectId).toBeUndefined();
+    });
+
     it('sets projectId on conversation', () => {
       const { createConversation, setConversationProject } = useChatStore.getState();
 

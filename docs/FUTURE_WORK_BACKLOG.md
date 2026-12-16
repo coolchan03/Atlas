@@ -10,6 +10,8 @@ Updated 2026-12-15. This is the tracked follow-up list because GitHub Issues are
 - [x] Align Windows navigation and model settings with desktop capabilities: hide launcher widget tools, remove phone NPU/OpenCL choices and wording, and explain that LiteRT models are Android-only while GGUF runs through llama.cpp.
 - [x] Reuse My Practice's selectable-text → Windows/Android OCR → vision-on-unresolved-tie reader for bank statements requested from chat.
 - [x] Show chat document attachments as processing, ready, or failed; allow retrying failed extraction and prevent sending until every document is ready. The status and retry URI remain composer-local.
+- [x] Avoid creating persistent copies of documents attached in private chats; the parser reads for the current session and the attachment points back to the selected source.
+- [x] Block private chats from project assignment at creation and move time; exclude any legacy private chat's project documents, project instructions, project tools, and research libraries from generation.
 - [x] Return a Markdown table preview in the chat and save the full checked CSV with `Date (MM/DD/YYYY)`, `Full bank description`, `Vendor/customer (guess)`, `Account/category (guess)`, and signed `Amount`.
 
 ## Product work to discuss before implementation

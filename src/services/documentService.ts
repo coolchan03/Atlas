@@ -201,7 +201,7 @@ class DocumentService {
   /**
    * Process a document from a file path
    */
-  async processDocumentFromPath(filePath: string, fileName?: string, maxCharsOverride?: number): Promise<MediaAttachment | null> {
+  async processDocumentFromPath(filePath: string, fileName?: string, maxCharsOrOptions?: number | { persist?: boolean }): Promise<MediaAttachment | null> {
     let temporaryPath: string | undefined;
     try {
       // Never log document paths or names: they can reveal protected-project content.
@@ -241,13 +241,18 @@ class DocumentService {
         throw new Error(`File is too large. Maximum size is ${limit / (1024 * 1024)}MB`);
       }
 
+      const maxCharsOverride = typeof maxCharsOrOptions === 'number' ? maxCharsOrOptions : undefined;
+      const persist = typeof maxCharsOrOptions !== 'object' || maxCharsOrOptions.persist !== false;
       const maxChars = maxCharsOverride ?? Math.floor((useAppStore.getState().settings.contextLength || APP_CONFIG.maxContextLength) * 4 * 0.5);
       const textContent = await this.readContent(resolvedPath, isPdf, { maxChars });
-      const { id, uri } = await this.savePersistentCopy(resolvedPath, name);
+      const id = persist ? undefined : localUniqueId('doc');
+      const saved = persist ? await this.savePersistentCopy(resolvedPath, name) : undefined;
+      const attachmentId = id ?? saved!.id;
+      const uri = saved?.uri ?? filePath;
       // If copying into attachments failed, keep the owned cache file backing the attachment.
       if (uri === temporaryPath) temporaryPath = undefined;
 
-      return { id, type: 'document', uri, fileName: name, textContent, fileSize: stat.size };
+      return { id: attachmentId, type: 'document', uri, fileName: name, textContent, fileSize: stat.size };
     } finally {
       if (temporaryPath) await RNFS.unlink(temporaryPath).catch(() => undefined);
     }

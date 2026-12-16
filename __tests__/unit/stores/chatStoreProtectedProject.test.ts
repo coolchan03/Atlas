@@ -30,10 +30,11 @@ it('creates and seals a chat while the protected project is unlocked', () => {
   expect(mockSeal).toHaveBeenCalledWith(id, 'therapy');
 });
 
-it('never seals a temporary private chat (it is not saved at all)', () => {
+it('refuses to create a temporary private chat inside a project', () => {
   mockUnlockedProjects.add('therapy');
-  useChatStore.getState().createConversation('m', 'Temp', 'therapy', true);
+  expect(() => useChatStore.getState().createConversation('m', 'Temp', 'therapy', true)).toThrow(/private chats cannot be created inside a project/i);
   expect(mockSeal).not.toHaveBeenCalled();
+  expect(useChatStore.getState().conversations).toHaveLength(0);
 });
 
 describe('moving an existing chat into a protected project', () => {

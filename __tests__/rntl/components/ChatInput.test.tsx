@@ -844,6 +844,14 @@ describe('ChatInput', () => {
       });
     });
 
+    it('requests transient document storage for a private chat', async () => {
+      mockPick.mockResolvedValue([{ uri: 'file:///mock/private.txt', name: 'private.txt', type: 'text/plain', size: 20 }]);
+      const result = render(<ChatInput {...defaultProps} privateChat />);
+      pressAttachDocument(result);
+      await waitFor(() => expect(result.getByText('Ready')).toBeTruthy());
+      expect(mockProcessDocument).toHaveBeenCalledWith('file:///mock/private.txt', 'private.txt', { persist: false });
+    });
+
     it('shows a failed document and retries extraction in the composer', async () => {
       mockPick.mockResolvedValue([{ uri: 'file:///mock/retry.txt', name: 'retry.txt', type: 'text/plain', size: 20 }]);
       mockProcessDocument.mockRejectedValueOnce(new Error('Temporary read error')).mockResolvedValueOnce({
@@ -856,7 +864,7 @@ describe('ChatInput', () => {
       fireEvent.press(result.getByLabelText('Retry reading retry.txt'));
       await waitFor(() => expect(result.getByText('Ready')).toBeTruthy());
       expect(mockProcessDocument).toHaveBeenCalledTimes(2);
-      expect(mockProcessDocument).toHaveBeenLastCalledWith('file:///mock/retry.txt', 'retry.txt');
+      expect(mockProcessDocument).toHaveBeenLastCalledWith('file:///mock/retry.txt', 'retry.txt', { persist: true });
     });
 
     it('sends message with document attachment', async () => {

@@ -156,7 +156,6 @@ interface ChatState {
   clearAllConversations: () => void;
   getConversationMessages: (conversationId: string) => Message[];
 }
-
 export const useChatStore = create<ChatState>()(
   persist(
     (set, get) => ({
@@ -169,6 +168,7 @@ export const useChatStore = create<ChatState>()(
       isThinking: false,
       // Preserve the existing four-argument API until chat callers migrate to options.
       createConversation: (modelId, title, projectId, privateChat = false, kind) => {
+        if (privateChat && projectId) throw new Error('Temporary private chats cannot be created inside a project.');
         const project = projectId ? require('./projectStore').useProjectStore.getState().getProject(projectId) : undefined; const protectedProject = !!project?.pinVerifier;
         if (protectedProject && !require('./protectedProjectStorage').isProtectedProjectUnlocked(projectId)) {
           throw new Error('Unlock this protected project to start a chat in it.');
@@ -258,12 +258,12 @@ export const useChatStore = create<ChatState>()(
       },
 
       setConversationProject: (conversationId, projectId) => {
-        const into = !!projectId && !!require('./projectStore').useProjectStore.getState().getProject(projectId)?.pinVerifier;
         const conv = get().conversations.find((c) => c.id === conversationId);
+        if (projectId && conv?.isPrivate) throw new Error('Temporary private chats cannot join projects.');
+        const into = !!projectId && !!require('./projectStore').useProjectStore.getState().getProject(projectId)?.pinVerifier;
         if (into && !require('./protectedProjectStorage').isProtectedProjectUnlocked(projectId)) {
           throw new Error('Unlock this protected project to move a chat into it.');
         }
-        if (into && conv?.isPrivate) throw new Error('Temporary private chats are not saved, so they cannot join a protected project.');
         if (into) require('../pins/privacy').assertNoLivePinCopies(conversationId, 'chat');
         set((state) => ({
           conversations: state.conversations.map((c) =>

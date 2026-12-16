@@ -32,7 +32,6 @@ import { useUiModeStore } from '../../stores';
 import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { VISION_RELOAD_NOTE } from '../../services/visionComeback';
 
-
 interface ChatInputProps {
   /** Text put in the box when it appears (a project's quick start); the person edits and sends it. */
   starterText?: string;
@@ -43,6 +42,7 @@ interface ChatInputProps {
   placeholder?: string;
   supportsVision?: boolean;
   conversationId?: string | null;
+  privateChat?: boolean;
   imageModelLoaded?: boolean;
   onImageModeChange?: (mode: ImageModeState) => void;
   onOpenSettings?: () => void;
@@ -155,6 +155,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   visionNeedsRepair = false,
   onBringBackVision,
   conversationId,
+  privateChat = false,
   imageModelLoaded = false,
   onImageModeChange,
   onOpenSettings: _onOpenSettings,
@@ -195,7 +196,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const attachmentsRef = useRef<MediaAttachment[]>([]);
   const hasText = message.length > 0;
 
-  const { attachments, documentStates, retryAttachment, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, addAudioAttachment, addImage } = useAttachments(setAlertState);
+  const { attachments, documentStates, retryAttachment, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, addAudioAttachment, addImage } = useAttachments(setAlertState, privateChat);
   useEffect(() => { const held = takeForChat(conversationId); if (held) addImage(held); }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
   attachmentsRef.current = attachments;
   const interfaceMode = useUiModeStore((s) => s.interfaceMode);

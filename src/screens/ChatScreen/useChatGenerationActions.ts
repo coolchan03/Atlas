@@ -389,11 +389,12 @@ async function generateWithCompactionRetry(
   return turnInterrupted;
 }
 /** Exported for tests: project knowledge reaches every chat in the project through this prompt. */
-export async function injectRagContext(projectId: string | undefined, query: string, prompt: string, enabledTools: string[] = []): Promise<string> {
-  const withDocuments = await injectDocumentContext(projectId, query, prompt, enabledTools);
+export async function injectRagContext(projectId: string | undefined, query: string, prompt: string, enabledTools: string[] = [], privateChat = false): Promise<string> {
+  const scopedProjectId = privateChat ? undefined : projectId;
+  const withDocuments = await injectDocumentContext(scopedProjectId, query, prompt, enabledTools);
   // Research libraries (pre-indexed collections) are searched before every answer, for any model, within the model's real context.
   const contextTokens = llmService.getPerformanceSettings?.()?.contextLength || 4096;
-  return injectLibraryContext({ projectId, query, prompt: withDocuments, contextTokens });
+  return injectLibraryContext({ projectId: scopedProjectId, query, prompt: withDocuments, contextTokens });
 }
 async function injectDocumentContext(projectId: string | undefined, query: string, prompt: string, enabledTools: string[] = []): Promise<string> {
   setTurnSources([]);
@@ -452,7 +453,8 @@ const applyGemma4ThinkToken = (prompt: string, model: DownloadedModel | null | u
 
 function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { text: string; approved?: Skill }): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean } {
   const messageText = turn.text;
-  const project = conversation?.projectId ? useProjectStore.getState().getProject(conversation.projectId) : null;
+  const projectId = conversation?.isPrivate ? undefined : conversation?.projectId;
+  const project = projectId ? useProjectStore.getState().getProject(projectId) : null;
   const { activeServerId, activeRemoteTextModelId } = useRemoteServerStore.getState();
   // Native tool-calling of the ACTIVE LOCAL engine (llama Jinja support / LiteRT loaded), resolved
   // by the engine registry — no engine === 'litert' branch here (OCP: add a backend in engines.ts).
@@ -466,12 +468,13 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   // SENT identical to the tools the quick-settings count SHOWS (both read settings.enabledTools), so
   // the two can never drift ("0 tools" in the popover but "Tools sent in request (1)" — device 2026-07-14).
   // The user enables KB search explicitly when they want it.
-  const allowed = (canUseTools ? toolsForConversation(conversation, deps.settings.enabledTools ?? []) : [])
+  const scopedConversation = conversation?.isPrivate ? { ...conversation, projectId: undefined } : conversation;
+  const allowed = (canUseTools ? toolsForConversation(scopedConversation, deps.settings.enabledTools ?? []) : [])
     .filter((t: string) => !(offGridOn() && NETWORK_TOOLS.includes(t))); // off-grid mode: no internet tools
   // Fewer tools means a faster first reply: keep the ones this message could need (and ones already used in this chat).
   const enabledTools = deps.settings.trimTools === false ? allowed : relevantTools(messageText, allowed, {
     used: (conversation?.messages ?? []).slice(-10).flatMap((m: any) => (m.toolCalls ?? []).map((c: any) => c.name)),
-    projectHasDocs: !!conversation?.projectId,
+    projectHasDocs: !!projectId,
   });
 
   // A project with research libraries always carries the library tools: attaching one is the explicit choice to research in it.
@@ -601,7 +604,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
   if (usedOfflineProjectEvidence) setTurnSources([]);
   let basePrompt = usedOfflineProjectEvidence
     ? rawPrompt
-    : await injectRagContext(conversation?.projectId, followUpQuery(messageText, conversation?.messages), rawPrompt, enabledTools);
+    : await injectRagContext(conversation?.projectId, followUpQuery(messageText, conversation?.messages), rawPrompt, enabledTools, !!conversation?.isPrivate);
 
   // In voice/audio mode the voice feature augments the prompt for spoken
   // output. No-op (returns undefined) when none is registered.
@@ -916,7 +919,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const rawPrompt = promptBase + await expertKnowledgeNote(messageText) + chartNote(messageText) + pictureNote(messageText, enabledTools ?? [], offGridOn()) + await pastedGitHubCode(messageText, targetConversationId);
   const isRemote = !!useRemoteServerStore.getState().activeRemoteTextModelId;
   const activeTools = enabledTools;
-  const basePrompt = await injectRagContext(conversation?.projectId, followUpQuery(messageText, conversation?.messages), rawPrompt, enabledTools);
+  const basePrompt = await injectRagContext(conversation?.projectId, followUpQuery(messageText, conversation?.messages), rawPrompt, enabledTools, !!conversation?.isPrivate);
   const useTextHint = !isRemote && !localToolSupport && activeTools.length > 0;
   // MCP/extension hints come solely from augmentSystemPromptForTools in the tool loop
   // (see the send path above) — adding them here too would double-inject.
