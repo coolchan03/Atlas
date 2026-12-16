@@ -7,7 +7,7 @@ import { NativeModules } from 'react-native';
 import type { ToolDefinition } from '../services/tools/types';
 import { resolvePath } from '../atlasTools/deviceTools';
 import { editPdf, readSteps, type TextBox } from './pdfEdit';
-import { nextEditedCopyPath } from '../documents/editedCopyPath';
+import { reserveEditedCopyPath } from '../documents/editedCopyPath';
 import { confirmEditedCopy } from '../documents/editApproval';
 
 const readBase64 = (path: string): Promise<string> => RNFS.readFile(path, 'base64');
@@ -35,8 +35,9 @@ export async function runPdfEditTool(args: Record<string, unknown>): Promise<str
   }
   const review = steps.map((step) => JSON.stringify(step));
   if (!(await confirmEditedCopy('PDF', path, review))) return 'The edit was declined. No copy was saved.';
-  const target = await nextEditedCopyPath(path, (candidate) => RNFS.exists(candidate));
-  await RNFS.writeFile(target, result.base64, 'base64');
+  const output = await reserveEditedCopyPath(path, (candidate) => RNFS.exists(candidate));
+  const target = output.path;
+  try { await RNFS.writeFile(target, result.base64, 'base64'); } finally { output.release(); }
   const note = result.changedWords ? ' The old words were taken out of the file, not covered, and the new ones are written in a standard font, so they can look a little different.' : '';
   return `Saved a copy: ${target}. I ${result.done.join(', ')}. The original is unchanged.${note}`;
 }

@@ -1,4 +1,4 @@
-import { nextEditedCopyPath } from '../../../src/documents/editedCopyPath';
+import { nextEditedCopyPath, reserveEditedCopyPath } from '../../../src/documents/editedCopyPath';
 
 describe('nextEditedCopyPath', () => {
   it('uses the familiar edited name when it is free', async () => {
@@ -13,5 +13,15 @@ describe('nextEditedCopyPath', () => {
 
   it('handles paths without a directory and filenames with multiple dots', async () => {
     await expect(nextEditedCopyPath('report.final.pdf', async () => false)).resolves.toBe('report.final (edited).pdf');
+  });
+
+  it('reserves different names for simultaneous edits in separate chats', async () => {
+    const exists = async () => false;
+    const [first, second] = await Promise.all([
+      reserveEditedCopyPath('/docs/notes.docx', exists),
+      reserveEditedCopyPath('/docs/notes.docx', exists),
+    ]);
+    expect([first.path, second.path].sort()).toEqual(['/docs/notes (edited 2).docx', '/docs/notes (edited).docx']);
+    first.release(); first.release(); second.release();
   });
 });

@@ -9,7 +9,7 @@ import { zip } from 'react-native-zip-archive';
 import { safeUnzip } from '../utils/safeExtract';
 import { readEdits } from './readEdits';
 import { addParagraphs, editRuns, type XmlFiles } from './runText';
-import { nextEditedCopyPath } from './editedCopyPath';
+import { reserveEditedCopyPath } from './editedCopyPath';
 import { confirmEditedCopy } from './editApproval';
 
 const PARTS = /^(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/;
@@ -54,8 +54,9 @@ export async function editWordDocument(path: string, rawEdits: unknown, rawAdds?
     for (const [file, xml] of Object.entries(files)) await RNFS.writeFile(file, xml, 'utf8');
     await RNFS.unlink(built).catch(() => undefined);
     await zip(temp, built);
-    const target = await nextEditedCopyPath(path, (candidate) => RNFS.exists(candidate));
-    await RNFS.copyFile(built, target);
+    const output = await reserveEditedCopyPath(path, (candidate) => RNFS.exists(candidate));
+    const target = output.path;
+    try { await RNFS.copyFile(built, target); } finally { output.release(); }
     const parts = [edits.length && `${edits.length} edit${edits.length === 1 ? '' : 's'}`, adds.length && `${adds.length} new paragraph${adds.length === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
     return `Made ${parts} and saved a copy: ${target}. The original is unchanged. Fonts, pictures, tables and layout are kept.`;
   } finally {
