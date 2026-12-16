@@ -1,0 +1,51 @@
+# Atlantis modernization status
+
+This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./ATLANTIS_MODERNIZATION_MASTER_PLAN.txt). Status reflects checked repository or release evidence, not intent. `Partial` means some implementation exists but the full requirement is not validated.
+
+## Current checkpoint
+
+- Current code: `main` at `db6633bc` (PR #44, scanned-PDF OCR fallback).
+- Windows release: build 81, published from the current code line. Installer, portable EXE and flash-drive ZIP are attached at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
+- Android: ARM64-only release build 584 is running from the current code line; it is still a draft until the APK is attached and the release is published.
+- User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
+
+## Requirements checklist
+
+| Requirement | Status | Evidence / remaining work |
+|---|---|---|
+| Repository instructions and master plan read | Complete | `AGENTS.md` and the entire master plan read on this checkpoint. |
+| Windows chat attachment path, including document parsing and large-document retrieval | Partial | #41 fixed Windows file drops/routing; #43 added long-document retrieval; #44 added on-device OCR for scanned PDFs. Windows packaged shell and real small-model startup checks passed in CI. Still needs end-to-end Windows user testing with PDF, DOCX, TXT, CSV and XLSX, unusual paths, multiple/large files, retries, persistence and unique-sentence retrieval. |
+| Android regular ARM64 APK from current code | In progress | Run [49817660958](https://github.com/coolchan03/Atlas/actions/runs/49817660958), draft `atlas-584`; confirm signed APK, validation steps and published release before marking complete. |
+| Windows release from current code | Complete for packaging | [Build 81 release](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81) is published with setup, portable and flash-drive assets. CI verified packaged startup, bundled llama-server response, and device-sync page flows. |
+| Preserve private-chat persistence and prevent incognito retrieval | Partial | Chat persistence excludes private chats; tool audit/approvals and note corpus have privacy filters. This checkpoint fixes Ask-my-notes admitting project/PIN-protected chats. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
+| Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; this checkpoint removes all project chats from the global personal-notes index. Need review every retrieval/index/export path and add intentional shared-library permission flow. |
+| Permission presets and operation previews for sensitive writes | Partial | Tool policy/approval and audit infrastructure exists. Verify every destructive/file/network/tool path uses the central enforcement layer and previews show before/after diffs; cover bypass tests. |
+| Atlantis identity, with Atlas as the offline emergency agent | Not started | App currently identifies as Atlas (`app.json`, Android launcher label, Electron `productName`, menus, documentation). Preserve app IDs, storage locations, deep links and update channels while designing migration; no rebrand or Atlas-agent relocation landed. Store/trademark availability also unchecked. |
+| Agent/tool/skill consolidation and discovery | Partial / unaudited | Existing registries and capability-specific modules exist. Need inventory duplicates, classify tools vs skills vs agents vs project resources, and improve discoverability without rebuilding working utilities. |
+| Project templates, business practice workspace and roundtable | Partial / unaudited | CRM, roles, business tools and project support exist. CEO/CFO/HR roundtable defaults, lead tracking and project-wide memory need requirement-by-requirement runtime verification. |
+| Windows desktop menus, panels, layout, search and session restoration | Partial | Native application menu exists (#40). User deferred visual redesign for discussion; do not claim the desktop UX overhaul is complete. Audit and document behavior before implementation. |
+| Reusable widgets, artifacts, generated-code viewer and safe execution | Partial / unaudited | Existing widget, artifact and sandbox modules exist. Verify inline/expanded surfaces, versioning, code viewer controls, and actual isolation before describing execution as sandboxed. |
+| Themes, Easy Mode, Diagnostics, Android/tablet/foldable polish | Partial / unaudited | Existing theme and diagnostics infrastructure exists. Preserve terminal and iMessage styles; inspect existing Easy Mode/diagnostics rather than duplicating. Physical device, foldable, accessibility and battery/RAM checks remain. |
+| Memory/context/RAM efficiency benchmarks | Partial / unaudited | Existing memory budgeting, compaction, retrieval and model residency code exists. Need baseline and measured idle/peak RAM, TTFT, prompt processing, token speed, retrieval quality and answer quality before tuning. |
+| Cross-platform/device validation and lower-priority requirements | Not verified | CI tests are not proof of behavior on physical Android phones/tablets or Windows user machines. Track each device-only scenario and limitation explicitly. |
+
+## This batch: personal notes retrieval boundary
+
+- `src/notes/corpus.ts` now limits its global personal-chat index to ordinary, unfiled chats. Project conversations and private/PIN-protected conversations cannot enter this corpus.
+- `src/notes/AskNotesScreen.tsx` now explains that boundary to users.
+- Added a focused unit test and store-to-corpus integration test under `__tests__/unit/notes/` and `__tests__/integration/notes/`.
+- Verification: focused Jest suites passed (2 suites, 2 tests); ESLint passed; full `npx tsc --noEmit` passed.
+
+## Next priorities
+
+1. Finish and verify Android build 584; confirm the single ARM64 APK is published from `db6633bc`.
+2. Complete this privacy batch's TypeScript check, inspect the diff, commit on a focused branch, open a PR, address review and CI, then merge.
+3. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with unit and integration tests.
+4. Continue the rebrand audit without changing package/application IDs or data paths until compatibility and migration behavior are proven.
+5. Continue in the master plan's order; do not treat the checklist or CI pass as completion of the whole app audit.
+
+## Known external validation limits
+
+- No physical Android device was used for OCR, Vulkan/OpenCL, battery, foldable, voice or real cross-device sync testing in this checkpoint.
+- No manual Windows attachment trial with a user document was performed here. CI shell/file-flow coverage is useful but narrower than the full attachment acceptance matrix.
+- The visual redesign remains intentionally deferred by the user.
