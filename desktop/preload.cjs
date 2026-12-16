@@ -25,6 +25,11 @@ ipcRenderer.on('app:open-url', (_e, url) => {
   const cbs = listeners.get('app:open-url');
   if (cbs && cbs.size) for (const cb of cbs) cb(url); else waitingUrls.push(url);
 });
+ipcRenderer.on('app:menu-action', (_e, action) => {
+  if (typeof action === 'string' && /^[a-zA-Z]+$/.test(action)) {
+    for (const cb of listeners.get('app:menu-action') || []) cb(action);
+  }
+});
 const on = (ev, cb) => {
   if (!listeners.has(ev)) listeners.set(ev, new Set());
   listeners.get(ev).add(cb);
@@ -75,6 +80,7 @@ contextBridge.exposeInMainWorld('atlasHost', {
   notify: (title, body) => inv('notify', title, body),
   initialUrl: ipcRenderer.sendSync('app:initial-url'),
   onOpenUrl: (cb) => { const off = on('app:open-url', cb); for (const u of waitingUrls.splice(0)) cb(u); return off; },
+  onMenuAction: (cb) => on('app:menu-action', cb),
   setBusy: (on_) => inv('app:busy', !!on_),
   setProgress: (f) => inv('app:progress', f),
   onOpenFile: (cb) => { const off = on('app:open-file', cb); for (const p of waitingOpen.splice(0)) cb(p); return off; },

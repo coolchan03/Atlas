@@ -16,6 +16,7 @@ const proto = require('./lib/protocol.cjs');
 const extras = require('./lib/extras.cjs'); // screen control, local SearXNG, VS Code link
 const portable = require('./lib/portable.cjs');
 const ocr = require('./lib/ocr.cjs'); // text in pictures with the reader built into Windows
+const { createApplicationMenu } = require('./lib/applicationMenu.cjs');
 
 // Flash-drive mode moves every folder Atlas writes to beside the app. It has to run before anything reads them.
 const portableData = portable.setup(app);
@@ -99,7 +100,7 @@ function createWindow() {
     backgroundColor: '#0F131A',
     title: 'Atlas',
     icon: path.join(__dirname, 'build', 'icon.png'),
-    autoHideMenuBar: true,
+    autoHideMenuBar: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false,
@@ -336,12 +337,12 @@ async function checkForUpdates() {
 }
 
 function buildMenu() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Atlas', submenu: [{ role: 'reload' }, { role: 'forceReload' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools', accelerator: 'F12' }, { type: 'separator' }, { role: 'quit' }] },
-    { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
-    { label: 'View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }] },
-    { label: 'Help', submenu: [{ label: 'Open the data folder', click: () => shell.openPath(diskfs.getRoot()) }, { label: 'Atlas on GitHub', click: () => shell.openExternal('https://github.com/coolchan03/Atlas') }] },
-  ]));
+  const sendAction = (action) => win?.webContents.send('app:menu-action', action);
+  Menu.setApplicationMenu(Menu.buildFromTemplate(createApplicationMenu({
+    sendAction,
+    openDataFolder: () => shell.openPath(diskfs.getRoot()),
+    openGitHub: () => shell.openExternal('https://github.com/coolchan03/Atlas'),
+  })));
 }
 
 app.on('second-instance', (_e, argv) => {

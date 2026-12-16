@@ -12,6 +12,8 @@ import { ChatTabs } from '../windowsHost/ChatTabs';
 import { SIDEBAR_DEFAULT, useDesktopLayout } from '../windowsHost/desktopLayout';
 import { navigationRef } from '../utils/navigationRef';
 import { showsDesktopSidebar, useChatFirstDesktop } from '../windowsHost/chatFirstLayout';
+import { ACTION_HANDLERS } from './shortcutActions';
+import type { ShortcutAction } from './keyboardShortcuts';
 
 export { DESKTOP_SIDEBAR_MIN_WIDTH, HIDDEN_BAR, showsDesktopSidebar, useChatFirstDesktop } from '../windowsHost/chatFirstLayout';
 
@@ -41,6 +43,14 @@ export const resetOpenOnChat = (): void => { openedOnChat = false; };
  */
 export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNode }> = ({ enabled, children }) => {
   useKeyboardShortcuts(enabled);
+  useEffect(() => {
+    const host = (globalThis as { atlasHost?: { onMenuAction?: (cb: (action: string) => void) => (() => void) } }).atlasHost;
+    if (!enabled || currentTarget() !== 'windows' || !host?.onMenuAction) return;
+    return host.onMenuAction((action) => {
+      const handler = ACTION_HANDLERS[action as ShortcutAction];
+      if (handler) handler();
+    });
+  }, [enabled]);
   const { width } = useWindowDimensions();
   const sidebarWidth = useDesktopLayout((s) => s.sidebarWidth);
   const setSidebarWidth = useDesktopLayout((s) => s.setSidebarWidth);

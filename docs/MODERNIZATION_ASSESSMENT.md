@@ -18,7 +18,7 @@ This is a sequencing assessment of the 28-part proposal in the December 2026 aud
 
 ## Separate design and architecture work
 
-- **Windows desktop layout and navigation:** defer as requested. It changes the product's information architecture across screens and needs a dedicated design discussion before implementation. The mobile layout should not simply be stretched into a desktop shell.
+- **Windows desktop layout and navigation:** modernization is authorized and is proceeding in incremental slices. The current shell already has a desktop sidebar, resizable divider, chat tabs, keyboard shortcuts, and command palette; the native menu bar is the first refinement. A broader visual redesign and changes to information architecture still need their own implementation phases. Keep phone, tablet, and foldable layouts responsive rather than copying the desktop shell onto them.
 - **Unified project workspaces, artifacts, widgets, action history, and persistent memory:** these cross stores, schemas, chat rendering, permissions, migration, and platform behavior. Design shared contracts and migrations first, then ship incremental slices.
 - **Sensitive action previews and file diffs:** build on the existing tool permission checks. A robust approval queue needs to bind approval to the exact operation and target, handle cancellation/retry, and preserve a reviewable result.
 - **Inference/RAM optimization:** do this per engine and device family using measured load, memory, and generation data. Cache reuse and quantization are backend-specific; applying generic settings can make model startup less reliable.
