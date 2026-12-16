@@ -4,9 +4,9 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current code: `main` at `db6633bc` (PR #44, scanned-PDF OCR fallback).
+- Current code: `main` at `db6633bc` (PR #44, scanned-PDF OCR fallback); privacy follow-up is in PR #45.
 - Windows release: build 81, published from the current code line. Installer, portable EXE and flash-drive ZIP are attached at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
-- Android: ARM64-only release build 584 is running from the current code line; it is still a draft until the APK is attached and the release is published.
+- Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with one `Atlas-584.apk` asset (SHA-256 `65d5562e1a7a2e82449e07f34786fc39cd95a38692da5f5474b50725167652a9`).
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
 
 ## Requirements checklist
@@ -15,7 +15,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 |---|---|---|
 | Repository instructions and master plan read | Complete | `AGENTS.md` and the entire master plan read on this checkpoint. |
 | Windows chat attachment path, including document parsing and large-document retrieval | Partial | #41 fixed Windows file drops/routing; #43 added long-document retrieval; #44 added on-device OCR for scanned PDFs. Windows packaged shell and real small-model startup checks passed in CI. Still needs end-to-end Windows user testing with PDF, DOCX, TXT, CSV and XLSX, unusual paths, multiple/large files, retries, persistence and unique-sentence retrieval. |
-| Android regular ARM64 APK from current code | In progress | Run [49817660958](https://github.com/coolchan03/Atlas/actions/runs/49817660958), draft `atlas-584`; confirm signed APK, validation steps and published release before marking complete. |
+| Android regular ARM64 APK from current code | Complete for packaging | [Build 584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584) is published with a single ARM64 APK; CI's Kotlin compile, release APK build, size, native runtime and release identity gates passed. Physical-device install/use still needs validation. |
 | Windows release from current code | Complete for packaging | [Build 81 release](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81) is published with setup, portable and flash-drive assets. CI verified packaged startup, bundled llama-server response, and device-sync page flows. |
 | Preserve private-chat persistence and prevent incognito retrieval | Partial | Chat persistence excludes private chats; tool audit/approvals and note corpus have privacy filters. This checkpoint fixes Ask-my-notes admitting project/PIN-protected chats. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
 | Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; this checkpoint removes all project chats from the global personal-notes index. Need review every retrieval/index/export path and add intentional shared-library permission flow. |
@@ -33,16 +33,16 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 - `src/notes/corpus.ts` now limits its global personal-chat index to ordinary, unfiled chats. Project conversations and private/PIN-protected conversations cannot enter this corpus.
 - `src/notes/AskNotesScreen.tsx` now explains that boundary to users.
-- Added a focused unit test and store-to-corpus integration test under `__tests__/unit/notes/` and `__tests__/integration/notes/`.
-- Verification: focused Jest suites passed (2 suites, 2 tests); ESLint passed; full `npx tsc --noEmit` passed.
+- Added unit, store-to-corpus integration, and rendered Ask-my-notes coverage under `__tests__/unit/notes/` and `__tests__/integration/`; fixtures include ordinary, project, incognito, individually PIN-protected and sealed chats.
+- Verification: focused Jest suites passed (3 suites, 3 tests); ESLint passed; full `npx tsc --noEmit` passed.
+- PR #45 is open. As of 2026-12-16, its two core CI runs were pending and no review decision was recorded; the latest workflow API request was rate-limited, so CI/review is not marked complete.
 
 ## Next priorities
 
-1. Finish and verify Android build 584; confirm the single ARM64 APK is published from `db6633bc`.
-2. Complete this privacy batch's TypeScript check, inspect the diff, commit on a focused branch, open a PR, address review and CI, then merge.
-3. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with unit and integration tests.
-4. Continue the rebrand audit without changing package/application IDs or data paths until compatibility and migration behavior are proven.
-5. Continue in the master plan's order; do not treat the checklist or CI pass as completion of the whole app audit.
+1. Finish PR #45 CI and automated review, address any findings, and merge once all required gates are green.
+2. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with unit and integration tests.
+3. Continue the rebrand audit without changing package/application IDs or data paths until compatibility and migration behavior are proven.
+4. Continue in the master plan's order; do not treat the checklist or CI pass as completion of the whole app audit.
 
 ## Known external validation limits
 

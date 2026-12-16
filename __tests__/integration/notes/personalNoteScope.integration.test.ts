@@ -11,6 +11,7 @@ describe('personal notes retrieval boundary', () => {
     useChatStore.setState({ conversations: [
       chat('ordinary', 'PERSONAL_NOTE_ORDINARY_SENTENCE'),
       chat('project', 'PROJECT_NOTE_SECRET', { projectId: 'business-project' }),
+      chat('locked-project', 'LOCKED_PROJECT_NOTE_SECRET', { projectId: 'pinned-project' }),
       chat('incognito', 'INCOGNITO_NOTE_SECRET', { isPrivate: true }),
       chat('locked', 'LOCKED_NOTE_SECRET', { pinVerifier: 'pin-hash' }),
       chat('sealed', 'SEALED_NOTE_SECRET', { protectedBlob: 'ciphertext' }),
@@ -19,6 +20,7 @@ describe('personal notes retrieval boundary', () => {
     const text = collectNotes().map((passage) => passage.text).join('\n');
     expect(text).toContain('PERSONAL_NOTE_ORDINARY_SENTENCE');
     expect(text).not.toContain('PROJECT_NOTE_SECRET');
+    expect(text).not.toContain('LOCKED_PROJECT_NOTE_SECRET');
     expect(text).not.toContain('INCOGNITO_NOTE_SECRET');
     expect(text).not.toContain('LOCKED_NOTE_SECRET');
     expect(text).not.toContain('SEALED_NOTE_SECRET');
