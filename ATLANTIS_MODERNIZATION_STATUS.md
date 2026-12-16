@@ -103,6 +103,12 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Added regressions for project/global learned answers and same-topic claims across project subjects.
 - Verification: all learning tests passed (56 suites, 370 tests); `npx tsc --noEmit` passed. Changed-file ESLint and final diff check are pending before commit.
 
+## Global personal-memory project boundary (current branch)
+
+- Audit finding: `considerConversationMemory` excluded private and PIN-protected chats but still proposed preferences from ordinary project chats into the global About You memory queue. This allowed details from one project to affect unrelated conversations.
+- Project-backed chats now stay out of global auto-memory; ordinary unfiled chats retain existing behavior. No implicit project-memory promotion is added.
+- Regression in `__tests__/unit/stores/autoMemory.test.ts` verifies protected and ordinary project chats are excluded while an unfiled preference is proposed. Focused suite: 1 suite / 3 tests passed; changed-file ESLint and diff check passed. Full CI is pending after this extension.
+
 ## Autonomous learning loop audit
 
 - The existing loop is substantial and should be preserved: Learner/Judge/Manager roles, held-out application exams in baseline/source/memory modes, evidence and deterministic gates, spaced recall with deterministic grading, failure diagnosis/re-study, bounded topic-relevant working context, source provenance, interruption checkpoints, and model/resource controls are already present.

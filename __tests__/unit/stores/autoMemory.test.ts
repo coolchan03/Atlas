@@ -12,8 +12,8 @@ describe('consent-gated auto-memory extraction', () => {
   });
 });
 
-describe('auto-memory and protected projects', () => {
-  it('does not read messages from a chat filed under a PIN-protected project', () => {
+describe('auto-memory scope', () => {
+  it('keeps project and protected-project messages out of global personal memory', () => {
     const { useAutoMemory } = require('../../../src/stores/autoMemory');
     const { useChatStore } = require('../../../src/stores/chatStore');
     const refs = require('../../../src/stores/storeRefs');
@@ -26,6 +26,8 @@ describe('auto-memory and protected projects', () => {
     say('locked');
     expect(useAutoMemory.getState().pending).toEqual([]);
     say('open');
+    expect(useAutoMemory.getState().pending).toEqual([]);
+    say();
     expect(useAutoMemory.getState().pending).toHaveLength(1);
   });
 });
