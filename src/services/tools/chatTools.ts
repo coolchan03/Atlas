@@ -29,6 +29,7 @@ export const PROJECT_KIND_TOOLS: Record<string, string[]> = {
   general: [],
   school: [...STUDY_TOOL_IDS, 'source_updates', 'add_source'],
   work: ['source_updates', 'add_source', 'case_status'],
+  business: ['practice_clients'],
   writing: ['check_continuity'],
   therapy: [],
 };
@@ -116,9 +117,10 @@ export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): st
   // Project capabilities are defaults, not a permission override. Once the user has
   // saved a chat-specific list, honor it exactly (subject to project kind and coder limits).
   const includeProjectDefaults = !!projectId && !Array.isArray(conv?.enabledTools);
-  return gateCodingTools(applyProjectScope(chosenTools(conv, appDefaults), !!projectId, {
+  const scoped = gateCodingTools(applyProjectScope(chosenTools(conv, appDefaults), !!projectId, {
     kind: projectKindOf(projectId), includeProjectDefaults,
   }), conv);
+  return projectId && projectKindOf(projectId) !== 'business' ? scoped.filter((t) => t !== 'practice_clients') : scoped;
 }
 
 function chosenTools(conv: ChatLike, appDefaults?: string[]): string[] {

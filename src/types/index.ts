@@ -1,3 +1,5 @@
+import type { PracticeWorkspace } from '../practice/types';
+
 // Model source and credibility types
 export type ModelSource = 'lmstudio' | 'official' | 'verified-quantizer' | 'community';
 
@@ -462,7 +464,9 @@ export interface Project {
   /** A built-in course shown on the project page (the Learn a language project). */
   course?: 'language';
   /** What the project is for (school, work...): sets its starting instructions and quick starts. Omitted = general. */
-  kind?: 'general' | 'school' | 'work' | 'writing' | 'therapy';
+  kind?: 'general' | 'school' | 'work' | 'business' | 'writing' | 'therapy';
+  /** Structured lead, client and practice data. Project encryption includes this field. */
+  practiceWorkspace?: PracticeWorkspace;
   id: string;
   name: string;
   description: string;

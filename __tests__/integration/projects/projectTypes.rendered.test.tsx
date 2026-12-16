@@ -55,6 +55,19 @@ it('offers quick starts on a School project that open a new chat with the reques
   expect(call[1].starter).toMatch(/Quiz me on my documents/);
 });
 
+it('starts business chats with role-specific prompts and opens project-only lead tracking', () => {
+  useAppStore.setState({ downloadedModels: [createDownloadedModel({ id: 'm1' })], activeModelId: 'm1' });
+  const project = useProjectStore.getState().createProject({ name: 'Northstar Bookkeeping', description: 'Monthly books and tax support.', systemPrompt: '', kind: 'business' });
+  mockParams = { projectId: project.id };
+  const screen = render(<ProjectDetailScreen />);
+  fireEvent.press(screen.getByTestId('project-start-business-roundtable'));
+  const chat = mockNav.navigate.mock.calls.find((c) => c[0] === 'Chat')!;
+  expect(chat[1].projectId).toBe(project.id);
+  expect(chat[1].starter).toMatch(/CEO, CFO, HR lead, marketing lead, compliance lead and salesperson/);
+  fireEvent.press(screen.getByTestId('project-business-practice'));
+  expect(mockNav.navigate).toHaveBeenCalledWith('MyPractice', { projectId: project.id });
+});
+
 it('has no quick starts on a general project', () => {
   const project = useProjectStore.getState().createProject({ name: 'Notes', description: '', systemPrompt: '' });
   mockParams = { projectId: project.id };

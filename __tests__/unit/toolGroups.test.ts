@@ -21,8 +21,8 @@ describe('tool permission groups', () => {
     expect(withGroup(['activate_skill'], ['activate_skill'], false)).toEqual([]);
   });
   it('keeps study, maths and project-document tools out of regular chats', () => {
-    const all = ['web_search', 'study_math', 'science_data', 'study_helpers', 'update_project_document', 'search_knowledge_base'];
-    expect(applyProjectScope(all, false)).toEqual(['web_search']);
+    const all = ['web_search', 'study_math', 'science_data', 'study_helpers', 'update_project_document', 'search_knowledge_base', 'practice_clients'];
+    expect(applyProjectScope(all, false)).toEqual(['web_search', 'practice_clients']);
   });
   it('gives a project chat only the project tools of its own kind, with nothing to switch on', () => {
     const school = applyProjectScope(['web_search'], true, 'school');
@@ -38,12 +38,15 @@ describe('tool permission groups', () => {
     expect(applyProjectScope([], true, 'work')).toContain('case_status');
   });
   it('applies to the tools a turn is sent with', () => {
-    useProjectStore.setState({ projects: [{ id: 'p1', name: 'Maths', kind: 'school' }, { id: 'p2', name: 'Therapy', kind: 'therapy' }] as never });
-    const tools = ['web_search', 'study_math'];
-    expect(toolsForConversation({ enabledTools: tools })).toEqual(['web_search']);
+    useProjectStore.setState({ projects: [{ id: 'p1', name: 'Maths', kind: 'school' }, { id: 'p2', name: 'Therapy', kind: 'therapy' }, { id: 'p3', name: 'My practice', kind: 'business' }] as never });
+    const tools = ['web_search', 'study_math', 'practice_clients'];
+    expect(toolsForConversation({ enabledTools: tools })).toEqual(['web_search', 'practice_clients']);
     expect(toolsForConversation({ enabledTools: tools, projectId: 'p1' })).toContain('study_math');
     expect(toolsForConversation({ enabledTools: [], projectId: 'p1' })).toEqual([]);
     expect(toolsForConversation({ enabledTools: tools, projectId: 'p2' })).not.toContain('study_math');
     expect(toolsForConversation({ enabledTools: ['web_search', 'study_math', 'search_knowledge_base'], projectId: 'p1', isPrivate: true })).toEqual(['web_search']);
+    expect(toolsForConversation({ projectId: 'p3' })).toContain('practice_clients');
+    expect(toolsForConversation({ projectId: 'p1' })).not.toContain('practice_clients');
+    expect(toolsForConversation({ enabledTools: ['practice_clients'] })).toContain('practice_clients');
   });
 });

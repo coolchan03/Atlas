@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRoute } from '@react-navigation/native';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
@@ -15,6 +16,8 @@ import { CLIENT_STAGES, deadlinesSoon, dueWords, newClient } from './clients';
 import { usePractice } from './practiceStore';
 import { ClientDetail } from './ClientDetail';
 import { DeadlinesTab, FindClientsTab, PricingTab, SetupTab } from './PracticeTabs';
+import { useProjectStore } from '../stores/projectStore';
+import { ProjectPinGate } from '../components/ProjectPinGate';
 
 const TABS = [
   { id: 'clients', label: 'Clients' }, { id: 'deadlines', label: 'Deadlines' }, { id: 'find', label: 'Find clients' },
@@ -22,16 +25,16 @@ const TABS = [
 ] as const;
 type Tab = typeof TABS[number]['id'];
 
-const ClientsTab: React.FC = () => {
+const ClientsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
   const styles = useThemedStyles(createStyles);
-  const clients = usePractice((s) => s.clients);
+  const clients = usePractice((s) => s.getWorkspace(projectId).clients);
   const [name, setName] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const now = Date.now();
   const next = new Map(deadlinesSoon(clients, now).map((d) => [d.client.id, d] as const).reverse());
   const add = () => {
-    try { const c = newClient(name); if (!usePractice.getState().add(c)) throw new Error('The list is full.'); setName(''); setError(null); setOpen(c.id); }
+    try { const c = newClient(name); if (!usePractice.getState().add(c, projectId)) throw new Error('The list is full.'); setName(''); setError(null); setOpen(c.id); }
     catch (e) { setError((e as Error).message); }
   };
   return (
@@ -49,7 +52,7 @@ const ClientsTab: React.FC = () => {
               <Text style={styles.meta}>{CLIENT_STAGES.find((s) => s.id === c.stage)?.label}{c.services.length ? `, ${c.services.join(', ')}` : ''}</Text>
               {due ? <Text style={due.days < 0 ? styles.late : styles.due}>{`${due.deadline.label} ${dueWords(due.days)}`}</Text> : null}
             </TouchableOpacity>
-            {open === c.id ? <ClientDetail client={c} /> : null}
+            {open === c.id ? <ClientDetail client={c} projectId={projectId} /> : null}
           </View>
         );
       })}
@@ -59,10 +62,14 @@ const ClientsTab: React.FC = () => {
 
 export const PracticeScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
+  const route = useRoute<any>();
+  const projectId = typeof route.params?.projectId === 'string' ? route.params.projectId : undefined;
+  const project = useProjectStore((s) => projectId ? s.projects.find((p) => p.id === projectId) : undefined);
   const [tab, setTab] = useState<Tab>('clients');
   return (
     <SafeAreaView style={styles.fill} edges={['top']}>
-      <ScreenHeader title="My practice" />
+      {project && <ProjectPinGate projectId={project.id} />}
+      <ScreenHeader title={project ? `${project.name} practice` : 'My practice'} />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" testID="practice-screen">
         <View style={styles.tabs}>
           {TABS.map((t) => (
@@ -71,7 +78,7 @@ export const PracticeScreen: React.FC = () => {
             </TouchableOpacity>
           ))}
         </View>
-        {tab === 'clients' ? <ClientsTab /> : tab === 'deadlines' ? <DeadlinesTab /> : tab === 'find' ? <FindClientsTab /> : tab === 'pricing' ? <PricingTab /> : <SetupTab />}
+        {tab === 'clients' ? <ClientsTab projectId={projectId} /> : tab === 'deadlines' ? <DeadlinesTab projectId={projectId} /> : tab === 'find' ? <FindClientsTab projectId={projectId} /> : tab === 'pricing' ? <PricingTab /> : <SetupTab projectId={projectId} />}
       </ScrollView>
     </SafeAreaView>
   );
