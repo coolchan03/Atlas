@@ -9,7 +9,7 @@ import { useChatStore } from '../../stores/chatStore';
 import { gateCodingTools } from '../../coding/codingChat';
 import { EXTRA_TOOL_GROUPS } from './extraTools';
 
-type ChatLike = { enabledTools?: string[]; agentId?: string | null; projectId?: string | null } | null | undefined;
+type ChatLike = { enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean } | null | undefined;
 
 /**
  * Tools that only make sense inside a project: the maths, science and study helpers, and the ones that read and
@@ -107,7 +107,8 @@ export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): st
   // Safe mode: no tools at all, in the tool list and in what a turn sends (both read this function).
   if (useAppStore.getState().settings.safeMode) return [];
   // Only the Coder writes or runs code: every other agent loses the coding tools, and the Coder always has its core set.
-  return gateCodingTools(applyProjectScope(chosenTools(conv, appDefaults), !!conv?.projectId, projectKindOf(conv?.projectId)), conv);
+  const projectId = conv?.isPrivate ? undefined : conv?.projectId;
+  return gateCodingTools(applyProjectScope(chosenTools(conv, appDefaults), !!projectId, projectKindOf(projectId)), conv);
 }
 
 function chosenTools(conv: ChatLike, appDefaults?: string[]): string[] {

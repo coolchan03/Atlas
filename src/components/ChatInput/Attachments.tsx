@@ -29,7 +29,7 @@ const readSeconds = (chars: number): number | null => {
 
 // ─── useAttachments hook ──────────────────────────────────────────────────────
 
-export function useAttachments(setAlertState: (state: AlertState) => void) {
+export function useAttachments(setAlertState: (state: AlertState) => void, privateChat = false) {
   const [attachments, setAttachments] = useState<MediaAttachment[]>([]);
   const [documentStates, setDocumentStates] = useState<Record<string, 'processing' | 'ready' | 'failed'>>({});
   const retrySources = useRef(new Map<string, { uri: string; name: string }>());
@@ -109,7 +109,7 @@ export function useAttachments(setAlertState: (state: AlertState) => void) {
   const readOne = async (id: string, uri: string, fileName: string) => {
     setDocumentStates(prev => ({ ...prev, [id]: 'processing' }));
     try {
-      const attachment = await documentService.processDocumentFromPath(uri, fileName);
+      const attachment = await documentService.processDocumentFromPath(uri, fileName, { persist: !privateChat });
       if (!attachment) throw new Error('Atlas could not extract readable content from this file.');
       const source = retrySources.current.get(id);
       if (!source) return attachment;

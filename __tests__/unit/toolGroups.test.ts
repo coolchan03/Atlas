@@ -38,5 +38,6 @@ describe('tool permission groups', () => {
     expect(toolsForConversation({ enabledTools: tools })).toEqual(['web_search']);
     expect(toolsForConversation({ enabledTools: tools, projectId: 'p1' })).toContain('study_math');
     expect(toolsForConversation({ enabledTools: tools, projectId: 'p2' })).not.toContain('study_math');
+    expect(toolsForConversation({ enabledTools: ['web_search', 'study_math', 'search_knowledge_base'], projectId: 'p1', isPrivate: true })).toEqual(['web_search']);
   });
 });

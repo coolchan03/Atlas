@@ -95,3 +95,10 @@ it('a chat outside any project is told there is nothing to update', async () => 
   const r = await executeToolCall({ id: 't3', name: 'update_project_document', arguments: { name: 'x', content: 'y' } } as any);
   expect(r.content).toMatch(/not in a project/);
 });
+
+it('a private chat never receives project instructions or documents even if legacy state has a project id', async () => {
+  const prompt = await injectRagContext('therapy', 'How has my sleep been going?', 'Private session.', ['update_project_document'], true);
+  expect(prompt).toBe('Private session.');
+  expect(prompt).not.toContain('Be kind.');
+  expect(prompt).not.toContain('Current Progress');
+});

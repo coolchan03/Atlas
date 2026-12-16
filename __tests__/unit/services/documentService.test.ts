@@ -425,6 +425,19 @@ describe('DocumentService', () => {
       expect(result!.uri).toContain('attachments');
     });
 
+    it('keeps private chat attachments transient instead of copying them to persistent storage', async () => {
+      Object.defineProperty(Platform, 'OS', { value: 'android' });
+      mockedRNFS.exists.mockResolvedValue(true);
+      mockedRNFS.stat.mockResolvedValue({ size: 100, isFile: () => true } as any);
+      mockedRNFS.readFile.mockResolvedValue('private content');
+
+      const result = await documentService.processDocumentFromPath('file:///data/private.txt', 'private.txt', { persist: false });
+
+      expect(result!.textContent).toBe('private content');
+      expect(result!.uri).toBe('file:///data/private.txt');
+      expect(mockedRNFS.copyFile).not.toHaveBeenCalled();
+    });
+
     it('saves persistent copy for content:// URIs on iOS', async () => {
       Object.defineProperty(Platform, 'OS', { value: 'ios' });
 
