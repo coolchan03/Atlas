@@ -81,11 +81,15 @@ export function withGroup(enabled: string[], tools: string[], on: boolean): stri
 }
 
 /** Project chats get the tools of their kind of project; other chats never get project tools. */
-export function applyProjectScope(tools: string[], inProject: boolean, kind?: string): string[] {
+export function applyProjectScope(tools: string[], inProject: boolean, kindOrOptions?: string | { kind?: string; includeProjectDefaults?: boolean }): string[] {
   if (!inProject) return tools.filter((t) => !PROJECT_TOOL_IDS.includes(t));
+  const kind = typeof kindOrOptions === 'string' ? kindOrOptions : kindOrOptions?.kind;
+  const includeProjectDefaults = typeof kindOrOptions === 'string' || kindOrOptions?.includeProjectDefaults !== false;
   const own = projectToolIdsFor(kind);
   const kept = tools.filter((t) => !PROJECT_TOOL_IDS.includes(t) || own.includes(t));
-  return [...kept, ...[...own, ...PROJECT_DEFAULT_TOOL_IDS].filter((t) => !kept.includes(t))];
+  return includeProjectDefaults
+    ? [...kept, ...[...own, ...PROJECT_DEFAULT_TOOL_IDS].filter((t) => !kept.includes(t))]
+    : kept;
 }
 
 /** The kind of the project a chat is in, or undefined outside a project. */
@@ -108,7 +112,12 @@ export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): st
   if (useAppStore.getState().settings.safeMode) return [];
   // Only the Coder writes or runs code: every other agent loses the coding tools, and the Coder always has its core set.
   const projectId = conv?.isPrivate ? undefined : conv?.projectId;
-  return gateCodingTools(applyProjectScope(chosenTools(conv, appDefaults), !!projectId, projectKindOf(projectId)), conv);
+  // Project capabilities are defaults, not a permission override. Once the user has
+  // saved a chat-specific list, honor it exactly (subject to project kind and coder limits).
+  const includeProjectDefaults = !!projectId && !Array.isArray(conv?.enabledTools);
+  return gateCodingTools(applyProjectScope(chosenTools(conv, appDefaults), !!projectId, {
+    kind: projectKindOf(projectId), includeProjectDefaults,
+  }), conv);
 }
 
 function chosenTools(conv: ChatLike, appDefaults?: string[]): string[] {

@@ -3,19 +3,20 @@
  * shows progress in Task Center (where it can be stopped), and saves the final answer as the assistant's reply. Returns false when no
  * usable plan was made, so the caller sends the message the ordinary way and nothing is lost.
  */
-import { useAppStore, useChatStore } from '../stores';
+import { useChatStore } from '../stores';
 import { askModel } from '../study/engine';
 import { trackTask } from '../tasks/taskRegistry';
 import { executeToolCall } from './tools/handlers';
 import { runGatedTool } from './tools/toolGate';
+import { toolsForConversation } from './tools/chatTools';
 import { workThroughSteps } from './stepRunner';
 import type { StepResult } from './stepRunner';
 
 /** The tools this chat may use: the chat's own list when it has one, else the app's, and only tools that exist. */
-export function enabledToolsFor(conversation: { enabledTools?: string[] } | undefined): string[] {
+export function enabledToolsFor(conversation: { enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean } | undefined): string[] {
   const { AVAILABLE_TOOLS } = require('./tools/registry') as { AVAILABLE_TOOLS: Array<{ id: string }> };
   const known = new Set(AVAILABLE_TOOLS.map((t) => t.id));
-  return (conversation?.enabledTools ?? useAppStore.getState().settings.enabledTools ?? []).filter((t) => known.has(t));
+  return toolsForConversation(conversation).filter((t) => known.has(t));
 }
 
 /** A short record of what each step did, kept under the answer so the person can check it. */

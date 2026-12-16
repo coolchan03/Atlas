@@ -1,0 +1,63 @@
+# Atlantis modernization status
+
+This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./ATLANTIS_MODERNIZATION_MASTER_PLAN.txt). Status reflects checked repository or release evidence, not intent. `Partial` means some implementation exists but the full requirement is not validated.
+
+## Current checkpoint
+
+- Current development branch: `fix/explicit-tool-disable`, based on `main`; permission fix in review preparation.
+- User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
+
+## Requirements checklist
+
+| Requirement | Status | Evidence / remaining work |
+|---|---|---|
+| Repository instructions and master plan read | Complete | `AGENTS.md` and the entire master plan read on this checkpoint. |
+| Windows chat attachment path, including document parsing and large-document retrieval | Partial | #41 fixed Windows file drops/routing; #43 added long-document retrieval; #44 added on-device OCR for scanned PDFs. Still needs end-to-end Windows user testing with PDF, DOCX, TXT, CSV and XLSX, unusual paths, multiple/large files, retries, persistence and unique-sentence retrieval. |
+| Android regular ARM64 APK from current code | Complete for packaging | Build 584 is published with a single ARM64 APK; physical-device install/use still needs validation. |
+| Windows release from current code | Complete for packaging | Build 81 release is published with setup, portable and flash-drive assets. Physical user-machine validation remains. |
+| Preserve private-chat persistence and prevent incognito retrieval | Partial | PR #45 fixes global Ask-my-notes admission of project/PIN-protected chats and omits About You/profile, saved facts, journal context, and agent memories from private/PIN prompts. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
+| Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; PR #45 removes project chats from the global personal-notes index. Need review every retrieval/index/export path and add intentional shared-library permission flow. |
+| Permission presets and operation previews for sensitive writes | Partial | Central tool policy/approval infrastructure exists. This batch fixes two confirmed tool-list bypasses. Still verify every destructive/file/network/tool path uses central enforcement and previews show before/after diffs. |
+| Atlantis identity, with Atlas as the offline emergency agent | Not started | App currently identifies as Atlas. Preserve app IDs, storage locations, deep links and update channels while designing migration; no rebrand or Atlas-agent relocation landed. |
+| Agent/tool/skill consolidation and discovery | Partial / unaudited | Existing registries and capability-specific modules exist. Need inventory duplicates, classify tools vs skills vs agents vs project resources, and improve discoverability without rebuilding working utilities. |
+| Project templates, business practice workspace and roundtable | Partial / unaudited | CRM, roles, business tools and project support exist. CEO/CFO/HR roundtable defaults, lead tracking and project-wide memory need requirement-by-requirement runtime verification. |
+| Windows desktop menus, panels, layout, search and session restoration | Partial | Native application menu exists. User deferred visual redesign for discussion; do not claim the desktop UX overhaul is complete. Audit and document behavior before implementation. |
+| Reusable widgets, artifacts, generated-code viewer and safe execution | Partial / unaudited | Existing widget, artifact and sandbox modules exist. Verify inline/expanded surfaces, versioning, code viewer controls, and actual isolation before describing execution as sandboxed. |
+| Themes, Easy Mode, Diagnostics, Android/tablet/foldable polish | Partial / unaudited | Existing theme and diagnostics infrastructure exists. Preserve terminal and iMessage styles; inspect existing Easy Mode/diagnostics rather than duplicating. Physical device, foldable, accessibility and battery/RAM checks remain. |
+| Memory/context/RAM efficiency benchmarks | Partial / unaudited | Existing memory budgeting, compaction, retrieval and model residency code exists. Need baseline and measured idle/peak RAM, TTFT, prompt processing, token speed, retrieval quality and answer quality before tuning. |
+| Cross-platform/device validation and lower-priority requirements | Not verified | CI tests are not proof of behavior on physical Android phones/tablets or Windows user machines. Track each device-only scenario and limitation explicitly. |
+
+## This batch: tool permission enforcement
+
+- `stepChat.enabledToolsFor` now uses the shared conversation tool policy, so an assigned agent with an empty tool list cannot fall back to global app defaults during multi-step execution.
+- Project tool capabilities remain defaults when a chat has no explicit tool list. Once the user saves a chat-specific list, including an empty list, project defaults are no longer silently re-added.
+- Added unit tests for agent and project list behavior plus integration coverage that executes the actual step-chat flow and verifies disabled tools are neither offered nor called.
+- Verification: targeted Jest passed (3 suites, 15 tests); ESLint passed for all changed source/tests; full `npx tsc --noEmit` passed.
+- PR has not yet been created; review and CI checks remain outstanding.
+
+## Personal notes retrieval boundary (PR #45)
+
+- `src/notes/corpus.ts` limits its global personal-chat index to ordinary, unfiled chats. Project conversations and private/PIN-protected conversations cannot enter this corpus.
+- `src/notes/AskNotesScreen.tsx` explains that boundary to users.
+- `src/services/memoryPrompt.ts` returns no About You/profile, saved facts, journal context, or agent memories for private, PIN-protected, sealed, missing, or mismatched chat scopes. Ordinary remote-model consent behavior remains unchanged.
+- Added unit, store-to-corpus integration, rendered Ask-my-notes coverage, and assembled-prompt integration coverage for incognito/PIN cases.
+- PR #45 remains separate and open; its review/CI status must be refreshed before merge.
+
+## Model-start lifecycle audit checkpoint
+
+- The text-model test screen loads through `activeModelService`; public text load/unload operations use the shared FIFO `modelResidencyManager` lock. Windows llama-server tracks children and awaits termination in `stopChild` on unload/shutdown (#42). This confirms protections exist, but does not reproduce the user's model-test/close/new-model failure.
+- Follow-up: inspect `desktop/lib/childLifecycle.cjs`, exercise rapid test/close/switch sequences on Windows, and test crash/timeout cleanup. Do not close the known issue based on static inspection alone.
+
+## Next priorities
+
+1. Open a focused PR for tool permission enforcement and run full CI/review gates.
+2. Refresh and finish PR #45 CI and automated review; address comments and merge only when required gates are green.
+3. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with unit and integration tests.
+4. Continue the rebrand audit without changing package/application IDs or data paths until compatibility and migration behavior are proven.
+5. Continue in the master plan's order; do not treat the checklist or CI pass as completion of the whole app audit.
+
+## Known external validation limits
+
+- No physical Android device was used for OCR, Vulkan/OpenCL, battery, foldable, voice or real cross-device sync testing in this checkpoint.
+- No manual Windows attachment trial with a user document was performed here. CI shell/file-flow coverage is useful but narrower than the full attachment acceptance matrix.
+- The visual redesign remains intentionally deferred by the user.

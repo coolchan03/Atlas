@@ -4,6 +4,8 @@ const mockTool = jest.fn();
 jest.mock('../../../src/services/tools/handlers', () => ({ executeToolCall: (...a: unknown[]) => mockTool(...a) }));
 
 import { useChatStore, useAppStore } from '../../../src/stores';
+import { useAgentStore } from '../../../src/stores/agentStore';
+import { useProjectStore } from '../../../src/stores/projectStore';
 import { runStepsInChat, stepSummary, enabledToolsFor } from '../../../src/services/stepChat';
 
 const plan = (steps: unknown[]) => (system: string) => Promise.resolve(system.startsWith('You break') ? JSON.stringify(steps) : system.startsWith('Write the final') ? 'Final answer.' : 'step result');
@@ -11,6 +13,8 @@ const plan = (steps: unknown[]) => (system: string) => Promise.resolve(system.st
 beforeEach(() => {
   mockAsk.mockReset(); mockTool.mockReset();
   useChatStore.setState({ conversations: [], activeConversationId: null } as any);
+  useAgentStore.setState({ agents: [] } as any);
+  useProjectStore.setState({ projects: [] } as any);
   useAppStore.getState().updateSettings({ enabledTools: ['calculator'] } as any);
 });
 
@@ -83,5 +87,17 @@ describe('work through steps in a chat', () => {
     expect(enabledToolsFor(undefined)).toEqual(['calculator']);
     expect(enabledToolsFor({ enabledTools: ['calculator', 'nonsense'] })).toEqual(['calculator']);
     expect(stepSummary([])).toBe('');
+  });
+
+  it('uses the assigned agent tool policy instead of falling back to app defaults', async () => {
+    useAgentStore.setState({ agents: [{ id: 'limited', name: 'Limited', enabledTools: [] }] } as any);
+    const id = useChatStore.getState().createConversation('m', 'Limited agent');
+    useChatStore.setState((state) => ({ conversations: state.conversations.map((c) => c.id === id ? { ...c, agentId: 'limited' } : c) }));
+    mockAsk.mockImplementation(plan([{ title: 'calculate', tool: 'calculator', args: { expression: '1+1' } }]));
+
+    await runStepsInChat(id, 'calculate 1+1');
+
+    expect(mockAsk.mock.calls[0][0]).not.toContain('calculator');
+    expect(mockTool).not.toHaveBeenCalled();
   });
 });
