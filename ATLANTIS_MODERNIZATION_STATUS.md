@@ -278,6 +278,12 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Those diagnostics now keep operation names and exception classes while omitting file paths and exception contents. This keeps prompt/media details out of native logs and user-visible error callbacks.
 - Source scan and whitespace checks pass. Native Android compilation could not run because Java/JAVA_HOME is absent; focused runtime/native validation remains open.
 
+## iOS Core ML error-detail redaction (pushed in this follow-up)
+
+- Audit found Core ML image-model failures exposed `localizedDescription` through persistent native logs, native events and JS promise errors. Framework errors may include model storage details.
+- Core ML load and generation failures now send operation-level messages and log only the error class; successful behavior and model selection are unchanged.
+- Source review and `git diff --check` pass. Swift compilation and on-device failure-path validation remain outstanding.
+
 ## Next priorities
 
 1. Continue the privacy audit through every store/export path and indirect tool, sync, background job, search/index and diagnostics channel; add adversarial regressions for confirmed paths. Recheck all persistent log sinks after the voice/text excerpts found in this pass.
