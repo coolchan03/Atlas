@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useChatStore } from '../stores/chatStore';
 import { contextCompactionService, pendingMessages } from '../services/contextCompaction';
 import { compactionDecision, type CompactionFacts } from '../services/compactionRules';
+import { isSessionOnlyChat } from '../services/tools/chatPrivacy';
 
 /** A chat is suggested once this many of its messages are not yet covered by a summary. */
 export const SUGGEST_AFTER_PENDING = 12;
@@ -32,7 +33,7 @@ export const useCompactionProposal = create<ProposalState>()(persist(
 
 /** Works out the suggestion from the saved chats and stores it for approval. Returns how many chats are suggested. */
 export function proposeCompactions(): number {
-  const candidates: ChatCandidate[] = useChatStore.getState().conversations.map((c) => ({
+  const candidates: ChatCandidate[] = useChatStore.getState().conversations.filter((c) => !isSessionOnlyChat(c.id)).map((c) => ({
     id: c.id,
     pending: pendingMessages(c).length,
     facts: contextCompactionService.factsFor(c.id),
@@ -49,7 +50,7 @@ export function dismissCompactions(): void {
 /** Compacts the approved chats, one after another. Only chats on the stored suggestion are touched. Returns how many were compacted. */
 export async function approveCompactions(approvedIds: string[]): Promise<number> {
   const proposed = useCompactionProposal.getState().chatIds ?? [];
-  const approved = approvedIds.filter((id) => proposed.includes(id));
+  const approved = approvedIds.filter((id) => proposed.includes(id) && !isSessionOnlyChat(id));
   dismissCompactions();
   let compacted = 0;
   for (const id of approved) {

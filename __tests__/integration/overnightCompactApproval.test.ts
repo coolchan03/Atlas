@@ -57,4 +57,16 @@ describe('overnight chat selection', () => {
     expect(useChatStore.getState().conversations[0].compactionSummary).toBe('Summary of the long chat.');
     expect(useCompactionProposal.getState().chatIds).toBeNull();
   });
+
+  it('does not persist incognito chat IDs in a background compaction proposal or honor stale approval', async () => {
+    const privateChat = { ...longChat, id: 'private', title: 'Temporary chat', isPrivate: true };
+    useChatStore.setState({ conversations: [longChat as any, privateChat as any] });
+
+    expect(proposeCompactions()).toBe(1);
+    expect(useCompactionProposal.getState().chatIds).toEqual(['long']);
+
+    useCompactionProposal.setState({ chatIds: ['private'] });
+    expect(await approveCompactions(['private'])).toBe(0);
+    expect(useChatStore.getState().conversations.find((chat) => chat.id === 'private')?.compactionSummary).toBeUndefined();
+  });
 });
