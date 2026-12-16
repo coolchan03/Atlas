@@ -312,7 +312,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
           {draft.action === 'resume-most' && <Text style={[styles.small, { color: colors.textSecondary }]}>Uses the number of your sent messages to find your most-used unlocked chat. No message content is inspected.</Text>}
           {draft.action === 'resume-last' && <Text style={[styles.small, { color: colors.textSecondary }]}>Opens your last active unlocked chat, or the most recently updated one.</Text>}
           <TouchableOpacity accessibilityRole="button" style={[styles.save, { borderColor: colors.primary }]} onPress={add} testID="home-save-shortcut">
-            <Text style={[styles.centered, { color: colors.primary }]}>{editingId ? 'Save changes' : 'Add to Atlas home'}</Text>
+            <Text style={[styles.centered, { color: colors.primary }]}>{editingId ? 'Save changes' : 'Add to Atlantis home'}</Text>
           </TouchableOpacity>
         </View>
       )}

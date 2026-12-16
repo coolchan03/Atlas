@@ -17,7 +17,7 @@ export const canInspectNativeImageFile = (): boolean => Platform.OS === 'android
 
 export async function inspectNativeImageFile(uri: string, name: string): Promise<ImageFileInfo> {
   if (Platform.OS !== 'android' || !NativeModules.LocalDreamModule?.inspectAtlasImageFile) {
-    throw new Error('Direct image models require the Android Atlas app.');
+    throw new Error('Direct image models require the Atlantis Android app.');
   }
   return NativeModules.LocalDreamModule.inspectAtlasImageFile({ uri, fileName: name });
 }
@@ -37,11 +37,11 @@ export async function importNativeImageFile(uri: string, fileName: string, deps:
   }
   if (info.kind === 'unsupported') {
     deps.setAlertState(showAlert('Unsupported architecture',
-      'Pony V7 uses AuraFlow. This native engine does not support AuraFlow yet, so Atlas will not incorrectly import it as SDXL or a language GGUF.'));
+      'Pony V7 uses AuraFlow. This native engine does not support AuraFlow yet, so Atlantis will not incorrectly import it as SDXL or a language GGUF.'));
     return false;
   }
   if (info.kind !== 'image') {
-    deps.setAlertState(showAlert('Unknown model type', 'This file is not recognized as a supported image checkpoint. Atlas will not attempt a potentially incorrect conversion.'));
+    deps.setAlertState(showAlert('Unknown model type', 'This file is not recognized as a supported image checkpoint. Atlantis will not attempt a potentially incorrect conversion.'));
     return false;
   }
   const name = fileName.replace(/\.(safetensors?|gguf)$/i, '').replace(/[_-]+/g, ' ').trim();

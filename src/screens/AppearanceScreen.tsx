@@ -119,7 +119,7 @@ export const AppearanceScreen: React.FC = () => {
           onPick={id => (id === 'none'
             ? setLook({ skin: undefined })
             : setLook({ ...SKINS.find(k => k.id === id)!.look, skin: id as typeof SKINS[number]['id'] }))}
-          options={[{ id: 'none', name: 'Atlas', hint: 'The standard look' }, ...SKINS.map(k => ({ id: k.id, name: k.name, hint: k.hint }))]} />
+          options={[{ id: 'none', name: 'Atlantis', hint: 'The standard look' }, ...SKINS.map(k => ({ id: k.id, name: k.name, hint: k.hint }))]} />
         <Text style={styles.note}>A style sets the colors, font, chat style and the shape of boxes in one go. You can still change any part below.</Text>
 
         {fold('shape', 'Shape, background picture and themes', <>

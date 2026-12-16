@@ -31,7 +31,7 @@ function ErrorFallback({ onReset, onBack }: { onReset: () => void; onBack?: () =
       <Text style={styles.title}>{onBack ? 'This screen could not open' : 'Something went wrong'}</Text>
       <Text style={styles.body}>
         {onBack
-          ? 'It hit an unexpected error. The rest of Atlas still works, and your chats and models are saved on your device.'
+          ? 'It hit an unexpected error. The rest of Atlantis still works, and your chats and models are saved on your device.'
           : 'The app hit an unexpected error. Your chats and models are saved on your device.'}
       </Text>
       <Button title="Try Again" onPress={onReset} variant="primary" testID="error-boundary-retry" />

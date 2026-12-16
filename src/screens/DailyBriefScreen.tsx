@@ -153,7 +153,7 @@ export const DailyBriefScreen: React.FC = () => {
                   <Text style={styles.meta} numberOfLines={1}>{d}</Text>
                 </View>
               ))}
-              <Text style={styles.desc}>This takes a few minutes on a phone. Keep Atlas open.</Text>
+              <Text style={styles.desc}>This takes a few minutes on a phone. Keep Atlantis open.</Text>
             </View>
           ) : (
             <View style={styles.actions}>

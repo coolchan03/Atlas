@@ -32,7 +32,7 @@ export const AboutYouScreen: React.FC = () => {
     { text: 'Cancel', style: 'cancel' },
     { text: 'Forget everything', style: 'destructive', onPress: () => {
       forgetEverythingAboutMe();
-      setForgotten('Done. Atlas no longer has anything saved about you on this device.');
+      setForgotten('Done. Atlantis no longer has anything saved about you on this device.');
     } },
   ]);
 

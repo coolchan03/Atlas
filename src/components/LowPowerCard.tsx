@@ -65,7 +65,7 @@ export function LowPowerCard() {
           <ModelChips value={s.modelId} onChange={(id) => s.set({ modelId: id })} colors={colors} emptyLabel="Automatic" />
           {!s.modelId && (
             <Text style={[st.p, { color: colors.textMuted }]}>
-              {bestName ? `Automatic: switches to ${bestName} (${best!.why}).` : 'Automatic: picks your fastest model once Atlas has timed a few answers.'}
+              {bestName ? `Automatic: switches to ${bestName} (${best!.why}).` : 'Automatic: picks your fastest model once Atlantis has timed a few answers.'}
             </Text>
           )}
         </>

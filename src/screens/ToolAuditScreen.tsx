@@ -25,7 +25,7 @@ export const ToolAuditScreen: React.FC = () => {
       <ScreenHeader title="Tool audit" />
       <ScrollView contentContainerStyle={styles.list}>
         {visibleEntries.length === 0 ? (
-          <EmptyState icon="tool" title="No tool calls yet" body="Tool calls appear here after Atlas uses one in a chat." testID="tool-audit-empty" />
+          <EmptyState icon="tool" title="No tool calls yet" body="Tool calls appear here after Atlantis uses one in a chat." testID="tool-audit-empty" />
         ) : visibleEntries.map((entry) => (
           <View key={entry.id} style={[styles.row, { borderColor: colors.border }]} testID={`tool-audit-${entry.id}`}>
             <Text style={[styles.title, { color: colors.text }]}>{entry.tool}</Text>

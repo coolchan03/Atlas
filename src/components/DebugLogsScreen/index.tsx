@@ -77,7 +77,7 @@ export const DebugLogsScreen: React.FC<DebugLogsScreenProps> = ({ visible, onClo
   const handleShareLastLaunch = async () => {
     try {
       const text = await readPreviousJournal();
-      await Share.share({ message: text ?? 'No journal from an earlier launch yet. Open the app, use it, then close it or let it crash, then reopen it.', title: 'Atlas last launch log' });
+      await Share.share({ message: text ?? 'No journal from an earlier launch yet. Open the app, use it, then close it or let it crash, then reopen it.', title: 'Atlantis last launch log' });
     } catch (skippedError) { /* Cancelled */ logIgnored('index.tsx last launch share')(skippedError); }
   };
 
@@ -131,7 +131,7 @@ export const DebugLogsScreen: React.FC<DebugLogsScreenProps> = ({ visible, onClo
         {/* Logs List */}
         {logs.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <EmptyState icon="terminal" title="No logs yet" body="Logs appear here as Atlas runs." />
+            <EmptyState icon="terminal" title="No logs yet" body="Logs appear here as Atlantis runs." />
           </View>
         ) : (
           <FlatList

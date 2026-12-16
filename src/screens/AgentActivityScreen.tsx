@@ -48,7 +48,7 @@ export const AgentActivityScreen: React.FC = () => {
         title="Agent activity"
         right={entries.length > 0 ? (
           <View style={styles.actions}>
-            <TouchableOpacity onPress={() => Share.share({ title: 'Atlas agent activity', message: formatActivity(entries) })} accessibilityRole="button" accessibilityLabel="Export activity" testID="activity-export">
+            <TouchableOpacity onPress={() => Share.share({ title: 'Atlantis agent activity', message: formatActivity(entries) })} accessibilityRole="button" accessibilityLabel="Export activity" testID="activity-export">
               <Text style={[styles.action, { color: colors.primary }]}>Export</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => agentActivity.clear()} accessibilityRole="button" accessibilityLabel="Clear activity" testID="activity-clear">
@@ -109,7 +109,7 @@ const ChangesSection: React.FC = () => {
   const runs = [...new Set(entries.map((e) => e.run).filter((r): r is string => !!r))];
   return (
     <View style={[styles.row, { borderColor: colors.border }]} testID="activity-changes">
-      <Text style={[styles.title, { color: colors.text }]}>Files Atlas changed</Text>
+      <Text style={[styles.title, { color: colors.text }]}>Files Atlantis changed</Text>
       {runs.map((run) => (
         <View key={run} style={styles.suite} testID={`run-${run}`}>
           <View style={styles.rowTop}>

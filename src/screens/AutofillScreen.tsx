@@ -4,7 +4,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { PROFILE_KEYS, PROFILE_LABELS, useAutofillProfile, type ProfileKey } from '../services/browser/autofillProfile';
 
-/** The autofill fields. They live inside About you, which is the one place for what Atlas knows about you. */
+/** The autofill fields. They live inside About you, which is the one place for what Atlantis knows about you. */
 export const AutofillFields: React.FC = () => {
   const { colors } = useTheme();
   const profile = useAutofillProfile((st) => st.profile);
@@ -14,7 +14,7 @@ export const AutofillFields: React.FC = () => {
     <View style={styles.section} testID="autofill-fields">
       <Text style={[styles.heading, { color: colors.text }]}>Autofill for web forms</Text>
       <Text style={[styles.description, { color: colors.textSecondary }]}>
-        Atlas fills an empty form field with these, only after you allow each one. Leave out anything you do not want filled. Nothing here is sent anywhere by itself.
+        Atlantis fills an empty form field with these, only after you allow each one. Leave out anything you do not want filled. Nothing here is sent anywhere by itself.
       </Text>
       {PROFILE_KEYS.map((key: ProfileKey) => (
         <View key={key} style={styles.field}>
