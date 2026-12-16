@@ -10,6 +10,7 @@ import { safeUnzip } from '../utils/safeExtract';
 import { readEdits } from './readEdits';
 import { addParagraphs, editRuns, type XmlFiles } from './runText';
 import { nextEditedCopyPath } from './editedCopyPath';
+import { confirmEditedCopy } from './editApproval';
 
 const PARTS = /^(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/;
 
@@ -45,6 +46,11 @@ export async function editWordDocument(path: string, rawEdits: unknown, rawAdds?
       if (!added.ok) return `Nothing was changed. ${added.reason}`;
       files = { ...files, [doc]: added.xml };
     }
+    const review = [
+      ...edits.map((edit) => `Replace “${edit.old}” with “${edit.new}”`),
+      ...adds.map((add) => `Add “${add.text}” after “${add.after}”`),
+    ];
+    if (!(await confirmEditedCopy('Word', path, review))) return 'The edit was declined. No copy was saved.';
     for (const [file, xml] of Object.entries(files)) await RNFS.writeFile(file, xml, 'utf8');
     await RNFS.unlink(built).catch(() => undefined);
     await zip(temp, built);

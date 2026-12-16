@@ -8,6 +8,7 @@ import type { ToolDefinition } from '../services/tools/types';
 import { resolvePath } from '../atlasTools/deviceTools';
 import { editPdf, readSteps, type TextBox } from './pdfEdit';
 import { nextEditedCopyPath } from '../documents/editedCopyPath';
+import { confirmEditedCopy } from '../documents/editApproval';
 
 const readBase64 = (path: string): Promise<string> => RNFS.readFile(path, 'base64');
 
@@ -32,6 +33,8 @@ export async function runPdfEditTool(args: Record<string, unknown>): Promise<str
     const why = e instanceof Error ? e.message : String(e);
     return /encrypted/i.test(why) ? 'Nothing was changed. This PDF is locked with a password.' : `Nothing was changed. ${why}`;
   }
+  const review = steps.map((step) => JSON.stringify(step));
+  if (!(await confirmEditedCopy('PDF', path, review))) return 'The edit was declined. No copy was saved.';
   const target = await nextEditedCopyPath(path, (candidate) => RNFS.exists(candidate));
   await RNFS.writeFile(target, result.base64, 'base64');
   const note = result.changedWords ? ' The old words were taken out of the file, not covered, and the new ones are written in a standard font, so they can look a little different.' : '';

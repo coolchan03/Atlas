@@ -8,6 +8,7 @@ import { zip } from 'react-native-zip-archive';
 import { safeUnzip } from '../utils/safeExtract';
 import { readCellEdits, setCells } from './sheetXml';
 import { nextEditedCopyPath } from './editedCopyPath';
+import { confirmEditedCopy } from './editApproval';
 
 /** Sets cells on one worksheet (counted from 1, the first by default) and saves a copy. Returns what to tell the person. */
 export async function editSpreadsheet(path: string, rawCells: unknown, sheetNumber: unknown): Promise<string> {
@@ -23,6 +24,8 @@ export async function editSpreadsheet(path: string, rawCells: unknown, sheetNumb
     if (!(await RNFS.exists(part))) return `Nothing was changed. This workbook has no worksheet number ${sheet}.`;
     let xml: string;
     try { xml = setCells(await RNFS.readFile(part, 'utf8'), edits); } catch (e) { return `Nothing was changed. ${(e as Error).message}`; }
+    const review = edits.map((edit) => `Set cell ${edit.cell} to ${JSON.stringify(edit.value)}`);
+    if (!(await confirmEditedCopy('Excel', path, review))) return 'The edit was declined. No copy was saved.';
     await RNFS.writeFile(part, xml, 'utf8');
     await RNFS.unlink(built).catch(() => undefined);
     await zip(temp, built);

@@ -8,6 +8,7 @@ import { safeUnzip } from '../utils/safeExtract';
 import { readEdits } from './readEdits';
 import { editSlides, type SlideFiles } from './slideXml';
 import { nextEditedCopyPath } from './editedCopyPath';
+import { confirmEditedCopy } from './editApproval';
 
 /** Replaces exact text on the slides and saves a copy. Returns what to tell the person. */
 export async function editPresentation(path: string, rawEdits: unknown): Promise<string> {
@@ -25,6 +26,8 @@ export async function editPresentation(path: string, rawEdits: unknown): Promise
     }
     const result = editSlides(files, edits);
     if (!result.ok) return `Nothing was changed. ${result.reason}`;
+    const review = edits.map((edit) => `Replace “${edit.old}” with “${edit.new}”`);
+    if (!(await confirmEditedCopy('PowerPoint', path, review))) return 'The edit was declined. No copy was saved.';
     for (const [file, xml] of Object.entries(result.files)) await RNFS.writeFile(file, xml, 'utf8');
     await RNFS.unlink(built).catch(() => undefined);
     await zip(temp, built);

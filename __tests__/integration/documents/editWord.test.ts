@@ -1,6 +1,9 @@
 import { installNativeBoundary } from '../../harness/nativeBoundary';
+import { approveEditedCopy, declineEditedCopy } from '../../harness/approveEditedCopy';
 
 describe('edit a Word document', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   it('saves an edited copy beside the original and leaves the original as it was', async () => {
     installNativeBoundary({ fs: true });
     const RNFS = require('react-native-fs');
@@ -12,7 +15,9 @@ describe('edit a Word document', () => {
     const home = `${RNFS.DocumentDirectoryPath}/lease.docx`;
     await RNFS.copyFile(original, home);
 
+    const prompts = approveEditedCopy();
     const reply: string = await editWordDocument(home, [{ old: 'Pets: no', new: 'Pets: cats only' }]);
+    expect(prompts[0].message).toContain('Replace “Pets: no” with “Pets: cats only”');
     expect(reply).toContain('lease (edited).docx');
     expect(reply).toContain('original is unchanged');
 
@@ -34,11 +39,29 @@ describe('edit a Word document', () => {
     await RNFS.copyFile(built, home);
     await RNFS.writeFile(previous, 'previous edited copy', 'utf8');
 
+    approveEditedCopy();
     const reply: string = await editWordDocument(home, [{ old: 'Alpha', new: 'Beta' }]);
 
     expect(reply).toContain('notes (edited 2).docx');
     expect(await RNFS.readFile(previous, 'utf8')).toBe('previous edited copy');
     expect(await extractOffice(`${RNFS.DocumentDirectoryPath}/notes (edited 2).docx`, '.docx', 10000)).toContain('Beta stays here.');
+  });
+
+  it('does not save an edit the person declines', async () => {
+    installNativeBoundary({ fs: true });
+    const RNFS = require('react-native-fs');
+    const { writeDocx } = require('../../../src/services/docxExport');
+    const { editWordDocument } = require('../../../src/documents/documentEdit');
+    const built: string = await writeDocx('Notes', 'Alpha stays here.');
+    const home = `${RNFS.DocumentDirectoryPath}/notes.docx`;
+    await RNFS.copyFile(built, home);
+
+    const prompts = declineEditedCopy();
+    const reply: string = await editWordDocument(home, [{ old: 'Alpha', new: 'Beta' }]);
+
+    expect(prompts[0].message).toContain('Replace “Alpha” with “Beta”');
+    expect(reply).toContain('declined');
+    expect(await RNFS.exists(`${RNFS.DocumentDirectoryPath}/notes (edited).docx`)).toBe(false);
   });
 
   it('changes nothing when an edit does not match once, and says which edit failed', async () => {
@@ -77,6 +100,7 @@ describe('edit a Word document', () => {
     const home = `${RNFS.DocumentDirectoryPath}/report.docx`;
     await zip(src, home);
 
+    approveEditedCopy();
     const reply: string = await editWordDocument(home, [
       { old: 'Quarterly report', new: 'Yearly report' },
       { old: 'rose by twelve percent', new: 'rose by 15 percent' },
