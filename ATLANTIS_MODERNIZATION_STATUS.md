@@ -79,9 +79,9 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 ## Parent-folder writing access follow-up
 
 - Added `Project.shareContentWithParent` for a nested project's documents and chats used by folder-level writing actions. New projects default off; existing records without the field preserve established behavior. Project editing only shows the control when the project has a parent, and folder contents report whether the child shares upward.
-- `writing/projectActions.scopeOf` now includes a nested branch only while every child on that path allows parent access. CPA-generated exam projects opt in because their study folder intentionally aggregates study material. Project hierarchy and CPA progress continue to use their own structural scope.
-- Verification: 4 suites, 41 tests passed, including rendered project editor save, folder action scope, CPA hierarchy, and project tree; changed-file ESLint, full `npx tsc --noEmit`, and `git diff --check` passed.
-- This follow-up is on a new branch stacked on PR #48; it still needs a PR and CI. Legacy child projects remain shared by default for compatibility and must be reviewed for a migration/consent strategy before tightening their default.
+- `writing/projectActions.scopeOf` now includes a nested branch only while every child on that path allows parent access. A visited set bounds traversal for malformed imported/synced project cycles. CPA-generated exam projects opt in because their study folder intentionally aggregates study material. Project hierarchy and CPA progress continue to use their own structural scope.
+- Original verification: 4 suites, 41 tests passed across project editor, folder action scope, CPA hierarchy and project tree. After the cycle guard, the focused folder action suite passed (7 tests), changed-file ESLint passed and full TypeScript check is running; refreshed GitHub CI will validate the full branch.
+- PR #49 is open, stacked on PR #48. Legacy child projects remain shared by default for compatibility and need a migration/consent strategy before tightening their default.
 
 ## Next priorities
 

@@ -26,8 +26,12 @@ const ask = (prompt: string): Promise<string> =>
 export function scopeOf(projectId: string): string[] {
   const projects = useProjectStore.getState().projects;
   const scope = [projectId];
+  const seen = new Set(scope);
   const addSharedChildren = (parentId: string) => {
     for (const child of childrenOf(projects, parentId)) {
+      // Legacy imports or synced records can contain cycles even though the editor blocks them.
+      if (seen.has(child.id)) continue;
+      seen.add(child.id);
       // Missing flags keep established folder workflows working for existing project trees.
       if (child.shareContentWithParent === false) continue;
       scope.push(child.id);

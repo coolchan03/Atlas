@@ -57,6 +57,15 @@ it("keeps a child project's files out of parent folder actions unless the child 
   expect(scopeOf('writing')).toEqual(['writing', 'private-book']);
 });
 
+it('bounds parent folder scope when legacy project data contains a cycle', () => {
+  const { scopeOf } = require('../../../src/writing/projectActions');
+  useProjectStore.setState({ projects: [
+    { id: 'a', name: 'A', parentId: 'b' },
+    { id: 'b', name: 'B', parentId: 'a' },
+  ] as never });
+  expect(scopeOf('a')).toEqual(['a', 'b']);
+});
+
 it('starts a book from a folder with documents, and says so in place when there is nothing to read', async () => {
   const screen = render(<ProjectActionsSection projectId="novel" />);
   fireEvent.press(screen.getByTestId('project-action-book'));
