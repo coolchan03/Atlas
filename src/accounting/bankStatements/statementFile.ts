@@ -21,6 +21,8 @@ export interface PageReaders {
   ocr?: (imagePath: string) => Promise<OcrPiece[]>;
   /** The loaded picture model on a picture, or undefined when no model that can see pictures is loaded. */
   vision?: (imagePath: string, prompt: string) => Promise<string>;
+  /** Optional independent vision use for extracting payee/memo from printed check pictures. */
+  checkVision?: (imagePath: string, prompt: string) => Promise<string>;
   /** On a reconciliation retry, use the page image first even when the PDF has selectable text. */
   forceVision?: boolean;
   /** Removes a picture this module asked for, once it is read. */
@@ -102,12 +104,13 @@ export async function readStatementFile(file: { name: string; path: string }, re
     pages[i] = { ...p, text: cut > 0 ? p.text.slice(0, cut) : '' };
   }
   if (checkPages.length && hasChecks) {
-    if (readers.vision) {
+    const checkVision = readers.checkVision ?? readers.vision;
+    if (checkVision) {
       for (const page of checkPages) {
         readers.progress?.(`${file.name}: reading check pictures on page ${page}`);
         const image = drawn.get(page - 1) ?? await readers.renderPage(file.path, page - 1);
         drawn.set(page - 1, image);
-        try { pictures.push(...readCheckReply(await readers.vision(image, CHECK_PROMPT), page, year)); } catch (e) { notes.push(`Check pictures on page ${page} could not be read (${e instanceof Error ? e.message : 'unknown error'}).`); }
+        try { pictures.push(...readCheckReply(await checkVision(image, CHECK_PROMPT), page, year)); } catch (e) { notes.push(`Check pictures on page ${page} could not be read (${e instanceof Error ? e.message : 'unknown error'}).`); }
       }
     } else notes.push(`Page${checkPages.length === 1 ? '' : 's'} ${checkPages.join(', ')} show${checkPages.length === 1 ? 's' : ''} check pictures. Load a model that can see pictures to read the payees from them, or type each payee in the review list.`);
   }

@@ -39,7 +39,12 @@ function readers(progress: (text: string) => void, forceVision = false): PageRea
     pageText: async (path, index) => (await pdfExtractPages(path, index, 1))[0] ?? '',
     renderPage: async (path, index) => { const image = await pdfRenderPage(path, index, RENDER_WIDTH); drawn.add(image); return image; },
     ocr: async (image) => { const pieces = await readPictureText(image); if (!pieces) throw new Error('No text reader on this device'); return pieces; },
-    vision: visionReady() ? askPictureModel : undefined,
+    // Statement images and scanned pages use on-device OCR first. Give the vision
+    // model to page transcription only on the explicit failed-tie re-read below.
+    vision: forceVision && visionReady() ? askPictureModel : undefined,
+    // Printed check images need a separate payee/memo extraction pass; this does
+    // not replace OCR for transaction rows or determine whether balances tie.
+    checkVision: visionReady() ? askPictureModel : undefined,
     forceVision,
     discard: async (image) => { if (drawn.delete(image)) await RNFS.unlink(image.replace(/^file:\/\//, '')).catch(() => undefined); },
     progress,
@@ -56,8 +61,9 @@ export async function readStatementOnDevice(
   const rules = options.rules ?? emptyRules();
   const first = await readStatementFile(file, readers(progress), year);
   let statement = processStatement({ fileName: file.name, pages: first.pages }, rules, { pictures: first.pictures, notes: first.notes, year });
-  if (file.name.toLowerCase().endsWith('.pdf') && statement.check.status === 'off' && visionReady()) {
-    progress('The balances do not tie. Re-reading the PDF pages with the picture model to check the extracted figures.');
+  if ((statement.check.status === 'off' || statement.read.unreadable.length > 0) && visionReady()) {
+    const kind = file.name.toLowerCase().endsWith('.pdf') ? 'PDF' : 'picture';
+    progress(`The balances do not tie or some text could not be read. Re-reading the ${kind} pages with the picture model to check the extracted figures.`);
     try {
       const visual = await readStatementFile(file, readers(progress, true), year);
       const verified = processStatement({ fileName: file.name, pages: visual.pages }, rules, { pictures: visual.pictures, notes: visual.notes, year });
