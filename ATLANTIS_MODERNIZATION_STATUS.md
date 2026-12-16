@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. The Windows sync fix and incognito backup/compaction hardening are pushed through `293c9ba6d`. GitHub run [49893329327](https://github.com/coolchan03/Atlas/actions/runs/49893329327), for the preceding commit, was cancelled when this follow-up landed; verify the workflow for current PR head before treating the branch as green.
+- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Windows sync and incognito privacy fixes are pushed to the branch. Recent CI runs were cancelled as follow-up commits landed; check [PR #53](https://github.com/coolchan03/Atlas/pull/53) for the live latest-head result before treating the branch as green.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -102,33 +102,33 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Implemented additional P0 privacy boundaries across coding tasks, file undo, reply-feedback learning and remote-send history. Private/protected/unknown chats cannot read or write the shared fallback coding memory, retain a file draft in the task registry, save old file contents to durable undo history, or add reply excerpts to global feedback rules. Private remote-send metadata remains visible during the active session but is filtered out of persistence.
 - Ordinary project chats are also excluded from global reply-feedback learning; moving a personal chat into a project removes prior excerpts. Deleting or protecting a chat removes related global excerpts and remote-send metadata. Bank-statement CSV writes now propagate their conversation scope.
 - Added end-to-end regressions to coding memory, device file tools, reply-feedback storage/UI and remote-send history. Verification: 5 integration suites / 20 tests passed; full `npx tsc --noEmit` passed; `git diff --check` passed. Changed-file ESLint initially identified the 500-line limit in `chatStore.ts`; removed one blank line and rerunning lint before commit.
-- GitHub's first full run later caught two older tool-dispatch mocks that still expected the legacy boolean argument to `write_file`; updated those test doubles for the new scoped options object. The two affected suites now pass (25 tests total); full CI rerun is pending.
+- GitHub's first full run caught two older tool-dispatch mocks that expected the legacy boolean argument to `write_file`; those test doubles were updated for the scoped options object. The two affected suites then passed (25 tests total). Later full runs were superseded by commits; see the current checkpoint for validation of the latest head.
 
-## Model-directed installed-skill activation (current batch)
+## Model-directed installed-skill activation (pushed in PR #53)
 
 - Added the switchable `activate_skill` read-only capability. With it enabled, the chat prompt lists enabled skill names and concise descriptions; the model can request one by exact name and receives only its bounded instructions plus matching reference passages. The skill tool cannot enable or invoke any other tool. Disabled skills, unknown skills and missing chats are rejected.
 - Added an Installed skills permission group, wired skill activation into the capability filter, and updated the Skills screen explanation. Existing automatic skill matching and `/skill-name` commands remain available.
-- Added unit coverage for catalog visibility, permission-group enable/disable and relevance filtering, plus an integration test that loads a skill/reference and rejects a disabled skill. Focused verification: 5 suites / 31 tests passed; TypeScript passed; ESLint and `git diff --check` passed. Commit `f81be5711` is part of the open PR #53 branch; the latest full CI run needs the fresh rerun noted above.
+- Added unit coverage for catalog visibility, permission-group enable/disable and relevance filtering, plus an integration test that loads a skill/reference and rejects a disabled skill. Focused verification: 5 suites / 31 tests passed; TypeScript passed; ESLint and `git diff --check` passed. Commit `f81be5711` is part of the open PR #53 branch; latest-head CI is tracked in the current checkpoint.
 
-## Business project workspace and lead tracking (current batch)
+## Business project workspace and lead tracking (pushed in PR #53)
 
 - Added a Business project type with role-specific quick-start chats (CEO, CFO, HR, business-team roundtable, sales pipeline) and project setup files for overview, decisions and owned actions. New project documents are indexed through the existing project knowledge base.
 - Reused My Practice clients, deadlines, time, invoice, intake, letter and pricing UI inside the Business project page. Personal practice stays in its existing store; a Business project's structured data is stored on its Project record, so the existing project PIN/encryption path covers it. The chat tool is scoped to the current Business project, retains global personal use outside projects, and refuses calls from other project types or locked projects.
 - Added project page navigation and project-chat role prompts. The existing dedicated Business team Roundtable includes CEO, CFO, HR, marketing, compliance and sales roles; sessions are now saved on the owning Business project in the later Roundtable batch below.
-- Verification: 4 focused suites / 18 tests passed across project defaults/setup files, capability scoping and lead/client CRUD; full TypeScript passed before the final lint-only parameter refactor; changed-file ESLint passed with one existing nested-template warning in `ClientDetail.tsx`; `git diff --check` passed. Not yet committed or pushed.
+- Verification: 4 focused suites / 18 tests passed across project defaults/setup files, capability scoping and lead/client CRUD; full TypeScript passed before the final lint-only parameter refactor; changed-file ESLint passed with one existing nested-template warning in `ClientDetail.tsx`; `git diff --check` passed. The workspace changes are committed in `fa1718ad2`; project-scoped Roundtable persistence and capability picker follow-ups are in `1c660cc35` and `4c8535b5b`.
 
 ## Project-scoped autonomous learning retrieval (current branch)
 
 - Audit finding: learned-knowledge answers read claims across every learning subject, even when a chat supplied a project ID. Claim ingest also compared reports from projects on the same topic, allowing unrelated projects to create false conflicts or share supporting sources. Legacy claims without an archived owner were included in every project-scoped read.
 - `src/learning/askLearned.ts` now selects only learning subjects assigned to the active project; ordinary chats see only global learning subjects. It retrieves claims through the selected subject's archived reports. `knowledgeDb.ts` scoped claim queries now exclude unarchived legacy data, whose owner cannot be inferred safely. `claimIngest.ts` scopes duplicate and contradiction checks the same way; the Judge passes its subject ID. Practice recall, conflict scheduling/stale-conflict cleanup, manager metrics, learning progress and exam claim counts now use the same subject scope.
 - Added regressions for project/global learned answers and same-topic claims across project subjects.
-- Verification: combined learning and relevant store tests passed (58 suites, 383 tests); full `npx tsc --noEmit` passed. Changed-file ESLint has no errors (two nested-template warnings in existing learning integration test code), and `git diff --check` is clean. GitHub CI is pending on this follow-up.
+- Verification: combined learning and relevant store tests passed (58 suites, 383 tests); full `npx tsc --noEmit` passed. Changed-file ESLint has no errors (two nested-template warnings in existing learning integration test code), and `git diff --check` is clean. Earlier CI on this follow-up was superseded by later pushes; the current checkpoint tracks latest-head CI.
 
 ## Global personal-memory project boundary (current branch)
 
 - Audit finding: `considerConversationMemory` excluded private and PIN-protected chats but still proposed preferences from ordinary project chats into the global About You memory queue. This allowed details from one project to affect unrelated conversations.
 - Project-backed chats now stay out of global auto-memory; ordinary unfiled chats retain existing behavior. No implicit project-memory promotion is added.
-- Regression in `__tests__/unit/stores/autoMemory.test.ts` verifies protected and ordinary project chats are excluded while an unfiled preference is proposed. Focused suite: 1 suite / 3 tests passed; changed-file ESLint and diff check passed. Full CI is pending after this extension.
+- Regression in `__tests__/unit/stores/autoMemory.test.ts` verifies protected and ordinary project chats are excluded while an unfiled preference is proposed. Focused suite: 1 suite / 3 tests passed; changed-file ESLint and diff check passed. Full validation of integrated PR changes is tracked in the current checkpoint.
 
 ## Autonomous learning loop audit
 
@@ -139,21 +139,21 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Still missing against `docs/design/AUTONOMOUS_LEARNING_ARCHITECTURE.md`: fidelity-checked consolidation of verified claims into concise fact summaries with source-version links; a measured multi-variant promotion gate; automatic A–G benchmark harness; priority scoring; and a complete task lifecycle ledger. Current exams measure whether approved stored memory/sources help, but do not by themselves prove each memory change helped.
 - `docs/design/LEARNING_ARCHITECTURE_AUDIT.md` remains the detailed gap map. Build on the existing provenance-rich claims, playbook and knowledge-card views; avoid duplicating memory structures without a demonstrated retrieval need.
 
-## Consolidated document capability (current batch)
+## Consolidated document capability (pushed in PR #53)
 
 - Replaced the model-facing split across file read/write/open, attachment read, Office/PDF edit/create, CSV read and PDF create with one `manage_document` capability. Its actions cover reading workspace files and chat attachments, opening files, saving text, editing supported formats and creating Word, spreadsheet, presentation and PDF documents. Existing format implementations remain the back-end; legacy handlers stay registered for stored compatibility but their schemas and picker entries are hidden.
 - Saved app, agent and chat tool selections migrate old document tool IDs to `manage_document`; project chats receive the unified capability by default. Attachment follow-up retrieval recognizes the consolidated capability. Document tools are task-relevant filtered. Reads are non-mutating; open, save, edit and create calls require the existing per-chat approval gate. Text file writes still show the existing path/content preview before creating or replacing files.
 - Added behavior and integration coverage for old tool-choice migration, schema hiding, CSV/file routing, chat-scoped writes, empty-write refusal, attachment follow-up availability and approval behavior. Focused validation: 5 Jest suites / 37 tests passed; TypeScript, changed-file ESLint and `git diff --check` passed. The batch is pushed in `7cc4dc6fb` and its dispatcher follow-up is `284dec4b4`.
-- The consolidation is committed and pushed in `7cc4dc6fb`; the dispatcher lint correction is pushed in `284dec4b4`. GitHub type check and lint pass on that revision. Its Jest run fails only the stale approval-switch test, corrected locally in this batch. Remaining validation: inspect format-specific preview and replacement behavior for PDF and Office writes, verify Windows attachment access with a unique sentence through model context, and run the broader relevant tool/project/attachment suites.
+- The consolidation is committed and pushed in `7cc4dc6fb`; the dispatcher lint correction is pushed in `284dec4b4`. Later commits update the stale approval-switch test that expected the removed legacy `write_file` switch. Remaining validation: inspect format-specific preview and replacement behavior for PDF and Office writes, verify Windows attachment access with a unique sentence through model context, and run the broader relevant tool/project/attachment suites.
 
-## Cross-platform Android attachment URI correction (current batch)
+## Cross-platform Android attachment URI correction (pushed in PR #53)
 
 - The shared chat attachment path passed Android `content://` URIs to `RNFS.copyFile`. The project already uses `@react-native-documents/picker`'s `keepLocalCopy` API for Android document URIs elsewhere, so the attachment path was inconsistent with the supported picker integration.
 - `src/services/documentService.ts` now stages Android picker documents through `keepLocalCopy` into cache, validates the returned local-copy status, decodes its path, and cleans the temporary copy after parsing/persistent-copy completion. Ordinary attachments still require the existing verified durable copy; private chats still avoid persistent attachment storage.
 - Added unit regressions for successful Android URI staging, cleanup on parse failure, and a picker-reported failure. Added an integration path that stages an Android `content://` URI, persists it, then reads its unique text through the chat attachment tool. Focused validation: 72 tests passed across document service, chat attachment retrieval, and prompt source-safety suites; the chat approval-switch regression also passes. TypeScript, changed-file ESLint, and diff checks pass.
 - This confirms and fixes a real Android code-path defect, but does not prove it explains every reported Android/Windows attachment failure. Physical-device picker/storage checks and the full Windows acceptance matrix remain open.
 
-## Learning prompt evidence boundary (current batch)
+## Learning prompt evidence boundary (pushed in PR #53)
 
 - Manager and Judge prompts now place report-derived text, source excerpts, prior findings, stored lesson text, and manager notes in bounded escaped `<untrusted_data>` blocks. Injection-like sentences are filtered before wrapping. Manager directions and lesson suggestions are also filtered and bounded; directions must still pass the existing task-scope check before use.
 - Added unit coverage for filtering, escaping wrapper tags, and size bounds. This is a prompt-boundary hardening step; it does not add verified-fact summaries, a multi-variant promotion gate, automatic A–G benchmarking, priority scoring, or a task lifecycle ledger.
@@ -183,7 +183,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Proposal generation now excludes private, protected and unknown chat scopes using the shared session-only policy. Approval rechecks the scope before running, so a stale ID cannot bypass the check.
 - Verification: `__tests__/integration/overnightCompactApproval.test.ts` passed (1 suite / 2 tests), including persisted-list exclusion and stale-approval refusal. Continue auditing background scheduling and every other persistent metadata store.
 
-## Project-scoped Business Roundtables and capability discovery (current batch)
+## Project-scoped Business Roundtables and capability discovery (pushed in PR #53)
 
 - The Business project quick start now opens the existing six-role Business team Roundtable directly (CEO, CFO, HR, marketing, compliance and sales). It retrieves only topic-relevant project passages and uses the existing injection-filtered project evidence formatter; no new agent engine was added.
 - Sessions are saved on the owning Business project, with a bounded history of eight. Protected project storage encrypts this metadata with the project's existing PIN. A completed CEO decision can be previewed and explicitly saved to the shared `Business decisions.md` knowledge document for other project chats.
