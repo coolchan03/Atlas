@@ -1,6 +1,6 @@
 # Atlas future work and audit handoff
 
-Updated 2026-12-15. This is the tracked follow-up list because GitHub Issues are disabled on the repository.
+Updated 2026-12-16. This is the tracked follow-up list because GitHub Issues are disabled on the repository.
 
 ## Current follow-up changes
 
@@ -13,10 +13,11 @@ Updated 2026-12-15. This is the tracked follow-up list because GitHub Issues are
 - [x] Avoid creating persistent copies of documents attached in private chats; the parser reads for the current session and the attachment points back to the selected source.
 - [x] Block private chats from project assignment at creation and move time; exclude any legacy private chat's project documents, project instructions, project tools, and research libraries from generation.
 - [x] Return a Markdown table preview in the chat and save the full checked CSV with `Date (MM/DD/YYYY)`, `Full bank description`, `Vendor/customer (guess)`, `Account/category (guess)`, and signed `Amount`.
+- [x] Expose the Windows native menu bar and route its working chat, navigation, search, settings, and shortcut commands through the existing action registry; add a desktop menu test.
 
-## Product work to discuss before implementation
+## Product work in progress and future phases
 
-- Professional, responsive redesign across Android, Windows, and web. The Windows app needs a desktop information architecture and layout rather than a scaled phone screen. **Hold until product discussion.**
+- Professional, responsive modernization across Android, Windows, and web is authorized and underway. The existing Windows shell already has a desktop sidebar, resizable divider, chat tabs, keyboard shortcuts, and a command palette. The first refinement exposes a native menu bar and connects its working navigation commands. A broader visual redesign, panel persistence/docking, document tabs, and multiwindow behavior remain separate phases; preserve the existing responsive layouts on phones, tablets, and foldables.
 - A dedicated agentic mode that shows available abilities, lets a person assign tasks, and visibly demonstrates computer interaction. Define permissions, action approvals, allowed computer surfaces, and audit trail before building.
 - My Practice as a business workspace/project: CEO/CFO/HR role chats, roundtable, lead pipeline and tracking, client/project-wide memory, and reusable defaults.
 - People screen redesign around useful contacts, relationship tracking and business lead follow-up.
