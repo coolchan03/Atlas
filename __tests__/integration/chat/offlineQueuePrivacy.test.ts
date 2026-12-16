@@ -23,4 +23,17 @@ describe('offline sends respect private and protected chat scope', () => {
     useChatStore.getState().deleteConversation('saved-chat');
     expect(useOfflineSendQueue.getState().items).toEqual([]);
   });
+
+  it('clears legacy persisted text when a chat is private or protected', () => {
+    useOfflineSendQueue.setState({ items: [
+      { id: 'legacy-private', conversationId: 'private-chat', text: 'old private text' },
+      { id: 'legacy-protected', conversationId: 'protected-chat', text: 'old protected text' },
+      { id: 'ordinary', conversationId: 'saved-chat', text: 'ordinary text' },
+    ] });
+
+    useOfflineSendQueue.getState().clearSessionOnly();
+
+    expect(useOfflineSendQueue.getState().items.map((item) => item.id)).toEqual(['ordinary']);
+    expect(useOfflineSendQueue.getState().nextFor('private-chat', new Set())).toBeNull();
+  });
 });

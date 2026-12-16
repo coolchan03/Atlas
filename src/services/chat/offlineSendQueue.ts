@@ -21,6 +21,8 @@ interface QueueState {
   removeChat: (conversationId: string) => void;
   /** Drops messages whose chat no longer exists (the chat was deleted). */
   keepOnly: (existingConversationIds: ReadonlySet<string>) => void;
+  /** Removes legacy persisted entries that now belong to a private or protected chat. */
+  clearSessionOnly: () => void;
 }
 
 export const useOfflineSendQueue = create<QueueState>()(persist((set, get) => ({
@@ -30,15 +32,23 @@ export const useOfflineSendQueue = create<QueueState>()(persist((set, get) => ({
     set((s) => ({ items: [...s.items, { id: localUniqueId('queued'), conversationId, text }] }));
     return true;
   },
-  nextFor: (conversationId, skip) => get().items.find((i) => i.conversationId === conversationId && !skip.has(i.id)) ?? null,
+  nextFor: (conversationId, skip) => {
+    if (isSessionOnlyChat(conversationId)) {
+      get().removeChat(conversationId);
+      return null;
+    }
+    return get().items.find((i) => i.conversationId === conversationId && !skip.has(i.id)) ?? null;
+  },
   remove: (id) => set((s) => ({ items: s.items.filter((i) => i.id !== id) })),
   removeChat: (conversationId) => set((s) => ({ items: s.items.filter((i) => i.conversationId !== conversationId) })),
   keepOnly: (existing) => {
     const kept = get().items.filter((i) => existing.has(i.conversationId));
     if (kept.length !== get().items.length) set({ items: kept });
   },
+  clearSessionOnly: () => set((s) => ({ items: s.items.filter((item) => !isSessionOnlyChat(item.conversationId)) })),
 }), {
   name: 'atlas-offline-sends',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ items: s.items }),
+  partialize: (s) => ({ items: s.items.filter((item) => !isSessionOnlyChat(item.conversationId)) }),
+  onRehydrateStorage: () => (state) => state?.clearSessionOnly(),
 }));
