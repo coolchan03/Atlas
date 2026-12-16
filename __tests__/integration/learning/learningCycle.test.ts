@@ -122,7 +122,9 @@ it('turns two conflicting claims into the first thing to study', async () => {
   mockReplies = happyModel();
   const { engine, store, db } = load();
   const { ingestClaims } = require('../../../src/learning/claimIngest');
+  const archive = (id: string) => db.archiveReport(AGENT, { id, q: 'Q', text: '', sources: '', at: Date.now(), status: 'waiting' });
   const src = (passage: string) => [{ n: 1, title: 'Manual', kind: 'library', passage }];
+  archive('a'); archive('b');
   ingestClaims(db, { topic: 'Safe drinking water', question: 'Q', reportId: 'a', reportText: 'ANSWER: Boil the water for one minute. [1]', sources: src('Boil water for one minute.'), reportStatus: 'candidate', reportNote: '' });
   ingestClaims(db, { topic: 'Safe drinking water', question: 'Q', reportId: 'b', reportText: 'ANSWER: Boil the water for ten minutes. [1]', sources: src('Boil water for ten minutes.'), reportStatus: 'candidate', reportNote: '' });
   expect(db.openContradictions(5, true)).toHaveLength(1);

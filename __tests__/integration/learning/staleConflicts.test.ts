@@ -37,6 +37,7 @@ function load() {
   const { conflictReason } = require('../../../src/learning/claimText');
   const store = require('../../../src/learning/store');
   const engine = require('../../../src/learning/engine');
+  db.archiveReport(AGENT, { id: 'r1', q: 'What is the rule?', text: '', sources: '', at: Date.now(), status: 'waiting' });
   store.useLearningStore.getState().setConfig(AGENT, { topic: TOPIC, projectId: 'p1', mode: 'keep', continuous: false, useLibrary: false, useWeb: false, bankSize: 2, reportsPerJudge: 2, judgesPerManager: 1 });
   return { db, conflictReason, store: store.useLearningStore, engine };
 }

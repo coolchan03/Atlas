@@ -32,7 +32,7 @@ export async function practiceDue(agent: Agent, cfg: LearnConfig, due: DueConcep
       continue;
     }
     status(`Practicing from memory: ${c.question.slice(0, 60)}…`);
-    const stored = safely(() => learningKnowledgeDb.claimsForQuestion(c.question), []);
+    const stored = safely(() => learningKnowledgeDb.claimsForQuestion(c.question, agent.id), []);
     // Only the stored notes that bear on this question, from the claims and the reviewed findings, within a small budget (see workingContext.ts).
     const cards = await loadCards(c.topic, agent.id).catch(() => []);
     const notes = buildWorkingContext({ question: c.question, topic: c.topic, notes: cardNotes(cards), budgetTokens: stepBudget(boostedShare(notesBoost.get(agent.id) ?? 1)) }).text.split('\n').filter(Boolean);

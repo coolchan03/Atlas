@@ -30,6 +30,8 @@ Audit of the existing learning system against `docs/design/AUTONOMOUS_LEARNING_A
 9. **Untrusted content.** `sourceSafety.ts` exists; audit whether retrieved text can steer Manager policy and whether every research path applies the boundary.
 10. **Project isolation.** Fixed on the current branch: learning answers and claim comparisons now scope by project subject. Legacy unarchived claims are intentionally excluded from project reads because their owner is unknowable.
 
+The same scope was extended through spaced-recall answer keys, conflict scheduling and cleanup, progress/manager metrics, and exam claim counts. Regression tests cover two subjects with the same topic and question; project B's conflict, disputed claims, and counts stay out of project A.
+
 ## What already matches the spec and should be kept
 
 - The evidence gate, claim statuses, and claim history. These are the substrate for dual memory.

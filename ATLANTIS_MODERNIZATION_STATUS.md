@@ -99,9 +99,9 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 ## Project-scoped autonomous learning retrieval (current branch)
 
 - Audit finding: learned-knowledge answers read claims across every learning subject, even when a chat supplied a project ID. Claim ingest also compared reports from projects on the same topic, allowing unrelated projects to create false conflicts or share supporting sources. Legacy claims without an archived owner were included in every project-scoped read.
-- `src/learning/askLearned.ts` now selects only learning subjects assigned to the active project; ordinary chats see only global learning subjects. It retrieves claims through the selected subject's archived reports. `knowledgeDb.ts` scoped claim queries now exclude unarchived legacy data, whose owner cannot be inferred safely. `claimIngest.ts` scopes duplicate and contradiction checks the same way; the Judge passes its subject ID.
+- `src/learning/askLearned.ts` now selects only learning subjects assigned to the active project; ordinary chats see only global learning subjects. It retrieves claims through the selected subject's archived reports. `knowledgeDb.ts` scoped claim queries now exclude unarchived legacy data, whose owner cannot be inferred safely. `claimIngest.ts` scopes duplicate and contradiction checks the same way; the Judge passes its subject ID. Practice recall, conflict scheduling/stale-conflict cleanup, manager metrics, learning progress and exam claim counts now use the same subject scope.
 - Added regressions for project/global learned answers and same-topic claims across project subjects.
-- Verification: all learning tests passed (56 suites, 370 tests); `npx tsc --noEmit` passed. Changed-file ESLint and final diff check are pending before commit.
+- Verification: combined learning and relevant store tests passed (58 suites, 383 tests); full `npx tsc --noEmit` passed. Changed-file ESLint has no errors (two nested-template warnings in existing learning integration test code), and `git diff --check` is clean. GitHub CI is pending on this follow-up.
 
 ## Global personal-memory project boundary (current branch)
 

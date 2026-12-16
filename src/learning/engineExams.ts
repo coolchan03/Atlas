@@ -85,7 +85,7 @@ export async function runExamNow(subjectId: string, onStatus: (message: string) 
       onStatus(`Exam: ${mode}…`);
       const metrics = await runExam({ items, mode, answer: examAnswerer(cfg, subjectId), previousFailures: exams.lastFailures(mode), judge: judgeSecondOpinion, model: ctl.roleModels.learner, judgeModel: ctl.roleModels.judge });
       const memoryMB = (await require('../services/hardware').hardwareService.getProcessMemory?.().catch(() => null))?.footprintMB;
-      const counts = safely(() => learningKnowledgeDb.getReliabilitySnapshot().counts, null);
+      const counts = safely(() => learningKnowledgeDb.getReliabilitySnapshot(subjectId).counts, null);
       exams.saveResult(mode, { ...metrics, retest: only ? true : undefined, memoryMB, claimsStored: counts ? Object.values(counts).reduce((a: number, b: number) => a + b, 0) : undefined });
       results.push(metrics);
     }

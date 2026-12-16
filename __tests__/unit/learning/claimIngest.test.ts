@@ -92,5 +92,11 @@ describe('putting a report into the knowledge ledger', () => {
     expect(bConflict.contradictions).toBe(1);
     expect(db.knownClaims('water', 50, 'project-a').map((c) => c.id)).toEqual(['a1:claim:1']);
     expect(db.knownClaims('water', 50, 'project-b').map((c) => c.id).sort()).toEqual(['b1:claim:1', 'b2:claim:1']);
+    expect(db.claimsForQuestion('How do I make water safe?', 'project-a')).toHaveLength(1);
+    expect(db.claimsForQuestion('How do I make water safe?', 'project-b')).toHaveLength(0); // disputed claims are not recall keys
+    expect(db.openContradictions(10, false, 'project-a')).toEqual([]);
+    expect(db.openContradictions(10, false, 'project-b')).toHaveLength(1);
+    expect(db.getReliabilitySnapshot('project-a').counts.candidate).toBe(1);
+    expect(db.getReliabilitySnapshot('project-a').counts.disputed).toBe(0);
   });
 });

@@ -28,11 +28,11 @@ export async function managerReview(agent: Agent, cfg: LearnConfig): Promise<voi
   const currentLessons = cfg.mode === 'keep' ? agent.lessons || '' : st.sessionLessons;
   // Measured facts, not impressions: what the ledger and the mastery records actually show.
   const measured = safely(() => {
-    const counts = learningKnowledgeDb.getReliabilitySnapshot().counts;
+    const counts = learningKnowledgeDb.getReliabilitySnapshot(agent.id).counts;
     const m = mastery.summary(agent.id);
     const book = playbook.summary(cfg.topic);
     const repeats = memory.repeatFailures(cfg.topic).map((r) => `${r.attempt} (${r.times} times)`);
-    return `Claims: ${counts.candidate} unreviewed, ${counts.disputed} disputed, ${counts.verified} verified.\nOpen conflicts between claims: ${learningKnowledgeDb.openContradictions(20).length}.\nConcepts tracked: ${m.tracked}, due for review: ${m.due}, mastered: ${m.mastered}.\nMistakes repeated: ${repeats.join('; ') || 'none'}.\nPlaybook: ${book.active} lessons in use, ${book.retired} retired.${book.weakest.length ? ' Lessons that led to failed reports: '.concat(book.weakest.join('; '), '.') : ''}`;
+    return `Claims: ${counts.candidate} unreviewed, ${counts.disputed} disputed, ${counts.verified} verified.\nOpen conflicts between claims: ${learningKnowledgeDb.openContradictions(20, false, agent.id).length}.\nConcepts tracked: ${m.tracked}, due for review: ${m.due}, mastered: ${m.mastered}.\nMistakes repeated: ${repeats.join('; ') || 'none'}.\nPlaybook: ${book.active} lessons in use, ${book.retired} retired.${book.weakest.length ? ' Lessons that led to failed reports: '.concat(book.weakest.join('; '), '.') : ''}`;
   }, 'Not available.');
   const out = await ask(
     'You are the manager. You make sure the learner and the judge stay on the ORIGINAL task. You catch drift, a judge that is too harsh or too lenient, and gaps in the study plan. You never approve unsafe or unsupported lessons. Prefer resolving contradictions, missing foundations, old rules and repeated failures before creating new topics. Do not treat an LLM judge score as proof.',
