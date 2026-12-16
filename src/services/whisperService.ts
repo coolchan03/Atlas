@@ -315,7 +315,7 @@ class WhisperService {
       try {
         const { path } = await audioRecorderService.stopRecording();
         const fileText = await this.transcribeFile(path);
-        logger.log(`[WhisperService] Realtime captured nothing — file transcript: "${fileText.slice(0, 50)}"`);
+        logger.log(`[WhisperService] Realtime captured nothing — file transcript length=${fileText.length} chars`);
         return fileText;
       } catch (fileErr) {
         logger.error('[WhisperService] File-transcribe fallback failed:', fileErr);
