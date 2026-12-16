@@ -423,6 +423,8 @@ export interface Project {
   parentId?: string;
   /** Whether this project's documents may be searched from its descendant projects. */
   shareDocumentsWithChildren?: boolean;
+  /** Whether the parent folder may use this project's files and chats in folder-level writing actions. */
+  shareContentWithParent?: boolean;
   /** The agent new chats in this project start with (a chat can still pick another). */
   defaultAgentId?: string;
   /** 'short' keeps answers in this project's chats brief (a token cap); anything else leaves the length to the agent. */

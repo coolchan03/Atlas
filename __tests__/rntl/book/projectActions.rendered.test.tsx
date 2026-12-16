@@ -46,6 +46,17 @@ it('summarises the whole writing folder from the books inside it and saves a Sum
   expect(ragService.saveProjectNote).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'writing', name: 'Summary', mode: 'replace' }));
 });
 
+it("keeps a child project's files out of parent folder actions unless the child shares them", async () => {
+  const { scopeOf } = require('../../../src/writing/projectActions');
+  useProjectStore.setState({ projects: [
+    { id: 'writing', name: 'Writing' },
+    { id: 'private-book', name: 'Private book', parentId: 'writing', shareContentWithParent: false },
+  ] as never });
+  expect(scopeOf('writing')).toEqual(['writing']);
+  useProjectStore.getState().updateProject('private-book', { shareContentWithParent: true });
+  expect(scopeOf('writing')).toEqual(['writing', 'private-book']);
+});
+
 it('starts a book from a folder with documents, and says so in place when there is nothing to read', async () => {
   const screen = render(<ProjectActionsSection projectId="novel" />);
   fireEvent.press(screen.getByTestId('project-action-book'));

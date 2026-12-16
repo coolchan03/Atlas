@@ -34,7 +34,7 @@ function ensureExamProject(code: ExamCode): string {
   const projects = useProjectStore.getState();
   return projects.projects.find((p) => p.parentId === parentId && p.name === folder.child)?.id ?? projects.createProject({
     name: folder.child, description: `Your documents and questions for ${examLabel(code)}. It also uses the documents in ${folder.name}.`,
-    systemPrompt: tutorPrompt(code, examLabel(code)), icon: '#1D4ED8', parentId,
+    systemPrompt: tutorPrompt(code, examLabel(code)), icon: '#1D4ED8', parentId, shareContentWithParent: true,
   } as any).id;
 }
 

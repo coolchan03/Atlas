@@ -93,6 +93,7 @@ export const ProjectEditScreen: React.FC = () => {
     systemPrompt: '',
     allowLearningActivities: true,
     shareDocumentsWithChildren: false,
+    shareContentWithParent: false,
     defaultAgentId: '',
     answerLength: 'normal' as 'short' | 'normal',
   });
@@ -108,6 +109,7 @@ export const ProjectEditScreen: React.FC = () => {
         allowLearningActivities: existingProject.allowLearningActivities !== false,
         // Older folder trees intentionally shared knowledge by nesting; preserve that behavior until changed.
         shareDocumentsWithChildren: existingProject.shareDocumentsWithChildren !== false,
+        shareContentWithParent: !!existingProject.parentId && existingProject.shareContentWithParent !== false,
         defaultAgentId: existingProject.defaultAgentId ?? '',
         answerLength: existingProject.answerLength ?? 'normal',
       });
@@ -140,6 +142,7 @@ export const ProjectEditScreen: React.FC = () => {
         systemPrompt: formData.systemPrompt.trim(),
         allowLearningActivities: formData.allowLearningActivities,
         shareDocumentsWithChildren: formData.shareDocumentsWithChildren,
+        shareContentWithParent: formData.shareContentWithParent,
         defaultAgentId: formData.defaultAgentId || undefined,
         answerLength: formData.answerLength,
         kind,
@@ -152,6 +155,7 @@ export const ProjectEditScreen: React.FC = () => {
         systemPrompt: formData.systemPrompt.trim(),
         allowLearningActivities: formData.allowLearningActivities,
         shareDocumentsWithChildren: formData.shareDocumentsWithChildren,
+        shareContentWithParent: formData.shareContentWithParent,
         ...(formData.defaultAgentId ? { defaultAgentId: formData.defaultAgentId } : {}),
         answerLength: formData.answerLength,
         kind,
@@ -281,6 +285,15 @@ export const ProjectEditScreen: React.FC = () => {
             <Text style={[styles.label, literalStyles.s2]}>Share documents with nested projects</Text>
             <Switch testID="project-share-documents-with-children" value={formData.shareDocumentsWithChildren} onValueChange={value => setFormData(current => ({ ...current, shareDocumentsWithChildren: value }))} />
           </View>
+
+          {!!parentId && <>
+            <Text style={styles.label}>Parent folder access</Text>
+            <Text style={styles.hint}>Allow folder-level writing actions to use this project's files and chats. This does not change who can open this project.</Text>
+            <View style={literalStyles.s1}>
+              <Text style={[styles.label, literalStyles.s2]}>Share project content with parent folder</Text>
+              <Switch testID="project-share-content-with-parent" value={formData.shareContentWithParent} onValueChange={value => setFormData(current => ({ ...current, shareContentWithParent: value }))} />
+            </View>
+          </>}
 
           {existingProject && !existingProject.pinVerifier && <ConfigurationCheckpoints history={existingProject.configurationHistory} readSaved={() => projectSettings(existingProject)} save={configurationHistory => updateProject(existingProject.id, { configurationHistory })} restore={saved => { updateProject(existingProject.id, projectSettings({ ...existingProject, ...saved, ...Object.fromEntries(Object.keys(projectSettings(existingProject)).filter(k => !(k in saved)).map(k => [k, undefined])) })); navigation.goBack(); }} />}
           {existingProject && <View style={literalStyles.s3}>

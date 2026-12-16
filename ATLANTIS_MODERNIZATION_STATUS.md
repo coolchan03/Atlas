@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/model-test-lifecycle`, stacked on PR #46; PR #46 remains open with CI running.
+- Current development branch: `fix/project-child-sharing`, stacked on `fix/explicit-project-sharing` (PR #48), which is stacked on model-test lifecycle PR #47 and tool-permission PR #46. PRs #45–#48 remain open pending automated review; CI is green on #45–#47 and running on #48.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
 
 ## Requirements checklist
@@ -75,11 +75,18 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Folder-based RAG tests now opt into sharing explicitly. Verification after the refinements: 3 suites, 16 tests passed across project tree, CPA scope/setup and RAG retrieval; changed-file ESLint, full `npx tsc --noEmit`, and `git diff --check` passed.
 - Further audit found writing-project actions gather all descendant documents and chats outside RAG retrieval. Their user-invoked folder summarization/book workflow is intentional functionality, but it currently has no per-child permission. Track this as a follow-up before calling project isolation complete. A rendered test for the project editor switch also remains. This batch is on PR #48 stacked on PR #47; it is not yet integrated.
 
+## Parent-folder writing access follow-up
+
+- Added `Project.shareContentWithParent` for a nested project's documents and chats used by folder-level writing actions. New projects default off; existing records without the field preserve established behavior. Project editing only shows the control when the project has a parent, and folder contents report whether the child shares upward.
+- `writing/projectActions.scopeOf` now includes a nested branch only while every child on that path allows parent access. CPA-generated exam projects opt in because their study folder intentionally aggregates study material. Project hierarchy and CPA progress continue to use their own structural scope.
+- Verification: 4 suites, 41 tests passed, including rendered project editor save, folder action scope, CPA hierarchy, and project tree; changed-file ESLint, full `npx tsc --noEmit`, and `git diff --check` passed.
+- This follow-up is on a new branch stacked on PR #48; it still needs a PR and CI. Legacy child projects remain shared by default for compatibility and must be reviewed for a migration/consent strategy before tightening their default.
+
 ## Next priorities
 
-1. Obtain automated review for PR #45, #46 and #47; address comments and merge only after the repository gates are green. Their latest CI runs are green, but review decisions remain empty.
-2. Run CI and obtain automated review for the explicit project-sharing change stacked on PR #47.
-3. Add explicit child-to-parent sharing for folder writing actions that gather descendant documents/chats; audit background incognito persistence paths.
+1. Obtain automated review for PR #45–#48; address comments and merge only after repository gates are green. Review decisions remain empty.
+2. Open and validate the child-to-parent sharing follow-up stacked on PR #48.
+3. Audit background incognito persistence paths and remaining project-memory consumers.
 4. Continue the rebrand audit without changing package/application IDs or data paths until compatibility and migration behavior are proven; keep following the master plan order.
 
 ## Known external validation limits

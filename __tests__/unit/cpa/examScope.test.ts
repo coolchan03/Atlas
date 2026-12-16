@@ -29,6 +29,7 @@ describe('UX-05 exam scope', () => {
     expect(projects.filter((p) => !p.parentId).map((p) => p.name)).toEqual(['CPA Study']);
     const inside = projects.filter((p) => p.parentId === folder.id);
     expect(inside.map((p) => p.name).sort()).toEqual(['AUD: Auditing and Attestation', 'FAR: Financial Accounting and Reporting', 'REG: Taxation and Regulation']);
+    expect(inside.every((p) => p.shareContentWithParent === true)).toBe(true);
     expect(['FAR', 'AUD', 'REG'].every((c) => inside.some((p) => p.id === useCpa.getState().exams[c as 'FAR']?.projectId))).toBe(true);
     setupAllCpaExams(); // again: nothing is made twice
     expect(useProjectStore.getState().projects).toHaveLength(4);

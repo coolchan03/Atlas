@@ -11,8 +11,10 @@ export const FolderContents: React.FC<{ projectId: string; onOpen: (id: string) 
   const { colors } = useTheme();
   const projects = useProjectStore((s) => s.projects);
   const inside = childrenOf(projects, projectId);
-  const parent = projects.find((p) => p.id === projects.find((x) => x.id === projectId)?.parentId);
+  const project = projects.find((p) => p.id === projectId);
+  const parent = projects.find((p) => p.id === project?.parentId);
   const parentShares = parent?.shareDocumentsWithChildren !== false;
+  const sharesWithParent = !!parent && project?.shareContentWithParent !== false;
   return (
     <View style={styles.box} testID="folder-contents">
       {!!parent && (
@@ -20,6 +22,7 @@ export const FolderContents: React.FC<{ projectId: string; onOpen: (id: string) 
           <Text style={{ color: colors.textMuted }}>Inside the folder <Text style={{ color: colors.primary }}>{parent.name}</Text>{parentShares ? ', whose documents are shared with this project.' : ', whose documents are not shared with this project.'}</Text>
         </TouchableOpacity>
       )}
+      {!!parent && <Text style={{ color: colors.textMuted }}>{sharesWithParent ? 'This project shares its files and chats with the parent folder.' : 'This project keeps its files and chats out of parent folder actions.'}</Text>}
       {inside.length > 0 && <Text style={[styles.head, { color: colors.textSecondary }]}>Inside this project</Text>}
       {inside.map((p) => (
         <TouchableOpacity key={p.id} onPress={() => onOpen(p.id)} style={styles.row} accessibilityRole="button" testID={`folder-child-${p.id}`}>
