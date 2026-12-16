@@ -805,8 +805,10 @@ export async function handleSendFn(deps: GenerationDeps, call: SendCall): Promis
   if (!deps.hasActiveModel) {
     // A text message in an open chat is kept and sent once a model is selected (see services/chat/offlineSendQueue).
     if (!attachments?.length && deps.activeConversationId) {
-      useOfflineSendQueue.getState().add(deps.activeConversationId, text);
-      deps.setAlertState(showAlert('Saved to send later', 'No model is selected. This message sends when you choose one.'));
+      const queued = useOfflineSendQueue.getState().add(deps.activeConversationId, text);
+      deps.setAlertState(queued
+        ? showAlert('Saved to send later', 'No model is selected. This message sends when you choose one.')
+        : showAlert('Select a model first', 'This private or protected chat cannot be queued for later. Your message was not saved.'));
       return;
     }
     deps.setAlertState(showAlert('No Model Selected', 'Please select a model first.'));

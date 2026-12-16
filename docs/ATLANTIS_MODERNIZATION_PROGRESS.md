@@ -37,9 +37,10 @@ The detailed scope is `ATLANTIS_MODERNIZATION_MASTER_PLAN.txt` in the existing `
 - `read_attached_document` is a read-only tool in the Files capability group and is added to project defaults. Existing tool-group and safe-mode controls still decide whether the model receives it.
 - `src/screens/ChatScreen/useChatGenerationActions.ts` restores attachment references into later-turn context when that capability is enabled. Statement holdback notices now include the attachment reference.
 - `src/services/tools/chatPrivacy.ts`, `toolGate.ts`, `toolAudit.ts`, and `toolApprovals.ts` keep audit events and tool approvals for incognito, protected, or unknown chat scopes in memory only; deleting a chat removes its ephemeral records through `src/stores/chatStore.ts`.
-- Integration test confirms a unique late sentence is retrievable through the tool and that unknown attachment IDs are rejected; tool selection/policy unit tests pass.
+- `src/services/chat/offlineSendQueue.ts` refuses to persist text from incognito/protected/unknown chats and drops queued sends when a chat is deleted.
+- Integration tests confirm a unique late sentence is retrievable through the tool, PDF page reads are bounded, unsupported and unknown attachments are rejected, and private tool audit/approval plus offline queue persistence are scoped correctly. Focused Jest run: 3 suites / 9 tests passed; `npx tsc --noEmit`, ESLint on the changed TypeScript files, and `git diff --check` passed.
 - Scanned PDFs with no selectable text are identified page by page but are not OCR-processed in this batch. OCR/vision fallback, external-drive access, and physical Windows validation remain open.
-- Focused Jest run: 3 suites / 15 tests passed, including attachment retrieval, private audit handling, and approval persistence. `npx tsc --noEmit`, ESLint on all changed TypeScript files, and `git diff --check` passed.
+
 
 ## Next priorities
 
