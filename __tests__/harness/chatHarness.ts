@@ -145,6 +145,7 @@ export async function setupChatScreen(opts: ChatHarnessOptions) {
       const { Switch } = require('react-native');
 
       const tools = rtl.render(React.createElement(ToolsScreen, {}));
+      if (!tools.queryByTestId(`tool-picker-row-${toolId}`)) rtl.fireEvent.press(tools.getByTestId('tools-individual-toggle'));
       const row = tools.getByTestId(`tool-picker-row-${toolId}`);
       // The RN Switch toggles via onValueChange (not press) — locate it in the row and flip it.
       rtl.fireEvent(rtl.within(row).UNSAFE_getByType(Switch), 'valueChange', value);
