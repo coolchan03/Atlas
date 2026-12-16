@@ -16,7 +16,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 | Android regular ARM64 APK from current code | Complete for packaging | Build 584 is published with a single ARM64 APK; physical-device install/use still needs validation. |
 | Windows release from current code | Complete for packaging | Build 81 release is published with setup, portable and flash-drive assets. Physical user-machine validation remains. |
 | Preserve private-chat persistence and prevent incognito retrieval | Partial | PR #45 fixes global Ask-my-notes admission of project/PIN-protected chats and omits About You/profile, saved facts, journal context, and agent memories from private/PIN prompts. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
-| Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; PR #45 removes project chats from the global personal-notes index. Need review every retrieval/index/export path and add intentional shared-library permission flow. |
+| Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; PR #45 removes project chats from the global personal-notes index. This batch adds a per-project descendant-document sharing permission to RAG scope. Still review every retrieval/index/export path and migrate legacy folder-sharing choices deliberately. |
 | Permission presets and operation previews for sensitive writes | Partial | Central tool policy/approval infrastructure exists. This batch fixes two confirmed tool-list bypasses. Still verify every destructive/file/network/tool path uses central enforcement and previews show before/after diffs. |
 | Atlantis identity, with Atlas as the offline emergency agent | Not started | App currently identifies as Atlas. Preserve app IDs, storage locations, deep links and update channels while designing migration; no rebrand or Atlas-agent relocation landed. |
 | Agent/tool/skill consolidation and discovery | Partial / unaudited | Existing registries and capability-specific modules exist. Need inventory duplicates, classify tools vs skills vs agents vs project resources, and improve discoverability without rebuilding working utilities. |
@@ -66,13 +66,20 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Added integration coverage in `__tests__/integration/screens/textModelTestFlow.test.tsx` for repeating a test, unmounting during native model loading, interrupting generation, releasing the test model, and restoring the previous selection. Verification: 11 tests passed; ESLint and full `npx tsc --noEmit` passed.
 - Windows app-close/relaunch and rapid test/close/switch still need packaged runtime validation; this screen fix does not establish that child-process shutdown is the only possible cause of the user's report.
 
+## Explicit project document-sharing audit checkpoint
+
+- Confirmed that RAG previously included every ancestor project's documents whenever a project was nested. There was no per-folder permission; the folder UI described this as automatic sharing. This allowed knowledge to flow into nested project contexts without a separate sharing control.
+- Added `Project.shareDocumentsWithChildren` and a project edit switch. New projects persist sharing off by default; a project owner can grant its documents to projects nested beneath it. Folder pages now show whether the parent shares its documents.
+- `scopeIds` and the central RAG `scopeOf` now omit ancestors whose sharing is disabled. Existing project records without the new field retain their prior folder-sharing behavior, preserving the established CPA/textbook workflow until the owner changes the setting.
+- Verification: project-tree unit tests passed (6 tests), including end-to-end `scopeOf` checks for denied and allowed sharing. Changed-file ESLint, full `npx tsc --noEmit`, and `git diff --check` passed.
+- Remaining: audit non-RAG consumers of ancestor project knowledge and add a rendered test for changing the setting in the project editor. This batch is on a new PR stacked on PR #47; it is not yet integrated.
+
 ## Next priorities
 
-1. Finish PR #46 CI and automated review; address comments and merge only when required gates are green.
-2. Review PR #47 (stacked on #46) and merge after its base is integrated and checks are green.
-3. PR #45 CI is green; wait for automated review, address comments, then merge only when required gates are green.
-4. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with unit and integration tests.
-5. Continue the rebrand audit without changing package/application IDs or data paths until compatibility and migration behavior are proven; keep following the master plan order.
+1. Obtain automated review for PR #45, #46 and #47; address comments and merge only after the repository gates are green. Their latest CI runs are green, but review decisions remain empty.
+2. Run CI and obtain automated review for the explicit project-sharing change stacked on PR #47.
+3. Audit non-RAG consumers of project ancestor data and background incognito persistence paths; fix confirmed scope leaks with unit/integration tests.
+4. Continue the rebrand audit without changing package/application IDs or data paths until compatibility and migration behavior are proven; keep following the master plan order.
 
 ## Known external validation limits
 

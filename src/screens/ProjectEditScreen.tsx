@@ -92,6 +92,7 @@ export const ProjectEditScreen: React.FC = () => {
     description: '',
     systemPrompt: '',
     allowLearningActivities: true,
+    shareDocumentsWithChildren: false,
     defaultAgentId: '',
     answerLength: 'normal' as 'short' | 'normal',
   });
@@ -105,6 +106,8 @@ export const ProjectEditScreen: React.FC = () => {
         description: existingProject.description,
         systemPrompt: existingProject.systemPrompt,
         allowLearningActivities: existingProject.allowLearningActivities !== false,
+        // Older folder trees intentionally shared knowledge by nesting; preserve that behavior until changed.
+        shareDocumentsWithChildren: existingProject.shareDocumentsWithChildren !== false,
         defaultAgentId: existingProject.defaultAgentId ?? '',
         answerLength: existingProject.answerLength ?? 'normal',
       });
@@ -136,6 +139,7 @@ export const ProjectEditScreen: React.FC = () => {
         description: formData.description.trim(),
         systemPrompt: formData.systemPrompt.trim(),
         allowLearningActivities: formData.allowLearningActivities,
+        shareDocumentsWithChildren: formData.shareDocumentsWithChildren,
         defaultAgentId: formData.defaultAgentId || undefined,
         answerLength: formData.answerLength,
         kind,
@@ -147,6 +151,7 @@ export const ProjectEditScreen: React.FC = () => {
         description: formData.description.trim(),
         systemPrompt: formData.systemPrompt.trim(),
         allowLearningActivities: formData.allowLearningActivities,
+        shareDocumentsWithChildren: formData.shareDocumentsWithChildren,
         ...(formData.defaultAgentId ? { defaultAgentId: formData.defaultAgentId } : {}),
         answerLength: formData.answerLength,
         kind,
@@ -207,7 +212,7 @@ export const ProjectEditScreen: React.FC = () => {
             <>
               <Text style={styles.label}>Inside folder</Text>
               <FolderPicker projectId={projectId} value={parentId} onChange={setParentId} />
-              <Text style={styles.hint}>A project inside a folder also uses the folder's documents, so textbooks you add once are there for all of them.</Text>
+              <Text style={styles.hint}>Folder documents are available to nested projects only when that folder allows sharing below.</Text>
             </>
           )}
           <Text style={styles.label}>Name *</Text>
@@ -268,6 +273,13 @@ export const ProjectEditScreen: React.FC = () => {
           <View style={literalStyles.s1}>
             <Text style={[styles.label, literalStyles.s2]}>Allow project-based learning activities</Text>
             <Switch value={formData.allowLearningActivities} onValueChange={value => setFormData(current => ({ ...current, allowLearningActivities: value }))} />
+          </View>
+
+          <Text style={styles.label}>Project knowledge sharing</Text>
+          <Text style={styles.hint}>Let projects nested anywhere below this one search its documents. This setting controls access to this project's documents.</Text>
+          <View style={literalStyles.s1}>
+            <Text style={[styles.label, literalStyles.s2]}>Share documents with nested projects</Text>
+            <Switch testID="project-share-documents-with-children" value={formData.shareDocumentsWithChildren} onValueChange={value => setFormData(current => ({ ...current, shareDocumentsWithChildren: value }))} />
           </View>
 
           {existingProject && !existingProject.pinVerifier && <ConfigurationCheckpoints history={existingProject.configurationHistory} readSaved={() => projectSettings(existingProject)} save={configurationHistory => updateProject(existingProject.id, { configurationHistory })} restore={saved => { updateProject(existingProject.id, projectSettings({ ...existingProject, ...saved, ...Object.fromEntries(Object.keys(projectSettings(existingProject)).filter(k => !(k in saved)).map(k => [k, undefined])) })); navigation.goBack(); }} />}

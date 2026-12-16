@@ -419,8 +419,10 @@ export interface ImageGenerationProgress {
   progress: number;
 }
 export interface Project {
-  /** The project this one is inside (a folder), when it is inside one. Its documents are searched along with this project's. */
+  /** The project this one is inside (a folder), when it is inside one. */
   parentId?: string;
+  /** Whether this project's documents may be searched from its descendant projects. */
+  shareDocumentsWithChildren?: boolean;
   /** The agent new chats in this project start with (a chat can still pick another). */
   defaultAgentId?: string;
   /** 'short' keeps answers in this project's chats brief (a token cap); anything else leaves the length to the agent. */
