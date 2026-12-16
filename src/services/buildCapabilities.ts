@@ -47,6 +47,20 @@ let cached: BuildCapabilities | null = null;
 /** This build's capabilities (read once). iOS builds, and an Android build that cannot list its libraries, mark nothing missing. */
 export function buildCapabilities(): BuildCapabilities {
   if (cached) return cached;
+  if (Platform.OS === 'web' && (globalThis as { atlasHost?: { image?: { available?: boolean } } }).atlasHost) {
+    const windowsFeatures: BuildFeature[] = [
+      { id: 'localAi', label: 'On-device AI models', available: true, missing: '' },
+      { id: 'npu', label: 'NPU acceleration (Snapdragon)', available: false, missing: 'Windows desktop acceleration uses a supported GPU or CPU. Phone NPU acceleration is not available in this build.' },
+      { id: 'openclText', label: 'OpenCL GPU acceleration', available: false, missing: 'Windows local models use the bundled llama.cpp CPU or Vulkan backend.' },
+      { id: 'vulkanText', label: 'Vulkan GPU text engine', available: true, missing: '' },
+      { id: 'imageGeneration', label: 'Image generation', available: !!(globalThis as unknown as { atlasHost?: { image?: { available?: boolean } } }).atlasHost?.image?.available, missing: 'Image generation is not bundled or available in this Windows build.' },
+      { id: 'liteRt', label: 'LiteRT models', available: false, missing: 'LiteRT models are Android-only in this release. GGUF models run on Windows through llama.cpp.' },
+      { id: 'neuralVoices', label: 'Natural voices', available: true, missing: '' },
+      { id: 'whisper', label: 'Offline transcription (Whisper)', available: true, missing: '' },
+    ];
+    cached = { abi: 'windows', abiName: 'Windows desktop', unknown: false, features: windowsFeatures };
+    return cached;
+  }
   let info: BuildInfo | null = null;
   try { if (Platform.OS === 'android') info = (NativeModules.DeviceMemoryModule?.buildInfo as BuildInfo | undefined) ?? null; } catch { info = null; }
   cached = capabilitiesFor(info);

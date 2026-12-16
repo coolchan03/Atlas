@@ -27,6 +27,7 @@ import { isLocalModelLoaded, localGpuInfo } from '../../services/engines';
 import { describeOffload } from '../../services/gpuOffload';
 import { createTextGenAdvancedStyles } from './textGenAdvancedStyles';
 import { buildFeature, type BuildFeatureId } from '../../services/buildCapabilities';
+import { currentTarget } from '../../platform/featureSupport';
 import { recoverFromPreviousRun, describeLoadHealth, clearCrashHistory } from '../../services/loadGuard';
 import { noteLastExit, explainExit } from '../../services/exitReasons';
 import { backendAdvice, useSpeedStats } from '../../atlasTools/speed';
@@ -105,6 +106,17 @@ const ANDROID_BASE_BACKENDS: BackendOption[] = [
   { id: INFERENCE_BACKENDS.CPU, label: 'CPU only', desc: 'Run without hardware acceleration. Always works, can be considerably slower.' },
 ];
 
+const WINDOWS_BACKENDS: BackendOption[] = [
+  { id: INFERENCE_BACKENDS.AUTO, label: 'Automatic', desc: 'The Windows llama.cpp server selects a supported GPU (CUDA or Vulkan) and falls back to CPU when needed.' },
+  { id: INFERENCE_BACKENDS.VULKAN, label: 'GPU acceleration', desc: 'Use the available desktop GPU backend. Driver and model compatibility affect which layers can be accelerated.' },
+  { id: INFERENCE_BACKENDS.CPU, label: 'CPU only', desc: 'Run without GPU acceleration. Always works, but can be slower.' },
+];
+
+export function backendsForTarget(target: 'android' | 'web' | 'windows', platformOS: string): BackendOption[] {
+  if (target === 'windows') return WINDOWS_BACKENDS;
+  return platformOS === 'ios' ? IOS_BACKENDS : ANDROID_BASE_BACKENDS;
+}
+
 /** What the currently loaded model actually got, never the requested number. */
 function describeLoadedOffload(): string {
   if (!isLocalModelLoaded()) return 'Load a model to see how many layers run on the accelerator.';
@@ -120,14 +132,16 @@ export const BackendSelector: React.FC = () => {
   // An engine whose native library is not in this version of Atlas is shown as missing and cannot be picked.
   const needs: Partial<Record<InferenceBackend, BuildFeatureId>> = { [INFERENCE_BACKENDS.HTP]: 'npu', [INFERENCE_BACKENDS.OPENCL]: 'openclText', [INFERENCE_BACKENDS.VULKAN]: 'vulkanText' };
   const gone = (id: InferenceBackend): boolean => { const f = needs[id]; return !!f && !buildFeature(f).available; };
-  const backends: BackendOption[] = (Platform.OS === 'ios' ? IOS_BACKENDS : ANDROID_BASE_BACKENDS)
+  const target = currentTarget();
+  const options = backendsForTarget(target, Platform.OS);
+  const backends: BackendOption[] = options
     .map((b) => (gone(b.id) ? { ...b, label: `${b.label} (missing)`, desc: buildFeature(needs[b.id] as BuildFeatureId).missing } : b));
 
-  const defaultBackend = Platform.OS === 'ios' ? INFERENCE_BACKENDS.METAL : INFERENCE_BACKENDS.CPU;
+  const defaultBackend = target === 'windows' ? INFERENCE_BACKENDS.AUTO : Platform.OS === 'ios' ? INFERENCE_BACKENDS.METAL : INFERENCE_BACKENDS.CPU;
   const savedBackend = settings.inferenceBackend ?? defaultBackend;
   const current = savedBackend;
   const showLayers = current !== INFERENCE_BACKENDS.CPU;
-  const layersLabel = current === INFERENCE_BACKENDS.METAL ? 'GPU Layers (Metal)' : 'Accelerator Layer Limit';
+  const layersLabel = current === INFERENCE_BACKENDS.METAL ? 'GPU Layers (Metal)' : target === 'windows' ? 'GPU layers' : 'Accelerator Layer Limit';
 
   return (
     <SegmentedRow<InferenceBackend>
@@ -150,7 +164,7 @@ export const BackendSelector: React.FC = () => {
           <SliderSetting
             testID="gpu-layers-stepper"
             label={layersLabel}
-            description="Layers offloaded to the GPU/NPU. Higher is faster but uses more memory. Maximum safe offloads every layer this device's RAM allows. Requires model reload."
+            description={target === 'windows' ? 'Layers sent to the available GPU backend. Higher values use more GPU memory. Requires model reload.' : "Layers offloaded to the GPU/NPU. Higher is faster but uses more memory. Maximum safe offloads every layer this device's RAM allows. Requires model reload."}
             value={gpuLayersEffective}
             min={1} max={GPU_LAYERS_MAX} step={1}
             onChange={(value) => updateSettings({ gpuLayers: value })}

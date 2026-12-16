@@ -1,5 +1,6 @@
 /** Each build hides the screens it cannot run, from one list. Android hides only the database browser, since SQL is a Windows tool. */
 import { isScreenShown, shownOnly, supportLevel } from '../../../src/platform/featureSupport';
+import { backendsForTarget } from '../../../src/components/settings/textGenAdvancedSections';
 import { listDestinations } from '../../../src/search/searchIndex';
 
 describe('feature support by build', () => {
@@ -23,6 +24,20 @@ describe('feature support by build', () => {
     expect(isScreenShown('Telegram', 'android')).toBe(false);
     expect(isScreenShown('Telegram', 'web')).toBe(false);
     for (const target of ['android', 'web', 'windows'] as const) expect(isScreenShown('GameSheets', target)).toBe(true);
+  });
+  it('hides launcher widgets from Windows navigation while leaving Android widget tools available', () => {
+    expect(isScreenShown('CanvasWidget', 'windows')).toBe(false);
+    expect(isScreenShown('WidgetDesigner', 'windows')).toBe(false);
+    expect(isScreenShown('CanvasWidget', 'android')).toBe(true);
+    expect(isScreenShown('WidgetDesigner', 'android')).toBe(false);
+  });
+  it('offers desktop CPU and GPU backends without phone NPU engines', () => {
+    const ids = backendsForTarget('windows', 'web').map((backend) => backend.id);
+    expect(ids).toContain('auto');
+    expect(ids).toContain('vulkan');
+    expect(ids).toContain('cpu');
+    expect(ids).not.toContain('htp');
+    expect(ids).not.toContain('opencl');
   });
   it('leaves screens that are not listed alone', () => {
     expect(supportLevel('Chat', 'web')).toBe('full');

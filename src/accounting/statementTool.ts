@@ -3,14 +3,19 @@
  * document, builds the CSV, and checks it against the opening and closing balance. The model gets a short report and the first rows
  * to categorize, so a long statement never has to pass through its memory.
  */
-import { parseStatement, toCsv, reconcile, type ParsedStatement } from '../workflows/statement';
+import { parseStatement, toCsv, reconcile, csvCell, type ParsedStatement } from '../workflows/statement';
+import { emptyRules } from './bankStatements/classify';
+import { readStatementOnDevice } from './bankStatements/readOnDevice';
+import { processStatement, type StatementResult } from './bankStatements/processStatement';
+import { yearFromName } from './bankStatements/readStatement';
+import { documentService } from '../services/documentService';
 import { useChatStore } from '../stores/chatStore';
 import type { ToolDefinition } from '../services/tools/types';
 
 export const STATEMENT_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'statement_to_csv', name: 'statement_to_csv', displayName: 'Bank statement to CSV', icon: 'file-text',
-    description: 'Reads the text of the bank statement attached to this chat (a PDF or a text file), lists every transaction, checks them against the opening and closing balance, and saves a CSV. Use it first when the person gives you a statement. It reports how many transactions it read, any line it could not read, and whether the total matches the bank. Categories are not set: ask the person about the rows in the report.',
+    description: 'Reads a bank statement attached to this chat using selectable PDF text first, then the device OCR for scanned pages; if figures still do not tie, it asks a loaded vision model to verify the page. Builds a checked CSV with date (MM/DD/YYYY), full description, guessed vendor/customer, guessed account/category and signed amount. Every guess is labeled. Shows a readable table preview in chat and saves the complete CSV. Use it when a statement is attached.',
     parameters: {
       file_name: { type: 'string', description: 'The statement to use. Leave empty for the newest document attached to this chat' },
       text: { type: 'string', description: 'The statement text, only when it was pasted into the chat instead of attached' },
@@ -20,6 +25,7 @@ export const STATEMENT_TOOL_SPECS: ToolDefinition[] = [
 ];
 
 export interface StatementReport { csv: string; parsed: ParsedStatement; problems: string[]; ok: boolean }
+const dollars = (cents: number): string => `${cents < 0 ? '-' : ''}${Math.floor(Math.abs(cents) / 100)}.${String(Math.abs(cents) % 100).padStart(2, '0')}`;
 
 /** The whole pipeline on text. Pure, so it is tested without a phone. */
 export function convertStatementText(text: string, year?: number): StatementReport {
@@ -28,8 +34,6 @@ export function convertStatementText(text: string, year?: number): StatementRepo
   const rec = reconcile(parsed, csv);
   return { csv, parsed, problems: rec.problems, ok: rec.ok };
 }
-
-const dollars = (cents: number): string => `${cents < 0 ? '-' : ''}${Math.floor(Math.abs(cents) / 100)}.${String(Math.abs(cents) % 100).padStart(2, '0')}`;
 
 /** The marker the document reader adds when it cut a file to fit the chat model's context. */
 const CUT_MARK = '[Content truncated due to length]';
@@ -43,26 +47,10 @@ const WHOLE_FILE_CHARS = 2_000_000;
 async function wholeText(found: { name: string; text: string; uri?: string }): Promise<string> {
   if (!found.uri || !found.text.includes(CUT_MARK)) return found.text;
   try {
-    const { documentService } = require('../services/documentService') as typeof import('../services/documentService');
     return await documentService.textFromPicked(found.uri, found.name, WHOLE_FILE_CHARS);
   } catch {
     return found.text;
   }
-}
-
-/** The newest attached document of the open chat, or the one with this name. */
-function attachedStatement(fileName: string): { name: string; text: string; uri?: string } | null {
-  const chat = useChatStore.getState();
-  const conversation = chat.conversations.find((c) => c.id === chat.activeConversationId);
-  const want = fileName.trim().toLowerCase();
-  for (const message of [...(conversation?.messages ?? [])].reverse()) {
-    for (const a of message.attachments ?? []) {
-      if (a.type !== 'document') continue;
-      if (want && !(a.fileName ?? '').toLowerCase().includes(want)) continue;
-      return { name: a.fileName ?? 'statement', text: a.textContent ?? '', uri: a.uri };
-    }
-  }
-  return null;
 }
 
 export function describeReport(name: string, r: StatementReport): string {
@@ -79,18 +67,97 @@ export function describeReport(name: string, r: StatementReport): string {
   return lines.join('\n');
 }
 
+const STATEMENT_IMAGE = /\.(png|jpe?g|webp|bmp|tiff?|heic)$/i;
+const dollarsFromCents = (cents: number): string => `${cents < 0 ? '-' : ''}${Math.floor(Math.abs(cents) / 100)}.${String(Math.abs(cents) % 100).padStart(2, '0')}`;
+const mdy = (iso: string): string => { const [year, month, day] = iso.split('-'); return `${month}/${day}/${year}`; };
+const csvDate = (iso: string): string => mdy(iso);
+
+export const CHAT_STATEMENT_CSV_HEADER = ['Date (MM/DD/YYYY)', 'Full bank description', 'Vendor/customer (guess)', 'Account/category (guess)', 'Amount'];
+
+/** A compact, explicit five-column format; transaction values remain code-read and cent-exact. */
+export function statementCsvForChat(result: StatementResult): string {
+  const rows = result.rows.map((row) => [csvDate(row.date), row.description, row.vendor, row.category, dollarsFromCents(row.cents)].map(csvCell).join(','));
+  return `${[CHAT_STATEMENT_CSV_HEADER.join(','), ...rows].join('\n')}\n`;
+}
+
+const mdCell = (value: string): string => value.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim();
+
+/** Table preview stays readable in chat; the complete transaction list is in the CSV file. */
+export function describeProcessedStatement(name: string, result: StatementResult): string {
+  const { read, check, rows } = result;
+  const lines = [
+    `Read ${rows.length} transactions from "${name}".`,
+    read.openingCents !== undefined ? `Opening balance ${dollarsFromCents(read.openingCents)}.` : 'No opening balance found.',
+    read.closingCents !== undefined ? `Closing balance ${dollarsFromCents(read.closingCents)}.` : 'No closing balance found.',
+    `Output includes ${rows.length} of ${rows.length} extracted transactions.`,
+    `Check: ${check.headline}`,
+    'Vendor/customer and account/category values are guesses; check them before using the CSV.',
+    '',
+    '| Date | Full bank description | Vendor/customer (guess) | Account/category (guess) | Amount |',
+    '| --- | --- | --- | --- | --- |',
+    ...rows.slice(0, 20).map((r) => `| ${mdCell(mdy(r.date))} | ${mdCell(r.description)} | ${mdCell(r.vendor)} | ${mdCell(r.category)} | ${mdCell(dollarsFromCents(r.cents))} |`),
+  ];
+  if (rows.length > 20) lines.push('', `Showing 20 of ${rows.length} rows. The complete statement is in the saved CSV.`);
+  if (read.unreadable.length) lines.push('', `Could not read ${read.unreadable.length} dated line${read.unreadable.length === 1 ? '' : 's'}; the balance check cannot prove all transactions were included.`);
+  if (read.pageSources.some((source) => source !== 'text')) {
+    const readPages = read.pageSources.map((source, i) => source === 'text' ? '' : `page ${i + 1} by ${source}`).filter(Boolean);
+    lines.push('', `Pages read from images: ${readPages.join(', ')}. Check the figures carefully.`);
+  }
+  for (const note of result.notes) lines.push('', `Note: ${note}`);
+  return lines.join('\n');
+}
+
+function attachedStatement(fileName: string): { name: string; text: string; uri?: string; type: 'document' | 'image' } | null {
+  const chat = useChatStore.getState();
+  const conversation = chat.conversations.find((c) => c.id === chat.activeConversationId);
+  const want = fileName.trim().toLowerCase();
+  for (const message of [...(conversation?.messages ?? [])].reverse()) {
+    for (const a of message.attachments ?? []) {
+      if (a.type !== 'document' && a.type !== 'image') continue;
+      if (want && !(a.fileName ?? '').toLowerCase().includes(want)) continue;
+      let extension = '';
+      if (a.mimeType?.toLowerCase() === 'image/png') extension = '.png';
+      else if (a.mimeType?.toLowerCase() === 'image/webp') extension = '.webp';
+      else if (a.mimeType?.toLowerCase() === 'image/bmp') extension = '.bmp';
+      else if (/image\/(?:jpe?g)/i.test(a.mimeType ?? '')) extension = '.jpg';
+      const name = a.fileName || (a.type === 'image' ? `statement${extension || '.png'}` : 'statement');
+      return { name, text: a.textContent ?? '', uri: a.uri, type: a.type };
+    }
+  }
+  return null;
+}
+
+async function statementFromAttachment(found: NonNullable<ReturnType<typeof attachedStatement>>, year?: number): Promise<StatementResult> {
+  const sourceYear = year ?? yearFromName(found.name) ?? new Date().getFullYear();
+  if (found.uri && (found.name.toLowerCase().endsWith('.pdf') || found.type === 'image' || STATEMENT_IMAGE.test(found.name))) {
+    // Always use the page reader for PDFs. A non-empty PDF can still mix selectable and
+    // scanned pages; collapsing it to one text string skipped OCR and hid missing pages.
+    return documentService.withLocalCopy(found.uri, found.name, (path) => readStatementOnDevice({ name: found.name, path }, { year: sourceYear }));
+  }
+  const text = await wholeText(found);
+  if (text.replace(/\s/g, '').length < 40) throw new Error(`"${found.name}" has no readable text. Attach the PDF or page image to this chat so Atlas can run OCR, then use a vision model only if the balance check still fails.`);
+  return processStatement({ fileName: found.name, pages: [{ text, source: 'text' }] }, emptyRules(), { year: sourceYear });
+}
+
 export async function runStatementTool(args: Record<string, unknown>): Promise<string> {
   const pasted = String(args.text ?? '').trim();
-  const found = pasted ? { name: 'the pasted text', text: pasted } : attachedStatement(String(args.file_name ?? ''));
+  const found = pasted ? { name: 'the pasted text', text: pasted, type: 'document' as const } : attachedStatement(String(args.file_name ?? ''));
   if (!found) return 'No statement is attached to this chat. Attach the PDF with the paperclip, or paste its text, then ask again.';
-  if (found.text.replace(/\s/g, '').length < 40) {
-    return `"${found.name}" has no readable text, so it is probably a scan. Attach each page as a photo instead and read the transactions from the pictures, then use this tool again with the text you read.`;
-  }
   const year = Number(args.year) || undefined;
-  const report = convertStatementText(pasted ? found.text : await wholeText(found), year);
-  if (!report.parsed.rows.length) return `Found no transactions in "${found.name}". The lines may not start with a date. Show the first lines of the statement to the person and ask how it is laid out.`;
+  let statement: StatementResult;
+  try {
+    if (pasted) statement = processStatement({ fileName: found.name, pages: [{ text: pasted, source: 'text' }] }, emptyRules(), { year });
+    else statement = await statementFromAttachment(found, year);
+  } catch (error) {
+    return `Could not read "${found.name}": ${error instanceof Error ? error.message : 'unknown error'}`;
+  }
+  if (!statement.rows.length) {
+    const notes = statement.notes.length ? `\n\n${statement.notes.join('\n')}` : '';
+    return `Found no transactions in "${found.name}". The statement may not contain readable transaction lines.${notes}`;
+  }
   const stem = (found.name.replace(/\.[^.]+$/, '') || 'statement').replace(/[^\w.-]+/g, '_');
   const DT = require('../atlasTools/deviceTools') as typeof import('../atlasTools/deviceTools');
-  const saved = await DT.writeFile(`Statements/${stem}.csv`, report.csv).catch((e: unknown) => `The CSV could not be saved: ${e instanceof Error ? e.message : 'unknown error'}.`);
-  return `${describeReport(found.name, report)}\n${saved}`;
+  const csv = statementCsvForChat(statement);
+  const saved = await DT.writeFile(`Statements/${stem}.csv`, csv).catch((e: unknown) => `The CSV could not be saved: ${e instanceof Error ? e.message : 'unknown error'}.`);
+  return `${describeProcessedStatement(found.name, statement)}\n\n${saved}`;
 }
