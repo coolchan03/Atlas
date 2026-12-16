@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`; PRs #45–#52 are merged and PR #53 is open at `3a659f0fdf4dba4f38811eeb022b109aafa49407`. PR #53 adds privacy-scoped persistence and learning, an Installed skills capability, Business project workspaces/roundtables, sensitive text-file previews, and native diagnostic redaction. Its core CI [run 49927797457](https://github.com/coolchan03/Atlas/actions/runs/49927797457) was in progress at the last verified check; verify its current result before merge. This checkout adds redaction at persistent-log ingestion and sanitizes legacy log tails on load; focused privacy/support-report tests pass (4 suites, 19 tests), and TypeScript, changed-file ESLint and `git diff --check` pass locally. Real Windows/Android attachment tests, model relaunch reproduction, cross-device sync, and physical device/performance validation remain open.
+- Current development branch: `fix/private-chat-task-retention`; PRs #45–#52 are merged and PR #53 is open at `430668333d82a6b85ccd390ce6bef1f14ce11250`. PR #53 adds privacy-scoped persistence and learning, an Installed skills capability, Business project workspaces/roundtables, sensitive text-file previews, and native diagnostic redaction. Its core CI [run 49929593431](https://github.com/coolchan03/Atlas/actions/runs/49929593431) was pending at the last verified check; verify its current result before merge. This branch redacts app-log and crash-journal entries before persistence and sanitizes retained legacy logs on read. The first log batch passed 4 suites/19 tests; the crash-journal follow-up passed 3 suites/9 tests; TypeScript, changed-file ESLint and `git diff --check` pass locally. Real Windows/Android attachment tests, model relaunch reproduction, cross-device sync, and physical device/performance validation remain open.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -14,7 +14,13 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - `src/utils/appLog.ts` now applies the sharing redactor before a line enters the in-memory ring or persistent log file. On loading the prior-session tail, it also sanitizes and rewrites older retained entries before exposing them to the support report.
 - `src/utils/explainError.ts` now recognizes Windows drive paths (including paths with spaces) and UNC paths, in addition to the existing token, email and POSIX path rules. Short diagnostic numbers remain available; long identifiers are masked.
 - Added `__tests__/unit/utils/appLogPrivacy.test.ts` for new log lines, legacy log migration and useful numeric diagnostics. Focused privacy/support-report run passed: 4 suites, 19 tests. `npx tsc --noEmit`, changed-file ESLint and `git diff --check` passed locally.
-- This is local and uncommitted until the current verification/commit step completes. Existing logs are sanitized when the app next loads them; physical Windows/Android validation remains open.
+- The app-log and error-redaction changes were committed and pushed as `430668333`. Existing logs are sanitized when the app next loads them; physical Windows/Android validation remains open.
+
+## Follow-up: redact retained crash journals
+
+- `src/utils/crashJournal.ts` now redacts each selected state-machine/error line and event before buffering it for disk. Reading older retained crash journals sanitizes and rewrites them before presenting them to the support report.
+- `__tests__/unit/utils/crashJournalLaunches.test.ts` verifies a newly written path, token and email are absent when the prior-launch journal is read. Related release-journal and app-log tests passed: 3 suites, 9 tests.
+- `npx tsc --noEmit`, changed-file ESLint and `git diff --check` passed locally. Native fatal reporting still needs real-device verification, including ensuring useful stack/engine context survives redaction.
 
 ## Requirements checklist
 
