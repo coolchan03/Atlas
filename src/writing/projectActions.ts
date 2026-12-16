@@ -5,7 +5,7 @@
  */
 import { completeSmallTask } from '../services/engines';
 import { useProjectStore } from '../stores/projectStore';
-import { descendantsOf } from '../stores/projectTree';
+import { childrenOf } from '../stores/projectTree';
 import { useBookRuns } from '../book/bookRun';
 
 const BUSY = 'The model is busy writing a chat answer. Try again when it is free.';
@@ -22,10 +22,24 @@ export interface ProjectText { text: string; documents: number; cut: boolean }
 const ask = (prompt: string): Promise<string> =>
   completeSmallTask([{ id: `project-action-${Date.now()}`, role: 'user', content: prompt, timestamp: Date.now() }], BUSY);
 
-/** The ids of a project and every project inside it, so a folder reads as one body of text. */
+/** The ids of a project and descendants that allow their parent folder to use their files and chats. */
 export function scopeOf(projectId: string): string[] {
   const projects = useProjectStore.getState().projects;
-  return [projectId, ...descendantsOf(projects, projectId).map((p) => p.id)];
+  const scope = [projectId];
+  const seen = new Set(scope);
+  const addSharedChildren = (parentId: string) => {
+    for (const child of childrenOf(projects, parentId)) {
+      // Legacy imports or synced records can contain cycles even though the editor blocks them.
+      if (seen.has(child.id)) continue;
+      seen.add(child.id);
+      // Missing flags keep established folder workflows working for existing project trees.
+      if (child.shareContentWithParent === false) continue;
+      scope.push(child.id);
+      addSharedChildren(child.id);
+    }
+  };
+  addSharedChildren(projectId);
+  return scope;
 }
 
 /** The text of a project's documents (and of the projects inside it), without the documents these actions wrote, cut to what a small model can hold. */

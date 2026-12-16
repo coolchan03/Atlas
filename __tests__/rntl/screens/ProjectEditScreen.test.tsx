@@ -164,6 +164,14 @@ describe('ProjectEditScreen', () => {
       expect(getByDisplayValue('Be helpful')).toBeTruthy();
     });
 
+    it('lets a nested project grant its parent access to files and chats', () => {
+      mockGetProject.mockReturnValue({ ...mockProject, parentId: 'folder', shareContentWithParent: false } as any);
+      const screen = render(<ProjectEditScreen />);
+      fireEvent(screen.getByTestId('project-share-content-with-parent'), 'valueChange', true);
+      fireEvent.press(screen.getByText('Save'));
+      expect(mockUpdateProject).toHaveBeenCalledWith('proj1', expect.objectContaining({ shareContentWithParent: true }));
+    });
+
     it('shows labels for all fields', () => {
       const { getByText } = render(<ProjectEditScreen />);
       expect(getByText('Name *')).toBeTruthy();
