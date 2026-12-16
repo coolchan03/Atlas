@@ -384,6 +384,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
 
 export const ChatMessage: React.FC<ChatMessageProps> = ({
   message,
+  conversationId,
   isStreaming,
   onImagePress,
   onCopy,
@@ -625,7 +626,11 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         onEdit={handleEdit}
         onRetry={handleRetry}
         onRewind={() => { setShowActionMenu(false); onRewind?.(message); }}
-        onFeedback={(kind) => { setShowActionMenu(false); useReplyFeedback.getState().submit(kind, message.id, displayContent); Alert.alert('Saved for review', 'Nothing changes until you approve it in Approvals.'); }}
+        onFeedback={(kind) => {
+          setShowActionMenu(false);
+          const id = useReplyFeedback.getState().submit({ kind, messageId: message.id, reply: displayContent, conversationId: conversationId ?? '' });
+          Alert.alert(id ? 'Saved for review' : 'Not saved', id ? 'Nothing changes until you approve it in Approvals.' : 'Reply feedback is saved only from a regular personal chat.');
+        }}
         onDelete={handleDelete}
         onSaveToProject={handleSaveToProject}
         extras={{ pinned, onPin: handlePin, onSlides: isStreaming ? undefined : handleSlides, onCheck: isStreaming || !onCheckAnswer ? undefined : handleCheck, onSources: isStreaming || !onCheckSources ? undefined : handleSources, onWhy: isStreaming ? undefined : handleWhy, onAsk: isStreaming ? undefined : handleAsk, onBranch: onBranch ? handleBranch : undefined, onCompareBranch: onCompareBranch ? handleCompareBranch : undefined, onArtifact: !isUser && !isStreaming && message.role === 'assistant' ? handleArtifact : undefined, onStronger: !isUser && !isStreaming && hasRemoteServer() ? handleStronger : undefined }}

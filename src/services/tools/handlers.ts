@@ -73,7 +73,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'create_document' || call.name === 'create_spreadsheet' || call.name === 'create_presentation') return (await import('../../documents/officeCreate')).runOfficeCreateTool(call.name, call.arguments ?? {});
   if (call.name === 'edit_document' || call.name === 'edit_spreadsheet' || call.name === 'edit_presentation') return (await import('../../documents/documentEdit')).runDocumentEditTool(call.arguments ?? {}, call.name);
   if (call.name === 'youtube_transcript') return (await import('../../youtube/fetchTranscript')).runYoutubeTool(call.arguments ?? {});
-  if (call.name === 'statement_to_csv') return (await import('../../accounting/statementTool')).runStatementTool(call.arguments ?? {});
+  if (call.name === 'statement_to_csv') return (await import('../../accounting/statementTool')).runStatementTool(call.arguments ?? {}, call.context?.conversationId);
   if (call.name === 'game_sheet') return (await import('../../game/gameSheetTool')).runGameSheetTool(call.arguments ?? {});
   if (call.name === 'build_mini_app') return (await import('../../miniapp/miniApp')).runMiniAppTool(call.arguments ?? {});
   if (call.name === 'people_crm') return (await import('../../crm/crmTool')).runCrmTool(call.arguments ?? {});
@@ -152,10 +152,10 @@ async function dispatchTool(call: ToolCall): Promise<string> {
       if (!p) throw new Error('Missing required parameter: path');
       const body = arg(call, 'content');
       if (typeof body !== 'string' || !body.trim()) return EMPTY_WRITE;
-      return DT.writeFile(await pathForChat(p, call.context?.conversationId), body, call.arguments?.append === true || call.arguments?.append === 'true');
+      return DT.writeFile(await pathForChat(p, call.context?.conversationId), body, { append: call.arguments?.append === true || call.arguments?.append === 'true', conversationId: call.context?.conversationId });
     }
     case 'create_web_page':
-      return DT.createWebPage(String(call.arguments?.name ?? 'site'), String(call.arguments?.html ?? ''));
+      return DT.createWebPage(String(call.arguments?.name ?? 'site'), String(call.arguments?.html ?? ''), call.context?.conversationId);
     case 'open_file': {
       const p = requireString(call, 'path');
       if (!p) throw new Error('Missing required parameter: path');

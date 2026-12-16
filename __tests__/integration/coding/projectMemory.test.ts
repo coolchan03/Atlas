@@ -5,6 +5,7 @@
 import { executeToolCall } from '../../../src/services/tools/handlers';
 import * as DT from '../../../src/atlasTools/deviceTools';
 import { completeSmallTask } from '../../../src/services/engines';
+import { useChatStore } from '../../../src/stores/chatStore';
 
 jest.mock('../../../src/services/engines', () => ({ completeSmallTask: jest.fn() }));
 jest.mock('../../../src/atlasTools/deviceTools', () => ({
@@ -39,4 +40,15 @@ it('loads a saved note into the next task for that project and not for another p
   const [, sameProject, otherProject] = prompts;
   expect(sameProject).toContain('Decision: keep the parser in src/parse.ts.');
   expect(otherProject).not.toContain('Decision: keep the parser in src/parse.ts.');
+});
+
+it('does not read or write the global fallback coding memory from a private chat', async () => {
+  const conversationId = useChatStore.getState().createConversation('m1', 'Private coding', undefined, true);
+  await executeToolCall({
+    id: 'private', name: 'coding_task', arguments: { task: 'Add a helper', remember: 'Never reuse this private note.' },
+    context: { conversationId },
+  });
+  const prompt = (completeSmallTask as jest.Mock).mock.calls[0][0][0].content as string;
+  expect(prompt).not.toContain('Never reuse this private note.');
+  expect(files.has('CODING_MEMORY_default.md')).toBe(false);
 });

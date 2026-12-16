@@ -96,6 +96,12 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - `src/widgets/canvas/canvasSources.ts` now limits the global recent-chat source to ordinary, unfiled, unarchived chats; project, incognito, locked and sealed chat titles are excluded.
 - Added regressions in task registry, step-chat and widget source tests. Verification: 3 focused Jest suites passed (22 tests); changed-file ESLint, full TypeScript and `git diff --check` passed. GitHub validation is pending after the PR is opened.
 
+## Incognito persistence hardening follow-up
+
+- Implemented additional P0 privacy boundaries across coding tasks, file undo, reply-feedback learning and remote-send history. Private/protected/unknown chats cannot read or write the shared fallback coding memory, retain a file draft in the task registry, save old file contents to durable undo history, or add reply excerpts to global feedback rules. Private remote-send metadata remains visible during the active session but is filtered out of persistence.
+- Ordinary project chats are also excluded from global reply-feedback learning; moving a personal chat into a project removes prior excerpts. Deleting or protecting a chat removes related global excerpts and remote-send metadata. Bank-statement CSV writes now propagate their conversation scope.
+- Added end-to-end regressions to coding memory, device file tools, reply-feedback storage/UI and remote-send history. Verification: 5 integration suites / 20 tests passed; full `npx tsc --noEmit` passed; `git diff --check` passed. Changed-file ESLint initially identified the 500-line limit in `chatStore.ts`; removed one blank line and rerunning lint before commit.
+
 ## Project-scoped autonomous learning retrieval (current branch)
 
 - Audit finding: learned-knowledge answers read claims across every learning subject, even when a chat supplied a project ID. Claim ingest also compared reports from projects on the same topic, allowing unrelated projects to create false conflicts or share supporting sources. Legacy claims without an archived owner were included in every project-scoped read.

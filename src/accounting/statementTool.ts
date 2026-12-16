@@ -139,7 +139,7 @@ async function statementFromAttachment(found: NonNullable<ReturnType<typeof atta
   return processStatement({ fileName: found.name, pages: [{ text, source: 'text' }] }, emptyRules(), { year: sourceYear });
 }
 
-export async function runStatementTool(args: Record<string, unknown>): Promise<string> {
+export async function runStatementTool(args: Record<string, unknown>, conversationId?: string): Promise<string> {
   const pasted = String(args.text ?? '').trim();
   const found = pasted ? { name: 'the pasted text', text: pasted, type: 'document' as const } : attachedStatement(String(args.file_name ?? ''));
   if (!found) return 'No statement is attached to this chat. Attach the PDF with the paperclip, or paste its text, then ask again.';
@@ -158,6 +158,6 @@ export async function runStatementTool(args: Record<string, unknown>): Promise<s
   const stem = (found.name.replace(/\.[^.]+$/, '') || 'statement').replace(/[^\w.-]+/g, '_');
   const DT = require('../atlasTools/deviceTools') as typeof import('../atlasTools/deviceTools');
   const csv = statementCsvForChat(statement);
-  const saved = await DT.writeFile(`Statements/${stem}.csv`, csv).catch((e: unknown) => `The CSV could not be saved: ${e instanceof Error ? e.message : 'unknown error'}.`);
+  const saved = await DT.writeFile(`Statements/${stem}.csv`, csv, conversationId ? { conversationId } : false).catch((e: unknown) => `The CSV could not be saved: ${e instanceof Error ? e.message : 'unknown error'}.`);
   return `${describeProcessedStatement(found.name, statement)}\n\n${saved}`;
 }

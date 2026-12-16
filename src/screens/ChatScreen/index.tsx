@@ -333,6 +333,7 @@ export const ChatScreen: React.FC = () => {
 
   const renderItem = ({ item, index }: { item: any; index: number }) => (
     <MessageRenderer
+      conversationId={chat.activeConversation?.id}
       item={item} index={index}
       displayMessagesLength={chat.displayMessages.length}
       animateLastN={chat.animateLastN}

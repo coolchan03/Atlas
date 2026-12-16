@@ -74,6 +74,18 @@ describe('device tools: files', () => {
     await tools.writeFile('notes.txt', 'y'.repeat(500));
     expect((await RNFS.readFile(`${ws}/notes.txt`, 'utf8')).length).toBe(500);
   });
+  it('does not save private-chat file contents or undo history in persistent storage', async () => {
+    const { tools, RNFS, Alert } = load();
+    const { useChatStore } = require('../../src/stores/chatStore');
+    const { useUndoLog } = require('../../src/services/undo/undoLog');
+    const conversationId = useChatStore.getState().createConversation('m1', 'Private', undefined, true);
+    answer(Alert, 'Create');
+    const result = await tools.writeFile('private.txt', 'Private draft contents.', { conversationId });
+    expect(result).toMatch(/not added to persistent undo history/);
+    expect(await RNFS.readFile(`${await tools.workspaceDir()}/private.txt`, 'utf8')).toBe('Private draft contents.');
+    expect(await RNFS.exists(`${RNFS.DocumentDirectoryPath}/atlas-undo`)).toBe(false);
+    expect(useUndoLog.getState().entries).toEqual([]);
+  });
   it('an unanswered question counts as no', async () => {
     jest.useFakeTimers();
     const { tools, Alert } = load();

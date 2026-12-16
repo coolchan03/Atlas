@@ -198,7 +198,7 @@ export const useChatStore = create<ChatState>()(
       },
 
       deleteConversation: (conversationId) => {
-        require('../services/tools/toolAudit').useToolAudit.getState().forgetChat(conversationId); require('../services/tools/toolApprovals').useToolApprovals.getState().forgetChat(conversationId); require('../services/chat/offlineSendQueue').useOfflineSendQueue.getState().removeChat(conversationId); set((state) => ({
+        require('../services/tools/toolAudit').useToolAudit.getState().forgetChat(conversationId); require('../services/tools/toolApprovals').useToolApprovals.getState().forgetChat(conversationId); require('../services/chat/offlineSendQueue').useOfflineSendQueue.getState().removeChat(conversationId); require('../services/replyFeedback').useReplyFeedback.getState().forgetChat(conversationId); require('./privacyLogStore').usePrivacyLogStore.getState().forgetChat(conversationId); set((state) => ({
           conversations: state.conversations.filter((c) => c.id !== conversationId),
           activeConversationId: state.activeConversationId === conversationId ? null : state.activeConversationId,
         }));
@@ -272,6 +272,7 @@ export const useChatStore = create<ChatState>()(
               : { ...c, projectId: projectId || undefined, updatedAt: nextUpdatedAt(c.updatedAt) }
           ),
         }));
+        if (projectId) require('../services/replyFeedback').useReplyFeedback.getState().forgetChat(conversationId);
         // Joining a protected project: seal the chat with the project's PIN (a chat that already
         // has its own PIN keeps it).
         if (into && !conv?.pinVerifier) require('./protectedProjectStorage').sealNewProjectChat(conversationId, projectId);
@@ -495,6 +496,5 @@ export const useChatStore = create<ChatState>()(
       },
     }
   )
-);
-
+ );
 registerChatStore(useChatStore); // Persist adapters and vaults use this handle to avoid import cycles.

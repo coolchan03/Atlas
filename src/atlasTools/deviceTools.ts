@@ -3,6 +3,7 @@ import { Alert, NativeModules, PermissionsAndroid } from 'react-native';
 import { askRemotely } from '../messaging/remoteApprovals';
 import RNFS from 'react-native-fs';
 import { rememberBeforeChange } from '../services/undo/undoLog';
+import { isSessionOnlyChat } from '../services/tools/chatPrivacy';
 
 /**
  * Atlas assistant tools: files, web pages, calendar, memory.
@@ -150,7 +151,9 @@ export async function readWholeText(path: string): Promise<string | null> {
   return RNFS.readFile(p, 'utf8');
 }
 
-export async function writeFile(path: string, content: string, append = false): Promise<string> {
+export async function writeFile(path: string, content: string, options: boolean | { append?: boolean; conversationId?: string } = false): Promise<string> {
+  const append = typeof options === 'boolean' ? options : !!options.append;
+  const conversationId = typeof options === 'boolean' ? undefined : options.conversationId;
   const p = await resolvePath(path);
   const exists = await RNFS.exists(p);
   const ok = await confirm(
@@ -159,11 +162,13 @@ export async function writeFile(path: string, content: string, append = false): 
     append ? 'Add' : exists ? 'Replace' : 'Create',
   );
   if (!ok) return 'The user declined, or did not answer in time. Nothing was written.';
-  const change = await rememberBeforeChange(p, append ? 'Added to' : exists ? 'Replaced' : 'Created');
+  const change = await rememberBeforeChange(p, append ? 'Added to' : exists ? 'Replaced' : 'Created', conversationId);
   await RNFS.mkdir(p.substring(0, p.lastIndexOf('/')));
   if (append && exists) await RNFS.appendFile(p, content, 'utf8');
   else await RNFS.writeFile(p, content, 'utf8');
-  return `Saved ${p} (${content.length} characters). ${change ? 'The person can undo this in Agent activity.' : 'This change is too big to undo.'}`;
+  const undoNote = change ? 'The person can undo this in Agent activity.' : conversationId && isSessionOnlyChat(conversationId)
+    ? 'This private or protected chat change was not added to persistent undo history.' : 'This change is too big to undo.';
+  return `Saved ${p} (${content.length} characters). ${undoNote}`;
 }
 
 /**
@@ -179,11 +184,11 @@ export async function writeApprovedFile(path: string, content: string): Promise<
   return `Saved ${p} (${content.length} characters). ${change ? 'The person can undo this in Agent activity.' : 'This change is too big to undo.'}`;
 }
 
-export async function createWebPage(name: string, html: string): Promise<string> {
+export async function createWebPage(name: string, html: string, conversationId?: string): Promise<string> {
   const slug = (name || 'site').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'site';
   const ws = await workspaceDir();
   const page = /<html[\s>]/i.test(html) ? html : `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${name}</title></head><body>${html}</body></html>`;
-  const res = await writeFile(`${ws}/Sites/${slug}/index.html`, page);
+  const res = await writeFile(`${ws}/Sites/${slug}/index.html`, page, conversationId ? { conversationId } : false);
   if (res.startsWith('The user declined')) return res;
   const path = `${ws}/Sites/${slug}/index.html`;
   return `${res}\n${await tryOpenPreview(path)} Path: ${path}`;

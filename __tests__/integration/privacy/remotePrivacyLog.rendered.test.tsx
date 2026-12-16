@@ -9,7 +9,8 @@ import { render } from '@testing-library/react-native';
 import { installRemoteModel, installRemoteStream } from '../../harness/remoteHarness';
 import { generationService } from '../../../src/services/generationService';
 import { PrivacyLogSheet } from '../../../src/components/PrivacyLogSheet';
-import { usePrivacyLogStore } from '../../../src/stores/privacyLogStore';
+import { persistentPrivacyLogEntries, usePrivacyLogStore } from '../../../src/stores/privacyLogStore';
+import { useChatStore } from '../../../src/stores/chatStore';
 import type { Message } from '../../../src/types';
 
 const SSE = [
@@ -23,18 +24,34 @@ const userMessage: Message = { id: 'm1', role: 'user', content: 'Where is my pas
 describe('privacy log per chat (rendered)', () => {
   beforeEach(() => {
     usePrivacyLogStore.setState({ entries: [] });
+    useChatStore.setState({ conversations: [] });
+  });
+
+  it('keeps remote-send metadata from private chats in this session only', async () => {
+    const conversationId = useChatStore.getState().createConversation('m1', 'Private', undefined, true);
+    await installRemoteModel({ name: 'LM Studio', endpoint: 'http://localhost:1234' });
+    installRemoteStream(SSE);
+    await generationService.generateRemoteResponse(conversationId, [userMessage]);
+
+    const [entry] = usePrivacyLogStore.getState().entries;
+    expect(entry.ephemeral).toBe(true);
+    expect(persistentPrivacyLogEntries([entry])).toEqual([]);
+    const sheet = render(<PrivacyLogSheet visible onClose={() => {}} conversationId={conversationId} />);
+    expect(sheet.getAllByTestId('privacy-log-entry')).toHaveLength(1);
   });
 
   it('lists a message sent to a remote model in that chat', async () => {
+    const conversationId = useChatStore.getState().createConversation('m1', 'Travel');
     await installRemoteModel({ name: 'LM Studio', endpoint: 'http://localhost:1234' });
     installRemoteStream(SSE);
 
-    await generationService.generateRemoteResponse('chat-travel', [userMessage]);
+    await generationService.generateRemoteResponse(conversationId, [userMessage]);
 
-    const sheet = render(<PrivacyLogSheet visible onClose={() => {}} conversationId="chat-travel" />);
+    const sheet = render(<PrivacyLogSheet visible onClose={() => {}} conversationId={conversationId} />);
     expect(sheet.getAllByTestId('privacy-log-entry')).toHaveLength(1);
     expect(sheet.getByText('Sent to LM Studio (localhost:1234)')).toBeTruthy();
     expect(sheet.getByText(/1 messages, 21 characters, 0 images/)).toBeTruthy();
+    expect(persistentPrivacyLogEntries(usePrivacyLogStore.getState().entries)).toHaveLength(1);
     sheet.unmount();
 
     // Falsify: another chat has no remote send, so its log is empty.

@@ -7,6 +7,7 @@ import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { ChatMessageItem } from './useChatScreen';
 
 type MessageRendererProps = {
+  conversationId?: string;
   item: Message | ChatMessageItem;
   index: number;
   displayMessagesLength: number;
@@ -92,6 +93,7 @@ const MessageRendererInner: React.FC<MessageRendererProps> = (props) => {
   return (
     <ChatMessage
       message={msg}
+      conversationId={props.conversationId}
       isStreaming={isStreamingThis}
       onCopy={onCopy}
       onRetry={onRetry}
@@ -129,6 +131,7 @@ const MessageRendererInner: React.FC<MessageRendererProps> = (props) => {
  */
 export function messageRendererPropsEqual(prev: MessageRendererProps, next: MessageRendererProps): boolean {
   return prev.item === next.item
+    && prev.conversationId === next.conversationId
     && prev.index === next.index
     && prev.displayMessagesLength === next.displayMessagesLength
     && prev.animateLastN === next.animateLastN
