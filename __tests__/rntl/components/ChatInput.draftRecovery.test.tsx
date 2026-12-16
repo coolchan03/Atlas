@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import { useChatDrafts } from '../../../src/chats/draftStore';
+import { NEW_CHAT_DRAFT, useChatDrafts } from '../../../src/chats/draftStore';
 import { DRAFT_MAX_AGE_MS } from '../../../src/chats/draftRecovery';
 import { ChatInput } from '../../../src/components/ChatInput';
 
@@ -87,6 +87,18 @@ describe('ChatInput draft recovery', () => {
 
     fireEvent.changeText(input, 'new private thought');
 
+    expect(useChatDrafts.getState().drafts['private-chat']).toBeUndefined();
+  });
+
+  it('clears a new-chat draft when that composer becomes an incognito chat', () => {
+    const { getByTestId, rerender } = render(<ChatInput onSend={jest.fn()} />);
+    fireEvent.changeText(getByTestId('chat-input'), 'private thought before creating chat');
+    expect(useChatDrafts.getState().drafts[NEW_CHAT_DRAFT]).toBe('private thought before creating chat');
+
+    rerender(<ChatInput onSend={jest.fn()} conversationId="private-chat" privateChat />);
+
+    expect(getByTestId('chat-input').props.value).toBe('');
+    expect(useChatDrafts.getState().drafts[NEW_CHAT_DRAFT]).toBeUndefined();
     expect(useChatDrafts.getState().drafts['private-chat']).toBeUndefined();
   });
 });

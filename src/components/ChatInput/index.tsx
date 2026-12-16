@@ -175,18 +175,23 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const draftKey = conversationId ?? NEW_CHAT_DRAFT;
   const [message, setMessage] = useState(() => starterText ?? (privateChat ? '' : recoverDraft(draftKey)));
   const previousPrivate = useRef(privateChat);
+  const previousDraftKey = useRef(draftKey);
   const longPaste = useLongPaste(() => setAlertState(showAlert('Too long', 'That is more than a million characters in one message. Put it in a file instead.', [{ text: 'OK', onPress: () => setAlertState(hideAlert()) }])));
   const onType = (text: string) => setMessage(longPaste.take(text) ? '' : text);
   useEffect(() => { if (starterText) setMessage(starterText); }, [starterText]);
   useEffect(() => {
     if (privateChat) {
-      if (!previousPrivate.current) setMessage(starterText ?? '');
+      if (!previousPrivate.current) {
+        setMessage(starterText ?? '');
+        useChatDrafts.getState().setDraft(previousDraftKey.current, '');
+      }
       useChatDrafts.getState().setDraft(draftKey, '');
     } else if (previousPrivate.current) {
       setMessage(starterText ?? '');
       useChatDrafts.getState().setDraft(draftKey, '');
     } else useChatDrafts.getState().setDraft(draftKey, message);
     previousPrivate.current = privateChat;
+    previousDraftKey.current = draftKey;
   }, [draftKey, message, privateChat, starterText]);
   // "Ask about this" on a reply puts a quote of it in front of what is being typed.
   const quote = useQuoteDraft((q) => q.text);

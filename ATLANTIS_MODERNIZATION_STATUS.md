@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Windows sync and incognito privacy fixes are pushed. Full GitHub CI run [49897139188](https://github.com/coolchan03/Atlas/actions/runs/49897139188) passed on code commit `0b7e1e5bb`: type check, lint, dependency boundaries, settings index and all available core regression tests. The additional composer-draft privacy fix is locally verified and needs a fresh CI run after push.
+- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Windows sync and incognito privacy fixes are pushed. Full GitHub CI run [49897139188](https://github.com/coolchan03/Atlas/actions/runs/49897139188) passed on code commit `0b7e1e5bb`: type check, lint, dependency boundaries, settings index and all available core regression tests. Composer draft privacy fixes are locally verified; the newest fix also clears the shared new-chat draft when the composer becomes incognito and needs fresh CI after push.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -187,8 +187,8 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 ## Incognito composer draft isolation (current follow-up)
 
 - Audit finding: `ChatInput` restored and wrote unsent drafts to the global plaintext `chat-drafts` AsyncStorage store for every conversation, even when `privateChat` was true.
-- Private chats now skip draft recovery, clear any legacy saved draft, and do not persist new composer text. Switching the same mounted composer into or out of private mode clears its text before the new mode continues.
-- Verification: `__tests__/rntl/components/ChatInput.draftRecovery.test.tsx` passed (1 suite / 4 tests), including legacy-draft cleanup and no persistence of newly typed private text. Full TypeScript, changed-file ESLint and diff checks pass. Run full CI after pushing; continue auditing other composer/recovery paths.
+- Private chats now skip draft recovery, clear any legacy saved draft, and do not persist new composer text. Switching the same mounted composer into or out of private mode clears its text; entering incognito also clears the prior key, including the shared new-chat draft key.
+- Verification: `__tests__/rntl/components/ChatInput.draftRecovery.test.tsx` passed (1 suite / 5 tests), including legacy-draft cleanup, no persistence of newly typed private text, and transition cleanup. Full TypeScript, changed-file ESLint and diff checks pass. Run full CI after pushing; continue auditing other composer/recovery paths.
 
 ## Project-scoped Business Roundtables and capability discovery (pushed in PR #53)
 
