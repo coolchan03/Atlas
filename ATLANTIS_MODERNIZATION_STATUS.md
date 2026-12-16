@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Latest pushed commit before this update is `cf0144355` (text-file replacement preview and stale-write guard); CI was pending at last check. Local follow-up fixes Windows pairing-code visibility and desktop bridge event wiring; focused pairing tests pass. Check CI/reviews on the new pushed commit before treating the branch as green.
+- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Latest pushed commit is `4513ad479` (Windows pairing-code visibility and desktop bridge event wiring, plus this status update). CI run [49892335914](https://github.com/coolchan03/Atlas/actions/runs/49892335914) is in progress; do not treat the branch as green until it completes.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
