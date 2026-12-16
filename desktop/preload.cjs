@@ -1,7 +1,7 @@
 'use strict';
 // Exposes the desktop capabilities to the web app as window.atlasHost. The web app checks for this object;
 // when it is absent (plain browser) it uses browser APIs instead.
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const inv = async (ch, ...a) => {
   const r = await ipcRenderer.invoke(ch, ...a);
@@ -49,6 +49,11 @@ contextBridge.exposeInMainWorld('atlasHost', {
     fileUrl: (p) => 'atlas-file://local' + encodeURI(p.startsWith('/') ? p : '/' + p),
   },
   pickFiles: (req) => inv('dialog:pick', req),
+  pathForDroppedFile: (file) => {
+    const path = webUtils.getPathForFile(file);
+    if (!path) throw new Error('This dropped file has no local disk path.');
+    return inv('fs:allowDroppedFile', path);
+  },
   saveFile: (req) => inv('dialog:save', req),
   showItemInFolder: (p) => inv('shell:showItem', p),
   openExternal: (url) => inv('shell:openExternal', url),

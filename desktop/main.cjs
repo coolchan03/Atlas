@@ -17,6 +17,7 @@ const extras = require('./lib/extras.cjs'); // screen control, local SearXNG, VS
 const portable = require('./lib/portable.cjs');
 const ocr = require('./lib/ocr.cjs'); // text in pictures with the reader built into Windows
 const { createApplicationMenu } = require('./lib/applicationMenu.cjs');
+const { allowDroppedFile } = require('./lib/droppedFile.cjs');
 
 // Flash-drive mode moves every folder Atlas writes to beside the app. It has to run before anything reads them.
 const portableData = portable.setup(app);
@@ -177,6 +178,10 @@ function registerIpc() {
       try { return await ops[name](...a); } catch (e) { return { __err: { message: String(e && e.message || e), code: e && e.code } }; }
     });
   }
+  ipcMain.handle('fs:allowDroppedFile', (_e, p) => {
+    try { return allowDroppedFile(p, diskfs, fs); }
+    catch (e) { return { __err: { message: String(e && e.message || e), code: e && e.code } }; }
+  });
   ipcMain.handle('dialog:pick', async (_e, req = {}) => {
     const exts = [];
     for (const a of req.accept || []) {

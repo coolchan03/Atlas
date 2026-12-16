@@ -2,11 +2,10 @@ import { composerKeyHandler } from './composerKeys';
 import React, { useState, useRef, useEffect } from 'react';
 import { useChatDrafts, recoverDraft, NEW_CHAT_DRAFT } from '../../chats/draftStore';
 import { useQuoteDraft } from '../../utils/quoteDraft';
-import { SavedPromptsSheet } from '../../prompts/SavedPromptsSheet';
 import { insertSavedPrompt } from '../../prompts/policy';
 import { RewriteButton } from '../RewriteButton';
 import { requestCompose } from '../../services/compose/composeRequest';
-import { View, TextInput, TouchableOpacity, StyleSheet, Platform, ActionSheetIOS, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActionSheetIOS, Alert } from 'react-native';
 import { SkillSuggestions } from './SkillSuggestions';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../../theme';
@@ -18,19 +17,20 @@ import { AttachStep } from 'react-native-spotlight-tour';
 import { triggerHaptic } from '../../services/haptics';
 import logger from '../../utils/logger';
 import { LongPasteChip, useLongPaste } from './LongPaste';
-import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../CustomAlert';
+import { showAlert, hideAlert, AlertState, initialAlertState } from '../CustomAlert';
 import { createStyles, PILL_ICON_SIZE } from './styles';
 import { QueueRow } from './Toolbar';
 import { AttachmentPreview, useAttachments } from './Attachments';
 import { takeForChat } from '../../lookup/lookupBox';
 import { useVoiceInput } from './Voice';
 import { buildVoiceNoteHandlers } from './voiceNoteSend';
-import { QuickSettingsPopover, AttachPickerPopover } from './Popovers';
+import { ComposerOverlays } from './ComposerOverlays';
 import { useKeyboardAwarePopover } from './useKeyboardAwarePopover';
 import { useAppStore } from '../../stores';
 import { useUiModeStore } from '../../stores';
 import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { VISION_RELOAD_NOTE } from '../../services/visionComeback';
+import { useDesktopFileDrop } from './useDesktopFileDrop';
 
 interface ChatInputProps {
   /** Text put in the box when it appears (a project's quick start); the person edits and sends it. */
@@ -193,10 +193,17 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const attachPicker = useKeyboardAwarePopover();
   const voicePicker = useKeyboardAwarePopover();
   const inputRef = useRef<TextInput>(null);
+  const dropTargetRef = useRef<any>(null);
+  const [isDroppingFiles, setIsDroppingFiles] = useState(false);
   const attachmentsRef = useRef<MediaAttachment[]>([]);
   const hasText = message.length > 0;
 
-  const { attachments, documentStates, retryAttachment, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, addAudioAttachment, addImage } = useAttachments(setAlertState, privateChat);
+  const { attachments, documentStates, retryAttachment, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, handleDroppedDocuments, addAudioAttachment, addImage } = useAttachments(setAlertState, privateChat);
+  useDesktopFileDrop(dropTargetRef, {
+    onFiles: handleDroppedDocuments,
+    onError: (error) => setAlertState(showAlert('Could not add files', (error as Error)?.message || 'Try dropping the files again.', [{ text: 'OK' }])),
+    onDragState: setIsDroppingFiles,
+  });
   useEffect(() => { const held = takeForChat(conversationId); if (held) addImage(held); }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
   attachmentsRef.current = attachments;
   const interfaceMode = useUiModeStore((s) => s.interfaceMode);
@@ -401,7 +408,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   );
 
   return (
-    <View style={styles.container}>
+    <View ref={dropTargetRef} style={styles.container}>
+      {isDroppingFiles && <View pointerEvents="none" style={styles.dropHint}><Text style={styles.dropHintText}>Drop files to attach</Text></View>}
       <LongPasteChip chars={longPaste.held.length} onRemove={longPaste.clear} />
       <AttachmentPreview attachments={attachments} documentStates={documentStates} onRetry={retryAttachment} onRemove={removeAttachment} onImagePress={onImagePress} />
       <QueueRow
@@ -455,42 +463,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         ) : actionButton}
       </View>
 
-      {Platform.OS !== 'ios' && (
-        <AttachPickerPopover
-          visible={attachPicker.visible}
-          onClose={attachPicker.hide}
-          anchorY={attachPicker.anchor.y}
-          anchorX={attachPicker.anchor.x}
-          anchorTop={attachPicker.anchor.top}
-          supportsVision={supportsVision}
-          onPhoto={handleVisionPress}
-          onDocument={handlePickDocument}
-        />
-      )}
-
-      <QuickSettingsPopover
-        visible={quickSettings.visible}
-        onClose={quickSettings.hide}
-        anchorY={quickSettings.anchor.y}
-        anchorX={quickSettings.anchor.x}
-        anchorTop={quickSettings.anchor.top}
-        imageMode={imageMode}
-        onImageModeToggle={handleImageModeToggle}
-        imageModelLoaded={imageModelLoaded}
-        supportsThinking={supportsThinking}
-        supportsToolCalling={supportsToolCalling}
-        enabledToolCount={enabledToolCount}
-        onToolsPress={onToolsPress}
-        onSavedPrompts={() => setPromptsOpen(true)}
-      />
-      {promptsOpen && <SavedPromptsSheet onClose={() => setPromptsOpen(false)} onInsert={text => setMessage(current => insertSavedPrompt(current, text))} />}
-      <CustomAlert
-        visible={alertState.visible}
-        title={alertState.title}
-        message={alertState.message}
-        buttons={alertState.buttons}
-        onClose={() => setAlertState(hideAlert())}
-      />
+      <ComposerOverlays attachPicker={attachPicker} quickSettings={quickSettings} supportsVision={supportsVision} imageMode={imageMode} imageModelLoaded={imageModelLoaded} supportsThinking={supportsThinking} supportsToolCalling={supportsToolCalling} enabledToolCount={enabledToolCount} promptsOpen={promptsOpen} alertState={alertState} onPhoto={handleVisionPress} onDocument={handlePickDocument} onImageModeToggle={handleImageModeToggle} onToolsPress={onToolsPress} onOpenPrompts={() => setPromptsOpen(true)} onClosePrompts={() => setPromptsOpen(false)} onInsertPrompt={(text) => setMessage((current) => insertSavedPrompt(current, text))} setAlertState={setAlertState} />
     </View>
   );
 };

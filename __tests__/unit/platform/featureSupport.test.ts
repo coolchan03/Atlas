@@ -1,9 +1,18 @@
 /** Each build hides the screens it cannot run, from one list. Android hides only the database browser, since SQL is a Windows tool. */
-import { isScreenShown, shownOnly, supportLevel } from '../../../src/platform/featureSupport';
+import { currentTarget, isScreenShown, shownOnly, supportLevel } from '../../../src/platform/featureSupport';
 import { backendsForTarget } from '../../../src/components/settings/textGenAdvancedSections';
 import { listDestinations } from '../../../src/search/searchIndex';
 
 describe('feature support by build', () => {
+  it('detects the Windows shell before the Android-first web shim platform value', () => {
+    const host = (globalThis as { atlasHost?: unknown }).atlasHost;
+    (globalThis as { atlasHost?: unknown }).atlasHost = {};
+    try { expect(currentTarget()).toBe('windows'); }
+    finally {
+      if (host === undefined) delete (globalThis as { atlasHost?: unknown }).atlasHost;
+      else (globalThis as { atlasHost?: unknown }).atlasHost = host;
+    }
+  });
   it('shows everything on Android but the database browser', () => {
     for (const s of ['VoiceLab', 'MetalDetector', 'Pedometer', 'StormWatch', 'Compass']) expect(isScreenShown(s, 'android')).toBe(true);
     expect(isScreenShown('Database', 'android')).toBe(false);

@@ -176,6 +176,15 @@ export function useAttachments(setAlertState: (state: AlertState) => void, priva
     }
   };
 
+  /** Files already selected by a Windows drag-and-drop gesture use the same parser/status path as the file picker. */
+  const handleDroppedDocuments = async (files: { uri: string; name: string }[]) => {
+    if (!files.length || isPickingRef.current) return;
+    isPickingRef.current = true;
+    try { reportPicked(await readPicked(files)); }
+    catch (error) { setAlertState(showAlert('Could not add files', (error as Error)?.message || 'Try dropping the files again.', [{ text: 'OK' }])); }
+    finally { isPickingRef.current = false; }
+  };
+
   const handlePickDocument = async () => {
     if (isPickingRef.current) return;
     isPickingRef.current = true;
@@ -231,7 +240,7 @@ export function useAttachments(setAlertState: (state: AlertState) => void, priva
     retrySources.current.clear();
   };
 
-  return { attachments, documentStates, retryAttachment, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, addAudioAttachment, addImage };
+  return { attachments, documentStates, retryAttachment, removeAttachment, clearAttachments, handlePickImage, handlePickDocument, handleDroppedDocuments, addAudioAttachment, addImage };
 }
 
 // ─── AttachmentPreview component ─────────────────────────────────────────────
