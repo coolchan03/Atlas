@@ -49,6 +49,33 @@ async function pdfPageTextWithOcr(path: string, index: number, selectableText: s
   }
 }
 
+/** Keep selectable PDF text as the fast path; OCR sparse scanned pages for the initial attachment context. */
+async function pdfTextWithOcr(path: string, selectableText: string, maxChars: number): Promise<string> {
+  if (selectableText.replace(/\s/g, '').length >= 60) return selectableText;
+  try {
+    const pages = await pdfPageCount(path);
+    const sections: string[] = [];
+    let characterCount = 0;
+    for (let start = 0; start < pages; start += 4) {
+      const pageTexts = await pdfExtractPages(path, start, Math.min(4, pages - start));
+      for (let offset = 0; offset < pageTexts.length; offset += 1) {
+        const pageNumber = start + offset;
+        const page = await pdfPageTextWithOcr(path, pageNumber, pageTexts[offset] ?? '');
+        if (!page.text.trim()) continue;
+        const source = page.source === 'on-device OCR' ? ' (on-device OCR)' : '';
+        const section = `### Page ${pageNumber + 1}${source}\n${page.text}`;
+        sections.push(section);
+        characterCount += section.length + (sections.length > 1 ? 2 : 0);
+        if (characterCount > maxChars) return sections.join('\n\n');
+      }
+    }
+    return sections.length ? sections.join('\n\n') : selectableText;
+  } catch (error) {
+    logIgnored('documentService PDF OCR fallback')(error);
+    return selectableText;
+  }
+}
+
 interface ResolvedDocument { path: string; temporary: boolean }
 
 class DocumentService {
@@ -165,7 +192,7 @@ class DocumentService {
       const readLimit = Math.min(MAX_FILE_SIZE, Math.max(4096, maxChars * 4));
       const partial = !isPdf && size > readLimit;
       const raw = isPdf
-        ? await pdfExtractor.extractText(resolvedPath, maxChars)
+        ? await pdfTextWithOcr(resolvedPath, await pdfExtractor.extractText(resolvedPath, maxChars), maxChars)
         : partial ? await RNFS.read(resolvedPath, readLimit, 0, 'utf8') : await RNFS.readFile(resolvedPath, 'utf8');
       logger.log(`[DocumentService] Successfully read ${raw.length} characters`);
       const text = markdown ? toMarkdown(raw, ext) : raw;

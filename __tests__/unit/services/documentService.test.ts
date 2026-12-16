@@ -16,13 +16,24 @@ jest.mock('../../../src/services/pdfExtractor', () => ({
     isAvailable: jest.fn(() => false),
     extractText: jest.fn(),
   },
+  pdfPageCount: jest.fn(),
+  pdfExtractPages: jest.fn(),
+  pdfRenderPage: jest.fn(),
+}));
+jest.mock('../../../src/services/textReader', () => ({
+  readPictureText: jest.fn(),
 }));
 
 import { documentService } from '../../../src/services/documentService';
-import { pdfExtractor } from '../../../src/services/pdfExtractor';
+import { pdfExtractor, pdfPageCount, pdfExtractPages, pdfRenderPage } from '../../../src/services/pdfExtractor';
+import { readPictureText } from '../../../src/services/textReader';
 
 const mockedRNFS = RNFS as jest.Mocked<typeof RNFS>;
 const mockedPdfExtractor = pdfExtractor as jest.Mocked<typeof pdfExtractor>;
+const mockedPdfPageCount = pdfPageCount as jest.MockedFunction<typeof pdfPageCount>;
+const mockedPdfExtractPages = pdfExtractPages as jest.MockedFunction<typeof pdfExtractPages>;
+const mockedPdfRenderPage = pdfRenderPage as jest.MockedFunction<typeof pdfRenderPage>;
+const mockedReadPictureText = readPictureText as jest.MockedFunction<typeof readPictureText>;
 const mockedKeepLocalCopy = keepLocalCopy as jest.MockedFunction<typeof keepLocalCopy>;
 
 describe('DocumentService', () => {
@@ -595,6 +606,10 @@ describe('DocumentService', () => {
       // Make pdfExtractor available for these tests
       mockedPdfExtractor.isAvailable.mockReturnValue(true);
       mockedPdfExtractor.extractText.mockReset();
+      mockedPdfPageCount.mockReset();
+      mockedPdfExtractPages.mockReset();
+      mockedPdfRenderPage.mockReset();
+      mockedReadPictureText.mockReset();
     });
 
     afterEach(() => {
@@ -643,12 +658,29 @@ describe('DocumentService', () => {
 
     it('handles empty PDF (no text content)', async () => {
       mockedPdfExtractor.extractText.mockResolvedValue('');
+      mockedPdfPageCount.mockResolvedValue(0);
       mockedRNFS.exists.mockResolvedValue(true);
       mockedRNFS.stat.mockResolvedValue({ size: 2000, isFile: () => true } as any);
 
       const result = await documentService.processDocumentFromPath('/empty.pdf');
 
       expect(result!.textContent).toBe('');
+    });
+
+    it('uses on-device OCR for a scanned PDF when selectable text is absent', async () => {
+      mockedPdfExtractor.extractText.mockResolvedValue('');
+      mockedPdfPageCount.mockResolvedValue(1);
+      mockedPdfExtractPages.mockResolvedValue(['']);
+      mockedPdfRenderPage.mockResolvedValue('/cache/scanned-page.png');
+      mockedReadPictureText.mockResolvedValue([{ text: 'OCR found transaction total 918273', left: 0, top: 0, width: 320, height: 24 }]);
+      mockedRNFS.exists.mockResolvedValue(true);
+      mockedRNFS.stat.mockResolvedValue({ size: 2000, isFile: () => true } as any);
+
+      const result = await documentService.processDocumentFromPath('/scanned.pdf');
+
+      expect(result!.textContent).toContain('### Page 1 (on-device OCR)');
+      expect(result!.textContent).toContain('OCR found transaction total 918273');
+      expect(mockedPdfRenderPage).toHaveBeenCalledWith('/scanned.pdf', 0, 2000);
     });
   });
 
