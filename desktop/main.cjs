@@ -13,6 +13,7 @@ let nearby = null; // created once the secrets store is ready
 const secrets = require('./lib/secrets.cjs');
 const windowState = require('./lib/windowState.cjs');
 const proto = require('./lib/protocol.cjs');
+const { installSessionPermissions } = require('./lib/sessionPermissions.cjs');
 const extras = require('./lib/extras.cjs'); // screen control, local SearXNG, VS Code link
 const portable = require('./lib/portable.cjs');
 const ocr = require('./lib/ocr.cjs'); // text in pictures with the reader built into Windows
@@ -136,8 +137,7 @@ function createWindow() {
 function setupSession() {
   const ses = session.defaultSession;
   // The app asks for the microphone (voice), camera (photos), location (maps) and notifications.
-  ses.setPermissionRequestHandler((wc, permission, cb) => cb(['media', 'geolocation', 'notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'midi', 'speaker-selection', 'display-capture', 'window-management'].includes(permission)));
-  ses.setPermissionCheckHandler((wc, permission) => ['media', 'geolocation', 'notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'midi'].includes(permission));
+  installSessionPermissions(ses);
   ses.webRequest.onHeadersReceived((details, cb) => {
     const h = { ...details.responseHeaders };
     if (details.url.startsWith('app://')) {
