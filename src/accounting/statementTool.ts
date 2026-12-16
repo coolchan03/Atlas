@@ -109,8 +109,9 @@ export function describeProcessedStatement(name: string, result: StatementResult
 
 function attachedStatement(fileName: string, conversationId?: string): { name: string; text: string; uri?: string; type: 'document' | 'image' } | null {
   const chat = useChatStore.getState();
-  const targetId = conversationId ?? chat.activeConversationId;
-  const conversation = chat.conversations.find((c) => c.id === targetId);
+  // A tool without a conversation scope must never borrow whichever chat happens to be open.
+  if (!conversationId) return null;
+  const conversation = chat.conversations.find((c) => c.id === conversationId);
   const want = fileName.trim().toLowerCase();
   for (const message of [...(conversation?.messages ?? [])].reverse()) {
     for (const a of message.attachments ?? []) {
