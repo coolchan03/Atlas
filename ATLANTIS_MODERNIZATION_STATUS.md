@@ -35,21 +35,26 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - `src/notes/AskNotesScreen.tsx` now explains that boundary to users.
 - Added unit, store-to-corpus integration, and rendered Ask-my-notes coverage under `__tests__/unit/notes/` and `__tests__/integration/`; fixtures include ordinary, project, incognito, individually PIN-protected and sealed chats.
 - Verification: focused Jest suites passed (3 suites, 3 tests); ESLint passed; full `npx tsc --noEmit` passed.
-- PR #45 is open. As of 2026-12-16, its two core CI runs were pending and no review decision was recorded; the latest workflow API request was rate-limited, so CI/review is not marked complete.
+- PR #45 is open. Its current head is `dc23b7c6e`; workflow `49824722857` is registered and its TypeScript/Jest job has started. The review list is empty; CI/review is not marked complete.
 
 ## Follow-up: persistent profile in restricted chat prompts
 
 - `src/services/memoryPrompt.ts` now returns no About You/profile, saved facts, journal context, or agent memories for private, PIN-protected, sealed, missing, or mismatched chat scopes. Remote-model permission behavior for ordinary chats remains unchanged.
 - Added unit coverage for the scope and memory builder, plus `__tests__/integration/privacy/privateMemoryPrompt.integration.test.ts` to verify assembled prompts for incognito and chat-PIN cases. Project PIN restrictions are covered by the pure scope rule.
-- Verification: targeted tests passed (2 suites, 4 tests); ESLint passed; full TypeScript check was running at the time of this update.
-- PR #45 CI/review is still pending. The new changes are local and must be committed/pushed after TypeScript completes.
+- Verification: targeted tests passed (2 suites, 4 tests); ESLint passed; full `npx tsc --noEmit` passed.
+- Changes are committed/pushed in PR #45 (`dc23b7c6e`). Gemini was requested, but no review has landed yet.
 
 ## Next priorities
 
-1. Finish TypeScript, commit/push the memory-prompt privacy fix to PR #45, then finish CI and automated review, address findings, and merge only when required gates are green.
+1. Finish PR #45 CI and automated review, address findings, and merge only when required gates are green.
 2. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with unit and integration tests.
 3. Continue the rebrand audit without changing package/application IDs or data paths until compatibility and migration behavior are proven.
 4. Continue in the master plan's order; do not treat the checklist or CI pass as completion of the whole app audit.
+
+## Model-start lifecycle audit checkpoint
+
+- The text-model test screen loads through `activeModelService`; public text load/unload operations use the shared FIFO `modelResidencyManager` lock. Windows llama-server tracks children and awaits termination in `stopChild` on unload/shutdown (#42). This confirms protections exist, but does not reproduce the user's model-test/close/new-model failure.
+- Follow-up: inspect `desktop/lib/childLifecycle.cjs`, exercise rapid test/close/switch sequences on Windows, and test crash/timeout cleanup. Do not close the known issue based on static inspection alone.
 
 ## Known external validation limits
 
