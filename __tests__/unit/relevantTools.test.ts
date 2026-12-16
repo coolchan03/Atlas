@@ -18,6 +18,9 @@ describe('sending only the tools a message needs', () => {
   it('keeps a tool already used in this chat for the follow-up', () => {
     expect(relevantTools('and for 300?', ALL, { used: ['calculator'] })).toContain('calculator');
   });
+  it('keeps enabled skill activation available for the model to choose', () => {
+    expect(relevantTools('hello', ['activate_skill'])).toEqual(['activate_skill']);
+  });
   it('offers scoped attachment reading for document questions and treats it as read-only', () => {
     expect(relevantTools('Find the unique sentence near the end of the attached document', ALL)).toContain('read_attached_document');
     expect(relevantTools('and what about the fees?', ['read_attached_document'], { chatHasAttachments: true })).toContain('read_attached_document');

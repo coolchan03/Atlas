@@ -43,6 +43,26 @@ export function relevance(message: string, skill: Skill): number {
 /** Skill text that fits: the model's context decides how much room there is. */
 export const skillBudgetChars = (contextTokens: number) => (contextTokens <= 4096 ? 1500 : contextTokens <= 8192 ? 3500 : 6000);
 
+/** Bounded instructions and only the reference passages relevant to this request. */
+export function skillInstructions(skill: Skill, message: string, contextTokens: number): string {
+  const room = skillBudgetChars(contextTokens);
+  const files = skill.resources ?? [];
+  const bodyRoom = files.length ? Math.round(room * 0.65) : room;
+  const body = skill.body.length > bodyRoom ? `${skill.body.slice(0, bodyRoom).trimEnd()}\n[... the rest of this skill was left out to fit the model's memory]` : skill.body;
+  const refs = files.length ? relevantReferences(message, files, room - body.length) : [];
+  const references = refs.length ? `\n\nFROM THE SKILL'S REFERENCE FILES (${files.map((f) => f.name).join(', ')}; only the parts that match the request):\n${refs.join('\n\n')}` : '';
+  const hint = skill.body.length > bodyRoom && skillSteps(skill.body).length >= 2 ? `\n[This skill is long. To do the whole job, call work_in_steps with skill "${skill.name}" and the job in the user's words.]` : '';
+  return `SKILL "${skill.name}" (instructions the user enabled; follow them for this request):\n${body}${references}${hint}`;
+}
+
+/** All enabled skills, with short descriptions so the model can choose without loading every instruction file. */
+export function skillCatalog(skills: Skill[]): string {
+  const enabled = skills.filter((s) => s.enabled);
+  if (!enabled.length) return '';
+  const lines = enabled.map((s) => `- /${s.name}: ${s.description.replace(/\s+/g, ' ').slice(0, 48)}`);
+  return `\n\nEnabled skills (load a matching skill with activate_skill before following its detailed instructions):\n${lines.join('\n')}`;
+}
+
 /** Needs a clear match: a name word, or three description words. */
 const MIN_SCORE = 3;
 
@@ -93,21 +113,13 @@ export function relevantReferences(message: string, resources: Array<{ name: str
 
 /** The note added under the chat's instructions, or '' when no skill applies. */
 /** `limits` is the model's context size, or that and the skills the chosen agent specialises in. */
-export function skillsNote(message: string, skills: Skill[], limits: number | { contextTokens: number; specialist?: string[]; approved?: Skill }): string {
-  const { contextTokens, specialist = [], approved } = typeof limits === 'number' ? { contextTokens: limits } : limits;
+export function skillsNote(message: string, skills: Skill[], limits: number | { contextTokens: number; specialist?: string[]; approved?: Skill; activationAvailable?: boolean }): string {
+  const { contextTokens, specialist = [], approved, activationAvailable = false } = typeof limits === 'number' ? { contextTokens: limits } : limits;
   // A skill the person said yes to (matched by meaning) counts when no keyword picked one.
   const skill = pickSkill(message, skills, specialist) ?? approved;
-  if (!skill) return '';
-  const room = skillBudgetChars(contextTokens);
-  const files = skill.resources ?? [];
-  // A skill with reference files keeps most of its room for its instructions and gives the rest to the parts of the files the request is about.
-  const bodyRoom = files.length ? Math.round(room * 0.65) : room;
-  const body = skill.body.length > bodyRoom ? `${skill.body.slice(0, bodyRoom).trimEnd()}\n[... the rest of this skill was left out to fit the model's memory]` : skill.body;
-  const refs = files.length ? relevantReferences(message, files, room - body.length) : [];
-  const references = refs.length ? `\n\nFROM THE SKILL'S REFERENCE FILES (${files.map((f) => f.name).join(', ')}; only the parts that match the request):\n${refs.join('\n\n')}` : '';
-  // A long skill written as steps is better done one step at a time than squeezed into the prompt: the model is pointed to the tool that does that.
-  const hint = skill.body.length > bodyRoom && skillSteps(skill.body).length >= 2 ? `\n[This skill is long. To do the whole job, call work_in_steps with skill "${skill.name}" and the job in the user's words.]` : '';
-  return `\n\nSKILL "${skill.name}" (instructions the user installed; follow them for this request):\n${body}${references}${hint}`;
+  const selected = skill ? `\n\n${skillInstructions(skill, message, contextTokens)}` : '';
+  const catalog = activationAvailable ? skillCatalog(skills) : '';
+  return selected || catalog ? `${selected}${catalog}` : '';
 }
 
 /** The skills that match a "/prefix" the person is typing, for the chips above the composer. Empty unless the message is only "/" plus letters. */

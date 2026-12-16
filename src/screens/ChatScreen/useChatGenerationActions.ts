@@ -492,7 +492,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
     + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
     + locationNote()
     + learnedNote(messageText)
-    + skillsNote(messageText, skillsFor(conversation?.agentId), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: agentSkillNames(conversation?.agentId), approved: turn.approved })
+    + skillsNote(messageText, skillsFor(conversation?.agentId), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: agentSkillNames(conversation?.agentId), approved: turn.approved, activationAvailable: enabledTools.includes('activate_skill') })
     + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
   return { enabledTools, rawPrompt, localToolSupport };
 }

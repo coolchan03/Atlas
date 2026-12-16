@@ -5,6 +5,7 @@ import { DRAFT_TOOL_SPECS } from './draftToolSpecs';
 import { PERSON_TOOL_SPECS } from './personToolSpecs';
 import { RESUME_TOOL_SPECS } from './resumeToolSpecs';
 import { WORK_TOOL_SPECS } from './workToolSpecs';
+import { SKILL_TOOL_SPECS } from '../../skills/skillToolSpec';
 import { ROLE_TOOL_SPECS } from './roleToolSpecs';
 import { CODING_TOOL_DEF } from '../../coding/codingTool';
 import { GAME_SHEET_TOOL_SPECS } from '../../game/gameSheetTool'; import { STATEMENT_TOOL_SPECS } from '../../accounting/statementTool'; import { PDF_TOOL_SPECS } from '../pdf/pdfTool'; import { toolOfferedHere, SHELL_TOOL_SPECS } from './shellTool'; import { DATABASE_TOOL_SPECS } from '../../database/dbTool'; import { CRM_TOOL_SPECS } from '../../crm/crmTool'; import { DOCUMENT_EDIT_TOOL_SPECS } from '../../documents/documentEdit'; import { OFFICE_CREATE_TOOL_SPECS } from '../../documents/officeCreate'; import { PDF_EDIT_TOOL_SPECS } from '../../pdfEdit/pdfEditTool'; import { GIT_STEPS_TOOL_SPECS } from '../../coding/gitStepsTool'; import { MINI_APP_TOOL_SPECS } from '../../miniapp/miniApp'; import { YOUTUBE_TOOL_SPECS } from '../../youtube/fetchTranscript';
@@ -354,6 +355,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     description: "Look up the FDA label of a medicine by brand or generic name: what it is for, dose, warnings, who must not use it and interactions, in the manufacturer's own words. Use when the user asks about a medicine, a dose, a side effect or whether two medicines mix. Needs a connection for a first lookup; labels looked up before work offline. Quote the label and say it is not medical advice.",
     parameters: { name: { type: 'string', description: 'The medicine, brand or generic name, for example ibuprofen or Advil', required: true } },
   },
+  ...SKILL_TOOL_SPECS,
   {
     id: 'work_in_steps', name: 'work_in_steps', displayName: 'Do a big job in steps', icon: 'list',
     description: "Do a job that has several parts, or that works on a long text, in small steps instead of all at once. The job is split into short steps and each is done on its own, so nothing is forgotten or cut off. Use it when the user asks for several things in one message (for example summarise, then list the actions, then write an email), or gives a long text and wants more than one thing done with it. Pass the job in the user's words, and the text when there is one.",
@@ -490,11 +492,9 @@ export function getToolsAsOpenAISchema(enabledToolIds: string[]) {
       },
     }));
 }
-
 export function buildToolSystemPromptHint(enabledToolIds: string[]): string {
   const enabledTools = AVAILABLE_TOOLS.filter(t => enabledToolIds.includes(t.id));
   if (enabledTools.length === 0) return '';
-
   const toolList = enabledTools.map(t => `- ${t.name}: ${t.describe?.() ?? t.description}`).join('\n');
   return `\n\nTools available:\n${toolList}\nUse these tools proactively and precisely - call the right tool at the right moment rather than guessing or saying you cannot help.`;
 }

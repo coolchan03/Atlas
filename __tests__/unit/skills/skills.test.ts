@@ -103,6 +103,15 @@ describe('choosing a skill for a message', () => {
     expect(note).toMatch(/left out to fit/);
     expect(skillBudgetChars(16384)).toBeGreaterThan(skillBudgetChars(4096));
   });
+
+  it('shows the model the enabled skill catalog only when the activation capability is available', () => {
+    const disabled = { ...poems, name: 'disabled-poet', enabled: false };
+    expect(skillsNote('hello', [notes, disabled], { contextTokens: 4096 })).toBe('');
+    const note = skillsNote('hello', [notes, disabled], { contextTokens: 4096, activationAvailable: true });
+    expect(note).toContain('/summarize-meeting-notes: Turn raw meeting notes');
+    expect(note).not.toContain('disabled-poet');
+    expect(note).toContain('activate_skill');
+  });
 });
 
 describe('files that come with a skill', () => {

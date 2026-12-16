@@ -21,7 +21,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 | Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; PR #45 removes project chats from the global personal-notes index; merged PRs #48–#49 add explicit descendant document sharing and child-to-parent content sharing. This branch also scopes learned claims and claim conflict checks to their archived subject, and learned-knowledge answers to the active project. Still review every retrieval/index/export path and migrate legacy folder-sharing choices deliberately. |
 | Permission presets and operation previews for sensitive writes | Partial | Central tool policy/approval infrastructure exists. Merged PR #46 fixes two confirmed tool-list bypasses. Still verify every destructive/file/network/tool path uses central enforcement and previews show before/after diffs. |
 | Atlantis identity, with Atlas as the offline emergency agent | In progress | PR #50 updates app labels, desktop product name, web metadata and icons while preserving app IDs, storage paths, deep links and release tags. Remaining: CI, full visible-string audit, platform builds, Windows installed-upgrade/portable validation and Atlas emergency-agent behavior. |
-| Agent/tool/skill consolidation and discovery | Partial / unaudited | Existing registries and capability-specific modules exist. Need inventory duplicates, classify tools vs skills vs agents vs project resources, and improve discoverability without rebuilding working utilities. |
+| Agent/tool/skill consolidation and discovery | Partial | Added a switchable Installed skills capability. When enabled, the model sees a bounded list of enabled skills and can load one skill's bounded instructions/relevant references. The activation tool is read-only and grants no other tool permissions. Still consolidate duplicated utilities and improve discovery of tools, agents, project resources and widgets. |
 | Project templates, business practice workspace and roundtable | Partial | PR #50 adds a Business project type and project-scoped roundtable entry point; existing My Practice CRM and CEO/CFO/HR roles were confirmed present. Lead tracking and project-wide memory still need requirement-by-requirement runtime verification. |
 | Windows desktop menus, panels, layout, search and session restoration | Partial | Native application menu exists (#40). User deferred visual redesign for discussion; do not claim the desktop UX overhaul is complete. Audit and document behavior before implementation. |
 | Reusable widgets, artifacts, generated-code viewer and safe execution | Partial / unaudited | Existing widget, artifact and sandbox modules exist. Verify inline/expanded surfaces, versioning, code viewer controls, and actual isolation before describing execution as sandboxed. |
@@ -102,6 +102,12 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Ordinary project chats are also excluded from global reply-feedback learning; moving a personal chat into a project removes prior excerpts. Deleting or protecting a chat removes related global excerpts and remote-send metadata. Bank-statement CSV writes now propagate their conversation scope.
 - Added end-to-end regressions to coding memory, device file tools, reply-feedback storage/UI and remote-send history. Verification: 5 integration suites / 20 tests passed; full `npx tsc --noEmit` passed; `git diff --check` passed. Changed-file ESLint initially identified the 500-line limit in `chatStore.ts`; removed one blank line and rerunning lint before commit.
 
+## Model-directed installed-skill activation (current batch)
+
+- Added the switchable `activate_skill` read-only capability. With it enabled, the chat prompt lists enabled skill names and concise descriptions; the model can request one by exact name and receives only its bounded instructions plus matching reference passages. The skill tool cannot enable or invoke any other tool. Disabled skills, unknown skills and missing chats are rejected.
+- Added an Installed skills permission group, wired skill activation into the capability filter, and updated the Skills screen explanation. Existing automatic skill matching and `/skill-name` commands remain available.
+- Added unit coverage for catalog visibility, permission-group enable/disable and relevance filtering, plus an integration test that loads a skill/reference and rejects a disabled skill. Focused verification: 5 suites / 31 tests passed; TypeScript passed; ESLint and `git diff --check` passed. This change is not yet pushed or covered by GitHub CI.
+
 ## Project-scoped autonomous learning retrieval (current branch)
 
 - Audit finding: learned-knowledge answers read claims across every learning subject, even when a chat supplied a project ID. Claim ingest also compared reports from projects on the same topic, allowing unrelated projects to create false conflicts or share supporting sources. Legacy claims without an archived owner were included in every project-scoped read.
@@ -126,10 +132,10 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Next priorities
 
-1. Finish PR #50 regression CI and exact-commit Windows packaging, review its visible-string/platform migration, then merge it.
-2. Finish changed-file lint/diff validation for this branch, update its PR scope, push and validate the private-task/widget and project-learning isolation changes together.
-3. Audit remaining incognito/project retrieval, export, indexing and background persistence paths; fix confirmed leaks with tests.
-4. Continue the learning loop gaps with capped agent lessons and a low-risk consolidation/evaluation design, then return to the master plan in priority order. The visual redesign remains deferred for discussion; this checklist is not completion of the full app audit.
+1. Finish the requested feature changes before expanding the broad audit: improve business-practice project defaults, roundtable roles, lead tracking and project-scoped memory based on the existing implementations.
+2. Consolidate document/file actions and progressively disclose specialized tools; keep destructive operations behind previews/approval.
+3. Continue the requested learning-loop work with evidence-backed memory consolidation and evaluation, then implement the remaining capability, artifact and platform requests in master-plan order.
+4. After the requested feature batch, resume the broad privacy, retrieval, export, indexing and background-persistence audit. The visual redesign remains deferred for discussion; this checklist is not completion of the full app audit.
 
 ## Known external validation limits
 

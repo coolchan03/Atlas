@@ -74,6 +74,21 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'edit_document' || call.name === 'edit_spreadsheet' || call.name === 'edit_presentation') return (await import('../../documents/documentEdit')).runDocumentEditTool(call.arguments ?? {}, call.name);
   if (call.name === 'youtube_transcript') return (await import('../../youtube/fetchTranscript')).runYoutubeTool(call.arguments ?? {});
   if (call.name === 'statement_to_csv') return (await import('../../accounting/statementTool')).runStatementTool(call.arguments ?? {}, call.context?.conversationId);
+  if (call.name === 'activate_skill') {
+    const name = requireString(call, 'skill')?.trim().toLowerCase().replace(/^\//, '');
+    if (!name) throw new Error('Choose a skill from the available skills list.');
+    if (!call.context?.conversationId) throw new Error('An active chat is required to load a skill.');
+    const conversation = require('../../stores/chatStore').useChatStore.getState().conversations
+      .find((item: { id: string }) => item.id === call.context?.conversationId);
+    if (!conversation) throw new Error('This chat no longer exists; no skill was loaded.');
+    const skill = require('../../skills/agentSkills').skillsFor(conversation.agentId)
+      .find((item: { name: string; enabled: boolean }) => item.enabled && item.name === name);
+    if (!skill) throw new Error(`The skill "${name}" is not enabled for this chat.`);
+    return require('../../skills/selectSkills').skillInstructions(
+      skill, String(call.arguments?.request ?? ''),
+      require('../../stores/appStore').useAppStore.getState().settings.contextLength || 4096,
+    );
+  }
   if (call.name === 'game_sheet') return (await import('../../game/gameSheetTool')).runGameSheetTool(call.arguments ?? {});
   if (call.name === 'build_mini_app') return (await import('../../miniapp/miniApp')).runMiniAppTool(call.arguments ?? {});
   if (call.name === 'people_crm') return (await import('../../crm/crmTool')).runCrmTool(call.arguments ?? {});

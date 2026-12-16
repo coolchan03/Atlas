@@ -15,6 +15,11 @@ describe('tool permission groups', () => {
     expect(on).toContain('web_search');
     expect(withGroup(on, files, false)).toEqual(['web_search']);
   });
+  it('lets the person enable or block model skill activation', () => {
+    expect(TOOL_GROUPS.find((g) => g.id === 'skills')?.tools).toEqual(['activate_skill']);
+    expect(withGroup([], ['activate_skill'], true)).toEqual(['activate_skill']);
+    expect(withGroup(['activate_skill'], ['activate_skill'], false)).toEqual([]);
+  });
   it('keeps study, maths and project-document tools out of regular chats', () => {
     const all = ['web_search', 'study_math', 'science_data', 'study_helpers', 'update_project_document', 'search_knowledge_base'];
     expect(applyProjectScope(all, false)).toEqual(['web_search']);

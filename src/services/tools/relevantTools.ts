@@ -21,6 +21,7 @@ function reachesSomeone(message: string): boolean {
 }
 
 const TRIGGERS: Record<string, RegExp> = {
+  activate_skill: /./, // the model chooses from the enabled skill catalog for this task
   web_search: ASKS_FACT,
   read_url: /\b(http|www\.|\.com|\.org|link|url|article|page|website|site)\b/i,
   calculator: /\d|\b(calculate|compute|sum|total|percent|percentage|average|divide|multiply|plus|minus|times|tip|convert|squared|root)\b/i,
