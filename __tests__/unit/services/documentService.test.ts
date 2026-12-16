@@ -686,6 +686,30 @@ describe('DocumentService', () => {
     });
   });
 
+  describe('Windows desktop file picker URIs', () => {
+    const originalPlatform = Platform.OS;
+    beforeEach(() => {
+      Object.defineProperty(Platform, 'OS', { value: 'windows', configurable: true });
+      mockedRNFS.exists.mockResolvedValue(true);
+      mockedRNFS.stat.mockResolvedValue({ size: 32, isFile: () => true } as any);
+      mockedRNFS.readFile.mockResolvedValue('03/02/2026 CHECKING DEPOSIT 25.00' as any);
+    });
+    afterEach(() => {
+      Object.defineProperty(Platform, 'OS', { value: originalPlatform, configurable: true });
+    });
+
+    it('reads a native drive-path file URI and stores the durable chat attachment', async () => {
+      const pickedUri = 'file:///C:/Users/Alex/Documents/bank%20statement.txt';
+
+      const attachment = await documentService.processDocumentFromPath(pickedUri, 'bank statement.txt');
+
+      expect(mockedRNFS.readFile).toHaveBeenCalledWith(pickedUri, 'utf8');
+      expect(mockedRNFS.copyFile).toHaveBeenCalledWith(pickedUri, expect.stringContaining('/attachments/'));
+      expect(attachment?.uri).toContain('/attachments/');
+      expect(attachment?.textContent).toContain('CHECKING DEPOSIT');
+    });
+  });
+
   // ========================================================================
   // formatForContext edge cases
   // ========================================================================
