@@ -1,4 +1,4 @@
-import { canStartNow, displayTitle, portableTask, progressPercent, trackTask, useTasks } from '../../src/tasks/taskRegistry';
+import { canStartNow, displayTitle, migrateTaskState, persistedTasks, portableTask, progressPercent, trackTask, useTasks } from '../../src/tasks/taskRegistry';
 
 const reset = () => useTasks.setState({ tasks: [] });
 beforeEach(reset);
@@ -35,6 +35,21 @@ describe('UX-13 task registry', () => {
   it('a protected project name is never shown', () => {
     expect(displayTitle({ title: 'Adding files to Taxes 2026', protectedScope: true })).toBe('Protected item');
     expect(displayTitle({ title: 'Adding files to Notes' })).toBe('Adding files to Notes');
+  });
+  it('keeps session-only task progress in memory but excludes it from persistent task history', () => {
+    const id = useTasks.getState().start({ type: 'other', title: 'Working through steps', sessionOnly: true });
+    useTasks.getState().update(id, { stage: 'Private appointment with Alex', checkpoint: 'Sensitive notes' });
+
+    expect(useTasks.getState().tasks[0]).toMatchObject({ sessionOnly: true, stage: 'Private appointment with Alex' });
+    expect(persistedTasks(useTasks.getState().tasks)).toEqual([]);
+  });
+  it('removes legacy step-task logs during the task-store migration', () => {
+    const migrated = migrateTaskState({ tasks: [
+      { id: 'legacy-step', title: 'Working through steps', stage: 'Private plan details' },
+      { id: 'ordinary', title: 'Download a model' },
+    ] });
+
+    expect(migrated.tasks.map((task) => task.id)).toEqual(['ordinary']);
   });
   it('cancel stops at a safe point and is never reported as done; retry runs the same work again', async () => {
     let runs = 0;

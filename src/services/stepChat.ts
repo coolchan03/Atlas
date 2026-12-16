@@ -11,6 +11,7 @@ import { runGatedTool } from './tools/toolGate';
 import { toolsForConversation } from './tools/chatTools';
 import { workThroughSteps } from './stepRunner';
 import type { StepResult } from './stepRunner';
+import { isSessionOnlyChat } from './tools/chatPrivacy';
 
 /** The tools this chat may use: the chat's own list when it has one, else the app's, and only tools that exist. */
 export function enabledToolsFor(conversation: { enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean } | undefined): string[] {
@@ -40,7 +41,7 @@ export async function runStepsInChat(conversationId: string, text: string): Prom
   let stoppedByPerson = false;
   const saveUser = () => { if (!saved) { saved = true; chat.addMessage(conversationId, { role: 'user', content: text }); } };
   try {
-    const outcome = await trackTask({ type: 'other', title: 'Working through steps' }, async (ctl) => {
+    const outcome = await trackTask({ type: 'other', title: 'Working through steps', sessionOnly: isSessionOnlyChat(conversationId) }, async (ctl) => {
       const poll = setInterval(() => { if (ctl.cancelled()) abort.abort(); }, 500);
       try {
         return await workThroughSteps(text, {

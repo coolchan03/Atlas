@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/attachment-durability`, PR #52, based on the latest `main`. PRs #45–#49 and #51 are merged; PR #50 is open with passing core checks and an exact-commit Windows package check in progress. PR #52 checks are running.
+- Current development branch: `fix/private-chat-task-retention`, based on `main` after PR #52 merged. PRs #45–#49, #51 and #52 are merged; PR #50 remains open with refreshed core and Windows package checks running on commit `6ed70b8a1`.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -17,7 +17,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 | Windows chat attachment path, including document parsing and large-document retrieval | Partial | #41 fixed Windows file drops/routing; #43 added long-document retrieval; #44 added on-device OCR for scanned PDFs. This branch fixes silent fallback to an external/temporary URI when saving the durable attachment copy fails, and adds restart coverage. Still needs end-to-end Windows user testing with PDF, DOCX, TXT, CSV and XLSX, unusual paths, multiple/large files, retries and unique-sentence retrieval. |
 | Android regular ARM64 APK from current code | Complete for packaging | Build 584 is published with a single ARM64 APK; physical-device install/use still needs validation. |
 | Windows release from current code | Complete for packaging | Build 81 release is published with setup, portable and flash-drive assets. Physical user-machine validation remains. |
-| Preserve private-chat persistence and prevent incognito retrieval | Partial | Merged PR #45 blocks project/PIN-protected chats from global Ask-my-notes and omits About You/profile, saved facts, journal context and agent memories from private/PIN prompts. Merged PR #51 filters ephemeral private-chat tool calls from global Tool Audit history. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
+| Preserve private-chat persistence and prevent incognito retrieval | Partial | Merged PR #45 blocks project/PIN-protected chats from global Ask-my-notes and omits About You/profile, saved facts, journal context and agent memories from private/PIN prompts. Merged PR #51 filters ephemeral private-chat tool calls from global Tool Audit history. This branch fixes two more confirmed paths: generated step progress persisted in Task Center without chat privacy metadata, and a global widget source exposed project/locked chat titles. Continue auditing exports, backups, indexing, sync, diagnostics and tool side effects. |
 | Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; PR #45 removes project chats from the global personal-notes index; merged PRs #48–#49 add explicit descendant document sharing and child-to-parent content sharing. Still review every retrieval/index/export path and migrate legacy folder-sharing choices deliberately. |
 | Permission presets and operation previews for sensitive writes | Partial | Central tool policy/approval infrastructure exists. Merged PR #46 fixes two confirmed tool-list bypasses. Still verify every destructive/file/network/tool path uses central enforcement and previews show before/after diffs. |
 | Atlantis identity, with Atlas as the offline emergency agent | In progress | PR #50 updates app labels, desktop product name, web metadata and icons while preserving app IDs, storage paths, deep links and release tags. Remaining: CI, full visible-string audit, platform builds, Windows installed-upgrade/portable validation and Atlas emergency-agent behavior. |
@@ -82,17 +82,24 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - `writing/projectActions.scopeOf` now includes a nested branch only while every child on that path allows parent access. A visited set bounds traversal for malformed imported/synced project cycles. CPA-generated exam projects opt in because their study folder intentionally aggregates study material. Project hierarchy and CPA progress continue to use their own structural scope.
 - Verification before merge: 4 suites, 41 tests passed across project editor, folder action scope, CPA hierarchy and project tree; after the cycle guard, the focused folder action suite, ESLint and full TypeScript check passed. PR #49 is merged. Legacy child projects remain shared by default for compatibility and need a migration/consent strategy before tightening their default.
 
-## Attachment persistence across Windows restarts (current branch)
+## Attachment persistence across Windows restarts (merged PR #52)
 
 - Audit finding: `DocumentService.savePersistentCopy` treated a rejected or incomplete copy as success and fell back to the picked source URI. On Windows that URI can refer to an external-drive file granted only for the current desktop process, so a chat could look ready but lose access after the app restarted.
 - Changed `src/services/documentService.ts` to require the durable copy to exist and to fail processing with a retryable user-facing error if copy/verification fails. Partial destination files are removed; the original temporary copy is still cleaned up by the existing `finally` path.
 - Added unit coverage for copy rejection and for a copy operation that resolves without producing a destination. Added `desktop/test/attachment-durability-test.cjs`, which copies a uniquely marked file from a path containing spaces, reloads the desktop filesystem module to simulate a fresh process, verifies the app-data copy remains readable, and confirms the old external grant is gone.
-- Verification: 3 focused Jest suites passed (164 tests); the complete desktop test suite passed. TypeScript, changed-file ESLint and `git diff --check` passed. PR #52 is open; its current GitHub checks are pending.
+- Verification: 3 focused Jest suites passed (164 tests); the complete desktop test suite passed. TypeScript, changed-file ESLint and `git diff --check` passed. PR #52 merged to `main` as `dae2de0d8` after both core checks passed.
+
+## Incognito task retention and global widget source audit (current branch)
+
+- Audit finding: `runStepsInChat` wrote step titles, stages, model names and errors to the globally persisted Task Center store without marking private/protected chat scope. `recentChatTitles` exposed project chat titles and did not filter locked/sealed chats; filtering only `isPrivate` was insufficient.
+- `src/services/stepChat.ts` now marks tasks from private, PIN-protected, protected-project or unknown chats as session-only. `src/tasks/taskRegistry.ts` keeps those tasks visible during the current session but excludes them from persistence, and migrates away legacy persisted `Working through steps` entries that cannot be safely attributed to a chat.
+- `src/widgets/canvas/canvasSources.ts` now limits the global recent-chat source to ordinary, unfiled, unarchived chats; project, incognito, locked and sealed chat titles are excluded.
+- Added regressions in task registry, step-chat and widget source tests. Verification: 3 focused Jest suites passed (22 tests); changed-file ESLint, full TypeScript and `git diff --check` passed. GitHub validation is pending after the PR is opened.
 
 ## Next priorities
 
-1. Finish PR #50 regression CI, review its visible-string/platform migration, then merge it.
-2. Complete and merge the attachment durability fix; continue manual Windows attachment scenarios when a Windows runtime/user document is available.
+1. Finish PR #50 regression CI and exact-commit Windows packaging, review its visible-string/platform migration, then merge it.
+2. Open and validate the incognito task-retention/widget-source fix; continue manual Windows attachment scenarios when a Windows runtime/user document is available.
 3. Audit remaining incognito/project retrieval, export, indexing and background persistence paths; fix confirmed leaks with tests.
 4. Continue the master plan in priority order; the visual redesign remains deferred for discussion, and this checklist is not completion of the full app audit.
 

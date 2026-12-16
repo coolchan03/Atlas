@@ -7,6 +7,7 @@ import { useChatStore, useAppStore } from '../../../src/stores';
 import { useAgentStore } from '../../../src/stores/agentStore';
 import { useProjectStore } from '../../../src/stores/projectStore';
 import { runStepsInChat, stepSummary, enabledToolsFor } from '../../../src/services/stepChat';
+import { useTasks, persistedTasks } from '../../../src/tasks/taskRegistry';
 
 const plan = (steps: unknown[]) => (system: string) => Promise.resolve(system.startsWith('You break') ? JSON.stringify(steps) : system.startsWith('Write the final') ? 'Final answer.' : 'step result');
 
@@ -15,6 +16,7 @@ beforeEach(() => {
   useChatStore.setState({ conversations: [], activeConversationId: null } as any);
   useAgentStore.setState({ agents: [] } as any);
   useProjectStore.setState({ projects: [] } as any);
+  useTasks.setState({ tasks: [] });
   useAppStore.getState().updateSettings({ enabledTools: ['calculator'] } as any);
 });
 
@@ -99,5 +101,16 @@ describe('work through steps in a chat', () => {
 
     expect(mockAsk.mock.calls[0][0]).not.toContain('calculator');
     expect(mockTool).not.toHaveBeenCalled();
+  });
+
+  it('keeps incognito step progress in memory and out of persisted task history', async () => {
+    const id = useChatStore.getState().createConversation('m', 'Private', undefined, true);
+    mockAsk.mockImplementation(plan([{ title: 'private calculation', tool: 'calculator', args: { expression: '1+1' } }]));
+    mockTool.mockResolvedValue({ content: '2' });
+
+    await runStepsInChat(id, 'calculate something private');
+
+    expect(useTasks.getState().tasks[0]).toMatchObject({ sessionOnly: true });
+    expect(persistedTasks(useTasks.getState().tasks)).toEqual([]);
   });
 });

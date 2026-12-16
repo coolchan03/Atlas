@@ -40,10 +40,17 @@ async function weatherLines(): Promise<string[]> {
   return lines;
 }
 
-function recentChatTitles(): string[] {
+export function recentChatTitles(): string[] {
   const { useChatStore } = require('../../stores/chatStore');
-  const chats = (useChatStore.getState().conversations ?? []) as Array<{ title: string; updatedAt: string; isPrivate?: boolean; isArchived?: boolean }>;
-  return chats.filter((c) => !c.isPrivate && !c.isArchived).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5).map((c) => c.title);
+  const chats = (useChatStore.getState().conversations ?? []) as Array<{
+    title: string; updatedAt: string; isPrivate?: boolean; isArchived?: boolean;
+    pinVerifier?: string; protectedBlob?: unknown; projectId?: string;
+  }>;
+  return chats
+    .filter((c) => !c.isPrivate && !c.pinVerifier && !c.protectedBlob && !c.projectId && !c.isArchived)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 5)
+    .map((c) => c.title);
 }
 
 function miniAppNames(): string[] {

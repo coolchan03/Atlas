@@ -18,6 +18,8 @@ export interface Task {
   id: string; type: TaskType; title: string;
   /** Shown instead of a private project or chat name when that item is protected. */
   scopeLabel?: string; protectedScope?: boolean;
+  /** Live in this session only; private-chat task details must never enter persistent history. */
+  sessionOnly?: boolean;
   status: TaskStatus; stage?: string;
   /** Only when the total is known; otherwise the screen shows the stage and no percentage. */
   completed?: number; total?: number;
@@ -37,7 +39,7 @@ const ACTIVE: TaskStatus[] = ['queued', 'running'];
 
 interface State {
   tasks: Task[];
-  start: (t: { type: TaskType; title: string; scopeLabel?: string; protectedScope?: boolean; retryable?: boolean }) => string;
+  start: (t: { type: TaskType; title: string; scopeLabel?: string; protectedScope?: boolean; sessionOnly?: boolean; retryable?: boolean }) => string;
   update: (id: string, patch: Partial<Pick<Task, 'stage' | 'completed' | 'total' | 'checkpoint'>>) => void;
   finish: (id: string) => void;
   fail: (id: string, error: string, retryable?: boolean) => void;
@@ -66,6 +68,22 @@ export function canStartNow(tasks: Task[], type: TaskType): boolean {
 
 export const isActive = (t: Task): boolean => ACTIVE.includes(t.status);
 const touch = (t: Task, patch: Partial<Task>): Task => ({ ...t, ...patch, updatedAt: Date.now() });
+
+/** Private-session jobs remain visible while the app is open but are never serialized to device storage. */
+export function persistedTasks(tasks: Task[]): Task[] {
+  return tasks.filter((task) => !task.sessionOnly).map(portableTask);
+}
+
+/** Remove old step-task entries created before private chats marked their progress as session-only. */
+export function migrateTaskState(persisted: unknown, version = 0): Pick<State, 'tasks'> {
+  const tasks = (persisted as { tasks?: Task[] } | null)?.tasks;
+  if (!Array.isArray(tasks)) return { tasks: [] };
+  return {
+    tasks: tasks
+      .filter((task) => !task.sessionOnly && !(version === 0 && task.title === 'Working through steps'))
+      .map(portableTask),
+  };
+}
 
 /** Work that can be run again, by task id. Lives in memory only: after the app is killed a job has to be started again by the person. */
 const runners = new Map<string, () => void>();
@@ -100,7 +118,13 @@ export const useTasks = create<State>()(persist((set, get) => ({
     rerun();
     return true;
   },
-}), { name: 'atlas-tasks', storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ tasks: s.tasks.slice(0, 100).map(portableTask) }) }));
+}), {
+  name: 'atlas-tasks',
+  storage: createJSONStorage(() => AsyncStorage),
+  version: 1,
+  migrate: (persisted, version) => migrateTaskState(persisted, version),
+  partialize: (s) => ({ tasks: persistedTasks(s.tasks).slice(0, 100) }),
+}));
 
 /** Do not persist private task titles, paths, checkpoint values, or error messages. */
 export function portableTask(t: Task): Task {
@@ -152,7 +176,7 @@ type Control = { id: string; progress: (p: { stage?: string; completed?: number;
  * Retry runs the same work again while the app is alive. A cancelled job is never marked done.
  */
 export async function trackTask<T>(
-  meta: { type: TaskType; title: string; scopeLabel?: string; protectedScope?: boolean; retryable?: boolean },
+  meta: { type: TaskType; title: string; scopeLabel?: string; protectedScope?: boolean; sessionOnly?: boolean; retryable?: boolean },
   work: (ctl: Control) => Promise<T>,
 ): Promise<T | undefined> {
   const id = useTasks.getState().start(meta);
