@@ -12,7 +12,7 @@ import { toolsForConversation } from './tools/chatTools';
 import { workThroughSteps } from './stepRunner';
 import type { StepResult } from './stepRunner';
 import { isSessionOnlyChat } from './tools/chatPrivacy';
-import { setSessionOnlyDiagnostics } from '../utils/diagnosticPrivacy';
+import { enterSessionOnlyDiagnostics } from '../utils/diagnosticPrivacy';
 
 /** The tools this chat may use: the chat's own list when it has one, else the app's, and only tools that exist. */
 export function enabledToolsFor(conversation: { enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean } | undefined): string[] {
@@ -38,7 +38,7 @@ export async function runStepsInChat(conversationId: string, text: string): Prom
   const enabledTools = enabledToolsFor(conversation as { enabledTools?: string[] } | undefined);
   const projectId = conversation?.isPrivate ? undefined : (conversation as { projectId?: string } | undefined)?.projectId;
   const sessionOnly = isSessionOnlyChat(conversationId);
-  if (sessionOnly) setSessionOnlyDiagnostics(true);
+  const releaseDiagnostics = sessionOnly ? enterSessionOnlyDiagnostics() : undefined;
   const abort = new AbortController();
   let saved = false;
   let stoppedByPerson = false;
@@ -75,6 +75,6 @@ export async function runStepsInChat(conversationId: string, text: string): Prom
     chat.addMessage(conversationId, { role: 'assistant', content: `The steps could not be finished: ${String(e?.message || e)}` });
     return true;
   } finally {
-    if (sessionOnly) setSessionOnlyDiagnostics(false);
+    releaseDiagnostics?.();
   }
 }

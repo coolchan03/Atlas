@@ -3,6 +3,7 @@ import { startTurn } from '../../../src/services/tools/fetchedText';
 import { useToolApprovals } from '../../../src/services/tools/toolApprovals';
 import { useToolAudit } from '../../../src/services/tools/toolAudit';
 import { useToolKillSwitch } from '../../../src/services/tools/killSwitch';
+import { useChatStore } from '../../../src/stores/chatStore';
 import type { ToolCall, ToolResult } from '../../../src/services/tools/types';
 
 const CHAT = 'chat-gate-test';
@@ -13,6 +14,7 @@ beforeEach(() => {
   useToolApprovals.setState({ allowedByChat: {} });
   useToolAudit.setState({ entries: [] });
   useToolKillSwitch.setState({ engaged: false });
+  useChatStore.setState({ conversations: [], activeConversationId: null } as any);
 });
 
 describe('tool approval policy', () => {
@@ -31,6 +33,16 @@ describe('tool approval policy', () => {
     await runGatedTool(open, CHAT, run);
     await runGatedTool(save, CHAT, run);
     expect(run).toHaveBeenCalledTimes(3);
+  });
+  it.each(['start_role', 'role_status', 'answer_role', 'stop_role', 'needs_person'])('blocks persistent role tool %s in private chats even if the call is invented', async (toolName) => {
+    const privateChatId = useChatStore.getState().createConversation('m', 'Private', undefined, true);
+    const call: ToolCall = { id: `private-${toolName}`, name: toolName, arguments: { tasks: 'remember private detail' } };
+    const run = jest.fn(async () => doneResult(toolName));
+
+    const result = await runGatedTool(call, privateChatId, run);
+
+    expect(run).not.toHaveBeenCalled();
+    expect(result.error).toMatch(/device-wide saved task runner/);
   });
   it('refuses a send tool call without approval and runs it once the chat allows that tool', async () => {
     const call: ToolCall = { id: 'c1', name: 'browse_click', arguments: { selector: '#send' } };

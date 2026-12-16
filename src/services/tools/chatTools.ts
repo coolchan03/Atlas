@@ -8,8 +8,9 @@ import { useAgentStore } from '../../stores/agentStore';
 import { useChatStore } from '../../stores/chatStore';
 import { gateCodingTools } from '../../coding/codingChat';
 import { EXTRA_TOOL_GROUPS } from './extraTools';
+import { isSessionOnlyChat, SESSION_ONLY_BACKGROUND_TOOL_IDS } from './chatPrivacy';
 
-type ChatLike = { enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean } | null | undefined;
+type ChatLike = { id?: string; enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean } | null | undefined;
 
 /**
  * Tools that only make sense inside a project: the maths, science and study helpers, and the ones that read and
@@ -114,13 +115,15 @@ export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): st
   if (useAppStore.getState().settings.safeMode) return [];
   // Only the Coder writes or runs code: every other agent loses the coding tools, and the Coder always has its core set.
   const projectId = conv?.isPrivate ? undefined : conv?.projectId;
+  const sessionOnly = !!conv?.isPrivate || (!!conv?.id && isSessionOnlyChat(conv.id));
   // Project capabilities are defaults, not a permission override. Once the user has
   // saved a chat-specific list, honor it exactly (subject to project kind and coder limits).
   const includeProjectDefaults = !!projectId && !Array.isArray(conv?.enabledTools);
   const scoped = gateCodingTools(applyProjectScope(canonicalizeToolIds(chosenTools(conv, appDefaults)), !!projectId, {
     kind: projectKindOf(projectId), includeProjectDefaults,
   }), conv);
-  return projectId && projectKindOf(projectId) !== 'business' ? scoped.filter((t) => t !== 'practice_clients') : scoped;
+  const compatible = projectId && projectKindOf(projectId) !== 'business' ? scoped.filter((t) => t !== 'practice_clients') : scoped;
+  return sessionOnly ? compatible.filter((toolId) => !SESSION_ONLY_BACKGROUND_TOOL_IDS.has(toolId)) : compatible;
 }
 
 const LEGACY_DOCUMENT_TOOL_IDS = new Set(['read_file', 'read_attached_document', 'write_file', 'open_file', 'edit_document', 'edit_spreadsheet', 'edit_presentation', 'edit_pdf', 'create_document', 'create_spreadsheet', 'create_presentation', 'read_spreadsheet', 'write_pdf']);

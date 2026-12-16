@@ -8,6 +8,7 @@
 
 import { Platform } from 'react-native';
 import { useAppStore } from '../../../src/stores/appStore';
+import { useChatStore } from '../../../src/stores/chatStore';
 import { imageGenerationService } from '../../../src/services/imageGenerationService';
 import { localDreamGeneratorService } from '../../../src/services/localDreamGenerator';
 import { activeModelService } from '../../../src/services/activeModelService';
@@ -24,6 +25,8 @@ import { createONNXImageModel, createGeneratedImage, createMessage, createDownlo
 import { Message } from '../../../src/types';
 import { useModelFailureStore } from '../../../src/stores/modelFailureStore';
 import { OverridableMemoryError } from '../../../src/services/modelLoadErrors';
+import { appLogLines } from '../../../src/utils/appLog';
+import { omitSessionOnlyDiagnostics } from '../../../src/utils/diagnosticPrivacy';
 
 // Mock the services
 jest.mock('../../../src/services/localDreamGenerator');
@@ -181,6 +184,20 @@ describe('Image Generation Flow Integration', () => {
   });
 
   describe('Image Generation Lifecycle', () => {
+    it('does not retain private image-generation diagnostics', async () => {
+      const conversationId = setupWithConversation();
+      useChatStore.setState((state) => ({
+        conversations: state.conversations.map((c) => c.id === conversationId ? { ...c, isPrivate: true } : c),
+      }));
+      useAppStore.setState({ activeImageModelId: null, downloadedImageModels: [], settings: { ...useAppStore.getState().settings, enhanceImagePrompts: false } });
+      const logsBefore = appLogLines();
+
+      await imageGenerationService.generateImage({ prompt: 'PRIVATE IMAGE PROMPT MUST NOT ENTER DIAGNOSTICS', conversationId });
+
+      expect(omitSessionOnlyDiagnostics()).toBe(false);
+      expect(appLogLines()).toEqual(logsBefore);
+    });
+
     it('should update state during generation lifecycle', async () => {
       const imageModel = setupImageModelState();
 

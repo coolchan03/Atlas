@@ -62,4 +62,11 @@ describe('tool permission groups', () => {
     expect(toolsForConversation({ projectId: 'p1' })).not.toContain('practice_clients');
     expect(toolsForConversation({ enabledTools: ['practice_clients'] })).toContain('practice_clients');
   });
+  it('hides device-wide persistent role tasks from session-only chats', () => {
+    const privateTools = toolsForConversation({
+      isPrivate: true,
+      enabledTools: ['calculator', 'start_role', 'role_status', 'answer_role', 'stop_role', 'needs_person'],
+    });
+    expect(privateTools).toEqual(['calculator']);
+  });
 });

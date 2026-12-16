@@ -9,9 +9,12 @@ import { isToolAllowedForChat } from './toolApprovals';
 import { isToolKillSwitchEngaged } from './killSwitch';
 import { useToolAudit, summarizeToolInput, type ToolAuditStatus } from './toolAudit';
 import { hasFetchedTextThisTurn, markFetchedText } from './fetchedText';
-import { isSessionOnlyChat } from './chatPrivacy';
+import { isSessionOnlyChat, SESSION_ONLY_BACKGROUND_TOOL_IDS } from './chatPrivacy';
 
 function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefined): string | undefined {
+  if (isSessionOnlyChat(chatId) && SESSION_ONLY_BACKGROUND_TOOL_IDS.has(name)) {
+    return 'Role tools use one device-wide saved task runner, so they are unavailable in private or protected chats.';
+  }
   if (isToolKillSwitchEngaged()) return 'Tool use is turned off by the kill switch, so the tool was not run.';
   if (needsApproval(risk) && !isToolAllowedForChat(chatId, name)) {
     return `The "${name}" tool needs the person's yes for this chat (${risk}), so it was not run.`;
