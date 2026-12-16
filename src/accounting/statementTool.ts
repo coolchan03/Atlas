@@ -107,9 +107,10 @@ export function describeProcessedStatement(name: string, result: StatementResult
   return lines.join('\n');
 }
 
-function attachedStatement(fileName: string): { name: string; text: string; uri?: string; type: 'document' | 'image' } | null {
+function attachedStatement(fileName: string, conversationId?: string): { name: string; text: string; uri?: string; type: 'document' | 'image' } | null {
   const chat = useChatStore.getState();
-  const conversation = chat.conversations.find((c) => c.id === chat.activeConversationId);
+  const targetId = conversationId ?? chat.activeConversationId;
+  const conversation = chat.conversations.find((c) => c.id === targetId);
   const want = fileName.trim().toLowerCase();
   for (const message of [...(conversation?.messages ?? [])].reverse()) {
     for (const a of message.attachments ?? []) {
@@ -141,7 +142,7 @@ async function statementFromAttachment(found: NonNullable<ReturnType<typeof atta
 
 export async function runStatementTool(args: Record<string, unknown>, conversationId?: string): Promise<string> {
   const pasted = String(args.text ?? '').trim();
-  const found = pasted ? { name: 'the pasted text', text: pasted, type: 'document' as const } : attachedStatement(String(args.file_name ?? ''));
+  const found = pasted ? { name: 'the pasted text', text: pasted, type: 'document' as const } : attachedStatement(String(args.file_name ?? ''), conversationId);
   if (!found) return 'No statement is attached to this chat. Attach the PDF with the paperclip, or paste its text, then ask again.';
   const year = Number(args.year) || undefined;
   let statement: StatementResult;

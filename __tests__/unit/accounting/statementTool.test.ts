@@ -45,6 +45,24 @@ test('the tool reads the newest attached document of the open chat and saves the
   expect(written[0].content).toContain('12/02/2026');
 });
 
+test('the tool reads attachments from the originating chat if the person has switched chats mid-generation', async () => {
+  const originId = useChatStore.getState().createConversation('m', 'Origin');
+  const visibleId = useChatStore.getState().createConversation('m', 'Currently open');
+  useChatStore.getState().addMessage(originId, { role: 'user', content: 'convert origin', attachments: [{ id: 'origin-file', type: 'document', uri: 'file:///origin.pdf', fileName: 'origin.pdf', textContent: STATEMENT }] });
+  useChatStore.getState().addMessage(visibleId, { role: 'user', content: 'other statement', attachments: [{ id: 'visible-file', type: 'document', uri: 'file:///visible.pdf', fileName: 'visible.pdf', textContent: STATEMENT }] });
+  useChatStore.getState().setActiveConversation(visibleId);
+  const { documentService } = require('../../../src/services/documentService');
+  const expected = processStatement({ fileName: 'origin.pdf', pages: [{ source: 'text', text: STATEMENT }] }, emptyRules(), { year: 2026 });
+  const copy = jest.spyOn(documentService, 'withLocalCopy').mockImplementation(withLocalPdf as typeof documentService.withLocalCopy);
+  jest.spyOn(require('../../../src/accounting/bankStatements/readOnDevice'), 'readStatementOnDevice').mockResolvedValue(expected);
+
+  const reply = await runStatementTool({ year: '2026' }, originId);
+
+  expect(copy).toHaveBeenCalledWith('file:///origin.pdf', 'origin.pdf', expect.any(Function));
+  expect(reply).toContain('Read 3 transactions from "origin.pdf"');
+  copy.mockRestore();
+});
+
 test('a mixed selectable and scanned PDF uses the page reader even when it has selectable text', async () => {
   const id = useChatStore.getState().createConversation('m');
   useChatStore.getState().setActiveConversation(id);
