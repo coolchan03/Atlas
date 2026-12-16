@@ -791,6 +791,20 @@ describe('DocumentService', () => {
       await expect(documentService.processDocumentFromPath('/picked/report.txt', 'report.txt'))
         .rejects.toThrow('Could not save a local copy of this document.');
     });
+
+    it('fails when the saved copy is shorter than the selected source', async () => {
+      Object.defineProperty(Platform, 'OS', { value: 'android' });
+      mockedRNFS.exists.mockResolvedValue(true);
+      mockedRNFS.stat.mockResolvedValueOnce({ size: 100, isFile: () => true } as any) // source guard
+        .mockResolvedValueOnce({ size: 100, isFile: () => true } as any) // text extraction
+        .mockResolvedValueOnce({ size: 50, isFile: () => true } as any); // incomplete saved copy
+      mockedRNFS.readFile.mockResolvedValue('content');
+      mockedRNFS.copyFile.mockResolvedValue(undefined as any);
+      mockedRNFS.mkdir.mockResolvedValue(undefined as any);
+
+      await expect(documentService.processDocumentFromPath('/picked/report.txt', 'report.txt'))
+        .rejects.toThrow('Could not save a local copy of this document.');
+    });
   });
 
   // ========================================================================

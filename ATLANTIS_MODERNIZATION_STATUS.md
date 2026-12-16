@@ -87,7 +87,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Audit finding: `DocumentService.savePersistentCopy` treated a rejected or incomplete copy as success and fell back to the picked source URI. On Windows that URI can refer to an external-drive file granted only for the current desktop process, so a chat could look ready but lose access after the app restarted.
 - Changed `src/services/documentService.ts` to require the durable copy to exist and to fail processing with a retryable user-facing error if copy/verification fails. Partial destination files are removed; the original temporary copy is still cleaned up by the existing `finally` path.
 - Added unit coverage for copy rejection and for a copy operation that resolves without producing a destination. Added `desktop/test/attachment-durability-test.cjs`, which copies a uniquely marked file from a path containing spaces, reloads the desktop filesystem module to simulate a fresh process, verifies the app-data copy remains readable, and confirms the old external grant is gone.
-- Verification: 3 focused Jest suites passed (163 tests); the complete desktop test suite passed. TypeScript, changed-file ESLint and `git diff --check` passed. Commit `b28109f14` is pushed in PR #52; GitHub checks are pending.
+- Verification: 3 focused Jest suites passed (164 tests); the complete desktop test suite passed. TypeScript, changed-file ESLint and `git diff --check` passed. PR #52 is open; its current GitHub checks are pending.
 
 ## Next priorities
 

@@ -207,13 +207,14 @@ class DocumentService {
     }
   }
 
-  private async savePersistentCopy(resolvedPath: string, name: string): Promise<{ id: string; uri: string }> {
+  private async savePersistentCopy(resolvedPath: string, name: string, expectedSize: number): Promise<{ id: string; uri: string }> {
     const id = localUniqueId('doc');
     const persistentPath = `${ATTACHMENTS_DIR}/${id}_${name}`;
     try {
       await this.ensureAttachmentsDir();
       await RNFS.copyFile(resolvedPath, persistentPath);
       if (!(await RNFS.exists(persistentPath))) throw new Error('The saved file was not found after copying.');
+      if (Number((await RNFS.stat(persistentPath)).size) !== expectedSize) throw new Error('The saved file is incomplete.');
       return { id, uri: persistentPath };
     } catch {
       await RNFS.unlink(persistentPath).catch(() => undefined);
@@ -302,7 +303,7 @@ class DocumentService {
       const maxChars = maxCharsOverride ?? Math.floor((useAppStore.getState().settings.contextLength || APP_CONFIG.maxContextLength) * 4 * 0.5);
       const textContent = await this.readContent(resolvedPath, isPdf, { maxChars });
       const id = persist ? undefined : localUniqueId('doc');
-      const saved = persist ? await this.savePersistentCopy(resolvedPath, name) : undefined;
+      const saved = persist ? await this.savePersistentCopy(resolvedPath, name, stat.size) : undefined;
       const attachmentId = id ?? saved!.id;
       const uri = saved?.uri ?? filePath;
       // If copying into attachments failed, keep the owned cache file backing the attachment.
