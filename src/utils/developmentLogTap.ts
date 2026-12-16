@@ -1,4 +1,5 @@
 import { omitSessionOnlyDiagnostics } from './diagnosticPrivacy';
+import { redactForSharing } from './explainError';
 
 type Level = 'log' | 'warn' | 'error';
 type LogLine = { timestamp: number; level: Level; message: string };
@@ -22,7 +23,7 @@ export function mirrorDevelopmentLog(
 ): void {
   if (omitSessionOnlyDiagnostics()) return;
   sinks.base(level, args);
-  const message = args.map(show).join(' ');
+  const message = redactForSharing(args.map(show).join(' '));
   try { sinks.add({ timestamp: Date.now(), level, message }); } catch { /* never break logging */ }
   try { sinks.persist(level, message); } catch { /* never break logging */ }
 }
