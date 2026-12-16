@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. The Windows sync fix and refreshed checklist are in `4513ad479`; its GitHub run [49892335914](https://github.com/coolchan03/Atlas/actions/runs/49892335914) was cancelled when a newer commit was pushed. A fresh run is required for the current head.
+- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. The Windows sync fix and incognito backup/compaction hardening are pushed through `293c9ba6d`. GitHub run [49893329327](https://github.com/coolchan03/Atlas/actions/runs/49893329327), for the preceding commit, was cancelled when this follow-up landed; verify the workflow for current PR head before treating the branch as green.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -192,7 +192,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Next priorities
 
-1. Push the incognito backup and background-compaction fixes with this living status update to PR #53; follow fresh CI to completion and fix any findings.
+1. Follow the fresh PR #53 CI run to completion and fix any findings; keep the living status current with the result.
 2. Continue the incognito audit through every store/export path and indirect tool, sync, background job, search/index and diagnostics channel; add adversarial regressions for confirmed paths.
 3. Complete attachment acceptance coverage on Android and Windows devices for PDFs, Office files, TXT/CSV, unusual paths, large/multiple files, retries, and model-visible unique text.
 4. Validate real Windows↔Android pairing, matching-code confirmation, sharing, deletions/tombstones, locked/private boundaries and credential settings; the current regression is mocked UI/bridge coverage only.
