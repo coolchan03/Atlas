@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. GitHub validation for commit `284dec4b4` passed type check, lint, dependency checks and settings-index verification, but failed one stale `ToolApprovalSwitch` test that expected the removed legacy `write_file` approval switch. The test is corrected locally for the unified `manage_document` capability; rerun CI after pushing.
+- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Latest pushed commit before this update is `cf0144355` (text-file replacement preview and stale-write guard); CI was pending at last check. Local follow-up fixes Windows pairing-code visibility and desktop bridge event wiring; focused pairing tests pass. Check CI/reviews on the new pushed commit before treating the branch as green.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -15,6 +15,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 |---|---|---|
 | Repository instructions and master plan read | Complete | `AGENTS.md` and the entire master plan read on this checkpoint. |
 | Windows and Android chat attachment path, including parsing and large-document retrieval | Partial | #41 fixed Windows file drops/routing; #43 added long-document retrieval; #44 added on-device OCR for scanned PDFs; #52 fixed durable-copy failures on Windows. This batch fixes Android `content://` picker handling by using the picker-supported `keepLocalCopy` flow before parsing, then verifies persistence and chat-tool retrieval in integration coverage. Still needs physical-device tests on Android and Windows for PDF, DOCX, TXT, CSV and XLSX, unusual paths, multiple/large files, retries, and unique-sentence retrieval. Large documents still start with bounded inline text and rely on the enabled document capability for later sections. |
+| Cross-device sync and pairing-code confirmation | Partial | Android native transport and the Windows desktop host bridge already existed. Audit found Windows availability incorrectly required the Android native module, and service events were wired through `NativeEventEmitter` instead of the Windows host's `onMessage` bridge. This follow-up uses the host bridge on Windows and adds a rendered regression proving the same confirmation code is displayed and can be declined. Focused tests pass; verify CI and test real Windows↔Android pairing and data sync on devices. |
 | Android regular ARM64 APK from current code | Complete for packaging | Build 584 is published with a single ARM64 APK; physical-device install/use still needs validation. |
 | Windows release from current code | Complete for packaging | Build 81 release is published with setup, portable and flash-drive assets. Physical user-machine validation remains. |
 | Preserve private-chat persistence and prevent incognito retrieval | Partial | Merged PR #45 blocks project/PIN-protected chats from global Ask-my-notes and omits About You/profile, saved facts, journal context and agent memories from private/PIN prompts. Merged PR #51 filters ephemeral private-chat tool calls from global Tool Audit history. This branch fixes two more confirmed paths: generated step progress persisted in Task Center without chat privacy metadata, and a global widget source exposed project/locked chat titles. Continue auditing exports, backups, indexing, sync, diagnostics and tool side effects. |
@@ -158,11 +159,17 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Added unit coverage for filtering, escaping wrapper tags, and size bounds. This is a prompt-boundary hardening step; it does not add verified-fact summaries, a multi-variant promotion gate, automatic A–G benchmarking, priority scoring, or a task lifecycle ledger.
 - Focused source-safety tests pass. A broader learning-engine integration audit and the remaining learning architecture gaps are still required.
 
-## Text-file replacement preview and stale-write guard (local batch)
+## Text-file replacement preview and stale-write guard (pushed batch)
 
 - `deviceTools.writeFile` now presents a bounded line diff with removed (`-`) and added (`+`) lines before creating, appending to, or replacing a text file. It refuses proposed or existing files too large to preview safely.
 - After approval, it rechecks that the file still exists in the same state and that existing contents match the preview. If the person or another process changed the file while the dialog was open, the model write is refused and must be reviewed again.
-- Added device-tools integration coverage proving the replacement prompt shows removed/added lines and that a concurrent person edit survives unchanged. Focused integration suite: 13 tests passed; changed-file ESLint, TypeScript and diff checks pass. This batch is not yet committed or pushed.
+- Added device-tools integration coverage proving the replacement prompt shows removed/added lines and that a concurrent person edit survives unchanged. Focused integration suite: 13 tests passed; changed-file ESLint, TypeScript and diff checks passed. Pushed in `cf0144355`; check its CI result along with the sync follow-up.
+
+## Windows cross-device pairing-code visibility (current follow-up)
+
+- The Windows sync UI was hidden because `nearbyAvailable` required `NativeModules.AtlasNearbySync`, although Windows sync is provided by `atlasHost.nearby`. After correcting availability, the service also needed to register incoming events with the host bridge's `onMessage` subscription instead of Android's `NativeEventEmitter`.
+- `nearbyAvailableFor` now recognizes Android with its native module and Windows with the desktop host. `NearbySyncService` selects the correct event subscription, and the error message names both supported hosts.
+- Added a Windows-rendered regression that enables sync, requests an invitation, injects a pairing request through the desktop bridge, checks the displayed confirmation code, and exercises cancellation. Focused pairing suites passed (2 suites / 7 tests). Full typecheck, changed-file ESLint, focused Jest suites (2 suites / 7 tests), and `git diff --check` pass. The host adapter was extracted into `nearbySync/transport.ts` to keep the sync service within the repository line-count rule. Real Windows/Android device validation remains required.
 
 ## Project-scoped Business Roundtables and capability discovery (current batch)
 
@@ -173,13 +180,15 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Next priorities
 
-1. Commit and push the Android attachment, learning prompt-boundary, stale approval-test, and file-preview batches; then address fresh CI/review findings on PR #53.
-2. Complete cross-platform attachment acceptance coverage, including real Android picker flows and Windows file drops, large files, retries, and model-visible unique text.
-3. Continue learning-loop evidence consolidation and evaluation on the existing claim/playbook/exam infrastructure, then continue context/RAM efficiency, artifact/widget integration, and the remaining privacy/platform requirements.
-4. After requested functional batches, perform the broad app audit across privacy, retrieval, exports, indexing, persistence and platform behavior. Keep the visual redesign and rebrand last as requested; this checklist is not completion of the full app audit.
+1. Resolve the line-count lint issue, commit and push the Windows sync fix and this living status update to PR #53; then check fresh CI and review feedback.
+2. Complete cross-platform attachment acceptance coverage on real Android and Windows devices, including PDFs, Office files, TXT/CSV, unusual paths, large/multiple files, retries, and model-visible unique text.
+3. Validate real Windows↔Android pairing, matching-code confirmation, sharing, deletions/tombstones, locked/private boundaries and credential settings; the current regression is mocked UI/bridge coverage only.
+4. Continue the learning-loop gaps listed above; audit every sensitive operation for central approval and before/after previews; complete privacy coverage for exports, backups, indexing, sync, diagnostics and indirect tool paths.
+5. Benchmark context/RAM and retrieval quality, audit artifact/widget/code-view integration and sandboxing, and finish Android/tablet/accessibility/battery plus Windows installed/portable behavior.
+6. After functional work, perform the broad app audit. Keep the visual redesign and rebrand last as requested; this checklist is not completion of the full app audit.
 
 ## Known external validation limits
 
-- No physical Android device was used for OCR, Vulkan/OpenCL, battery, foldable, voice or real cross-device sync testing in this checkpoint.
+- No physical Android device was used for OCR, Vulkan/OpenCL, battery, foldable, voice, or real cross-device sync testing in this checkpoint. The Windows pairing-code regression uses a mocked desktop bridge and does not establish real radio/network interoperability.
 - No manual Windows attachment trial with a user document was performed here. CI shell/file-flow coverage is useful but narrower than the full attachment acceptance matrix.
 - The visual redesign remains intentionally deferred by the user.
