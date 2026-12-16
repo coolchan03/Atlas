@@ -1,5 +1,7 @@
 let mockText = '';
 let mockPdfPageTexts: string[] | null = null;
+const mockKeepLocalCopy = jest.fn();
+jest.mock('@react-native-documents/picker', () => ({ keepLocalCopy: (...args: unknown[]) => mockKeepLocalCopy(...args) }));
 jest.mock('../../../src/services/pdfExtractor', () => ({
   pdfExtractor: { isAvailable: jest.fn(() => true), extractText: jest.fn(async () => '') },
   pdfPageCount: jest.fn(async () => 5),
@@ -30,9 +32,37 @@ import { attachmentInConversation, attachmentReferencesForConversation, readConv
 import { documentService } from '../../../src/services/documentService';
 import { pdfExtractPages, pdfRenderPage } from '../../../src/services/pdfExtractor';
 import RNFS from 'react-native-fs';
+import { Platform } from 'react-native';
 import { useChatStore } from '../../../src/stores/chatStore';
 
 describe('chat attachment retrieval integration', () => {
+  it('copies an Android picker document, persists it, and reads it through the chat attachment tool', async () => {
+    const originalPlatform = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    mockText = 'ANDROID-ATTACHMENT-UNIQUE-91BC: selected document reached the chat model';
+    mockKeepLocalCopy.mockResolvedValueOnce([{ status: 'success', localUri: 'file:///cache/picked%20statement.txt' }]);
+    const attachment = await documentService.processDocumentFromPath('content://provider/document/42', 'picked statement.txt');
+    const conversation = {
+      id: 'android-attachment-chat',
+      messages: [{ id: 'android-attachment-message', role: 'user', content: 'Read the attachment', attachments: [attachment] }],
+    } as unknown as Conversation;
+    useChatStore.setState({ conversations: [conversation] } as any);
+
+    const result = await executeToolCall({
+      id: 'read-android-attachment', name: 'read_attached_document',
+      arguments: { attachment_id: attachment!.id, offset: 0 },
+      context: { conversationId: conversation.id },
+    });
+
+    expect(mockKeepLocalCopy).toHaveBeenCalledWith({
+      files: [{ uri: 'content://provider/document/42', fileName: 'picked statement.txt' }],
+      destination: 'cachesDirectory',
+    });
+    expect(attachment!.uri).toContain('/docs/attachments/');
+    expect(result.content).toContain('ANDROID-ATTACHMENT-UNIQUE-91BC');
+    Object.defineProperty(Platform, 'OS', { value: originalPlatform, configurable: true });
+  });
+
   it('reads a later unique sentence from the full stored file using only this chat attachment reference', async () => {
     mockText = `${'ordinary statement row\\n'.repeat(1800)}UNIQUE-LATE-SENTENCE-74F2: closing balance confirmed\\n`;
     const conversation = {

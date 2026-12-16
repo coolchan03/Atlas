@@ -22,12 +22,12 @@ Audit of the existing learning system against `docs/design/AUTONOMOUS_LEARNING_A
 1. **Verified-fact consolidation.** No concise fact summary is generated from a verified claim with a fidelity check; the existing playbook is procedural and the knowledge cards are views, not distilled summaries.
 2. **Claim dependencies.** Existing lessons/playbook entries do not link to claim versions, so superseding a fact cannot flag derived strategies or summaries.
 3. **Promotion gate.** A new lesson set is not compared against a saved multi-case baseline before replacing the old one. Session mode asks the user what to keep, and playbook outcomes are measured, but neither is the spec's variant gate.
-4. **Agent lesson budget.** `agentPromptWithLessons` adds the full lesson text. Expert/general lessons are capped, but ordinary agent lessons are not.
+4. **Agent lesson budget.** Implemented: `agentPromptWithLessons` keeps the newest tail within `AGENT_LESSONS_CHARS` (1,400 characters). Retain regression coverage for this bound.
 5. **Manager priority score.** Manager review uses measured state and prioritizes conflicts/repeated failures by prompt and cycle rules, but does not calculate the spec's weighted priority score.
 6. **Task lifecycle ledger.** The running loop has stop/resume checkpoints and bank item try counts, but not the full durable task-state/attempt history described by the spec.
 7. **Atomic cross-store writes.** Claim/evidence writes and schema upgrades use SQL transactions. Atomicity across agent lessons, SQLite, and the Markdown mirror is not guaranteed or tested.
 8. **Variant evaluation.** The three-mode held-out exam and memory-help measurement are implemented. Automated A–G architecture comparisons are not.
-9. **Untrusted content.** `sourceSafety.ts` exists; audit whether retrieved text can steer Manager policy and whether every research path applies the boundary.
+9. **Untrusted content.** Manager and Judge report-derived prompt fields are now filtered, escaped, and bounded with explicit untrusted-data framing. Learner question-bank inputs and every research/retrieval path still need an end-to-end audit; prompt framing is defense in depth, not a substitute for validated output and task-scope checks.
 10. **Project isolation.** Learning answers, claim comparisons, spaced recall, progress metrics, experiences, procedures and scored playbook lessons now scope by subject. Legacy unarchived claims are intentionally excluded from project reads because their owner is unknowable. Legacy procedural rows migrate to the General subject, preserving their prior global behavior without assigning them to projects. Project bundle exports include only procedural memories belonging to its subjects.
 
 The scope is applied through spaced-recall answer keys, conflict scheduling and cleanup, progress/manager metrics, exam claim counts, lesson selection/scoring/curation and project-bundle import/export. Regression tests cover same-topic subjects and a v3 migration that keeps existing experience, procedure and playbook rows intact.
@@ -44,8 +44,8 @@ The scope is applied through spaced-recall answer keys, conflict scheduling and 
 
 ## Efficient implementation order
 
-1. **Cap agent lessons first.** Small, backwards-compatible prompt budget using the existing learning memory caps; keep newest lessons and test token/character limits.
-2. **Audit untrusted-content boundaries and task state.** Fix confirmed gaps using existing source safety and checkpoint/store mechanisms rather than adding an overlapping task engine.
+1. **Agent lesson cap is implemented.** Keep newest lessons within the existing 1,400-character budget and retain boundary tests.
+2. **Continue auditing untrusted-content boundaries and task state.** Manager/Judge report prompts have a bounded escaped-data boundary; cover learner question-bank fields and all other model-generated or retrieved data using existing source safety and checkpoint/store mechanisms rather than adding an overlapping task engine.
 3. **Add consolidation only with a reviewable use case.** Start as a proposed summary linked to a verified claim/version; deterministic checks and an independent Judge check; never auto-promote on the same model's opinion. Keep it out of ordinary retrieval until accepted.
 4. **Measure before promotion.** Reuse held-out exams; compare the same saved questions, model, and scoring version; require enough cases and provenance-backed gain. If no case set exists, report “not enough evidence” and preserve current lessons.
 5. **Avoid unnecessary memory tables.** Schema version 4 adds ownership columns to existing procedural stores because same-topic cross-project retrieval was a confirmed leak. No separate fast-summary table is justified until a concrete fidelity-checked retrieval path is designed and evaluated.

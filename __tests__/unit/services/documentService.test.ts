@@ -7,6 +7,8 @@
 
 import { Platform } from 'react-native';
 import RNFS from 'react-native-fs';
+import { keepLocalCopy } from '@react-native-documents/picker';
+jest.mock('@react-native-documents/picker', () => ({ keepLocalCopy: jest.fn() }));
 
 // Mock pdfExtractor - must be defined inline due to Jest hoisting
 jest.mock('../../../src/services/pdfExtractor', () => ({
@@ -21,10 +23,12 @@ import { pdfExtractor } from '../../../src/services/pdfExtractor';
 
 const mockedRNFS = RNFS as jest.Mocked<typeof RNFS>;
 const mockedPdfExtractor = pdfExtractor as jest.Mocked<typeof pdfExtractor>;
+const mockedKeepLocalCopy = keepLocalCopy as jest.MockedFunction<typeof keepLocalCopy>;
 
 describe('DocumentService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockedKeepLocalCopy.mockResolvedValue([{ status: 'success', localUri: 'file:///cache/picked-document.txt' }] as any);
     // Reset pdfExtractor mock to default (unavailable)
     mockedPdfExtractor.isAvailable.mockReturnValue(false);
     mockedPdfExtractor.extractText.mockReset();
@@ -376,7 +380,7 @@ describe('DocumentService', () => {
       Object.defineProperty(Platform, 'OS', { value: originalPlatform });
     });
 
-    it('copies content:// URI to temp cache on Android then reads', async () => {
+    it('uses the picker copy API for content:// URI on Android then reads', async () => {
       Object.defineProperty(Platform, 'OS', { value: 'android' });
 
       mockedRNFS.copyFile.mockResolvedValue(undefined as any);
@@ -390,18 +394,17 @@ describe('DocumentService', () => {
         'report.txt'
       );
 
-      // Should have copied to temp cache
-      expect(mockedRNFS.copyFile).toHaveBeenCalledWith(
-        'content://com.android.providers.downloads/123',
-        expect.stringContaining('report.txt')
-      );
+      expect(mockedKeepLocalCopy).toHaveBeenCalledWith({
+        files: [{ uri: 'content://com.android.providers.downloads/123', fileName: 'report.txt' }],
+        destination: 'cachesDirectory',
+      });
       // Should read from temp path, not original URI
       expect(mockedRNFS.readFile).toHaveBeenCalledWith(
         expect.not.stringContaining('content://'),
         'utf8'
       );
       // Should clean up temp file
-      expect(mockedRNFS.unlink).toHaveBeenCalled();
+      expect(mockedRNFS.unlink).toHaveBeenCalledWith('/cache/picked-document.txt');
       expect(result!.textContent).toBe('doc content');
     });
 
@@ -478,17 +481,17 @@ describe('DocumentService', () => {
       // This is expected behavior — the temp file will be cleaned by OS cache eviction
     });
 
-    it('handles copyFile failure on Android content:// URI', async () => {
+    it('reports picker copy failure on Android content:// URI', async () => {
       Object.defineProperty(Platform, 'OS', { value: 'android' });
 
-      mockedRNFS.copyFile.mockRejectedValue(new Error('Permission denied'));
+      mockedKeepLocalCopy.mockResolvedValueOnce([{ status: 'error', copyError: 'Permission denied' }] as any);
 
       await expect(
         documentService.processDocumentFromPath(
           'content://com.android.providers/789',
           'locked.txt'
         )
-      ).rejects.toThrow('Permission denied');
+      ).rejects.toThrow('Could not access "locked.txt" from Android storage');
     });
   });
 
@@ -768,10 +771,7 @@ describe('DocumentService', () => {
         .mockResolvedValueOnce(false); // persistent file check after failed copy
       mockedRNFS.stat.mockResolvedValue({ size: 100, isFile: () => true } as any);
       mockedRNFS.readFile.mockResolvedValue('content');
-      // First copyFile for content:// → temp, second for temp → persistent (fails)
-      mockedRNFS.copyFile
-        .mockResolvedValueOnce(undefined as any)
-        .mockRejectedValueOnce(new Error('disk full'));
+      mockedRNFS.copyFile.mockRejectedValueOnce(new Error('disk full'));
       mockedRNFS.mkdir.mockResolvedValue(undefined as any);
 
       await expect(documentService.processDocumentFromPath('content://provider/file.txt', 'file.txt'))

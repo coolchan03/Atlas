@@ -7,6 +7,7 @@ import { logIgnored } from '../utils/logIgnored';
 import logger from '../utils/logger';
 import { Platform } from 'react-native';
 import RNFS from 'react-native-fs';
+import { keepLocalCopy } from '@react-native-documents/picker';
 import { MediaAttachment } from '../types';
 import { pdfExtractor, pdfExtractPages, pdfPageCount, pdfRenderPage } from './pdfExtractor';
 import { readPictureText } from './textReader';
@@ -100,15 +101,18 @@ class DocumentService {
 
     // Android: content:// URIs
     if (Platform.OS === 'android' && uri.startsWith('content://')) {
-      const tempPath = `${RNFS.CachesDirectoryPath}/${localUniqueId('doc')}_${fileName}`;
-      try {
-        await RNFS.copyFile(uri, tempPath);
-        logger.log('[DocumentService] Copied Android content:// URI to app storage');
-        return { path: tempPath, temporary: true };
-      } catch (error) {
-        await RNFS.unlink(tempPath).catch(() => undefined);
-        throw error;
+      const [copy] = await keepLocalCopy({
+        files: [{ uri, fileName }],
+        destination: 'cachesDirectory',
+      });
+      if (copy?.status !== 'success' || !copy.localUri) {
+        throw new Error(`Could not access "${fileName}" from Android storage. Please select it again.`);
       }
+      let localUri = copy.localUri;
+      try { localUri = decodeURIComponent(localUri); } catch (skippedError) { logIgnored('documentService Android local copy URI')(skippedError); }
+      const localPath = localUri.replace(/^file:\/\//, '');
+      logger.log('[DocumentService] Copied Android content URI to app cache');
+      return { path: localPath, temporary: true };
     }
 
     // iOS: file:// URIs from document picker are security-scoped
