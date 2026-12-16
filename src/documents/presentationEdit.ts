@@ -7,9 +7,7 @@ import { zip } from 'react-native-zip-archive';
 import { safeUnzip } from '../utils/safeExtract';
 import { readEdits } from './readEdits';
 import { editSlides, type SlideFiles } from './slideXml';
-
-const dirOf = (p: string): string => p.slice(0, Math.max(0, p.lastIndexOf('/')));
-const stemOf = (p: string): string => p.slice(p.lastIndexOf('/') + 1).replace(/\.pptx$/i, '');
+import { nextEditedCopyPath } from './editedCopyPath';
 
 /** Replaces exact text on the slides and saves a copy. Returns what to tell the person. */
 export async function editPresentation(path: string, rawEdits: unknown): Promise<string> {
@@ -30,7 +28,7 @@ export async function editPresentation(path: string, rawEdits: unknown): Promise
     for (const [file, xml] of Object.entries(result.files)) await RNFS.writeFile(file, xml, 'utf8');
     await RNFS.unlink(built).catch(() => undefined);
     await zip(temp, built);
-    const target = `${dirOf(path)}/${stemOf(path)} (edited).pptx`;
+    const target = await nextEditedCopyPath(path, (candidate) => RNFS.exists(candidate));
     await RNFS.copyFile(built, target);
     return `Changed ${result.changed} piece${result.changed === 1 ? '' : 's'} of slide text and saved a copy: ${target}. The original is unchanged. Layout, pictures and notes are kept.`;
   } finally {

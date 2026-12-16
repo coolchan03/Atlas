@@ -9,9 +9,8 @@ import { zip } from 'react-native-zip-archive';
 import { safeUnzip } from '../utils/safeExtract';
 import { readEdits } from './readEdits';
 import { addParagraphs, editRuns, type XmlFiles } from './runText';
+import { nextEditedCopyPath } from './editedCopyPath';
 
-const dirOf = (p: string): string => p.slice(0, Math.max(0, p.lastIndexOf('/')));
-const stemOf = (p: string): string => p.slice(p.lastIndexOf('/') + 1).replace(/\.docx$/i, '');
 const PARTS = /^(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/;
 
 /** The additions the model gave: paragraphs to add after a paragraph that holds `after`. */
@@ -49,8 +48,7 @@ export async function editWordDocument(path: string, rawEdits: unknown, rawAdds?
     for (const [file, xml] of Object.entries(files)) await RNFS.writeFile(file, xml, 'utf8');
     await RNFS.unlink(built).catch(() => undefined);
     await zip(temp, built);
-    const target = `${dirOf(path)}/${stemOf(path)} (edited).docx`;
-    await RNFS.unlink(target).catch(() => undefined);
+    const target = await nextEditedCopyPath(path, (candidate) => RNFS.exists(candidate));
     await RNFS.copyFile(built, target);
     const parts = [edits.length && `${edits.length} edit${edits.length === 1 ? '' : 's'}`, adds.length && `${adds.length} new paragraph${adds.length === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
     return `Made ${parts} and saved a copy: ${target}. The original is unchanged. Fonts, pictures, tables and layout are kept.`;

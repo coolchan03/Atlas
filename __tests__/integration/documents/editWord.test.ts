@@ -22,6 +22,25 @@ describe('edit a Word document', () => {
     expect(await extractOffice(home, '.docx', 10000)).toContain('Pets: no');
   });
 
+  it('preserves an earlier edited copy instead of silently overwriting it', async () => {
+    installNativeBoundary({ fs: true });
+    const RNFS = require('react-native-fs');
+    const { writeDocx } = require('../../../src/services/docxExport');
+    const { extractOffice } = require('../../../src/services/officeExtract');
+    const { editWordDocument } = require('../../../src/documents/documentEdit');
+    const built: string = await writeDocx('Notes', 'Alpha stays here.');
+    const home = `${RNFS.DocumentDirectoryPath}/notes.docx`;
+    const previous = `${RNFS.DocumentDirectoryPath}/notes (edited).docx`;
+    await RNFS.copyFile(built, home);
+    await RNFS.writeFile(previous, 'previous edited copy', 'utf8');
+
+    const reply: string = await editWordDocument(home, [{ old: 'Alpha', new: 'Beta' }]);
+
+    expect(reply).toContain('notes (edited 2).docx');
+    expect(await RNFS.readFile(previous, 'utf8')).toBe('previous edited copy');
+    expect(await extractOffice(`${RNFS.DocumentDirectoryPath}/notes (edited 2).docx`, '.docx', 10000)).toContain('Beta stays here.');
+  });
+
   it('changes nothing when an edit does not match once, and says which edit failed', async () => {
     installNativeBoundary({ fs: true });
     const RNFS = require('react-native-fs');

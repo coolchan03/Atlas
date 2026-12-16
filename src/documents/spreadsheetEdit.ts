@@ -7,9 +7,7 @@ import RNFS from 'react-native-fs';
 import { zip } from 'react-native-zip-archive';
 import { safeUnzip } from '../utils/safeExtract';
 import { readCellEdits, setCells } from './sheetXml';
-
-const dirOf = (p: string): string => p.slice(0, Math.max(0, p.lastIndexOf('/')));
-const stemOf = (p: string): string => p.slice(p.lastIndexOf('/') + 1).replace(/\.xlsx$/i, '');
+import { nextEditedCopyPath } from './editedCopyPath';
 
 /** Sets cells on one worksheet (counted from 1, the first by default) and saves a copy. Returns what to tell the person. */
 export async function editSpreadsheet(path: string, rawCells: unknown, sheetNumber: unknown): Promise<string> {
@@ -28,7 +26,7 @@ export async function editSpreadsheet(path: string, rawCells: unknown, sheetNumb
     await RNFS.writeFile(part, xml, 'utf8');
     await RNFS.unlink(built).catch(() => undefined);
     await zip(temp, built);
-    const target = `${dirOf(path)}/${stemOf(path)} (edited).xlsx`;
+    const target = await nextEditedCopyPath(path, (candidate) => RNFS.exists(candidate));
     await RNFS.copyFile(built, target);
     return `Set ${edits.length} cell${edits.length === 1 ? '' : 's'} on worksheet ${sheet} and saved a copy: ${target}. The original is unchanged. Formulas show their old result until the copy is opened in Excel.`;
   } finally {
