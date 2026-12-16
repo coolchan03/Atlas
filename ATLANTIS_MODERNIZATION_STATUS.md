@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Windows sync and incognito privacy fixes are pushed to the branch. Recent CI runs were cancelled as follow-up commits landed; check [PR #53](https://github.com/coolchan03/Atlas/pull/53) for the live latest-head result before treating the branch as green.
+- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Windows sync and incognito privacy fixes are pushed. Full GitHub CI run [49894379489](https://github.com/coolchan03/Atlas/actions/runs/49894379489) passed on code commit `423260fb9`: type check, lint, dependency boundaries, settings index and all available core regression tests. The latest checklist-only commit follows that verified code state.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -192,12 +192,11 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Next priorities
 
-1. Follow the fresh PR #53 CI run to completion and fix any findings; keep the living status current with the result.
-2. Continue the incognito audit through every store/export path and indirect tool, sync, background job, search/index and diagnostics channel; add adversarial regressions for confirmed paths.
-3. Complete attachment acceptance coverage on Android and Windows devices for PDFs, Office files, TXT/CSV, unusual paths, large/multiple files, retries, and model-visible unique text.
-4. Validate real Windows↔Android pairing, matching-code confirmation, sharing, deletions/tombstones, locked/private boundaries and credential settings; the current regression is mocked UI/bridge coverage only.
-5. Continue the learning-loop gaps listed above; audit every sensitive operation for central approval and before/after previews; benchmark context/RAM and retrieval quality; audit artifact/widget/code-view integration and sandboxing; finish Android/tablet/accessibility/battery and Windows installed/portable behavior.
-6. After functional work, perform the broad app audit. Keep the visual redesign and rebrand last as requested; this checklist is not completion of the full app audit.
+1. Continue the incognito audit through every store/export path and indirect tool, sync, background job, search/index and diagnostics channel; add adversarial regressions for confirmed paths.
+2. Complete attachment acceptance coverage on Android and Windows devices for PDFs, Office files, TXT/CSV, unusual paths, large/multiple files, retries, and model-visible unique text.
+3. Validate real Windows↔Android pairing, matching-code confirmation, sharing, deletions/tombstones, locked/private boundaries and credential settings; the current regression is mocked UI/bridge coverage only.
+4. Continue the learning-loop gaps listed above; audit every sensitive operation for central approval and before/after previews; benchmark context/RAM and retrieval quality; audit artifact/widget/code-view integration and sandboxing; finish Android/tablet/accessibility/battery and Windows installed/portable behavior.
+5. After functional work, perform the broad app audit. Keep the visual redesign and rebrand last as requested; this checklist is not completion of the full app audit.
 
 ## Known external validation limits
 
