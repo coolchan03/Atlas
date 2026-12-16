@@ -18,6 +18,7 @@ const portable = require('./lib/portable.cjs');
 const ocr = require('./lib/ocr.cjs'); // text in pictures with the reader built into Windows
 const { createApplicationMenu } = require('./lib/applicationMenu.cjs');
 const { allowDroppedFile } = require('./lib/droppedFile.cjs');
+const { registerGracefulShutdown } = require('./lib/gracefulShutdown.cjs');
 
 // Flash-drive mode moves every folder Atlas writes to beside the app. It has to run before anything reads them.
 const portableData = portable.setup(app);
@@ -377,5 +378,21 @@ app.whenReady().then(async () => {
   if (!isDev) setTimeout(() => void checkForUpdates(), 15000);
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
-app.on('window-all-closed', () => { llama.stopAll(); sd.stopAll(); voicebox.stop(); void nearby?.stop(); if (process.platform !== 'darwin') app.quit(); });
-app.on('before-quit', () => { quitting = true; llama.stopAll(); sd.stopAll(); voicebox.stop(); extras.stopAll(); });
+app.on('window-all-closed', () => {
+  void llama.stopAll().catch((error) => console.error('[Atlas] llama-server shutdown failed:', error));
+  sd.stopAll(); voicebox.stop();
+  if (process.platform === 'darwin') void nearby?.stop();
+  else app.quit();
+});
+registerGracefulShutdown(app, async () => {
+  quitting = true;
+  const shellStops = [...runningShells.values()].map(async (job) => { job.stop(); await job.done; });
+  const results = await Promise.allSettled([
+    llama.shutdown(), Promise.resolve().then(() => sd.stopAll()),
+    Promise.resolve().then(() => nearby?.stop()), ...shellStops,
+  ]);
+  voicebox.stop(); extras.stopAll();
+  for (const result of results) {
+    if (result.status === 'rejected') console.error('[Atlas] Shutdown task failed:', result.reason);
+  }
+});
