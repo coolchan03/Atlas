@@ -101,6 +101,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Implemented additional P0 privacy boundaries across coding tasks, file undo, reply-feedback learning and remote-send history. Private/protected/unknown chats cannot read or write the shared fallback coding memory, retain a file draft in the task registry, save old file contents to durable undo history, or add reply excerpts to global feedback rules. Private remote-send metadata remains visible during the active session but is filtered out of persistence.
 - Ordinary project chats are also excluded from global reply-feedback learning; moving a personal chat into a project removes prior excerpts. Deleting or protecting a chat removes related global excerpts and remote-send metadata. Bank-statement CSV writes now propagate their conversation scope.
 - Added end-to-end regressions to coding memory, device file tools, reply-feedback storage/UI and remote-send history. Verification: 5 integration suites / 20 tests passed; full `npx tsc --noEmit` passed; `git diff --check` passed. Changed-file ESLint initially identified the 500-line limit in `chatStore.ts`; removed one blank line and rerunning lint before commit.
+- GitHub's first full run later caught two older tool-dispatch mocks that still expected the legacy boolean argument to `write_file`; updated those test doubles for the new scoped options object. The two affected suites now pass (25 tests total); full CI rerun is pending.
 
 ## Model-directed installed-skill activation (current batch)
 

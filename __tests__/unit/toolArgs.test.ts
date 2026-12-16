@@ -2,7 +2,7 @@ import { executeToolCall } from '../../src/services/tools/handlers';
 
 jest.mock('../../src/atlasTools/deviceTools', () => ({
   ...jest.requireActual('../../src/atlasTools/deviceTools'),
-  writeFile: jest.fn(async (p: string, c: string, a: boolean) => `wrote ${p} ${c.length} ${a}`),
+  writeFile: jest.fn(async (p: string, c: string, o: { append?: boolean }) => `wrote ${p} ${c.length} ${!!o.append}`),
 }));
 
 const call = (args: Record<string, unknown>) => executeToolCall({ id: '1', name: 'write_file', arguments: args } as any);

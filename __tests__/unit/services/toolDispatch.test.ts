@@ -1,5 +1,5 @@
 const mockDT = {
-  listFiles: jest.fn(async (p?: string) => `listed ${p}`), readFile: jest.fn(async (p: string, o: number) => `read ${p} @${o}`), writeFile: jest.fn(async (p: string, b: string, a: boolean) => `wrote ${p} ${b.length} ${a}`),
+  listFiles: jest.fn(async (p?: string) => `listed ${p}`), readFile: jest.fn(async (p: string, o: number) => `read ${p} @${o}`), writeFile: jest.fn(async (p: string, b: string, o: { append?: boolean }) => `wrote ${p} ${b.length} ${!!o.append}`),
   createWebPage: jest.fn(async (n: string, h: string) => `page ${n} ${h.length}`), openFile: jest.fn(async (p: string) => `opened ${p}`), calendarEvents: jest.fn(async (a: number, b: number) => `events ${a} ${b}`),
   addCalendarEvent: jest.fn(async (t: string, s: string) => `added ${t} ${s}`), draftMessage: jest.fn(async (k: string, b: string) => `draft ${k} ${b}`), rememberFact: jest.fn(async (f: string) => `remembered ${f}`),
   confirm: jest.fn(async () => true), lastFileRead: 0, __esModule: true,
