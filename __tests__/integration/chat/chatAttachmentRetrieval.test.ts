@@ -1,8 +1,13 @@
 let mockText = '';
+let mockPdfPageTexts: string[] | null = null;
 jest.mock('../../../src/services/pdfExtractor', () => ({
   pdfExtractor: { isAvailable: jest.fn(() => true), extractText: jest.fn(async () => '') },
   pdfPageCount: jest.fn(async () => 5),
-  pdfExtractPages: jest.fn(async (_path: string, start: number, count: number) => Array.from({ length: count }, (_, i) => `PDF page ${start + i + 1}`)),
+  pdfExtractPages: jest.fn(async (_path: string, start: number, count: number) => mockPdfPageTexts ? mockPdfPageTexts.slice(start, start + count) : Array.from({ length: count }, (_, i) => `PDF page ${start + i + 1} contains plenty of selectable text and extra details so the retrieval can skip OCR for this page.`)),
+  pdfRenderPage: jest.fn(async (_path: string, index: number) => `/cache/pdf-${index}.png`),
+}));
+jest.mock('../../../src/services/textReader', () => ({
+  readPictureText: jest.fn(async () => [{ text: 'OCR unique scanned transaction row 918273', left: 0, top: 0, width: 320, height: 24 }]),
 }));
 jest.mock('react-native-fs', () => ({
   __esModule: true,
@@ -23,7 +28,8 @@ import type { Conversation } from '../../../src/types';
 import { executeToolCall } from '../../../src/services/tools/handlers';
 import { attachmentInConversation, attachmentReferencesForConversation, readConversationAttachment } from '../../../src/services/chat/attachmentReader';
 import { documentService } from '../../../src/services/documentService';
-import { pdfExtractPages } from '../../../src/services/pdfExtractor';
+import { pdfExtractPages, pdfRenderPage } from '../../../src/services/pdfExtractor';
+import RNFS from 'react-native-fs';
 import { useChatStore } from '../../../src/stores/chatStore';
 
 describe('chat attachment retrieval integration', () => {
@@ -78,6 +84,27 @@ describe('chat attachment retrieval integration', () => {
     expect(await readConversationAttachment(conversation, 'pdf-a', 5)).toContain('No more PDF pages');
   });
 
+  it('uses on-device OCR for scanned pages while retaining selectable PDF text', async () => {
+    mockPdfPageTexts = [
+      'Selectable PDF page one contains enough text to avoid OCR and preserve its original extraction.',
+      'Selectable PDF page two contains enough text to avoid OCR and preserve its original extraction.',
+      '',
+      'Selectable PDF page four contains enough text to avoid OCR and preserve its original extraction.',
+      'Selectable PDF page five contains enough text to avoid OCR and preserve its original extraction.',
+    ];
+    const pdf = { id: 'pdf-scan', type: 'document', uri: '/docs/attachments/scanned.pdf', fileName: 'scanned.pdf' } as any;
+
+    const excerpt = await documentService.readAttachmentChunk(pdf, 1, 12000);
+
+    expect(excerpt).toContain('Selectable PDF page two');
+    expect(excerpt).toContain('### Page 3 (on-device OCR)');
+    expect(excerpt).toContain('OCR unique scanned transaction row 918273');
+    expect(excerpt).not.toContain('No selectable text');
+    expect(pdfRenderPage).toHaveBeenCalledTimes(1);
+    expect(pdfRenderPage).toHaveBeenCalledWith(pdf.uri, 2, 2000);
+    expect(RNFS.unlink).toHaveBeenCalledWith('/cache/pdf-2.png');
+    mockPdfPageTexts = null;
+  });
   it('rejects unsupported attachment types and handles empty attachment indexes', async () => {
     expect(attachmentInConversation(undefined, 'missing')).toBeUndefined();
     expect(attachmentInConversation({ id: 'empty', messages: [] } as any, '')).toBeUndefined();
