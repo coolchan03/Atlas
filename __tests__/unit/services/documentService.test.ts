@@ -626,19 +626,27 @@ describe('DocumentService', () => {
     it('processes PDF using native extractor', async () => {
       mockedRNFS.exists.mockResolvedValue(true);
       mockedRNFS.stat.mockResolvedValue({ size: 2000, isFile: () => true } as any);
-      const selectableText = 'Page 1 contains selectable bank statement details and the account description.\n\nPage 2 contains the remaining selectable statement details.';
+      const selectableText = 'Page 1 contains selectable bank statement details, account identity, opening balances, and transaction descriptions.\n\nPage 2 contains the remaining selectable statement details, account totals, fees, and closing balance.';
       mockedPdfExtractor.extractText.mockResolvedValue(selectableText);
+      mockedPdfPageCount.mockResolvedValue(2);
+      mockedPdfExtractPages.mockResolvedValue([
+        'Page 1 contains selectable bank statement details, account identity, opening balances, and transaction descriptions.',
+        'Page 2 contains the remaining selectable statement details, account totals, fees, and closing balance.',
+      ]);
 
       const result = await documentService.processDocumentFromPath('/path/to/doc.pdf');
 
       expect(mockedPdfExtractor.extractText).toHaveBeenCalledWith('/path/to/doc.pdf', expect.any(Number));
       expect(result!.textContent).toBe(selectableText);
-      expect(mockedPdfPageCount).not.toHaveBeenCalled();
+      expect(mockedPdfPageCount).toHaveBeenCalledWith('/path/to/doc.pdf');
+      expect(mockedPdfRenderPage).not.toHaveBeenCalled();
     });
 
     it('truncates large PDF text at 50K chars', async () => {
       const hugePdfText = 'x'.repeat(60000);
       mockedPdfExtractor.extractText.mockResolvedValue(hugePdfText);
+      mockedPdfPageCount.mockResolvedValue(1);
+      mockedPdfExtractPages.mockResolvedValue([hugePdfText]);
       mockedRNFS.exists.mockResolvedValue(true);
       mockedRNFS.stat.mockResolvedValue({ size: 2000, isFile: () => true } as any);
 
@@ -683,6 +691,24 @@ describe('DocumentService', () => {
       expect(result!.textContent).toContain('### Page 1 (on-device OCR)');
       expect(result!.textContent).toContain('OCR found transaction total 918273');
       expect(mockedPdfRenderPage).toHaveBeenCalledWith('/scanned.pdf', 0, 2000);
+    });
+
+    it('OCRs sparse scanned pages in a PDF that also contains selectable text', async () => {
+      const readablePage = 'A selectable page with enough text to look like a normal document page and pass the old whole-file threshold.';
+      mockedPdfExtractor.extractText.mockResolvedValue(readablePage);
+      mockedPdfPageCount.mockResolvedValue(2);
+      mockedPdfExtractPages.mockResolvedValue([readablePage, '']);
+      mockedPdfRenderPage.mockResolvedValue('/cache/mixed-scanned-page.png');
+      mockedReadPictureText.mockResolvedValue([{ text: 'Scanned page includes critical value 674291', left: 0, top: 0, width: 320, height: 24 }]);
+      mockedRNFS.exists.mockResolvedValue(true);
+      mockedRNFS.stat.mockResolvedValue({ size: 2000, isFile: () => true } as any);
+
+      const result = await documentService.processDocumentFromPath('/mixed.pdf');
+
+      expect(result!.textContent).toContain(readablePage);
+      expect(result!.textContent).toContain('### Page 2 (on-device OCR)');
+      expect(result!.textContent).toContain('Scanned page includes critical value 674291');
+      expect(mockedPdfRenderPage).toHaveBeenCalledWith('/mixed.pdf', 1, 2000);
     });
   });
 

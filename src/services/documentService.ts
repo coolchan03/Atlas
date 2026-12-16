@@ -49,25 +49,45 @@ async function pdfPageTextWithOcr(path: string, index: number, selectableText: s
   }
 }
 
-/** Keep selectable PDF text as the fast path; OCR sparse scanned pages for the initial attachment context. */
+/** Keep native PDF extraction as the fast path, but detect sparse pages in mixed text/scan PDFs. */
 async function pdfTextWithOcr(path: string, selectableText: string, maxChars: number): Promise<string> {
-  if (selectableText.replace(/\s/g, '').length >= 60) return selectableText;
   try {
     const pages = await pdfPageCount(path);
+    if (!Number.isFinite(pages) || pages <= 0) return selectableText;
+    const scannedPages: string[] = [];
+    let nativeCharacterCount = 0;
+    let hasSparsePage = false;
+    for (let start = 0; start < pages; start += 4) {
+      const batchTexts = await pdfExtractPages(path, start, Math.min(4, pages - start));
+      for (let offset = 0; offset < batchTexts.length; offset += 1) {
+        const text = batchTexts[offset] ?? '';
+        scannedPages.push(text);
+        nativeCharacterCount += text.replace(/\s/g, '').length;
+        if (text.replace(/\s/g, '').length < 60) hasSparsePage = true;
+      }
+      // The initial attachment context is bounded. Later pages remain available through readAttachmentChunk.
+      if (nativeCharacterCount >= maxChars) break;
+    }
+    if (!hasSparsePage) return selectableText;
+
     const sections: string[] = [];
     let characterCount = 0;
-    for (let start = 0; start < pages; start += 4) {
-      const pageTexts = await pdfExtractPages(path, start, Math.min(4, pages - start));
-      for (let offset = 0; offset < pageTexts.length; offset += 1) {
-        const pageNumber = start + offset;
-        const page = await pdfPageTextWithOcr(path, pageNumber, pageTexts[offset] ?? '');
-        if (!page.text.trim()) continue;
-        const source = page.source === 'on-device OCR' ? ' (on-device OCR)' : '';
-        const section = `### Page ${pageNumber + 1}${source}\n${page.text}`;
-        sections.push(section);
-        characterCount += section.length + (sections.length > 1 ? 2 : 0);
-        if (characterCount > maxChars) return sections.join('\n\n');
+    for (let index = 0; index < scannedPages.length; index += 1) {
+      const page = await pdfPageTextWithOcr(path, index, scannedPages[index]);
+      if (!page.text.trim()) continue;
+      const source = page.source === 'on-device OCR' ? ' (on-device OCR)' : '';
+      const section = `### Page ${index + 1}${source}\n${page.text}`;
+      if (characterCount + section.length > maxChars) {
+        const remaining = Math.max(0, maxChars - characterCount);
+        if (remaining) sections.push(section.slice(0, remaining));
+        sections.push('... [Content truncated due to length]');
+        break;
       }
+      sections.push(section);
+      characterCount += section.length + (sections.length > 1 ? 2 : 0);
+    }
+    if (scannedPages.length < pages && !sections.some((section) => section.includes('[Content truncated'))) {
+      sections.push('... [Additional PDF pages available through document retrieval]');
     }
     return sections.length ? sections.join('\n\n') : selectableText;
   } catch (error) {
