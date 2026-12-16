@@ -55,7 +55,7 @@ export const AskNotesScreen: React.FC = () => {
       <ScreenHeader title="Ask my notes" />
       <ScrollView contentContainerStyle={[styles.body, wide.column]} keyboardShouldPersistTaps="handled">
         <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>
-          Ask about what you have written and said: journal pages, chats, recordings and trips. Private chats are left out. Everything is read on this phone, and each answer names where it came from.
+          Ask about what you have written and said: journal pages, unfiled chats, recordings and trips. Chats in projects, private chats and PIN-protected chats are left out. Everything is read on this phone, and each answer names where it came from.
         </Text>
         {!!progress && <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="notes-progress">{progress}</Text>}
         {!!error && <Text style={{ color: colors.error, ...TYPOGRAPHY.bodySmall }} testID="notes-error">{error}</Text>}
