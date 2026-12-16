@@ -13,6 +13,16 @@ export function isSessionOnlyChat(chatId: string | undefined): boolean {
   } catch { return true; }
 }
 
+/** Chat identifiers are private-session metadata; do not retain them in persistent diagnostics. */
+export function diagnosticChatId(chatId: string | undefined): string {
+  return !chatId ? 'none' : isSessionOnlyChat(chatId) ? 'session-only' : chatId;
+}
+
+/** Native/model errors may echo private prompts; keep their details out of persistent diagnostics. */
+export function diagnosticChatError(chatId: string | undefined, error: unknown): unknown {
+  return isSessionOnlyChat(chatId) ? '[private or protected chat error details omitted]' : error;
+}
+
 /** Global profile memory may read or write only from an ordinary, unfiled personal chat. */
 export function isGlobalPersonalChat(chatId: string | undefined): boolean {
   if (!chatId) return false;

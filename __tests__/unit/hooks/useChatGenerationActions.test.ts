@@ -110,6 +110,7 @@ jest.mock('../../../src/services/contextCompaction', () => ({
   contextCompactionService: {
     isContextFullError: jest.fn(() => false),
     compact: jest.fn(),
+    compactNow: jest.fn(() => Promise.resolve(false)),
     clearSummary: jest.fn(),
   },
 }));
@@ -1377,6 +1378,26 @@ describe('generateWithCompactionRetry — context full error path', () => {
 
     expect(mockCompact).not.toHaveBeenCalled();
     expect(mockGenerateResponse).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not automatically compress saved history during a session-only chat', async () => {
+    const { useChatPrefs } = require('../../../src/atlasTools/chatPrefs');
+    const previousPrefs = useChatPrefs.getState();
+    const previousGetSettings = (llmService as any).getPerformanceSettings;
+    useChatPrefs.setState({ autoCompress: true, compressAt: 0.5 });
+    (llmService as any).getPerformanceSettings = jest.fn(() => ({ contextLength: 512 }));
+    contextCompactionService.compactNow.mockClear();
+    const messages = Array.from({ length: 12 }, (_, i) => ({ id: `private-${i}`, role: i % 2 ? 'assistant' : 'user', content: 'private text '.repeat(60), timestamp: i }));
+    mockChatStoreGetState.mockReturnValue({ conversations: [{ id: 'conv-1', isPrivate: true, messages }], updateCompactionState: jest.fn() });
+
+    try {
+      await startGenerationFn(makeGenerationDeps(), { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: 'private text' });
+      expect(contextCompactionService.compactNow).not.toHaveBeenCalled();
+    } finally {
+      useChatPrefs.setState({ autoCompress: previousPrefs.autoCompress, compressAt: previousPrefs.compressAt });
+      if (previousGetSettings === undefined) delete (llmService as any).getPerformanceSettings;
+      else (llmService as any).getPerformanceSettings = previousGetSettings;
+    }
   });
 
   it('retries with compacted messages on context full error', async () => {

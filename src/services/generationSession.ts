@@ -1,4 +1,6 @@
 import logger from '../utils/logger';
+import { diagnosticChatId, isSessionOnlyChat } from './tools/chatPrivacy';
+import { setSessionOnlyDiagnostics } from '../utils/diagnosticPrivacy';
 
 type Listener = () => void;
 
@@ -34,16 +36,19 @@ class GenerationSessionService {
   /** Mark a turn as generating for a conversation. Idempotent for the same id. */
   begin(conversationId: string): void {
     if (this.conversationId === conversationId) return;
-    logger.log(`[GEN-SM] session begin conv=${conversationId} (was ${this.conversationId ?? 'none'})`);
+    const previousConversationId = this.conversationId;
     this.conversationId = conversationId;
+    setSessionOnlyDiagnostics(isSessionOnlyChat(conversationId));
+    logger.log(`[GEN-SM] session begin conv=${diagnosticChatId(conversationId)} (was ${diagnosticChatId(previousConversationId ?? undefined)})`);
     this.notify();
   }
 
   /** Clear the generating session (turn finished / failed / aborted / switched). */
   end(reason = 'done'): void {
     if (this.conversationId == null) return;
-    logger.log(`[GEN-SM] session end conv=${this.conversationId} reason=${reason}`);
+    logger.log(`[GEN-SM] session end conv=${diagnosticChatId(this.conversationId)} reason=${reason}`);
     this.conversationId = null;
+    setSessionOnlyDiagnostics(false);
     this.notify();
   }
 
@@ -60,6 +65,7 @@ class GenerationSessionService {
   /** Test helper. */
   _reset(): void {
     this.conversationId = null;
+    setSessionOnlyDiagnostics(false);
     this.listeners.clear();
   }
 }

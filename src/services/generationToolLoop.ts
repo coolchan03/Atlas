@@ -26,6 +26,7 @@ import { providerRegistry } from './providers';
 import { getActiveEngineService, isRemoteTextModelActive } from './engines';
 import type { GenerationOptions, CompletionResult } from './providers/types';
 import logger from '../utils/logger';
+import { diagnosticChatError } from './tools/chatPrivacy';
 import { parseGemmaNativeToolCalls, parseToolCallsFromText } from './toolCallParsing';
 import { LIBRARY_TOOL_IDS } from './researchLibrary/tools';
 import { buildDateContext, buildExactTimeNote, nowParts } from './toolLoopTime';
@@ -144,7 +145,7 @@ async function executeToolCallSafely(tc: ToolCall, enabledToolIds: string[] | un
     const raw = await runGatedTool(tc, chatId, () => withTimeout(Promise.resolve(ext ? ext.execute(tc) : executeToolCall(tc)), toolTimeoutFor(tc.name), { what: `The "${tc.name}" tool`, onTimeout: () => controller.abort() }));
     return normalizeToolResult(tc, raw);
   } catch (err) {
-    logger.error(`[ToolLoop] tool "${tc.name}" threw — surfacing as a typed error result`, err);
+    logger.error(`[ToolLoop] tool "${tc.name}" threw — surfacing as a typed error result`, diagnosticChatError(chatId, err));
     return toolErrorResult(tc, err, start);
   } finally {
     untrack();
@@ -240,9 +241,9 @@ type StreamedError = Error & { streamed?: boolean };
 
 function remoteGenerateOnce(
   provider: any,
-  args: { messages: Message[]; tools: any[]; thinkingEnabled: boolean; onStream?: (data: StreamToken) => void },
+  args: { messages: Message[]; tools: any[]; thinkingEnabled: boolean; onStream?: (data: StreamToken) => void; conversationId?: string },
 ): Promise<{ fullResponse: string; toolCalls: ToolCall[] }> {
-  const { messages, tools, thinkingEnabled, onStream } = args;
+  const { messages, tools, thinkingEnabled, onStream, conversationId } = args;
   const settings = useAppStore.getState().settings;
   const ov = activeAgentOverrides();
   const options: GenerationOptions = { temperature: ov.temperature ?? settings.temperature, maxTokens: ov.maxTokens ?? settings.maxTokens, topP: ov.topP ?? settings.topP, tools, enableThinking: thinkingEnabled };
@@ -272,7 +273,7 @@ function remoteGenerateOnce(
         resolve({ fullResponse: result.content, toolCalls });
       },
       onError: (error: Error) => {
-        logger.error(`[ToolLoop] onError — ${error.message}`);
+        logger.error('[ToolLoop] provider generation failed', diagnosticChatError(conversationId, error));
         (error as StreamedError).streamed = streamed;
         reject(error);
       },
@@ -283,7 +284,7 @@ function remoteGenerateOnce(
 /** Call remote LLM provider with tools */
 async function callRemoteLLMWithTools(
   messages: Message[], tools: any[],
-  opts?: { onStream?: (data: StreamToken) => void; disableThinking?: boolean },
+  opts?: { onStream?: (data: StreamToken) => void; disableThinking?: boolean; conversationId?: string },
 ): Promise<{ fullResponse: string; toolCalls: ToolCall[] }> {
   const activeServerId = useRemoteServerStore.getState().activeServerId;
   if (!activeServerId) throw new Error('No remote provider active');
@@ -292,7 +293,7 @@ async function callRemoteLLMWithTools(
   const settings = useAppStore.getState().settings;
   const thinkingEnabled = !opts?.disableThinking && settings.thinkingEnabled && provider.capabilities.supportsThinking;
   try {
-    return await remoteGenerateOnce(provider, { messages, tools, thinkingEnabled, onStream: opts?.onStream });
+    return await remoteGenerateOnce(provider, { messages, tools, thinkingEnabled, onStream: opts?.onStream, conversationId: opts?.conversationId });
   } catch (e: any) {
     const msg = e?.message || String(e) || '';
     // The server couldn't compile our tool schemas into a grammar. Rather than strand the
@@ -303,8 +304,8 @@ async function callRemoteLLMWithTools(
     // stream a second answer into the same consumer, duplicating/corrupting the output.
     // A grammar 400 fails at request time (before any token), so the common case is clean.
     if (tools.length > 0 && isToolGrammarError(msg) && !(e as StreamedError).streamed) {
-      logger.warn(`[ToolLoop] remote rejected tool grammar; retrying without tools: ${msg.slice(0, 140)}`);
-      return remoteGenerateOnce(provider, { messages, tools: [], thinkingEnabled, onStream: opts?.onStream });
+      logger.warn('[ToolLoop] remote rejected tool grammar; retrying without tools', diagnosticChatError(opts?.conversationId, new Error(msg)));
+      return remoteGenerateOnce(provider, { messages, tools: [], thinkingEnabled, onStream: opts?.onStream, conversationId: opts?.conversationId });
     }
     throw e;
   }
@@ -465,7 +466,7 @@ async function callLiteRTForLoop(
     // a malformed tool call. Rather than surface a raw "Generation Error", retry once
     // WITHOUT tools so the user still gets a text answer instead of a crashed turn.
     if (!/parse (tool|FC) calls|Status Code: 3/i.test(msg)) throw e;
-    logger.warn(`[ToolLoop] LiteRT tool-call parse failed; retrying without tools: ${msg.slice(0, 140)}`);
+    logger.warn('[ToolLoop] LiteRT tool-call parse failed; retrying without tools', diagnosticChatError(conversationId, new Error(msg)));
     await liteRTService.prepareConversation(conversationId, systemPrompt, { samplerConfig, tools: [], history });
     const fullResponse = await liteRTService.generateRaw(text, { imageUris, audioUris }, handlers);
     return { fullResponse, toolCalls: [] };
@@ -558,7 +559,7 @@ async function callLLMWithRetry(
     return callLiteRTForLoop(conversationId, augmentedMessages, { tools, onStream, ctx });
   }
   if (useRemote) {
-    try { return await callRemoteLLMWithTools(augmentedMessages, tools, { onStream, disableThinking }); }
+    try { return await callRemoteLLMWithTools(augmentedMessages, tools, { onStream, disableThinking, conversationId: ctx?.conversationId ?? conversationId }); }
     catch (e: any) { throw new Error(e?.message || String(e) || 'Remote LLM error'); }
   }
   return callLocalWithRetry(augmentedMessages, tools, onStream);
@@ -688,8 +689,8 @@ async function selectEffectiveSchemas(ctx: ToolLoopContext, builtInSchemas: any[
       const selected = await selectToolsByEmbedding(getLastUserQuery(ctx.messages), extSchemas, MCP_TOOL_ROUTE_TOPK);
       const filteredExt = extSchemas.filter(s => selected.includes(s.function.name));
       return [...builtInSchemas, ...filteredExt];
-    } catch (e) {
-      logger.warn(`[ToolLoop] embedding tool routing failed; using all tools: ${String(e)}`);
+    } catch {
+      logger.warn('[ToolLoop] embedding tool routing failed; using all tools');
       return all;
     }
   }
@@ -708,8 +709,8 @@ async function selectEffectiveSchemas(ctx: ToolLoopContext, builtInSchemas: any[
     }
     const filteredExt = extSchemas.filter(s => selected.includes(s.function.name));
     return [...builtInSchemas, ...filteredExt];
-  } catch (e) {
-    logger.warn(`[ToolLoop] tool selection failed; using all tools: ${String(e)}`);
+  } catch {
+    logger.warn('[ToolLoop] tool selection failed; using all tools');
     return all;
   }
 }

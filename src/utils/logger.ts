@@ -4,6 +4,7 @@
 // test, without patching the logger per-test or sprinkling process.stderr.write through the source. Opt-in
 // so normal test runs stay quiet.
 import { noteAppLog } from './appLog';
+import { omitSessionOnlyDiagnostics } from './diagnosticPrivacy';
 
 const stderrDebug =
   typeof process !== 'undefined' &&
@@ -21,16 +22,19 @@ const toStderr = (level: string, args: unknown[]): void => {
 
 const logger = {
   log: (...args: unknown[]): void => {
+    if (omitSessionOnlyDiagnostics()) return;
     toStderr('log', args);
     noteAppLog('log', args);
     if (__DEV__) console.log(...args); // NOSONAR
   },
   warn: (...args: unknown[]): void => {
+    if (omitSessionOnlyDiagnostics()) return;
     toStderr('warn', args);
     noteAppLog('warn', args);
     if (__DEV__) console.warn(...args); // NOSONAR
   },
   error: (...args: unknown[]): void => {
+    if (omitSessionOnlyDiagnostics()) return;
     toStderr('error', args);
     noteAppLog('error', args);
     if (__DEV__) console.error(...args); // NOSONAR

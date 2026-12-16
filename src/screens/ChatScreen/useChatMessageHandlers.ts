@@ -6,6 +6,7 @@ import { callHook, HOOKS } from '../../bootstrap/hookRegistry';
 import logger from '../../utils/logger';
 import { modelResidencyManager } from '../../services/modelResidency';
 import { hardwareService } from '../../services/hardware';
+import { diagnosticChatId } from '../../services/tools/chatPrivacy';
 import {
   regenerateResponseFn, executeDeleteConversationFn, handleImageGenerationFn,
   recordedTurnKind,
@@ -42,7 +43,8 @@ async function retryFromAssistantMessage({ message, genDeps, p, convId, msgs }: 
   const idx = msgs.findIndex((m: Message) => m.id === message.id);
   const prev = idx > 0 ? msgs.slice(0, idx).reverse().find((m: Message) => m.role === 'user') ?? null : null;
   const recordedKind = prev ? recordedTurnKind(msgs, prev.id) : undefined;
-  logger.log(`[RESEND-SM] retry assistant msg idx=${idx} prevUser=${prev?.id ?? 'none'} recordedKind=${recordedKind ?? 'none'}`);
+  const privateTurn = diagnosticChatId(convId) === 'session-only';
+  logger.log(`[RESEND-SM] retry assistant msg idx=${idx} prevUser=${privateTurn ? 'session-only' : prev?.id ?? 'none'} recordedKind=${recordedKind ?? 'none'}`);
   if (prev) {
     p.deleteMessagesAfter(convId, prev.id);
     await regenerateResponseFn(genDeps, { setDebugInfo: p.setDebugInfo, userMessage: prev, recordedKind });
@@ -60,7 +62,8 @@ export async function handleRetryMessageFn(
     const residents = modelResidencyManager.getResidents().map(r => `${r.type}:${r.sizeMB}MB`).join(',');
     logger.log(`[MEM-SM] resend: residents=[${residents}] availMB=${Math.round(hardwareService.getAvailableMemoryGB() * 1024)} totalMB=${Math.round(hardwareService.getTotalMemoryGB() * 1024)}`);
   } catch (skippedError) { /* diagnostics only */ logIgnored('useChatMessageHandlers.ts line 62')(skippedError); }
-  logger.log(`[RESEND-SM] retry msg role=${message.role} id=${message.id} hasActiveModel=${p.hasActiveModel} conv=${p.activeConversationId} totalMsgs=${msgs.length}`);
+  const chatLogId = diagnosticChatId(p.activeConversationId ?? undefined);
+  logger.log(`[RESEND-SM] retry msg role=${message.role} id=${chatLogId === 'session-only' ? 'session-only' : message.id} hasActiveModel=${p.hasActiveModel} conv=${chatLogId} totalMsgs=${msgs.length}`);
   // No model loaded (e.g. user ejected all models): tell them, don't silently
   // no-op. Mirrors the send path's "No Model Selected" alert (handleSendFn).
   if (!p.hasActiveModel) { logger.log('[RESEND-SM] retry BAIL: no active model'); genDeps.setAlertState(showAlert('No Model Selected', 'Please select a model first.')); return; }

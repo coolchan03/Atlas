@@ -7,6 +7,7 @@ import DeviceInfo from 'react-native-device-info';
 import { ToolCall, ToolResult } from './types';
 import type { RagSearchResult } from '../rag';
 import logger from '../../utils/logger';
+import { diagnosticChatError } from './chatPrivacy';
 import { searchWeb } from './webSearchProviders';
 import { libraryToolAnswer } from '../../atlasTools/offlineLibrary';
 import * as DT from '../../atlasTools/deviceTools';
@@ -43,7 +44,7 @@ export async function executeToolCall(call: ToolCall): Promise<ToolResult> {
     const content = await dispatchTool(call);
     return makeResult(call, start, { content });
   } catch (error: any) {
-    logger.error(`[Tools] Error executing ${call.name}:`, error);
+    logger.error(`[Tools] Error executing ${call.name}:`, diagnosticChatError(call.context?.conversationId, error));
     return makeResult(call, start, { content: '', error: error.message || 'Tool execution failed' });
   }
 }

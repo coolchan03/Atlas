@@ -15,6 +15,7 @@ import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower'
 import { maybeScheduleSharePrompt } from '../utils/sharePrompt';
 import { remoteServerManager } from './remoteServerManager';
 import { recordRemoteSend } from './privacyLog';
+import { diagnosticChatId, diagnosticChatError } from './tools/chatPrivacy';
 import { assertWithinMonthlyCap, recordRemoteUsage } from './remoteUsage';
 import { yieldToChat } from './llmJobQueue';
 import { logIgnored } from '../utils/logIgnored';
@@ -196,7 +197,7 @@ class GenerationService {
     messages: Message[],
     onFirstToken?: () => void,
   ): Promise<void> {
-    logger.log(`[REMOTE-SM] generateResponse entry conv=${conversationId} msgs=${messages.length}`);
+    logger.log(`[REMOTE-SM] generateResponse entry conv=${diagnosticChatId(conversationId)} msgs=${messages.length}`);
     await this.ensurePersistedRemoteProviderReady();
     // Route to remote provider if active
     if (this.isUsingRemoteProvider()) {
@@ -251,17 +252,17 @@ class GenerationService {
       if (!this.abortRequested) {
         this.forceFlushTokens();
         const store = useChatStore.getState();
-        logger.log(`[GenService][ToolLoop] pre-finalize — streamingForConvId=${store.streamingForConversationId}, targetConvId=${conversationId}, streamingMsg=${store.streamingMessage?.length ?? 0}ch`);
+        logger.log(`[GenService][ToolLoop] pre-finalize — streamingForConvId=${diagnosticChatId(store.streamingForConversationId ?? undefined)}, targetConvId=${diagnosticChatId(conversationId)}, streamingMsg=${store.streamingMessage?.length ?? 0}ch`);
         const generationTime = this.state.startTime ? Date.now() - this.state.startTime : undefined;
         store.finalizeStreamingMessage(conversationId, generationTime, this.buildGenerationMeta());
-        logger.log(`[GenService][ToolLoop] finalizeStreamingMessage called — convId=${conversationId}`);
+        logger.log(`[GenService][ToolLoop] finalizeStreamingMessage called — convId=${diagnosticChatId(conversationId)}`);
         this.checkSharePrompt();
         this.resetState();
       }
       return outcome;
     } catch (error) {
       if (this.abortRequested) return;
-      logger.error('[GenerationService] Tool generation error:', error);
+      logger.error('[GenerationService] Tool generation error:', diagnosticChatError(conversationId, error));
       // Even on error, keep any partial the user already saw — keepShownPartialOrClear flushes the token
       // buffer to the store first (do NOT discard it here), then finalizes.
       this.keepShownPartialOrClear();
@@ -287,7 +288,7 @@ class GenerationService {
     // clear when there is no streaming conversation at all (nothing was ever shown). The old check looked at
     // streamingMessage ONLY, so a reasoning-only partial (LiteRT still THINKING at stop) was wrongly cleared.
     const shownLen = (store.streamingMessage + store.streamingReasoningContent).trim().length;
-    logger.log(`[STOP-SM] keepShownPartialOrClear convId=${convId ?? 'null'} shown=${shownLen}ch → ${convId ? 'finalize' : 'clear'}`);
+    logger.log(`[STOP-SM] keepShownPartialOrClear convId=${diagnosticChatId(convId ?? undefined)} shown=${shownLen}ch → ${convId ? 'finalize' : 'clear'}`);
     if (convId) {
       store.finalizeStreamingMessage(convId, generationTimeMs, this.buildGenerationMeta());
     } else {
@@ -442,7 +443,7 @@ class GenerationService {
       messageText: all.map(m => m.messageText).join('\n\n'),
       imageMode: all[0].imageMode,
     };
-    this.queueProcessor(combined).catch(e => { logger.error('[GenerationService] Queue processor error:', e); });
+    this.queueProcessor(combined).catch(e => { logger.error('[GenerationService] Queue processor error:', diagnosticChatError(combined.conversationId, e)); });
   }
 
   private resetState(): void {
