@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/explicit-tool-disable`, based on `main`; PR #46 is open with CI running.
+- Current development branch: `fix/model-test-lifecycle`, stacked on PR #46; PR #46 remains open with CI running.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
 
 ## Requirements checklist
@@ -53,15 +53,18 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 ## Model-start lifecycle audit checkpoint
 
 - The text-model test screen loads through `activeModelService`; public text load/unload operations use the shared FIFO `modelResidencyManager` lock. Windows llama-server tracks children and awaits termination in `stopChild` on unload/shutdown (#42). This confirms protections exist, but does not reproduce the user's model-test/close/new-model failure.
-- Follow-up: inspect `desktop/lib/childLifecycle.cjs`, exercise rapid test/close/switch sequences on Windows, and test crash/timeout cleanup. Do not close the known issue based on static inspection alone.
+- Confirmed screen bug: rerunning a completed model test replaced the saved prior model ID with the test model itself, removing the “switch back” path. Leaving the screen during a test only marked it cancelled; an in-flight generation continued and the test model remained resident.
+- `src/screens/ModelTestScreen.tsx` now preserves the original model across repeat tests. On screen teardown during a test, it stops only the test's active text engine, unloads the test model if it is still selected, and restores the prior selection. If another model has taken over, teardown leaves it alone.
+- Added integration coverage in `__tests__/integration/screens/textModelTestFlow.test.tsx` for repeating a test, unmounting during a blocked generation, stopping it, releasing its model, and restoring the previous selection. Verification: 10 tests passed; ESLint and full `npx tsc --noEmit` passed.
+- Windows app-close/relaunch and rapid test/close/switch still need packaged runtime validation; this screen fix does not establish that child-process shutdown is the only possible cause of the user's report.
 
 ## Next priorities
 
 1. Finish PR #46 CI and automated review; address comments and merge only when required gates are green.
-2. PR #45 CI is green; wait for automated review, address comments, then merge only when required gates are green.
-3. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with unit and integration tests.
-4. Continue the rebrand audit without changing package/application IDs or data paths until compatibility and migration behavior are proven.
-5. Continue in the master plan's order; do not treat the checklist or CI pass as completion of the whole app audit.
+2. Review PR #47 (stacked on #46) and merge after its base is integrated and checks are green.
+3. PR #45 CI is green; wait for automated review, address comments, then merge only when required gates are green.
+4. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with unit and integration tests.
+5. Continue the rebrand audit without changing package/application IDs or data paths until compatibility and migration behavior are proven; keep following the master plan order.
 
 ## Known external validation limits
 

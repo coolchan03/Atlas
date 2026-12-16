@@ -108,7 +108,22 @@ const TextModelTestScreen: React.FC = () => {
   const [tuned, setTuned] = useState<TuneOutcome | null>(null);
   const [tuneError, setTuneError] = useState<string | null>(null);
   const cancelled = useRef(false);
-  useEffect(() => () => { cancelled.current = true; }, []);
+  const runningRef = useRef(false);
+  const previousModelId = useRef<string | null>(null);
+  useEffect(() => () => {
+    if (!runningRef.current) return;
+    cancelled.current = true;
+    void (async () => {
+      // A different model may have been selected by the time the screen closes. Only
+      // release this test's model when it is still the active selection.
+      if (useAppStore.getState().activeModelId !== modelId) return;
+      if (model?.engine === 'litert') await liteRTService.stopGeneration();
+      else await llmService.stopGeneration();
+      if (useAppStore.getState().activeModelId !== modelId) return;
+      await activeModelService.unloadTextModel(false);
+      if (previousModelId.current) activeModelService.selectTextModel(previousModelId.current);
+    })().catch((error) => logIgnored('stopping model test on screen close')(error));
+  }, [model, modelId]);
 
   const set = (key: string, status: Status, detail: string) =>
     setSteps((all) => all.map((s) => (s.key === key ? { ...s, status, detail } : s)));
@@ -116,6 +131,7 @@ const TextModelTestScreen: React.FC = () => {
   const run = async (force = false) => {
     if (!model || running) return;
     cancelled.current = false;
+    runningRef.current = true;
     setRunning(true);
     setCanForce(false);
     setVerdict(null);
@@ -123,7 +139,9 @@ const TextModelTestScreen: React.FC = () => {
     setSteps(STEPS.map((s) => ({ ...s, status: 'wait', detail: '' })));
     const store = useAppStore.getState();
     const before = store.activeModelId;
-    setPrevId(before && before !== model.id ? before : null);
+    const restoreModelId = previousModelId.current ?? (before && before !== model.id ? before : null);
+    previousModelId.current = restoreModelId;
+    setPrevId(restoreModelId);
     const isLite = model.engine === 'litert';
     let ok = true;
     let tps = 0;
@@ -244,6 +262,7 @@ const TextModelTestScreen: React.FC = () => {
       });
       setVerdict({ good: false, text: m ? `Did not pass: ${m}` : 'Did not pass. See above.' });
     } finally {
+      runningRef.current = false;
       setRunning(false);
     }
   };
