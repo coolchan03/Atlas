@@ -28,6 +28,7 @@ describe('DocumentService', () => {
     // Reset pdfExtractor mock to default (unavailable)
     mockedPdfExtractor.isAvailable.mockReturnValue(false);
     mockedPdfExtractor.extractText.mockReset();
+    mockedRNFS.copyFile.mockReset().mockResolvedValue(undefined as any);
   });
 
   // ========================================================================
@@ -756,10 +757,10 @@ describe('DocumentService', () => {
   });
 
   // ========================================================================
-  // savePersistentCopy fallback
+  // Persistent attachment ownership
   // ========================================================================
-  describe('persistent copy fallback', () => {
-    it('returns resolvedPath when persistent copy fails', async () => {
+  describe('persistent copy failures', () => {
+    it('fails attachment processing when it cannot create a durable copy', async () => {
       Object.defineProperty(Platform, 'OS', { value: 'android' });
 
       mockedRNFS.exists
@@ -773,14 +774,22 @@ describe('DocumentService', () => {
         .mockRejectedValueOnce(new Error('disk full'));
       mockedRNFS.mkdir.mockResolvedValue(undefined as any);
 
-      const result = await documentService.processDocumentFromPath(
-        'content://provider/file.txt',
-        'file.txt',
-      );
+      await expect(documentService.processDocumentFromPath('content://provider/file.txt', 'file.txt'))
+        .rejects.toThrow('Could not save a local copy of this document.');
 
-      // Falls back to the resolved (temp) path since persistent copy failed
-      expect(result).not.toBeNull();
-      expect(result!.uri).toContain(RNFS.CachesDirectoryPath);
+      expect(mockedRNFS.unlink).toHaveBeenCalledWith(expect.stringContaining(`${RNFS.DocumentDirectoryPath}/attachments/doc-`));
+    });
+
+    it('fails when a copy reports success but the durable file is missing', async () => {
+      Object.defineProperty(Platform, 'OS', { value: 'android' });
+      mockedRNFS.exists.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+      mockedRNFS.stat.mockResolvedValue({ size: 100, isFile: () => true } as any);
+      mockedRNFS.readFile.mockResolvedValue('content');
+      mockedRNFS.copyFile.mockResolvedValue(undefined as any);
+      mockedRNFS.mkdir.mockResolvedValue(undefined as any);
+
+      await expect(documentService.processDocumentFromPath('/picked/report.txt', 'report.txt'))
+        .rejects.toThrow('Could not save a local copy of this document.');
     });
   });
 

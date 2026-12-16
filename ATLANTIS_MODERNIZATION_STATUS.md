@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/project-child-sharing`, stacked on PR #48, #47 and #46. PR #45 is merged; PR #46–#50 remain open with updated CI runs pending on refreshed branches.
+- Current development branch: `fix/attachment-durability`, based on the latest `main`. PRs #45–#49 and #51 are merged; PR #50 is open with its latest regression CI running. The attachment durability change is being validated on this branch.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -14,15 +14,15 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 | Requirement | Status | Evidence / remaining work |
 |---|---|---|
 | Repository instructions and master plan read | Complete | `AGENTS.md` and the entire master plan read on this checkpoint. |
-| Windows chat attachment path, including document parsing and large-document retrieval | Partial | #41 fixed Windows file drops/routing; #43 added long-document retrieval; #44 added on-device OCR for scanned PDFs. Still needs end-to-end Windows user testing with PDF, DOCX, TXT, CSV and XLSX, unusual paths, multiple/large files, retries, persistence and unique-sentence retrieval. |
+| Windows chat attachment path, including document parsing and large-document retrieval | Partial | #41 fixed Windows file drops/routing; #43 added long-document retrieval; #44 added on-device OCR for scanned PDFs. This branch fixes silent fallback to an external/temporary URI when saving the durable attachment copy fails, and adds restart coverage. Still needs end-to-end Windows user testing with PDF, DOCX, TXT, CSV and XLSX, unusual paths, multiple/large files, retries and unique-sentence retrieval. |
 | Android regular ARM64 APK from current code | Complete for packaging | Build 584 is published with a single ARM64 APK; physical-device install/use still needs validation. |
 | Windows release from current code | Complete for packaging | Build 81 release is published with setup, portable and flash-drive assets. Physical user-machine validation remains. |
-| Preserve private-chat persistence and prevent incognito retrieval | Partial | Merged PR #45 blocks project/PIN-protected chats from global Ask-my-notes and omits About You/profile, saved facts, journal context and agent memories from private/PIN prompts. A further audit found the global Tool Audit screen displayed ephemeral private-chat tool calls despite persistence excluding them; PR #51 filters those session-only events from global history. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
-| Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; PR #45 removes project chats from the global personal-notes index. This batch adds a per-project descendant-document sharing permission to RAG scope. Still review every retrieval/index/export path and migrate legacy folder-sharing choices deliberately. |
-| Permission presets and operation previews for sensitive writes | Partial | Central tool policy/approval infrastructure exists. This batch fixes two confirmed tool-list bypasses. Still verify every destructive/file/network/tool path uses central enforcement and previews show before/after diffs. |
+| Preserve private-chat persistence and prevent incognito retrieval | Partial | Merged PR #45 blocks project/PIN-protected chats from global Ask-my-notes and omits About You/profile, saved facts, journal context and agent memories from private/PIN prompts. Merged PR #51 filters ephemeral private-chat tool calls from global Tool Audit history. Still audit background jobs, exports, backups, indexing, sync, diagnostics and tool side effects for bypasses. |
+| Project memory and retrieval isolation | Partial | Prompt memory scope checks the active conversation/project; PR #45 removes project chats from the global personal-notes index; merged PRs #48–#49 add explicit descendant document sharing and child-to-parent content sharing. Still review every retrieval/index/export path and migrate legacy folder-sharing choices deliberately. |
+| Permission presets and operation previews for sensitive writes | Partial | Central tool policy/approval infrastructure exists. Merged PR #46 fixes two confirmed tool-list bypasses. Still verify every destructive/file/network/tool path uses central enforcement and previews show before/after diffs. |
 | Atlantis identity, with Atlas as the offline emergency agent | In progress | PR #50 updates app labels, desktop product name, web metadata and icons while preserving app IDs, storage paths, deep links and release tags. Remaining: CI, full visible-string audit, platform builds, Windows installed-upgrade/portable validation and Atlas emergency-agent behavior. |
 | Agent/tool/skill consolidation and discovery | Partial / unaudited | Existing registries and capability-specific modules exist. Need inventory duplicates, classify tools vs skills vs agents vs project resources, and improve discoverability without rebuilding working utilities. |
-| Project templates, business practice workspace and roundtable | Partial / unaudited | CRM, roles, business tools and project support exist. CEO/CFO/HR roundtable defaults, lead tracking and project-wide memory need requirement-by-requirement runtime verification. |
+| Project templates, business practice workspace and roundtable | Partial | PR #50 adds a Business project type and project-scoped roundtable entry point; existing My Practice CRM and CEO/CFO/HR roles were confirmed present. Lead tracking and project-wide memory still need requirement-by-requirement runtime verification. |
 | Windows desktop menus, panels, layout, search and session restoration | Partial | Native application menu exists (#40). User deferred visual redesign for discussion; do not claim the desktop UX overhaul is complete. Audit and document behavior before implementation. |
 | Reusable widgets, artifacts, generated-code viewer and safe execution | Partial / unaudited | Existing widget, artifact and sandbox modules exist. Verify inline/expanded surfaces, versioning, code viewer controls, and actual isolation before describing execution as sandboxed. |
 | Themes, Easy Mode, Diagnostics, Android/tablet/foldable polish | Partial / unaudited | Existing theme and diagnostics infrastructure exists. Preserve terminal and iMessage styles; inspect existing Easy Mode/diagnostics rather than duplicating. Physical device, foldable, accessibility and battery/RAM checks remain. |
@@ -57,7 +57,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - `stepChat.enabledToolsFor` now uses the shared conversation tool policy. An agent with an explicitly empty tool list cannot fall back to app defaults during multi-step execution.
 - Project capabilities remain defaults when a chat has no explicit list. A saved chat-specific list, including an empty one, no longer silently re-adds project defaults.
 - Added unit and integration tests confirming disabled tools are absent from offered tools and are not called.
-- CI passed on PR #46 before PR #45 merged. The status file conflict is resolved on the updated base; the fresh CI run is still pending.
+- PR #46 is merged after CI passed; its status-file conflict was resolved against the then-current main branch.
 
 ## Model-start lifecycle audit checkpoint
 
@@ -74,21 +74,27 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - `scopeIds` and the central RAG `scopeOf` now omit ancestors whose sharing is disabled. Existing project records without the new field retain their prior folder-sharing behavior. New CPA study folders that are designed to share textbooks opt in explicitly; CPA practice progress continues to follow folder hierarchy independently of document permission.
 - All new projects now default sharing off in the store, not just the project editor; existing stored projects without the flag preserve their previous sharing. CPA-generated study folders explicitly enable textbook sharing. CPA practice progress remains grouped by folder hierarchy independently from RAG document scope.
 - Folder-based RAG tests now opt into sharing explicitly. Verification after the refinements: 3 suites, 16 tests passed across project tree, CPA scope/setup and RAG retrieval; changed-file ESLint, full `npx tsc --noEmit`, and `git diff --check` passed.
-- Further audit found writing-project actions gather all descendant documents and chats outside RAG retrieval. Their user-invoked folder summarization/book workflow is intentional functionality, but it currently has no per-child permission. Track this as a follow-up before calling project isolation complete. A rendered test for the project editor switch also remains. This batch is on PR #48 stacked on PR #47; it is not yet integrated.
+- Further audit found writing-project actions gather descendant documents and chats outside RAG retrieval. PR #49 adds the explicit child-to-parent permission for that workflow; its unit and rendered project-editor coverage are merged. Keep auditing other retrieval and export paths before calling project isolation complete.
 
 ## Parent-folder writing access follow-up
 
 - Added `Project.shareContentWithParent` for a nested project's documents and chats used by folder-level writing actions. New projects default off; existing records without the field preserve established behavior. Project editing only shows the control when the project has a parent, and folder contents report whether the child shares upward.
 - `writing/projectActions.scopeOf` now includes a nested branch only while every child on that path allows parent access. A visited set bounds traversal for malformed imported/synced project cycles. CPA-generated exam projects opt in because their study folder intentionally aggregates study material. Project hierarchy and CPA progress continue to use their own structural scope.
-- Original verification: 4 suites, 41 tests passed across project editor, folder action scope, CPA hierarchy and project tree. After the cycle guard, the focused folder action suite passed (7 tests), changed-file ESLint passed and full TypeScript check is running; refreshed GitHub CI will validate the full branch.
-- PR #49 is open, stacked on PR #48. Legacy child projects remain shared by default for compatibility and need a migration/consent strategy before tightening their default.
+- Verification before merge: 4 suites, 41 tests passed across project editor, folder action scope, CPA hierarchy and project tree; after the cycle guard, the focused folder action suite, ESLint and full TypeScript check passed. PR #49 is merged. Legacy child projects remain shared by default for compatibility and need a migration/consent strategy before tightening their default.
+
+## Attachment persistence across Windows restarts (current branch)
+
+- Audit finding: `DocumentService.savePersistentCopy` treated a rejected or incomplete copy as success and fell back to the picked source URI. On Windows that URI can refer to an external-drive file granted only for the current desktop process, so a chat could look ready but lose access after the app restarted.
+- Changed `src/services/documentService.ts` to require the durable copy to exist and to fail processing with a retryable user-facing error if copy/verification fails. Partial destination files are removed; the original temporary copy is still cleaned up by the existing `finally` path.
+- Added unit coverage for copy rejection and for a copy operation that resolves without producing a destination. Added `desktop/test/attachment-durability-test.cjs`, which copies a uniquely marked file from a path containing spaces, reloads the desktop filesystem module to simulate a fresh process, verifies the app-data copy remains readable, and confirms the old external grant is gone.
+- Verification: 3 focused Jest suites passed (163 tests); the complete desktop test suite passed. TypeScript, lint and diff checks are rerunning after a compatibility adjustment to the error constructor. This work is not yet committed or merged.
 
 ## Next priorities
 
-1. Pass the new CI runs and complete PRs #46–#49 in dependency order, resolving any new stack conflicts.
-2. Pass CI on PR #50 and finish its visible-string/platform migration audit.
-3. Audit other cross-scope retrieval and persistence paths against incognito/project isolation; fix confirmed leaks with tests.
-4. Continue through the master plan; the visual redesign remains deferred for discussion, and this checklist is not completion of the full app audit.
+1. Finish PR #50 regression CI, review its visible-string/platform migration, then merge it.
+2. Complete and merge the attachment durability fix; continue manual Windows attachment scenarios when a Windows runtime/user document is available.
+3. Audit remaining incognito/project retrieval, export, indexing and background persistence paths; fix confirmed leaks with tests.
+4. Continue the master plan in priority order; the visual redesign remains deferred for discussion, and this checklist is not completion of the full app audit.
 
 ## Known external validation limits
 

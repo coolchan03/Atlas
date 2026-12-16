@@ -208,15 +208,17 @@ class DocumentService {
   }
 
   private async savePersistentCopy(resolvedPath: string, name: string): Promise<{ id: string; uri: string }> {
-    await this.ensureAttachmentsDir();
     const id = localUniqueId('doc');
     const persistentPath = `${ATTACHMENTS_DIR}/${id}_${name}`;
-    let ok = false;
     try {
+      await this.ensureAttachmentsDir();
       await RNFS.copyFile(resolvedPath, persistentPath);
-      ok = await RNFS.exists(persistentPath);
-    } catch (skippedError) { /* fall back to original path */ logIgnored('documentService.ts line 186')(skippedError); }
-    return { id, uri: ok ? persistentPath : resolvedPath };
+      if (!(await RNFS.exists(persistentPath))) throw new Error('The saved file was not found after copying.');
+      return { id, uri: persistentPath };
+    } catch {
+      await RNFS.unlink(persistentPath).catch(() => undefined);
+      throw new Error('Could not save a local copy of this document. Check available storage and try again.');
+    }
   }
 
   /** Read one bounded section of a chat attachment without sending the entire source into the model context. */
