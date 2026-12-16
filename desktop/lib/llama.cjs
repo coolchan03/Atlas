@@ -6,11 +6,14 @@ const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
 const os = require('node:os');
+const { stopChild } = require('./childLifecycle.cjs');
 
 let resourcesDir = '';
 const servers = new Map();
+const stopping = new Map();
 let seq = 1;
 let capsCache = null;
+let acceptingStarts = true;
 let progressSink = () => {};
 
 function init(dir, onProgress) {
@@ -84,7 +87,12 @@ function buildArgs(o, port, variant) {
   return a;
 }
 
+function assertAcceptingStarts() {
+  if (!acceptingStarts) throw new Error('Atlas is shutting down; model startup is no longer available.');
+}
+
 async function start(o) {
+  assertAcceptingStarts();
   const caps = capabilities();
   if (!caps.available) throw new Error('This build of Atlas has no bundled llama.cpp engine.');
   const wantGpu = (o.n_gpu_layers ?? 99) !== 0;
@@ -92,15 +100,21 @@ async function start(o) {
   const tried = [];
   let lastErr = null;
   for (const variant of order) {
+    assertAcceptingStarts();
     if (!caps.variants.includes(variant)) continue;
     if (variant !== 'cpu' && !caps.backends.includes(variant)) { tried.push(`${variant}: no device`); continue; }
-    try { return await startVariant(o, variant, tried); } catch (e) { lastErr = e; tried.push(`${variant}: ${e.message}`); }
+    try { return await startVariant(o, variant, tried); } catch (e) {
+      lastErr = e;
+      tried.push(`${variant}: ${e.message}`);
+      if (e.preventFallback) throw e;
+    }
   }
   throw lastErr || new Error(`No engine could load this model. ${tried.join('; ')}`);
 }
 
 async function startVariant(o, variant, tried) {
   const port = await freePort();
+  assertAcceptingStarts();
   const id = `ls${seq++}`;
   const args = buildArgs(o, port, variant);
   const child = spawn(exeFor(variant), args, { cwd: variantDir(variant), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -128,8 +142,13 @@ async function startVariant(o, variant, tried) {
     let lastSent = 0;
     await waitHealthy(port, child, 15 * 60 * 1000, () => { if (loaded !== lastSent) { lastSent = loaded; progressSink(id, loaded); } });
   } catch (e) {
-    try { child.kill(); } catch { /* gone */ }
-    servers.delete(id);
+    try {
+      await stop(id);
+    } catch (cleanupError) {
+      const failure = new Error(`${e.message}. Failed to stop the model process after load failure: ${cleanupError.message}`);
+      failure.preventFallback = true;
+      throw failure;
+    }
     throw new Error(`${e.message}. Last lines: ${log.slice(-6).join(' | ')}`);
   }
   progressSink(id, 100);
@@ -150,16 +169,28 @@ async function startVariant(o, variant, tried) {
 }
 const wantGpuFailed = (tried) => tried.length > 0;
 
-async function stop(id) {
-  const e = servers.get(id);
-  if (!e) return;
-  servers.delete(id);
-  await new Promise((res) => { e.child.once('exit', res); try { e.child.kill(); } catch { res(); } setTimeout(res, 3000); });
+function stop(id) {
+  if (stopping.has(id)) return stopping.get(id);
+  const entry = servers.get(id);
+  if (!entry) return Promise.resolve();
+  const operation = stopChild(entry.child)
+    .finally(() => stopping.delete(id));
+  stopping.set(id, operation);
+  return operation;
 }
-function stopAll() { for (const [id, e] of servers) { try { e.child.kill(); } catch { /* gone */ } servers.delete(id); } }
+async function stopAll() {
+  const ids = new Set([...servers.keys(), ...stopping.keys()]);
+  const results = await Promise.allSettled([...ids].map(stop));
+  const failures = results.filter((result) => result.status === 'rejected');
+  if (failures.length) throw new AggregateError(failures.map((result) => result.reason), 'One or more llama-server processes did not stop cleanly.');
+}
+async function shutdown() {
+  acceptingStarts = false;
+  await stopAll();
+}
 
 function systemInfo() {
   return { platform: process.platform, arch: process.arch, cpus: os.cpus().length, cpuModel: os.cpus()[0]?.model || '', totalMem: os.totalmem(), freeMem: os.freemem() };
 }
 
-module.exports = { init, start, stop, stopAll, capabilities, systemInfo };
+module.exports = { init, start, stop, stopAll, shutdown, capabilities, systemInfo };
