@@ -110,15 +110,21 @@ const TextModelTestScreen: React.FC = () => {
   const cancelled = useRef(false);
   const runningRef = useRef(false);
   const previousModelId = useRef<string | null>(null);
+  const testRun = useRef<Promise<void> | null>(null);
+  const testPhase = useRef<'idle' | 'checking' | 'loading' | 'generating'>('idle');
   useEffect(() => () => {
     if (!runningRef.current) return;
     cancelled.current = true;
     void (async () => {
+      // Loading cannot be cancelled safely at the native boundary, so let it settle.
+      // During generation, stop only the engine used by this test before awaiting it.
+      if (testPhase.current === 'generating') {
+        if (model?.engine === 'litert') await liteRTService.stopGeneration();
+        else await llmService.stopGeneration();
+      }
+      await testRun.current?.catch(() => undefined);
       // A different model may have been selected by the time the screen closes. Only
       // release this test's model when it is still the active selection.
-      if (useAppStore.getState().activeModelId !== modelId) return;
-      if (model?.engine === 'litert') await liteRTService.stopGeneration();
-      else await llmService.stopGeneration();
       if (useAppStore.getState().activeModelId !== modelId) return;
       await activeModelService.unloadTextModel(false);
       if (previousModelId.current) activeModelService.selectTextModel(previousModelId.current);
@@ -132,6 +138,7 @@ const TextModelTestScreen: React.FC = () => {
     if (!model || running) return;
     cancelled.current = false;
     runningRef.current = true;
+    testPhase.current = 'checking';
     setRunning(true);
     setCanForce(false);
     setVerdict(null);
@@ -160,9 +167,11 @@ const TextModelTestScreen: React.FC = () => {
       if (cancelled.current) return;
 
       // 2. Load
+      testPhase.current = 'loading';
       set('load', 'run', before === model.id ? 'Already loaded' : 'Loading… (can take a minute)');
       const t0 = Date.now();
       await activeModelService.loadTextModel(model.id, undefined, force ? { override: true } : undefined);
+      testPhase.current = 'generating';
       const loadS = (Date.now() - t0) / 1000;
       set('load', 'ok', before === model.id && loadS < 1 ? 'Already loaded' : `Loaded in ${loadS.toFixed(1)} s`);
       if (cancelled.current) return;
@@ -262,9 +271,17 @@ const TextModelTestScreen: React.FC = () => {
       });
       setVerdict({ good: false, text: m ? `Did not pass: ${m}` : 'Did not pass. See above.' });
     } finally {
+      testPhase.current = 'idle';
       runningRef.current = false;
       setRunning(false);
     }
+  };
+
+  const startTest = (force = false) => {
+    if (!model || runningRef.current) return;
+    const task = run(force);
+    testRun.current = task;
+    void task.finally(() => { if (testRun.current === task) testRun.current = null; });
   };
 
   const goBackToPrev = async () => {
@@ -329,11 +346,11 @@ const TextModelTestScreen: React.FC = () => {
               <Text style={[{ color: colors.text }, literalStyles.s6]}>{model.name}</Text>
               <Text style={[{ color: colors.textMuted }, literalStyles.s7]}>{model.fileName} · {hardwareService.formatModelSize(model)}</Text>
               <Text style={[{ color: colors.textSecondary }, literalStyles.s8]}>Checks whether this model fits, loads, how fast it writes and reads, and what it can do. Takes about a minute. The model stays loaded afterwards.</Text>
-              <TouchableOpacity onPress={() => run()} disabled={running} style={[literalStyles.s9, { backgroundColor: running ? colors.border : colors.primary }, literalStyles.s10]}>
+              <TouchableOpacity onPress={() => startTest()} disabled={running} style={[literalStyles.s9, { backgroundColor: running ? colors.border : colors.primary }, literalStyles.s10]}>
                 {running ? <ActivityIndicator color="#fff" /> : <Text style={literalStyles.s11}>{verdict ? 'Test again' : 'Start test'}</Text>}
               </TouchableOpacity>
               {canForce && !running && (
-                <TouchableOpacity testID="model-test-load-anyway" onPress={() => run(true)} style={[literalStyles.s12, { borderColor: colors.error }, literalStyles.s13]}>
+                <TouchableOpacity testID="model-test-load-anyway" onPress={() => startTest(true)} style={[literalStyles.s12, { borderColor: colors.error }, literalStyles.s13]}>
                   <Text style={{ color: colors.error }}>Load anyway</Text>
                   <Text style={[{ color: colors.textMuted }, literalStyles.s7]}>May close other apps or crash if memory runs out</Text>
                 </TouchableOpacity>

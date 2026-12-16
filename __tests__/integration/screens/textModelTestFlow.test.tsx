@@ -132,6 +132,25 @@ describe('the text model test', () => {
     expect(h.active.unloadTextModel).toHaveBeenCalledWith(false);
   });
 
+  it('waits for native model loading to settle before releasing the test model on exit', async () => {
+    const h = setup();
+    let finishLoad!: () => void;
+    h.active.loadTextModel.mockImplementation((id: string) => new Promise<void>((resolve) => {
+      finishLoad = () => {
+        h.useAppStore.getState().setActiveModelId(id);
+        resolve();
+      };
+    }));
+    await h.rtl.act(async () => { h.rtl.fireEvent.press(h.view.getByText('Start test')); });
+    await h.rtl.waitFor(() => expect(h.active.loadTextModel).toHaveBeenCalled());
+
+    h.view.unmount();
+    finishLoad();
+    await h.rtl.waitFor(() => expect(h.active.selectTextModel).toHaveBeenCalledWith('prev'));
+    expect(h.llm.generateResponse).not.toHaveBeenCalled();
+    expect(h.active.unloadTextModel).toHaveBeenCalledWith(false);
+  });
+
   it('warns about slow models and an empty reply, a failed read measurement, and a CPU fallback', async () => {
     const slow = setup({ tps: 1.5, readThrows: true, cpuForFile: true, maxCtx: 0 });
     await slow.press('Start test');
