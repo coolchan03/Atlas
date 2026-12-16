@@ -140,7 +140,7 @@ export async function writeReport(agent: Agent, cfg: LearnConfig, item: BankItem
   // What is already stored about this question: background to avoid repeating or contradicting it, never a source to cite.
   const known = buildWorkingContext({ question: item.q, topic: cfg.topic, notes: cardNotes(await loadCards(cfg.topic, agent.id).catch(() => [])), budgetTokens: stepBudget(KNOWLEDGE_SHARE) }).text;
   // Lessons that worked or failed before, chosen for this question (ACE playbook, ExpeL counters).
-  const lessons = safely(() => playbook.select(cfg.topic, item.q, { budgetTokens: stepBudget(PLAYBOOK_SHARE) }), EMPTY_SELECTION);
+  const lessons = safely(() => playbook.select(cfg.topic, item.q, { budgetTokens: stepBudget(PLAYBOOK_SHARE), subjectId: agent.id }), EMPTY_SELECTION);
   const lessonText = playbookBlock(lessons);
   const report = await ask(
     learnerSystem(agent, st, cfg),

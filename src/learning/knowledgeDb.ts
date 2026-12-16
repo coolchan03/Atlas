@@ -14,8 +14,10 @@ export interface SqlAdapter {
 }
 
 const KNOWLEDGE_DB_NAME = 'atlas_learning_knowledge.db';
-/** 2 adds contradictions, mastery and exam items. 3 adds the playbook. Opening an older database only adds tables; nothing is dropped or rewritten. */
-export const KNOWLEDGE_SCHEMA_VERSION = 3;
+/** Legacy/global learning remains available to the built-in General subject after migration. */
+export const LEARNING_GLOBAL_SUBJECT_ID = '__no-agent__';
+/** 2 adds contradictions, mastery and exam items. 3 adds the playbook. 4 scopes procedural memory by learning subject. */
+export const KNOWLEDGE_SCHEMA_VERSION = 4;
 
 export const KNOWLEDGE_DDL = [
   `CREATE TABLE IF NOT EXISTS atlas_sources (
@@ -147,6 +149,15 @@ export class LearningKnowledgeDb {
     db.executeSync('BEGIN');
     try {
       for (const ddl of KNOWLEDGE_DDL) db.executeSync(ddl);
+      // Old procedural rows were shared globally, so preserve that behavior without assigning them to a project by topic.
+      if (version < 4) {
+        for (const table of ['atlas_experience', 'atlas_procedures', 'atlas_playbook']) {
+          db.executeSync(`ALTER TABLE ${table} ADD COLUMN subject_id TEXT NOT NULL DEFAULT '${LEARNING_GLOBAL_SUBJECT_ID}'`);
+        }
+      }
+      db.executeSync('CREATE INDEX IF NOT EXISTS idx_atlas_experience_subject_topic ON atlas_experience(subject_id, topic, created_at)');
+      db.executeSync('CREATE INDEX IF NOT EXISTS idx_atlas_procedures_subject_topic ON atlas_procedures(subject_id, topic, created_at)');
+      db.executeSync('CREATE INDEX IF NOT EXISTS idx_atlas_playbook_subject_topic ON atlas_playbook(subject_id, topic, status)');
       db.executeSync(`PRAGMA user_version = ${KNOWLEDGE_SCHEMA_VERSION}`);
       db.executeSync('COMMIT');
     } catch (error) { db.executeSync('ROLLBACK'); throw error; }

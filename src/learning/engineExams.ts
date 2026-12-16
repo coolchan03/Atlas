@@ -34,7 +34,7 @@ export function examAnswerer(cfg: LearnConfig, subjectId?: string): Answerer {
     const working = buildWorkingContext({ question: item.question, topic: cfg.topic, notes: cardNotes(known, true), budgetTokens: stepBudget(KNOWLEDGE_SHARE) });
     const notes = working.usedNotes;
     // Memory mode also gets the playbook, read only, so the exam measures whether the kept lessons help against sources alone.
-    const lessons = mode === 'memory' ? safely(() => playbookBlock(selectBullets(playbook.list(cfg.topic), item.question, { budgetTokens: stepBudget(PLAYBOOK_SHARE) })), '') : '';
+    const lessons = mode === 'memory' ? safely(() => playbookBlock(selectBullets(playbook.list(cfg.topic, { subjectId }), item.question, { budgetTokens: stepBudget(PLAYBOOK_SHARE) })), '') : '';
     const material = [sources && `SOURCES:\n${sources}`, working.text && `STORED NOTES:\n${working.text}`, lessons.trim()].filter(Boolean).join('\n\n');
     const text = await ask(`${EXAM_SYSTEM} Use only the material given and cite sources like [1].`, `${material || 'No material found.'}\n\nQUESTION: ${item.question}`, 'learner');
     return { text, sourceCount: list.length, passages: list.map((source) => String((source as { passage?: string }).passage ?? '')), memoryCount: mode === 'memory' ? notes.length : undefined };

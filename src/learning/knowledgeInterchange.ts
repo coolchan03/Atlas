@@ -33,14 +33,14 @@ interface PortableHistory extends Header {
   recordType: 'claim_history'; claimId: string; oldStatus: ClaimStatus; newStatus: ClaimStatus; actor: string; reason: string; at: string;
 }
 interface PortableExperience extends Header {
-  recordType: 'experience'; topic: string; attempt: string; outcome: string; correction?: string | null; createdAt: string;
+  recordType: 'experience'; subjectId?: string; topic: string; attempt: string; outcome: string; correction?: string | null; createdAt: string;
 }
 interface PortableProcedure extends Header {
-  recordType: 'procedure'; topic: string; method: string; status: string; provenance: string; createdAt: string; updatedAt: string;
+  recordType: 'procedure'; subjectId?: string; topic: string; method: string; status: string; provenance: string; createdAt: string; updatedAt: string;
 }
 /** A scored lesson from the playbook: plain text any model can read, with how often reports that used it passed or failed. */
 export interface PortablePlaybook extends Header {
-  recordType: 'playbook'; topic: string; kind: string; text: string; helpful: number; harmful: number; source: string;
+  recordType: 'playbook'; subjectId?: string; topic: string; kind: string; text: string; helpful: number; harmful: number; source: string;
   model?: string | null; createdAt: string; updatedAt: string;
 }
 interface PortableExamResult extends Header {

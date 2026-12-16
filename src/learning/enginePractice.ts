@@ -47,7 +47,7 @@ export async function practiceDue(agent: Agent, cfg: LearnConfig, due: DueConcep
         const focused = restudyQuestionFor(c.question, why, c.attempts + 1);
         if (!L().get(agent.id).bank.some((b) => b.q === focused)) L().addItems(agent.id, [newItem(focused, L().get(agent.id).round, 'approved')]);
         L().log({ agentId: agent.id, kind: 'info', title: 'Why an answer was missed', body: `"${c.question.slice(0, 100)}": ${why.map((d) => d.detail).join('; ')}. It is studied again with that in mind.` });
-        safely(() => memory.recordExperience({ topic: cfg.topic, attempt: `Recall: ${c.question}`, outcome: 'wrong', correction: `${stored.join(' ')} (Mistake: ${why[0].detail}.)` }), undefined);
+        safely(() => memory.recordExperience({ subjectId: agent.id, topic: cfg.topic, attempt: `Recall: ${c.question}`, outcome: 'wrong', correction: `${stored.join(' ')} (Mistake: ${why[0].detail}.)` }), undefined);
       }
     }
     if (outcome === 'correct') recalled += 1;

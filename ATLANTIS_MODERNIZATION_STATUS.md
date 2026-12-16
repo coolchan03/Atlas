@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`, based on `main` after PR #52 merged. PRs #45–#49, #51 and #52 are merged; PR #50 remains open with refreshed core and Windows package checks running on commit `783419133`.
+- Current development branch: `fix/private-chat-task-retention`. PRs #45–#49, #51, #52 and #50 are merged; PR #53 is open and its latest CI is pending.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -113,8 +113,10 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 - The existing loop is substantial and should be preserved: Learner/Judge/Manager roles, held-out application exams in baseline/source/memory modes, evidence and deterministic gates, spaced recall with deterministic grading, failure diagnosis/re-study, bounded topic-relevant working context, source provenance, interruption checkpoints, and model/resource controls are already present.
 - Existing fast-memory-like layer: the per-topic playbook selects bounded procedural strategies/examples and scores them from report outcomes; hot knowledge cards are views of the provenance-rich claim/finding stores, not independently trusted summaries. Existing slow-memory-like layer: full reports, claims, evidence, history, contradictions, experiences, and procedures.
-- Still missing against `docs/design/AUTONOMOUS_LEARNING_ARCHITECTURE.md`: an explicit fidelity-checked consolidation of verified claims into concise fact summaries with source-version links; a measured multi-variant promotion gate; automatic A–G benchmark harness; priority scoring; and a complete task lifecycle ledger. Current exams measure whether approved stored memory/sources help, but don't by themselves prove each memory change helped.
-- `docs/design/LEARNING_ARCHITECTURE_AUDIT.md` remains the detailed gap map. New memory tables and migrations are deferred until a concrete retrieval/consolidation use case and migration behavior are specified; avoid duplicating the current playbook and knowledge cards.
+- Learning retrieval now scopes claims, evidence and contradictions by subject. This follow-up extends the same boundary to experience records, unverified procedures and scored playbook lessons: each learner selects, writes, scores and curates only its own lessons even when another project uses the same topic. Project bundles now export only the selected subjects' procedural memories, preserving their subject IDs on import; older JSONL records remain compatible and default to global/legacy scope.
+- Knowledge schema v4 adds `subject_id` to those three existing tables with an additive transaction migration. Existing records remain intact in the built-in General subject, matching their former globally shared behavior; no project ownership is guessed from topic. Added migration coverage and unit/integration tests for same-topic isolation, scoring, curation, project-scoped export and round-trip import. Full learning validation passed 57 suites / 374 tests; changed-file ESLint passed with one existing nested-template warning; TypeScript passed.
+- Still missing against `docs/design/AUTONOMOUS_LEARNING_ARCHITECTURE.md`: fidelity-checked consolidation of verified claims into concise fact summaries with source-version links; a measured multi-variant promotion gate; automatic A–G benchmark harness; priority scoring; and a complete task lifecycle ledger. Current exams measure whether approved stored memory/sources help, but do not by themselves prove each memory change helped.
+- `docs/design/LEARNING_ARCHITECTURE_AUDIT.md` remains the detailed gap map. Build on the existing provenance-rich claims, playbook and knowledge-card views; avoid duplicating memory structures without a demonstrated retrieval need.
 
 ## Next priorities
 

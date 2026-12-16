@@ -57,12 +57,12 @@ function keepKnowledge(ruled: Ruled): void {
  * Credits the playbook lessons a report was written with (ExpeL-style counters) and, when it failed, keeps the judge's reason as a
  * lesson to avoid next time (Reflexion: a short written reflection on a failure, reused in later attempts).
  */
-function learnFromRuling(topic: string, rep: ReportIn, ruled: { v: Ruling; assessment: Assessment }): void {
+function learnFromRuling(scope: { subjectId: string; topic: string }, rep: ReportIn, ruled: { v: Ruling; assessment: Assessment }): void {
   const passed = ruled.v.ok && ruled.assessment.status !== 'disputed';
   const reason = plainReason(ruled.v.reason) || ruled.assessment.reasons[0] || '';
   safely(() => {
-    if (rep.playbookIds?.length) playbook.credit(rep.playbookIds, { passed, reason });
-    if (!passed && reason.trim().length >= 20) playbook.add({ topic, kind: 'pitfall', text: reason.trim().slice(0, 300), source: 'failure', model: modelFor('judge') });
+    if (rep.playbookIds?.length) playbook.credit(rep.playbookIds, { passed, reason }, scope.subjectId);
+    if (!passed && reason.trim().length >= 20) playbook.add({ subjectId: scope.subjectId, topic: scope.topic, kind: 'pitfall', text: reason.trim().slice(0, 300), source: 'failure', model: modelFor('judge') });
   }, undefined);
 }
 
@@ -89,10 +89,10 @@ function judgeOne(batch: Batch, rep: ReportIn, i: number): { pass: boolean; scor
     return { pass: false, score };
   }
   const concept = { question: rep.q, topic: cfg.topic };
-  learnFromRuling(cfg.topic, rep, { v, assessment });
+  learnFromRuling({ subjectId: agent.id, topic: cfg.topic }, rep, { v, assessment });
   if (!v.ok || assessment.status === 'disputed') {
     safely(() => {
-      memory.recordExperience({ topic: cfg.topic, attempt: rep.q, outcome: v.ok ? 'disputed' : 'failed', correction: plainReason(v.reason) || assessment.reasons[0] });
+      memory.recordExperience({ subjectId: agent.id, topic: cfg.topic, attempt: rep.q, outcome: v.ok ? 'disputed' : 'failed', correction: plainReason(v.reason) || assessment.reasons[0] });
       mastery.record(agent.id, concept, 'wrong');
     }, undefined);
   } else {
@@ -131,7 +131,7 @@ export async function judgeReports(agent: Agent, cfg: LearnConfig): Promise<void
     if (out.pass) pass++;
   });
   const lessons = tagged(verdict, 'LESSON');
-  safely(() => { for (const l of lessons) playbook.add({ topic: cfg.topic, kind: 'strategy', text: l.slice(0, 300), source: 'judge', model: modelFor('judge') }); }, undefined);
+  safely(() => { for (const l of lessons) playbook.add({ subjectId: agent.id, topic: cfg.topic, kind: 'strategy', text: l.slice(0, 300), source: 'judge', model: modelFor('judge') }); }, undefined);
   const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
   L().log({ agentId: agent.id, kind: 'judge', title: `Judge: ${pass}/${reps.length} reports pass`, body: verdict.slice(0, 2500) });
   const cur = L().get(agent.id);

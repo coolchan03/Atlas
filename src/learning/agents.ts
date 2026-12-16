@@ -5,8 +5,9 @@
 import { useAgentStore, type Agent } from '../stores/agentStore';
 import { useLearningStore } from './store';
 import { writeLessonsFile } from './lessonsFile';
+import { LEARNING_GLOBAL_SUBJECT_ID } from './knowledgeDb';
 
-export const NO_AGENT = '__no-agent__';
+export const NO_AGENT = LEARNING_GLOBAL_SUBJECT_ID;
 /** The general subject: learning that is not about one field. Always shown first. */
 export const GENERAL_NAME = 'General';
 

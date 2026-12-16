@@ -54,7 +54,7 @@ it('keeps lessons as a scored playbook, shows them to the learner next time and 
   const { Playbook } = require('../../../src/learning/playbook');
   const book = new Playbook(db);
   await engine.startLearning(AGENT);
-  const kept = book.list('Safe drinking water');
+  const kept = book.list('Safe drinking water', { subjectId: AGENT });
   // The judge and the manager said the same lesson: it is kept once, with the repeat counted as a vote.
   expect(kept.filter((b: any) => /Check every number/.test(b.text))).toHaveLength(1);
   const lesson = kept.find((b: any) => /Check every number/.test(b.text));
@@ -62,13 +62,13 @@ it('keeps lessons as a scored playbook, shows them to the learner next time and 
 
   // The next run shows the learner the lesson, and the passing verdict credits it.
   prompts.length = 0;
-  const before = book.get(lesson.id).helpful;
+  const before = book.get(lesson.id, AGENT).helpful;
   const store = require('../../../src/learning/store').useLearningStore;
   store.getState().patch(AGENT, { bank: store.getState().get(AGENT).bank.map((b: any) => ({ ...b, status: 'approved', tries: 0 })) });
   await engine.startLearning(AGENT);
   expect(prompts.some((p) => p.includes('PLAYBOOK') && p.includes('Check every number'))).toBe(true);
-  expect(book.get(lesson.id).helpful).toBeGreaterThan(before);
-  expect(book.get(lesson.id).uses).toBeGreaterThan(0);
+  expect(book.get(lesson.id, AGENT).helpful).toBeGreaterThan(before);
+  expect(book.get(lesson.id, AGENT).uses).toBeGreaterThan(0);
 });
 
 it('keeps a failed report\'s reason as a mistake to avoid', async () => {
@@ -79,7 +79,7 @@ it('keeps a failed report\'s reason as a mistake to avoid', async () => {
   const { engine, db } = load();
   const { Playbook } = require('../../../src/learning/playbook');
   await engine.startLearning(AGENT);
-  const pitfalls = new Playbook(db).list('Safe drinking water').filter((b: any) => b.kind === 'pitfall');
+  const pitfalls = new Playbook(db).list('Safe drinking water', { subjectId: AGENT }).filter((b: any) => b.kind === 'pitfall');
   expect(pitfalls.length).toBeGreaterThanOrEqual(1);
   expect(pitfalls[0]).toMatchObject({ source: 'failure' });
 });
@@ -96,16 +96,16 @@ it('credits the lessons a report used when the person says it worked in real lif
   const report = store.getState().get(AGENT).reportLog.find((r: any) => r.playbookIds?.length);
   expect(report).toBeDefined();
   const [lessonId] = report.playbookIds;
-  const before = book.get(lessonId).helpful;
+  const before = book.get(lessonId, AGENT).helpful;
   const statusesBefore = JSON.stringify(db.sql('SELECT id, status FROM atlas_claims ORDER BY id').rows);
 
   expect(recordReportOutcome(AGENT, report.id, { topic: 'Safe drinking water', worked: true, note: 'Used it on the camping trip.' })).toBe(true);
-  expect(book.get(lessonId).helpful).toBe(before + 1);
-  expect(memory.recentExperience('Safe drinking water').some((e: any) => e.outcome === 'worked in practice')).toBe(true);
+  expect(book.get(lessonId, AGENT).helpful).toBe(before + 1);
+  expect(memory.recentExperience('Safe drinking water', 10, AGENT).some((e: any) => e.outcome === 'worked in practice')).toBe(true);
   expect(store.getState().get(AGENT).reportLog.find((r: any) => r.id === report.id).outcome).toMatchObject({ worked: true });
   // One outcome per report, and the facts stay exactly as reviewed.
   expect(recordReportOutcome(AGENT, report.id, { topic: 'Safe drinking water', worked: true })).toBe(false);
-  expect(book.get(lessonId).helpful).toBe(before + 1);
+  expect(book.get(lessonId, AGENT).helpful).toBe(before + 1);
   expect(JSON.stringify(db.sql('SELECT id, status FROM atlas_claims ORDER BY id').rows)).toBe(statusesBefore);
 });
 

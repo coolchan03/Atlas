@@ -30,8 +30,8 @@ export async function managerReview(agent: Agent, cfg: LearnConfig): Promise<voi
   const measured = safely(() => {
     const counts = learningKnowledgeDb.getReliabilitySnapshot(agent.id).counts;
     const m = mastery.summary(agent.id);
-    const book = playbook.summary(cfg.topic);
-    const repeats = memory.repeatFailures(cfg.topic).map((r) => `${r.attempt} (${r.times} times)`);
+    const book = playbook.summary(cfg.topic, agent.id);
+    const repeats = memory.repeatFailures(cfg.topic, 2, agent.id).map((r) => `${r.attempt} (${r.times} times)`);
     return `Claims: ${counts.candidate} unreviewed, ${counts.disputed} disputed, ${counts.verified} verified.\nOpen conflicts between claims: ${learningKnowledgeDb.openContradictions(20, false, agent.id).length}.\nConcepts tracked: ${m.tracked}, due for review: ${m.due}, mastered: ${m.mastered}.\nMistakes repeated: ${repeats.join('; ') || 'none'}.\nPlaybook: ${book.active} lessons in use, ${book.retired} retired.${book.weakest.length ? ' Lessons that led to failed reports: '.concat(book.weakest.join('; '), '.') : ''}`;
   }, 'Not available.');
   const out = await ask(
@@ -51,9 +51,9 @@ export async function managerReview(agent: Agent, cfg: LearnConfig): Promise<voi
   if (adds.length) await judgeAddedQuestions(agent, cfg, adds);
   const lessons = tagged(out, 'LESSON').filter((l) => !/^none/i.test(l)).slice(0, 12);
   // Delta updates (ACE): the manager adds lessons, code merges and scores them, so a rewrite never drops what was learned.
-  safely(() => { for (const l of lessons) playbook.add({ topic: cfg.topic, kind: 'strategy', text: l.slice(0, 300), source: 'manager', model: modelFor('manager') }); playbook.curate(cfg.topic); }, undefined);
+  safely(() => { for (const l of lessons) playbook.add({ subjectId: agent.id, topic: cfg.topic, kind: 'strategy', text: l.slice(0, 300), source: 'manager', model: modelFor('manager') }); playbook.curate(cfg.topic, undefined, agent.id); }, undefined);
   // Strategies the Manager suggests are kept as unverified procedural memory, apart from facts.
-  safely(() => lessons.forEach((method) => memory.saveProcedure({ topic: cfg.topic, method, provenance: 'manager suggestion' })), undefined);
+  safely(() => lessons.forEach((method) => memory.saveProcedure({ subjectId: agent.id, topic: cfg.topic, method, provenance: 'manager suggestion' })), undefined);
   // Model-generated lessons are suggestions, not independently verified facts.
   // Retain them in the audit log but do not silently add them to agent instructions.
   if (lessons.length) L().log({ agentId: agent.id, kind: 'manager', title: 'Unverified lesson suggestions', body: lessons.join('\n') });

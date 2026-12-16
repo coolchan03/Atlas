@@ -1,6 +1,6 @@
 # Learning architecture audit
 
-Audit of the existing learning system against `docs/design/AUTONOMOUS_LEARNING_ARCHITECTURE.md`. Updated during the December 2026 modernization work. Baseline at initial audit: 50 suites / 333 tests; current learning run after project-isolation changes: 56 suites / 370 tests passed.
+Audit of the existing learning system against `docs/design/AUTONOMOUS_LEARNING_ARCHITECTURE.md`. Updated during the December 2026 modernization work. Previous full learning validation: 58 suites / 383 tests; the current subject-scope batch adds six focused suites and a schema migration regression.
 
 ## What exists
 
@@ -8,9 +8,9 @@ Audit of the existing learning system against `docs/design/AUTONOMOUS_LEARNING_A
 | --- | --- | --- |
 | Learner, Judge, Manager | `src/learning/engine.ts` (question bank, study, judge rulings, appeals, manager review every M judge turns) | Implemented. Judge can reject and the Learner may appeal once. Manager trims lessons. |
 | Lessons as the frame | `src/stores/agentStore.ts` (`agentPromptWithLessons`), `src/learning/lessonsFile.ts` (mirrored to a Markdown file) | Implemented. Single text blob per agent, appended to the system prompt. |
-| Lesson caps | `src/learning/experts.ts` (`GENERAL_CHARS`, `EXPERT_CHARS`) and `src/stores/agentStore.ts` (`agentPromptWithLessons`) | General/expert lessons are capped at 600/1,400 chars. Agent lesson text remains uncapped. |
+| Lesson caps | `src/learning/experts.ts` (`GENERAL_CHARS`, `EXPERT_CHARS`) and `src/stores/agentStore.ts` (`agentPromptWithLessons`) | General/expert lessons are capped at 600/1,400 chars; agent lessons are capped at 1,400 chars using their newest tail. |
 | Evidence gate | `src/learning/evidenceGate.ts`, `claimText.ts`, `judgeDimensions.ts` | Implemented. A Judge PASS alone is not enough to admit a claim. |
-| Claim and evidence store | `src/learning/knowledgeDb.ts` (claims, evidence, history, reports, sources, contradictions, procedures, experience, mastery, exams, playbook) | Implemented. Schema version 3. Claims have statuses `candidate, verified, disputed, superseded, rejected`. Contradictions and history are tracked. |
+| Claim and evidence store | `src/learning/knowledgeDb.ts` (claims, evidence, history, reports, sources, contradictions, procedures, experience, mastery, exams, playbook) | Implemented. Schema version 4. Claims have statuses `candidate, verified, disputed, superseded, rejected`. Contradictions and history are tracked. |
 | Retrieval | `src/services/rag`, `src/learning/workingContext.ts`, `knowledgeCards.ts`, `playbook.ts` | Bounded, relevance-ranked working context exists. Playbook lessons are scored from outcomes; hot cards are provenance-preserving views. No verified-fact fast summary with claim-version dependency or fast-then-slow expansion exists. |
 | Held-out evaluation | `src/learning/exams.ts` (exam items kept apart from study questions and claims) | Implemented. Separation is stated in the code. |
 | Retrieval benefit and harm | `src/learning/exams.ts` (lines ~35-80, ~415-432): per-answer credit, `unsupportedCorrect`, "memory helped" delta | Implemented. Measures whether right answers cite what they were given. |
@@ -28,9 +28,9 @@ Audit of the existing learning system against `docs/design/AUTONOMOUS_LEARNING_A
 7. **Atomic cross-store writes.** Claim/evidence writes and schema upgrades use SQL transactions. Atomicity across agent lessons, SQLite, and the Markdown mirror is not guaranteed or tested.
 8. **Variant evaluation.** The three-mode held-out exam and memory-help measurement are implemented. Automated A–G architecture comparisons are not.
 9. **Untrusted content.** `sourceSafety.ts` exists; audit whether retrieved text can steer Manager policy and whether every research path applies the boundary.
-10. **Project isolation.** Fixed on the current branch: learning answers and claim comparisons now scope by project subject. Legacy unarchived claims are intentionally excluded from project reads because their owner is unknowable.
+10. **Project isolation.** Learning answers, claim comparisons, spaced recall, progress metrics, experiences, procedures and scored playbook lessons now scope by subject. Legacy unarchived claims are intentionally excluded from project reads because their owner is unknowable. Legacy procedural rows migrate to the General subject, preserving their prior global behavior without assigning them to projects. Project bundle exports include only procedural memories belonging to its subjects.
 
-The same scope was extended through spaced-recall answer keys, conflict scheduling and cleanup, progress/manager metrics, and exam claim counts. Regression tests cover two subjects with the same topic and question; project B's conflict, disputed claims, and counts stay out of project A.
+The scope is applied through spaced-recall answer keys, conflict scheduling and cleanup, progress/manager metrics, exam claim counts, lesson selection/scoring/curation and project-bundle import/export. Regression tests cover same-topic subjects and a v3 migration that keeps existing experience, procedure and playbook rows intact.
 
 ## What already matches the spec and should be kept
 
@@ -48,7 +48,7 @@ The same scope was extended through spaced-recall answer keys, conflict scheduli
 2. **Audit untrusted-content boundaries and task state.** Fix confirmed gaps using existing source safety and checkpoint/store mechanisms rather than adding an overlapping task engine.
 3. **Add consolidation only with a reviewable use case.** Start as a proposed summary linked to a verified claim/version; deterministic checks and an independent Judge check; never auto-promote on the same model's opinion. Keep it out of ordinary retrieval until accepted.
 4. **Measure before promotion.** Reuse held-out exams; compare the same saved questions, model, and scoring version; require enough cases and provenance-backed gain. If no case set exists, report “not enough evidence” and preserve current lessons.
-5. **Then decide whether schema changes are justified.** Existing schema is version 3 and migrations are additive/transactional. A new table is unnecessary until the proposal/retrieval behavior is agreed by code evidence and tests.
+5. **Avoid unnecessary memory tables.** Schema version 4 adds ownership columns to existing procedural stores because same-topic cross-project retrieval was a confirmed leak. No separate fast-summary table is justified until a concrete fidelity-checked retrieval path is designed and evaluated.
 6. **Only then implement priority scoring and variant harness**, where benchmarks show they add value over current rule-based ordering and three-mode exam.
 
-The current branch's project-scope correction has automated regression coverage. No dual-memory schema or automatic lesson-promotion feature has been added; those remain design/implementation gaps, not silently marked complete.
+The current branch's project-scope correction has automated regression coverage. No verified-fact summary layer or automatic lesson-promotion feature has been added; those remain design/implementation gaps, not silently marked complete.
