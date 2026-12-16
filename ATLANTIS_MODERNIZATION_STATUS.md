@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Windows sync and incognito privacy fixes are pushed. Full GitHub CI run [49894379489](https://github.com/coolchan03/Atlas/actions/runs/49894379489) passed on code commit `423260fb9`: type check, lint, dependency boundaries, settings index and all available core regression tests. The latest checklist-only commit follows that verified code state.
+- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Windows sync and incognito privacy fixes are pushed. Full GitHub CI run [49894379489](https://github.com/coolchan03/Atlas/actions/runs/49894379489) passed on code commit `423260fb9`: type check, lint, dependency boundaries, settings index and all available core regression tests. The additional old-proposal cleanup is locally verified and needs a fresh CI run after it is pushed.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -181,7 +181,8 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 - Audit finding: overnight compaction candidate selection included every conversation and persisted candidate IDs in `overnight-compaction-proposal`. A stale proposal could also be manually approved later. This retained session-only chat metadata and allowed a background job to process that chat.
 - Proposal generation now excludes private, protected and unknown chat scopes using the shared session-only policy. Approval rechecks the scope before running, so a stale ID cannot bypass the check.
-- Verification: `__tests__/integration/overnightCompactApproval.test.ts` passed (1 suite / 2 tests), including persisted-list exclusion and stale-approval refusal. Continue auditing background scheduling and every other persistent metadata store.
+- On hydration, saved proposal IDs are pruned after chat, project and proposal stores finish loading. This removes private and deleted-chat IDs left by older versions while retaining valid ordinary proposals; it avoids pruning against an unhydrated chat/project store.
+- Verification: `__tests__/integration/overnightCompactApproval.test.ts` passed (1 suite / 3 tests), including new-proposal exclusion, stale-approval refusal and migration cleanup. Full TypeScript, changed-file ESLint and diff checks pass. Continue auditing background scheduling and every other persistent metadata store.
 
 ## Project-scoped Business Roundtables and capability discovery (pushed in PR #53)
 

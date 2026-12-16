@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useChatStore } from '../stores/chatStore';
+import { useProjectStore } from '../stores/projectStore';
 import { contextCompactionService, pendingMessages } from '../services/contextCompaction';
 import { compactionDecision, type CompactionFacts } from '../services/compactionRules';
 import { isSessionOnlyChat } from '../services/tools/chatPrivacy';
@@ -30,6 +31,22 @@ export const useCompactionProposal = create<ProposalState>()(persist(
   (set) => ({ chatIds: null, setChatIds: (ids) => set({ chatIds: ids }) }),
   { name: 'overnight-compaction-proposal', storage: createJSONStorage(() => AsyncStorage) },
 ));
+
+/** Remove orphaned and session-only IDs from proposals saved by older app versions. */
+export function pruneCompactionProposal(): void {
+  const stores = [useChatStore, useProjectStore, useCompactionProposal] as const;
+  if (stores.some((store) => store.persist?.hasHydrated?.() === false)) return;
+  const conversations = useChatStore.getState().conversations;
+  const current = useCompactionProposal.getState().chatIds ?? [];
+  const safe = current.filter((id) => conversations.some((chat) => chat.id === id) && !isSessionOnlyChat(id));
+  if (safe.length !== current.length) useCompactionProposal.getState().setChatIds(safe.length ? safe : null);
+}
+
+const pruneAfterHydration = () => pruneCompactionProposal();
+useChatStore.persist?.onFinishHydration?.(pruneAfterHydration);
+useProjectStore.persist?.onFinishHydration?.(pruneAfterHydration);
+useCompactionProposal.persist?.onFinishHydration?.(pruneAfterHydration);
+pruneAfterHydration();
 
 /** Works out the suggestion from the saved chats and stores it for approval. Returns how many chats are suggested. */
 export function proposeCompactions(): number {
