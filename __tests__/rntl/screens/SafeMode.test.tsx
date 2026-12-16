@@ -34,6 +34,7 @@ it('brings the tools back when safe mode is turned off', () => {
   const screen = render(<ToolsScreen />);
   fireEvent(screen.getByTestId('safe-mode-switch'), 'valueChange', false);
   expect(useAppStore.getState().settings.safeMode).toBe(false);
+  fireEvent.press(screen.getByTestId('tools-individual-toggle'));
   expect(screen.getByTestId('tool-picker-row-web_search')).toBeTruthy();
   expect(toolsForConversation(chat)).toEqual(['web_search']);
 });

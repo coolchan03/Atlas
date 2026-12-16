@@ -143,14 +143,21 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Replaced the model-facing split across file read/write/open, attachment read, Office/PDF edit/create, CSV read and PDF create with one `manage_document` capability. Its actions cover reading workspace files and chat attachments, opening files, saving text, editing supported formats and creating Word, spreadsheet, presentation and PDF documents. Existing format implementations remain the back-end; legacy handlers stay registered for stored compatibility but their schemas and picker entries are hidden.
 - Saved app, agent and chat tool selections migrate old document tool IDs to `manage_document`; project chats receive the unified capability by default. Attachment follow-up retrieval recognizes the consolidated capability. Document tools are task-relevant filtered. Reads are non-mutating; open, save, edit and create calls require the existing per-chat approval gate. Text file writes still show the existing path/content preview before creating or replacing files.
 - Added behavior and integration coverage for old tool-choice migration, schema hiding, CSV/file routing, chat-scoped writes, empty-write refusal, attachment follow-up availability and approval behavior. Focused validation: 5 Jest suites / 37 tests passed; TypeScript, changed-file ESLint and `git diff --check` passed. This batch is implemented locally but not yet committed or pushed.
-- Remaining validation: inspect format-specific preview and replacement behavior for PDF and Office writes, verify Windows attachment access with a unique sentence through model context, and run the broader relevant tool/project/attachment suites.
+- The consolidation is committed and pushed in `7cc4dc6fb`; GitHub CI for this push is still to be checked. Remaining validation: inspect format-specific preview and replacement behavior for PDF and Office writes, verify Windows attachment access with a unique sentence through model context, and run the broader relevant tool/project/attachment suites.
+
+## Project-scoped Business Roundtables and capability discovery (current batch)
+
+- The Business project quick start now opens the existing six-role Business team Roundtable directly (CEO, CFO, HR, marketing, compliance and sales). It retrieves only topic-relevant project passages and uses the existing injection-filtered project evidence formatter; no new agent engine was added.
+- Sessions are saved on the owning Business project, with a bounded history of eight. Protected project storage encrypts this metadata with the project's existing PIN. A completed CEO decision can be previewed and explicitly saved to the shared `Business decisions.md` knowledge document for other project chats.
+- Individual capability switches are collapsed by default behind “Show individual capabilities”; permission groups remain immediately available. Chat-wide approvals now cover only tools the chat currently has enabled. Per-message relevance filtering still limits which enabled tool schemas are sent to the model.
+- Verification: 7 targeted suites / 43 tests passed across the Business project quick start, Roundtable engine, project-session helpers, protected project encryption, tool picker and safe mode. TypeScript passed after fixing a test typing issue; changed-file lint and diff checks passed before the last persistence-status tweak, so rerun those before commit. Manual Windows, Android and PIN-protected-device validation is still outstanding.
 
 ## Next priorities
 
-1. Finish and commit the document capability consolidation; validate replacement previews and Windows attachment context end to end.
-2. Connect the dedicated multi-agent Business roundtable to project context with project-safe session storage and project-wide memory updates.
-3. Continue the requested learning-loop work with evidence-backed memory consolidation and evaluation, then implement the remaining capability, artifact and platform requests in master-plan order.
-4. After the requested feature batch, resume the broad privacy, retrieval, export, indexing and background-persistence audit. The visual redesign and rebrand remain deferred to the end; this checklist is not completion of the full app audit.
+1. Finish and commit the project-scoped Roundtable and progressive capability-disclosure batch; verify the user-confirmed project decision write.
+2. Implement learning-loop evidence consolidation and evaluation on top of existing claims, playbook and exam infrastructure.
+3. Continue the other nonvisual feature improvements in master-plan order, including the remaining context, artifacts, privacy and platform requirements.
+4. After those requested feature batches, perform the broad audit across privacy, retrieval, exports, indexing, persistence and platform behavior. Visual redesign and rebrand stay last by the user's instruction; this checklist is not completion of the full app audit.
 
 ## Known external validation limits
 

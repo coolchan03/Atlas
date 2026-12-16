@@ -17,6 +17,8 @@ type SessionStatus = 'running' | 'waiting' | 'stopped' | 'done' | 'error';
 
 export interface Session {
   id: string;
+  /** Business sessions belong to a project and are persisted inside its protected metadata. */
+  projectId?: string;
   formatId: string;
   topic: string;
   notes: string;

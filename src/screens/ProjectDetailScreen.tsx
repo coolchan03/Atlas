@@ -212,7 +212,13 @@ export const ProjectDetailScreen: React.FC = () => {
           <Text style={styles.startsLabel}>{projectType(project.kind).name} quick starts</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.startsRow}>
             {projectType(project.kind).starts.map((q) => (
-              <TouchableOpacity key={q.label} style={styles.start} onPress={() => handleNewChat(q.prompt)} testID={`project-start-${q.label.toLowerCase().replace(/\s+/g, '-')}`} accessibilityLabel={`${q.label}: start a chat`}>
+              <TouchableOpacity key={q.label} style={styles.start} onPress={() => {
+                if (q.roundtable) {
+                  if (project?.pinVerifier && !isProtectedProjectUnlocked(project.id)) { handleNewChat(q.prompt); return; }
+                  if (!hasModels) { handleNewChat(q.prompt); return; }
+                  navigation.navigate('Roundtable', { formatId: q.formatId, projectId });
+                } else handleNewChat(q.prompt);
+              }} testID={`project-start-${q.label.toLowerCase().replace(/\s+/g, '-')}`} accessibilityLabel={`${q.label}: start a chat`}>
                 <Icon name={q.icon} size={14} color={colors.primary} />
                 <Text style={styles.startText}>{q.label}</Text>
               </TouchableOpacity>

@@ -467,6 +467,8 @@ export interface Project {
   kind?: 'general' | 'school' | 'work' | 'business' | 'writing' | 'therapy';
   /** Structured lead, client and practice data. Project encryption includes this field. */
   practiceWorkspace?: PracticeWorkspace;
+  /** Saved Business team Roundtables. Stored with the project so PIN protection and export scope apply. */
+  businessRoundtables?: import('../roundtable/engine').Session[];
   id: string;
   name: string;
   description: string;

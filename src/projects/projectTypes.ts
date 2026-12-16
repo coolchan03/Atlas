@@ -4,7 +4,7 @@
  */
 export type ProjectKind = 'general' | 'school' | 'work' | 'business' | 'writing' | 'therapy';
 
-interface QuickStart { label: string; icon: string; prompt: string }
+interface QuickStart { label: string; icon: string; prompt: string; roundtable?: boolean; formatId?: string }
 export interface ProjectTypeDef { id: ProjectKind; name: string; icon: string; hint: string; instructions: string; starts: QuickStart[] }
 
 export const PROJECT_TYPES: ProjectTypeDef[] = [
@@ -33,7 +33,7 @@ export const PROJECT_TYPES: ProjectTypeDef[] = [
     id: 'business', name: 'Business', icon: 'trending-up', hint: 'A working space for your business, clients, decisions and plans',
     instructions: `You are the operating partner for this business project. Use its documents and project-scoped client records as the shared source of truth. Keep a concise running context in the project documents: goals, decisions and their reasons, open tasks with owners and dates, assumptions, risks and blockers. Do not invent financial or client facts; label estimates and ask before changing a decision or client record. For business discussions, consider the perspectives of a CEO, CFO, HR lead, marketing lead, compliance lead and salesperson when useful. Keep advice practical and mark tax, legal and employment rules as location-specific and needing verification.`,
     starts: [
-      { label: 'Business roundtable', icon: 'users', prompt: 'Run a business roundtable in this project chat. Use my project documents as the shared brief. Speak in order as CEO, CFO, HR lead, marketing lead, compliance lead and salesperson; each role should add a distinct perspective and respond to earlier points when useful. End with the CEO summarizing the decision, open questions and next steps with owners. Do not invent figures or silently update project records.' },
+      { label: 'Business roundtable', icon: 'users', formatId: 'business-team', roundtable: true, prompt: 'Run a business roundtable in this project chat. Use my project documents as the shared brief. Speak in order as CEO, CFO, HR lead, marketing lead, compliance lead and salesperson; each role should add a distinct perspective and respond to earlier points when useful. End with the CEO summarizing the decision, open questions and next steps with owners. Do not invent figures or silently update project records.' },
       { label: 'CEO priorities', icon: 'target', prompt: 'Act as the CEO for this business. Review the project brief, identify the most important decision and priorities, and explain the tradeoffs. End with a short decision and next steps.' },
       { label: 'CFO review', icon: 'dollar-sign', prompt: 'Act as the CFO for this business. Review the project documents and client pipeline. Use only stated numbers, show calculations, identify missing assumptions, and give me a short cash-flow and pricing review.' },
       { label: 'People and hiring', icon: 'users', prompt: 'Act as the HR lead for this business. Review the project documents, identify staffing and role needs, and list practical next steps. Flag employment rules that depend on location and say where to verify them.' },

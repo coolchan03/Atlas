@@ -120,6 +120,17 @@ describe('selective protection for metadata-only projects', () => {
     expect(disk.get(KEY)).toContain('Private story notes');
     expect((NativeModules as any).AtlasDevice.removeProtectedItemKey).toHaveBeenCalled();
   });
+  it('keeps saved Business Roundtable history inside the encrypted project metadata', async () => {
+    const secret = { ...project('secret'), kind: 'business', businessRoundtables: [{ id: 'rt-1', topic: 'Private pricing plan' }] };
+    fakeProjects.projects = [secret];
+    await protectedProjectStorage.setItem(KEY, snapshot([secret]));
+    await protectProject('secret', '123456');
+    const record = JSON.parse(disk.get(KEY)!).state.projects[0];
+    expect(JSON.stringify(record)).not.toContain('Private pricing plan');
+    expect(decode(record.protectedBlob)).toContain('Private pricing plan');
+    await unlockProject('secret', '123456');
+    expect(fakeProjects.projects[0].businessRoundtables[0].topic).toBe('Private pricing plan');
+  });
   it('preserves an unlocked project ciphertext while replacing a different project', async () => {
     fakeProjects.projects = [project('first'), project('second')];
     await protectedProjectStorage.setItem(KEY, snapshot(fakeProjects.projects));

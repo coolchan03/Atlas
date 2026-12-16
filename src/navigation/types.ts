@@ -45,7 +45,7 @@ export type RootStackParamList = {
   Formula: undefined;
   AskNotes: undefined;
   TeachBack: undefined;
-  Roundtable: { topic?: string; formatId?: string; notes?: string } | undefined;
+  Roundtable: { topic?: string; formatId?: string; notes?: string; projectId?: string } | undefined;
   PhotoStudio: undefined;
   Trail: undefined;
   Currency: undefined;

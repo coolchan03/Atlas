@@ -16,6 +16,7 @@ import { useToolApprovals, setToolAllowedForChat, allowToolsForChat } from '../.
 import { useToolKillSwitch } from '../../services/tools/killSwitch';
 import { classifyTool, needsApproval } from '../../services/tools/toolPolicy';
 import type { ThemeColors, ThemeShadows } from '../../theme';
+import type { ToolDefinition } from '../../services/tools/types';
 
 const NO_TOOLS: string[] = [];
 
@@ -72,6 +73,56 @@ function setAllApprovedForChat(chatId: string, ids: string[], on: boolean): void
   else ids.forEach(t => setToolAllowedForChat(chatId, t, false));
 }
 
+const IndividualToolList: React.FC<{
+  sections: Array<{ id: string; label: string; tools: ToolDefinition[] }>;
+  enabled: string[];
+  styles: any;
+  colors: ThemeColors;
+  onToggle: (id: string) => void;
+}> = ({ sections, enabled, styles, colors, onToggle }) => <>
+  {sections.map(section => (
+    <View key={section.id} testID={`tool-section-${section.id}`}>
+      <Text style={styles.sectionHeading}>{section.label}</Text>
+      {section.tools.map(tool => {
+        const isEnabled = enabled.includes(tool.id);
+        return (
+          <View key={tool.id} style={styles.toolRow} testID={`tool-picker-row-${tool.id}`}>
+            <View style={styles.toolIcon}><Icon name={tool.icon} size={20} color={isEnabled ? colors.primary : colors.textMuted} /></View>
+            <View style={styles.toolInfo}>
+              <View style={styles.toolNameRow}>
+                <Text style={styles.toolName} testID={`tool-picker-name-${tool.id}`}>{tool.displayName}</Text>
+                {tool.requiresNetwork && <Icon name="wifi" size={12} color={colors.textMuted} style={styles.networkIcon} />}
+              </View>
+              <Text style={styles.toolDescription}>{tool.description}</Text>
+            </View>
+            <Switch value={isEnabled} onValueChange={() => onToggle(tool.id)}
+              trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={isEnabled ? colors.primary : colors.textMuted} />
+          </View>
+        );
+      })}
+    </View>
+  ))}
+</>;
+
+const IndividualToolDisclosure: React.FC<{
+  safeMode: boolean;
+  open: boolean;
+  tools: ToolDefinition[];
+  enabled: string[];
+  styles: any;
+  colors: ThemeColors;
+  onToggleOpen: () => void;
+  onToggleTool: (id: string) => void;
+}> = ({ safeMode, open, tools, enabled, styles, colors, onToggleOpen, onToggleTool }) => (
+  <>
+    {!safeMode && <TouchableOpacity onPress={onToggleOpen} style={styles.individualTools} accessibilityRole="button" testID="tools-individual-toggle">
+      <Text style={styles.scopeReset}>{open ? 'Hide individual capabilities' : 'Show individual capabilities'}</Text>
+      <Text style={styles.toolDescription}>Open this for a specific capability or finer control. Unrelated tools stay out of each model request.</Text>
+    </TouchableOpacity>}
+    <IndividualToolList sections={!safeMode && open ? toolSections(tools) : []} enabled={enabled} styles={styles} colors={colors} onToggle={onToggleTool} />
+  </>
+);
+
 /** One switch for a chat's yes answers to the tools that change things: on allows all of them, off takes them all back. */
 const ChatApprovalSwitch: React.FC<{ chatId: string; tools: { id: string }[]; allowed: string[] }> = ({ chatId, tools, allowed }) => {
   const { colors } = useTheme();
@@ -95,6 +146,7 @@ export const ToolsScreen: React.FC = () => {
   const { colors } = useTheme();
   const wide = useWideLayout();
   const styles = useThemedStyles(createStyles);
+  const [showIndividualTools, setShowIndividualTools] = React.useState(false);
 
   // Opened from a chat: the switches change that chat's tools only. From Settings: the app defaults.
   const conversationId = (useRoute().params as { conversationId?: string } | undefined)?.conversationId;
@@ -194,39 +246,9 @@ export const ToolsScreen: React.FC = () => {
         {!safeMode && <WebSearchSettings />}
 
 
-        {conv && <ChatApprovalSwitch chatId={conv.id} tools={shownTools} allowed={allowedHere} />}
-        {(safeMode ? [] : toolSections(shownTools)).map(section => (
-          <View key={section.id} testID={`tool-section-${section.id}`}>
-          <Text style={styles.sectionHeading}>{section.label}</Text>
-          {section.tools.map(tool => {
-          const isEnabled = enabledTools.includes(tool.id);
-          return (
-            <React.Fragment key={tool.id}>
-            <View style={styles.toolRow} testID={`tool-picker-row-${tool.id}`}>
-              <View style={styles.toolIcon}>
-                <Icon name={tool.icon} size={20} color={isEnabled ? colors.primary : colors.textMuted} />
-              </View>
-              <View style={styles.toolInfo}>
-                <View style={styles.toolNameRow}>
-                  <Text style={styles.toolName} testID={`tool-picker-name-${tool.id}`}>{tool.displayName}</Text>
-                  {tool.requiresNetwork && (
-                    <Icon name="wifi" size={12} color={colors.textMuted} style={styles.networkIcon} />
-                  )}
-                </View>
-                <Text style={styles.toolDescription}>{tool.description}</Text>
-              </View>
-              <Switch
-                value={isEnabled}
-                onValueChange={() => handleToggleTool(tool.id)}
-                trackColor={{ false: colors.border, true: `${colors.primary}80` }}
-                thumbColor={isEnabled ? colors.primary : colors.textMuted}
-              />
-            </View>
-            </React.Fragment>
-          );
-          })}
-          </View>
-        ))}
+        {conv && <ChatApprovalSwitch chatId={conv.id} tools={shownTools.filter((tool) => enabledTools.includes(tool.id))} allowed={allowedHere} />}
+        <IndividualToolDisclosure safeMode={safeMode} open={showIndividualTools} tools={shownTools} enabled={enabledTools} styles={styles} colors={colors}
+          onToggleOpen={() => setShowIndividualTools((open) => !open)} onToggleTool={handleToggleTool} />
         <TouchableOpacity onPress={() => navigation.navigate('ToolAudit')} style={styles.hint} testID="tools-audit">
           <Text style={styles.scopeReset}>Tool audit: every tool call on this phone</Text>
         </TouchableOpacity>
@@ -276,6 +298,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  individualTools: { paddingVertical: SPACING.md, borderBottomWidth: 1, borderBottomColor: colors.border, gap: SPACING.xs },
   proToolsIcon: {
     width: 40,
     height: 40,
