@@ -4,7 +4,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Current checkpoint
 
-- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Windows sync and incognito privacy fixes are pushed. Full GitHub CI run [49901645770](https://github.com/coolchan03/Atlas/actions/runs/49901645770) passed on `cf13199e6`: type check, lint, dependency boundaries, settings index and all available core regression tests. Content-free diagnostics hardening is pushed in `4fa4abc8d` and checklist checkpoint `29dcbb843`; a newer HTTP/provider error-redaction follow-up is locally verified and being pushed now. The full CI for the latest code commit remains pending.
+- Current development branch: `fix/private-chat-task-retention`. PRs #45–#52 are merged; PR #53 is open. Windows sync and incognito privacy fixes are pushed. Full GitHub CI run [49901645770](https://github.com/coolchan03/Atlas/actions/runs/49901645770) passed on `cf13199e6`: type check, lint, dependency boundaries, settings index and all available core regression tests. Content-free diagnostic and HTTP error hardening is pushed in `4fa4abc8d` and `47143e3fd`; the latest file-path and endpoint-log redaction is locally verified and being pushed now. Full CI for the latest code commit remains pending.
 - Windows release: build 81 is published with installer, portable EXE and flash-drive ZIP at [atlas-windows-0.0.268-81](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-0.0.268-81).
 - Android: ARM64-only release build 584 is published at [atlas-584](https://github.com/coolchan03/Atlas/releases/tag/atlas-584), with a single APK.
 - User constraint: use `D:\AI Projects\Atlas`; the visual redesign is explicitly deferred for discussion. Do not use P:.
@@ -208,6 +208,12 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 - Audit finding: `fetchWithTimeout` and both streaming HTTP transports logged full server error bodies and propagated them through thrown errors. A local or remote server can echo parts of a prompt or request into an error body; callers may then log the error again. OpenAI-compatible stream errors also logged and propagated the full server message.
 - HTTP errors now keep the status and response-body length, while the OpenAI-compatible provider keeps only protocol type/code and message length. No body/message text is written to persistent logs or surfaced through the provider error callback.
 - Verification: the HTTP client and OpenAI-compatible provider suites passed (2 suites / 159 tests), including a sentinel check against thrown errors and app logs. Full TypeScript, changed-file ESLint and `git diff --check` passed. This code is in the next pushed follow-up; full CI is pending. Existing providers may still receive arbitrary error strings from other non-HTTP/native layers, so the general error/log surface remains part of the audit.
+
+## Endpoint and local-file diagnostic redaction (current follow-up)
+
+- Audit finding: logs included full remote endpoint URLs (which may contain credentials or query tokens), attachment/document file paths and names, voice recording output paths, and requested URLs on web-read failures. These entries are included in the app's persistent shareable log.
+- Endpoint logs now keep only protocol and host. Attachment/document and recording logs omit paths/names; read_url failures retain only the error class. This preserves high-level diagnostics without copying user-specific locations or URL secrets into logs.
+- Verification: the endpoint sanitizer has a regression for userinfo, path, query and fragment removal. Eight affected suites passed (8 suites / 262 tests), plus TypeScript, changed-file ESLint and `git diff --check`. This batch is being pushed; full CI is pending. The app has many native and file-system error paths outside these specific sinks, which remain under review.
 
 ## Project-scoped Business Roundtables and capability discovery (pushed in PR #53)
 

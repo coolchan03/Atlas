@@ -140,7 +140,7 @@ class AudioRecorderService {
     }
     const path = result.path;
     const durationSeconds = (result as any).duration ?? 0;
-    logger.log(`[WIRE-RECORDER] ${JSON.stringify({ platform: Platform.OS, path, durationSeconds, status: result.status })}`); // [WIRE] real recorder output (voice-note file/duration)
+    logger.log(`[WIRE-RECORDER] ${JSON.stringify({ platform: Platform.OS, durationSeconds, status: result.status })}`); // [WIRE] real recorder output (voice-note file/duration)
     return { path, durationSeconds };
   }
 

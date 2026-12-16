@@ -16,6 +16,7 @@ import {
   detectServerType,
   createStreamingRequest,
   createNDJSONStreamingRequest,
+  safeEndpointForLog,
 } from '../../../src/services/httpClient';
 import { appLogLines, clearAppLog } from '../../../src/utils/appLog';
 
@@ -29,6 +30,11 @@ jest.mock('react-native-fs', () => ({
 
 describe('httpClient', () => {
   beforeEach(() => clearAppLog());
+  it('redacts endpoint credentials, path, query and fragment for logging', () => {
+    expect(safeEndpointForLog('https://secret:password@example.com/private/path?api_key=123#token'))
+      .toBe('https://example.com');
+    expect(safeEndpointForLog('not an endpoint')).toBe('[invalid endpoint]');
+  });
   // ─── SSE Parsing Tests ─────────────────────────────────────────────────────
 
   describe('parseSSEStream', () => {

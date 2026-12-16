@@ -27,17 +27,14 @@ type RouteProps = RouteProp<RootStackParamList, 'DocumentPreview'>;
 
 // Decode URL-encoded file paths (e.g., %20 -> space)
 const decodeFilePath = (path: string): string => {
-  logger.log('[decodeFilePath] Input:', path);
   try {
     // First decode URL encoding
     let decoded = decodeURIComponent(path);
-    logger.log('[decodeFilePath] After decodeURIComponent:', decoded);
     // Then strip file:// prefix if present (RNFS needs a plain path)
     decoded = decoded.replace(/^file:\/\//, '');
-    logger.log('[decodeFilePath] After stripping file://:', decoded);
     return decoded;
   } catch {
-    logger.log('[decodeFilePath] Decode failed, returning original:', path);
+    logger.log('[DocumentPreview] Could not decode attachment path');
     return path;
   }
 };
@@ -114,13 +111,9 @@ export const DocumentPreviewScreen: React.FC = () => {
       setError(null);
 
       logger.log('[DocumentPreview] ===== Loading document =====');
-      logger.log('[DocumentPreview] Original filePath param:', filePath);
-      logger.log('[DocumentPreview] fileName:', fileName);
-      logger.log('[DocumentPreview] RNFS.DocumentDirectoryPath:', RNFS.DocumentDirectoryPath);
 
       // Decode URL-encoded path (e.g., %20 -> space)
       const decodedPath = decodeFilePath(filePath);
-      logger.log('[DocumentPreview] Decoded path:', decodedPath);
 
       // Build potential paths to try
       const pathsToTry: string[] = [decodedPath];
@@ -139,19 +132,19 @@ export const DocumentPreviewScreen: React.FC = () => {
         pathsToTry.push(`${documentsPath}/${strippedName}`);
       }
 
-      logger.log('[DocumentPreview] Paths to try:', pathsToTry);
+      logger.log(`[DocumentPreview] Checking ${pathsToTry.length} attachment locations`);
 
       let foundPath: string | null = null;
       for (const tryPath of pathsToTry) {
         try {
           const exists = await RNFS.exists(tryPath);
-          logger.log(`[DocumentPreview] Checking ${tryPath}: ${exists}`);
+          logger.log(`[DocumentPreview] Attachment location ${exists ? 'exists' : 'missing'}`);
           if (exists) {
             foundPath = tryPath;
             break;
           }
         } catch (e) {
-          logger.log(`[DocumentPreview] Error checking path ${tryPath}:`, e);
+          logger.log('[DocumentPreview] Error checking attachment location:', (e as Error)?.name || 'Error');
         }
       }
 
@@ -161,7 +154,7 @@ export const DocumentPreviewScreen: React.FC = () => {
         return;
       }
 
-      logger.log('[DocumentPreview] Found file at:', foundPath);
+      logger.log('[DocumentPreview] Found attachment file');
       const attachment = await documentService.processDocumentFromPath(foundPath, fileName);
       logger.log('[DocumentPreview] Attachment result:', attachment ? 'success' : 'null');
 

@@ -7,9 +7,10 @@
 
 import logger from '../utils/logger';
 import { createSSELineProcessor } from './httpClientSSE';
+import { safeEndpointForLog } from './httpClientUtils';
 
 export { parseOpenAIMessage, parseAnthropicMessage, parseSSEStream } from './httpClientSSE';
-export { imageToBase64DataUrl, isPrivateNetworkEndpoint, testEndpoint, detectServerType } from './httpClientUtils';
+export { imageToBase64DataUrl, isPrivateNetworkEndpoint, safeEndpointForLog, testEndpoint, detectServerType } from './httpClientUtils';
 // The stream-message types live in httpClientTypes so httpClientSSE can import them without
 // importing this file (which imports SSE) — that would be a cycle. Imported for internal use here
 // and re-exported for back-compat.
@@ -126,7 +127,7 @@ export async function createStreamingRequest(
   onEvent: (event: SSEEvent) => void
 ): Promise<void> {
   const { body, headers = {}, timeout = 300000, signal } = req;
-  logger.log('[HttpClient] Creating streaming request to:', url);
+  logger.log('[HttpClient] Creating streaming request to:', safeEndpointForLog(url));
   return new Promise((resolve, reject) => {
     // XMLHttpRequest is required for SSE streaming in React Native as fetch
     // does not support real-time streaming with progress events.
@@ -221,7 +222,7 @@ export async function createNDJSONStreamingRequest(
   onLine: (parsed: Record<string, unknown>) => void
 ): Promise<void> {
   const { body, headers = {}, timeout = 300000, signal } = req;
-  logger.log('[HttpClient] Creating NDJSON streaming request to:', url);
+  logger.log('[HttpClient] Creating NDJSON streaming request to:', safeEndpointForLog(url));
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest(); // NOSONAR
 
