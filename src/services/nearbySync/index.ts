@@ -21,6 +21,7 @@ import { clearStagedDocuments, docsOnPhone, receiveDocFile, receivingProgress, r
 import { useRecordings } from '../../atlasRecorder/store';
 import { pairingCodeFor } from './pairingLink';
 import { nearbyAvailable, nearbyEventListener, nearbyTransport } from './transport';
+import { BUSY_REFUSAL, collisionRetryDelay, isBusyRefusal, pollInterval } from './timing';
 export { nearbyAvailable } from './transport';
 
 /** How long the inviting phone waits for the person to confirm the code. The native side gives up after about 105 seconds. */
@@ -96,13 +97,13 @@ class NearbySyncService {
   }
   private pushTimer: ReturnType<typeof setTimeout> | null = null;
   /** A change made on this phone goes to the paired phones a few seconds later, not at the next minute tick. */
-  private schedulePush() {
+  private schedulePush(delay = PUSH_DELAY_MS) {
     if (this.applyingRemote || this.restoring > 0 || !this.running) return;
     if (this.pushTimer) clearTimeout(this.pushTimer);
     this.pushTimer = setTimeout(() => {
       this.pushTimer = null;
       this.syncAll().catch(() => undefined);
-    }, PUSH_DELAY_MS);
+    }, delay);
   }
   private watchStores() {
     if (this.trackingStarted) return;
@@ -301,7 +302,7 @@ class NearbySyncService {
         await native().respond(message.requestId, '{"ok":true}');
         return;
       }
-      if (this.busy) throw new Error('Another synchronization is in progress');
+      if (this.busy) throw new Error(BUSY_REFUSAL);
       this.busy = true;
       ownsBusy = true;
       this.publish({ syncing: true });
@@ -341,17 +342,17 @@ class NearbySyncService {
     this.running = true; // claimed before the await, so overlapping runs cannot each attach a listener and a poll timer
     const info = await native().start().catch((error) => { this.running = false; throw error; });
     this.deviceId = info.deviceId;
-    this.publish({ deviceId: info.deviceId });
+    this.publish({ deviceId: info.deviceId }); syncLog(info.deviceId, '', `runtime-start port=${info.port} address=${info.address ? 'yes' : 'none'}`);
     this.listener = nearbyEventListener((event) => this.incoming(event));
     await this.refreshPeers();
-    this.polling = setInterval(() => { this.syncAll().catch(() => undefined); }, 60000);
+    this.polling = setInterval(() => { this.syncAll().catch(() => undefined); }, pollInterval());
     this.syncAll().catch(() => undefined);
   }
   private async stopRuntime() {
     if (this.polling) { clearInterval(this.polling); this.polling = null; }
     if (this.pushTimer) { clearTimeout(this.pushTimer); this.pushTimer = null; }
     this.listener?.remove(); this.listener = null;
-    this.running = false; await clearStagedDocuments();
+    this.running = false; syncLog(this.deviceId, '', 'runtime-stop'); await clearStagedDocuments();
     if (nearbyAvailable) await native().stop();
   }
   async setShareSecrets(enabled: boolean): Promise<void> {
@@ -437,10 +438,13 @@ class NearbySyncService {
     if (!this.enabled || !this.active || this.busy || this.pairing || this.isLocked()) return;
     syncLog(this.deviceId, peerId, 'sync-start');
     this.busy = true; this.publish({ syncing: true });
+    const started = Date.now();
     try {
-      const response = await native().sync(peerId, JSON.stringify(await this.snapshot()));
+      const mine = JSON.stringify(await this.snapshot());
+      const response = await native().sync(peerId, mine);
       if (response.payload.startsWith('{"error":')) throw new Error(JSON.parse(response.payload).error);
       await this.apply(response.payload, response.peerId);
+      syncLog(this.deviceId, peerId, `sync-exchanged ms=${Date.now() - started} sent=${mine.length}b got=${response.payload.length}b`);
       const theirs = JSON.parse(response.payload);
       await this.sendAudio(response.peerId, theirs);
       await this.sendVoiceRefs(response.peerId, theirs);
@@ -454,7 +458,11 @@ class NearbySyncService {
     if (!this.running || this.busy || !this.active || this.isLocked()) return;
     const peers = await this.refreshPeers();
     for (const peer of peers) {
-      try { await this.syncPeer(peer.id); } catch (skippedError) { /* Retry when both devices reconnect. */ logIgnored('index.ts line 418')(skippedError); }
+      try { await this.syncPeer(peer.id); } catch (skippedError) {
+        // Both devices synced each other at the same moment and each refused the other: try again a few seconds apart.
+        if (isBusyRefusal(skippedError)) this.schedulePush(collisionRetryDelay());
+        /* Otherwise retry when both devices reconnect. */ logIgnored('index.ts line 418')(skippedError);
+      }
     }
   }
   async unpair(id: string) {
