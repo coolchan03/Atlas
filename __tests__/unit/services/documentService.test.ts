@@ -24,7 +24,7 @@ jest.mock('../../../src/services/textReader', () => ({
   readPictureText: jest.fn(),
 }));
 
-import { documentService } from '../../../src/services/documentService';
+import { documentService, readableFileName, fileExtension } from '../../../src/services/documentService';
 import { pdfExtractor, pdfPageCount, pdfExtractPages, pdfRenderPage } from '../../../src/services/pdfExtractor';
 import { readPictureText } from '../../../src/services/textReader';
 
@@ -167,6 +167,23 @@ describe('DocumentService', () => {
       await expect(
         documentService.processDocumentFromPath('/path/to/large.txt')
       ).rejects.toThrow('File is too large');
+    });
+
+    it('accepts a text file over 5MB as a chat attachment and reads only its start', async () => {
+      mockedRNFS.exists.mockResolvedValue(true);
+      mockedRNFS.stat.mockResolvedValue({ size: 6 * 1024 * 1024, isFile: () => true } as any);
+      mockedRNFS.read.mockResolvedValue('Date,Amount\n2026-01-01,5\n');
+
+      const result = await documentService.processDocumentFromPath('/path/to/ledger.txt', 'ledger.txt', { persist: false, largeText: true });
+      expect(result!.textContent).toContain('2026-01-01,5');
+      expect(result!.textContent).toContain('[Content truncated');
+      expect(mockedRNFS.readFile).not.toHaveBeenCalled();
+    });
+
+    it('still refuses a chat attachment over 250MB', async () => {
+      mockedRNFS.exists.mockResolvedValue(true);
+      mockedRNFS.stat.mockResolvedValue({ size: 251 * 1024 * 1024, isFile: () => true } as any);
+      await expect(documentService.processDocumentFromPath('/path/to/huge.txt', 'huge.txt', { largeText: true })).rejects.toThrow('Maximum size is 250MB');
     });
 
     it('throws when file type is unsupported', async () => {
@@ -924,6 +941,84 @@ describe('DocumentService', () => {
       expect(result.uri).toBe('');
       expect(result.textContent).toBe('some text');
       expect(result.fileName).toBe('note.txt');
+    });
+  });
+
+  // ========================================================================
+  // Text encodings and file names (Windows and Android files)
+  // ========================================================================
+  describe('text encodings', () => {
+    const bytesAs = (bytes: number[] | Buffer) => Buffer.from(bytes as any).toString('base64');
+    const readAs = (utf8View: string, bytes: number[] | Buffer) => {
+      mockedRNFS.readFile.mockImplementation(async (_p: string, enc?: any) => (enc === 'base64' ? bytesAs(bytes) : utf8View) as any);
+    };
+    beforeEach(() => {
+      mockedRNFS.exists.mockResolvedValue(true);
+      mockedRNFS.stat.mockResolvedValue({ size: 200, isFile: () => true } as any);
+    });
+
+    it('reads a CSV that Excel saved as Unicode text (UTF-16 with a byte order mark)', async () => {
+      const bytes = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Name\tCity\r\nZoë\tMünchen\r\n', 'utf16le')]);
+      readAs('\uFFFD\uFFFDN\u0000a\u0000', bytes);
+      const text = await documentService.textFromPicked('/docs/export.txt', 'export.txt', 1000);
+      expect(text).toContain('Zoë\tMünchen');
+      expect(text).not.toContain('\u0000');
+    });
+
+    it('reads a Windows-1252 CSV (older Excel and Notepad) with its accents and curly quotes', async () => {
+      // "Café","€5" with curly quotes in Windows-1252 bytes; a UTF-8 read shows replacement characters.
+      const bytes = [0x43, 0x61, 0x66, 0xe9, 0x2c, 0x93, 0x80, 0x35, 0x94, 0x0a];
+      readAs('Caf\uFFFD,\uFFFD\uFFFD5\uFFFD\n', bytes);
+      const text = await documentService.textFromPicked('/docs/prices.txt', 'prices.txt', 1000);
+      expect(text).toContain('Café,“€5”');
+    });
+
+    it('drops a UTF-8 byte order mark instead of showing it as a character', async () => {
+      mockedRNFS.readFile.mockResolvedValue('\uFEFFhello');
+      const text = await documentService.textFromPicked('/docs/bom.txt', 'bom.txt', 1000);
+      expect(text).toBe('hello');
+    });
+
+    it('reads a file whose UTF-8 read fails (iOS rejects invalid UTF-8) from its bytes', async () => {
+      mockedRNFS.readFile.mockImplementation(async (_p: string, enc?: any) => {
+        if (enc === 'utf8') throw new Error('Invalid UTF-8');
+        return bytesAs([0x4e, 0x61, 0xef, 0x76, 0x65]) as any;
+      });
+      const text = await documentService.textFromPicked('/docs/name.txt', 'name.txt', 1000);
+      expect(text).toBe('Naïve');
+    });
+
+    it('reads a large file cut mid-character without turning it into another encoding', async () => {
+      mockedRNFS.stat.mockResolvedValue({ size: 50 * 1024 * 1024, isFile: () => true } as any);
+      const cut = Buffer.from('ab€', 'utf8').subarray(0, 4);
+      mockedRNFS.read.mockImplementation(async (_p: string, _l?: number, _pos?: number, enc?: any) => (enc === 'base64' ? cut.toString('base64') : 'ab\uFFFD') as any);
+      const text = await documentService.textFromPicked('/docs/big.txt', 'big.txt', 1000);
+      expect(text.startsWith('ab\n')).toBe(true);
+    });
+
+    it('takes the type from a folder path with a dot only from the file name (Windows paths)', async () => {
+      mockedRNFS.readFile.mockResolvedValue('a,b\n1,2');
+      const text = await documentService.markdownFromPath('D:\\AI Projects\\Atlas.v2\\notes\\table.csv');
+      expect(text).toContain('| a | b |');
+    });
+  });
+
+  describe('readableFileName', () => {
+    it('adds the extension the picker type gives a name that has none (Android downloads)', () => {
+      expect(readableFileName('statement', 'text/csv')).toBe('statement.csv');
+      expect(readableFileName('Download (3)', 'application/pdf')).toBe('Download (3).pdf');
+      expect(readableFileName('report', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document; charset=binary')).toBe('report.docx');
+    });
+    it('keeps a name that already has a readable extension, or whose type is unknown', () => {
+      expect(readableFileName('notes.md', 'text/plain')).toBe('notes.md');
+      expect(readableFileName('photo', 'image/jpeg')).toBe('photo');
+      expect(readableFileName('data', undefined)).toBe('data');
+    });
+    it('reads extensions from the name alone', () => {
+      expect(fileExtension('C:\\Users\\me\\My.Folder\\README')).toBe('');
+      expect(fileExtension('Report.Final.DOCX')).toBe('.docx');
+      expect(fileExtension('.gitignore')).toBe('');
+      expect(documentService.isSupported('scores.tsv')).toBe(true);
     });
   });
 });

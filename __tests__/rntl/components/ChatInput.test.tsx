@@ -52,6 +52,7 @@ jest.mock('../../../src/services/documentService', () => ({
     get isSupported() { return mockIsSupported; },
     get processDocumentFromPath() { return mockProcessDocument; },
   },
+  readableFileName: (name: string) => name,
 }));
 
 // Mock the stores
@@ -849,7 +850,7 @@ describe('ChatInput', () => {
       const result = render(<ChatInput {...defaultProps} privateChat />);
       pressAttachDocument(result);
       await waitFor(() => expect(result.getByText('Ready')).toBeTruthy());
-      expect(mockProcessDocument).toHaveBeenCalledWith('file:///mock/private.txt', 'private.txt', { persist: false, requireText: true });
+      expect(mockProcessDocument).toHaveBeenCalledWith('file:///mock/private.txt', 'private.txt', { persist: false, requireText: true, largeText: true });
     });
 
     it('shows a failed document and retries extraction in the composer', async () => {
@@ -864,7 +865,7 @@ describe('ChatInput', () => {
       fireEvent.press(result.getByLabelText('Retry reading retry.txt'));
       await waitFor(() => expect(result.getByText('Ready')).toBeTruthy());
       expect(mockProcessDocument).toHaveBeenCalledTimes(2);
-      expect(mockProcessDocument).toHaveBeenLastCalledWith('file:///mock/retry.txt', 'retry.txt', { persist: true, requireText: true });
+      expect(mockProcessDocument).toHaveBeenLastCalledWith('file:///mock/retry.txt', 'retry.txt', { persist: true, requireText: true, largeText: true });
     });
 
     it('sends message with document attachment', async () => {
