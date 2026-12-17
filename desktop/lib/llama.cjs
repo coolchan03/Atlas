@@ -219,8 +219,40 @@ async function shutdown() {
   await stopAll();
 }
 
+const MB = 1024 * 1024;
+/** VmRSS and VmHWM (peak resident) of a Linux process, in MB, from /proc/<pid>/status text. */
+function parseProcStatus(text) {
+  const kb = (name) => { const m = new RegExp(`^${name}:\\s+(\\d+)\\s*kB`, 'm').exec(text || ''); return m ? Number(m[1]) / 1024 : null; };
+  const rssMB = kb('VmRSS');
+  return rssMB === null ? null : { rssMB: Math.round(rssMB), peakMB: Math.round(kb('VmHWM') ?? rssMB) };
+}
+// Fixed script: the process ids come in as JSON, never as script text.
+const PS_MEMORY = "$a = $env:ATLAS_ARG | ConvertFrom-Json; @(Get-Process -Id @($a.pids) -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ pid = $_.Id; ws = $_.WorkingSet64; peak = $_.PeakWorkingSet64 } }) | ConvertTo-Json -Compress";
+/**
+ * Resident and peak memory of each running llama-server, in MB, for Diagnostics: the model lives in that child process, so the
+ * app's own memory reading never shows it. Asked for on demand only (it starts PowerShell on Windows). Counts only.
+ */
+async function memory({ readFile = fs.promises.readFile, runPs = require('./runps.cjs').runPs, platform = process.platform } = {}) {
+  const list = [...servers.entries()].map(([id, e]) => ({ id, pid: e.child.pid, variant: e.variant })).filter((s) => s.pid);
+  if (!list.length) return [];
+  if (platform === 'win32') {
+    const r = await runPs(PS_MEMORY, { pids: list.map((s) => s.pid) }, { timeoutMs: 8000 });
+    let rows = [];
+    try { rows = [].concat(require('./runps.cjs').lastJson(r) || []); } catch { rows = []; }
+    return list.map((s) => {
+      const row = rows.find((x) => x && x.pid === s.pid);
+      return { ...s, rssMB: row ? Math.round(row.ws / MB) : null, peakMB: row ? Math.round(row.peak / MB) : null };
+    });
+  }
+  return Promise.all(list.map(async (s) => {
+    let m = null;
+    try { m = parseProcStatus(await readFile(`/proc/${s.pid}/status`, 'utf8')); } catch { m = null; }
+    return { ...s, rssMB: m ? m.rssMB : null, peakMB: m ? m.peakMB : null };
+  }));
+}
+
 function systemInfo() {
   return { platform: process.platform, arch: process.arch, cpus: os.cpus().length, cpuModel: os.cpus()[0]?.model || '', totalMem: os.totalmem(), freeMem: os.freemem() };
 }
 
-module.exports = { init, start, stop, stopAll, shutdown, capabilities, systemInfo, createLoadProgress };
+module.exports = { init, start, stop, stopAll, shutdown, capabilities, systemInfo, createLoadProgress, memory, parseProcStatus };

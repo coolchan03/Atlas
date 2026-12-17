@@ -4,15 +4,20 @@
  * promise, so it always comes with a range and is worded that way. Pure.
  */
 const GB = 1024 ** 3;
-/** KV cache bytes per token per GB of weights: typical 4B-class models use about 59 KB per token for 2.5 GB of weights. */
+/**
+ * KV cache bytes per token per GB of weights, used only when the model file's header has not been read: about 147 KB per token
+ * for 2.5 GB of weights (an f16 cache). Real models differ several fold (grouped-query attention, quantized caches), so a
+ * size from the header (ggufHeader.kvBytesPerToken) replaces it whenever one is known.
+ */
 const KV_BYTES_PER_TOKEN_PER_GB = 59_000;
 
 export interface LoadEstimate { weightsGB: number; kvGB: number; projectorGB: number; overheadGB: number; totalGB: number; lowGB: number; highGB: number; contextLength: number }
 
-export function estimateTextLoad(o: { fileSizeBytes: number; mmProjBytes?: number; contextLength: number; overheadMultiplier: number }): LoadEstimate {
+export function estimateTextLoad(o: { fileSizeBytes: number; mmProjBytes?: number; contextLength: number; overheadMultiplier: number; kvBytesPerToken?: number | null }): LoadEstimate {
   const weightsGB = Math.max(0, o.fileSizeBytes) / GB;
   const projectorGB = Math.max(0, o.mmProjBytes ?? 0) / GB;
-  const kvGB = (Math.max(0, o.contextLength) * KV_BYTES_PER_TOKEN_PER_GB * weightsGB) / GB;
+  const perToken = o.kvBytesPerToken && o.kvBytesPerToken > 0 ? o.kvBytesPerToken : KV_BYTES_PER_TOKEN_PER_GB * weightsGB;
+  const kvGB = (Math.max(0, o.contextLength) * perToken) / GB;
   const overheadGB = weightsGB * Math.max(0, o.overheadMultiplier - 1);
   const totalGB = weightsGB + kvGB + projectorGB + overheadGB;
   // The architecture is not known, so the conversation memory and the overhead are the uncertain parts.

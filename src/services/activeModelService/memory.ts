@@ -17,6 +17,7 @@ import {
 import { useAppStore } from '../../stores';
 import { modelMemoryBudgetMB, modelWarningThresholdMB, LoadPolicy } from '../memoryBudget';
 import { describeEstimate, estimateTextLoad, loadAlternatives } from '../loadEstimate';
+import { knownKvBytesPerToken } from '../ggufHeader';
 
 // ---------------------------------------------------------------------------
 // Budget helpers
@@ -123,7 +124,7 @@ export function getOtherLoadedMemoryGB(
 function textEstimateNote(model: DownloadedModel, budgetGB: number): string {
   if (!model.fileSize) return '';
   const settings = useAppStore.getState().settings;
-  const e = estimateTextLoad({ fileSizeBytes: model.fileSize, mmProjBytes: (model as { mmProjFileSize?: number }).mmProjFileSize, contextLength: settings.contextLength || 4096, overheadMultiplier: textOverheadMultiplier(settings.inferenceBackend) });
+  const e = estimateTextLoad({ fileSizeBytes: model.fileSize, mmProjBytes: (model as { mmProjFileSize?: number }).mmProjFileSize, contextLength: settings.contextLength || 4096, overheadMultiplier: textOverheadMultiplier(settings.inferenceBackend), kvBytesPerToken: knownKvBytesPerToken(model.filePath, settings.cacheType) });
   const choices = loadAlternatives(e, budgetGB);
   return `
 
