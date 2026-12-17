@@ -132,6 +132,26 @@ describe('DocumentService', () => {
       expect(RNFS.readFile).toHaveBeenCalledWith('/path/to/file.txt', 'utf8');
     });
 
+    it('fails a chat attachment with no readable text before keeping a copy', async () => {
+      mockedRNFS.exists.mockResolvedValue(true);
+      mockedRNFS.stat.mockResolvedValue({ size: 40, isFile: () => true } as any);
+      mockedRNFS.readFile.mockResolvedValue('  \n\t  ');
+
+      await expect(
+        documentService.processDocumentFromPath('/path/to/blank scan.txt', 'blank scan.txt', { requireText: true }),
+      ).rejects.toThrow('No readable text was found in "blank scan.txt"');
+      expect(RNFS.copyFile).not.toHaveBeenCalled();
+    });
+
+    it('keeps returning empty text for callers that do not require it (indexing decides for itself)', async () => {
+      mockedRNFS.exists.mockResolvedValue(true);
+      mockedRNFS.stat.mockResolvedValue({ size: 3, isFile: () => true } as any);
+      mockedRNFS.readFile.mockResolvedValue('   ');
+
+      const result = await documentService.processDocumentFromPath('/path/to/empty.txt', 'empty.txt', 4000);
+      expect(result!.textContent).toBe('   ');
+    });
+
     it('throws when file does not exist', async () => {
       mockedRNFS.exists.mockResolvedValue(false);
 

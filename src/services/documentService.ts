@@ -96,6 +96,11 @@ async function pdfTextWithOcr(path: string, selectableText: string, maxChars: nu
   }
 }
 
+/** True when extracted document text has something besides whitespace and the truncation marker. */
+export function hasReadableText(text: string | undefined): boolean {
+  return !!text && text.replace('[Content truncated due to length]', '').replace(/[\s.]/g, '').length > 0;
+}
+
 interface ResolvedDocument { path: string; temporary: boolean }
 
 class DocumentService {
@@ -309,7 +314,7 @@ class DocumentService {
   /**
    * Process a document from a file path
    */
-  async processDocumentFromPath(filePath: string, fileName?: string, maxCharsOrOptions?: number | { persist?: boolean }): Promise<MediaAttachment | null> {
+  async processDocumentFromPath(filePath: string, fileName?: string, maxCharsOrOptions?: number | { persist?: boolean; requireText?: boolean }): Promise<MediaAttachment | null> {
     let temporaryPath: string | undefined;
     try {
       // Never log document paths or names: they can reveal protected-project content.
@@ -353,6 +358,10 @@ class DocumentService {
       const persist = typeof maxCharsOrOptions !== 'object' || maxCharsOrOptions.persist !== false;
       const maxChars = maxCharsOverride ?? Math.floor((useAppStore.getState().settings.contextLength || APP_CONFIG.maxContextLength) * 4 * 0.5);
       const textContent = await this.readContent(resolvedPath, isPdf, { maxChars });
+      // A chat attachment the model cannot read must fail visibly, before any copy is kept, so the chat never shows it as Ready.
+      if (typeof maxCharsOrOptions === 'object' && maxCharsOrOptions.requireText && !hasReadableText(textContent)) {
+        throw new Error(`No readable text was found in "${name}". If it is a scan or a picture, try a clearer copy, or attach it as an image for a vision model.`);
+      }
       const id = persist ? undefined : localUniqueId('doc');
       const saved = persist ? await this.savePersistentCopy(resolvedPath, name, stat.size) : undefined;
       const attachmentId = id ?? saved!.id;
