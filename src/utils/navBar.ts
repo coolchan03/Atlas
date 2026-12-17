@@ -79,17 +79,18 @@ export const navItem = (id: NavItemId): NavItem => NAV_ITEMS.find((i) => i.id ==
 export interface ResolvedNavBar { order: NavItemId[]; visible: NavItemId[]; labels: boolean }
 
 /** The full order, the shown items (at most five, always including Settings) and the label choice. */
-export function resolveNavBar(setting?: NavBarSetting): ResolvedNavBar {
+export function resolveNavBar(setting?: NavBarSetting, max: number = MAX_VISIBLE): ResolvedNavBar {
   const known = (setting?.order ?? []).filter((id, i, a) => ALL.includes(id) && a.indexOf(id) === i);
   const order = [...known, ...ALL.filter((id) => !known.includes(id))];
   // Items added in a later version (not in the saved order) start hidden, like on a fresh install.
   const added = setting?.order ? DEFAULT_HIDDEN.filter((id) => !setting.order!.includes(id))
     : setting?.hidden ? SHELL_ITEMS.filter((id) => !setting.hidden!.includes(id)) : [];
   const hidden = new Set([...(setting?.hidden ?? DEFAULT_HIDDEN), ...added]);
-  hidden.delete(LOCKED);
+  // Settings always stays reachable: on the bar itself, or inside More when More is on the bar.
+  if (hidden.has('more')) hidden.delete(LOCKED);
   let visible = order.filter((id) => !hidden.has(id));
-  if (visible.length > MAX_VISIBLE) {
-    const keep = visible.filter((id) => id !== LOCKED).slice(0, MAX_VISIBLE - 1);
+  if (visible.length > max) {
+    const keep = visible.filter((id) => id !== LOCKED).slice(0, max - 1);
     visible = order.filter((id) => id === LOCKED || keep.includes(id));
   }
   if (visible.length < MIN_VISIBLE) {
@@ -99,26 +100,41 @@ export function resolveNavBar(setting?: NavBarSetting): ResolvedNavBar {
   return { order, visible, labels: setting?.labels !== false };
 }
 
+/** The bar the person sees (resolveShellNav for this window) and how many items it holds; edits start from it. */
+export interface NavBarView { current?: ResolvedNavBar; max?: number }
+
 /** Turns an item on or off. Returns the same setting when the change is not allowed. */
 export function setNavItemVisible(setting: NavBarSetting | undefined, id: NavItemId, on: boolean): NavBarSetting {
-  const current = resolveNavBar(setting);
-  const shown = current.visible.includes(id);
-  if (on === shown) return setting ?? {};
-  if (!on && (id === LOCKED || current.visible.length <= MIN_VISIBLE)) return setting ?? {};
-  if (on && current.visible.length >= MAX_VISIBLE) return setting ?? {};
-  const hidden = ALL.filter((x) => (x === id ? !on : !current.visible.includes(x)));
-  return { ...setting, order: current.order, hidden };
+  return editNavBar(setting, { id, on });
 }
 
 /** Moves an item one place earlier (-1) or later (+1) among all items. */
 export function moveNavItem(setting: NavBarSetting | undefined, id: NavItemId, dir: -1 | 1): NavBarSetting {
-  const current = resolveNavBar(setting);
-  const i = current.order.indexOf(id);
-  const j = i + dir;
-  if (i < 0 || j < 0 || j >= current.order.length) return setting ?? {};
-  const order = [...current.order];
-  [order[i], order[j]] = [order[j], order[i]];
-  return { ...setting, order, hidden: ALL.filter((x) => !current.visible.includes(x)) };
+  return editNavBar(setting, { id, dir });
+}
+
+/**
+ * One change to the bar, starting from the bar the person sees (`view.current`), so the first edit on a phone or a
+ * sidebar keeps what that bar showed instead of falling back to the older built-in defaults.
+ */
+export function editNavBar(setting: NavBarSetting | undefined, edit: { id: NavItemId; on?: boolean; dir?: -1 | 1 }, view: NavBarView = {}): NavBarSetting {
+  const current = view.current ?? resolveNavBar(setting);
+  const { id } = edit;
+  if (edit.dir) {
+    const i = current.order.indexOf(id);
+    const j = i + edit.dir;
+    if (i < 0 || j < 0 || j >= current.order.length) return setting ?? {};
+    const order = [...current.order];
+    [order[i], order[j]] = [order[j], order[i]];
+    return { ...setting, order, hidden: ALL.filter((x) => !current.visible.includes(x)) };
+  }
+  const on = !!edit.on;
+  const shown = current.visible.includes(id);
+  if (on === shown) return setting ?? {};
+  if (!on && (!canHide(id, current.visible) || current.visible.length <= MIN_VISIBLE)) return setting ?? {};
+  if (on && current.visible.length >= (view.max ?? MAX_VISIBLE)) return setting ?? {};
+  const hidden = ALL.filter((x) => (x === id ? !on : !current.visible.includes(x)));
+  return { ...setting, order: current.order, hidden };
 }
 
 /** The Atlantis shell's destinations (src/design/shell.ts) as bar items. "projects" is the Workspace tab. */
@@ -135,8 +151,16 @@ export const isNavCustomized = (setting?: NavBarSetting): boolean => !!(setting?
  * navigation in use (five on a phone's bottom bar with Settings inside More; up to eight on a rail or sidebar).
  */
 export function resolveShellNav(setting: NavBarSetting | undefined, destinations: string[]): ResolvedNavBar {
-  if (isNavCustomized(setting)) return resolveNavBar(setting);
+  // A sidebar or rail holds more than a phone's bottom bar, so a customised bar there may keep that many.
+  if (isNavCustomized(setting)) return resolveNavBar(setting, navLimit(destinations));
   const visible = destinations.map((d) => SHELL_TO_NAV[d]).filter((id): id is NavItemId => !!id);
   const order = [...visible, ...ALL.filter((id) => !visible.includes(id))];
   return { order, visible, labels: setting?.labels !== false };
 }
+
+/** How many items this window's bar can show: five on a phone's bottom bar, more on a rail or sidebar. */
+export const navLimit = (destinations: string[]): number => Math.max(MAX_VISIBLE, destinations.length);
+
+/** Settings can leave the bar only while More (which holds it) stays; More can leave only while Settings is on the bar. */
+export const canHide = (id: NavItemId, visible: NavItemId[]): boolean =>
+  id === LOCKED ? visible.includes('more') : id === 'more' ? visible.includes(LOCKED) : true;

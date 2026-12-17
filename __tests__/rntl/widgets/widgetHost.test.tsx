@@ -110,3 +110,53 @@ describe('widget host', () => {
     expect(runWidgetTool({ action: 'open', widget: 'nope' })).toContain('no tool');
   });
 });
+
+describe('widget host audit fixes', () => {
+  const { useChatStore } = require('../../../src/stores/chatStore');
+  const { capInstances, INSTANCE_MAX } = require('../../../src/widgets/host/instances');
+  beforeEach(() => useWidgetInstances.setState({ instances: {}, favorites: [], recent: [] }));
+
+  it('pinning a chat widget keeps it in the chat, and unpinning does not move it', () => {
+    const store = useWidgetInstances.getState();
+    const id = store.open('calculator', { place: 'chat:c1' });
+    store.setPinned(id, true, 'home');
+    expect(pinnedIn(useWidgetInstances.getState().instances, 'home')).toHaveLength(1);
+    expect(placedIn(useWidgetInstances.getState().instances, 'chat:c1')).toHaveLength(1);
+    store.setPinned(id, false);
+    expect(useWidgetInstances.getState().instances[id].place).toBe('chat:c1');
+  });
+
+  it('discarding a pinned widget resets it instead of keeping the unsaved edits', () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const store = useWidgetInstances.getState();
+    const id = store.open('calculator');
+    store.setPinned(id, true, 'home');
+    store.setState(id, { entry: '5', tape: [] }, true);
+    const view = render(<WidgetFrame instanceId={id} presentation="inline" />);
+    fireEvent.press(view.getByTestId('widget-close'));
+    (alert.mock.calls[0][2] as any[]).find((b) => b.text === 'Discard changes').onPress();
+    const inst = useWidgetInstances.getState().instances[id];
+    expect(inst).toMatchObject({ pinned: true, dirty: false });
+    expect((inst.state as any).entry).not.toBe('5');
+    alert.mockRestore();
+  });
+
+  it('a widget opened in a temporary private chat is never written to disk', () => {
+    useChatStore.setState({ conversations: [{ id: 'priv', title: 'x', messages: [], isPrivate: true, createdAt: '', updatedAt: '' }] });
+    runWidgetTool({ action: 'open', widget: 'calculator', input: '2+2' }, { conversationId: 'priv' });
+    const opts = (useWidgetInstances as any).persist.getOptions();
+    const saved = opts.partialize(useWidgetInstances.getState());
+    expect(Object.keys(useWidgetInstances.getState().instances)).toHaveLength(1);
+    expect(Object.keys(saved.instances)).toHaveLength(0);
+  });
+
+  it('keeps at most INSTANCE_MAX unpinned instances, dropping the oldest clean ones', () => {
+    const all: Record<string, any> = {};
+    for (let i = 0; i < INSTANCE_MAX + 3; i++) all[`w${i}`] = { id: `w${i}`, widgetId: 'calculator', pinned: i === 0, dirty: i === 1, openedAt: i, updatedAt: i };
+    const kept = capInstances(all);
+    expect(Object.values(kept).filter((i: any) => !i.pinned)).toHaveLength(INSTANCE_MAX);
+    expect(kept.w0).toBeTruthy();
+    expect(kept.w1).toBeTruthy();
+    expect(kept.w2).toBeUndefined();
+  });
+});

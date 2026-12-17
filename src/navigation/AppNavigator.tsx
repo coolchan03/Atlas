@@ -110,6 +110,7 @@ import { useRegisteredScreens } from './screenRegistry';
 import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
 import { useShell } from '../design/useShell';
 import { BESIDE, TabletChatRoute } from '../tablet/besideRoutes'; // on tablets and foldables, a pane beside the chat and the work screens
+import { useMotionReduced } from '../design/motion';
 import { MoreScreen, AgentsScreen } from '../shell';
 import { openAppLink } from './appLinks';
 import { RecorderScreen } from '../atlasRecorder/RecorderScreen';
@@ -215,6 +216,7 @@ const MainTabs: React.FC = () => {
   const insets = useSafeAreaInsets();
   const navBar = useAppStore((s) => s.settings?.navBar);
   const appearance = useAppStore((s) => s.settings?.appearance);
+  const still = useMotionReduced();
   const shell = useShell(); // bar, rail or sidebar from the window, live on resize and fold; the person's own arrangement wins
   const { order, visible, labels } = useMemo(() => resolveShellNav(navBar, shell.destinations), [navBar, shell.destinations]);
   const bottomInset = Math.max(insets.bottom, 20);
@@ -251,7 +253,7 @@ const MainTabs: React.FC = () => {
         backBehavior="history"
         screenOptions={({ route }) => ({
           headerShown: false,
-          animation: 'fade',
+          animation: still ? 'none' : 'fade',
           lazy: true,
           tabBarShowLabel: labels,
           tabBarPosition: navigationRail ? 'left' : 'bottom',
@@ -314,6 +316,9 @@ function renderTabBarIcon(name: string, focused: boolean) {
 }
 
 export const AppNavigator: React.FC = () => {
+  // Reduced motion (Appearance, or the device setting) turns screen transitions off.
+  const still = useMotionReduced();
+  const modalOptions = { presentation: 'modal' as const, animation: still ? 'none' as const : 'slide_from_bottom' as const };
   const { colors, isDark } = useTheme();
   const hasCompletedOnboarding = useAppStore((s) => s.hasCompletedOnboarding);
   const downloadedModels = useAppStore((s) => s.downloadedModels);
@@ -344,7 +349,7 @@ export const AppNavigator: React.FC = () => {
         screenOptions={() => ({
           headerShown: false,
           contentStyle: { backgroundColor: colors.background },
-          animation: 'slide_from_right',
+          animation: still ? 'none' : 'slide_from_right',
         })}
       >
         <RootStack.Screen name="Onboarding" component={OnboardingScreen} />
@@ -353,16 +358,8 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Chat" component={TabletChatRoute} />
         <RootStack.Screen name="ProjectDetail" component={ProjectDetailScreen} />
         <RootStack.Screen name="ProjectChats" component={ProjectChatsScreen} />
-        <RootStack.Screen
-          name="ProjectEdit"
-          component={ProjectEditScreen}
-          options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-        />
-        <RootStack.Screen
-          name="AgentEdit"
-          component={AgentEditScreen}
-          options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-        />
+        <RootStack.Screen name="ProjectEdit" component={ProjectEditScreen} options={modalOptions} />
+        <RootStack.Screen name="AgentEdit" component={AgentEditScreen} options={modalOptions} />
         <RootStack.Screen name="TeachList" component={LearningListScreen} />
         <RootStack.Screen name="Workflows" component={WorkflowsScreen} />
         <RootStack.Screen name="Sensors" component={SensorsScreen} />
@@ -471,16 +468,8 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Pedometer" component={PedometerScreen} />
         <RootStack.Screen name="FieldGuides" component={FieldGuidesScreen} />
         <RootStack.Screen name="FieldCalc" component={BESIDE.FieldCalc} />
-        <RootStack.Screen
-          name="DownloadManager"
-          component={DownloadManagerScreen}
-          options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-        />
-        <RootStack.Screen
-          name="Gallery"
-          component={GalleryScreen}
-          options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-        />
+        <RootStack.Screen name="DownloadManager" component={DownloadManagerScreen} options={modalOptions} />
+        <RootStack.Screen name="Gallery" component={GalleryScreen} options={modalOptions} />
         {registeredScreens.map(s => (
           <RootStack.Screen key={s.name} name={s.name as any} component={s.component} />
         ))}

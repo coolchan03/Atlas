@@ -245,8 +245,10 @@ export const DEFAULT_ACCENT: AccentId = 'tide';
 export function applyAppearanceColors(base: ThemeColors, isDark: boolean, appearance?: Appearance): ThemeColors {
   appearance = appearance ?? {};
   // An imported theme or Multicolor decides its own colours; otherwise an unchosen palette or accent is the Atlantis default.
-  const palette = PALETTES.find(p => p.id === (appearance!.palette ?? (appearance!.layoutMode === 'colorful' ? undefined : DEFAULT_PALETTE)));
-  const accent = ACCENTS.find(a => a.id === (appearance!.accent ?? (appearance!.layoutMode === 'colorful' ? undefined : DEFAULT_ACCENT)));
+  // An imported theme that sets only some colours keeps the app's own base for the rest, not Atlantis surfaces and accent.
+  const useDefaults = !appearance.custom && appearance.layoutMode !== 'colorful';
+  const palette = PALETTES.find(p => p.id === (appearance!.palette ?? (useDefaults ? DEFAULT_PALETTE : undefined)));
+  const accent = ACCENTS.find(a => a.id === (appearance!.accent ?? (useDefaults ? DEFAULT_ACCENT : undefined)));
   const bg = palette && (isDark ? palette.dark : palette.light);
   const ac = accent && (isDark ? accent.dark : accent.light);
   const custom = appearance.custom && (isDark ? appearance.custom.dark : appearance.custom.light);

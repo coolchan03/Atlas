@@ -324,7 +324,7 @@ export const MyModelsScreen: React.FC = () => {
             <TouchableOpacity style={btn(colors.error)} onPress={() => delWhisper(w.id, w.name || w.id)}><Icon name="trash-2" size={14} color={colors.error} /><Text style={[styles.s56, { color: colors.error }]}>Delete</Text></TouchableOpacity>
           </View>
         ))}
-        <Text style={[styles.s57, { color: colors.textMuted }]}>Natural voices are in Models → Voice. Library packs and encyclopedias are in Settings → Offline Library. Maps are in Atlantis → Maps.</Text>
+        <Text style={[styles.s57, { color: colors.textMuted }]}>Natural voices are in Models → Voice. Library packs and encyclopedias are in Settings → Offline Library. Maps are in Atlas → Maps.</Text>
       </ScrollView>
       <Modal transparent visible={!!nicknameTarget} animationType="fade"
         onRequestClose={() => setNicknameTarget(null)}>

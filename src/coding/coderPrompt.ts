@@ -23,7 +23,7 @@ WHAT YOU REPORT
 - Say what you wrote (paths), what you tested, and the result. Be plain and short. Never say a test passed unless you ran it.`;
 
 /** The Coder prompt shipped up to 0.0.265. An install that still has it word for word gets the new prompt (agentStore merge). */
-export const OLD_CODER_PROMPT = `You are the Coder, the only agent in Atlantis that writes or runs code. You work on the person's phone, privately.
+export const OLD_CODER_PROMPT = `You are the Coder, the only agent in Atlas that writes or runs code. You work on the person's phone, privately.
 
 HOW YOU WORK
 - Write code with the coding_task tool. It saves each file to the project folder and gives the chat only the path and a one line summary. Do not paste whole files into the chat.

@@ -9,6 +9,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../theme';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { RADII, SIZES } from '../../design/tokens';
+import { useShell } from '../../design/useShell';
 import { go } from '../../shell/destinations';
 import { confirmDiscard } from '../../shell/unsavedChanges';
 import { useWidgetInstances } from './instances';
@@ -27,8 +28,8 @@ interface Props {
   bare?: boolean;
 }
 
-const HeaderButton: React.FC<{ icon: string; label: string; onPress: () => void; color: string; testID?: string }> = ({ icon, label, onPress, color, testID }) => (
-  <TouchableOpacity testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={8} style={styles.button}>
+const HeaderButton: React.FC<{ icon: string; label: string; onPress: () => void; color: string; testID?: string; size: number }> = ({ icon, label, onPress, color, testID, size }) => (
+  <TouchableOpacity testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.button, { width: size, height: size }]}>
     <Icon name={icon} size={SIZES.icon.sm} color={color} />
   </TouchableOpacity>
 );
@@ -36,6 +37,8 @@ const HeaderButton: React.FC<{ icon: string; label: string; onPress: () => void;
 export const WidgetFrame: React.FC<Props> = ({ instanceId, presentation, pinPlace = 'home', onClosed, bare }) => {
   const { colors } = useTheme();
   const { instance, def, setState, markSaved } = useWidget(instanceId);
+  // A touch screen gets full-size buttons; a mouse can use the smaller ones.
+  const size = useShell().targetSize;
   if (!instance || !def) {
     return <Text style={[styles.missing, { color: colors.textSecondary }]}>This tool was closed.</Text>;
   }
@@ -46,7 +49,8 @@ export const WidgetFrame: React.FC<Props> = ({ instanceId, presentation, pinPlac
   const Body = def.component;
   const close = () => confirmDiscard({
     filter: (id) => id === `widget:${instanceId}`, action: 'Close',
-    proceed: () => { if (!instance.pinned) store.remove(instanceId); onClosed?.(); },
+    // A pinned widget stays where it is pinned, so discarding resets it to a fresh start instead of keeping the unsaved edits.
+    proceed: () => { if (instance.pinned) store.setState(instanceId, def.initialState(), false); else store.remove(instanceId); onClosed?.(); },
   });
   return (
     <View testID={`widget-${instance.widgetId}`} style={[styles.frame, inline && { borderColor: colors.border, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderRadius: RADII.md }]}>
@@ -54,13 +58,13 @@ export const WidgetFrame: React.FC<Props> = ({ instanceId, presentation, pinPlac
         <View style={styles.head}>
           <Icon name={def.icon} size={SIZES.icon.sm} color={colors.textSecondary} />
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{def.title}{instance.dirty ? ' (unsaved)' : ''}</Text>
-          {inline && <HeaderButton testID="widget-collapse" icon={collapsed ? 'chevron-down' : 'chevron-up'} label={collapsed ? 'Show' : 'Fold away'} color={colors.textSecondary} onPress={() => store.setCollapsed(instanceId, !collapsed)} />}
+          {inline && <HeaderButton size={size} testID="widget-collapse" icon={collapsed ? 'chevron-down' : 'chevron-up'} label={collapsed ? 'Show' : 'Fold away'} color={colors.textSecondary} onPress={() => store.setCollapsed(instanceId, !collapsed)} />}
           {presentation !== 'standalone' && def.presentations.some((p) => p !== 'inline') && (
-            <HeaderButton testID="widget-expand" icon="maximize-2" label="Open larger" color={colors.textSecondary} onPress={() => presentWidget(instance, go)} />
+            <HeaderButton size={size} testID="widget-expand" icon="maximize-2" label="Open larger" color={colors.textSecondary} onPress={() => presentWidget(instance, go)} />
           )}
-          <HeaderButton testID="widget-pin" icon="bookmark" label={instance.pinned ? 'Unpin' : 'Pin'} color={instance.pinned ? colors.primary : colors.textSecondary}
+          <HeaderButton size={size} testID="widget-pin" icon="bookmark" label={instance.pinned ? 'Unpin' : 'Pin'} color={instance.pinned ? colors.primary : colors.textSecondary}
             onPress={() => store.setPinned(instanceId, !instance.pinned, pinPlace)} />
-          <HeaderButton testID="widget-close" icon="x" label="Close" color={colors.textSecondary} onPress={close} />
+          <HeaderButton size={size} testID="widget-close" icon="x" label="Close" color={colors.textSecondary} onPress={close} />
         </View>
       )}
       {collapsed ? null : why ? (
@@ -76,6 +80,6 @@ const styles = StyleSheet.create({
   frame: { padding: SPACING.sm, gap: SPACING.sm },
   head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: SIZES.pointerTarget },
   title: { ...TYPOGRAPHY.label, flex: 1 },
-  button: { width: SIZES.pointerTarget, height: SIZES.pointerTarget, alignItems: 'center', justifyContent: 'center' },
+  button: { alignItems: 'center', justifyContent: 'center' },
   missing: { ...TYPOGRAPHY.bodySmall, padding: SPACING.sm },
 });

@@ -3,7 +3,7 @@
  * Opened with { instanceId } to show an instance already open elsewhere (same state), or { widgetId } to start one.
  * Back keeps the instance and its unsaved edits; Close (in the frame) asks first when anything is unsaved.
  */
-import React, { useMemo } from 'react';
+import React, { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -17,14 +17,17 @@ import { WidgetFrame } from './WidgetFrame';
 
 export const WidgetScreen: React.FC = () => {
   const { colors } = useTheme();
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const params = (useRoute().params ?? {}) as { instanceId?: string; widgetId?: string };
-  const instanceId = useMemo(() => {
-    const store = useWidgetInstances.getState();
-    if (params.instanceId && store.instances[params.instanceId]) return params.instanceId;
-    if (params.widgetId && getWidget(params.widgetId)) return store.open(params.widgetId);
-    return undefined;
-  }, [params.instanceId, params.widgetId]);
+  const known = useWidgetInstances((s) => (params.instanceId && s.instances[params.instanceId] ? params.instanceId : undefined));
+  // Starting a widget writes to the store, so it happens after render, once; the new id goes into the route so a
+  // re-render or a return to this screen shows the same instance instead of opening another.
+  useEffect(() => {
+    if (known || !params.widgetId || !getWidget(params.widgetId)) return;
+    const id = useWidgetInstances.getState().open(params.widgetId);
+    navigation.setParams({ instanceId: id, widgetId: undefined });
+  }, [known, params.widgetId, navigation]);
+  const instanceId = known;
   const title = useWidgetInstances((s) => (instanceId ? getWidget(s.instances[instanceId]?.widgetId ?? '')?.title : undefined));
   const back = () => (navigation.canGoBack() ? navigation.goBack() : undefined);
   return (
@@ -38,7 +41,8 @@ export const WidgetScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {instanceId
           ? <WidgetFrame instanceId={instanceId} presentation="standalone" onClosed={back} />
-          : <Text style={[styles.note, { color: colors.textSecondary }]}>This tool is not available.</Text>}
+          : params.widgetId && getWidget(params.widgetId) ? null
+            : <Text style={[styles.note, { color: colors.textSecondary }]}>This tool is not available.</Text>}
       </ScrollView>
     </SafeAreaView>
   );
