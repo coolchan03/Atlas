@@ -9,7 +9,7 @@ import { pick, types, isErrorWithCode, errorCodes } from '@react-native-document
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../../theme';
 import { MediaAttachment } from '../../types';
-import { documentService } from '../../services/documentService';
+import { documentService, readableFileName } from '../../services/documentService';
 import { audioSessionManager } from '../../services/audioSessionManager';
 import { AlertState, showAlert, hideAlert } from '../CustomAlert';
 import { createStyles } from './styles';
@@ -109,7 +109,7 @@ export function useAttachments(setAlertState: (state: AlertState) => void, priva
   const readOne = async (id: string, uri: string, fileName: string) => {
     setDocumentStates(prev => ({ ...prev, [id]: 'processing' }));
     try {
-      const attachment = await documentService.processDocumentFromPath(uri, fileName, { persist: !privateChat });
+      const attachment = await documentService.processDocumentFromPath(uri, fileName, { persist: !privateChat, requireText: true, largeText: true });
       if (!attachment) throw new Error('Atlantis could not extract readable content from this file.');
       const source = retrySources.current.get(id);
       if (!source) return attachment;
@@ -123,12 +123,13 @@ export function useAttachments(setAlertState: (state: AlertState) => void, priva
     }
   };
 
-  const readPicked = async (files: { uri: string; name?: string | null }[]) => {
+  const readPicked = async (files: { uri: string; name?: string | null; type?: string | null }[]) => {
     const unsupported: string[] = [];
     const failed: { name: string; reason: string }[] = [];
     const big: { id: string; name: string; secs: number }[] = [];
     for (const file of files) {
-      const fileName = file.name || 'document';
+      // A name with no extension (common for Android downloads) is read by the type the picker reports.
+      const fileName = readableFileName(file.name || 'document', file.type);
       if (!documentService.isSupported(fileName)) { unsupported.push(fileName); continue; }
       const id = nextAttachmentId();
       retrySources.current.set(id, { uri: file.uri, name: fileName });

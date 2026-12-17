@@ -17,18 +17,22 @@ import { APP_CONFIG } from '../constants';
 import { OFFICE_EXTENSIONS, extractOffice, extractOfficeMarkdown } from './officeExtract';
 import { toMarkdown } from './markdownConvert';
 import { localUniqueId } from '../utils/uniqueId';
+import { base64ToBytes, decodeTextBytes } from '../utils/textDecode';
+import { PDF_EXTENSION, TEXT_EXTENSIONS, fileExtension, looksMisdecoded, textPage } from './documentText';
 
-// File extensions we can read as text
-const TEXT_EXTENSIONS = ['.txt', '.md', '.csv', '.json', '.xml', '.html', '.log', '.py', '.js', '.ts', '.jsx', '.tsx', '.java', '.c', '.cpp', '.h', '.swift', '.kt', '.go', '.rs', '.rb', '.php', '.sql', '.sh', '.yaml', '.yml', '.toml', '.ini', '.cfg', '.conf'];
+export { fileExtension, readableFileName, looksMisdecoded } from './documentText';
 
-// PDF extension handled separately via native module
-const PDF_EXTENSION = '.pdf';
-
-// Max file size we'll read (5MB)
+// The most of a text file read at once for an attachment (5MB). A bigger text file is still accepted: its start is read and the
+// rest is reached page by page, up to CHUNK_READ_LIMIT.
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const CHUNK_READ_LIMIT = 64 * 1024 * 1024;
+// PDFs, office files and text files themselves may be this big: only what is needed is read from them.
+const MAX_DOCUMENT_SIZE = 250 * 1024 * 1024;
 
 // Persistent directory for attached documents
 const ATTACHMENTS_DIR = `${RNFS.DocumentDirectoryPath}/attachments`;
+
+const TRUNCATION_NOTE = '\n\n... [Content truncated due to length]';
 
 /** Read a scanned PDF page with the device OCR after selectable text extraction comes up empty. */
 async function pdfPageTextWithOcr(path: string, index: number, selectableText: string): Promise<{ text: string; source: 'selectable text' | 'on-device OCR' }> {
@@ -96,6 +100,39 @@ async function pdfTextWithOcr(path: string, selectableText: string, maxChars: nu
   }
 }
 
+/** True when extracted document text has something besides whitespace and the truncation marker. */
+export function hasReadableText(text: string | undefined): boolean {
+  return !!text && text.replace('[Content truncated due to length]', '').replace(/[\s.]/g, '').length > 0;
+}
+
+export interface ProcessDocumentOptions {
+  persist?: boolean;
+  requireText?: boolean;
+  /**
+   * Accept a text file over 5MB, reading its start now (chat attachments, which the model can read on page by page). Other
+   * callers, like knowledge-base indexing, need the whole text and keep the 5MB limit.
+   */
+  largeText?: boolean;
+}
+
+/** Splits the legacy numeric limit from the options object processDocumentFromPath also accepts. */
+function resolveProcessOptions(maxCharsOrOptions: number | ProcessDocumentOptions | undefined): { maxChars: number; persist: boolean; requireText: boolean; largeText: boolean } {
+  const options = typeof maxCharsOrOptions === 'object' ? maxCharsOrOptions : {};
+  const defaultChars = Math.floor((useAppStore.getState().settings.contextLength || APP_CONFIG.maxContextLength) * 4 * 0.5);
+  return {
+    maxChars: typeof maxCharsOrOptions === 'number' ? maxCharsOrOptions : defaultChars,
+    persist: options.persist !== false,
+    requireText: options.requireText === true,
+    largeText: options.largeText === true,
+  };
+}
+
+function assertReadableText(text: string, name: string): void {
+  if (!hasReadableText(text)) {
+    throw new Error(`No readable text was found in "${name}". If it is a scan or a picture, try a clearer copy, or attach it as an image for a vision model.`);
+  }
+}
+
 interface ResolvedDocument { path: string; temporary: boolean }
 
 class DocumentService {
@@ -112,7 +149,7 @@ class DocumentService {
    * Check if a file extension is supported
    */
   isSupported(fileName: string): boolean {
-    const extension = `.${  fileName.split('.').pop()?.toLowerCase()}`;
+    const extension = fileExtension(fileName);
     if (extension === PDF_EXTENSION && pdfExtractor.isAvailable()) {
       return true;
     }
@@ -199,25 +236,40 @@ class DocumentService {
     }
   }
 
-  private async readContent(resolvedPath: string, isPdf: boolean, opts: { maxChars: number; forceMarkdown?: boolean }): Promise<string> {
-    const { maxChars, forceMarkdown = false } = opts;
+  /**
+   * A text file's text, read as bytes and decoded by what the bytes are (UTF-8, UTF-16 or Windows-1252), so a CSV saved by
+   * Excel or a note saved by an older Windows program reads correctly. At most [limit] bytes are read; [partial] says whether
+   * the file is longer than that.
+   */
+  private async readTextFile(path: string, size: number, limit: number): Promise<{ text: string; partial: boolean }> {
+    const partial = size > limit;
+    // Most files are UTF-8, so they are read as UTF-8 first. Only when that read shows signs of another encoding (a character
+    // that did not decode, a zero byte from UTF-16, or a failed read) are the bytes read and decoded by what they are.
+    let text: string | undefined;
+    try { text = partial ? await RNFS.read(path, limit, 0, 'utf8') : await RNFS.readFile(path, 'utf8'); }
+    catch (utf8Error) { logIgnored('documentService text file is not UTF-8')(utf8Error); }
+    if (text !== undefined && !looksMisdecoded(text)) return { text: text.replace(/^\uFEFF/, ''), partial };
+    const b64 = partial ? await RNFS.read(path, limit, 0, 'base64') : await RNFS.readFile(path, 'base64');
+    return { text: decodeTextBytes(base64ToBytes(b64), partial).text, partial };
+  }
+
+  private async readContent(resolvedPath: string, isPdf: boolean, opts: { maxChars: number; ext: string; forceMarkdown?: boolean; readLimit?: number }): Promise<string> {
+    const { maxChars, ext, forceMarkdown = false } = opts;
     logger.log(`[DocumentService] readContent called - isPdf: ${isPdf}, maxChars: ${maxChars}`);
-    const ext = `.${resolvedPath.split('.').pop()?.toLowerCase()}`;
     // The AI reads Markdown (headings, lists, tables) better than flat text, so documents are converted to it (Chat settings).
     const markdown = forceMarkdown || useAppStore.getState().settings.convertToMarkdown !== false;
     if (OFFICE_EXTENSIONS.includes(ext)) return markdown ? extractOfficeMarkdown(resolvedPath, ext, maxChars) : extractOffice(resolvedPath, ext, maxChars);
     try {
       // Never load an arbitrarily large plain-text file into the JS heap just to truncate it.
-      const size = isPdf ? 0 : Number((await RNFS.stat(resolvedPath)).size);
-      const readLimit = Math.min(MAX_FILE_SIZE, Math.max(4096, maxChars * 4));
-      const partial = !isPdf && size > readLimit;
-      const raw = isPdf
-        ? await pdfTextWithOcr(resolvedPath, await pdfExtractor.extractText(resolvedPath, maxChars), maxChars)
-        : partial ? await RNFS.read(resolvedPath, readLimit, 0, 'utf8') : await RNFS.readFile(resolvedPath, 'utf8');
+      const readLimit = Math.min(opts.readLimit ?? MAX_FILE_SIZE, Math.max(4096, maxChars * 4));
+      let partial = false;
+      let raw: string;
+      if (isPdf) raw = await pdfTextWithOcr(resolvedPath, await pdfExtractor.extractText(resolvedPath, maxChars), maxChars);
+      else ({ text: raw, partial } = await this.readTextFile(resolvedPath, Number((await RNFS.stat(resolvedPath)).size), readLimit));
       logger.log(`[DocumentService] Successfully read ${raw.length} characters`);
       const text = markdown ? toMarkdown(raw, ext) : raw;
       if (partial || text.length > maxChars) {
-        return `${text.substring(0, maxChars)}\n\n... [Content truncated due to length]`;
+        return `${text.substring(0, maxChars)}${TRUNCATION_NOTE}`;
       }
       return text;
     } catch (error: any) {
@@ -228,10 +280,10 @@ class DocumentService {
 
   /** A file's text as Markdown whatever the Chat setting says (for converting files to .md). Nothing is copied or kept. */
   async markdownFromPath(path: string, maxChars = 2_000_000): Promise<string> {
-    const extension = `.${path.split('.').pop()?.toLowerCase()}`;
+    const extension = fileExtension(path);
     const isPdf = extension === PDF_EXTENSION;
     this.validateFileType(extension, isPdf);
-    return this.readContent(path, isPdf, { maxChars, forceMarkdown: true });
+    return this.readContent(path, isPdf, { maxChars, ext: extension, forceMarkdown: true });
   }
 
   /** Runs [work] with a readable path to a picked file; any temporary copy is removed afterwards. */
@@ -247,12 +299,12 @@ class DocumentService {
   /** Only the text of a picked file, up to [maxChars]. Nothing is kept: any temporary copy is removed (used by read aloud). */
   async textFromPicked(filePath: string, fileName: string, maxChars: number): Promise<string> {
     const name = fileName.replaceAll(/[\\/]/g, '_');
-    const extension = `.${name.split('.').pop()?.toLowerCase()}`;
+    const extension = fileExtension(name);
     const isPdf = extension === PDF_EXTENSION;
     this.validateFileType(extension, isPdf);
     const resolved = await this.resolveContentUri(filePath, name);
     try {
-      return await this.readContent(resolved.path, isPdf, { maxChars });
+      return await this.readContent(resolved.path, isPdf, { maxChars, ext: extension });
     } finally {
       if (resolved.temporary) await RNFS.unlink(resolved.path).catch(() => undefined);
     }
@@ -278,7 +330,7 @@ class DocumentService {
     if (attachment.type !== 'document' || !attachment.uri) throw new Error('This chat attachment has no readable document source.');
     const start = Math.max(0, Math.floor(offset) || 0);
     const size = Math.max(1, Math.min(40000, Math.floor(maxChars) || 12000));
-    const ext = `.${(attachment.fileName || '').split('.').pop()?.toLowerCase()}`;
+    const ext = fileExtension(attachment.fileName || '');
     return this.withLocalCopy(attachment.uri, attachment.fileName || 'document', async (path) => {
       if (ext === PDF_EXTENSION) {
         const pages = await pdfPageCount(path);
@@ -294,22 +346,22 @@ class DocumentService {
         return `${sections.join('\n\n')}\n\n[Showing pages ${start + 1}-${start + count} of ${pages}. Use offset=${start + count} to continue.]`;
       }
       const end = start + size;
-      const all = await this.readContent(path, false, { maxChars: end + 1 });
-      if (start >= all.length) return `No more document text is available (readable text has ${all.length} characters).`;
-      const next = Math.min(end, all.length);
-      const truncated = all.includes('[Content truncated due to length]');
-      const page = all.slice(start, next);
-      const count = truncated ? ' or more' : ` of ${all.length}`;
-      return next < all.length || truncated
-        ? `${page}\n\n[Showing characters ${start}-${next}${count}. Use offset=${next} to continue.]`
-        : page;
+      const all = await this.readContent(path, false, { maxChars: end + 1, ext, readLimit: CHUNK_READ_LIMIT });
+      const truncated = all.endsWith(TRUNCATION_NOTE);
+      const text = truncated ? all.slice(0, -TRUNCATION_NOTE.length) : all;
+      if (start >= text.length) {
+        return truncated
+          ? `This file is too long to read past character ${text.length} on this device. Ask about an earlier part, or split the file into smaller files.`
+          : `No more document text is available (readable text has ${text.length} characters).`;
+      }
+      return textPage(text, { start, end, truncated });
     });
   }
 
   /**
    * Process a document from a file path
    */
-  async processDocumentFromPath(filePath: string, fileName?: string, maxCharsOrOptions?: number | { persist?: boolean }): Promise<MediaAttachment | null> {
+  async processDocumentFromPath(filePath: string, fileName?: string, maxCharsOrOptions?: number | ProcessDocumentOptions): Promise<MediaAttachment | null> {
     let temporaryPath: string | undefined;
     try {
       // Never log document paths or names: they can reveal protected-project content.
@@ -317,7 +369,7 @@ class DocumentService {
       let name = rawName;
       try { name = decodeURIComponent(rawName); } catch (skippedError) { /* Keep malformed percent sequences displayable. */ logIgnored('documentService.ts line 199')(skippedError); }
       name = name.replaceAll(/[\\/]/g, '_');
-      const extension = `.${name.split('.').pop()?.toLowerCase()}`;
+      const extension = fileExtension(name);
       const isPdf = extension === PDF_EXTENSION;
       logger.log(`[DocumentService] Detected extension: ${extension}, isPdf: ${isPdf}`);
       this.validateFileType(extension, isPdf);
@@ -343,16 +395,17 @@ class DocumentService {
 
       const stat = await RNFS.stat(resolvedPath);
       logger.log(`[DocumentService] File size: ${stat.size} bytes`);
-      // Text files are read whole; PDFs and office files are mostly pictures/zip, so allow bigger ones.
-      const limit = isPdf || OFFICE_EXTENSIONS.includes(extension) ? 250 * 1024 * 1024 : MAX_FILE_SIZE;
+      const { maxChars, persist, requireText, largeText } = resolveProcessOptions(maxCharsOrOptions);
+      // PDFs and office files are mostly pictures and zip, and only what is needed is read from them. A text file is read whole,
+      // except for a chat attachment, whose start is read now and the rest page by page.
+      const limit = isPdf || OFFICE_EXTENSIONS.includes(extension) || largeText ? MAX_DOCUMENT_SIZE : MAX_FILE_SIZE;
       if (stat.size > limit) {
         throw new Error(`File is too large. Maximum size is ${limit / (1024 * 1024)}MB`);
       }
 
-      const maxCharsOverride = typeof maxCharsOrOptions === 'number' ? maxCharsOrOptions : undefined;
-      const persist = typeof maxCharsOrOptions !== 'object' || maxCharsOrOptions.persist !== false;
-      const maxChars = maxCharsOverride ?? Math.floor((useAppStore.getState().settings.contextLength || APP_CONFIG.maxContextLength) * 4 * 0.5);
-      const textContent = await this.readContent(resolvedPath, isPdf, { maxChars });
+      const textContent = await this.readContent(resolvedPath, isPdf, { maxChars, ext: extension });
+      // A chat attachment the model cannot read must fail visibly, before any copy is kept, so the chat never shows it as Ready.
+      if (requireText) assertReadableText(textContent, name);
       const id = persist ? undefined : localUniqueId('doc');
       const saved = persist ? await this.savePersistentCopy(resolvedPath, name, stat.size) : undefined;
       const attachmentId = id ?? saved!.id;

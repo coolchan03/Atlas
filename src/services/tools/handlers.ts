@@ -83,8 +83,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     const conversation = require('../../stores/chatStore').useChatStore.getState().conversations
       .find((item: { id: string }) => item.id === call.context?.conversationId);
     if (!conversation) throw new Error('This chat no longer exists; no skill was loaded.');
-    const skill = require('../../skills/agentSkills').skillsFor(conversation.agentId)
-      .find((item: { name: string; enabled: boolean }) => item.enabled && item.name === name);
+    const skill = (require('../../skills/agentSkills') as typeof import('../../skills/agentSkills')).findChatSkill(conversation, name);
     if (!skill) throw new Error(`The skill "${name}" is not enabled for this chat.`);
     return require('../../skills/selectSkills').skillInstructions(
       skill, String(call.arguments?.request ?? ''),
@@ -177,7 +176,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     case 'open_file': {
       const p = requireString(call, 'path');
       if (!p) throw new Error('Missing required parameter: path');
-      return DT.openFile(p);
+      return DT.openFile(await pathForChat(p, call.context?.conversationId));
     }
     case 'calendar_events':
       return DT.calendarEvents(Math.max(1, parseInt(String(call.arguments?.days_ahead ?? 7), 10) || 7), Math.max(0, parseInt(String(call.arguments?.days_back ?? 0), 10) || 0));
@@ -194,8 +193,12 @@ async function dispatchTool(call: ToolCall): Promise<string> {
       if (!job) throw new Error('Missing required parameter: job');
       const named = String(call.arguments?.skill ?? '').trim().toLowerCase().replace(/^\//, '');
       if (!named) return require('../../workflows/autoSteps').workInSteps(job, String(call.arguments?.text ?? ''));
-      // A skill the user installed, done one of its steps at a time.
-      const skill = require('../../skills/skillsStore').useSkills.getState().skills.find((s: { name: string; enabled: boolean }) => s.enabled && s.name === named);
+      // A skill the chat can use (installed, or its agent's or project's own), done one of its steps at a time. The same
+      // lookup as activate_skill, so a skill the prompt offers can always be done in steps too.
+      const chat = call.context?.conversationId
+        ? require('../../stores/chatStore').useChatStore.getState().conversations.find((item: { id: string }) => item.id === call.context?.conversationId)
+        : undefined;
+      const skill = (require('../../skills/agentSkills') as typeof import('../../skills/agentSkills')).findChatSkill(chat, named);
       const steps: string[] = skill ? require('../../skills/skillSteps').skillSteps(skill.body) : [];
       if (!skill) throw new Error(`There is no skill called "${named}" that is switched on.`);
       if (steps.length < 2) throw new Error(`The "${named}" skill is not written as steps, so it cannot be done in steps.`);

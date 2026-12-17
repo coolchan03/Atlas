@@ -1,4 +1,4 @@
-import { documentForMessage } from '../../accounting/holdBackStatement';
+import { appendAttachmentText, withEarlierDocuments, EARLIER_DOCUMENTS_SHARE } from '../../services/chat/attachmentContext';
 import { liveCameraActive } from '../../atlasVoice/liveCameraActivity';
 import { logIgnored } from '../../utils/logIgnored';
 /* eslint-disable max-params, complexity -- Generation orchestrator retains the legacy routing and retry interfaces. */
@@ -8,7 +8,7 @@ import { profileFor, sourceContext } from '../../standards/profiles';
 import { followUpQuery } from '../../services/rag/followUp';
 import { officialDocumentNames } from '../../standards/authority';
 import { noteRouted, routeSpecialists } from '../../services/tools/specialistRouting';
-import { agentSkillNames, skillsFor } from '../../skills/agentSkills';
+import { chatSkillNames, chatSkills } from '../../skills/agentSkills';
 import { relevantTools } from '../../services/tools/relevantTools';
 import { locationNote } from '../../atlasMaps/locationNote';
 import { expertKnowledgeNote } from '../../knowledge/chatHook';
@@ -159,15 +159,17 @@ function offerLongRun(deps: GenerationDeps, conversationId: string, messageText:
     [{ text: 'Open Long run', onPress: () => deps.navigation?.navigate?.('LongRun', { starter: messageText.slice(0, 300) }) }, { text: 'Keep chatting', style: 'cancel' }],
   ));
 }
-function appendAttachmentText(text: string, attachments?: MediaAttachment[]): string {
-  if (!attachments) return text;
-  return attachments.filter(a => a.type === 'document' && a.textContent)
-    .reduce((acc, doc) => `${acc}${documentForMessage(doc, text)}`, text);
+/** Characters earlier attached documents may take in a turn: a quarter of the model's context window. */
+function earlierDocumentsBudgetChars(): number {
+  const tokens = llmService.getPerformanceSettings?.()?.contextLength || useAppStore.getState().settings.contextLength || 4096;
+  return Math.floor(tokens * 4 * EARLIER_DOCUMENTS_SHARE);
 }
 function buildMessagesForContext(conversationId: string, messageText: string, systemPrompt: string, canReadAttachments = false): Message[] {
   const conversation = useChatStore.getState().conversations.find(c => c.id === conversationId);
   const allMessages = (conversation?.messages || []).filter(m => !m.isSystemInfo);
-  const { prefix, filtered } = applyCompactionPrefix(conversation, systemPrompt, allMessages);
+  const { prefix, filtered: stored } = applyCompactionPrefix(conversation, systemPrompt, allMessages);
+  // Without the document tool, earlier attachments are only visible if their text is put back into the turns that carried them.
+  const filtered = canReadAttachments ? stored : withEarlierDocuments(stored, earlierDocumentsBudgetChars());
   const lastMsg = filtered.at(-1);
   const attachmentReferences = canReadAttachments
     ? require('../../services/chat/attachmentReader').attachmentReferencesForConversation(conversation, messageText)
@@ -494,7 +496,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
     + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
     + locationNote()
     + learnedNote(messageText, { sessionOnly: !!conversation?.isPrivate })
-    + skillsNote(messageText, skillsFor(conversation?.agentId), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: agentSkillNames(conversation?.agentId), approved: turn.approved, activationAvailable: enabledTools.includes('activate_skill') })
+    + skillsNote(messageText, chatSkills(conversation), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: chatSkillNames(conversation), approved: turn.approved, activationAvailable: enabledTools.includes('activate_skill') })
     + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
   return { enabledTools, rawPrompt, localToolSupport };
 }
@@ -554,7 +556,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     return;
   }
   const conversation = useChatStore.getState().conversations.find(c => c.id === targetConversationId);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, skillsFor(conversation?.agentId), agentSkillNames(conversation?.agentId)) });
+  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
   const sessionOnly = !!conversation?.isPrivate;
   const rawPrompt = promptBase
     + await expertKnowledgeNote(messageText, { sessionOnly })
@@ -935,7 +937,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const messages = (conversation?.messages || []).filter((m: Message) => !m.isSystemInfo);
   const messagesUpToUser = messages.slice(0, messages.findIndex((m: Message) => m.id === userMessage.id) + 1)
     .map(m => m.id === userMessage.id ? { ...m, content: messageText } : m);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, skillsFor(conversation?.agentId), agentSkillNames(conversation?.agentId)) });
+  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
   const sessionOnly = !!conversation?.isPrivate;
   const rawPrompt = promptBase
     + await expertKnowledgeNote(messageText, { sessionOnly })

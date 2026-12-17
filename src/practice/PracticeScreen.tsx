@@ -39,6 +39,7 @@ const ClientsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
   };
   return (
     <View style={styles.box}>
+      {projectId ? <MoveDeviceRecords projectId={projectId} /> : null}
       <TextInput value={name} onChangeText={setName} placeholder="Client or lead name" style={styles.input} accessibilityLabel="Client name" testID="practice-client-name" />
       <Button title="Add" onPress={add} disabled={!name.trim()} testID="practice-client-add" />
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -56,6 +57,29 @@ const ClientsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
           </View>
         );
       })}
+    </View>
+  );
+};
+
+/**
+ * My Practice records kept outside any project can be moved into this business project, so the business has one tracker.
+ * Shown only while such records exist; moving asks once more before it changes anything.
+ */
+const MoveDeviceRecords: React.FC<{ projectId: string }> = ({ projectId }) => {
+  const styles = useThemedStyles(createStyles);
+  const count = usePractice((s) => s.clients.length);
+  const [asking, setAsking] = useState(false);
+  const [moved, setMoved] = useState<number | null>(null);
+  if (moved !== null) return <Text style={styles.meta} testID="practice-move-done">{`Moved ${moved} ${moved === 1 ? 'client' : 'clients'} into this project.`}</Text>;
+  if (!count) return null;
+  const noun = count === 1 ? 'client' : 'clients';
+  return (
+    <View style={styles.card} testID="practice-move-offer">
+      <Text style={styles.name}>{`My Practice has ${count} ${noun} outside this project.`}</Text>
+      <Text style={styles.meta}>Move them here to keep this business in one place. They leave My Practice and stay with this project.</Text>
+      {asking
+        ? <Button title={`Move ${count} ${noun}`} onPress={() => setMoved(usePractice.getState().moveDeviceRecordsTo(projectId))} testID="practice-move-confirm" />
+        : <Button title="Move them here" onPress={() => setAsking(true)} testID="practice-move-start" />}
     </View>
   );
 };

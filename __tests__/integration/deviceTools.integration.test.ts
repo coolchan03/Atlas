@@ -33,6 +33,19 @@ describe('device tools: the workspace and what may be reached', () => {
     await expect(tools.listFiles('/data/other')).rejects.toThrow(/All files access/);
     const full = load({ allFiles: true }); await expect(full.tools.listFiles('/data/other')).rejects.toThrow(/Outside allowed storage/);
   });
+  it('cannot list or read other chats\' attachments or the app\'s own records, with or without all-files access', async () => {
+    for (const allFiles of [false, true]) {
+      const { tools, RNFS } = load({ allFiles });
+      const docs = RNFS.DocumentDirectoryPath;
+      await RNFS.mkdir(`${docs}/attachments`);
+      await RNFS.writeFile(`${docs}/attachments/9_locked project contract.txt`, 'UNIQUE-OTHER-CHAT-SENTENCE-4471', 'utf8');
+      await expect(tools.listFiles(docs)).rejects.toThrow(/own storage/);
+      await expect(tools.listFiles(`${docs}/attachments`)).rejects.toThrow(/own storage/);
+      await expect(tools.readFile(`${docs}/attachments/9_locked project contract.txt`)).rejects.toThrow(/own storage/);
+      await expect(tools.readFile(`file://${docs}/atlas-protected-docs/p1/notes.md`)).rejects.toThrow(/own storage/);
+      await expect(tools.readFile(`${docs}/offgrid-debug.log`)).rejects.toThrow(/own storage/);
+    }
+  });
 });
 
 describe('device tools: files', () => {

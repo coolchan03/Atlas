@@ -46,8 +46,12 @@ contextBridge.exposeInMainWorld('atlasHost', {
     readdir: (p) => inv('fs:readdir', p), unlink: (p) => inv('fs:unlink', p), move: (a, b) => inv('fs:move', a, b), copy: (a, b) => inv('fs:copy', a, b),
     hash: (p, algo) => inv('fs:hash', p, algo), writerOpen: (p, keep) => inv('fs:writerOpen', p, keep), writerWrite: (id, c) => inv('fs:writerWrite', id, c),
     writerClose: (id) => inv('fs:writerClose', id), usage: () => inv('fs:usage'),
-    fileUrl: (p) => 'atlas-file://local' + encodeURI(p.startsWith('/') ? p : '/' + p),
+    // '#' and '?' are escaped too, so a file named "Invoice #12.pdf" is not cut at the '#'.
+    fileUrl: (p) => 'atlas-file://local' + encodeURI(p.startsWith('/') ? p : '/' + p).replace(/#/g, '%23').replace(/\?/g, '%3F'),
   },
+  // Code pages (playground, Python, TypeScript, previews) load from their own address instead of a srcdoc frame,
+  // which would inherit this window's policy and could run no scripts (lib/sandboxPages.cjs).
+  sandboxPages: { register: (html) => inv('sandbox:register', html), release: (id) => inv('sandbox:release', id) },
   pickFiles: (req) => inv('dialog:pick', req),
   pathForDroppedFile: (file) => {
     const path = webUtils.getPathForFile(file);
