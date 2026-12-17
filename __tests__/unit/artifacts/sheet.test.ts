@@ -20,7 +20,7 @@ describe('spreadsheet model', () => {
   });
 
   it('edits a cell past the data by growing the grid', () => {
-    const rows = setCell([['a']], 2, 1, 'x');
+    const rows = setCell([['a']], { row: 2, col: 1 }, 'x');
     expect(rows).toEqual([['a', ''], ['', ''], ['', 'x']]);
   });
 

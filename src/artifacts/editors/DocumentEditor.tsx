@@ -62,7 +62,7 @@ export function DocumentEditor(props: WidgetViewProps<EditorState>) {
           <ToolButton text="H2" label="Heading 2" testID="doc-h2" onPress={() => apply((t, s) => toggleHeading(t, s, 2))} />
           <ToolButton icon="list" label="Bulleted list" testID="doc-bullets" onPress={() => apply((t, s) => toggleList(t, s, false))} />
           <ToolButton text="1." label="Numbered list" testID="doc-numbers" onPress={() => apply((t, s) => toggleList(t, s, true))} />
-          <ToolButton icon="code" label="Code" testID="doc-code" onPress={() => apply((t, s) => toggleWrap(t, s, '`', 'code'))} />
+          <ToolButton icon="code" label="Code" testID="doc-code" onPress={() => apply((t, s) => toggleWrap(t, s, '`'))} />
           <ToolButton icon="link" label="Link" testID="doc-link" onPress={() => setLinking(true)} />
         </>
       )}

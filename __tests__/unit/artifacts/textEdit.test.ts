@@ -33,14 +33,14 @@ describe('editor text edits', () => {
 
   it('indents and outdents the touched lines', () => {
     expect(indentLines('a\nb', { start: 0, end: 3 }).text).toBe('  a\n  b');
-    expect(indentLines('  a\n\tb\n c', { start: 0, end: 9 }, true).text).toBe('a\nb\nc');
+    expect(indentLines('  a\n\tb\n c', { start: 0, end: 9 }, { outdent: true }).text).toBe('a\nb\nc');
   });
 
   it('finds and replaces plain text, not patterns', () => {
     expect(findAll('a.b A.B', 'a.b')).toHaveLength(2);
     expect(findAll('a.b A.B', 'a.b', true)).toHaveLength(1);
-    expect(replaceAll('x+x+x', 'x', 'y')).toEqual({ text: 'y+y+y', count: 3 });
-    expect(replaceOne('x x x', 'x', 'y', 1)).toBe('x y x');
+    expect(replaceAll('x+x+x', { query: 'x', replacement: 'y' })).toEqual({ text: 'y+y+y', count: 3 });
+    expect(replaceOne('x x x', { query: 'x', replacement: 'y' }, 1)).toBe('x y x');
   });
 
   it('goes to a line and reports line and column', () => {

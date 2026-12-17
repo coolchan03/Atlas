@@ -13,7 +13,8 @@ const clampSel = (text: string, s: Sel): Sel => {
 };
 
 /** Wraps the selection in a marker (** for bold, _ for italic, ` for code); unwraps it when it is already wrapped. */
-export function toggleWrap(text: string, sel: Sel, marker: string, placeholder = 'text'): Edit {
+export function toggleWrap(text: string, sel: Sel, marker: string): Edit {
+  const placeholder = marker === '`' ? 'code' : 'text';
   const s = clampSel(text, sel);
   const m = marker.length;
   if (s.start >= m && text.slice(s.start - m, s.start) === marker && text.slice(s.end, s.end + m) === marker) {
@@ -67,7 +68,8 @@ export function insertLink(text: string, sel: Sel, url: string): Edit {
 }
 
 /** Indents the touched lines by `unit` (two spaces by default), or removes one level with outdent. */
-export function indentLines(text: string, sel: Sel, outdent = false, unit = '  '): Edit {
+export function indentLines(text: string, sel: Sel, opts: { outdent?: boolean; unit?: string } = {}): Edit {
+  const { outdent = false, unit = '  ' } = opts;
   return mapLines(text, sel, (l) => {
     if (!outdent) return unit + l;
     if (l.startsWith(unit)) return l.slice(unit.length);
@@ -87,7 +89,8 @@ export function findAll(text: string, query: string, matchCase = false): Sel[] {
   return out;
 }
 
-export function replaceAll(text: string, query: string, replacement: string, matchCase = false): { text: string; count: number } {
+export interface Replace { query: string; replacement: string; matchCase?: boolean }
+export function replaceAll(text: string, { query, replacement, matchCase = false }: Replace): { text: string; count: number } {
   const hits = findAll(text, query, matchCase);
   if (!hits.length) return { text, count: 0 };
   let out = '';
@@ -97,7 +100,7 @@ export function replaceAll(text: string, query: string, replacement: string, mat
 }
 
 /** Replaces only the match at `index` (the one shown as current). */
-export function replaceOne(text: string, query: string, replacement: string, index: number, matchCase = false): string {
+export function replaceOne(text: string, { query, replacement, matchCase = false }: Replace, index: number): string {
   const h = findAll(text, query, matchCase)[index];
   return h ? text.slice(0, h.start) + replacement + text.slice(h.end) : text;
 }

@@ -59,14 +59,14 @@ export const rangeName = (r: CellRange): string =>
   r.top === r.bottom && r.left === r.right ? cellName(r.top, r.left) : `${cellName(r.top, r.left)}:${cellName(r.bottom, r.right)}`;
 export const inRange = (r: CellRange, row: number, col: number): boolean => row >= r.top && row <= r.bottom && col >= r.left && col <= r.right;
 
-export function setCell(rows: Rows, row: number, col: number, value: string): Rows {
+export function setCell(rows: Rows, { row, col }: { row: number; col: number }, value: string): Rows {
   if (rows[row]?.[col] === value) return rows;
   const width = Math.max(rows[0]?.length ?? 0, col + 1);
   const height = Math.max(rows.length, row + 1);
   if (height > SHEET_MAX_ROWS || width > SHEET_MAX_COLS) return rows;
-  const out = Array.from({ length: height }, (_, r) => {
+  const out = Array.from({ length: height }, (_row, r) => {
     const src = rows[r] ?? [];
-    return Array.from({ length: width }, (_, c) => src[c] ?? '');
+    return Array.from({ length: width }, (_cell, c) => src[c] ?? '');
   });
   out[row][col] = value;
   return out;

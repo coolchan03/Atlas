@@ -45,8 +45,8 @@ function FindReplace({ text, onReplace, onJump }: { text: string; onReplace: (ne
       <View style={styles.row}>
         <TextInput value={replacement} onChangeText={setReplacement} placeholder="Replace with" placeholderTextColor={colors.textMuted}
           accessibilityLabel="Replace with" testID="code-replace-text" autoCapitalize="none" autoCorrect={false} style={input} />
-        <ToolButton text="Replace" label="Replace this match" testID="code-replace-one" disabled={current < 0} onPress={() => onReplace(replaceOne(text, query, replacement, current, matchCase))} />
-        <ToolButton text="All" label="Replace every match" testID="code-replace-all" disabled={!hits.length} onPress={() => onReplace(replaceAll(text, query, replacement, matchCase).text)} />
+        <ToolButton text="Replace" label="Replace this match" testID="code-replace-one" disabled={current < 0} onPress={() => onReplace(replaceOne(text, { query, replacement, matchCase }, current))} />
+        <ToolButton text="All" label="Replace every match" testID="code-replace-all" disabled={!hits.length} onPress={() => onReplace(replaceAll(text, { query, replacement, matchCase }).text)} />
       </View>
     </View>
   );
@@ -69,7 +69,7 @@ export function CodeEditor(props: WidgetViewProps<EditorState>) {
     setSel(s);
     useEditorSelection.getState().set({ instanceId, title: state.title, kind: 'code' }, state.text.slice(s.start, s.end));
   };
-  const indent = (outdent: boolean) => { const out = indentLines(state.text, sel, outdent); setText(out.text); setSel(out.selection); };
+  const indent = (outdent: boolean) => { const out = indentLines(state.text, sel, { outdent }); setText(out.text); setSel(out.selection); };
 
   if (compact && !preview) {
     return (

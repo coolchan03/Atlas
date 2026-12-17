@@ -49,7 +49,7 @@ export function SpreadsheetEditor(props: WidgetViewProps<EditorState>) {
   const stats = rangeStats(computed.values, range);
 
   const edit = (fn: (r: Rows) => Rows) => setState((s) => ({ ...s, text: toCsv(fn(parseCsv(s.text))) }), { dirty: true });
-  const setRaw = (p: Pos, value: string) => edit((r) => setCell(r, p.row, p.col, value));
+  const setRaw = (p: Pos, value: string) => edit((r) => setCell(r, p, value));
   const publish = (r: CellRange) => useEditorSelection.getState().set({ instanceId, title: state.title, kind: 'sheet' }, `${rangeName(r)}\n${rangeText(rows, r)}`);
   const select = (p: Pos) => {
     if (extending) { setFocus(p); publish(rangeOf(anchor, p)); return; }
@@ -61,7 +61,7 @@ export function SpreadsheetEditor(props: WidgetViewProps<EditorState>) {
   const lastCol = Math.max((rows[0]?.length ?? 1) - 1, 0);
   const clearRange = () => edit((r) => {
     let out = r;
-    for (let row = range.top; row <= Math.min(range.bottom, out.length - 1); row += 1) for (let col = range.left; col <= range.right; col += 1) out = setCell(out, row, col, '');
+    for (let row = range.top; row <= Math.min(range.bottom, out.length - 1); row += 1) for (let col = range.left; col <= range.right; col += 1) out = setCell(out, { row, col }, '');
     return out;
   });
 
@@ -102,8 +102,8 @@ export function SpreadsheetEditor(props: WidgetViewProps<EditorState>) {
           <TouchableOpacity key={col} testID={`sheet-cell-${cellName(row, col)}`} accessibilityRole="button"
             accessibilityLabel={`${cellName(row, col)}${shown ? `, ${shown}` : ', empty'}`} accessibilityState={{ selected }}
             onPress={() => select({ row, col })}
-            style={[styles.cell, cellBorder, { width: colW, backgroundColor: selected ? colors.surfaceHover : undefined }, isAnchor && { borderColor: colors.primary, borderWidth: 2 }]}>
-            <Text numberOfLines={1} style={[styles.cellText, { color: err ? colors.error : colors.text, textAlign: numeric ? 'right' : 'left' }]}>{shown}</Text>
+            style={[styles.cell, cellBorder, { width: colW, backgroundColor: selected ? colors.surfaceHover : undefined }, isAnchor && [styles.anchor, { borderColor: colors.primary }]]}>
+            <Text numberOfLines={1} style={[styles.cellText, numeric && styles.number, { color: err ? colors.error : colors.text }]}>{shown}</Text>
           </TouchableOpacity>
         );
       })}
@@ -161,5 +161,7 @@ const styles = StyleSheet.create({
   cell: { borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', paddingHorizontal: 6 },
   cellInput: { borderWidth: 2, ...TYPOGRAPHY.bodySmall },
   cellText: { ...TYPOGRAPHY.bodySmall },
+  number: { textAlign: 'right' },
+  anchor: { borderWidth: 2 },
   meta: { ...TYPOGRAPHY.meta },
 });
