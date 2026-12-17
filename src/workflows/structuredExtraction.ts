@@ -26,7 +26,7 @@ export const structuredExtraction: Workflow<ExtractionCtx> = {
   title: 'Extract a document to a table',
   summary: 'Choose columns, extract verbatim values with source quotes, review the table, and export CSV. Runs locally and stays in memory until you export.',
   input: {
-    help: 'Paste, import or photograph text, then separate individual records with a line containing only ---. Up to 12 records, 1,600 characters each. Correct any OCR transcription before starting. This helper does not retain run history after closing Atlas; exported files are ordinary files. Verify each quote before approving.',
+    help: 'Paste, import or photograph text, then separate individual records with a line containing only ---. Up to 12 records, 1,600 characters each. Correct any OCR transcription before starting. This helper does not retain run history after closing Atlantis; exported files are ordinary files. Verify each quote before approving.',
     fromPhoto: { label: 'Read a record from a photo with a local vision model. Check the transcription against the original image before extracting.', read: readExtractionPhoto, separator: '\n---\n' },
     minChars: 6,
     fields: [{ id: 'columns', label: 'Columns (comma separated)', placeholder: 'Vendor, Invoice number, Date, Total' }],

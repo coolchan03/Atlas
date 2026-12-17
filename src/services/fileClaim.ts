@@ -22,7 +22,7 @@ export function fileWasWritten(messages: ToolMessage[]): boolean {
   return messages.some((m) => m.role === 'tool' && FILE_TOOLS.includes(m.toolName ?? '') && /^(saved|rewrote|added to|created|wrote|edited)\b/i.test(m.content.trim()));
 }
 
-export const NO_FILE_NOTE = '\n\n(Atlas: no file was created. The model said it saved one, but the file tool did not run or did not finish. Ask again, and check that Files is turned on for this chat under Tools.)';
+export const NO_FILE_NOTE = '\n\n(Atlantis: no file was created. The model said it saved one, but the file tool did not run or did not finish. Ask again, and check that Files is turned on for this chat under Tools.)';
 
 /** The note to add to a final reply, or '' when the claim is true or there was no claim. */
 export function fileClaimNote(reply: string, messages: ToolMessage[]): string {

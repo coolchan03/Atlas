@@ -16,7 +16,7 @@ const SCREENS: OpenTarget[] = [
   { id: 'canvas', label: 'Make a widget', route: 'CanvasWidget', icon: 'layout', hint: 'Describe a home-screen widget or start from a starter' },
   { id: 'widget-designer', label: 'Simple widget designer', route: 'WidgetDesigner', icon: 'square', hint: 'Pick what the phone widget shows and its colors' },
   { id: 'people', label: 'People', route: 'People', icon: 'users', hint: 'Who to keep in touch with and when' },
-  { id: 'ontology', label: 'People, projects and places', route: 'Ontology', icon: 'share-2', hint: 'The map Atlas keeps across chats' },
+  { id: 'ontology', label: 'People, projects and places', route: 'Ontology', icon: 'share-2', hint: 'The map Atlantis keeps across chats' },
   { id: 'literature', label: 'Literature review', route: 'LiteratureReview', icon: 'book', hint: 'Papers for one review and what each is missing' },
   { id: 'roundtable', label: 'Roundtable', route: 'Roundtable', icon: 'message-circle', hint: 'Several AI roles talk a question through' },
   { id: 'resume-tools', label: 'Resume tools', route: 'ResumeTools', icon: 'file-text', hint: 'Upload, tailor and check a resume' },
@@ -24,7 +24,7 @@ const SCREENS: OpenTarget[] = [
   { id: 'code-sandbox', label: 'Code sandbox', route: 'CodeSandbox', icon: 'terminal', hint: 'Write JavaScript and run it here' },
   { id: 'coding-rules', label: 'Coding rules', route: 'CodingRules', icon: 'code', hint: 'The rules every coding task follows' },
   { id: 'github', label: 'GitHub', route: 'GitHub', icon: 'github', hint: 'Repos, issues and pull requests' },
-  { id: 'browser', label: 'Browser', route: 'Browser', icon: 'globe', hint: 'Sign in to a site and watch what Atlas does on it' },
+  { id: 'browser', label: 'Browser', route: 'Browser', icon: 'globe', hint: 'Sign in to a site and watch what Atlantis does on it' },
   { id: 'skills', label: 'Skills', route: 'Skills', icon: 'zap', hint: 'Saved instructions the AI can follow' },
   { id: 'learning-path', label: 'Learning path', route: 'LearningPath', icon: 'map', hint: 'A week-by-week plan for a goal' },
 ];

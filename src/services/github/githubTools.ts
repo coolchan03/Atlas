@@ -25,7 +25,7 @@ async function connect(repoArg: unknown): Promise<api.Conn> {
   if (!token) throw new Error('GitHub is not connected. Ask the person to add a token in Settings > GitHub.');
   const full = String(repoArg ?? '');
   if (!isAllowedRepo(useGitHubRepos.getState().repos, full)) {
-    throw new Error(`Atlas can use only the repos the person listed in Settings > GitHub. ${full || 'That repo'} is not on the list.`);
+    throw new Error(`Atlantis can use only the repos the person listed in Settings > GitHub. ${full || 'That repo'} is not on the list.`);
   }
   const parsed = parseRepo(full);
   if (!parsed) throw new Error('Write the repo as owner/name.');
@@ -68,7 +68,7 @@ async function writeFile(args: Record<string, unknown>): Promise<string> {
   if (body.length > MAX_WRITE_CHARS) throw new Error(`The file is too long (over ${MAX_WRITE_CHARS} characters). Split the change.`);
   const bytes = utf8Bytes(body);
   if (!checkGithubWrite({ kind: 'create', bytes }).ok) throw new Error(`The file is too large to write (over ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB).`);
-  const message = text(args, 'message') || 'Update from Atlas';
+  const message = text(args, 'message') || 'Update from Atlantis';
   const info = await api.getRepo(c);
   const branch = text(args, 'branch') || newBranchName(message);
   const branchProblem = branchWriteProblem(branch, info.default_branch);
@@ -83,7 +83,7 @@ async function writeFile(args: Record<string, unknown>): Promise<string> {
   const sha = await api.fileShaOnBranch(c, path, branch);
   // The person's yes above is the confirmation for an overwrite; the shared rule enforces it at the write.
   const verdict = checkGithubWrite(sha ? { kind: 'overwrite', bytes, confirmed: yes } : { kind: 'create', bytes });
-  if (!verdict.ok) throw new Error('Atlas needs your confirmation before it overwrites a file.');
+  if (!verdict.ok) throw new Error('Atlantis needs your confirmation before it overwrites a file.');
   const url = await api.putFile(c, { path, text: body, message, branch, sha });
   return `Committed ${path} on branch ${branch}: ${url}. Open a pull request with github_open_pr only when the person asks.`;
 }
@@ -91,11 +91,11 @@ async function writeFile(args: Record<string, unknown>): Promise<string> {
 async function openPr(args: Record<string, unknown>): Promise<string> {
   const c = await connect(args.repo);
   const branch = text(args, 'branch');
-  if (!isAtlasBranch(branch)) throw new Error('Atlas opens pull requests only from its own atlas/ branches.');
+  if (!isAtlasBranch(branch)) throw new Error('Atlantis opens pull requests only from its own atlas/ branches.');
   const title = text(args, 'title') || branch;
   const info = await api.getRepo(c);
   if (!(await allowed('Open a pull request?', `Open "${title}" on GitHub, from ${branch} into ${info.default_branch} in ${c.owner}/${c.repo}.`))) return DECLINED;
-  const pr = await api.openPullRequest(c, { head: branch, base: info.default_branch, title, body: text(args, 'body') || 'Opened by Atlas.' });
+  const pr = await api.openPullRequest(c, { head: branch, base: info.default_branch, title, body: text(args, 'body') || 'Opened by Atlantis.' });
   return `Opened pull request #${pr.number}: ${pr.html_url}. Merge it with github_merge_pr only when the person asks.`;
 }
 
@@ -104,7 +104,7 @@ async function mergePr(args: Record<string, unknown>): Promise<string> {
   const number = Number(args.number);
   if (!Number.isInteger(number) || number < 1) throw new Error('Give the pull request number.');
   const pr = await api.getPullRequest(c, number);
-  if (!isAtlasPullRequest(pr, `${c.owner}/${c.repo}`)) throw new Error(`Atlas merges only pull requests it opened from its own atlas/ branches in this repo. #${number} comes from ${pr.head.ref}.`);
+  if (!isAtlasPullRequest(pr, `${c.owner}/${c.repo}`)) throw new Error(`Atlantis merges only pull requests it opened from its own atlas/ branches in this repo. #${number} comes from ${pr.head.ref}.`);
   if (!(await allowed('Merge this pull request?', `Merge #${number} "${pr.title}" into ${pr.base?.ref ?? 'the default branch'} in ${c.owner}/${c.repo}.`))) return DECLINED;
   const result = await api.mergePullRequest(c, number);
   return result.merged ? `Merged #${number}.` : `GitHub did not merge #${number}: ${result.message}`;
@@ -167,7 +167,7 @@ async function accountRepos(): Promise<string> {
   const listed = new Set(useGitHubRepos.getState().repos.map((r) => r.toLowerCase()));
   const repos = await api.listAccountRepos(token);
   if (repos.length === 0) return 'No repos on this account.';
-  return repos.slice(0, MAX_LIST_ITEMS).map((r) => `${r.full_name} (${r.private ? 'private' : 'public'}${listed.has(r.full_name.toLowerCase()) ? ', listed for Atlas' : ''})`).join('\n');
+  return repos.slice(0, MAX_LIST_ITEMS).map((r) => `${r.full_name} (${r.private ? 'private' : 'public'}${listed.has(r.full_name.toLowerCase()) ? ', listed for Atlantis' : ''})`).join('\n');
 }
 
 async function createRepo(args: Record<string, unknown>): Promise<string> {
@@ -176,10 +176,10 @@ async function createRepo(args: Record<string, unknown>): Promise<string> {
   const token = await loadGitHubToken();
   if (!token) throw new Error('GitHub is not connected. Ask the person to add a token in Settings > GitHub.');
   const description = text(args, 'description').slice(0, 200);
-  if (!(await allowed('Create a private repo?', `Make a new PRIVATE repo named ${name} on your GitHub account${description ? ' ("'.concat(String(description), '")') : ''}, with a README. It is added to the repos Atlas may use.`))) return DECLINED;
+  if (!(await allowed('Create a private repo?', `Make a new PRIVATE repo named ${name} on your GitHub account${description ? ' ("'.concat(String(description), '")') : ''}, with a README. It is added to the repos Atlantis may use.`))) return DECLINED;
   const made = await api.createPrivateRepo(token, name, description);
   const problem = useGitHubRepos.getState().add(made.full_name);
-  return `Created ${made.full_name} (private): ${made.html_url}.${problem ? ' It was not added to the list: '.concat(String(problem)) : ' It is on the list Atlas may use.'}`;
+  return `Created ${made.full_name} (private): ${made.html_url}.${problem ? ' It was not added to the list: '.concat(String(problem)) : ' It is on the list Atlantis may use.'}`;
 }
 
 async function status(args: Record<string, unknown>): Promise<string> {
@@ -209,7 +209,7 @@ async function dispatchGitHubTool(name: string, args: Record<string, unknown>): 
     case 'github_account_repos': return accountRepos();
     case 'github_create_repo': return createRepo(args);
     case 'github_status': return status(args);
-    default: throw new Error(`Atlas has no GitHub tool named ${name}.`);
+    default: throw new Error(`Atlantis has no GitHub tool named ${name}.`);
   }
 }
 

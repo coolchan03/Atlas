@@ -38,7 +38,7 @@ function whatToAsk(task: ScheduledTask): { system: string; user: string } {
   const ctx = Number(llmService.getPerformanceSettings?.()?.contextLength) || 4096;
   const skills = skillsNote(task.prompt, useSkills.getState().skills, ctx);
   return {
-    system: `You are Atlas, running a scheduled task for the user on their phone. Today is ${today}. Do the task directly and give the result, with no preamble.${skills}`,
+    system: `You are Atlantis, running a scheduled task for the user on their phone. Today is ${today}. Do the task directly and give the result, with no preamble.${skills}`,
     user: task.prompt,
   };
 }
@@ -47,7 +47,7 @@ function whatToAsk(task: ScheduledTask): { system: string; user: string } {
 async function readScheduledPage(task: ScheduledTask): Promise<string> {
   if (!task.url) return '';
   if (offGridOn()) return `\n\nThe page ${task.url} was not read: off-grid mode is on.`;
-  if (!headlessBrowser.isReady()) return `\n\nThe page ${task.url} was not read: Atlas must be open for a scheduled page read.`;
+  if (!headlessBrowser.isReady()) return `\n\nThe page ${task.url} was not read: Atlantis must be open for a scheduled page read.`;
   try {
     const url = task.url;
     const text = await withActivity({ area: 'browser', tool: 'scheduled_read', summary: url, run: async () => formatSnapshot(await headlessBrowser.open(url, () => undefined)) });
@@ -94,7 +94,7 @@ async function runRoutine(task: ScheduledTask, options: RunOptions): Promise<Tas
   const { askModel } = require('../study/engine');
   const { system } = whatToAsk(task);
   const steps = task.steps ?? [];
-  if (steps.length === 0) throw new Error('This routine has no steps. Edit it, or ask Atlas to set it up again.');
+  if (steps.length === 0) throw new Error('This routine has no steps. Edit it, or ask Atlantis to set it up again.');
   const page = await readScheduledPage(task);
   const sections: string[] = [];
   let previous = '';
@@ -130,7 +130,7 @@ async function runGitHubWatch(task: ScheduledTask, options: RunOptions): Promise
 async function runWatch(task: ScheduledTask, options: RunOptions): Promise<TaskResult> {
   const url = task.url ?? '';
   if (offGridOn()) throw new Error('The watch did not run: off-grid mode is on.');
-  if (!headlessBrowser.isReady()) throw new Error('The watch did not run: Atlas must be open to watch a page.');
+  if (!headlessBrowser.isReady()) throw new Error('The watch did not run: Atlantis must be open to watch a page.');
   let snap: PageSnapshot | undefined;
   await withActivity({ area: 'browser', tool: 'scheduled_read', summary: url, run: async () => {
     snap = await headlessBrowser.open(url, () => undefined);
@@ -211,7 +211,7 @@ export async function runTask(id: string, scheduledFor = Date.now(), attemptedAt
   return executeTask(id,{scheduledFor,attemptedAt},{});
 }
 async function executeTask(id:string,{scheduledFor,attemptedAt}:{scheduledFor:number;attemptedAt:number},options:RunOptions):Promise<string|null> {
-  if(!await permitted(options))return 'Unlock Atlas to run this task.';
+  if(!await permitted(options))return 'Unlock Atlantis to run this task.';
   const { tasks, update } = useSchedule.getState();
   const task = tasks.find((t) => t.id === id);
   if (!task || busy) return busy ? 'Another scheduled task is running.' : 'Task not found.';

@@ -191,7 +191,7 @@ describe('loadGuard with the system exit record (Android 11 and up)', () => {
     relaunch();
     const crash = await recoverFromPreviousRun();
     expect(crash?.exitReason).toMatch(/ran out of memory/);
-    expect(describeLoadHealth().summary).toMatch(/system says Android closed Atlas because the phone ran out of memory/);
+    expect(describeLoadHealth().summary).toMatch(/system says Android closed Atlantis because the phone ran out of memory/);
   });
 
   it('ignores an exit record from before the load began, and a phone that keeps none', async () => {

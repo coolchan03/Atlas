@@ -36,7 +36,7 @@ export function ScheduledSmsSection() {
   const send=()=>{
     const to=number.trim();const message=body.trim();const at=parseSmsSchedule(time);
     if(!validSmsNumber(to)||!message||message.length>1000||!at){setError('Enter an international number, a message, and a valid local date/time within 30 days.');return;}
-    Alert.alert('Schedule this SMS?',`${to}\n${new Date(at).toLocaleString()}\n\n${message}\n\nCarrier charges may apply. Android may deliver the alarm late. Cancel in Atlas before it is submitted.`,[
+    Alert.alert('Schedule this SMS?',`${to}\n${new Date(at).toLocaleString()}\n\n${message}\n\nCarrier charges may apply. Android may deliver the alarm late. Cancel in Atlantis before it is submitted.`,[
       {text:'Cancel',style:'cancel'},{text:'Schedule SMS',onPress:()=>{void run(async()=>{await permission(true,watch);await native.schedule(to,message,at,watch);setBody('');setTime('');});}}
     ]);
   };
@@ -50,7 +50,7 @@ export function ScheduledSmsSection() {
   const input=[styles.input,{borderColor:colors.border,color:colors.text}];
   return <View style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
     <Text style={[styles.heading,{color:colors.text}]}>Scheduled SMS and reply alerts</Text>
-    <Text style={{color:colors.textSecondary}}>Send one approved SMS even while Atlas is closed, or watch for an expected sender. Uses the phone's default SMS subscription; other messaging apps are not supported. Jobs more than 30 minutes late expire rather than send unexpectedly.</Text>
+    <Text style={{color:colors.textSecondary}}>Send one approved SMS even while Atlantis is closed, or watch for an expected sender. Uses the phone's default SMS subscription; other messaging apps are not supported. Jobs more than 30 minutes late expire rather than send unexpectedly.</Text>
     <TextInput style={input} value={number} onChangeText={setNumber} keyboardType="phone-pad" placeholder="+15551234567" placeholderTextColor={colors.textMuted}/>
     <TextInput style={input} value={body} onChangeText={setBody} maxLength={1000} multiline placeholder="Message to send" placeholderTextColor={colors.textMuted}/>
     <TextInput style={input} value={time} onChangeText={setTime} placeholder="YYYY-MM-DD HH:mm (local)" placeholderTextColor={colors.textMuted}/>

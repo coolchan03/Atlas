@@ -49,7 +49,7 @@ export const PHOTO_MODES: PhotoMode[] = [
     ],
   },
   {
-    id: 'sketch', label: 'Sketch to picture', blurb: 'Photograph a drawing. Atlas describes it and paints a finished picture from the description. It re-imagines the sketch; it does not trace the lines.',
+    id: 'sketch', label: 'Sketch to picture', blurb: 'Photograph a drawing. Atlantis describes it and paints a finished picture from the description. It re-imagines the sketch; it does not trace the lines.',
     choiceLabel: 'LOOK', draws: true,
     choices: SKETCH_LOOKS.map((id) => lookOf(id)),
   },

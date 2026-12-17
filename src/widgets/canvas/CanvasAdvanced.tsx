@@ -80,7 +80,7 @@ export const CanvasAdvanced: React.FC<Props> = ({ selected, version, bump, actio
               <Switch value={granted.includes(p.id)} onValueChange={(on) => setGranted(p.id, on)} testID={`canvas-allow-${p.id}`} />
             </View>
           ))}
-          <Text style={muted}>The song playing and your notifications need Android's notification access for Atlas. The Wi-Fi name also needs location.</Text>
+          <Text style={muted}>The song playing and your notifications need Android's notification access for Atlantis. The Wi-Fi name also needs location.</Text>
           <Button title="Allow music and notifications" variant="outline" size="small" testID="canvas-allow-notifications"
             onPress={() => { openNotificationAccess().then((ok) => { if (!ok) onNote('This device has no page for that.'); }).catch(() => undefined); }} />
         </View>

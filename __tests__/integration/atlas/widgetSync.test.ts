@@ -16,7 +16,7 @@ it('hands the widget its content at start, and again each time the content chang
   const { startWidgetSync } = require('../../../src/widgets/sync');
 
   startWidgetSync();
-  expect(setContent).toHaveBeenLastCalledWith(JSON.stringify({ title: 'Atlas', lines: [] }));
+  expect(setContent).toHaveBeenLastCalledWith(JSON.stringify({ title: 'Atlantis', lines: [] }));
 
   useWidgetContent.getState().setContent({ title: 'Today', lines: ['Walk the dog', 'Call Mom'] });
   expect(setContent).toHaveBeenLastCalledWith(JSON.stringify({ title: 'Today', lines: ['Walk the dog', 'Call Mom'] }));
@@ -26,5 +26,5 @@ it('does nothing and does not fail on a phone with no widget support', async () 
   const { NativeModules } = require('react-native');
   delete NativeModules.AtlasWidgets;
   const { pushWidget } = require('../../../src/widgets/sync');
-  await expect(pushWidget({ title: 'Atlas', lines: [] })).resolves.toBe(false);
+  await expect(pushWidget({ title: 'Atlantis', lines: [] })).resolves.toBe(false);
 });

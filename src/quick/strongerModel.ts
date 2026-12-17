@@ -47,7 +47,7 @@ export const labelled = (modelName: string, text: string): string => `Answer fro
 export async function askStronger(conversationId: string, replyId: string): Promise<string> {
   const { useRemoteServerStore, useChatStore } = require('../stores') as typeof import('../stores');
   const target = pickStrongerTarget(useRemoteServerStore.getState());
-  if (!target) throw new Error('Add a remote server with a model in Settings first. Atlas then asks it hard questions for you.');
+  if (!target) throw new Error('Add a remote server with a model in Settings first. Atlantis then asks it hard questions for you.');
   const chat = useChatStore.getState().conversations.find((c) => c.id === conversationId);
   if (!chat) throw new Error('This chat is no longer open.');
   const history = historyBefore(chat.messages, replyId);

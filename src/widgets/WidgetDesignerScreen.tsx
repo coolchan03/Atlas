@@ -33,7 +33,7 @@ export const WidgetDesignerScreen: React.FC = () => {
     <SafeAreaView style={styles.fill} edges={['top']}>
       <ScreenHeader title="Widget designer" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Text style={[styles.meta, { color: colors.textMuted }]}>This is how the widget looks. Add it from your home screen: touch and hold, Widgets, Atlas custom widget.</Text>
+        <Text style={[styles.meta, { color: colors.textMuted }]}>This is how the widget looks. Add it from your home screen: touch and hold, Widgets, Atlantis custom widget.</Text>
         <View style={[styles.preview, { backgroundColor: asAlpha(design.background.color, design.background.opacity), padding: design.padding }]} testID="widget-preview">
           <Text style={[styles.title, { color: preview?.titleColor ?? '#FFFFFF' }]}>{preview?.title ?? design.name}</Text>
           {(preview?.lines ?? []).map((line, i) => <Text key={`${i}-${line}`} style={[styles.line, { color: preview?.bodyColor }]}>{line}</Text>)}

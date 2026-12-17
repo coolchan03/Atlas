@@ -14,7 +14,7 @@ export async function pickExternalHistory(provider: HistoryProvider): Promise<Hi
     if (!file) return null;
     if (file.size != null && file.size > HISTORY_LIMIT) throw new Error('Choose a JSON file under 16 MB.');
     const [copy] = await keepLocalCopy({ files: [{ uri: file.uri, fileName: `${localUniqueId('history')}.json` }], destination: 'cachesDirectory' });
-    if (copy?.status !== 'success') throw new Error('Could not copy the selected file to Atlas.');
+    if (copy?.status !== 'success') throw new Error('Could not copy the selected file to Atlantis.');
     local = decodeURIComponent(copy.localUri).replace(/^file:\/\//, '');
     const bytes = Number((await RNFS.stat(local)).size);
     if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > HISTORY_LIMIT) throw new Error('Choose a nonempty JSON file under 16 MB.');
@@ -26,7 +26,7 @@ export async function pickExternalHistory(provider: HistoryProvider): Promise<Hi
 }
 export function saveExternalHistory(preview: HistoryPreview, selected: ReadonlySet<string>): number {
   const auth = useAuthStore.getState();
-  if (auth.isEnabled && auth.isLocked) throw new Error('Open Atlas before importing a conversation.');
+  if (auth.isEnabled && auth.isLocked) throw new Error('Open Atlantis before importing a conversation.');
   if (!useChatStore.persist.hasHydrated()) throw new Error('Chat history is still opening.');
   const state = useChatStore.getState();
   if (state.isStreaming || state.isThinking || generationSession.getConversationId() || useAppStore.getState().isGeneratingImage) throw new Error('Finish the current generation before importing history.');

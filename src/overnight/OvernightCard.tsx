@@ -62,7 +62,7 @@ export function OvernightCard({ actions = overnightActions, onPlayVacation }: { 
       {!running && <>
         <Button title="Start overnight plan" onPress={start} disabled={items.length === 0} testID="overnight-start" />
         {hasUnfinishedSteps(view) && <Button title="Resume the last plan" variant="outline" onPress={() => { resumeOvernight(actions); }} testID="overnight-resume" />}
-        <Text style={[styles.meta, { color: colors.textMuted }]}>Run this plan at a time. It runs while Atlas is open; a notification asks you to open it if it is closed.</Text>
+        <Text style={[styles.meta, { color: colors.textMuted }]}>Run this plan at a time. It runs while Atlantis is open; a notification asks you to open it if it is closed.</Text>
         <TextInput value={time} onChangeText={setTime} placeholder="07:00" placeholderTextColor={colors.textMuted} keyboardType="numbers-and-punctuation" testID="overnight-schedule-time" style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
         {REPEATS.map((r) => <Button key={r.id} title={r.label} variant={repeat === r.id ? 'primary' : 'outline'} onPress={() => setRepeat(r.id)} testID={`overnight-schedule-repeat-${r.id}`} />)}
         <Button title="Schedule this plan" variant="outline" onPress={schedule} disabled={items.length === 0} testID="overnight-schedule-save" />

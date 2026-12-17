@@ -7,7 +7,7 @@ import { buildPdf, markdownToBlocks, type PdfLayout } from './pdfWriter';
 import { replaceControlCharacters } from '../../utils/controlCharacters';
 
 export const pdfName = (title: string): string =>
-  `${replaceControlCharacters(title || 'Atlas', ' ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Atlas'}.pdf`;
+  `${replaceControlCharacters(title || 'Atlantis', ' ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Atlantis'}.pdf`;
 
 /** Writes the PDF and returns the file path. `layout` "slides" makes landscape pages, one per heading. */
 export async function writePdf(title: string, markdown: string, layout: PdfLayout = 'document'): Promise<string> {

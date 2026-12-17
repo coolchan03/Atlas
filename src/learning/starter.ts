@@ -5,7 +5,7 @@ import { useAgentStore } from '../stores/agentStore';
 import { ATLAS_CARDS } from './atlasCards';
 import { SURVIVAL_CHAPTERS } from '../survival/content';
 
-const ATLAS_PROJECT_NAME = 'Atlas - Emergency';
+const ATLAS_PROJECT_NAME = 'Atlantis - Emergency';
 
 /**
  * Creates the "Atlas - Emergency" project, puts the built-in emergency cards in its
@@ -17,7 +17,7 @@ export async function installAtlasStarter(onProgress?: (msg: string) => void): P
   if (!project) {
     project = ps.createProject({
       name: ATLAS_PROJECT_NAME,
-      description: 'Built-in emergency cards. Add more Atlas files to its knowledge base.',
+      description: 'Built-in emergency cards. Add more Atlantis files to its knowledge base.',
       systemPrompt: '',
       icon: '#DC2626',
     } as any);

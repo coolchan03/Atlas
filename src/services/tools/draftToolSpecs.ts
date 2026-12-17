@@ -48,7 +48,7 @@ export const DRAFT_TOOL_SPECS: ToolDefinition[] = [
     displayName: 'Fill in a form from the profile',
     icon: 'user',
     description:
-      "Fill the empty fields of the page open in Atlas's browser (name, email, phone, address, city, postcode) from the person's autofill profile. The person is asked before each field is filled. It never submits the form: after it, read the page and ask the person before pressing send or submit.",
+      "Fill the empty fields of the page open in Atlantis's browser (name, email, phone, address, city, postcode) from the person's autofill profile. The person is asked before each field is filled. It never submits the form: after it, read the page and ask the person before pressing send or submit.",
     requiresNetwork: true,
     parameters: {},
   },

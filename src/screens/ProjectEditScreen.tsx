@@ -277,7 +277,7 @@ export const ProjectEditScreen: React.FC = () => {
           />
 
           <Text style={styles.label}>Learning activities</Text>
-          <Text style={styles.hint}>Allow Atlas to suggest learning games, quizzes or podcasts based on this project's material. On by default; turn it off for writing-only projects. Offline arcade games are in Emergency mode.</Text>
+          <Text style={styles.hint}>Allow Atlantis to suggest learning games, quizzes or podcasts based on this project's material. On by default; turn it off for writing-only projects. Offline arcade games are in Emergency mode.</Text>
           <View style={literalStyles.s1}>
             <Text style={[styles.label, literalStyles.s2]}>Allow project-based learning activities</Text>
             <Switch value={formData.allowLearningActivities} onValueChange={value => setFormData(current => ({ ...current, allowLearningActivities: value }))} />

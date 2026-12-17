@@ -8,7 +8,7 @@ export const GITHUB_TOOL_SPECS: ToolDefinition[] = [
     displayName: 'GitHub repos',
     icon: 'github',
     description:
-      'List the GitHub repos the person has allowed Atlas to use. Call it first when you are unsure which repo to use.',
+      'List the GitHub repos the person has allowed Atlantis to use. Call it first when you are unsure which repo to use.',
     requiresNetwork: true,
     parameters: {},
   },
@@ -70,7 +70,7 @@ export const GITHUB_TOOL_SPECS: ToolDefinition[] = [
     displayName: 'Change a GitHub file',
     icon: 'edit',
     description:
-      'Write a whole text file in an allowed repo. Atlas puts the change on a new atlas/ branch (or a named atlas/ branch) and never touches the default branch. The person must say yes first. Give the full new text of the file.',
+      'Write a whole text file in an allowed repo. Atlantis puts the change on a new atlas/ branch (or a named atlas/ branch) and never touches the default branch. The person must say yes first. Give the full new text of the file.',
     requiresNetwork: true,
     parameters: {
       repo: {
@@ -96,7 +96,7 @@ export const GITHUB_TOOL_SPECS: ToolDefinition[] = [
       branch: {
         type: 'string',
         description:
-          'An atlas/ branch name. Optional: Atlas makes one when left out.',
+          'An atlas/ branch name. Optional: Atlantis makes one when left out.',
         required: false,
       },
     },
@@ -122,7 +122,7 @@ export const GITHUB_TOOL_SPECS: ToolDefinition[] = [
     displayName: 'Open a pull request',
     icon: 'git-pull-request',
     description:
-      "Open a pull request into the default branch from one of Atlas's atlas/ branches. The person must say yes first.",
+      "Open a pull request into the default branch from one of Atlantis's atlas/ branches. The person must say yes first.",
     requiresNetwork: true,
     parameters: {
       repo: {
@@ -153,7 +153,7 @@ export const GITHUB_TOOL_SPECS: ToolDefinition[] = [
     displayName: 'Merge a pull request',
     icon: 'git-merge',
     description:
-      'Merge a pull request that Atlas opened from its own atlas/ branch. Other pull requests are refused. The person must say yes first.',
+      'Merge a pull request that Atlantis opened from its own atlas/ branch. Other pull requests are refused. The person must say yes first.',
     requiresNetwork: true,
     parameters: {
       repo: {
@@ -252,7 +252,7 @@ export const GITHUB_TOOL_SPECS: ToolDefinition[] = [
     displayName: 'Create a private repo',
     icon: 'plus-square',
     description:
-      "Create a new PRIVATE repo on the person's GitHub account with a README, and add it to the repos Atlas may use. Asks the person first. Only when they ask for a new repo.",
+      "Create a new PRIVATE repo on the person's GitHub account with a README, and add it to the repos Atlantis may use. Asks the person first. Only when they ask for a new repo.",
     requiresNetwork: true,
     parameters: {
       name: { type: 'string', description: 'The new repo name, letters, numbers, dots, dashes and underscores', required: true },

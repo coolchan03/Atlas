@@ -24,7 +24,7 @@ function clientAction(action: string, args: Record<string, unknown>, scope: { cl
     put(addDeadline(c, str(args.what), due), projectId);
     // Phone reminders never show a PIN-protected project's clients (see remindableClients), so do not promise one there.
     const reminder = projectId && useProjectStore.getState().getProject(projectId)?.pinVerifier
-      ? 'This project has a PIN, so it shows in Atlas but sends no phone reminder.'
+      ? 'This project has a PIN, so it shows in Atlantis but sends no phone reminder.'
       : 'A reminder comes three days before and on the day.';
     return `Deadline for ${c.name} saved: ${str(args.what)} on ${str(args.date)}. ${reminder}`;
   }

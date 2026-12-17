@@ -57,7 +57,7 @@ export function JournalEntryPanel({ book, disabled, onQueue,onQueueMany }: Props
   return <View style={styles.panel}>
     <Button title={open ? 'Hide new journal entry' : 'Create transaction / adjusting journal entry'} variant="outline" disabled={disabled} onPress={() => setOpen(v => !v)} testID="gnucash-journal-open" />
     {open && <>
-      <Text style={{ color: colors.textSecondary }}>Positive amounts are debits; negative amounts are credits. Use ordinary accounts in one currency. Enter every split yourself; Atlas never creates a balancing entry. The native writer also checks placeholders and account precision before export.</Text>
+      <Text style={{ color: colors.textSecondary }}>Positive amounts are debits; negative amounts are credits. Use ordinary accounts in one currency. Enter every split yourself; Atlantis never creates a balancing entry. The native writer also checks placeholders and account precision before export.</Text>
       <TextInput value={date} onChangeText={setDate} accessibilityLabel="Journal posting date" placeholder="YYYY-MM-DD" placeholderTextColor={colors.textMuted} maxLength={10} editable={!disabled} style={style} />
       <TextInput value={description} onChangeText={setDescription} accessibilityLabel="Journal description" placeholder="Transaction description" placeholderTextColor={colors.textMuted} maxLength={2048} editable={!disabled} style={style} />
       <Select label="Journal currency" value={currency} disabled={disabled} options={[{ id: '', label: 'Choose currency' }, ...options.currencies.map(id => ({ id, label: id.replace('CURRENCY:', '') }))]} onChange={id => { setCurrency(id); setRows(old => old.map(r => ({ ...r, accountId: '' }))); }} />

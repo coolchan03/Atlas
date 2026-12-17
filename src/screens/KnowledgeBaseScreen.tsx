@@ -190,7 +190,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
         await loadKbDocs();
         Alert.alert(
           'Pack imported',
-          `${r.added} added, ${r.skipped} already here${r.failed.length ? [", ", String(r.failed.length), " failed (", String(r.failed.slice(0, 3).map((f) => f.name).join(', ')), String(r.failed.length > 3 ? '...' : ''), ")"].join("") : ''}${r.ignored.length ? [", ", String(r.ignored.length), " not added because Atlas cannot read that kind of file (", String(r.ignored.slice(0, 3).join(', ')), String(r.ignored.length > 3 ? '...' : ''), ")"].join("") : ''}.${r.total === 0 ? ' Nothing in the zip could be added.' : ''}`,
+          `${r.added} added, ${r.skipped} already here${r.failed.length ? [", ", String(r.failed.length), " failed (", String(r.failed.slice(0, 3).map((f) => f.name).join(', ')), String(r.failed.length > 3 ? '...' : ''), ")"].join("") : ''}${r.ignored.length ? [", ", String(r.ignored.length), " not added because Atlantis cannot read that kind of file (", String(r.ignored.slice(0, 3).join(', ')), String(r.ignored.length > 3 ? '...' : ''), ")"].join("") : ''}.${r.total === 0 ? ' Nothing in the zip could be added.' : ''}`,
         );
       }
     } catch (err: any) {
@@ -340,7 +340,7 @@ export const KnowledgeBaseScreen: React.FC = () => {
         </View>
       ) : kbDocs.length === 0 ? (
         <View style={styles.centered}>
-          <EmptyState icon="file-text" title="No documents yet" body="Add a PDF, Word or text file. Atlas reads it on this phone and answers from it." action={{ label: 'Add Document', onPress: handleAddDocument, disabled: isPicking }} testID="kb-empty" />
+          <EmptyState icon="file-text" title="No documents yet" body="Add a PDF, Word or text file. Atlantis reads it on this phone and answers from it." action={{ label: 'Add Document', onPress: handleAddDocument, disabled: isPicking }} testID="kb-empty" />
         </View>
       ) : (
         <FlatList

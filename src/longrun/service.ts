@@ -429,7 +429,7 @@ async function saveReportOnce(job: LongJob): Promise<string | undefined> {
 export async function exportLongRun(id: string): Promise<string> {
   const job = useLongRuns.getState().jobs.find((j) => j.id === id);
   if (!job) throw new Error('This run is not available any more.');
-  if (job.privateRun) throw new Error('Private runs do not export unencrypted reports. View the results inside Atlas.');
+  if (job.privateRun) throw new Error('Private runs do not export unencrypted reports. View the results inside Atlantis.');
   if (driving.has(id) || job.status !== 'done') throw new Error('Wait until the run has finished saving its report.');
   let file = job.reportPath;
   if (!file || !(await RNFS.exists(file))) {

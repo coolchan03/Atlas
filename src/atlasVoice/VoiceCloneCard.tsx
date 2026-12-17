@@ -49,7 +49,7 @@ function SampleCheck({ canRun, quality, onAnalyze, onImprove }: {
   return (
     <View style={[styles.wizard, { borderColor: colors.border }]} testID="voice-clone-quality-wizard">
       <Text style={[styles.heading, { color: colors.text }]}>Voice sample check</Text>
-      <Text style={[styles.note, { color: colors.textSecondary }]}>Analyze a recording locally. Atlas checks clipping, silence, loudness and likely background noise. Improve creates an optional new copy; it does not rewrite the original.</Text>
+      <Text style={[styles.note, { color: colors.textSecondary }]}>Analyze a recording locally. Atlantis checks clipping, silence, loudness and likely background noise. Improve creates an optional new copy; it does not rewrite the original.</Text>
       <View style={styles.row}>
         <TouchableOpacity style={styles.action} disabled={!canRun} onPress={onAnalyze} testID="voice-clone-analyze">
           <Text style={{ color: colors.primary }}>Analyze recording</Text>
@@ -105,7 +105,7 @@ function ClonedVoiceNote() {
 
 /** The first thing still missing before a voice can be created, in plain words, or '' when nothing is. */
 function blocker(f: { available: boolean; consent: boolean; model: string; hasSample: boolean; name: string; busy: boolean; recording: boolean }): string {
-  if (!f.available) return 'Cloning needs the Android version of Atlas with the voice engine.';
+  if (!f.available) return 'Cloning needs the Android version of Atlantis with the voice engine.';
   if (!f.consent) return 'Turn on the permission switch above first.';
   if (!f.model) return 'Install the Pocket TTS model in step 1 first.';
   if (!f.hasSample) return 'Record or choose a voice sample in step 2 first.';
@@ -135,7 +135,7 @@ function SampleStep({ sample, consent, busy, canTry, onError }: { sample: Sample
   const canChoose = consent && !busy && !sample.recording;
   return (
     <Step number={2} title="Add a voice sample">
-      <Text style={[styles.note, { color: colors.textSecondary }]}>Record about 10 seconds of clear speech, or choose any audio file (MP3, M4A, WAV and more). A long file is fine: Atlas picks the clearest 12 seconds, which is all this voice engine uses. You can also combine excerpts from several clean recordings of the same speaker. To make another voice, add a new sample here, give it a new name in step 3 and press Create voice. Your earlier voices stay.</Text>
+      <Text style={[styles.note, { color: colors.textSecondary }]}>Record about 10 seconds of clear speech, or choose any audio file (MP3, M4A, WAV and more). A long file is fine: Atlantis picks the clearest 12 seconds, which is all this voice engine uses. You can also combine excerpts from several clean recordings of the same speaker. To make another voice, add a new sample here, give it a new name in step 3 and press Create voice. Your earlier voices stay.</Text>
       <View style={styles.row}>
         <TouchableOpacity style={styles.action} testID="voice-clone-record" disabled={!consent || busy} onPress={sample.recording ? sample.stopRecording : sample.startRecording}>
           <Text style={{ color: colors.primary }}>{sample.recording ? 'Stop and save' : 'Record'}</Text>

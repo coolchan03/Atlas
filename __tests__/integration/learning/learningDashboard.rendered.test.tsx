@@ -77,8 +77,8 @@ it('saves the verified knowledge and the training data as files, never including
 
   rtl.fireEvent.changeText(screen.getByTestId('export-base-model'), 'qwen3-4b');
   rtl.fireEvent.press(screen.getByTestId('export-training'));
-  await rtl.waitFor(() => expect(alert).toHaveBeenCalledWith('Saved', expect.stringMatching(/Atlas has not trained anything/)));
-  const dir = String(alert.mock.calls.at(-1)![1]).match(/saved to (.+?)\. Atlas has not/)![1];
+  await rtl.waitFor(() => expect(alert).toHaveBeenCalledWith('Saved', expect.stringMatching(/Atlantis has not trained anything/)));
+  const dir = String(alert.mock.calls.at(-1)![1]).match(/saved to (.+?)\. Atlantis has not/)![1];
   const manifest = JSON.parse(await RNFS.readFile(`${dir}/manifest.json`, 'utf8'));
   expect(manifest).toMatchObject({ baseModel: 'qwen3-4b', counts: { eligible: 1 } });
 });

@@ -57,7 +57,7 @@ export function libraryWithinBudget(artifacts: Artifact[]): boolean {
 
 /** `format` may instead be `{ext}`, an extension already chosen (see artifactExtension); anything not a plain extension becomes txt. */
 export function artifactFileName(title: string, format: ArtifactFormat | 'docx' | { ext: string }, stamp: string): string {
-  const name = title.replace(/[^\p{L}\p{N} _.-]/gu, '_').replace(/^\.+|\.+$/g,'').trim().slice(0,55) || 'Atlas';
+  const name = title.replace(/[^\p{L}\p{N} _.-]/gu, '_').replace(/^\.+|\.+$/g,'').trim().slice(0,55) || 'Atlantis';
   const suffix = stamp.replace(/[^a-zA-Z0-9-]/g,'').slice(0,50);
   const ext = typeof format === 'object' ? (/^[a-z0-9]{1,6}$/.test(format.ext) ? format.ext : 'txt') : format === 'docx' ? 'docx' : ARTIFACT_EXT[format];
   return `${name}-${suffix || 'export'}.${ext}`;

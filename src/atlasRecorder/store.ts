@@ -38,7 +38,7 @@ export const useRecordings = create<RecordingsState>()(persist((): RecordingsSta
     ...current,
     ...saved,
     recordings: (saved?.recordings ?? []).map((r: Recording) => (r.status === 'processing'
-      ? { ...r, status: 'failed', error: 'Atlas closed before the transcript was finished.' } : r)),
+      ? { ...r, status: 'failed', error: 'Atlantis closed before the transcript was finished.' } : r)),
   }),
 }));
 

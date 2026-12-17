@@ -239,7 +239,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   },
   {
     id: 'list_files', name: 'list_files', displayName: 'List files',
-    description: 'List files and folders on the phone. Default is the Atlas workspace folder.', icon: 'folder',
+    description: 'List files and folders on the phone. Default is the Atlantis workspace folder.', icon: 'folder',
     parameters: { path: { type: 'string', description: 'Folder path (optional, relative to the workspace or absolute)' } },
   },
   ...LEGACY_FILE_TOOL_SPECS,
@@ -271,7 +271,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   },
   {
     id: 'draft_message', name: 'draft_message', displayName: 'Draft text or email',
-    description: 'Open the Messages or Email app with a message already written, or the phone app with a number ready, for the user to send or call themselves. Nothing is sent or dialled by Atlas. Use ONLY when the user asks to text, email or call a particular person or number. Never use it to answer a question, to tell the user something, or to write something for the user to read here in the chat: answer in the chat instead.', icon: 'send',
+    description: 'Open the Messages or Email app with a message already written, or the phone app with a number ready, for the user to send or call themselves. Nothing is sent or dialled by Atlantis. Use ONLY when the user asks to text, email or call a particular person or number. Never use it to answer a question, to tell the user something, or to write something for the user to read here in the chat: answer in the chat instead.', icon: 'send',
     parameters: {
       kind: { type: 'string', description: 'text, email or call', enum: ['text', 'email', 'call'], required: true },
       body: { type: 'string', description: 'The message (not needed for a call)' },
@@ -290,7 +290,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
       kind: { type: 'string', description: 'briefing for the daily news briefing; routine for several steps run in order; watch to tell the person when a web page changes; github to tell the person about new pull requests and failed checks on the listed repos; otherwise prompt', enum: ['prompt', 'briefing', 'routine', 'watch', 'github'] },
       steps: { type: 'string', description: 'For a routine: the steps in order, one per line. Each step is given the answer of the step before.' },
       name: { type: 'string', description: 'Short name (optional)' },
-      url: { type: 'string', description: 'A web page to read first, when the task is about a website (text only; nothing is pressed). Atlas must be open at the time.' },
+      url: { type: 'string', description: 'A web page to read first, when the task is about a website (text only; nothing is pressed). Atlantis must be open at the time.' },
     },
   },
   {
@@ -404,14 +404,14 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   },
   {
     id: 'run_code', name: 'run_code', displayName: 'Run code', icon: 'terminal',
-    description: "Run code in an isolated sandbox on the device to test it before you give it to the person: write it, run it, read the error, fix it, run it again. JavaScript, TypeScript and Python run; JSON is parsed; HTML and CSS are checked for structure and Java for syntax, not run. console.log (or print in Python) output and the final value come back. The program's input (the input text, or a workspace file passed as file) is the variable input in JavaScript and TypeScript, and what input() reads in Python. In JavaScript you also have assert(condition, message) and assertEqual(actual, expected). Python can import the packages that ship with its engine, such as numpy and pandas. To test many JavaScript cases at once, pass tests: a JSON list of {name, code, input}, and each case is reported PASS or FAIL. The sandbox has no internet (Python and TypeScript download only their own engine and packages the first time) and cannot reach the person's files or Atlas itself; a JavaScript program that runs past 5 seconds is stopped.",
+    description: "Run code in an isolated sandbox on the device to test it before you give it to the person: write it, run it, read the error, fix it, run it again. JavaScript, TypeScript and Python run; JSON is parsed; HTML and CSS are checked for structure and Java for syntax, not run. console.log (or print in Python) output and the final value come back. The program's input (the input text, or a workspace file passed as file) is the variable input in JavaScript and TypeScript, and what input() reads in Python. In JavaScript you also have assert(condition, message) and assertEqual(actual, expected). Python can import the packages that ship with its engine, such as numpy and pandas. To test many JavaScript cases at once, pass tests: a JSON list of {name, code, input}, and each case is reported PASS or FAIL. The sandbox has no internet (Python and TypeScript download only their own engine and packages the first time) and cannot reach the person's files or Atlantis itself; a JavaScript program that runs past 5 seconds is stopped.",
     parameters: {
       code: { type: 'string', description: 'The code to run (JavaScript may use await). Leave empty when passing tests.' },
       input: { type: 'string', description: 'Text the program reads as input' },
       tests: { type: 'string', description: 'JSON list of up to 20 cases: [{"name":"...","code":"...","input":"..."}]' },
       save_as: { type: 'string', description: 'With tests: a name to save these cases under, so they can be run again later' },
       suite: { type: 'string', description: 'The name of a saved suite to run again (instead of code or tests)' },
-      file: { type: 'string', description: 'A file in the Atlas workspace to read as the program\'s input (the same files read_file can read)' },
+      file: { type: 'string', description: 'A file in the Atlantis workspace to read as the program\'s input (the same files read_file can read)' },
       language: { type: 'string', description: 'The language of the code: javascript (the default), typescript or python (run), json (parsed), html or css (checked for structure), java (checked for syntax)' },
     },
   },
@@ -421,13 +421,13 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   ...PERSON_TOOL_SPECS, ...PDF_TOOL_SPECS, ...SHELL_TOOL_SPECS, ...DATABASE_TOOL_SPECS, ...CRM_TOOL_SPECS, ...DOCUMENT_EDIT_TOOL_SPECS, ...OFFICE_CREATE_TOOL_SPECS, ...PDF_EDIT_TOOL_SPECS, ...GIT_STEPS_TOOL_SPECS, ...MINI_APP_TOOL_SPECS, ...YOUTUBE_TOOL_SPECS, ...GAME_SHEET_TOOL_SPECS, ...STATEMENT_TOOL_SPECS,
   {
     id: 'browse_open', name: 'browse_open', displayName: 'Browse websites', icon: 'globe',
-    description: "Open a web page in Atlas's browser so you can read it and act on it: fill in a form, press a button, follow a link. The person sees the page and can log in to a site there themselves; you never see their password. Returns the page text and a numbered list of what you can use. Use it when the person asks you to do something on a website.",
+    description: "Open a web page in Atlantis's browser so you can read it and act on it: fill in a form, press a button, follow a link. The person sees the page and can log in to a site there themselves; you never see their password. Returns the page text and a numbered list of what you can use. Use it when the person asks you to do something on a website.",
     requiresNetwork: true,
     parameters: { url: { type: 'string', description: 'The web address, e.g. https://example.com/form', required: true } },
   },
   {
     id: 'browse_read', name: 'browse_read', displayName: 'Read the browser page', icon: 'file-text',
-    description: 'Read the page open in Atlas\'s browser: its text and its numbered buttons, links and fields. Call it after a page changes. The numbers belong to the page you last read.',
+    description: 'Read the page open in Atlantis\'s browser: its text and its numbered buttons, links and fields. Call it after a page changes. The numbers belong to the page you last read.',
     parameters: {},
   },
   {

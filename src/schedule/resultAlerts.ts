@@ -29,7 +29,7 @@ export function resultNotice(taskName: string, answer: string): { title: string;
     .replace(/\s+/g, ' ')
     .trim();
   const body = plain.length > PREVIEW_CHARS ? `${plain.slice(0, PREVIEW_CHARS - 3).trimEnd()}...` : plain;
-  return { title: `Atlas: ${taskName}`.slice(0, 80), body: body || 'A result is ready. Tap to open Atlas.' };
+  return { title: `Atlantis: ${taskName}`.slice(0, 80), body: body || 'A result is ready. Tap to open Atlantis.' };
 }
 
 /** Shows a notice when the setting is on, the phone can show one and quiet hours are not on. True when it was shown. */

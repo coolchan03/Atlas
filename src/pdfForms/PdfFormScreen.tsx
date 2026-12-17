@@ -114,7 +114,7 @@ export const PdfFormScreen: React.FC = () => {
     <SafeAreaView style={styles.fill} edges={['top']}>
       <ScreenHeader title="PDF forms" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Text style={muted}>Choose a PDF form, fill it in, and Atlas saves a filled copy in the Forms folder. Your original stays as it is. You can also ask Atlas in a chat to fill a form for you.</Text>
+        <Text style={muted}>Choose a PDF form, fill it in, and Atlantis saves a filled copy in the Forms folder. Your original stays as it is. You can also ask Atlantis in a chat to fill a form for you.</Text>
         <Button title={file ? 'Choose another PDF' : 'Choose a PDF'} onPress={() => { void choose(); }} testID="pdf-choose" />
         {file && <Text style={[styles.label, { color: colors.text }]}>{file.name}</Text>}
         {fields.map((f, i) => <FieldRow key={f.name} field={f} index={i} value={values[f.name]} onChange={(v) => setValues((s) => ({ ...s, [f.name]: v }))} />)}

@@ -36,7 +36,7 @@ export function WorkspaceOrganizer({onClose}:{onClose:()=>void}) {
     <SafeAreaView style={[s.fill,{backgroundColor:colors.background}]} edges={['top','bottom']}>
       <View style={s.bar}><Text style={[s.heading,{color:colors.text}]}>Organize workspace</Text><Button title="Close" size="small" disabled={busy} onPress={close}/></View>
       <ScrollView contentContainerStyle={s.body}>
-        <Text style={{color:colors.textSecondary}}>Select files in Atlas's workspace. A new folder will contain verified copies grouped by file type. Originals and existing folders are not changed.</Text>
+        <Text style={{color:colors.textSecondary}}>Select files in Atlantis's workspace. A new folder will contain verified copies grouped by file type. Originals and existing folders are not changed.</Text>
         {!!error&&<Text style={{color:colors.error}}>{error}</Text>}
         {busy&&<Text style={{color:colors.text}}>Working…</Text>}
         {result?<Text selectable style={{color:colors.text}}>{result}</Text>:review?<>

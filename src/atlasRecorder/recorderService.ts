@@ -93,7 +93,7 @@ export const recorderService = {
       result = await audioRecorderService.stopRecording();
     } catch {
       live({ phase: 'idle' });
-      throw new Error('The recording stopped early: another part of Atlas used the microphone.');
+      throw new Error('The recording stopped early: another part of Atlantis used the microphone.');
     }
     const id = generateId();
     const audioPath = `${dir()}/${id}.wav`;
@@ -124,7 +124,7 @@ export const recorderService = {
    * null when the picker was closed.
    */
   async importFile(): Promise<string | null> {
-    if (!Speakers?.decodeToWav) throw new Error('Transcribing files needs the updated Android Atlas.');
+    if (!Speakers?.decodeToWav) throw new Error('Transcribing files needs the updated Android Atlantis.');
     if (useRecorderLive.getState().phase !== 'idle') return null;
     const { pick, types, isErrorWithCode, errorCodes } = require('@react-native-documents/picker');
     let file: { uri: string; name?: string | null } | undefined;
@@ -211,7 +211,7 @@ export const recorderService = {
   },
 
   async downloadSpeakerModels(): Promise<void> {
-    if (!Speakers) throw new Error('Speaker labels need the updated Android Atlas.');
+    if (!Speakers) throw new Error('Speaker labels need the updated Android Atlantis.');
     listenProgress();
     live({ speakerDownload: 0 });
     try { await Speakers.downloadModels(SPEAKER_MODELS_URL); } finally { live({ speakerDownload: null }); }

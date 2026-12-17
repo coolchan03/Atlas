@@ -40,7 +40,7 @@ it('saves a chat as a Markdown or a plain text file named after it', async () =>
   expect(mockSaved[0].text).toContain('# Trip: Spain / 2026');
   expect(mockSaved[0].text).toContain('### You, 1970-01-01');
   expect(mockSaved[0].text).toContain('Plan three days in Madrid.');
-  expect(mockSaved[0].text).toContain('### Atlas, 1970-01-01');
+  expect(mockSaved[0].text).toContain('### Atlantis, 1970-01-01');
   expect(mockSaved[0].text).toContain('Day 1: the Prado.');
 
   // The same menu saves a plain .txt without the Markdown marks.
@@ -48,5 +48,5 @@ it('saves a chat as a Markdown or a plain text file named after it', async () =>
   rtl.fireEvent.press(await screen.findByTestId('chat-option-save-as-text-file'));
   await rtl.waitFor(() => expect(mockSaved).toHaveLength(2));
   expect(mockSaved[1].fileName).toBe('Trip Spain 2026.txt');
-  expect(mockSaved[1].text).toBe('Trip: Spain / 2026\n\nYou: Plan three days in Madrid.\n\nAtlas: Day 1: the Prado.\n');
+  expect(mockSaved[1].text).toBe('Trip: Spain / 2026\n\nYou: Plan three days in Madrid.\n\nAtlantis: Day 1: the Prado.\n');
 });

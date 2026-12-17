@@ -89,7 +89,7 @@ export function parseSkill(text: string): ParsedSkill {
   const name = skillSlug(header.name ?? '');
   if (!name) throw new SkillFormatError('The skill has no name in its header.');
   const description = (header.description ?? '').replace(/\s+/g, ' ').trim();
-  if (!description) throw new SkillFormatError('The skill has no description in its header: Atlas uses it to tell when the skill applies.');
+  if (!description) throw new SkillFormatError('The skill has no description in its header: Atlantis uses it to tell when the skill applies.');
   const body = m[2].trim();
   if (!body) throw new SkillFormatError('The skill has no instructions below its header.');
   return {

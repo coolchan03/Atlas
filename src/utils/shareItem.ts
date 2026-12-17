@@ -7,7 +7,7 @@ import { NativeModules, Platform, Share } from 'react-native';
  */
 export async function shareItem(item: { title?: string; text?: string; file?: string }): Promise<boolean> {
   const { title: given, text, file } = item;
-  const title = given ?? 'Atlas';
+  const title = given ?? 'Atlantis';
   try {
     if (file) {
       const device = Platform.OS === 'android' ? NativeModules.AtlasDevice : undefined;

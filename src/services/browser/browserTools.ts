@@ -9,7 +9,7 @@ import { withActivity } from '../agentActivity';
 import { useResumeFiles, resumeNote } from '../../resume/resumeStore';
 
 const requestOpen = (url: string): void => {
-  if (!navigationRef.isReady()) throw new Error('Atlas cannot open the browser right now. Ask the person to open Atlas and try again.');
+  if (!navigationRef.isReady()) throw new Error('Atlantis cannot open the browser right now. Ask the person to open Atlantis and try again.');
   navigationRef.navigate('Browser', { url });
 };
 

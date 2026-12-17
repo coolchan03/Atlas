@@ -53,5 +53,5 @@ export function resumeNote(files: ResumeFile[]): string {
   if (!files.length) return '';
   const first = files[0];
   const where = first.sharedPath ? `a copy is in the phone's Downloads folder as "${first.name}"` : 'it has not been saved to Downloads yet';
-  return `The person keeps ${files.length === 1 ? 'a' : files.length} resume${files.length === 1 ? '' : 's'} or CV${files.length === 1 ? '' : 's'} in Atlas (latest: "${first.name}"; ${where}). If the page has a file upload field, tell them to tap it and pick that file; Atlas cannot choose the file for them.`;
+  return `The person keeps ${files.length === 1 ? 'a' : files.length} resume${files.length === 1 ? '' : 's'} or CV${files.length === 1 ? '' : 's'} in Atlantis (latest: "${first.name}"; ${where}). If the page has a file upload field, tell them to tap it and pick that file; Atlantis cannot choose the file for them.`;
 }

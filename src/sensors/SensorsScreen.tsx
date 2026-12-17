@@ -42,7 +42,7 @@ type Colors = ReturnType<typeof useTheme>['colors'];
 /** One sensor: its name, one rounded number, and a small graph of the last half minute when a graph suits it. */
 const SensorCard: React.FC<{ sensor: ListedSensor; value?: number[]; history?: number[][]; silent: boolean; colors: Colors; units: ReturnType<typeof useUnits> }> = ({ sensor, value, history, silent, colors, units }) => {
   const info = SENSOR_INFO[sensor.type];
-  const waiting = silent ? (NEEDS_PERMISSION.has(sensor.type) ? 'Needs a permission Atlas does not ask for here' : 'No reading (permission needed or the phone does not report it)') : 'Waiting for a reading';
+  const waiting = silent ? (NEEDS_PERMISSION.has(sensor.type) ? 'Needs a permission Atlantis does not ask for here' : 'No reading (permission needed or the phone does not report it)') : 'Waiting for a reading';
   const lines = [colors.primary, colors.success, colors.info];
   return (
     <Card style={styles.card} testID={`sensor-${sensor.type}`}>
@@ -127,7 +127,7 @@ export const SensorsScreen: React.FC = () => {
           </Card>
         )}
 
-        {!available && <Text style={[styles.note, { color: colors.textSecondary }]} testID="sensors-unavailable">This build cannot list the phone's sensors. Update Atlas to see them.</Text>}
+        {!available && <Text style={[styles.note, { color: colors.textSecondary }]} testID="sensors-unavailable">This build cannot list the phone's sensors. Update Atlantis to see them.</Text>}
         {groupSensors(sensors).map((group) => (
           <Fold key={group.id} title={`${group.label} (${group.sensors.length})`} defaultOpen={OPEN_GROUPS.has(group.id)} testID={`sensor-group-${group.id}`}>
             <View style={styles.group}>

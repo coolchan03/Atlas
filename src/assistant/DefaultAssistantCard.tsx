@@ -21,7 +21,7 @@ export const DefaultAssistantCard: React.FC = () => {
   if (Platform.OS !== 'android') return null;
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="default-assistant-card">
-      <Text style={[styles.title, { color: colors.text }]}>Use Atlas as your phone's assistant</Text>
+      <Text style={[styles.title, { color: colors.text }]}>Use Atlantis as your phone's assistant</Text>
       <Text style={[styles.body, { color: colors.textSecondary }]}>
         Pick Atlas under Digital assistant app. Then holding the home button, or swiping up from a bottom corner, opens a new Atlas chat.
       </Text>

@@ -106,7 +106,7 @@ function savedName(text: string, url: string): string {
 export async function addSource(url: string, deps: AddDeps): Promise<string> {
   const res = deps.res ?? resolverFor(null);
   if (!res.official(url)) return `Not added: ${hostOf(url) || url} is not one of this project's official sites (${res.sites('').join(', ')}). Tell the user to add the file themselves with Add document, or to add the site to their own profile.`;
-  if (/\.pdf(\?|#|$)/i.test(url)) return 'Not added: that address is a PDF, which Atlas cannot read from the web here. Tell the user to download it and add it with Add document, naming the file so it shows what it is (for example "Rev. Proc. 2025-32.pdf").';
+  if (/\.pdf(\?|#|$)/i.test(url)) return 'Not added: that address is a PDF, which Atlantis cannot read from the web here. Tell the user to download it and add it with Add document, naming the file so it shows what it is (for example "Rev. Proc. 2025-32.pdf").';
   if (!(await deps.confirm('Add this source to the project?', `${url}\n\nThe page will be saved as a document in this project, and every chat in it will use it. Check it is the version you want.`))) return 'The user declined, so nothing was added.';
   const text = await deps.fetchPage(url);
   if (text.trim().length < 200) return 'Not added: the page had almost no readable text (it may need a browser to open). Tell the user to download it and add it with Add document.';

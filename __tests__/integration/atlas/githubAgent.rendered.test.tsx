@@ -71,7 +71,7 @@ it('lists repos in Settings, refuses a bad one, and removes a listed repo', asyn
   expect(view.queryByTestId('github-repo-octo/hello')).toBeNull();
 });
 
-it('asks the person before Atlas writes a file, and writes only after a yes', async () => {
+it('asks the person before Atlantis writes a file, and writes only after a yes', async () => {
   const rtl = requireRTL();
   const { Alert } = require('react-native');
   const { useGitHubRepos } = require('../../../src/services/github/githubRepos');
@@ -101,7 +101,7 @@ it('asks the person before Atlas writes a file, and writes only after a yes', as
   expect(calls).toContain(`POST ${REPO}/git/refs`);
 });
 
-it('refuses to merge a pull request Atlas did not open, without asking', async () => {
+it('refuses to merge a pull request Atlantis did not open, without asking', async () => {
   const { Alert } = require('react-native');
   const { useGitHubRepos } = require('../../../src/services/github/githubRepos');
   const { runGitHubTool } = require('../../../src/services/github/githubTools');
@@ -111,7 +111,7 @@ it('refuses to merge a pull request Atlas did not open, without asking', async (
   useGitHubRepos.getState().add('octo/hello');
 
   await expect(runGitHubTool('github_merge_pr', { repo: 'octo/hello', number: 7 }))
-    .rejects.toThrow('Atlas merges only pull requests it opened');
+    .rejects.toThrow('Atlantis merges only pull requests it opened');
   expect(alert).not.toHaveBeenCalled();
   expect(calls.some((c) => c.startsWith('PUT'))).toBe(false);
 });

@@ -63,7 +63,7 @@ it('puts every cycle report in one readable file, newest first', async () => {
   await learn(a);
   const { text, cycles } = await a.backups.allReportsMarkdown();
   expect(cycles).toBe(2);
-  expect(text).toMatch(/^# Atlas learning reports/);
+  expect(text).toMatch(/^# Atlantis learning reports/);
   expect(text.match(/# Learning cycle /g)).toHaveLength(2);
   expect(text).toMatch(/Findings generated/);
 });

@@ -18,7 +18,7 @@ export function ScopedBackupSection() {
     operation.current=true;setBusy(true);
     try {
       const result=action==='export'?await exportBackup(password,scope):await importBackup(password,scope);
-      if(result!==null)Alert.alert(action==='export'?'Selected backup saved':'Selected data restored',action==='export'?String(result):`${result} selected data stores restored. All unrelated stores and documents were left unchanged. Close and reopen Atlas if needed.`);
+      if(result!==null)Alert.alert(action==='export'?'Selected backup saved':'Selected data restored',action==='export'?String(result):`${result} selected data stores restored. All unrelated stores and documents were left unchanged. Close and reopen Atlantis if needed.`);
       setAction(null);setPassword('');
     }catch(e){if(!/cancel/i.test(String((e as Error).message)))Alert.alert('Selective backup',(e as Error).message);}
     finally{operation.current=false;setBusy(false);}

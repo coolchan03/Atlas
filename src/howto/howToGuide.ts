@@ -33,11 +33,11 @@ export const HOW_TO_TOPICS: HowToTopic[] = [
     id: 'build-apk',
     title: 'Build the Android APK',
     steps: [
-      'On GitHub open Actions, then the workflow "Atlas APK", then Run workflow.',
+      'On GitHub open Actions, then the workflow "Atlantis APK", then Run workflow.',
       'Pick the branch to build.',
       'Leave Publish off for a test build. The APK is then kept on the run page under its files, and only people with access to the repo can download it.',
       'Tick Publish to put the signed APKs on the Releases page once every check passes. Tick Draft as well to read the notes and press Publish yourself.',
-      'Atlas on the phone finds the newest published release through its update check.',
+      'Atlantis on the phone finds the newest published release through its update check.',
     ],
   },
   {
@@ -46,7 +46,7 @@ export const HOW_TO_TOPICS: HowToTopic[] = [
     steps: [
       'On GitHub open Actions, then the Windows workflow, then Run workflow, and pick the branch.',
       'Without Publish, the installer, the portable exe and the flash-drive zip are kept on the run page.',
-      'To run Atlas from a flash drive, unzip the FlashDrive zip onto the drive and open Atlas.exe there. Chats, models and settings stay in the AtlasData folder beside it.',
+      'To run Atlantis from a flash drive, unzip the FlashDrive zip onto the drive and open Atlantis.exe there. Chats, models and settings stay in the AtlasData folder beside it.',
       'With Publish ticked they are attached to a GitHub release.',
       'Leave the CUDA box off unless you need it: Vulkan already covers NVIDIA, AMD and Intel graphics.',
     ],
@@ -55,9 +55,9 @@ export const HOW_TO_TOPICS: HowToTopic[] = [
     id: 'publish-site',
     title: 'Publish a website',
     steps: [
-      'GitHub Pages: in the repo open Settings, then Pages, set the source to Deploy from a branch and pick the branch that holds the built site (for Atlas web this is gh-pages, which the "Build Atlas web" workflow fills).',
+      'GitHub Pages: in the repo open Settings, then Pages, set the source to Deploy from a branch and pick the branch that holds the built site (for Atlantis web this is gh-pages, which the "Build Atlantis web" workflow fills).',
       'Vercel: import the repo once on vercel.com. After that every push to the main branch publishes the site, and every other branch gets its own preview address.',
-      'Check the live address after a publish, and ask Atlas for the Vercel status if it does not change.',
+      'Check the live address after a publish, and ask Atlantis for the Vercel status if it does not change.',
     ],
   },
 ];

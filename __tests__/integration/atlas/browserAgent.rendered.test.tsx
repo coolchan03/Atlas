@@ -74,7 +74,7 @@ it('reads a checkout page, asks before pressing Place order, and never types int
     pressButton(args, 'Deny');
   });
   await rtl.act(async () => { result = await runBrowserTool('browse_click', { id: 3 }); });
-  expect(alert.mock.calls[0][0]).toBe('Let Atlas continue?');
+  expect(alert.mock.calls[0][0]).toBe('Let Atlantis continue?');
   expect(alert.mock.calls[0][1]).toContain('press "Place order"');
   expect(result).toContain('did not allow');
   expect(mockClicked).toHaveLength(0);

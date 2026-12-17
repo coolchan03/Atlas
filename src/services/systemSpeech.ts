@@ -52,7 +52,7 @@ const firstResult = (e: { value?: string[] } | undefined) => (e?.value?.[0] ?? '
 /** Start one recognition turn. The recognizer ends by itself when the speaker goes quiet. */
 export async function listenWithSystemSpeech(opts: { onPartial?: (text: string) => void; locale?: string; endSilenceMs?: number; shouldContinue?:()=>boolean } = {}): Promise<SystemSpeechSession> {
   if (active) active.cancel();
-  if (!(await micPermission())) throw new Error('Microphone permission is needed to talk to Atlas.');
+  if (!(await micPermission())) throw new Error('Microphone permission is needed to talk to Atlantis.');
   if(opts.shouldContinue&&!opts.shouldContinue())throw new SpeechCancelled();
   let settle: { resolve: (t: string) => void; reject: (e: Error) => void } | null = null;
   let partial = '';

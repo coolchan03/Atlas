@@ -340,7 +340,7 @@ export const languageService = {
     } catch (e: any) {
       const reason = String(e?.message || e);
       usePrepareLive.setState({ level: null, step: '', error: /model/i.test(reason)
-        ? `Atlas needs a text model to write lessons: ${reason} Open Models, pick one, then tap Prepare again.` : reason });
+        ? `Atlantis needs a text model to write lessons: ${reason} Open Models, pick one, then tap Prepare again.` : reason });
     } finally { preparing = null; }
   },
 

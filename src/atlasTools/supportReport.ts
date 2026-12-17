@@ -14,7 +14,7 @@ const stamp = (l: AppLogLine): string => `${new Date(l.at).toISOString().slice(1
 export function formatSupportReport(parts: { diagnostics: string; state?: string; briefing: string[]; lines: AppLogLine[]; previous: string; now: number }): string {
   const problems = parts.lines.filter((l) => l.level !== 'log').slice(-60);
   const sections = [
-    `Atlas logs, ${new Date(parts.now).toISOString()}`,
+    `Atlantis logs, ${new Date(parts.now).toISOString()}`,
     parts.diagnostics,
     parts.state ? `STATE\n${parts.state}` : '',
     `PROBLEMS (warnings and errors, newest ${problems.length})\n${problems.map(stamp).join('\n') || '(none)'}`,
@@ -85,6 +85,6 @@ export async function shareSupportReport(): Promise<boolean> {
     const RNFS = require('react-native-fs');
     const path = `${RNFS.CachesDirectoryPath}/atlas-logs.txt`;
     await RNFS.writeFile(path, text, 'utf8');
-    return await shareItem({ file: path, title: 'Atlas logs' });
-  } catch { return await shareItem({ text, title: 'Atlas logs' }); }
+    return await shareItem({ file: path, title: 'Atlantis logs' });
+  } catch { return await shareItem({ text, title: 'Atlantis logs' }); }
 }

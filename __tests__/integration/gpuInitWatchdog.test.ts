@@ -84,7 +84,7 @@ it('lets a timed-out load finish and release its context before the next load st
   expect((await second).context.gpu).toBe(false);
 });
 
-it('refuses to start another load when the abandoned one never finishes, and tells the person to restart Atlas', async () => {
+it('refuses to start another load when the abandoned one never finishes, and tells the person to restart Atlantis', async () => {
   const t = setup();
   const first = t.initContextWithFallback({ model: '/models/gemma.gguf' }, 2048, { nGpuLayers: 24, allowCpuFallback: false }).catch((e: Error) => e);
   await tick(46_000);
@@ -92,6 +92,6 @@ it('refuses to start another load when the abandoned one never finishes, and tel
   const second = t.initContextWithFallback({ model: '/models/gemma.gguf' }, 2048, { nGpuLayers: 0, allowCpuFallback: true }).catch((e: Error) => e);
   await tick(121_000);
   const error = (await second) as Error;
-  expect(error.message).toMatch(/Close Atlas completely and open it again/);
+  expect(error.message).toMatch(/Close Atlantis completely and open it again/);
   expect(t.pending).toHaveLength(1);
 });

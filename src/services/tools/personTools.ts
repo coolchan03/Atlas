@@ -78,7 +78,7 @@ export async function runPersonTool(call: ToolCall): Promise<string> {
     case 'share_text': {
       const message = String(a.text ?? '');
       if (!message.trim()) throw new Error('Missing required parameter: text');
-      const result = await Share.share({ message, title: String(a.title ?? 'Atlas') });
+      const result = await Share.share({ message, title: String(a.title ?? 'Atlantis') });
       return result.action === Share.dismissedAction
         ? 'The share sheet was closed without sharing.'
         : 'Opened the share sheet. Nothing is shared until the person picks an app there.';

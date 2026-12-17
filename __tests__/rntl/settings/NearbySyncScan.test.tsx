@@ -51,7 +51,7 @@ it('says where to turn the camera back on when it was refused for good', async (
   const screen = render(<NearbySyncSettings />);
   fireEvent(screen.getByTestId('nearby-sync-toggle'), 'valueChange', true);
   fireEvent.press(await screen.findByTestId('nearby-scan-button'));
-  await waitFor(() => expect(alert).toHaveBeenCalledWith('Could not scan', expect.stringMatching(/Android Settings > Apps > Atlas/)));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith('Could not scan', expect.stringMatching(/Android Settings > Apps > Atlantis/)));
   expect(RN.NativeModules.AtlasQrScanner.scan).not.toHaveBeenCalled();
   RN.NativeModules.AtlasNearbySync.stop = jest.fn(async () => true);
   await require('../../../src/services/nearbySync').nearbySync.setEnabled(false);

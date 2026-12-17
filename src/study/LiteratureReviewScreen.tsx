@@ -65,7 +65,7 @@ export const LiteratureReviewScreen: React.FC = () => {
         {note ? <Text style={[styles.meta, muted]} testID="literature-note">{note}</Text> : null}
         {!review && (
           <>
-            <Text style={[styles.meta, muted]}>Type in what each paper says. Atlas lays the papers side by side and writes the APA references from your entries only.</Text>
+            <Text style={[styles.meta, muted]}>Type in what each paper says. Atlantis lays the papers side by side and writes the APA references from your entries only.</Text>
             <View style={styles.row}>
               <TextInput style={[input, styles.grow]} value={name} onChangeText={setName} placeholder="Name of a new review" placeholderTextColor={colors.textMuted} testID="literature-new-name" />
               <Button title="Add" size="small" onPress={create} testID="literature-new" />

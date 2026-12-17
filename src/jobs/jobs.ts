@@ -109,11 +109,11 @@ export function jobAlarms(jobs: Job[], now: number): JobAlarm[] {
   for (const j of jobs.filter(isOpen)) {
     if (j.followUpAt !== undefined) {
       const at = j.followUpAt + 9 * 60 * 60 * 1000;
-      if (at > now) out.push({ id: `job:${j.id}:follow:${at}`, at, title: `Follow up with ${j.company}`, body: `${j.title}: a short follow-up note is due. Tap to open Atlas.` });
+      if (at > now) out.push({ id: `job:${j.id}:follow:${at}`, at, title: `Follow up with ${j.company}`, body: `${j.title}: a short follow-up note is due. Tap to open Atlantis.` });
     }
     if (j.interviewAt !== undefined) {
       const at = startOfDay(j.interviewAt) + 8 * 60 * 60 * 1000;
-      if (at > now && at < j.interviewAt) out.push({ id: `job:${j.id}:interview:${at}`, at, title: `Interview with ${j.company} today`, body: `${j.title}. Tap to practise in Atlas.` });
+      if (at > now && at < j.interviewAt) out.push({ id: `job:${j.id}:interview:${at}`, at, title: `Interview with ${j.company} today`, body: `${j.title}. Tap to practise in Atlantis.` });
     }
   }
   return out.sort((a, b) => a.at - b.at).slice(0, 30);

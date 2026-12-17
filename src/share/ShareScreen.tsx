@@ -67,7 +67,7 @@ export const ShareScreen: React.FC = () => {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Close"><Icon name="x" size={22} color={colors.text} /></TouchableOpacity>
-        <Text style={[styles.title, { color: colors.text }]}>What should Atlas do with this?</Text>
+        <Text style={[styles.title, { color: colors.text }]}>What should Atlantis do with this?</Text>
       </View>
       <ScrollView contentContainerStyle={styles.body}>
         {kind === 'picture' ? (

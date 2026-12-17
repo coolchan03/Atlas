@@ -171,7 +171,7 @@ export function validateSnapshot(value: unknown): SyncSnapshot {
       !/^[a-zA-Z0-9_-]{8,128}$/.test(obj.sourceId) ||
       !Array.isArray(obj.projects) || !Array.isArray(obj.conversations) || !Array.isArray(obj.agents) ||
       obj.projects.length > 1000 || obj.conversations.length > 20000 || obj.agents.length > 1000) {
-    throw new Error('Unsupported or damaged Atlas sync payload.');
+    throw new Error('Unsupported or damaged Atlantis sync payload.');
   }
   return obj as SyncSnapshot;
 }

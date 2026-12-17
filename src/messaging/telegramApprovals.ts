@@ -23,7 +23,7 @@ export function createApprovalDesk(sender: ApprovalSender, newId: () => string) 
     const chat = sender.chatId();
     if (!sender.on() || chat === null) return null;
     const id = newId();
-    const text = `Atlas on your computer asks: ${title}\n\n${message}`.slice(0, MAX_LEN);
+    const text = `Atlantis on your computer asks: ${title}\n\n${message}`.slice(0, MAX_LEN);
     let resolve!: (v: boolean | null) => void;
     const answer = new Promise<boolean | null>((r) => { resolve = r; });
     const entry: Waiting = { resolve, messageId: null, text };

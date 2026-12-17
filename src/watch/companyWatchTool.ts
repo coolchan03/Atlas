@@ -4,7 +4,7 @@ import type { ToolDefinition } from '../services/tools/types';
 export const COMPANY_WATCH_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'watch_company', name: 'watch_company', displayName: 'Watch a company', icon: 'trending-up', requiresNetwork: true,
-    description: 'Watch a company for the person. earnings: checks its filings with the SEC (US-listed companies, by ticker) and writes up each new quarterly or annual report or results release, with the figures. news: checks the news about a company, competitor or product and lists new stories with a short note on what matters. Runs once a day (or week); Atlas must be open at the time.',
+    description: 'Watch a company for the person. earnings: checks its filings with the SEC (US-listed companies, by ticker) and writes up each new quarterly or annual report or results release, with the figures. news: checks the news about a company, competitor or product and lists new stories with a short note on what matters. Runs once a day (or week); Atlantis must be open at the time.',
     parameters: {
       kind: { type: 'string', description: 'earnings or news', enum: ['earnings', 'news'], required: true },
       company: { type: 'string', description: 'For earnings, the ticker, like AAPL. For news, the company or product name, like "Acme pricing"', required: true },

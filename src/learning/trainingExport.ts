@@ -59,8 +59,8 @@ export function buildTrainingSet(input: { claims: PortableClaim[]; examQuestions
       counts: { train: examples.train.length, validation: examples.validation.length, test: examples.test.length, eligible, excludedExamLeak: leak, excludedNoPassage: noPassage },
       baseModel: input.baseModel?.trim() || null, estimatedTokens: Math.ceil(characters / 4),
       notes: [
-        'Atlas has not trained or changed any model. Its stored knowledge lives in a database, not in model weights.',
-        'Training needs a GPU, on your own computer or a cloud service. Atlas does not start paid services: you decide where and whether to train.',
+        'Atlantis has not trained or changed any model. Its stored knowledge lives in a database, not in model weights.',
+        'Training needs a GPU, on your own computer or a cloud service. Atlantis does not start paid services: you decide where and whether to train.',
         'Train a versioned adapter, keep the original model, compare the adapter with the original on the held-out test split, and deploy it only if it is measurably better. Keep the original so you can roll back.',
         input.baseModel?.trim() ? `Base model: ${input.baseModel.trim()}.` : 'Choose the exact base model before training: an adapter only works with the model it was trained on.',
       ],

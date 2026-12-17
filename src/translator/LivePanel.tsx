@@ -44,7 +44,7 @@ export function LivePanel({ bothWays }: { bothWays: boolean }) {
         <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.bodySmall }} testID="translator-listen-note">
           {hasMultilingualWhisper()
             ? 'The language of each turn is recognised automatically.'
-            : 'Without a multilingual transcription model, Atlas listens in each language in turn: after one person speaks, it listens for the other. Download a multilingual model in Settings to let either person speak at any time.'}
+            : 'Without a multilingual transcription model, Atlantis listens in each language in turn: after one person speaks, it listens for the other. Download a multilingual model in Settings to let either person speak at any time.'}
         </Text>
       )}
       <View style={styles.rowBetween}>

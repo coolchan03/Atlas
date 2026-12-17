@@ -159,7 +159,7 @@ export const MyModelsScreen: React.FC = () => {
             </View>
           )}
           <Text style={[styles.s9, { color: colors.textMuted }]}>
-            Models download to the phone first; use "Move to SD card" on a model to free phone space. Keep the card in: models on it can't load while it's out. Files on the SD card are deleted if Atlas is uninstalled.
+            Models download to the phone first; use "Move to SD card" on a model to free phone space. Keep the card in: models on it can't load while it's out. Files on the SD card are deleted if Atlantis is uninstalled.
           </Text>
         </View>
 
@@ -302,7 +302,7 @@ export const MyModelsScreen: React.FC = () => {
                         </>
                       )}
                       <TouchableOpacity style={btn(colors.error)} disabled={!!busy}
-                        onPress={() => confirm('Remove support file?', `${file.name  } will be detached and deleted from Atlas.`, 'Remove',
+                        onPress={() => confirm('Remove support file?', `${file.name  } will be detached and deleted from Atlantis.`, 'Remove',
                           () => { void changeImageSupport(m, file, { delete: true }); })}>
                         <Icon name="trash-2" size={14} color={colors.error} />
                       </TouchableOpacity>
@@ -324,7 +324,7 @@ export const MyModelsScreen: React.FC = () => {
             <TouchableOpacity style={btn(colors.error)} onPress={() => delWhisper(w.id, w.name || w.id)}><Icon name="trash-2" size={14} color={colors.error} /><Text style={[styles.s56, { color: colors.error }]}>Delete</Text></TouchableOpacity>
           </View>
         ))}
-        <Text style={[styles.s57, { color: colors.textMuted }]}>Natural voices are in Models → Voice. Library packs and encyclopedias are in Settings → Offline Library. Maps are in Atlas → Maps.</Text>
+        <Text style={[styles.s57, { color: colors.textMuted }]}>Natural voices are in Models → Voice. Library packs and encyclopedias are in Settings → Offline Library. Maps are in Atlantis → Maps.</Text>
       </ScrollView>
       <Modal transparent visible={!!nicknameTarget} animationType="fade"
         onRequestClose={() => setNicknameTarget(null)}>

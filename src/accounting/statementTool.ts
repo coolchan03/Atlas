@@ -137,7 +137,7 @@ async function statementFromAttachment(found: NonNullable<ReturnType<typeof atta
     return documentService.withLocalCopy(found.uri, found.name, (path) => readStatementOnDevice({ name: found.name, path }, { year: sourceYear }));
   }
   const text = await wholeText(found);
-  if (text.replace(/\s/g, '').length < 40) throw new Error(`"${found.name}" has no readable text. Attach the PDF or page image to this chat so Atlas can run OCR, then use a vision model only if the balance check still fails.`);
+  if (text.replace(/\s/g, '').length < 40) throw new Error(`"${found.name}" has no readable text. Attach the PDF or page image to this chat so Atlantis can run OCR, then use a vision model only if the balance check still fails.`);
   return processStatement({ fileName: found.name, pages: [{ text, source: 'text' }] }, emptyRules(), { year: sourceYear });
 }
 

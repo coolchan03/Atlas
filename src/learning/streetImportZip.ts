@@ -55,7 +55,7 @@ export async function readStreetFolder(dir: string, fs: FolderFs = RNFS): Promis
         if (!STREET_SKIP_DIR.test(it.name)) await walk(it.path, `${name}/`, depth + 1);
       } else if (STREET_WANTED.test(name) && (Number(it.size) || 0) <= MAX_FILE_BYTES) {
         count += 1;
-        if (count > MAX_WANTED) throw new Error('That folder holds more Street files than Atlas reads at once. Pick the StreetAdvisoryData folder inside it.');
+        if (count > MAX_WANTED) throw new Error('That folder holds more Street files than Atlantis reads at once. Pick the StreetAdvisoryData folder inside it.');
         files[name] = await fs.readFile(it.path, 'utf8');
       }
     }

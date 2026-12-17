@@ -73,7 +73,7 @@ export function confirmedDuplicate<T extends { hash: string; bytes?: number }>(d
 /** Brings a PDF, EPUB or text file into Atlas's private storage. The same bytes imported twice are one document. */
 export async function importPdf(input: { uri: string; name: string; agentId?: string; topicId?: string }): Promise<ImportResult> {
   const kind = bookKind(input.name);
-  if (!kind) throw new Error('Atlas can study PDF, EPUB and plain text (.txt, .md) files.');
+  if (!kind) throw new Error('Atlantis can study PDF, EPUB and plain text (.txt, .md) files.');
   const local = (await resolvePickedFileUri(input.uri, input.name)).replace(/^file:\/\//, '');
   const bytes = Number((await RNFS.stat(local)).size);
   let verified: string | null = null;

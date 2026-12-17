@@ -62,9 +62,9 @@ export async function fetchPastedLink(link: GitHubLink, options: { persist?: boo
   const full = `${link.owner}/${link.repo}`;
   const id = localUniqueId('gh-paste');
   const none = { id, files: [], skipped: 0 };
-  if (!isAllowedRepo(useGitHubRepos.getState().repos, full)) return { ...none, problem: `${full} is not on your allowed repo list in GitHub settings, so Atlas cannot read it.` };
+  if (!isAllowedRepo(useGitHubRepos.getState().repos, full)) return { ...none, problem: `${full} is not on your allowed repo list in GitHub settings, so Atlantis cannot read it.` };
   const token = await loadGitHubToken();
-  if (!token) return { ...none, problem: 'No GitHub token is saved in Atlas settings, so Atlas cannot read the link.' };
+  if (!token) return { ...none, problem: 'No GitHub token is saved in Atlantis settings, so Atlantis cannot read the link.' };
   const conn: Conn = { token, owner: link.owner, repo: link.repo };
   try {
     const walk: Walk = { conn, ref: link.ref, files: [], skipped: 0 };

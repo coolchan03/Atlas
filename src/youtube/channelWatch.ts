@@ -87,7 +87,7 @@ export async function checkChannel(watch: { link: string; lastText?: string; pro
 export const YOUTUBE_WATCH_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'watch_youtube_channel', name: 'watch_youtube_channel', displayName: 'Watch a YouTube channel', icon: 'youtube', requiresNetwork: true,
-    description: 'Watch a YouTube channel: once a day (or week) Atlas checks it, and for each new video makes notes from its captions and puts them in a chat. Give the channel link or @handle. Atlas must be open at the time.',
+    description: 'Watch a YouTube channel: once a day (or week) Atlantis checks it, and for each new video makes notes from its captions and puts them in a chat. Give the channel link or @handle. Atlantis must be open at the time.',
     parameters: {
       channel: { type: 'string', description: 'Channel link or @handle', required: true },
       time: { type: 'string', description: 'Time of day to check, like 08:00 (default 08:00)' },

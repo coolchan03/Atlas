@@ -36,7 +36,7 @@ export const CANVAS_TOOL_SPECS: ToolDefinition[] = [{
   id: 'canvas_widget_show',
   name: 'canvas_widget_show',
   displayName: 'Canvas widget: look',
-  description: 'The free-form home-screen widget: shapes (stars, arcs, polygons, SVG paths), text with curves and outlines, emoji, icons, pictures, progress rings, charts, groups and repeated series placed anywhere, with gradients, shadows, blur, blend modes, show-when rules, formulas on any property, switches and pages, live values (time, sun and moon, battery, phone state, network, music, notifications, weather by hour, calendar, web pages and feeds) and tap actions (web pages, links into apps, Atlas questions, saved AI tasks, the news, other apps, music, volume, switches, update now, settings pages). show returns the current design and how to write one; check works a design out without saving it; apps lists apps a tap can open. Save with design_canvas_widget.',
+  description: 'The free-form home-screen widget: shapes (stars, arcs, polygons, SVG paths), text with curves and outlines, emoji, icons, pictures, progress rings, charts, groups and repeated series placed anywhere, with gradients, shadows, blur, blend modes, show-when rules, formulas on any property, switches and pages, live values (time, sun and moon, battery, phone state, network, music, notifications, weather by hour, calendar, web pages and feeds) and tap actions (web pages, links into apps, Atlantis questions, saved AI tasks, the news, other apps, music, volume, switches, update now, settings pages). show returns the current design and how to write one; check works a design out without saving it; apps lists apps a tap can open. Save with design_canvas_widget.',
   icon: 'layout',
   parameters: {
     action: { type: 'string', description: 'show or check', enum: ['show', 'check'], required: true },
@@ -80,7 +80,7 @@ async function report(design: CanvasDesign, issues: string[], saved: boolean): P
   const { render, ctx } = await resolveCanvas(design, new Set(granted));
   const problems = [...issues, ...render.errors];
   return [
-    saved ? 'Saved. The home-screen widget redraws now (add the "Atlas canvas" widget to the home screen if it is not placed yet).' : 'Checked, not saved.',
+    saved ? 'Saved. The home-screen widget redraws now (add the "Atlantis canvas" widget to the home screen if it is not placed yet).' : 'Checked, not saved.',
     describeRender(render, ctx),
     problems.length ? `Fix these:\n${problems.map((p) => `- ${p}`).join('\n')}` : 'No problems found.',
   ].join('\n');

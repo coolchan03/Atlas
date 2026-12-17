@@ -53,7 +53,7 @@ export function NearbySyncSettings() {
   const onPair = async (value: string) => {
     const link = extractPairingLink(value);
     if (!link) {
-      Alert.alert('Invalid invitation', 'Scan or paste an Atlas QR pairing invitation.');
+      Alert.alert('Invalid invitation', 'Scan or paste an Atlantis QR pairing invitation.');
       return;
     }
     const shown = pairingCodeFor(link);
@@ -67,7 +67,7 @@ export function NearbySyncSettings() {
     try {
       await nearbySync.joinInvitation(link);
       setPaste('');
-      Alert.alert('Paired', 'Atlas will sync when both devices are open on the same local network.');
+      Alert.alert('Paired', 'Atlantis will sync when both devices are open on the same local network.');
     } catch (e) { Alert.alert('Pairing failed', whatToTry(e)); }
     finally { setWorking(false); }
   };
@@ -128,7 +128,7 @@ export function NearbySyncSettings() {
           <Text testID="nearby-pairing-code" accessibilityLabel={`Pairing code ${pairingCodeFor(invitation)}`}>{`Code: ${pairingCodeFor(invitation)}`}</Text>
           <AtlasPairingQr value={invitation} />
           <Text style={[styles.note, { color: colors.textSecondary }]}>On the other device, tap Scan the other device's code, or paste the link. Valid for 10 minutes.</Text>
-          <Pressable testID="nearby-share-link" onPress={() => { void Share.share({ message: invitation, title: 'Atlas pairing link' }).catch(e => Alert.alert('Could not share link', whatToTry(e))); }}>
+          <Pressable testID="nearby-share-link" onPress={() => { void Share.share({ message: invitation, title: 'Atlantis pairing link' }).catch(e => Alert.alert('Could not share link', whatToTry(e))); }}>
             <Text style={{ color: colors.primary }}>Share link to the other device</Text>
           </Pressable>
           <Pressable onPress={() => setInvitation('')}><Text style={{ color: colors.primary }}>Hide QR code</Text></Pressable>
@@ -140,7 +140,7 @@ export function NearbySyncSettings() {
         )}
         <TextInput testID="nearby-pair-link" value={paste} onChangeText={setPaste}
           secureTextEntry autoCapitalize="none" autoCorrect={false}
-          placeholder="Or paste an Atlas pairing link" placeholderTextColor={colors.textMuted}
+          placeholder="Or paste an Atlantis pairing link" placeholderTextColor={colors.textMuted}
           style={[styles.input, { borderColor: colors.border, color: colors.text }]} />
         <Pressable testID="nearby-join-button" disabled={working || paste.length === 0}
           onPress={() => onPair(paste)} style={[styles.button, { backgroundColor: colors.primary }]}>

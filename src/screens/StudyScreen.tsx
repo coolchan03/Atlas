@@ -400,7 +400,7 @@ export const StudyScreen: React.FC = () => {
     const quality = lines.filter((l) => l.includes('[BRIEF]'));
     const recent = lines.filter((l) => !l.includes('[BRIEF]')).slice(-18); // whole lines, newest last, the quality line first
     const text = lines.length ? [...quality, ...recent].join('\n') : 'Nothing has been played yet. Press play, then look here.';
-    Alert.alert('What just happened', text, [{ text: 'Close', style: 'cancel' }, { text: 'Share', onPress: () => { void shareItem({ title: 'Atlas briefing trace', text }); } }]);
+    Alert.alert('What just happened', text, [{ text: 'Close', style: 'cancel' }, { text: 'Share', onPress: () => { void shareItem({ title: 'Atlantis briefing trace', text }); } }]);
   };
   const playBrief = (from: number) => { const b = lastBrief.current; if (b) void play(b.items, from, b.source); };
   const briefLine = playing ?? resumeAt;
@@ -454,7 +454,7 @@ export const StudyScreen: React.FC = () => {
   };
   const savePowerPoint = async (r: StudyResult) => {
     try {
-      const title = r.title || r.topic || 'Atlas slides';
+      const title = r.title || r.topic || 'Atlantis slides';
       const name = await savePptx(safeFileName(title, 'pptx'), title, deckSlides(title, r.topic && r.topic !== title ? r.topic : '', { slides: r.slides ?? [], sources: r.sources }));
       if (name) Alert.alert('Saved', name);
     } catch (e: any) { Alert.alert('Could not save the PowerPoint', whatToTry(e)); }
@@ -639,7 +639,7 @@ export const StudyScreen: React.FC = () => {
                     </View>
                   ) : (
                     <View>
-                      <TouchableOpacity onPress={() => askSaveVideo(v.title || v.topic || 'Atlas video', v.slides!)} style={literalStyles.s31}>
+                      <TouchableOpacity onPress={() => askSaveVideo(v.title || v.topic || 'Atlantis video', v.slides!)} style={literalStyles.s31}>
                         <Icon name="download" size={18} color={colors.primary} />
                         <Text style={[{ color: colors.primary }, literalStyles.s29]}>Save as video</Text>
                       </TouchableOpacity>

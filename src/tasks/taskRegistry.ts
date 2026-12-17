@@ -85,7 +85,7 @@ export function migrateTaskState(persisted: unknown, version = 0): Pick<State, '
   };
 }
 
-const INTERRUPTED_MESSAGE = 'Android ended Atlas while this was running. Start it again from where you began it: items already added are kept and not duplicated.';
+const INTERRUPTED_MESSAGE = 'Android ended Atlantis while this was running. Start it again from where you began it: items already added are kept and not duplicated.';
 const interrupted = (t: Task): Task => (isActive(t) ? touch(t, { status: 'interrupted', error: INTERRUPTED_MESSAGE, retryable: false }) : t);
 
 /**

@@ -20,7 +20,7 @@ export const VercelTokenSection: React.FC = () => {
     <View style={styles.wrap} testID="vercel-token">
       <Text style={[styles.title, { color: colors.text }]}>Vercel</Text>
       <Text style={[styles.meta, { color: colors.textSecondary }]}>
-        {saved ? 'A token is saved. Chats can read your latest deployments.' : 'Add a Vercel token so chats can read deploy status. Atlas only reads; it never deploys.'}
+        {saved ? 'A token is saved. Chats can read your latest deployments.' : 'Add a Vercel token so chats can read deploy status. Atlantis only reads; it never deploys.'}
       </Text>
       <TextInput value={input} onChangeText={setInput} placeholder="Vercel token" placeholderTextColor={colors.textMuted} secureTextEntry autoCapitalize="none" autoCorrect={false}
         style={[styles.input, { color: colors.text, borderColor: colors.border }]} accessibilityLabel="Vercel token" testID="vercel-token-input" />

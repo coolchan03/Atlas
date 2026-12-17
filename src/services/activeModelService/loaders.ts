@@ -126,7 +126,7 @@ async function doLoadLiteRTModel(ctx: TextLoadContext): Promise<void> {
     const preferredBackend = ctx.store.settings.safeModelLoading ? 'cpu' : ctx.store.settings.liteRTBackend;
     const requested = { modelPath: ctx.model.filePath, backend: `litert-${preferredBackend ?? 'cpu'}`, mtp: false, vision: !!(liteRTModel.liteRTVision || liteRTModel.liteRTAudio) };
     await recoverFromPreviousRun();
-    if (isQuarantined(requested)) throw new Error('This LiteRT configuration previously closed Atlas. Choose CPU or Safe Model Loading, or review crash history before retrying.');
+    if (isQuarantined(requested)) throw new Error('This LiteRT configuration previously closed Atlantis. Choose CPU or Safe Model Loading, or review crash history before retrying.');
 
     await beginLoad('litert', ctx.modelId);
     const maxTokens = useAppStore.getState().settings.liteRTMaxTokens ?? 4096;
@@ -352,7 +352,7 @@ export async function doLoadImageModel(ctx: ImageLoadContext): Promise<void> {
     // late native success from leaving an unmanaged image model resident.
     // A timed-out native initializer must settle before it is destroyed.
     if (!/timed out|still being released|Native model cleanup failed/i.test(String(error))) {
-      await onnxImageGeneratorService.unloadModel().catch(() => nativeLoadGate.block('Native image cleanup failed. Restart Atlas before loading another model.'));
+      await onnxImageGeneratorService.unloadModel().catch(() => nativeLoadGate.block('Native image cleanup failed. Restart Atlantis before loading another model.'));
     }
     ctx.onError();
     throw error;

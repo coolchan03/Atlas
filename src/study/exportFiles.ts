@@ -12,7 +12,7 @@ export const MIME_PPTX = 'application/vnd.openxmlformats-officedocument.presenta
 
 /** A file name that is safe on every file system and short enough to read. */
 export function safeFileName(title: string, extension: string): string {
-  const base = title.replace(/[^A-Za-z0-9 _-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Atlas study';
+  const base = title.replace(/[^A-Za-z0-9 _-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Atlantis study';
   return `${base}.${extension}`;
 }
 

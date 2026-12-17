@@ -25,7 +25,7 @@ function body(c: SquareContent): string {
     case 'numeric': return `<p>${esc(c.task)}</p>${list(c.working)}<p class="ans">Answer: ${esc(c.answer)} ${esc(c.unit)}</p>`;
     case 'practice': return `<p>${esc(c.task)}</p><p class="ans">A good answer: ${esc(c.model)}</p>`;
     case 'terms': return `<table>${c.terms.map((t) => '<tr><td>'.concat(String(esc(t.answer)), '</td><td>', String(esc(t.clue)), '</td></tr>')).join('')}</table>`;
-    default: return '<p><i>Practice squares are played in Atlas.</i></p>';
+    default: return '<p><i>Practice squares are played in Atlantis.</i></p>';
   }
 }
 
@@ -35,7 +35,7 @@ export function studyGuideHtml(course: Course): string {
     const heading = sq.unit !== unit ? `<h2>${esc(sq.unit)}</h2>` : '';
     unit = sq.unit;
     const content = course.content[sq.key];
-    return `${heading}<section><h3>${esc(sq.title)}</h3>${content ? body(content) : '<p><i>Not written yet. Open this square in Atlas to write it.</i></p>'}</section>`;
+    return `${heading}<section><h3>${esc(sq.title)}</h3>${content ? body(content) : '<p><i>Not written yet. Open this square in Atlantis to write it.</i></p>'}</section>`;
   }).join('\n');
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(course.title)}</title>
 <style>body{font-family:Georgia,serif;max-width:760px;margin:2em auto;padding:0 1em;line-height:1.5}h1,h2,h3,h4{font-family:Helvetica,Arial,sans-serif;font-weight:600}section{page-break-inside:avoid;margin-bottom:1.5em}

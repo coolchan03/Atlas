@@ -58,5 +58,5 @@ export async function allReportsMarkdown(limit = 500): Promise<{ text: string; c
   const cycles = (await listCycles()).sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1)).slice(0, limit);
   const parts: string[] = [];
   for (const c of cycles) { const r = await readReport(c.dir); if (r) parts.push(cycleMarkdown(r)); }
-  return { text: parts.length ? `# Atlas learning reports\n\nExported ${nowIso()}. ${parts.length} cycle${parts.length === 1 ? '' : 's'}, newest first.\n\n${parts.join('\n\n---\n\n')}\n` : '', cycles: parts.length };
+  return { text: parts.length ? `# Atlantis learning reports\n\nExported ${nowIso()}. ${parts.length} cycle${parts.length === 1 ? '' : 's'}, newest first.\n\n${parts.join('\n\n---\n\n')}\n` : '', cycles: parts.length };
 }

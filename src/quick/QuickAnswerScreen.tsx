@@ -41,7 +41,7 @@ export const QuickAnswerScreen: React.FC<{ deps?: QuickDeps }> = ({ deps }) => {
     <SafeAreaView style={styles.fill} edges={['top']}>
       <ScreenHeader title="Quick answer" />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" testID="quick-screen">
-        <Text style={styles.hint}>Ask a short question. Atlas searches the web first and answers in a few sentences with its sources.</Text>
+        <Text style={styles.hint}>Ask a short question. Atlantis searches the web first and answers in a few sentences with its sources.</Text>
         <TextInput value={question} onChangeText={setQuestion} placeholder="What do you want to know?" style={styles.input} returnKeyType="search" onSubmitEditing={() => { if (question.trim() && !busy) ask(); }} accessibilityLabel="Question" testID="quick-question" />
         <Button title="Answer" onPress={ask} disabled={!question.trim() || busy} testID="quick-ask" />
         {busy ? <ActivityIndicator testID="quick-busy" /> : null}

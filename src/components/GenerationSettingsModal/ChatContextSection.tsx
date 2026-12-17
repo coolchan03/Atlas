@@ -151,7 +151,7 @@ export const ChatContextSection: React.FC = () => {
           <Switch value={toMarkdown} onValueChange={(v) => updateSettings({ convertToMarkdown: v })} testID="convert-to-markdown" />
         </View>
         <TouchableOpacity onPress={convertWorkspace} disabled={!!converting} testID="convert-workspace" accessibilityRole="button" style={styles.convertButton}>
-          <Text style={styles.link}>{converting || 'Convert the Atlas workspace folder to Markdown files'}</Text>
+          <Text style={styles.link}>{converting || 'Convert the Atlantis workspace folder to Markdown files'}</Text>
         </TouchableOpacity>
         <View style={styles.switchRow}>
           <View style={styles.switchText}>

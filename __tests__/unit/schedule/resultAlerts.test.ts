@@ -13,7 +13,7 @@ beforeEach(() => {
 
 it('shows the start of what was found, with markdown taken out', () => {
   const n = resultNotice('Watch: prices', '## Change\n\n**Price** dropped to $40. See [the page](https://x.test).\n```js\ncode\n```');
-  expect(n.title).toBe('Atlas: Watch: prices');
+  expect(n.title).toBe('Atlantis: Watch: prices');
   expect(n.body).toBe('Change Price dropped to $40. See the page.');
   expect(resultNotice('T', 'x'.repeat(400)).body).toHaveLength(PREVIEW_CHARS);
   expect(resultNotice('T', '   ').body).toMatch(/ready/);
@@ -21,7 +21,7 @@ it('shows the start of what was found, with markdown taken out', () => {
 
 it('posts a notice, and stays quiet when switched off or in quiet hours', async () => {
   await expect(notifyResult('Briefing', 'Three things today.')).resolves.toBe(true);
-  expect(postAlert).toHaveBeenCalledWith(expect.stringMatching(/^result-/), 'Atlas: Briefing', 'Three things today.');
+  expect(postAlert).toHaveBeenCalledWith(expect.stringMatching(/^result-/), 'Atlantis: Briefing', 'Three things today.');
   useResultAlerts.setState({ enabled: false });
   await expect(notifyResult('Briefing', 'x')).resolves.toBe(false);
   useResultAlerts.setState({ enabled: true });

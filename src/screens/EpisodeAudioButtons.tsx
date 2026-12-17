@@ -11,7 +11,7 @@ import { shareItem } from '../utils/shareItem';
 import { ErrorState } from '../components/ErrorState';
 
 const minutesText = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))} min`;
-const fileName = (title: string) => `${title.replace(/[^A-Za-z0-9 _-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Atlas briefing'}.wav`;
+const fileName = (title: string) => `${title.replace(/[^A-Za-z0-9 _-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Atlantis briefing'}.wav`;
 
 /** Share the audio file, or save it where the person chooses. */
 export const EpisodeAudioReady: React.FC<{ audio: EpisodeAudio; title: string }> = ({ audio, title }) => {

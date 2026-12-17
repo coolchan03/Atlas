@@ -19,7 +19,7 @@ const itemId = (projectId: string) => `${safe(projectId)}-study`;
 const native = () => {
   const mod = NativeModules.AtlasDevice;
   if (Platform.OS !== 'android' || !mod?.encryptProtectedItem || !mod?.decryptProtectedItem)
-    throw new Error('Updated Android Atlas encryption is required.');
+    throw new Error('Updated Android Atlantis encryption is required.');
   return mod as {
     encryptProtectedItem(kind: string, id: string, plain: string, pin: string, verifier: string): Promise<string>;
     decryptProtectedItem(kind: string, id: string, blob: string, pin: string, verifier: string): Promise<string>;

@@ -30,7 +30,7 @@ export function classifyEntry(name: string, size: number): { kind: EntryKind; re
   if (/\.(zip|rar|7z|tar|gz)$/i.test(name)) return { kind: 'archive', reason: 'A zip inside the zip is not opened automatically. Add it on its own if you want it.' };
   if (QUESTION_FILE.test(name) && QUESTION_NAME.test(name)) return { kind: 'questions', reason: 'Looks like a question bank. You will review the questions before they are saved.' };
   if (DOCUMENT.test(name)) return { kind: 'document', reason: 'A book or notes. It will be added to the project for the tutor and practice.' };
-  return { kind: 'unsupported', reason: 'Atlas cannot read this kind of file.' };
+  return { kind: 'unsupported', reason: 'Atlantis cannot read this kind of file.' };
 }
 
 const emptyCounts = (): Record<EntryKind, number> => ({ document: 0, questions: 0, archive: 0, unsupported: 0, unsafe: 0 });

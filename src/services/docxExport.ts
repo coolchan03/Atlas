@@ -67,7 +67,7 @@ export function paragraphFor(line: string, style: DocumentStyle = 'plain'): stri
 export function docxParts(title: string, markdown: string, style: DocumentStyle = 'plain'): Record<string, string> {
   const look = DOCUMENT_LOOKS[style];
   const rule = look.ruleColor ? `<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="6" w:color="${look.ruleColor}"/></w:pBdr><w:spacing w:after="240"/>` : '';
-  const titleBlock = para(run({ text: title || 'Atlas', bold: true, size: 44, font: look.font, color: look.titleColor }), rule);
+  const titleBlock = para(run({ text: title || 'Atlantis', bold: true, size: 44, font: look.font, color: look.titleColor }), rule);
   const body = [titleBlock, ...markdown.split('\n').map((line) => paragraphFor(line, style))].filter(Boolean).join('');
   return {
     '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
@@ -77,7 +77,7 @@ export function docxParts(title: string, markdown: string, style: DocumentStyle 
 }
 
 /** A file name safe on every phone. */
-export const docxName = (title: string): string => `${replaceControlCharacters(title || 'Atlas', ' ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Atlas'}.docx`;
+export const docxName = (title: string): string => `${replaceControlCharacters(title || 'Atlantis', ' ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Atlantis'}.docx`;
 
 /** Writes the document into the app's cache and returns its path (share it, then delete it). */
 export async function writeDocx(title: string, markdown: string, style: DocumentStyle = 'plain'): Promise<string> {

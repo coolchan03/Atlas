@@ -357,7 +357,7 @@ export const ImageModelTestScreen: React.FC = () => {
                   </Text>
                   <TouchableOpacity onPress={() => {
                     void Share.share({ message:
-                      `Atlas Vulkan probe - ${gpuDiagnostic.detail 
+                      `Atlantis Vulkan probe - ${gpuDiagnostic.detail 
                       }\nDevice list: ${gpuDiagnostic.nativeOutput}` }).catch(() => {});
                   }} style={literalStyles.s16}>
                     <Text style={[{ color: colors.primary }, literalStyles.s12]}>Share GPU diagnostics</Text>

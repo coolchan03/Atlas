@@ -191,7 +191,7 @@ export const TopicsScreen: React.FC = () => {
             </SwipeRow>
           );
         })}
-        {!courses.length && !form && <EmptyState icon="book-open" title="No courses yet" body="Add a course below and Atlas builds the lessons and questions." testID="topics-empty" />}
+        {!courses.length && !form && <EmptyState icon="book-open" title="No courses yet" body="Add a course below and Atlantis builds the lessons and questions." testID="topics-empty" />}
         {!form && <Button title="New course" onPress={() => setForm(true)} testID="course-new" />}
         {!form && <Button title="Open a course someone sent" variant="outline" onPress={openFile} testID="course-import" />}
         {form && (

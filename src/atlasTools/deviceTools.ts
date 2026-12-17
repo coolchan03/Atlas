@@ -182,7 +182,7 @@ export async function writeFile(path: string, content: string, options: boolean 
   const exists = await RNFS.exists(p);
   let preview: { before: string | null; text: string };
   try { preview = await previewFileWrite({ path: p, exists, append, content }); }
-  catch (error) { return `Nothing was written because Atlas could not prepare a safe preview: ${(error as Error).message}`; }
+  catch (error) { return `Nothing was written because Atlantis could not prepare a safe preview: ${(error as Error).message}`; }
   const ok = await confirm(
     append ? 'Add to file?' : exists ? 'Replace file?' : 'Create file?',
     `${p}\n\nChanges to review (+ added, - removed):\n${preview.text}`,

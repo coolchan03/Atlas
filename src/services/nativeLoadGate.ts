@@ -12,7 +12,7 @@ export class NativeLoadGate {
   assertIdle(): void {
     if (this.failure) throw new Error(this.failure);
     if (this.running) throw new Error('A native model load is already in progress.');
-    if (this.recovery) throw new Error('A timed-out model is still being released. Wait for recovery or restart Atlas.');
+    if (this.recovery) throw new Error('A timed-out model is still being released. Wait for recovery or restart Atlantis.');
   }
 
   block(reason: string): void { this.failure = reason; }
@@ -37,7 +37,7 @@ export class NativeLoadGate {
         this.recovery = nativeWork.catch(() => undefined)
           .then(opts.cleanup)
           .then(() => { this.recovery = null; }, () => {
-            this.block('Native model cleanup failed. Restart Atlas before loading another model.');
+            this.block('Native model cleanup failed. Restart Atlantis before loading another model.');
           });
       }
       throw error;

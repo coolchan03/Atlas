@@ -9,11 +9,11 @@ describe('notificationNote', () => {
   it('promises a notification only when they are on and the alarms were handed over', () => {
     expect(notificationNote({ status: 'ready', handedOver: true })).toMatch(/will appear at that time/);
   });
-  it('says no reminder will appear when notifications are off, and that the task still runs with Atlas open', () => {
+  it('says no reminder will appear when notifications are off, and that the task still runs with Atlantis open', () => {
     const note = notificationNote({ status: 'off', handedOver: true });
     expect(note).toMatch(/switched off/);
     expect(note).toMatch(/no reminder will appear/);
-    expect(note).toMatch(/still runs when Atlas is open/);
+    expect(note).toMatch(/still runs when Atlantis is open/);
   });
   it('says so when this phone cannot schedule alarms at all', () => {
     expect(notificationNote({ status: 'unavailable', handedOver: false })).toMatch(/No notification will appear/);

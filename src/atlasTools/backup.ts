@@ -6,7 +6,7 @@ import { NativeModules, Platform } from 'react-native';
 export function portableCrypto() {
   const mod = NativeModules.AtlasDevice;
   if (Platform.OS !== 'android' || !mod?.encryptPortableBackup || !mod?.decryptPortableBackup) {
-    throw new Error('Portable encrypted backups require the updated Android Atlas build.');
+    throw new Error('Portable encrypted backups require the updated Android Atlantis build.');
   }
   return mod as { encryptPortableBackup(text: string, password: string): Promise<string>; decryptPortableBackup(text: string, password: string): Promise<string> };
 }
@@ -215,11 +215,11 @@ async function readPortableBackup(password?: string): Promise<{ data: any; encry
   }else{
     const picked=await readBackupText(file,password);encrypted=picked.encrypted;
     try { data=JSON.parse(picked.text); }
-    catch { throw new Error('This file is damaged: it is not a readable Atlas backup. Nothing was changed.'); }
+    catch { throw new Error('This file is damaged: it is not a readable Atlantis backup. Nothing was changed.'); }
   }
   if (data?.format !== MAGIC || ![1, 2].includes(data.version) || !data.items ||
       typeof data.items !== 'object' || Array.isArray(data.items))
-    throw new Error('This is not a supported Atlas backup file.');
+    throw new Error('This is not a supported Atlantis backup file.');
   validateScopedBackup(data,encrypted);
   return {data,encrypted};
 }

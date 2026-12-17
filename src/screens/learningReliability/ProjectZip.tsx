@@ -26,7 +26,7 @@ export const ProjectZip: React.FC<{ projectId: string }> = ({ projectId }) => {
     try { [file] = await pick({ mode: 'open', allowMultiSelection: false, type: [types.allFiles] }); }
     catch (e: any) { if (isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED) return null; throw e; }
     if (!file) return null;
-    if (!/\.zip$/i.test(file.name || '')) throw new Error('Pick the .zip file Atlas made when the project was exported.');
+    if (!/\.zip$/i.test(file.name || '')) throw new Error('Pick the .zip file Atlantis made when the project was exported.');
     const r = await importProjectZip(file.uri, file.name || 'project.zip');
     return `${r.project}: ${r.documents} document${r.documents === 1 ? '' : 's'} added, ${r.records} learned record${r.records === 1 ? '' : 's'} added (${r.skippedRecords} already here), ${r.notes} note${r.notes === 1 ? '' : 's'}, ${r.questions} study question${r.questions === 1 ? '' : 's'}.`;
   });

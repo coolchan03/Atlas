@@ -52,7 +52,7 @@ export const SlowReplyHint: React.FC = () => {
     return (
       <View style={styles.row} testID="first-test-hint">
         <Icon name="zap" size={11} color={colors.textMuted} />
-        <Text style={[styles.text, { color: colors.textMuted }]}>Atlas can time this model on the CPU, GPU and NPU of this phone and keep the fastest (about a minute).</Text>
+        <Text style={[styles.text, { color: colors.textMuted }]}>Atlantis can time this model on the CPU, GPU and NPU of this phone and keep the fastest (about a minute).</Text>
         <TouchableOpacity onPress={() => navigation.navigate('ModelTest', { modelId })} accessibilityLabel="Test this model's speed on this phone" testID="first-test-run">
           <Text style={[styles.text, { color: colors.primary }]}>Test speed</Text>
         </TouchableOpacity>

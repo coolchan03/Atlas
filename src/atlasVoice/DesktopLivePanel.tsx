@@ -35,7 +35,7 @@ export function DesktopLivePanel({ supportsVision, onClose }: { supportsVision: 
 
   const note = remote ? 'Choose a local vision model. Remote models cannot receive live frames.'
     : !supportsVision ? 'Choose a vision-capable local model.'
-    : status === 'ready' ? (source === 'screen' ? 'Atlas sees your screen. Local only.' : 'Atlas sees your camera. Local only.')
+    : status === 'ready' ? (source === 'screen' ? 'Atlantis sees your screen. Local only.' : 'Atlantis sees your camera. Local only.')
     : status === 'starting' ? 'Starting…' : status;
 
   const pick = (next: DesktopSource) => (

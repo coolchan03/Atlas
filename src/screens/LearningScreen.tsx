@@ -327,7 +327,7 @@ export const LearningScreen: React.FC = () => {
       <TouchableOpacity style={styles.row} accessibilityRole="switch" accessibilityState={{ checked: cfg.keepAwake !== false }} testID="learning-keep-awake"
         onPress={() => setConfig(agentId, { keepAwake: cfg.keepAwake === false })}>
         <Icon name={cfg.keepAwake !== false ? 'check-square' : 'square'} size={18} color={colors.primary} />
-        <Text style={styles.counts}>  Keep the screen on while it learns. When the screen sleeps, Android pauses Atlas and learning stops.</Text>
+        <Text style={styles.counts}>  Keep the screen on while it learns. When the screen sleeps, Android pauses Atlantis and learning stops.</Text>
       </TouchableOpacity>
       <View style={styles.row}>
         <TouchableOpacity

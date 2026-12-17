@@ -131,7 +131,7 @@ export const CanvasDesignerScreen: React.FC = () => {
         <QuickSettings design={design} version={version} onNote={setNote} onChange={(d) => { setDesign(d); bump(); }} />
 
         <Text style={step}>4. Put it on your home screen</Text>
-        <Text style={muted}>Touch and hold your home screen, then Widgets, Atlas canvas. Each one can show a different saved widget: pick it here.</Text>
+        <Text style={muted}>Touch and hold your home screen, then Widgets, Atlantis canvas. Each one can show a different saved widget: pick it here.</Text>
         <PlacedWidgets designs={choices} onNote={setNote} />
 
         <Fold title="Advanced: layers, formulas, values and data" testID="canvas-fold-more">

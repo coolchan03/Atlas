@@ -97,11 +97,11 @@ export const RecordingDetailScreen: React.FC = () => {
         )}
 
         {rec.status === 'done' && rec.segments && (
-          <Card title={rec.labelled ? 'Wrong number of people?' : 'Label speakers'} subtitle="Tell Atlas how many people talked, then label again.">
+          <Card title={rec.labelled ? 'Wrong number of people?' : 'Label speakers'} subtitle="Tell Atlantis how many people talked, then label again.">
             <View style={styles.chips}>
               {PEOPLE.map((n) => (
                 <TouchableOpacity key={n} onPress={() => setPeople(n)} style={[styles.chip, people === n && styles.chipOn]}>
-                  <Text style={people === n ? styles.chipTextOn : styles.chipText}>{n === 0 ? 'Let Atlas decide' : `${n} people`}</Text>
+                  <Text style={people === n ? styles.chipTextOn : styles.chipText}>{n === 0 ? 'Let Atlantis decide' : `${n} people`}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -149,7 +149,7 @@ export const RecordingDetailScreen: React.FC = () => {
         {rec.status === 'done' && !rec.utterances?.length && <Text style={styles.desc}>No speech was found in this recording.</Text>}
         <Button title="Download the audio" variant="ghost" size="small" testID="recording-download-audio"
           onPress={() => { recorderService.saveAudio(id).then(saved).catch(fail('Could not save the audio')); }} />
-        <Text style={styles.meta}>Recordings stay in Atlas's private storage and are not in backups. Download one to keep a copy.</Text>
+        <Text style={styles.meta}>Recordings stay in Atlantis's private storage and are not in backups. Download one to keep a copy.</Text>
       </ScrollView>
     </SafeAreaView>
   );

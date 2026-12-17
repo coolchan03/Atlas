@@ -98,7 +98,7 @@ function MakeMusic() {
     try {
       const composed = await composeMusic(`${prompt} ${STYLES[mood].label}`.trim(), { seconds: duration, style: mood, instruments, onProgress: (detail) => setStatus(`${detail[0].toUpperCase()}${detail.slice(1)}…`) });
       setStatus(composed.via === 'composer' ? 'The composer wrote the score. Checking it against the key and chords…' : 'The AI could not write a usable score; using the built-in composer…');
-      await saveScore(composed.score, composed.via === 'composer' ? 'Atlas composer' : 'built-in composer');
+      await saveScore(composed.score, composed.via === 'composer' ? 'Atlantis composer' : 'built-in composer');
       if (composed.via === 'built-in') Alert.alert('Made with the built-in composer', `${composed.note}${composed.diagnostics?.fallbackReason ? '\n\nWhy: '.concat(String(composed.diagnostics.fallbackReason)) : ''}`);
     } catch (error: any) { Alert.alert('Could not make the music', whatToTry(error)); }
     finally { setBusy(false); setStatus(''); }
@@ -127,7 +127,7 @@ function MakeMusic() {
       if (!Array.isArray(saved?.notes) || !saved.notes.length) throw new Error('This track has no notes to continue.');
       const style = (STYLES[track.mood as StyleMood] ? track.mood : mood) as StyleMood;
       const composed = await composeContinuation(saved as MusicScore, { mood: style });
-      await saveScore(composed.score, 'Atlas composer', scoreSeconds(composed.score));
+      await saveScore(composed.score, 'Atlantis composer', scoreSeconds(composed.score));
     } catch (error: any) { Alert.alert('Could not extend the tune', whatToTry(error)); }
     finally { setBusy(false); setStatus(''); }
   };
@@ -155,7 +155,7 @@ function MakeMusic() {
       if (!Array.isArray(saved?.notes) || !saved.notes.length) throw new Error('This track has no notes to vary (background sounds cannot be varied).');
       const style = (STYLES[track.mood as StyleMood] ? track.mood : mood) as StyleMood;
       const composed = await composeVariation(saved as MusicScore, { mood: style, seconds: track.seconds });
-      await saveScore(composed.score, composed.via === 'composer' ? 'Atlas composer' : 'built-in composer', scoreSeconds(composed.score));
+      await saveScore(composed.score, composed.via === 'composer' ? 'Atlantis composer' : 'built-in composer', scoreSeconds(composed.score));
       if (composed.via === 'built-in') Alert.alert('Made with the built-in composer', `${composed.note}${composed.diagnostics?.fallbackReason ? '\n\nWhy: '.concat(String(composed.diagnostics.fallbackReason)) : ''}`);
     } catch (error: any) { Alert.alert('Could not make a variation', whatToTry(error)); }
     finally { setBusy(false); setStatus(''); }
@@ -255,7 +255,7 @@ function MakeMusic() {
         {settingsOpen && (
           <View style={styles.settings} testID="music-settings">
             <View style={styles.switchRow}>
-              <View style={styles.flex}><Text style={{ color: colors.text }}>Keep playing in the background</Text><Text style={[styles.small, { color: colors.textMuted }]}>The music goes on when you leave Atlas or close it, with controls in the phone's media player.</Text></View>
+              <View style={styles.flex}><Text style={{ color: colors.text }}>Keep playing in the background</Text><Text style={[styles.small, { color: colors.textMuted }]}>The music goes on when you leave Atlantis or close it, with controls in the phone's media player.</Text></View>
               <Switch value={background} onValueChange={(on) => useMusicLibrary.getState().setBackground(on)} accessibilityLabel="Keep playing in the background" testID="music-background-toggle" />
             </View>
             <View style={styles.switchRow}>

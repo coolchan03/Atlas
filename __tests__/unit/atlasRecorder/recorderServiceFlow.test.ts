@@ -70,7 +70,7 @@ describe('recording', () => {
     first.recorderService.acceptConsent();
     await first.recorderService.start();
     first.recorder.stopRecording.mockRejectedValueOnce(new Error('mic'));
-    await expect(first.recorderService.stop()).rejects.toThrow('another part of Atlas used the microphone');
+    await expect(first.recorderService.stop()).rejects.toThrow('another part of Atlantis used the microphone');
     expect(first.live.getState().phase).toBe('idle');
     const second = await load();
     second.recorderService.acceptConsent();
@@ -172,7 +172,7 @@ describe('importing a file', () => {
     expect(await r.recorderService.importFile()).toBeNull();
     r.picked.value = Object.assign(new Error('boom'), { code: 'OTHER' });
     await expect(r.recorderService.importFile()).rejects.toThrow('boom');
-    await expect((await load({ speakers: null })).recorderService.importFile()).rejects.toThrow('updated Android Atlas');
+    await expect((await load({ speakers: null })).recorderService.importFile()).rejects.toThrow('updated Android Atlantis');
     r.live.setState({ phase: 'recording' });
     r.picked.value = [{ uri: 'x', name: 'a.mp3' }];
     expect(await r.recorderService.importFile()).toBeNull();
@@ -197,7 +197,7 @@ describe('speaker models and editing', () => {
     const failing = await load({ speakers: { downloadModels: jest.fn(async () => { throw new Error('offline'); }) } });
     await expect(failing.recorderService.downloadSpeakerModels()).rejects.toThrow('offline');
     expect(failing.live.getState().speakerDownload).toBeNull();
-    await expect((await load({ speakers: null })).recorderService.downloadSpeakerModels()).rejects.toThrow('updated Android Atlas');
+    await expect((await load({ speakers: null })).recorderService.downloadSpeakerModels()).rejects.toThrow('updated Android Atlantis');
   });
 
   it('renames, names speakers, corrects who spoke and removes a recording with its audio', async () => {

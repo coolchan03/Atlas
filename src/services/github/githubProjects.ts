@@ -29,7 +29,7 @@ export function syncGitHubProjects(repos: string[]): void {
     return;
   }
   for (const p of repoProjects()) if (!repos.some((r) => sameRepo(p.githubRepo, r))) deleteOne(p);
-  const folder = githubFolder() ?? store.createProject({ name: GITHUB_FOLDER_NAME, description: 'One folder per GitHub repo Atlas can use.', systemPrompt: '', githubFolder: true });
+  const folder = githubFolder() ?? store.createProject({ name: GITHUB_FOLDER_NAME, description: 'One folder per GitHub repo Atlantis can use.', systemPrompt: '', githubFolder: true });
   // A repo project moved out of the folder (say, the folder was deleted and its contents moved up) goes back in.
   for (const p of repoProjects()) if (p.parentId !== folder.id) useProjectStore.getState().updateProject(p.id, { parentId: folder.id });
   for (const repo of repos) {

@@ -256,7 +256,7 @@ export const AgentEditScreen: React.FC = () => {
             style={styles.input}
             value={formData.name}
             onChangeText={(text) => setFormData({ ...formData, name: text })}
-            placeholder="e.g., Atlas Medic, Survival Guide, Tutor"
+            placeholder="e.g., Atlantis Medic, Survival Guide, Tutor"
             placeholderTextColor={colors.textMuted}
           />
 

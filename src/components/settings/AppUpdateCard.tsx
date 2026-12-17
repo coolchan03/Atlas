@@ -39,7 +39,7 @@ export function AppUpdateCard() {
     try {
       const r = await downloadAndInstall(update, setFraction, (c) => { cancelRef.current = c; });
       setState('available');
-      if (r === 'needs-permission') Alert.alert('One setting first', 'Android needs you to allow installs from Atlas. Turn it on in the screen that just opened, come back, and press Download and install again.');
+      if (r === 'needs-permission') Alert.alert('One setting first', 'Android needs you to allow installs from Atlantis. Turn it on in the screen that just opened, come back, and press Download and install again.');
     } catch (e: any) {
       if (e instanceof UpdateCancelled) { setState('available'); return; }
       setState('error'); setMessage(String(e?.message || e));

@@ -32,7 +32,7 @@ describe('a Word document from text', () => {
 
   it('names the file safely', () => {
     expect(docxName('FAR: Leases / Part 2?')).toBe('FAR Leases Part 2.docx');
-    expect(docxName('   ')).toBe('Atlas.docx');
+    expect(docxName('   ')).toBe('Atlantis.docx');
   });
 });
 
