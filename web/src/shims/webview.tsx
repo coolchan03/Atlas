@@ -4,8 +4,12 @@
  * onLoadEnd, injectJavaScript through a ref). The page talks to the app through window.ReactNativeWebView.postMessage,
  * as it does in the phone's WebView, so the sandbox pages work unchanged. The iframe has scripts only (no same-origin
  * access), so the app reaches into it by message, not by reference.
+ *
+ * On the desktop, a page built from html is not a srcdoc frame: a srcdoc frame inherits the app window's
+ * Content-Security-Policy, which allows no inline scripts, eval or CDN, so the code playground, Python and TypeScript could
+ * never run there. The desktop shell serves each such page from its own address instead (desktop/lib/sandboxPages.cjs).
  */
-import React, { forwardRef, useImperativeHandle, useRef } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 const TAG = 'atlas-webview';
 
@@ -50,6 +54,39 @@ export function iframeSandbox(props: Pick<WebViewProps, 'javaScriptEnabled' | 's
 
 export interface WebViewHandle { injectJavaScript: (script: string) => void }
 
+/** The desktop shell's store for code pages; absent in a plain browser, where srcdoc frames work. */
+export interface SandboxPageHost {
+  register(html: string): Promise<{ id: string; url: string }>;
+  release(id: string): Promise<unknown>;
+}
+
+export function sandboxPageHost(): SandboxPageHost | undefined {
+  const host = (globalThis as { atlasHost?: { sandboxPages?: SandboxPageHost } }).atlasHost?.sandboxPages;
+  return host && typeof host.register === 'function' ? host : undefined;
+}
+
+/** Where a page built from html loads: its desktop address once registered, or srcdoc when no desktop host exists. */
+export type HostedPage = { kind: 'srcdoc' } | { kind: 'pending' } | { kind: 'hosted'; url: string };
+
+/** Registers [html] with the desktop host (when there is one) and releases it when the page changes or goes away. */
+export function useHostedPage(html: string | undefined): HostedPage {
+  const host = html === undefined ? undefined : sandboxPageHost();
+  const [page, setPage] = useState<{ html: string; url: string } | { html: string; failed: true } | null>(null);
+  useEffect(() => {
+    if (!host || html === undefined) return undefined;
+    let live = true;
+    let id: string | undefined;
+    host.register(html).then(
+      (r) => { id = r.id; if (live) setPage({ html, url: r.url }); else void host.release(r.id).catch(() => undefined); },
+      () => { if (live) setPage({ html, failed: true }); },
+    );
+    return () => { live = false; if (id) void host.release(id).catch(() => undefined); };
+  }, [host, html]);
+  if (!host || html === undefined) return { kind: 'srcdoc' };
+  if (!page || page.html !== html) return { kind: 'pending' };
+  return 'url' in page ? { kind: 'hosted', url: page.url } : { kind: 'srcdoc' };
+}
+
 const WebView = forwardRef<WebViewHandle, WebViewProps>(function WebView(props, ref) {
   const frame = useRef<HTMLIFrameElement | null>(null);
   const { source, onMessage, onLoadEnd, style } = props;
@@ -66,14 +103,21 @@ const WebView = forwardRef<WebViewHandle, WebViewProps>(function WebView(props, 
     injectJavaScript: (script: string) => frame.current?.contentWindow?.postMessage({ [TAG]: 'inject', script }, '*'),
   }), []);
   const html = typeof source?.html === 'string' ? wrapHtml(source.html) : undefined;
+  const hosted = useHostedPage(html);
+  const frameStyle = { border: 0, width: '100%', height: '100%', ...(style as object) };
+  // No frame until the desktop address is ready, so onLoadEnd never fires for an empty page the app would then talk to.
+  if (hosted.kind === 'pending') return <div style={frameStyle} />;
+  let target: { srcDoc: string } | { src: string };
+  if (hosted.kind === 'hosted') target = { src: hosted.url };
+  else target = html !== undefined ? { srcDoc: html } : { src: uri ?? 'about:blank' };
   return (
     <iframe
       ref={frame}
       title="Atlantis page"
       sandbox={iframeSandbox(props)}
-      {...(html !== undefined ? { srcDoc: html } : { src: uri ?? 'about:blank' })}
+      {...target}
       onLoad={() => onLoadEnd?.()}
-      style={{ border: 0, width: '100%', height: '100%', ...(style as object) }}
+      style={frameStyle}
     />
   );
 });

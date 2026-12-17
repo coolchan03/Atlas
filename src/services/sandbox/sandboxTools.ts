@@ -122,7 +122,7 @@ async function dispatchRunCode(args: Record<string, unknown>): Promise<string> {
   if (lang.id === 'python') {
     const syntax = pythonReport(code);
     if (!syntax.startsWith('Python check: no syntax problems')) return syntax;
-    return describeRun(await pythonSandbox.run(code));
+    return describeRun(await pythonSandbox.run(code, await inputFor(args)));
   }
   return describeRun(await codeSandbox.run(code, await inputFor(args)));
 }
