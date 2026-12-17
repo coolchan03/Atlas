@@ -35,12 +35,23 @@ const isPrivate = (ip) => {
   if (p.length !== 4 || p.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
   return p[0] === 10 || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168) || (p[0] === 169 && p[1] === 254);
 };
+// A Windows PC often has adapters the phone cannot reach: Hyper-V/WSL switches (172.16-31.x), VirtualBox host-only
+// (192.168.56.x) and adapters without DHCP (169.254.x). Home Wi-Fi addresses go first and those last, so the invitation's
+// first address is the likely one and the phone tries the others after it.
+const addressRank = (ip) => {
+  const p = ip.split('.').map(Number);
+  if (p[0] === 169) return 3;
+  if (p[0] === 172 || (p[0] === 192 && p[1] === 168 && p[2] === 56)) return 2;
+  return p[0] === 192 ? 0 : 1;
+};
+const rankAddresses = (list) => [...new Set(list)].filter(isPrivate)
+  .map((ip, i) => ({ ip, i })).sort((a, b) => addressRank(a.ip) - addressRank(b.ip) || a.i - b.i).map((x) => x.ip);
 function lanAddresses() {
   const out = [];
   for (const list of Object.values(os.networkInterfaces())) {
-    for (const a of list || []) if (a.family === 'IPv4' && !a.internal && isPrivate(a.address)) out.push(a.address);
+    for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(a.address);
   }
-  return [...new Set(out)];
+  return rankAddresses(out);
 }
 
 /** Reads one length-prefixed JSON frame. */
@@ -73,9 +84,9 @@ function writeFrame(socket, data) {
 
 /**
  * One device's sync endpoint. `store` keeps what must survive a restart ({ get(key), set(key, value) } of strings), `onMessage`
- * receives each request that arrives (the app answers it through respond()). Options for tests: port, address, allowLoopback.
+ * receives each request that arrives (the app answers it through respond()). Options for tests: port, address, allowLoopback, log.
  */
-function create({ store, onMessage, port = PORT, address, allowLoopback = false }) {
+function create({ store, onMessage, port = PORT, address, allowLoopback = false, log = (line) => console.warn(line) }) {
   const observed = new Map();
   const awaiting = new Map();
   let server = null;
@@ -124,14 +135,22 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false 
       const source = frame.source;
       let old = null;
       try { old = peerRecord(source); } catch { old = null; }
-      const inviting = !old;
+      let inviting = !old;
       let secret;
       if (inviting) {
         if (Date.now() >= pairingUntil) throw new Error('Pairing invitation expired');
         if (!pairingSecret) throw new Error('Pairing is not enabled');
         secret = pairingSecret;
       } else secret = unb64(old.secret);
-      const body = open(secret, unb64(frame.payload));
+      let body;
+      try { body = open(secret, unb64(frame.payload)); } catch (error) {
+        // The other device unpaired this one on its side only and now pairs again with this device's invitation: the stale
+        // record must not refuse it. Only the current invitation's key is tried, and the person still confirms the code.
+        if (inviting || !pairingSecret || Date.now() >= pairingUntil) throw error;
+        inviting = true;
+        secret = pairingSecret;
+        body = open(secret, unb64(frame.payload));
+      }
       const requestId = crypto.randomUUID();
       const answer = new Promise((resolve, reject) => {
         const timer = setTimeout(() => { awaiting.delete(requestId); reject(new Error('Atlas did not respond to sync')); }, 105000);
@@ -147,7 +166,11 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false 
         peerStore(source, host, peerPort, secret);
         pairingSecret = null;
       } else if (peerPort >= 1 && peerPort <= 65535) peerStore(source, host, peerPort, secret);
-    } catch { /* a refused or broken request just closes; nothing about it is sent back */ } finally { socket.end(); }
+    } catch (error) {
+      // A refused or broken request just closes; nothing about it is sent back. The reason (never the content) is logged, so a
+      // device run can tell a clock difference or a stale pairing from a network problem.
+      log(`[nearby] request refused: ${String((error && error.message) || error)}`);
+    } finally { socket.end(); }
   }
 
   function ensureServer() {
@@ -169,7 +192,11 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false 
         socket.once('error', (e) => { clearTimeout(t); reject(e); });
       });
       await writeFrame(socket, envelope(body, secret));
-      const response = await readFrame(socket);
+      const response = await readFrame(socket).catch((error) => {
+        if (!/closed the connection/.test(error.message)) throw error;
+        // The other device refuses without saying why (see handle): name the usual causes the person can fix.
+        throw new Error('The other device closed the connection without answering. Check that Atlantis is open there, that it still lists this device as paired, and that both clocks are set automatically.');
+      });
       check(response);
       if (response.source !== expected) throw new Error('Wrong sync device replied');
       return open(secret, unb64(response.payload));
@@ -184,17 +211,20 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false 
     },
     async stop() {
       await new Promise((resolve) => (server ? server.close(() => resolve()) : resolve()));
-      server = null; pairingSecret = null;
+      // The invitation outlives a stop: the app stops sync whenever it leaves the foreground, which is exactly when the person
+      // shares the invitation link to the other device. It still expires ten minutes after it was made.
+      server = null;
       return true;
     },
     async invitation() {
       const p = await ensureServer();
-      const ip = address || lanAddresses()[0];
-      if (!ip) throw new Error('Connect the devices to the same local Wi-Fi or hotspot');
+      // Up to three addresses, as the Android app sends: the joining device tries each in turn (pair() below and Android's pair).
+      const ips = address ? [address] : lanAddresses().slice(0, 3);
+      if (!ips.length) throw new Error('Connect the devices to the same local Wi-Fi or hotspot');
       const key = crypto.randomBytes(32);
       pairingSecret = key;
       pairingUntil = Date.now() + 10 * 60 * 1000;
-      return `atlas://sync?id=${ownId}&ip=${ip}&port=${p}&key=${b64(key)}`;
+      return `atlas://sync?id=${ownId}&ip=${ips.join('&ip=')}&port=${p}&key=${b64(key)}`;
     },
     async pair(uriText, payload) {
       const uri = new URL(uriText);
@@ -243,4 +273,4 @@ function create({ store, onMessage, port = PORT, address, allowLoopback = false 
   };
 }
 
-module.exports = { create, seal, open, isPrivate, lanAddresses, PORT };
+module.exports = { create, seal, open, isPrivate, lanAddresses, rankAddresses, PORT };

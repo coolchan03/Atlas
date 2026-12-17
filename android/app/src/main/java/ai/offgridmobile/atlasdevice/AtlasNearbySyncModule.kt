@@ -147,12 +147,22 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
             checkFrame(frame)
             val source = frame.getString("source")
             val old = prefs.getString("peer_" + source, null)
-            val inviting = old == null
-            val secret = if (inviting) {
+            var inviting = old == null
+            var secret = if (inviting) {
                 require(System.currentTimeMillis() < pairingUntil) { "Pairing invitation expired" }
                 pairingSecret ?: throw IllegalStateException("Pairing is not enabled")
             } else decode(peerRecord(source).getString("secret"))
-            val body = decrypt(peerKey(secret), frame.getString("payload"))
+            val body = try {
+                decrypt(peerKey(secret), frame.getString("payload"))
+            } catch (error: Exception) {
+                // The other device unpaired this one on its side only and now pairs again with this phone's invitation:
+                // the stale record must not refuse it. Only the current invitation's key is tried; the person confirms the code.
+                val invite = pairingSecret
+                if (inviting || invite == null || System.currentTimeMillis() >= pairingUntil) throw error
+                inviting = true
+                secret = invite
+                decrypt(peerKey(secret), frame.getString("payload"))
+            }
             val id = UUID.randomUUID().toString()
             val queue = ArrayBlockingQueue<String>(1)
             awaiting[id] = queue
@@ -183,8 +193,11 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
     @Synchronized private fun ensureServer(): Int {
         server?.let { if (!it.isClosed) return it.localPort }
         // Stable port: paired devices reconnect after app restarts without a new QR.
-        val open = ServerSocket(47839)
+        // SO_REUSEADDR only counts when set before bind (ServerSocket(port) binds at once). Without it, reopening after the
+        // app comes back to the foreground fails with "Address already in use" while the last answered requests sit in TIME_WAIT.
+        val open = ServerSocket()
         open.reuseAddress = true
+        try { open.bind(java.net.InetSocketAddress(47839)) } catch (error: Exception) { open.close(); throw error }
         server = open
         workers.execute {
             while (!open.isClosed) {
@@ -212,7 +225,8 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
     @ReactMethod fun stop(promise: Promise) {
         server?.close()
         server = null
-        pairingSecret = null
+        // The invitation outlives a stop: the app stops sync whenever it leaves the foreground, which is exactly when the
+        // person shares the invitation link to the other device (share sheet, messaging app). It still expires after ten minutes.
         promise.resolve(true)
     }
     @ReactMethod fun invitation(promise: Promise) {
@@ -255,6 +269,8 @@ class AtlasNearbySyncModule(private val ctx: ReactApplicationContext) :
                 val port = uri.getQueryParameter("port")?.toIntOrNull() ?: 0
                 val secret = decode(uri.getQueryParameter("key") ?: "")
                 require(id != ownId && id.matches(Regex("[a-zA-Z0-9_-]{8,128}")))
+                // The inviting device stores this one's listening port from the request and refuses a pairing without one.
+                ensureServer()
                 var reached = ""
                 var result: String? = null
                 var lastError: Exception? = null
