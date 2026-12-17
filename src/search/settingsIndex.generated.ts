@@ -37,6 +37,8 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Import a theme", route: "Appearance" },
   { label: "Layout style", route: "Appearance" },
   { label: "Light or dark", route: "Appearance" },
+  { label: "Motion", route: "Appearance" },
+  { label: "Shadows and glow", route: "Appearance" },
   { label: "Show labels under the icons", route: "Appearance" },
   { label: "Spacing", route: "Appearance" },
   { label: "Straight to the point", route: "Appearance" },
