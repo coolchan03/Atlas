@@ -70,6 +70,10 @@ jobs:
       - name: Publish Atlas official release, not prerelease
         run: |
           set -euo pipefail
+          # Builds from before the Atlantis name look only for Atlas-<build>.apk, so the release carries that name too.
+          for apk in official-apk/Atlantis-*.apk; do
+            if [[ "$(basename "$apk")" =~ ^Atlantis-([0-9]+)\.apk$ ]]; then cp "$apk" "official-apk/Atlas-${BASH_REMATCH[1]}.apk"; fi
+          done
           gh release upload "$RELEASE_TAG" official-apk/*.apk -R "$GITHUB_REPOSITORY" --clobber
           gh release edit "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --draft=false --latest
           gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json name,url,isDraft,isPrerelease,assets

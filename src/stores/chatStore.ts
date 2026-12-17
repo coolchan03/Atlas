@@ -4,7 +4,7 @@ import { journalEvent } from '../utils/crashJournal';
 import { create } from 'zustand';
 import { agentProjectFolder } from './agentFolder';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { encryptedChatStorage } from './encryptedChatStorage';
+import { encryptedChatStorage } from './encryptedChatStorage'; import { readBeforeWrite } from './readBeforeWrite';
 import { Message, Conversation, ConversationKind, GenerationMeta } from '../types';
 import { restoreMessagesInConv, nextUpdatedAt } from './chatRestore';
 import { stripStreamingControlTokens, parseModelOutput } from '../utils/messageContent';
@@ -487,7 +487,7 @@ export const useChatStore = create<ChatState>()(
     }),
     {
       name: 'local-llm-chat-storage',
-      storage: skipUnchangedChatWrites(createJSONStorage(() => encryptedChatStorage)!),
+      storage: skipUnchangedChatWrites(createJSONStorage(() => readBeforeWrite(encryptedChatStorage, 'chats'))!),
       partialize: (state) => {
         // Atlas: private chats are never saved.
         const conversations = state.conversations.filter((c) => !c.isPrivate);

@@ -1,4 +1,4 @@
-import { canStartNow, displayTitle, migrateTaskState, persistedTasks, portableTask, progressPercent, trackTask, useTasks } from '../../src/tasks/taskRegistry';
+import { canStartNow, displayTitle, mergeTaskState, migrateTaskState, persistedTasks, portableTask, progressPercent, trackTask, useTasks } from '../../src/tasks/taskRegistry';
 
 const reset = () => useTasks.setState({ tasks: [] });
 beforeEach(reset);
@@ -42,6 +42,24 @@ describe('UX-13 task registry', () => {
 
     expect(useTasks.getState().tasks[0]).toMatchObject({ sessionOnly: true, stage: 'Private appointment with Alex' });
     expect(persistedTasks(useTasks.getState().tasks)).toEqual([]);
+  });
+  it('loads saved jobs that a previous run left queued or running as interrupted, and keeps jobs this run already started', () => {
+    const live = useTasks.getState().start({ type: 'download', title: 'Started before the list loaded' });
+    const saved = [
+      { id: 'old-run', type: 'index', title: 'Indexing', status: 'running', startedAt: 1, updatedAt: 2, completed: 5, total: 10 },
+      { id: 'old-wait', type: 'zip', title: 'Unzip', status: 'queued', startedAt: 1, updatedAt: 2 },
+      { id: 'old-fail', type: 'import', title: 'Import', status: 'failed', error: 'Broken PDF', retryable: true, startedAt: 1, updatedAt: 2 },
+      { id: live, type: 'download', title: 'Saved copy of the live job', status: 'running', startedAt: 1, updatedAt: 2 },
+      null,
+    ];
+    const merged = mergeTaskState({ tasks: saved }, useTasks.getState()).tasks;
+    const by = (id: string) => merged.find((t) => t.id === id)!;
+    expect(merged.map((t) => t.id)).toEqual([live, 'old-run', 'old-wait', 'old-fail']);
+    expect(by(live)).toMatchObject({ status: 'running', title: 'Started before the list loaded' });
+    expect(by('old-run')).toMatchObject({ status: 'interrupted', retryable: false, completed: 5, total: 10 });
+    expect(by('old-wait').status).toBe('interrupted');
+    expect(by('old-fail')).toMatchObject({ status: 'failed', error: 'Broken PDF' });
+    expect(mergeTaskState(undefined, useTasks.getState()).tasks.map((t) => t.id)).toEqual([live]);
   });
   it('removes legacy step-task logs during the task-store migration', () => {
     const migrated = migrateTaskState({ tasks: [
