@@ -1,13 +1,13 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { appendRevision, hydrateArtifacts, libraryWithinBudget, validateArtifactInput, type Artifact, type ArtifactFormat, type ArtifactSource } from './model';
+import { appendRevision, cleanLanguage, hydrateArtifacts, libraryWithinBudget, validateArtifactInput, type Artifact, type ArtifactFormat, type ArtifactSource } from './model';
 import { localUniqueId } from '../utils/uniqueId';
 import { assertPublicPin, registerArtifactReader, livePinScope } from '../pins/privacy';
 
 interface ArtifactState {
   artifacts: Artifact[];
-  create: (input: {title:string;format:ArtifactFormat;text:string;source?:ArtifactSource}) => string;
+  create: (input: {title:string;format:ArtifactFormat;text:string;source?:ArtifactSource;language?:string}) => string;
   save: (id:string, expected:string, input:{title:string;text:string}) => void;
   remove: (id:string) => void;
 }
@@ -26,6 +26,8 @@ export const useArtifacts = create<ArtifactState>()(persist((set,get)=>({
     }
     const id = localUniqueId('artifact');
     const artifact: Artifact = {id,title:checked.title,format:checked.format,source,revisions:[{id:localUniqueId('revision'),text:checked.text,createdAt:Date.now()}]};
+    const language = checked.format === 'code' ? cleanLanguage(input.language) : undefined;
+    if (language) artifact.language = language;
     const artifacts = [artifact,...get().artifacts];
     checkBudget(artifacts); set({artifacts}); return id;
   },
