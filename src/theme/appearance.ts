@@ -88,7 +88,7 @@ export const PALETTES: Array<{ id: PaletteId; name: string; light?: Surfaces; da
   // components read colours from the theme, so any other palette, accent or imported theme replaces it everywhere.
   { id: 'atlantis', name: 'Atlantis (default)',
     light: surfaces(['#F4F7F8', '#FFFFFF', '#E8EEF1', '#DCE5EA', '#D5DEE4', '#C2CED6']),
-    dark: surfaces(['#0A0F1E', '#111A2D', '#18233B', '#202D49', '#22304A', '#2C3C5B']) },
+    dark: surfaces(['#0A1426', '#10203A', '#172A47', '#1E3453', '#213858', '#2B4566']) },
   { id: 'classic', name: 'Quiet' },
   // The original Atlas look: cream paper by day, deep navy at night.
   { id: 'atlas-classic', name: 'Atlas classic',
