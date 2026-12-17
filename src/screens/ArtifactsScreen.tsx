@@ -10,6 +10,7 @@ import {exportArtifact} from '../artifacts/export';
 import type {DocumentStyle} from '../services/docxExport';
 import {chooseDocumentLook} from '../services/documentLook';
 import {RevisionComparison} from '../artifacts/RevisionComparison';
+import {ArtifactSourceLink} from '../artifacts/ArtifactSourceLink';
 import {isPublicPinSource,livePinScope} from '../pins/privacy';
 import type {Artifact, ArtifactFormat} from '../artifacts/model';
 import type {RootStackParamList} from '../navigation/types';
@@ -107,6 +108,7 @@ function ArtifactEditor({artifact,close,draft}:{artifact?:Artifact;close:()=>voi
       <Button title="Save" size="small" onPress={save} disabled={busy||!title.trim()||!text.trim()||!dirty} testID="artifact-save"/>
     </View>
     <TextInput value={title} onChangeText={setTitle} maxLength={100} placeholder="Title" placeholderTextColor={colors.textMuted} style={[s.input,{color:colors.text,borderColor:colors.border}]} testID="artifact-title"/>
+    {!!artifact&&<ArtifactSourceLink source={artifact.source}/>}
     {!artifact&&<View style={s.bar}>{FORMATS.map(f=><TouchableOpacity key={f} onPress={()=>setFormat(f)} accessibilityRole="radio" accessibilityState={{selected:format===f}}><Text style={{color:format===f?colors.primary:colors.textMuted}}>{f}</Text></TouchableOpacity>)}</View>}
     <View style={s.bar}><Button title={preview?'Edit':'Preview'} size="small" variant="ghost" onPress={()=>setPreview(v=>!v)}/>
       {!!artifact&&<Text style={[s.flex,{color:colors.textMuted}]}>{artifact.revisions.length} saved versions</Text>}

@@ -3,6 +3,7 @@ import { tableChart } from '../study/chart';
 import { CodePreview } from './CodePreview';
 import { LivePicture } from './LivePicture';
 import React, { useCallback, useMemo } from 'react';
+import { CodeBlockView } from './codeView/CodeBlockView';
 import { Clipboard, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Markdown from '@ronradtke/react-native-markdown-display';
 import { useTheme } from '../theme';
@@ -105,13 +106,8 @@ const selectableRules = {
       {(node.sourceInfo?.trim() === 'html' || node.sourceInfo?.trim() === 'css') && (
         <CodePreview language={node.sourceInfo.trim()} code={trimTrailingNewline(node.content)} />
       )}
-      {/* Code keeps its line breaks and indentation, so a wide line scrolls sideways instead of running off the screen. */}
-      <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator style={markdownLayout.codeScroll}>
-        <Text style={[inheritedStyles, styles.fence, markdownLayout.codeText]} selectable>
-          {trimTrailingNewline(node.content)}
-        </Text>
-      </ScrollView>
-      <CopyActions testID="copy-code" actions={[{ label: 'Copy code', text: () => trimTrailingNewline(node.content) }]} />
+      {/* Code keeps its line breaks and indentation; a long block starts folded, with line numbers, find and save. */}
+      <CodeBlockView code={trimTrailingNewline(node.content)} info={node.sourceInfo} textStyle={[inheritedStyles, styles.fence, markdownLayout.codeText]} />
     </View>
   )),
   code_block: (node: any, _children: any, ...[, styles, inheritedStyles = {}]: any[]) => (
