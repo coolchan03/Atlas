@@ -18,13 +18,19 @@ import { useWorkspace } from './workspaceStore';
 /** Lets a screen know it is inside a tablet pane (so it does not add a second document reader of its own, for example). */
 export const InWorkspacePane = createContext<WorkspacePlan | null>(null);
 export const useWorkspacePane = (): WorkspacePlan | null => useContext(InWorkspacePane);
+/** The pane host a screen sits in (what is opened beside is kept per host). */
+export const WorkspaceHostId = createContext<string | null>(null);
+export const useWorkspaceHostId = (): string | null => useContext(WorkspaceHostId);
 
 interface Props {
+  /** Stable id of this host: what is opened beside it is kept under this id. */
+  hostId: string;
   list?: React.ReactNode;
   main: React.ReactNode;
   context?: React.ReactNode;
   hasMain: boolean;
-  hasContext: boolean;
+  /** Shown over the item when something could open beside it and nothing is (the "Open beside" button). */
+  overlay?: React.ReactNode;
   /** Width the list would like. */
   listWidth?: number;
   /** For tests and the first frame: the box in window coordinates before it is measured. */
@@ -48,7 +54,8 @@ export function useWorkspacePlan(box: PaneRect, { hasMain, hasContext, noList, l
   );
 }
 
-export const AdaptivePanes: React.FC<Props> = ({ list, main, context, hasMain, hasContext, listWidth, initialBox, testID }) => {
+export const AdaptivePanes: React.FC<Props> = ({ hostId, list, main, context, hasMain, overlay, listWidth, initialBox, testID }) => {
+  const hasContext = useWorkspace((s) => !!s.besides[hostId]);
   const { colors } = useTheme();
   const window = useWindowDimensions();
   const shell = useShell();
@@ -74,9 +81,9 @@ export const AdaptivePanes: React.FC<Props> = ({ list, main, context, hasMain, h
   // Something can open beside the chat here only if this layout would show it next to the chat (not instead of it).
   const focused = useFocusedSafe();
   const probe = useWorkspacePlan(box, { hasMain: true, hasContext: true, noList, listWidth });
-  const capable = focused && probe.context.visible && probe.main.visible;
+  const capable = context !== undefined && focused && probe.context.visible && probe.main.visible;
   const register = useWorkspace((s) => s.registerBesideHost);
-  useEffect(() => (capable ? register() : undefined), [capable, register]);
+  useEffect(() => (capable ? register(hostId) : undefined), [capable, register, hostId]);
 
   const slot = (s: Slot, id: string, node: React.ReactNode) => (
     <View
@@ -95,14 +102,19 @@ export const AdaptivePanes: React.FC<Props> = ({ list, main, context, hasMain, h
   );
 
   return (
+    <WorkspaceHostId.Provider value={hostId}>
     <InWorkspacePane.Provider value={plan}>
       <View ref={ref} style={styles.box} onLayout={onLayout} testID={testID ?? 'workspace'}>
         {noList ? null : slot(plan.list, 'list', list)}
         {slot(plan.main, 'main', main)}
         {context === undefined ? null : slot(plan.context, 'context', context)}
+        {overlay && capable && !hasContext && plan.main.visible && !plan.context.visible ? (
+          <View pointerEvents="box-none" style={[styles.slot, { left: plan.main.x, top: plan.main.y, width: plan.main.width, height: plan.main.height }]}>{overlay}</View>
+        ) : null}
         {plan.hinge ? <View pointerEvents="none" testID={`${testID ?? 'workspace'}-hinge`} style={[styles.slot, { left: plan.hinge.x, top: plan.hinge.y, width: plan.hinge.width, height: plan.hinge.height }]} /> : null}
       </View>
     </InWorkspacePane.Provider>
+    </WorkspaceHostId.Provider>
   );
 };
 

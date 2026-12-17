@@ -156,7 +156,7 @@ export const ChatsListScreen: React.FC = () => {
   // The open chat is kept in the workspace store, so folding, rotating or resizing never loses it.
   const pane = useWorkspace((s) => s.chat);
   const setPane = useWorkspace((s) => s.setChat);
-  const closePane = useCallback(() => { setPane(null); closeBeside(); }, [setPane]);
+  const closePane = useCallback(() => { setPane(null); closeBeside('chats'); }, [setPane]);
 
   const openChat = (route: PaneRoute) => {
     if (split) setPane(route);

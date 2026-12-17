@@ -15,7 +15,7 @@ function openFullScreen(language: 'html' | 'css', code: string): void {
 /** Shows HTML or CSS as a page. Scripts are off, so a preview cannot run code or reach the network by itself. */
 export function CodePreview({ language, code, height = 320 }: { language: 'html' | 'css'; code: string; height?: number }) {
   const inPanel = useInBesidePane();
-  const beside = useWorkspace((s) => s.besideHosts > 0);
+  const beside = useWorkspace((s) => s.hosts.length > 0);
   return (
     <View style={[styles.frame, { height }]} testID="code-preview">
       <WebView originWhitelist={['about:*']} source={{ html: previewDocument(language, code) }} javaScriptEnabled={false} testID="code-preview-page" />

@@ -21,7 +21,7 @@ import { useShellPrefs } from '../design/shellPrefs';
 import { AdaptivePanes, useWorkspacePane, useWorkspacePlan } from '../tablet/AdaptivePanes';
 import { ContextPane } from '../tablet/ContextPane';
 import { LIST_PANE_WIDTH } from '../tablet/workspacePlan';
-import { useWorkspace, type PaneRoute } from '../tablet/workspaceStore';
+import type { PaneRoute } from '../tablet/workspaceStore';
 
 export type { PaneRoute } from '../tablet/workspaceStore';
 export { LIST_PANE_WIDTH } from '../tablet/workspacePlan';
@@ -56,16 +56,15 @@ const SidePanelToggle: React.FC = () => {
 
 /** The list column and, on wide or unfolded screens, the chat pane and the side panel beside it. */
 export const ChatsSplitFrame: React.FC<{ split: boolean; pane: PaneRoute | null; onClose: () => void; children: React.ReactNode }> = ({ pane, onClose, children }) => {
-  const hasContext = useWorkspace((s) => !!s.beside);
   return (
     <AdaptivePanes
+      hostId="chats"
       testID="chats-workspace"
       listWidth={LIST_PANE_WIDTH}
       hasMain={!!pane}
-      hasContext={hasContext}
       list={<View style={styles.list}><View style={styles.list}>{children}</View><SidePanelToggle /></View>}
       main={<ChatsSplitPane pane={pane} onClose={onClose} />}
-      context={<ContextPane />}
+      context={<ContextPane kind="chat" />}
     />
   );
 };

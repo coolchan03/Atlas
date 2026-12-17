@@ -3,63 +3,80 @@
  * gets its selection back when the window grows again (docs/design/ATLANTIS_DESIGN_SYSTEM.md, "Keeping state").
  *
  * - chat: the chat open beside the chat list.
- * - beside: a preview, artifact or document opened next to the chat (spec part 11, tablet side-by-side viewing).
+ * - besides: per pane host (the chat list, a chat, a document, a tool), what is open next to it (spec part 11, addendum
+ *   part 4): a preview, an artifact, a document, a calculator, the data grid, the assistant chat...
  *
- * openBeside() is what a widget or artifact calls instead of navigating: when a pane host on screen can show it next to
- * the chat it goes there, otherwise it opens full screen exactly as before (phones, narrow windows).
+ * openBeside() is what a widget, a tool or an artifact calls instead of navigating: when the screen in front can show it
+ * next to itself it goes there, otherwise it opens full screen exactly as before (phones, narrow windows).
  */
 import { create } from 'zustand';
 import { navigationRef } from '../utils/navigationRef';
 
 export interface PaneRoute { conversationId?: string; privateChat?: boolean }
 
-/** Screens that can open beside a chat. Each is the existing full-screen screen, given the route it would have had. */
-export type BesideScreen = 'CodePreview' | 'Artifacts' | 'DocumentPreview' | 'ProjectDocuments';
+/** Screens that can open beside another. Each is the existing full-screen screen, given the route it would have had. */
+export type BesideScreen =
+  | 'CodePreview' | 'Artifacts' | 'DocumentPreview' | 'ProjectDocuments'
+  | 'Chat' | 'FieldCalc' | 'CodeSandbox' | 'Database' | 'TaskCenter';
 export interface BesideContent { screen: BesideScreen; params?: object; title: string }
 
 interface WorkspaceState {
   chat: PaneRoute | null;
-  beside: BesideContent | null;
-  /** Pane hosts on screen that can show something beside the chat right now. */
-  besideHosts: number;
+  /** What is open beside each host, by host id. */
+  besides: Record<string, BesideContent>;
+  /** Hosts that can show something beside themselves right now, the one in front last. */
+  hosts: string[];
   setChat: (chat: PaneRoute | null) => void;
-  showBeside: (content: BesideContent | null) => void;
-  registerBesideHost: () => () => void;
+  setBeside: (host: string, content: BesideContent | null) => void;
+  registerBesideHost: (host: string) => () => void;
 }
 
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   chat: null,
-  beside: null,
-  besideHosts: 0,
+  besides: {},
+  hosts: [],
   setChat: (chat) => set({ chat }),
-  showBeside: (beside) => set({ beside }),
-  registerBesideHost: () => {
-    set({ besideHosts: get().besideHosts + 1 });
-    let done = false;
-    return () => {
-      if (done) return;
-      done = true;
-      set({ besideHosts: Math.max(0, get().besideHosts - 1) });
-    };
+  setBeside: (host, content) => {
+    const besides = { ...get().besides };
+    if (content) besides[host] = content; else delete besides[host];
+    set({ besides });
+  },
+  registerBesideHost: (host) => {
+    set({ hosts: [...get().hosts.filter((h) => h !== host), host] });
+    return () => set({ hosts: get().hosts.filter((h) => h !== host) });
   },
 }));
 
-const TITLES: Record<BesideScreen, string> = { CodePreview: 'Preview', Artifacts: 'Artifact', DocumentPreview: 'Document', ProjectDocuments: 'Project documents' };
+export const BESIDE_TITLES: Record<BesideScreen, string> = {
+  CodePreview: 'Preview', Artifacts: 'Artifacts', DocumentPreview: 'Document', ProjectDocuments: 'Project documents',
+  Chat: 'Assistant', FieldCalc: 'Calculator', CodeSandbox: 'Code sandbox', Database: 'Data', TaskCenter: 'Tasks',
+};
 
-/** True when opening something now would show it beside the chat instead of full screen. */
-export const canOpenBeside = (): boolean => useWorkspace.getState().besideHosts > 0;
+/** Has no full-screen route of its own (only shown beside). */
+const PANEL_ONLY = new Set<BesideScreen>(['ProjectDocuments']);
 
-/** Opens a screen beside the chat on a wide or unfolded screen, or full screen otherwise. Returns where it went. */
+/** The host in front that can show something beside itself, if any. */
+export const frontHost = (): string | undefined => { const h = useWorkspace.getState().hosts; return h[h.length - 1]; };
+
+/** True when opening something now would show it beside the screen in front instead of full screen. */
+export const canOpenBeside = (): boolean => frontHost() !== undefined;
+
+/** Opens a screen beside the one in front on a wide or unfolded screen, or full screen otherwise. Returns where it went. */
 export function openBeside(screen: BesideScreen, params?: object, title?: string): 'beside' | 'fullScreen' | 'none' {
-  if (canOpenBeside()) {
-    useWorkspace.getState().showBeside({ screen, params, title: title ?? TITLES[screen] });
+  const host = frontHost();
+  if (host) {
+    useWorkspace.getState().setBeside(host, { screen, params, title: title ?? BESIDE_TITLES[screen] });
     return 'beside';
   }
-  if (screen === 'ProjectDocuments') return 'none'; // the documents reader has no full-screen route
+  if (PANEL_ONLY.has(screen)) return 'none';
   try { (navigationRef as any).navigate(screen, params); return 'fullScreen'; } catch { return 'none'; }
 }
 
-export const closeBeside = (): void => useWorkspace.getState().showBeside(null);
+/** Closes what is open beside a host (the one in front when none is named). */
+export const closeBeside = (host?: string): void => {
+  const id = host ?? frontHost();
+  if (id) useWorkspace.getState().setBeside(id, null);
+};
 
 /** For tests. */
-export const resetWorkspace = (): void => useWorkspace.setState({ chat: null, beside: null, besideHosts: 0 });
+export const resetWorkspace = (): void => useWorkspace.setState({ chat: null, besides: {}, hosts: [] });

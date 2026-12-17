@@ -7,7 +7,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { workspaceDocument, workspaceDocuments } from '../services/rag/documentWorkspace';
 import type { RagDocument } from '../services/rag';
 import { ErrorState } from './ErrorState';
-import { useWorkspacePane } from '../tablet/AdaptivePanes';
+import { useWorkspaceHostId, useWorkspacePane } from '../tablet/AdaptivePanes';
 import { closeBeside, useWorkspace } from '../tablet/workspaceStore';
 
 const PAGE = 6000;
@@ -65,16 +65,17 @@ export function TabletDocumentPane({ projectId, children }: { projectId?: string
   const [open, setOpen] = useState(false);
   const [ratio, setRatio] = useState(0.34);
   useEffect(() => { setOpen(false); }, [projectId]);
-  const besideDocs = useWorkspace(s => s.beside?.screen === 'ProjectDocuments');
-  const canBeside = useWorkspace(s => s.besideHosts > 0);
-  const hasBeside = useWorkspace(s => !!s.beside);
+  const host = useWorkspaceHostId() ?? '';
+  const besideDocs = useWorkspace(s => s.besides[host]?.screen === 'ProjectDocuments');
+  const canBeside = useWorkspace(s => s.hosts.includes(host));
+  const hasBeside = useWorkspace(s => !!s.besides[host]);
   if (inPanes) {
     // The panes have a side panel of their own: the documents open there instead of splitting the chat pane again.
     const offer = !!projectId && !protectedProject && canBeside && !(inPanes.context.visible && !hasBeside);
     return <View style={styles.wrapper}>
       {offer && <View style={styles.controls}>
         <TouchableOpacity style={[styles.control, { borderColor: colors.border }]} testID="tablet-document-toggle" accessibilityRole="button"
-          onPress={() => (besideDocs ? closeBeside() : useWorkspace.getState().showBeside({ screen: 'ProjectDocuments', params: { projectId }, title: 'Project documents' }))}>
+          onPress={() => (besideDocs ? closeBeside(host) : useWorkspace.getState().setBeside(host, { screen: 'ProjectDocuments', params: { projectId }, title: 'Project documents' }))}>
           <Text style={{ color: colors.primary }}>{besideDocs ? 'Hide document reader' : 'Show document reader'}</Text>
         </TouchableOpacity>
       </View>}

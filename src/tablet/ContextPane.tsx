@@ -1,12 +1,12 @@
 /**
- * The side panel next to a chat on tablets and unfolded foldables (spec parts 5, 6 and 11).
+ * The side panel next to a chat, a document or a tool on tablets and unfolded foldables (spec parts 5, 6, 11; addendum 4).
  *
- * When a preview, an artifact or a document was opened beside the chat, it shows that, using the same screen the phone
- * opens full screen (given the route it would have had), so nothing is rebuilt. Otherwise, on a three-pane layout, it shows
- * what belongs to the open chat: its project's documents and the artifacts saved from it.
+ * When something was opened beside, it shows that, using the same screen a phone opens full screen (given the route it
+ * would have had), so no tool is built twice and its own state and controls work as usual, with no chat needed.
+ * Otherwise it offers what can open beside, and next to a chat it also shows that chat's project documents and artifacts.
  */
-import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { NavigationContext, NavigationRouteContext, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useTheme } from '../theme';
@@ -15,31 +15,46 @@ import { useShell } from '../design/useShell';
 import { useChatStore } from '../stores';
 import { useArtifacts } from '../artifacts/store';
 import { DocumentReader } from '../components/TabletDocumentPane';
-import { closeBeside, openBeside, useWorkspace, type BesideContent } from './workspaceStore';
-
+import { useWorkspaceHostId } from './AdaptivePanes';
 import { InBesidePane } from './besideContext';
+import { BESIDE_TITLES, closeBeside, useWorkspace, type BesideContent, type BesideScreen } from './workspaceStore';
 
-function besideComponent(screen: BesideContent['screen']): React.ComponentType<any> {
-  // Loaded when shown, so the side panel does not pull every screen in.
+const ProjectDocuments: React.FC<{ route: { params?: { projectId?: string } } }> = ({ route }) =>
+  (route.params?.projectId ? <DocumentReader projectId={route.params.projectId} /> : null);
+
+/** Loaded when shown, so the side panel does not pull every screen in. */
+function besideComponent(screen: BesideScreen): React.ComponentType<any> {
   switch (screen) {
     case 'CodePreview': return require('../components/CodePreviewScreen').CodePreviewScreen;
     case 'Artifacts': return require('../screens/ArtifactsScreen').ArtifactsScreen;
     case 'DocumentPreview': return require('../screens/DocumentPreviewScreen').DocumentPreviewScreen;
     case 'ProjectDocuments': return ProjectDocuments;
+    case 'Chat': return require('../screens/ChatScreen').ChatScreen;
+    case 'FieldCalc': return require('../screens/FieldCalcScreen').FieldCalcScreen;
+    case 'CodeSandbox': return require('../screens/CodeSandboxScreen').CodeSandboxScreen;
+    case 'Database': return require('../database/DatabaseScreen').DatabaseScreen;
+    case 'TaskCenter': return require('../tasks/TaskCenterScreen').TaskCenterScreen;
   }
 }
 
-const ProjectDocuments: React.FC<{ route: { params?: { projectId?: string } } }> = ({ route }) =>
-  (route.params?.projectId ? <DocumentReader projectId={route.params.projectId} /> : null);
+/** What a person can open beside their work by hand. Each one works by its own controls; the assistant is one choice. */
+export const BESIDE_CHOICES: Array<{ screen: BesideScreen; icon: string; hint: string }> = [
+  { screen: 'Artifacts', icon: 'folder', hint: 'Documents, code and files you saved' },
+  { screen: 'Database', icon: 'grid', hint: 'Tables you can edit cell by cell' },
+  { screen: 'FieldCalc', icon: 'hash', hint: 'Calculators that work offline' },
+  { screen: 'CodeSandbox', icon: 'terminal', hint: 'Run code and see its output' },
+  { screen: 'TaskCenter', icon: 'check-square', hint: 'Running, queued and finished tasks' },
+  { screen: 'Chat', icon: 'message-circle', hint: 'Ask the assistant about what you are working on' },
+];
 
 /** Hosts a full-screen screen inside the panel: its Back closes the panel, everything else goes to the real navigation. */
-const RouteHost: React.FC<{ content: BesideContent }> = ({ content }) => {
+const RouteHost: React.FC<{ content: BesideContent; host: string }> = ({ content, host }) => {
   let parent: ReturnType<typeof useNavigation> | null = null;
   try { parent = useNavigation(); } catch { parent = null; } // eslint-disable-line react-hooks/rules-of-hooks -- always called once
   const navigation = useMemo(() => new Proxy((parent ?? {}) as object, {
-    get: (target, key) => (key === 'goBack' || key === 'pop' ? closeBeside : Reflect.get(target, key)),
-  }) as unknown as NavigationProp<ParamListBase>, [parent]);
-  const route = useMemo(() => ({ key: `beside-${content.screen}`, name: content.screen, params: content.params }), [content]);
+    get: (target, key) => (key === 'goBack' || key === 'pop' ? () => closeBeside(host) : Reflect.get(target, key)),
+  }) as unknown as NavigationProp<ParamListBase>, [parent, host]);
+  const route = useMemo(() => ({ key: `beside-${host}-${content.screen}`, name: content.screen, params: content.params }), [content, host]);
   const Screen = besideComponent(content.screen);
   return (
     <NavigationContext.Provider value={navigation}>
@@ -50,70 +65,126 @@ const RouteHost: React.FC<{ content: BesideContent }> = ({ content }) => {
   );
 };
 
-/** What belongs to the open chat, when nothing was opened beside it. */
-const ChatContext: React.FC = () => {
+/** The list of things that can open beside the current work. */
+export const BesideChoices: React.FC<{ host: string; onPicked?: () => void; exclude?: BesideScreen }> = ({ host, onPicked, exclude }) => {
+  const { colors } = useTheme();
+  const { targetSize } = useShell();
+  const activeChat = useChatStore((s) => s.activeConversationId);
+  return (
+    <View style={styles.choices} testID="beside-choices">
+      <Text style={[styles.heading, { color: colors.text }]}>Open beside</Text>
+      {BESIDE_CHOICES.filter((c) => c.screen !== exclude).map((c) => (
+        <TouchableOpacity key={c.screen} accessibilityRole="button" accessibilityLabel={`Open ${BESIDE_TITLES[c.screen]} beside`}
+          accessibilityHint={c.hint} testID={`beside-choice-${c.screen}`}
+          style={[styles.row, { borderColor: colors.border, minHeight: targetSize }]}
+          onPress={() => {
+            // The assistant opens on the chat in use, or a new one; nothing is sent until the person writes.
+            const params = c.screen === 'Chat' && activeChat ? { conversationId: activeChat } : undefined;
+            useWorkspace.getState().setBeside(host, { screen: c.screen, params, title: BESIDE_TITLES[c.screen] });
+            onPicked?.();
+          }}>
+          <Icon name={c.icon} size={18} color={colors.primary} />
+          <View style={styles.fill}>
+            <Text style={[styles.rowText, { color: colors.text }]}>{BESIDE_TITLES[c.screen]}</Text>
+            <Text style={[styles.hint, { color: colors.textMuted }]}>{c.hint}</Text>
+          </View>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+};
+
+/** What belongs to the open chat: its artifacts and its project's documents. Private and locked chats show nothing. */
+const ChatContext: React.FC<{ host: string }> = ({ host }) => {
   const { colors } = useTheme();
   const conversation = useChatStore((s) => s.conversations.find((c) => c.id === s.activeConversationId));
   const artifacts = useArtifacts((s) => s.artifacts);
   const saved = useMemo(() => (conversation ? artifacts.filter((a) => a.source?.conversationId === conversation.id) : []), [artifacts, conversation]);
-  // Private and locked chats show nothing here: the panel must not reveal what the chat keeps to itself.
   const hidden = !conversation || conversation.isPrivate || !!conversation.pinVerifier;
   const projectId = hidden ? undefined : conversation?.projectId ?? undefined;
-  if (hidden) {
-    return <View style={styles.empty} testID="context-empty"><Text style={[styles.muted, { color: colors.textMuted }]}>Files, documents and artifacts from the open chat show here.</Text></View>;
-  }
   return (
     <ScrollView style={styles.fill} contentContainerStyle={styles.content} testID="context-chat">
-      {saved.length > 0 && <Text style={[styles.heading, { color: colors.text }]}>Artifacts from this chat</Text>}
-      {saved.map((a) => (
+      {!hidden && saved.length > 0 && <Text style={[styles.heading, { color: colors.text }]}>Artifacts from this chat</Text>}
+      {!hidden && saved.map((a) => (
         <TouchableOpacity key={a.id} accessibilityRole="button" accessibilityLabel={`Open ${a.title} beside the chat`}
-          onPress={() => openBeside('Artifacts', { artifactId: a.id }, a.title)}
+          onPress={() => useWorkspace.getState().setBeside(host, { screen: 'Artifacts', params: { artifactId: a.id }, title: a.title })}
           style={[styles.row, { borderColor: colors.border }]} testID={`context-artifact-${a.id}`}>
           <Icon name={a.format === 'code' ? 'code' : 'file-text'} size={16} color={colors.textSecondary} />
-          <Text style={[styles.rowText, { color: colors.text }]} numberOfLines={1}>{a.title}</Text>
+          <Text style={[styles.rowText, styles.fill, { color: colors.text }]} numberOfLines={1}>{a.title}</Text>
         </TouchableOpacity>
       ))}
       {projectId ? <View style={styles.reader}><DocumentReader projectId={projectId} /></View> : null}
-      {!projectId && saved.length === 0 ? <Text style={[styles.muted, { color: colors.textMuted }]}>Code, previews and documents you open from this chat show here, next to it.</Text> : null}
+      <BesideChoices host={host} exclude="Chat" />
     </ScrollView>
   );
 };
 
-export const ContextPane: React.FC<{ testID?: string }> = ({ testID }) => {
+export const ContextPane: React.FC<{ kind?: 'chat' | 'tool'; testID?: string }> = ({ kind = 'tool', testID }) => {
   const { colors } = useTheme();
   const { targetSize } = useShell();
-  const beside = useWorkspace((s) => s.beside);
+  const host = useWorkspaceHostId() ?? 'default';
+  const beside = useWorkspace((s) => s.besides[host]);
   return (
     <InBesidePane.Provider value>
       <View style={[styles.fill, { backgroundColor: colors.surface }]} testID={testID ?? 'context-pane'}>
         {beside ? (
           <View style={[styles.bar, { borderBottomColor: colors.border }]}>
             <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{beside.title}</Text>
-            <TouchableOpacity onPress={closeBeside} accessibilityRole="button" accessibilityLabel="Close side panel"
+            <TouchableOpacity onPress={() => closeBeside(host)} accessibilityRole="button" accessibilityLabel={`Close ${beside.title}`}
               hitSlop={8} style={[styles.close, { minWidth: targetSize, minHeight: targetSize }]} testID="context-close">
               <Icon name="x" size={20} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
         ) : null}
         <View style={styles.fill}>
-          {/* Keyed on what is shown: a different artifact is a new screen, a resize is not. */}
-          {beside ? <RouteHost key={`${beside.screen}-${JSON.stringify(beside.params ?? {})}`} content={beside} /> : <ChatContext />}
+          {/* Keyed on what is shown: another artifact is a new screen, a resize or fold is not. */}
+          {beside ? <RouteHost key={`${beside.screen}-${JSON.stringify(beside.params ?? {})}`} content={beside} host={host} />
+            : kind === 'chat' ? <ChatContext host={host} />
+              : <ScrollView contentContainerStyle={styles.content}><BesideChoices host={host} /></ScrollView>}
         </View>
       </View>
     </InBesidePane.Provider>
   );
 };
 
+/** The small "Open beside" button over a document or tool when the window has room for a second pane. */
+export const OpenBesideButton: React.FC = () => {
+  const { colors, shadows } = useTheme();
+  const { targetSize } = useShell();
+  const host = useWorkspaceHostId() ?? 'default';
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open something beside this" testID="open-beside"
+        onPress={() => setOpen(true)}
+        style={[styles.fab, shadows.medium, { backgroundColor: colors.surface, borderColor: colors.border, minHeight: targetSize, minWidth: targetSize }]}>
+        <Icon name="columns" size={18} color={colors.primary} />
+        <Text style={[styles.rowText, { color: colors.primary }]}>Open beside</Text>
+      </TouchableOpacity>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={[styles.scrim, { backgroundColor: colors.overlay }]} onPress={() => setOpen(false)} accessibilityLabel="Close" accessibilityRole="button">
+          <Pressable style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => undefined}>
+            <BesideChoices host={host} onPicked={() => setOpen(false)} />
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </>
+  );
+};
+
 const styles = StyleSheet.create({
   fill: { flex: 1, minHeight: 0 },
   content: { padding: SPACING.md, gap: SPACING.sm },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl },
-  muted: { ...TYPOGRAPHY.body, textAlign: 'center' },
+  choices: { gap: SPACING.sm },
   heading: { ...TYPOGRAPHY.h3 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: 48 },
-  rowText: { ...TYPOGRAPHY.body, flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, minHeight: 48 },
+  rowText: { ...TYPOGRAPHY.body },
+  hint: { ...TYPOGRAPHY.bodySmall },
   reader: { minHeight: 320 },
   bar: { flexDirection: 'row', alignItems: 'center', paddingLeft: SPACING.md, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { ...TYPOGRAPHY.h3, flex: 1 },
   close: { alignItems: 'center', justifyContent: 'center' },
+  fab: { position: 'absolute', right: SPACING.lg, bottom: SPACING.lg, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, borderRadius: 24, borderWidth: 1 },
+  scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.lg },
+  sheet: { width: '100%', maxWidth: 480, borderRadius: 16, borderWidth: 1, padding: SPACING.lg },
 });

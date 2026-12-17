@@ -44,9 +44,6 @@ import {
   ModelTestScreen,
   DailyBriefScreen,
   ProjectChatsScreen,
-  KnowledgeBaseScreen,
-  ProjectDocumentScreen,
-  DocumentPreviewScreen,
   DownloadManagerScreen,
   ModelSettingsScreen,
   DeviceInfoScreen,
@@ -62,7 +59,6 @@ import { KnowledgeScreen } from '../knowledge/KnowledgeScreen';
 import { BackupScreen } from '../screens/BackupScreen';
 import { AssistantAccessScreen } from '../screens/AssistantAccessScreen';
 import { BackgroundSettingsScreen } from '../screens/BackgroundSettingsScreen';
-import { TaskCenterScreen } from '../tasks/TaskCenterScreen';
 import { TranslatorScreen } from '../translator/TranslatorScreen';
 import { RadioScreen } from '../radio/RadioScreen';
 import { StormWatchScreen } from '../storm/StormWatchScreen';
@@ -73,13 +69,10 @@ import { TeachBackScreen } from '../teachback/TeachBackScreen';
 import { RoundtableScreen } from '../roundtable/RoundtableScreen';
 import { PhotoStudioScreen } from '../photo/PhotoStudioScreen';
 import { OfflineFeedScreen } from '../offlineFeed/OfflineFeedScreen'; import { WidgetDesignerScreen } from '../widgets/WidgetDesignerScreen';
-import { DatabaseScreen } from '../database/DatabaseScreen';
 import { PeopleScreen } from '../crm/PeopleScreen';
 import { CodingRulesScreen } from '../coding/CodingRulesScreen';
-import { CodeSandboxScreen } from '../screens/CodeSandboxScreen';
 import { LearningPathScreen } from '../study/LearningPathScreen';
 import { ResumeToolsScreen } from '../resume/ResumeToolsScreen';
-import { CodePreviewScreen } from '../components/CodePreviewScreen';
 import { WideNavLayout, useChatFirstDesktop, HIDDEN_BAR } from './WideNavLayout';
 import { AccountingImportScreen } from '../accounting/AccountingImportScreen';
 import { TrailScreen } from '../trail/TrailScreen';
@@ -116,7 +109,7 @@ import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
 import { useRegisteredScreens } from './screenRegistry';
 import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
 import { useShell } from '../design/useShell';
-import { TabletChatRoute } from '../tablet/TabletChatRoute'; // the chat, with the side panel beside it on tablets and foldables
+import { BESIDE, TabletChatRoute } from '../tablet/besideRoutes'; // on tablets and foldables, a pane beside the chat and the work screens
 import { MoreScreen, AgentsScreen } from '../shell';
 import { openAppLink } from './appLinks';
 import { RecorderScreen } from '../atlasRecorder/RecorderScreen';
@@ -128,7 +121,6 @@ import { ListeningScreen } from '../language/ListeningScreen';
 import { CallScreen } from '../language/CallScreen';
 import { CrosswordScreen } from '../language/CrosswordScreen';
 import { SearchScreen } from '../search/SearchScreen';
-import { ArtifactsScreen } from '../screens/ArtifactsScreen';
 import { SkillsScreen } from '../skills/SkillsScreen';
 import { ScheduledTasksRoute } from '../tasks/TaskCenterScreen';
 import { GitHubScreen } from '../screens/GitHubScreen';
@@ -145,7 +137,6 @@ import { NoiseMeterScreen } from '../screens/NoiseMeterScreen';
 import { MetalDetectorScreen } from '../screens/MetalDetectorScreen';
 import { PedometerScreen } from '../screens/PedometerScreen';
 import { FieldGuidesScreen } from '../screens/FieldGuidesScreen';
-import { FieldCalcScreen } from '../screens/FieldCalcScreen';
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -383,13 +374,13 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Emergency" component={EmergencyScreen} />
         <RootStack.Screen name="OfflineLibrary" component={OfflineLibraryScreen} />
         <RootStack.Screen name="OfflineFeed" component={OfflineFeedScreen} options={{ headerShown: false }} /><RootStack.Screen name="WidgetDesigner" component={WidgetDesignerScreen} options={{ headerShown: false }} />
-        <RootStack.Screen name="Database" component={DatabaseScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="Database" component={BESIDE.Database} options={{ headerShown: false }} />
         <RootStack.Screen name="People" component={PeopleScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="CodingRules" component={CodingRulesScreen} options={{ headerShown: false }} />
-        <RootStack.Screen name="CodeSandbox" component={CodeSandboxScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="CodeSandbox" component={BESIDE.CodeSandbox} options={{ headerShown: false }} />
         <RootStack.Screen name="LearningPath" component={LearningPathScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="ResumeTools" component={ResumeToolsScreen} options={{ headerShown: false }} />
-        <RootStack.Screen name="CodePreview" component={CodePreviewScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="CodePreview" component={BESIDE.CodePreview} options={{ headerShown: false }} />
         <RootStack.Screen name="AccountingImport" component={AccountingImportScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="SurvivalManual" component={SurvivalManualScreen} />
         <RootStack.Screen name="Phrases" component={PhrasesScreen} />
@@ -420,9 +411,9 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="MyModels" component={MyModelsScreen} />
         <RootStack.Screen name="ModelTest" component={ModelTestScreen} />
         <RootStack.Screen name="DailyBrief" component={DailyBriefScreen} />
-        <RootStack.Screen name="KnowledgeBase" component={KnowledgeBaseScreen} />
-        <RootStack.Screen name="ProjectDocument" component={ProjectDocumentScreen} />
-        <RootStack.Screen name="Artifacts" component={ArtifactsScreen} />
+        <RootStack.Screen name="KnowledgeBase" component={BESIDE.KnowledgeBase} />
+        <RootStack.Screen name="ProjectDocument" component={BESIDE.ProjectDocument} />
+        <RootStack.Screen name="Artifacts" component={BESIDE.Artifacts} />
         <RootStack.Screen name="Recorder" component={RecorderScreen} />
         <RootStack.Screen name="RecordingDetail" component={RecordingDetailScreen} />
         <RootStack.Screen name="Language" component={LanguageScreen} />
@@ -445,7 +436,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Share" component={ShareScreen} />
         <RootStack.Screen name="WordSearch" component={WordSearchScreen} />
         <RootStack.Screen name="WordBook" component={WordBookScreen} />
-        <RootStack.Screen name="DocumentPreview" component={DocumentPreviewScreen} />
+        <RootStack.Screen name="DocumentPreview" component={BESIDE.DocumentPreview} />
         <RootStack.Screen name="ModelSettings" component={ModelSettingsScreen} />
         <RootStack.Screen name="RemoteServers" component={RemoteServersScreen} />
         <RootStack.Screen name="DeviceInfo" component={DeviceInfoScreen} />
@@ -455,7 +446,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Backup" component={BackupScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="AssistantAccess" component={AssistantAccessScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="BackgroundSettings" component={BackgroundSettingsScreen} options={{ headerShown: false }} />
-        <RootStack.Screen name="TaskCenter" component={TaskCenterScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="TaskCenter" component={BESIDE.TaskCenter} options={{ headerShown: false }} />
         <RootStack.Screen name="BriefingPaper" component={BriefingPaperScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Presentations" component={PresentationScreen} />
         <RootStack.Screen name="MusicStudio" component={MusicStudioScreen} options={{ headerShown: false }} />
@@ -479,7 +470,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="MetalDetector" component={MetalDetectorScreen} />
         <RootStack.Screen name="Pedometer" component={PedometerScreen} />
         <RootStack.Screen name="FieldGuides" component={FieldGuidesScreen} />
-        <RootStack.Screen name="FieldCalc" component={FieldCalcScreen} />
+        <RootStack.Screen name="FieldCalc" component={BESIDE.FieldCalc} />
         <RootStack.Screen
           name="DownloadManager"
           component={DownloadManagerScreen}
