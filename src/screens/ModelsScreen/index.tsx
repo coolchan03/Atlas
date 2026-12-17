@@ -3,6 +3,7 @@ import React, { useCallback, useRef } from 'react';
 import { OfflineNote } from '../../components/OfflineNote';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { usePageTopEdges } from '../../phone/phoneTopBar';
 import { useFocusEffect, useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { MainTabParamList } from '../../navigation/types';
 import Icon from 'react-native-vector-icons/Feather';
@@ -25,6 +26,7 @@ const literalStyles = StyleSheet.create({
 
 
 export const ModelsScreen: React.FC = () => {
+  const pageEdges = usePageTopEdges();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const vm = useModelsScreen();
@@ -74,7 +76,7 @@ export const ModelsScreen: React.FC = () => {
   const isShowingDetail = vm.activeTab === 'text' && vm.selectedModel !== null && !twoPane;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']} testID="models-screen">
+    <SafeAreaView style={styles.container} edges={pageEdges} testID="models-screen">
       <OfflineNote what="downloading models" />
       {/* Collapse header/import/tabs when showing model detail - detail has its own header.
            Use height:0 + overflow:hidden instead of unmounting so AttachStep components

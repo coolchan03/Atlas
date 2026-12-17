@@ -2,6 +2,7 @@
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { usePageTopEdges } from '../../phone/phoneTopBar';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../theme';
 import type { LayoutMode } from '../../theme/appearance';
@@ -89,6 +90,7 @@ const FOCUS = ['chat', 'language', 'brief'];
 
 /** Simple, compact, colorful, grid and focus actually change the navigation experience, not just the palette. */
 export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
+  const pageEdges = usePageTopEdges();
   const { colors, isDark } = useTheme();
   const compact = mode === 'compact';
   const grid = mode === 'grid';
@@ -137,7 +139,7 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
     else if (item.screen) navigation.getParent()?.navigate(item.screen);
   };
   return (
-    <SafeAreaView style={[staticStyles.h1, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView style={[staticStyles.h1, { backgroundColor: colors.background }]} edges={pageEdges}>
       <ScreenBackground screenKey="Home" />
       <ScrollView testID={'home-' + mode} scrollEnabled={!drag.dragging} contentContainerStyle={[staticStyles.h14, { padding: look.screenPad }]}>
         <Text style={[staticStyles.h2, { color: colors.text, fontSize: look.title }]}>Atlantis</Text>

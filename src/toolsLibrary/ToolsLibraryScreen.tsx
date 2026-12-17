@@ -3,9 +3,10 @@
  * Search, favorites, recently used and categories; tools and apps can be pinned to Home, or to a project when opened
  * from one (route param pinTo: 'project:<id>'). The same screen serves the phone, tablet and Windows shells.
  */
-import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AccessibilityInfo, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { usePageTopEdges } from '../phone/phoneTopBar';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { SIZES, SPACING, TYPOGRAPHY, radius, widthClassFor } from '../design/tokens';
@@ -24,6 +25,7 @@ const KIND_NOTES: Partial<Record<LibraryKind, string>> = {
 };
 
 export const ToolsLibraryScreen: React.FC = () => {
+  const pageEdges = usePageTopEdges();
   const { colors, shape } = useTheme();
   const navigation = useNavigation<any>();
   const params = (useRoute().params ?? {}) as { pinTo?: string; projectName?: string };
@@ -37,13 +39,26 @@ export const ToolsLibraryScreen: React.FC = () => {
   const pinnedHere = useMemo(() => new Set(pinnedIn(instances, place).map((i) => i.widgetId)), [instances, place]);
   const shown = filterCatalog(items, { query, kind });
   const browsing = !query.trim() && (kind === 'all');
+  const placeName = place === 'home' ? 'Home' : params.projectName ?? 'this project';
+  // Pinning puts the tool on another page, so say where it went; the bookmark's colour alone was easy to miss.
+  const [pinNote, setPinNote] = useState('');
+  useEffect(() => {
+    if (!pinNote) return undefined;
+    AccessibilityInfo.announceForAccessibility?.(pinNote);
+    const timer = setTimeout(() => setPinNote(''), 4000);
+    return () => clearTimeout(timer);
+  }, [pinNote]);
+  const pin = (item: LibraryItem) => {
+    const pinned = togglePin(item.id, place);
+    setPinNote(pinned ? `${item.title} is pinned to ${placeName}.` : `${item.title} is no longer pinned to ${placeName}.`);
+  };
 
   const row = (item: LibraryItem) => (
     <View key={item.id} style={{ width: `${100 / columns}%` }}>
       <View style={styles.cell}>
         <ToolRow item={item} favorite={favorites.includes(item.id)} pinned={pinnedHere.has(item.id)} pinLabel={pinLabel}
           onOpen={() => openLibraryItem(item)} onFavorite={() => useWidgetInstances.getState().toggleFavorite(item.id)}
-          onPin={() => togglePin(item.id, place)} />
+          onPin={() => pin(item)} />
       </View>
     </View>
   );
@@ -55,8 +70,9 @@ export const ToolsLibraryScreen: React.FC = () => {
   ) : null;
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
-      <ScreenHeader title="Tools" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={pageEdges}>
+      {/* Under the phone top bar, which already says Tools, the page has no second title. */}
+      {pageEdges.length || navigation.canGoBack?.() ? <ScreenHeader title="Tools" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} /> : null}
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="tools-library">
         <TextInput testID="tools-search" value={query} onChangeText={setQuery} placeholder="Search tools, apps, skills and agents"
           placeholderTextColor={colors.textMuted} accessibilityLabel="Search tools"
@@ -72,6 +88,7 @@ export const ToolsLibraryScreen: React.FC = () => {
             );
           })}
         </ScrollView>
+        {pinNote ? <Text testID="tools-pin-note" accessibilityLiveRegion="polite" style={[styles.pinNote, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius('md', shape.radius) }]}>{pinNote}</Text> : null}
         {kind !== 'all' && KIND_NOTES[kind] ? <Text style={[styles.note, { color: colors.textSecondary }]}>{KIND_NOTES[kind]}</Text> : null}
         {browsing ? (
           <>
@@ -94,6 +111,7 @@ const styles = StyleSheet.create({
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
   search: { ...TYPOGRAPHY.body, borderWidth: 1, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget },
   chips: { gap: SPACING.xs },
+  pinNote: { ...TYPOGRAPHY.bodySmall, borderWidth: StyleSheet.hairlineWidth, padding: SPACING.md },
   chip: { borderWidth: 1, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget, justifyContent: 'center' },
   chipText: { ...TYPOGRAPHY.label },
   note: { ...TYPOGRAPHY.bodySmall },

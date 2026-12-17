@@ -41,7 +41,10 @@ export const ToolRow: React.FC<Props> = ({ item, favorite, pinned, pinLabel, onO
           </TouchableOpacity>
           <TouchableOpacity testID={`tools-pin-${item.id}`} accessibilityRole="button" accessibilityState={{ selected: pinned }}
             accessibilityLabel={pinned ? `Unpin ${item.title}` : `${pinLabel}: ${item.title}`} onPress={onPin} style={styles.action}>
-            <Icon name="bookmark" size={SIZES.icon.sm} color={pinned ? colors.primary : colors.textMuted} />
+            {/* Pinned shows as a filled mark, so the change is clear at a glance and not only a shade of grey. */}
+            <View style={[styles.pinMark, pinned && { backgroundColor: colors.primary, borderRadius: radius('sm', shape.radius) }]}>
+              <Icon name="bookmark" size={SIZES.icon.sm} color={pinned ? colors.background : colors.textMuted} />
+            </View>
           </TouchableOpacity>
         </View>
       )}
@@ -58,5 +61,6 @@ const styles = StyleSheet.create({
   badge: { ...TYPOGRAPHY.meta, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: SPACING.xs },
   desc: { ...TYPOGRAPHY.meta },
   actions: { flexDirection: 'row', paddingRight: SPACING.xs },
+  pinMark: { padding: SPACING.xs },
   action: { width: SIZES.touchTarget, height: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
 });

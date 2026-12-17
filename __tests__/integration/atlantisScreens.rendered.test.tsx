@@ -32,6 +32,9 @@ it('searches the Tools library, favorites a tool, and pins it to Home or to a pr
   expect(useWidgetInstances.getState().favorites).toContain(calc);
   rtl.fireEvent.press(view.getByTestId(`tools-pin-${calc}`));
   expect(pinnedIn(useWidgetInstances.getState().instances, 'home').map((i: any) => i.widgetId)).toContain(calc);
+  // The bookmark says where the tool went (device feedback: it looked like it did nothing) and shows as pinned.
+  expect(view.getByTestId('tools-pin-note').props.children).toMatch(/pinned to Home/);
+  expect(view.getByTestId(`tools-pin-${calc}`).props.accessibilityState).toMatchObject({ selected: true });
   rtl.fireEvent.press(view.getByTestId(`tools-pin-${calc}`));
   expect(pinnedIn(useWidgetInstances.getState().instances, 'home')).toHaveLength(0);
 

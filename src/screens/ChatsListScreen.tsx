@@ -12,6 +12,7 @@ import { useChatOptions } from '../components/ChatOptions';
 import { useChatPrefs, useVaultSession, visibleConversations } from '../atlasTools/chatPrefs';
 import { formatWait, pinWaitRemaining, recordPinFailure, recordPinSuccess } from '../services/pinThrottle';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { usePageTopEdges } from '../phone/phoneTopBar';
 import { useNavigation, CompositeNavigationProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -83,6 +84,7 @@ function ChatRowContent({ item, nested, project, styles, colors }: { item: Conve
 }
 
 export const ChatsListScreen: React.FC = () => {
+  const pageEdges = usePageTopEdges();
   const navigation = useNavigation<NavigationProp>();
   const focusTrigger = useFocusTrigger();
   const { colors } = useTheme();
@@ -298,7 +300,7 @@ export const ChatsListScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={pageEdges}>
       <ChatsSplitFrame split={split} pane={pane} onClose={closePane}>
       <View style={styles.header}>
         <TouchableOpacity

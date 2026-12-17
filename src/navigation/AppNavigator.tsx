@@ -112,7 +112,7 @@ import { useShellNav } from '../design/useShellNav';
 import { AppReducedMotion } from '../design/AppReducedMotion'; // the motion choice for every reanimated animation
 import { BESIDE, TabletChatRoute } from '../tablet/besideRoutes'; // on tablets and foldables, a pane beside the chat and the work screens
 import { useMotionReduced } from '../design/motion';
-import { MoreScreen, AgentsScreen } from '../shell'; import { phoneTopBarOptions } from '../phone/phoneTopBar';
+import { MoreScreen, AgentsScreen } from '../shell'; import { phoneTopBarOptions, PhoneShellProvider, withPhoneTopBar } from '../phone/phoneTopBar';
 import { ToolsTabScreen } from '../phone/ToolsTabScreen';
 import { openAppLink } from './appLinks';
 import { RecorderScreen } from '../atlasRecorder/RecorderScreen';
@@ -208,6 +208,10 @@ const TAB_PAGES: Partial<Record<NavItemId, React.ComponentType<any>>> = {
   home: AdaptiveHomeScreen, chats: ChatsListScreen, workspace: WorkspaceScreen, models: ModelsScreen, settings: SettingsScreen,
   brief: DailyBriefScreen, agents: AgentsScreen, more: MoreScreen, tools: ToolsTabScreen, // Tools is a page so the phone bar stays; Artifacts and Tasks open full screens
 };
+// Each page learns whether the phone top bar is above it, so it does not add the status-bar gap a second time.
+const TAB_SCREENS = Object.fromEntries(
+  Object.entries(TAB_PAGES).map(([id, Page]) => [id, withPhoneTopBar(id as NavItemId, Page!)]),
+) as Partial<Record<NavItemId, React.ComponentType<any>>>;
 // On a phone every main page carries the Atlantis top bar (mark, place, active agent, emergency); More draws its own.
 const TAB_TEST_IDS: Record<string, string> = {
   HomeTab: 'home-tab', ChatsTab: 'chats-tab', ProjectsTab: 'projects-tab', ModelsTab: 'models-tab', SettingsTab: 'settings-tab',
@@ -250,6 +254,7 @@ const MainTabs: React.FC = () => {
 
   return (
     <View style={mainTabsStyles.container}>
+      <PhoneShellProvider value={shell.kind === 'phone'}>
       <Tab.Navigator
         // Start on the first shown tab that is a real page (a shortcut has no page of its own).
         initialRouteName={(NAV_ITEMS.find((i) => visible.includes(i.id) && TAB_PAGES[i.id]) ?? NAV_ITEMS[0]).route as keyof MainTabParamList}
@@ -280,7 +285,7 @@ const MainTabs: React.FC = () => {
             <Tab.Screen
               key={item.route}
               name={item.route as keyof MainTabParamList}
-              component={TAB_PAGES[id] ?? EmptyTabPage}
+              component={TAB_SCREENS[id] ?? EmptyTabPage}
               options={{
                 tabBarLabel: item.label,
                 tabBarButtonTestID: TAB_TEST_IDS[item.route] ?? `${id}-tab`,
@@ -308,6 +313,7 @@ const MainTabs: React.FC = () => {
           );
         })}
       </Tab.Navigator>
+      </PhoneShellProvider>
     </View >
   );
 };

@@ -134,13 +134,18 @@ describe('Projects and Agents on a phone', () => {
     expect(workspaceMode(false, false, 'agents')).toMatchObject({ tabs: true, showProjects: false, showAgents: true });
   });
 
-  it('Agents is the directory: Atlas first, then the agents to pick from', () => {
+  it('Agents is the directory: your agents first, then a quiet Atlas card, with no second emergency entry', () => {
     const view = inNav(<AgentsScreen />);
-    expect(view.getByTestId('atlas-agent-card')).toBeTruthy();
     const first = useAgentStore.getState().agents.find((a) => !a.id.startsWith('pal'))!;
     expect(view.getAllByText(new RegExp(first.name)).length).toBeGreaterThan(0);
-    fireEvent.press(view.getByTestId('dest-emergency'));
-    expect(mockGo).toHaveBeenCalledWith('Emergency', undefined);
+    expect(view.queryByTestId('dest-emergency')).toBeNull();
+    // Tree order: every agents section comes before the Atlas card.
+    const ids = view.UNSAFE_root.findAll((n) => /^(atlas-agent-card|agents-section-)/.test(String(n.props?.testID ?? '')))
+      .map((n) => String(n.props.testID));
+    expect(ids.findIndex((id) => id.startsWith('agents-section-'))).toBeGreaterThanOrEqual(0);
+    expect(ids.indexOf('atlas-agent-card')).toBeGreaterThan(ids.lastIndexOf(ids.filter((id) => id.startsWith('agents-section-')).pop()!));
+    fireEvent.press(view.getByTestId('atlas-open-workspace'));
+    expect(mockGo).toHaveBeenCalledWith('AtlasHub', undefined);
   });
 });
 

@@ -3,6 +3,7 @@ import { useWideLayout } from '../../hooks/useWideLayout';
 import { TileGrid } from '../../components/TileGrid';
 import { View, Text, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { usePageTopEdges } from '../../phone/phoneTopBar';
 import { Button, Card, CustomAlert, hideAlert } from '../../components';
 import { AnimatedEntry } from '../../components/AnimatedEntry';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
@@ -48,6 +49,7 @@ const headerActions = { flexDirection: 'row' as const, alignItems: 'center' as c
 const headerButton = { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const };
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
+  const pageEdges = usePageTopEdges();
   const focusTrigger = useFocusTrigger();
   const { colors } = useTheme();
   const wide = useWideLayout(1180);
@@ -226,7 +228,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={pageEdges}>
       <View testID="home-screen" style={styles.scrollView}>
         <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
           <View style={styles.header}>

@@ -21,7 +21,7 @@ export const MoreScreen: React.FC = () => {
   const { colors } = useTheme();
   const bar = useBarItems();
   const emergency: Destination[] = [
-    { id: 'emergency', title: 'Emergency', description: 'Atlas: first aid, survival and offline help', icon: 'alert-triangle', onPress: openEmergency, urgent: true },
+    { id: 'emergency', title: 'Emergency', description: 'Atlas: first aid, survival and offline help', icon: 'life-buoy', onPress: openEmergency },
   ];
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
