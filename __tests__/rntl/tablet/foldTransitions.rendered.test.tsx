@@ -16,6 +16,8 @@ import { createConversation } from '../../utils/factories';
 
 const mockNavigate = jest.fn();
 let mockMounts = 0;
+// Chat naming runs on a timer after a chat leaves the pane; it needs a model and would fire after the test ends.
+jest.mock('../../../src/services/autoChatTitle', () => ({ nameChatsInBackground: jest.fn(() => Promise.resolve()) }));
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
   return {
