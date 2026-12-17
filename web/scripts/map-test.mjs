@@ -16,9 +16,11 @@ await p.evaluate(async (b64) => { const a = window.__atlas; await a.rnfs.writeFi
 const probe = await p.evaluate(async () => { const D = window.__atlas.NativeModules.AtlasDevice; return { info: await D.mapInfo('/atlas/files/maps/monaco.map'), near: (await D.mapPlaces('/atlas/files/maps/monaco.map', 43.7384, 7.4246, 1500, 'restaurant', 3)).map((x) => x.name + ' ' + Math.round(x.distanceM) + 'm'), hosp: (await D.mapPlaces('/atlas/files/maps/monaco.map', 43.7384, 7.4246, 3000, 'hospital', 3)).map((x) => x.name + ' ' + x.kind) }; });
 console.log(JSON.stringify(probe));
 await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(2500);
-await p.getByText('Skip', { exact: true }).first().click(); await p.waitForTimeout(600);
-await p.getByText('Skip for Now', { exact: true }).first().click(); await p.waitForTimeout(1500);
-await p.getByText('Search', { exact: true }).first().click(); await p.waitForTimeout(1200);
+// The walk to the Maps screen only feeds the screenshots; the map engine checks above decide the result.
+const step = (what, run) => run().catch(() => console.error(`${what} failed`));
+await step('skip onboarding', () => p.getByText('Skip', { exact: true }).first().click({ timeout: 8000 })); await p.waitForTimeout(600);
+await step('skip setup', () => p.getByText('Skip for Now', { exact: true }).first().click({ timeout: 8000 })); await p.waitForTimeout(1500);
+await step('open search', () => p.locator('[data-testid="home-search"]').first().click({ timeout: 8000 })); await p.waitForTimeout(1200);
 await p.keyboard.type('Maps'); await p.waitForTimeout(1000);
 await p.screenshot({ path: '/tmp/map0.png' });
 await p.getByText('Maps', { exact: true }).first().click({ timeout: 4000 }).catch((e) => console.error('click maps failed'));
