@@ -140,7 +140,6 @@ const copyStyles = StyleSheet.create({
 });
 
 const markdownLayout = StyleSheet.create({
-  codeScroll: { marginVertical: SPACING.sm },
   codeText: { marginVertical: 0 },
   table: { minWidth: '100%' },
   fitTable: { width: '100%' },

@@ -17,7 +17,7 @@ export const ProjectPinnedSection: React.FC<{ projectId: string }> = ({ projectI
   const artifacts = useArtifacts((s) => s.artifacts);
   const conversations = useChatStore((s) => s.conversations);
   const projects = useProjectStore((s) => s.projects);
-  const items = projectPinnedItems(projectId, pins, artifacts, { conversations, projects });
+  const items = projectPinnedItems(projectId, { pins, artifacts }, { conversations, projects });
   if (!items.length) return null;
   const open = (item: (typeof items)[number]) => {
     if (item.kind === 'artifact') navigation.navigate('Artifacts', { artifactId: item.id });

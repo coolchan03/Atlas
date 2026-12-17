@@ -12,7 +12,8 @@ export const MAX_PROJECT_PINNED = 12;
  * Pins and artifacts that came from this project's chats, read where they are kept, so nothing is copied into the project. A chat
  * that has moved to another project, or has become private or locked, drops out. Newest first.
  */
-export function projectPinnedItems(projectId: string, pins: PinLike[], artifacts: ArtifactLike[], scope: { conversations: Conversation[]; projects: Project[] }): PinnedItem[] {
+export function projectPinnedItems(projectId: string, kept: { pins: PinLike[]; artifacts: ArtifactLike[] }, scope: { conversations: Conversation[]; projects: Project[] }): PinnedItem[] {
+  const { pins, artifacts } = kept;
   const inProject = (conversationId: string | null | undefined) => {
     if (!conversationId) return false;
     const chat = scope.conversations.find((c) => c.id === conversationId);
