@@ -3,12 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline } from 'react-native-svg';
 import { useTheme } from '../theme';
 import { chartCaption, parseChart, shares, type ChartSeries, type ChartSpec } from '../study/chart';
+import { HUE } from '../design/hues';
 const literalStyles = StyleSheet.create({
   s1: { height: 10, borderRadius: 5 },
 });
 
 
-const PALETTE = ['#2563EB', '#D97706', '#16A34A', '#DC2626', '#7C3AED', '#0891B2', '#DB2777', '#65A30D'];
+const PALETTE = [HUE.blue600, HUE.amber600, HUE.green600, HUE.red600, HUE.violet600, HUE.cyan600, HUE.pink600, HUE.lime600];
 const st = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 10, padding: 12, marginVertical: 8 }, title: { fontWeight: '600', marginBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', marginTop: 6 }, dot: { width: 10, height: 10, borderRadius: 5, marginRight: 8 },

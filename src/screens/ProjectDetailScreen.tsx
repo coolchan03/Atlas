@@ -40,8 +40,9 @@ import { formatChatDate } from '../utils/formatChatDate';
 import { projectDocumentMarkdown } from '../services/chatDocument';
 import { safeFileName, saveMarkdown } from '../study/exportFiles';
 import { whatToTry } from '../utils/whatToTry';
-const COLOR_FFF = '#fff';
-const COLOR_RGBA_255_255_255_0_85 = 'rgba(255,255,255,0.85)';
+import { ON_COLOR, glaze } from '../design/hues';
+const COLOR_FFF = ON_COLOR;
+const COLOR_RGBA_255_255_255_0_85 = glaze(0.85);
 const literalStyles = StyleSheet.create({
   s1: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 12 },
   s2: { marginLeft: 12, flex: 1 },
@@ -209,12 +210,12 @@ export const ProjectDetailScreen: React.FC = () => {
         onPress={() => navigation.navigate('Study', { projectId })}
         style={[literalStyles.s1, { backgroundColor: colors.primary }]}
       >
-        <Icon name="book-open" size={20} color="#fff" />
+        <Icon name="book-open" size={20} color={ON_COLOR} />
         <View style={literalStyles.s2}>
           <Text style={literalStyles.s3}>Study</Text>
           <Text style={literalStyles.s4}>Ask with sources, study guide, flashcards, quiz, mind map, podcast, video</Text>
         </View>
-        <Icon name="chevron-right" size={18} color="#fff" />
+        <Icon name="chevron-right" size={18} color={ON_COLOR} />
       </TouchableOpacity>
     </>
   );

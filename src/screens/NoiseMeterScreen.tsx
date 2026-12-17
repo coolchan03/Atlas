@@ -19,6 +19,7 @@ import { audioSessionManager } from '../services/audioSessionManager';
 import { ScreenBackground } from '../components/ScreenBackground';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { HUE, NIGHT, ON_COLOR } from '../design/hues';
 
 const DB_MIN = 0;
 const DB_MAX = 120;
@@ -33,7 +34,7 @@ function dbLabel(db: number): string {
 }
 
 /** Text and icon color on the accent-filled Start button. */
-const ON_ACCENT = '#FFFFFF';
+const ON_ACCENT = ON_COLOR;
 
 const literalStyles = StyleSheet.create({
   s1: { flex: 1 },
@@ -59,11 +60,11 @@ export const NoiseMeterScreen: React.FC = () => {
   const [db, setDb] = useState<number | null>(null);
   const barAnim = useRef(new Animated.Value(0)).current;
   const recorderRef = useRef<AudioRecorder | null>(null);
-  const accent = night ? '#FF3B3B' : '#16A34A';
+  const accent = night ? NIGHT.accent : HUE.green600;
 
   const barColor = db === null ? colors.border
-    : db >= 100 ? '#DC2626'
-    : db >= 80 ? '#D97706'
+    : db >= 100 ? HUE.red600
+    : db >= 80 ? HUE.amber600
     : accent;
 
   useEffect(() => {

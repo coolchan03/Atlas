@@ -18,6 +18,7 @@ import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { whatToTry } from '../utils/whatToTry';
 import { getSlot, SLOTS } from '../bootstrap/slotRegistry';
+import { scrim } from '../design/hues';
 
 export const BackupScreen: React.FC = () => {
   const ClonedVoices = getSlot(SLOTS.settingsClonedVoices);
@@ -265,7 +266,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   navItemContent: { flex: 1 },
   navItemTitle: { ...TYPOGRAPHY.body, color: colors.text },
   navItemDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: 2 },
-  backupBackdrop: { flex: 1, justifyContent: 'center' as const, padding: 24, backgroundColor: 'rgba(0,0,0,0.55)' },
+  backupBackdrop: { flex: 1, justifyContent: 'center' as const, padding: 24, backgroundColor: scrim(0.55) },
   backupSheet: { backgroundColor: colors.surface, borderRadius: 14, padding: 20, gap: 14 },
   projectList: { maxHeight: 320 },
   backupTitle: { color: colors.text, fontSize: 18, fontWeight: '600' as const },

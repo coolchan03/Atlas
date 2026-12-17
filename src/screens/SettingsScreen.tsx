@@ -30,6 +30,7 @@ import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { appVersionLabel } from '../utils/appVersion';
 import { SETTINGS_CATEGORIES } from '../settings/settingsCategories';
 import { SettingsSearchResults } from '../settings/SettingsSearchResults';
+import { ON_COLOR } from '../design/hues';
 const literalStyles = StyleSheet.create({
   s1: { minWidth: 150, textAlign: 'right', paddingVertical: 4 },
 });
@@ -291,7 +292,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   proCardText: { flex: 1 },
   proTitleRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm, marginBottom: 2 },
   proBadge: { backgroundColor: colors.primary, borderRadius: 20, paddingHorizontal: SPACING.sm, paddingVertical: 2 },
-  proBadgeText: { ...TYPOGRAPHY.labelSmall, color: '#FFFFFF', letterSpacing: 0.5 },
+  proBadgeText: { ...TYPOGRAPHY.labelSmall, color: ON_COLOR, letterSpacing: 0.5 },
   proDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
   proIconContainer: { width: 44, height: 44, borderRadius: 22, backgroundColor: `${colors.primary}1A`, alignItems: 'center' as const, justifyContent: 'center' as const },
   proNavButton: {

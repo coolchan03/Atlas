@@ -8,6 +8,7 @@ import type { NearbyStatus } from '../../services/nearbySync';
 import { useTheme } from '../../theme';
 import { whatToTry } from '../../utils/whatToTry';
 import { EmptyState } from '../EmptyState';
+import { HUE, ON_COLOR } from '../../design/hues';
 
 /** Scannable pairing invitation. Its short-lived key must never be logged. */
 function AtlasPairingQr({ value }: { value: string }) {
@@ -24,8 +25,8 @@ function AtlasPairingQr({ value }: { value: string }) {
   }, [value]);
   return (
     <Svg width={224} height={224} viewBox={`0 0 ${  matrix.size  } ${  matrix.size}`}>
-      <Rect width={matrix.size} height={matrix.size} fill="#FFFFFF" />
-      <Path d={matrix.path} fill="#111111" />
+      <Rect width={matrix.size} height={matrix.size} fill={HUE.white} />
+      <Path d={matrix.path} fill={HUE.gray900} />
     </Svg>
   );
 }
@@ -183,7 +184,7 @@ const styles = StyleSheet.create({
   note: { fontSize: 12 },
   button: { padding: 12, borderRadius: 8, alignItems: 'center' },
   // eslint-disable-next-line react-native/no-color-literals
-  buttonText: { color: '#FFFFFF', fontWeight: '600' },
+  buttonText: { color: ON_COLOR, fontWeight: '600' },
   input: { borderWidth: 1, borderRadius: 8, padding: 10 },
   qrWrapper: { alignItems: 'center', gap: 8, padding: 10 },
   peerRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 5 },

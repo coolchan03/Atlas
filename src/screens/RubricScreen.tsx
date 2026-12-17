@@ -7,7 +7,8 @@ import { useTheme } from '../theme';
 import { Button } from '../components/Button';
 import { checkDraft, parseRubric, type CriterionResult } from '../study/rubric';
 import { ErrorState } from '../components/ErrorState';
-const OK = '#16A34A';
+import { HUE } from '../design/hues';
+const OK = HUE.green600;
 
 const st = StyleSheet.create({
   flex: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', padding: 12 }, title: { fontSize: 18, marginLeft: 12 }, content: { padding: 16, paddingBottom: 120 },

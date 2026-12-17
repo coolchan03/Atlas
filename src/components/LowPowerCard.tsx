@@ -5,7 +5,8 @@ import { useLowPower, checkBatteryNow, batteryModel } from '../atlasTools/lowPow
 import { useThermal } from '../atlasTools/thermalState';
 import { useAppStore } from '../stores/appStore';
 import { ModelChips } from './ModelChips';
-const COLOR_FFF = '#fff';
+import { ON_COLOR } from '../design/hues';
+const COLOR_FFF = ON_COLOR;
 const literalStyles = StyleSheet.create({
   s1: { flex: 1 },
 });

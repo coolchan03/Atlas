@@ -6,6 +6,7 @@ export {
   MODEL_ORGS,
   QUANTIZATION_INFO,
 } from './models';
+import { HUE } from '../design/hues';
 
 // External URLs
 /** The GitHub repository whose releases hold Atlas updates and library packs. */
@@ -71,22 +72,22 @@ export const CREDIBILITY_LABELS = {
   lmstudio: {
     label: 'LM Studio',
     description: 'Official LM Studio quantization - highest quality GGUF',
-    color: '#22D3EE', // cyan
+    color: HUE.cyan400, // cyan
   },
   official: {
     label: 'Official',
     description: 'From the original model creator',
-    color: '#22C55E', // green
+    color: HUE.green500, // green
   },
   'verified-quantizer': {
     label: 'Verified',
     description: 'From a trusted quantization provider',
-    color: '#A78BFA', // purple
+    color: HUE.violet400, // purple
   },
   community: {
     label: 'Community',
     description: 'Community contributed model',
-    color: '#64748B', // gray
+    color: HUE.slate500, // gray
   },
 };
 

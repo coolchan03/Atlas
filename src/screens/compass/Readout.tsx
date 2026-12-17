@@ -3,8 +3,9 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { describePlace } from '../../atlasMaps/whereAmI';
 import { DIAL_INK } from './CompassDial';
 import type { Units } from '../../atlasTools/units';
+import { HUE } from '../../design/hues';
 
-const INK_FAINT = '#6B6B6B';
+const INK_FAINT = HUE.gray650;
 
 /** The big heading, its direction name, the nearest city and the elevation, laid out like the old iOS compass. */
 export const Readout: React.FC<{

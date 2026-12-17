@@ -2,13 +2,14 @@ import React from 'react';
 import { StyleSheet, ScrollView, Text, TouchableOpacity } from 'react-native';
 import { useVoiceProfiles } from '../atlasVoice/profiles';
 import { EmptyState } from './EmptyState';
+import { ON_COLOR } from '../design/hues';
 const literalStyles = StyleSheet.create({
   s1: { marginBottom: 4 },
   s2: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, marginRight: 8 },
   s3: { maxWidth: 220 },
 });
 
-const WHITE = '#ffffff';
+const WHITE = ON_COLOR;
 const chipText = { fontSize: 13 };
 
 /** Horizontal picker of saved voice profiles ('' = the saved app voice). */

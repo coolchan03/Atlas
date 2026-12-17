@@ -2,9 +2,10 @@ import React from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { useOffGrid, setOffGrid } from '../atlasTools/offGrid';
-const BACKGROUNDCOLOR_3A0A0A = '#3A0A0A';
-const COLOR_FFB4B4 = '#FFB4B4';
-const COLOR_E89A9A = '#E89A9A';
+import { NIGHT } from '../design/hues';
+const BACKGROUNDCOLOR_3A0A0A = NIGHT.panel;
+const COLOR_FFB4B4 = NIGHT.text;
+const COLOR_E89A9A = NIGHT.textMuted;
 const literalStyles = StyleSheet.create({
   s1: { borderRadius: 12, padding: 14, marginBottom: 14 },
   s2: { flexDirection: 'row', alignItems: 'center' },

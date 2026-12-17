@@ -5,6 +5,7 @@ import { useProjectStore } from '../../stores/projectStore';
 import { useRemoteServerStore } from '../../stores/remoteServerStore';
 import { useTheme } from '../../theme';
 import type { OnboardingStep, ChecklistTheme } from './types';
+import { ON_COLOR } from '../../design/hues';
 
 export function useOnboardingSteps() {
   const downloadedModels = useAppStore(s => s.downloadedModels);
@@ -54,7 +55,7 @@ export function useChecklistTheme(): ChecklistTheme {
     checkboxBorderRadius: 9,
     checkboxCompletedBackground: colors.primary,
     checkboxCompletedBorderColor: colors.primary,
-    checkmarkColor: '#FFFFFF',
+    checkmarkColor: ON_COLOR,
     strikethroughColor: colors.textMuted,
     strikethroughHeight: 1.5,
     springDamping: 24,

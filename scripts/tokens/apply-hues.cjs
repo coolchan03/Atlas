@@ -54,13 +54,15 @@ for (const file of walk(path.join(ROOT, 'src'), [])) {
   const out = src.split('\n').map((line) => {
     if (isComment(line)) return line;
     return line.replace(LITERAL, (...m) => {
-      const [whole, eq, , value, at] = m;
+      const [whole, eq, quote, value, at] = m;
       // A colour written inside a longer string (an example theme file in help text) stays as typed.
       if (!eq && /[:,]$/.test(line.slice(0, at))) return whole;
       const e = expr(value, line);
       if (!e) { missing.add(`${norm(value)} ${rel}`); return whole; }
       used.add(e.split(/[.(]/)[0]);
-      return eq ? `={${e}}` : e;
+      // A JSX attribute (double quotes, as this codebase writes them) takes braces; a plain JS assignment keeps its =.
+      if (!eq) return e;
+      return quote === '"' ? `={${e}}` : `=${e}`;
     });
   }).join('\n');
   if (out === src) continue;

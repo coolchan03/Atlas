@@ -9,6 +9,7 @@ import { useThemedStyles } from '../theme';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import type { SessionProposal } from '../learning/engine';
+import { scrim } from '../design/hues';
 
 interface Props {
   visible: boolean;
@@ -67,7 +68,7 @@ export const SessionReviewSheet: React.FC<Props> = ({ visible, proposal, canSave
 };
 
 const createStyles = (colors: ThemeColors) => ({
-  backdrop: { flex: 1, justifyContent: 'flex-end' as const, backgroundColor: 'rgba(0,0,0,0.4)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end' as const, backgroundColor: scrim(0.4) },
   sheet: { maxHeight: '85%' as const, backgroundColor: colors.surface, borderTopLeftRadius: SPACING.lg, borderTopRightRadius: SPACING.lg, padding: SPACING.lg },
   title: { ...TYPOGRAPHY.h2, color: colors.text, marginBottom: SPACING.xs },
   note: { ...TYPOGRAPHY.meta, color: colors.textMuted, marginBottom: SPACING.sm },

@@ -9,6 +9,7 @@ import { useVoiceSample } from './useVoiceSample';
 import { useVoiceCreation } from './useVoiceCreation';
 import { CombineVoiceSamples } from './CombineVoiceSamples';
 import { SPEEDS } from './VoiceProfilesCard';
+import { HUE } from '../design/hues';
 
 const STEPS = [0, 2, 3, 5, 8];
 const STEP_LABELS: Record<number, string> = { 0: 'Automatic (recommended): best quality this phone keeps up with', 2: 'Fastest (2): phone calls', 3: 'Balanced (3)', 5: 'Smoother (5)', 8: 'Best quality (8)' };
@@ -270,7 +271,7 @@ function Advanced({ colors, steps, onSteps, canTest, onSpeedTest, result }: {
 }
 
 /** Neutral outline for the action buttons; chosen options override it with the theme colors. */
-const ACTION_BORDER = '#777777';
+const ACTION_BORDER = HUE.gray450;
 
 const styles = StyleSheet.create({
   card: { borderRadius: 10, padding: 14, marginBottom: 12 },

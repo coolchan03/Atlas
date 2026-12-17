@@ -1,14 +1,15 @@
 import React from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { levelPose, type LevelPose } from '../../atlasTools/levelMath';
+import { HUE, ON_COLOR, scrim } from '../../design/hues';
 
 // The level is a fixed black screen with white ink, like the old iOS level: it stays readable in any theme or night mode.
-const INK = '#FFFFFF';
-const INK_DIM = '#CCCCCC';
-const RING = '#888888';
-const BACKDROP = '#000000';
-const LEVEL_BACKDROP = '#15803D';
-const LABEL_BACKING = 'rgba(0,0,0,0.78)';
+const INK = ON_COLOR;
+const INK_DIM = HUE.gray300;
+const RING = HUE.gray400;
+const BACKDROP = HUE.black;
+const LEVEL_BACKDROP = HUE.green700;
+const LABEL_BACKING = scrim(0.78);
 
 type Accel = { x: number; y: number; z: number } | null;
 

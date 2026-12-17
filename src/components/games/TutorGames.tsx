@@ -12,7 +12,8 @@ import { useStudyStore } from '../../study/engine';
 import type { LearningTerm } from '../../study/learningGames';
 import { Banner, BAD, Card, Choice, Finished, GameButton, GOOD, SourceLinks, Title, useGameColors, useRecord, type GameProps } from './kit';
 import { ErrorState } from '../ErrorState';
-const COLOR_FFF = '#fff';
+import { HUE, ON_COLOR } from '../../design/hues';
+const COLOR_FFF = ON_COLOR;
 const ALIGNSELF_FLEX_END = 'flex-end';
 const ALIGNSELF_FLEX_START = 'flex-start';
 const literalStyles = StyleSheet.create({
@@ -99,7 +100,7 @@ export function FeynmanGame({ result, projectId, onOpenSource }: GameProps) {
             <Card key={`w${i}`} highlight={BAD}><Text style={{ color: colors.text }}>✗ {w.claim}</Text><Text style={{ color: colors.textSecondary }}>Actually: {w.fix}</Text><SourceLinks nums={w.src} result={result} onOpenSource={onOpenSource} /></Card>
           ))}
           {grade.missed.map((m, i) => (
-            <Card key={`m${i}`} highlight="#CA8A04"><Text style={{ color: colors.text }}>Missed: {m.point}</Text><SourceLinks nums={m.src} result={result} onOpenSource={onOpenSource} /></Card>
+            <Card key={`m${i}`} highlight={HUE.yellow600}><Text style={{ color: colors.text }}>Missed: {m.point}</Text><SourceLinks nums={m.src} result={result} onOpenSource={onOpenSource} /></Card>
           ))}
           {!!grade.followUp && <Text style={[{ color: colors.text }, literalStyles.s5]}>Think about: {grade.followUp}</Text>}
           <GameButton label="Try again" kind="plain" onPress={() => setGrade(null)} />
@@ -337,7 +338,7 @@ export function ConceptMapGame({ result, projectId, onOpenSource }: GameProps) {
               return (
                 <G key={n.id} onPress={() => setSelected(n.id === selected ? null : n.id)}>
                   <Rect x={n.x * W - w / 2} y={n.y * H - 14} width={w} height={28} rx={14} fill={n.id === selected ? colors.primary : colors.background} stroke={colors.primary} />
-                  <SvgText x={n.x * W} y={n.y * H + 4} fill={n.id === selected ? '#fff' : colors.text} fontSize={12} fontWeight="700" textAnchor="middle">{n.label}</SvgText>
+                  <SvgText x={n.x * W} y={n.y * H + 4} fill={n.id === selected ? HUE.white : colors.text} fontSize={12} fontWeight="700" textAnchor="middle">{n.label}</SvgText>
                 </G>
               );
             })}

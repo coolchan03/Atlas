@@ -5,6 +5,7 @@ import { documentService } from '../services/documentService';
 import { ragService } from '../services/rag';
 import { resolvePickedFileUri } from '../utils/resolvePickedFileUri';
 import { trackTask, useTasks } from '../tasks/taskRegistry';
+import { HUE } from '../design/hues';
 
 /** Documents a learning cycle reads from: files picked on the phone, or everything in the Atlas folder, indexed into a project. */
 export interface AddResult { added: string[]; skipped: string[]; failed: Array<{ name: string; reason: string }> }
@@ -18,7 +19,7 @@ export function projectForSubject(subject: string): string {
   const store = useProjectStore.getState();
   const found = store.projects.find((p) => p.name === name);
   if (found) return found.id;
-  return store.createProject({ name, description: `Documents the ${subject.trim() || 'AI'} expert learns from.`, systemPrompt: '', icon: '#1D4ED8' } as any).id;
+  return store.createProject({ name, description: `Documents the ${subject.trim() || 'AI'} expert learns from.`, systemPrompt: '', icon: HUE.blue700 } as any).id;
 }
 
 /** Every file under `dir` that Atlas can read, one level of folders at a time (the Converted folder is skipped: it only holds copies). */

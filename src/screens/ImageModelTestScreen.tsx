@@ -16,8 +16,9 @@ import type { GeneratedImage, ONNXImageModel } from '../types';
 import { imageTestPreset, type ImageTestMode } from '../utils/nativeImageTuning';
 import { isOverridableMemoryError } from '../utils/modelLoadErrors';
 import { getMissingImageSupportGuides, isRunnableNativeModel, imageFamilyDisplay } from '../utils/nativeImageCompatibility';
-const COLOR_FFF = '#fff';
-const COLOR_B78A26 = '#b78a26';
+import { HUE, ON_COLOR } from '../design/hues';
+const COLOR_FFF = ON_COLOR;
+const COLOR_B78A26 = HUE.brass;
 const literalStyles = StyleSheet.create({
   s1: { flex: 1 },
   s2: { flexDirection: 'row', alignItems: 'center', padding: 12 },
@@ -293,8 +294,8 @@ export const ImageModelTestScreen: React.FC = () => {
   const bordered = (color: string) => ({
     borderColor: color, borderWidth: 1, borderRadius: 9, padding: 10, marginRight: 8,
   });
-  const tone = (status: Status) => status === 'ok' ? (colors.success || '#299662') :
-    status === 'fail' ? colors.error : status === 'warn' ? '#b78a26' :
+  const tone = (status: Status) => status === 'ok' ? (colors.success || HUE.leaf) :
+    status === 'fail' ? colors.error : status === 'warn' ? HUE.brass :
     status === 'run' ? colors.primary : colors.textMuted;
   const imageUri = result?.imagePath ?
     (result.imagePath.startsWith('file://') ? result.imagePath : `file://${result.imagePath}`) : '';
@@ -427,14 +428,14 @@ export const ImageModelTestScreen: React.FC = () => {
             <Image source={{ uri: imageUri }} resizeMode="contain"
               style={[literalStyles.s30, { backgroundColor: colors.background }, literalStyles.s9]} />
             <Text style={[{ color: colors.textSecondary }, literalStyles.s9]}>{SMILE}</Text>
-            {decision === 'engine' && <Text style={[{ color: colors.success || '#299662' }, literalStyles.s9]}>
+            {decision === 'engine' && <Text style={[{ color: colors.success || HUE.leaf }, literalStyles.s9]}>
               Native engine completed one diffusion step and saved a PNG. This does not
               test prompt accuracy; select Short render or Quality render for that.
             </Text>}
             {decision === 'review' && <Text style={[{ color: colors.text }, literalStyles.s31]}>
               Does it actually show a yellow smiley face?
             </Text>}
-            {decision === 'pass' && <Text style={[{ color: colors.success || '#299662' }, literalStyles.s9]}>
+            {decision === 'pass' && <Text style={[{ color: colors.success || HUE.leaf }, literalStyles.s9]}>
               Visual test passed. The prompt was followed.
             </Text>}
             {decision === 'wrong' && <Text style={[{ color: colors.error }, literalStyles.s9]}>

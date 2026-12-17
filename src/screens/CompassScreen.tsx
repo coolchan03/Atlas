@@ -15,9 +15,10 @@ import { useUnits } from '../atlasTools/units';
 import { SensorCards } from './compass/SensorCards';
 import { useCompassSensors } from './compass/useCompassSensors';
 import { swipeDirection } from './compass/swipe';
-const BACKDROP = '#000000';
-const INK_DIM = '#9A9A9A';
-const INK_FAINT = '#6B6B6B';
+import { HUE, NIGHT } from '../design/hues';
+const BACKDROP = HUE.black;
+const INK_DIM = HUE.gray350;
+const INK_FAINT = HUE.gray650;
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: BACKDROP },
   modeButton: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
@@ -67,7 +68,7 @@ export const CompassScreen: React.FC = () => {
   const h = heading === null ? 0 : trueHeading(heading, declination);
   const targetBearing = target && fix ? bearingDeg(fix, target) : null;
   const name = NAMES[Math.round(h / 45) % 8];
-  const accent = night ? '#FF3B3B' : '#DC2626';
+  const accent = night ? NIGHT.accent : HUE.red600;
 
   const ink = night ? accent : DIAL_INK;
   const headerColors = { ...colors, background: BACKDROP, text: ink, textSecondary: INK_DIM, border: INK_FAINT };

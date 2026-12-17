@@ -16,6 +16,7 @@ import {
   ModelLoadingModeSelector,
   ShowGenerationDetailsToggle,
 } from './TextGenerationAdvanced';
+import { HUE } from '../../design/hues';
 
 interface SettingConfig {
   key: string;
@@ -112,7 +113,7 @@ function buildLiteRTConfig(modelMaxContext: number | null = null): SettingConfig
       format: formatContext,
       description: 'Total token budget - input, history, and output combined (requires reload)',
       warning: (v) => v > contextWarn ? 'High context uses significant RAM - may slow or crash on some devices' : null,
-      warningColor: '#F59E0B',
+      warningColor: HUE.amber500,
     },
   ];
 }

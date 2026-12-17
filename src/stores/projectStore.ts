@@ -11,6 +11,7 @@ import { ragService } from '../services/rag';
 import logger from '../utils/logger';
 import { LANGUAGE_PROJECT_ID, LANGUAGE_PROJECT_NAME, languageProjectDescription, tutorPrompt } from '../language/tutor';
 import { registerProjectStore } from './storeRefs';
+import { HUE } from '../design/hues';
 
 /** Earlier versions shipped this as "Spanish Learning"; it becomes the Learn a language course project. */
 function upgradeLanguageProject(p: Project): Project {
@@ -40,7 +41,7 @@ const DEFAULT_PROJECTS: Project[] = [
     name: 'General Assistant',
     description: 'A helpful, concise AI assistant for everyday tasks',
     systemPrompt: 'You are a helpful AI assistant running locally on the user\'s device. Be concise and helpful. Focus on providing accurate information and solving the user\'s problems efficiently.',
-    icon: '#6366F1', // Indigo
+    icon: HUE.indigo500, // Indigo
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   },
@@ -50,7 +51,7 @@ const DEFAULT_PROJECTS: Project[] = [
     description: languageProjectDescription('Spanish'),
     systemPrompt: tutorPrompt('Spanish'),
     course: 'language',
-    icon: '#F59E0B', // Amber
+    icon: HUE.amber500, // Amber
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   },
@@ -68,7 +69,7 @@ const DEFAULT_PROJECTS: Project[] = [
 - If the code looks good, say so
 
 Keep feedback actionable and specific.`,
-    icon: '#10B981', // Emerald
+    icon: HUE.emerald500, // Emerald
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   },
@@ -85,7 +86,7 @@ Keep feedback actionable and specific.`,
 - Making text more concise or more detailed as needed
 
 When editing, explain your changes. When brainstorming, offer multiple options.`,
-    icon: '#8B5CF6', // Violet
+    icon: HUE.violet500, // Violet
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   },

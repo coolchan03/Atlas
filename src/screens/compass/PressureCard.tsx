@@ -4,10 +4,11 @@ import { fmtDistance } from '../../atlasMaps/maps';
 import { usePressureLog } from '../../atlasTools/pressureLog';
 import { pressureTrend } from '../../atlasTools/pressureTrend';
 import type { Units } from '../../atlasTools/units';
+import { HUE, ON_COLOR } from '../../design/hues';
 
-const INK = '#FFFFFF';
-const INK_DIM = '#9A9A9A';
-const BORDER = '#333333';
+const INK = ON_COLOR;
+const INK_DIM = HUE.gray350;
+const BORDER = HUE.gray800;
 
 interface Props {
   pressure: { hpa: number; altM: number } | null;

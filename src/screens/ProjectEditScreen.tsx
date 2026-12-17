@@ -34,8 +34,9 @@ import { protectProject, permanentlyUnprotectProject } from '../stores/protected
 import { PROJECT_TYPES, isStarterAgent, isStarterInstructions, projectType, type ProjectKind } from '../projects/projectTypes';
 import { writeProjectSetupFiles } from '../projects/projectSetupWriter';
 import { whatToTry } from '../utils/whatToTry';
-const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = 'rgba(0,0,0,0.5)';
-const COLOR_FFF = '#fff';
+import { ON_COLOR, scrim } from '../design/hues';
+const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = scrim(0.5);
+const COLOR_FFF = ON_COLOR;
 const literalStyles = StyleSheet.create({
   s1: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
   s2: { flex: 1, marginBottom: 0 },

@@ -4,6 +4,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { useAgentStore } from '../stores/agentStore';
 import { ATLAS_CARDS } from './atlasCards';
 import { SURVIVAL_CHAPTERS } from '../survival/content';
+import { HUE } from '../design/hues';
 
 // The Atlas agent's own project. Keep this name: an install made before the rename finds its project by it.
 const ATLAS_PROJECT_NAME = 'Atlas - Emergency';
@@ -20,7 +21,7 @@ export async function installAtlasStarter(onProgress?: (msg: string) => void): P
       name: ATLAS_PROJECT_NAME,
       description: 'Built-in emergency cards. Add more Atlas files to its knowledge base.',
       systemPrompt: '',
-      icon: '#DC2626',
+      icon: HUE.red600,
     } as any);
   }
   const dir = `${RNFS.DocumentDirectoryPath}/atlas_cards`;

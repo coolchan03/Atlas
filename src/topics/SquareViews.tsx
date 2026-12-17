@@ -28,6 +28,7 @@ import { parseTypedNumber } from './typedNumber';
 import { definedTermsIn, type TermEntry } from './termIndex';
 import { alsoIn } from './bookLinks';
 import { bookLabel } from './chapters';
+import { HUE } from '../design/hues';
 
 type Of<K extends SquareContent['kind']> = Extract<SquareContent, { kind: K }>;
 interface ViewProps<K extends SquareContent['kind']> { content: Of<K>; onDone: (stars: 1 | 2 | 3, missed?: number[]) => void }
@@ -450,7 +451,7 @@ function TableFillView({ content, onDone }: ViewProps<'tablefill'>) {
               const bad = checked && !correct(cell);
               return (
                 <TextInput key={ci} value={typed[cell] ?? ''} onChangeText={(v) => { setTyped({ ...typed, [cell]: v }); setChecked(false); }} autoCapitalize="none" autoCorrect={false}
-                  style={[styles.cell, styles.blank, { color: t.colors.text, borderColor: bad ? t.colors.error : checked ? '#16A34A' : t.colors.border }]} testID={`tablefill-${ri}-${ci}`} />
+                  style={[styles.cell, styles.blank, { color: t.colors.text, borderColor: bad ? t.colors.error : checked ? HUE.green600 : t.colors.border }]} testID={`tablefill-${ri}-${ci}`} />
               );
             })}
           </View>

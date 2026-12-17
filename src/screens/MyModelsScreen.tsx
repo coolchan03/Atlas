@@ -24,6 +24,7 @@ import { getMissingImageSupportGuides, imageFamilyDisplay } from '../utils/nativ
 import { listVolumes, sdCard, useStoragePrefs, chooseSd, fmtBytes, Volume } from '../atlasTools/storage';
 import type { DownloadedModel, ONNXImageModel } from '../types';
 import { useSpeedStats } from '../atlasTools/speed';
+import { scrim } from '../design/hues';
 
 /** Everything downloaded, in one place: delete, move to the SD card, add a vision file, import. */
 export const MyModelsScreen: React.FC = () => {
@@ -352,7 +353,7 @@ export const MyModelsScreen: React.FC = () => {
 };
 
 /** The dim layer behind a dialog. */
-const SCRIM = 'rgba(0,0,0,0.6)';
+const SCRIM = scrim(0.6);
 const styles = StyleSheet.create({
   scrollBody: { padding: 12, paddingBottom: 60, width: '100%', maxWidth: 900, alignSelf: 'center' },
   rowCenter: { flexDirection: 'row', alignItems: 'center' },

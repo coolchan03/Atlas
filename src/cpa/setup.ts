@@ -4,6 +4,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { CPA_EXAMS, examFolder, examLabel, type ExamCode } from './blueprints';
 import { defaultTopics, useCpa } from './store';
 import { useExerciseStore, type Exercise } from '../study/exercises';
+import { HUE } from '../design/hues';
 
 const tutorPrompt = (code: ExamCode, name: string): string =>
   `You are a patient exam tutor for ${examLabel(code)} (${name}). Answer from the documents in this project (the user's own textbooks, notes and question banks) and say which document you used. If the documents do not cover a point, say so and give a general answer clearly marked as not from their materials. When the user answers a practice question wrongly, explain why the right answer is right and why theirs is not, step by step, with the numbers. Never invent a rule, rate, threshold or standard number: if you are not sure, say so and tell them to check the source. Rules change, so remind them to check anything that depends on a tax year, a jurisdiction (state or country) or a standard's effective date. You teach for an exam: you are not giving legal, medical, tax or investment advice.`;
@@ -19,7 +20,7 @@ function ensureCpaProject(): string {
     ?? projects.projects.find((p) => CPA_PROJECT_NAMES.includes(p.name))?.id
     ?? projects.createProject({
       name: CPA_PROJECT_NAME, description: 'All your CPA textbooks, notes, question banks and study packs, for FAR, AUD, REG and your discipline. Each exam keeps its own questions and scores.',
-      systemPrompt: tutorPrompt('FAR', 'the CPA exam sections').replace('FAR (the CPA exam sections)', 'the CPA exams (FAR, AUD, REG and your discipline)'), icon: '#1D4ED8', shareDocumentsWithChildren: true,
+      systemPrompt: tutorPrompt('FAR', 'the CPA exam sections').replace('FAR (the CPA exam sections)', 'the CPA exams (FAR, AUD, REG and your discipline)'), icon: HUE.blue700, shareDocumentsWithChildren: true,
     } as any).id;
   if (known !== id) useCpa.getState().setGroupProject(id);
   return id;
@@ -34,7 +35,7 @@ function ensureExamProject(code: ExamCode): string {
   const projects = useProjectStore.getState();
   return projects.projects.find((p) => p.parentId === parentId && p.name === folder.child)?.id ?? projects.createProject({
     name: folder.child, description: `Your documents and questions for ${examLabel(code)}. It also uses the documents in ${folder.name}.`,
-    systemPrompt: tutorPrompt(code, examLabel(code)), icon: '#1D4ED8', parentId, shareContentWithParent: true,
+    systemPrompt: tutorPrompt(code, examLabel(code)), icon: HUE.blue700, parentId, shareContentWithParent: true,
   } as any).id;
 }
 
@@ -43,7 +44,7 @@ function ensureFolder(name: string, code: ExamCode, description?: string): strin
   const projects = useProjectStore.getState();
   return projects.projects.find((p) => p.name === name)?.id ?? projects.createProject({
     name, description: description ?? `Your textbooks, notes and question banks for ${examLabel(code)}. Each exam keeps its own questions and scores.`,
-    systemPrompt: tutorPrompt(code, examLabel(code)), icon: '#1D4ED8', ...(description ? { shareDocumentsWithChildren: true } : {}),
+    systemPrompt: tutorPrompt(code, examLabel(code)), icon: HUE.blue700, ...(description ? { shareDocumentsWithChildren: true } : {}),
   } as any).id;
 }
 

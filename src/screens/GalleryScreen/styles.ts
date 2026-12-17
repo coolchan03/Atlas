@@ -1,6 +1,7 @@
 import { StyleSheet, Dimensions } from 'react-native';
 import type { ThemeColors, ThemeShadows } from '../../theme';
 import { TYPOGRAPHY, SPACING } from '../../constants';
+import { HUE, ON_COLOR, scrim } from '../../design/hues';
 
 const COLUMN_COUNT = 3;
 const GRID_SPACING = 4;
@@ -102,14 +103,14 @@ const createGridStyles = (colors: ThemeColors) => ({
     alignItems: 'flex-end' as const,
     padding: SPACING.sm - 2,
   },
-  selectionOverlaySelected: { backgroundColor: 'rgba(99, 102, 241, 0.25)' },
+  selectionOverlaySelected: { backgroundColor: HUE.indigo500Soft },
   checkbox: {
     width: 22,
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: '#fff',
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    borderColor: ON_COLOR,
+    backgroundColor: scrim(0.3),
     justifyContent: 'center' as const,
     alignItems: 'center' as const,
   },
@@ -132,7 +133,7 @@ const createGridStyles = (colors: ThemeColors) => ({
 const createViewerStyles = (colors: ThemeColors) => ({
   viewerContainer: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.95)',
+    backgroundColor: scrim(0.95),
     justifyContent: 'center' as const,
     alignItems: 'center' as const,
   },

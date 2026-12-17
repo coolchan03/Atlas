@@ -1,11 +1,12 @@
 import { Dimensions } from 'react-native';
 import type { ThemeColors, ThemeShadows } from '../../theme';
 import { TYPOGRAPHY, SPACING } from '../../constants';
+import { scrim } from '../../design/hues';
 
 export const createImageStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   imageViewerContainer: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.95)',
+    backgroundColor: scrim(0.95),
     justifyContent: 'center' as const,
     alignItems: 'center' as const,
   },

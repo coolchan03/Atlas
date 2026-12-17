@@ -1,5 +1,6 @@
 import { TYPOGRAPHY, SPACING } from '../../constants';
 import type { ThemeColors, ThemeShadows } from '../../theme';
+import { HUE } from '../../design/hues';
 
 const createImageModelsStylesPart1 = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   recToggle: {
@@ -194,7 +195,7 @@ const createImageModelsStylesPart2 = (colors: ThemeColors, _shadows: ThemeShadow
   badgeRow: { flexDirection: 'row' as const, gap: 6, marginBottom: 4 },
   backendBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
   gpuBadge: { backgroundColor: `${colors.primary}25` },
-  npuBadge: { backgroundColor: '#FF990025' },
+  npuBadge: { backgroundColor: HUE.amberSoft },
   backendBadgeText: { ...TYPOGRAPHY.label, color: colors.text },
   variantBadge: {
     backgroundColor: colors.surfaceLight,

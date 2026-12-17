@@ -2,7 +2,8 @@ import React from 'react';
 import { StyleSheet, ScrollView, Text, TouchableOpacity } from 'react-native';
 import { useAppStore } from '../stores/appStore';
 import { EmptyState } from './EmptyState';
-const COLOR_FFF = '#fff';
+import { ON_COLOR } from '../design/hues';
+const COLOR_FFF = ON_COLOR;
 const literalStyles = StyleSheet.create({
   s1: { marginBottom: 4 },
   s2: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, marginRight: 8 },

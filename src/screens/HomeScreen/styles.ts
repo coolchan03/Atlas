@@ -1,5 +1,6 @@
 import type { ThemeColors, ThemeShadows } from '../../theme';
 import { TYPOGRAPHY, SPACING } from '../../constants';
+import { scrim } from '../../design/hues';
 const createLayoutStyles = (colors: ThemeColors) => ({
   container: {
     flex: 1,
@@ -305,7 +306,7 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
 const createPickerStyles = (colors: ThemeColors) => ({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: scrim(0.5),
     justifyContent: 'flex-end' as const,
   },
   modalContent: {

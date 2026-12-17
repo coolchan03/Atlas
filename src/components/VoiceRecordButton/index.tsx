@@ -24,6 +24,7 @@ import { LoadingState, TranscribingState, UnavailableButton, DownloadingButton, 
 import { deriveVoiceButtonState } from './derive';
 import { useWhisperStore } from '../../stores';
 import logger from '../../utils/logger';
+import { ON_COLOR } from '../../design/hues';
 
 const DOWNLOAD_MODEL_ID = 'base.en';
 const DOWNLOAD_MODEL_SIZE_MB = 142;
@@ -317,7 +318,7 @@ export const VoiceRecordButton: React.FC<VoiceRecordButtonProps> = ({
           >
             <View style={[styles.button, styles.buttonAudio, isRecording && styles.buttonRecording, disabled && styles.buttonDisabled]}>
               {isRecording
-                ? <Icon name="square" size={24} color="#fff" />
+                ? <Icon name="square" size={24} color={ON_COLOR} />
                 : <ButtonIcon asSendButton={false} isRecording={false} size={30} />}
             </View>
           </TouchableOpacity>

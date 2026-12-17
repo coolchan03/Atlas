@@ -1,5 +1,6 @@
 import type { ThemeColors, ThemeShadows } from '../../theme';
 import { TYPOGRAPHY } from '../../constants';
+import { HUE } from '../../design/hues';
 
 export const createRemoteStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   // Remote tab styles
@@ -119,7 +120,7 @@ export const createRemoteStyles = (colors: ThemeColors, _shadows: ThemeShadows) 
   thinkingBadge: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    backgroundColor: '#8B5CF620',
+    backgroundColor: HUE.violet500Soft,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -128,7 +129,7 @@ export const createRemoteStyles = (colors: ThemeColors, _shadows: ThemeShadows) 
   thinkingBadgeText: {
     ...TYPOGRAPHY.bodySmall,
     fontSize: 10,
-    color: '#8B5CF6',
+    color: HUE.violet500,
   },
   switchModelRow: {
     flexDirection: 'row' as const,

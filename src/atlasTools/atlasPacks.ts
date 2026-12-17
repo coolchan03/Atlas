@@ -4,6 +4,7 @@ import { zip } from 'react-native-zip-archive';
 import { ATLAS_REPO } from '../constants';
 import { importZipFromPath, MANIFEST_NAME, type PackManifest, type PackResult } from './packImport';
 import { missingTierSubjects, packsForTier, type TierId } from './emergencyTiers';
+import { HUE } from '../design/hues';
 const ATLAS_LIBRARY_PROJECT = 'Atlas - Library';
 
 export interface AtlasPack { name: string; label: string; size: number; url: string; updated: string }
@@ -39,7 +40,7 @@ export function atlasLibraryProjectId(): string {
   const ps = useProjectStore.getState();
   let p = ps.projects.find((x) => x.name === ATLAS_LIBRARY_PROJECT);
   if (!p) {
-    p = ps.createProject({ name: ATLAS_LIBRARY_PROJECT, description: 'Atlas books, converted to text. Add packs from Settings > Offline Library.', systemPrompt: '', icon: '#3F6212' } as any);
+    p = ps.createProject({ name: ATLAS_LIBRARY_PROJECT, description: 'Atlas books, converted to text. Add packs from Settings > Offline Library.', systemPrompt: '', icon: HUE.lime800 } as any);
   }
   return p.id;
 }

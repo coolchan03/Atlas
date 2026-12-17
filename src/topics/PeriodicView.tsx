@@ -6,17 +6,18 @@ import { GOOD } from '../components/games/kit';
 import { ELEMENTS } from '../study/science';
 import { tablePosition, type PeriodicQuestion } from '../study/periodicQuiz';
 import { starsForShare } from './formats';
+import { HUE, ON_COLOR } from '../design/hues';
 const literalStyles = StyleSheet.create({
   s1: { fontSize: 17 },
   s2: { height: 6 },
   s3: { fontSize: 12 },
 });
 
-const WHITE = '#ffffff';
+const WHITE = ON_COLOR;
 
 const GROUP_COLORS: Record<string, string> = {
-  'alkali metal': '#DC2626', 'alkaline earth metal': '#EA580C', 'transition metal': '#CA8A04', 'post-transition metal': '#65A30D', metalloid: '#0D9488',
-  nonmetal: '#2563EB', halogen: '#7C3AED', 'noble gas': '#DB2777', lanthanide: '#0891B2', actinide: '#6366F1',
+  'alkali metal': HUE.red600, 'alkaline earth metal': HUE.orange600, 'transition metal': HUE.yellow600, 'post-transition metal': HUE.lime600, metalloid: HUE.teal600,
+  nonmetal: HUE.blue600, halogen: HUE.violet600, 'noble gas': HUE.pink600, lanthanide: HUE.cyan600, actinide: HUE.indigo500,
 };
 const st = StyleSheet.create({ gap: { gap: 10 }, grid: { alignSelf: 'center' }, row: { flexDirection: 'row' }, cell: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 3 }, symbol: { fontWeight: '600' }, legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, key: { flexDirection: 'row', alignItems: 'center', gap: 4 }, swatch: { width: 10, height: 10, borderRadius: 2 }, keyText: { fontSize: 11 } });
 

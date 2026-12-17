@@ -45,6 +45,7 @@ import { buildChatListRows, type ChatListRow } from './chatListGrouping';
 import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { DuplicateChatsBanner } from '../chats/DuplicateChatsBanner';
 import { formatChatDate } from '../utils/formatChatDate';
+import { scrim } from '../design/hues';
 type NavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'ChatsTab'>,
   NativeStackNavigationProp<RootStackParamList>
@@ -428,7 +429,7 @@ export const ChatsListScreen: React.FC = () => {
 
 /** One pixel borders and the dim layer behind dialogs. */
 const BORDER = 1;
-const SCRIM = 'rgba(0,0,0,0.55)';
+const SCRIM = scrim(0.55);
 const staticStyles = StyleSheet.create({
   h1: { flex: 1 },
   h2: { padding: 8 },
