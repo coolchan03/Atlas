@@ -393,7 +393,7 @@ This checklist tracks work against [`ATLANTIS_MODERNIZATION_MASTER_PLAN.txt`](./
 
 ## Device checks still open
 
-None of these can be proven in CI; they need Alex's Windows PC and Android phone. A one-sitting test script is in the final audit report.
+None of these can be proven in CI; they need Alex's Windows PC and Android phone. The one-sitting test script and the plan for the rest are in [`DEVICE_TEST_SCRIPT.md`](./DEVICE_TEST_SCRIPT.md).
 
 - Attachments: PDF (text, scanned, mixed), DOCX, XLSX, CSV (UTF-8, Excel "Unicode Text"), TXT, a 20MB log, a file with no extension, a name with `#`; ask about a unique sentence on a later turn.
 - Python and TypeScript runs on Windows and Android (first run downloads the engine), including a blocked fetch.
