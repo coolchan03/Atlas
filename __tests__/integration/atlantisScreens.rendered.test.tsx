@@ -85,9 +85,20 @@ it('opens emergency help first from the Atlas workspace and keeps the offline li
   const rtl = requireRTL();
   const React = require('react');
   const { AtlasWorkspaceScreen } = require('../../src/agents/AtlasWorkspaceScreen');
-  const view = rtl.render(React.createElement(AtlasWorkspaceScreen));
-  rtl.fireEvent.press(view.getByTestId('atlas-emergency'));
-  expect(mockNavigate).toHaveBeenCalledWith('Emergency');
+  // Offline: any network call fails, and the workspace still opens with everything it needs on the device.
+  const realFetch = global.fetch;
+  const offline = jest.fn(() => Promise.reject(new Error('offline')));
+  global.fetch = offline as unknown as typeof fetch;
+  try {
+    const view = rtl.render(React.createElement(AtlasWorkspaceScreen));
+    rtl.fireEvent.press(view.getByTestId('atlas-emergency'));
+    expect(mockNavigate).toHaveBeenCalledWith('Emergency');
+    expect(view.getByTestId('atlas-offgrid')).toBeTruthy();
+    rtl.fireEvent.press(view.getByTestId('atlas-library'));
+    const { ATLAS_LIBRARY_ROUTE } = require('../../src/agents/atlasWorkspace');
+    expect(mockNavigate).toHaveBeenCalledWith(ATLAS_LIBRARY_ROUTE);
+    expect(offline).not.toHaveBeenCalled();
+  } finally { global.fetch = realFetch; }
 });
 
 it('shows favorite tools and recent artifacts on Home, and a project overview with its own pins', () => {
