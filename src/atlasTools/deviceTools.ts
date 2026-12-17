@@ -1,3 +1,4 @@
+import { isAppPrivatePath, APP_PRIVATE_PATH_MESSAGE } from './appPrivatePaths';
 import { hasControlCharacter } from '../utils/controlCharacters';
 import { Alert, NativeModules, PermissionsAndroid } from 'react-native';
 import { askRemotely } from '../messaging/remoteApprovals';
@@ -42,6 +43,8 @@ export async function resolvePath(p?: string): Promise<string> {
   const inside = (r: string) => path === r || path.startsWith(`${r}/`);
   // The Windows coding work folder (a drive path in the /C:/ form). Required here, so the file layer stays out of the import cycle.
   if ((require('../coding/workFolder') as typeof import('../coding/workFolder')).isWorkFolderPath(path)) return path;
+  // The app's own records (other chats' attachments, protected and project documents, recordings, logs) are never file-tool targets.
+  if (isAppPrivatePath(path, RNFS.DocumentDirectoryPath)) throw new Error(APP_PRIVATE_PATH_MESSAGE);
   if (!inside(root) && !inside(RNFS.ExternalDirectoryPath) && !inside(RNFS.DocumentDirectoryPath)) {
     throw new Error(`Outside allowed storage. ${(await hasAllFiles()) ? '' : 'Turn on "All files access" in Settings > Assistant access to reach your other folders.'}`);
   }
