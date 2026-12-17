@@ -138,3 +138,16 @@ describe('destinations, tokens, folds', () => {
       .toEqual([{ state: 'halfOpened', orientation: 'vertical', isSeparating: true, bounds: { left: 0, top: 0, width: 2, height: 3 } }]);
   });
 });
+
+describe('resolveShellNav', () => {
+  const { resolveShellNav } = require('../../../src/utils/navBar');
+  it('uses the shell destinations until the person arranges the bar', () => {
+    expect(resolveShellNav(undefined, ['chats', 'projects', 'agents', 'tools', 'more']).visible).toEqual(['chats', 'workspace', 'agents', 'tools', 'more']);
+    expect(resolveShellNav({ labels: false }, ['home', 'chats']).labels).toBe(false);
+  });
+  it('a bar the person arranged wins, and keeps new items off', () => {
+    const r = resolveShellNav({ hidden: ['models'] }, ['chats', 'more']);
+    expect(r.visible).toContain('settings');
+    expect(r.visible).not.toContain('more');
+  });
+});

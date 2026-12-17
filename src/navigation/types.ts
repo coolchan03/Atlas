@@ -136,6 +136,11 @@ export type MainTabParamList = {
   SettingsTab: undefined;
   // Optional bottom-bar shortcuts: each opens a full-screen destination.
   EmergencyTab: undefined;
+  AgentsTab: undefined;
+  ArtifactsTab: undefined;
+  ToolsTab: undefined;
+  TasksTab: undefined;
+  MoreTab: undefined;
   LibraryTab: undefined;
   BriefTab: undefined;
   RecorderTab: undefined;

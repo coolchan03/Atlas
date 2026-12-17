@@ -183,19 +183,14 @@ describe('AppNavigator', () => {
   });
 
   describe('Tab bar rendering', () => {
-    it('shows Home, Chats, Workspace and Settings by default, with Models off the bar', () => {
+    it('shows the Atlantis destinations by default, with Models off the bar', () => {
       const { getAllByText, queryByTestId } = renderAppNavigator();
 
-      expect(getAllByText('Home').length).toBeGreaterThanOrEqual(1);
       expect(getAllByText('Chats').length).toBeGreaterThanOrEqual(1);
-      expect(getAllByText('Workspace').length).toBeGreaterThanOrEqual(1);
-      expect(getAllByText('Settings').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Projects').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Agents').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Tools').length).toBeGreaterThanOrEqual(1);
       expect(queryByTestId('models-tab')).toBeNull();
-    });
-
-    it('has no Agents tab', () => {
-      const { queryByText } = renderAppNavigator();
-      expect(queryByText('Agents')).toBeNull();
     });
 
     it('renders the shown tab buttons with testIDs', () => {
@@ -218,7 +213,7 @@ describe('AppNavigator', () => {
     it('hides the labels when asked', () => {
       useAppStore.setState({ settings: { ...useAppStore.getState().settings, navBar: { labels: false } } });
       const { queryByText } = renderAppNavigator();
-      expect(queryByText('Workspace')).toBeNull();
+      expect(queryByText('Projects')).toBeNull();
     });
   });
 
@@ -319,7 +314,7 @@ describe('AppNavigator', () => {
       // All tab labels should be visible
       expect(getAllByText('Home').length).toBeGreaterThanOrEqual(1);
       expect(getAllByText('Chats').length).toBeGreaterThanOrEqual(1);
-      expect(getAllByText('Workspace').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Projects').length).toBeGreaterThanOrEqual(1);
       expect(getAllByText('Models').length).toBeGreaterThanOrEqual(1);
       expect(getAllByText('Settings').length).toBeGreaterThanOrEqual(1);
 
