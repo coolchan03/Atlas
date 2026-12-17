@@ -8,6 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { SIZES, SPACING, TYPOGRAPHY, radius } from '../design/tokens';
 import { DestinationList } from '../shell/DestinationList';
+import { ShellTopBar } from '../shell/ShellTopBar';
+import { usePhone } from './usePhone';
 import { go } from '../shell/destinations';
 import { TOOLS } from '../screens/HomeScreen/HomeToolTiles';
 import { shownOnly } from '../platform/featureSupport';
@@ -25,6 +27,7 @@ const open = (e: ToolEntry) => {
 
 export const ToolsHubScreen: React.FC = () => {
   const { colors, shape } = useTheme();
+  const phone = usePhone();
   const [query, setQuery] = useState('');
   const groups = useMemo(() => {
     const tiles: HubTile[] = [...TOOLS];
@@ -32,9 +35,10 @@ export const ToolsHubScreen: React.FC = () => {
   }, []);
   const shown = groups.map((g) => ({ ...g, entries: matchPlaces(g.entries, query) })).filter((g) => g.entries.length);
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={phone ? [] : ['top']}>
+      {phone && <ShellTopBar title="Tools" />}
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="tools-hub">
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Tools</Text>
+        {!phone && <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Tools</Text>}
         <TextInput value={query} onChangeText={setQuery} placeholder="Find a tool or widget" placeholderTextColor={colors.textMuted}
           accessibilityLabel="Find a tool or widget" testID="tools-hub-search" clearButtonMode="while-editing"
           style={[styles.search, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius('md', shape.radius) }]} />
