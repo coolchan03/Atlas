@@ -34,22 +34,47 @@ until the overhaul is finished, audited and Alex says so; the rename ships with 
 | Widget host (addendum 2): one definition and one state shown inline, in a workspace tab or panel, or on its own screen; pin, fold, reopen, move, favourites, recents, search; agents open tools through `open_widget`, shown inline under the chat's messages (kept in memory only for private and PIN-locked chats; at most 50 unpinned instances saved) | done | `src/widgets/host`, `__tests__/rntl/widgets/widgetHost.test.tsx` |
 | Built-in calculator on the widget host, usable without a model | done | `builtin/CalculatorWidget.tsx` |
 | Shared state and unsaved-change warnings (addendum 12): widget edits and reported editors, Keep editing or Discard, window close guard (the Windows app asks before closing; `will-prevent-unload` in `desktop/main.cjs`) | done | `src/shell/unsavedChanges.ts`, widget host tests |
-| Unsaved warnings wired into tab close, project switch, fold and rotate on each shell | partial | desktop, phone and tablet threads call `confirmDiscard`; checked at integration |
-| Named colours for fixed hues (addendum 13) and a codemod that moves raw colour literals onto them | partial | `src/design/hues.ts`, `scripts/tokens`; runs over every screen at polish, then a test keeps raw colours out |
+| Unsaved warnings wired into tab close, project switch, fold and rotate on each shell | done | `confirmDiscard` on every shell; one edited file is named once; `editorTabDrafts`, `ProjectDocumentDrafts`, `foldTransitions` tests |
+| Named colours for fixed hues (addendum 13) and a codemod that moves raw colour literals onto them | done | `src/design/hues.ts`, `scripts/tokens` ran over 73 files; `__tests__/unit/design/noRawColours.test.ts` keeps raw colours out |
 | Screenshots at nine window sizes and a live resize | done in CI | workflow `atlantis-ui-shots`, artifact `atlantis-ui-shots` |
 
 ## Platform work (parallel threads, merged here by this thread)
 
 | Part | Thread branch | Status |
 |---|---|---|
-| 3 Windows desktop shell: menus, shortcuts, context menus, sidebar, inspector, dividers, tabs, palette, layouts, session restore, drag and drop, high DPI | `claude/atlantis-ui-desktop` | in progress |
-| 4 Android phone: top bar, bottom nav, composer, bottom sheets, phone layouts for every area | `claude/atlantis-ui-phone` | in progress |
-| 5, 6 Tablets and foldables: two and three panes, fold and posture handling, state kept across changes | `claude/atlantis-ui-tablet` | in progress |
-| 2, 9 to 13 Atlas workspace, agents, projects, home, settings categories, widgets and artifacts; addendum 3, 6 to 10 (Tools library, project dashboards, Model Manager, memory, Task Center, Home) | `claude/atlantis-ui-screens` | in progress |
-| Addendum 5: artifact library as a file workspace with document, spreadsheet and code editors | `claude/atlantis-ui-files` | in progress |
-| Addendum 4 and 11: non-chat workspace layouts and the contextual assistant per platform | desktop, phone and tablet threads | in progress |
-| 14 Interaction polish | this thread, after the merges | not started |
-| Full audit of the overhaul, including addendum 13 (tokens on every non-chat screen) and the ten workflows of addendum 14 | this thread, last | not started |
+| 3 Windows desktop shell: menus, shortcuts, context menus, sidebar, inspector, dividers, tabs, palette, layouts, session restore, drag and drop, high DPI | #63 | merged |
+| 4 Android phone: top bar, bottom nav, composer, bottom sheets, phone layouts for every area | #66 | merged |
+| 5, 6 Tablets and foldables: two and three panes, fold and posture handling, state kept across changes | #65 | merged |
+| 2, 9 to 13 Atlas workspace, agents, projects, home, settings categories, widgets and artifacts; addendum 3, 6 to 10 (Tools library, project dashboards, Model Manager, memory, Task Center, Home) | #64 | merged |
+| Addendum 5: artifact library as a file workspace with document, spreadsheet and code editors | #67 | merged |
+| Addendum 4 and 11: non-chat workspace layouts and the contextual assistant per platform | desktop, phone and tablet threads | merged |
+| 14 Interaction polish: reduced motion reaches every animation, press and focus states from tokens, live resize | this thread | done |
+| Full audit of the overhaul (#68), addendum 13 tokens and the ten workflows of addendum 14 | this thread | done in code; device checks below |
+
+## Decisions made at integration
+
+- Everyone moves to the Atlantis look and layout once, on upgrade (Alex, 2026-12-17). Saved and imported themes stay in Appearance. `__tests__/unit/theme/atlantisUpgrade.test.ts`.
+- The widget host keeps one workspace presenter per shell (default, tablet, desktop), so a Windows window and a tablet split never take each other's presenter.
+- Windows document tabs share one screen and keep edits in the draft store. A separate screen per tab (React Navigation `getId`) was left out because navigating to an existing id pops the screens above it and loses their state.
+- Every tool and screen from before the redesign is in the Tools library (41 were reachable only by search). `everyToolReachable.test.ts` fails when a screen has no entry point.
+- The Tools library opens with a Widgets group (Create a widget, the home-screen designer, every starter, every saved design), and Home always offers Create a widget. `widgetsShelf.test.tsx`.
+
+## The ten workflows of addendum 14
+
+| Workflow | Where it is checked in code |
+|---|---|
+| 1 Launch a tool without a chat | Tools library tab and sidebar; `opens a tool larger as a workspace tab ... no chat needed` |
+| 2 Open and edit a document | `ProjectDocumentDrafts`, `edits spreadsheet cells directly and works out the formulas` |
+| 3 Two resources side by side | `shows the chat and the open document side by side on a wide screen`, `shows a tool beside the main tab` |
+| 4 Expand an inline widget into a workspace | `shares one state between the inline card and the workspace tab`, `expanding reuses the same instance` |
+| 5 Navigate the artifact library | `picks a project in the library and lists its files and documents`, `fileWorkspace` tests |
+| 6 Manage an installed model | `shows each downloaded model with its state and loads, unloads and frees memory` |
+| 7 Review project knowledge | `lists, searches and corrects remembered facts, and says what each kind of chat can read` |
+| 8 Open and manage tasks | `shows running and failed work, cancels, retries and dismisses` |
+| 9 Switch projects without losing work | `keeps unsaved edits across a tab switch`, `never closes a tab with unsaved work`, fold and rotate drafts |
+| 10 Atlas emergency workspace offline | `opens emergency help first from the Atlas workspace and keeps the offline library there` |
+
+Each one still needs a look on a real phone, tablet, foldable and Windows PC; see `DEVICE_TEST_SCRIPT.md`.
 
 ## Needs a real device or Alex (marked unverified until then)
 
