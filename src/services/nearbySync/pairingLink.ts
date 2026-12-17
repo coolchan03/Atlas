@@ -1,3 +1,5 @@
+import { codeForLink, formatCode } from '../../pairing/pairingCode';
+
 /**
  * Finds the pairing invitation in whatever the person pasted or received. Messaging apps wrap long links, add a line break,
  * or put the link inside a sentence, so the link is taken from anywhere in the text instead of requiring the whole field to be
@@ -42,3 +44,9 @@ export function canonicalPairingLink(link: string): string {
     return trimInvitationTail(link);
   }
 }
+
+/**
+ * The code a device shows for an invitation, from the canonical link. Android builds its link with the parameters in another
+ * order than Windows, so a code taken from the raw link differs from the one the other device shows for the same invitation.
+ */
+export const pairingCodeFor = (link: string): string => formatCode(codeForLink(canonicalPairingLink(link)));

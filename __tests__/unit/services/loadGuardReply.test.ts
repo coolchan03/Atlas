@@ -42,10 +42,10 @@ describe('a crash while writing a reply', () => {
     expect(planLoad({ ...cfg, modelPath: '/m/other.gguf' }, opts)).toMatchObject({ cache: 'q4_0', flash: true, notes: [] });
   });
 
-  it('blocks the model only after the safe cache has crashed as well', async () => {
+  it('never refuses the load for reply crashes, even after the safe cache crashed as well', async () => {
     await enterStage({ ...cfg, stage: 'reply' }); relaunch(); await recoverFromPreviousRun();
     await enterStage({ ...cfg, cache: 'f16', flash: false, stage: 'reply' }); relaunch(); await recoverFromPreviousRun();
-    expect(planLoad(cfg, opts)).toMatchObject({ blocked: true });
+    expect(planLoad(cfg, opts)).toMatchObject({ blocked: false, cache: 'f16', flash: false });
   });
 
   it('a reply that ends in JS, success or error, is not a crash', async () => {

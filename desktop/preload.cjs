@@ -69,6 +69,7 @@ contextBridge.exposeInMainWorld('atlasHost', {
   secrets: { get: (k) => inv('secrets:get', k), set: (k, v) => inv('secrets:set', k, v), remove: (k) => inv('secrets:remove', k) },
   llama: {
     capabilities: () => inv('llama:capabilities'), start: (o) => inv('llama:start', o), stop: (id) => inv('llama:stop', id),
+    memory: () => inv('llama:memory'),
     onProgress: (cb) => on('llama:progress', cb),
   },
   ocr: { available: ipcRenderer.sendSync('ocr:available'), read: (uris, opts) => inv('ocr:read', uris, opts) },

@@ -44,7 +44,13 @@ export const explainExit = (r: ExitReason): string => `${PLAIN[r.reason] ?? 'the
  * mistaking that for a harmless exit would let a crashing setup be tried again and again.
  */
 const BENIGN = new Set(['USER_REQUESTED', 'USER_STOPPED', 'PERMISSION_CHANGE']);
-export const isBenignExit = (r: ExitReason): boolean => BENIGN.has(r.reason);
+/**
+ * Swiping Atlas away in Recents ends the process with the description "remove task". Some Android versions file that under OTHER
+ * rather than USER_REQUESTED, so a model that was loading or answering when the person closed the app was recorded as a crash and
+ * its next load was made leaner (or refused). The description is the system's own text, never a native library's.
+ */
+const SWIPED_AWAY = /\bremove task\b/i;
+export const isBenignExit = (r: ExitReason): boolean => BENIGN.has(r.reason) || SWIPED_AWAY.test(r.description);
 
 /** The recorded endings, newest first. Never throws: no module, an old Android, or a failed call all read as "no information". */
 async function readExitInfo(max = 5): Promise<ExitInfo> {

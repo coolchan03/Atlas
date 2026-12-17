@@ -38,6 +38,26 @@ export function countFastCores(cpuinfo: string): number | null {
   return parts.filter((part) => !LITTLE_CORE_PARTS.has(part)).length;
 }
 
+/**
+ * Logical CPU count the Windows app's host reported at start-up (desktop/lib/llama.cjs systemInfo, kept in __atlasSys by
+ * web/src/boot.ts), or null on a phone and in a browser. The web shims report Platform.OS 'android', so without this the
+ * desktop fell through to reading /proc/cpuinfo, which Windows does not have, and always used 4 threads whatever the CPU.
+ */
+export function desktopHostCpus(): number | null {
+  const n = Number((globalThis as { __atlasSys?: { cpus?: number } }).__atlasSys?.cpus);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+}
+
+/** The Windows host's available memory now (desktop/lib/llama.cjs systemInfo, os.freemem()), or null off the desktop. */
+async function desktopFreeBytes(): Promise<number | null> {
+  const system = (globalThis as { atlasHost?: { system?: () => Promise<{ freeMem?: number } | null> } }).atlasHost?.system;
+  if (typeof system !== 'function') return null;
+  try {
+    const free = Number((await system())?.freeMem);
+    return Number.isFinite(free) && free > 0 ? free : null;
+  } catch { return null; }
+}
+
 class HardwareService {
   private cachedDeviceInfo: DeviceInfoType | null = null;
   private cachedSoCInfo: SoCInfo | null = null;
@@ -135,6 +155,10 @@ class HardwareService {
   }
 
   private async readSystemAvailableBytes(): Promise<number | null> {
+    // Windows app: the shims report 'android', but there is no /proc/meminfo and DeviceInfo's "used" is only the page's JS heap,
+    // so without this the gate saw nearly all RAM as free. The host's os.freemem() is the machine's available memory, read now.
+    const desktop = await desktopFreeBytes();
+    if (desktop !== null) return desktop;
     if (Platform.OS !== 'android') return null;
     try {
       const meminfo = await RNFS.readFile('/proc/meminfo', 'utf8');
@@ -160,8 +184,10 @@ class HardwareService {
     return this.cachedDeviceInfo!;
   }
   /**
-   * Get app-specific memory usage (more accurate for tracking model memory)
-   * Note: This is system memory, native allocations may not be fully reflected
+   * Total RAM, this app's own usage, and the memory really available to it now. `available` comes from the same reader as the
+   * residency budget (computeAvailableBytes: the per-process headroom, then /proc MemAvailable), never `total − used`: `used`
+   * is only THIS app's footprint, so `total − used` counts every other app and the OS as free. The text pre-load gate (llm.ts)
+   * read that over-report and approved contexts the device could not hold.
    */
   async getAppMemoryUsage(): Promise<{
     used: number;
@@ -172,7 +198,7 @@ class HardwareService {
     const used = await DeviceInfo.getUsedMemory();
     return {
       used,
-      available: total - used,
+      available: await this.computeAvailableBytes(total, used),
       total,
     };
   }
@@ -457,6 +483,8 @@ class HardwareService {
     return 'flagship';
   }
   async getCpuCoreCount(): Promise<number> {
+    const hostCpus = desktopHostCpus();
+    if (hostCpus) return hostCpus;
     if (Platform.OS !== 'android') return 4;
     try {
       const cpuinfo = await RNFS.readFile('/proc/cpuinfo', 'utf8');
@@ -470,6 +498,10 @@ class HardwareService {
    * (Snapdragon 8 Elite) keep four fifths of the cores.
    */
   async getRecommendedThreadCount(): Promise<number> {
+    // Windows app: llama.cpp's own default is the physical core count. The host reports logical CPUs, which is twice that on
+    // CPUs with SMT; half of them, never below the old fixed 4. A thread sweep on the PC (see the perf notes) decides any change.
+    const hostCpus = desktopHostCpus();
+    if (hostCpus) return Math.max(4, Math.floor(hostCpus / 2));
     let cores = 4;
     let fast: number | null = null;
     if (Platform.OS === 'android') {

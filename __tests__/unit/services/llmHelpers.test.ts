@@ -40,6 +40,24 @@ describe('isNativeLlamaRuntimeError', () => {
   });
 });
 
+describe('autoContextLength', () => {
+  const { autoContextLength } = require('../../../src/utils/contextLimits');
+  it('never goes past the context the model was trained for', () => {
+    expect(autoContextLength(16 * GB, 4096)).toBe(4096);
+    expect(autoContextLength(12 * GB, 8192)).toBe(8192);
+  });
+  it('keeps the device cap when the model was trained for more', () => {
+    expect(autoContextLength(8 * GB, 131072)).toBe(4096);
+  });
+  it('keeps the device cap when the trained length is unknown or implausible', () => {
+    expect(autoContextLength(12 * GB)).toBe(16384);
+    expect(autoContextLength(12 * GB, null)).toBe(16384);
+    expect(autoContextLength(12 * GB, 0)).toBe(16384);
+    expect(autoContextLength(12 * GB, 100)).toBe(16384);
+    expect(autoContextLength(12 * GB, Number.NaN)).toBe(16384);
+  });
+});
+
 describe('getMaxContextForDevice', () => {
   it('caps at 2048 for 3GB RAM', () => {
     expect(getMaxContextForDevice(3 * GB)).toBe(2048);

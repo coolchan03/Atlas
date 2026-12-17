@@ -1784,6 +1784,78 @@ describe('LLMService', () => {
       // Should still return a result using char estimation
       expect(debugInfo.estimatedTokens).toBeGreaterThan(0);
     });
+
+    it('counts the whole prompt once per send: the fit already tokenized it, so the count is reused', async () => {
+      mockedRNFS.exists.mockResolvedValue(true);
+      const tokenize = jest.fn(() => Promise.resolve({ tokens: new Array(40) }));
+      mockedInitLlama.mockResolvedValue(createMockLlamaContext({ tokenize }) as any);
+      await llmService.loadModel('/models/test.gguf');
+      tokenize.mockClear();
+
+      const debugInfo = await llmService.getContextDebugInfo([createSystemMessage('System'), createUserMessage('Hello')]);
+
+      expect(debugInfo.estimatedTokens).toBe(40);
+      expect(tokenize).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // ========================================================================
+  // Automatic context and the model file's header
+  // ========================================================================
+  describe('automatic context and the GGUF header', () => {
+    const { _resetGgufCache } = require('../../../src/services/ggufHeader');
+    const u32 = (n: number) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
+    const u64 = (n: number) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b; };
+    const str = (s: string) => Buffer.concat([u64(Buffer.byteLength(s)), Buffer.from(s, 'utf8')]);
+    /** A GGUF v3 header for a llama-shaped model trained for `trained` tokens: 32 layers, 8 KV heads of 128 (128 KB per token in f16). */
+    const header = (trained: number) => {
+      const kv: Array<[string, Buffer]> = [
+        ['general.architecture', Buffer.concat([u32(8), str('llama')])],
+        ['llama.context_length', Buffer.concat([u32(4), u32(trained)])],
+        ['llama.block_count', Buffer.concat([u32(4), u32(32)])],
+        ['llama.embedding_length', Buffer.concat([u32(4), u32(4096)])],
+        ['llama.attention.head_count', Buffer.concat([u32(4), u32(32)])],
+        ['llama.attention.head_count_kv', Buffer.concat([u32(4), u32(8)])],
+      ];
+      return Buffer.concat([Buffer.from('GGUF'), u32(3), u64(291), u64(kv.length), ...kv.flatMap(([k, v]) => [str(k), v])]);
+    };
+    const { hardwareService } = require('../../../src/services/hardware');
+
+    beforeEach(() => {
+      _resetGgufCache();
+      mockedRNFS.exists.mockResolvedValue(true);
+      jest.spyOn(hardwareService, 'getDeviceInfo').mockResolvedValue({
+        totalMemory: 12 * 1024 ** 3, usedMemory: 2 * 1024 ** 3, availableMemory: 10 * 1024 ** 3,
+        deviceModel: 'Test', systemName: 'Android', systemVersion: '15', isEmulator: false,
+      });
+      jest.spyOn(hardwareService, 'getAppMemoryUsage').mockResolvedValue({ used: 1024 ** 3, available: 10 * 1024 ** 3, total: 12 * 1024 ** 3 });
+      // validateModelFile reads 4 ascii bytes twice; the header read asks for base64.
+      mockedRNFS.read.mockImplementation((async (_p: string, _n: number, _o: number, enc: string) =>
+        (enc === 'base64' ? header(4096).toString('base64') : 'GGUF')) as any);
+    });
+    afterEach(() => {
+      mockedRNFS.read.mockImplementation((() => Promise.resolve('GGUF')) as any); // the jest.setup default, for the tests after these
+      _resetGgufCache();
+    });
+
+    it('never loads more context than the model was trained for (12 GB device would pick 16384 for a 4096 model)', async () => {
+      mockedInitLlama.mockResolvedValue(createMockLlamaContext() as any);
+      useAppStore.setState({ settings: { ...useAppStore.getState().settings, contextMode: 'auto' as const, contextLength: 2048, cacheType: 'f16' as const } });
+
+      await llmService.loadModel('/models/trained4k.gguf');
+
+      expect((initLlama as jest.Mock).mock.calls[0][0].n_ctx).toBe(4096);
+      expect(llmService.getLoadShape()).toEqual({ trainedContext: 4096, kvBytesPerToken: 131072, cacheType: 'f16' });
+    });
+
+    it('leaves a manual context as the user chose it', async () => {
+      mockedInitLlama.mockResolvedValue(createMockLlamaContext() as any);
+      useAppStore.setState({ settings: { ...useAppStore.getState().settings, contextMode: 'manual' as const, contextLength: 2048 } });
+
+      await llmService.loadModel('/models/manual.gguf');
+
+      expect((initLlama as jest.Mock).mock.calls[0][0].n_ctx).toBe(2048);
+    });
   });
 
   // ========================================================================

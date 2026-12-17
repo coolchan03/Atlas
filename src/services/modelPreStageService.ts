@@ -8,6 +8,7 @@ import { hardwareService } from './hardware';
 import { activeModelService } from './activeModelService';
 import { textOverheadMultiplier } from './activeModelService/types';
 import { estimateTextLoad } from './loadEstimate';
+import { knownKvBytesPerToken } from './ggufHeader';
 import { visionChoices } from '../translator/translateService';
 import logger from '../utils/logger';
 
@@ -31,6 +32,7 @@ export async function preStageForTrigger(trigger: PreStageTrigger): Promise<PreS
         mmProjBytes: (selected as { mmProjFileSize?: number }).mmProjFileSize,
         contextLength: settings.contextLength || 4096,
         overheadMultiplier: textOverheadMultiplier(settings.inferenceBackend),
+        kvBytesPerToken: knownKvBytesPerToken(selected.filePath, settings.cacheType),
       }).totalGB;
     }
     await hardwareService.refreshMemoryInfo();

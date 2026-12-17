@@ -20,6 +20,13 @@ type DesktopNearby = Omit<NativeNearby, 'addListener' | 'removeListeners'> & {
   onMessage(callback: (event: Incoming) => void): () => void;
 };
 
+/**
+ * The event a sync request from the other device arrives on. It must equal the name the Android module emits
+ * (AtlasNearbySyncModule.kt) and the desktop web shim re-emits (web/src/native/nearby.ts); a different name means
+ * this device never answers, and the other device waits 105 seconds and fails.
+ */
+export const NEARBY_MESSAGE_EVENT = 'AtlasNearbyMessage';
+
 const hostBridge = (): DesktopNearby | undefined =>
   (globalThis as { atlasHost?: { nearby?: DesktopNearby } }).atlasHost?.nearby;
 
@@ -29,20 +36,21 @@ export const nearbyAvailable = nearbyAvailableFor(
   Boolean((globalThis as { atlasHost?: unknown }).atlasHost),
 );
 
+// The Windows app's react-native shim reports Platform.OS 'android' (web/src/shims/react-native.ts), so the desktop is
+// recognised by its host bridge, not by the platform name.
 export function nearbyTransport(): NativeNearby {
   if (!nearbyAvailable) throw new Error('Offline sync needs the Windows desktop app or updated Android build.');
-  if (Platform.OS === 'web') {
-    const bridge = hostBridge();
-    if (!bridge) throw new Error('Offline sync needs the Windows desktop app.');
-    return bridge as unknown as NativeNearby;
-  }
+  const bridge = hostBridge();
+  if (bridge) return bridge as unknown as NativeNearby;
+  if (Platform.OS === 'web') throw new Error('Offline sync needs the Windows desktop app.');
   return NativeModules.AtlasNearbySync as NativeNearby;
 }
 
 export function nearbyEventListener(onMessage: (event: Incoming) => void): { remove(): void } {
-  if (Platform.OS === 'web') {
-    const unsubscribe = hostBridge()?.onMessage(onMessage);
+  const bridge = hostBridge();
+  if (bridge || Platform.OS === 'web') {
+    const unsubscribe = bridge?.onMessage(onMessage);
     return { remove: () => unsubscribe?.() };
   }
-  return new NativeEventEmitter(NativeModules.AtlasNearbySync).addListener('nearbyMessage', onMessage);
+  return new NativeEventEmitter(NativeModules.AtlasNearbySync).addListener(NEARBY_MESSAGE_EVENT, onMessage);
 }

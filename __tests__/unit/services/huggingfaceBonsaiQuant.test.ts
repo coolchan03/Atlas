@@ -25,4 +25,9 @@ describe('PrismML quantizations in file names', () => {
       'Ternary-Bonsai-2-27B-Q1_0.gguf': 'Q1_0',
     });
   });
+
+  it('names PQ1_0 and llama.cpp\'s TQ1_0 and TQ2_0 files for what they are, not as Q1_0 or Q2_0', async () => {
+    const quants = await quantsFor(['Bonsai-8B-PQ1_0.gguf', 'BitNet-2B-TQ1_0.gguf', 'BitNet-2B-TQ2_0.gguf']);
+    expect(quants).toEqual({ 'Bonsai-8B-PQ1_0.gguf': 'PQ1_0', 'BitNet-2B-TQ1_0.gguf': 'TQ1_0', 'BitNet-2B-TQ2_0.gguf': 'TQ2_0' });
+  });
 });

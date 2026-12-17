@@ -70,6 +70,30 @@ async function waitHealthy(port, child, deadlineMs, onTick) {
   }
 }
 
+/**
+ * How far a load has got, from llama-server's own output: its stage lines, and the row of dots llama.cpp prints while it reads the
+ * weights (one dot per percent, no line break until 100%). Without the dots the percentage sat still for the whole weight read, so the
+ * page's stall watch (45 s with no movement) gave up on a big model that was still loading from a slow or cold disk.
+ */
+function createLoadProgress() {
+  let loaded = 0;
+  const raise = (n) => { loaded = Math.max(loaded, n); };
+  const dots = (text) => { const t = String(text).trim(); return /^\.{1,100}$/.test(t) ? t.length : -1; };
+  return {
+    /** A finished line of output. */
+    line(line) {
+      if (/offloaded (\d+)\/(\d+) layers/i.test(line)) raise(60);
+      if (/load_tensors|llm_load_tensors/.test(line)) raise(40);
+      if (dots(line) >= 0) raise(79);
+      if (/llama_context|kv_cache/.test(line)) raise(80);
+      if (/model loaded|server is listening/i.test(line)) raise(99);
+    },
+    /** The unfinished last line: the dots arrive here while the weights load. Weights loading maps to 60-79 percent. */
+    partial(text) { const n = dots(text); if (n >= 0) raise(60 + Math.floor(n * 0.19)); },
+    get value() { return loaded; },
+  };
+}
+
 function buildArgs(o, port, variant) {
   const gpu = variant !== 'cpu' && (o.n_gpu_layers ?? 99) !== 0;
   const a = ['-m', o.model, '--host', '127.0.0.1', '--port', String(port), '-c', String(o.n_ctx || 4096), '-np', '1', '--no-webui', '--jinja', '--reasoning-format', 'deepseek'];
@@ -117,22 +141,26 @@ async function startVariant(o, variant, tried) {
   assertAcceptingStarts();
   const id = `ls${seq++}`;
   const args = buildArgs(o, port, variant);
+  const startedAt = Date.now();
   const child = spawn(exeFor(variant), args, { cwd: variantDir(variant), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   const log = [];
   const devices = [];
-  let nLayers, gpuLayers = 0, loaded = 0;
+  const progress = createLoadProgress();
+  let nLayers, gpuLayers = 0;
   const onLine = (line) => {
     log.push(line); if (log.length > 400) log.shift();
     let m;
-    if ((m = /offloaded (\d+)\/(\d+) layers/i.exec(line))) { gpuLayers = Number(m[1]); nLayers = Number(m[2]); loaded = Math.max(loaded, 60); }
+    if ((m = /offloaded (\d+)\/(\d+) layers/i.exec(line))) { gpuLayers = Number(m[1]); nLayers = Number(m[2]); }
     if (/^\s*(CUDA|Vulkan)\d*:/i.test(line) || /found \d+ (CUDA|Vulkan) devices/i.test(line) || /using device/i.test(line)) devices.push(line.trim());
-    if (/load_tensors|llm_load_tensors/.test(line)) loaded = Math.max(loaded, 40);
-    if (/llama_context|kv_cache/.test(line)) loaded = Math.max(loaded, 80);
-    if (/model loaded|server is listening/i.test(line)) loaded = 99;
+    progress.line(line);
   };
   for (const stream of [child.stdout, child.stderr]) {
     let buf = '';
-    stream.on('data', (d) => { buf += d.toString(); let i; while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i).trim()); buf = buf.slice(i + 1); } });
+    stream.on('data', (d) => {
+      buf += d.toString(); let i;
+      while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i).trim()); buf = buf.slice(i + 1); }
+      progress.partial(buf);
+    });
   }
   const entry = { child, port, variant, log };
   servers.set(id, entry);
@@ -140,8 +168,10 @@ async function startVariant(o, variant, tried) {
   try {
     progressSink(id, 3);
     let lastSent = 0;
-    await waitHealthy(port, child, 15 * 60 * 1000, () => { if (loaded !== lastSent) { lastSent = loaded; progressSink(id, loaded); } });
+    await waitHealthy(port, child, 15 * 60 * 1000, () => { if (progress.value !== lastSent) { lastSent = progress.value; progressSink(id, lastSent); } });
+    console.log(`[llama] ${path.basename(String(o.model))} ready on ${variant} in ${Date.now() - startedAt} ms (${gpuLayers}/${nLayers ?? '?'} layers on the GPU)`);
   } catch (e) {
+    console.error(`[llama] ${path.basename(String(o.model))} failed on ${variant} after ${Date.now() - startedAt} ms at ${progress.value}%: ${e.message}`);
     try {
       await stop(id);
     } catch (cleanupError) {
@@ -189,8 +219,40 @@ async function shutdown() {
   await stopAll();
 }
 
+const MB = 1024 * 1024;
+/** VmRSS and VmHWM (peak resident) of a Linux process, in MB, from /proc/<pid>/status text. */
+function parseProcStatus(text) {
+  const kb = (name) => { const m = new RegExp(`^${name}:\\s+(\\d+)\\s*kB`, 'm').exec(text || ''); return m ? Number(m[1]) / 1024 : null; };
+  const rssMB = kb('VmRSS');
+  return rssMB === null ? null : { rssMB: Math.round(rssMB), peakMB: Math.round(kb('VmHWM') ?? rssMB) };
+}
+// Fixed script: the process ids come in as JSON, never as script text.
+const PS_MEMORY = "$a = $env:ATLAS_ARG | ConvertFrom-Json; @(Get-Process -Id @($a.pids) -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ pid = $_.Id; ws = $_.WorkingSet64; peak = $_.PeakWorkingSet64 } }) | ConvertTo-Json -Compress";
+/**
+ * Resident and peak memory of each running llama-server, in MB, for Diagnostics: the model lives in that child process, so the
+ * app's own memory reading never shows it. Asked for on demand only (it starts PowerShell on Windows). Counts only.
+ */
+async function memory({ readFile = fs.promises.readFile, runPs = require('./runps.cjs').runPs, platform = process.platform } = {}) {
+  const list = [...servers.entries()].map(([id, e]) => ({ id, pid: e.child.pid, variant: e.variant })).filter((s) => s.pid);
+  if (!list.length) return [];
+  if (platform === 'win32') {
+    const r = await runPs(PS_MEMORY, { pids: list.map((s) => s.pid) }, { timeoutMs: 8000 });
+    let rows = [];
+    try { rows = [].concat(require('./runps.cjs').lastJson(r) || []); } catch { rows = []; }
+    return list.map((s) => {
+      const row = rows.find((x) => x && x.pid === s.pid);
+      return { ...s, rssMB: row ? Math.round(row.ws / MB) : null, peakMB: row ? Math.round(row.peak / MB) : null };
+    });
+  }
+  return Promise.all(list.map(async (s) => {
+    let m = null;
+    try { m = parseProcStatus(await readFile(`/proc/${s.pid}/status`, 'utf8')); } catch { m = null; }
+    return { ...s, rssMB: m ? m.rssMB : null, peakMB: m ? m.peakMB : null };
+  }));
+}
+
 function systemInfo() {
   return { platform: process.platform, arch: process.arch, cpus: os.cpus().length, cpuModel: os.cpus()[0]?.model || '', totalMem: os.totalmem(), freeMem: os.freemem() };
 }
 
-module.exports = { init, start, stop, stopAll, shutdown, capabilities, systemInfo };
+module.exports = { init, start, stop, stopAll, shutdown, capabilities, systemInfo, createLoadProgress, memory, parseProcStatus };

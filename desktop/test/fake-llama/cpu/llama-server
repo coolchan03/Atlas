@@ -8,9 +8,17 @@ const get = (f) => { const i = a.indexOf(f); return i >= 0 ? a[i + 1] : undefine
 const port = Number(get('--port')); const ngl = Number(get('-ngl') || 0); const ctx = Number(get('-c') || 4096);
 console.error(`load_tensors: loading model ${get('-m')}`);
 console.error(`load_tensors: offloaded ${ngl > 0 ? 24 : 0}/24 layers to GPU`);
-console.error('llama_context: n_ctx = ' + ctx);
 let ready = false;
-setTimeout(() => { ready = true; console.error('main: server is listening on http://127.0.0.1:' + port); }, 700);
+// Like llama.cpp: one dot per percent while the weights are read, with no line break until 100%.
+let dots = 0;
+const loading = setInterval(() => {
+  process.stderr.write('.'.repeat(20)); dots += 20;
+  if (dots < 100) return;
+  clearInterval(loading);
+  process.stderr.write('\n');
+  console.error('llama_context: n_ctx = ' + ctx);
+  setTimeout(() => { ready = true; console.error('main: server is listening on http://127.0.0.1:' + port); }, 200);
+}, 150);
 http.createServer((req, res) => {
   // like the real server: CORS for the page's origin
   res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*'); res.setHeader('Access-Control-Allow-Headers', '*');

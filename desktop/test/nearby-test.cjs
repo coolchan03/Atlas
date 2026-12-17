@@ -15,6 +15,9 @@ assert.throws(() => nearby.open(Buffer.alloc(32, 1), packet));
 assert.equal(nearby.isPrivate('192.168.1.4'), true);
 assert.equal(nearby.isPrivate('172.32.0.1'), false);
 assert.equal(nearby.isPrivate('8.8.8.8'), false);
+// Home Wi-Fi first; Hyper-V/WSL, VirtualBox host-only and no-DHCP adapters last; public addresses never.
+assert.deepEqual(nearby.rankAddresses(['169.254.3.4', '172.24.80.1', '192.168.56.1', '8.8.8.8', '10.0.0.7', '192.168.1.20', '10.0.0.7']),
+  ['192.168.1.20', '10.0.0.7', '172.24.80.1', '192.168.56.1', '169.254.3.4']);
 
 (async () => {
   const log = [];
@@ -44,6 +47,19 @@ assert.equal(nearby.isPrivate('8.8.8.8'), false);
   const multiAddressPairing = await multiAddressJoiner.pair(multiAddressInvite, 'multi address');
   assert.equal(multiAddressPairing.payload, 'A answers: multi address', 'pairing tries later IP fields after the first address fails');
   await multiAddressJoiner.stop();
+
+  // the invitation survives sync stopping and starting again (the app stops it whenever it leaves the foreground, for example
+  // while the person shares the invitation link from a phone to this PC)
+  const g = nearby.create({ store: memory(), port: 0, address: '127.0.0.1', allowLoopback: true, log: () => {}, onMessage: (m) => { void g.respond(m.requestId, 'G answers'); } });
+  const shared = await g.invitation();
+  const gPort = Number(/port=(\d+)/.exec(shared)[1]);
+  await g.stop();
+  const h = nearby.create({ store: memory(), port: 0, address: '127.0.0.1', allowLoopback: true, log: () => {}, onMessage: () => {} });
+  await assert.rejects(h.pair(shared, 'while stopped'), 'nobody answers while sync is stopped');
+  const gAgain = await g.start();
+  const viaNewPort = shared.replace(`port=${gPort}`, `port=${gAgain.port}`); // a fixed port in the app; the tests use a free one
+  assert.equal((await h.pair(viaNewPort, 'after restart')).payload, 'G answers');
+  await g.stop(); await h.stop();
 
   // the invitation works once
   const c = nearby.create({ store: memory(), port: 0, address: '127.0.0.1', allowLoopback: true, onMessage: () => {} });
@@ -81,6 +97,27 @@ assert.equal(nearby.isPrivate('8.8.8.8'), false);
   assert.equal(replay, 0, 'a replayed request gets no answer');
   assert.equal(log.length, before, 'and is not delivered to the app');
   proxy.close(); await d.stop();
+
+  // Unpairing on one side only: B forgets A, A still holds B's old record. B pairs again with A's new invitation; the stale
+  // record must not refuse it, and both then sync with the new key.
+  const refused = [];
+  const e = nearby.create({ store: memory(), port: 0, address: '127.0.0.1', allowLoopback: true, log: (line) => refused.push(line), onMessage: (m) => { log.push(['E', m]); void e.respond(m.requestId, `E answers: ${m.payload}`); } });
+  const f = nearby.create({ store: memory(), port: 0, address: '127.0.0.1', allowLoopback: true, log: () => {}, onMessage: (m) => { void f.respond(m.requestId, `F answers: ${m.payload}`); } });
+  const usedInvite = await e.invitation();
+  await f.pair(usedInvite, 'first pairing');
+  await f.unpair(e.ownId);
+  // Without an invitation showing on E, the stale key cannot be replaced: E refuses and F hears why it may have failed.
+  const otherKey = usedInvite.replace(/key=.*/, `key=${Buffer.alloc(32, 5).toString('base64url')}`);
+  await assert.rejects(f.pair(otherKey, 'no invitation'), /still lists this device as paired/);
+  assert.equal(refused.length, 1, 'the refusal reason is logged');
+  assert.doesNotMatch(refused[0], /no invitation/, 'and never the content');
+  const again = await f.pair(await e.invitation(), 'pair again');
+  assert.equal(again.payload, 'E answers: pair again');
+  assert.equal(log.at(-1)[0], 'E');
+  assert.equal(log.at(-1)[1].newPair, true, 'the person confirms the code again');
+  assert.equal((await e.sync(f.ownId, 'after re-pairing')).payload, 'F answers: after re-pairing');
+  assert.equal((await f.sync(e.ownId, 'and back')).payload, 'E answers: and back');
+  await e.stop(); await f.stop();
 
   await a.unpair(b.ownId);
   await a.unpair(multiAddressJoiner.ownId);

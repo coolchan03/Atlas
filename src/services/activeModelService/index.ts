@@ -13,7 +13,7 @@ import { useAppStore } from '../../stores';
 import { autoPickAccelerationForModel } from '../../atlasTools/accel';
 import { holdScreenAwake, releaseScreenAwake } from '../../atlasTools/runtimePower';
 import { recordTextLoadDuration } from './runtimeInfo';
-import { textOverheadMultiplier } from './types';
+import { textOverheadMultiplier, textLoadTimeoutMs } from './types';
 import type {
   ActiveModelInfo,
   ResourceUsage,
@@ -118,7 +118,7 @@ class ActiveModelService {
 
   async loadTextModel(
     modelId: string,
-    timeoutMs: number = 120000,
+    timeoutMs?: number, // undefined: scaled to the model's size (textLoadTimeoutMs)
     opts?: { override?: boolean; preserveSelection?: boolean },
   ): Promise<void> {
     // Fast path — model already loaded (no lock; just sync the store).
@@ -137,7 +137,7 @@ class ActiveModelService {
   }
   private async doLoadTextModelLocked(
     modelId: string,
-    timeoutMs: number,
+    timeoutMs: number | undefined,
     opts?: { override?: boolean; preserveSelection?: boolean },
   ): Promise<void> {
     nativeLoadGate.assertIdle();
@@ -189,7 +189,7 @@ class ActiveModelService {
       model,
       modelId,
       store: loadStore, preserveSelection: opts?.preserveSelection,
-      timeoutMs,
+      timeoutMs: timeoutMs ?? textLoadTimeoutMs(model as { fileSize?: number; mmProjFileSize?: number }),
       override: !!opts?.override || modelResidencyManager.hasSessionOverride(modelId),
       loadedTextModelId: this.loadedTextModelId,
       onLoaded: id => {

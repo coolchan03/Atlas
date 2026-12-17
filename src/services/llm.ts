@@ -4,6 +4,7 @@ import { recordLlamaTimings } from '../atlasTools/speedHooks';
 import { useAccelRecord } from '../atlasTools/accelRecord';
 import { useSpecBenefit } from '../atlasTools/specBenefit';
 import { noteStage } from '../atlasTools/stageTimes';
+import { noteMemory, setFootprintReader } from '../atlasTools/perfSnapshot';
 import { nativeLoadGate } from './nativeLoadGate';
 import { loadFallbackNotes } from './fallbackNotes';
 import { buildFeature } from './buildCapabilities';
@@ -28,9 +29,11 @@ import {
   buildCompletionParams, buildThinkingCompletionParams, supportsNativeThinking,
   getMaxContextForDevice, getGpuLayersForDevice, BYTES_PER_GB,
   validateModelFile, checkMemoryForModel, safeCompletion, resolveSafeContext,
-  describeGpuFallback, isTruncatedResult, mtpParams, loadMemoryFor,
+  describeGpuFallback, isTruncatedResult, mtpParams, loadMemoryFor, replyTokensFor,
 } from './llmHelpers';
 import { residentWeightBytes } from './llmSafetyChecks';
+import { readGgufArch, kvBytesPerToken } from './ggufHeader';
+import { autoContextLength } from '../utils/contextLimits';
 import { awaitMemoryReclaim, effectiveAvailableMB } from './memoryBudget';
 import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 import { modelResidencyManager } from './modelResidency';
@@ -44,7 +47,6 @@ import type { MultimodalSupport, LLMPerformanceSettings, LLMPerformanceStats, Lo
 import { recentNativeLog } from './llmNativeLog';
 import { noteReplyPrompt, recoverFromPreviousRun, enterStage, leaveStage, recordLoadSuccess, recordLoadFailure, planLoad, type LoadStage } from './loadGuard';
 import logger from '../utils/logger';
-import { resolveReplyTokens } from './contextWindow';
 import { isGemma4Path, knownVerdict, recordVerdict, runOutputCheck, logOutputReport, describeBadOutput, primeFirstWord, estimatePromptTokens, scanPromptLengths, SHORT_PROMPT_TOKENS, createNoiseWatch, describeBadReply, judgeText, type OutputCheck, type VerdictKey } from './outputHealth';
 ;
 import type { StreamToken } from './llmStreamTypes';
@@ -97,6 +99,8 @@ class LLMService {
   private currentSettings: LLMPerformanceSettings = { nThreads: Platform.OS === 'android' ? 6 : 4, nBatch: 512, contextLength: 2048 };
   /** The KV cache type and flash attention the loaded model really uses (the crash guard keys on them). */
   private loadedMemory: { cache?: string; flash?: boolean } = {};
+  /** What the model file's header said at the last load (trained context, KV cache bytes per token), for Diagnostics. */
+  private loadShape: { trainedContext: number | null; kvBytesPerToken: number | null; cacheType: string } | null = null;
   private gpuEnabled: boolean = false;
   private gpuReason: string = '';
   private gpuDevices: string[] = [];
@@ -144,8 +148,11 @@ class LLMService {
     }
     // OpenCL supports more quants than the HTP list; let the actual native load decide.
     void openclEligible;
+    // The model's own header: its trained context and its real KV cache size per token (see ggufHeader.ts). Null when unreadable.
+    const header = await readGgufArch(modelPath);
+    // Automatic context never goes past what the model was trained for: the extra cache would cost memory and give nothing usable.
     const contextLength = rawSettings.contextMode === 'auto'
-      ? getMaxContextForDevice((await hardwareService.getDeviceInfo()).totalMemory)
+      ? autoContextLength((await hardwareService.getDeviceInfo()).totalMemory, header?.contextLength)
       : rawSettings.contextLength;
     // A step-down chosen by the load guard (an f16 cache, flash attention off) replaces the cache and flash settings for this load only.
     const settings = { ...rawSettings, inferenceBackend: backend, contextLength, ...(memoryOverride ?? {}) };
@@ -178,12 +185,15 @@ class LLMService {
       return { ...raw, available: availableMB * 1024 * 1024 };
     };
     const cacheBasis = cacheBasisBytes(modelPath, residentBytes);
-    let memCheck = await checkMemoryForModel({ modelFileSize: residentBytes, contextLength: params.ctxLen, getAvailableMemory: getMem, quantizedCache, cacheBasisBytes: cacheBasis });
+    const cacheType = String((params.baseParams as { cache_type_k?: string }).cache_type_k ?? 'f16');
+    const kvPerToken = header ? kvBytesPerToken(header, cacheType) : null;
+    this.loadShape = { trainedContext: header?.contextLength ?? null, kvBytesPerToken: kvPerToken, cacheType };
+    let memCheck = await checkMemoryForModel({ modelFileSize: residentBytes, contextLength: params.ctxLen, getAvailableMemory: getMem, quantizedCache, cacheBasisBytes: cacheBasis, kvBytesPerToken: kvPerToken });
     if (!memCheck.safe) {
       // Don't just warn and load into a near-certain native allocator crash (the iOS
       // metal_buffer_type_alloc_buffer / Android litert OOM clusters). Reduce context
       // to the largest size that fits; only block when the weights alone can't fit.
-      const downgrade = await resolveSafeContext({ fileSize: residentBytes, requestedCtx: params.ctxLen, quantizedCache, cacheBasisBytes: cacheBasis, override, getAvailableMemory: getMem });
+      const downgrade = await resolveSafeContext({ fileSize: residentBytes, requestedCtx: params.ctxLen, quantizedCache, cacheBasisBytes: cacheBasis, kvBytesPerToken: kvPerToken, override, getAvailableMemory: getMem });
       params.ctxLen = downgrade.ctxLen;
       memCheck = downgrade.memCheck;
     }
@@ -236,6 +246,8 @@ class LLMService {
   }
   /** What the last load really started, for the model card: loaded or not, and roughly what each optional part costs. */
   getLoadReport(): LoadReport | null { return this.loadReport; }
+  /** The last load's trained context and KV cache size per token, from the model file's header (null parts were unreadable). */
+  getLoadShape(): { trainedContext: number | null; kvBytesPerToken: number | null; cacheType: string } | null { return this.loadShape; }
   /** MTP layers inside the loaded model file, from its metadata; null when no model is loaded or its metadata is unreadable. */
   getEmbeddedMtpLayers(): number | null {
     return this.context ? embeddedMtpLayers((this.context as any).model?.metadata) : null;
@@ -281,6 +293,7 @@ class LLMService {
           // A part that is running but has since been switched off must be reloaded away so its memory is freed.
           (mmProjPath || !this.multimodalInitialized || !!deferredProjector) && (mtpWanted || !this.mtpActive)) return;
       if (this.context || this.vulkanLoaded) await this.doUnloadModel();
+      noteMemory('beforeLoad'); // after the previous model's memory came back, before this one is read in
       this.vulkanFallbackReason = null;
       this.lastOutputCheck = null;
       this.firstWordWorkaround = false;
@@ -490,10 +503,13 @@ class LLMService {
           this.selectedBackend = backend;
           this.requestedBackendAtLoad = requested;
           this.acceleratorAttempts = failures;
-          await recordLoadSuccess({ modelPath, backend, mtp: attempt.mtp, vision: attempt.vision });
+          // With the cache and flash settings it ran with: the crash records carry them, and a success recorded without them
+          // never cleared the record of the very configuration that just loaded (it stayed "suspected" until it expired).
+          await recordLoadSuccess({ modelPath, backend, mtp: attempt.mtp, vision: attempt.vision, cache: this.loadedMemory.cache, flash: this.loadedMemory.flash });
           this.pendingProjector = deferredProjector && backend !== INFERENCE_BACKENDS.VULKAN ? deferredProjector : null; // the Vulkan engine is text only: nothing to keep ready
           useAccelRecord.getState().recordLoad(modelPath, backend, Date.now() - loadBegan);
           noteStage('loading', Date.now() - loadBegan);
+          noteMemory('afterLoad');
           const visionNote = !this.multimodalInitialized && visionAttached
             ? (safeMode ? 'Safe Model Loading is on' : attemptMmProj ? 'the engine could not start it' : backend === INFERENCE_BACKENDS.VULKAN ? 'the Vulkan engine is text only' : 'a crash last time')
             : undefined;
@@ -510,10 +526,13 @@ class LLMService {
           return;
         } catch (error: any) {
           const message = String(error?.message || error || 'Native load failed');
+          // A load the caller gave up on (its time limit ran out) says nothing about the accelerator: counting it made a slow first
+          // load after the app was reopened mark the GPU as failing for that model, and two of those moved it to the CPU for good.
+          const abandoned = epoch !== this.loadEpoch;
           if (!refused) {
             await recordLoadFailure({ modelPath, backend, ...attempt, stage, message, nativeTail: recentNativeLog(6) || undefined });
             // Only a failure of the plainest setup counts against the accelerator: one that also had MTP or pictures switched on may have failed for those, and running out of memory is about the model, not the accelerator.
-            if (!attempt.mtp && !attempt.vision && !/memory|RAM/i.test(message)) useAccelRecord.getState().recordFailure(modelPath, backend);
+            if (!abandoned && !attempt.mtp && !attempt.vision && !/memory|RAM/i.test(message)) useAccelRecord.getState().recordFailure(modelPath, backend);
           }
           // A memory refusal is about the model, not the backend: keep its type so the UI
           // can offer "Load Anyway" (wrapping it in a plain Error lost that button).
@@ -969,12 +988,17 @@ class LLMService {
   }
   /** Bound the active prompt for every local backend. Saved chat history is untouched. */
   private async manageContextWindow(messages: Message[], extraReserve = 0): Promise<Message[]> {
-    if (!this.context && !this.vulkanLoaded) return messages;
+    return (await this.fitContextWindow(messages, extraReserve)).messages;
+  }
+  /** The fitted prompt with its token count (counted once, here), or the messages unchanged when no model is loaded. */
+  private async fitContextWindow(messages: Message[], extraReserve = 0): Promise<{ messages: Message[]; promptTokens?: number }> {
+    if (!this.context && !this.vulkanLoaded) return { messages };
     const { settings } = useAppStore.getState();
     const managed = await fitMessagesToContext({
       messages: capNewestMessage(capOlderMessages(messages), this.currentSettings.contextLength || APP_CONFIG.maxContextLength),
       contextTokens: this.currentSettings.contextLength || APP_CONFIG.maxContextLength,
-      outputTokens: Math.max(resolveReplyTokens(settings, this.currentSettings.contextLength), extraReserve),
+      // The room left for the reply is the reply length the completion will really ask for (agent and low-battery limits included).
+      outputTokens: Math.max(replyTokensFor(settings, this.currentSettings.contextLength), extraReserve),
       format: (items) => this.vulkanLoaded
         ? vulkanEngine.formatChat(items.map(m => ({ role: m.role === 'tool' ? 'user' : m.role, content: m.content })))
         : this.formatMessages(items),
@@ -984,7 +1008,7 @@ class LLMService {
     if (managed.droppedMessages || managed.latestTruncated) {
       logger.log(`[LLM] Active context window: ${managed.promptTokens}/${managed.budgetTokens} prompt tokens; ${managed.droppedMessages} older messages omitted, latestTruncated=${managed.latestTruncated}`);
     }
-    return managed.messages;
+    return managed;
   }
   /**
    * Drop image attachments whose files no longer exist before they reach the native
@@ -1175,11 +1199,16 @@ class LLMService {
   }
   getFormattedPrompt(messages: Message[]): string { return this.formatMessages(messages); }
   async getContextDebugInfo(messages: Message[]) {
-    const managed = await this.manageContextWindow(messages);
+    // This runs before every send. The fit above already tokenized exactly this formatted prompt, so its count is reused instead
+    // of a second native pass over the whole conversation.
+    const fitted = await this.fitContextWindow(messages);
+    const managed = fitted.messages;
     const fmt = this.formatMessages(managed);
-    let tokens = 0;
-    try { if (this.context) tokens = (await this.context.tokenize(fmt)).tokens?.length || 0; }
-    catch { tokens = Math.ceil(fmt.length / 4); }
+    let tokens = fitted.promptTokens ?? 0;
+    if (fitted.promptTokens === undefined) {
+      try { if (this.context) tokens = (await this.context.tokenize(fmt)).tokens?.length || 0; }
+      catch { tokens = Math.ceil(fmt.length / 4); }
+    }
     const sys = (m: Message[]) => m.filter(x => x.role === 'system').length;
     const ctx = this.currentSettings.contextLength || APP_CONFIG.maxContextLength;
     return {
@@ -1196,4 +1225,5 @@ class LLMService {
   getPerformanceStats(): LLMPerformanceStats { return { ...this.performanceStats }; }
 }
 export const llmService = new LLMService();
+setFootprintReader(() => hardwareService.getProcessMemory());
 setBackendProvider(() => llmService.getSelectedBackend());
