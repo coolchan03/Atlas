@@ -4,6 +4,7 @@ import { useAccelRecord } from './accelRecord';
 import { noteStage } from './stageTimes';
 import { useSpecBenefit } from './specBenefit';
 import { useAppStore } from '../stores/appStore';
+import { noteMemory, noteReplyTimings } from './perfSnapshot';
 
 /** How much of the last prompt the engine did not have to read again (its cache already held the start of it). */
 export interface PromptReuse { promptTokens: number; processedTokens: number; reusedTokens: number }
@@ -42,6 +43,9 @@ function recordFirstWord(promptMs: unknown, promptTokens: unknown): void {
 export function recordLlamaTimings(cr: any, fallbackDecode?: number, drafting?: boolean): void {
   try {
     lastReuse = promptReuseOf(cr);
+    // The benchmark numbers for Diagnostics: this reply's timings, and memory now that it has finished (read in the background).
+    noteReplyTimings(cr);
+    noteMemory('afterReply');
     const t = cr?.timings;
     // A reply of real length, with whether speculative decoding was running, feeds the "does it help on this phone" comparison.
     const decode = t?.predicted_per_second || fallbackDecode;

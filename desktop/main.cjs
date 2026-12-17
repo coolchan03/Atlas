@@ -278,6 +278,7 @@ function registerIpc() {
     return llama.start(resolved);
   });
   ipcMain.handle('llama:stop', (_e, id) => llama.stop(id));
+  ipcMain.handle('llama:memory', () => llama.memory());
   ipcMain.handle('system:info', () => llama.systemInfo());
   // Text in pictures (scanned statements, receipts): Windows' own reader, no download. Paths come in as virtual paths or file URIs.
   ipcMain.on('ocr:available', (e) => { e.returnValue = ocr.available(); });

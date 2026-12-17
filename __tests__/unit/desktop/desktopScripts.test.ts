@@ -14,4 +14,7 @@ describe('Windows app scripts', () => {
   it('local search, screen control and VS Code rules hold', () => {
     expect(run('extras-test.cjs')).toContain('extras-test ok');
   });
+  it('reads the running llama-server memory for Diagnostics without pasting ids into the script', () => {
+    expect(run('llama-memory-test.cjs')).toContain('llama-memory-test ok');
+  });
 });

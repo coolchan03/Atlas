@@ -20,6 +20,8 @@ export interface DiagnosticsInput {
   /** The llama.rn version and what the first-reply check found for each GPU setting tried (see services/outputHealth.ts). */
   llamaRn?: string;
   gpuChecks?: string[];
+  /** Benchmark numbers (loaded context and KV cache size, the last reply's timings, memory at load and after replies). See perfSnapshot.ts. */
+  perf?: string[];
   /** How the launch before this one ended, and the last lines it wrote. Survives a crash, unlike the call trace. */
   previous?: { health: string; ended: string; tail: string[]; exit?: string; lastMemory?: string };
 }
@@ -43,6 +45,7 @@ export function formatDiagnostics(d: DiagnosticsInput): string {
   } else {
     lines.push('Model: none selected');
   }
+  if (d.perf?.length) lines.push(`Performance:\n${d.perf.map((l) => '  '.concat(l)).join('\n')}`);
   if (d.llamaRn) lines.push(`llama.rn: ${d.llamaRn}`);
   if (d.model) lines.push(d.gpuChecks?.length ? `First-reply checks for this model:\n${d.gpuChecks.map((c) => '  '.concat(String(c))).join('\n')}` : 'First-reply checks for this model: none yet.');
   lines.push(`Last call: ${d.lastCall ?? 'none yet'}`);
@@ -74,6 +77,24 @@ async function previousLaunch(): Promise<NonNullable<DiagnosticsInput['previous'
     exit: exit ? `${explainExit(exit) as string}${exit.rssKb ? `; it held about ${Math.round(exit.rssKb / 1024)} MB` : ''}` : undefined,
     lastMemory: memory ? memory.replace(/^.*heartbeat: app running, /, '').slice(0, 80) : undefined,
   };
+}
+
+/** The benchmark lines: the context the model really loaded with, the last reply's timings and memory readings. Numbers only. */
+async function gatherPerf(llm: any, s: { contextMode?: string; contextLength?: number }): Promise<string[]> {
+  const { perfLines, perfSnapshot, readMemory } = require('./perfSnapshot');
+  const loaded = llm.isModelLoaded?.() ? llm.getPerformanceSettings?.() : null;
+  const shape = llm.getLoadShape?.() ?? null;
+  const stats = llm.getPerformanceStats?.();
+  const host = (globalThis as { atlasHost?: { llama?: { memory?: () => Promise<Array<{ rssMB?: number | null; peakMB?: number | null }>> } } }).atlasHost;
+  const servers = host?.llama?.memory ? await host.llama.memory().catch(() => []) : [];
+  return perfLines({
+    snapshot: perfSnapshot(),
+    now: await readMemory(),
+    loaded: loaded ? { contextLength: loaded.contextLength, setting: s.contextMode === 'auto' ? 'automatic' : String(s.contextLength), trainedContext: shape?.trainedContext, kvBytesPerToken: shape?.kvBytesPerToken, cacheType: shape?.cacheType } : null,
+    firstTokenSec: stats?.lastTimeToFirstToken,
+    decodeTps: stats?.lastDecodeTokensPerSecond,
+    servers,
+  });
 }
 
 /** Reads everything from the running app; any piece that cannot be read is left out rather than failing the copy. */
@@ -122,6 +143,7 @@ export async function gatherDiagnostics(): Promise<string> {
     callTrace: require('../atlasVoice/callLifecycle').callTrace() as string[],
     llamaRn: await safe(() => require('llama.rn/package.json').version as string, undefined),
     previous: await safe(previousLaunch, undefined),
+    perf: await safe(() => gatherPerf(llmService, s), []),
     gpuChecks: active ? await safe(() => require('../services/outputHealth').describeVerdicts(String(active.fileName || String(active.filePath || '').split('/').pop() || '')) as Promise<string[]>, []) : [],
   });
   return redactForSharing(text, await knownSecretValues());
