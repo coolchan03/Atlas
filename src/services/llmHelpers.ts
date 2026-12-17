@@ -16,7 +16,7 @@ import {
 
 import { HTP_ENABLED } from '../config/featureFlags';
 import { BYTES_PER_GB } from '../utils/contextLimits';
-import { resolveReplyTokens } from './contextWindow';
+import { resolveReplyTokens, contextOutputReserve } from './contextWindow';
 import { isStorageBackedModelName } from './llmSafetyChecks';
 export { BYTES_PER_GB, getMaxContextForDevice } from '../utils/contextLimits';
 
@@ -584,6 +584,22 @@ export function getGpuLayersForDevice(
   return requestedLayers;
 }
 export { validateModelFile, checkMemoryForModel, safeCompletion, resolveSafeContext } from './llmSafetyChecks';
+/**
+ * The reply length a completion asks for (n_predict), and so the room the prompt window must leave free for it. ONE owner for
+ * both: they used to be computed apart (the window from the settings alone, n_predict with the agent's limit on top), so an
+ * agent limit above the reserved room let the reply run past the end of the context, and a small one (spoken replies, low
+ * battery) reserved far more room than the reply could use and dropped history for nothing. An agent or low-battery limit wins
+ * but, like a manual length, never exceeds what the window keeps free. `agentMax` defaults to the active agent's limit.
+ */
+export function replyTokensFor(
+  settings: { maxTokens?: number; maxTokensMode?: 'auto' | 'manual' },
+  contextLength?: number,
+  agentMax: number | undefined = activeAgentOverrides().maxTokens,
+): number {
+  if (typeof agentMax !== 'number' || !Number.isFinite(agentMax) || agentMax <= 0) return resolveReplyTokens(settings, contextLength);
+  const wanted = Math.floor(agentMax);
+  return contextLength ? Math.min(wanted, contextOutputReserve(contextLength, wanted)) : wanted;
+}
 const STOP_TOKENS = ['</s>', '<|end|>', '<|eot_id|>'];
 export function buildCompletionParams(settings: {
   maxTokens?: number; temperature?: number; topP?: number; repeatPenalty?: number;
@@ -594,7 +610,7 @@ export function buildCompletionParams(settings: {
   const agent = activeAgentOverrides();
   const sampling = resolveSampling({ agent, user: settings, model: samplingDefaultsFor(options?.modelPath) });
   // An agent's own limit (or low-battery mode) wins; otherwise the reply is as long as this context window allows.
-  const nPredict = typeof agent.maxTokens === 'number' ? agent.maxTokens : resolveReplyTokens(settings, options?.contextLength);
+  const nPredict = replyTokensFor(settings, options?.contextLength, agent.maxTokens);
   settings = { ...settings, ...agent };
   return {
     n_predict: nPredict || RESPONSE_RESERVE,
