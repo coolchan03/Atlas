@@ -38,6 +38,7 @@ export const usePractice = create<PracticeState>()(persist((set, get) => ({
   remove: (id, projectId) => updateWorkspace(set, projectId, (current) => ({ ...current, clients: current.clients.filter((c) => c.id !== id) })),
   set: (patch, projectId) => updateWorkspace(set, projectId, (current) => ({ ...current, ...patch })),
   moveDeviceRecordsTo: (projectId) => {
+    if (useProjectStore.getState().getProject(projectId)?.kind !== 'business') throw new Error('Records can only move into a Business project.');
     const device = get();
     const { workspace, moved } = mergeWorkspaces(device, get().getWorkspace(projectId));
     updateWorkspace(set, projectId, () => workspace);
@@ -69,6 +70,15 @@ export function mergeWorkspaces(device: PracticeWorkspace, project: PracticeWork
       setupDone: [...new Set([...project.setupDone, ...device.setupDone])],
     },
   };
+}
+
+/**
+ * Every client whose deadlines may be shown outside the app (phone reminders): the device-wide ones and those of each Business
+ * project without a PIN. A PIN-protected project's clients are left out, so a reminder never puts them on the lock screen.
+ */
+export function remindableClients(): Client[] {
+  const projects = useProjectStore.getState().projects.filter((p) => p.kind === 'business' && !p.pinVerifier);
+  return [...usePractice.getState().clients, ...projects.flatMap((p) => p.practiceWorkspace?.clients ?? [])];
 }
 
 const emptyWorkspace = (): PracticeWorkspace => ({ clients: [], business: '', letterTemplate: DEFAULT_LETTER_TEMPLATE, setupDone: [], idealClient: '' });
