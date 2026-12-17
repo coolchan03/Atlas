@@ -65,6 +65,12 @@ jobs:
         working-directory: web
       - run: npm ci --no-audit --no-fund
         working-directory: desktop
+      - name: Model engine manager (stop on quit or page reload, load progress while the weights are read)
+        working-directory: desktop
+        run: |
+          node test/lifecycle-test.cjs
+          node test/llama-progress-test.cjs
+          node test/page-reset-test.cjs
       - name: Shell self-test with a real small model (WASM engine)
         working-directory: desktop
         run: |
