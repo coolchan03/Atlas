@@ -5,21 +5,15 @@
  */
 import React from 'react';
 import { registerWidget } from '../../widgets/host/registry';
-import { presentWidget } from '../../widgets/host/presenter';
-import { useWidgetInstances } from '../../widgets/host/instances';
 import type { WidgetDefinition, WidgetViewProps } from '../../widgets/host/types';
-import { go } from '../../shell/destinations';
 import { editorFromAgent, newEditorState, openArtifact, type EditorState } from '../editorSession';
 import { DocumentEditor } from './DocumentEditor';
 import { SpreadsheetEditor } from './SpreadsheetEditor';
 import { CodeEditor } from './CodeEditor';
 import { LibraryBrowser } from './LibraryBrowser';
+import { showInstance } from './show';
 
-/** Shows an open instance larger: a tab or pane on wide screens, its own screen on a phone. */
-export function showInstance(instanceId: string): void {
-  const inst = useWidgetInstances.getState().instances[instanceId];
-  if (inst) presentWidget(inst, go);
-}
+export { showInstance };
 
 export const DOCUMENT_EDITOR: WidgetDefinition<EditorState> = {
   id: 'document-editor',

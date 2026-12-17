@@ -47,7 +47,7 @@ export function saveCodeToArtifacts({ code, title, language }: { code: string; t
 export function openCodeInEditor({ code, title, language }: { code: string; title: string; language?: string }, savedId?: string): string {
   const { openArtifact, openNewFile, findEditorInstance } = require('../../artifacts/editorSession');
   const { useWidgetInstances } = require('../../widgets/host/instances');
-  const { showInstance } = require('../../artifacts/editors/register');
+  const { showInstance } = require('../../artifacts/editors/show');
   let id: string;
   const busy = savedId ? findEditorInstance(savedId) : undefined;
   if (savedId && !busy?.dirty) {
