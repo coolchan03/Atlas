@@ -73,6 +73,9 @@ export function pruneEditors(incomingChars: number, keepId?: string): void {
   if (chars > MAX_OPEN_CHARS) throw new Error('Too much unsaved work is open. Save or close a file before opening another.');
 }
 
+/** For the widget host: makes room before an agent opens an editor, under the same limits as opening a file yourself. */
+export const makeRoomFor = (state?: Partial<EditorState>): void => pruneEditors(state?.text?.length ?? 0);
+
 /**
  * Opens a library file and returns the instance to show. An instance already open for it is reused; when it has no unsaved
  * edits it is brought up to the latest version first (someone may have saved elsewhere).

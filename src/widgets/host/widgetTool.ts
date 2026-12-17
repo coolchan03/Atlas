@@ -34,6 +34,7 @@ export function runWidgetTool(args: Record<string, unknown>, context?: { convers
   if (why) return `${def.title} cannot open here: ${why}`;
   const place = context?.conversationId ? `chat:${context.conversationId}` : context?.projectId ? `project:${context.projectId}` : 'home';
   const state = def.fromAgent?.(args);
+  try { def.beforeOpen?.(state); } catch (e) { return `${def.title} cannot open here: ${(e as Error).message}`; }
   useWidgetInstances.getState().open(id, { place, state, ephemeral: isPrivatePlace(context) });
   return `Opened ${def.title} for the person${state ? ' with the starting value filled in' : ''}. They use it with its own controls; do not repeat its result unless they ask.`;
 }

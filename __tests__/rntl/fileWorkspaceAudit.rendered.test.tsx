@@ -22,6 +22,7 @@ import { openCodeInEditor } from '../../src/components/codeView/saveCode';
 import { useChatStore } from '../../src/stores/chatStore';
 import { useProjectStore } from '../../src/stores/projectStore';
 import '../../src/artifacts/editors/register';
+import { runWidgetTool } from '../../src/widgets/host/widgetTool';
 
 const art = (id: string, title: string, format: 'csv' | 'markdown' | 'code', text: string, extra: object = {}) =>
   ({ id, title, format, revisions: [{ id: `${id}-r1`, text, createdAt: 1 }], ...extra });
@@ -109,6 +110,14 @@ it('closes the oldest clean files past the cap, never unsaved ones, and refuses 
   const a = openNewFile('document', { text: big });
   expect(useWidgetInstances.getState().instances[a].dirty).toBe(true);
   expect(() => openNewFile('document', { text: big })).toThrow('Save or close a file');
+});
+
+it('an agent opening an editor goes through the same open-file limit', () => {
+  useArtifacts.setState({ artifacts: Array.from({ length: 10 }, (_, i) => art(`g${i}`, `G${i}`, 'markdown', `text ${i}`)) });
+  for (let i = 0; i < 10; i++) openArtifact(`g${i}`);
+  expect(Object.keys(useWidgetInstances.getState().instances)).toHaveLength(MAX_OPEN_EDITORS);
+  runWidgetTool({ action: 'open', widget: 'document-editor', input: 'Notes' });
+  expect(Object.keys(useWidgetInstances.getState().instances)).toHaveLength(MAX_OPEN_EDITORS);
 });
 
 it('lets a save finish after a newer version was saved elsewhere', () => {

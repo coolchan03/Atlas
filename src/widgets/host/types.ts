@@ -52,6 +52,8 @@ export interface WidgetDefinition<S = unknown> {
   agentInvokable?: boolean;
   /** Turns an agent's arguments into a state patch. Must not run AI; return undefined to ignore them. */
   fromAgent?: (args: Record<string, unknown>) => Partial<S> | undefined;
+  /** Runs before a new instance opens (for example to close older files so the saved record stays small). Throwing stops the open with its message. */
+  beforeOpen?: (state: Partial<S> | undefined) => void;
   /** Shown when the widget cannot run here (for example needs the Windows app), with the reason. */
   unavailable?: () => string | undefined;
 }

@@ -7,7 +7,7 @@ import React from 'react';
 import { Alert } from 'react-native';
 import { registerWidget } from '../../widgets/host/registry';
 import type { WidgetDefinition, WidgetViewProps } from '../../widgets/host/types';
-import { editorFromAgent, newEditorState, openArtifact, type EditorState } from '../editorSession';
+import { editorFromAgent, makeRoomFor, newEditorState, openArtifact, type EditorState } from '../editorSession';
 import { DocumentEditor } from './DocumentEditor';
 import { SpreadsheetEditor } from './SpreadsheetEditor';
 import { CodeEditor } from './CodeEditor';
@@ -28,6 +28,7 @@ export const DOCUMENT_EDITOR: WidgetDefinition<EditorState> = {
   component: DocumentEditor,
   agentInvokable: true,
   fromAgent: editorFromAgent('document'),
+  beforeOpen: makeRoomFor,
 };
 
 export const SPREADSHEET: WidgetDefinition<EditorState> = {
@@ -42,6 +43,7 @@ export const SPREADSHEET: WidgetDefinition<EditorState> = {
   component: SpreadsheetEditor,
   agentInvokable: true,
   fromAgent: editorFromAgent('sheet'),
+  beforeOpen: makeRoomFor,
 };
 
 export const CODE_EDITOR: WidgetDefinition<EditorState> = {
@@ -56,6 +58,7 @@ export const CODE_EDITOR: WidgetDefinition<EditorState> = {
   component: CodeEditor,
   agentInvokable: true,
   fromAgent: editorFromAgent('code'),
+  beforeOpen: makeRoomFor,
 };
 
 function LibraryWidget({ compact }: WidgetViewProps<Record<string, never>>) {
