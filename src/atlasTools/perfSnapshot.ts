@@ -34,11 +34,16 @@ export function parseProcStatus(text: string): { rssMB: number; peakMB: number }
   return rss === null ? null : { rssMB: Math.round(rss), peakMB: Math.round(kb('VmHWM') ?? rss) };
 }
 
+type FootprintReader = () => Promise<{ footprintMB: number } | null>;
+/** Set by the model service, which already depends on the hardware service, so this module does not (no import cycle). */
+let footprintReader: FootprintReader | null = null;
+export function setFootprintReader(reader: FootprintReader | null): void { footprintReader = reader; }
+
 /** One memory reading now. Any part that cannot be read is left out. */
 export async function readMemory(): Promise<MemoryReading> {
   const out: MemoryReading = {};
   try {
-    const proc = await require('../services/hardware').hardwareService.getProcessMemory();
+    const proc = footprintReader ? await footprintReader() : null;
     if (proc && proc.footprintMB > 0) out.footprintMB = proc.footprintMB;
   } catch (skippedError) { logIgnored('perfSnapshot footprint')(skippedError); }
   try {

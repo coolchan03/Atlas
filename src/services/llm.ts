@@ -4,7 +4,7 @@ import { recordLlamaTimings } from '../atlasTools/speedHooks';
 import { useAccelRecord } from '../atlasTools/accelRecord';
 import { useSpecBenefit } from '../atlasTools/specBenefit';
 import { noteStage } from '../atlasTools/stageTimes';
-import { noteMemory } from '../atlasTools/perfSnapshot';
+import { noteMemory, setFootprintReader } from '../atlasTools/perfSnapshot';
 import { nativeLoadGate } from './nativeLoadGate';
 import { loadFallbackNotes } from './fallbackNotes';
 import { buildFeature } from './buildCapabilities';
@@ -1225,4 +1225,5 @@ class LLMService {
   getPerformanceStats(): LLMPerformanceStats { return { ...this.performanceStats }; }
 }
 export const llmService = new LLMService();
+setFootprintReader(() => hardwareService.getProcessMemory());
 setBackendProvider(() => llmService.getSelectedBackend());

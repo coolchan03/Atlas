@@ -4,18 +4,15 @@
  */
 import RNFS from 'react-native-fs';
 import {
-  parseProcStatus, readMemory, noteMemory, noteReplyTimings, perfSnapshot, resetPerfSnapshot, perfLines,
+  setFootprintReader, parseProcStatus, readMemory, noteMemory, noteReplyTimings, perfSnapshot, resetPerfSnapshot, perfLines,
 } from '../../../src/atlasTools/perfSnapshot';
 
-jest.mock('../../../src/services/hardware', () => ({
-  hardwareService: { getProcessMemory: jest.fn(() => Promise.resolve({ footprintMB: 900, availableMB: 3000 })) },
-}));
 
 const mockedRNFS = RNFS as jest.Mocked<typeof RNFS>;
 const STATUS = 'Name:\tcom.atlas\nVmPeak:\t 9000000 kB\nVmHWM:\t 3145728 kB\nVmRSS:\t 2097152 kB\nThreads:\t40\n';
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-beforeEach(() => { resetPerfSnapshot(); jest.clearAllMocks(); });
+beforeEach(() => { resetPerfSnapshot(); jest.clearAllMocks(); setFootprintReader(() => Promise.resolve({ footprintMB: 900 })); });
 afterEach(() => { mockedRNFS.readFile.mockImplementation((() => Promise.resolve('')) as any); });
 
 describe('parseProcStatus', () => {
@@ -37,6 +34,11 @@ describe('memory readings', () => {
   it('keeps what it could read when /proc is missing (Windows, iOS)', async () => {
     mockedRNFS.readFile.mockRejectedValue(new Error('no /proc'));
     expect(await readMemory()).toEqual({ footprintMB: 900 });
+  });
+  it('leaves the footprint out until the model service has given a reader', async () => {
+    setFootprintReader(null);
+    mockedRNFS.readFile.mockRejectedValue(new Error('no /proc'));
+    expect(await readMemory()).toEqual({});
   });
   it('notes a reading in the background under its moment, without delaying the caller', async () => {
     mockedRNFS.readFile.mockResolvedValue(STATUS as any);
