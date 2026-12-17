@@ -512,7 +512,7 @@ export async function handleDownloadImageModel(modelInfo: ImageModelDescriptor, 
     const recommended = Math.ceil(modelInfo.size * 2.3 + 300 * 1024 * 1024);
     if (available > 0 && available < recommended) {
       deps.setAlertState(showAlert('Low storage for image model',
-        `Atlas needs space for the ZIP and the extracted model. Recommended: ${Math.round(recommended / 1048576)} MB free; available: ${Math.round(available / 1048576)} MB.`, [
+        `Atlantis needs space for the ZIP and the extracted model. Recommended: ${Math.round(recommended / 1048576)} MB free; available: ${Math.round(available / 1048576)} MB.`, [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Try anyway', onPress: () => { void proceedWithDownload(modelInfo, deps); } },
         ]));

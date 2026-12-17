@@ -60,7 +60,7 @@ export const OntologyScreen: React.FC = () => {
           {message ? <Text style={[styles.meta, { color: colors.textSecondary }]} testID="ontology-message">{message}</Text> : null}
         </View>
         {!sorted.length ? (
-          <EmptyState icon="share-2" title="Nothing here yet" body="Atlas adds the people, projects and places that come up in chats. You can add them here too." testID="ontology-empty" />
+          <EmptyState icon="share-2" title="Nothing here yet" body="Atlantis adds the people, projects and places that come up in chats. You can add them here too." testID="ontology-empty" />
         ) : sorted.map((t) => (
           <View key={t.id} style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={`ontology-${t.id}`}>
             <Text style={[styles.text, { color: colors.text }]}>{describeThing(graph, t.name)}</Text>

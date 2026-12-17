@@ -23,8 +23,9 @@ import { isOverridableMemoryError } from '../utils/modelLoadErrors';
 import { currentTarget } from '../platform/featureSupport';
 import { cancelTuning, tuneDevice, type TuneOutcome, type TuneProgress } from '../services/deviceTuner';
 import { EmptyState } from '../components/EmptyState';
-const COLOR_FFF = '#fff';
-const BORDERCOLOR_D4A017 = '#d4a017';
+import { HUE, ON_COLOR } from '../design/hues';
+const COLOR_FFF = ON_COLOR;
+const BORDERCOLOR_D4A017 = HUE.gold;
 const literalStyles = StyleSheet.create({
   deepRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginVertical: SPACING.sm },
   deepText: { flex: 1, ...TYPOGRAPHY.bodySmall },
@@ -55,7 +56,7 @@ const literalStyles = StyleSheet.create({
   s25: { borderWidth: 1 },
 });
 
-const WHITE = '#ffffff';
+const WHITE = ON_COLOR;
 const buttonText = { fontWeight: '700' as const, textAlign: 'center' as const };
 
 type Status = 'wait' | 'run' | 'ok' | 'warn' | 'fail' | 'skip';
@@ -329,7 +330,7 @@ const TextModelTestScreen: React.FC = () => {
     finally { setTuneBusy(false); setTune(null); }
   };
 
-  const icon = (s: Status) => ({ wait: ['circle', colors.textMuted], run: ['loader', colors.primary], ok: ['check-circle', colors.success ?? '#3a9d5d'], warn: ['alert-triangle', '#d4a017'], fail: ['x-circle', colors.error], skip: ['minus-circle', colors.textMuted] } as Record<Status, [string, string]>)[s];
+  const icon = (s: Status) => ({ wait: ['circle', colors.textMuted], run: ['loader', colors.primary], ok: ['check-circle', colors.success ?? HUE.moss], warn: ['alert-triangle', HUE.gold], fail: ['x-circle', colors.error], skip: ['minus-circle', colors.textMuted] } as Record<Status, [string, string]>)[s];
   const card = { backgroundColor: colors.surface, borderRadius: 12, padding: 14, marginBottom: 10 };
   const prevName = useAppStore((s) => s.downloadedModels.find((m) => m.id === prevId)?.name);
 
@@ -347,7 +348,7 @@ const TextModelTestScreen: React.FC = () => {
               <Text style={[{ color: colors.textMuted }, literalStyles.s7]}>{model.fileName} · {hardwareService.formatModelSize(model)}</Text>
               <Text style={[{ color: colors.textSecondary }, literalStyles.s8]}>Checks whether this model fits, loads, how fast it writes and reads, and what it can do. Takes about a minute. The model stays loaded afterwards.</Text>
               <TouchableOpacity onPress={() => startTest()} disabled={running} style={[literalStyles.s9, { backgroundColor: running ? colors.border : colors.primary }, literalStyles.s10]}>
-                {running ? <ActivityIndicator color="#fff" /> : <Text style={literalStyles.s11}>{verdict ? 'Test again' : 'Start test'}</Text>}
+                {running ? <ActivityIndicator color={ON_COLOR} /> : <Text style={literalStyles.s11}>{verdict ? 'Test again' : 'Start test'}</Text>}
               </TouchableOpacity>
               {canForce && !running && (
                 <TouchableOpacity testID="model-test-load-anyway" onPress={() => startTest(true)} style={[literalStyles.s12, { borderColor: colors.error }, literalStyles.s13]}>
@@ -407,7 +408,7 @@ const TextModelTestScreen: React.FC = () => {
               );
             })}
             {!!verdict && (
-              <View style={[card, [literalStyles.s25, { borderColor: verdict.good ? colors.success ?? '#3a9d5d' : BORDERCOLOR_D4A017 }]]}>
+              <View style={[card, [literalStyles.s25, { borderColor: verdict.good ? colors.success ?? HUE.moss : BORDERCOLOR_D4A017 }]]}>
                 <Text style={[{ color: colors.text }, literalStyles.s14]}>{verdict.text}</Text>
                 {!!faster && !running && (
                   <TouchableOpacity onPress={() => navigation.navigate('Main', { screen: 'ModelsTab', params: { initialTab: 'text', initialSearchQuery: `${model.name.replace(/[-_. ]?(i?q\d[\w]*|f16|bf16|gguf)$/gi, '').trim()}` } })} style={literalStyles.s16} testID="model-test-find-faster">

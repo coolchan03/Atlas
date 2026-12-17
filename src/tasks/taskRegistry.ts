@@ -14,6 +14,9 @@ import { loadedModelName } from './aiStatus';
 
 export type TaskType = 'import' | 'zip' | 'index' | 'transcribe' | 'audio' | 'download' | 'learning' | 'other';
 type TaskStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted';
+/** A place a task can open: a route with its params and the words on the button. */
+export interface TaskLink { label: string; route: string; params?: Record<string, unknown> }
+
 export interface Task {
   id: string; type: TaskType; title: string;
   /** Shown instead of a private project or chat name when that item is protected. */
@@ -30,6 +33,8 @@ export interface Task {
   cancelRequested?: boolean;
   /** The model that was loaded when a job that uses the AI started. */
   model?: string;
+  /** Where the work belongs (its chat, project or artifact), so the Task Center can open it. */
+  link?: TaskLink;
 }
 
 /** Jobs that need a lot of memory never run together. Other types may run alongside one of these. */
@@ -39,7 +44,7 @@ const ACTIVE: TaskStatus[] = ['queued', 'running'];
 
 interface State {
   tasks: Task[];
-  start: (t: { type: TaskType; title: string; scopeLabel?: string; protectedScope?: boolean; sessionOnly?: boolean; retryable?: boolean }) => string;
+  start: (t: { type: TaskType; title: string; scopeLabel?: string; protectedScope?: boolean; sessionOnly?: boolean; retryable?: boolean; link?: TaskLink }) => string;
   update: (id: string, patch: Partial<Pick<Task, 'stage' | 'completed' | 'total' | 'checkpoint'>>) => void;
   finish: (id: string) => void;
   fail: (id: string, error: string, retryable?: boolean) => void;
@@ -85,7 +90,7 @@ export function migrateTaskState(persisted: unknown, version = 0): Pick<State, '
   };
 }
 
-const INTERRUPTED_MESSAGE = 'Android ended Atlas while this was running. Start it again from where you began it: items already added are kept and not duplicated.';
+const INTERRUPTED_MESSAGE = 'Android ended Atlantis while this was running. Start it again from where you began it: items already added are kept and not duplicated.';
 const interrupted = (t: Task): Task => (isActive(t) ? touch(t, { status: 'interrupted', error: INTERRUPTED_MESSAGE, retryable: false }) : t);
 
 /**
@@ -195,7 +200,7 @@ type Control = { id: string; progress: (p: { stage?: string; completed?: number;
  * Retry runs the same work again while the app is alive. A cancelled job is never marked done.
  */
 export async function trackTask<T>(
-  meta: { type: TaskType; title: string; scopeLabel?: string; protectedScope?: boolean; sessionOnly?: boolean; retryable?: boolean },
+  meta: { type: TaskType; title: string; scopeLabel?: string; protectedScope?: boolean; sessionOnly?: boolean; retryable?: boolean; link?: TaskLink },
   work: (ctl: Control) => Promise<T>,
 ): Promise<T | undefined> {
   const id = useTasks.getState().start(meta);

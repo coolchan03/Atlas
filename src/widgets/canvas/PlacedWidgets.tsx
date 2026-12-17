@@ -28,7 +28,7 @@ export const PlacedWidgets: React.FC<Props> = ({ designs, onNote }) => {
     if (!current) return;
     placeOnHomeScreen(current.id).then((ok) => onNote(ok
       ? `Your home screen will ask where to put ${current.name}.`
-      : 'This home screen cannot place widgets from an app. Touch and hold the home screen, then Widgets, Atlas canvas.')).catch(() => undefined);
+      : 'This home screen cannot place widgets from an app. Touch and hold the home screen, then Widgets, Atlantis canvas.')).catch(() => undefined);
   };
   const show = (widget: number, design: { id: string; name: string }): void => {
     pushCanvasWidget()

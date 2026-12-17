@@ -10,6 +10,7 @@ import { useCustomWidget } from './customStore';
 import { CUSTOM_SOURCES } from './customSources';
 import { currentPayload, pushCustomWidget, type CustomWidgetPayload } from './customWidget';
 import type { Permission } from './design';
+import { HUE, ON_COLOR } from '../design/hues';
 
 const PERMISSIONS: { id: Permission; label: string }[] = [{ id: 'schedule', label: 'Scheduled tasks' }, { id: 'github', label: 'GitHub' }, { id: 'people', label: 'People' }];
 const asAlpha = (hex: string, opacity: number): string => `${hex}${Math.round(Math.min(1, Math.max(0, opacity)) * 255).toString(16).padStart(2, '0')}`;
@@ -33,9 +34,9 @@ export const WidgetDesignerScreen: React.FC = () => {
     <SafeAreaView style={styles.fill} edges={['top']}>
       <ScreenHeader title="Widget designer" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Text style={[styles.meta, { color: colors.textMuted }]}>This is how the widget looks. Add it from your home screen: touch and hold, Widgets, Atlas custom widget.</Text>
+        <Text style={[styles.meta, { color: colors.textMuted }]}>This is how the widget looks. Add it from your home screen: touch and hold, Widgets, Atlantis custom widget.</Text>
         <View style={[styles.preview, { backgroundColor: asAlpha(design.background.color, design.background.opacity), padding: design.padding }]} testID="widget-preview">
-          <Text style={[styles.title, { color: preview?.titleColor ?? '#FFFFFF' }]}>{preview?.title ?? design.name}</Text>
+          <Text style={[styles.title, { color: preview?.titleColor ?? ON_COLOR }]}>{preview?.title ?? design.name}</Text>
           {(preview?.lines ?? []).map((line, i) => <Text key={`${i}-${line}`} style={[styles.line, { color: preview?.bodyColor }]}>{line}</Text>)}
         </View>
 
@@ -58,12 +59,12 @@ export const WidgetDesignerScreen: React.FC = () => {
         <Text style={[styles.meta, { color: colors.textMuted }]}>Add an element:</Text>
         {CUSTOM_SOURCES.map((s) => (
           <View key={s.id} style={styles.row}>
-            <Button title={`Text: ${s.label}`} variant="outline" onPress={() => addElement({ kind: 'text', source: s.id, size: 'body', color: '#FFFFFF', align: 'start' })} testID={`widget-add-text-${s.id}`} />
-            <Button title={`List: ${s.label}`} variant="outline" onPress={() => addElement({ kind: 'list', source: s.id, max: 4, color: '#A7F3D0' })} testID={`widget-add-list-${s.id}`} />
+            <Button title={`Text: ${s.label}`} variant="outline" onPress={() => addElement({ kind: 'text', source: s.id, size: 'body', color: ON_COLOR, align: 'start' })} testID={`widget-add-text-${s.id}`} />
+            <Button title={`List: ${s.label}`} variant="outline" onPress={() => addElement({ kind: 'list', source: s.id, max: 4, color: HUE.emerald200 })} testID={`widget-add-list-${s.id}`} />
           </View>
         ))}
-        <Button title="Add: your own text" variant="outline" onPress={() => addElement({ kind: 'text', text: 'Your text', size: 'body', color: '#FFFFFF', align: 'start' })} testID="widget-add-fixed" />
-        <Button title="Add: divider" variant="outline" onPress={() => addElement({ kind: 'divider', color: '#FFFFFF' })} testID="widget-add-divider" />
+        <Button title="Add: your own text" variant="outline" onPress={() => addElement({ kind: 'text', text: 'Your text', size: 'body', color: ON_COLOR, align: 'start' })} testID="widget-add-fixed" />
+        <Button title="Add: divider" variant="outline" onPress={() => addElement({ kind: 'divider', color: ON_COLOR })} testID="widget-add-divider" />
 
         <Text style={[styles.heading, { color: colors.text }]}>Look</Text>
         <TextInput value={design.name} onChangeText={(t) => setDesign({ name: t })} placeholder="Widget name" placeholderTextColor={colors.textMuted} style={field} testID="widget-name" />

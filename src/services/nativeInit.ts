@@ -134,7 +134,7 @@ export async function settleAbandonedInit(maxWaitMs: number = ABANDONED_SETTLE_M
   ]);
   if (timer) clearTimeout(timer);
   if (!finished) {
-    throw new Error(`The GPU is still busy with an earlier load that never finished (${seconds(Date.now() - entry.startedAt)}). Close Atlas completely and open it again, then retry; loading again now could make Android close the app.`);
+    throw new Error(`The GPU is still busy with an earlier load that never finished (${seconds(Date.now() - entry.startedAt)}). Close Atlantis completely and open it again, then retry; loading again now could make Android close the app.`);
   }
   logger.log('[LLM] The earlier GPU load finished and was released; continuing');
 }

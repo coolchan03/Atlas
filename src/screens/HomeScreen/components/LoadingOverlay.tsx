@@ -6,6 +6,7 @@ import type { ThemeColors, ThemeShadows } from '../../../theme';
 import { TYPOGRAPHY, SPACING } from '../../../constants';
 import { LoadingState } from '../hooks/useHomeScreen';
 import { LOADING_TIPS, TIP_ROTATION_MS } from './loadingTips';
+import { scrim } from '../../../design/hues';
 
 const CARD_WIDTH = 320;
 const PROGRESS_TRACK_WIDTH = CARD_WIDTH - SPACING.xxl * 2;
@@ -20,7 +21,7 @@ const PROGRESS_DURATION_MS = 22000;
 const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   loadingOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    backgroundColor: scrim(0.8),
     justifyContent: 'center' as const,
     alignItems: 'center' as const,
   },

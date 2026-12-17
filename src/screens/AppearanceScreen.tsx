@@ -11,7 +11,9 @@ import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
 import { useAppStore } from '../stores';
-import { parseCustomTheme, ACCENTS, SKINS, CHAT_LAYOUTS, FONT_CHOICES, PALETTES, TEXT_SIZES, LAYOUT_MODES, type Appearance } from '../theme/appearance';
+import { parseCustomTheme, ACCENTS, SKINS, CHAT_LAYOUTS, FONT_CHOICES, PALETTES, TEXT_SIZES, LAYOUT_MODES, DEFAULT_ACCENT, DEFAULT_PALETTE, type Appearance } from '../theme/appearance';
+import { ThemePreview } from '../components/ThemePreview';
+import { PreviousLookRow } from '../components/PreviousLookRow';
 import { NavBarSettings } from '../components/NavBarSettings';
 import { AI_LENGTHS, AI_LEVELS, AI_TONES, type AiStyle } from '../services/aiStyle';
 import { useUnits } from '../atlasTools/units';
@@ -112,15 +114,16 @@ export const AppearanceScreen: React.FC = () => {
         <Button title={appearance.layoutMode === 'focus' ? 'Easy mode is on. Turn off' : 'Turn on easy mode'} testID="easy-mode" variant={appearance.layoutMode === 'focus' ? 'outline' : 'primary'}
           onPress={() => setLook(appearance.layoutMode === 'focus' ? { layoutMode: 'standard' } : { layoutMode: 'focus', chatLayout: 'clean', density: 'spacious' })} />
         <Text style={styles.note}>Easy mode shows only chat, learning and the briefing, with plain replies and larger spacing. One tap turns it off.</Text>
-        <ChatFirstSetting />
 
         <Text style={styles.label}>Style</Text>
+        <PreviousLookRow />
         <Chips testID="skin" value={appearance.skin ?? 'none'}
           onPick={id => (id === 'none'
-            ? setLook({ skin: undefined })
+            ? setLook({ ...SKINS.find(k => k.id === 'atlantis')!.look, skin: undefined })
             : setLook({ ...SKINS.find(k => k.id === id)!.look, skin: id as typeof SKINS[number]['id'] }))}
-          options={[{ id: 'none', name: 'Atlantis', hint: 'The standard look' }, ...SKINS.map(k => ({ id: k.id, name: k.name, hint: k.hint }))]} />
-        <Text style={styles.note}>A style sets the colors, font, chat style and the shape of boxes in one go. You can still change any part below.</Text>
+          options={[{ id: 'none', name: 'Atlantis', hint: 'The standard look' }, ...SKINS.filter(k => k.id !== 'atlantis').map(k => ({ id: k.id, name: k.name, hint: k.hint }))]} />
+        <Text style={styles.note}>A style sets the colors, font, chat style and the shape of boxes in one go. You can still change any part below: the app theme, the conversation look and the workspace layout each change on their own.</Text>
+        <ThemePreview appearance={appearance} />
 
         {fold('shape', 'Shape, background picture and themes', <>
         <Text style={styles.label}>Corner roundness</Text>
@@ -155,11 +158,8 @@ export const AppearanceScreen: React.FC = () => {
           options={[{ id: 'c', name: 'Celsius' }, { id: 'f', name: 'Fahrenheit' }]} />
         </>)}
 
-        {fold('colors', 'Colors, font and layout', <>
-        <Text style={styles.label}>Light or dark</Text>
-        <Chips testID="theme-mode" value={themeMode} onPick={setThemeMode}
-          options={[{ id: 'system', name: 'Match phone' }, { id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }]} />
-
+        {fold('workspace', 'Workspace layout', <>
+        <ChatFirstSetting />
         <Text style={styles.label}>Layout style</Text>
         <Chips testID="layout-mode" value={appearance.layoutMode ?? 'standard'}
           onPick={layoutMode => setLook({ layoutMode })} options={LAYOUT_MODES} />
@@ -167,10 +167,17 @@ export const AppearanceScreen: React.FC = () => {
         <Chips testID="density" value={appearance.density ?? (appearance.layoutMode === 'compact' ? 'compact' : appearance.layoutMode === 'simple' ? 'spacious' : 'comfortable')}
           onPick={density => setLook({ density })}
           options={[{ id: 'comfortable', name: 'Comfortable' }, { id: 'compact', name: 'Tight' }, { id: 'spacious', name: 'Spacious' }]} />
+        </>)}
+
+        {fold('colors', 'App theme: colors, font, effects and motion', <>
+        <Text style={styles.label}>Light or dark</Text>
+        <Chips testID="theme-mode" value={themeMode} onPick={setThemeMode}
+          options={[{ id: 'system', name: 'Match device' }, { id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }]} />
+
         <Text style={styles.label}>Background</Text>
         <View style={styles.chips}>
           {PALETTES.map(p => {
-            const on = (appearance.palette ?? 'classic') === p.id;
+            const on = (appearance.palette ?? DEFAULT_PALETTE) === p.id;
             const swatch = (isDark ? p.dark : p.light)?.surface ?? colors.surface;
             return (
               <TouchableOpacity key={p.id} testID={`palette-${p.id}`} accessibilityRole="button" accessibilityState={{ selected: on }}
@@ -185,7 +192,7 @@ export const AppearanceScreen: React.FC = () => {
         <Text style={styles.label}>Accent color</Text>
         <View style={styles.chips}>
           {ACCENTS.map(a => {
-            const on = (appearance.accent ?? 'amber') === a.id;
+            const on = (appearance.accent ?? DEFAULT_ACCENT) === a.id;
             return (
               <TouchableOpacity key={a.id} testID={`accent-${a.id}`} accessibilityRole="button" accessibilityLabel={a.name}
                 accessibilityState={{ selected: on }} onPress={() => setLook({ accent: a.id })}
@@ -204,9 +211,16 @@ export const AppearanceScreen: React.FC = () => {
         <Chips testID="text-size" value={appearance.textSize ?? 'normal'} onPick={textSize => setLook({ textSize })}
           options={TEXT_SIZES.map(t => ({ id: t.id, name: t.name }))} />
 
+        <Text style={styles.label}>Shadows and glow</Text>
+        <Chips testID="effects" value={appearance.effects !== false} onPick={on => setLook({ effects: on ? undefined : false })}
+          options={[{ id: true, name: 'On' }, { id: false, name: 'Off', hint: 'Flat, sharper on slow screens' }]} />
+        <Text style={styles.label}>Motion</Text>
+        <Chips testID="motion" value={appearance.motion ?? 'system'} onPick={motion => setLook({ motion: motion === 'system' ? undefined : motion })}
+          options={[{ id: 'system', name: 'Match device' }, { id: 'reduced', name: 'Reduced' }, { id: 'full', name: 'Full' }]} />
+
         </>)}
 
-        {fold('chat', 'Chat style', <>
+        {fold('chat', 'Conversation look', <>
         <Text style={styles.label}>Chat layout</Text>
         <Chips testID="chat-layout" value={appearance.chatLayout ?? 'clean'} onPick={chatLayout => setLook({ chatLayout })}
           options={CHAT_LAYOUTS.map(l => ({ id: l.id, name: l.name, hint: l.hint }))} />

@@ -16,3 +16,9 @@ export const useShortcutsListOpen = create<PaletteOpenState>()((set) => ({
   open: false,
   setOpen: (open) => set({ open }),
 }));
+
+/** Whether the Windows app's window layouts sheet is showing (View > Window layouts). */
+export const useLayoutsSheetOpen = create<PaletteOpenState>()((set) => ({
+  open: false,
+  setOpen: (open) => set({ open }),
+}));

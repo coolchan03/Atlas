@@ -845,6 +845,18 @@ describe('appStore', () => {
       return options?.merge as (persistedState: any, currentState: any) => any;
     };
 
+    it('moves an older install that picked a look to the Atlantis look once, and keeps the old look to put back', () => {
+      const merge = getMergeFn();
+      const old = { settings: { appearance: { skin: 'terminal', palette: 'terminal' }, navBar: { order: ['chats'] } } };
+      const result = merge(old, useAppStore.getState());
+      expect(result.settings.appearance).toBeUndefined();
+      expect(result.settings.navBar).toBeUndefined();
+      expect(result.settings.atlantisLookApplied).toBe(true);
+      expect(result.settings.lookBeforeAtlantis.appearance.skin).toBe('terminal');
+      const later = merge({ settings: { ...result.settings, appearance: { skin: 'retro' } } }, useAppStore.getState());
+      expect(later.settings.appearance).toEqual({ skin: 'retro' });
+    });
+
     it('drops legacy imageModelDownloading field', () => {
       const merge = getMergeFn();
       const currentState = useAppStore.getState();

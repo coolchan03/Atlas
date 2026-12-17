@@ -4,7 +4,8 @@ import { useTheme } from '../theme';
 import { PROVIDERS, useSearchSettings, searchWeb } from '../services/tools/webSearchProviders';
 import { desktopExtrasAvailable } from '../windowsHost/host';
 import { LocalSearxngPanel } from '../windowsHost/LocalSearxngPanel';
-const COLOR_FFF = '#fff';
+import { ON_COLOR } from '../design/hues';
+const COLOR_FFF = ON_COLOR;
 const literalStyles = StyleSheet.create({
   s1: { fontSize: 13 },
   s2: { marginTop: 8 },

@@ -20,7 +20,7 @@ export function feedWidgetContent(feeds: OfflineFeed[]): WidgetContent {
 
 /** Hands the content to the native feed widget. True when the phone accepted it; false where there is no widget support. */
 export async function pushFeedWidget(content: WidgetContent): Promise<boolean> {
-  const module = NativeModules.AtlasWidgets as { setFeedContent?: (json: string) => Promise<boolean> } | undefined;
+  const module = NativeModules?.AtlasWidgets as { setFeedContent?: (json: string) => Promise<boolean> } | undefined;
   if (!module?.setFeedContent) return false;
   try {
     return await module.setFeedContent(widgetJson(content));

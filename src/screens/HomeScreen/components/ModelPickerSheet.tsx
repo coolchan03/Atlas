@@ -6,6 +6,7 @@ import { consumePendingSpotlight } from '../../../components/onboarding/spotligh
 import { MODEL_PICKER_STEP_INDEX } from '../../../components/onboarding/spotlightConfig';
 import { Button, ModelRow } from '../../../components';
 import { useTheme, useThemedStyles } from '../../../theme';
+import { useMotionReduced } from '../../../design/motion';
 import { createStyles } from '../styles';
 import { hardwareService, ResourceUsage } from '../../../services';
 import { fileExceedsBudget } from '../../../services/memoryBudget';
@@ -112,6 +113,7 @@ export const ModelPickerSheet: React.FC<Props> = ({
   const styles = useThemedStyles(createStyles);
   const [highlightFirst, setHighlightFirst] = useState(false);
   const pulseAnim = React.useRef(new Animated.Value(0)).current;
+  const still = useMotionReduced();
 
   const servers = useRemoteServerStore((s) => s.servers);
   const activeServerId = useRemoteServerStore((s) => s.activeServerId);
@@ -134,6 +136,8 @@ export const ModelPickerSheet: React.FC<Props> = ({
       const pending = consumePendingSpotlight();
       if (pending === MODEL_PICKER_STEP_INDEX) {
         setHighlightFirst(true);
+        // Reduced motion: the first model keeps a still highlight border instead of pulsing.
+        if (still) { pulseAnim.setValue(1); return; }
         Animated.loop(
           Animated.sequence([
             Animated.timing(pulseAnim, { toValue: 1, duration: 800, useNativeDriver: false }),
@@ -145,7 +149,7 @@ export const ModelPickerSheet: React.FC<Props> = ({
     } else {
       setHighlightFirst(false);
     }
-  }, [pickerType, pulseAnim]);
+  }, [pickerType, pulseAnim, still]);
 
   const highlightBorderColor = pulseAnim.interpolate({
     inputRange: [0, 1],

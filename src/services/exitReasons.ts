@@ -20,13 +20,13 @@ interface ExitInfo { supported: boolean; reasons: ExitReason[] }
 const NO_EXIT_INFO: ExitInfo = { supported: false, reasons: [] };
 
 const PLAIN: Record<string, string> = {
-  LOW_MEMORY: 'Android closed Atlas because the phone ran out of memory',
+  LOW_MEMORY: 'Android closed Atlantis because the phone ran out of memory',
   CRASH_NATIVE: 'a native library crashed (the model engine or another compiled library)',
   CRASH: 'the app crashed',
   ANR: 'the app stopped responding and was closed',
   SIGNALED: 'the process was ended by a signal (often a crash in native code)',
   INITIALIZATION_FAILURE: 'the app could not start',
-  EXCESSIVE_RESOURCE_USAGE: 'Android closed Atlas for using too many resources',
+  EXCESSIVE_RESOURCE_USAGE: 'Android closed Atlantis for using too many resources',
   USER_REQUESTED: 'the person closed the app',
   USER_STOPPED: 'the person force-stopped the app',
   EXIT_SELF: 'the app closed itself',

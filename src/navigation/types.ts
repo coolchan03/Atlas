@@ -26,6 +26,8 @@ export type RootStackParamList = {
   OfflineLibrary: undefined;
   OfflineFeed: undefined;
   WidgetDesigner: undefined;
+  /** One widget on its own screen: an instance already open elsewhere, or a new one of a widget. */
+  Widget: { instanceId?: string; widgetId?: string } | undefined;
   Database: undefined;
   People: undefined;
   CodeSandbox: undefined;
@@ -68,7 +70,9 @@ export type RootStackParamList = {
   ProjectDocument: { projectId: string; docId?: number; name?: string; template?: 'research-notebook'; readOnly?:boolean };
   Recorder: undefined;
   Search: undefined;
-  Artifacts: { artifactId?: string; draft?: { title: string; text: string } } | undefined;
+  PhoneDocuments: undefined;
+  /** projectId shows that project's files; '' shows all files. */
+  Artifacts: { artifactId?: string; draft?: { title: string; text: string }; projectId?: string } | undefined;
   Share: { text?: string; file?: SharedFile };
   Skills: undefined;
   Schedule: undefined;
@@ -112,7 +116,7 @@ export type RootStackParamList = {
   Health: undefined;
   AssistantAccess: undefined;
   BackgroundSettings: undefined;
-  TaskCenter: undefined;
+  TaskCenter: { projectId?: string } | undefined;
   BriefingPaper: { createdAt: number };
   NoiseMeter: undefined;
   MetalDetector: undefined;
@@ -136,6 +140,11 @@ export type MainTabParamList = {
   SettingsTab: undefined;
   // Optional bottom-bar shortcuts: each opens a full-screen destination.
   EmergencyTab: undefined;
+  AgentsTab: undefined;
+  ArtifactsTab: undefined;
+  ToolsTab: undefined;
+  TasksTab: undefined;
+  MoreTab: undefined;
   LibraryTab: undefined;
   BriefTab: undefined;
   RecorderTab: undefined;

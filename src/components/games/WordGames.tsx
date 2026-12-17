@@ -7,7 +7,8 @@ import {
   type ClozeItem, type HangmanState, type PairCard,
 } from '../../study/games/logic';
 import { Banner, BAD, Card, Choice, Finished, GameButton, GOOD, ScoreLine, SourceLinks, useGameColors, useRecord, type GameProps } from './kit';
-const COLOR_FFF = '#fff';
+import { HUE, ON_COLOR } from '../../design/hues';
+const COLOR_FFF = ON_COLOR;
 const FONTSIZE_15 = 15;
 const FONTSIZE_12 = 12;
 const FONTWEIGHT_700 = '700';
@@ -168,7 +169,7 @@ export function HangmanGame({ result, projectId, onOpenSource }: GameProps) {
           {guesses.map((g, i) => (
             <View key={i} style={literalStyles.s12}>
               {[...g.word].map((c, k) => (
-                <View key={k} style={[literalStyles.s13, { backgroundColor: g.fb[k] === 'g' ? GOOD : g.fb[k] === 'y' ? '#CA8A04' : '#6B7280' }]}>
+                <View key={k} style={[literalStyles.s13, { backgroundColor: g.fb[k] === 'g' ? GOOD : g.fb[k] === 'y' ? HUE.yellow600 : HUE.gray500 }]}>
                   <Text style={literalStyles.s14}>{c}</Text>
                 </View>
               ))}

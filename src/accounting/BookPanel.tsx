@@ -12,7 +12,7 @@ import { LedgerReview } from './LedgerReview';
 import { GnuCashEditPanel } from './GnuCashEditPanel';
 
 function confirmReplace(): Promise<boolean> {
-  return new Promise(resolve => Alert.alert('Replace imported snapshot?', 'Atlas will keep this company and its manual accounts. The original GnuCash file is not changed. The previous imported snapshot is replaced only after the new file is validated and saved.', [
+  return new Promise(resolve => Alert.alert('Replace imported snapshot?', 'Atlantis will keep this company and its manual accounts. The original GnuCash file is not changed. The previous imported snapshot is replaced only after the new file is validated and saved.', [
     { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
     { text: 'Import', onPress: () => resolve(true) },
   ], { cancelable: true, onDismiss: () => resolve(false) }));
@@ -73,7 +73,7 @@ export function BookPanel({ company, disabled, onBusy }: { company: Company; dis
   const byId = new Map(book?.accounts.map(a => [a.id, a]) ?? []);
   return <View style={styles.panel} testID="gnucash-book-panel">
     <Text style={{ color: colors.text }}>GnuCash book — {company.name}</Text>
-    <Text style={{ color: colors.textSecondary }}>Import XML, gzip-compressed XML or a closed SQLite book. The original is never edited. Atlas can write a separate reviewed copy including balanced postings and account reconciliation. Create customers and vendors, edit their names, notes and active status, and queue a reviewed series of dated recurring postings. Native invoice objects, automatic scheduled-transaction templates, tax tables, budgets, lots and price history are not yet editable.</Text>
+    <Text style={{ color: colors.textSecondary }}>Import XML, gzip-compressed XML or a closed SQLite book. The original is never edited. Atlantis can write a separate reviewed copy including balanced postings and account reconciliation. Create customers and vendors, edit their names, notes and active status, and queue a reviewed series of dated recurring postings. Native invoice objects, automatic scheduled-transaction templates, tax tables, budgets, lots and price history are not yet editable.</Text>
     {company.book && <Text style={{ color: colors.textSecondary }}>{company.book.name} · {company.book.format} · {company.book.transactionCount} posted transactions</Text>}
     <Button title={company.book ? 'Replace GnuCash snapshot' : 'Import GnuCash file'} variant="outline" disabled={disabled} onPress={() => { install(); }} testID="gnucash-import" />
     {company.book && <GnuCashEditPanel key={company.book.key} companyId={company.id} rootId={company.book.rootId} disabled={disabled} onBusy={onBusy} onUseSavedCopy={adopt} />}

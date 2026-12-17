@@ -8,6 +8,7 @@ import { textOverheadMultiplier } from '../../services/activeModelService/types'
 import { useAppStore } from '../../stores';
 import { ModelRow } from '../ModelRow';
 import { createAllStyles } from './styles';
+import { HUE } from '../../design/hues';
 
 export interface TextTabProps {
   downloadedModels: DownloadedModel[];
@@ -187,7 +188,7 @@ export const TextTab: React.FC<TextTabProps> = ({
                       <>
                         <Text style={styles.metaSeparator}>•</Text>
                         <View style={styles.thinkingBadge}>
-                          <Icon name="zap" size={10} color="#8B5CF6" />
+                          <Icon name="zap" size={10} color={HUE.violet500} />
                           <Text style={styles.thinkingBadgeText}>Thinking</Text>
                         </View>
                       </>

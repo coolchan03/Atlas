@@ -24,7 +24,7 @@ export function chatTranscript(chat: ChatLike): string {
   if (chat.pinVerifier) return '';
   return chat.messages
     .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content.trim())
-    .map((m) => `${m.role === 'user' ? 'Me' : 'Atlas'}: ${m.content.trim()}`)
+    .map((m) => `${m.role === 'user' ? 'Me' : 'Atlantis'}: ${m.content.trim()}`)
     .join('\n');
 }
 

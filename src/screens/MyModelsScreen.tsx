@@ -24,6 +24,7 @@ import { getMissingImageSupportGuides, imageFamilyDisplay } from '../utils/nativ
 import { listVolumes, sdCard, useStoragePrefs, chooseSd, fmtBytes, Volume } from '../atlasTools/storage';
 import type { DownloadedModel, ONNXImageModel } from '../types';
 import { useSpeedStats } from '../atlasTools/speed';
+import { scrim } from '../design/hues';
 
 /** Everything downloaded, in one place: delete, move to the SD card, add a vision file, import. */
 export const MyModelsScreen: React.FC = () => {
@@ -159,7 +160,7 @@ export const MyModelsScreen: React.FC = () => {
             </View>
           )}
           <Text style={[styles.s9, { color: colors.textMuted }]}>
-            Models download to the phone first; use "Move to SD card" on a model to free phone space. Keep the card in: models on it can't load while it's out. Files on the SD card are deleted if Atlas is uninstalled.
+            Models download to the phone first; use "Move to SD card" on a model to free phone space. Keep the card in: models on it can't load while it's out. Files on the SD card are deleted if Atlantis is uninstalled.
           </Text>
         </View>
 
@@ -302,7 +303,7 @@ export const MyModelsScreen: React.FC = () => {
                         </>
                       )}
                       <TouchableOpacity style={btn(colors.error)} disabled={!!busy}
-                        onPress={() => confirm('Remove support file?', `${file.name  } will be detached and deleted from Atlas.`, 'Remove',
+                        onPress={() => confirm('Remove support file?', `${file.name  } will be detached and deleted from Atlantis.`, 'Remove',
                           () => { void changeImageSupport(m, file, { delete: true }); })}>
                         <Icon name="trash-2" size={14} color={colors.error} />
                       </TouchableOpacity>
@@ -352,7 +353,7 @@ export const MyModelsScreen: React.FC = () => {
 };
 
 /** The dim layer behind a dialog. */
-const SCRIM = 'rgba(0,0,0,0.6)';
+const SCRIM = scrim(0.6);
 const styles = StyleSheet.create({
   scrollBody: { padding: 12, paddingBottom: 60, width: '100%', maxWidth: 900, alignSelf: 'center' },
   rowCenter: { flexDirection: 'row', alignItems: 'center' },

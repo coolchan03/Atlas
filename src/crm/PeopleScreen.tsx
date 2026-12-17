@@ -43,7 +43,7 @@ export const PeopleScreen: React.FC = () => {
         <TextInput value={every} onChangeText={setEvery} placeholder="Check in every how many days (optional)" keyboardType="number-pad" style={styles.input} accessibilityLabel="Check in every days" testID="people-every" />
         <Button title="Add person" onPress={save} disabled={!name.trim()} testID="people-add" />
         {!!error && <Text style={styles.error}>{error}</Text>}
-        {ordered.length === 0 && <EmptyState icon="users" title="No one saved yet" body="Add a person above, then log what was said so Atlas can remind you when it is time to check in." testID="people-empty" />}
+        {ordered.length === 0 && <EmptyState icon="users" title="No one saved yet" body="Add a person above, then log what was said so Atlantis can remind you when it is time to check in." testID="people-empty" />}
         {ordered.map((c) => {
           const why = dueReason(c, now);
           return (

@@ -5,8 +5,8 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
   withDelay,
-  useReducedMotion,
 } from 'react-native-reanimated';
+import { useMotionReduced } from '../design/motion';
 import { type ViewStyle } from 'react-native';
 
 export interface AnimatedEntryProps {
@@ -33,7 +33,7 @@ export function AnimatedEntry({
   trigger,
   children,
 }: AnimatedEntryProps) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useMotionReduced();
   const opacity = useSharedValue((from as any).opacity ?? 1);
   const translateY = useSharedValue((from as any).translateY ?? 0);
 

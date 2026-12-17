@@ -115,7 +115,7 @@ async function save(target: string, parts: Parts, what: string): Promise<string>
 
 /** Where to save: the path given (with the right ending added), else the title in the workspace. */
 async function targetFor(args: Record<string, unknown>, ext: string): Promise<string> {
-  const given = typeof args.path === 'string' && args.path.trim() ? args.path.trim() : `${String(args.title ?? 'Atlas').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'Atlas'}`;
+  const given = typeof args.path === 'string' && args.path.trim() ? args.path.trim() : `${String(args.title ?? 'Atlantis').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'Atlantis'}`;
   return resolvePath(new RegExp(`\\.${ext}$`, 'i').test(given) ? given : `${given}.${ext}`);
 }
 

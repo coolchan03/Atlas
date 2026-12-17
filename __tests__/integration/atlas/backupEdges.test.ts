@@ -80,7 +80,7 @@ describe('backup edge cases', () => {
     expect(await checkBackup()).toBeNull();
   });
 
-  it('refuses files that are too big, mixed up with the password, or not Atlas backups', async () => {
+  it('refuses files that are too big, mixed up with the password, or not Atlantis backups', async () => {
     mockArchive = good(); mockSize = 200 * 1024 * 1024;
     await expect(importBackup()).rejects.toThrow('170 MB');
     mockSize = 60 * 1024 * 1024; mockPicked = [{ uri: 'file:///cache/backup.json', name: 'backup.json' }];
@@ -91,11 +91,11 @@ describe('backup edge cases', () => {
     mockArchive = 'atlasbackup:v1:xxxx';
     await expect(importBackup()).rejects.toThrow('requires its password');
     mockArchive = wrap({ format: 'other', version: 1, items: {} });
-    await expect(importBackup()).rejects.toThrow('not a supported Atlas backup');
+    await expect(importBackup()).rejects.toThrow('not a supported Atlantis backup');
     mockArchive = wrap({ format: 'OffGridAtlasBackup', version: 3, items: {} });
-    await expect(importBackup()).rejects.toThrow('not a supported Atlas backup');
+    await expect(importBackup()).rejects.toThrow('not a supported Atlantis backup');
     mockArchive = wrap({ format: 'OffGridAtlasBackup', version: 1, items: [] });
-    await expect(importBackup()).rejects.toThrow('not a supported Atlas backup');
+    await expect(importBackup()).rejects.toThrow('not a supported Atlantis backup');
   });
 
   it('refuses backups with nothing restorable, and plain version 2 or chat backups', async () => {

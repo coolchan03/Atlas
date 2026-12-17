@@ -7,13 +7,11 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
-import { useAppStore } from '../stores';
 import { useSchedule } from '../schedule/store';
 import { watcherRows } from '../watchers/watchers';
-import { resolveNavBar } from '../utils/navBar';
 import { isScreenShown } from '../platform/featureSupport';
 import { useDesktopLayout } from './desktopLayout';
-import { activityLine, DESKTOP_TOOLS, desktopPlaces } from './chatFirst';
+import { activityLine, DESKTOP_TOOLS } from './chatFirst';
 
 type Open = (screen: string, params?: object) => void;
 
@@ -50,31 +48,10 @@ export function SidebarTools({ open }: { open: Open }) {
   );
 }
 
-export function SidebarPlaces({ open }: { open: Open }) {
-  const { colors } = useTheme();
-  const navBar = useAppStore((s) => s.settings?.navBar);
-  const places = useMemo(() => {
-    const { order, visible } = resolveNavBar(navBar);
-    return desktopPlaces(order, visible);
-  }, [navBar]);
-  return (
-    <View style={[styles.places, { borderColor: colors.border }]} testID="sidebar-places">
-      {places.map((p) => (
-        <TouchableOpacity key={p.id} accessibilityRole="button" accessibilityLabel={p.label} onPress={() => open('Main', { screen: p.route })} style={styles.place} testID={`sidebar-place-${p.id}`}>
-          <Icon name={p.icon} size={16} color={colors.textSecondary} />
-          <Text style={[styles.tiny, { color: colors.textMuted }]} numberOfLines={1}>{p.label}</Text>
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
-}
 
 const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs },
   indent: { paddingLeft: SPACING.md + SPACING.lg },
   text: { ...TYPOGRAPHY.body },
   small: { ...TYPOGRAPHY.bodySmall, flexShrink: 1 },
-  tiny: { ...TYPOGRAPHY.meta },
-  places: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, paddingTop: SPACING.sm, paddingHorizontal: SPACING.xs },
-  place: { alignItems: 'center', paddingHorizontal: SPACING.xs, paddingVertical: SPACING.xs, minWidth: 56 },
 });

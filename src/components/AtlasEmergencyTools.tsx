@@ -18,20 +18,21 @@ import { browserTimers, morseSteps, playSignal, SignalOutput, torchOutput, toneO
 import { formatDuration, sunTimes } from '../atlasTools/sun';
 import { expiringSoon, useChecklists } from '../atlasTools/checklists';
 import { shuffle } from '../study/games/logic';
+import { HUE, ON_COLOR } from '../design/hues';
 const BORDERWIDTH_0 = 0;
 const BORDERWIDTH_1 = 1;
 const OPACITY_0_5 = 0.5;
 const OPACITY_1 = 1;
-const COLOR_FFF = '#fff';
-const BACKGROUNDCOLOR_16A34A33 = '#16A34A33';
-const BACKGROUNDCOLOR_DC262633 = '#DC262633';
-const BACKGROUNDCOLOR_FFF = '#fff';
-const BORDERCOLOR_16A34A = '#16A34A';
-const BACKGROUNDCOLOR_FFFFFF = '#FFFFFF';
-const BACKGROUNDCOLOR_000000 = '#000000';
-const COLOR_000 = '#000';
-const COLOR_888 = '#888';
-const BACKGROUNDCOLOR_CA8A0433 = '#CA8A0433';
+const COLOR_FFF = ON_COLOR;
+const BACKGROUNDCOLOR_16A34A33 = HUE.green600Soft;
+const BACKGROUNDCOLOR_DC262633 = HUE.red600Soft;
+const BACKGROUNDCOLOR_FFF = HUE.white;
+const BORDERCOLOR_16A34A = HUE.green600;
+const BACKGROUNDCOLOR_FFFFFF = HUE.white;
+const BACKGROUNDCOLOR_000000 = HUE.black;
+const COLOR_000 = HUE.black;
+const COLOR_888 = HUE.gray400;
+const BACKGROUNDCOLOR_CA8A0433 = HUE.yellow600Soft;
 const TEXTDECORATIONLINE_LINE_THROUGH = 'line-through';
 const TEXTDECORATIONLINE_NONE = 'none';
 const literalStyles = StyleSheet.create({
@@ -243,7 +244,7 @@ function PictureQuiz() {
         const state = picked === null ? null : o === fig.title ? 'right' : o === picked ? 'wrong' : null;
         return (
           <TouchableOpacity key={o} disabled={picked !== null} onPress={() => { setPicked(o); if (o === fig.title) setScore((s) => s + 1); }}
-            style={[literalStyles.s28, { borderColor: state === 'right' ? BORDERCOLOR_16A34A : state === 'wrong' ? '#DC2626' : colors.border, backgroundColor: state === 'right' ? BACKGROUNDCOLOR_16A34A33 : state === 'wrong' ? '#DC262633' : colors.surface }]}>
+            style={[literalStyles.s28, { borderColor: state === 'right' ? BORDERCOLOR_16A34A : state === 'wrong' ? HUE.red600 : colors.border, backgroundColor: state === 'right' ? BACKGROUNDCOLOR_16A34A33 : state === 'wrong' ? HUE.red600Soft : colors.surface }]}>
             <Text style={{ color: colors.text }}>{o}</Text>
           </TouchableOpacity>
         );
@@ -301,7 +302,7 @@ function PhrasePractice() {
             const state = picked === null ? null : k === idx ? 'right' : k === picked ? 'wrong' : null;
             return (
               <TouchableOpacity key={k} disabled={picked !== null} onPress={() => { setPicked(k); if (k === idx) setScore((s) => s + 1); }}
-                style={[literalStyles.s28, { borderColor: state === 'right' ? BORDERCOLOR_16A34A : state === 'wrong' ? '#DC2626' : colors.border, backgroundColor: colors.surface }]}>
+                style={[literalStyles.s28, { borderColor: state === 'right' ? BORDERCOLOR_16A34A : state === 'wrong' ? HUE.red600 : colors.border, backgroundColor: colors.surface }]}>
                 <Text style={{ color: colors.text }}>{PHRASES_EN[k]}</Text>
               </TouchableOpacity>
             );

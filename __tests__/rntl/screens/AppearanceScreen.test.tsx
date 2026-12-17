@@ -56,7 +56,8 @@ describe('AppearanceScreen', () => {
 
   it('picking a style sets the colors, font, chat style and shape together, and Atlantis puts it back', () => {
     const view = render(<AppearanceScreen />);
-    expect(view.getByText('Atlantis')).toBeTruthy();
+    expect(view.getByTestId('skin-none')).toBeTruthy();
+    expect(view.getByTestId('theme-preview')).toBeTruthy();
     fireEvent.press(view.getByTestId('skin-ios'));
     expect(useAppStore.getState().settings.appearance).toMatchObject({ skin: 'ios', palette: 'ios', accent: 'iosblue', font: 'sans', chatLayout: 'bubbles' });
     fireEvent.press(view.getByTestId('skin-retro'));
@@ -73,5 +74,22 @@ describe('AppearanceScreen', () => {
     const prompt = resolveAgentPrompt(undefined, 'You are helpful.');
     expect(prompt).toMatch(/Keep answers short/);
     expect(prompt).toMatch(/playful/i);
+  });
+});
+
+describe('AppearanceScreen effects and motion', () => {
+  it('turns shadows off and sets motion, and the defaults show as Atlantis and tide', () => {
+    const view = render(<AppearanceScreen />);
+    fireEvent.press(view.getByTestId('fold-colors'));
+    expect(view.getByTestId('palette-atlantis').props.accessibilityState).toMatchObject({ selected: true });
+    expect(view.getByTestId('accent-tide').props.accessibilityState).toMatchObject({ selected: true });
+    fireEvent.press(view.getByTestId('effects-false'));
+    expect(useAppStore.getState().settings.appearance?.effects).toBe(false);
+    fireEvent.press(view.getByTestId('effects-true'));
+    expect(useAppStore.getState().settings.appearance?.effects).toBeUndefined();
+    fireEvent.press(view.getByTestId('motion-reduced'));
+    expect(useAppStore.getState().settings.appearance?.motion).toBe('reduced');
+    fireEvent.press(view.getByTestId('motion-system'));
+    expect(useAppStore.getState().settings.appearance?.motion).toBeUndefined();
   });
 });

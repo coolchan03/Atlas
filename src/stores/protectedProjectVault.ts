@@ -39,7 +39,7 @@ const itemId = (projectId: string) => `${projectId.replace(/[^A-Za-z0-9_-]/g, '_
 const native = () => {
   const mod = NativeModules.AtlasDevice;
   if (Platform.OS !== 'android' || !mod?.encryptProtectedItem || !mod?.decryptProtectedItem)
-    throw new Error('Updated Android Atlas encryption is required.');
+    throw new Error('Updated Android Atlantis encryption is required.');
   return mod as {
     encryptProtectedItem(kind: string, id: string, plain: string, pin: string, verifier: string): Promise<string>;
     decryptProtectedItem(kind: string, id: string, blob: string, pin: string, verifier: string): Promise<string>;
@@ -71,7 +71,7 @@ async function writeFile(projectId: string, docs: VaultDoc[], key: { pin: string
   const plain = JSON.stringify({ v: 1, docs: docs.map(d => ({ ...d, chunks: d.chunks.map(c => ({ ...c, embedding: round(c.embedding) })) })) });
   const blob = await native().encryptProtectedItem('project', itemId(projectId), plain, pin, verifier);
   const api=native();
-  if(!api.commitProtectedVaultFile)throw new Error('Update Atlas to safely save encrypted document changes.');
+  if(!api.commitProtectedVaultFile)throw new Error('Update Atlantis to safely save encrypted document changes.');
   if(!mayCommit())throw new Error('The project locked while preparing the document change.');
   if(!await api.commitProtectedVaultFile(fileKey(projectId),blob))throw new Error('Could not commit the encrypted document vault.');
 }

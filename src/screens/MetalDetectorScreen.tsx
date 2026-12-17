@@ -17,15 +17,16 @@ import { useEmergencyColors, useOffGrid } from '../atlasTools/offGrid';
 import { ScreenBackground } from '../components/ScreenBackground';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { HUE, NIGHT } from '../design/hues';
 
 const Native: any = NativeModules.AtlasSensor;
 
 function alertLabel(mag: number, baseline: number | null): { text: string; color: string } {
   const delta = baseline !== null ? mag - baseline : mag;
   const val = baseline !== null ? Math.abs(delta) : mag;
-  if (val > 100) return { text: 'Metal detected', color: '#DC2626' };
-  if (val > 70) return { text: 'Elevated', color: '#D97706' };
-  return { text: 'Normal', color: '#16A34A' };
+  if (val > 100) return { text: 'Metal detected', color: HUE.red600 };
+  if (val > 70) return { text: 'Elevated', color: HUE.amber600 };
+  return { text: 'Normal', color: HUE.green600 };
 }
 
 const literalStyles = StyleSheet.create({
@@ -58,7 +59,7 @@ export const MetalDetectorScreen: React.FC = () => {
   const [mag, setMag] = useState<{ x: number; y: number; z: number; magnitude: number } | null>(null);
   const [baseline, setBaseline] = useState<number | null>(null);
   const barAnim = useRef(new Animated.Value(0)).current;
-  const accent = night ? '#FF3B3B' : '#16A34A';
+  const accent = night ? NIGHT.accent : HUE.green600;
 
   useEffect(() => {
     if (!Native) return;

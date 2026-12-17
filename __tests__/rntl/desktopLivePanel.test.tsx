@@ -13,7 +13,7 @@ describe('video call on Windows', () => {
     const screen = render(<LiveCameraPanel supportsVision onClose={onClose} />);
     await act(async () => { fireEvent.press(screen.getByTestId('live-source-screen')); });
     await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
-    expect(screen.getByTestId('live-status').props.children).toBe('Atlas sees your screen. Local only.');
+    expect(screen.getByTestId('live-status').props.children).toBe('Atlantis sees your screen. Local only.');
     expect(screen.getByTestId('live-preview').props.source).toEqual({ uri: 'data:image/png;base64,P' });
     fireEvent.press(screen.getByTestId('live-camera-off'));
     expect(onClose).toHaveBeenCalled();

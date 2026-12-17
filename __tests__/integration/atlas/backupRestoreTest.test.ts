@@ -44,6 +44,6 @@ describe('backup restore test (Check backup)', () => {
 
   it('says clearly when the whole file is not a readable backup', async () => {
     mockArchive = '{"format": "OffGridAtlasBackup", "version": 1, "items": {';
-    await expect(checkBackup()).rejects.toThrow('This file is damaged: it is not a readable Atlas backup.');
+    await expect(checkBackup()).rejects.toThrow('This file is damaged: it is not a readable Atlantis backup.');
   });
 });

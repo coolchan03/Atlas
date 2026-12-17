@@ -20,7 +20,7 @@ export interface Conn { token: string; owner: string; repo: string }
 
 /** The message the person and the model see for each failure. */
 export function friendlyError(status: number, message?: string): string {
-  if (status === 401) return 'GitHub did not accept the token. Check it in Atlas settings.';
+  if (status === 401) return 'GitHub did not accept the token. Check it in Atlantis settings.';
   if (status === 403) return `GitHub refused this, so the token may lack that permission: ${message ?? 'forbidden'}`;
   if (status === 404) return 'GitHub cannot find that. Check the repo, branch or path, and that the token can see the repo.';
   if (status === 429) return 'GitHub is limiting requests right now. Try again in a few minutes.';
@@ -67,7 +67,7 @@ export async function readFile(c: Conn, path: string, ref?: string): Promise<Fil
   const data = await call<{ type: string; content?: string; sha: string; size: number }>({ token: c.token, method: 'GET', path: `${repoPath(c)}/contents/${encodeRefPath(path)}${refQuery(ref)}` });
   if (data.type !== 'file') throw new GitHubError('That path is a folder. Use github_list to see what is in it.', 400);
   // GitHub returns no content for a file over 1 MB; an empty answer for a non-empty file must not read as an empty file.
-  if (typeof data.content !== 'string' || (data.content === '' && data.size > 0)) throw new GitHubError('That file is too large for Atlas to read. Check it on GitHub instead.', 413);
+  if (typeof data.content !== 'string' || (data.content === '' && data.size > 0)) throw new GitHubError('That file is too large for Atlantis to read. Check it on GitHub instead.', 413);
   return { text: decodeUtf8Base64(data.content), sha: data.sha, size: data.size };
 }
 

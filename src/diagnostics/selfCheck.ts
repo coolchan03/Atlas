@@ -94,7 +94,7 @@ export function defaultChecks(projectId?: string): Check[] {
       if (require('../atlasVoice/readAloud').readAloud.useReader.getState().status !== 'idle') return skip('Read aloud is in use right now. Stop it and run this again.');
       if (Platform.OS === 'android' && Platform.Version >= 33) {
         const ok = await PermissionsAndroid.check('android.permission.POST_NOTIFICATIONS');
-        if (!ok) return fail('Notifications are not allowed for Atlas, so the controls cannot show. Allow them in the phone\'s app settings.');
+        if (!ok) return fail('Notifications are not allowed for Atlantis, so the controls cannot show. Allow them in the phone\'s app settings.');
       }
       native.show('Self-check', 'Testing the lock-screen controls', true);
       await new Promise((r) => setTimeout(r, 1500));

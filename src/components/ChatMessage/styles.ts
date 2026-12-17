@@ -1,5 +1,6 @@
 import type { ThemeColors, ThemeShadows } from '../../theme';
 import { TYPOGRAPHY, SPACING, FONTS } from '../../constants';
+import { scrim } from '../../design/hues';
 
 const createBubbleStyles = (colors: ThemeColors) => ({
   container: {
@@ -142,7 +143,7 @@ const createBubbleStyles = (colors: ThemeColors) => ({
     ...TYPOGRAPHY.bodySmall,
   },
   documentBadgeUser: {
-    backgroundColor: 'rgba(0, 0, 0, 0.15)',
+    backgroundColor: scrim(0.15),
   },
   documentBadgeAssistant: {
     backgroundColor: colors.surfaceLight,
@@ -164,7 +165,7 @@ const createBubbleStyles = (colors: ThemeColors) => ({
     fontFamily: FONTS.mono,
   },
   documentBadgeSizeUser: {
-    color: 'rgba(0, 0, 0, 0.4)',
+    color: scrim(0.4),
   },
   documentBadgeSizeAssistant: {
     color: colors.textMuted,

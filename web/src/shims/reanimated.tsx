@@ -343,3 +343,5 @@ export const FadeIn = builder, FadeOut = builder, FadeInDown = builder, FadeInUp
   SlideOutDown = builder, SlideOutUp = builder, ZoomIn = builder, ZoomOut = builder, Layout = builder, LinearTransition = builder,
   FadingTransition = builder, BounceIn = builder, StretchInX = builder;
 export const ReduceMotion = { System: 'system', Always: 'always', Never: 'never' };
+// The web honours prefers-reduced-motion through useReducedMotion, so the app-wide motion setting has nothing to configure here.
+export const ReducedMotionConfig = (_props: { mode?: string }) => null;

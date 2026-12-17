@@ -14,7 +14,7 @@ import { launchableApps, type LaunchableApp } from './canvasApps';
 /** Starting text for each quick choice; the person finishes the ones that need a name or an address. */
 export const QUICK_TAPS: Array<{ label: string; value: string }> = [
   { label: 'Website', value: 'https://' },
-  { label: 'Ask Atlas', value: 'ask:' },
+  { label: 'Ask Atlantis', value: 'ask:' },
   { label: 'Run a task', value: 'run:' },
   { label: 'Torch', value: 'system:torch' },
   { label: 'Play or pause', value: 'system:play_pause' },
@@ -33,7 +33,7 @@ export const QUICK_TAPS: Array<{ label: string; value: string }> = [
 
 /** The line under the box: what the tap will do, or why it will not be kept. */
 export function tapNote(typed: string): string {
-  if (!typed.trim()) return 'No tap: tapping here opens the widget page in Atlas.';
+  if (!typed.trim()) return 'No tap: tapping here opens the widget page in Atlantis.';
   return tapTarget(typed) ? 'This tap will work.' : 'Not a tap the widget can do yet. Finish it, or see the quick choices.';
 }
 

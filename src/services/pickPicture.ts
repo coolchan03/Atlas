@@ -12,7 +12,7 @@ export async function pickPicture(source: 'camera' | 'library'): Promise<Picked>
     await audioSessionManager.deactivate(); // a no-op on Android
     const opts = { mediaType: 'photo' as const, quality: 0.8 as const, maxWidth: 1600, maxHeight: 1600 };
     const result = source === 'camera' ? await launchCamera(opts) : await launchImageLibrary(opts);
-    if (result.errorCode === 'permission') return { error: source === 'camera' ? "Atlas needs permission to use the camera. Allow it in the phone's app settings." : "Atlas needs permission to read your pictures. Allow it in the phone's app settings." };
+    if (result.errorCode === 'permission') return { error: source === 'camera' ? "Atlantis needs permission to use the camera. Allow it in the phone's app settings." : "Atlantis needs permission to read your pictures. Allow it in the phone's app settings." };
     if (result.errorCode) return { error: result.errorMessage || 'The picture could not be opened.' };
     return { asset: result.assets?.[0] };
   } catch { return {}; /* the picker reports its own problems */ } finally { audioSessionManager.ensurePlayback().catch(() => undefined); }

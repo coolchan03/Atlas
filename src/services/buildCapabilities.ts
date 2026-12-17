@@ -21,14 +21,14 @@ interface Rule { id: BuildFeatureId; label: string; needs: (libs: string[]) => b
 const has = (libs: string[], re: RegExp): boolean => libs.some((l) => re.test(l));
 
 const RULES: Rule[] = [
-  { id: 'localAi', label: 'On-device AI models', needs: (l) => has(l, /^librnllama/), why: 'The on-device AI engine is not built into this version, so models cannot run on this phone. Connect a remote server, or install the 64-bit ARM version of Atlas.' },
-  { id: 'npu', label: 'NPU acceleration (Snapdragon)', needs: (l) => has(l, /^librnllama.*hexagon/), why: 'NPU acceleration is only built into the 64-bit ARM version of Atlas.' },
-  { id: 'openclText', label: 'OpenCL GPU acceleration', needs: (l) => has(l, /^librnllama.*opencl/), why: 'OpenCL GPU acceleration is only built into the 64-bit ARM version of Atlas.' },
-  { id: 'vulkanText', label: 'Vulkan GPU text engine', needs: (l) => l.includes('libllamakt.so'), why: 'The Vulkan text engine is only built into the 64-bit ARM version of Atlas.' },
-  { id: 'imageGeneration', label: 'Image generation', needs: (l) => l.includes('libatlas_sdcli.so') || l.includes('libatlas_sdcli_opencl.so') || l.includes('libstable_diffusion_core.so'), why: 'Image generation is only built into the 64-bit ARM version of Atlas.' },
-  { id: 'liteRt', label: 'LiteRT models', needs: (l) => has(l, /^liblitertlm/), why: 'The LiteRT engine is not built into this version of Atlas.' },
-  { id: 'neuralVoices', label: 'Natural voices', needs: (l) => has(l, /^libsherpa-onnx|^libonnxruntime/), why: 'The natural-voice engine is not built into this version of Atlas. The phone\'s own voice is used instead.' },
-  { id: 'whisper', label: 'Offline transcription (Whisper)', needs: (l) => has(l, /^librnwhisper/), why: 'Offline transcription is not built into this version of Atlas. The phone\'s own speech recognizer is used where it has one.' },
+  { id: 'localAi', label: 'On-device AI models', needs: (l) => has(l, /^librnllama/), why: 'The on-device AI engine is not built into this version, so models cannot run on this phone. Connect a remote server, or install the 64-bit ARM version of Atlantis.' },
+  { id: 'npu', label: 'NPU acceleration (Snapdragon)', needs: (l) => has(l, /^librnllama.*hexagon/), why: 'NPU acceleration is only built into the 64-bit ARM version of Atlantis.' },
+  { id: 'openclText', label: 'OpenCL GPU acceleration', needs: (l) => has(l, /^librnllama.*opencl/), why: 'OpenCL GPU acceleration is only built into the 64-bit ARM version of Atlantis.' },
+  { id: 'vulkanText', label: 'Vulkan GPU text engine', needs: (l) => l.includes('libllamakt.so'), why: 'The Vulkan text engine is only built into the 64-bit ARM version of Atlantis.' },
+  { id: 'imageGeneration', label: 'Image generation', needs: (l) => l.includes('libatlas_sdcli.so') || l.includes('libatlas_sdcli_opencl.so') || l.includes('libstable_diffusion_core.so'), why: 'Image generation is only built into the 64-bit ARM version of Atlantis.' },
+  { id: 'liteRt', label: 'LiteRT models', needs: (l) => has(l, /^liblitertlm/), why: 'The LiteRT engine is not built into this version of Atlantis.' },
+  { id: 'neuralVoices', label: 'Natural voices', needs: (l) => has(l, /^libsherpa-onnx|^libonnxruntime/), why: 'The natural-voice engine is not built into this version of Atlantis. The phone\'s own voice is used instead.' },
+  { id: 'whisper', label: 'Offline transcription (Whisper)', needs: (l) => has(l, /^librnwhisper/), why: 'Offline transcription is not built into this version of Atlantis. The phone\'s own speech recognizer is used where it has one.' },
 ];
 
 /** The features of a build, from its CPU type and the native libraries it contains. An unreadable list marks nothing missing. */

@@ -30,6 +30,7 @@ import { createStyles } from './ChatsListScreen.styles';
 import { SPACING } from '../constants';
 import { startCodingChat } from '../chats/startCodingChat';
 import { ChatsSplitFrame, PaneRoute, useSplitLayout } from './ChatsSplitPane';
+import { closeBeside, useWorkspace } from '../tablet/workspaceStore';
 
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
 import { archiveVisibleFolder } from '../chats/archiveFolder';
@@ -44,6 +45,7 @@ import { buildChatListRows, type ChatListRow } from './chatListGrouping';
 import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { DuplicateChatsBanner } from '../chats/DuplicateChatsBanner';
 import { formatChatDate } from '../utils/formatChatDate';
+import { scrim } from '../design/hues';
 type NavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'ChatsTab'>,
   NativeStackNavigationProp<RootStackParamList>
@@ -152,8 +154,10 @@ export const ChatsListScreen: React.FC = () => {
 
   // On wide screens the chat opens in the pane beside the list; on phones it opens full screen as before.
   const split = useSplitLayout();
-  const [pane, setPane] = useState<PaneRoute | null>(null);
-  const closePane = useCallback(() => setPane(null), []);
+  // The open chat is kept in the workspace store, so folding, rotating or resizing never loses it.
+  const pane = useWorkspace((s) => s.chat);
+  const setPane = useWorkspace((s) => s.setChat);
+  const closePane = useCallback(() => { setPane(null); closeBeside('chats'); }, [setPane]);
 
   const openChat = (route: PaneRoute) => {
     if (split) setPane(route);
@@ -425,7 +429,7 @@ export const ChatsListScreen: React.FC = () => {
 
 /** One pixel borders and the dim layer behind dialogs. */
 const BORDER = 1;
-const SCRIM = 'rgba(0,0,0,0.55)';
+const SCRIM = scrim(0.55);
 const staticStyles = StyleSheet.create({
   h1: { flex: 1 },
   h2: { padding: 8 },

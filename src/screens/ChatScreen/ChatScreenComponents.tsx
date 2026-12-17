@@ -18,6 +18,9 @@ import { TryAsks } from '../../windowsHost/TryAsks';
 import { createStyles } from './styles';
 import { useTheme } from '../../theme';
 import { useSlot, SLOTS } from '../../bootstrap/slotRegistry';
+import { usePhone } from '../../phone/usePhone';
+import { PhoneActionSheet, type PhoneAction } from '../../phone/PhoneActionSheet';
+import { useAgentStore } from '../../stores/agentStore';
 
 type StylesType = ReturnType<typeof createStyles>;
 type ColorsType = ReturnType<typeof useTheme>['colors'];
@@ -117,56 +120,21 @@ function ChatKindIcon({ conversation, styles, colors }: { conversation?: { isPri
   return null;
 }
 
-export const ChatHeader: React.FC<{
-  styles: StylesType;
-  colors: ColorsType;
-  activeConversation: any;
-  activeProject: any;
-  navigation: any;
-  onOpenModels: () => void;
-  onOpenChatOptions?: () => void;
-  onOpenSearch?: () => void;
-  setShowSettingsPanel: (v: boolean) => void;
-  researchMode?: boolean;
-  setShowProjectSelector: (v: boolean) => void;
-  isRemote?: boolean;
-  modelRuntimeLabel?: string;
-  modelRuntimeState?: 'none' | 'selected' | 'loading' | 'loaded' | 'evicted' | 'remote';
-}> = ({ styles, colors, activeConversation, navigation, onOpenModels, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode, isRemote, modelRuntimeLabel, modelRuntimeState }) => (
-  <View style={styles.header}>
-    <View style={styles.headerRow}>
-      <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
-        <Icon name="arrow-left" size={20} color={colors.text} />
-      </TouchableOpacity>
-      <View style={styles.headerLeft}>
-        <View style={styles.headerSubtitleRow}>
-          <ChatKindIcon conversation={activeConversation} styles={styles} colors={colors} />
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            {activeConversation?.isPrivate ? 'Private chat (not saved)' : activeConversation?.title || 'New Chat'}
-          </Text>
-        </View>
-        <View style={styles.headerSubtitleRow}>
-          <TouchableOpacity style={styles.modelSelector} onPress={onOpenModels} testID="model-selector">
-            {modelRuntimeState === 'loading' ? (
-              <ActivityIndicator size="small" color={colors.primary} style={styles.remoteIcon} />
-            ) : isRemote || modelRuntimeState === 'remote' ? (
-              <Icon name="cloud" size={12} color={colors.primary} style={styles.remoteIcon} />
-            ) : modelRuntimeState === 'loaded' ? (
-              <Icon name="check-circle" size={12} color={colors.success ?? colors.primary} style={styles.remoteIcon} />
-            ) : modelRuntimeState === 'evicted' ? (
-              <Icon name="pause-circle" size={12} color={colors.textMuted} style={styles.remoteIcon} />
-            ) : (
-              <Icon name="layers" size={12} color={colors.textSecondary} style={styles.remoteIcon} />
-            )}
-            <Text style={styles.headerSubtitle} numberOfLines={1} testID="model-loaded-indicator">
-              {modelRuntimeLabel || 'Models'}
-            </Text>
-            <Text style={styles.modelSelectorArrow}>▼</Text>
-          </TouchableOpacity>
-          {/* Project and agent selection live in Chat Settings to keep the model visible. */}
-        </View>
-      </View>
-      <View style={styles.headerActions} testID="chat-header-actions">
+/** The model's state beside its name in the chat header: loading, remote, loaded, paused, or not loaded. */
+const ModelRuntimeIcon: React.FC<{ state?: string; isRemote?: boolean; styles: StylesType; colors: ColorsType }> = ({ state, isRemote, styles, colors }) => {
+  if (state === 'loading') return <ActivityIndicator size="small" color={colors.primary} style={styles.remoteIcon} />;
+  if (isRemote || state === 'remote') return <Icon name="cloud" size={12} color={colors.primary} style={styles.remoteIcon} />;
+  if (state === 'loaded') return <Icon name="check-circle" size={12} color={colors.success ?? colors.primary} style={styles.remoteIcon} />;
+  if (state === 'evicted') return <Icon name="pause-circle" size={12} color={colors.textMuted} style={styles.remoteIcon} />;
+  return <Icon name="layers" size={12} color={colors.textSecondary} style={styles.remoteIcon} />;
+};
+
+/** The chat header's row of buttons on a wide window: find, options, the call, and chat settings. */
+const WideHeaderActions: React.FC<{
+  styles: StylesType; colors: ColorsType; activeConversation: any; onOpenChatOptions?: () => void; onOpenSearch?: () => void;
+  setShowSettingsPanel: (v: boolean) => void; researchMode?: boolean;
+}> = ({ styles, colors, activeConversation, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode }) => (
+  <>
         {onOpenSearch && (
           <TouchableOpacity accessibilityLabel="Find in this chat" testID="chat-search-open" style={styles.iconButton} onPress={onOpenSearch}>
             <Icon name="search" size={19} color={colors.textSecondary} />
@@ -187,11 +155,77 @@ export const ChatHeader: React.FC<{
             <Icon name="settings" size={18} color={researchMode ? colors.primary : colors.textSecondary} />
           </TouchableOpacity>
         </AttachStep>
+  </>
+);
+
+export const ChatHeader: React.FC<{
+  styles: StylesType;
+  colors: ColorsType;
+  activeConversation: any;
+  activeProject: any;
+  navigation: any;
+  onOpenModels: () => void;
+  onOpenChatOptions?: () => void;
+  onOpenSearch?: () => void;
+  setShowSettingsPanel: (v: boolean) => void;
+  researchMode?: boolean;
+  setShowProjectSelector: (v: boolean) => void;
+  isRemote?: boolean;
+  modelRuntimeLabel?: string;
+  modelRuntimeState?: 'none' | 'selected' | 'loading' | 'loaded' | 'evicted' | 'remote';
+}> = ({ styles, colors, activeConversation, navigation, onOpenModels, onOpenChatOptions, onOpenSearch, setShowSettingsPanel, researchMode, isRemote, modelRuntimeLabel, modelRuntimeState }) => {
+  // A phone keeps one control on the right: the actions go in a bottom sheet, and the agent answering is named with the model.
+  const phone = usePhone();
+  const agentName = useAgentStore((st) => st.getAgent(activeConversation?.agentId ?? st.activeAgentId)?.name);
+  const showOptions = !!(activeConversation && !activeConversation.isPrivate && onOpenChatOptions);
+  const phoneActions: PhoneAction[] = [
+    ...(onOpenSearch ? [{ id: 'search', label: 'Find in this chat', icon: 'search', onPress: onOpenSearch }] : []),
+    ...(showOptions ? [{ id: 'options', label: 'Chat options and privacy', icon: activeConversation.pinVerifier ? 'lock' : 'shield', hint: 'Rename, move, lock, share or delete', onPress: onOpenChatOptions! }] : []),
+    { id: 'settings', label: 'Chat settings', icon: 'settings', active: researchMode, hint: researchMode ? 'Deep Research is on' : 'Agent, project, tools and answer style', onPress: () => setShowSettingsPanel(true) },
+  ];
+  return (
+  <View style={styles.header}>
+    <View style={styles.headerRow}>
+      <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
+        <Icon name="arrow-left" size={20} color={colors.text} />
+      </TouchableOpacity>
+      <View style={styles.headerLeft}>
+        <View style={styles.headerSubtitleRow}>
+          <ChatKindIcon conversation={activeConversation} styles={styles} colors={colors} />
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {activeConversation?.isPrivate ? 'Private chat (not saved)' : activeConversation?.title || 'New Chat'}
+          </Text>
+        </View>
+        <View style={styles.headerSubtitleRow}>
+          <TouchableOpacity style={styles.modelSelector} onPress={onOpenModels} testID="model-selector">
+            <ModelRuntimeIcon state={modelRuntimeState} isRemote={isRemote} styles={styles} colors={colors} />
+            <Text style={styles.headerSubtitle} numberOfLines={1} testID="model-loaded-indicator">
+              {phone && agentName ? `${agentName} · ${modelRuntimeLabel || 'Models'}` : modelRuntimeLabel || 'Models'}
+            </Text>
+            <Text style={styles.modelSelectorArrow}>▼</Text>
+          </TouchableOpacity>
+          {/* Project and agent selection live in Chat Settings to keep the model visible. */}
+        </View>
+      </View>
+      <View style={styles.headerActions} testID="chat-header-actions">
+        {phone ? (
+          <>
+            <HeaderVoiceAction styles={styles} />
+            <AttachStep index={16}>
+              <PhoneActionSheet title="Chat" label={researchMode ? 'Chat actions, Deep Research enabled' : 'Chat actions'} testID="chat-phone-actions" actions={phoneActions} />
+            </AttachStep>
+          </>
+        ) : (
+          <WideHeaderActions styles={styles} colors={colors} activeConversation={activeConversation} onOpenChatOptions={onOpenChatOptions}
+            onOpenSearch={onOpenSearch} setShowSettingsPanel={setShowSettingsPanel} researchMode={researchMode} />
+        )}
       </View>
     </View>
     {activeConversation?.isPrivate && <IncognitoBanner colors={colors} isRemote={isRemote || modelRuntimeState === 'remote'} />}
   </View>
-);
+  );
+};
+
 
 export const EmptyChat: React.FC<{
   styles: StylesType;

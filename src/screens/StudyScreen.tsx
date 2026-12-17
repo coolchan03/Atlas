@@ -32,21 +32,22 @@ import { speakAndWait, stop, listVoices, TtsVoice, keepScreenOn } from '../atlas
 import { useAtlasVoiceStore } from '../atlasVoice/store';
 import { cancelVideoExport, exportSlidesVideo, openVideo, shareVideo, videoExportAvailable, VideoExportCancelled, type SavedVideo, type VideoProgress } from '../services/videoExport';
 import { whatToTry } from '../utils/whatToTry';
-const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = 'rgba(0,0,0,0.5)';
+import { HUE, ON_COLOR, greenWash, scrim } from '../design/hues';
+const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = scrim(0.5);
 const FONTWEIGHT_400 = '400';
 const FONTWEIGHT_600 = '600';
-const BORDERCOLOR_16A34A = '#16A34A';
-const BACKGROUNDCOLOR_RGBA_22_163_74_0_12 = 'rgba(22,163,74,0.12)';
+const BORDERCOLOR_16A34A = HUE.green600;
+const BACKGROUNDCOLOR_RGBA_22_163_74_0_12 = greenWash(0.12);
 const BACKGROUNDCOLOR_TRANSPARENT = 'transparent';
-const COLOR_16A34A = '#16A34A';
-const BORDERLEFTCOLOR_2563EB = '#2563EB';
+const COLOR_16A34A = HUE.green600;
+const BORDERLEFTCOLOR_2563EB = HUE.blue600;
 const OPACITY_1 = 1;
 const OPACITY_0_55 = 0.55;
-const BACKGROUNDCOLOR_0F172A = '#0F172A';
-const COLOR_FFF = '#fff';
+const BACKGROUNDCOLOR_0F172A = HUE.slate900;
+const COLOR_FFF = ON_COLOR;
 const FONTSIZE_26 = 26;
 const FONTSIZE_18 = 18;
-const COLOR_CBD5E1 = '#CBD5E1';
+const COLOR_CBD5E1 = HUE.slate300;
 const FONTSIZE_19 = 19;
 const FONTSIZE_15 = 15;
 const WIDTH_33_3 = '33.3%';
@@ -400,7 +401,7 @@ export const StudyScreen: React.FC = () => {
     const quality = lines.filter((l) => l.includes('[BRIEF]'));
     const recent = lines.filter((l) => !l.includes('[BRIEF]')).slice(-18); // whole lines, newest last, the quality line first
     const text = lines.length ? [...quality, ...recent].join('\n') : 'Nothing has been played yet. Press play, then look here.';
-    Alert.alert('What just happened', text, [{ text: 'Close', style: 'cancel' }, { text: 'Share', onPress: () => { void shareItem({ title: 'Atlas briefing trace', text }); } }]);
+    Alert.alert('What just happened', text, [{ text: 'Close', style: 'cancel' }, { text: 'Share', onPress: () => { void shareItem({ title: 'Atlantis briefing trace', text }); } }]);
   };
   const playBrief = (from: number) => { const b = lastBrief.current; if (b) void play(b.items, from, b.source); };
   const briefLine = playing ?? resumeAt;
@@ -454,7 +455,7 @@ export const StudyScreen: React.FC = () => {
   };
   const savePowerPoint = async (r: StudyResult) => {
     try {
-      const title = r.title || r.topic || 'Atlas slides';
+      const title = r.title || r.topic || 'Atlantis slides';
       const name = await savePptx(safeFileName(title, 'pptx'), title, deckSlides(title, r.topic && r.topic !== title ? r.topic : '', { slides: r.slides ?? [], sources: r.sources }));
       if (name) Alert.alert('Saved', name);
     } catch (e: any) { Alert.alert('Could not save the PowerPoint', whatToTry(e)); }
@@ -581,7 +582,7 @@ export const StudyScreen: React.FC = () => {
               })()}
               {v.podcast.map((l, i) => (
                 <TouchableOpacity key={i} activeOpacity={0.8} onPress={() => play(v.podcast!.map((x) => ({ text: x.text, ...castVoice(x.host, v.hosts ?? 2) })), i, { audioKey: `${projectId}-${v.createdAt}`, storyStarts: v.storyStarts ?? [] })}
-                  style={[card, [literalStyles.s26, { borderLeftColor: l.host === 'A' ? BORDERLEFTCOLOR_2563EB : l.host === 'B' ? '#D97706' : '#16A34A', opacity: playing === null || playing === i ? OPACITY_1 : OPACITY_0_55 }]]}>
+                  style={[card, [literalStyles.s26, { borderLeftColor: l.host === 'A' ? BORDERLEFTCOLOR_2563EB : l.host === 'B' ? HUE.amber600 : HUE.green600, opacity: playing === null || playing === i ? OPACITY_1 : OPACITY_0_55 }]]}>
                   <Text style={[{ color: colors.textMuted }, literalStyles.s3]}>{(v.hosts ?? 2) === 1 ? 'Narrator' : `Host ${l.host}`}</Text>
                   <Text style={[{ color: colors.text }, literalStyles.s27]}>{l.text}</Text>
                 </TouchableOpacity>
@@ -639,7 +640,7 @@ export const StudyScreen: React.FC = () => {
                     </View>
                   ) : (
                     <View>
-                      <TouchableOpacity onPress={() => askSaveVideo(v.title || v.topic || 'Atlas video', v.slides!)} style={literalStyles.s31}>
+                      <TouchableOpacity onPress={() => askSaveVideo(v.title || v.topic || 'Atlantis video', v.slides!)} style={literalStyles.s31}>
                         <Icon name="download" size={18} color={colors.primary} />
                         <Text style={[{ color: colors.primary }, literalStyles.s29]}>Save as video</Text>
                       </TouchableOpacity>

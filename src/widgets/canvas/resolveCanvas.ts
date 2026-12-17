@@ -307,7 +307,7 @@ export function designCalls(design: CanvasDesign): Set<string> {
 export async function phoneNow(): Promise<FormulaContext['phone']> {
   try {
     const { NativeModules } = require('react-native');
-    const read = NativeModules.AtlasWidgets?.canvasPhoneNow as (() => Promise<string>) | undefined;
+    const read = NativeModules?.AtlasWidgets?.canvasPhoneNow as (() => Promise<string>) | undefined;
     return read ? JSON.parse(await read()) : undefined;
   } catch {
     return undefined;

@@ -28,7 +28,7 @@ export const ResumeFilesCard: React.FC<{ onUse: (file: ResumeFile) => void }> = 
       const path = copy.status === 'success' ? copy.localUri : picked.uri;
       const doc = await documentService.processDocumentFromPath(path, picked.name ?? 'resume');
       if (!doc?.textContent?.trim()) {
-        setError('Atlas could not read any words in that file. If it is a scan, open it in a chat first so the vision model can read it, then paste the text below.');
+        setError('Atlantis could not read any words in that file. If it is a scan, open it in a chat first so the vision model can read it, then paste the text below.');
         return;
       }
       const name = picked.name ?? doc.fileName ?? 'resume';
@@ -47,7 +47,7 @@ export const ResumeFilesCard: React.FC<{ onUse: (file: ResumeFile) => void }> = 
       await RNFS.copyFile(file.uri.replace(/^file:\/\//, ''), target);
       setSharedPath(file.id, target);
       setNote(`Saved to Downloads as ${file.name}. On a website, tap the upload field and pick it.`);
-    } catch { setError('The copy to Downloads failed. Check that Atlas may save files, then try again.'); }
+    } catch { setError('The copy to Downloads failed. Check that Atlantis may save files, then try again.'); }
   };
 
   return (

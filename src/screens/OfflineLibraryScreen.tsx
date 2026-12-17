@@ -13,7 +13,8 @@ import {
   useOfflineLibrary, addLibraryFile, removeLibraryFile, searchLibrary, readArticle, libraryAvailable, LibraryHit,
 } from '../atlasTools/offlineLibrary';
 import { EmptyState } from '../components/EmptyState';
-const COLOR_FFF = '#fff';
+import { ON_COLOR } from '../design/hues';
+const COLOR_FFF = ON_COLOR;
 const literalStyles = StyleSheet.create({
   s1: { flex: 1 },
   s2: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1 },
@@ -146,7 +147,7 @@ export const OfflineLibraryScreen: React.FC = () => {
                   style={[literalStyles.s1, { backgroundColor: colors.background, color: colors.text }, literalStyles.s21]}
                 />
                 <TouchableOpacity accessibilityLabel="Search" onPress={doSearch} style={[literalStyles.s22, { backgroundColor: colors.primary }, literalStyles.s23]}>
-                  <Icon name="search" size={18} color="#fff" />
+                  <Icon name="search" size={18} color={ON_COLOR} />
                 </TouchableOpacity>
               </View>
               {hits?.length === 0 && <EmptyState icon="search" title="No results" body="Try a different word, or check the spelling." />}

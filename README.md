@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="web/public/icons/icon-256.png" alt="Atlas" width="112" />
+<img src="web/public/icons/icon-256.png" alt="Atlantis" width="112" />
 
-# Atlas
+# Atlantis
 
 ### A private AI assistant that runs on your own phone and PC
 
@@ -26,18 +26,30 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 | **Research and learning** <br> Quick answers with sources, private multi-engine search, literature reviews, study guides, quizzes and podcasts made from your own documents. | **Roundtable** <br> Several AI roles talk a question through: a business team, an idea stress test, a code review panel, a resume roast, debates and games. |
 | **Runs while you sleep** <br> Scheduled and overnight tasks, watchers for pages, repos, channels and company filings, and a morning briefing. | **Off the grid** <br> Emergency cards, the Survival Manual, offline maps, encyclopedias and phrases, all with no internet once set up. |
 
-## New in 0.0.267
+## New in 0.0.269: Atlantis
 
-- **Widget maker** – design your own home-screen widgets the way KWGT does: layers, shapes, charts, groups and repeating rows, a formula on any property, live phone data (time, battery, music, notifications, Wi-Fi, weather, UV, calendar, sun and moon, web pages) and taps that open apps, links and settings, control music, flip switches or run Tasker. Drag and pinch on the canvas, undo, and give every widget on your home screen its own design. Starters include an hourly UV widget, playlist shuffle buttons and a latest-news button.
-- **Bank statements to CSV** – batch upload for a client, a check that each statement runs from its opening to its closing balance, vendor and category guesses that remember your fixes, and one combined CSV per client.
-- **Circle to search** reads the text in a picture so you can select it and copy it.
-- Model diagnostics now serialize through the model lifecycle manager, prevent overlapping LiteRT replies, and leave loaded-model tracking consistent for the next model launch.
+Atlas is now **Atlantis**, with a new look and layout on every device. **Atlas** stays as the built-in emergency agent, with its own workspace that works with no internet. Updates install over the old app and keep your chats, models, settings and folders.
 
-Make it look the way you like: the default Quiet look, Atlas classic, more than twenty palettes, skins from Windows 95 to Material You, ten fonts, your own picture behind every screen, or a theme you import.
+- **Everything without a chat:** tools, files, models, memory and tasks each have their own screen, and the assistant is there when you want it, not in the way.
+- **Tools library:** every tool, grouped (productivity, coding, finance, research, learning, outdoors, files, media, system), with favorites, recently used, and pins for Home or a project.
+- **Widgets:** inline in a chat, opened larger as a workspace tab, or full screen, all sharing one state. Create your own from a blank canvas or a starter, or design a home-screen widget.
+- **Files and editors:** the library is a file workspace. Open, edit, rename, export and see versions of documents, spreadsheets (edit cells directly) and code.
+- **Model Manager, Memory and Task Center:** load and unload models and free memory, search and correct what the assistant remembers and see where it came from, and follow, retry or cancel running work.
+- **Home** is a launchpad: recent chats and projects, favorite tools, pinned widgets, active tasks, model status and recent files.
+
+Everyone moves to the Atlantis look once. Your saved and imported themes, more than twenty palettes, skins from Windows 95 to Material You, ten fonts and your own background pictures are all still in **Appearance**.
+
+### How it looks on each device
+
+| Device | Layout |
+|---|---|
+| **Windows** | Menu bar, shortcuts and a command palette (Ctrl+K). Sidebar, tabs, an inspector and resizable panes. Put a PDF beside a spreadsheet with a calculator open, open the assistant beside your work, and save layouts. Tabs come back after a restart, and the app asks before closing with unsaved work. |
+| **Android phone** | A top bar with the emergency shortcut, a bottom bar you can arrange, bottom sheets for quick actions and full screens for bigger tools. Drafts are kept when you switch between tools and chats. |
+| **Tablet and foldable** | Two or three panes when there is room: a document beside a spreadsheet, files beside an editor, or the chat beside a tool. Chats and drafts are kept through folds and rotation. |
 
 ## Install
 
-1. On your Android phone or tablet, open the [latest release](https://github.com/coolchan03/Atlas/releases/latest) and download the `Atlas-<number>.apk` file.
+1. On your Android phone or tablet, open the [latest release](https://github.com/coolchan03/Atlas/releases/latest) and download the `Atlantis-<number>.apk` file.
 2. Open it and allow installing from this source when Android asks. New versions install over the old one and keep your chats and settings.
 3. Open **Models** and download a text model (a small one like Qwen or Gemma 1-4B runs well on most phones). Do this on Wi-Fi.
 4. Optional, while you still have internet: download a natural voice (**Models → Voice**), the Atlas library packs and offline encyclopedias (**Settings → Offline Library**), and a map of your area (**Atlas → Maps**).
@@ -48,8 +60,8 @@ After that, airplane mode is fine.
 
 The same app runs on a PC.
 
-- **Windows app:** download `Atlas-<version>-Setup.exe` (installer), `Atlas-<version>-Portable.exe` (no install) or `Atlas-<version>-FlashDrive.zip` from the [releases page](https://github.com/coolchan03/Atlas/releases). It bundles llama.cpp, so models run at full speed on the CPU or any GPU (Vulkan, optional CUDA). The installed app keeps models, chats and the library in `%APPDATA%\Atlas\data`.
-- **From a flash drive:** unzip `Atlas-<version>-FlashDrive.zip` onto the drive and run `Atlas.exe` there. Everything it saves (chats, models, settings, caches, logs) stays in the `AtlasData` folder beside it, Atlas writes nothing to the PC's own folders, and it keeps working when the drive gets a different letter on another PC. Saved API keys are locked to the Windows account that saved them, so enter them again on a new PC. The Portable exe also keeps its data beside itself, but it unpacks to the PC's temp folder each time it starts, so the zip is the better fit for a drive.
+- **Windows app:** download `Atlantis-<version>-Setup.exe` (installer), `Atlantis-<version>-Portable.exe` (no install) or `Atlantis-<version>-FlashDrive.zip` from the [releases page](https://github.com/coolchan03/Atlas/releases). It bundles llama.cpp, so models run at full speed on the CPU or any GPU (Vulkan, optional CUDA). The installed app keeps models, chats and the library in `%APPDATA%\Atlas\data`.
+- **From a flash drive:** unzip `Atlantis-<version>-FlashDrive.zip` onto the drive and run `Atlantis.exe` there. Everything it saves (chats, models, settings, caches, logs) stays in the `AtlasData` folder beside it, Atlas writes nothing to the PC's own folders, and it keeps working when the drive gets a different letter on another PC. Saved API keys are locked to the Windows account that saved them, so enter them again on a new PC. The Portable exe also keeps its data beside itself, but it unpacks to the PC's temp folder each time it starts, so the zip is the better fit for a drive.
 - **Web app (PWA):** open **https://coolchan03.github.io/Atlas/**, press **Install**, and it works offline like an app. Models run in your browser (WebAssembly, WebGPU for voices and speech). See [what works where](docs/WEB_WINDOWS_PARITY.md).
 - **Build it yourself:** `cd web && npm ci && npm run build` for the web app, `cd desktop && npm ci && npm run web && npm run llama && npm run dist` for the Windows app. GitHub Actions builds both (`atlas-web.yml` publishes the site to GitHub Pages, `atlas-windows.yml` builds the installer). One-time setup for the site: Settings > Pages > Source: GitHub Actions (and, until this branch is merged, allow it under Settings > Environments > github-pages).
 
@@ -94,7 +106,7 @@ For a debate podcast where each side is a different model, run a Debate with a m
 Three things to do with one photo, from the Atlas hub or search. It needs a model with a vision file (the eye icon in My models).
 - **Narrator** – point at anything and hear it described as a nature documentary, a sports commentary, a calm guide or a museum guide. It describes only what is in the picture.
 - **Time machine** – the same place 50 or 100 years ago, or 50 or 100 years ahead: a short passage, and a picture in the look of the era when an image model is chosen. The future ones say they are imagined.
-- **Sketch to picture** – photograph a drawing, and Atlas describes it and paints a finished picture from the description, as a watercolour, a photograph, a cartoon or an oil painting. It re-imagines the sketch; it does not trace the lines. The looks come from the same guide as the **Photo styles** skill (Skills, Pictures): a detailed description of 16 styles, each with its lines, colour, light, texture, composition and mood, a ready prompt line for an image model, and what to leave out. Ask "what does the anime style look like" or "write a prompt for a watercolour lighthouse" and the matching styles are read from the guide.
+- **Sketch to picture** – photograph a drawing, and Atlantis describes it and paints a finished picture from the description, as a watercolour, a photograph, a cartoon or an oil painting. It re-imagines the sketch; it does not trace the lines. The looks come from the same guide as the **Photo styles** skill (Skills, Pictures): a detailed description of 16 styles, each with its lines, colour, light, texture, composition and mood, a ready prompt line for an image model, and what to leave out. Ask "what does the anime style look like" or "write a prompt for a watercolour lighthouse" and the matching styles are read from the guide.
 
 ### Study mode (like NotebookLM, offline)
 Pick a project and get a study guide, flashcards, a quiz, a mind map, an answer to a question, a narrated slideshow, or a **podcast episode**. Pick a format (two friends, lecture, entertaining, deep dive, debate, interview, story or for beginners) and any length from 2 to 90 minutes; the screen shows how many parts that is and about how long it takes to write on your phone. A lecture and a story use one narrator, the others use the number of hosts you choose when more than one voice is installed. Extra research is optional. The same options are in **Learn a topic**: Make a podcast from this course turns the lessons already written into an episode. Every item links back to the exact passage it came from. Players show the time and let you skip and seek.
@@ -103,7 +115,7 @@ Pick a project and get a study guide, flashcards, a quiz, a mind map, an answer 
 Open **Make a widget** from Home, Settings or search. Describe the widget in plain words and the AI builds it, or start from a starter. Tap any part of the preview to change its words, color or size, use the quick changes for the background, corners and what a tap does, then pick which widget on your home screen shows it. Layers, formulas and data stay under Advanced.
 - **Layers** – text (curved or skewed), shapes (rectangle, oval, triangle, polygon, star, arc, crescent, SVG path), icons, pictures, progress rings and bars, charts, groups and repeating series for clocks, calendars and forecast rows. Opacity, gradients, shadows, blur, tints, blend modes, rotation and scale.
 - **Formulas** – any property can come from a formula, with `$if(...)$` and comparisons, math, text and color functions, and live values: time and countdowns, battery, storage and memory, ringer and dark mode, next alarm, Wi-Fi and mobile signal, what is playing, notifications, weather and hourly UV, calendar, sun and moon, and web pages (text, JSON, RSS).
-- **Taps** – open an app, a website or a deep link, ask Atlas, run a saved AI task, open the news briefing, shuffle a YouTube Music playlist, play, skip and change the volume, turn on the torch, open a settings page, flip a value of the widget (for pages and expanding panels), send a broadcast to Tasker or MacroDroid, or update the data.
+- **Taps** – open an app, a website or a deep link, ask Atlantis, run a saved AI task, open the news briefing, shuffle a YouTube Music playlist, play, skip and change the volume, turn on the torch, open a settings page, flip a value of the widget (for pages and expanding panels), send a broadcast to Tasker or MacroDroid, or update the data.
 - **Your home screen** – each placed widget keeps its own design. Music and notification values need notification access, and the Wi-Fi name needs location; Android does not let apps read CPU use or other apps' unread counts.
 
 ### Voice
@@ -115,10 +127,10 @@ Open **Make a widget** from Home, Settings or search. Describe the widget in pla
 Image generation, vision models, models on a computer on your Wi-Fi (Ollama, LM Studio), backup and restore, low-battery mode, and layouts for phones, foldables and large tablets.
 
 ### Work: job search and your own practice
-- **Job applications** – paste a posting and Atlas keeps its kit together: a company brief with sources, a resume tailored only from what your resume says, a cover letter draft, follow-up reminders and the interview date. Practise with **Mock interview**, **Resume roast** and **Salary talk** in Roundtable.
+- **Job applications** – paste a posting and Atlantis keeps its kit together: a company brief with sources, a resume tailored only from what your resume says, a cover letter draft, follow-up reminders and the interview date. Practise with **Mock interview**, **Resume roast** and **Salary talk** in Roundtable.
 - **My practice** – for consultants, bookkeepers and tax preparers: clients from lead to past, deadlines with reminders, logged time and invoice PDFs, intake questionnaires and document lists, engagement letters from your own template, a setup checklist and a pricing helper. Tax and legal notes say where to check them and are not professional advice.
 - **Bank statements** – turn statements into one CSV per client, checked from opening to closing balance, with vendor and category guesses that learn your fixes.
-- **PDF forms** – Atlas reads a form's fields and saves a filled copy, from a chat or by hand. Signing and sending it stay with you.
+- **PDF forms** – Atlantis reads a form's fields and saves a filled copy, from a chat or by hand. Signing and sending it stay with you.
 - **Folder helper** – ask any model about the documents in a folder, or tidy it into folders by kind or topic, with undo. Nothing is deleted.
 
 ## Privacy

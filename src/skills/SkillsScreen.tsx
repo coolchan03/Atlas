@@ -36,7 +36,7 @@ function SkillRow({ skill, installed, colors, onAdd, onRemove }: { skill: Parsed
       </View>
       {steps > 0 && <TouchableOpacity onPress={() => navigation.navigate('Workflows', { job: skillJobId(skill.name) })} testID={`skill-steps-${skill.name}`} accessibilityRole="button"><Text style={{ color: colors.primary }}>Run it in {steps} steps</Text></TouchableOpacity>}
       {!!installed?.resources?.length && <Text style={[styles.meta, { color: colors.textSecondary }]}>{installed.resources.length} reference file{installed.resources.length === 1 ? '' : 's'} kept with it.</Text>}
-      {!!installed?.needs.length && <Text style={[styles.warn, { color: colors.error }]}>Expects {installed.needs.join(', ')}, which Atlas cannot run: only its instructions are followed.</Text>}
+      {!!installed?.needs.length && <Text style={[styles.warn, { color: colors.error }]}>Expects {installed.needs.join(', ')}, which Atlantis cannot run: only its instructions are followed.</Text>}
       {open && (
         <View>
           <Text style={[styles.instructions, { color: colors.text, borderColor: colors.border }]} selectable>{skill.body.slice(0, 3000)}{skill.body.length > 3000 ? '\n…' : ''}</Text>
@@ -103,7 +103,7 @@ export const SkillsScreen: React.FC = () => {
           <View style={[styles.card, { borderColor: colors.primary, backgroundColor: colors.surface }]} testID="skill-preview">
             <Text style={[styles.title, { color: colors.text }]}>Add /{pending.name}?</Text>
             <Text style={[styles.meta, { color: colors.textSecondary }]}>{pending.description}</Text>
-            {!!pending.needs.length && <Text style={[styles.warn, { color: colors.error }]}>Expects {pending.needs.join(', ')}, which Atlas cannot run.</Text>}
+            {!!pending.needs.length && <Text style={[styles.warn, { color: colors.error }]}>Expects {pending.needs.join(', ')}, which Atlantis cannot run.</Text>}
             {!!pending.resources?.length && <Text style={[styles.meta, { color: colors.textSecondary }]} testID="skill-resources">Comes with {pending.resources.length} reference file{pending.resources.length === 1 ? '' : 's'}: {pending.resources.map((r) => r.name).join(', ')}.</Text>}
             <Text style={[styles.instructions, { color: colors.text, borderColor: colors.border }]}>{pending.body.slice(0, 1200)}{pending.body.length > 1200 ? '\n…' : ''}</Text>
             <View style={styles.actions}>

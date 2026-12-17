@@ -13,6 +13,9 @@ import { backgroundQueue } from '../services/llmJobQueue';
 import { LiveChatCard } from './LiveChatCard';
 import { ScheduleScreen } from '../schedule/ScheduleScreen';
 import { EmptyState } from '../components/EmptyState';
+import { go } from '../shell/destinations';
+import { useApprovalQueue } from '../services/approvals/approvalQueue';
+import { TASK_FILTERS, filterTasks, taskCounts, tasksForProject, type TaskFilter } from './taskFilters';
 
 type Tab = 'running' | 'scheduled';
 
@@ -39,10 +42,15 @@ function AiNowCard() {
 }
 
 /** Running, waiting, finished and failed work in one place, with Cancel, Retry and Dismiss. Failed jobs stay until dismissed. */
-export const TaskCenterScreen: React.FC<{ initialTab?: Tab }> = ({ initialTab = 'running' }) => {
+export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: { projectId?: string } } }> = ({ initialTab = 'running', route }) => {
   const { colors } = useTheme();
   const [tab, setTab] = useState<Tab>(initialTab);
-  const tasks = useTasks((s) => s.tasks);
+  const allTasks = useTasks((s) => s.tasks);
+  const [projectId, setProjectId] = useState(route?.params?.projectId);
+  const tasks = projectId ? tasksForProject(allTasks, projectId) : allTasks;
+  const [filter, setFilter] = useState<TaskFilter>('all');
+  const counts = taskCounts(tasks);
+  const shown = filterTasks(tasks, filter);
   const { cancel, retry, dismiss } = useTasks.getState();
   const action = (label: string, onPress: () => void, testID: string) => (
     <TouchableOpacity key={testID} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={[styles.action, { borderColor: colors.border }]}>
@@ -62,12 +70,30 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab }> = ({ initialTab = 
       </View>
       {tab === 'scheduled' ? <ScheduleScreen embedded /> : (
       <ScrollView contentContainerStyle={styles.body}>
+        {projectId ? (
+          <View style={[styles.row, styles.scope]} testID="tasks-project-scope">
+            <Text style={[styles.scopeText, { color: colors.textSecondary }]}>Showing this project's tasks</Text>
+            {action('Show all tasks', () => setProjectId(undefined), 'tasks-show-all')}
+          </View>
+        ) : null}
         <AiNowCard />
         <LiveChatCard />
         <BackgroundQueueControl />
         <LongRunTasks />
+        <ApprovalsCard />
+        {tasks.length > 0 && (
+          <View style={styles.row} testID="task-filters">
+            {TASK_FILTERS.map((f) => (
+              <TouchableOpacity key={f.id} onPress={() => setFilter(f.id)} accessibilityRole="button" accessibilityState={{ selected: filter === f.id }}
+                testID={`task-filter-${f.id}`} style={[styles.action, { borderColor: filter === f.id ? colors.primary : colors.border }]}>
+                <Text style={{ color: filter === f.id ? colors.primary : colors.textSecondary }}>{f.label} {counts[f.id]}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+        {tasks.length > 0 && shown.length === 0 && <Text style={{ color: colors.textMuted }} testID="tasks-filter-empty">None here right now.</Text>}
         {tasks.length === 0 && <EmptyState icon="activity" title="Nothing is running" body="Imports, downloads and other long jobs appear here while they work, and stay here if they fail." testID="tasks-empty" />}
-        {tasks.map((t) => {
+        {shown.map((t) => {
           const pct = progressPercent(t);
           return (
             <View key={t.id} style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={`task-${t.id}`}>
@@ -84,6 +110,7 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab }> = ({ initialTab = 
                 {isActive(t) && !t.cancelRequested && action('Cancel', () => cancel(t.id), `task-cancel-${t.id}`)}
                 {t.cancelRequested && isActive(t) && <Text style={{ color: colors.textMuted }}>Stopping at a safe point...</Text>}
                 {!!t.retryable && ['failed', 'cancelled', 'interrupted'].includes(t.status) && action('Retry', () => retry(t.id), `task-retry-${t.id}`)}
+                {!!t.link && action(t.link.label, () => go(t.link!.route, t.link!.params), `task-open-${t.id}`)}
                 {!isActive(t) && action('Dismiss', () => dismiss(t.id), `task-dismiss-${t.id}`)}
               </View>
             </View>
@@ -92,6 +119,23 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab }> = ({ initialTab = 
       </ScrollView>
       )}
     </SafeAreaView>
+  );
+};
+
+/** Drafts an agent left for the person to approve, waiting in Approvals. Shown only when there are some. */
+const ApprovalsCard: React.FC = () => {
+  const { colors } = useTheme();
+  const items = useApprovalQueue((st) => st.items);
+  if (!items.length) return null;
+  return (
+    <TouchableOpacity onPress={() => go('Approvals')} accessibilityRole="button" testID="task-approvals"
+      accessibilityLabel={`${items.length} waiting for your approval`} style={[styles.card, { borderColor: colors.primary, backgroundColor: colors.surface }]}>
+      <View style={styles.row}>
+        <Icon name="check-square" size={18} color={colors.primary} />
+        <Text style={[styles.title, { color: colors.text }]}>{items.length} waiting for your approval</Text>
+      </View>
+      <Text style={{ color: colors.textSecondary }} numberOfLines={1}>{items[0].title}{items.length > 1 ? ` and ${items.length - 1} more` : ''}</Text>
+    </TouchableOpacity>
   );
 };
 
@@ -116,6 +160,8 @@ const BackgroundQueueControl: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  scope: { justifyContent: 'space-between' },
+  scopeText: { flex: 1 },
   tabs: { flexDirection: 'row', gap: SPACING.sm, paddingHorizontal: SPACING.lg, paddingBottom: SPACING.sm },
   tab: { borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
   fill: { flex: 1 },

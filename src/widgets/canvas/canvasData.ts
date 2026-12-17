@@ -32,7 +32,7 @@ async function readCalendar(): Promise<CalendarItem[] | Blocked> {
   try {
     const mod = require('react-native-calendar-events');
     const cal = mod.default ?? mod;
-    if ((await cal.checkPermissions(true)) !== 'authorized') return { blocked: 'Atlas may not read the calendar yet' };
+    if ((await cal.checkPermissions(true)) !== 'authorized') return { blocked: 'Atlantis may not read the calendar yet' };
     const now = new Date();
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const end = new Date(start.getTime() + 14 * 864e5);

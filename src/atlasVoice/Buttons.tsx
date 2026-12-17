@@ -5,6 +5,7 @@ import { useTheme } from '../theme';
 import { useUiModeStore } from '../stores/uiModeStore';
 import { useAtlasVoiceStore } from './store';
 import { speak, stop } from './tts';
+import { ON_COLOR } from '../design/hues';
 
 /** Header button: switch between typing and voice ("phone call") mode. */
 export function AtlasModeToggle() {
@@ -21,7 +22,7 @@ export function AtlasModeToggle() {
       accessibilityState={{ selected: on }}
       accessibilityLabel={on ? 'End voice call' : 'Start voice call'}
     >
-      <Icon name="phone-call" size={16} color={on ? '#fff' : colors.textSecondary} />
+      <Icon name="phone-call" size={16} color={on ? ON_COLOR : colors.textSecondary} />
     </TouchableOpacity>
   );
 }

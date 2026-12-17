@@ -63,7 +63,7 @@ it('reads a SKILL.md the person picks, and warns about programs it expects', asy
   fireEvent.press(screen.getByTestId('skill-add-own'));
   fireEvent.press(screen.getByTestId('skill-choose'));
   await waitFor(() => expect(screen.getByTestId('skill-preview')).toBeTruthy());
-  expect(screen.getByText(/Expects curl, which Atlas cannot run/)).toBeTruthy();
+  expect(screen.getByText(/Expects curl, which Atlantis cannot run/)).toBeTruthy();
   fireEvent.press(screen.getByTestId('skill-add'));
   expect(useSkills.getState().skills.map((s: any) => s.name)).toEqual(['weather']);
   expect(useSkills.getState().skills[0].needs).toEqual(['curl']);

@@ -4,7 +4,8 @@ import Icon from 'react-native-vector-icons/Feather';
 import { ensureTextModel } from '../atlasTools/models';
 import { completeSmallTask } from '../services/engines';
 import { whatToTry } from '../utils/whatToTry';
-const BACKGROUNDCOLOR_RGBA_0_0_0_0_4 = 'rgba(0,0,0,0.4)';
+import { scrim } from '../design/hues';
+const BACKGROUNDCOLOR_RGBA_0_0_0_0_4 = scrim(0.4);
 const literalStyles = StyleSheet.create({
   s1: { paddingHorizontal: 8, justifyContent: 'center' },
   s2: { flex: 1, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_4, justifyContent: 'flex-end' },

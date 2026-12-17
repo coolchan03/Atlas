@@ -11,7 +11,7 @@ import { shownOnly } from '../platform/featureSupport';
 import { SETTINGS_INDEX } from './settingsIndex.generated';
 
 /** Screens added with registerScreen (extraScreens.ts) are not in RootStackParamList, so they are named here. */
-type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper' | 'Telegram';
+type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper' | 'Telegram' | 'PhoneDocuments';
 interface Destination { title: string; route: keyof RootStackParamList | RegisteredRoute; params?: object; icon: string; keywords: string }
 
 /** Screens and settings pages, with the words people use for them. */
@@ -64,7 +64,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Planner', route: 'Planner', icon: 'calendar', keywords: 'exam dates study schedule day by day plan' },
   { title: 'Multi-step helpers', route: 'Workflows', icon: 'list', keywords: 'helper workflow steps bank statement recipe split bill calculator reply writer' },
   { title: 'Scheduled tasks', route: 'Schedule', icon: 'clock', keywords: 'schedule remind later repeat daily task alarm automatic background messages outgoing incoming overnight while i sleep night coding loop mini app book prototype' },
-  { title: 'Atlas tools', route: 'AtlasHub', icon: 'compass', keywords: 'hub maps phrases compass off-grid emergency survival' },
+  { title: 'Atlas agent', route: 'AtlasHub', icon: 'life-buoy', keywords: 'atlas hub maps phrases compass off-grid offline library emergency survival preparedness' },
   { title: 'Sensors', route: 'Sensors', icon: 'cpu', keywords: 'gps pressure light motion accelerometer sensors phone' },
   { title: 'Tools', route: 'Tools', icon: 'tool', keywords: 'web search calculator tools enable' },
   { title: 'Task center', route: 'TaskCenter', icon: 'activity', keywords: 'running tasks download jobs status cancel' },
@@ -72,7 +72,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Learning reliability', route: 'LearningReliability', icon: 'check-circle', keywords: 'mistakes evidence knowledge graph reviews accuracy' },
   { title: 'Artifacts', route: 'Artifacts', icon: 'folder', keywords: 'files documents export word markdown csv generated artifact' },
   { title: 'Backup and restore', route: 'Backup', icon: 'save', keywords: 'backup restore data transfer cloud scheduled encrypted password history import' },
-  { title: 'About Atlas', route: 'About', icon: 'info', keywords: 'version build licence update release' },
+  { title: 'About Atlantis', route: 'About', icon: 'info', keywords: 'version build licence update release' },
   { title: 'Voice lab', route: 'VoiceLab', icon: 'mic', keywords: 'voice clone sample recording reference speaker neural expressive tts' },
   { title: 'Voice call settings', route: 'CallSetup', icon: 'phone', keywords: 'hands free call video camera microphone speech recognition interruption' },
   { title: 'AI background settings', route: 'BackgroundSettings', icon: 'activity', keywords: 'background model tasks download battery power performance routing' },
@@ -100,6 +100,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Class from a document', route: 'Roundtable', params: { formatId: 'class' }, icon: 'users', keywords: 'class lesson teacher classmate quiz document learn study' },
   { title: 'My practice', route: 'MyPractice', icon: 'clipboard', keywords: 'clients consulting bookkeeping tax business practice deadlines invoice billable hours time tracking engagement letter proposal intake pricing rates setup ein ptin leads' },
   { title: 'Folder helper', route: 'FolderHelper', icon: 'folder', keywords: 'folder files organize organise tidy clean up sort downloads desktop ask about my files computer documents duplicates move' },
+  { title: 'Documents', route: 'PhoneDocuments', icon: 'file', keywords: 'documents files pdf forms ask a document project files knowledge base artifacts' },
   { title: 'Quick answer', route: 'QuickAnswer', icon: 'zap', keywords: 'quick answer what is who is how do i google search web fast short sources cite facts look up question' },
   { title: 'Look up a picture', route: 'LookUp', icon: 'crop', keywords: 'circle to search screenshot photo picture select copy text ocr lens identify what is this' },
   { title: 'PDF forms', route: 'PdfForms', icon: 'file-text', keywords: 'pdf form fill fields fillable application save copy' },

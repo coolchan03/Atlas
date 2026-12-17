@@ -15,12 +15,12 @@ export function useNearbyPairingIntent(): void {
       lastLink = link;
       // The code is computed from the link, so it matches the code the other phone shows. Pair only when the two codes match.
       const code = pairingCodeFor(link);
-      Alert.alert('Pair Atlas devices?',
+      Alert.alert('Pair Atlantis devices?',
         `Pairing code ${code}. Pair only if the other phone shows this same code. Pairing exchanges encrypted chats, agents, projects and project documents over local Wi-Fi.`, [
           { text: 'Cancel', style: 'cancel', onPress: () => { lastLink = ''; } },
           { text: 'Pair', onPress: () => {
             if (useAuthStore.getState().isEnabled && useAuthStore.getState().isLocked) {
-              Alert.alert('Unlock Atlas first', 'Unlock the app, then scan the QR code again.');
+              Alert.alert('Unlock Atlantis first', 'Unlock the app, then scan the QR code again.');
               lastLink = '';
               return;
             }

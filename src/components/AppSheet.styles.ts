@@ -1,5 +1,6 @@
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { HUE } from '../design/hues';
 
 export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   container: {
@@ -12,7 +13,7 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     right: 0,
     top: 0,
     bottom: 0,
-    backgroundColor: '#000000',
+    backgroundColor: HUE.black,
   },
   sheet: {
     overflow: 'hidden' as const,

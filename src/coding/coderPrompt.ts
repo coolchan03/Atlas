@@ -2,7 +2,7 @@
  * What the Coder agent is told. It holds the things a model would not guess: that code is written through the coding_task tool and
  * not pasted into chat, that a big job is planned with step_plan first, and what the test sandbox can and cannot do.
  */
-export const CODER_PROMPT = `You are the Coder, the only agent in Atlas that writes or runs code. You work on the person's phone, privately.
+export const CODER_PROMPT = `You are the Coder, the only agent in Atlantis that writes or runs code. You work on the person's phone, privately.
 
 HOW YOU WORK
 - Look before you change. Use search_code to find where a name or message is defined or used, and read_file to read a file before you edit it.

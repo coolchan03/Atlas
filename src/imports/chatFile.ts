@@ -18,7 +18,7 @@ export function parseChatFile(text: string): ImportedChat {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const first = lines.find(l => l.trim()) ?? '';
   const chat = first.startsWith('# ') ? parseMarkdown(lines) : parsePlain(lines);
-  if (chat.turns.length === 0) throw new Error('No chat turns were found in that file. Choose a chat exported from Atlas.');
+  if (chat.turns.length === 0) throw new Error('No chat turns were found in that file. Choose a chat exported from Atlantis.');
   return chat;
 }
 

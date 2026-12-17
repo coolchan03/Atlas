@@ -72,7 +72,7 @@ export function BookAIProposalPanel({book,transactionId,disabled,runWork,onQueue
   return <View style={styles.panel}>
     <Button title={open?'Hide local bookkeeping assistant':'Ask AI to propose book changes'} variant="outline" disabled={disabled} onPress={()=>setOpen(v=>!v)} testID="gnucash-ai-open"/>
     {open&&<>
-      <Text style={{color:colors.textSecondary}}>Use the phone's local model to suggest a description, memo, reclassification, or balanced new journal. Supply the facts, dates and amounts. Choose a transaction above for corrections; leave it unselected to draft a new journal. Atlas will not write the file without review and Save As.</Text>
+      <Text style={{color:colors.textSecondary}}>Use the phone's local model to suggest a description, memo, reclassification, or balanced new journal. Supply the facts, dates and amounts. Choose a transaction above for corrections; leave it unselected to draft a new journal. Atlantis will not write the file without review and Save As.</Text>
       <TextInput value={query} onChangeText={v=>{setQuery(v);clear();}} editable={!disabled} maxLength={100} style={style} accessibilityLabel="AI account filter" placeholder="Optional account-name filter" placeholderTextColor={colors.textMuted}/>
       <TextInput value={request} onChangeText={v=>{setRequest(v);clear();}} editable={!disabled} maxLength={2000} multiline style={style} accessibilityLabel="Bookkeeping request" placeholder="Describe the correction or journal entry" placeholderTextColor={colors.textMuted}/>
       <Button title={working?'Generating local draft…':'Generate local proposal'} disabled={disabled||working||!request.trim()} onPress={()=>{generate();}} testID="gnucash-ai-generate"/>

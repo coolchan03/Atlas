@@ -28,6 +28,9 @@ import { TYPOGRAPHY, SPACING } from '../constants';
 import { useAppStore } from '../stores';
 import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { appVersionLabel } from '../utils/appVersion';
+import { SETTINGS_CATEGORIES } from '../settings/settingsCategories';
+import { SettingsSearchResults } from '../settings/SettingsSearchResults';
+import { ON_COLOR } from '../design/hues';
 const literalStyles = StyleSheet.create({
   s1: { minWidth: 150, textAlign: 'right', paddingVertical: 4 },
 });
@@ -53,6 +56,7 @@ export const SettingsScreen: React.FC = () => {
   const completeChecklistStep = useAppStore((s) => s.completeChecklistStep);
   const resetChecklist = useAppStore((s) => s.resetChecklist);
   const [showDebugLogs, setShowDebugLogs] = useState(false);
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
     completeChecklistStep('exploredSettings');
@@ -78,10 +82,22 @@ export const SettingsScreen: React.FC = () => {
       </View>
       <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
         <TileGrid wide={wide.isWide}>
-        {/* Theme Selector */}
-        <AnimatedEntry index={0} staggerMs={40} trigger={focusTrigger}>
+        <TextInput
+          testID="settings-search"
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search settings"
+          placeholderTextColor={colors.textMuted}
+          accessibilityLabel="Search settings"
+          style={[styles.search, { color: colors.text, borderColor: colors.border }]}
+        />
+        {query.trim() ? <SettingsSearchResults query={query} onOpen={(screen, params) => (navigation as any).navigate(screen, params)} /> : SETTINGS_CATEGORIES.map((cat, catIndex) => {
+            const section = (
+            <View key={cat.id} style={styles.section} testID={`settings-cat-${cat.id}`}>
+              <Text style={styles.groupLabel} accessibilityRole="header">{cat.label}</Text>
+              {cat.id === 'appearance' && (
           <View style={styles.themeToggleRow}>
-            <Text style={styles.themeToggleLabel}>Appearance</Text>
+            <Text style={styles.themeToggleLabel}>Theme</Text>
             <View style={styles.themeSelector}>
               {([
                 { mode: 'system' as const, icon: 'monitor' },
@@ -105,8 +121,8 @@ export const SettingsScreen: React.FC = () => {
               ))}
             </View>
           </View>
-        </AnimatedEntry>
-
+              )}
+              {cat.id === 'memory' && (
         <View style={styles.themeToggleRow}>
           <Text style={styles.themeToggleLabel}>Your name</Text>
           <TextInput
@@ -118,77 +134,17 @@ export const SettingsScreen: React.FC = () => {
             style={[{ color: colors.text }, literalStyles.s1]}
           />
         </View>
-
-        {/* Navigation Items - grouped */}
-        {([
-            {
-              label: 'Models & AI',
-              items: [
-                { icon: 'cpu', title: 'Models', desc: 'Browse, download and load text, image and voice models', screen: 'ModelsTab' as any },
-                { icon: 'package', title: 'My models', desc: 'Delete models, move them to an SD card, add vision files', screen: 'MyModels' as const },
-                { icon: 'sliders', title: 'Model Settings', desc: 'System prompt, generation, and performance', screen: 'ModelSettings' as const },
-                { icon: 'wifi', title: 'Remote Servers', desc: 'Use models running on a computer on your Wi-Fi (Ollama, LM Studio...)', screen: 'RemoteServers' as const },
-                { icon: 'zap', title: 'Skills', desc: 'Reusable instructions in the SKILL.md format (the one Claude uses): import, switch on or off, call with /name', screen: 'Skills' as const },
-                { icon: 'search', title: 'Tools & Web Search', desc: 'Search provider (SearXNG, DuckDuckGo, Exa, Parallel, Tavily) and tools', screen: 'Tools' as const },
-              ],
-            },
-            {
-              label: 'Features',
-              items: [
-                { icon: 'droplet', title: 'Appearance & AI style', desc: 'Theme, colors, font, text size, bottom bar, and how talkative the AI is', screen: 'Appearance' as const },
-                { icon: 'image', title: 'Background images', desc: 'Set a background photo for any screen', screen: 'BackgroundSettings' as const },
-                { icon: 'monitor', title: 'Presentation Studio', desc: 'Create PowerPoint decks with templates and export PDF, offline', screen: 'Presentations' as const },
-                { icon: 'bookmark', title: 'Pinned', desc: 'Answers you pinned from any chat, in one place', screen: 'Pins' as const },
-                { icon: 'check-square', title: 'Approvals', desc: 'Drafts Atlantis prepared for you. One tap opens the share sheet, nothing is sent before that', screen: 'Approvals' as const },
-                { icon: 'user', title: 'About you', desc: 'What Atlantis knows about you: your details, standing instructions, saved memories, and web form autofill', screen: 'AboutYou' as const },
-                { icon: 'github', title: 'GitHub', desc: 'Let Atlantis read your repos and make changes on its own branches, with your yes for each change', screen: 'GitHub' as const },
-                { icon: 'send', title: 'Telegram', desc: 'Message Atlantis from your Windows desktop and approve commands and file changes from there', screen: 'Telegram' as any },
-                { icon: 'briefcase', title: 'Job applications', desc: 'Save postings, research the company, tailor your resume, draft cover letters and practise interviews', screen: 'Jobs' as any },
-                { icon: 'briefcase', title: 'My practice', desc: 'Your consulting, bookkeeping and tax clients: deadlines, time and invoices, intake, letters, pricing and setup', screen: 'MyPractice' as any },
-                { icon: 'users', title: 'People', desc: 'People to keep in touch with, next steps and check-in reminders', screen: 'People' as const },
-                { icon: 'eye', title: 'Watchers', desc: 'Everything Atlantis watches: web pages, GitHub repos, YouTube channels, company results and news', screen: 'Watchers' as any },
-                { icon: 'share-2', title: 'People, projects and places', desc: 'Who and what comes up across your chats, and how they connect', screen: 'Ontology' as any },
-                { icon: 'book-open', title: 'Literature reviews', desc: 'Papers side by side, what each still lacks, and APA references from your entries', screen: 'LiteratureReview' as any },
-                { icon: 'folder', title: 'Folder helper', desc: 'Ask about a folder of files, or tidy it into folders', screen: 'FolderHelper' as any },
-                { icon: 'zap', title: 'Quick answer', desc: 'A short answer from a web search, with its sources', screen: 'QuickAnswer' as any },
-                { icon: 'search', title: 'Look up', desc: 'Box part of a screenshot or photo to look it up, or select its text and copy it', screen: 'LookUp' as any },
-                { icon: 'layout', title: 'Make a widget', desc: 'Describe a home-screen widget or start from a starter, then tweak it', screen: 'CanvasWidget' as any },
-                { icon: 'file-text', title: 'PDF forms', desc: 'Fill in a PDF form and save a filled copy; signatures stay yours to add', screen: 'PdfForms' as any },
-                { icon: 'database', title: 'Database browser', desc: 'Open a SQLite file: browse tables, ask in plain English or write SQL. Read only unless you turn on changes', screen: 'Database' as const },
-              ],
-            },
-            {
-              label: 'Off-grid',
-              items: [
-                { icon: 'compass', title: 'Atlas emergency', desc: 'Emergency cards, Survival Manual, offline maps, phrases, off-grid mode', screen: 'AtlasHub' as const },
-                { icon: 'book', title: 'Offline Library', desc: 'Download the Atlas library and offline encyclopedias (WikiMed, Wikipedia, iFixit, Wikivoyage)', screen: 'OfflineLibrary' as const },
-              ],
-            },
-            {
-              label: 'System',
-              items: [
-                { icon: 'lock', title: 'Security', desc: 'Passphrase and app lock', screen: 'SecuritySettings' as const },
-                { icon: 'hard-drive', title: 'Storage', desc: 'Models and data usage', screen: 'StorageSettings' as const },
-                { icon: 'activity', title: 'Self-check', desc: 'Test what works on this phone, and see backup, sync, waiting messages, storage and model fit', screen: 'SelfCheck' as const },
-                { icon: 'smartphone', title: 'Device Information', desc: 'Hardware and compatibility', screen: 'DeviceInfo' as const },
-                { icon: 'save', title: 'Backup & sync', desc: 'Back up and restore; sync with nearby devices', screen: 'Backup' as const },
-                { icon: 'users', title: 'Assistant settings', desc: 'Reminders and tips, requested Android permissions and assistant device access', screen: 'AssistantAccess' as const },
-                { icon: 'list', title: 'Tasks', desc: 'Scheduled tasks, and running, waiting and failed jobs you can cancel or retry', screen: 'TaskCenter' as const },
-              ],
-            },
-          ] as Array<{ label: string; items: { icon: string; title: string; desc: string; screen: any }[] }>).map((group, groupIndex) => {
-            const section = (
-            <View key={group.label} style={styles.section}>
-              <Text style={styles.groupLabel}>{group.label}</Text>
+              )}
+              {cat.id === 'performance' && <LowPowerCard />}
               <View style={styles.navSection}>
-                {shownOnly(group.items, (i) => String(i.screen)).map((item, index, arr) => (
+                {shownOnly(cat.items, (i) => String(i.screen)).map((item, index, arr) => (
                   <AnimatedListItem
-                    key={item.screen}
+                    key={item.title}
                     index={index + 1}
                     staggerMs={40}
                     trigger={focusTrigger}
                     style={[styles.navItem, index === arr.length - 1 && styles.navItemLast]}
-                    onPress={() => navigation.navigate(item.screen)}
+                    onPress={() => (item.params ? (navigation as any).navigate(item.screen, item.params) : (navigation as any).navigate(item.screen))}
                   >
                     <View style={styles.navItemIcon}>
                       <Icon name={item.icon} size={16} color={colors.textSecondary} />
@@ -204,11 +160,8 @@ export const SettingsScreen: React.FC = () => {
             </View>
             );
             // The spotlight tour anchors to the first group only.
-            return groupIndex === 0 ? <AttachStep key={group.label} index={5} fill>{section}</AttachStep> : section;
+            return catIndex === 0 ? <AttachStep key={cat.id} index={5} fill>{section}</AttachStep> : section;
           })}
-
-        {/* Atlas: low-battery mode */}
-        <LowPowerCard />
 
         {/* About */}
         <AnimatedEntry index={9} staggerMs={40} trigger={focusTrigger}>
@@ -274,6 +227,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   themeSelector: { flexDirection: 'row' as const, backgroundColor: colors.surfaceLight, borderRadius: 8, padding: 3, gap: 2 },
   themeSelectorOption: { width: 34, height: 30, borderRadius: 6, alignItems: 'center' as const, justifyContent: 'center' as const },
   themeSelectorOptionActive: { backgroundColor: colors.primary },
+  search: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: 48, marginBottom: SPACING.md },
   groupLabel: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginBottom: SPACING.xs, marginLeft: 2 },
   navSection: {
     backgroundColor: colors.surface,
@@ -338,7 +292,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   proCardText: { flex: 1 },
   proTitleRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm, marginBottom: 2 },
   proBadge: { backgroundColor: colors.primary, borderRadius: 20, paddingHorizontal: SPACING.sm, paddingVertical: 2 },
-  proBadgeText: { ...TYPOGRAPHY.labelSmall, color: '#FFFFFF', letterSpacing: 0.5 },
+  proBadgeText: { ...TYPOGRAPHY.labelSmall, color: ON_COLOR, letterSpacing: 0.5 },
   proDesc: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary },
   proIconContainer: { width: 44, height: 44, borderRadius: 22, backgroundColor: `${colors.primary}1A`, alignItems: 'center' as const, justifyContent: 'center' as const },
   proNavButton: {

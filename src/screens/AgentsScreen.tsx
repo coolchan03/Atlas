@@ -10,7 +10,15 @@ import { TYPOGRAPHY, SPACING } from '../constants';
 import { isHiddenAgent, isPal, useAgentStore, Agent } from '../stores/agentStore';
 
 /** Agents and pals: personas with their own system prompts. Agents get work done; pals are characters to talk or role-play with. Tap the circle to make one active. */
-export const AgentsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+export const AgentsScreen: React.FC<{
+  embedded?: boolean;
+  /** Title over the list (the Agents destination calls it Agents). */
+  title?: string;
+  /** Rows shown above the sections, scrolling with them (the Atlas emergency agent on the Agents destination). */
+  listHeader?: React.ReactElement;
+  /** One short line instead of the long explanation, for a phone. */
+  shortHelp?: boolean;
+}> = ({ embedded = false, title = 'Agents & pals', listHeader, shortHelp = false }) => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const wide = useWideLayout();
@@ -45,7 +53,7 @@ export const AgentsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fals
   return (
     <SafeAreaView style={styles.container} edges={embedded ? [] : ['top']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Agents & pals</Text>
+        <Text style={styles.title} accessibilityRole="header">{title}</Text>
         <View style={styles.headerButtons}>
           <TouchableOpacity onPress={() => navigation.navigate('AgentEdit', {})} style={styles.addButton} accessibilityLabel="New agent">
             <Icon name="plus" size={18} color={colors.primary} />
@@ -57,11 +65,11 @@ export const AgentsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fals
           </TouchableOpacity>
         </View>
       </View>
-      <Text style={styles.help}>
-        An agent gets work done (its system prompt says how). A pal is a character to talk or role-play with.
-        Projects hold your chats and documents. Tap the circle to choose who answers in every chat. Tap again for none.
+      <Text style={styles.help} numberOfLines={shortHelp ? 2 : undefined}>
+        {shortHelp ? 'Tap the circle to choose who answers in every chat. Tap an agent to change it.' : <>An agent gets work done (its system prompt says how). A pal is a character to talk or role-play with.
+        Projects hold your chats and documents. Tap the circle to choose who answers in every chat. Tap again for none.</>}
       </Text>
-      <SectionList sections={sections} keyExtractor={(a) => a.id} renderItem={renderItem} stickySectionHeadersEnabled={false}
+      <SectionList sections={sections} ListHeaderComponent={listHeader} keyExtractor={(a) => a.id} renderItem={renderItem} stickySectionHeadersEnabled={false}
         renderSectionHeader={({ section }) => (
           <View style={styles.sectionHead}>
             <Text style={styles.sectionTitle}>{section.title}</Text>

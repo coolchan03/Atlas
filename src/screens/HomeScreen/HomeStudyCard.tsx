@@ -32,7 +32,7 @@ export function HomeStudyCard({ navigation }: { navigation: any }) {
   const askHide = () => Alert.alert('Hide “Continue learning”?', 'It goes away from Home. A small link where it was brings it back.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Hide', onPress: hideContinue }]);
   const swipeAway = React.useMemo(() => swipeHandlers(() => useHomeHidden.getState().hide('continue-learning')), []);
   if (!target && !due && !exam && !weak) return null;
-  const remind = () => { const until = Object.values(examState).map((e) => e?.examDate).filter(Boolean).sort()[0]; addDailyReminder('Study with Atlas', { until, description: 'Open Atlas and carry on with your course.' }).then((m) => Alert.alert('Reminder', m)).catch((e) => Alert.alert('Could not open the calendar', whatToTry(e))); };
+  const remind = () => { const until = Object.values(examState).map((e) => e?.examDate).filter(Boolean).sort()[0]; addDailyReminder('Study with Atlantis', { until, description: 'Open Atlantis and carry on with your course.' }).then((m) => Alert.alert('Reminder', m)).catch((e) => Alert.alert('Could not open the calendar', whatToTry(e))); };
   const go = (screen: string, params?: object) => navigation.getParent()?.navigate(screen, params);
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="home-study">

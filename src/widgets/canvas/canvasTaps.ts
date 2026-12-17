@@ -65,7 +65,7 @@ export const TAP_HELP = [
   'refresh: redraw the widget now',
   `atlas://app/<page>: open a page of Atlas (${APP_PAGES.join(', ')})`,
   'https://...: open a website',
-  'ask:<question>: open a new Atlas chat with the question typed in, ready to send',
+  'ask:<question>: open a new Atlantis chat with the question typed in, ready to send',
   'run:<task name>: run one of the saved scheduled tasks now (an AI action) and open the Schedule page',
   'app:<package name>: open another app (get the names with canvas_widget_show action apps)',
   `system:<action>: ${SYSTEM_ACTIONS.join(', ')} (torch, music and volume act in place; the rest open the phone's screen for it)`,

@@ -24,7 +24,7 @@ export function daySpoken({ tasks, now, batteryPercent, charging, when = 'today'
   if (todays.length) {
     const shown = todays.slice(0, 4).map((t) => `${t.name} at ${at(t.when)}`);
     const more = todays.length > 4 ? `, and ${todays.length - 4} more` : '';
-    parts.push(`${when === 'tomorrow' ? 'Tomorrow' : 'Later today'}, Atlas has ${join(shown)}${more} scheduled.`);
+    parts.push(`${when === 'tomorrow' ? 'Tomorrow' : 'Later today'}, Atlantis has ${join(shown)}${more} scheduled.`);
   }
   if (when === 'today' && typeof batteryPercent === 'number' && batteryPercent <= 30 && !charging) {
     parts.push(`Your phone is at ${Math.round(batteryPercent)} percent, so charge it before a long day.`);

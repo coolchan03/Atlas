@@ -70,15 +70,27 @@ function definer(file, name, depth = 0) {
   return file;
 }
 
+/**
+ * A route wrapped for the tablet side panel (withBeside(Screen) in src/tablet) shows the same screen, so index the screen
+ * it wraps, not the wrapper's file (which imports every wrapped screen).
+ */
+function unwrapped(file, name) {
+  const text = read(file);
+  const m = text.match(new RegExp(`(?:export\\s+const\\s+)?${name}\\s*[:=]\\s*(?:withBeside|wrap)\\((\\w+)`));
+  if (!m) return file;
+  const target = importsOf(file, text).names.get(m[1]);
+  return target ? definer(target, m[1]) : file;
+}
+
 /** Route name to the file of its component. */
 function screens() {
   const out = new Map();
   const nav = path.join(SRC, 'navigation', 'AppNavigator.tsx');
   const navText = read(nav);
   const navImports = importsOf(nav, navText).names;
-  for (const m of navText.matchAll(/<RootStack\.Screen\s+name="(\w+)"((?:(?!<RootStack)[\s\S]){0,300}?)component=\{(\w+)/g)) {
+  for (const m of navText.matchAll(/<RootStack\.Screen\s+name="(\w+)"((?:(?!<RootStack)[\s\S]){0,300}?)component=\{(\w+)(?:\.(\w+))?/g)) {
     const f = navImports.get(m[3]);
-    if (f) out.set(m[1], definer(f, m[3]));
+    if (f) out.set(m[1], unwrapped(definer(f, m[3]), m[4] ?? m[3]));
   }
   const tabs = navText.match(/const TAB_PAGES[^=]*=\s*\{([\s\S]*?)\};/);
   if (tabs) for (const m of tabs[1].matchAll(/(\w+):\s*(\w+)/g)) {

@@ -111,7 +111,7 @@ describe('a book from a project chats and files', () => {
     expect(first.message).toMatch(/from 1 chat and 1 file/);
     const premise = useBookRuns.getState().runs[0].premise;
     expect(premise).toContain('Me: Mara keeps a lighthouse logbook.');
-    expect(premise).toContain('Atlas: The logbook could hide the keeper clue.');
+    expect(premise).toContain('Atlantis: The logbook could hide the keeper clue.');
     expect(premise).toContain('Mara finds the lighthouse locked.');
     expect(premise).not.toContain('hidden system text');
     expect(premise).not.toContain('a private locked note');

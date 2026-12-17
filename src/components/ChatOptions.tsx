@@ -23,6 +23,7 @@ import { chatDocumentMarkdown, chooseAndWriteWordDocument } from '../services/ch
 import { safeFileName, saveMarkdown, saveText } from '../study/exportFiles';
 import { whatToTry } from '../utils/whatToTry';
 import { chatWorkMenu } from '../chats/chatWorkMenu';
+import { scrim } from '../design/hues';
 
 
 /** `onDeleted` runs after a chat is deleted (an open chat uses it to leave the screen). */
@@ -85,7 +86,7 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
   );
 
   const box = { backgroundColor: colors.surface, padding: 20, borderRadius: 14, gap: 14 } as const;
-  const backdrop = { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.55)' } as const;
+  const backdrop = { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: scrim(0.55) } as const;
   const input = { color: colors.text, borderWidth: 1, borderColor: colors.border, padding: 12, borderRadius: 8 } as const;
 
   const element = (

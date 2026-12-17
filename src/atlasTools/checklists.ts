@@ -14,7 +14,7 @@ export const DEFAULT_CHECKLISTS: Checklist[] = [
     'Water: 1 gallon / 4 L per person per day, for 3 days', 'Water purification tablets or filter', 'Food that keeps (3 days)',
     'Flashlight or headlamp + spare batteries', 'Power bank (charged) + cables', 'First-aid kit', 'Prescription medicines (7 days) + list of doses',
     'Copies of ID, insurance, contacts (paper)', 'Cash in small notes', 'Whistle', 'Warm layer + rain jacket', 'Sturdy shoes',
-    'Lighter or matches in a waterproof bag', 'Multi-tool or knife', 'Emergency blanket', 'Paper map of your area', 'Face masks', 'Phone with Atlas offline packs downloaded',
+    'Lighter or matches in a waterproof bag', 'Multi-tool or knife', 'Emergency blanket', 'Paper map of your area', 'Face masks', 'Phone with Atlantis offline packs downloaded',
   ]),
   list('home72', '72-hour home kit', [
     'Water stored (3 days per person and pet)', 'Manual can opener', 'Food for 3 days (no cooking needed)', 'Battery or crank radio',

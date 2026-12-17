@@ -124,7 +124,7 @@ export const SHADOWS_DARK: ThemeShadows = {
 };
 
 // ── Elevation factory ──────────────────────────────────────────────
-export function createElevation(colors: ThemeColors) {
+export function createElevation(colors: ThemeColors, isDark = colors.background === '#0F131A') {
   return {
     level0: {
       backgroundColor: colors.background,
@@ -147,7 +147,7 @@ export function createElevation(colors: ThemeColors) {
       borderColor: colors.borderLight,
       borderRadius: 16,
       blur: {
-        ios: { blurAmount: 10, blurType: colors.background === '#0F131A' ? 'dark' : 'light' },
+        ios: { blurAmount: 10, blurType: isDark ? 'dark' : 'light' },
         android: { overlayColor: colors.overlay },
       },
     },
@@ -157,7 +157,7 @@ export function createElevation(colors: ThemeColors) {
       borderColor: colors.primary,
       borderRadius: 16,
       blur: {
-        ios: { blurAmount: 15, blurType: colors.background === '#0F131A' ? 'dark' : 'light' },
+        ios: { blurAmount: 15, blurType: isDark ? 'dark' : 'light' },
         android: { overlayColor: colors.overlay },
       },
     },

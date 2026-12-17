@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Modal, Text, TouchableOpacity, View, ScrollView, StyleSheet } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { isHiddenAgent, useAgentStore } from '../stores/agentStore';
-const BACKGROUNDCOLOR_RGBA_0_0_0_0_45 = 'rgba(0,0,0,0.45)';
+import { scrim } from '../design/hues';
+const BACKGROUNDCOLOR_RGBA_0_0_0_0_45 = scrim(0.45);
 const literalStyles = StyleSheet.create({
   s1: { fontSize: 15 },
   s2: { fontSize: 12 },

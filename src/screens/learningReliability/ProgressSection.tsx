@@ -65,7 +65,7 @@ export const ProgressSection: React.FC<{ refreshKey: number; onChanged: () => vo
           {cards.total ? `Knowledge cards: ${cards.verified} checked, ${cards.candidate + cards.needsReview} not yet reviewed, ${cards.disputed} disputed (${cards.fromClaims} from learning, ${cards.fromFindings} from reviewed documents).${cards.withoutEvidence ? ' '.concat(String(cards.withoutEvidence), ' have no source passage on file, so they are never used as evidence.') : ''}` : 'No knowledge cards yet: nothing has been learned and stored for these subjects.'}
         </Text>}
         {!!data.retest && <Text style={[s.note, { color: colors.textSecondary }]} testID="learning-retest">{data.retest}</Text>}
-        <Text style={[s.small, { color: colors.textMuted }]}>Model weights: unchanged. Atlas has not trained any model. What it learned is stored as claims in a database, which is what the numbers above measure.</Text>
+        <Text style={[s.small, { color: colors.textMuted }]}>Model weights: unchanged. Atlantis has not trained any model. What it learned is stored as claims in a database, which is what the numbers above measure.</Text>
       </View>
       <MistakeReviewSection refreshKey={refreshKey} />
       {allCards && <KnowledgeGraphSection cards={allCards} onReview={onReviewClaim} />}

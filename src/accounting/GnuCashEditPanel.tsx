@@ -37,7 +37,7 @@ function confirmSave(count: number, journals: number, accounts: number): Promise
   ], { cancelable: true, onDismiss: () => resolve(false) }));
 }
 function confirmUseSavedCopy(name:string):Promise<boolean>{
-  return new Promise(resolve=>Alert.alert('Edited copy saved',`${name}\nThe original file is unchanged. Use the saved copy for Atlas company reports? For future edits, select the newly exported file.`,[
+  return new Promise(resolve=>Alert.alert('Edited copy saved',`${name}\nThe original file is unchanged. Use the saved copy for Atlantis company reports? For future edits, select the newly exported file.`,[
     {text:'Keep current reports',onPress:()=>resolve(false),style:'cancel'},
     {text:'Use saved copy',onPress:()=>resolve(true)}
   ],{cancelable:true,onDismiss:()=>resolve(false)}));

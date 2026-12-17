@@ -61,7 +61,7 @@ export function ResearchLibrariesSection({ projectId }: { projectId: string }) {
         )}
       </View>
       {busy ? <Text style={styles.note}>{busy}</Text> : null}
-      {libraries.length === 0 && !busy ? <Text style={styles.note}>Large, pre-indexed collections of original documents (law, standards, manuals). Install one from a .zip; Atlas searches it in place and never rewrites it.</Text> : null}
+      {libraries.length === 0 && !busy ? <Text style={styles.note}>Large, pre-indexed collections of original documents (law, standards, manuals). Install one from a .zip; Atlantis searches it in place and never rewrites it.</Text> : null}
       {libraries.map((l) => (
         <View key={l.id} style={styles.row}>
           <TouchableOpacity onPress={() => toggle(l.id)} accessibilityRole="switch" accessibilityLabel={`Use ${l.name} in this project`} accessibilityState={{ checked: attached.includes(l.id) }} testID={`library-toggle-${l.id}`} style={styles.action}>

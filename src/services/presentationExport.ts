@@ -128,15 +128,15 @@ const relations = (children: string) => '<?xml version="1.0" encoding="UTF-8" st
 function themeXml(t: PresentationTemplate): string {
   const color = (tag: string, c: string) => '<a:' + tag + '>' + '<a:srgbClr val="' + c + '"/></a:' + tag + '>';
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<a:theme xmlns:a="' + A + '" name="Atlas ' + esc(t.name) + '"><a:themeElements>' +
-    '<a:clrScheme name="Atlas">' + color('dk1', t.foreground) + color('lt1', t.background) +
+    '<a:theme xmlns:a="' + A + '" name="Atlantis ' + esc(t.name) + '"><a:themeElements>' +
+    '<a:clrScheme name="Atlantis">' + color('dk1', t.foreground) + color('lt1', t.background) +
     color('dk2', t.secondary) + color('lt2', t.panel) +
     ['accent1','accent2','accent3','accent4','accent5','accent6'].map((n,i) => color(n, i%2 ? t.secondary : t.accent)).join('') +
     color('hlink', t.accent) + color('folHlink', t.secondary) + '</a:clrScheme>' +
-    '<a:fontScheme name="Atlas"><a:majorFont><a:latin typeface="' + esc(t.headingFont ?? t.font) +
+    '<a:fontScheme name="Atlantis"><a:majorFont><a:latin typeface="' + esc(t.headingFont ?? t.font) +
     '"/></a:majorFont><a:minorFont><a:latin typeface="' + esc(t.font) +
     '"/></a:minorFont></a:fontScheme>' +
-    '<a:fmtScheme name="Atlas"><a:fillStyleLst>' + rgb(t.accent) + rgb(t.panel) + rgb(t.background) +
+    '<a:fmtScheme name="Atlantis"><a:fillStyleLst>' + rgb(t.accent) + rgb(t.panel) + rgb(t.background) +
     '</a:fillStyleLst><a:lnStyleLst>' + [0,1,2].map(() => '<a:ln w="9525">' + rgb(t.accent) + '</a:ln>').join('') +
     '</a:lnStyleLst><a:effectStyleLst>' + [0,1,2].map(() => '<a:effectStyle><a:effectLst/></a:effectStyle>').join('') +
     '</a:effectStyleLst><a:bgFillStyleLst>' + rgb(t.background) + rgb(t.panel) + rgb(t.background) +
@@ -188,11 +188,11 @@ export function pptxParts(slides: PresentationSlide[], template: PresentationTem
 
 function sanitizedName(name: string): string {
   const printable = name.trim().split('').filter(ch => ch.charCodeAt(0) >= 32).join('');
-  return (printable.replace(/[<>:"/\\|?*]/g, '_').slice(0,70) || 'Atlas Presentation');
+  return (printable.replace(/[<>:"/\\|?*]/g, '_').slice(0,70) || 'Atlantis Presentation');
 }
 function nativeExporter(): any {
   if (Platform.OS !== 'android' || !NativeModules.AtlasPresentationExporter) {
-    throw new Error('Presentation exporting requires the Atlas Android app.');
+    throw new Error('Presentation exporting requires the Atlantis Android app.');
   }
   return NativeModules.AtlasPresentationExporter;
 }

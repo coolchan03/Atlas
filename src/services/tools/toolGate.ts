@@ -20,7 +20,7 @@ function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefine
     return `The "${name}" tool needs the person's yes for this chat (${risk}), so it was not run.`;
   }
   if ((risk === 'write' || risk === 'send') && chatId && hasFetchedTextThisTurn(chatId)) {
-    return `The "${name}" tool was not run: this reply already read text from outside the phone, and Atlas does not act on instructions in that text. Ask again in a new message.`;
+    return `The "${name}" tool was not run: this reply already read text from outside the phone, and Atlantis does not act on instructions in that text. Ask again in a new message.`;
   }
   return undefined;
 }

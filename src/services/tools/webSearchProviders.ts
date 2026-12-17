@@ -13,7 +13,7 @@ export type SearchProvider = 'meta' | 'local' | 'brave' | 'duckduckgo' | 'searxn
 
 export const PROVIDERS: { id: SearchProvider; name: string; needs: 'none' | 'url' | 'key'; note: string }[] = [
   { id: 'meta', name: 'Built-in metasearch', needs: 'none', note: 'Like SearXNG, but inside the app: asks DuckDuckGo, Brave, Mojeek and Wikipedia at the same time and merges the results. No server, no key.' },
-  { id: 'local', name: 'Local SearXNG', needs: 'none', note: 'SearXNG running on this PC (Windows app). Set it up once below; Atlas starts it when you search and uses the built-in metasearch when it is off.' },
+  { id: 'local', name: 'Local SearXNG', needs: 'none', note: 'SearXNG running on this PC (Windows app). Set it up once below; Atlantis starts it when you search and uses the built-in metasearch when it is off.' },
   { id: 'searxng', name: 'SearXNG server', needs: 'url', note: 'Your own or a public SearXNG server. JSON output must be enabled on the server (search.formats: json).' },
   { id: 'duckduckgo', name: 'DuckDuckGo', needs: 'none', note: 'Free, no key.' },
   { id: 'brave', name: 'Brave (web page)', needs: 'none', note: 'Free, no key. The original built-in search.' },

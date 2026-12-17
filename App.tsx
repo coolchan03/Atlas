@@ -8,6 +8,7 @@ import './src/tasks/taskRegistry';
 import 'react-native-gesture-handler';
 import React, { useEffect, useState, useCallback } from 'react';
 import { ActivityIndicator, AppState, Image, View, StyleSheet } from 'react-native';
+import { AtlantisMark } from './src/design/AtlantisMark';
 import { SystemBars } from 'react-native-edge-to-edge';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -392,7 +393,8 @@ function App() {
         <SafeAreaProvider>
           <View style={[styles.loadingContainer, { backgroundColor: colors.background }]} testID="app-loading">
             <SystemBars style={isDark ? 'light' : 'dark'} />
-            <ActivityIndicator size="large" color={colors.primary} />
+            <AtlantisMark size={72} color={colors.text} />
+            <ActivityIndicator size="small" color={colors.primary} style={styles.loadingSpinner} accessibilityLabel="Starting Atlantis" />
           </View>
         </SafeAreaProvider>
       </GestureHandlerRootView>
@@ -479,6 +481,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  loadingSpinner: { marginTop: 24 },
 });
 
 // KeyboardProvider drives react-native-keyboard-controller's edge-to-edge-aware

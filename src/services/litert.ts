@@ -522,7 +522,7 @@ class LiteRTService {
       await LiteRTModule.unloadModel();
     } catch (e) {
       logger.log(TAG, `unloadModel — error: ${String(e)}`);
-      nativeLoadGate.block('Native LiteRT cleanup failed. Restart Atlas before loading another model.');
+      nativeLoadGate.block('Native LiteRT cleanup failed. Restart Atlantis before loading another model.');
       if (requireSuccess) throw e;
     } finally {
       this.generating = false;

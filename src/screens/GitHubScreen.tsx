@@ -14,7 +14,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Fold } from '../components/Fold';
 import { HowToSection } from '../howto/HowToSection';
 
-const RULES = 'Atlas uses only the repos listed here. It changes files only on branches it makes, named atlas/, and never on the default branch. It merges only pull requests it opened. Every change asks you first.';
+const RULES = 'Atlantis uses only the repos listed here. It changes files only on branches it makes, named atlas/, and never on the default branch. It merges only pull requests it opened. Every change asks you first.';
 
 /** The listed repos grouped by owner, so each owner reads as a folder with its repos inside. Pure. */
 export function reposByOwner(repos: string[]): Array<{ owner: string; repos: string[] }> {
@@ -155,7 +155,7 @@ export const GitHubScreen: React.FC = () => {
         ))}
 
         <Text style={[styles.section, { color: colors.text }]}>Live alerts</Text>
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>While Atlas is open, it checks the repos every five minutes and tells you about a new pull request or a failed check.</Text>
+        <Text style={[styles.meta, { color: colors.textSecondary }]}>While Atlantis is open, it checks the repos every five minutes and tells you about a new pull request or a failed check.</Text>
         <TouchableOpacity onPress={() => useLiveAlerts.getState().setEnabled(!liveOn)} testID="github-live-toggle" accessibilityRole="switch" accessibilityState={{ checked: liveOn }}>
           <Text style={[styles.action, { color: colors.primary }]}>{liveOn ? 'Turn off live alerts' : 'Turn on live alerts'}</Text>
         </TouchableOpacity>

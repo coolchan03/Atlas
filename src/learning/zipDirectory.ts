@@ -25,7 +25,7 @@ export function parseEndRecord(tail: Uint8Array): { entries: number; size: numbe
     const entries = u16(tail, i + 10);
     const size = u32(tail, i + 12);
     const offset = u32(tail, i + 16);
-    if (entries === 0xffff || size === 0xffffffff || offset === 0xffffffff) throw new Error('This zip uses the zip64 format, which Atlas does not open. Re-pack it as an ordinary zip, or add the files one by one.');
+    if (entries === 0xffff || size === 0xffffffff || offset === 0xffffffff) throw new Error('This zip uses the zip64 format, which Atlantis does not open. Re-pack it as an ordinary zip, or add the files one by one.');
     return { entries, size, offset };
   }
   throw new Error('That file is not a readable zip.');
@@ -46,7 +46,7 @@ export function parseCentralDirectory(cd: Uint8Array, count: number): ZipEntryIn
     const host = u16(cd, at + 4) >>> 8;
     const unixType = (u32(cd, at + 38) >>> 16) & 0xf000;
     if ((host === 3 || host === 19) && unixType === 0xa000) throw new Error('Unsafe path: symbolic links in ZIP archives are not supported.');
-    if (compressed === 0xffffffff || size === 0xffffffff) throw new Error('This zip contains zip64 entries, which Atlas does not open.');
+    if (compressed === 0xffffffff || size === 0xffffffff) throw new Error('This zip contains zip64 entries, which Atlantis does not open.');
     const name = new TextDecoder('utf-8').decode(cd.subarray(at + 46, at + 46 + nameLength));
     out.push({ name, compressed, size });
     at += 46 + nameLength + extraLength + commentLength;

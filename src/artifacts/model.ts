@@ -3,7 +3,8 @@ export type ArtifactFormat = 'markdown' | 'text' | 'csv' | 'html' | 'code';
 export type ArtifactSource = { conversationId: string; messageId: string; projectId?: string };
 export type ArtifactRevision = { id: string; text: string; createdAt: number };
 /** `language` is kept only for code (for example 'typescript'); it picks the export extension and the viewer's colouring. */
-export type Artifact = { id: string; title: string; format: ArtifactFormat; language?: string; source?: ArtifactSource; revisions: ArtifactRevision[] };
+/** `folder` is the person's own organisation ("Clients/Acme"); absent means the top of the library. */
+export type Artifact = { id: string; title: string; format: ArtifactFormat; language?: string; source?: ArtifactSource; folder?: string; revisions: ArtifactRevision[] };
 export const MAX_ARTIFACTS = 60;
 export const MAX_REVISION_CHARS = 160000;
 export const MAX_LIBRARY_CHARS = 2000000;
@@ -18,6 +19,13 @@ const CODE_EXT: Record<string,string> = {
 };
 const SAFE_CODE_EXT = new Set([...Object.values(CODE_EXT),'tsx','jsx','mjs','cjs','yml','txt','xml','toml','ini','bat','h','hpp']);
 const LANGUAGE = /^[a-z0-9+#-]{1,30}$/;
+/** A folder path of up to 3 levels, each 1 to 40 plain characters, joined by "/". Undefined for the top level or anything else. */
+export function cleanFolder(folder: unknown): string | undefined {
+  if (typeof folder !== 'string') return undefined;
+  const parts = folder.split('/').map((p) => p.trim()).filter(Boolean);
+  if (!parts.length || parts.length > 3 || parts.some((p) => p.length > 40 || hasControlCharacter(p) || p === '.' || p === '..')) return undefined;
+  return parts.join('/');
+}
 /** A stored language name, or undefined when it is missing or not a plain identifier. */
 export function cleanLanguage(language: unknown): string | undefined {
   return typeof language === 'string' && LANGUAGE.test(language.toLowerCase()) ? language.toLowerCase() : undefined;
@@ -57,7 +65,7 @@ export function libraryWithinBudget(artifacts: Artifact[]): boolean {
 
 /** `format` may instead be `{ext}`, an extension already chosen (see artifactExtension); anything not a plain extension becomes txt. */
 export function artifactFileName(title: string, format: ArtifactFormat | 'docx' | { ext: string }, stamp: string): string {
-  const name = title.replace(/[^\p{L}\p{N} _.-]/gu, '_').replace(/^\.+|\.+$/g,'').trim().slice(0,55) || 'Atlas';
+  const name = title.replace(/[^\p{L}\p{N} _.-]/gu, '_').replace(/^\.+|\.+$/g,'').trim().slice(0,55) || 'Atlantis';
   const suffix = stamp.replace(/[^a-zA-Z0-9-]/g,'').slice(0,50);
   const ext = typeof format === 'object' ? (/^[a-z0-9]{1,6}$/.test(format.ext) ? format.ext : 'txt') : format === 'docx' ? 'docx' : ARTIFACT_EXT[format];
   return `${name}-${suffix || 'export'}.${ext}`;
@@ -77,6 +85,8 @@ export function hydrateArtifacts(raw: unknown): Artifact[] {
     const clean: Artifact = {id:a.id,title:a.title.slice(0,100),format:a.format,source,revisions};
     const language = a.format === 'code' ? cleanLanguage(a.language) : undefined;
     if (language) clean.language = language;
+    const folder = cleanFolder(a.folder);
+    if (folder) clean.folder = folder;
     if (!libraryWithinBudget([...result,clean])) break;
     ids.add(a.id); result.push(clean);
   }

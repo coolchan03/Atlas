@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Linking, ScrollView, Image, StyleSheet, Clipboard } from 'react-native';
+import { View, Text, TouchableOpacity, Linking, ScrollView, StyleSheet, Clipboard } from 'react-native';
+import { AtlantisMark } from '../design/AtlantisMark';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -82,7 +83,7 @@ export const AboutScreen: React.FC = () => {
 
         {/* App identity */}
         <View style={styles.heroSection}>
-          <Image source={require('../assets/logo.png')} style={staticStyles.appIcon} />
+          <View style={staticStyles.appIcon}><AtlantisMark size={72} variant="tile" /></View>
           <Text style={styles.appName}>Atlantis</Text>
           <TouchableOpacity activeOpacity={1} onPress={secretTap} accessible={false} testID="about-version-tap">
             <Text style={styles.version} testID="about-version">Version {appVersionLabel()}</Text>
@@ -123,7 +124,7 @@ export const AboutScreen: React.FC = () => {
 };
 
 const staticStyles = StyleSheet.create({
-  appIcon: { width: 72, height: 72, borderRadius: 16, marginBottom: SPACING.md },
+  appIcon: { width: 72, height: 72, marginBottom: SPACING.md },
   diag: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.lg },
 });
 

@@ -29,7 +29,7 @@ it('copies a summary with the version, device and the last call timing', async (
   fireEvent.press(screen.getByTestId('copy-diagnostics'));
   await waitFor(() => expect(copy).toHaveBeenCalled());
   const text = String(copy.mock.calls[0][0]);
-  expect(text).toMatch(/^Atlas /);
+  expect(text).toMatch(/^Atlantis /);
   expect(text).toContain('Device:');
   expect(text).toContain('Last call: Last turn: sent 0.9 s');
   expect(screen.getByTestId('copy-diagnostics-note').props.children).toMatch(/Copied/);

@@ -11,12 +11,13 @@ import { speakIn, stop, onMissingLanguage } from '../atlasVoice/tts';
 import { ensureTextModel } from '../atlasTools/models';
 import { completeSmallTask } from '../services/engines';
 import { whatToTry } from '../utils/whatToTry';
-const BACKGROUNDCOLOR_111 = '#111';
-const COLOR_FFF = '#fff';
-const COLOR_CCC = '#ccc';
-const COLOR_888 = '#888';
-const BACKGROUNDCOLOR_2563EB = '#2563EB';
-const BACKGROUNDCOLOR_333 = '#333';
+import { HUE, NIGHT, ON_COLOR } from '../design/hues';
+const BACKGROUNDCOLOR_111 = HUE.gray900;
+const COLOR_FFF = ON_COLOR;
+const COLOR_CCC = HUE.gray300;
+const COLOR_888 = HUE.gray400;
+const BACKGROUNDCOLOR_2563EB = HUE.blue600;
+const BACKGROUNDCOLOR_333 = HUE.gray800;
 const literalStyles = StyleSheet.create({
   s1: { flex: 1, backgroundColor: BACKGROUNDCOLOR_111 },
   s2: { flex: 1, justifyContent: 'center', padding: 24 },
@@ -62,7 +63,7 @@ export const PhrasesScreen: React.FC = () => {
   const { colors: baseColors } = useTheme();
   const colors = useEmergencyColors(baseColors);
   const night = useOffGrid((st) => st.nightRed);
-  const bar = (c: string) => (night ? '#2A0000' : c);
+  const bar = (c: string) => (night ? NIGHT.bar : c);
   const { width } = useWindowDimensions();
   const [code, setCode] = useState(PHRASE_LANGUAGES[0].code);
   const [shown, setShown] = useState<{ text: string; roman?: string; en: string } | null>(null);
@@ -107,7 +108,7 @@ export const PhrasesScreen: React.FC = () => {
         </TouchableOpacity>
         <View style={literalStyles.s8}>
           <TouchableOpacity onPress={() => speakIn(shown.text, code)} style={literalStyles.s9}>
-            <Icon name="volume-2" size={22} color="#fff" /><Text style={literalStyles.s10}>Play</Text>
+            <Icon name="volume-2" size={22} color={ON_COLOR} /><Text style={literalStyles.s10}>Play</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => { stop(); setShown(null); }} style={literalStyles.s11}>
             <Text style={literalStyles.s12}>Back</Text>
@@ -119,8 +120,8 @@ export const PhrasesScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[literalStyles.s13, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={[literalStyles.s14, { backgroundColor: bar('#2563EB') }]}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={literalStyles.s15}><Icon name="arrow-left" size={22} color="#fff" /></TouchableOpacity>
+      <View style={[literalStyles.s14, { backgroundColor: bar(HUE.blue600) }]}>
+        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={literalStyles.s15}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
         <Text style={literalStyles.s16}>Phrases</Text>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={literalStyles.s17} contentContainerStyle={literalStyles.s18}>
@@ -140,7 +141,7 @@ export const PhrasesScreen: React.FC = () => {
             <TextInput value={custom} onChangeText={setCustom} onSubmitEditing={translate} placeholder="e.g. My friend is not breathing" placeholderTextColor={colors.textMuted}
               style={[literalStyles.s13, { backgroundColor: colors.background, color: colors.text }, literalStyles.s25]} />
             <TouchableOpacity accessibilityLabel="Next" onPress={translate} disabled={busy} style={literalStyles.s26}>
-              {busy ? <ActivityIndicator color="#fff" /> : <Icon name="arrow-right" size={18} color="#fff" />}
+              {busy ? <ActivityIndicator color={ON_COLOR} /> : <Icon name="arrow-right" size={18} color={ON_COLOR} />}
             </TouchableOpacity>
           </View>
         </View>
@@ -152,7 +153,7 @@ export const PhrasesScreen: React.FC = () => {
               {!!p[1] && <Text style={[{ color: colors.textSecondary }, literalStyles.s32]}>{p[1]}</Text>}
             </TouchableOpacity>
             <TouchableOpacity onPress={() => speakIn(p[0], code)} style={literalStyles.s33} accessibilityLabel="Play">
-              <Icon name="volume-2" size={22} color="#2563EB" />
+              <Icon name="volume-2" size={22} color={HUE.blue600} />
             </TouchableOpacity>
           </View>
         ))}

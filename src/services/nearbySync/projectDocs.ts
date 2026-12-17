@@ -164,7 +164,7 @@ async function stagePiece(piece: DocFileChunk, part: string): Promise<boolean> {
   const active = files.get(key);
   if (!active) {
     if (alreadyHad.has(key)) return false; // skipped at piece 0 because this phone already has it
-    throw new Error('The start of this document is missing here, probably because Atlas restarted partway. Sync again to resend it.');
+    throw new Error('The start of this document is missing here, probably because Atlantis restarted partway. Sync again to resend it.');
   }
   if (active.next !== index || active.total !== total) { await drop(); throw new Error('Document pieces arrived out of order; retry the transfer.'); }
   active.next++; active.bytes += bytes; active.digest.update(data);

@@ -9,7 +9,7 @@ export const lessonsFileName = (name: string): string =>
 export function lessonsMarkdown(name: string, lessons: string, when: Date = new Date()): string {
   const lines = lessons.split('\n').map((l) => l.trim().replace(/^[-*]\s*/, '')).filter(Boolean);
   return [
-    `# What ${name || 'Atlas'} has learned`,
+    `# What ${name || 'Atlantis'} has learned`,
     '',
     `Updated ${when.toISOString().slice(0, 16).replace('T', ' ')}. Written by the learning loop; the assistant follows these lessons.`,
     '',

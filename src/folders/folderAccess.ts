@@ -17,7 +17,7 @@ export async function pickAnyFolder(): Promise<PickedFolder | null> {
     const picked = await h.pickFolder();
     if (!picked) return null;
     const reply = await h.grantFolder?.(picked);
-    if (h.grantFolder && !reply?.ok) throw new Error('Windows did not let Atlas open that folder. Pick another one.');
+    if (h.grantFolder && !reply?.ok) throw new Error('Windows did not let Atlantis open that folder. Pick another one.');
     const { virtualFolder } = require('../coding/workFolder') as typeof import('../coding/workFolder');
     return { dir: virtualFolder(picked), label: picked };
   }
@@ -30,7 +30,7 @@ export async function pickAnyFolder(): Promise<PickedFolder | null> {
   if (!picked?.uri) return null;
   const { uriToPath } = require('../learning/documents') as typeof import('../learning/documents');
   const dir = uriToPath(picked.uri);
-  if (!dir) throw new Error('Atlas cannot open this folder directly. Pick a folder in the phone\'s main storage.');
+  if (!dir) throw new Error('Atlantis cannot open this folder directly. Pick a folder in the phone\'s main storage.');
   return { dir, label: dir.replace(/^\/storage\/emulated\/0\//, '') };
 }
 
@@ -89,7 +89,7 @@ export async function undoLastMoves(): Promise<number> {
 export async function folderToProject(dir: string, label: string, onProgress?: (m: string) => void): Promise<{ projectId: string; summary: string }> {
   const docs = require('../learning/documents') as typeof import('../learning/documents');
   const files = await docs.listReadableFiles(dir);
-  if (!files.length) throw new Error('There are no documents Atlas can read in that folder (PDF, Word, text and similar).');
+  if (!files.length) throw new Error('There are no documents Atlantis can read in that folder (PDF, Word, text and similar).');
   const { useProjectStore } = require('../stores/projectStore') as typeof import('../stores/projectStore');
   const name = label.split(/[\\/]/).filter(Boolean).pop() || 'Folder';
   const project = useProjectStore.getState().createProject({ name: `Folder: ${name}`.slice(0, 60), description: `Documents from ${label}.`, systemPrompt: 'Answer from the documents in this project, and name the file each fact comes from. Say when the documents do not answer the question.' } as never);

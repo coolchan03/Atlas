@@ -20,15 +20,16 @@ import {
 } from '../atlasMaps/maps';
 import { listingBytes, mapState, roomFor, type MapState } from '../atlasMaps/mapUpdates';
 import { ErrorState } from '../components/ErrorState';
-const BACKGROUNDCOLOR_2A0000 = '#2A0000';
-const COLOR_FFF = '#fff';
-const BACKGROUNDCOLOR_1A0000 = '#1a0000';
-const BACKGROUNDCOLOR_E5E7EB = '#E5E7EB';
-const BACKGROUNDCOLOR_RGBA_120_0_0_0_45 = 'rgba(120,0,0,0.45)';
-const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = 'rgba(0,0,0,0.5)';
+import { HUE, NIGHT, ON_COLOR, scrim } from '../design/hues';
+const BACKGROUNDCOLOR_2A0000 = NIGHT.bar;
+const COLOR_FFF = ON_COLOR;
+const BACKGROUNDCOLOR_1A0000 = NIGHT.background;
+const BACKGROUNDCOLOR_E5E7EB = HUE.gray200;
+const BACKGROUNDCOLOR_RGBA_120_0_0_0_45 = NIGHT.wash;
+const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = scrim(0.5);
 const BORDERWIDTH_2 = 2;
 const BORDERWIDTH_0 = 0;
-const COLOR_DC2626 = '#DC2626';
+const COLOR_DC2626 = HUE.red600;
 const literalStyles = StyleSheet.create({
   s1: { flexDirection: 'row', alignItems: 'center', padding: 12 },
   s2: { padding: 6 },
@@ -121,7 +122,7 @@ export const MapsScreen: React.FC = () => {
   const { colors: base } = useTheme();
   const colors = useEmergencyColors(base);
   const night = useOffGrid((s) => s.nightRed);
-  const accent = night ? '#B91C1C' : '#0F766E';
+  const accent = night ? HUE.red700 : HUE.teal700;
   const { width } = useWindowDimensions();
   const wide = width >= 900;
 
@@ -180,10 +181,10 @@ export const MapsScreen: React.FC = () => {
 
   const header = (
     <View style={[literalStyles.s1, { backgroundColor: night ? BACKGROUNDCOLOR_2A0000 : accent }]}>
-      <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={literalStyles.s2}><Icon name="arrow-left" size={22} color="#fff" /></TouchableOpacity>
+      <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={literalStyles.s2}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
       <Text style={literalStyles.s3}>Maps</Text>
       <TouchableOpacity onPress={() => setManager(true)} style={literalStyles.s4}>
-        <Icon name="layers" size={20} color="#fff" /><Text style={literalStyles.s5}>Maps on phone</Text>
+        <Icon name="layers" size={20} color={ON_COLOR} /><Text style={literalStyles.s5}>Maps on phone</Text>
       </TouchableOpacity>
     </View>
   );
@@ -241,7 +242,7 @@ export const MapsScreen: React.FC = () => {
               { text: 'Cancel', style: 'cancel' },
             ])}
             style={[literalStyles.s23, { borderTopColor: colors.border }]}>
-            <Icon name="map-pin" size={18} color={night ? '#FF3B3B' : '#DC2626'} />
+            <Icon name="map-pin" size={18} color={night ? NIGHT.accent : HUE.red600} />
             <View style={literalStyles.s24}>
               <Text style={[{ color: colors.text }, literalStyles.s25]}>{w.name}</Text>
               <Text style={[{ color: colors.textMuted }, literalStyles.s26]}>{fmtCoord(w.lat, w.lon)}</Text>
@@ -265,7 +266,7 @@ export const MapsScreen: React.FC = () => {
   const actions = (
     <View style={literalStyles.s31}>
       <TouchableOpacity onPress={centerMe} style={[literalStyles.s32, { backgroundColor: follow ? accent : colors.surface }, literalStyles.s33]}>
-        <Icon name="navigation" size={18} color={follow ? '#fff' : colors.text} />
+        <Icon name="navigation" size={18} color={follow ? ON_COLOR : colors.text} />
         <Text style={[{ color: follow ? COLOR_FFF : colors.text }, literalStyles.s34]}>Center on me</Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={() => mapCenter ? setNaming({ lat: mapCenter.lat, lon: mapCenter.lon, name: '' }) : Alert.alert('Open a map first')} style={[literalStyles.s32, { backgroundColor: colors.surface }, literalStyles.s33]}>
@@ -285,7 +286,7 @@ export const MapsScreen: React.FC = () => {
         <>
           <AtlasMapView style={literalStyles.s32} mapPath={current} center={center} markers={markers} me={me} />
           <View pointerEvents="none" style={literalStyles.s36}>
-            <Icon name="plus" size={28} color={night ? '#FF3B3B' : '#111'} />
+            <Icon name="plus" size={28} color={night ? NIGHT.accent : HUE.gray900} />
           </View>
           {night && <View pointerEvents="none" style={literalStyles.s37} />}
         </>

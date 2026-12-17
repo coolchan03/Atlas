@@ -14,7 +14,7 @@ export function fingerprint(text: string): string {
 /** Null when two runs can be compared; otherwise why not. Runs saved before this was recorded can only be compared with each other. */
 export function whyNotComparable(a: Comparable, b: Comparable): string | null {
   if (!a.context && !b.context) return null;
-  if (!a.context || !b.context) return 'One of the two runs was saved before Atlas recorded which questions, subject and model it used, so they cannot be shown to be the same exam. Run the exam again in both modes.';
+  if (!a.context || !b.context) return 'One of the two runs was saved before Atlantis recorded which questions, subject and model it used, so they cannot be shown to be the same exam. Run the exam again in both modes.';
   if (a.context.subjectId !== b.context.subjectId) return 'The two runs were for different subjects, so they cannot be compared. Run the exam again in both modes.';
   if (a.context.questionSet !== b.context.questionSet) return 'The two runs asked different questions or used different answer keys (a question was added, removed or edited in between), so they cannot be compared. Run the exam again in both modes.';
   if (a.context.model !== b.context.model) return `The two runs used different models (${a.context.model || 'unknown'} and ${b.context.model || 'unknown'}), so a difference could be the model, not the memory. Run the exam again in both modes with one model.`;

@@ -10,14 +10,15 @@ import { speak, stop } from '../atlasVoice/tts';
 import { useAtlasVoiceStore } from '../atlasVoice/store';
 import { AtlasGames } from '../components/AtlasGames';
 import { AtlasEmergencyTools } from '../components/AtlasEmergencyTools';
-const COLOR_FFF = '#fff';
-const BACKGROUNDCOLOR_1E0202 = '#1E0202';
+import { HUE, NIGHT, ON_COLOR, glaze } from '../design/hues';
+const COLOR_FFF = ON_COLOR;
+const BACKGROUNDCOLOR_1E0202 = NIGHT.deep;
 const BORDERWIDTH_1 = 1;
 const BORDERWIDTH_0 = 0;
-const BORDERCOLOR_5A0E0E = '#5A0E0E';
-const COLOR_RGBA_255_255_255_0_85 = 'rgba(255,255,255,0.85)';
-const BORDERCOLOR_3F6212 = '#3F6212';
-const BORDERCOLOR_0F766E = '#0F766E';
+const BORDERCOLOR_5A0E0E = NIGHT.raised;
+const COLOR_RGBA_255_255_255_0_85 = glaze(0.85);
+const BORDERCOLOR_3F6212 = HUE.lime800;
+const BORDERCOLOR_0F766E = HUE.teal700;
 const literalStyles = StyleSheet.create({
   s1: { fontWeight: '700' },
   s2: { height: 8 },
@@ -70,7 +71,7 @@ const literalStyles = StyleSheet.create({
 type Card = { file: string; id: string; title: string; zone: string; keywords: string; source: string; status: string; body: string };
 
 const ZONE_COLOR: Record<string, string> = {
-  Emergency: '#DC2626', 'Water and food': '#2563EB', Illness: '#EA580C', Mind: '#7C3AED', 'Power and tools': '#4B5563', Survival: '#3F6212',
+  Emergency: HUE.red600, 'Water and food': HUE.blue600, Illness: HUE.orange600, Mind: HUE.violet600, 'Power and tools': HUE.gray700, Survival: HUE.lime800,
 };
 const ZONE_ICON: Record<string, string> = {
   Emergency: 'alert-octagon', 'Water and food': 'droplet', Illness: 'thermometer', Mind: 'heart', 'Power and tools': 'battery-charging', Survival: 'compass',
@@ -133,7 +134,7 @@ export const EmergencyScreen: React.FC = () => {
   const colors = useEmergencyColors(baseColors);
   const night = useOffGrid((st) => st.nightRed);
   const setNight = useOffGrid((st) => st.setNightRed);
-  const bar = (c: string) => (night ? '#2A0000' : c);
+  const bar = (c: string) => (night ? NIGHT.bar : c);
   const { width } = useWindowDimensions();
   const cards = useMemo(() => Object.entries(ATLAS_CARDS).map(([f, r]) => parse(f, r)), []);
   const [open, setOpen] = useState<Card | null>(null);
@@ -162,7 +163,7 @@ export const EmergencyScreen: React.FC = () => {
     return (
       <SafeAreaView style={[literalStyles.s6, { backgroundColor: colors.background }]} edges={['top']}>
         <View style={[literalStyles.s10, { backgroundColor: bar(zc) }]}>
-          <TouchableOpacity accessibilityLabel="Go back" onPress={() => { stop(); setOpen(null); }} style={literalStyles.s11}><Icon name="arrow-left" size={24} color="#fff" /></TouchableOpacity>
+          <TouchableOpacity accessibilityLabel="Go back" onPress={() => { stop(); setOpen(null); }} style={literalStyles.s11}><Icon name="arrow-left" size={24} color={ON_COLOR} /></TouchableOpacity>
           <Text style={literalStyles.s12} numberOfLines={2}>{open.title}</Text>
           <TouchableOpacity onPress={() => setSize((s) => Math.max(14, s - 2))} style={literalStyles.s13}><Text style={literalStyles.s14}>A-</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setSize((s) => Math.min(30, s + 2))} style={literalStyles.s13}><Text style={literalStyles.s15}>A+</Text></TouchableOpacity>
@@ -185,10 +186,10 @@ export const EmergencyScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[literalStyles.s6, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={[literalStyles.s10, { backgroundColor: bar('#DC2626') }]}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={literalStyles.s11}><Icon name="arrow-left" size={24} color="#fff" /></TouchableOpacity>
+      <View style={[literalStyles.s10, { backgroundColor: bar(HUE.red600) }]}>
+        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={literalStyles.s11}><Icon name="arrow-left" size={24} color={ON_COLOR} /></TouchableOpacity>
         <Text style={literalStyles.s22}>Emergency</Text>
-        <TouchableOpacity onPress={() => setNight(!night)} style={literalStyles.s13} accessibilityLabel="Red night mode"><Icon name="moon" size={20} color="#fff" /></TouchableOpacity>
+        <TouchableOpacity onPress={() => setNight(!night)} style={literalStyles.s13} accessibilityLabel="Red night mode"><Icon name="moon" size={20} color={ON_COLOR} /></TouchableOpacity>
       </View>
       <AtlasGames visible={gamesOpen} onClose={() => setGamesOpen(false)} />
       <AtlasEmergencyTools visible={toolsOpen} onClose={() => setToolsOpen(false)} />
@@ -220,7 +221,7 @@ export const EmergencyScreen: React.FC = () => {
                   onPress={() => setOpen(c)}
                   style={[{ backgroundColor: night ? BACKGROUNDCOLOR_1E0202 : zc, borderWidth: night ? BORDERWIDTH_1 : BORDERWIDTH_0 }, literalStyles.s31]}
                 >
-                  <Icon name={ZONE_ICON[c.zone] || 'alert-circle'} size={30} color="#fff" />
+                  <Icon name={ZONE_ICON[c.zone] || 'alert-circle'} size={30} color={ON_COLOR} />
                   <View style={literalStyles.s32}>
                     <Text style={literalStyles.s33}>{c.title}</Text>
                     <Text style={literalStyles.s34}>{c.zone}</Text>
@@ -231,14 +232,14 @@ export const EmergencyScreen: React.FC = () => {
           })}
         </View>
         <TouchableOpacity onPress={() => navigation.navigate('SurvivalManual')} style={literalStyles.s35}>
-          <Icon name="book-open" size={22} color="#3F6212" />
+          <Icon name="book-open" size={22} color={HUE.lime800} />
           <Text style={[{ color: colors.text }, literalStyles.s36]}>Full Survival Manual (water, fire, shelter, food, plants, first aid...)</Text>
           <Icon name="chevron-right" size={20} color={colors.textMuted} />
         </TouchableOpacity>
         <View style={literalStyles.s37}>
           {[{ label: 'Map & my location', icon: 'map', to: 'Maps' }, { label: 'Phrases', icon: 'globe', to: 'Phrases' }].map((b) => (
             <TouchableOpacity key={b.to} onPress={() => navigation.navigate(b.to)} style={[literalStyles.s38, { borderColor: night ? BORDERCOLOR_5A0E0E : BORDERCOLOR_0F766E }, literalStyles.s39]}>
-              <Icon name={b.icon} size={20} color={night ? '#FF3B3B' : '#0F766E'} />
+              <Icon name={b.icon} size={20} color={night ? NIGHT.accent : HUE.teal700} />
               <Text style={[{ color: colors.text }, literalStyles.s40]}>{b.label}</Text>
             </TouchableOpacity>
           ))}

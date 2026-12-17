@@ -23,11 +23,11 @@ export function nextPersonAlarm(c: Contact, now: number): PersonAlarm | null {
   const options: PersonAlarm[] = [];
   if (c.nextStep && c.nextDate !== undefined) {
     const at = morningOf(c.nextDate);
-    if (at > now) options.push({ id: `person:${c.id}:step:${at}`, at, title: `Next step with ${c.name}`, body: `${c.nextStep}. Tap to open Atlas.` });
+    if (at > now) options.push({ id: `person:${c.id}:step:${at}`, at, title: `Next step with ${c.name}`, body: `${c.nextStep}. Tap to open Atlantis.` });
   }
   if (c.everyDays > 0) {
     const at = morningOf((c.lastContact ?? c.createdAt) + c.everyDays * DAY);
-    if (at > now) options.push({ id: `person:${c.id}:checkin:${at}`, at, title: `Check in with ${c.name}`, body: `It has been ${c.everyDays} days. Tap to open Atlas.` });
+    if (at > now) options.push({ id: `person:${c.id}:checkin:${at}`, at, title: `Check in with ${c.name}`, body: `It has been ${c.everyDays} days. Tap to open Atlantis.` });
   }
   return options.sort((a, b) => a.at - b.at)[0] ?? null;
 }

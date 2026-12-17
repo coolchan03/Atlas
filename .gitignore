@@ -43,7 +43,7 @@ local.properties
 
 # node.js
 #
-node_modules/
+node_modules
 npm-debug.log
 yarn-error.log
 
@@ -110,3 +110,5 @@ desktop/resources/sd/
 # the desktop icons live in desktop/build (a folder name the Xcode rules above would otherwise ignore)
 !desktop/build/
 !desktop/build/**
+# A node_modules symlink (git worktrees) is not a directory, so node_modules/ above misses it.
+node_modules

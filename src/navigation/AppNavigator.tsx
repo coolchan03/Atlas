@@ -23,7 +23,6 @@ import {
   ModelDownloadScreen,
   HomeScreen,
   ModelsScreen,
-  ChatScreen,
   SettingsScreen,
   ChatsListScreen,
   ProjectDetailScreen,
@@ -45,9 +44,6 @@ import {
   ModelTestScreen,
   DailyBriefScreen,
   ProjectChatsScreen,
-  KnowledgeBaseScreen,
-  ProjectDocumentScreen,
-  DocumentPreviewScreen,
   DownloadManagerScreen,
   ModelSettingsScreen,
   DeviceInfoScreen,
@@ -63,7 +59,6 @@ import { KnowledgeScreen } from '../knowledge/KnowledgeScreen';
 import { BackupScreen } from '../screens/BackupScreen';
 import { AssistantAccessScreen } from '../screens/AssistantAccessScreen';
 import { BackgroundSettingsScreen } from '../screens/BackgroundSettingsScreen';
-import { TaskCenterScreen } from '../tasks/TaskCenterScreen';
 import { TranslatorScreen } from '../translator/TranslatorScreen';
 import { RadioScreen } from '../radio/RadioScreen';
 import { StormWatchScreen } from '../storm/StormWatchScreen';
@@ -74,14 +69,11 @@ import { TeachBackScreen } from '../teachback/TeachBackScreen';
 import { RoundtableScreen } from '../roundtable/RoundtableScreen';
 import { PhotoStudioScreen } from '../photo/PhotoStudioScreen';
 import { OfflineFeedScreen } from '../offlineFeed/OfflineFeedScreen'; import { WidgetDesignerScreen } from '../widgets/WidgetDesignerScreen';
-import { DatabaseScreen } from '../database/DatabaseScreen';
 import { PeopleScreen } from '../crm/PeopleScreen';
 import { CodingRulesScreen } from '../coding/CodingRulesScreen';
-import { CodeSandboxScreen } from '../screens/CodeSandboxScreen';
 import { LearningPathScreen } from '../study/LearningPathScreen';
 import { ResumeToolsScreen } from '../resume/ResumeToolsScreen';
-import { CodePreviewScreen } from '../components/CodePreviewScreen';
-import { WideNavLayout, useChatFirstDesktop, HIDDEN_BAR } from './WideNavLayout';
+import { WideNavLayout, HIDDEN_BAR } from './WideNavLayout';
 import { AccountingImportScreen } from '../accounting/AccountingImportScreen';
 import { TrailScreen } from '../trail/TrailScreen';
 import { CurrencyScreen } from '../currency/CurrencyScreen';
@@ -90,7 +82,6 @@ import { TripScreen } from '../trip/TripScreen';
 import { DocumentQAScreen } from '../docqa/DocumentQAScreen';
 import { LongRunScreen } from '../longrun/LongRunScreen';
 import { BriefingPaperScreen } from '../screens/BriefingPaperScreen';
-import { useLayoutClass } from '../hooks/useLayoutClass';
 import {
   RootStackParamList,
   MainTabParamList,
@@ -115,8 +106,14 @@ import { TeamDetailScreen } from '../screens/TeamDetailScreen';
 import { SensorsScreen } from '../sensors/SensorsScreen';
 import { CallSetupScreen } from '../screens/CallSetupScreen';
 import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
-import { useRegisteredScreens } from './screenRegistry';
-import { NAV_ITEMS, TAB_LONG_PRESS, resolveNavBar, type NavItemId } from '../utils/navBar';
+import { useRegisteredScreens } from './screenRegistry'; import { tabScreenId } from '../windowsHost/tabScreens'; // Windows: one screen per tab
+import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
+import { useShellNav } from '../design/useShellNav';
+import { AppReducedMotion } from '../design/AppReducedMotion'; // the motion choice for every reanimated animation
+import { BESIDE, TabletChatRoute } from '../tablet/besideRoutes'; // on tablets and foldables, a pane beside the chat and the work screens
+import { useMotionReduced } from '../design/motion';
+import { MoreScreen, AgentsScreen } from '../shell'; import { phoneTopBarOptions } from '../phone/phoneTopBar';
+import { ToolsTabScreen } from '../phone/ToolsTabScreen';
 import { openAppLink } from './appLinks';
 import { RecorderScreen } from '../atlasRecorder/RecorderScreen';
 import { RecordingDetailScreen } from '../atlasRecorder/RecordingDetailScreen';
@@ -127,7 +124,6 @@ import { ListeningScreen } from '../language/ListeningScreen';
 import { CallScreen } from '../language/CallScreen';
 import { CrosswordScreen } from '../language/CrosswordScreen';
 import { SearchScreen } from '../search/SearchScreen';
-import { ArtifactsScreen } from '../screens/ArtifactsScreen';
 import { SkillsScreen } from '../skills/SkillsScreen';
 import { ScheduledTasksRoute } from '../tasks/TaskCenterScreen';
 import { GitHubScreen } from '../screens/GitHubScreen';
@@ -144,7 +140,6 @@ import { NoiseMeterScreen } from '../screens/NoiseMeterScreen';
 import { MetalDetectorScreen } from '../screens/MetalDetectorScreen';
 import { PedometerScreen } from '../screens/PedometerScreen';
 import { FieldGuidesScreen } from '../screens/FieldGuidesScreen';
-import { FieldCalcScreen } from '../screens/FieldCalcScreen';
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -211,9 +206,9 @@ const EmptyTabPage: React.FC = () => null;
 
 const TAB_PAGES: Partial<Record<NavItemId, React.ComponentType<any>>> = {
   home: AdaptiveHomeScreen, chats: ChatsListScreen, workspace: WorkspaceScreen, models: ModelsScreen, settings: SettingsScreen,
-  // The briefing is a page of its own on the bar, like Chats, not a screen laid over the app.
-  brief: DailyBriefScreen,
+  brief: DailyBriefScreen, agents: AgentsScreen, more: MoreScreen, tools: ToolsTabScreen, // Tools is a page so the phone bar stays; Artifacts and Tasks open full screens
 };
+// On a phone every main page carries the Atlantis top bar (mark, place, active agent, emergency); More draws its own.
 const TAB_TEST_IDS: Record<string, string> = {
   HomeTab: 'home-tab', ChatsTab: 'chats-tab', ProjectsTab: 'projects-tab', ModelsTab: 'models-tab', SettingsTab: 'settings-tab',
 };
@@ -224,13 +219,14 @@ const MainTabs: React.FC = () => {
   const insets = useSafeAreaInsets();
   const navBar = useAppStore((s) => s.settings?.navBar);
   const appearance = useAppStore((s) => s.settings?.appearance);
-  const { order, visible, labels } = useMemo(() => resolveNavBar(navBar), [navBar]);
+  const still = useMotionReduced();
+  const shell = useShellNav(); // bar, rail or sidebar; re-renders only when that changes, not on every pixel of a resize
+  const { order, visible, labels } = useMemo(() => resolveShellNav(navBar, shell.destinations), [navBar, shell.destinations]);
   const bottomInset = Math.max(insets.bottom, 20);
   const density = appearance?.density ?? (appearance?.layoutMode === 'compact' ? 'compact' : appearance?.layoutMode === 'simple' ? 'spacious' : 'comfortable');
   const bar = density === 'compact' ? (labels ? 48 : 43) : density === 'spacious' ? (labels ? 70 : 57) : (labels ? 60 : 48);
   const tabBarHeight = bar + bottomInset;
-  // Tablets, unfolded foldables and landscape phones get a side rail; compact phones keep the bar.
-  const { navigationRail } = useLayoutClass(); const chatFirst = useChatFirstDesktop(); // Windows chat first: the chat list is the navigation
+  const navigationRail = shell.nav !== 'bottom'; const desktopNav = shell.kind === 'desktop'; // Windows: the desktop sidebar is the navigation
   const barStyle = navigationRail
     ? {
       backgroundColor: colors.surface,
@@ -260,12 +256,12 @@ const MainTabs: React.FC = () => {
         backBehavior="history"
         screenOptions={({ route }) => ({
           headerShown: false,
-          animation: 'fade',
+          animation: still ? 'none' : 'fade',
           lazy: true,
           tabBarShowLabel: labels,
           tabBarPosition: navigationRail ? 'left' : 'bottom',
           tabBarVariant: navigationRail ? 'material' : 'uikit',
-          tabBarStyle: chatFirst ? HIDDEN_BAR : barStyle,
+          tabBarStyle: desktopNav ? HIDDEN_BAR : barStyle,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarIcon: ({ focused }) => renderTabBarIcon(route.name, focused),
@@ -288,6 +284,7 @@ const MainTabs: React.FC = () => {
               options={{
                 tabBarLabel: item.label,
                 tabBarButtonTestID: TAB_TEST_IDS[item.route] ?? `${id}-tab`,
+                ...phoneTopBarOptions(id, shell.kind === 'phone'),
                 ...(shown ? {} : { tabBarButton: () => null, tabBarItemStyle: { display: 'none' as const } }),
               }}
               listeners={({ navigation }) => ({
@@ -301,7 +298,7 @@ const MainTabs: React.FC = () => {
                 },
                 tabPress: (e: { preventDefault: () => void }) => {
                   triggerHaptic('selection');
-                  if (item.target) {
+                  if (item.target && !TAB_PAGES[id]) { // a destination with a page of its own stays a tab
                     e.preventDefault();
                     (navigation.getParent() as any)?.navigate(item.target);
                   }
@@ -323,6 +320,9 @@ function renderTabBarIcon(name: string, focused: boolean) {
 }
 
 export const AppNavigator: React.FC = () => {
+  // Reduced motion (Appearance, or the device setting) turns screen transitions off.
+  const still = useMotionReduced();
+  const modalOptions = { presentation: 'modal' as const, animation: still ? 'none' as const : 'slide_from_bottom' as const };
   const { colors, isDark } = useTheme();
   const hasCompletedOnboarding = useAppStore((s) => s.hasCompletedOnboarding);
   const downloadedModels = useAppStore((s) => s.downloadedModels);
@@ -353,25 +353,17 @@ export const AppNavigator: React.FC = () => {
         screenOptions={() => ({
           headerShown: false,
           contentStyle: { backgroundColor: colors.background },
-          animation: 'slide_from_right',
+          animation: still ? 'none' : 'slide_from_right',
         })}
       >
         <RootStack.Screen name="Onboarding" component={OnboardingScreen} />
         <RootStack.Screen name="ModelDownload" component={ModelDownloadScreen} />
         <RootStack.Screen name="Main" component={MainTabs} />
-        <RootStack.Screen name="Chat" component={ChatScreen} />
+        <RootStack.Screen name="Chat" component={TabletChatRoute} />
         <RootStack.Screen name="ProjectDetail" component={ProjectDetailScreen} />
         <RootStack.Screen name="ProjectChats" component={ProjectChatsScreen} />
-        <RootStack.Screen
-          name="ProjectEdit"
-          component={ProjectEditScreen}
-          options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-        />
-        <RootStack.Screen
-          name="AgentEdit"
-          component={AgentEditScreen}
-          options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-        />
+        <RootStack.Screen name="ProjectEdit" component={ProjectEditScreen} options={modalOptions} />
+        <RootStack.Screen name="AgentEdit" component={AgentEditScreen} options={modalOptions} />
         <RootStack.Screen name="TeachList" component={LearningListScreen} />
         <RootStack.Screen name="Workflows" component={WorkflowsScreen} />
         <RootStack.Screen name="Sensors" component={SensorsScreen} />
@@ -383,13 +375,13 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Emergency" component={EmergencyScreen} />
         <RootStack.Screen name="OfflineLibrary" component={OfflineLibraryScreen} />
         <RootStack.Screen name="OfflineFeed" component={OfflineFeedScreen} options={{ headerShown: false }} /><RootStack.Screen name="WidgetDesigner" component={WidgetDesignerScreen} options={{ headerShown: false }} />
-        <RootStack.Screen name="Database" component={DatabaseScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="Database" component={BESIDE.Database} options={{ headerShown: false }} />
         <RootStack.Screen name="People" component={PeopleScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="CodingRules" component={CodingRulesScreen} options={{ headerShown: false }} />
-        <RootStack.Screen name="CodeSandbox" component={CodeSandboxScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="CodeSandbox" component={BESIDE.CodeSandbox} options={{ headerShown: false }} />
         <RootStack.Screen name="LearningPath" component={LearningPathScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="ResumeTools" component={ResumeToolsScreen} options={{ headerShown: false }} />
-        <RootStack.Screen name="CodePreview" component={CodePreviewScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="CodePreview" component={BESIDE.CodePreview} options={{ headerShown: false }} />
         <RootStack.Screen name="AccountingImport" component={AccountingImportScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="SurvivalManual" component={SurvivalManualScreen} />
         <RootStack.Screen name="Phrases" component={PhrasesScreen} />
@@ -420,9 +412,9 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="MyModels" component={MyModelsScreen} />
         <RootStack.Screen name="ModelTest" component={ModelTestScreen} />
         <RootStack.Screen name="DailyBrief" component={DailyBriefScreen} />
-        <RootStack.Screen name="KnowledgeBase" component={KnowledgeBaseScreen} />
-        <RootStack.Screen name="ProjectDocument" component={ProjectDocumentScreen} />
-        <RootStack.Screen name="Artifacts" component={ArtifactsScreen} />
+        <RootStack.Screen name="KnowledgeBase" component={BESIDE.KnowledgeBase} />
+        <RootStack.Screen name="ProjectDocument" component={BESIDE.ProjectDocument} getId={tabScreenId('ProjectDocument')} />
+        <RootStack.Screen name="Artifacts" component={BESIDE.Artifacts} getId={tabScreenId('Artifacts')} />
         <RootStack.Screen name="Recorder" component={RecorderScreen} />
         <RootStack.Screen name="RecordingDetail" component={RecordingDetailScreen} />
         <RootStack.Screen name="Language" component={LanguageScreen} />
@@ -445,7 +437,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Share" component={ShareScreen} />
         <RootStack.Screen name="WordSearch" component={WordSearchScreen} />
         <RootStack.Screen name="WordBook" component={WordBookScreen} />
-        <RootStack.Screen name="DocumentPreview" component={DocumentPreviewScreen} />
+        <RootStack.Screen name="DocumentPreview" component={BESIDE.DocumentPreview} />
         <RootStack.Screen name="ModelSettings" component={ModelSettingsScreen} />
         <RootStack.Screen name="RemoteServers" component={RemoteServersScreen} />
         <RootStack.Screen name="DeviceInfo" component={DeviceInfoScreen} />
@@ -455,7 +447,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Backup" component={BackupScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="AssistantAccess" component={AssistantAccessScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="BackgroundSettings" component={BackgroundSettingsScreen} options={{ headerShown: false }} />
-        <RootStack.Screen name="TaskCenter" component={TaskCenterScreen} options={{ headerShown: false }} />
+        <RootStack.Screen name="TaskCenter" component={BESIDE.TaskCenter} options={{ headerShown: false }} />
         <RootStack.Screen name="BriefingPaper" component={BriefingPaperScreen} options={{ headerShown: false }} />
         <RootStack.Screen name="Presentations" component={PresentationScreen} />
         <RootStack.Screen name="MusicStudio" component={MusicStudioScreen} options={{ headerShown: false }} />
@@ -479,22 +471,15 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="MetalDetector" component={MetalDetectorScreen} />
         <RootStack.Screen name="Pedometer" component={PedometerScreen} />
         <RootStack.Screen name="FieldGuides" component={FieldGuidesScreen} />
-        <RootStack.Screen name="FieldCalc" component={FieldCalcScreen} />
-        <RootStack.Screen
-          name="DownloadManager"
-          component={DownloadManagerScreen}
-          options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-        />
-        <RootStack.Screen
-          name="Gallery"
-          component={GalleryScreen}
-          options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-        />
+        <RootStack.Screen name="FieldCalc" component={BESIDE.FieldCalc} />
+        <RootStack.Screen name="DownloadManager" component={DownloadManagerScreen} options={modalOptions} />
+        <RootStack.Screen name="Gallery" component={GalleryScreen} options={modalOptions} />
         {registeredScreens.map(s => (
-          <RootStack.Screen key={s.name} name={s.name as any} component={s.component} />
+          <RootStack.Screen key={s.name} name={s.name as any} component={s.component} getId={tabScreenId(s.name)} />
         ))}
       </RootStack.Navigator>
       </WideNavLayout>
+      <AppReducedMotion />
     </SpotlightTourProvider>
   );
 };

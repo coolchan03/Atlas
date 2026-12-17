@@ -20,7 +20,7 @@ export function imageJsonConfigHint(name: string): string {
     return 'Scheduler configuration saved for compatibility. The native diffusion engine selects its own supported sampler; this JSON does not override it.';
   }
   if (/model_index|pipeline/.test(filename)) {
-    return 'Diffusers pipeline metadata saved. Atlas does not execute Python Diffusers pipelines from JSON; compatible image weights and encoders are still required.';
+    return 'Diffusers pipeline metadata saved. Atlantis does not execute Python Diffusers pipelines from JSON; compatible image weights and encoders are still required.';
   }
   return 'JSON model configuration saved as metadata. Only settings supported by the selected native engine can affect generation.';
 }

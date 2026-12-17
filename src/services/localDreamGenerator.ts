@@ -94,7 +94,7 @@ class LocalDreamGeneratorService {
     nativeOutput: string;
   }> {
     if (Platform.OS !== 'android' || !DiffusionModule?.getAtlasImageGpuDiagnostics) {
-      throw new Error('GPU diagnostics require the updated Android Atlas APK.');
+      throw new Error('GPU diagnostics require the updated Android Atlantis APK.');
     }
     if (api === 'opencl') {
       if (!DiffusionModule.getAtlasImageGpuDiagnosticsFor) throw new Error('This APK has no OpenCL image engine.');

@@ -9,6 +9,7 @@ import { useAppStore } from '../../stores';
 import { triggerHaptic } from '../../services/haptics';
 import { FONTS } from '../../constants';
 import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
+import { HUE } from '../../design/hues';
 
 
 // Popovers are anchored from the screen's right edge (`right: anchorX`) and
@@ -23,7 +24,7 @@ const clampPopoverRight = (anchorX: number): number => {
 
 // ─── Shared Styles ──────────────────────────────────────────────────────────
 
-const SHADOW_COLOR = '#000';
+const SHADOW_COLOR = HUE.black;
 
 const popoverStyles = StyleSheet.create({
   overlay: {

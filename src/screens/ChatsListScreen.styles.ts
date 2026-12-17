@@ -1,10 +1,11 @@
 import type { ThemeColors, ThemeShadows } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { scrim } from '../design/hues';
 
 export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   archiveToggle: { padding: 8 },
-  pinBackdrop: { flex: 1, justifyContent: 'center' as const, padding: 24, backgroundColor: 'rgba(0,0,0,0.55)' },
-  renameBackdrop: { flex: 1, justifyContent: 'center' as const, padding: 24, backgroundColor: 'rgba(0,0,0,0.5)' },
+  pinBackdrop: { flex: 1, justifyContent: 'center' as const, padding: 24, backgroundColor: scrim(0.55) },
+  renameBackdrop: { flex: 1, justifyContent: 'center' as const, padding: 24, backgroundColor: scrim(0.5) },
   modalSheet: { backgroundColor: colors.surface, padding: 20, borderRadius: 14, gap: 14 },
   modalHeading: { color: colors.text, fontSize: 18, fontWeight: '600' as const },
   pinInput: { color: colors.text, borderWidth: 1, borderColor: colors.border, padding: 12, borderRadius: 8 },

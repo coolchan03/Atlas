@@ -3,7 +3,7 @@ import { EXTRA_TRIGGERS, runExtraTool } from '../../../src/services/tools/extraT
 
 describe('how-to steps', () => {
   it('gives one topic, or all when none matches', () => {
-    expect(howToText('build-apk')).toContain('Atlas APK');
+    expect(howToText('build-apk')).toContain('Atlantis APK');
     expect(howToText('build-apk')).not.toContain('Push and pull');
     expect(howToText('apk')).toContain('Build the Android APK');
     expect(howToText()).toContain(HOW_TO_TOPICS[HOW_TO_TOPICS.length - 1].title);

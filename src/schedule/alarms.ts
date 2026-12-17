@@ -28,7 +28,7 @@ export function alarmsFor(tasks: ScheduledTask[], now: number, quiet: QuietHours
       const shownAt = heldUntilAfterQuiet(quiet, at);
       out.push({
         id: `${task.id}:${at}`, at: shownAt, title: task.name,
-        body: task.kind === 'briefing' ? 'Your daily briefing is ready to make. Tap to open Atlas.' : 'Time for your scheduled task. Tap to open Atlas and run it.',
+        body: task.kind === 'briefing' ? 'Your daily briefing is ready to make. Tap to open Atlantis.' : 'Time for your scheduled task. Tap to open Atlantis and run it.',
       });
       from = at;
     }
@@ -83,8 +83,8 @@ export async function checkReminders(): Promise<{ status: NotificationStatus; ha
 
 /** One honest sentence about whether a reminder will appear. A saved schedule is not the same as a notification that will show. */
 export function notificationNote(check: { status: NotificationStatus; handedOver: boolean }): string {
-  if (check.status === 'unavailable') return 'No notification will appear: this phone cannot schedule alarms for Atlas. The task still runs when Atlas is open at that time.';
-  if (check.status === 'off') return 'Notifications are switched off for Atlas, so no reminder will appear yet. Allow them in Settings > Scheduled tasks or the phone\'s app settings. The task still runs when Atlas is open at that time.';
+  if (check.status === 'unavailable') return 'No notification will appear: this phone cannot schedule alarms for Atlantis. The task still runs when Atlantis is open at that time.';
+  if (check.status === 'off') return 'Notifications are switched off for Atlantis, so no reminder will appear yet. Allow them in Settings > Scheduled tasks or the phone\'s app settings. The task still runs when Atlantis is open at that time.';
   if (!check.handedOver) return 'The schedule is saved, but the phone\'s alarm service did not accept the reminder, so it may not appear. Open Settings > Scheduled tasks to try again.';
   return 'A notification will appear at that time.';
 }

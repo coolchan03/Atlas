@@ -21,7 +21,7 @@ export async function listFolder(dir: string): Promise<FolderListing> {
   if (!(await RNFS.exists(root))) throw new Error('That folder was not found on this phone.');
   let found: FolderFile[];
   try { found = await listReadableFiles(root); } catch { throw new Error('That folder cannot be read. Pick it with Choose a folder, or move the files into the Atlas folder.'); }
-  if (!found.some((f) => !f.name.startsWith(REPORT_NAME))) throw new Error('There are no documents Atlas can read in that folder (PDF, Word, text and similar).');
+  if (!found.some((f) => !f.name.startsWith(REPORT_NAME))) throw new Error('There are no documents Atlantis can read in that folder (PDF, Word, text and similar).');
   const named = found.filter((f) => !f.name.startsWith(REPORT_NAME)).map((f) => ({ ...f, name: f.path.startsWith(`${root}/`) ? f.path.slice(root.length + 1) : f.name })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   return { dir: root, files: named.slice(0, MAX_FILES), leftOut: Math.max(0, named.length - MAX_FILES) };
 }

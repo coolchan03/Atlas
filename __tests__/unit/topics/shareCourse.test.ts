@@ -52,8 +52,8 @@ describe('parseCourseFile', () => {
   });
   it('refuses bad input with readable messages', () => {
     expect(() => parseCourseFile('x'.repeat(MAX_COURSE_FILE_CHARS + 1))).toThrow('too big');
-    expect(() => parseCourseFile('{nope')).toThrow('not an Atlas');
-    expect(() => parse({ atlasCourse: 2, squares: [] })).toThrow('not an Atlas');
+    expect(() => parseCourseFile('{nope')).toThrow('not an Atlantis');
+    expect(() => parse({ atlasCourse: 2, squares: [] })).toThrow('not an Atlantis');
     expect(() => parse(base({ squares: [sq('a')] }))).toThrow('no squares');
     expect(() => parse(base({ squares: [sq('a'), { ...sq('b'), key: 'bad key!' }, { ...sq('c'), format: 'nope' }, { ...sq('d'), title: '' }] }))).toThrow('no squares');
   });

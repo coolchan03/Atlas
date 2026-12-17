@@ -35,6 +35,34 @@ export function saveCodeToArtifacts({ code, title, language }: { code: string; t
   } else {
     id = store.create({ title: name, format: 'code', language, text: code, source: { conversationId: source.chatId, messageId: source.messageId } });
   }
-  if (openIt) require('../../utils/navigationRef').navigationRef.navigate('Artifacts', { artifactId: id });
+  // Beside the chat on a tablet or unfolded foldable, full screen on a phone.
+  if (openIt) require('../../tablet/workspaceStore').openBeside('Artifacts', { artifactId: id }, name);
+  return id;
+}
+
+/**
+ * Opens code from a reply in the code editor. A file already saved from this chat opens as that file (this block's text
+ * loaded as an unsaved edit when it differs, so Save adds a version); otherwise it opens as a new, unsaved code file.
+ * Phones show the editor full screen; wide windows open it in a workspace tab. Private and protected chats are refused.
+ */
+export function openCodeInEditor({ code, title, language }: { code: string; title: string; language?: string }, savedId?: string): string {
+  // An open file is kept on this device, so only code from an ordinary chat's finished reply may open: never a private or locked chat.
+  const source = codeSource(code);
+  if (!source) throw new Error('Only code from a finished reply in this chat can be opened in the editor.');
+  try { assertPublicPin({ id: source.messageId, conversationId: source.chatId }); }
+  catch { throw new Error('Code from a private or protected chat stays in that chat, so it cannot be opened in the editor. You can still copy it.'); }
+  const { openArtifact, openNewFile, findEditorInstance } = require('../../artifacts/editorSession');
+  const { useWidgetInstances } = require('../../widgets/host/instances');
+  const { showInstance } = require('../../artifacts/editors/show');
+  let id: string;
+  const busy = savedId ? findEditorInstance(savedId) : undefined;
+  if (savedId && !busy?.dirty) {
+    id = openArtifact(savedId);
+    const inst = useWidgetInstances.getState().instances[id];
+    if (inst.state.text !== code) useWidgetInstances.getState().setState(id, { ...inst.state, text: code }, true);
+  } else {
+    id = openNewFile('code', { title: title.trim().slice(0, 100), text: code, language });
+  }
+  showInstance(id);
   return id;
 }

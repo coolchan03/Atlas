@@ -8,6 +8,7 @@ import { useProjectStore } from '../stores';
 import { cardsFromTranscript, splitForCards, MAX_CHUNKS } from '../study/bulkCards';
 import { useStudyStore } from '../study/engine';
 import type { Recording } from './store';
+import { HUE } from '../design/hues';
 
 /** Turns the whole transcript (a lecture, a talk) into a deck of flashcards in a project, one passage at a time, keeping only cards the passage supports. */
 export const FlashcardsCard: React.FC<{ rec: Recording }> = ({ rec }) => {
@@ -33,7 +34,7 @@ export const FlashcardsCard: React.FC<{ rec: Recording }> = ({ rec }) => {
     finally { setProgress(''); }
   };
   const inNewProject = () => {
-    const p = useProjectStore.getState().createProject({ name: rec.title.slice(0, 60) || 'Recording', description: 'Made from a recording.', systemPrompt: '', icon: '#10B981' } as never);
+    const p = useProjectStore.getState().createProject({ name: rec.title.slice(0, 60) || 'Recording', description: 'Made from a recording.', systemPrompt: '', icon: HUE.emerald500 } as never);
     void make(p.id);
   };
 

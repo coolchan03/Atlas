@@ -53,8 +53,8 @@ export function validContent(c: any): c is SquareContent {
 export function parseCourseFile(raw: string): SharedCourse {
   if (raw.length > MAX_COURSE_FILE_CHARS) throw new Error('That file is too big to be a course.');
   let json: any;
-  try { json = JSON.parse(raw); } catch { throw new Error('That is not an Atlas course file.'); }
-  if (json?.atlasCourse !== 1 || !Array.isArray(json.squares)) throw new Error('That is not an Atlas course file.');
+  try { json = JSON.parse(raw); } catch { throw new Error('That is not an Atlantis course file.'); }
+  if (json?.atlasCourse !== 1 || !Array.isArray(json.squares)) throw new Error('That is not an Atlantis course file.');
   const squares: PlannedSquare[] = json.squares.filter((s: any) => s && typeof s.key === 'string' && /^[\w-]{1,20}$/.test(s.key) && FORMAT_IDS.includes(s.format) && text(s.title, 80))
     .map((s: any) => ({ key: s.key, format: s.format, title: text(s.title, 60), focus: text(s.focus, 240) || text(s.title, 60), unit: text(s.unit, 80) || 'Course', ...(Array.isArray(s.covers) ? { covers: s.covers.map((t: unknown) => text(t, 80)).filter(Boolean).slice(0, 12) } : {}), ...(s.checkpoint ? { checkpoint: true } : {}), ...(s.remedial ? { remedial: true } : {}), ...(s.topic ? { topic: text(s.topic, 80) } : {}) }));
   if (squares.length < 2) throw new Error('That course has no squares in it.');

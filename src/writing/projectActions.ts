@@ -117,7 +117,7 @@ export function gatherProjectChats(projectId: string, limit = SOURCE_LIMIT): { t
   for (const chat of chats) {
     const lines = chat.messages
       .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content.trim())
-      .map((m) => `${m.role === 'user' ? 'Me' : 'Atlas'}: ${m.content.trim()}`);
+      .map((m) => `${m.role === 'user' ? 'Me' : 'Atlantis'}: ${m.content.trim()}`);
     if (!lines.length) continue;
     if (total >= limit) { cut = true; break; }
     const text = `# Chat: ${chat.title}\n${lines.join('\n')}`;

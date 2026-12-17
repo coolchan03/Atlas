@@ -11,6 +11,7 @@ import { modelSpeed, podcastContextWarning } from '../study/engine';
 import { coursePodcastProject, makeCoursePodcast, writtenLessons } from './coursePodcast';
 import type { Course } from './store';
 import { whatToTry } from '../utils/whatToTry';
+import { scrim } from '../design/hues';
 
 /** "Make a podcast" for a course: the same options as Study mode, written from the lessons that are already on the board. */
 export function CoursePodcastCard({ course }: { course: Course }) {
@@ -77,7 +78,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   wrap: { marginTop: SPACING.md, gap: SPACING.xs },
   busy: { gap: SPACING.sm },
   meta: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
-  backdrop: { flex: 1, justifyContent: 'flex-end' as const, backgroundColor: 'rgba(0,0,0,0.5)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end' as const, backgroundColor: scrim(0.5) },
   sheet: { backgroundColor: colors.surface, padding: SPACING.lg, borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '90%' as const, gap: SPACING.sm },
   title: { ...TYPOGRAPHY.h2, color: colors.text },
   actions: { flexDirection: 'row' as const, justifyContent: 'flex-end' as const, gap: SPACING.sm, marginTop: SPACING.sm },

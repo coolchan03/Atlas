@@ -18,6 +18,13 @@ import { FolderHelperScreen } from './folders/FolderHelperScreen';
 import { JobsScreen } from './jobs/JobsScreen';
 import { PracticeScreen } from './practice/PracticeScreen';
 import { TelegramScreen } from './messaging/TelegramScreen';
+import { DocumentsHubScreen } from './phone/DocumentsHubScreen';
+import './widgets/host/builtin';
+import './artifacts/editors/register';
+import './toolsLibrary/register';
+import { startUnsavedWindowGuard } from './shell/unsavedChanges';
+import { setPaneUnsavedReporter } from './artifacts/editors/paneUnsaved';
+import { useUnsavedInPane } from './tablet/unsavedInPane';
 
 registerScreen({ name: 'Watchers', component: WatchersScreen });
 registerScreen({ name: 'GameSheets', component: GameSheetsScreen });
@@ -34,6 +41,14 @@ registerScreen({ name: 'FolderHelper', component: FolderHelperScreen });
 registerScreen({ name: 'Jobs', component: JobsScreen });
 registerScreen({ name: 'MyPractice', component: PracticeScreen });
 registerScreen({ name: 'Telegram', component: TelegramScreen });
+// Documents across projects, reached from More on a phone.
+registerScreen({ name: 'PhoneDocuments', component: DocumentsHubScreen });
 
 // The canvas widget redraws itself on the phone; this keeps its data sources current while the app runs. Off without widget support.
 startCanvasWidget();
+
+// Web and Windows: ask before the window closes while a tool or editor has unsaved changes.
+startUnsavedWindowGuard();
+
+// Tablets and unfolded foldables: an editor in the side panel reports unsaved work, so closing or replacing the panel asks first.
+setPaneUnsavedReporter(useUnsavedInPane);

@@ -12,10 +12,11 @@ import { useSurvivalStore } from '../survival/store';
 import { speak, stop } from '../atlasVoice/tts';
 import { useAtlasVoiceStore } from '../atlasVoice/store';
 import { prepareMessageForSpeech } from '../utils/messageContent';
-const BACKGROUNDCOLOR_FFF = '#fff';
-const COLOR_888 = '#888';
-const COLOR_FFF = '#fff';
-const COLOR_333 = '#333';
+import { HUE, NIGHT, ON_COLOR } from '../design/hues';
+const BACKGROUNDCOLOR_FFF = HUE.white;
+const COLOR_888 = HUE.gray400;
+const COLOR_FFF = ON_COLOR;
+const COLOR_333 = HUE.gray800;
 const literalStyles = StyleSheet.create({
   s1: { alignItems: 'center', marginVertical: 10 },
   s2: { backgroundColor: BACKGROUNDCOLOR_FFF, borderRadius: 6 },
@@ -103,7 +104,7 @@ export const SurvivalManualScreen: React.FC = () => {
   const colors = useEmergencyColors(baseColors);
   const night = useOffGrid((st) => st.nightRed);
   const setNight = useOffGrid((st) => st.setNightRed);
-  const bar = (c: string) => (night ? '#2A0000' : c);
+  const bar = (c: string) => (night ? NIGHT.bar : c);
   const { width } = useWindowDimensions();
   const route = useRoute<any>();
   const [chapter, setChapter] = useState<SurvivalChapter | null>(() => SURVIVAL_CHAPTERS.find((c) => c.id === route.params?.chapterId) || null);
@@ -187,11 +188,11 @@ export const SurvivalManualScreen: React.FC = () => {
   if (chapter) {
     return (
       <SafeAreaView style={[literalStyles.s5, { backgroundColor: colors.background }]} edges={['top']}>
-        <View style={[literalStyles.s6, { backgroundColor: bar('#3F6212') }]}>
-          <TouchableOpacity accessibilityLabel="Go back" onPress={() => { stop(); setChapter(null); }} style={literalStyles.s7}><Icon name="arrow-left" size={22} color="#fff" /></TouchableOpacity>
+        <View style={[literalStyles.s6, { backgroundColor: bar(HUE.lime800) }]}>
+          <TouchableOpacity accessibilityLabel="Go back" onPress={() => { stop(); setChapter(null); }} style={literalStyles.s7}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
           <Text style={literalStyles.s8} numberOfLines={1}>{chapter.title}</Text>
           <TouchableOpacity accessibilityLabel={speaking ? 'Stop reading' : 'Read aloud'} onPress={() => (speaking ? stop() : speak(prepareMessageForSpeech(chapter.md.replace(/!\[[^\]]*\]\([^)]*\)/g, '')), 'survival-chapter'))} style={literalStyles.s9}>
-            <Icon name={speaking ? 'volume-x' : 'volume-2'} size={20} color="#fff" />
+            <Icon name={speaking ? 'volume-x' : 'volume-2'} size={20} color={ON_COLOR} />
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setSize((s) => Math.max(13, s - 2))} style={literalStyles.s9}><Text style={literalStyles.s10}>A-</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setSize((s) => Math.min(28, s + 2))} style={literalStyles.s9}><Text style={literalStyles.s11}>A+</Text></TouchableOpacity>
@@ -227,10 +228,10 @@ export const SurvivalManualScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[literalStyles.s5, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={[literalStyles.s6, { backgroundColor: bar('#3F6212') }]}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={literalStyles.s7}><Icon name="arrow-left" size={22} color="#fff" /></TouchableOpacity>
+      <View style={[literalStyles.s6, { backgroundColor: bar(HUE.lime800) }]}>
+        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={literalStyles.s7}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
         <Text style={literalStyles.s18}>Survival Manual</Text>
-        <TouchableOpacity onPress={() => setNight(!night)} style={literalStyles.s9} accessibilityLabel="Red night mode"><Icon name="moon" size={20} color="#fff" /></TouchableOpacity>
+        <TouchableOpacity onPress={() => setNight(!night)} style={literalStyles.s9} accessibilityLabel="Red night mode"><Icon name="moon" size={20} color={ON_COLOR} /></TouchableOpacity>
       </View>
       <ScrollView contentContainerStyle={literalStyles.s19} keyboardShouldPersistTaps="handled">
         <TextInput
@@ -243,7 +244,7 @@ export const SurvivalManualScreen: React.FC = () => {
           {results.map(({ c, count, titleHit }) => (
             <View key={c.id} style={[{ width: `${100 / cols}%` }, literalStyles.s22]}>
               <TouchableOpacity onPress={() => openChapter(c.id)} style={[{ backgroundColor: colors.surface }, literalStyles.s23]}>
-                <Icon name={ICONS[c.id] || 'book-open'} size={22} color="#3F6212" />
+                <Icon name={ICONS[c.id] || 'book-open'} size={22} color={HUE.lime800} />
                 <Text style={[{ color: colors.text }, literalStyles.s24]}>{c.title}</Text>
                 {(count > 0 || titleHit) && <Text style={[{ color: colors.textMuted }, literalStyles.s25]}>{titleHit ? 'title' : `${count}×`}</Text>}
               </TouchableOpacity>

@@ -7,7 +7,8 @@ import { useProjectStore } from '../stores/projectStore';
 import { isProtectedProjectUnlocked, unlockProject } from '../stores/protectedProjectStorage';
 import { formatWait, pinWaitRemaining, recordPinFailure, recordPinSuccess } from '../services/pinThrottle';
 import { ErrorState } from './ErrorState';
-const COLOR_FFF = '#fff';
+import { ON_COLOR } from '../design/hues';
+const COLOR_FFF = ON_COLOR;
 const literalStyles = StyleSheet.create({
   s1: { flex: 1, justifyContent: 'center', padding: 28, gap: 14 },
   s2: { fontSize: 24, fontWeight: '700' },

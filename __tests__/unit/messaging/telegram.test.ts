@@ -61,7 +61,7 @@ describe('pairing', () => {
     const t = setup({ pairing });
     await handleUpdate(msg(PAIRED, `/start ${pairing.code}`), t.deps);
     expect(t.state().chatId).toBe(PAIRED);
-    expect(t.sent[0].text).toMatch(/Paired with Atlas/);
+    expect(t.sent[0].text).toMatch(/Paired with Atlantis/);
   });
   it('ignores strangers and group chats without a word', async () => {
     const t = setup({ pairing });
@@ -88,7 +88,7 @@ describe('messages from the paired chat', () => {
   it('says it is working, answers, and keeps the chat', async () => {
     const t = setup({ chatId: PAIRED });
     await handleUpdate(msg(PAIRED, 'plan my week'), t.deps);
-    expect(t.sent.map((s) => s.text)).toEqual(['Got it. Atlas is writing an answer on your computer.', 'Answer to plan my week']);
+    expect(t.sent.map((s) => s.text)).toEqual(['Got it. Atlantis is writing an answer on your computer.', 'Answer to plan my week']);
     expect(t.kept).toEqual(['plan my week -> Answer to plan my week']);
   });
   it('says so when answering is turned off', async () => {
@@ -101,7 +101,7 @@ describe('messages from the paired chat', () => {
     const t = setup({ chatId: PAIRED });
     (t.deps.ask as jest.Mock).mockRejectedValueOnce(new Error('No model is loaded'));
     await handleUpdate(msg(PAIRED, 'hi'), t.deps);
-    expect(t.sent[1].text).toBe('Atlas could not answer: No model is loaded');
+    expect(t.sent[1].text).toBe('Atlantis could not answer: No model is loaded');
   });
 });
 

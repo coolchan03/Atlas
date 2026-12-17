@@ -36,6 +36,7 @@ export function startNextUpWidget(): () => void {
   refresh();
   const unsubscribe = useSchedule.subscribe((st, prev) => { if (st.tasks !== prev.tasks) refresh(); });
   const timer = setInterval(refresh, REFRESH_MS);
+  (timer as { unref?: () => void }).unref?.(); // never keeps Node alive in tests
   stopWriter = () => { unsubscribe(); clearInterval(timer); stopWriter = null; };
   return stopWriter;
 }

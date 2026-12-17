@@ -35,12 +35,12 @@ export async function saveLinkToProject(projectId: string | undefined, rawUrl: s
   const url = rawUrl.trim();
   if (!projectId) return 'Open a project first: a link is saved into a project\'s knowledge base.';
   if (!/^https?:\/\/\S+$/i.test(url)) return 'Give the full address, starting with https://.';
-  if (deps.offGrid?.()) return 'Off-grid mode is on, so Atlas does not go online to read the page.';
+  if (deps.offGrid?.()) return 'Off-grid mode is on, so Atlantis does not go online to read the page.';
   let text: string;
   try { text = await deps.read(url, MAX_LINK_CHARS); } catch (error) {
     return `The page could not be read: ${error instanceof Error ? error.message : String(error)}`;
   }
-  if (!text.trim() || /returned no readable content/.test(text)) return 'The page has no text Atlas can read, so nothing was saved.';
+  if (!text.trim() || /returned no readable content/.test(text)) return 'The page has no text Atlantis can read, so nothing was saved.';
   const name = linkDocName(url, text);
   await deps.save({ projectId, name, text: linkDocText(url, text) });
   return `Saved "${name}" to the project's knowledge base. Its chats can search it now.`;

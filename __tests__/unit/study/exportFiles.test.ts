@@ -26,7 +26,7 @@ describe('study file export', () => {
 
   it('makes a safe file name', () => {
     expect(safeFileName('Formula sheet: motion/forces?', 'md')).toBe('Formula sheet motion forces.md');
-    expect(safeFileName('???', 'pptx')).toBe('Atlas study.pptx');
+    expect(safeFileName('???', 'pptx')).toBe('Atlantis study.pptx');
   });
 
   it('saves through the picker and removes its cache copy', async () => {

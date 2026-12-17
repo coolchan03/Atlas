@@ -1,3 +1,4 @@
+import { HUE, ON_COLOR } from '../design/hues';
 /**
  * The customizable widget design, as data. A design says what a widget looks like and which live values it shows; it is saved
  * as JSON, so changing a design never needs a new app build. This file only describes and checks a design. It does not draw
@@ -28,11 +29,11 @@ export const DEFAULT_DESIGN: WidgetDesign = {
   version: DESIGN_VERSION,
   name: 'Next up',
   size: 'small',
-  background: { color: '#000000', opacity: 0.85 },
+  background: { color: HUE.black, opacity: 0.85 },
   padding: 12,
   elements: [
-    { kind: 'text', source: 'nextUp', size: 'title', color: '#FFFFFF', align: 'start' },
-    { kind: 'list', source: 'nextUp', max: 4, color: '#A7F3D0' },
+    { kind: 'text', source: 'nextUp', size: 'title', color: ON_COLOR, align: 'start' },
+    { kind: 'list', source: 'nextUp', max: 4, color: HUE.emerald200 },
   ],
 };
 
@@ -51,10 +52,10 @@ function normalizeElement(raw: unknown): Element | null {
   const e = (raw ?? {}) as Record<string, unknown>;
   if (e.kind === 'text') {
     return { kind: 'text', text: text(e.text, 200) || undefined, source: text(e.source, 40) || undefined,
-      size: pick(e.size, TEXT_SIZES, 'body'), color: color(e.color, '#FFFFFF'), align: pick(e.align, ALIGNS, 'start') };
+      size: pick(e.size, TEXT_SIZES, 'body'), color: color(e.color, ON_COLOR), align: pick(e.align, ALIGNS, 'start') };
   }
-  if (e.kind === 'list') return { kind: 'list', source: text(e.source, 40), max: clamp(e.max, [1, 10], 4), color: color(e.color, '#FFFFFF') };
-  if (e.kind === 'divider') return { kind: 'divider', color: color(e.color, '#FFFFFF') };
+  if (e.kind === 'list') return { kind: 'list', source: text(e.source, 40), max: clamp(e.max, [1, 10], 4), color: color(e.color, ON_COLOR) };
+  if (e.kind === 'divider') return { kind: 'divider', color: color(e.color, ON_COLOR) };
   return null;
 }
 

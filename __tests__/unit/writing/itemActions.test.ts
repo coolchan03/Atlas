@@ -12,8 +12,8 @@ const chat = { title: 'Plot ideas', projectId: 'p1', messages: [{ role: 'user', 
 describe('actions on one chat or document', () => {
   beforeEach(() => { mockSave.mockClear(); useBookRuns.setState({ runs: [] } as never); });
 
-  it('reads a chat as Me and Atlas lines, and refuses a locked or loose chat', () => {
-    expect(chatTranscript(chat)).toBe('Me: A lighthouse keeper\nAtlas: Who finds a map');
+  it('reads a chat as Me and Atlantis lines, and refuses a locked or loose chat', () => {
+    expect(chatTranscript(chat)).toBe('Me: A lighthouse keeper\nAtlantis: Who finds a map');
     expect(chatItem({ ...chat, pinVerifier: 'x' })).toBe('Unlock the chat first.');
     expect(chatItem({ ...chat, projectId: undefined })).toMatch(/Move the chat into a project/);
     expect(chatItem(chat)).toMatchObject({ projectId: 'p1', name: 'chat Plot ideas' });

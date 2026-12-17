@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTheme } from '../../theme';
 import { SPACING } from '../../constants';
+import { useMotionReduced } from '../../design/motion';
 
 interface PulsatingIconProps {
   onPress: () => void;
@@ -11,8 +12,10 @@ export const PulsatingIcon: React.FC<PulsatingIconProps> = ({ onPress }) => {
   const { colors } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
   const opacity = useRef(new Animated.Value(1)).current;
+  const still = useMotionReduced();
 
   useEffect(() => {
+    if (still) return undefined;
     const pulse = Animated.loop(
       Animated.sequence([
         Animated.parallel([
@@ -43,7 +46,7 @@ export const PulsatingIcon: React.FC<PulsatingIconProps> = ({ onPress }) => {
     );
     pulse.start();
     return () => pulse.stop();
-  }, [scale, opacity]);
+  }, [scale, opacity, still]);
 
   return (
     <TouchableOpacity

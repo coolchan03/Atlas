@@ -67,7 +67,7 @@ export async function runJobTool(args: Record<string, unknown>): Promise<string>
 export const JOB_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'job_applications', name: 'job_applications', displayName: 'Job applications', icon: 'briefcase',
-    description: 'The person\'s job applications. Actions: add (posting text, company, title, link), list (open ones), due (follow-ups due), show (job), stage (job, stage: saved, applied, interview, offer, rejected, withdrawn), follow_up (job, date YYYY-MM-DD), interview (job, date and time), note (job, note). job is the company name or words from the title. Stays on this device. Atlas never applies or sends anything for the person.',
+    description: 'The person\'s job applications. Actions: add (posting text, company, title, link), list (open ones), due (follow-ups due), show (job), stage (job, stage: saved, applied, interview, offer, rejected, withdrawn), follow_up (job, date YYYY-MM-DD), interview (job, date and time), note (job, note). job is the company name or words from the title. Stays on this device. Atlantis never applies or sends anything for the person.',
     parameters: {
       action: { type: 'string', description: 'add, list, due, show, stage, follow_up, interview or note (default list)' },
       job: { type: 'string', description: 'The company or job title' },

@@ -19,7 +19,7 @@ export const PhotoFill: React.FC<Props> = ({ label, read, onText }) => {
       await audioSessionManager.deactivate(); // the camera and the speech session collide on iOS; a no-op on Android
       const opts = { mediaType: 'photo' as const, quality: 0.8 as const, maxWidth: 1600, maxHeight: 1600 };
       const result = source === 'camera' ? await launchCamera(opts) : await launchImageLibrary(opts);
-      if (result.errorCode) { setError(result.errorCode === 'permission' ? 'Atlas needs permission for that. Allow it in the phone\'s app settings.' : result.errorMessage || 'The picture could not be opened.'); return; }
+      if (result.errorCode) { setError(result.errorCode === 'permission' ? 'Atlantis needs permission for that. Allow it in the phone\'s app settings.' : result.errorMessage || 'The picture could not be opened.'); return; }
       const asset = result.assets?.[0];
       if (!asset?.uri) return;
       setBusy(true);

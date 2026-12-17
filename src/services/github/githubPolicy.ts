@@ -26,9 +26,9 @@ export function isAllowedRepo(allowed: string[], full: string): boolean {
 export function branchWriteProblem(branch: string, defaultBranch: string): string | null {
   const name = branch.trim();
   if (!BRANCH_NAME.test(name) || name.includes('..') || name.endsWith('/') || name.endsWith('.lock')) {
-    return `Atlas writes only to its own branches, named ${ATLAS_BRANCH_PREFIX} followed by a short name (letters, digits, dots, dashes and slashes).`;
+    return `Atlantis writes only to its own branches, named ${ATLAS_BRANCH_PREFIX} followed by a short name (letters, digits, dots, dashes and slashes).`;
   }
-  if (name === defaultBranch) return `Atlas never writes to the default branch (${defaultBranch}). Use a branch named ${ATLAS_BRANCH_PREFIX}....`;
+  if (name === defaultBranch) return `Atlantis never writes to the default branch (${defaultBranch}). Use a branch named ${ATLAS_BRANCH_PREFIX}....`;
   return null;
 }
 

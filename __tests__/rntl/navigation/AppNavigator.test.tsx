@@ -153,6 +153,15 @@ jest.mock('react-native-gesture-handler/Swipeable', () => {
   ));
 });
 
+// The window size the shell plans for: wide (a rail) unless a test picks a phone.
+const mockShellSize = { width: 750 };
+jest.mock('../../../src/design/useShell', () => ({
+  useShell: () => jest.requireActual('../../../src/design/shell').planShell({ width: mockShellSize.width, height: 844, target: 'android' }),
+}));
+jest.mock('../../../src/design/useShellNav', () => ({
+  useShellNav: () => jest.requireActual('../../../src/design/shell').planShell({ width: mockShellSize.width, height: 844, target: 'android' }),
+}));
+
 // Import after mocks
 import { AppNavigator } from '../../../src/navigation/AppNavigator';
 
@@ -168,6 +177,7 @@ describe('AppNavigator', () => {
   beforeEach(() => {
     resetStores();
     jest.clearAllMocks();
+    mockShellSize.width = 750;
     // Reset insets to default
     mockInsets.top = 0;
     mockInsets.right = 0;
@@ -182,20 +192,34 @@ describe('AppNavigator', () => {
     });
   });
 
-  describe('Tab bar rendering', () => {
-    it('shows Home, Chats, Workspace and Settings by default, with Models off the bar', () => {
-      const { getAllByText, queryByTestId } = renderAppNavigator();
-
-      expect(getAllByText('Home').length).toBeGreaterThanOrEqual(1);
-      expect(getAllByText('Chats').length).toBeGreaterThanOrEqual(1);
-      expect(getAllByText('Workspace').length).toBeGreaterThanOrEqual(1);
-      expect(getAllByText('Settings').length).toBeGreaterThanOrEqual(1);
-      expect(queryByTestId('models-tab')).toBeNull();
+  describe('Phone top bar', () => {
+    it('shows one top bar with the emergency shortcut above every main page on a phone', () => {
+      mockShellSize.width = 390;
+      const view = renderAppNavigator();
+      expect(view.getAllByTestId('shell-top-bar')).toHaveLength(1);
+      expect(view.getAllByTestId('emergency-shortcut').length).toBeGreaterThanOrEqual(1);
+      for (const tab of ['projects-tab', 'agents-tab', 'tools-tab', 'more-tab']) {
+        fireEvent.press(view.getByTestId(tab));
+        // More and Tools draw their own titled bar; every other page gets the shared one.
+        expect(view.getAllByTestId('shell-top-bar').length).toBeGreaterThanOrEqual(1);
+      }
     });
 
-    it('has no Agents tab', () => {
-      const { queryByText } = renderAppNavigator();
-      expect(queryByText('Agents')).toBeNull();
+    it('shows no phone top bar on a rail', () => {
+      const view = renderAppNavigator();
+      expect(view.queryByTestId('shell-top-bar')).toBeNull();
+    });
+  });
+
+  describe('Tab bar rendering', () => {
+    it('shows the Atlantis destinations by default, with Models off the bar', () => {
+      const { getAllByText, queryByTestId } = renderAppNavigator();
+
+      expect(getAllByText('Chats').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Projects').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Agents').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Tools').length).toBeGreaterThanOrEqual(1);
+      expect(queryByTestId('models-tab')).toBeNull();
     });
 
     it('renders the shown tab buttons with testIDs', () => {
@@ -218,7 +242,7 @@ describe('AppNavigator', () => {
     it('hides the labels when asked', () => {
       useAppStore.setState({ settings: { ...useAppStore.getState().settings, navBar: { labels: false } } });
       const { queryByText } = renderAppNavigator();
-      expect(queryByText('Workspace')).toBeNull();
+      expect(queryByText('Projects')).toBeNull();
     });
   });
 
@@ -319,7 +343,7 @@ describe('AppNavigator', () => {
       // All tab labels should be visible
       expect(getAllByText('Home').length).toBeGreaterThanOrEqual(1);
       expect(getAllByText('Chats').length).toBeGreaterThanOrEqual(1);
-      expect(getAllByText('Workspace').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText('Projects').length).toBeGreaterThanOrEqual(1);
       expect(getAllByText('Models').length).toBeGreaterThanOrEqual(1);
       expect(getAllByText('Settings').length).toBeGreaterThanOrEqual(1);
 

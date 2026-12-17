@@ -9,7 +9,7 @@ describe('the briefing "your day" line', () => {
     const text = daySpoken({ now: morning, tasks: [
       task({ name: 'Study quiz', hour: 18 }), task({ name: 'Stretch', hour: 12, minute: 30 }), task({ name: 'The briefing', kind: 'briefing', hour: 8 }), task({ name: 'Off', enabled: false, hour: 9 }),
     ] });
-    expect(text).toMatch(/^Later today, Atlas has Stretch at 12:30.*, and Study quiz at 6:00.*scheduled\.$/);
+    expect(text).toMatch(/^Later today, Atlantis has Stretch at 12:30.*, and Study quiz at 6:00.*scheduled\.$/);
     expect(text).not.toContain('briefing');
     expect(text).not.toContain('Off');
   });
@@ -36,7 +36,7 @@ describe('the briefing "your day" line', () => {
       task({ name: 'Morning quiz', hour: 8 }), task({ name: 'Once today', repeat: 'once', onceAt: new Date(2026, 10, 19, 21, 0).getTime() }),
       task({ name: 'Next week', repeat: 'once', onceAt: new Date(2026, 10, 27, 9, 0).getTime() }),
     ] });
-    expect(text).toMatch(/^Tomorrow, Atlas has Morning quiz at 8:00.*scheduled\.$/);
+    expect(text).toMatch(/^Tomorrow, Atlantis has Morning quiz at 8:00.*scheduled\.$/);
     expect(text).not.toContain('Once today');
     expect(text).not.toContain('Next week');
     expect(text).not.toContain('percent');

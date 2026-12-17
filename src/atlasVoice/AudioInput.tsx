@@ -52,7 +52,7 @@ function useCallerName(): string {
   return useChatStore((s) => {
     const conv = s.conversations.find((c) => c.id === s.activeConversationId);
     const agents = useAgentStore.getState();
-    return agents.getAgent(conv?.agentId ?? agents.activeAgentId)?.name ?? 'Atlas';
+    return agents.getAgent(conv?.agentId ?? agents.activeAgentId)?.name ?? 'Atlantis';
   });
 }
 
@@ -284,7 +284,7 @@ export function AtlasAudioInput(props: any) {
     setFailedStarts(0);
     setRecoveryCycles(0);
     if (next) { endBargeIn(); onCancelRecording?.(); }
-    setNote(next ? 'Muted - Atlas is not listening.' : null);
+    setNote(next ? 'Muted - Atlantis is not listening.' : null);
   };
 
   const endCall = () => {
@@ -317,7 +317,7 @@ export function AtlasAudioInput(props: any) {
   const showCallLog = () => {
     const lines = callTrace();
     const text = lines.length ? lines.join('\n') : 'Nothing has been recorded for this call yet.';
-    Alert.alert('What this call has done', text.slice(-1200), [{ text: 'Close', style: 'cancel' }, { text: 'Share', onPress: () => { void shareItem({ title: 'Atlas call log', text }); } }]);
+    Alert.alert('What this call has done', text.slice(-1200), [{ text: 'Close', style: 'cancel' }, { text: 'Share', onPress: () => { void shareItem({ title: 'Atlantis call log', text }); } }]);
   };
   const initial = callerName.trim().charAt(0).toUpperCase() || 'A';
 

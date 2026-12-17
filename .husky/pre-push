@@ -62,7 +62,7 @@ if [ -n "$PUSHED_JS" ]; then
   echo "▶ JS/TS related-test regression check..."
   related_log=$(mktemp)
   set +e
-  echo "$PUSHED_JS" | tr '\n' '\0' | xargs -0 npx jest --findRelatedTests --passWithNoTests --runInBand >"$related_log" 2>&1
+  echo "$PUSHED_JS" | tr '\n' '\0' | xargs -0 npx jest --findRelatedTests --passWithNoTests --runInBand --forceExit >"$related_log" 2>&1
   related_status=$?
   set -e
   cat "$related_log"

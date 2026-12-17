@@ -1,8 +1,9 @@
 import { StyleSheet } from 'react-native';
 import type { useTheme } from '../theme';
+import { HUE } from '../design/hues';
 
 export type Colors = ReturnType<typeof useTheme>['colors'];
-export const good = '#16A34A';
+export const good = HUE.green600;
 /** Layout shared by the practice screens and the answer widgets. */
 export const st = StyleSheet.create({
   flex: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', padding: 12 }, title: { fontSize: 18, marginLeft: 12 }, content: { padding: 16, paddingBottom: 120 },

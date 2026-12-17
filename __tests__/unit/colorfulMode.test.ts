@@ -13,3 +13,11 @@ describe('Colorful mode', () => {
     }
   });
 });
+
+describe('an imported theme that sets only some colours', () => {
+  it('keeps the base accent instead of the Atlantis default', () => {
+    const out = applyAppearanceColors(COLORS_LIGHT, false, { custom: { light: { background: '#101010' }, dark: {} } } as any);
+    expect(out.background).toBe('#101010');
+    expect(out.primary).toBe(COLORS_LIGHT.primary);
+  });
+});

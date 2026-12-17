@@ -44,7 +44,7 @@ export async function runStepsInChat(conversationId: string, text: string): Prom
   let stoppedByPerson = false;
   const saveUser = () => { if (!saved) { saved = true; chat.addMessage(conversationId, { role: 'user', content: text }); } };
   try {
-    const outcome = await trackTask({ type: 'other', title: 'Working through steps', sessionOnly }, async (ctl) => {
+    const outcome = await trackTask({ type: 'other', title: 'Working through steps', sessionOnly, link: sessionOnly ? undefined : { label: 'Open the chat', route: 'Chat', params: { conversationId } } }, async (ctl) => {
       const poll = setInterval(() => { if (ctl.cancelled()) abort.abort(); }, 500);
       try {
         return await workThroughSteps(text, {

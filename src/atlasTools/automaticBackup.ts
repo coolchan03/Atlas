@@ -62,7 +62,7 @@ export async function runAutomaticBackup(force = false, backgroundGuard?:()=>Pro
     if (!creds || creds.password.length < 12) throw new Error('Backup password is unavailable. Configure the schedule again.');
     await native.validate(s.uri);
     const name = await exportBackup(creds.password, undefined, async (path,n) => {
-      if (!await unlocked()) throw new Error('Atlas locked during backup. Retry while unlocked.');
+      if (!await unlocked()) throw new Error('Atlantis locked during backup. Retry while unlocked.');
       return native.writeEncrypted(s.uri, path, n);
     });
     if (!name) throw new Error('The destination did not confirm the backup.');

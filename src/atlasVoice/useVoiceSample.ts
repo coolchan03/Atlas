@@ -15,7 +15,7 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.ro
 /** Tells the person when a long recording was cut down to its clearest part. */
 function reportTrim(reference: VoiceReference & { sourceSeconds: number }): void {
   if (reference.sourceSeconds > reference.seconds + 1) {
-    Alert.alert('Sample ready', `Atlas used the clearest ${Math.round(reference.seconds)} seconds of your ${clock(reference.sourceSeconds)} recording.`);
+    Alert.alert('Sample ready', `Atlantis used the clearest ${Math.round(reference.seconds)} seconds of your ${clock(reference.sourceSeconds)} recording.`);
   }
 }
 

@@ -9,7 +9,7 @@ export interface RoleAlert { key: string; title: string; body: string }
 
 /** The notices this state calls for that were not sent yet. Pure: `sent` holds the keys already sent. */
 export function pendingRoleAlerts(state: RoleRunState, wasRunning: boolean, sent: ReadonlySet<string>): RoleAlert[] {
-  const title = `Atlas: ${state.profile.name}`.slice(0, 80);
+  const title = `Atlantis: ${state.profile.name}`.slice(0, 80);
   const out: RoleAlert[] = roleNotices(state.queue).map((n) => ({ key: `${n.kind}:${n.id}:${n.text}`, title, body: n.text.slice(0, 180) }));
   const done = state.queue.tasks.filter((t) => t.status === 'done').length;
   if (wasRunning && !state.running) {

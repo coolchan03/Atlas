@@ -4,11 +4,12 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../theme';
 import type { Source, StudyResult } from '../../study/engine';
 import { useStudyProgress, type StudyCard } from '../../study/progress';
+import { HUE, ON_COLOR } from '../../design/hues';
 const BORDERWIDTH_0 = 0;
 const BORDERWIDTH_1 = 1;
 const OPACITY_0_5 = 0.5;
 const OPACITY_1 = 1;
-const COLOR_FFF = '#fff';
+const COLOR_FFF = ON_COLOR;
 const BORDERLEFTWIDTH_4 = 4;
 const BORDERLEFTWIDTH_0 = 0;
 const literalStyles = StyleSheet.create({
@@ -47,8 +48,8 @@ export function useGameColors() {
   return colors;
 }
 
-export const GOOD = '#16A34A';
-export const BAD = '#DC2626';
+export const GOOD = HUE.green600;
+export const BAD = HUE.red600;
 
 export function Banner({ children }: { children: React.ReactNode }) {
   const colors = useGameColors();

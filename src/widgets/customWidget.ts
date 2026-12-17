@@ -35,7 +35,7 @@ export async function currentPayload(): Promise<CustomWidgetPayload> {
 
 /** Hands the design to the native widget. False where there is no widget support. */
 export async function pushCustomWidget(): Promise<boolean> {
-  const module = NativeModules.AtlasWidgets as { setCustomContent?: (json: string) => Promise<boolean> } | undefined;
+  const module = NativeModules?.AtlasWidgets as { setCustomContent?: (json: string) => Promise<boolean> } | undefined;
   if (!module?.setCustomContent) return false;
   try {
     return await module.setCustomContent(JSON.stringify(await currentPayload()));
@@ -52,5 +52,6 @@ export function startCustomWidget(): void {
   started = true;
   void pushCustomWidget();
   useCustomWidget.subscribe((st, prev) => { if (st.design !== prev.design || st.granted !== prev.granted) void pushCustomWidget(); });
-  setInterval(() => { void pushCustomWidget(); }, REFRESH_MS);
+  const timer = setInterval(() => { void pushCustomWidget(); }, REFRESH_MS);
+  (timer as { unref?: () => void }).unref?.(); // never keeps Node alive in tests
 }

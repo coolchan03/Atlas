@@ -41,6 +41,10 @@ function shapeWith(appearance?: Appearance): SkinShape {
   return r === undefined ? base : { ...base, radius: r };
 }
 
+const NO_SHADOW = { boxShadow: '0px 0px 0px 0px rgba(0,0,0,0)' };
+/** Effects off: no box casts a shadow or glow. */
+const FLAT_SHADOWS: ThemeShadows = { small: NO_SHADOW, medium: NO_SHADOW, large: NO_SHADOW, glow: NO_SHADOW };
+
 export function getTheme(mode: 'light' | 'dark', appearance?: Appearance): Theme {
   const isDark = mode === 'dark';
   const base = isDark ? COLORS_DARK : COLORS_LIGHT;
@@ -48,12 +52,13 @@ export function getTheme(mode: 'light' | 'dark', appearance?: Appearance): Theme
   const themed = sanitizeChanged(applyAppearanceColors(base, isDark, appearance), base);
   const bg = appearance?.backgroundImage;
   const colors = bg ? { ...themed, background: 'transparent' } : themed;
-  const shadows = isDark ? SHADOWS_DARK : SHADOWS_LIGHT;
-  const elevation = createElevation(colors);
+  const effects = appearance?.effects !== false;
+  const shadows = !effects ? FLAT_SHADOWS : isDark ? SHADOWS_DARK : SHADOWS_LIGHT;
+  const elevation = createElevation(colors, isDark);
   const typographyKey = applyTypography(appearance);
   const density = appearance?.density ?? (appearance?.layoutMode === 'compact' ? 'compact' : appearance?.layoutMode === 'simple' ? 'spacious' : 'comfortable');
   const densityScale = density === 'compact' ? 0.8 : density === 'spacious' ? 1.15 : 1;
-  return { colors, shadows, elevation, isDark, typographyKey, densityScale, shape: shapeWith(appearance), ...(bg ? { backdrop: { uri: bg.uri, dim: Math.min(0.9, Math.max(0, bg.dim)), solid: themed.background } } : {}) };
+  return { colors, shadows, elevation, isDark, typographyKey, densityScale, shape: effects ? shapeWith(appearance) : { ...shapeWith(appearance), shadow: 'none' }, ...(bg ? { backdrop: { uri: bg.uri, dim: Math.min(0.9, Math.max(0, bg.dim)), solid: themed.background } } : {}) };
 }
 
 /** Hook that returns the current theme based on appStore themeMode */

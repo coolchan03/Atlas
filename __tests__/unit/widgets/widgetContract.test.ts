@@ -10,7 +10,7 @@ it('keeps a short, clean title and up to six lines of text', () => {
 });
 
 it('falls back to the default title and no lines for anything that is not a widget', () => {
-  expect(normalizeWidget(null)).toEqual({ title: 'Atlas', lines: [] });
+  expect(normalizeWidget(null)).toEqual({ title: 'Atlantis', lines: [] });
   expect(normalizeWidget({ title: 'x'.repeat(100), lines: 'not a list' }).title).toHaveLength(MAX_TITLE_CHARS);
 });
 

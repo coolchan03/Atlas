@@ -854,6 +854,32 @@ See the end of this file (filled in after the final CI run).
 - 0.0.250: Workstation and accounting reliability. Company form state resets between runs; conflicting operations are blocked. Device-encrypted workflow history migrates legacy records only after verified read-back. Extract document fields with evidence and approve CSV exports; create editable project research notebooks. Retain prior chat summaries and reject context exhaustion explicitly. Invalid reasoning settings use a safe default.
 - 0.0.249: Accountant mode adds separate companies and accounts, account-specific categorization rules, statement years, and approval of new categories. Read-only GnuCash XML, gzip XML and SQLite imports preserve posted splits and exact rational amounts. Added trial balance, period income and expense, account registers, CSV exports and device-encrypted book storage. Physical-device import testing is still needed.
 
+- 0.0.269: Atlas is now Atlantis, with a new look and layout on every device. Atlas stays as the built-in emergency agent. Changes since 0.0.268.
+  New name and look
+  - The app is called Atlantis, with the columns-and-wave icon. Updates install over the old app and keep chats, models, settings and folders.
+  - Everyone moves to the Atlantis look and layout once. Your saved and imported themes stay in Appearance, so you can switch back.
+  - Reduce motion now applies to every animation in the app.
+  Working without a chat
+  - A Tools library with every tool, grouped and browsable, with favorites, recently used and pins for Home or a project. Search is there too, but nothing hides behind it.
+  - A Widgets group with Create a widget, the home-screen widget designer, every starter and your saved designs. Home always offers Create a widget.
+  - The library is a file workspace: open, edit, rename, export and see versions of documents, spreadsheets (edit cells directly) and code.
+  - A Model Manager (load, unload, free memory, storage and errors), Memory and knowledge (search, sources, fix entries), and a Task Center (running, queued, failed, retry and cancel).
+  - Home is a launchpad: recent chats and projects, favorite tools, pinned widgets, active tasks, model status and recent files.
+  - Projects open on a dashboard that fits the kind of project, with its own files, tasks, artifacts and pins.
+  Windows
+  - A full menu bar, shortcuts, a command palette, a sidebar, tabs, an inspector and resizable panes. Put two things side by side, open the assistant beside your work, and save layouts.
+  - The app asks before closing with unsaved work and brings your tabs back on restart.
+  Phones, tablets and foldables
+  - Phones get a top bar with the emergency shortcut, a bottom bar you can arrange, bottom sheets for quick actions, and full screens for bigger tools.
+  - Tablets and foldables show two or three panes, keep the chat and drafts through folds and rotation, and put a tool beside the chat.
+  - Ask about one part of a reply or a selection without sending the whole file.
+  Atlas emergency agent
+  - Atlas has its own workspace: emergency help first, the off-grid card and the offline library, all with no internet.
+  Fixes
+  - A spreadsheet save no longer risks the rest of a large file, Windows tabs are kept across restarts, tools an agent opens show in the chat, and private or locked chats never save tools to disk.
+  Not yet checked on a real device
+  - Icon shapes on Android launchers, fold and posture changes on a real foldable, Windows scaling at 125 to 200 percent, 200 percent font size on a phone, and motion on a low-end phone. See DEVICE_TEST_SCRIPT.md.
+
 - 0.0.268: Harden Electron file and model-support path grants, restore useful diagnostics, refresh the settings search index, align platform release versions, and update compatible dependencies.
 - 0.0.267: Serialize model diagnostics with model lifecycle operations, prevent overlapping LiteRT replies, and keep loaded-model tracking consistent after a diagnostic sweep. Also fix Windows-incompatible case-only source filenames that blocked the TypeScript build.
 - 0.0.266: The widget maker, client bank statements, a calmer Sensors screen, and Atlas that edits Office files and PDFs, works with databases and git, and answers from Telegram. Changes since 0.0.265 (build 573).

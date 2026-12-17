@@ -35,7 +35,7 @@ const EXPECTED_ANSWER = /\b12\b|twelve/i;
  * check that decides whether a model may load uses a prompt of realistic length; the short one is judged separately.
  */
 const REALISTIC_SYSTEM_PROMPT = [
-  'You are Atlas, a helpful assistant that runs entirely on the phone it is installed on. Nothing you are told leaves the device.',
+  'You are Atlantis, a helpful assistant that runs entirely on the phone it is installed on. Nothing you are told leaves the device.',
   'Answer the question that was asked, in plain language, in the order the person needs it. Give the answer first and the reasons after it.',
   'When a question has a short answer, give the short answer. When it needs steps, number them. When you are not sure, say what you are not sure of.',
   'Use the person\'s own words where you can. Do not repeat the question back, do not apologise unless something went wrong, and do not add warnings nobody asked for.',
@@ -297,7 +297,7 @@ export function createNoiseWatch(every = 16): { check: (textSoFar: string, token
 export function describeBadReply(backend: string, reason: string): string {
   const where = backend === 'cpu' ? 'on the CPU' : `on the ${BACKEND_NAMES[backend] ?? String(backend).concat(' accelerator')}`;
   const advice = backend === 'cpu'
-    ? 'The file on this phone may be damaged or this model build may not be supported by this version of Atlas. Open Settings > About > Test GPU on this model to check the file, or try another copy of the model.'
+    ? 'The file on this phone may be damaged or this model build may not be supported by this version of Atlantis. Open Settings > About > Test GPU on this model to check the file, or try another copy of the model.'
     : 'Choose CPU or Automatic for this model, or open Settings > About > Test GPU on this model to see which setting works.';
   return `The model wrote placeholder symbols instead of words ${where} (${reason}), so no answer was kept. ${advice}`;
 }

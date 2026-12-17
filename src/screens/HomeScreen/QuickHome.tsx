@@ -19,6 +19,7 @@ import { TILE } from '../../theme/tilePalette';
 import { pick } from '../../utils/pick';
 import { shownOnly } from '../../platform/featureSupport';
 import { openTarget } from './openTargets';
+import { HUE } from '../../design/hues';
 
 type Props = { navigation: any; mode: LayoutMode };
 type Destination = { key: string; label: string; hint: string; icon: string; tab?: string; screen?: string; action?: 'load'; optional?: boolean; /** A widget the person made: pressing it runs this instead of opening a screen. */ widget?: HomeShortcut; tint: string; tintDark: string; color: [string, string] };
@@ -63,8 +64,7 @@ const destinations: Destination[] = [
   { key: 'emergency', label: 'Emergency', hint: 'Offline emergency cards and first aid', icon: 'alert-triangle', screen: 'Emergency', optional: true, ...TILE.red },
   { key: 'survival', label: 'Survival manual', hint: 'The field manual, offline', icon: 'life-buoy', screen: 'SurvivalManual', optional: true, ...TILE.green },
   { key: 'drugs', label: 'Drug labels', hint: 'The FDA label for a medicine: use, dose, warnings and interactions. Kept for offline reading', icon: 'activity', screen: 'DrugReference', optional: true, ...TILE.red },
-  { key: 'library', label: 'Offline library', hint: 'Medical and general reference, offline', icon: 'book-open', screen: 'OfflineLibrary', optional: true, ...TILE.violet },
-  { key: 'atlashub', label: 'Atlas emergency', hint: 'Maps, phrases, compass, off-grid mode', icon: 'compass', screen: 'AtlasHub', optional: true, ...TILE.blue },
+  { key: 'atlashub', label: 'Atlas agent', hint: 'Emergency, offline library, off-grid mode, maps and phrases', icon: 'life-buoy', screen: 'AtlasHub', optional: true, ...TILE.blue },
   { key: 'sensors', label: 'Sensors', hint: 'Every sensor on this phone: GPS, pressure, light, motion and more', icon: 'cpu', screen: 'Sensors', optional: true, ...TILE.cyan },
   { key: 'compass', label: 'Compass', hint: 'Works with no signal, uses phone sensors', icon: 'compass', screen: 'Compass', optional: true, ...TILE.violet },
   { key: 'feed', label: 'Offline feed', hint: 'Channels, posts and comment threads written on the phone', icon: 'rss', screen: 'OfflineFeed', optional: true, ...TILE.violet },
@@ -162,7 +162,7 @@ export const QuickHomeScreen: React.FC<Props> = ({ navigation, mode }) => {
               <TouchableOpacity key={item.key} testID={'quick-home-' + item.key} {...drag.tileProps(item.key, !focus)}
                 accessibilityRole="button" accessibilityLabel={item.label + '. ' + item.hint}
                 onPress={() => (editing ? undefined : go(item))} style={[staticStyles.h5, drag.dragging === item.key && staticStyles.lifted, { opacity: pick(editing && hiddenSet.has(item.key), 0.45, 1), flexDirection: look.tileDir, flexBasis: look.tileBasis, flexGrow: look.tileGrow, backgroundColor: colored ? (isDark ? item.tintDark : item.tint) : colors.surface, borderColor: colored ? accent : colors.border, borderRadius: look.tileRadius, padding, minHeight: look.tileHeight, gap: look.tileGap, justifyContent: look.tileJustify }]}>
-                <View style={[staticStyles.h6, { width: look.badge, height: look.badge, backgroundColor: colored ? (isDark ? colors.surfaceLight : '#FFFFFF') : colors.surfaceLight }]}>
+                <View style={[staticStyles.h6, { width: look.badge, height: look.badge, backgroundColor: colored ? (isDark ? colors.surfaceLight : HUE.white) : colors.surfaceLight }]}>
                   <Icon name={item.icon} size={simple ? 26 : grid ? 30 : 21} color={colored ? accent : colors.primary} />
                 </View>
                 <View style={{ flex: look.textFlex, alignItems: look.textAlign }}>

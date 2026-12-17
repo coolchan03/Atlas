@@ -173,8 +173,8 @@ export class BrowserService {
     if (!sensitive && isGranted(host)) return true;
     if (applyAllowed(host, el.label, isPasswordField(el))) { useSiteGrants.getState().noteSubmission(host, risk); return true; }
     const decision = await confirm(
-      'Let Atlas continue?',
-      `Atlas wants to ${risk} on ${host || 'the page you are on'}.\n\nOnly allow this if you asked for it.`,
+      'Let Atlantis continue?',
+      `Atlantis wants to ${risk} on ${host || 'the page you are on'}.\n\nOnly allow this if you asked for it.`,
       { allowSite: !sensitive && host !== '' },
     );
     if (decision === 'site' && !sensitive && host) useSiteGrants.getState().grant(host);

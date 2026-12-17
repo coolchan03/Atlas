@@ -355,7 +355,7 @@ class LLMService {
           notes.push(...plan.notes);
           if (plan.blocked || plan.backend !== backend) {
             refused = true;
-            throw new Error(plan.notes[0] ?? 'This setup crashed Atlas before.');
+            throw new Error(plan.notes[0] ?? 'This setup crashed Atlantis before.');
           }
           const attemptMmProj = plan.vision ? mmProjPath : undefined;
           const draftFile = plan.mtp ? draftCandidate : undefined;
@@ -798,7 +798,7 @@ class LLMService {
       // A partially released pointer is not safe for generation or another load.
       this.context = null;
       this.currentModelPath = null;
-      nativeLoadGate.block('Native model cleanup failed. Restart Atlas before loading another model.');
+      nativeLoadGate.block('Native model cleanup failed. Restart Atlantis before loading another model.');
       throw e;
     }
     // The unload is not DONE until the native memory (weights + GPU/HTP buffers) is actually reclaimed.
@@ -963,7 +963,7 @@ class LLMService {
     if (this.vulkanLoaded) {
       // Do not silently unload a GPU-only model and reload it on CPU for tools.
       // A caller must explicitly select CPU (or an auto-fallback policy) first.
-      throw new Error('Tools are not available on the Vulkan GPU engine (llama.kt has no tool calling). Switch the text backend setting to OpenCL, Automatic or CPU to use tools. Atlas does not change your choice by itself.');
+      throw new Error('Tools are not available on the Vulkan GPU engine (llama.kt has no tool calling). Switch the text backend setting to OpenCL, Automatic or CPU to use tools. Atlantis does not change your choice by itself.');
     }
     await this.useVisionForPictures(messages.some((m) => m.attachments?.some((a) => a.type === 'image')));
     const work = generateWithToolsImpl({

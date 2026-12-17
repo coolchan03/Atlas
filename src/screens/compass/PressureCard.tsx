@@ -4,10 +4,11 @@ import { fmtDistance } from '../../atlasMaps/maps';
 import { usePressureLog } from '../../atlasTools/pressureLog';
 import { pressureTrend } from '../../atlasTools/pressureTrend';
 import type { Units } from '../../atlasTools/units';
+import { HUE, ON_COLOR } from '../../design/hues';
 
-const INK = '#FFFFFF';
-const INK_DIM = '#9A9A9A';
-const BORDER = '#333333';
+const INK = ON_COLOR;
+const INK_DIM = HUE.gray350;
+const BORDER = HUE.gray800;
 
 interface Props {
   pressure: { hpa: number; altM: number } | null;
@@ -41,7 +42,7 @@ export const PressureCard: React.FC<Props> = ({ pressure, gps, units, ink = INK,
           {!!trend.hint && <Text style={[styles.hint, { color: ink }]} testID="pressure-hint">{trend.hint}</Text>}
         </>
       ) : (
-        <Text style={styles.note} testID="pressure-no-trend">Keep this screen open or come back over the next hours. Atlas notes the pressure here every 10 minutes while it is open and shows the trend after about 45 minutes. It does not read pressure in the background.</Text>
+        <Text style={styles.note} testID="pressure-no-trend">Keep this screen open or come back over the next hours. Atlantis notes the pressure here every 10 minutes while it is open and shows the trend after about 45 minutes. It does not read pressure in the background.</Text>
       )}
       <Text style={styles.note}>A guide, not a forecast.</Text>
     </View>

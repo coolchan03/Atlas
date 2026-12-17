@@ -1,0 +1,21 @@
+const fs=require('fs');const {Resvg}=require('@resvg/resvg-js');
+const R='/home/claude/atlas/';const P=JSON.parse(fs.readFileSync('paths.json'));
+const NAVY_DEEP='#0C1B32',NAVY_LIGHT='#1E3A5F',SILVER='#E6ECF2';
+const grad=`<defs><radialGradient id="g" cx="50%" cy="44%" r="70%"><stop offset="0" stop-color="${NAVY_LIGHT}"/><stop offset="1" stop-color="${NAVY_DEEP}"/></radialGradient></defs>`;
+// mark centred in 100 box at 62%
+const inner=`<g transform="translate(19 19) scale(0.62)"><path fill="${SILVER}" fill-rule="evenodd" d="${P.unit}"/></g>`;
+const markSvg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="${SILVER}" fill-rule="evenodd" d="${P.unit}"/></svg>\n`;
+const bleed=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${grad}<rect width="100" height="100" fill="url(#g)"/>${inner}</svg>\n`;
+const tile=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${grad}<rect width="100" height="100" rx="22" fill="url(#g)"/>${inner}</svg>\n`;
+fs.writeFileSync(`${R}branding/atlantis-mark.svg`,markSvg);
+fs.writeFileSync(`${R}branding/atlantis-icon-fullbleed.svg`,bleed);
+fs.writeFileSync(`${R}web/public/icons/icon.svg`,tile);
+fs.writeFileSync(`${R}branding/atlantis-app-icon.png`,new Resvg(bleed,{fitTo:{mode:'width',value:1254}}).render().asPng());
+fs.writeFileSync('/tmp/trace/tile.png',new Resvg(tile,{fitTo:{mode:'width',value:300}}).render().asPng());
+fs.writeFileSync(`${R}src/design/atlantisMarkPath.ts`,`// Traced from Alex's Atlantis icon artwork (branding/source). 100 x 100 box, even-odd fill.\n// Regenerate with scripts/icon/README.md, never edit by hand.\nexport const ATLANTIS_MARK_PATH =\n  '${P.unit}';\n`);
+const ad='/home/claude/atlas/android/app/src/main/res/drawable/';
+const vec=(comment,body)=>`<?xml version="1.0" encoding="utf-8"?>\n<!-- ${comment} -->\n<vector xmlns:android="http://schemas.android.com/apk/res/android"\n    xmlns:aapt="http://schemas.android.com/aapt"\n    android:width="108dp"\n    android:height="108dp"\n    android:viewportWidth="108"\n    android:viewportHeight="108">\n${body}\n</vector>\n`;
+fs.writeFileSync(`${ad}ic_launcher_mark.xml`,vec('Atlantis mark: a pediment on two leaning columns forming an A, with a scallop shell. Traced from branding/source.',`    <path android:fillColor="#FFE6ECF2" android:fillType="evenOdd" android:pathData="${P.launcher}" />`));
+fs.writeFileSync(`${ad}ic_launcher_monochrome.xml`,vec('Atlantis mark for themed (monochrome) icons.',`    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="${P.launcher}" />`));
+fs.writeFileSync(`${ad}ic_launcher_background_gradient.xml`,vec('Atlantis launcher background: deep navy with a soft centre light.',`    <path android:pathData="M0,0h108v108h-108z">\n        <aapt:attr name="android:fillColor">\n            <gradient android:type="radial" android:centerX="54" android:centerY="47" android:gradientRadius="76" android:startColor="#FF1E3A5F" android:endColor="#FF0C1B32" />\n        </aapt:attr>\n    </path>`));
+console.log('done');

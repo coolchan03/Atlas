@@ -48,7 +48,7 @@ export function QuietHoursSection() {
         <Text style={[styles.label, { color: colors.text }]}>Tell me what a task found</Text>
         <Switch accessibilityLabel="Tell me what a task found" value={resultAlerts} onValueChange={(v) => useResultAlerts.getState().setEnabled(v)} testID="result-alerts-switch" />
       </View>
-      <Text style={[styles.note, { color: colors.textSecondary }]}>When a task Atlas ran finds something, a notification shows the start of it. Not during quiet hours.</Text>
+      <Text style={[styles.note, { color: colors.textSecondary }]}>When a task Atlantis ran finds something, a notification shows the start of it. Not during quiet hours.</Text>
     </View>
   );
 }

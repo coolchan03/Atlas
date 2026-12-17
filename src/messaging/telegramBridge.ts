@@ -29,10 +29,10 @@ export interface BridgeDeps {
 }
 
 export const HELP_TEXT = [
-  'Send me a message and Atlas answers it here, using the model on your computer.',
-  'When Atlas wants to run a command or change a file on your computer, I send you Approve and Decline buttons.',
+  'Send me a message and Atlantis answers it here, using the model on your computer.',
+  'When Atlantis wants to run a command or change a file on your computer, I send you Approve and Decline buttons.',
   '/approvals lists questions that are waiting.',
-  'Answers from here are plain text: Atlas does not use its tools for messages sent from Telegram.',
+  'Answers from here are plain text: Atlantis does not use its tools for messages sent from Telegram.',
 ].join('\n');
 
 /** "/start ABCD-2345", "/start@bot ABCD2345" or just the code. */
@@ -48,11 +48,11 @@ async function pairFrom(msg: TgMessage, deps: BridgeDeps): Promise<void> {
   const { verdict, pending } = checkPairing(pairing, typed, deps.now());
   if (verdict.ok) {
     deps.paired(msg.chat.id, msg.from?.username ?? msg.from?.first_name ?? null);
-    await deps.send(msg.chat.id, `Paired with Atlas.\n\n${HELP_TEXT}`);
+    await deps.send(msg.chat.id, `Paired with Atlantis.\n\n${HELP_TEXT}`);
     return;
   }
   deps.failedTry(pending);
-  const why = verdict.reason === 'expired' ? 'That code has run out. Make a new one in Atlas.' : verdict.reason === 'locked' ? 'Too many wrong tries. Make a new code in Atlas.' : 'That code does not match. Check it in Atlas and send it again.';
+  const why = verdict.reason === 'expired' ? 'That code has run out. Make a new one in Atlantis.' : verdict.reason === 'locked' ? 'Too many wrong tries. Make a new code in Atlantis.' : 'That code does not match. Check it in Atlantis and send it again.';
   await deps.send(msg.chat.id, why);
 }
 
@@ -66,13 +66,13 @@ async function answerMessage(msg: TgMessage, deps: BridgeDeps): Promise<void> {
     await deps.send(chat, waiting.length ? `${waiting.length} waiting. The buttons are on the messages above.` : 'Nothing is waiting for your yes.');
     return;
   }
-  if (!deps.state().answer) { await deps.send(chat, 'Answering messages from Telegram is turned off in Atlas.'); return; }
-  await deps.send(chat, 'Got it. Atlas is writing an answer on your computer.');
+  if (!deps.state().answer) { await deps.send(chat, 'Answering messages from Telegram is turned off in Atlantis.'); return; }
+  await deps.send(chat, 'Got it. Atlantis is writing an answer on your computer.');
   let answer: string;
   try {
     answer = await deps.ask(text);
   } catch (e) {
-    await deps.send(chat, `Atlas could not answer: ${e instanceof Error ? e.message : String(e)}`);
+    await deps.send(chat, `Atlantis could not answer: ${e instanceof Error ? e.message : String(e)}`);
     return;
   }
   for (const part of splitForTelegram(answer)) await deps.send(chat, part);

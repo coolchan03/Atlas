@@ -186,4 +186,17 @@ describe('SettingsScreen', () => {
     });
     expect(mockDispatch).toHaveBeenCalled();
   });
+
+  it('groups settings into eleven categories and finds pages and single settings by search', () => {
+    const { getByTestId, queryByTestId, getAllByTestId } = render(<SettingsScreen />);
+    ['appearance', 'models', 'agents', 'projects', 'memory', 'tools', 'privacy', 'performance', 'accessibility', 'advanced', 'diagnostics']
+      .forEach((id) => expect(getByTestId(`settings-cat-${id}`)).toBeTruthy());
+    fireEvent.changeText(getByTestId('settings-search'), 'temperature');
+    expect(getByTestId('settings-results')).toBeTruthy();
+    expect(queryByTestId('settings-cat-models')).toBeNull();
+    fireEvent.press(getAllByTestId(/^settings-result-/)[0]);
+    expect(mockNavigate).toHaveBeenCalled();
+    fireEvent.changeText(getByTestId('settings-search'), 'qqzzx');
+    expect(getByTestId('settings-no-match')).toBeTruthy();
+  });
 });

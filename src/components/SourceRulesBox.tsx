@@ -52,7 +52,7 @@ export const SourceRulesFields: React.FC<{ value: SourceSetup; onChange: (patch:
       <TextInput value={rules} editable={!disabled} onChangeText={(v) => { setRules(v); update({ sourceRules: v.slice(0, 4000) }); }} multiline testID="source-rules-input" placeholder="For example: a filing outranks news about it; treat anything older than a week as stale" placeholderTextColor={colors.textMuted}
         style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />
       <Text style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }}>How to use each document (optional)</Text>
-      <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.meta }}>Write one sentence per document, in your own words. Atlas reads which document each sentence names. It understands: the most up to date, only the general rules, all of it, and leave it out. A document you name is marked that way whenever the AI reads it.</Text>
+      <Text style={{ color: colors.textMuted, ...TYPOGRAPHY.meta }}>Write one sentence per document, in your own words. Atlantis reads which document each sentence names. It understands: the most up to date, only the general rules, all of it, and leave it out. A document you name is marked that way whenever the AI reads it.</Text>
       <TextInput value={guide} editable={!disabled} onChangeText={(v) => { setGuide(v); update({ sourceGuide: v.slice(0, 4000) }); }} multiline testID="source-guide-input"
         placeholder={GUIDE_EXAMPLE} placeholderTextColor={colors.textMuted}
         style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]} />

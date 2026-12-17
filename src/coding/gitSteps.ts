@@ -75,7 +75,7 @@ async function appliesHere(run: Run, folder: string, confirm: Confirm): Promise<
   const said = state.folders[folder];
   if (said) return said === 'yes';
   const yes = await confirm('Use git steps in this folder?',
-    `${folder} is a git repo. Atlas can work on a branch of its own for each coding chat and commit each step there, with only the files it wrote. Nothing is pushed until you approve a pull request, and Atlas never merges it.`,
+    `${folder} is a git repo. Atlantis can work on a branch of its own for each coding chat and commit each step there, with only the files it wrote. Nothing is pushed until you approve a pull request, and Atlantis never merges it.`,
     'Use git steps');
   useGitSteps.getState().answer(folder, yes);
   return yes;
@@ -160,6 +160,6 @@ export async function openStepsPullRequest({ chatId, folder, title, body, run, c
   const repo = remote.ok ? githubRepoOf(remote.out) : null;
   if (!repo) return `Pushed ${branch}. The remote is not on GitHub, so open the pull request on its own site.`;
   const url = await open(repo, { head: branch, base, title: title.trim() || commitTitle(commits.split('\n')[0]?.replace(/^\w+\s/, '') ?? branch), body }).catch(() => null);
-  if (url) return `Opened the pull request: ${url}\nIt waits for your review. Atlas will not merge it.`;
+  if (url) return `Opened the pull request: ${url}\nIt waits for your review. Atlantis will not merge it.`;
   return `Pushed ${branch}. To open the pull request, go to https://github.com/${repo.owner}/${repo.repo}/compare/${base}...${branch}?expand=1 (Atlas has no GitHub token for this repo in the GitHub screen).`;
 }

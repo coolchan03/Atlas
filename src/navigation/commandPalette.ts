@@ -6,8 +6,10 @@
 export interface PaletteItem {
   id: string;
   label: string;
-  /** 'screen' opens a route, 'action' runs a named action. */
-  kind: 'screen' | 'action';
+  /** 'screen' opens a route, 'action' runs a named action; 'chat', 'project' and 'artifact' open that item (ids `kind:id`). */
+  kind: 'screen' | 'action' | 'chat' | 'project' | 'artifact';
+  /** Second line, such as the project a chat is in. */
+  detail?: string;
   /** Extra words that match too (e.g. 'settings' for the Settings screen). */
   keywords?: string[];
 }
@@ -49,3 +51,25 @@ export function rankPaletteItems(items: PaletteItem[], query: string, limit = 20
   scored.sort((a, b) => b.score - a.score || a.index - b.index);
   return scored.slice(0, limit).map((s) => s.item);
 }
+
+export const KIND_LABELS: Record<PaletteItem['kind'], string> = { screen: 'Screen', action: 'Action', chat: 'Chat', project: 'Project', artifact: 'Artifact' };
+
+/** Chats, projects and artifacts as palette entries, so the palette also finds things by name. Newest chats first, capped. */
+export function itemEntries(
+  { chats, projects, artifacts }: {
+    chats: Array<{ id: string; title: string; updatedAt: string }>;
+    projects: Array<{ id: string; name: string }>;
+    artifacts: Array<{ id: string; title: string }>;
+  },
+  limit = 40,
+): PaletteItem[] {
+  const recent = [...chats].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit);
+  return [
+    ...recent.map((c) => ({ id: `chat:${c.id}`, label: c.title || 'New chat', kind: 'chat' as const })),
+    ...projects.slice(0, limit).map((p) => ({ id: `project:${p.id}`, label: p.name, kind: 'project' as const })),
+    ...artifacts.slice(0, limit).map((a) => ({ id: `artifact:${a.id}`, label: a.title, kind: 'artifact' as const })),
+  ];
+}
+
+/** Moves the highlighted row with the arrow keys, wrapping at the ends. */
+export const stepSelection = (index: number, count: number, step: 1 | -1): number => (count ? (index + step + count) % count : 0);

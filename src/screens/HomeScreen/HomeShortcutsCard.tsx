@@ -238,7 +238,7 @@ export function HomeShortcutsCard({ navigation }: { navigation: any }) {
         </TouchableOpacity>
       </View>
       {!shortcuts.length && !open && (
-        <Text style={[styles.small, { color: colors.textSecondary }]}>Each widget you add appears as a tile in the list above, with the icon you pick. Make as many call buttons as you like, each with its own agent, model, project and chat, or resume a chat, or control music. Everything stays within Atlas.</Text>
+        <Text style={[styles.small, { color: colors.textSecondary }]}>Each widget you add appears as a tile in the list above, with the icon you pick. Make as many call buttons as you like, each with its own agent, model, project and chat, or resume a chat, or control music. Everything stays within Atlantis.</Text>
       )}
       {shortcuts.map((widget) => {
         const agent = agents.find((a) => a.id === widget.agentId)?.name || 'Default assistant';

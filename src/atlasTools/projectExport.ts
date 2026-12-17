@@ -57,7 +57,7 @@ export function validateProjectFile(value: unknown): ProjectFile {
   const d = value as ProjectFile;
   const id = d?.project?.id;
   if (!d || d.format !== MAGIC || d.version !== 1 || typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id) || typeof d.project.name !== 'string')
-    throw new Error('This is not an Atlas project file.');
+    throw new Error('This is not an Atlantis project file.');
   if (d.project.pinVerifier || d.project.protectedBlob) throw new Error('This file holds a protected project, which cannot be restored this way.');
   if (!Array.isArray(d.conversations) || d.conversations.length > MAX_CHATS) throw new Error('The project file has an invalid chat list.');
   for (const c of d.conversations) {

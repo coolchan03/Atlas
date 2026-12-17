@@ -124,8 +124,8 @@ export async function writeProjectBundle(projectId: string, dir: string, db: Lea
 /** Problems with a manifest and the files actually found, or an empty list. Pure. */
 function bundleProblems(manifest: unknown, found: Record<string, { size: number; sha256: string }>): string[] {
   const m = manifest as BundleManifest;
-  if (!m || m.format !== BUNDLE_FORMAT) return ['This is not an Atlas project bundle.'];
-  if (!Number.isInteger(m.version) || m.version > VERSION) return ['This bundle was made by a newer Atlas. Update Atlas to open it.'];
+  if (!m || m.format !== BUNDLE_FORMAT) return ['This is not an Atlantis project bundle.'];
+  if (!Number.isInteger(m.version) || m.version > VERSION) return ['This bundle was made by a newer Atlantis. Update Atlantis to open it.'];
   if (!SAFE_ID.test(String(m.project?.id)) || !Array.isArray(m.files)) return ['The bundle\'s list of files is damaged.'];
   const problems: string[] = [];
   const required = ['project.json', 'learning/subjects.json', 'learning/claims.jsonl', 'learning/reports.json', 'documents/index.json'];

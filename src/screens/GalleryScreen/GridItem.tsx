@@ -5,6 +5,7 @@ import { AnimatedEntry } from '../../components/AnimatedEntry';
 import { useThemedStyles } from '../../theme';
 import { GeneratedImage } from '../../types';
 import { createStyles, galleryCell, galleryColumns } from './styles';
+import { ON_COLOR } from '../../design/hues';
 
 interface GalleryGridItemProps {
   item: GeneratedImage;
@@ -42,7 +43,7 @@ export const GalleryGridItem: React.FC<GalleryGridItemProps> = ({
         {isSelectMode && (
           <View style={[styles.selectionOverlay, isSelected && styles.selectionOverlaySelected]}>
             <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
-              {isSelected && <Icon name="check" size={14} color="#fff" />}
+              {isSelected && <Icon name="check" size={14} color={ON_COLOR} />}
             </View>
           </View>
         )}

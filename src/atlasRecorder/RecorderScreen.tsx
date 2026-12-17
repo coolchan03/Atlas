@@ -48,7 +48,7 @@ export const RecorderScreen: React.FC = () => {
   // The recording indicator lives on this screen, so leaving it means stopping first.
   const back = () => {
     if (phase !== 'recording') { navigation.goBack(); return; }
-    Alert.alert('Stop recording?', 'Atlas only records while this screen is open.', [
+    Alert.alert('Stop recording?', 'Atlantis only records while this screen is open.', [
       { text: 'Keep recording', style: 'cancel' },
       { text: 'Stop and save', onPress: () => { recorderService.stop().catch(fail('Could not save the recording')).finally(() => navigation.goBack()); } },
     ]);
@@ -103,7 +103,7 @@ export const RecorderScreen: React.FC = () => {
                     <Icon name="square" size={32} color={colors.background} />
                   </TouchableOpacity>
                   <Button title="Discard" variant="ghost" size="small" onPress={() => recorderService.discard()} />
-                  <Text style={styles.meta}>Keep Atlas open while recording.</Text>
+                  <Text style={styles.meta}>Keep Atlantis open while recording.</Text>
                 </>
               ) : (
                 <>

@@ -5,6 +5,7 @@ import { documentService } from '../services/documentService';
 import { ragService } from '../services/rag';
 import { resolvePickedFileUri } from '../utils/resolvePickedFileUri';
 import { trackTask, useTasks } from '../tasks/taskRegistry';
+import { HUE } from '../design/hues';
 
 /** Documents a learning cycle reads from: files picked on the phone, or everything in the Atlas folder, indexed into a project. */
 export interface AddResult { added: string[]; skipped: string[]; failed: Array<{ name: string; reason: string }> }
@@ -18,7 +19,7 @@ export function projectForSubject(subject: string): string {
   const store = useProjectStore.getState();
   const found = store.projects.find((p) => p.name === name);
   if (found) return found.id;
-  return store.createProject({ name, description: `Documents the ${subject.trim() || 'AI'} expert learns from.`, systemPrompt: '', icon: '#1D4ED8' } as any).id;
+  return store.createProject({ name, description: `Documents the ${subject.trim() || 'AI'} expert learns from.`, systemPrompt: '', icon: HUE.blue700 } as any).id;
 }
 
 /** Every file under `dir` that Atlas can read, one level of folders at a time (the Converted folder is skipped: it only holds copies). */
@@ -60,7 +61,7 @@ export async function addFilesToProject(o: {
   const { projectId, files, onProgress, index = (p) => ragService.indexDocument(p) } = o;
   const project = useProjectStore.getState().projects.find((p) => p.id === projectId);
   const protectedScope = !!(project?.pinVerifier || project?.protectedBlob);
-  const result = await trackTask({ type: 'import', title: `Adding ${files.length} file${files.length === 1 ? '' : 's'} to ${project?.name ?? 'a project'}`, protectedScope, retryable: true }, async (ctl) => {
+  const result = await trackTask({ type: 'import', title: `Adding ${files.length} file${files.length === 1 ? '' : 's'} to ${project?.name ?? 'a project'}`, protectedScope, retryable: true, link: { label: 'Open the project', route: 'ProjectDetail', params: { projectId } } }, async (ctl) => {
     const existing: Array<{ name: string; path?: string }> = await ragService.getDocumentsByProject(projectId);
     const have = new Set(existing.map((d) => d.name));
     const out: AddResult = { added: [], skipped: [], failed: [] };

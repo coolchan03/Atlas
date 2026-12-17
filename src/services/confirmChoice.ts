@@ -13,7 +13,7 @@ export function askChoice(title: string, message: string, options: { allowAlways
     const answer = (d: Decision) => {
       if (settled) {
         // The dialog outlived its wait: the action already counted as no. Say so, instead of a tap that silently does nothing.
-        if (d !== 'deny') Alert.alert('Too late', 'Atlas stopped waiting for that answer, so nothing was done. Ask again if you still want it.');
+        if (d !== 'deny') Alert.alert('Too late', 'Atlantis stopped waiting for that answer, so nothing was done. Ask again if you still want it.');
         return;
       }
       settled = true;

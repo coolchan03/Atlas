@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { useTheme } from '../theme';
+import { useMotionReduced } from '../design/motion';
 
 interface ThinkingIndicatorProps {
   text?: string;
@@ -15,8 +16,11 @@ export const ThinkingIndicator: React.FC<ThinkingIndicatorProps> = ({
   const dot1Anim = useRef(new Animated.Value(0.3)).current;
   const dot2Anim = useRef(new Animated.Value(0.3)).current;
   const dot3Anim = useRef(new Animated.Value(0.3)).current;
+  const still = useMotionReduced();
 
   useEffect(() => {
+    // Reduced motion: the dots stand still, fully shown.
+    if (still) { [dot1Anim, dot2Anim, dot3Anim].forEach((d) => d.setValue(1)); return undefined; }
     const duration = 400;
     const sequence = Animated.loop(
       Animated.sequence([
@@ -48,7 +52,7 @@ export const ThinkingIndicator: React.FC<ThinkingIndicatorProps> = ({
       sequence3.stop();
     };
 
-  }, [dot1Anim, dot2Anim, dot3Anim]);
+  }, [dot1Anim, dot2Anim, dot3Anim, still]);
 
   return (
     <View style={styles.thinkingContainer}>

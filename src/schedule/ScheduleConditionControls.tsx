@@ -12,7 +12,7 @@ export function ScheduleConditionPicker({ value = 'any', onChange }: { value?: R
   const { colors } = useTheme();
   return <View style={styles.group}>
     <Text style={{ color: colors.text }}>Run condition</Text>
-    <Text style={{ color: colors.textSecondary }}>If the condition is not met, the task waits. The scheduled notification still opens Atlas; execution requires the app to be running.</Text>
+    <Text style={{ color: colors.textSecondary }}>If the condition is not met, the task waits. The scheduled notification still opens Atlantis; execution requires the app to be running.</Text>
     <View style={styles.row}>
       {CONDITIONS.map(condition => <TouchableOpacity key={condition} accessibilityRole="button" accessibilityState={{ selected: value === condition }} testID={`task-condition-${condition}`}
         onPress={() => onChange(condition)} style={[styles.chip, { borderColor: value === condition ? colors.primary : colors.border }]}>

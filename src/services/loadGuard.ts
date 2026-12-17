@@ -212,7 +212,7 @@ export function recoverFromPreviousRun(now: number = Date.now()): Promise<CrashR
       const before = Object.keys(state.crashes).length;
       prune(now);
       if (recovered && !state.crashes[recovered.signature]) {
-        logger.log('[LOAD-GUARD] that crash happened in an older build of Atlas, so it is not held against this one');
+        logger.log('[LOAD-GUARD] that crash happened in an older build of Atlantis, so it is not held against this one');
         recovered = null;
       }
       if (crumb || Object.keys(state.crashes).length !== before) await persist();
@@ -290,7 +290,7 @@ export function planLoad(requested: LoadConfig, opts: { explicitBackend: boolean
   if (!isQuarantined(requested)) return plan(requested, false);
 
   const crash = crashFor(requested) as CrashRecord;
-  const why = `Atlas closed while ${STAGE_LABEL[crash.stage]}${describeMemory(crash)} last time`;
+  const why = `Atlantis closed while ${STAGE_LABEL[crash.stage]}${describeMemory(crash)} last time`;
   const optional = requested.mtp || requested.vision;
   const dropped = [requested.mtp ? 'MTP drafting' : '', requested.vision ? 'the picture file' : ''].filter(Boolean).join(' and ');
 
@@ -324,7 +324,7 @@ export function planLoad(requested: LoadConfig, opts: { explicitBackend: boolean
     return plan({ ...requested, mtp: false, vision: false }, true);
   }
   const tried = isRiskyMemory(requested) ? 'with an f16 cache and flash attention off' : 'with nothing extra switched on';
-  notes.push(`${why} even on the CPU ${tried}, so Atlas will not try this exact file again automatically. The file may be damaged or unsupported by this build. Re-download it, or choose another model. You can retry from Settings → Safe Model Loading → Forget crash history.`);
+  notes.push(`${why} even on the CPU ${tried}, so Atlantis will not try this exact file again automatically. The file may be damaged or unsupported by this build. Re-download it, or choose another model. You can retry from Settings → Safe Model Loading → Forget crash history.`);
   return plan({ ...requested, mtp: false, vision: false }, true);
 }
 
@@ -333,10 +333,10 @@ export function describeLoadHealth(): { crashes: CrashRecord[]; lastFailure: Fai
   const crashes = Object.values(state.crashes).sort((a, b) => b.lastAt - a.lastAt);
   const lastFailure = state.failures.length ? state.failures[state.failures.length - 1] : null;
   const name = (p: string): string => p.split('/').pop() ?? p;
-  let summary = 'No model load has crashed Atlas recently.';
+  let summary = 'No model load has crashed Atlantis recently.';
   if (crashes.length) {
     const c = crashes[0];
-    summary = `Atlas closed while ${STAGE_LABEL[c.stage]}${describeMemory(c)} for ${name(c.modelPath)} (${c.backend}${c.mtp ? ', MTP' : ''}${c.vision ? ', pictures' : ''}). ${c.prompt ? ' The reply was reading a prompt of '.concat(String(c.prompt.chars), ' characters in ', String(c.prompt.messages), ' messages.') : ''} That setup is now loaded more carefully.${c.exitReason ? ' The system says '.concat(String(c.exitReason), '.') : ''}`;
+    summary = `Atlantis closed while ${STAGE_LABEL[c.stage]}${describeMemory(c)} for ${name(c.modelPath)} (${c.backend}${c.mtp ? ', MTP' : ''}${c.vision ? ', pictures' : ''}). ${c.prompt ? ' The reply was reading a prompt of '.concat(String(c.prompt.chars), ' characters in ', String(c.prompt.messages), ' messages.') : ''} That setup is now loaded more carefully.${c.exitReason ? ' The system says '.concat(String(c.exitReason), '.') : ''}`;
   } else if (lastFailure) {
     summary = `The last load of ${name(lastFailure.modelPath)} failed while ${STAGE_LABEL[lastFailure.stage]}: ${lastFailure.message}`;
   }

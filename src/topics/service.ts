@@ -135,7 +135,7 @@ async function askUntil<T>(prompt: { system: string; user: string }, read: (raw:
     if (value) return value;
     logger.warn(`[LESSON] ${what}: the reply could not be read (try ${attempt + 1} of ${MAX_TRIES}); ${raw.length} characters received.`);
   }
-  throw new Error(`The AI did not write ${what} in a form Atlas can use. Try again, or use a bigger model.`);
+  throw new Error(`The AI did not write ${what} in a form Atlantis can use. Try again, or use a bigger model.`);
 }
 
 /** Plans a course for the request and saves it. Returns its id. */
@@ -380,7 +380,7 @@ export async function gradeAnswer(input: { task: string; model: string; rubric: 
  */
 export async function findSources(topic: string, goal: string, onStep: (m: string) => void = () => undefined): Promise<CourseSource[]> {
   const { offGridOn } = require('../atlasTools/offGrid');
-  if (offGridOn()) throw new Error('Off-grid mode is on, so Atlas will not look online. Turn it off, or add your own notes instead.');
+  if (offGridOn()) throw new Error('Off-grid mode is on, so Atlantis will not look online. Turn it off, or add your own notes instead.');
   const { searchWeb } = require('../services/tools/webSearchProviders');
   const { braveSearch, readPage } = require('../services/tools/handlers');
   onStep('Searching the web…');

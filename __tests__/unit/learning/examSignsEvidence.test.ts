@@ -145,7 +145,7 @@ describe('only comparable runs are compared', () => {
   });
 
   it('refuses to compare a run with recorded context against one without', () => {
-    expect(improvementSummary([run('memory', 0.9, ctx()), run('baseline', 0.5)])).toMatch(/saved before Atlas recorded/);
+    expect(improvementSummary([run('memory', 0.9, ctx()), run('baseline', 0.5)])).toMatch(/saved before Atlantis recorded/);
   });
 
   it('two runs from before context was recorded still compare (nothing to contradict)', () => {

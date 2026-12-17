@@ -241,7 +241,7 @@ export function isNativeLlamaRuntimeError(message: string): boolean {
 
 function throwNativeLlamaRuntimeError(message: string): never {
   throw new Error(
-    `Atlas's native LLM runtime is unavailable. This is an app installation/build problem, not a problem with this model.\n\nNative runtime error: ${message}`,
+    `Atlantis's native LLM runtime is unavailable. This is an app installation/build problem, not a problem with this model.\n\nNative runtime error: ${message}`,
   );
 }
 

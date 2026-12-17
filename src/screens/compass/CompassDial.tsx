@@ -1,11 +1,12 @@
 import React from 'react';
 import Svg, { Circle, G, Line, Polygon, Text as SvgText } from 'react-native-svg';
+import { HUE, ON_COLOR, glaze } from '../../design/hues';
 
 // The dial is a fixed black-and-white instrument so it reads the same in every theme.
-export const DIAL_INK = '#FFFFFF';
-const DIAL_DIM = '#9A9A9A';
-const DIAL_BUBBLE = 'rgba(255,255,255,0.22)';
-const TARGET = '#34D399';
+export const DIAL_INK = ON_COLOR;
+const DIAL_DIM = HUE.gray350;
+const DIAL_BUBBLE = glaze(0.22);
+const TARGET = HUE.emerald400;
 
 interface Props {
   size: number;

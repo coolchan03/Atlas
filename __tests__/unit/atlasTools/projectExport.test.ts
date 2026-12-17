@@ -39,9 +39,9 @@ describe('one project in one file', () => {
     const s = setup();
     const good = { format: 'OffGridAtlasProject', version: 1, createdAt: 'x', project: project('a'), conversations: [chat('c1', 'a')], files: [] };
     expect(s.validateProjectFile(good).project.id).toBe('a');
-    expect(() => s.validateProjectFile({ ...good, format: 'other' })).toThrow(/not an Atlas project file/);
+    expect(() => s.validateProjectFile({ ...good, format: 'other' })).toThrow(/not an Atlantis project file/);
     expect(() => s.validateProjectFile({ ...good, project: project('a', { pinVerifier: 'v' }) })).toThrow(/protected/);
-    expect(() => s.validateProjectFile({ ...good, project: project('../x') })).toThrow(/not an Atlas project file/);
+    expect(() => s.validateProjectFile({ ...good, project: project('../x') })).toThrow(/not an Atlantis project file/);
     expect(() => s.validateProjectFile({ ...good, conversations: [chat('c2', 'other')] })).toThrow(/does not belong/);
   });
 

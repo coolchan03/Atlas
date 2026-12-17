@@ -8,11 +8,12 @@ import { dueItems, nextIntervalLabel, streakFrom, useStudyProgress, type Progres
 import { useStudyStore } from '../../study/engine';
 import { speakAndWait, stop } from '../../atlasVoice/tts';
 import { Banner, BAD, Card, Choice, Finished, GameButton, GOOD, ScoreLine, SourceLinks, Title, useGameColors, useRecord, type GameProps } from './kit';
-const COLOR_FFF = '#fff';
+import { HUE, ON_COLOR } from '../../design/hues';
+const COLOR_FFF = ON_COLOR;
 const FONTWEIGHT_800 = '800';
 const FONTWEIGHT_400 = '400';
-const BACKGROUNDCOLOR_1E3A8A = '#1E3A8A';
-const COLOR_FBBF24 = '#FBBF24';
+const BACKGROUNDCOLOR_1E3A8A = HUE.blue900;
+const COLOR_FBBF24 = HUE.amber400;
 const literalStyles = StyleSheet.create({
   s1: { fontSize: 17, fontWeight: '600', marginBottom: 6 },
   s2: { marginTop: 4 },
@@ -177,15 +178,15 @@ export function JeopardyGame({ result, projectId, onOpenSource }: GameProps) {
 }
 
 // ----------------------------------------------------------------- boss battle
-const BOSS_COLORS = ['#7C3AED', '#DC2626', '#059669', '#D97706', '#2563EB', '#DB2777'];
+const BOSS_COLORS = [HUE.violet600, HUE.red600, HUE.emerald600, HUE.amber600, HUE.blue600, HUE.pink600];
 function BossArt({ n, hurt }: { n: number; hurt: boolean }) {
   const c = BOSS_COLORS[n % BOSS_COLORS.length];
   return (
     <Svg width={140} height={120} viewBox="0 0 140 120">
-      <Path d={n % 2 ? 'M20 110 Q70 -10 120 110 Z' : 'M15 110 Q15 20 70 20 Q125 20 125 110 Z'} fill={hurt ? '#F87171' : c} />
-      <Circle cx={50} cy={60} r={11} fill="#fff" /><Circle cx={90} cy={60} r={11} fill="#fff" />
-      <Circle cx={hurt ? 47 : 52} cy={62} r={5} fill="#111" /><Circle cx={hurt ? 87 : 92} cy={62} r={5} fill="#111" />
-      <Rect x={48} y={85} width={44} height={8} rx={4} fill="#111" />
+      <Path d={n % 2 ? 'M20 110 Q70 -10 120 110 Z' : 'M15 110 Q15 20 70 20 Q125 20 125 110 Z'} fill={hurt ? HUE.red400 : c} />
+      <Circle cx={50} cy={60} r={11} fill={HUE.white} /><Circle cx={90} cy={60} r={11} fill={HUE.white} />
+      <Circle cx={hurt ? 47 : 52} cy={62} r={5} fill={HUE.gray900} /><Circle cx={hurt ? 87 : 92} cy={62} r={5} fill={HUE.gray900} />
+      <Rect x={48} y={85} width={44} height={8} rx={4} fill={HUE.gray900} />
       {n % 3 === 0 && <Path d="M40 25 L50 5 L58 22 M82 22 L90 5 L100 25" stroke={c} strokeWidth={6} fill="none" />}
     </Svg>
   );

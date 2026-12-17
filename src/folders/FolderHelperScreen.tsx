@@ -61,7 +61,7 @@ export const FolderHelperScreen: React.FC = () => {
     setPlan(moves);
   });
 
-  const move = () => Alert.alert('Move these files?', `${plan!.length} files will be moved into folders inside ${folder!.label}. Nothing is deleted, and you can undo it while Atlas stays open.`, [
+  const move = () => Alert.alert('Move these files?', `${plan!.length} files will be moved into folders inside ${folder!.label}. Nothing is deleted, and you can undo it while Atlantis stays open.`, [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Move files', onPress: () => run('Moving files', async () => {
       const { moved, failed } = await applyMoves(folder!.dir, plan!);

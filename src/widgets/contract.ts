@@ -9,7 +9,7 @@ export const MAX_TITLE_CHARS = 32;
 
 export interface WidgetContent { title: string; lines: string[] }
 
-export const EMPTY_WIDGET: WidgetContent = { title: 'Atlas', lines: [] };
+export const EMPTY_WIDGET: WidgetContent = { title: 'Atlantis', lines: [] };
 
 const clip = (s: string, n: number) => s.replace(/\s+/g, ' ').trim().slice(0, n);
 

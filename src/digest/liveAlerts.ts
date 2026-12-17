@@ -40,7 +40,7 @@ export async function checkLiveAlertsOnce(): Promise<string | null> {
   const snapshot = keepUnreachable(before, { pullRequests: now.pullRequests, failedRuns: now.failedRuns }, skipped);
   useLiveAlerts.getState().setSnapshot(snapshot);
   const text = githubWatchText(newGitHubItems(before, snapshot));
-  if (text) await notify('Atlas: GitHub', text);
+  if (text) await notify('Atlantis: GitHub', text);
   return text;
 }
 

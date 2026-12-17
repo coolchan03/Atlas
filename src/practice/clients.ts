@@ -126,7 +126,7 @@ export function practiceAlarms(clients: Client[], now: number): PracticeAlarm[] 
   for (const c of clients) for (const d of c.deadlines.filter((x) => !x.done)) {
     for (const before of [3, 0]) {
       const at = d.due - before * DAY + 9 * 60 * 60 * 1000;
-      if (at > now) out.push({ id: `practice:${d.id}:${before}`, at, title: `${c.name}: ${d.label}`, body: before ? `Due in ${before} days. Tap to open Atlas.` : 'Due today. Tap to open Atlas.' });
+      if (at > now) out.push({ id: `practice:${d.id}:${before}`, at, title: `${c.name}: ${d.label}`, body: before ? `Due in ${before} days. Tap to open Atlantis.` : 'Due today. Tap to open Atlantis.' });
     }
   }
   return out.sort((a, b) => a.at - b.at).slice(0, 40);

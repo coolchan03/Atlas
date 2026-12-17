@@ -34,7 +34,7 @@ export const ExportSection: React.FC = () => {
       {button('Training data', 'export-training', async () => {
         const r = await exportTrainingFiles(baseModel);
         const c = r.manifest.counts;
-        return `${c.train + c.validation + c.test} examples (${c.train} train, ${c.validation} validation, ${c.test} test) saved to ${r.dir}. Atlas has not trained anything: see manifest.json for what training needs.`;
+        return `${c.train + c.validation + c.test} examples (${c.train} train, ${c.validation} validation, ${c.test} test) saved to ${r.dir}. Atlantis has not trained anything: see manifest.json for what training needs.`;
       })}
     </View>
   );

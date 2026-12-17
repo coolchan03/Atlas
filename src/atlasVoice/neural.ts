@@ -232,7 +232,7 @@ const setNative = async (choice: VoiceChoice): Promise<number> => {
   if (!referenceCanSpeak(id, referenceId)) throw new Error('Pocket TTS needs a recorded voice sample of about 5 to 12 seconds.');
   const n = nativeVoice(id, sid);
   if (isPocketVoiceId(id)) {
-    if (!Native.activateClonedVoice) throw new Error('Cloning requires an updated Android version of Atlas.');
+    if (!Native.activateClonedVoice) throw new Error('Cloning requires an updated Android version of Atlantis.');
     const count: number = await Native.activateClonedVoice(id, n.sid, n.style, referenceId, effectiveSteps(steps));
     if (count === 0) throw new Error('Voice selection was superseded by another choice.');
     return count;

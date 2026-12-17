@@ -45,7 +45,7 @@ export function CameraPanel({ shared }: { shared?: { uri: string; mime: string }
 
   return (
     <View style={styles.gap} testID="translator-camera">
-      <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>Point the camera at a sign, menu or page. Atlas reads the text and translates it into {languageFor(to).name}.</Text>
+      <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }}>Point the camera at a sign, menu or page. Atlantis reads the text and translates it into {languageFor(to).name}.</Text>
       {!choices.selectedCanSee && (
         <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="translator-vision-hint">
           <Text style={{ color: colors.text, ...TYPOGRAPHY.bodySmall }}>

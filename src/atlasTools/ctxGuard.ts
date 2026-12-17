@@ -85,7 +85,7 @@ async function recoverAfterCrash(): Promise<string | null> {
     if (!p || Date.now() - p.at > 24 * 3600e3 || p.tried <= p.good) return null;
     if (requestedCtx(p.engine) !== p.tried) return null; // already changed since
     setBack(p.engine, p.good);
-    return `Atlas closed while loading the model with memory size ${k(p.tried)} - that's too much for this phone with this model. It's set back to ${k(p.good)}.`;
+    return `Atlantis closed while loading the model with memory size ${k(p.tried)} - that's too much for this phone with this model. It's set back to ${k(p.good)}.`;
   } catch { return null; }
 }
 

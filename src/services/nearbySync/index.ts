@@ -268,7 +268,7 @@ class NearbySyncService {
     let ownsBusy = false;
     try {
       syncLog(this.deviceId, message.peerId, `recv ${message.payload.slice(0, 16)} ${message.payload.length}b newPair=${message.newPair}`);
-      if (!this.enabled || !this.active || this.isLocked()) throw new Error('Offline sync is paused while Atlas is locked');
+      if (!this.enabled || !this.active || this.isLocked()) throw new Error('Offline sync is paused while Atlantis is locked');
       if (message.newPair) {
         this.pairing = true; // no background sync starts while the person checks the code
         try {
@@ -408,7 +408,7 @@ class NearbySyncService {
     });
   }
   async joinInvitation(uri: string) {
-    if (this.isLocked()) throw new Error('Unlock Atlas first, then pair again.');
+    if (this.isLocked()) throw new Error('Unlock Atlantis first, then pair again.');
     if (!this.enabled) await this.setEnabled(true);
     if (!this.running) await this.run();
     // The minute-by-minute sync may be busy with an old pairing that no longer answers. Wait for it rather than failing.
@@ -483,7 +483,7 @@ export async function scanPairingCode(): Promise<string | null> {
   const { PermissionsAndroid } = require('react-native');
   const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA);
   if (granted === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
-    throw new Error('The camera is turned off for Atlas. Allow it in Android Settings > Apps > Atlas > Permissions, then scan again.');
+    throw new Error('The camera is turned off for Atlantis. Allow it in Android Settings > Apps > Atlantis > Permissions, then scan again.');
   }
   if (granted !== PermissionsAndroid.RESULTS.GRANTED) throw new Error('Camera permission is needed to scan the code.');
   return NativeModules.AtlasQrScanner.scan('atlas://sync?', 'Point the camera at the QR code on the other device');

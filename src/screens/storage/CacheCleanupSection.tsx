@@ -27,7 +27,7 @@ export const CacheCleanupSection: React.FC<{ onChanged?: () => void }> = ({ onCh
   return (
     <Card style={styles.card} testID="cache-cleanup">
       <Text style={[styles.title, { color: colors.text }]}>Free up space</Text>
-      <Text style={[styles.intro, { color: colors.textSecondary }]}>Temporary files Atlas makes again when it needs them.</Text>
+      <Text style={[styles.intro, { color: colors.textSecondary }]}>Temporary files Atlantis makes again when it needs them.</Text>
       {items.map((i) => (
         <TouchableOpacity key={i.id} onPress={() => setPicked((p) => ({ ...p, [i.id]: !p[i.id] }))} accessibilityRole="checkbox" accessibilityState={{ checked: !!picked[i.id] }} testID={`cache-${i.id}`}
           style={styles.row}>

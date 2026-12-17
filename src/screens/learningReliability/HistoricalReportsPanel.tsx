@@ -94,7 +94,7 @@ export function HistoricalReportsPanel({subjectId,revision,running}:{subjectId:s
         <Text style={{color:colors.text}}>{busy?'Scanning':'Reviewed'} {scan.reports} reports, {scan.claims} claims · {scan.conflicts.length} potential conflicts.</Text>
         {scan.limited&&<Text style={{color:colors.textSecondary}}>Some comparisons were limited to protect memory and performance; results are not exhaustive.</Text>}
         {scan.stopped&&<Text style={{color:colors.textSecondary}}>Scan paused. Results cover only the reports processed.</Text>}
-        {scan.more&&<Text style={{color:colors.textSecondary}}>More reports remain. Resume continues with previous comparisons, including after reopening Atlas.</Text>}
+        {scan.more&&<Text style={{color:colors.textSecondary}}>More reports remain. Resume continues with previous comparisons, including after reopening Atlantis.</Text>}
         {scan.conflicts.map((c,i)=><View key={`${c.a.reportId}-${c.b.reportId}-${i}`} style={[s.report,{borderColor:colors.border}]}>
           <Text style={{color:colors.error}}>{c.reason}</Text>
           <Text selectable style={{color:colors.text}}>{c.a.question} · {new Date(c.a.at).toLocaleDateString()}{'\n'}{c.a.text}</Text>

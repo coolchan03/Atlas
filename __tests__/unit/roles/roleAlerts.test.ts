@@ -11,7 +11,7 @@ describe('role hand-off notices', () => {
     const s = state([{ id: 't1', status: 'waiting', attempts: 1, maxAttempts: 3, question: 'Which title?' }], true);
     const first = pendingRoleAlerts(s, true, new Set());
     expect(first).toHaveLength(1);
-    expect(first[0]).toMatchObject({ title: 'Atlas: Writer', body: 'Needs your answer: Which title?' });
+    expect(first[0]).toMatchObject({ title: 'Atlantis: Writer', body: 'Needs your answer: Which title?' });
     expect(pendingRoleAlerts(s, true, new Set([first[0].key]))).toHaveLength(0);
   });
 

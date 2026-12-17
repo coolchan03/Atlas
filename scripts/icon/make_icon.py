@@ -1,7 +1,11 @@
 """Build the Atlas/Atlantis app icon derivatives for Android, iOS, Windows and web.
 
 Run: python3 scripts/icon/make_icon.py
-The checked-in master artwork lives at branding/atlantis-app-icon.png.
+The master artwork is branding/atlantis-app-icon.png, a full-bleed render of
+branding/atlantis-icon-fullbleed.svg, which is traced from Alex's artwork in
+branding/source (see scripts/icon/trace/README.md). Platforms that mask icons
+themselves (Android adaptive, iOS, maskable PWA) get the full-bleed square;
+Windows and plain web icons get the rounded square from the artwork.
 """
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -22,7 +26,7 @@ def masked(size: int, shape: str) -> Image.Image:
     if shape == 'circle':
         draw.ellipse((0, 0, size - 1, size - 1), fill=255)
     else:
-        draw.rounded_rectangle((0, 0, size - 1, size - 1), radius=round(size * 0.2), fill=255)
+        draw.rounded_rectangle((0, 0, size - 1, size - 1), radius=round(size * 0.22), fill=255)
     image.putalpha(mask)
     return image
 
@@ -47,11 +51,11 @@ for name, size in (('logo.png', 512), ('logo@2x.png', 1024), ('logo@3x.png', 153
 
 # Desktop shell, Windows taskbar/tray, and installed PWA icons.
 desktop_build = ROOT / 'desktop' / 'build'
-square(512).save(desktop_build / 'icon.png')
-square(256).save(desktop_build / 'icon.ico', format='ICO', sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)])
+masked(512, 'rounded').save(desktop_build / 'icon.png')
+masked(256, 'rounded').save(desktop_build / 'icon.ico', format='ICO', sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)])
 web_icons = ROOT / 'web' / 'public' / 'icons'
 for size in (48, 72, 96, 128, 144, 152, 192, 256, 384, 512):
-    square(size).save(web_icons / f'icon-{size}.png')
+    masked(size, 'rounded').save(web_icons / f'icon-{size}.png')
 for size in (192, 512):
     square(size).save(web_icons / f'maskable-{size}.png')
 square(180).save(web_icons / 'apple-touch-icon.png')

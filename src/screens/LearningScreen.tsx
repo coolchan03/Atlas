@@ -34,6 +34,7 @@ import { HistoricalReportsPanel } from './learningReliability/HistoricalReportsP
 import { phaseOf } from '../learning/phase';
 import { whatToTry } from '../utils/whatToTry';
 import { LearningPathSection } from '../study/LearningPathSection';
+import { HUE, ON_COLOR } from '../design/hues';
 const literalStyles = StyleSheet.create({
   s1: { marginTop: 0 },
   s2: { fontWeight: '700' },
@@ -122,7 +123,7 @@ export const LearningScreen: React.FC = () => {
   const addItems = useLearningStore((s) => s.addItems);
   const bank = st?.bank || [];
   const count = (k: BankStatus) => bank.filter((b) => b.status === k).length;
-  const STATUS_COLOR: Record<string, string> = { pending: colors.textMuted, approved: colors.primary, answered: '#4D7C0F', uncertain: '#B45309', rejected: colors.error, failed: '#B45309', dropped: colors.textMuted };
+  const STATUS_COLOR: Record<string, string> = { pending: colors.textMuted, approved: colors.primary, answered: HUE.lime700, uncertain: HUE.amber700, rejected: colors.error, failed: HUE.amber700, dropped: colors.textMuted };
   // A tap on a question only opens it; approving, rejecting and removing are separate, labelled buttons.
   const [openQ, setOpenQ] = useState<string | null>(null);
   /** While learning runs, a question the loop may be using (approved or already studied) is left alone. Pending and rejected ones are free to change, so a rejected question can still be approved. */
@@ -304,7 +305,7 @@ export const LearningScreen: React.FC = () => {
           <View style={styles.scoreRow}>
             <Text style={styles.counts}>LLM judge opinions, not verified accuracy (last {Math.min(12, st.scores.length)}): </Text>
             {st.scores.slice(-12).map((v, i) => (
-              <View key={i} style={[styles.bar, { height: 4 + v * 2.6, backgroundColor: v >= 7 ? colors.primary : v >= 5 ? '#D97706' : colors.error }]} />
+              <View key={i} style={[styles.bar, { height: 4 + v * 2.6, backgroundColor: v >= 7 ? colors.primary : v >= 5 ? HUE.amber600 : colors.error }]} />
             ))}
             <Text style={styles.counts}>  avg {(st.scores.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, st.scores.length)).toFixed(1)}/10</Text>
           </View>
@@ -327,7 +328,7 @@ export const LearningScreen: React.FC = () => {
       <TouchableOpacity style={styles.row} accessibilityRole="switch" accessibilityState={{ checked: cfg.keepAwake !== false }} testID="learning-keep-awake"
         onPress={() => setConfig(agentId, { keepAwake: cfg.keepAwake === false })}>
         <Icon name={cfg.keepAwake !== false ? 'check-square' : 'square'} size={18} color={colors.primary} />
-        <Text style={styles.counts}>  Keep the screen on while it learns. When the screen sleeps, Android pauses Atlas and learning stops.</Text>
+        <Text style={styles.counts}>  Keep the screen on while it learns. When the screen sleeps, Android pauses Atlantis and learning stops.</Text>
       </TouchableOpacity>
       <View style={styles.row}>
         <TouchableOpacity
@@ -335,7 +336,7 @@ export const LearningScreen: React.FC = () => {
           disabled={!cfg.topic.trim() && !running}
           style={[styles.bigBtn, { backgroundColor: running ? colors.error : colors.primary }, !cfg.topic.trim() && !running ? styles.dim : undefined]}
         >
-          <Icon name={running ? 'square' : 'play'} size={16} color="#fff" />
+          <Icon name={running ? 'square' : 'play'} size={16} color={ON_COLOR} />
           <Text style={styles.bigBtnText}>{running ? 'Stop' : 'Start learning'}</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={talk} accessibilityRole="button" accessibilityLabel="Talk to the AI about what it has learned" testID="learning-talk"
@@ -359,7 +360,7 @@ export const LearningScreen: React.FC = () => {
       {!folded.reports && (st?.reportLog ?? []).length === 0 && <Text style={styles.counts}>No reports yet. Describe a task above and press Start: each report it writes appears here, with its numbered sources.</Text>}
       {!folded.reports && (st?.reportLog ?? []).slice(0, 30).map((r) => {
         const isOpen = openReport === r.id;
-        const color = r.status === 'pass' ? '#4D7C0F' : r.status === 'fail' ? colors.error : colors.textMuted;
+        const color = r.status === 'pass' ? HUE.lime700 : r.status === 'fail' ? colors.error : colors.textMuted;
         return (
           <TouchableOpacity key={r.id} onPress={() => setOpenReport(isOpen ? null : r.id)} style={styles.bankRow} testID={`learn-report-${r.id}`} accessibilityRole="button" accessibilityState={{ expanded: isOpen }}>
             <View style={[styles.dot, { backgroundColor: color }]} />
@@ -617,7 +618,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   direction: { ...TYPOGRAPHY.bodySmall, color: colors.primary, marginTop: 6 },
   outlineBtn: { borderWidth: 1 },
   bigBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 10, gap: 8 },
-  bigBtnText: { color: '#fff', fontWeight: '600' as const, fontSize: 15 },
+  bigBtnText: { color: ON_COLOR, fontWeight: '600' as const, fontSize: 15 },
   smallBtn: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border },
   smallBtnText: { color: colors.text, fontSize: 13 },
   textbookCard: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, borderWidth: 1, borderColor: colors.primary, borderRadius: 10, padding: SPACING.md, marginTop: SPACING.sm },

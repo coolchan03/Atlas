@@ -51,7 +51,7 @@ export const TelegramScreen: React.FC = () => {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']} testID="telegram-screen">
       <ScreenHeader title="Telegram" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.note}>Message Atlas from your phone, and approve commands and file changes from there when you are away from the computer. Atlas must be open on the computer to answer.</Text>
+        <Text style={styles.note}>Message Atlantis from your phone, and approve commands and file changes from there when you are away from the computer. Atlantis must be open on the computer to answer.</Text>
 
         <Text style={styles.section}>1. Make your own bot</Text>
         <Text style={styles.note}>In Telegram, open @BotFather, send /newbot and follow its two questions. It replies with a bot token. Paste it here. The token stays in this device's secure store.</Text>
@@ -63,7 +63,7 @@ export const TelegramScreen: React.FC = () => {
         <Text style={styles.section}>2. Pair your chat</Text>
         {t.chatId !== null ? (
           <>
-            <Text style={styles.note} testID="telegram-paired">Paired with {t.chatName ? `@${t.chatName}` : 'your Telegram chat'}. Atlas answers only this chat and ignores everyone else.</Text>
+            <Text style={styles.note} testID="telegram-paired">Paired with {t.chatName ? `@${t.chatName}` : 'your Telegram chat'}. Atlantis answers only this chat and ignores everyone else.</Text>
             <Button title="Unpair" variant="secondary" onPress={() => t.unpair()} testID="telegram-unpair" />
           </>
         ) : (
@@ -91,7 +91,7 @@ export const TelegramScreen: React.FC = () => {
         {note ? <Text style={styles.note} testID="telegram-note">{note}</Text> : null}
 
         <Text style={styles.section}>Good to know</Text>
-        <Text style={styles.note}>Messages and approval questions pass through Telegram's servers, so they are not private the way an on-device chat is. Messages sent from Telegram get a plain answer: Atlas does not run tools for them. Approval buttons only answer questions this computer asked, and the first answer counts, here or on the phone.</Text>
+        <Text style={styles.note}>Messages and approval questions pass through Telegram's servers, so they are not private the way an on-device chat is. Messages sent from Telegram get a plain answer: Atlantis does not run tools for them. Approval buttons only answer questions this computer asked, and the first answer counts, here or on the phone.</Text>
         <Text style={styles.note}>Why not WhatsApp or Signal? WhatsApp only offers bots to registered businesses, and Signal has no bot accounts at all, so neither can be connected with a personal account. Telegram lets anyone make a bot in a minute, for free.</Text>
         <Button title="Remove the bot from this device" variant="secondary" onPress={forget} testID="telegram-forget" />
       </ScrollView>
