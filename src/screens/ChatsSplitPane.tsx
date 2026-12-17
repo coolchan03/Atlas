@@ -1,9 +1,14 @@
 /**
- * The chat shown beside the chat list on wide screens. It is the same chat screen as the full-screen one: the pane
- * only gives it the route it would have had when opened from the list, so no chat logic is duplicated.
+ * The chat shown beside the chat list on tablets, unfolded foldables and wide windows. It is the same chat screen as the
+ * full-screen one: the pane only gives it the route it would have had when opened from the list, so no chat logic is duplicated.
+ *
+ * Where the list, the chat and the side panel go (two or three panes, either side of a hinge, above and below a tabletop
+ * fold) is decided by planWorkspace; this file only fills the slots. The open chat lives in the workspace store, so a fold,
+ * rotation or resize that hides its pane brings it back, with its scroll position and draft, when the window grows again.
  */
 import React, { useEffect, useMemo } from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import { NavigationContext, NavigationRouteContext, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { ChatScreen } from './ChatScreen';
 import { callHook, HOOKS } from '../bootstrap/hookRegistry';
@@ -11,27 +16,58 @@ import { useChatStore } from '../stores';
 import { nameChatsInBackground } from '../services/autoChatTitle';
 import { useTheme } from '../theme';
 import { TYPOGRAPHY, SPACING } from '../constants';
+import { useShell } from '../design/useShell';
+import { useShellPrefs } from '../design/shellPrefs';
+import { AdaptivePanes, useWorkspacePane, useWorkspacePlan } from '../tablet/AdaptivePanes';
+import { ContextPane } from '../tablet/ContextPane';
+import { LIST_PANE_WIDTH } from '../tablet/workspacePlan';
+import type { PaneRoute } from '../tablet/workspaceStore';
 
-/** Wide enough for a list column and a readable chat column side by side (Android expanded width is 840 dp). */
+export type { PaneRoute } from '../tablet/workspaceStore';
+export { LIST_PANE_WIDTH } from '../tablet/workspacePlan';
+/** Android expanded width: from here a list and a readable chat fit side by side (kept for callers and tests). */
 export const SPLIT_MIN_WIDTH = 840;
-export const LIST_PANE_WIDTH = 360;
 
-/** The list column and, on wide screens, the chat pane beside it. */
-export const ChatsSplitFrame: React.FC<{ split: boolean; pane: PaneRoute | null; onClose: () => void; children: React.ReactNode }> = ({ split, pane, onClose, children }) => {
+/** True when a chat picked from the list opens in a pane (wide window, or unfolded with a hinge), not full screen. */
+export function useSplitLayout(): boolean {
+  const window = useWindowDimensions();
+  const shell = useShell();
+  const box = useMemo(() => ({ x: shell.navWidth, y: 0, width: Math.max(0, window.width - shell.navWidth), height: window.height }), [shell.navWidth, window.width, window.height]);
+  return useWorkspacePlan(box, { hasMain: false, hasContext: false, noList: false }).opensInPane;
+}
+
+/** Large windows show the side panel on demand (extra-large windows always have room for it). */
+const SidePanelToggle: React.FC = () => {
   const { colors } = useTheme();
+  const { targetSize, widthClass } = useShell();
+  const plan = useWorkspacePane();
+  const open = useShellPrefs((s) => s.inspectorOpen);
+  const toggle = useShellPrefs((s) => s.toggleInspector);
+  if (!plan?.canShowThree || widthClass !== 'large' || plan.mode === 'single') return null;
   return (
-    <View style={styles.row}>
-      <View style={split ? [styles.listPane, { borderRightColor: colors.border }] : styles.listFull}>{children}</View>
-      {split && <ChatsSplitPane pane={pane} onClose={onClose} />}
-    </View>
+    <TouchableOpacity onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded: open }}
+      accessibilityLabel={open ? 'Hide side panel' : 'Show side panel'}
+      style={[styles.toggle, { borderTopColor: colors.border, minHeight: targetSize }]} testID="side-panel-toggle">
+      <Icon name="sidebar" size={18} color={colors.textSecondary} />
+      <Text style={[styles.toggleText, { color: colors.textSecondary }]}>{open ? 'Hide side panel' : 'Show side panel'}</Text>
+    </TouchableOpacity>
   );
 };
 
-export interface PaneRoute { conversationId?: string; privateChat?: boolean }
-
-export function useSplitLayout(): boolean {
-  return useWindowDimensions().width >= SPLIT_MIN_WIDTH;
-}
+/** The list column and, on wide or unfolded screens, the chat pane and the side panel beside it. */
+export const ChatsSplitFrame: React.FC<{ split: boolean; pane: PaneRoute | null; onClose: () => void; children: React.ReactNode }> = ({ pane, onClose, children }) => {
+  return (
+    <AdaptivePanes
+      hostId="chats"
+      testID="chats-workspace"
+      listWidth={LIST_PANE_WIDTH}
+      hasMain={!!pane}
+      list={<View style={styles.list}><View style={styles.list}>{children}</View><SidePanelToggle /></View>}
+      main={<ChatsSplitPane pane={pane} onClose={onClose} />}
+      context={<ContextPane kind="chat" />}
+    />
+  );
+};
 
 export const ChatsSplitPane: React.FC<{ pane: PaneRoute | null; onClose: () => void }> = ({ pane, onClose }) => {
   const { colors } = useTheme();
@@ -76,10 +112,10 @@ const PaneChat: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  row: { flex: 1, flexDirection: 'row' },
-  listPane: { width: LIST_PANE_WIDTH, borderRightWidth: 1 },
-  listFull: { flex: 1 },
+  list: { flex: 1, minHeight: 0 },
   pane: { flex: 1 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl },
   emptyText: { ...TYPOGRAPHY.body, textAlign: 'center' },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, borderTopWidth: StyleSheet.hairlineWidth },
+  toggleText: { ...TYPOGRAPHY.bodySmall },
 });

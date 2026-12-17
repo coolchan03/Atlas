@@ -35,6 +35,7 @@ export function saveCodeToArtifacts({ code, title, language }: { code: string; t
   } else {
     id = store.create({ title: name, format: 'code', language, text: code, source: { conversationId: source.chatId, messageId: source.messageId } });
   }
-  if (openIt) require('../../utils/navigationRef').navigationRef.navigate('Artifacts', { artifactId: id });
+  // Beside the chat on a tablet or unfolded foldable, full screen on a phone.
+  if (openIt) require('../../tablet/workspaceStore').openBeside('Artifacts', { artifactId: id }, name);
   return id;
 }

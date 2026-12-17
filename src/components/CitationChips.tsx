@@ -14,7 +14,8 @@ const st = StyleSheet.create({
 
 /** Opens the document a source came from at the passage it quoted. */
 const openPassage = (c: CheckedCitation) => {
-  try { require('../utils/navigationRef').navigationRef.navigate('DocumentPreview', { filePath: c.file!.path, fileName: c.file!.name, fileSize: c.file!.size, quote: c.quote }); }
+  // Beside the chat on a tablet or unfolded foldable, full screen on a phone.
+  try { require('../tablet/workspaceStore').openBeside('DocumentPreview', { filePath: c.file!.path, fileName: c.file!.name, fileSize: c.file!.size, quote: c.quote }, c.file!.name); }
   catch (skippedError) { /* navigation not ready */ logIgnored('CitationChips.tsx openPassage')(skippedError); }
 };
 
