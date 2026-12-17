@@ -83,7 +83,8 @@ export const AdaptivePanes: React.FC<Props> = ({ hostId, list, main, context, ha
   const probe = useWorkspacePlan(box, { hasMain: true, hasContext: true, noList, listWidth });
   const capable = context !== undefined && focused && probe.context.visible && probe.main.visible;
   const register = useWorkspace((s) => s.registerBesideHost);
-  useEffect(() => (capable ? register(hostId) : undefined), [capable, register, hostId]);
+  const shellKind = useShell().kind;
+  useEffect(() => (capable ? register(hostId, shellKind) : undefined), [capable, register, hostId, shellKind]);
 
   const slot = (s: Slot, id: string, node: React.ReactNode) => (
     <View

@@ -5,7 +5,7 @@
  * would have had), so no tool is built twice and its own state and controls work as usual, with no chat needed.
  * Otherwise it offers what can open beside, and next to a chat it also shows that chat's project documents and artifacts.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { NavigationContext, NavigationRouteContext, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
@@ -17,14 +17,34 @@ import { useArtifacts } from '../artifacts/store';
 import { DocumentReader } from '../components/TabletDocumentPane';
 import { useWorkspaceHostId } from './AdaptivePanes';
 import { InBesidePane } from './besideContext';
-import { BESIDE_TITLES, closeBeside, useWorkspace, type BesideContent, type BesideScreen } from './workspaceStore';
+import { BESIDE_TITLES, changeBeside, closeBeside, useWorkspace, type BesideContent, type BesideScreen } from './workspaceStore';
+import { useProjectStore } from '../stores';
+import { isProtectedProjectUnlocked } from '../stores/protectionState';
 import { listWidgets } from '../widgets/host/registry';
 import { useWidgetInstances } from '../widgets/host/instances';
 import { WidgetFrame } from '../widgets/host/WidgetFrame';
 import { askAboutSelection, useAskSelections } from './askAbout';
 
-const ProjectDocuments: React.FC<{ route: { params?: { projectId?: string } } }> = ({ route }) =>
-  (route.params?.projectId ? <DocumentReader projectId={route.params.projectId} /> : null);
+/** A PIN-locked project's documents and chats stay out of the side panel unless it is unlocked this session. */
+export function useProjectReadable(projectId: string | undefined | null): boolean {
+  const locked = useProjectStore((s) => !!s.projects.find((p) => p.id === projectId)?.pinVerifier);
+  return !!projectId && (!locked || isProtectedProjectUnlocked(projectId));
+}
+
+const ProjectDocuments: React.FC<{ route: { params?: { projectId?: string } } }> = ({ route }) => {
+  const readable = useProjectReadable(route.params?.projectId);
+  const { colors } = useTheme();
+  if (!route.params?.projectId) return null;
+  if (!readable) return <Text style={[styles.hint, styles.content, { color: colors.textMuted }]} testID="context-locked">This project is locked. Open it to see its documents.</Text>;
+  return <DocumentReader projectId={route.params.projectId} />;
+};
+
+/** Counts a chat shown beside, so a second one is never opened next to it. */
+const CountBesideChat: React.FC = () => {
+  const count = useWorkspace((s) => s.countChat);
+  useEffect(() => count('beside'), [count]);
+  return null;
+};
 
 /** Loaded when shown, so the side panel does not pull every screen in. */
 function besideComponent(screen: BesideScreen): React.ComponentType<any> {
@@ -57,13 +77,14 @@ const RouteHost: React.FC<{ content: BesideContent; host: string }> = ({ content
   let parent: ReturnType<typeof useNavigation> | null = null;
   try { parent = useNavigation(); } catch { parent = null; } // eslint-disable-line react-hooks/rules-of-hooks -- always called once
   const navigation = useMemo(() => new Proxy((parent ?? {}) as object, {
-    get: (target, key) => (key === 'goBack' || key === 'pop' ? () => closeBeside(host) : Reflect.get(target, key)),
+    get: (target, key) => (key === 'goBack' || key === 'pop' ? () => changeBeside(host, null) : Reflect.get(target, key)),
   }) as unknown as NavigationProp<ParamListBase>, [parent, host]);
   const route = useMemo(() => ({ key: `beside-${host}-${content.screen}`, name: content.screen, params: content.params }), [content, host]);
   const Screen = besideComponent(content.screen);
   return (
     <NavigationContext.Provider value={navigation}>
       <NavigationRouteContext.Provider value={route}>
+        {content.screen === 'Chat' ? <CountBesideChat /> : null}
         <Screen route={route} navigation={navigation} />
       </NavigationRouteContext.Provider>
     </NavigationContext.Provider>
@@ -75,18 +96,21 @@ export const BesideChoices: React.FC<{ host: string; onPicked?: () => void; excl
   const { colors } = useTheme();
   const { targetSize } = useShell();
   const activeChat = useChatStore((s) => s.activeConversationId);
+  // A chat already open elsewhere (this tool was opened from it) is the assistant: "Ask about" goes back to it, and no
+  // second chat screen is opened beside, which would switch that chat and stop its queued messages.
+  const chatOpen = useWorkspace((s) => s.chatMounts.route + s.chatMounts.pane > 0);
   return (
     <View style={styles.choices} testID="beside-choices">
       <Text style={[styles.heading, { color: colors.text }]}>Open beside</Text>
       <AskRow host={host} onPicked={onPicked} />
-      {BESIDE_CHOICES.filter((c) => c.screen !== exclude).map((c) => (
+      {BESIDE_CHOICES.filter((c) => c.screen !== exclude && !(c.screen === 'Chat' && chatOpen)).map((c) => (
         <TouchableOpacity key={c.screen} accessibilityRole="button" accessibilityLabel={`Open ${BESIDE_TITLES[c.screen]} beside`}
           accessibilityHint={c.hint} testID={`beside-choice-${c.screen}`}
           style={[styles.row, { borderColor: colors.border, minHeight: targetSize }]}
           onPress={() => {
             // The assistant opens on the chat in use, or a new one; nothing is sent until the person writes.
             const params = c.screen === 'Chat' && activeChat ? { conversationId: activeChat } : undefined;
-            useWorkspace.getState().setBeside(host, { screen: c.screen, params, title: BESIDE_TITLES[c.screen] });
+            changeBeside(host, { screen: c.screen, params, title: BESIDE_TITLES[c.screen] });
             onPicked?.();
           }}>
           <Icon name={c.icon} size={18} color={colors.primary} />
@@ -107,14 +131,15 @@ const ChatContext: React.FC<{ host: string }> = ({ host }) => {
   const conversation = useChatStore((s) => s.conversations.find((c) => c.id === s.activeConversationId));
   const artifacts = useArtifacts((s) => s.artifacts);
   const saved = useMemo(() => (conversation ? artifacts.filter((a) => a.source?.conversationId === conversation.id) : []), [artifacts, conversation]);
-  const hidden = !conversation || conversation.isPrivate || !!conversation.pinVerifier;
+  const projectReadable = useProjectReadable(conversation?.projectId);
+  const hidden = !conversation || conversation.isPrivate || !!conversation.pinVerifier || (!!conversation.projectId && !projectReadable);
   const projectId = hidden ? undefined : conversation?.projectId ?? undefined;
   return (
     <ScrollView style={styles.fill} contentContainerStyle={styles.content} testID="context-chat">
       {!hidden && saved.length > 0 && <Text style={[styles.heading, { color: colors.text }]}>Artifacts from this chat</Text>}
       {!hidden && saved.map((a) => (
         <TouchableOpacity key={a.id} accessibilityRole="button" accessibilityLabel={`Open ${a.title} beside the chat`}
-          onPress={() => useWorkspace.getState().setBeside(host, { screen: 'Artifacts', params: { artifactId: a.id }, title: a.title })}
+          onPress={() => changeBeside(host, { screen: 'Artifacts', params: { artifactId: a.id }, title: a.title })}
           style={[styles.row, { borderColor: colors.border }]} testID={`context-artifact-${a.id}`}>
           <Icon name={a.format === 'code' ? 'code' : 'file-text'} size={16} color={colors.textSecondary} />
           <Text style={[styles.rowText, styles.fill, { color: colors.text }]} numberOfLines={1}>{a.title}</Text>
@@ -165,7 +190,7 @@ const WidgetChoices: React.FC<{ host: string; onPicked?: () => void }> = ({ host
           testID={`beside-widget-${w.id}`} style={[styles.row, { borderColor: colors.border, minHeight: targetSize }]}
           onPress={() => {
             const id = useWidgetInstances.getState().open(w.id, { place: `beside:${host}` });
-            useWorkspace.getState().setBeside(host, { screen: 'Widget', params: { instanceId: id }, title: w.title });
+            changeBeside(host, { screen: 'Widget', params: { instanceId: id }, title: w.title });
             onPicked?.();
           }}>
           <Icon name={w.icon} size={18} color={colors.primary} />
@@ -190,7 +215,7 @@ export const ContextPane: React.FC<{ kind?: 'chat' | 'tool'; testID?: string }> 
         {beside && beside.screen !== 'Widget' ? (
           <View style={[styles.bar, { borderBottomColor: colors.border }]}>
             <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{beside.title}</Text>
-            <TouchableOpacity onPress={() => closeBeside(host)} accessibilityRole="button" accessibilityLabel={`Close ${beside.title}`}
+            <TouchableOpacity onPress={() => changeBeside(host, null)} accessibilityRole="button" accessibilityLabel={`Close ${beside.title}`}
               hitSlop={8} style={[styles.close, { minWidth: targetSize, minHeight: targetSize }]} testID="context-close">
               <Icon name="x" size={20} color={colors.textSecondary} />
             </TouchableOpacity>

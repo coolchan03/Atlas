@@ -7,18 +7,23 @@ import { Button } from '../components/Button';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { codeSandbox } from '../services/sandbox/codeSandbox';
 import { codeSelection, useReportSelection } from '../tablet/askAbout';
+import { useUnsavedInPane } from '../tablet/unsavedInPane';
+
+const STARTER_CODE = 'console.log("hello from the sandbox");';
 
 /** Runs JavaScript in the phone's sandbox: no network, no file access, and the output or error is shown below. */
 export const CodeSandboxScreen: React.FC = () => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const [code, setCode] = useState('console.log("hello from the sandbox");');
+  const [code, setCode] = useState(STARTER_CODE);
   const [output, setOutput] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [range, setRange] = useState<{ start: number; end: number } | null>(null);
   // On a tablet or unfolded foldable, the side panel can ask the assistant about this code (only what is selected).
   useReportSelection(codeSelection(code, range, output));
+  // Code typed here is kept nowhere else, so closing its pane on a tablet asks first.
+  useUnsavedInPane(code !== STARTER_CODE && code.trim() !== '', 'Code sandbox');
 
   const run = async () => {
     setBusy(true); setError(null); setOutput(null);
