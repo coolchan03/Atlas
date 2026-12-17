@@ -115,6 +115,7 @@ import { SensorsScreen } from '../sensors/SensorsScreen';
 import { CallSetupScreen } from '../screens/CallSetupScreen';
 import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
 import { useRegisteredScreens } from './screenRegistry';
+import { tabScreenId } from '../windowsHost/tabScreens';
 import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
 import { useShell } from '../design/useShell';
 import { MoreScreen, AgentsScreen } from '../shell';
@@ -421,8 +422,9 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="ModelTest" component={ModelTestScreen} />
         <RootStack.Screen name="DailyBrief" component={DailyBriefScreen} />
         <RootStack.Screen name="KnowledgeBase" component={KnowledgeBaseScreen} />
-        <RootStack.Screen name="ProjectDocument" component={ProjectDocumentScreen} />
-        <RootStack.Screen name="Artifacts" component={ArtifactsScreen} />
+        {/* On Windows each document and artifact tab keeps a screen of its own (see windowsHost/tabScreens). */}
+        <RootStack.Screen name="ProjectDocument" component={ProjectDocumentScreen} getId={tabScreenId('ProjectDocument')} />
+        <RootStack.Screen name="Artifacts" component={ArtifactsScreen} getId={tabScreenId('Artifacts')} />
         <RootStack.Screen name="Recorder" component={RecorderScreen} />
         <RootStack.Screen name="RecordingDetail" component={RecordingDetailScreen} />
         <RootStack.Screen name="Language" component={LanguageScreen} />
@@ -491,7 +493,7 @@ export const AppNavigator: React.FC = () => {
           options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
         />
         {registeredScreens.map(s => (
-          <RootStack.Screen key={s.name} name={s.name as any} component={s.component} />
+          <RootStack.Screen key={s.name} name={s.name as any} component={s.component} getId={tabScreenId(s.name)} />
         ))}
       </RootStack.Navigator>
       </WideNavLayout>
