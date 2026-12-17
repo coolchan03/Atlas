@@ -17,11 +17,17 @@ import { startCodingChat } from '../chats/startCodingChat';
 import { groupTools, type ToolEntry } from './toolsCatalog';
 import { matchPlaces } from './phonePlaces';
 import { databaseBrowserAvailable } from '../database/dbClient';
+import { listWidgets, presentWidget, useWidgetInstances } from '../widgets/host';
 
 type HubTile = { screen?: string; action?: string; icon: string; title: string; meta: string; id: string; windowsOnly?: boolean };
 
 const open = (e: ToolEntry) => {
-  if (e.action === 'coding-chat') go('Chat', { conversationId: startCodingChat() });
+  if (e.widgetId) {
+    // A host widget: a new instance, shown where this shell expands widgets (its own screen on a phone).
+    const id = useWidgetInstances.getState().open(e.widgetId);
+    const instance = useWidgetInstances.getState().instances[id];
+    if (instance) presentWidget(instance, go);
+  } else if (e.action === 'coding-chat') go('Chat', { conversationId: startCodingChat() });
   else if (e.screen) go(e.screen);
 };
 
@@ -31,7 +37,8 @@ export const ToolsHubScreen: React.FC = () => {
   const [query, setQuery] = useState('');
   const groups = useMemo(() => {
     const tiles: HubTile[] = [...TOOLS];
-    return groupTools(shownOnly(tiles, (t) => t.screen).filter((t) => !t.windowsOnly || databaseBrowserAvailable()));
+    const hosted = listWidgets().filter((w) => !w.unavailable?.());
+    return groupTools(shownOnly(tiles, (t) => t.screen).filter((t) => !t.windowsOnly || databaseBrowserAvailable()), hosted);
   }, []);
   const shown = groups.map((g) => ({ ...g, entries: matchPlaces(g.entries, query) })).filter((g) => g.entries.length);
   return (

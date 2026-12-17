@@ -29,6 +29,8 @@ jest.mock('../../../src/screens/ProjectsScreen', () => {
 import { MoreScreen } from '../../../src/shell/MoreScreen';
 import { AgentsScreen } from '../../../src/shell/AgentsScreen';
 import { ToolsHubScreen } from '../../../src/phone/ToolsHubScreen';
+import '../../../src/widgets/host/builtin';
+import { useWidgetInstances } from '../../../src/widgets/host';
 import { DocumentsHubScreen } from '../../../src/phone/DocumentsHubScreen';
 import { WorkspaceScreen } from '../../../src/screens/WorkspaceScreen';
 import { ChatHeader } from '../../../src/screens/ChatScreen/ChatScreenComponents';
@@ -83,6 +85,15 @@ describe('Tools', () => {
     fireEvent.changeText(view.getByTestId('tools-hub-search'), 'may use');
     fireEvent.press(view.getByTestId('dest-tool-switches'));
     expect(mockGo).toHaveBeenCalledWith('Tools', undefined);
+  });
+
+  it('lists widgets from the shared widget host and opens one on its own screen', () => {
+    const view = inNav(<ToolsHubScreen />);
+    fireEvent.changeText(view.getByTestId('tools-hub-search'), 'calculator');
+    fireEvent.press(view.getByTestId('dest-widget-calculator'));
+    const [route, params] = mockGo.mock.calls[mockGo.mock.calls.length - 1];
+    expect(route).toBe('Widget');
+    expect(useWidgetInstances.getState().instances[(params as { instanceId: string }).instanceId].widgetId).toBe('calculator');
   });
 });
 

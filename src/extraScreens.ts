@@ -19,6 +19,8 @@ import { JobsScreen } from './jobs/JobsScreen';
 import { PracticeScreen } from './practice/PracticeScreen';
 import { TelegramScreen } from './messaging/TelegramScreen';
 import { DocumentsHubScreen } from './phone/DocumentsHubScreen';
+import './widgets/host/builtin';
+import { startUnsavedWindowGuard } from './shell/unsavedChanges';
 
 registerScreen({ name: 'Watchers', component: WatchersScreen });
 registerScreen({ name: 'GameSheets', component: GameSheetsScreen });
@@ -40,3 +42,6 @@ registerScreen({ name: 'PhoneDocuments', component: DocumentsHubScreen });
 
 // The canvas widget redraws itself on the phone; this keeps its data sources current while the app runs. Off without widget support.
 startCanvasWidget();
+
+// Web and Windows: ask before the window closes while a tool or editor has unsaved changes.
+startUnsavedWindowGuard();

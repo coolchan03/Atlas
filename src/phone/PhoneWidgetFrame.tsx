@@ -2,6 +2,10 @@
  * How a widget or artifact shows on a phone (spec part 11): a short inline preview in the conversation, a bottom sheet
  * for a closer look, and a full-screen view. On a wider window it shows the widget as it is. The widget stays in the same
  * place in the tree either way, so a fold or rotation does not reload it.
+ *
+ * This frame is for read-only parts of a reply (a long code block, an HTML preview, a chart), which have no state to keep.
+ * Tools with state are widgets in the shared host (src/widgets/host): register them there and show them with WidgetFrame;
+ * on a phone the host opens them on their own screen, keeping the instance and its unsaved edits on Back.
  */
 import React, { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';

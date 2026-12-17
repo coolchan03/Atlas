@@ -90,3 +90,26 @@ duration is 0 and movement becomes a cross-fade or nothing. Use `useMotionDurati
 
 `appearance.effects === false` flattens every shadow and glow (`theme.shadows` become transparent, `shape.shadow = 'none'`).
 Components read shadows from the theme, so they follow automatically.
+
+## Widgets: one tool, three presentations (`src/widgets/host`)
+
+- Define a tool once with `registerWidget({ id, title, description, icon, category, kind, presentations, initialState, component })`.
+  `category` is one of the Tools library groups (`TOOL_CATEGORIES`). `kind: 'utility'` with a `route` reuses an existing screen
+  (Model Manager, memory, diagnostics, Task Center) as the standalone presentation.
+- Show an instance anywhere with `<WidgetFrame instanceId presentation="inline" | "workspace" | "standalone" />`. Every frame of
+  the same instance shares one state (`useWidgetInstances`), so expanding, moving to a tab, pinning or reopening never copies it.
+- Expand: `presentWidget(instance, go)`. Phones open the `Widget` screen; wide shells call `setWorkspacePresenter` once to open
+  the same instance in a tab or panel instead.
+- Pin, place and recents: `setPinned(id, true, 'home' | 'project:<id>')`, `pinnedIn(instances, place)`, `placedIn(...)` for the
+  widgets an agent opened in a chat (`chat:<id>`), `favorites` and `recent` for the Tools library.
+- Widgets work through their own controls. Agents can open an `agentInvokable` widget with the `open_widget` tool (tool group
+  "Open tools"); `fromAgent` turns their arguments into a starting state and must not run AI.
+
+## Unsaved changes (`src/shell/unsavedChanges.ts`)
+
+- An editor reports unsaved work with `useUnsaved.getState().markUnsaved(id, label)` and clears it on save. Widget instances
+  report themselves through `setState(..., { dirty: true })` and `markSaved()`.
+- Anything that would drop work (closing a tab, switching projects, leaving an editor) wraps the step in
+  `confirmDiscard({ proceed, filter, action })`. It goes ahead at once when nothing matching is unsaved.
+- Web and Windows ask before the window closes while anything is unsaved (`startUnsavedWindowGuard`, started at launch).
+- Resizing, rotating and folding never need a warning: keep screens mounted and keep edits in a store.
