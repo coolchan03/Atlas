@@ -15,6 +15,7 @@ import type { DbRows, DbSource, DbTable } from './dbClient';
 import { useDbSettings } from './dbSettings';
 import { writeSql } from './askSql';
 import { normaliseCombo } from '../navigation/keyboardShortcuts';
+import { dbSelection, useReportSelection } from '../tablet/askAbout';
 
 /** How the box is read: the person's own SQL, run as typed, or a plain-English question the AI turns into SQL. */
 export type InputMode = 'sql' | 'ask';
@@ -79,6 +80,8 @@ export const DatabaseScreen: React.FC = () => {
   const editMode = useDbSettings((st) => st.editMode);
   const setEditMode = useDbSettings((st) => st.setEditMode);
   const setCurrent = useDbSettings((st) => st.setCurrent);
+  // The side panel can ask the assistant about the rows on screen (at most 50), never the rest of the database.
+  useReportSelection(dbSelection(result, source));
 
   const guard = async (work: () => Promise<void>) => {
     setBusy(true); setError(null); setCopied(false); setNote(null);

@@ -21,6 +21,7 @@ import { BESIDE_TITLES, closeBeside, useWorkspace, type BesideContent, type Besi
 import { listWidgets } from '../widgets/host/registry';
 import { useWidgetInstances } from '../widgets/host/instances';
 import { WidgetFrame } from '../widgets/host/WidgetFrame';
+import { askAboutSelection, useAskSelections } from './askAbout';
 
 const ProjectDocuments: React.FC<{ route: { params?: { projectId?: string } } }> = ({ route }) =>
   (route.params?.projectId ? <DocumentReader projectId={route.params.projectId} /> : null);
@@ -77,6 +78,7 @@ export const BesideChoices: React.FC<{ host: string; onPicked?: () => void; excl
   return (
     <View style={styles.choices} testID="beside-choices">
       <Text style={[styles.heading, { color: colors.text }]}>Open beside</Text>
+      <AskRow host={host} onPicked={onPicked} />
       {BESIDE_CHOICES.filter((c) => c.screen !== exclude).map((c) => (
         <TouchableOpacity key={c.screen} accessibilityRole="button" accessibilityLabel={`Open ${BESIDE_TITLES[c.screen]} beside`}
           accessibilityHint={c.hint} testID={`beside-choice-${c.screen}`}
@@ -130,6 +132,26 @@ const BesideWidget: React.FC<{ instanceId: string; host: string }> = ({ instance
     <WidgetFrame instanceId={instanceId} presentation="workspace" onClosed={() => closeBeside(host)} />
   </ScrollView>
 );
+
+/** Ask the assistant about what is selected in the work beside it. Only the selection goes, and only when Send is pressed. */
+const AskRow: React.FC<{ host: string; onPicked?: () => void }> = ({ host, onPicked }) => {
+  const { colors } = useTheme();
+  const { targetSize } = useShell();
+  const sel = useAskSelections((s) => s.byHost[host]);
+  if (!sel) return null;
+  return (
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Ask about ${sel.label}`} testID="beside-ask-selection"
+      accessibilityHint="Opens the assistant with only this part in the message box. Nothing is sent until you press Send."
+      style={[styles.row, { borderColor: colors.border, minHeight: targetSize }]}
+      onPress={() => { askAboutSelection(host); onPicked?.(); }}>
+      <Icon name="help-circle" size={18} color={colors.primary} />
+      <View style={styles.fill}>
+        <Text style={[styles.rowText, { color: colors.text }]}>Ask about {sel.label}</Text>
+        <Text style={[styles.hint, { color: colors.textMuted }]}>Only this part is shared, after you press Send</Text>
+      </View>
+    </TouchableOpacity>
+  );
+};
 
 /** Widgets from the shared host that have a roomy presentation, offered next to the screens above. */
 const WidgetChoices: React.FC<{ host: string; onPicked?: () => void }> = ({ host, onPicked }) => {
