@@ -102,78 +102,75 @@ function split(length: number, count: number): number[] {
   return Array.from({ length: n }, (_, i) => (i === n - 1 ? length - base * (n - 1) : base));
 }
 
+interface Frame { width: number; height: number; navWidth: number }
+
+function planDesktop(input: ShellInput, { width, height }: Omit<Frame, 'navWidth'>): ShellPlan {
+  const widthClass = widthClassFor(width);
+  const navCollapsed = !!input.sidebarCollapsed || width < DESKTOP_SIDEBAR_EXPANDED_MIN;
+  const navWidth = navCollapsed ? SIZES.rail : clampSidebar(input.sidebarWidth);
+  const area = Math.max(0, width - navWidth);
+  const wantsInspector = !!input.inspectorOpen && area - SIZES.inspector.default >= SIZES.minPane;
+  const inspectorWidth = wantsInspector ? SIZES.inspector.default : 0;
+  const main = area - inspectorWidth;
+  const top = SIZES.menuBar;
+  const h = Math.max(0, height - top);
+  const panes: PaneRect[] = [{ x: navWidth, y: top, width: main, height: h }];
+  if (wantsInspector) panes.push({ x: navWidth + main, y: top, width: inspectorWidth, height: h });
+  return {
+    kind: 'desktop', widthClass, nav: 'sidebar', navWidth, navCollapsed, topBar: false, menuBar: true,
+    panes, hingeGap: 0, tabletop: false, inspector: wantsInspector,
+    destinations: destinationsFor('sidebar', input.easyMode), targetSize: SIZES.pointerTarget,
+  };
+}
+
+/** Panes either side of a separating fold: above and below when bent (tabletop), left and right otherwise. */
+function foldPanes(fold: FoldFeature, { width, height, navWidth }: Frame): PaneRect[] {
+  const b = fold.bounds;
+  if (fold.orientation === 'horizontal') {
+    const bottomY = b.top + b.height;
+    const area = width - navWidth;
+    return [
+      { x: navWidth, y: 0, width: area, height: Math.max(0, b.top) },
+      { x: navWidth, y: bottomY, width: area, height: Math.max(0, height - bottomY) },
+    ];
+  }
+  const rightX = b.left + b.width;
+  return [
+    { x: navWidth, y: 0, width: Math.max(0, b.left - navWidth), height },
+    { x: rightX, y: 0, width: Math.max(0, width - rightX), height },
+  ];
+}
+
+/** No fold: panes by width. Phone 1, medium 1, expanded 2, extraLarge 3 (or 3 with the inspector open on large). */
+function widthPanes({ width, height, navWidth }: Frame, inspectorOpen?: boolean): PaneRect[] {
+  const widthClass = widthClassFor(width);
+  const wide = widthClass === 'extraLarge' || (widthClass === 'large' && !!inspectorOpen);
+  const wanted = wide ? 3 : widthClass === 'expanded' || widthClass === 'large' ? 2 : 1;
+  let x = navWidth;
+  return split(Math.max(0, width - navWidth), wanted).map((w) => { const r = { x, y: 0, width: w, height }; x += w; return r; });
+}
+
 export function planShell(input: ShellInput): ShellPlan {
   const width = Math.max(0, input.width);
   const height = Math.max(0, input.height);
   const widthClass = widthClassFor(width);
-  const fold = input.target === 'windows' ? undefined : separatingFold(input.folds);
+  if (input.target === 'windows') return planDesktop(input, { width, height });
 
-  // ---- desktop shell (Windows app)
-  if (input.target === 'windows') {
-    const navCollapsed = !!input.sidebarCollapsed || width < DESKTOP_SIDEBAR_EXPANDED_MIN;
-    const navWidth = navCollapsed ? SIZES.rail : clampSidebar(input.sidebarWidth);
-    const area = Math.max(0, width - navWidth);
-    const wantsInspector = !!input.inspectorOpen && area - SIZES.inspector.default >= SIZES.minPane;
-    const inspectorWidth = wantsInspector ? SIZES.inspector.default : 0;
-    const main = area - inspectorWidth;
-    const top = SIZES.menuBar;
-    const h = Math.max(0, height - top);
-    const panes: PaneRect[] = [{ x: navWidth, y: top, width: main, height: h }];
-    if (wantsInspector) panes.push({ x: navWidth + main, y: top, width: inspectorWidth, height: h });
-    return {
-      kind: 'desktop', widthClass, nav: 'sidebar', navWidth, navCollapsed, topBar: false, menuBar: true,
-      panes, hingeGap: 0, tabletop: false, inspector: wantsInspector,
-      destinations: destinationsFor('sidebar', input.easyMode), targetSize: SIZES.pointerTarget,
-    };
-  }
-
-  // ---- touch screens
-  const phone = widthClass === 'compact' && !(fold && fold.orientation === 'vertical');
-  const kind: ShellKind = fold ? 'foldable' : phone ? 'phone' : 'tablet';
+  const fold = separatingFold(input.folds);
+  const phone = widthClass === 'compact' && fold?.orientation !== 'vertical';
   const nav: ShellNav = phone ? 'bottom' : 'rail';
   const navWidth = nav === 'rail' ? SIZES.rail : 0;
-  const base = {
-    kind, widthClass, nav, navWidth, navCollapsed: nav === 'rail', topBar: phone, menuBar: false,
+  const tabletop = fold?.orientation === 'horizontal';
+  const panes = fold ? foldPanes(fold, { width, height, navWidth }) : widthPanes({ width, height, navWidth }, input.inspectorOpen);
+  return {
+    kind: fold ? 'foldable' : phone ? 'phone' : 'tablet',
+    widthClass, nav, navWidth, navCollapsed: nav === 'rail', topBar: phone, menuBar: false,
     destinations: destinationsFor(nav, input.easyMode), targetSize: SIZES.touchTarget,
+    panes,
+    hingeGap: fold ? (tabletop ? fold.bounds.height : fold.bounds.width) : 0,
+    tabletop,
+    inspector: !fold && panes.length === 3,
   };
-
-  // Tabletop: the fold runs across the screen and the device is bent. Content above, controls below; never across.
-  if (fold && fold.orientation === 'horizontal') {
-    const gap = fold.bounds.height;
-    const topH = Math.max(0, fold.bounds.top);
-    const bottomY = fold.bounds.top + gap;
-    const area = width - navWidth;
-    return {
-      ...base, hingeGap: gap, tabletop: true, inspector: false,
-      panes: [
-        { x: navWidth, y: 0, width: area, height: topH },
-        { x: navWidth, y: bottomY, width: area, height: Math.max(0, height - bottomY) },
-      ],
-    };
-  }
-
-  // Book posture or a hinge: one pane each side of the fold. The navigation rail sits in the left pane's area.
-  if (fold && fold.orientation === 'vertical') {
-    const gap = fold.bounds.width;
-    const leftW = Math.max(0, fold.bounds.left - navWidth);
-    const rightX = fold.bounds.left + gap;
-    return {
-      ...base, hingeGap: gap, tabletop: false, inspector: false,
-      panes: [
-        { x: navWidth, y: 0, width: leftW, height },
-        { x: rightX, y: 0, width: Math.max(0, width - rightX), height },
-      ],
-    };
-  }
-
-  // No fold: panes by width. Phone 1, medium 1, expanded 2, extraLarge 3 (or 3 with the inspector open on large).
-  const area = Math.max(0, width - navWidth);
-  const wanted = widthClass === 'extraLarge' || (widthClass === 'large' && input.inspectorOpen) ? 3
-    : widthClass === 'expanded' || widthClass === 'large' ? 2 : 1;
-  const sizes = split(area, wanted);
-  let x = navWidth;
-  const panes = sizes.map((w) => { const r = { x, y: 0, width: w, height }; x += w; return r; });
-  return { ...base, hingeGap: 0, tabletop: false, inspector: panes.length === 3, panes };
 }
 
 /** Phones and folded covers use this many panes; exported so screens can ask "is this a multi-pane layout". */

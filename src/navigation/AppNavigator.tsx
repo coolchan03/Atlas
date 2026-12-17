@@ -117,8 +117,7 @@ import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
 import { useRegisteredScreens } from './screenRegistry';
 import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
 import { useShell } from '../design/useShell';
-import { MoreScreen } from '../shell/MoreScreen';
-import { AgentsScreen } from '../shell/AgentsScreen';
+import { MoreScreen, AgentsScreen } from '../shell';
 import { openAppLink } from './appLinks';
 import { RecorderScreen } from '../atlasRecorder/RecorderScreen';
 import { RecordingDetailScreen } from '../atlasRecorder/RecordingDetailScreen';
@@ -213,10 +212,7 @@ const EmptyTabPage: React.FC = () => null;
 
 const TAB_PAGES: Partial<Record<NavItemId, React.ComponentType<any>>> = {
   home: AdaptiveHomeScreen, chats: ChatsListScreen, workspace: WorkspaceScreen, models: ModelsScreen, settings: SettingsScreen,
-  // The briefing is a page of its own on the bar, like Chats, not a screen laid over the app.
-  brief: DailyBriefScreen,
-  // Atlantis shell destinations with a page of their own (Artifacts, Tools and Tasks open their full screens).
-  agents: AgentsScreen, more: MoreScreen,
+  brief: DailyBriefScreen, agents: AgentsScreen, more: MoreScreen, // the brief is a bar page like Chats; Artifacts, Tools, Tasks open full screens
 };
 const TAB_TEST_IDS: Record<string, string> = {
   HomeTab: 'home-tab', ChatsTab: 'chats-tab', ProjectsTab: 'projects-tab', ModelsTab: 'models-tab', SettingsTab: 'settings-tab',
@@ -228,15 +224,12 @@ const MainTabs: React.FC = () => {
   const insets = useSafeAreaInsets();
   const navBar = useAppStore((s) => s.settings?.navBar);
   const appearance = useAppStore((s) => s.settings?.appearance);
-  // The shell decides the navigation from the window (phone bar, tablet rail, desktop sidebar) and live-updates on resize,
-  // rotation and fold. The person's own bar arrangement, when they made one, still wins.
-  const shell = useShell();
+  const shell = useShell(); // bar, rail or sidebar from the window, live on resize and fold; the person's own arrangement wins
   const { order, visible, labels } = useMemo(() => resolveShellNav(navBar, shell.destinations), [navBar, shell.destinations]);
   const bottomInset = Math.max(insets.bottom, 20);
   const density = appearance?.density ?? (appearance?.layoutMode === 'compact' ? 'compact' : appearance?.layoutMode === 'simple' ? 'spacious' : 'comfortable');
   const bar = density === 'compact' ? (labels ? 48 : 43) : density === 'spacious' ? (labels ? 70 : 57) : (labels ? 60 : 48);
   const tabBarHeight = bar + bottomInset;
-  // Tablets, unfolded foldables and landscape phones get a side rail; compact phones keep the bar.
   const navigationRail = shell.nav !== 'bottom'; const chatFirst = useChatFirstDesktop(); // Windows chat first: the chat list is the navigation
   const barStyle = navigationRail
     ? {
