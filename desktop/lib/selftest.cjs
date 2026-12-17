@@ -26,7 +26,8 @@ const SANDBOX_PROBE = `window.__atlasSelftestSandbox = async (a) => {
     return c.ok ? sb.codeSandbox.run(c.js) : c;
   });
   return res;
-};`;
+};
+true;`;
 
 /** True when every code runner answered as expected and Python could not reach another site. */
 function sandboxOk(s) {
