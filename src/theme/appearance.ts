@@ -8,8 +8,8 @@ import { Platform } from 'react-native';
 import { FONTS, TYPOGRAPHY } from '../constants';
 import type { ThemeColors } from './palettes';
 
-export type PaletteId = 'classic' | 'atlas-classic' | 'black' | 'forest' | 'ocean' | 'dusk' | 'paper' | 'mocha' | 'mint' | 'sakura' | 'graphite' | 'sunset' | 'contrast' | 'lavender' | 'peach' | 'navy' | 'terminal' | 'midnight' | 'dune' | 'rosewater' | 'aero' | 'win95' | 'ios' | 'mac' | 'xp' | 'material' | 'neon';
-export type AccentId = 'amber' | 'classic-amber' | 'emerald' | 'blue' | 'violet' | 'rose' | 'teal' | 'red' | 'slate' | 'multi' | 'orange' | 'lime' | 'cyan' | 'indigo' | 'fuchsia' | 'gold' | 'aeroblue' | 'iosblue' | 'navy95' | 'xpgreen' | 'hotpink';
+export type PaletteId = 'atlantis' | 'classic' | 'atlas-classic' | 'black' | 'forest' | 'ocean' | 'dusk' | 'paper' | 'mocha' | 'mint' | 'sakura' | 'graphite' | 'sunset' | 'contrast' | 'lavender' | 'peach' | 'navy' | 'terminal' | 'midnight' | 'dune' | 'rosewater' | 'aero' | 'win95' | 'ios' | 'mac' | 'xp' | 'material' | 'neon';
+export type AccentId = 'tide' | 'amber' | 'classic-amber' | 'emerald' | 'blue' | 'violet' | 'rose' | 'teal' | 'red' | 'slate' | 'multi' | 'orange' | 'lime' | 'cyan' | 'indigo' | 'fuchsia' | 'gold' | 'aeroblue' | 'iosblue' | 'navy95' | 'xpgreen' | 'hotpink';
 export type FontId = 'atlas' | 'classic' | 'sans' | 'serif' | 'mono' | 'pixel' | 'condensed' | 'light' | 'medium' | 'casual';
 export type TextSizeId = 'small' | 'normal' | 'large' | 'xlarge';
 export type LayoutMode = 'standard' | 'simple' | 'compact' | 'colorful' | 'grid' | 'focus';
@@ -32,7 +32,7 @@ export const LAYOUT_MODES: Array<{ id: LayoutMode; name: string; hint: string }>
 
 /** Shape of the interface: how round the corners are, how heavy the borders, and whether boxes cast a shadow. */
 export interface SkinShape { radius: number; minBorder: number; shadow: 'none' | 'soft' | 'glow'; /** Extra rounded: buttons, chips and inputs are pills and square icon controls are circles; cards and panels keep large, content-safe corners. */ pill?: boolean }
-export type SkinId = 'classic' | 'aero' | 'retro' | 'terminal' | 'mac' | 'xp' | 'ios' | 'material' | 'neon';
+export type SkinId = 'atlantis' | 'classic' | 'aero' | 'retro' | 'terminal' | 'mac' | 'xp' | 'ios' | 'material' | 'neon';
 export interface Skin { id: SkinId; name: string; hint: string; look: Partial<Appearance>; shape: SkinShape }
 const SKIN_DEFAULT_SHAPE: SkinShape = { radius: 1, minBorder: 0, shadow: 'none' };
 
@@ -54,7 +54,13 @@ export interface Appearance {
   backgroundImage?: { uri: string; dim: number };
   /** A theme the person imported (see parseCustomTheme); overrides the chosen palette and accent. */
   custom?: CustomTheme;
+  /** Visual effects (shadows, glows, blur). Off gives flat boxes on every skin. Default on. */
+  effects?: boolean;
+  /** Motion: follow the system's reduce-motion setting (default), always reduce, or always animate. */
+  motion?: MotionPref;
 }
+
+export type MotionPref = 'system' | 'reduced' | 'full';
 
 export interface CustomTheme { name: string; light?: Partial<ThemeColors>; dark?: Partial<ThemeColors>; cornerRadius?: number }
 
@@ -64,6 +70,7 @@ const surfaces = (c: [string, string, string, string, string, string]): Surfaces
   ({ background: c[0], surface: c[1], surfaceLight: c[2], surfaceHover: c[3], border: c[4], borderLight: c[5], divider: c[2] });
 
 export const SKINS: Skin[] = [
+  { id: 'atlantis', name: 'Atlantis (default)', hint: 'Mist and white by day, deep sea navy at night, a tide-blue accent and clean modern type', look: { palette: 'atlantis', accent: 'tide', font: 'atlas', chatLayout: 'clean' }, shape: { radius: 1, minBorder: 0, shadow: 'none' } },
   { id: 'classic', name: 'Atlas classic', hint: 'The original Atlas look: cream paper by day, deep navy at night and book-style headings', look: { palette: 'atlas-classic', accent: 'classic-amber', font: 'classic' }, shape: { radius: 1, minBorder: 0, shadow: 'none' } },
   { id: 'aero', name: 'Aero glass', hint: 'Glossy blue panels with soft shadows, like Windows Vista and 7', look: { palette: 'aero', accent: 'aeroblue', font: 'sans', chatLayout: 'bubbles' }, shape: { radius: 1.4, minBorder: 1, shadow: 'soft' } },
   { id: 'retro', name: 'Retro desktop', hint: 'Silver boxes, square corners and heavy borders, like Windows 95', look: { palette: 'win95', accent: 'navy95', font: 'sans', chatLayout: 'bubbles' }, shape: { radius: 0, minBorder: 2, shadow: 'none' } },
@@ -77,7 +84,12 @@ export const SKINS: Skin[] = [
 export const shapeOf = (skin?: SkinId): SkinShape => SKINS.find((k) => k.id === skin)?.shape ?? SKIN_DEFAULT_SHAPE;
 
 export const PALETTES: Array<{ id: PaletteId; name: string; light?: Surfaces; dark?: Surfaces }> = [
-  { id: 'classic', name: 'Quiet (default)' },
+  // Atlantis, the default: restrained ocean surfaces (mist and white by day, deep sea navy at night). Only the default theme carries it;
+  // components read colours from the theme, so any other palette, accent or imported theme replaces it everywhere.
+  { id: 'atlantis', name: 'Atlantis (default)',
+    light: surfaces(['#F4F7F8', '#FFFFFF', '#E8EEF1', '#DCE5EA', '#D5DEE4', '#C2CED6']),
+    dark: surfaces(['#0A0F1E', '#111A2D', '#18233B', '#202D49', '#22304A', '#2C3C5B']) },
+  { id: 'classic', name: 'Quiet' },
   // The original Atlas look: cream paper by day, deep navy at night.
   { id: 'atlas-classic', name: 'Atlas classic',
     light: surfaces(['#FBF8F2', '#F3EDE1', '#EAE2D2', '#E1D7C4', '#E4DACA', '#D6CAB5']),
@@ -161,6 +173,7 @@ export const PALETTES: Array<{ id: PaletteId; name: string; light?: Surfaces; da
 
 type Accent = Pick<ThemeColors, 'primary' | 'primaryDark' | 'primaryLight'>;
 export const ACCENTS: Array<{ id: AccentId; name: string; light: Accent; dark: Accent }> = [
+  { id: 'tide', name: 'Tide (default)', light: { primary: '#0B5D72', primaryDark: '#084656', primaryLight: '#2D8197' }, dark: { primary: '#6CC3CF', primaryDark: '#47A9B7', primaryLight: '#9ED8E0' } },
   { id: 'amber', name: 'Amber', light: { primary: '#A34E06', primaryDark: '#823E05', primaryLight: '#C9722A' }, dark: { primary: '#F0A53A', primaryDark: '#D48C22', primaryLight: '#F6C474' } },
   { id: 'classic-amber', name: 'Classic amber', light: { primary: '#B3620F', primaryDark: '#8F4C08', primaryLight: '#D98E3A' }, dark: { primary: '#F2A93B', primaryDark: '#D98E1F', primaryLight: '#F8C56E' } },
   { id: 'emerald', name: 'Emerald', light: { primary: '#047857', primaryDark: '#065F46', primaryLight: '#10B981' }, dark: { primary: '#34D399', primaryDark: '#10B981', primaryLight: '#6EE7B7' } },
@@ -205,7 +218,7 @@ export const sectionColor = (route: string, isDark: boolean): string | undefined
 const bundled = (file: string, system: string) => (Platform.OS === 'android' ? file : Platform.OS === 'web' ? `${file}, ${system}` : system);
 export const FONT_CHOICES: Array<{ id: FontId; name: string; heading: string; body: string }> = [
   // The default: Space Grotesk headings over Inter text (the bundled fonts on Android and in the Windows app).
-  { id: 'atlas', name: 'Quiet (default)', heading: bundled('AtlasGrotesk', 'sans-serif'), body: bundled('AtlasClean', 'sans-serif') },
+  { id: 'atlas', name: 'Atlantis (default)', heading: bundled('AtlasGrotesk', 'sans-serif'), body: bundled('AtlasClean', 'sans-serif') },
   { id: 'classic', name: 'Atlas classic', heading: 'serif', body: 'sans-serif' },
   { id: 'sans', name: 'Clean', heading: bundled('AtlasClean', 'sans-serif'), body: bundled('AtlasClean', 'sans-serif') },
   { id: 'serif', name: 'Book', heading: bundled('AtlasBook', 'serif'), body: bundled('AtlasBook', 'serif') },
@@ -224,11 +237,16 @@ export const TEXT_SIZES: Array<{ id: TextSizeId; name: string; scale: number }> 
   { id: 'xlarge', name: 'Extra large', scale: 1.3 },
 ];
 
+/** What a person who never chose a look gets: the Atlantis palette and the tide accent. Any choice they made wins. */
+export const DEFAULT_PALETTE: PaletteId = 'atlantis';
+export const DEFAULT_ACCENT: AccentId = 'tide';
+
 /** Applies palette + accent on top of a base light/dark palette. */
 export function applyAppearanceColors(base: ThemeColors, isDark: boolean, appearance?: Appearance): ThemeColors {
-  if (!appearance) return base;
-  const palette = PALETTES.find(p => p.id === appearance.palette);
-  const accent = ACCENTS.find(a => a.id === appearance.accent);
+  appearance = appearance ?? {};
+  // An imported theme or Multicolor decides its own colours; otherwise an unchosen palette or accent is the Atlantis default.
+  const palette = PALETTES.find(p => p.id === (appearance!.palette ?? (appearance!.layoutMode === 'colorful' ? undefined : DEFAULT_PALETTE)));
+  const accent = ACCENTS.find(a => a.id === (appearance!.accent ?? (appearance!.layoutMode === 'colorful' ? undefined : DEFAULT_ACCENT)));
   const bg = palette && (isDark ? palette.dark : palette.light);
   const ac = accent && (isDark ? accent.dark : accent.light);
   const custom = appearance.custom && (isDark ? appearance.custom.dark : appearance.custom.light);

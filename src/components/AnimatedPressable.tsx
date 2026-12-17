@@ -4,8 +4,8 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
-  useReducedMotion,
 } from 'react-native-reanimated';
+import { useMotionReduced } from '../design/motion';
 import { triggerHaptic, type HapticType } from '../services/haptics';
 
 // Use TouchableOpacity instead of Pressable as the base component.
@@ -46,7 +46,7 @@ export function AnimatedPressable({
   accessibilityRole,
 }: AnimatedPressableProps) {
   const scale = useSharedValue(1);
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useMotionReduced();
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],

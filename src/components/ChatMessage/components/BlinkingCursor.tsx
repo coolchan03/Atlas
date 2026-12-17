@@ -5,14 +5,14 @@ import Animated, {
   withRepeat,
   withSequence,
   withTiming,
-  useReducedMotion,
 } from 'react-native-reanimated';
+import { useMotionReduced } from '../../../design/motion';
 import { useTheme } from '../../../theme';
 import { FONTS } from '../../../constants';
 
 export function BlinkingCursor() {
   const { colors } = useTheme();
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useMotionReduced();
   const opacity = useSharedValue(1);
   useEffect(() => {
     if (reducedMotion) { return; }
