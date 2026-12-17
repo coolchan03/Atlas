@@ -3,7 +3,7 @@ import { Alert, Clipboard, ScrollView, StyleSheet, Text, TextInput, TouchableOpa
 import { useTheme } from '../../theme';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { COLLAPSE_OVER, COLLAPSED_LINES, matchingLines, parseCodeInfo, tokenizeLine, type TokenKind } from './codeInfo';
-import { saveCodeToArtifacts, savedCodeFor } from './saveCode';
+import { openCodeInEditor, saveCodeToArtifacts, savedCodeFor } from './saveCode';
 import { useArtifacts } from '../../artifacts/store';
 import { RevisionComparison } from '../../artifacts/RevisionComparison';
 
@@ -40,6 +40,7 @@ export function CodeBlockView({ code, info, textStyle, saveable = true }: { code
         <Action label={copied ? 'Copied' : 'Copy code'} id="copy-code-copy-code" color={copied ? colors.primary : colors.textMuted} onPress={() => { Clipboard.setString(code); setCopied(true); }} />
         {saveable && <Action label={saved ? 'Save version' : 'Save'} id="code-view-save" color={colors.textMuted} onPress={save} />}
         {canCompare && <Action label="Compare" id="code-view-compare" color={colors.textMuted} onPress={() => setComparing(true)} />}
+        {saveable && <Action label="Edit" id="code-view-edit" color={colors.textMuted} onPress={() => openCodeInEditor({ code, title, language }, saved?.id)} />}
         <Action label={finding ? 'Close find' : 'Find'} id="code-view-find" color={colors.textMuted} onPress={() => { setFinding(!finding); setQuery(''); }} />
       </View>
       {finding && <FindRow query={query} setQuery={setQuery} hits={hits.size} />}
