@@ -21,6 +21,8 @@ import { TelegramScreen } from './messaging/TelegramScreen';
 import './widgets/host/builtin';
 import './artifacts/editors/register';
 import { startUnsavedWindowGuard } from './shell/unsavedChanges';
+import { setPaneUnsavedReporter } from './artifacts/editors/paneUnsaved';
+import { useUnsavedInPane } from './tablet/unsavedInPane';
 
 registerScreen({ name: 'Watchers', component: WatchersScreen });
 registerScreen({ name: 'GameSheets', component: GameSheetsScreen });
@@ -43,3 +45,6 @@ startCanvasWidget();
 
 // Web and Windows: ask before the window closes while a tool or editor has unsaved changes.
 startUnsavedWindowGuard();
+
+// Tablets and unfolded foldables: an editor in the side panel reports unsaved work, so closing or replacing the panel asks first.
+setPaneUnsavedReporter(useUnsavedInPane);
