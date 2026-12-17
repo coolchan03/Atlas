@@ -3,8 +3,6 @@
  * and the rest of Atlas shows quietly around it: a folded Tools list and a row of places in the chat list, a short
  * activity line under them, and a few things to try on an empty chat. These are the lists and the pure rules.
  */
-import { NAV_ITEMS } from '../utils/navBar';
-import type { NavItemId } from '../utils/navBar';
 
 export interface DesktopTool { id: string; label: string; icon: string; screen: string; params?: object }
 
@@ -24,14 +22,6 @@ export const DESKTOP_TOOLS: DesktopTool[] = [
   { id: 'roundtable', label: 'Roundtable', icon: 'users', screen: 'Roundtable' },
   { id: 'literature', label: 'Literature reviews', icon: 'book-open', screen: 'LiteratureReview' },
 ];
-
-/** The places of the app other than chats, as a small row at the foot of the chat list, in the person's own order. */
-export function desktopPlaces(order: NavItemId[], visible: NavItemId[]) {
-  return order
-    .filter((id) => id !== 'chats' && visible.includes(id))
-    .map((id) => NAV_ITEMS.find((i) => i.id === id))
-    .filter((i): i is (typeof NAV_ITEMS)[number] => !!i);
-}
 
 /** Things to try on an empty chat: each one shows a different part of Atlas, written as a message to send. */
 export const TRY_ASKS: Array<{ label: string; ask: string }> = [

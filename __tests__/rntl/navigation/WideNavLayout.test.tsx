@@ -1,45 +1,146 @@
-/** On a wide tablet there is one navigation (the tab rail). The Windows app also gets a chat list on the left of a wide window. */
+/**
+ * The frame around every screen. Tablets keep their own navigation. The Windows app gets the desktop shell: the sidebar (an icon
+ * rail when narrow or collapsed), workspace tabs, an optional inspector and dividers, at every window size and text scale.
+ */
 import React from 'react';
 import { Dimensions, Platform, Text } from 'react-native';
-import { render } from '@testing-library/react-native';
-import { WideNavLayout } from '../../../src/navigation/WideNavLayout';
+import { act, fireEvent, render } from '@testing-library/react-native';
+import { WideNavLayout, openOnChat, openOnStart, resetOpenOnChat } from '../../../src/navigation/WideNavLayout';
 import { useChatStore } from '../../../src/stores/chatStore';
+import { useShellPrefs } from '../../../src/design/shellPrefs';
+import { useDesktopLayout } from '../../../src/windowsHost/desktopLayout';
+import { useSchedule } from '../../../src/schedule/store';
+import { navigationRef } from '../../../src/utils/navigationRef';
 
-const wide = (width: number) => jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height: 800, scale: 1, fontScale: 1 });
+const size = (width: number, height = 800, fontScale = 1, scale = 1) => jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height, scale, fontScale });
 const originalOS = Platform.OS;
+const asWindows = () => { Platform.OS = 'web'; (globalThis as { atlasHost?: unknown }).atlasHost = {}; };
+const body = <WideNavLayout enabled><Text>screen body</Text></WideNavLayout>;
 
+beforeEach(() => {
+  useShellPrefs.setState({ sidebarCollapsed: false, inspectorOpen: false });
+  useDesktopLayout.setState({ chatFirst: false, toolsOpen: false, tabs: [], activeTabKey: null, restoreSession: true });
+  useSchedule.setState({ tasks: [] } as never);
+  resetOpenOnChat();
+});
 afterEach(() => {
   Platform.OS = originalOS;
   delete (globalThis as { atlasHost?: unknown }).atlasHost;
+  jest.restoreAllMocks();
 });
 
-const body = <WideNavLayout enabled><Text>screen body</Text></WideNavLayout>;
-
-it('shows the screen on a wide tablet without a second side rail', () => {
-  wide(1024);
+it('shows the screen on a wide tablet without the desktop shell', () => {
+  size(1024);
   const screen = render(body);
   expect(screen.getByText('screen body')).toBeTruthy();
+  expect(screen.queryByTestId('desktop-shell')).toBeNull();
   expect(screen.queryByTestId('side-rail')).toBeNull();
 });
 
-it('shows the chat list beside the screen in the Windows app on a wide window', () => {
+it('keeps the desktop shell away from the plain web build', () => {
   Platform.OS = 'web';
-  (globalThis as { atlasHost?: unknown }).atlasHost = {};
-  useChatStore.setState({ conversations: [{ id: 'c1', title: 'Trip plan', messages: [], modelId: 'm', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }] as never });
-  wide(1400);
-  const screen = render(body);
-  expect(screen.getByTestId('side-rail')).toBeTruthy();
-  expect(screen.getByText('Trip plan')).toBeTruthy();
-  expect(screen.getByText('screen body')).toBeTruthy();
+  size(1400);
+  expect(render(body).queryByTestId('desktop-shell')).toBeNull();
 });
 
-it('keeps the chat list away from a narrow Windows window and from the plain web build', () => {
-  Platform.OS = 'web';
-  (globalThis as { atlasHost?: unknown }).atlasHost = {};
-  wide(900);
-  expect(render(body).queryByTestId('side-rail')).toBeNull();
+it.each([
+  [1920, 1080, 1, 2],
+  [1280, 800, 1, 1.5],
+  [1100, 700, 1.5, 1.25],
+])('lays out the sidebar, chats, tabs and screen at %ix%i (text x%s, DPI x%s)', (w, h, fontScale, scale) => {
+  asWindows();
+  size(w, h, fontScale, scale);
+  useChatStore.setState({ conversations: [{ id: 'c1', title: 'Trip plan', messages: [], modelId: 'm', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }] as never });
+  useDesktopLayout.setState({ tabs: [{ kind: 'chat', id: 'c1' }, { kind: 'document', id: 'p/4', title: 'Budget.xlsx', params: { projectId: 'p', docId: 4 } }], activeTabKey: 'chat:c1' });
+  const screen = render(body);
+  expect(screen.getByTestId('desktop-nav')).toBeTruthy();
+  for (const id of ['home', 'chats', 'workspace', 'agents', 'artifacts', 'tools', 'tasks', 'settings']) expect(screen.getByTestId(`desktop-nav-${id}`)).toBeTruthy();
+  expect(screen.getByTestId('desktop-nav-emergency')).toBeTruthy();
+  expect(screen.getByTestId('sidebar-divider')).toBeTruthy();
+  expect(screen.getByTestId('workspace-tabs')).toBeTruthy();
+  expect(screen.getByTestId('workspace-tab-document:p/4')).toBeTruthy();
+  expect(screen.getByText('Budget.xlsx')).toBeTruthy();
+  expect(screen.getAllByText('Trip plan').length).toBeGreaterThan(0);
+  expect(screen.getByText('screen body')).toBeTruthy();
+  expect(screen.queryByTestId('bottom-nav')).toBeNull();
+});
 
-  delete (globalThis as { atlasHost?: unknown }).atlasHost;
-  wide(1400);
-  expect(render(body).queryByTestId('side-rail')).toBeNull();
+it('folds the sidebar to an icon rail on a narrow window and when collapsed, keeping every place reachable', () => {
+  asWindows();
+  size(800, 600);
+  const narrow = render(body);
+  expect(narrow.getByTestId('desktop-nav-rail')).toBeTruthy();
+  expect(narrow.queryByTestId('sidebar-divider')).toBeNull();
+  expect(narrow.getByTestId('desktop-nav-settings')).toBeTruthy();
+  narrow.unmount();
+  size(1400);
+  const wide = render(body);
+  fireEvent.press(wide.getByTestId('desktop-nav-toggle'));
+  expect(wide.getByTestId('desktop-nav-rail')).toBeTruthy();
+  expect(useShellPrefs.getState().sidebarCollapsed).toBe(true);
+});
+
+it('shows the inspector only when it is open and the window has room for it', () => {
+  asWindows();
+  size(1400);
+  useShellPrefs.setState({ inspectorOpen: true });
+  const screen = render(body);
+  expect(screen.getByTestId('desktop-inspector')).toBeTruthy();
+  expect(screen.getByTestId('inspector-divider')).toBeTruthy();
+  expect(screen.getByTestId('desktop-inspector-empty')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('desktop-inspector-close'));
+  expect(screen.queryByTestId('desktop-inspector')).toBeNull();
+  screen.unmount();
+  useShellPrefs.setState({ inspectorOpen: true });
+  size(560, 600);
+  expect(render(body).queryByTestId('desktop-inspector')).toBeNull();
+});
+
+it('keeps the Tools list folded in the sidebar and unfolds it on a click', () => {
+  asWindows();
+  size(1400);
+  const screen = render(body);
+  expect(screen.getByTestId('sidebar-tools')).toBeTruthy();
+  expect(screen.queryByTestId('sidebar-tool-watchers')).toBeNull();
+  fireEvent.press(screen.getByTestId('sidebar-tools-toggle'));
+  expect(screen.getByTestId('sidebar-tool-watchers')).toBeTruthy();
+});
+
+describe('on start', () => {
+  const ready = (name: string) => {
+    jest.spyOn(navigationRef, 'isReady').mockReturnValue(true);
+    jest.spyOn(navigationRef, 'getCurrentRoute').mockReturnValue({ name, key: 'k' } as never);
+    return jest.spyOn(navigationRef, 'navigate').mockImplementation(() => undefined);
+  };
+
+  it('stays on Home unless "Open on a new chat" is on', () => {
+    const go = ready('HomeTab');
+    openOnStart(false);
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('opens on a chat once, and only from a starting page', () => {
+    const go = ready('HomeTab');
+    openOnChat();
+    openOnChat();
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(go).toHaveBeenCalledWith('Chat');
+    resetOpenOnChat();
+    go.mockClear();
+    (navigationRef.getCurrentRoute as jest.Mock).mockReturnValue({ name: 'Share', key: 's' });
+    openOnChat();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('reopens the tab that was in front last time, unless that is turned off', () => {
+    const go = ready('HomeTab');
+    useDesktopLayout.setState({ tabs: [{ kind: 'artifact', id: 'a1' }], activeTabKey: 'artifact:a1' });
+    act(() => openOnStart(true));
+    expect(go).toHaveBeenCalledWith('Artifacts', { artifactId: 'a1' });
+    resetOpenOnChat();
+    go.mockClear();
+    useDesktopLayout.setState({ restoreSession: false });
+    act(() => openOnStart(false));
+    expect(go).not.toHaveBeenCalled();
+  });
 });

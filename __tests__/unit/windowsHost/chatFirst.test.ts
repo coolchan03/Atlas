@@ -1,9 +1,4 @@
-import { activityLine, asksForDay, DESKTOP_TOOLS, desktopPlaces, TRY_ASKS } from '../../../src/windowsHost/chatFirst';
-
-it('lists the other pages in the person\'s order, without chats or hidden pages', () => {
-  const places = desktopPlaces(['settings', 'chats', 'home', 'models', 'compass'], ['settings', 'chats', 'home', 'models']);
-  expect(places.map((p) => p.id)).toEqual(['settings', 'home', 'models']);
-});
+import { activityLine, asksForDay, DESKTOP_TOOLS, TRY_ASKS } from '../../../src/windowsHost/chatFirst';
 
 it('shows four different asks a day and moves on the next day', () => {
   const today = asksForDay(3);

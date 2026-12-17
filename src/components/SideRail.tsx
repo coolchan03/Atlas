@@ -24,32 +24,36 @@ interface Props {
   extra?: React.ReactNode;
   /** Optional: shown at the foot of the rail (the Windows app's row of places). */
   footer?: React.ReactNode;
+  /** Inside the Windows app's sidebar, which already has the destinations and its own frame: no border, width or Projects row. */
+  embedded?: boolean;
 }
 
 /** Left rail for wide screens: new chat, projects, coding mode, and the most recent chats. Renders nothing on phones. */
-export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProjects, onCodingMode, width, wrapChat, extra, footer }) => {
+export const SideRail: React.FC<Props> = ({ onNewChat, onOpenChat, onOpenProjects, onCodingMode, width, wrapChat, extra, footer, embedded = false }) => {
   const { colors } = useTheme();
   const { isWide } = useWideLayout();
   const conversations = useChatStore((s) => s.conversations);
   const hideLocked = useChatPrefs((s) => s.hideLockedChats);
   const vaultOpen = useVaultSession((s) => s.open);
 
-  if (!isWide) return null;
+  if (!isWide && !embedded) return null;
 
   const recent = [...visibleConversations(conversations, hideLocked, vaultOpen)]
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
     .slice(0, RECENT_LIMIT);
 
   return (
-    <View style={[styles.rail, width ? { width } : null, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="side-rail">
+    <View style={embedded ? styles.embedded : [styles.rail, width ? { width } : null, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="side-rail">
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="New chat" onPress={onNewChat} style={styles.item} testID="side-rail-new-chat">
         <Icon name="plus" size={16} color={colors.primary} />
         <Text style={[styles.itemText, { color: colors.text }]}>New chat</Text>
       </TouchableOpacity>
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Projects" onPress={onOpenProjects} style={styles.item} testID="side-rail-projects">
-        <Icon name="folder" size={16} color={colors.textSecondary} />
-        <Text style={[styles.itemText, { color: colors.text }]}>Projects</Text>
-      </TouchableOpacity>
+      {embedded ? null : (
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Projects" onPress={onOpenProjects} style={styles.item} testID="side-rail-projects">
+          <Icon name="folder" size={16} color={colors.textSecondary} />
+          <Text style={[styles.itemText, { color: colors.text }]}>Projects</Text>
+        </TouchableOpacity>
+      )}
       {onCodingMode ? (
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Coding mode" onPress={onCodingMode} style={styles.item} testID="side-rail-coding">
           <Icon name="code" size={16} color={colors.textSecondary} />
@@ -79,4 +83,5 @@ const styles = StyleSheet.create({
   itemText: { ...TYPOGRAPHY.body, flexShrink: 1 },
   label: { ...TYPOGRAPHY.meta, paddingHorizontal: SPACING.md, paddingTop: SPACING.md },
   recent: { flex: 1 },
+  embedded: { flex: 1 },
 });

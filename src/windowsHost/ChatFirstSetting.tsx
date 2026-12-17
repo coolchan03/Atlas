@@ -1,4 +1,4 @@
-/** Appearance, Windows app only: whether a wide window opens on a chat with the chat list as the one navigation. */
+/** Appearance, Windows app only: whether the app opens on a new chat instead of Home or the tabs from last time. */
 import React from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import { useTheme } from '../theme';
@@ -14,11 +14,11 @@ export function ChatFirstSetting() {
   return (
     <View style={styles.wrap} testID="chat-first-setting">
       <View style={styles.row}>
-        <Text style={[styles.label, { color: colors.text }]}>Chat first (Windows)</Text>
-        <Switch value={on} onValueChange={set} accessibilityLabel="Chat first" testID="chat-first-switch" />
+        <Text style={[styles.label, { color: colors.text }]}>Open on a new chat (Windows)</Text>
+        <Switch value={on} onValueChange={set} accessibilityLabel="Open on a new chat" testID="chat-first-switch" />
       </View>
       <Text style={[styles.note, { color: colors.textMuted }]}>
-        A wide window opens on a chat. The chat list on the left holds the Tools and the other pages, in place of the tab rail.
+        Atlantis starts on a new chat instead of Home. Your tools, documents and models stay one click away in the sidebar.
       </Text>
     </View>
   );
