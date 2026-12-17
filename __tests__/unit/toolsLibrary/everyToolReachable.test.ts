@@ -49,6 +49,7 @@ const OPENED_ELSEWHERE: Record<string, string> = {
   RecordingDetail: 'Recorder', TeamDetail: 'Teams', DocumentPreview: 'a chat or file', CodePreview: 'a code block',
   Widget: 'any tool', Compose: 'a chat (compose request)', Share: 'sharing into the app', Call: 'Voice call settings and a chat',
   HowTo: 'How-to steps in GitHub (it forwards there)',
+  Crossword: 'a Learn a language unit (needs the unit)', WordSearch: 'a Learn a language unit (needs the unit)',
 };
 
 describe('every screen has a way in', () => {
@@ -69,6 +70,15 @@ describe('every screen has a way in', () => {
     const routes = new Set(all);
     expect(APP_UTILITIES.filter((u) => !routes.has(u.route)).map((u) => u.route)).toEqual([]);
     expect(library.size).toBe(APP_UTILITIES.length);
+  });
+
+  it('lists only screens that open with nothing passed in', () => {
+    const types = read('navigation/types.ts');
+    const needsParams = APP_UTILITIES.map((u) => u.route).filter((r) => {
+      const m = new RegExp(`\\b${r}\\??: ([^;]+);`).exec(types);
+      return m && !/undefined/.test(m[1]) && /[{,]\s*\w+:/.test(m[1]);
+    });
+    expect(needsParams).toEqual([]);
   });
 
   it('the Tools destination opens the library on every shell', () => {

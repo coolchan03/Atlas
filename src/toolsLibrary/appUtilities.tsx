@@ -105,8 +105,6 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'ScoreEditor', title: 'Music score editor', description: 'Write and edit sheet music', icon: 'edit', category: 'media' },
   { route: 'DailyBrief', title: 'Daily briefing', description: 'A short news podcast on the topics you pick', icon: 'sunrise', category: 'media' },
   { route: 'OfflineFeed', title: 'Offline feed', description: 'Posts and channels made on this device', icon: 'rss', category: 'media' },
-  { route: 'Crossword', title: 'Crossword', description: 'A crossword puzzle', icon: 'grid', category: 'media' },
-  { route: 'WordSearch', title: 'Word search', description: 'A word search puzzle', icon: 'search', category: 'media' },
   { route: 'GameSheets', title: 'Game sheets and dice', description: 'Tabletop character sheets and dice rolls', icon: 'box', category: 'media' },
   { route: 'MusicStudio', title: 'Music Studio', description: 'Pick a style and a small band plays an original tune', icon: 'music', category: 'media' },
   { route: 'PhotoStudio', title: 'Photo studio', description: 'A narrator for any photo, a time machine, and sketch to picture', icon: 'camera', category: 'media' },

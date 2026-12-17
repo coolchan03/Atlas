@@ -89,6 +89,8 @@ export const CanvasDesignerScreen: React.FC = () => {
   useEffect(() => { // opened from the Tools library on a starter or a saved design
     const picked = start ? canvasStart(start, useCanvasLibrary.getState().saved) : null;
     if (picked) { replace(picked.design); setNote(`Started from ${picked.name}. Undo goes back.`); }
+    // Used once: a later remount (a tab switch, a fold) keeps the edits made since instead of starting over.
+    if (start) (navigation as unknown as { setParams?: (p: object) => void }).setParams?.({ start: undefined });
   }, [start]); // eslint-disable-line react-hooks/exhaustive-deps
   const actions: LayerActions = {
     change: (at, p) => updateLayer(at, p),

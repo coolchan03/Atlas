@@ -7,7 +7,8 @@ import { patchFor } from '../../src/widgets/canvas/LayerEditor';
 import { gradientEnds } from '../../src/widgets/canvas/CanvasPreview';
 import { runCanvasTool } from '../../src/widgets/canvas/canvasTool';
 
-jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ goBack: jest.fn() }) }));
+const mockSetParams = jest.fn();
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ goBack: jest.fn(), setParams: mockSetParams }) }));
 
 beforeEach(() => useCanvasWidget.setState({ design: DEFAULT_CANVAS, granted: ['schedule'] }));
 
@@ -155,4 +156,13 @@ it('makes the quick changes and asks for what the widget reads', async () => {
   fireEvent.press(await screen.findByTestId('canvas-need-location'));
   expect(useCanvasWidget.getState().granted).toContain('location');
   await waitFor(() => expect(screen.queryByTestId('canvas-need-location')).toBeNull());
+});
+
+it('opens on the starting point it was sent, once', async () => {
+  const { NavigationRouteContext } = jest.requireActual('@react-navigation/native');
+  const route = { key: 'CanvasWidget-1', name: 'CanvasWidget', params: { start: 'blank' } };
+  const screen = render(<NavigationRouteContext.Provider value={route}><CanvasDesignerScreen /></NavigationRouteContext.Provider>);
+  await waitFor(() => expect(useCanvasWidget.getState().design.layers).toEqual([]));
+  expect(screen.getByText(/Started from a blank canvas/)).toBeTruthy();
+  expect(mockSetParams).toHaveBeenCalledWith({ start: undefined });
 });
