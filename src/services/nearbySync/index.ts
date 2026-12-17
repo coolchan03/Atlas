@@ -19,8 +19,7 @@ import { syncLog } from './syncLog';
 import { receiveVoiceRef, sendMissingVoiceRefs, voiceRefsOnPhone } from './voiceReferences';
 import { clearStagedDocuments, docsOnPhone, receiveDocFile, receivingProgress, receiveDocInfo, sendMissingDocs, INLINE_BYTES } from './projectDocs';
 import { useRecordings } from '../../atlasRecorder/store';
-import { codeForLink, formatCode } from '../../pairing/pairingCode';
-import { canonicalPairingLink } from './pairingLink';
+import { pairingCodeFor } from './pairingLink';
 import { nearbyAvailable, nearbyEventListener, nearbyTransport } from './transport';
 export { nearbyAvailable } from './transport';
 
@@ -393,7 +392,7 @@ class NearbySyncService {
    */
   private confirmPairing(): Promise<boolean> {
     if (!this.inviteLink) return Promise.reject(new Error('This phone is not showing an invitation any more. Make a new link here and scan that one.'));
-    const code = formatCode(codeForLink(canonicalPairingLink(this.inviteLink)));
+    const code = pairingCodeFor(this.inviteLink);
     syncLog(this.deviceId, '', `pairing-code-shown ${code}`);
     this.publish({ pairingCheck: { code } });
     return new Promise<boolean>((resolve) => {

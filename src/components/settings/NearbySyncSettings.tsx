@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { canonicalPairingLink, extractPairingLink } from '../../services/nearbySync/pairingLink';
-import { codeForLink, formatCode } from '../../pairing/pairingCode';
+import { extractPairingLink, pairingCodeFor } from '../../services/nearbySync/pairingLink';
 import { Alert, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import qrcode from 'qrcode-generator';
@@ -57,7 +56,7 @@ export function NearbySyncSettings() {
       Alert.alert('Invalid invitation', 'Scan or paste an Atlas QR pairing invitation.');
       return;
     }
-    const shown = formatCode(codeForLink(canonicalPairingLink(link)));
+    const shown = pairingCodeFor(link);
     const go = await new Promise<boolean>((resolve) => Alert.alert('Check the code',
       `This code must match the one on the other phone: ${shown}`, [
         { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
@@ -126,7 +125,7 @@ export function NearbySyncSettings() {
           <Text style={styles.buttonText}>Show pairing QR code</Text>
         </Pressable>
         {invitation ? <View style={styles.qrWrapper}>
-          <Text testID="nearby-pairing-code" accessibilityLabel={`Pairing code ${formatCode(codeForLink(invitation))}`}>{`Code: ${formatCode(codeForLink(invitation))}`}</Text>
+          <Text testID="nearby-pairing-code" accessibilityLabel={`Pairing code ${pairingCodeFor(invitation)}`}>{`Code: ${pairingCodeFor(invitation)}`}</Text>
           <AtlasPairingQr value={invitation} />
           <Text style={[styles.note, { color: colors.textSecondary }]}>On the other device, tap Scan the other device's code, or paste the link. Valid for 10 minutes.</Text>
           <Pressable testID="nearby-share-link" onPress={() => { void Share.share({ message: invitation, title: 'Atlas pairing link' }).catch(e => Alert.alert('Could not share link', whatToTry(e))); }}>
