@@ -19,6 +19,8 @@ await ctx.addInitScript(() => {
 const errors = [];
 const p = await ctx.newPage();
 p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+// Sync events in the app log, so a failed pairing step says why.
+p.on('console', (m) => { if (/\[SYNC|sync/i.test(m.text())) console.log('[log]', m.text().slice(0, 200)); });
 await p.goto(process.argv[2] || 'http://localhost:4173/', { waitUntil: 'load' });
 await p.waitForTimeout(1500);
 if (await p.getByText('Skip', { exact: true }).count()) { await p.getByText('Skip', { exact: true }).first().click(); await p.waitForTimeout(800); }
@@ -50,7 +52,10 @@ if (found) {
     if (qr) {
       await p.evaluate(() => window.__nearbyIncoming({ requestId: 'desktop-pair-test', peerId: 'phone-peer-1234', payload: '{}', newPair: true }));
       const inviteCode = (await p.getByTestId('nearby-pairing-code').innerText()).replace(/^Code:\s*/, '').trim();
-      const confirmCode = (await p.getByTestId('nearby-pairing-check-code').innerText()).replace(/^Code:\s*/, '').trim();
+      const confirmCode = (await p.getByTestId('nearby-pairing-check-code').innerText({ timeout: 10000 }).catch(async () => {
+        console.log('no pairing check; panel text:', (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 1500));
+        return '';
+      })).replace(/^Code:\s*/, '').trim();
       matchingCode = inviteCode === confirmCode;
     }
   }
