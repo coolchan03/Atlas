@@ -109,7 +109,7 @@ export function useAttachments(setAlertState: (state: AlertState) => void, priva
   const readOne = async (id: string, uri: string, fileName: string) => {
     setDocumentStates(prev => ({ ...prev, [id]: 'processing' }));
     try {
-      const attachment = await documentService.processDocumentFromPath(uri, fileName, { persist: !privateChat });
+      const attachment = await documentService.processDocumentFromPath(uri, fileName, { persist: !privateChat, requireText: true });
       if (!attachment) throw new Error('Atlantis could not extract readable content from this file.');
       const source = retrySources.current.get(id);
       if (!source) return attachment;

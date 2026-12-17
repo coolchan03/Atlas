@@ -894,6 +894,24 @@ describe('startGenerationFn', () => {
     }
   });
 
+  it('keeps an earlier attached document visible on a later turn when the document tool is off', async () => {
+    const attachment = { id: 'doc-earlier', type: 'document', uri: '/docs/attachments/doc-earlier_contract.pdf', fileName: 'contract.pdf', textContent: 'UNIQUE-CONTRACT-SENTENCE-8813: rent is due on the fifth.' };
+    const messages = [
+      { id: 'u1', role: 'user', content: 'Read my contract', timestamp: 1, attachments: [attachment] },
+      { id: 'a1', role: 'assistant', content: 'Done.', timestamp: 2 },
+      { id: 'u2', role: 'user', content: 'When is rent due?', timestamp: 3 },
+    ];
+    mockChatStoreGetState.mockReturnValue({ conversations: [{ id: 'conv-1', messages, enabledTools: [] }], updateCompactionState: jest.fn() });
+    mockGetLoadedModelPath.mockReturnValue('/path/model.gguf');
+
+    await startGenerationFn(makeGenerationDeps(), { setDebugInfo: jest.fn(), targetConversationId: 'conv-1', messageText: 'When is rent due?' });
+
+    const sent = mockGenerateResponse.mock.calls.at(-1)?.[1] ?? [];
+    const earlierTurn = sent.find((m: any) => m.id === 'u1');
+    expect(earlierTurn?.content).toContain('UNIQUE-CONTRACT-SENTENCE-8813');
+    expect(sent.at(-1)?.content).toBe('When is rent due?');
+  });
+
   it('clears cache when the context is nearly full', async () => {
     mockGetContextDebugInfo.mockResolvedValueOnce({ truncatedCount: 0, contextUsagePercent: 97 });
     mockGetLoadedModelPath.mockReturnValue('/path/model.gguf');
@@ -1249,6 +1267,19 @@ describe('handleSendFn — additional branches', () => {
     });
     expect(startGeneration).toHaveBeenCalledWith('conv-1', expect.stringContaining('page content'));
     expect(startGeneration).toHaveBeenCalledWith('conv-1', expect.stringContaining('report.pdf'));
+  });
+
+  it('tells the model when an attached document had no readable text instead of dropping it', async () => {
+    const startGeneration = jest.fn(() => Promise.resolve());
+    await handleSendFn(makeGenerationDeps(), {
+      text: 'what does this say?',
+      attachments: [{ id: 'scan-1', type: 'document', fileName: 'scan.pdf', uri: '/docs/scan.pdf', textContent: '' } as any],
+      imageMode: 'auto',
+      startGeneration,
+      setDebugInfo: jest.fn(),
+    });
+    expect(startGeneration).toHaveBeenCalledWith('conv-1', expect.stringContaining('No readable text could be extracted'));
+    expect(startGeneration).toHaveBeenCalledWith('conv-1', expect.stringContaining('scan.pdf'));
   });
 
   // Deleted: a mockist test that sent an IMAGE to the default non-vision model and asserted

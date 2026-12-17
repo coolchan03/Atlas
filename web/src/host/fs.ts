@@ -40,21 +40,9 @@ export interface FsWriter {
   abort(): Promise<void>;
 }
 
-export const norm = (p: string): string => {
-  let s = p.replace(/^file:\/\//, '').replace(/\\/g, '/');
-  try {
-    s = decodeURI(s);
-  } catch {
-    /* keep raw */
-  }
-  const parts: string[] = [];
-  for (const seg of s.split('/')) {
-    if (!seg || seg === '.') continue;
-    if (seg === '..') parts.pop();
-    else parts.push(seg);
-  }
-  return '/' + parts.join('/');
-};
+export { norm, looksPercentEncoded } from './paths';
+import { norm } from './paths';
+
 export const baseName = (p: string) => norm(p).split('/').pop() || '';
 export const dirName = (p: string) => {
   const n = norm(p);

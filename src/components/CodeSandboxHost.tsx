@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import WebView from 'react-native-webview';
+import { ISOLATED_PAGE_PROPS } from '../services/sandbox/isolation';
 import { codeSandbox, SandboxBridge } from '../services/sandbox/codeSandbox';
 import { SANDBOX_HTML } from '../services/sandbox/sandboxPage';
 
@@ -26,6 +27,7 @@ export const CodeSandboxHost: React.FC = () => {
         originWhitelist={['*']}
         source={{ html: SANDBOX_HTML }}
         javaScriptEnabled
+        {...ISOLATED_PAGE_PROPS}
         onLoadEnd={() => codeSandbox.pageLoaded()}
         onMessage={(e) => codeSandbox.receive(e.nativeEvent.data)}
         style={styles.hidden}

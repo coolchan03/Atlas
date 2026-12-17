@@ -30,9 +30,22 @@ export interface WebViewProps {
   source?: { html?: string; uri?: string };
   originWhitelist?: string[];
   javaScriptEnabled?: boolean;
+  setSupportMultipleWindows?: boolean;
+  onShouldStartLoadWithRequest?: (request: { url: string }) => boolean;
   onMessage?: (e: { nativeEvent: { data: string } }) => void;
   onLoadEnd?: () => void;
   style?: object;
+}
+
+/**
+ * The iframe's sandbox flags. A page with scripts off gets none, so it cannot run code. A page built from html the app
+ * holds (code playground, previews, engines) gets scripts only: no forms or new windows, which could carry its data to
+ * another site. Only a page loaded from an address (the browser) keeps forms and new windows.
+ */
+export function iframeSandbox(props: Pick<WebViewProps, 'javaScriptEnabled' | 'source' | 'setSupportMultipleWindows'>): string {
+  if (props.javaScriptEnabled === false) return '';
+  if (typeof props.source?.html === 'string' || props.setSupportMultipleWindows === false) return 'allow-scripts';
+  return 'allow-scripts allow-forms allow-popups';
 }
 
 export interface WebViewHandle { injectJavaScript: (script: string) => void }
@@ -57,7 +70,7 @@ const WebView = forwardRef<WebViewHandle, WebViewProps>(function WebView(props, 
     <iframe
       ref={frame}
       title="Atlantis page"
-      sandbox="allow-scripts allow-forms allow-popups"
+      sandbox={iframeSandbox(props)}
       {...(html !== undefined ? { srcDoc: html } : { src: uri ?? 'about:blank' })}
       onLoad={() => onLoadEnd?.()}
       style={{ border: 0, width: '100%', height: '100%', ...(style as object) }}

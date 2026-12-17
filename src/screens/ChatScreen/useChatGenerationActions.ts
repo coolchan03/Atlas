@@ -1,4 +1,4 @@
-import { documentForMessage } from '../../accounting/holdBackStatement';
+import { appendAttachmentText, withEarlierDocuments, EARLIER_DOCUMENTS_SHARE } from '../../services/chat/attachmentContext';
 import { liveCameraActive } from '../../atlasVoice/liveCameraActivity';
 import { logIgnored } from '../../utils/logIgnored';
 /* eslint-disable max-params, complexity -- Generation orchestrator retains the legacy routing and retry interfaces. */
@@ -159,15 +159,17 @@ function offerLongRun(deps: GenerationDeps, conversationId: string, messageText:
     [{ text: 'Open Long run', onPress: () => deps.navigation?.navigate?.('LongRun', { starter: messageText.slice(0, 300) }) }, { text: 'Keep chatting', style: 'cancel' }],
   ));
 }
-function appendAttachmentText(text: string, attachments?: MediaAttachment[]): string {
-  if (!attachments) return text;
-  return attachments.filter(a => a.type === 'document' && a.textContent)
-    .reduce((acc, doc) => `${acc}${documentForMessage(doc, text)}`, text);
+/** Characters earlier attached documents may take in a turn: a quarter of the model's context window. */
+function earlierDocumentsBudgetChars(): number {
+  const tokens = llmService.getPerformanceSettings?.()?.contextLength || useAppStore.getState().settings.contextLength || 4096;
+  return Math.floor(tokens * 4 * EARLIER_DOCUMENTS_SHARE);
 }
 function buildMessagesForContext(conversationId: string, messageText: string, systemPrompt: string, canReadAttachments = false): Message[] {
   const conversation = useChatStore.getState().conversations.find(c => c.id === conversationId);
   const allMessages = (conversation?.messages || []).filter(m => !m.isSystemInfo);
-  const { prefix, filtered } = applyCompactionPrefix(conversation, systemPrompt, allMessages);
+  const { prefix, filtered: stored } = applyCompactionPrefix(conversation, systemPrompt, allMessages);
+  // Without the document tool, earlier attachments are only visible if their text is put back into the turns that carried them.
+  const filtered = canReadAttachments ? stored : withEarlierDocuments(stored, earlierDocumentsBudgetChars());
   const lastMsg = filtered.at(-1);
   const attachmentReferences = canReadAttachments
     ? require('../../services/chat/attachmentReader').attachmentReferencesForConversation(conversation, messageText)

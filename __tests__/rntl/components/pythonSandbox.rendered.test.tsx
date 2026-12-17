@@ -21,6 +21,11 @@ it('runs a program through the page and returns what it printed', async () => {
   await waitFor(() => expect(lastProps?.source).toBeTruthy());
   const requestId = lastProps.source.html.match(/var REQ = "([^"]+)"/)[1];
   expect(lastProps.source.html).toContain('runPythonAsync');
+  // The model's program cannot move the page to another address or open a window to send data out.
+  expect(lastProps.setSupportMultipleWindows).toBe(false);
+  expect(lastProps.onShouldStartLoadWithRequest({ url: 'https://example.com/?data=1' })).toBe(false);
+  expect(lastProps.onShouldStartLoadWithRequest({ url: 'about:blank' })).toBe(true);
+  expect(lastProps.source.html).toContain("connect-src https://cdn.jsdelivr.net");
   act(() => {
     lastProps.onMessage({ nativeEvent: { data: JSON.stringify({ atlas: 'python', kind: 'out', requestId, text: '4' }) } });
     lastProps.onMessage({ nativeEvent: { data: JSON.stringify({ atlas: 'python', kind: 'done', requestId, ok: true }) } });
