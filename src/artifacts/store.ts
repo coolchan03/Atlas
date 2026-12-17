@@ -16,6 +16,8 @@ interface ArtifactState {
   move: (id:string, folder?:string) => void;
   /** A separate copy of the latest version, in the same folder; returns its id. */
   duplicate: (id:string) => string;
+  /** Sets a code file's language (colouring and export type) without adding a version. */
+  setLanguage: (id:string, language?:string) => void;
 }
 function checkBudget(artifacts: Artifact[]) {
   if (!libraryWithinBudget(artifacts)) throw new Error('Artifact storage limit reached. Export and remove old artifacts before adding more.');
@@ -74,6 +76,12 @@ export const useArtifacts = create<ArtifactState>()(persist((set,get)=>({
     const artifacts = [copy,...get().artifacts];
     checkBudget(artifacts); set({artifacts}); return copy.id;
   },
+  setLanguage: (id,language) => set({artifacts:get().artifacts.map(a=>{
+    if (a.id!==id || a.format!=='code') return a;
+    const {language:_old,...rest} = a;
+    const clean = cleanLanguage(language);
+    return clean ? {...rest,language:clean} : rest;
+  })}),
 }),{
   name:'atlas-artifacts',
   storage:createJSONStorage(()=>AsyncStorage),
