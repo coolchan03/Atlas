@@ -8,6 +8,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
 const diskfs = require('./diskfs.cjs');
+const { SCHEME: SANDBOX_SCHEME, createSandboxPages } = require('./sandboxPages.cjs');
+
+/** The app's code pages (playground, Python, TypeScript, previews), served from atlas-sandbox://page/<id>. */
+const sandboxPages = createSandboxPages();
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -27,6 +31,8 @@ function registerSchemes() {
   protocol.registerSchemesAsPrivileged([
     { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, allowServiceWorkers: false } },
     { scheme: 'atlas-file', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, bypassCSP: true } },
+    // No bypassCSP and no fetch access: a code page gets only the policy its own html sets.
+    { scheme: SANDBOX_SCHEME, privileges: { standard: true, secure: true } },
   ]);
 }
 
@@ -63,6 +69,7 @@ function registerHandlers(webDir) {
       return fileResponse(diskfs.real(virtual), req);
     } catch { return new Response('Forbidden', { status: 403 }); }
   });
+  protocol.handle(SANDBOX_SCHEME, (req) => sandboxPages.respond(req.url));
 }
 
-module.exports = { registerSchemes, registerHandlers, ISOLATION };
+module.exports = { registerSchemes, registerHandlers, ISOLATION, sandboxPages };

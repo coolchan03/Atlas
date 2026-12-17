@@ -404,15 +404,15 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   },
   {
     id: 'run_code', name: 'run_code', displayName: 'Run code', icon: 'terminal',
-    description: "Run JavaScript in an isolated playground on the phone to test code before you give it to the person: write it, run it, read the error, fix it, run it again. console.log output and the final value come back. Inside the program you have input (the text passed in), and assert(condition, message) and assertEqual(actual, expected) to check results. To test many cases at once, pass tests: a JSON list of {name, code, input}, and each case is reported PASS or FAIL. The playground has no internet and cannot reach the person's files or Atlas itself; a program that runs past 5 seconds is stopped.",
+    description: "Run code in an isolated sandbox on the device to test it before you give it to the person: write it, run it, read the error, fix it, run it again. JavaScript, TypeScript and Python run; JSON is parsed; HTML and CSS are checked for structure and Java for syntax, not run. console.log (or print in Python) output and the final value come back. The program's input (the input text, or a workspace file passed as file) is the variable input in JavaScript and TypeScript, and what input() reads in Python. In JavaScript you also have assert(condition, message) and assertEqual(actual, expected). Python can import the packages that ship with its engine, such as numpy and pandas. To test many JavaScript cases at once, pass tests: a JSON list of {name, code, input}, and each case is reported PASS or FAIL. The sandbox has no internet (Python and TypeScript download only their own engine and packages the first time) and cannot reach the person's files or Atlas itself; a JavaScript program that runs past 5 seconds is stopped.",
     parameters: {
-      code: { type: 'string', description: 'The JavaScript to run (may use await). Leave empty when passing tests.' },
+      code: { type: 'string', description: 'The code to run (JavaScript may use await). Leave empty when passing tests.' },
       input: { type: 'string', description: 'Text the program reads as input' },
       tests: { type: 'string', description: 'JSON list of up to 20 cases: [{"name":"...","code":"...","input":"..."}]' },
       save_as: { type: 'string', description: 'With tests: a name to save these cases under, so they can be run again later' },
       suite: { type: 'string', description: 'The name of a saved suite to run again (instead of code or tests)' },
       file: { type: 'string', description: 'A file in the Atlas workspace to read as the program\'s input (the same files read_file can read)' },
-      language: { type: 'string', description: 'The language of the code: javascript (runs), json (parsed), or any other (checked, not run on the phone: typescript, html, css, python, java, c, cpp)' },
+      language: { type: 'string', description: 'The language of the code: javascript (the default), typescript or python (run), json (parsed), html or css (checked for structure), java (checked for syntax)' },
     },
   },
   ...SANDBOX_TOOL_SPECS,

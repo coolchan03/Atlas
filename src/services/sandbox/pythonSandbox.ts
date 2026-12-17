@@ -47,11 +47,12 @@ class PythonSandbox {
     return () => { if (this.listener === listener) this.listener = null; };
   }
 
-  run(code: string): Promise<SandboxResult> {
+  /** Runs one program; [input] is its standard input (what input() reads). */
+  run(code: string, input = ''): Promise<SandboxResult> {
     if (code.length > SANDBOX_LIMITS.maxCodeChars) {
       return Promise.reject(new Error(`The code is too long (over ${SANDBOX_LIMITS.maxCodeChars} characters). Split it into smaller programs.`));
     }
-    const next = this.queue.then(() => this.runOne(code));
+    const next = this.queue.then(() => this.runOne(code, input));
     this.queue = next.catch(() => undefined);
     return next;
   }
@@ -69,7 +70,7 @@ class PythonSandbox {
     this.finish(msg.requestId, { ok: msg.ok, output: w.output.trimEnd(), error: msg.error });
   }
 
-  private runOne(code: string): Promise<SandboxResult> {
+  private runOne(code: string, input: string): Promise<SandboxResult> {
     if (agentActivity.isStopped()) return Promise.reject(new Error(STOPPED_MESSAGE));
     const id = `py${++this.seq}`;
     return new Promise<SandboxResult>((resolve) => {
@@ -77,7 +78,7 @@ class PythonSandbox {
         this.finish(id, { ok: false, output: this.waiting.get(id)?.output ?? '', error: 'The Python run did not finish in time. A loop may never end, or the engine could not download.' });
       }, PYTHON_WAIT_MS);
       this.waiting.set(id, { output: '', resolve, timer });
-      this.current = { id, html: pyodidePage(id, code) };
+      this.current = { id, html: pyodidePage(id, code, input) };
       this.listener?.(this.current);
     });
   }
