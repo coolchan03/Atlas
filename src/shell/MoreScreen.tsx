@@ -1,10 +1,9 @@
 /** More (phone): every destination that is not on the bottom bar, Settings, and the emergency shortcut. */
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING } from '../design/tokens';
-import { AtlantisWordmark } from '../design/AtlantisMark';
+import { ShellTopBar } from './ShellTopBar';
 import { DestinationList, type Destination } from './DestinationList';
 import { go, goTab, openEmergency } from './destinations';
 
@@ -26,14 +25,14 @@ export const MoreScreen: React.FC = () => {
     { id: 'emergency', title: 'Emergency', description: 'Atlas: first aid, survival and offline help', icon: 'alert-triangle', onPress: openEmergency, urgent: true },
   ];
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <ShellTopBar title="More" emergency={false} />
       <ScrollView contentContainerStyle={styles.content} testID="more-screen">
-        <AtlantisWordmark size={28} />
         <DestinationList items={emergency} />
         <DestinationList heading="Go to" items={places} />
         <DestinationList heading="Settings" items={settings} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
