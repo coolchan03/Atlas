@@ -101,6 +101,25 @@ export function hasReadableText(text: string | undefined): boolean {
   return !!text && text.replace('[Content truncated due to length]', '').replace(/[\s.]/g, '').length > 0;
 }
 
+export interface ProcessDocumentOptions { persist?: boolean; requireText?: boolean }
+
+/** Splits the legacy numeric limit from the options object processDocumentFromPath also accepts. */
+function resolveProcessOptions(maxCharsOrOptions: number | ProcessDocumentOptions | undefined): { maxChars: number; persist: boolean; requireText: boolean } {
+  const options = typeof maxCharsOrOptions === 'object' ? maxCharsOrOptions : {};
+  const defaultChars = Math.floor((useAppStore.getState().settings.contextLength || APP_CONFIG.maxContextLength) * 4 * 0.5);
+  return {
+    maxChars: typeof maxCharsOrOptions === 'number' ? maxCharsOrOptions : defaultChars,
+    persist: options.persist !== false,
+    requireText: options.requireText === true,
+  };
+}
+
+function assertReadableText(text: string, name: string): void {
+  if (!hasReadableText(text)) {
+    throw new Error(`No readable text was found in "${name}". If it is a scan or a picture, try a clearer copy, or attach it as an image for a vision model.`);
+  }
+}
+
 interface ResolvedDocument { path: string; temporary: boolean }
 
 class DocumentService {
@@ -314,7 +333,7 @@ class DocumentService {
   /**
    * Process a document from a file path
    */
-  async processDocumentFromPath(filePath: string, fileName?: string, maxCharsOrOptions?: number | { persist?: boolean; requireText?: boolean }): Promise<MediaAttachment | null> {
+  async processDocumentFromPath(filePath: string, fileName?: string, maxCharsOrOptions?: number | ProcessDocumentOptions): Promise<MediaAttachment | null> {
     let temporaryPath: string | undefined;
     try {
       // Never log document paths or names: they can reveal protected-project content.
@@ -354,14 +373,10 @@ class DocumentService {
         throw new Error(`File is too large. Maximum size is ${limit / (1024 * 1024)}MB`);
       }
 
-      const maxCharsOverride = typeof maxCharsOrOptions === 'number' ? maxCharsOrOptions : undefined;
-      const persist = typeof maxCharsOrOptions !== 'object' || maxCharsOrOptions.persist !== false;
-      const maxChars = maxCharsOverride ?? Math.floor((useAppStore.getState().settings.contextLength || APP_CONFIG.maxContextLength) * 4 * 0.5);
+      const { maxChars, persist, requireText } = resolveProcessOptions(maxCharsOrOptions);
       const textContent = await this.readContent(resolvedPath, isPdf, { maxChars });
       // A chat attachment the model cannot read must fail visibly, before any copy is kept, so the chat never shows it as Ready.
-      if (typeof maxCharsOrOptions === 'object' && maxCharsOrOptions.requireText && !hasReadableText(textContent)) {
-        throw new Error(`No readable text was found in "${name}". If it is a scan or a picture, try a clearer copy, or attach it as an image for a vision model.`);
-      }
+      if (requireText) assertReadableText(textContent, name);
       const id = persist ? undefined : localUniqueId('doc');
       const saved = persist ? await this.savePersistentCopy(resolvedPath, name, stat.size) : undefined;
       const attachmentId = id ?? saved!.id;
