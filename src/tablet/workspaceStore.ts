@@ -10,7 +10,6 @@
  * next to itself it goes there, otherwise it opens full screen exactly as before (phones, narrow windows).
  */
 import { create } from 'zustand';
-import { navigationRef } from '../utils/navigationRef';
 import { setWorkspacePresenter } from '../widgets/host/presenter';
 import { getWidget } from '../widgets/host/registry';
 import type { WidgetInstance } from '../widgets/host/types';
@@ -75,7 +74,8 @@ export function openBeside(screen: BesideScreen, params?: object, title?: string
     return 'beside';
   }
   if (PANEL_ONLY.has(screen)) return 'none';
-  try { (navigationRef as any).navigate(screen, params); return 'fullScreen'; } catch { return 'none'; }
+  // Loaded here, not at the top: many screens import this file, and the navigation ref needs the real navigation library.
+  try { require('../utils/navigationRef').navigationRef.navigate(screen, params); return 'fullScreen'; } catch { return 'none'; }
 }
 
 /** Closes what is open beside a host (the one in front when none is named). */
