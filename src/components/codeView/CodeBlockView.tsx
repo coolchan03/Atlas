@@ -31,6 +31,10 @@ export function CodeBlockView({ code, info, textStyle, saveable = true }: { code
     try { saveCodeToArtifacts({ code, title, language }, true); }
     catch (e) { Alert.alert('Cannot save code', (e as Error).message); }
   };
+  const edit = () => {
+    try { openCodeInEditor({ code, title, language }, saved?.id); }
+    catch (e) { Alert.alert('Cannot open the editor', (e as Error).message); }
+  };
   return (
     <View style={[styles.box, { borderColor: colors.border }]} testID="code-view">
       <View style={styles.header}>
@@ -40,7 +44,7 @@ export function CodeBlockView({ code, info, textStyle, saveable = true }: { code
         <Action label={copied ? 'Copied' : 'Copy code'} id="copy-code-copy-code" color={copied ? colors.primary : colors.textMuted} onPress={() => { Clipboard.setString(code); setCopied(true); }} />
         {saveable && <Action label={saved ? 'Save version' : 'Save'} id="code-view-save" color={colors.textMuted} onPress={save} />}
         {canCompare && <Action label="Compare" id="code-view-compare" color={colors.textMuted} onPress={() => setComparing(true)} />}
-        {saveable && <Action label="Edit" id="code-view-edit" color={colors.textMuted} onPress={() => openCodeInEditor({ code, title, language }, saved?.id)} />}
+        {saveable && <Action label="Edit" id="code-view-edit" color={colors.textMuted} onPress={edit} />}
         <Action label={finding ? 'Close find' : 'Find'} id="code-view-find" color={colors.textMuted} onPress={() => { setFinding(!finding); setQuery(''); }} />
       </View>
       {finding && <FindRow query={query} setQuery={setQuery} hits={hits.size} />}

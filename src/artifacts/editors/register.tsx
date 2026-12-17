@@ -4,6 +4,7 @@
  * its own screen, sharing one state per open file. Imported once at start (extraScreens.ts).
  */
 import React from 'react';
+import { Alert } from 'react-native';
 import { registerWidget } from '../../widgets/host/registry';
 import type { WidgetDefinition, WidgetViewProps } from '../../widgets/host/types';
 import { editorFromAgent, newEditorState, openArtifact, type EditorState } from '../editorSession';
@@ -60,7 +61,7 @@ export const CODE_EDITOR: WidgetDefinition<EditorState> = {
 function LibraryWidget({ compact }: WidgetViewProps<Record<string, never>>) {
   return (
     <LibraryBrowser compact={compact} onOpen={showInstance}
-      onOpenArtifact={(id) => { try { showInstance(openArtifact(id)); } catch { /* deleted meanwhile: the list updates itself */ } }} />
+      onOpenArtifact={(id) => { try { showInstance(openArtifact(id)); } catch (e) { Alert.alert('Cannot open', (e as Error).message); } }} />
   );
 }
 

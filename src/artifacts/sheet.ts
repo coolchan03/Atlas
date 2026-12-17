@@ -11,8 +11,8 @@ export type Rows = string[][];
 export const SHEET_MAX_ROWS = 2000;
 export const SHEET_MAX_COLS = 52;
 
-/** RFC 4180 CSV: quoted fields may hold commas, quotes ("") and new lines. Rows are padded to the widest row. */
-export function parseCsv(text: string): Rows {
+/** Rows of the whole CSV, unbounded and unpadded. */
+function readCsv(text: string): Rows {
   const rows: Rows = [];
   let row: string[] = [];
   let field = '';
@@ -32,10 +32,28 @@ export function parseCsv(text: string): Rows {
     else field += ch;
   }
   if (field !== '' || row.length) { row.push(field); rows.push(row); }
-  const width = Math.max(1, ...rows.map((r) => r.length));
-  const out = rows.slice(0, SHEET_MAX_ROWS).map((r) => [...r, ...Array(width - r.length).fill('')].slice(0, SHEET_MAX_COLS));
-  return out.length ? out : [['']];
+  return rows;
 }
+
+export interface ParsedSheet {
+  rows: Rows;
+  /** The file's full size when it is bigger than the grid. The grid then opens read only, so no row or column is ever dropped. */
+  tooBig?: { rows: number; cols: number };
+}
+
+/** RFC 4180 CSV: quoted fields may hold commas, quotes ("") and new lines. Rows are padded to the widest row. */
+export function parseSheet(text: string): ParsedSheet {
+  const all = readCsv(text);
+  let width = 1;
+  for (const r of all) if (r.length > width) width = r.length;
+  const tooBig = all.length > SHEET_MAX_ROWS || width > SHEET_MAX_COLS ? { rows: all.length, cols: width } : undefined;
+  const w = Math.min(width, SHEET_MAX_COLS);
+  const out = all.slice(0, SHEET_MAX_ROWS).map((r) => (r.length === w ? r : [...r, ...Array(Math.max(0, w - r.length)).fill('')].slice(0, w)));
+  return { rows: out.length ? out : [['']], tooBig };
+}
+
+/** The grid's rows (at most SHEET_MAX_ROWS by SHEET_MAX_COLS). Check parseSheet's tooBig before writing them back. */
+export const parseCsv = (text: string): Rows => parseSheet(text).rows;
 
 const needsQuote = (s: string) => /[",\n\r]/.test(s) || /^\s|\s$/.test(s);
 export function toCsv(rows: Rows): string {
@@ -59,16 +77,18 @@ export const rangeName = (r: CellRange): string =>
   r.top === r.bottom && r.left === r.right ? cellName(r.top, r.left) : `${cellName(r.top, r.left)}:${cellName(r.bottom, r.right)}`;
 export const inRange = (r: CellRange, row: number, col: number): boolean => row >= r.top && row <= r.bottom && col >= r.left && col <= r.right;
 
+/** Sets one cell. Rows that do not change keep their identity, so the grid redraws only the changed row. */
 export function setCell(rows: Rows, { row, col }: { row: number; col: number }, value: string): Rows {
   if (rows[row]?.[col] === value) return rows;
   const width = Math.max(rows[0]?.length ?? 0, col + 1);
   const height = Math.max(rows.length, row + 1);
   if (height > SHEET_MAX_ROWS || width > SHEET_MAX_COLS) return rows;
-  const out = Array.from({ length: height }, (_row, r) => {
-    const src = rows[r] ?? [];
-    return Array.from({ length: width }, (_cell, c) => src[c] ?? '');
-  });
-  out[row][col] = value;
+  const pad = (r: string[] = []) => (r.length === width ? r : Array.from({ length: width }, (_cell, c) => r[c] ?? ''));
+  const out = width === (rows[0]?.length ?? 0) ? rows.slice() : rows.map((r) => pad(r));
+  while (out.length < height) out.push(pad());
+  const changed = out[row].slice();
+  changed[col] = value;
+  out[row] = changed;
   return out;
 }
 
@@ -101,29 +121,94 @@ export function cellValue(raw: string): Cell {
 
 export interface Computed { values: Grid; /** "row:col" -> a plain sentence, for formulas that could not be worked out. */ errors: Record<string, string> }
 
-const PASSES = 12;
+const CIRCULAR = 'This formula refers back to itself, so it has no settled answer.';
+/** Strings, numbers, cell references and ranges, and names, in the order the formula reader sees them. */
+const TOKENS = /"(?:[^"]|"")*"|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+|(\$?[A-Za-z]{1,3}\$?\d+(?::\$?[A-Za-z]{1,3}\$?\d+)?)(?![\w(])|[A-Za-z_][\w.]*|[\s\S]/g;
+
+function colIndex(letters: string): number {
+  let n = 0;
+  for (const ch of letters.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n - 1;
+}
+function refRange(ref: string): CellRange {
+  const [a, b = a] = ref.replace(/\$/g, '').split(':');
+  const at = (x: string) => { const m = /^([A-Za-z]+)(\d+)$/.exec(x)!; return { row: Number(m[2]) - 1, col: colIndex(m[1]) }; };
+  return rangeOf(at(a), at(b));
+}
+/** The cells and ranges a formula reads. */
+export function formulaRefs(formula: string): CellRange[] {
+  const out: CellRange[] = [];
+  for (const m of formula.matchAll(TOKENS)) if (m[1]) out.push(refRange(m[1]));
+  return out;
+}
+
 /**
- * Works out every formula. Formulas may refer to other formulas: values settle over a few passes. A formula that keeps
- * changing (it refers back to itself) is reported as circular instead of looping.
+ * Works out every formula in dependency order, so a long chain (each cell adding to the one above) settles in one pass.
+ * Only formulas in an actual loop (one that refers back to itself, directly or through others) are reported as circular.
+ */
+type FormulaAt = Map<string, { r: number; c: number; f: string }>;
+
+/** For each formula, the formulas it reads. A big range is checked against the formulas, not cell by cell. */
+function dependencies(keys: string[], at: FormulaAt): Map<string, string[]> {
+  const deps = new Map<string, string[]>();
+  for (const k of keys) {
+    const list: string[] = [];
+    for (const g of formulaRefs(at.get(k)!.f)) {
+      const area = (g.bottom - g.top + 1) * (g.right - g.left + 1);
+      if (area <= keys.length) {
+        for (let r = g.top; r <= g.bottom; r += 1) for (let c = g.left; c <= g.right; c += 1) if (at.has(`${r}:${c}`)) list.push(`${r}:${c}`);
+      } else {
+        for (const o of keys) { const p = at.get(o)!; if (inRange(g, p.r, p.c)) list.push(o); }
+      }
+    }
+    deps.set(k, list);
+  }
+  return deps;
+}
+
+/** Formulas in the order to work them out (what each reads comes first), and the ones in a loop. Depth-first without
+ *  recursion, so a chain thousands of cells long cannot overflow the stack. */
+function evaluationOrder(keys: string[], deps: Map<string, string[]>): { order: string[]; circular: Set<string> } {
+  const state = new Map<string, 1 | 2>();
+  const order: string[] = [];
+  const circular = new Set<string>();
+  for (const root of keys) {
+    if (state.has(root)) continue;
+    const stack: Array<[string, number]> = [[root, 0]];
+    state.set(root, 1);
+    while (stack.length) {
+      const top = stack[stack.length - 1];
+      const list = deps.get(top[0])!;
+      if (top[1] >= list.length) { state.set(top[0], 2); order.push(top[0]); stack.pop(); continue; }
+      const next = list[top[1]++];
+      const st = state.get(next);
+      if (st === 1) {
+        // A loop: every formula on the stack from `next` up is part of it.
+        for (let i = stack.length - 1; i >= 0; i -= 1) { circular.add(stack[i][0]); if (stack[i][0] === next) break; }
+      } else if (!st) { state.set(next, 1); stack.push([next, 0]); }
+    }
+  }
+  return { order, circular };
+}
+
+/**
+ * Works out every formula in dependency order, so a long chain (each cell adding to the one above) settles in one pass.
+ * Only formulas in an actual loop (one that refers back to itself, directly or through others) are reported as circular.
  */
 export function computeSheet(rows: Rows): Computed {
   const values: Grid = rows.map((r) => r.map((c) => (c.trim().startsWith('=') ? null : cellValue(c))));
-  const formulas: Array<[number, number, string]> = [];
-  rows.forEach((r, ri) => r.forEach((c, ci) => { if (c.trim().startsWith('=')) formulas.push([ri, ci, c.trim()]); }));
   const errors: Record<string, string> = {};
-  if (!formulas.length) return { values, errors };
-  let changed = new Set<string>();
-  for (let pass = 0; pass < PASSES; pass += 1) {
-    changed = new Set();
-    for (const [r, c, f] of formulas) {
-      const res = evaluateFormula(f, values);
-      const next = res.ok ? res.value : null;
-      if (res.ok) delete errors[`${r}:${c}`]; else errors[`${r}:${c}`] = res.error;
-      if (values[r][c] !== next) { values[r][c] = next; changed.add(`${r}:${c}`); }
-    }
-    if (!changed.size) break;
+  const keys: string[] = [];
+  const at: FormulaAt = new Map();
+  rows.forEach((r, ri) => r.forEach((c, ci) => { const t = c.trim(); if (t.startsWith('=')) { const k = `${ri}:${ci}`; keys.push(k); at.set(k, { r: ri, c: ci, f: t }); } }));
+  if (!keys.length) return { values, errors };
+  const { order, circular } = evaluationOrder(keys, dependencies(keys, at));
+  for (const k of order) {
+    const { r, c, f } = at.get(k)!;
+    if (circular.has(k)) { errors[k] = CIRCULAR; continue; }
+    const res = evaluateFormula(f, values);
+    if (res.ok) values[r][c] = res.value; else errors[k] = res.error;
   }
-  for (const key of changed) errors[key] = 'This formula refers back to itself, so it has no settled answer.';
   return { values, errors };
 }
 

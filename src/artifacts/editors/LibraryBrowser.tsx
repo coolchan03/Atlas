@@ -72,7 +72,7 @@ export function LibraryBrowser({ onOpen, onOpenArtifact, selectedId, compact, pr
   const drafts = useMemo(() => unsavedNewFiles(instances), [instances]);
   const shown = compact ? entries.slice(0, 6) : entries;
 
-  const create = (k: EditorKind | 'text') => onOpen(openNewFile(k, { folder }));
+  const create = (k: EditorKind | 'text') => { try { onOpen(openNewFile(k, { folder })); } catch (e) { Alert.alert('Cannot open', (e as Error).message); } };
   const importFile = async () => {
     try {
       const { pickFiles } = require('../../learning/documents');

@@ -1,4 +1,4 @@
-import { cellName, columnName, computeSheet, deleteColumn, deleteRow, displayValue, insertColumn, insertRow, parseCsv, rangeName, rangeOf, rangeText, setCell, toCsv } from '../../../src/artifacts/sheet';
+import { formulaRefs, parseSheet, SHEET_MAX_COLS, SHEET_MAX_ROWS, cellName, columnName, computeSheet, deleteColumn, deleteRow, displayValue, insertColumn, insertRow, parseCsv, rangeName, rangeOf, rangeText, setCell, toCsv } from '../../../src/artifacts/sheet';
 
 describe('spreadsheet model', () => {
   it('reads and writes CSV with quotes, commas and new lines', () => {
@@ -54,5 +54,46 @@ describe('spreadsheet model', () => {
     expect(displayValue(0.1 + 0.2)).toBe('0.3');
     expect(displayValue(true)).toBe('TRUE');
     expect(rangeText([['a', 'b', 'c'], ['1', '2', '3']], rangeOf({ row: 0, col: 1 }, { row: 1, col: 2 }))).toBe('b,c\n2,3');
+  });
+
+  it('marks a file bigger than the grid as too big instead of dropping the rest', () => {
+    const tall = Array.from({ length: SHEET_MAX_ROWS + 5 }, (_, i) => `${i},x`).join('\n');
+    const t = parseSheet(tall);
+    expect(t.tooBig).toEqual({ rows: SHEET_MAX_ROWS + 5, cols: 2 });
+    expect(t.rows).toHaveLength(SHEET_MAX_ROWS);
+    const wide = Array.from({ length: SHEET_MAX_COLS + 3 }, (_, i) => `c${i}`).join(',');
+    expect(parseSheet(wide).tooBig).toEqual({ rows: 1, cols: SHEET_MAX_COLS + 3 });
+    expect(parseSheet('a,b\n1,2').tooBig).toBeUndefined();
+  });
+
+  it('keeps unchanged rows when one cell changes', () => {
+    const rows = [['a', 'b'], ['1', '2'], ['3', '4']];
+    const next = setCell(rows, { row: 1, col: 0 }, '9');
+    expect(next[0]).toBe(rows[0]);
+    expect(next[2]).toBe(rows[2]);
+    expect(next[1]).toEqual(['9', '2']);
+    expect(rows[1]).toEqual(['1', '2']);
+  });
+
+  it('works out a long chain of formulas without calling it circular', () => {
+    const rows = [['1'], ...Array.from({ length: 1500 }, (_, i) => [`=A${i + 1}+1`])];
+    const out = computeSheet(rows);
+    expect(out.errors).toEqual({});
+    expect(out.values[1500][0]).toBe(1501);
+  });
+
+  it('flags only the formulas in a loop, and reads references but not names or text', () => {
+    const out = computeSheet([['=B1+1', '=A1+1', '=5', '=C1*2']]);
+    expect(Object.keys(out.errors).sort()).toEqual(['0:0', '0:1']);
+    expect(out.values[0][3]).toBe(10);
+    expect(formulaRefs('=SUM(B2:B9)+LOG10(4)+"A1"+$C$3')).toEqual([rangeOf({ row: 1, col: 1 }, { row: 8, col: 1 }), rangeOf({ row: 2, col: 2 })]);
+  });
+
+  it('works out a full sheet of formulas quickly', () => {
+    const rows = Array.from({ length: SHEET_MAX_ROWS }, (_, r) => Array.from({ length: 10 }, (_c, c) => (c === 0 ? String(r) : `=A${r + 1}*${c}`)));
+    const t = Date.now();
+    const out = computeSheet(rows);
+    expect(Date.now() - t).toBeLessThan(3000);
+    expect(out.values[1999][9]).toBe(1999 * 9);
   });
 });
