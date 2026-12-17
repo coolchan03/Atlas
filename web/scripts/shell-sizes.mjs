@@ -16,12 +16,22 @@ const SIZES = [
 ];
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
 const failures = [];
+/** Gets past first-run screens (onboarding, model setup) so the shell itself is in the picture. */
+async function pastFirstRun(page) {
+  for (let i = 0; i < 4; i++) {
+    const skip = page.getByText(/^(Skip|Skip for now|Not now|Later|Continue without a model)$/).first();
+    if (!(await skip.isVisible().catch(() => false))) break;
+    await skip.click().catch(() => undefined);
+    await page.waitForTimeout(1200);
+  }
+}
 for (const [name, width, height] of SIZES) {
   const ctx = await browser.newContext({ viewport: { width, height } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => failures.push(`${name}: ${String(e).slice(0, 300)}`));
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForTimeout(Number(process.env.WAIT || 6000));
+  await pastFirstRun(page);
   await page.screenshot({ path: `${out}/${name}-${width}x${height}.png` });
   const text = (await page.evaluate(() => document.body.innerText)).slice(0, 200).replace(/\n+/g, ' | ');
   console.log(`${name} ${width}x${height}: ${text}`);
@@ -33,6 +43,7 @@ const page = await ctx.newPage();
 page.on('pageerror', (e) => failures.push(`resize: ${String(e).slice(0, 300)}`));
 await page.goto(url, { waitUntil: 'load' });
 await page.waitForTimeout(6000);
+await pastFirstRun(page);
 for (const [w, h, tag] of [[1180, 820, 'wide'], [412, 860, 'back']]) {
   await page.setViewportSize({ width: w, height: h });
   await page.waitForTimeout(1500);
