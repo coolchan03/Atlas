@@ -65,6 +65,14 @@ jobs:
         working-directory: web
       - run: npm ci --no-audit --no-fund
         working-directory: desktop
+      # The JavaScript playground, Python (Pyodide) and the TypeScript compiler run in hidden pages inside the app window.
+      # This runs each one through the app's own runner and checks that Python cannot reach a site other than its engine CDN.
+      - name: Code runners in the desktop shell (JavaScript, Python, TypeScript, network block)
+        working-directory: desktop
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgtk-3-0 libnss3 libasound2t64 || true
+          ATLAS_SELFTEST=1 ATLAS_SELFTEST_SANDBOX=1 ATLAS_NO_SANDBOX=1 xvfb-run -a ./node_modules/.bin/electron . --no-sandbox --disable-gpu | tee selftest-sandbox.log
+          grep -q "SELFTEST PASSED" selftest-sandbox.log
       - name: Shell self-test with a real small model (WASM engine)
         working-directory: desktop
         run: |
@@ -145,6 +153,14 @@ jobs:
         run: |
           npx electron-builder --win --dir --publish never
           ATLAS_SELFTEST=1 ATLAS_SELFTEST_SHOT=selftest.png ./dist/win-unpacked/Atlantis.exe || true
+      # The code runners inside the packaged Windows app. Informational: it reports each runner's answer and never blocks the installer.
+      - name: Packaged app runs JavaScript, Python and TypeScript
+        continue-on-error: true
+        working-directory: desktop
+        shell: bash
+        run: |
+          ATLAS_SELFTEST=1 ATLAS_SELFTEST_SANDBOX=1 ./dist/win-unpacked/Atlantis.exe | tee selftest-sandbox.log
+          grep -q "SELFTEST PASSED" selftest-sandbox.log
       # The real llama-server.exe on Windows: downloads a small model and answers through it (the CPU build; the runner has no GPU).
       # Informational: it reports the engine that answered and never blocks the installer.
       - name: Packaged app answers with the bundled llama-server.exe

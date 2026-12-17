@@ -3,6 +3,42 @@
 // the page, saves a screenshot (ATLAS_SELFTEST_SHOT) and exits 0 / 1. Used by CI and by hand.
 const fs = require('node:fs');
 
+/** Runs JavaScript, Python and TypeScript through the app's own runners and reports what came back. */
+const SANDBOX_PROBE = `window.__atlasSelftestSandbox = async (a) => {
+  const sb = await a.sandbox();
+  const cut = (v) => (v === undefined ? undefined : String(v).slice(0, 240));
+  const pick = (r) => ({ ok: !!(r && r.ok), output: cut(r && r.output), error: cut(r && (r.error || (r.problems && JSON.stringify(r.problems)))) });
+  const attempt = async (run) => { try { return pick(await run()); } catch (e) { return { ok: false, error: cut(e && e.message || e) }; } };
+  const res = {};
+  res.js = await attempt(() => sb.codeSandbox.run('console.log(6 * 7)'));
+  res.python = await attempt(() => sb.pythonSandbox.run('import statistics\\nprint(statistics.mean([40, 44]))'));
+  res.pythonPackage = await attempt(() => sb.pythonSandbox.run('import numpy as np\\nprint(int(np.arange(10).sum()))'));
+  res.pythonNetwork = await attempt(() => sb.pythonSandbox.run([
+    'from js import fetch',
+    'try:',
+    '    r = await fetch("https://example.com/")',
+    '    print("reached", r.status)',
+    'except Exception as e:',
+    '    print("blocked")',
+  ].join('\\n')));
+  res.ts = await attempt(async () => {
+    const c = await sb.typescriptCompiler.compile('const n: number = 6 * 7;\\nconsole.log(n);');
+    return c.ok ? sb.codeSandbox.run(c.js) : c;
+  });
+  return res;
+};`;
+
+/** True when every code runner answered as expected and Python could not reach another site. */
+function sandboxOk(s) {
+  if (!s) return false;
+  return !!(s.js && s.js.ok && /42/.test(s.js.output || '')
+    && s.python && s.python.ok && /42/.test(s.python.output || '')
+    && s.pythonPackage && s.pythonPackage.ok && /45/.test(s.pythonPackage.output || '')
+    && s.pythonNetwork && /blocked/.test(s.pythonNetwork.output || '') && !/reached/.test(s.pythonNetwork.output || '')
+    && s.ts && s.ts.ok && /42/.test(s.ts.output || ''));
+}
+
+exports.sandboxOk = sandboxOk;
 exports.run = (win, app) => {
   const errors = [];
   win.webContents.on('console-message', (_e, level, message) => { if (level >= 3) errors.push(message.slice(0, 300)); });
@@ -10,6 +46,7 @@ exports.run = (win, app) => {
     setTimeout(async () => {
       let result = {};
       try {
+        if (process.env.ATLAS_SELFTEST_SANDBOX) await win.webContents.executeJavaScript(SANDBOX_PROBE);
         result = await win.webContents.executeJavaScript(`(async () => {
           const h = window.atlasHost;
           const out = { initialUrl: h && h.initialUrl, host: !!h, kind: h && h.kind, isolated: crossOriginIsolated, sab: typeof SharedArrayBuffer !== 'undefined', webgpu: !!navigator.gpu };
@@ -66,6 +103,11 @@ exports.run = (win, app) => {
               out.nearby = { module: !!N, deviceId: String(info.deviceId || '').length, port: info.port, peers: (await N.peers()).length };
               await N.stop();
             }
+            if (${process.env.ATLAS_SELFTEST_SANDBOX ? 'true' : 'false'}) {
+              // The app's real code runners, through the same hidden pages run_code uses: each must answer, and
+              // model-written Python must not reach a site other than its engine's CDN.
+              out.sandbox = await window.__atlasSelftestSandbox(a);
+            }
             out.llama = await h.llama.capabilities();
             out.system = await h.system();
           } catch (e) { out.error = String(e && e.stack || e); }
@@ -83,7 +125,8 @@ exports.run = (win, app) => {
       if (errors.length) console.log('CONSOLE ERRORS ' + JSON.stringify(errors.slice(0, 8)));
       const imageOk = !process.env.ATLAS_SELFTEST_IMAGE || (result.image && result.image.family === 'sd15' && result.image.width === 256 && result.image.size > 100 && result.image.steps.join() === '1,2,3,4' && result.image.listed === 1 && result.image.adopted === true);
       const nearbyOk = !process.env.ATLAS_SELFTEST_NEARBY || (result.nearby && result.nearby.module && result.nearby.deviceId === 32 && result.nearby.port === 47839 && result.nearby.peers === 0);
-      const ok = nearbyOk && imageOk && result.host && result.read === 'héllo disk' && result.fts === 1 && !result.error && (result.initialUrl || /Skip|YOURS|Atlas/i.test(result.text || ''));
+      const sandboxOkay = !process.env.ATLAS_SELFTEST_SANDBOX || sandboxOk(result.sandbox);
+      const ok = sandboxOkay && nearbyOk && imageOk && result.host && result.read === 'héllo disk' && result.fts === 1 && !result.error && (result.initialUrl || /Skip|YOURS|Atlas/i.test(result.text || ''));
       console.log(ok ? 'SELFTEST PASSED' : 'SELFTEST FAILED');
       app.exit(ok ? 0 : 1);
     }, 6000);

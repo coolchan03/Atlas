@@ -25,7 +25,14 @@ export async function boot() {
 import { openDatabase } from './host/sqlite';
 import * as rnfs from './shims/react-native-fs';
 import { NativeModules, bus } from './native/registry';
-(globalThis as any).__atlas = { fs, openDatabase, rnfs, NativeModules, bus, llama: () => import('./shims/llama-rn'), whisper: () => import('./shims/whisper-rn') };
+(globalThis as any).__atlas = { fs, openDatabase, rnfs, NativeModules, bus, llama: () => import('./shims/llama-rn'), whisper: () => import('./shims/whisper-rn'),
+  // The app's own code runners (JavaScript playground, Python, TypeScript), for the desktop self-test.
+  sandbox: async () => ({
+    codeSandbox: (await import('../../src/services/sandbox/codeSandbox')).codeSandbox,
+    pythonSandbox: (await import('../../src/services/sandbox/pythonSandbox')).pythonSandbox,
+    typescriptCompiler: (await import('../../src/services/sandbox/typescriptCompiler')).typescriptCompiler,
+  }),
+};
 
 // ?trace in the URL logs every native-module call that starts and whether it ever finishes (finds hung awaits).
 if (typeof location !== 'undefined' && location.search.includes('trace')) {
