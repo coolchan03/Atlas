@@ -11,6 +11,7 @@ import { useTheme } from '../theme';
 import { AppSheet } from '../components/AppSheet';
 import { SIZES, SPACING, TYPOGRAPHY } from '../design/tokens';
 import { usePhone } from './usePhone';
+import { askAbout, canAskHere } from './askAbout';
 
 export type WidgetView = 'inline' | 'sheet' | 'full';
 
@@ -23,15 +24,19 @@ interface Props {
   inlineHeight?: number;
   /** A widget that already fits needs no expand control. */
   expandable?: boolean;
+  /** Just this widget's content, put in the chat's message box by "Ask about this" in the sheet. */
+  askText?: string;
   testID?: string;
 }
 
-export const PhoneWidgetFrame: React.FC<Props> = ({ title, children, renderExpanded, inlineHeight = 220, expandable = true, testID = 'phone-widget' }) => {
+export const PhoneWidgetFrame: React.FC<Props> = ({ title, children, renderExpanded, inlineHeight = 220, expandable = true, askText, testID = 'phone-widget' }) => {
   const phone = usePhone();
   const { colors } = useTheme();
   const [view, setView] = useState<WidgetView>('inline');
   const clamp = phone && expandable;
   const expanded = (v: 'sheet' | 'full') => (renderExpanded ? renderExpanded(v) : children);
+  const ask = () => { if (askText && askAbout(askText)) setView('inline'); };
+  const askable = !!askText && view !== 'inline' && canAskHere();
   return (
     <View testID={testID}>
       <View style={clamp ? [styles.clamp, { maxHeight: inlineHeight }] : undefined} testID={clamp ? `${testID}-inline` : undefined}>
@@ -47,6 +52,12 @@ export const PhoneWidgetFrame: React.FC<Props> = ({ title, children, renderExpan
       {clamp && (
         <AppSheet visible={view === 'sheet'} onClose={() => setView('inline')} snapPoints={['85%']} title={title}>
           <View style={styles.sheetBar}>
+            {askable && (
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Ask about this" testID={`${testID}-ask`} onPress={ask} style={styles.barButton}>
+                <Icon name="message-circle" size={SIZES.icon.sm} color={colors.primary} />
+                <Text style={[styles.expandText, { color: colors.primary }]}>Ask about this</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Full screen" testID={`${testID}-full`}
               onPress={() => setView('full')} style={styles.barButton}>
               <Icon name="maximize" size={SIZES.icon.sm} color={colors.primary} />
@@ -83,7 +94,7 @@ const styles = StyleSheet.create({
   clamp: { overflow: 'hidden' },
   expand: { minHeight: SIZES.touchTarget, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.xs, borderTopWidth: StyleSheet.hairlineWidth },
   expandText: { ...TYPOGRAPHY.label },
-  sheetBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: SPACING.lg },
+  sheetBar: { flexDirection: 'row', justifyContent: 'flex-end', gap: SPACING.md, paddingHorizontal: SPACING.lg },
   barButton: { minHeight: SIZES.touchTarget, minWidth: SIZES.touchTarget, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.xs },
   sheetBody: { padding: SPACING.lg },
   fullBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.sm, borderBottomWidth: StyleSheet.hairlineWidth },

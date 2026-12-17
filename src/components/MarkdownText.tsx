@@ -2,6 +2,7 @@ import { ChartBlock, ChartCard } from './ChartCard';
 import { tableChart } from '../study/chart';
 import { CodePreview } from './CodePreview';
 import { PhoneWidgetFrame } from '../phone/PhoneWidgetFrame';
+import { chartForAsk, codeForAsk } from '../phone/askAbout';
 import { LivePicture } from './LivePicture';
 import React, { useCallback, useMemo } from 'react';
 import { CodeBlockView } from './codeView/CodeBlockView';
@@ -106,6 +107,7 @@ const selectableRules = {
       {/* An html or css block also gets a live preview with scripts off, below its text. */}
       {(node.sourceInfo?.trim() === 'html' || node.sourceInfo?.trim() === 'css') && (
         <PhoneWidgetFrame title={`${node.sourceInfo.trim().toUpperCase()} preview`} testID="code-preview-frame"
+          askText={codeForAsk(trimTrailingNewline(node.content), node.sourceInfo.trim())}
           renderExpanded={(v) => <CodePreview language={node.sourceInfo.trim()} code={trimTrailingNewline(node.content)} height={v === 'full' ? 720 : 520} />}>
           <CodePreview language={node.sourceInfo.trim()} code={trimTrailingNewline(node.content)} />
         </PhoneWidgetFrame>
@@ -182,7 +184,7 @@ function TableBlock({ node, styles, children }: { node: any; styles: any; childr
         { label: 'Copy table', text: () => tableToTsv(tableRows(node)) },
         { label: 'Copy as Markdown', text: () => tableToMarkdown(tableRows(node)) },
       ]} />
-      {chart && showChart && <PhoneWidgetFrame title={chart.title || 'Chart'} inlineHeight={280} testID="chart-frame"><ChartCard spec={chart} /></PhoneWidgetFrame>}
+      {chart && showChart && <PhoneWidgetFrame title={chart.title || 'Chart'} inlineHeight={280} testID="chart-frame" askText={chartForAsk(chart)}><ChartCard spec={chart} /></PhoneWidgetFrame>}
     </View>
   );
 }

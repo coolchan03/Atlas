@@ -4,18 +4,22 @@ import { Text } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 
 const mockShell = { width: 390 };
+const mockRoute = { name: 'Chat' };
 jest.mock('../../../src/design/useShell', () => ({
   useShell: () => jest.requireActual('../../../src/design/shell').planShell({ width: mockShell.width, height: 844, target: 'android' }),
 }));
-jest.mock('../../../src/utils/navigationRef', () => ({ navigationRef: { isReady: () => true, navigate: jest.fn() } }));
+jest.mock('../../../src/utils/navigationRef', () => ({ navigationRef: { isReady: () => true, navigate: jest.fn(), getCurrentRoute: () => mockRoute } }));
 
 import { PhoneWidgetFrame } from '../../../src/phone/PhoneWidgetFrame';
 import { MarkdownText } from '../../../src/components/MarkdownText';
 import { useArtifacts } from '../../../src/artifacts/store';
 import { useChatStore } from '../../../src/stores/chatStore';
+import { useQuoteDraft } from '../../../src/utils/quoteDraft';
 
 beforeEach(() => {
   mockShell.width = 390;
+  mockRoute.name = 'Chat';
+  useQuoteDraft.setState({ text: '', conversationId: null });
   useArtifacts.setState({ artifacts: [] });
   useChatStore.setState({ activeConversationId: null, conversations: [] } as never);
 });
@@ -72,5 +76,50 @@ describe('code in a reply on a phone', () => {
   it('frames an HTML preview the same way', () => {
     const view = render(<MarkdownText>{'```html\n<p>Hi</p>\n```'}</MarkdownText>);
     expect(view.getByTestId('code-preview-frame-expand')).toBeTruthy();
+  });
+});
+
+describe('ask about one part of a reply on a phone', () => {
+  const code = Array.from({ length: 30 }, (_, i) => `const v${i} = ${i};`).join('\n');
+  const reply = `Intro text that should stay out.\n\n\`\`\`ts\n${code}\n\`\`\`\n\nMore text after.`;
+  const inChat = () => useChatStore.setState({ activeConversationId: 'c1', conversations: [] } as never);
+
+  it('puts only the code block into the open chat\'s message box, and sends nothing', () => {
+    inChat();
+    const view = render(<MarkdownText>{reply}</MarkdownText>);
+    fireEvent.press(view.getByTestId('code-view-more'));
+    fireEvent.press(view.getByTestId('phone-action-ask'));
+    const draft = useQuoteDraft.getState();
+    expect(draft.conversationId).toBe('c1');
+    expect(draft.text).toContain('const v0 = 0;');
+    expect(draft.text).toContain('const v29 = 29;');
+    expect(draft.text).not.toContain('Intro text');
+    expect(draft.text).not.toContain('More text after');
+  });
+
+  it('with Find open, asks about the matching lines only', () => {
+    inChat();
+    const view = render(<MarkdownText>{reply}</MarkdownText>);
+    fireEvent.press(view.getByTestId('code-view-more'));
+    fireEvent.press(view.getByTestId('phone-action-find'));
+    fireEvent.changeText(view.getByTestId('code-view-query'), 'v12');
+    fireEvent.press(view.getByTestId('code-view-more'));
+    expect(view.getByText('Ask about the matching lines')).toBeTruthy();
+    fireEvent.press(view.getByTestId('phone-action-ask'));
+    const text = useQuoteDraft.getState().text;
+    expect(text).toContain('const v12 = 12;');
+    expect(text).not.toContain('const v0 = 0;');
+  });
+
+  it('offers Ask in the widget sheet only on the chat screen', () => {
+    inChat();
+    const view = render(<PhoneWidgetFrame title="Budget" askText="the numbers"><Text>small</Text></PhoneWidgetFrame>);
+    fireEvent.press(view.getByTestId('phone-widget-expand'));
+    fireEvent.press(view.getByTestId('phone-widget-ask'));
+    expect(useQuoteDraft.getState().text).toBe('the numbers');
+    mockRoute.name = 'Artifacts';
+    const other = render(<PhoneWidgetFrame title="Budget" askText="the numbers"><Text>small</Text></PhoneWidgetFrame>);
+    fireEvent.press(other.getByTestId('phone-widget-expand'));
+    expect(other.queryByTestId('phone-widget-ask')).toBeNull();
   });
 });
