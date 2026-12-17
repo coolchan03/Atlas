@@ -63,7 +63,7 @@ it('resyncs when a project\'s deadlines change while the app runs', async () => 
 
 it('says a locked project must be unlocked instead of showing an empty client list', async () => {
   const { runPracticeTool } = load();
-  await expect(runPracticeTool({ action: 'list' }, 'locked')).rejects.toThrow(/locked\. Unlock it with its PIN/);
+  await expect(runPracticeTool({ action: 'list' }, 'locked')).rejects.toThrow(/Unlock this project with its PIN/);
   expect(await runPracticeTool({ action: 'list' }, 'biz')).toBe('No clients saved yet.');
 });
 

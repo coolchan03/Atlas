@@ -26,7 +26,8 @@ export const usePractice = create<PracticeState>()(persist((set, get) => ({
   getWorkspace: (projectId) => {
     const state = get();
     if (!projectId) return state;
-    return useProjectStore.getState().getProject(projectId)?.practiceWorkspace ?? emptyWorkspace();
+    // The same empty workspace every time, so a screen that selects it does not re-render forever.
+    return useProjectStore.getState().getProject(projectId)?.practiceWorkspace ?? EMPTY_WORKSPACE;
   },
   add: (c, projectId) => {
     const workspace = get().getWorkspace(projectId);
@@ -82,6 +83,7 @@ export function remindableClients(): Client[] {
 }
 
 const emptyWorkspace = (): PracticeWorkspace => ({ clients: [], business: '', letterTemplate: DEFAULT_LETTER_TEMPLATE, setupDone: [], idealClient: '' });
+const EMPTY_WORKSPACE: PracticeWorkspace = Object.freeze({ ...emptyWorkspace(), clients: Object.freeze([]) as unknown as PracticeWorkspace['clients'], setupDone: Object.freeze([]) as unknown as string[] });
 function updateWorkspace(set: (partial: Partial<PracticeState> | ((state: PracticeState) => Partial<PracticeState>)) => void, projectId: string | undefined, update: (workspace: PracticeWorkspace) => PracticeWorkspace): void {
   if (!projectId) { set((state) => update(state)); return; }
   const project = useProjectStore.getState().getProject(projectId);

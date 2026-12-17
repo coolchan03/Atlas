@@ -51,7 +51,7 @@ export async function runPracticeTool(args: Record<string, unknown>, projectId?:
   }
   // A locked project's records are sealed; reading them would look like an empty list, so say what is needed instead.
   if (projectId && useProjectStore.getState().getProject(projectId)?.pinVerifier && !isProtectedProjectUnlocked(projectId)) {
-    throw new Error('This project is locked. Unlock it with its PIN to use its client records.');
+    throw new Error('Unlock this project with its PIN to use its client records.');
   }
   const action = str(args.action) || 'due';
   const { clients } = usePractice.getState().getWorkspace(projectId);
