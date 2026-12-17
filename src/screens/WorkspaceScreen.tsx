@@ -8,6 +8,8 @@ import { AgentsScreen } from './AgentsScreen';
 import { WorkspaceOrganizer } from '../workspace/WorkspaceOrganizer';
 import { useLayoutClass } from '../hooks/useLayoutClass';
 import { useNavigation } from '@react-navigation/native';
+import { usePhone, useBarItems } from '../phone/usePhone';
+import { PhoneActionSheet } from '../phone/PhoneActionSheet';
 
 type WorkspaceSection = 'projects' | 'agents';
 
@@ -20,6 +22,20 @@ export const WorkspaceScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const artifacts = <TouchableOpacity testID="workspace-artifacts" onPress={() => navigation.navigate('Artifacts')} accessibilityRole="button" style={[staticStyles.artifacts, { borderColor: colors.border }]}><Text style={{ color: colors.primary }}>Open artifacts</Text></TouchableOpacity>;
   const organize=<><TouchableOpacity testID="workspace-organize" onPress={()=>setOrganizer(true)} accessibilityRole="button" style={[staticStyles.artifacts,{borderColor:colors.border}]}><Text style={{color:colors.primary}}>Organize workspace files</Text></TouchableOpacity>{organizer&&<WorkspaceOrganizer onClose={()=>setOrganizer(false)}/>}</>;
+  const phone = usePhone();
+  const bar = useBarItems();
+  if (phone && bar.includes('agents')) {
+    // Phone with Agents on the bottom bar: this tab is Projects only, and the extras sit behind one button.
+    return (
+      <SafeAreaView edges={['top']} style={[staticStyles.h4, { backgroundColor: colors.background }]} testID="workspace-phone">
+        <ProjectsScreen embedded headerAccessory={<PhoneActionSheet title="Projects" testID="workspace-more" actions={[
+          { id: 'artifacts', label: 'Open artifacts', icon: 'layers', onPress: () => navigation.navigate('Artifacts') },
+          { id: 'organize', label: 'Organize workspace files', icon: 'archive', onPress: () => setOrganizer(true) },
+        ]} />} />
+        {organizer && <WorkspaceOrganizer onClose={() => setOrganizer(false)} />}
+      </SafeAreaView>
+    );
+  }
   if (twoPane) {
     // Large tablet: both lists stay visible side by side (each screen keeps its own header).
     return (

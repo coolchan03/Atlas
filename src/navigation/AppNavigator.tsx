@@ -117,7 +117,7 @@ import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
 import { useRegisteredScreens } from './screenRegistry';
 import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
 import { useShell } from '../design/useShell';
-import { MoreScreen, AgentsScreen } from '../shell';
+import { MoreScreen, AgentsScreen } from '../shell'; import { ToolsHubScreen } from '../phone/ToolsHubScreen';
 import { openAppLink } from './appLinks';
 import { RecorderScreen } from '../atlasRecorder/RecorderScreen';
 import { RecordingDetailScreen } from '../atlasRecorder/RecordingDetailScreen';
@@ -212,7 +212,7 @@ const EmptyTabPage: React.FC = () => null;
 
 const TAB_PAGES: Partial<Record<NavItemId, React.ComponentType<any>>> = {
   home: AdaptiveHomeScreen, chats: ChatsListScreen, workspace: WorkspaceScreen, models: ModelsScreen, settings: SettingsScreen,
-  brief: DailyBriefScreen, agents: AgentsScreen, more: MoreScreen, // the brief is a bar page like Chats; Artifacts, Tools, Tasks open full screens
+  brief: DailyBriefScreen, agents: AgentsScreen, more: MoreScreen, tools: ToolsHubScreen, // Tools is a page so the phone bar stays; Artifacts and Tasks open full screens
 };
 const TAB_TEST_IDS: Record<string, string> = {
   HomeTab: 'home-tab', ChatsTab: 'chats-tab', ProjectsTab: 'projects-tab', ModelsTab: 'models-tab', SettingsTab: 'settings-tab',
@@ -301,7 +301,7 @@ const MainTabs: React.FC = () => {
                 },
                 tabPress: (e: { preventDefault: () => void }) => {
                   triggerHaptic('selection');
-                  if (item.target) {
+                  if (item.target && !TAB_PAGES[id]) { // a destination with a page of its own stays a tab
                     e.preventDefault();
                     (navigation.getParent() as any)?.navigate(item.target);
                   }

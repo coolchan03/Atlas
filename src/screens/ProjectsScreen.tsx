@@ -33,7 +33,7 @@ type NavigationProp = CompositeNavigationProp<
   NativeStackNavigationProp<RootStackParamList>
 >;
 
-export const ProjectsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after New (the phone's More actions). */ headerAccessory?: React.ReactNode }> = ({ embedded = false, headerAccessory }) => {
   const navigation = useNavigation<NavigationProp>();
   const focusTrigger = useFocusTrigger();
   const { colors } = useTheme();
@@ -157,7 +157,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   return (
     <SafeAreaView style={styles.container} edges={embedded ? [] : ['top']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Projects</Text>
+        <Text style={[styles.title, staticStyles.fill]}>Projects</Text>
         <AttachStep index={7}>
           <Button
             title="New"
@@ -167,6 +167,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             icon={<Icon name="plus" size={16} color={colors.primary} />}
           />
         </AttachStep>
+        {headerAccessory}
       </View>
 
       <Text style={styles.subtitle}>
