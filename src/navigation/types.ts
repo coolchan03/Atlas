@@ -70,7 +70,7 @@ export type RootStackParamList = {
   ProjectDocument: { projectId: string; docId?: number; name?: string; template?: 'research-notebook'; readOnly?:boolean };
   Recorder: undefined;
   Search: undefined;
-  Artifacts: { artifactId?: string; draft?: { title: string; text: string } } | undefined;
+  Artifacts: { artifactId?: string; draft?: { title: string; text: string }; /** Show only this project's artifacts. */ projectId?: string } | undefined;
   Share: { text?: string; file?: SharedFile };
   Skills: undefined;
   Schedule: undefined;
@@ -114,7 +114,7 @@ export type RootStackParamList = {
   Health: undefined;
   AssistantAccess: undefined;
   BackgroundSettings: undefined;
-  TaskCenter: undefined;
+  TaskCenter: { projectId?: string } | undefined;
   BriefingPaper: { createdAt: number };
   NoiseMeter: undefined;
   MetalDetector: undefined;

@@ -27,6 +27,8 @@ export interface ProjectTool {
   icon: string;
   /** Root-stack route; `projectId` is passed along. */
   route?: string;
+  /** Extra route params, added to `projectId`. */
+  params?: Record<string, unknown>;
   /** A tool that runs code instead of opening a screen. */
   action?: 'coding-chat';
   /** Kept from the screen's earlier layout so existing links and tests still find it. */
@@ -49,7 +51,7 @@ const TASKS: ProjectTool = { id: 'tasks', label: 'Tasks', sub: 'Running, waiting
 const TOOLS: Record<ProjectFocus, ProjectTool[]> = {
   business: [
     { id: 'clients', label: 'Clients and leads', sub: 'A project-only pipeline, deadlines, time, invoices, letters and pricing', icon: 'briefcase', route: 'MyPractice', testID: 'project-business-practice' },
-    { id: 'books', label: 'Import statements', sub: 'Bank and card statements into the books, checked against their balances', icon: 'dollar-sign', route: 'AccountingImport' },
+    { id: 'books', label: 'Import statements', sub: 'Bank and card statements into the books, checked against their balances', icon: 'dollar-sign', route: 'Workflows', params: { job: 'accountant' } },
     { id: 'reports', label: 'Reports and decks', sub: 'Financial reports and presentations, exported to PDF', icon: 'bar-chart-2', route: 'Presentations' },
     TASKS,
   ],

@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
   search: { ...TYPOGRAPHY.body, borderWidth: 1, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget },
   chips: { gap: SPACING.xs },
-  chip: { borderWidth: 1, paddingHorizontal: SPACING.md, minHeight: SIZES.pointerTarget + 4, justifyContent: 'center' },
+  chip: { borderWidth: 1, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget, justifyContent: 'center' },
   chipText: { ...TYPOGRAPHY.label },
   note: { ...TYPOGRAPHY.bodySmall },
   group: { gap: SPACING.xs },

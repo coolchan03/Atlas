@@ -186,5 +186,5 @@ const styles = StyleSheet.create({
   chipText: { ...TYPOGRAPHY.bodySmall },
   toolsToggle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: SIZES.touchTarget, paddingHorizontal: SPACING.xs, marginBottom: SPACING.sm },
   customRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, paddingHorizontal: SPACING.md, minHeight: SIZES.touchTarget },
-  iconBtn: { minWidth: SIZES.pointerTarget, minHeight: SIZES.pointerTarget, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { minWidth: SIZES.touchTarget, minHeight: SIZES.touchTarget, alignItems: 'center', justifyContent: 'center' },
 });

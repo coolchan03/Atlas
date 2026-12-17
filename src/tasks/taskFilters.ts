@@ -24,3 +24,7 @@ export const filterTasks = <T extends Pick<Task, 'status'>>(tasks: T[], f: TaskF
 export function taskCounts(tasks: Array<Pick<Task, 'status'>>): Record<TaskFilter, number> {
   return Object.fromEntries(TASK_FILTERS.map((f) => [f.id, filterTasks(tasks, f.id).length])) as Record<TaskFilter, number>;
 }
+
+/** Tasks whose link points into one project, for a project's own task list. */
+export const tasksForProject = <T extends { link?: { params?: Record<string, unknown> } }>(tasks: T[], projectId: string): T[] =>
+  tasks.filter((t) => t.link?.params?.projectId === projectId);

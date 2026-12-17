@@ -73,8 +73,8 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
   const tiles = projectOverview(projectId, { conversations, artifacts, tasks });
   const open: Record<string, () => void> = {
     chats: () => go('ProjectChats', { projectId }),
-    artifacts: () => go('Artifacts'),
-    tasks: () => go('TaskCenter'),
+    artifacts: () => go('Artifacts', { projectId }),
+    tasks: () => go('TaskCenter', { projectId }),
     knowledge: () => go('KnowledgeBase', { projectId }),
   };
   return (

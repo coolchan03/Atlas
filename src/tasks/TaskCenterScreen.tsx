@@ -15,7 +15,7 @@ import { ScheduleScreen } from '../schedule/ScheduleScreen';
 import { EmptyState } from '../components/EmptyState';
 import { go } from '../shell/destinations';
 import { useApprovalQueue } from '../services/approvals/approvalQueue';
-import { TASK_FILTERS, filterTasks, taskCounts, type TaskFilter } from './taskFilters';
+import { TASK_FILTERS, filterTasks, taskCounts, tasksForProject, type TaskFilter } from './taskFilters';
 
 type Tab = 'running' | 'scheduled';
 
@@ -42,10 +42,12 @@ function AiNowCard() {
 }
 
 /** Running, waiting, finished and failed work in one place, with Cancel, Retry and Dismiss. Failed jobs stay until dismissed. */
-export const TaskCenterScreen: React.FC<{ initialTab?: Tab }> = ({ initialTab = 'running' }) => {
+export const TaskCenterScreen: React.FC<{ initialTab?: Tab; route?: { params?: { projectId?: string } } }> = ({ initialTab = 'running', route }) => {
   const { colors } = useTheme();
   const [tab, setTab] = useState<Tab>(initialTab);
-  const tasks = useTasks((s) => s.tasks);
+  const allTasks = useTasks((s) => s.tasks);
+  const [projectId, setProjectId] = useState(route?.params?.projectId);
+  const tasks = projectId ? tasksForProject(allTasks, projectId) : allTasks;
   const [filter, setFilter] = useState<TaskFilter>('all');
   const counts = taskCounts(tasks);
   const shown = filterTasks(tasks, filter);
@@ -68,6 +70,12 @@ export const TaskCenterScreen: React.FC<{ initialTab?: Tab }> = ({ initialTab = 
       </View>
       {tab === 'scheduled' ? <ScheduleScreen embedded /> : (
       <ScrollView contentContainerStyle={styles.body}>
+        {projectId ? (
+          <View style={[styles.row, styles.scope]} testID="tasks-project-scope">
+            <Text style={[styles.scopeText, { color: colors.textSecondary }]}>Showing this project's tasks</Text>
+            {action('Show all tasks', () => setProjectId(undefined), 'tasks-show-all')}
+          </View>
+        ) : null}
         <AiNowCard />
         <LiveChatCard />
         <BackgroundQueueControl />
@@ -152,6 +160,8 @@ const BackgroundQueueControl: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  scope: { justifyContent: 'space-between' },
+  scopeText: { flex: 1 },
   tabs: { flexDirection: 'row', gap: SPACING.sm, paddingHorizontal: SPACING.lg, paddingBottom: SPACING.sm },
   tab: { borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
   fill: { flex: 1 },

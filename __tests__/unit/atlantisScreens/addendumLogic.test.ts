@@ -96,3 +96,16 @@ describe('Home and project launchpad data', () => {
     expect(Object.fromEntries(tiles.map((t) => [t.id, t.value]))).toEqual({ chats: '1', artifacts: '1', tasks: '1', knowledge: 'Open' });
   });
 });
+
+describe('project scoping', () => {
+  it('keeps only the tasks linked to one project', () => {
+    const { tasksForProject } = require('../../../src/tasks/taskFilters');
+    const tasks = [{ id: 'a', link: { params: { projectId: 'p1' } } }, { id: 'b', link: { params: { projectId: 'p2' } } }, { id: 'c' }];
+    expect(tasksForProject(tasks, 'p1').map((t: any) => t.id)).toEqual(['a']);
+  });
+  it('opens statement import through the accountant job, which asks for the company and account first', () => {
+    const { projectLayout } = require('../../../src/projects/projectWorkspace');
+    const books = projectLayout('business').tools.find((t: any) => t.id === 'books');
+    expect(books).toMatchObject({ route: 'Workflows', params: { job: 'accountant' } });
+  });
+});

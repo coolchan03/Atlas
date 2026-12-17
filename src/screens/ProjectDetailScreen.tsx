@@ -105,7 +105,7 @@ export const ProjectDetailScreen: React.FC = () => {
   };
 
   const openProjectTool = (t: ProjectTool) => {
-    if (t.route) { (navigation as any).navigate(t.route, { projectId }); return; }
+    if (t.route) { (navigation as any).navigate(t.route, { ...t.params, projectId }); return; }
     if (!hasModels) { setAlertState(showAlert('No Model', 'Please download a model first from the Models tab.')); return; }
     const id = startCodingChat(activeTextModelId || activeModelId || downloadedModels[0]?.id, projectId);
     if (id) navigation.navigate('Chat', { conversationId: id, projectId });
