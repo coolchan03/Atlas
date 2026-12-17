@@ -361,6 +361,7 @@ function buildMenu() {
     sendAction,
     openDataFolder: () => shell.openPath(diskfs.getRoot()),
     openGitHub: () => shell.openExternal('https://github.com/coolchan03/Atlas'),
+    quit: () => { quitting = true; app.quit(); },
   })));
 }
 

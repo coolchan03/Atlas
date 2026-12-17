@@ -1,48 +1,109 @@
 'use strict';
 
-/** Native menu template for the Electron shell. Navigation is sent to the renderer's existing action registry. */
-function createApplicationMenu({ sendAction, openDataFolder, openGitHub }) {
+/**
+ * Native menu template for the Windows app: File, Edit, View, Project, Agent, Tools and Help, like a desktop program. Items send
+ * an action id to the renderer's action registry (src/navigation/shortcutActions.ts), so a menu item, its keyboard shortcut,
+ * the command palette and the sidebar all run the same code. The shortcut shown beside an item is drawn from the renderer's
+ * own map (src/navigation/keyboardShortcuts.ts) and is not registered here (`registerAccelerator: false`): the page handles
+ * the key, so a shortcut never fires twice. A test keeps the two lists in step (__tests__/unit/windowsHost/desktopMenu.test.ts).
+ */
+function createApplicationMenu({ sendAction, openDataFolder, openGitHub, quit }) {
+  const item = (label, action, accelerator) => ({
+    label, click: () => sendAction(action), ...(accelerator ? { accelerator, registerAccelerator: false } : {}),
+  });
+  const sep = { type: 'separator' };
   return [
     {
       label: 'File',
       submenu: [
-        { label: 'New Chat', click: () => sendAction('newChat') },
-        { label: 'New Coding Chat', click: () => sendAction('newCodingChat') },
-        { type: 'separator' },
-        { role: 'close' },
+        item('New Chat', 'newChat', 'CmdOrCtrl+N'),
+        item('New Coding Chat', 'newCodingChat', 'CmdOrCtrl+Shift+N'),
+        item('New Project', 'newProject', 'CmdOrCtrl+Alt+N'),
+        sep,
+        item('Close Tab', 'closeTab', 'CmdOrCtrl+W'),
+        item('Reopen Closed Tab', 'reopenTab', 'CmdOrCtrl+Shift+T'),
+        sep,
+        item('Settings', 'openSettings', 'CmdOrCtrl+,'),
+        sep,
+        { role: 'close', label: 'Close Window', accelerator: 'CmdOrCtrl+Shift+W' },
+        ...(quit ? [{ label: 'Exit', click: quit }] : []),
       ],
     },
     {
       label: 'Edit',
       submenu: [
-        { role: 'undo' }, { role: 'redo' }, { type: 'separator' },
-        { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
+        { role: 'undo' }, { role: 'redo' }, sep,
+        { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }, sep,
+        item('Find', 'searchChats', 'CmdOrCtrl+F'),
       ],
     },
     {
       label: 'View',
       submenu: [
-        { label: 'Home', click: () => sendAction('goHome') },
-        { label: 'Chats', click: () => sendAction('goChats') },
-        { label: 'Projects', click: () => sendAction('goWorkspace') },
-        { label: 'Models', click: () => sendAction('goModels') },
-        { type: 'separator' },
-        { role: 'togglefullscreen' }, { type: 'separator' },
+        item('Home', 'goHome', 'CmdOrCtrl+1'),
+        item('Chats', 'goChats', 'CmdOrCtrl+2'),
+        item('Projects', 'goWorkspace', 'CmdOrCtrl+3'),
+        item('Agents', 'goAgents', 'CmdOrCtrl+4'),
+        item('Artifacts', 'goArtifacts', 'CmdOrCtrl+5'),
+        item('Tools', 'goTools', 'CmdOrCtrl+6'),
+        item('Tasks', 'goTasks', 'CmdOrCtrl+7'),
+        sep,
+        item('Sidebar', 'toggleSidebar', 'CmdOrCtrl+B'),
+        item('Inspector', 'toggleInspector', 'CmdOrCtrl+Alt+B'),
+        sep,
+        item('Next Tab', 'nextTab', 'Ctrl+Tab'),
+        item('Previous Tab', 'prevTab', 'Ctrl+Shift+Tab'),
+        sep,
+        {
+          label: 'Layout',
+          submenu: [
+            item('Standard', 'layoutStandard'), item('Focus', 'layoutFocus'), item('Review', 'layoutReview'), sep,
+            item('Window Layouts...', 'manageLayouts'),
+          ],
+        },
+        sep,
+        { role: 'togglefullscreen' }, sep,
         { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' },
+      ],
+    },
+    {
+      label: 'Project',
+      submenu: [
+        item('New Project', 'newProject'),
+        item('All Projects', 'goWorkspace'),
+        sep,
+        item('Artifacts', 'goArtifacts'),
+        item('Tasks', 'goTasks'),
+      ],
+    },
+    {
+      label: 'Agent',
+      submenu: [
+        item('All Agents', 'goAgents'),
+        item('Models', 'goModels', 'CmdOrCtrl+Shift+M'),
+        sep,
+        item('Atlas Emergency Agent', 'openEmergency', 'CmdOrCtrl+Shift+E'),
       ],
     },
     {
       label: 'Tools',
       submenu: [
-        { label: 'Command Palette', click: () => sendAction('openCommandPalette') },
-        { label: 'Search Everything', click: () => sendAction('searchChats') },
-        { label: 'Keyboard Shortcuts', click: () => sendAction('showShortcuts') },
-        { label: 'Settings', click: () => sendAction('openSettings') },
+        item('Command Palette', 'openCommandPalette', 'CmdOrCtrl+K'),
+        item('Search Everything', 'searchChats'),
+        sep,
+        item('All Tools', 'goTools'),
+        item('Database Browser', 'openDatabase', 'CmdOrCtrl+Shift+D'),
+        item('GitHub', 'openGitHub', 'CmdOrCtrl+Shift+G'),
+        sep,
+        item('Settings', 'openSettings'),
       ],
     },
     {
       label: 'Help',
       submenu: [
+        item('Keyboard Shortcuts', 'showShortcuts', 'CmdOrCtrl+/'),
+        item('About Atlantis', 'openAbout'),
+        sep,
         { label: 'Open the data folder', click: openDataFolder },
         { label: 'Atlantis on GitHub', click: openGitHub },
       ],
