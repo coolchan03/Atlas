@@ -18,6 +18,7 @@ import { ArtifactSourceLink } from '../ArtifactSourceLink';
 import { isPublicPinSource, livePinScope } from '../../pins/privacy';
 import { askAboutSelectionStarter, isDirty, loadNewest, restoreVersion, saveAsNewest, saveEditor, SaveConflict, type EditorState } from '../editorSession';
 import type { EditorKind } from '../library';
+import { useEditorUnsavedInPane } from './paneUnsaved';
 import type { WidgetViewProps } from '../../widgets/host/types';
 
 export const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', windows: 'Consolas', default: 'monospace' });
@@ -148,9 +149,12 @@ function savedLabel(dirty: boolean, saved: boolean): string {
   return saved ? 'Saved' : 'New file';
 }
 
+const fileLabel = (title: string, kind: EditorKind): string => title.trim() || `Untitled ${kind === 'sheet' ? 'spreadsheet' : kind}`;
+
 export function EditorChrome({ state, setState, markSaved, compact, kind, selection, tools, children }: ChromeProps) {
   const { colors } = useTheme();
   const f = useFileActions({ state, setState, markSaved });
+  useEditorUnsavedInPane(f.dirty, fileLabel(state.title, kind));
   const viewing = state.viewing ? f.artifact?.revisions.find((r) => r.id === state.viewing) : undefined;
   const ask = () => go('Chat', { starter: askAboutSelectionStarter(state.title, kind, selection) });
   const textFile = state.format === 'markdown' || state.format === 'text';
