@@ -22,18 +22,18 @@ until the overhaul is finished, audited and Alex says so; the rename ships with 
 | Phone bottom bar Chats, Projects, Agents, Tools, More; Easy Mode Home, Chats, More | done | `resolveShellNav`, AppNavigator tests |
 | Person's own bar arrangement still wins; new items stay off for them | done | navBar tests |
 | More page and Agents page (Atlas listed first) | done | `src/shell` |
-| Emergency shortcut component, phone top bar | done | `src/shell/EmergencyShortcut.tsx`, `ShellTopBar.tsx`, tests |
+| Emergency shortcut component, phone top bar | partial: the top bar shows only on More; the phone branch puts it on the other tab pages | `src/shell/EmergencyShortcut.tsx`, `ShellTopBar.tsx`, tests |
 | Emergency shortcut mounted in the rail and the desktop sidebar | not started | platform threads (tablet, desktop) mount `EmergencyShortcut` |
 | Atlantis default theme (light mist, dark navy from the icon, tide accent, Space Grotesk and Inter) | done | `src/theme/appearance.ts`, contrast tests |
 | All existing themes kept: terminal, iMessage chat, retro, iOS and the rest | done | no theme removed; lookColours test covers every one |
 | App theme, conversation look and workspace layout as separate layers, with project overrides | done | `appearanceLayers.ts`; Appearance screen groups |
 | Project overrides applied when a project is open | partial | `resolveAppearance` exists and is tested; the screens thread wires it into project screens |
 | Theme preview, effects on or off, motion (device, reduced, full), accent, density, light or dark | done | Appearance screen, tests |
-| Reduced motion honoured by shared animations | done | `useMotionReduced` in AnimatedPressable, AnimatedEntry, BlinkingCursor |
+| Reduced motion honoured by shared animations | partial | `useMotionReduced` in AnimatedPressable, AnimatedEntry, BlinkingCursor and screen and tab transitions; AppSheet, ThinkingIndicator and PulsatingIcon still animate |
 | Design system guide for other threads | done | `docs/design/ATLANTIS_DESIGN_SYSTEM.md` |
-| Widget host (addendum 2): one definition and one state shown inline, in a workspace tab or panel, or on its own screen; pin, fold, reopen, move, favourites, recents, search; agents open tools through `open_widget` | done | `src/widgets/host`, `__tests__/rntl/widgets/widgetHost.test.tsx` |
+| Widget host (addendum 2): one definition and one state shown inline, in a workspace tab or panel, or on its own screen; pin, fold, reopen, move, favourites, recents, search; agents open tools through `open_widget`, shown inline under the chat's messages (kept in memory only for private and PIN-locked chats; at most 50 unpinned instances saved) | done | `src/widgets/host`, `__tests__/rntl/widgets/widgetHost.test.tsx` |
 | Built-in calculator on the widget host, usable without a model | done | `builtin/CalculatorWidget.tsx` |
-| Shared state and unsaved-change warnings (addendum 12): widget edits and reported editors, Keep editing or Discard, window close guard | done | `src/shell/unsavedChanges.ts`, widget host tests |
+| Shared state and unsaved-change warnings (addendum 12): widget edits and reported editors, Keep editing or Discard, window close guard (the Windows app asks before closing; `will-prevent-unload` in `desktop/main.cjs`) | done | `src/shell/unsavedChanges.ts`, widget host tests |
 | Unsaved warnings wired into tab close, project switch, fold and rotate on each shell | partial | desktop, phone and tablet threads call `confirmDiscard`; checked at integration |
 | Named colours for fixed hues (addendum 13) and a codemod that moves raw colour literals onto them | partial | `src/design/hues.ts`, `scripts/tokens`; runs over every screen at polish, then a test keeps raw colours out |
 | Screenshots at nine window sizes and a live resize | done in CI | workflow `atlantis-ui-shots`, artifact `atlantis-ui-shots` |

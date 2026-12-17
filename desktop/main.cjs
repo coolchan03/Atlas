@@ -122,6 +122,12 @@ function createWindow() {
   guardFrameNavigation(win.webContents);
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); if (/^https?:/i.test(url)) void shell.openExternal(url); } });
   win.webContents.on('did-finish-load', () => { for (const p of pendingOpen.splice(0)) sendOpenFile(p); });
+  // The page cancels unload while something is unsaved (unsavedChanges.startUnsavedWindowGuard). Electron shows no prompt
+  // for that by itself, so the window would just refuse to close: ask here, and close only when the person chooses to.
+  win.webContents.on('will-prevent-unload', (e) => {
+    const choice = dialog.showMessageBoxSync(win, { type: 'warning', buttons: ['Discard and close', 'Keep editing'], defaultId: 1, cancelId: 1, title: 'Unsaved changes', message: 'You have unsaved changes.', detail: 'Close anyway and lose them?' });
+    if (choice === 0) e.preventDefault();
+  });
   stopEnginesWhenPageResets(win.webContents, () => Promise.all([llama.stopAll(), Promise.resolve().then(() => sd.stopAll())]));
   // While a download or a reply is in progress, closing the window keeps Atlantis running in the tray so the work finishes.
   win.on('close', (e) => {

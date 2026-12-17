@@ -64,8 +64,12 @@ export interface WidgetInstance<S = unknown> {
   dirty: boolean;
   /** Pinned instances stay on Home or the project until unpinned. */
   pinned: boolean;
-  /** Where it lives when pinned or placed: 'home', 'project:<id>', or a conversation 'chat:<id>'. */
+  /** Where it was opened: 'home', 'project:<id>', or a conversation 'chat:<id>'. Pinning does not change it. */
   place?: string;
+  /** Where it is pinned ('home' or 'project:<id>'), kept apart from `place` so unpinning puts nothing back in the wrong spot. */
+  pinnedTo?: string;
+  /** Kept in memory only: opened from a temporary private chat, so it is never written to disk. */
+  ephemeral?: boolean;
   /** Inline cards remember whether they are folded. */
   collapsed: boolean;
   openedAt: number;

@@ -4,6 +4,8 @@
  * runs AI. The opened widget is placed in the chat ('chat:<id>'), where the chat shows it inline.
  */
 import type { ToolDefinition } from '../../services/tools/types';
+import { useChatStore } from '../../stores/chatStore';
+import { useProjectStore } from '../../stores/projectStore';
 import { useWidgetInstances } from './instances';
 import { getWidget, listWidgets } from './registry';
 
@@ -32,6 +34,15 @@ export function runWidgetTool(args: Record<string, unknown>, context?: { convers
   if (why) return `${def.title} cannot open here: ${why}`;
   const place = context?.conversationId ? `chat:${context.conversationId}` : context?.projectId ? `project:${context.projectId}` : 'home';
   const state = def.fromAgent?.(args);
-  useWidgetInstances.getState().open(id, { place, state });
+  useWidgetInstances.getState().open(id, { place, state, ephemeral: isPrivatePlace(context) });
   return `Opened ${def.title} for the person${state ? ' with the starting value filled in' : ''}. They use it with its own controls; do not repeat its result unless they ask.`;
+}
+
+/** A temporary private chat, a PIN-locked chat or a PIN-locked project: what the agent filled in must not be saved to disk. */
+function isPrivatePlace(context?: { conversationId?: string; projectId?: string }): boolean {
+  const conv = context?.conversationId ? useChatStore.getState().conversations.find((c) => c.id === context.conversationId) : undefined;
+  if (conv && (conv.isPrivate || conv.pinVerifier || conv.protectedBlob)) return true;
+  const projectId = context?.projectId ?? conv?.projectId;
+  const project = projectId ? useProjectStore.getState().projects.find((p) => p.id === projectId) : undefined;
+  return !!project?.pinVerifier;
 }
