@@ -113,6 +113,24 @@ describe('publishing', () => {
     expect(other.if).toContain('inputs.publish != true'); // a published build puts them on the release, not in the 500 MB of saved build files
   });
 
+  it('also publishes the 64-bit ARM APK under the name builds from before the rename look for, without a second saved build file', () => {
+    // The updater in builds from before the Atlantis name only accepts this name for 64-bit ARM.
+    const oldUpdater = /^Atlas-\d+(-arm64-v8a)?\.apk$/i;
+    const legacy = named(/APK name that builds from before the rename look for/);
+    expect(legacy.if).toContain("matrix.abi == 'arm64-v8a'");
+    expect(legacy.if).toContain("steps.abis.outputs.multiarch != 'true'");
+    expect(legacy.run).toBe('cp "out/Atlantis-${{ github.run_number }}.apk" "out/Atlas-${{ github.run_number }}.apk"');
+    expect(oldUpdater.test('Atlas-612.apk')).toBe(true);
+    expect(oldUpdater.test('Atlantis-612.apk')).toBe(false);
+    const at = (step: unknown) => steps.indexOf(step);
+    const savedBuildFiles = steps.filter((s) => s.uses?.startsWith('actions/upload-artifact') && String(s.with?.path) === 'out/*.apk');
+    for (const saved of savedBuildFiles) expect(at(saved)).toBeLessThan(at(legacy));
+    expect(at(legacy)).toBeLessThan(at(named(/Add this APK to the release/)));
+    expect(at(legacy)).toBeLessThan(at(named(/Publish release \(a push to a stable branch\)/)));
+    const official = fs.readFileSync(path.join(__dirname, '../../.github/workflows/atlas-official-publish.yml'), 'utf8');
+    expect(official).toContain('cp "$apk" "official-apk/Atlas-${BASH_REMATCH[1]}.apk"');
+  });
+
   it('still publishes the 64-bit ARM APK on a push to a stable branch, as before', () => {
     const push = named(/Publish release \(a push to a stable branch\)/);
     expect(push.if).toContain("github.event_name == 'push'");
