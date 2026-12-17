@@ -1,4 +1,4 @@
-import { norm, looksPercentEncoded } from '../../../web/src/host/fs';
+import { norm, looksPercentEncoded } from '../../../web/src/host/paths';
 
 describe('web host path normalising', () => {
   it('decodes a percent-encoded picker address', () => {
