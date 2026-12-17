@@ -35,6 +35,7 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'Jobs', title: 'Job applications', description: 'Company brief, tailored resume, cover letter and follow-ups', icon: 'briefcase', category: 'productivity' },
   { route: 'ResumeTools', title: 'Resume tools', description: 'Tailor a resume or CV to a posting and check it', icon: 'file-text', category: 'productivity' },
   { route: 'Recorder', title: 'Recorder', description: 'Record a conversation and get a transcript with speakers', icon: 'mic', category: 'productivity' },
+  { route: 'Presentations', title: 'Presentation Studio', description: 'Make slide decks with templates and export PDF, offline', icon: 'monitor', category: 'productivity' },
   { route: 'Trip', title: 'Trip kit', description: 'Language, money, phrases and packing for a trip', icon: 'briefcase', category: 'productivity' },
   // Coding and development
   { route: 'CodeSandbox', title: 'Code sandbox', description: 'Write JavaScript and run it on this device', icon: 'terminal', category: 'coding' },
@@ -53,6 +54,8 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'LongRun', title: 'Long run', description: 'Many documents, one job, worked through while you are away', icon: 'layers', category: 'research' },
   { route: 'Maps', title: 'Maps', description: 'Offline maps and saved places', icon: 'map', category: 'research' },
   { route: 'Translator', title: 'Translator', description: 'Translate text and speech offline', icon: 'globe', category: 'research' },
+  { route: 'LiteratureReview', title: 'Literature reviews', description: 'Papers side by side, gaps, and APA references', icon: 'book-open', category: 'research' },
+  { route: 'LookUp', title: 'Look up a picture', description: 'Box part of a screenshot or photo to ask about it or copy its text', icon: 'crop', category: 'research' },
   { route: 'LearningPath', title: 'Learning path', description: 'A week-by-week plan for a goal, with checkpoints', icon: 'map', category: 'research' },
   { route: 'Roundtable', title: 'Roundtable', description: 'Roles debate, work a problem or attack your plan', icon: 'message-circle', category: 'research' },
   // Files and data
