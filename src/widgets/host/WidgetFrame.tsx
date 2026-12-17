@@ -10,7 +10,6 @@ import { useTheme } from '../../theme';
 import { SPACING, TYPOGRAPHY } from '../../constants';
 import { RADII, SIZES } from '../../design/tokens';
 import { useShell } from '../../design/useShell';
-import { go } from '../../shell/destinations';
 import { confirmDiscard } from '../../shell/unsavedChanges';
 import { useWidgetInstances } from './instances';
 import { presentWidget } from './presenter';
@@ -27,6 +26,9 @@ interface Props {
   /** Hide the frame's own title bar (a screen or tab that draws its own header). */
   bare?: boolean;
 }
+
+/** Reads the navigator only when a widget is expanded, so screens (and tests) that render a widget need no navigator. */
+const openScreen: Parameters<typeof presentWidget>[1] = (...args) => require('../../shell/destinations').go(...args);
 
 const HeaderButton: React.FC<{ icon: string; label: string; onPress: () => void; color: string; testID?: string; size: number }> = ({ icon, label, onPress, color, testID, size }) => (
   <TouchableOpacity testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.button, { width: size, height: size }]}>
@@ -60,7 +62,7 @@ export const WidgetFrame: React.FC<Props> = ({ instanceId, presentation, pinPlac
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{def.title}{instance.dirty ? ' (unsaved)' : ''}</Text>
           {inline && <HeaderButton size={size} testID="widget-collapse" icon={collapsed ? 'chevron-down' : 'chevron-up'} label={collapsed ? 'Show' : 'Fold away'} color={colors.textSecondary} onPress={() => store.setCollapsed(instanceId, !collapsed)} />}
           {presentation !== 'standalone' && def.presentations.some((p) => p !== 'inline') && (
-            <HeaderButton size={size} testID="widget-expand" icon="maximize-2" label="Open larger" color={colors.textSecondary} onPress={() => presentWidget(instance, go)} />
+            <HeaderButton size={size} testID="widget-expand" icon="maximize-2" label="Open larger" color={colors.textSecondary} onPress={() => presentWidget(instance, openScreen)} />
           )}
           <HeaderButton size={size} testID="widget-pin" icon="bookmark" label={instance.pinned ? 'Unpin' : 'Pin'} color={instance.pinned ? colors.primary : colors.textSecondary}
             onPress={() => store.setPinned(instanceId, !instance.pinned, pinPlace)} />
