@@ -114,8 +114,7 @@ import { TeamDetailScreen } from '../screens/TeamDetailScreen';
 import { SensorsScreen } from '../sensors/SensorsScreen';
 import { CallSetupScreen } from '../screens/CallSetupScreen';
 import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
-import { useRegisteredScreens } from './screenRegistry';
-import { tabScreenId } from '../windowsHost/tabScreens';
+import { useRegisteredScreens } from './screenRegistry'; import { tabScreenId } from '../windowsHost/tabScreens'; // Windows: one screen per tab
 import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
 import { useShell } from '../design/useShell';
 import { MoreScreen, AgentsScreen } from '../shell';
@@ -422,7 +421,6 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="ModelTest" component={ModelTestScreen} />
         <RootStack.Screen name="DailyBrief" component={DailyBriefScreen} />
         <RootStack.Screen name="KnowledgeBase" component={KnowledgeBaseScreen} />
-        {/* On Windows each document and artifact tab keeps a screen of its own (see windowsHost/tabScreens). */}
         <RootStack.Screen name="ProjectDocument" component={ProjectDocumentScreen} getId={tabScreenId('ProjectDocument')} />
         <RootStack.Screen name="Artifacts" component={ArtifactsScreen} getId={tabScreenId('Artifacts')} />
         <RootStack.Screen name="Recorder" component={RecorderScreen} />
