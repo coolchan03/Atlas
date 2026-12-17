@@ -61,7 +61,8 @@ export async function syncAlarms(now = Date.now()): Promise<boolean> {
   const people = (require('../crm/crmReminders') as typeof import('../crm/crmReminders')).peopleAlarms((require('../crm/contactStore') as typeof import('../crm/contactStore')).useContacts.getState().contacts, now, quiet);
   // Job follow-ups and interview mornings (jobs/jobs.ts) ride on it too.
   const jobs = (require('../jobs/jobs') as typeof import('../jobs/jobs')).jobAlarms((require('../jobs/jobStore') as typeof import('../jobs/jobStore')).useJobs.getState().jobs, now).map((a) => ({ ...a, at: heldUntilAfterQuiet(quiet, a.at) }));
-  const practice = (require('../practice/clients') as typeof import('../practice/clients')).practiceAlarms((require('../practice/practiceStore') as typeof import('../practice/practiceStore')).usePractice.getState().clients, now).map((a) => ({ ...a, at: heldUntilAfterQuiet(quiet, a.at) }));
+  // Practice deadlines: My Practice's own and each Business project's (not a PIN-protected one's).
+  const practice = (require('../practice/clients') as typeof import('../practice/clients')).practiceAlarms((require('../practice/practiceStore') as typeof import('../practice/practiceStore')).remindableClients(), now).map((a) => ({ ...a, at: heldUntilAfterQuiet(quiet, a.at) }));
   try { await module.setAlarms(JSON.stringify([...alarmsFor(useSchedule.getState().tasks, now, quiet), ...people, ...jobs, ...practice])); return true; } catch { return false; /* alarms are a convenience */ }
 }
 
@@ -116,9 +117,13 @@ export function startAlarmSync(): () => void {
   const jobStore = (require('../jobs/jobStore') as typeof import('../jobs/jobStore')).useJobs;
   let lastJobs = jobKey(jobStore.getState().jobs);
   const stopJobs = jobStore.subscribe((s) => { const key = jobKey(s.jobs); if (key !== lastJobs) void syncAlarms(); lastJobs = key; });
-  const practiceStore = (require('../practice/practiceStore') as typeof import('../practice/practiceStore')).usePractice;
-  const dueKey = (list: Array<{ deadlines: Array<{ id: string; due: number; done: boolean }> }>) => JSON.stringify(list.map((c) => c.deadlines.map((d) => [d.id, d.due, d.done])));
-  let lastDue = dueKey(practiceStore.getState().clients);
-  const stopPractice = practiceStore.subscribe((s) => { const key = dueKey(s.clients); if (key !== lastDue) void syncAlarms(); lastDue = key; });
-  return () => { stopTasks(); stopQuiet(); stopPeople(); stopJobs(); stopPractice(); };
+  // Practice deadlines live in My Practice and in Business projects, so a change in either (or moving records between them) resyncs.
+  const practice = require('../practice/practiceStore') as typeof import('../practice/practiceStore');
+  const projectStore = (require('../stores/projectStore') as typeof import('../stores/projectStore')).useProjectStore;
+  const dueKey = () => JSON.stringify(practice.remindableClients().map((c) => [c.name, c.deadlines.map((d) => [d.id, d.label, d.due, d.done])]));
+  let lastDue = dueKey();
+  const onPracticeChange = () => { const key = dueKey(); if (key !== lastDue) void syncAlarms(); lastDue = key; };
+  const stopPractice = practice.usePractice.subscribe(onPracticeChange);
+  const stopProjects = projectStore.subscribe(onPracticeChange);
+  return () => { stopTasks(); stopQuiet(); stopPeople(); stopJobs(); stopPractice(); stopProjects(); };
 }

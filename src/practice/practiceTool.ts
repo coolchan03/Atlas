@@ -3,6 +3,7 @@ import type { ToolDefinition } from '../services/tools/types';
 import { CLIENT_STAGES, addDeadline, deadlinesSoon, dueWords, duration, logTime, newClient, parseDay, unbilled, type Client, type ClientStage } from './clients';
 import { MAX_CLIENTS, usePractice } from './practiceStore';
 import { useProjectStore } from '../stores/projectStore';
+import { isProtectedProjectUnlocked } from '../stores/protectionState';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
@@ -21,7 +22,11 @@ function clientAction(action: string, args: Record<string, unknown>, scope: { cl
     const due = parseDay(str(args.date));
     if (due === null) throw new Error('date must be YYYY-MM-DD');
     put(addDeadline(c, str(args.what), due), projectId);
-    return `Deadline for ${c.name} saved: ${str(args.what)} on ${str(args.date)}. A reminder comes three days before and on the day.`;
+    // Phone reminders never show a PIN-protected project's clients (see remindableClients), so do not promise one there.
+    const reminder = projectId && useProjectStore.getState().getProject(projectId)?.pinVerifier
+      ? 'This project has a PIN, so it shows in Atlas but sends no phone reminder.'
+      : 'A reminder comes three days before and on the day.';
+    return `Deadline for ${c.name} saved: ${str(args.what)} on ${str(args.date)}. ${reminder}`;
   }
   if (action === 'time') {
     put(logTime(c, { minutes: Math.round(Number(args.minutes)), note: str(args.what) }), projectId);
@@ -43,6 +48,10 @@ function clientAction(action: string, args: Record<string, unknown>, scope: { cl
 export async function runPracticeTool(args: Record<string, unknown>, projectId?: string): Promise<string> {
   if (projectId && useProjectStore.getState().getProject(projectId)?.kind !== 'business') {
     throw new Error('Practice client records can only be used in a Business project.');
+  }
+  // A locked project's records are sealed; reading them would look like an empty list, so say what is needed instead.
+  if (projectId && useProjectStore.getState().getProject(projectId)?.pinVerifier && !isProtectedProjectUnlocked(projectId)) {
+    throw new Error('Unlock this project with its PIN to use its client records.');
   }
   const action = str(args.action) || 'due';
   const { clients } = usePractice.getState().getWorkspace(projectId);

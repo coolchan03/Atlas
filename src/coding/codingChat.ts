@@ -18,11 +18,11 @@ export const CODING_ONLY_TOOLS: readonly string[] = [
 export const CODER_CORE_TOOLS: readonly string[] = ['step_plan', 'coding_task', 'run_code', 'run_checks', 'check_page', 'read_file', 'list_files', 'search_code', 'run_shell', 'git_pull_request'];
 
 interface ChatLike { kind?: string; agentId?: string | null }
-interface ProjectLike { githubRepo?: string | null }
+interface ProjectLike { githubRepo?: string | null; kind?: string | null }
 
-/** True for a chat that started as a coding chat, one run by the Coder, or one inside a GitHub project. */
+/** True for a chat that started as a coding chat, one run by the Coder, or one inside a GitHub project or a Coding project. */
 export function isCodingConversation(conv: ChatLike | null | undefined, project?: ProjectLike | null): boolean {
-  return conv?.kind === 'coding' || conv?.agentId === CODER_AGENT_ID || !!project?.githubRepo;
+  return conv?.kind === 'coding' || conv?.agentId === CODER_AGENT_ID || !!project?.githubRepo || project?.kind === 'coding';
 }
 
 /** The tool list for a chat after the coding rule: the Coder keeps its core tools, everyone else loses the coding tools. */

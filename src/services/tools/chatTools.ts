@@ -31,6 +31,11 @@ export const PROJECT_KIND_TOOLS: Record<string, string[]> = {
   school: [...STUDY_TOOL_IDS, 'source_updates', 'add_source'],
   work: ['source_updates', 'add_source', 'case_status'],
   business: ['practice_clients'],
+  // Statement conversion is the core of a bookkeeping project; it reads only the chat's own attachments.
+  accounting: ['statement_to_csv'],
+  // The Coder agent brings its own core tools (coding/codingChat.ts), so the kind adds none.
+  coding: [],
+  research: ['source_updates', 'add_source'],
   writing: ['check_continuity'],
   therapy: [],
 };

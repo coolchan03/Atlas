@@ -6,9 +6,11 @@ import RNFS from 'react-native-fs';
 import { ragService } from '../services/rag';
 import { writeSetupFiles, type AgentStyle } from './setupFiles';
 
-/** The style a project kind starts with. Writing, therapy and work projects get their setup files; the rest get none. */
+const STYLED_KINDS: readonly AgentStyle[] = ['writing', 'therapy', 'work', 'business', 'accounting', 'research'];
+
+/** The style a project kind starts with. Kinds with setup files keep their own style; the rest (general, school, coding) get none. */
 export const styleForKind = (kind?: string): AgentStyle =>
-  kind === 'writing' || kind === 'therapy' || kind === 'work' || kind === 'business' ? kind : 'general';
+  (STYLED_KINDS as readonly string[]).includes(kind ?? '') ? kind as AgentStyle : 'general';
 
 /** Writes and indexes the setup files for a newly created project. Returns the names written. */
 export async function writeProjectSetupFiles(project: { id: string; kind?: string }): Promise<string[]> {

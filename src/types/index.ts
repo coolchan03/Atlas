@@ -464,7 +464,7 @@ export interface Project {
   /** A built-in course shown on the project page (the Learn a language project). */
   course?: 'language';
   /** What the project is for (school, work...): sets its starting instructions and quick starts. Omitted = general. */
-  kind?: 'general' | 'school' | 'work' | 'business' | 'writing' | 'therapy';
+  kind?: import('../projects/projectTypes').ProjectKind;
   /** Structured lead, client and practice data. Project encryption includes this field. */
   practiceWorkspace?: PracticeWorkspace;
   /** Saved Business team Roundtables. Stored with the project so PIN protection and export scope apply. */

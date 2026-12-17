@@ -25,6 +25,7 @@ describe('isCodingConversation', () => {
     expect(isCodingConversation({ kind: 'coding' })).toBe(true);
     expect(isCodingConversation({ agentId: CODER_AGENT_ID })).toBe(true);
     expect(isCodingConversation({ agentId: 'writer' }, { githubRepo: 'me/app' })).toBe(true);
+    expect(isCodingConversation({ agentId: 'writer' }, { kind: 'coding' })).toBe(true);
   });
 
   it('is false for an ordinary chat', () => {
