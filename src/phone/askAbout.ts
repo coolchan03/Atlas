@@ -5,7 +5,6 @@
  */
 import { useChatStore } from '../stores/chatStore';
 import { useQuoteDraft } from '../utils/quoteDraft';
-import { navigationRef } from '../utils/navigationRef';
 import type { ChartSpec } from '../study/chart';
 
 export const MAX_ASK_LINES = 80;
@@ -31,7 +30,12 @@ export function chartForAsk(spec: Pick<ChartSpec, 'title' | 'labels' | 'values' 
 
 /** True where a question can go to a chat: the chat screen is showing and has a conversation open. */
 export function canAskHere(): boolean {
-  const route = navigationRef.isReady() ? navigationRef.getCurrentRoute?.()?.name : undefined;
+  // Read lazily: the navigation container is not there in every place a reply is drawn (tests, previews).
+  let route: string | undefined;
+  try {
+    const { navigationRef } = require('../utils/navigationRef');
+    route = navigationRef.isReady() ? navigationRef.getCurrentRoute?.()?.name : undefined;
+  } catch { route = undefined; }
   return route === 'Chat' && !!useChatStore.getState().activeConversationId;
 }
 
