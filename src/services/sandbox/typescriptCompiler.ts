@@ -5,6 +5,7 @@
  * Pure parts (the page builder and message reader) are separate from the single running compile, which is owned here.
  */
 import { agentActivity, STOPPED_MESSAGE } from '../agentActivity';
+import { ENGINE_PAGE_POLICY_TAG } from './isolation';
 
 export const TYPESCRIPT_VERSION = '5.9.3';
 /** The compiler's library files (lib.es2020.d.ts and the ones it pulls in) come from the same package. */
@@ -22,7 +23,7 @@ const scriptJson = (v: string): string => JSON.stringify(v).replace(/</g, '\\u00
  * every error in the program with its line number.
  */
 export function tsCompilerPage(requestId: string, code: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"></head><body>
+  return `<!doctype html><html><head><meta charset="utf-8">${ENGINE_PAGE_POLICY_TAG}</head><body>
 <script src="${TYPESCRIPT_URL}"></script>
 <script>
 (function () {

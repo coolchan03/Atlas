@@ -176,7 +176,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
     case 'open_file': {
       const p = requireString(call, 'path');
       if (!p) throw new Error('Missing required parameter: path');
-      return DT.openFile(p);
+      return DT.openFile(await pathForChat(p, call.context?.conversationId));
     }
     case 'calendar_events':
       return DT.calendarEvents(Math.max(1, parseInt(String(call.arguments?.days_ahead ?? 7), 10) || 7), Math.max(0, parseInt(String(call.arguments?.days_back ?? 0), 10) || 0));

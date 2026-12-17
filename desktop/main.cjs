@@ -13,6 +13,7 @@ let nearby = null; // created once the secrets store is ready
 const secrets = require('./lib/secrets.cjs');
 const windowState = require('./lib/windowState.cjs');
 const proto = require('./lib/protocol.cjs');
+const { guardFrameNavigation } = require('./lib/frameNavigation.cjs');
 const { installSessionPermissions } = require('./lib/sessionPermissions.cjs');
 const extras = require('./lib/extras.cjs'); // screen control, local SearXNG, VS Code link
 const portable = require('./lib/portable.cjs');
@@ -117,6 +118,7 @@ function createWindow() {
   win.once('ready-to-show', () => win.show());
   win.loadURL('app://atlas/index.html');
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) void shell.openExternal(url); return { action: 'deny' }; });
+  guardFrameNavigation(win.webContents);
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); if (/^https?:/i.test(url)) void shell.openExternal(url); } });
   win.webContents.on('did-finish-load', () => { for (const p of pendingOpen.splice(0)) sendOpenFile(p); });
   // While a download or a reply is in progress, closing the window keeps Atlantis running in the tray so the work finishes.
