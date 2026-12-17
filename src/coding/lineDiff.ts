@@ -1,8 +1,9 @@
 /**
  * A short line-by-line view of what a change does to a file, for the chat and for the approval card: removed lines start
  * with "- ", added lines with "+ ". Lines both versions share at the start and end are skipped, and a long change is cut to
- * a set number of lines with a count of the rest. Pure.
+ * a set number of lines with a count of the rest. Pure. The matching itself is the shared utils/lineChanges.
  */
+import { lineChanges } from '../utils/lineChanges';
 
 /** Middles longer than this (in lines, either side) are shown as a block replaced, since matching them line by line costs too much. */
 const MATCH_LIMIT = 400;
@@ -10,50 +11,14 @@ const MATCH_LIMIT = 400;
 export interface FileChange { path: string; before: string | null; after: string }
 export interface DiffSummary { added: number; removed: number; lines: string[] }
 
-/** The lines of the middle part both sides share, in order (longest common subsequence). */
-function commonLines(a: string[], b: string[]): boolean[][] {
-  const keepA = new Array<boolean>(a.length).fill(false);
-  const keepB = new Array<boolean>(b.length).fill(false);
-  const n = a.length; const m = b.length;
-  const table: Uint16Array[] = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      table[i][j] = a[i] === b[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
-    }
-  }
-  let i = 0; let j = 0;
-  while (i < n && j < m) {
-    if (a[i] === b[j]) { keepA[i] = true; keepB[j] = true; i++; j++; } else if (table[i + 1][j] >= table[i][j + 1]) i++; else j++;
-  }
-  return [keepA, keepB];
-}
-
-/** The change from `before` (null for a new file) to `after`, as "- " and "+ " lines in file order. */
 /** The text's lines; a newline at the very end closes the last line rather than starting an empty one. */
 const linesOf = (text: string): string[] => (text === '' ? [] : text.replace(/\n$/, '').split('\n'));
 
+/** The change from `before` (null for a new file) to `after`, as "- " and "+ " lines in file order. */
 export function diffLines(before: string | null, after: string): DiffSummary {
-  const a = before === null ? [] : linesOf(before);
-  const b = linesOf(after);
-  let start = 0;
-  while (start < a.length && start < b.length && a[start] === b[start]) start++;
-  let endA = a.length; let endB = b.length;
-  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) { endA--; endB--; }
-  const midA = a.slice(start, endA); const midB = b.slice(start, endB);
-  const lines: string[] = [];
-  if (midA.length > MATCH_LIMIT || midB.length > MATCH_LIMIT) {
-    midA.forEach((l) => lines.push(`- ${l}`));
-    midB.forEach((l) => lines.push(`+ ${l}`));
-    return { added: midB.length, removed: midA.length, lines };
-  }
-  const [keepA, keepB] = commonLines(midA, midB);
-  let i = 0; let j = 0; let added = 0; let removed = 0;
-  while (i < midA.length || j < midB.length) {
-    if (i < midA.length && !keepA[i]) { lines.push(`- ${midA[i++]}`); removed++; continue; }
-    if (j < midB.length && !keepB[j]) { lines.push(`+ ${midB[j++]}`); added++; continue; }
-    i++; j++;
-  }
-  return { added, removed, lines };
+  const { changes } = lineChanges(before === null ? [] : linesOf(before), linesOf(after), (x, y) => x <= MATCH_LIMIT && y <= MATCH_LIMIT);
+  const added = changes.filter((c) => c.kind === 'added').length;
+  return { added, removed: changes.length - added, lines: changes.map((c) => `${c.kind === 'added' ? '+' : '-'} ${c.line}`) };
 }
 
 /** The changes to show, file by file, cut to `maxLines` lines of changes in all. */
