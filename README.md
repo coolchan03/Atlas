@@ -26,14 +26,26 @@ Chat, code, research, plan a job search or a small business, and keep working wi
 | **Research and learning** <br> Quick answers with sources, private multi-engine search, literature reviews, study guides, quizzes and podcasts made from your own documents. | **Roundtable** <br> Several AI roles talk a question through: a business team, an idea stress test, a code review panel, a resume roast, debates and games. |
 | **Runs while you sleep** <br> Scheduled and overnight tasks, watchers for pages, repos, channels and company filings, and a morning briefing. | **Off the grid** <br> Emergency cards, the Survival Manual, offline maps, encyclopedias and phrases, all with no internet once set up. |
 
-## New in 0.0.267
+## New in 0.0.269: Atlantis
 
-- **Widget maker** – design your own home-screen widgets the way KWGT does: layers, shapes, charts, groups and repeating rows, a formula on any property, live phone data (time, battery, music, notifications, Wi-Fi, weather, UV, calendar, sun and moon, web pages) and taps that open apps, links and settings, control music, flip switches or run Tasker. Drag and pinch on the canvas, undo, and give every widget on your home screen its own design. Starters include an hourly UV widget, playlist shuffle buttons and a latest-news button.
-- **Bank statements to CSV** – batch upload for a client, a check that each statement runs from its opening to its closing balance, vendor and category guesses that remember your fixes, and one combined CSV per client.
-- **Circle to search** reads the text in a picture so you can select it and copy it.
-- Model diagnostics now serialize through the model lifecycle manager, prevent overlapping LiteRT replies, and leave loaded-model tracking consistent for the next model launch.
+Atlas is now **Atlantis**, with a new look and layout on every device. **Atlas** stays as the built-in emergency agent, with its own workspace that works with no internet. Updates install over the old app and keep your chats, models, settings and folders.
 
-Make it look the way you like: the default Quiet look, Atlas classic, more than twenty palettes, skins from Windows 95 to Material You, ten fonts, your own picture behind every screen, or a theme you import.
+- **Everything without a chat:** tools, files, models, memory and tasks each have their own screen, and the assistant is there when you want it, not in the way.
+- **Tools library:** every tool, grouped (productivity, coding, finance, research, learning, outdoors, files, media, system), with favorites, recently used, and pins for Home or a project.
+- **Widgets:** inline in a chat, opened larger as a workspace tab, or full screen, all sharing one state. Create your own from a blank canvas or a starter, or design a home-screen widget.
+- **Files and editors:** the library is a file workspace. Open, edit, rename, export and see versions of documents, spreadsheets (edit cells directly) and code.
+- **Model Manager, Memory and Task Center:** load and unload models and free memory, search and correct what the assistant remembers and see where it came from, and follow, retry or cancel running work.
+- **Home** is a launchpad: recent chats and projects, favorite tools, pinned widgets, active tasks, model status and recent files.
+
+Everyone moves to the Atlantis look once. Your saved and imported themes, more than twenty palettes, skins from Windows 95 to Material You, ten fonts and your own background pictures are all still in **Appearance**.
+
+### How it looks on each device
+
+| Device | Layout |
+|---|---|
+| **Windows** | Menu bar, shortcuts and a command palette (Ctrl+K). Sidebar, tabs, an inspector and resizable panes. Put a PDF beside a spreadsheet with a calculator open, open the assistant beside your work, and save layouts. Tabs come back after a restart, and the app asks before closing with unsaved work. |
+| **Android phone** | A top bar with the emergency shortcut, a bottom bar you can arrange, bottom sheets for quick actions and full screens for bigger tools. Drafts are kept when you switch between tools and chats. |
+| **Tablet and foldable** | Two or three panes when there is room: a document beside a spreadsheet, files beside an editor, or the chat beside a tool. Chats and drafts are kept through folds and rotation. |
 
 ## Install
 
