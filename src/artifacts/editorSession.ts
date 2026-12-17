@@ -7,6 +7,7 @@
 import { create } from 'zustand';
 import { useArtifacts } from './store';
 import { useWidgetInstances } from '../widgets/host/instances';
+import { useUnsaved } from '../shell/unsavedChanges';
 import { getWidget } from '../widgets/host/registry';
 import type { WidgetInstance } from '../widgets/host/types';
 import { EDITOR_WIDGET, editorFor, formatForNew, type EditorKind } from './library';
@@ -162,6 +163,37 @@ export function unsavedArtifactIds(instances: Record<string, WidgetInstance>): S
     if (i.dirty && isEditorWidget(i.widgetId) && st?.artifactId) out.add(st.artifactId);
   }
   return out;
+}
+
+/** The desktop workspace tab key for a library file (`artifact:<id>`), the same key the Windows tab strip uses. */
+export const artifactTabKey = (artifactId: string): string => `artifact:${artifactId}`;
+
+let reported = new Set<string>();
+/** Reports every library file with unsaved edits under its tab key, so closing that tab, switching projects or closing the window asks first. */
+export function syncUnsavedFiles(instances: Record<string, WidgetInstance>): void {
+  const now = new Map<string, string>();
+  for (const i of Object.values(instances)) {
+    const st = i.state as EditorState | undefined;
+    if (i.dirty && isEditorWidget(i.widgetId) && st?.artifactId) now.set(artifactTabKey(st.artifactId), st.title.trim() || 'A file');
+  }
+  const unsaved = useUnsaved.getState();
+  for (const key of reported) if (!now.has(key)) unsaved.clearUnsaved(key);
+  for (const [key, label] of now) unsaved.markUnsaved(key, label);
+  reported = new Set(now.keys());
+}
+
+let stopSync: (() => void) | undefined;
+/**
+ * Edits live in the widget instance store, not in the screen, so switching tabs or remounting the editor keeps them. This keeps
+ * the unsaved report in step with that store. Started once by the editors' registration; safe to call again.
+ */
+export function startUnsavedFileSync(): () => void {
+  if (!stopSync) {
+    syncUnsavedFiles(useWidgetInstances.getState().instances);
+    const unsub = useWidgetInstances.subscribe((s, prev) => { if (s.instances !== prev.instances) syncUnsavedFiles(s.instances); });
+    stopSync = () => { unsub(); stopSync = undefined; };
+  }
+  return stopSync;
 }
 
 /** Open editors for new files that have never been saved, so they are not lost from view. */

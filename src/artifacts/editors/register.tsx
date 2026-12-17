@@ -7,7 +7,7 @@ import React from 'react';
 import { Alert } from 'react-native';
 import { registerWidget } from '../../widgets/host/registry';
 import type { WidgetDefinition, WidgetViewProps } from '../../widgets/host/types';
-import { editorFromAgent, newEditorState, openArtifact, type EditorState } from '../editorSession';
+import { editorFromAgent, newEditorState, openArtifact, startUnsavedFileSync, type EditorState } from '../editorSession';
 import { DocumentEditor } from './DocumentEditor';
 import { SpreadsheetEditor } from './SpreadsheetEditor';
 import { CodeEditor } from './CodeEditor';
@@ -81,3 +81,6 @@ registerWidget(DOCUMENT_EDITOR);
 registerWidget(SPREADSHEET);
 registerWidget(CODE_EDITOR);
 registerWidget(FILE_LIBRARY);
+
+// Unsaved edits to library files are reported under their tab keys from the start.
+startUnsavedFileSync();
