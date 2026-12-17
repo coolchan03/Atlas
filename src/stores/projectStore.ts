@@ -2,6 +2,7 @@ import { wouldLoop } from './projectTree';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { protectedProjectStorage } from './protectedProjectStorage';
+import { readBeforeWrite } from './readBeforeWrite';
 import { isProtectedProjectUnlocked } from './protectionState';
 import { Project } from '../types';
 import { generateId } from '../utils/generateId';
@@ -178,7 +179,7 @@ export const useProjectStore = create<ProjectState>()(
     }),
     {
       name: 'local-llm-project-storage',
-      storage: createJSONStorage(() => protectedProjectStorage),
+      storage: createJSONStorage(() => readBeforeWrite(protectedProjectStorage, 'projects')),
       merge: (saved: any, current) => ({
         ...current,
         ...saved,

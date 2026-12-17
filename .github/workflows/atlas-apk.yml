@@ -526,6 +526,12 @@ jobs:
           name: Atlas-apk-${{ matrix.abi }}
           path: out/*.apk
           retention-days: 1
+      # Builds from before the Atlantis name look only for an APK named Atlas-<build>.apk for 64-bit ARM (src/services/appUpdate.ts in
+      # those builds), so a published release also carries the 64-bit ARM APK under that name, or those phones could never update in place.
+      # Made after the build files are saved, so the saved build file stays one APK (the official publish takes exactly one).
+      - name: Add the APK name that builds from before the rename look for
+        if: matrix.abi == 'arm64-v8a' && inputs.minify_trial != true && inputs.qnn_chip == '' && steps.abis.outputs.multiarch != 'true'
+        run: cp "out/Atlantis-${{ github.run_number }}.apk" "out/Atlas-${{ github.run_number }}.apk"
       - name: Add this APK to the release
         if: github.event_name == 'workflow_dispatch' && inputs.publish == true && inputs.minify_trial != true && inputs.qnn_chip == ''
         env:

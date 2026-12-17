@@ -164,6 +164,12 @@ export const QUANTIZATION_INFO: Record<string, {
 }> = {
   'PTQ1_0': { bitsPerWeight: 1.75, quality: 'Low', description: 'Ternary Bonsai (PrismML) 1.75-bit', recommended: false },
   'PQ2_0': { bitsPerWeight: 2.125, quality: 'Medium', description: 'PrismML 2-bit (Ternary Bonsai)', recommended: false },
+  // Without its own row a PQ1_0 file was read as Q1_0 in lists and, in the memory check, as a full-size model, so its context cache
+  // was under-counted about 3.6 times (cacheBasisBytes) and a load that could not fit was let through.
+  'PQ1_0': { bitsPerWeight: 1.25, quality: 'Low', description: '1-bit (PrismML, group 64)', recommended: false },
+  // llama.cpp's own ternary types: listed so they are not taken for the PrismML Q1_0 / Q2_0 whose names they contain.
+  'TQ1_0': { bitsPerWeight: 1.6875, quality: 'Low', description: 'Ternary 1.69-bit (llama.cpp TQ1_0)', recommended: false },
+  'TQ2_0': { bitsPerWeight: 2.0625, quality: 'Low', description: 'Ternary 2-bit (llama.cpp TQ2_0)', recommended: false },
   'Q1_0': { bitsPerWeight: 1.125, quality: 'Low', description: '1-bit (PrismML)', recommended: false },
   'Q2_0': { bitsPerWeight: 2.125, quality: 'Medium', description: '2-bit (PrismML)', recommended: false },
   'Q2_K':{ bitsPerWeight: 2.625, quality: 'Low', description: 'Extreme compression, noticeable quality loss', recommended: false },

@@ -3,7 +3,8 @@
  * Private AI assistant that runs entirely on your device
  */
 
-import { useTasks } from './src/tasks/taskRegistry';
+// Task Center: its saved list starts loading at launch, and jobs a previous run left queued or running load as interrupted.
+import './src/tasks/taskRegistry';
 import 'react-native-gesture-handler';
 import React, { useEffect, useState, useCallback } from 'react';
 import { ActivityIndicator, AppState, Image, View, StyleSheet } from 'react-native';
@@ -63,6 +64,7 @@ import { startAutomaticBackup } from './src/atlasTools/automaticBackup';
 import { refreshLastFix, refreshNearbyPOI } from './src/atlasMaps/locationNote';
 import { navigationRef } from './src/utils/navigationRef';
 import { startAppLinks, flushAppLink } from './src/navigation/appLinks';
+import { startDraftPrune } from './src/chats/draftPrune';
 import { registerAtlasHooks } from './src/bootstrap/atlasHooks';
 
 // Atlas: free read-aloud + voice mode + hands-free mode using the phone's own voice.
@@ -121,10 +123,10 @@ const ensureRemoteServerStoreHydrated = async () => {
 
 function App() {
   useNearbyPairingIntent();
-  useEffect(() => { useTasks.getState().markInterrupted(); }, []); // work cut off by Android shows as interrupted, never as still running
   useEffect(() => { void noteLastExit(); }, []); // how the last run ended (Android keeps a record), written to the app log of every build
   useEffect(() => startShareIntake(), []);
   useEffect(() => startAppLinks(), []);
+  useEffect(() => startDraftPrune(), []); // drafts of private or deleted chats are not kept
   useEffect(() => startScheduler(), []);
   useEffect(() => { startNextUpWidget(); startWidgetSync(); startFeedWidget(); startCustomWidget(); startLiveAlerts(); startGitHubProjectSync(); }, []);
   useEffect(() => { sweepOldScratch().catch(logIgnored('App.tsx startup scratch sweep')); }, []);

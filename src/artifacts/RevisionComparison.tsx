@@ -4,12 +4,12 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {Button} from '../components/Button';
 import {useTheme} from '../theme';
 import {compareRevisions} from './compare';
-export function RevisionComparison({older,latest,onClose}:{older:string;latest:string;onClose:()=>void}) {
+export function RevisionComparison({older,latest,onClose,title='Compare with latest'}:{older:string;latest:string;onClose:()=>void;title?:string}) {
   const {colors}=useTheme();
   const diff=useMemo(()=>compareRevisions(older,latest),[older,latest]);
   return <Modal visible animationType="slide" onRequestClose={onClose}>
     <SafeAreaView edges={['top','bottom']} style={[s.fill,{backgroundColor:colors.background}]}>
-      <View style={s.header}><Text style={[s.heading,{color:colors.text}]}>Compare with latest</Text><Button title="Close" size="small" onPress={onClose}/></View>
+      <View style={s.header}><Text style={[s.heading,{color:colors.text}]} testID="revision-compare-title">{title}</Text><Button title="Close" size="small" onPress={onClose}/></View>
       <ScrollView contentContainerStyle={s.content}>
         <Text style={{color:colors.text}}>{diff.added} added, {diff.removed} removed {diff.exact?'lines':'lines in replacement region'}</Text>
         {!diff.exact&&<Text style={{color:colors.textMuted}}>Large change: this is a replacement-region comparison, not a minimal line diff.</Text>}

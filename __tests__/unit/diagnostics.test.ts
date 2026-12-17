@@ -32,6 +32,14 @@ describe('diagnostics summary', () => {
     expect(text).toContain('First-reply checks for this model:\n  Gemma4-12B.gguf (7040 MB), opencl, 24 GPU layers');
   });
 
+  it('carries the benchmark lines under Performance, and leaves the heading out when nothing was measured', () => {
+    const perf = ['Context: 4096 tokens loaded (setting automatic), model trained for 32768', 'Memory (app): before model load 310 MB, after load 2900 MB'];
+    const text = formatDiagnostics({ ...base, perf });
+    expect(text).toContain('Performance:\n  Context: 4096 tokens loaded (setting automatic), model trained for 32768\n  Memory (app): before model load 310 MB');
+    expect(formatDiagnostics({ ...base, perf: [] })).not.toContain('Performance:');
+    expect(formatDiagnostics(base)).not.toContain('Performance:');
+  });
+
   it('says so when there is no model, no GPU, nothing measured and no call yet', () => {
     const text = formatDiagnostics({ ...base, gpus: [], model: null, running: null, speed: null, lastCall: null });
     expect(text).toContain('GPU: none found');

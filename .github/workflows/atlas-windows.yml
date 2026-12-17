@@ -65,6 +65,12 @@ jobs:
         working-directory: web
       - run: npm ci --no-audit --no-fund
         working-directory: desktop
+      - name: Model engine manager (stop on quit or page reload, load progress while the weights are read)
+        working-directory: desktop
+        run: |
+          node test/lifecycle-test.cjs
+          node test/llama-progress-test.cjs
+          node test/page-reset-test.cjs
       # The JavaScript playground, Python (Pyodide) and the TypeScript compiler run in hidden pages inside the app window.
       # This runs each one through the app's own runner and checks that Python cannot reach a site other than its engine CDN.
       - name: Code runners in the desktop shell (JavaScript, Python, TypeScript, network block)

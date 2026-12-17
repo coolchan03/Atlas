@@ -85,6 +85,22 @@ export function migrateTaskState(persisted: unknown, version = 0): Pick<State, '
   };
 }
 
+const INTERRUPTED_MESSAGE = 'Android ended Atlas while this was running. Start it again from where you began it: items already added are kept and not duplicated.';
+const interrupted = (t: Task): Task => (isActive(t) ? touch(t, { status: 'interrupted', error: INTERRUPTED_MESSAGE, retryable: false }) : t);
+
+/**
+ * Loading the saved list. Saved jobs that were queued or running belong to a run of the app that has ended, so they load as
+ * interrupted (never as still running, which could not be dismissed). Jobs this run started before the saved list finished loading
+ * are kept, and win over a saved copy with the same id, instead of being replaced by the saved list.
+ */
+export function mergeTaskState(persisted: unknown, current: State): State {
+  const saved = (persisted as { tasks?: unknown } | null)?.tasks;
+  if (!Array.isArray(saved)) return current;
+  const live = new Set(current.tasks.map((t) => t.id));
+  const restored = (saved as Task[]).filter((t) => !!t && typeof t === 'object' && !live.has(t.id)).map(interrupted);
+  return { ...current, tasks: [...current.tasks, ...restored] };
+}
+
 /** Work that can be run again, by task id. Lives in memory only: after the app is killed a job has to be started again by the person. */
 const runners = new Map<string, () => void>();
 
@@ -109,7 +125,7 @@ export const useTasks = create<State>()(persist((set, get) => ({
     runners.delete(id);
     set(s => ({ tasks: s.tasks.filter(t => t.id !== id) }));
   },
-  markInterrupted: () => set((s) => ({ tasks: s.tasks.map((t) => (isActive(t) ? touch(t, { status: 'interrupted', error: 'Android ended Atlas while this was running. Start it again from where you began it: items already added are kept and not duplicated.', retryable: false }) : t)) })),
+  markInterrupted: () => set((s) => ({ tasks: s.tasks.map(interrupted) })),
   retry: (id) => {
     const t = get().tasks.find((x) => x.id === id);
     const rerun = runners.get(id);
@@ -123,6 +139,9 @@ export const useTasks = create<State>()(persist((set, get) => ({
   storage: createJSONStorage(() => AsyncStorage),
   version: 1,
   migrate: (persisted, version) => migrateTaskState(persisted, version),
+  merge: mergeTaskState,
+  // Save the merged list once it has loaded: a job started before loading finished may already have written a list without the saved ones.
+  onRehydrateStorage: () => (state, error) => { if (state && !error) useTasks.setState((s) => ({ tasks: s.tasks })); },
   partialize: (s) => ({ tasks: persistedTasks(s.tasks).slice(0, 100) }),
 }));
 

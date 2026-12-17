@@ -162,6 +162,21 @@ describe('loadGuard with the system exit record (Android 11 and up)', () => {
     expect(JSON.parse(store[KEY]).inFlight).toBeNull(); // and the breadcrumb does not come back at the next launch
   });
 
+  it('does not call a load a crash when the app was swiped away in Recents, whatever reason code the system filed it under', async () => {
+    await enterStage({ ...cfg, stage: 'init' });
+    withExit(exitsOf('OTHER', Date.now() + 1000, 'remove task'));
+    relaunch();
+    expect(await recoverFromPreviousRun()).toBeNull();
+    expect(isQuarantined(cfg)).toBe(false);
+  });
+
+  it('still records a crash for OTHER without that description', async () => {
+    await enterStage({ ...cfg, stage: 'init' });
+    withExit(exitsOf('OTHER', Date.now() + 1000, 'kill background'));
+    relaunch();
+    expect((await recoverFromPreviousRun())?.stage).toBe('init');
+  });
+
   it('does not trust "the app closed itself" as harmless: a native library calling exit() during a load looks the same', async () => {
     await enterStage({ ...cfg, stage: 'init' });
     withExit(exitsOf('EXIT_SELF', Date.now() + 1000));

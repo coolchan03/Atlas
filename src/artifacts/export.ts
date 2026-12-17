@@ -2,7 +2,7 @@ import RNFS from 'react-native-fs';
 import { workspaceDir } from '../atlasTools/deviceTools';
 import { writeDocx, type DocumentStyle } from '../services/docxExport';
 import { localUniqueId } from '../utils/uniqueId';
-import { artifactFileName, type Artifact } from './model';
+import { artifactExtension, artifactFileName, type Artifact } from './model';
 import { isPublicPinSource,livePinScope } from '../pins/privacy';
 
 /** Export is an explicit copy, outside the versioned library; never overwrite another export. */
@@ -16,7 +16,10 @@ export async function exportArtifact(artifact: Artifact, revisionId: string, out
   const dir = `${await workspaceDir()}/Artifacts`;
   await RNFS.mkdir(dir);
   const stamp = localUniqueId('export');
-  const target = `${dir}/${artifactFileName(artifact.title,word ? 'docx' : artifact.format,stamp)}`;
+  const ext = word ? 'docx' : artifactExtension(artifact);
+  // A code file named "cart.ts" exports as "cart-<stamp>.ts", not "cart.ts-<stamp>.ts".
+  const base = artifact.format === 'code' ? artifact.title.replace(new RegExp(`\\.${ext}$`, 'i'), '') : artifact.title;
+  const target = `${dir}/${artifactFileName(base,{ext},stamp)}`;
   if (await RNFS.exists(target)) throw new Error('Export already exists. Please try again.');
   if (word) {
     const temp = await writeDocx(`${artifact.title} ${stamp}`, revision.text, look);

@@ -8,3 +8,13 @@ export function getMaxContextForDevice(totalMemoryBytes: number): number {
   if (gb <= 11) return 8192;
   return 16384;
 }
+
+/**
+ * The automatic context size: the device's RAM cap, but never more than the model was trained for (its GGUF header's
+ * context_length). Going past the trained length costs KV cache memory for tokens the model cannot use well. Unknown or
+ * implausible trained lengths leave the device cap as it was.
+ */
+export function autoContextLength(totalMemoryBytes: number, trainedContext?: number | null): number {
+  const device = getMaxContextForDevice(totalMemoryBytes);
+  return trainedContext && Number.isFinite(trainedContext) && trainedContext >= 512 ? Math.min(device, Math.floor(trainedContext)) : device;
+}

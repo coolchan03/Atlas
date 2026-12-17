@@ -4,6 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const diskfs = require('./lib/diskfs.cjs');
 const llama = require('./lib/llama.cjs');
+const { stopEnginesWhenPageResets } = require('./lib/pageReset.cjs');
 const sd = require('./lib/sd.cjs');
 const nearbyLib = require('./lib/nearby.cjs');
 const shellRun = require('./lib/shell.cjs');
@@ -121,6 +122,7 @@ function createWindow() {
   guardFrameNavigation(win.webContents);
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); if (/^https?:/i.test(url)) void shell.openExternal(url); } });
   win.webContents.on('did-finish-load', () => { for (const p of pendingOpen.splice(0)) sendOpenFile(p); });
+  stopEnginesWhenPageResets(win.webContents, () => Promise.all([llama.stopAll(), Promise.resolve().then(() => sd.stopAll())]));
   // While a download or a reply is in progress, closing the window keeps Atlantis running in the tray so the work finishes.
   win.on('close', (e) => {
     if (quitting || !busy) return;
@@ -286,6 +288,7 @@ function registerIpc() {
     return llama.start(resolved);
   });
   ipcMain.handle('llama:stop', (_e, id) => llama.stop(id));
+  ipcMain.handle('llama:memory', () => llama.memory());
   ipcMain.handle('system:info', () => llama.systemInfo());
   // Text in pictures (scanned statements, receipts): Windows' own reader, no download. Paths come in as virtual paths or file URIs.
   ipcMain.on('ocr:available', (e) => { e.returnValue = ocr.available(); });

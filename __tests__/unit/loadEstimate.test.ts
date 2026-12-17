@@ -26,4 +26,12 @@ describe('UX-12 load estimate', () => {
   it('does not break on a missing size', () => {
     expect(estimateTextLoad({ fileSizeBytes: 0, contextLength: 4096, overheadMultiplier: 1.2 }).totalGB).toBe(0);
   });
+  it('uses the KV cache size from the file header when it is known, in place of the size-based guess', () => {
+    // Llama 3 8B (4.9 GB file) with a q4_0 cache keeps 36 KB per token; the guess would put it near 290 KB.
+    const guessed = estimateTextLoad({ fileSizeBytes: 4.9 * GB, contextLength: 8192, overheadMultiplier: 1.2 });
+    const exact = estimateTextLoad({ fileSizeBytes: 4.9 * GB, contextLength: 8192, overheadMultiplier: 1.2, kvBytesPerToken: 36864 });
+    expect(exact.kvGB).toBeCloseTo(0.28125, 4);
+    expect(guessed.kvGB).toBeGreaterThan(exact.kvGB * 3);
+    expect(estimateTextLoad({ fileSizeBytes: 4.9 * GB, contextLength: 8192, overheadMultiplier: 1.2, kvBytesPerToken: null }).kvGB).toBe(guessed.kvGB);
+  });
 });

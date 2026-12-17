@@ -1,15 +1,40 @@
 import { useChatStore } from '../../stores/chatStore';
 import { useArtifacts } from '../../artifacts/store';
+import { findCodeArtifact, type Artifact } from '../../artifacts/model';
+import { assertPublicPin } from '../../pins/privacy';
 
-/**
- * Keeps a code block from the open chat in Artifacts, linked to the reply it came from, and opens it there. Only an ordinary
- * chat's finished reply can be saved: the artifact store refuses private and locked chats, so their code stays in the chat.
- */
-export function saveCodeToArtifacts(code: string, title: string, openIt = false): string {
+/** The finished reply in the open chat that holds this code, if any. */
+function codeSource(code: string): { chatId: string; messageId: string } | undefined {
   const chat = useChatStore.getState().getActiveConversation?.();
   const message = chat ? [...chat.messages].reverse().find((m) => m.role === 'assistant' && typeof m.content === 'string' && m.content.includes(code)) : undefined;
-  if (!chat || !message) throw new Error('Only code from a finished reply in this chat can be saved.');
-  const id = useArtifacts.getState().create({ title: title.trim().slice(0, 100) || 'Code', format: 'text', text: code, source: { conversationId: chat.id, messageId: message.id } });
+  return chat && message ? { chatId: chat.id, messageId: message.id } : undefined;
+}
+
+/** The code artifact already saved from this chat under this name, so the viewer can compare against it. */
+export function savedCodeFor(title: string): Artifact | undefined {
+  const chatId = useChatStore.getState().activeConversationId;
+  return chatId ? findCodeArtifact(useArtifacts.getState().artifacts, chatId, title.trim().slice(0, 100) || 'Code') : undefined;
+}
+
+/**
+ * Keeps a code block from the open chat in Artifacts, linked to the reply it came from, and opens it there. Saving a block with
+ * the same file name from the same chat again adds a version to that artifact instead of a second copy, so versions can be
+ * compared. Only an ordinary chat's finished reply can be saved: the artifact store refuses private and locked chats.
+ */
+export function saveCodeToArtifacts({ code, title, language }: { code: string; title: string; language?: string }, openIt = false): string {
+  const source = codeSource(code);
+  if (!source) throw new Error('Only code from a finished reply in this chat can be saved.');
+  const name = title.trim().slice(0, 100) || 'Code';
+  const store = useArtifacts.getState();
+  const existing = findCodeArtifact(store.artifacts, source.chatId, name);
+  let id: string;
+  if (existing) {
+    assertPublicPin({ id: source.messageId, conversationId: source.chatId });
+    store.save(existing.id, existing.revisions[existing.revisions.length - 1].id, { title: name, text: code });
+    id = existing.id;
+  } else {
+    id = store.create({ title: name, format: 'code', language, text: code, source: { conversationId: source.chatId, messageId: source.messageId } });
+  }
   if (openIt) require('../../utils/navigationRef').navigationRef.navigate('Artifacts', { artifactId: id });
   return id;
 }

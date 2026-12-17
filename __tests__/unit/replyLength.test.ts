@@ -1,5 +1,5 @@
 import { autoReplyTokens, resolveReplyTokens, contextOutputReserve } from '../../src/services/contextWindow';
-import { buildCompletionParams } from '../../src/services/llmHelpers';
+import { buildCompletionParams, replyTokensFor } from '../../src/services/llmHelpers';
 
 describe('automatic reply length', () => {
   it('follows the memory window within limits', () => {
@@ -26,5 +26,34 @@ describe('automatic reply length', () => {
   it('is what the model is asked for', () => {
     expect(buildCompletionParams({ maxTokens: 1024, maxTokensMode: 'auto' }, { contextLength: 8192 }).n_predict).toBe(3276);
     expect(buildCompletionParams({ maxTokens: 1024, maxTokensMode: 'manual' }, { contextLength: 8192 }).n_predict).toBe(1024);
+  });
+});
+
+describe('reply length with an agent or low-battery limit', () => {
+  const auto = { maxTokens: 1024, maxTokensMode: 'auto' as const };
+  it('a limit below the room is the reply length, and the window reserves only that', () => {
+    expect(replyTokensFor(auto, 8192, 256)).toBe(256);
+    expect(contextOutputReserve(8192, replyTokensFor(auto, 8192, 256))).toBe(256);
+  });
+  it('a limit above the room the window keeps free is held to that room, so the reply cannot run past the context', () => {
+    expect(replyTokensFor(auto, 4096, 4096)).toBe(1638);
+    expect(replyTokensFor({ maxTokens: 700, maxTokensMode: 'manual' }, 2048, 4000)).toBe(819);
+  });
+  it('without a limit it is the setting, as before', () => {
+    expect(replyTokensFor(auto, 8192, undefined)).toBe(resolveReplyTokens(auto, 8192));
+    expect(replyTokensFor(auto, 8192, Number.NaN)).toBe(resolveReplyTokens(auto, 8192));
+  });
+  it('keeps the limit when the window size is unknown', () => {
+    expect(replyTokensFor(auto, undefined, 300)).toBe(300);
+  });
+  it('is what the model is asked for when an agent limit is active', () => {
+    const { useAgentStore } = require('../../src/stores/agentStore');
+    const before = useAgentStore.getState().activeAgentId;
+    const a = useAgentStore.getState().createAgent({ name: 'Long', description: '', systemPrompt: 'p', maxTokens: 4096, enabledTools: [] } as never);
+    useAgentStore.setState({ activeAgentId: a.id });
+    try {
+      expect(buildCompletionParams(auto, { contextLength: 4096 }).n_predict).toBe(1638);
+      expect(buildCompletionParams(auto, { contextLength: 16384 }).n_predict).toBe(4096);
+    } finally { useAgentStore.setState({ activeAgentId: before }); }
   });
 });
