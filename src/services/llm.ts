@@ -490,7 +490,9 @@ class LLMService {
           this.selectedBackend = backend;
           this.requestedBackendAtLoad = requested;
           this.acceleratorAttempts = failures;
-          await recordLoadSuccess({ modelPath, backend, mtp: attempt.mtp, vision: attempt.vision });
+          // With the cache and flash settings it ran with: the crash records carry them, and a success recorded without them
+          // never cleared the record of the very configuration that just loaded (it stayed "suspected" until it expired).
+          await recordLoadSuccess({ modelPath, backend, mtp: attempt.mtp, vision: attempt.vision, cache: this.loadedMemory.cache, flash: this.loadedMemory.flash });
           this.pendingProjector = deferredProjector && backend !== INFERENCE_BACKENDS.VULKAN ? deferredProjector : null; // the Vulkan engine is text only: nothing to keep ready
           useAccelRecord.getState().recordLoad(modelPath, backend, Date.now() - loadBegan);
           noteStage('loading', Date.now() - loadBegan);
@@ -510,10 +512,13 @@ class LLMService {
           return;
         } catch (error: any) {
           const message = String(error?.message || error || 'Native load failed');
+          // A load the caller gave up on (its time limit ran out) says nothing about the accelerator: counting it made a slow first
+          // load after the app was reopened mark the GPU as failing for that model, and two of those moved it to the CPU for good.
+          const abandoned = epoch !== this.loadEpoch;
           if (!refused) {
             await recordLoadFailure({ modelPath, backend, ...attempt, stage, message, nativeTail: recentNativeLog(6) || undefined });
             // Only a failure of the plainest setup counts against the accelerator: one that also had MTP or pictures switched on may have failed for those, and running out of memory is about the model, not the accelerator.
-            if (!attempt.mtp && !attempt.vision && !/memory|RAM/i.test(message)) useAccelRecord.getState().recordFailure(modelPath, backend);
+            if (!abandoned && !attempt.mtp && !attempt.vision && !/memory|RAM/i.test(message)) useAccelRecord.getState().recordFailure(modelPath, backend);
           }
           // A memory refusal is about the model, not the backend: keep its type so the UI
           // can offer "Load Anyway" (wrapping it in a plain Error lost that button).

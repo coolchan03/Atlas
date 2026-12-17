@@ -102,6 +102,16 @@ export interface TextLoadContext {
 
 // Native load timeouts and orphan cleanup share the same gate across all engines.
 
+const fileNameOf = (p: string | undefined): string => String(p ?? '').substring(String(p ?? '').lastIndexOf('/') + 1);
+
+/** One log line per load with what decides whether it fits in time: file, size, the time limit and free memory. No chat content. */
+function noteLoadStart(model: DownloadedModel, timeoutMs: number): number {
+  let free = 'unknown';
+  try { const gb = Number(hardwareService.getAvailableMemoryGB()); if (Number.isFinite(gb) && gb > 0) free = `${gb.toFixed(1)} GB`; } catch { /* no memory info */ }
+  logger.log(`[LOAD] ${fileNameOf(model.filePath)}: ${Math.round((Number(model.fileSize) || 0) / (1024 * 1024))} MB, limit ${Math.round(timeoutMs / 1000)} s, free memory ${free}`);
+  return Date.now();
+}
+
 async function doLoadLiteRTModel(ctx: TextLoadContext): Promise<void> {
   if (ctx.model.engine !== 'litert') {
     throw new Error('doLoadLiteRTModel called with non-LiteRT model');
@@ -230,6 +240,7 @@ async function doLoadTextModelOnce(ctx: TextLoadContext): Promise<void> {
 
     const mmProjPath = await resolveMmProjPath(model, ctx.modelId);
     await beginLoad('llama', ctx.modelId);
+    const began = noteLoadStart(model, ctx.timeoutMs);
 
     await nativeLoadGate.run(async () => {
       await llmService.loadModel(ctx.model.filePath, mmProjPath, { override: ctx.override, ...mtpOptions(ctx.model), ...switchedOffOption(model), ...(useAppStore.getState().settings.visionOnDemand ? { deferVision: true } : {}) });
@@ -258,6 +269,7 @@ async function doLoadTextModelOnce(ctx: TextLoadContext): Promise<void> {
     }
 
     await loadWorked('llama', ctx.modelId);
+    logger.log(`[LOAD] ${fileNameOf(model.filePath)} ready in ${Date.now() - began} ms on ${llmService.getSelectedBackend?.() ?? 'unknown'}`);
     // Capture settings that require model reload (read fresh: the memory-size guard may have changed them)
     const settings = useAppStore.getState().settings;
     const reloadSettings = {

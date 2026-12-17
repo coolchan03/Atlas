@@ -246,7 +246,38 @@ describe('a configuration that crashed the process is not repeated', () => {
   });
 });
 
+describe('a load that works clears the crash recorded for exactly that configuration', () => {
+  it('clears a reply crash once the same setup (cache and flash included) has loaded', async () => {
+    const { loadMemoryFor } = require('../../../src/services/llmHelpers');
+    setSettings({ flashAttn: false, cacheType: 'f16' });
+    const memory = loadMemoryFor('cpu', useAppStore.getState().settings, MODEL);
+    await enterStage({ modelPath: MODEL, backend: 'cpu', mtp: false, vision: false, cache: memory.cache, flash: memory.flash, stage: 'reply' });
+    __resetLoadGuardForTests(); // the process died while a reply was written
+    await recoverFromPreviousRun();
+    expect(Object.keys(JSON.parse(store[KEY]).crashes)).toHaveLength(1);
+    mockedInitLlama.mockImplementation((async () => createMockLlamaContext()) as any);
+    await llmService.loadModel(MODEL);
+    expect(JSON.parse(store[KEY]).crashes).toEqual({});
+  });
+});
+
 describe('failed or abandoned loads leave nothing behind', () => {
+  it('a load the caller gave up on is not counted as a failure of the accelerator, and leaves no breadcrumb', async () => {
+    const { useAccelRecord } = require('../../../src/atlasTools/accelRecord');
+    useAccelRecord.setState({ byKey: {} });
+    let resolveInit: (c: unknown) => void = () => {};
+    mockedInitLlama.mockImplementation((() => new Promise((r) => { resolveInit = r; })) as any);
+    const pending = llmService.loadModel(MODEL);
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    llmService.abandonPendingLoad();
+    resolveInit(createMockLlamaContext());
+    await expect(pending).rejects.toThrow(/cancelled/);
+    const failures = Object.values(useAccelRecord.getState().byKey).map((r: any) => r.failures ?? 0);
+    expect(failures.every((n: number) => n === 0)).toBe(true);
+    expect(JSON.parse(store[KEY]).inFlight).toBeNull();
+  });
+
   it('releases the native context when setting it up fails after init', async () => {
     const ctx = createMockLlamaContext();
     mockedInitLlama.mockResolvedValue(ctx as any);
