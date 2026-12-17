@@ -17,7 +17,6 @@ it('answers a pairing request delivered by the Android event and shows one code 
   class FakeEmitter {
     addListener(name: string, fn: Listener) { listeners[name] = fn; return { remove: () => { delete listeners[name]; } }; }
   }
-  Object.defineProperty(RN, 'NativeEventEmitter', { configurable: true, value: FakeEmitter });
   // Exactly as Uri.Builder writes it in AtlasNearbySyncModule.invitation(): id, port, every ip, key.
   const androidLink = `atlas://sync?id=mine5678abcd&port=47839&ip=192.168.1.20&ip=10.0.0.4&key=${'a'.repeat(43)}`;
   const scannedOnWindows = `atlas://sync?id=mine5678abcd&ip=192.168.1.20&ip=10.0.0.4&port=47839&key=${'a'.repeat(43)}`;
@@ -28,6 +27,9 @@ it('answers a pairing request delivered by the Android event and shows one code 
   };
   const { NearbySyncSettings } = require('../../src/components/settings/NearbySyncSettings');
   const { nearbySync } = require('../../src/services/nearbySync');
+  // Replaced after the app's modules load, so only the sync service's own subscription (made when sync starts) sees the fake.
+  const realEmitter = RN.NativeEventEmitter;
+  Object.defineProperty(RN, 'NativeEventEmitter', { configurable: true, value: FakeEmitter });
 
   const screen = render(<NearbySyncSettings />);
   fireEvent(screen.getByTestId('nearby-sync-toggle'), 'valueChange', true);
@@ -44,4 +46,5 @@ it('answers a pairing request delivered by the Android event and shows one code 
   await waitFor(() => expect(RN.NativeModules.AtlasNearbySync.respond).toHaveBeenCalledWith('android-pair-1', expect.stringContaining('error')));
   await nearbySync.setEnabled(false);
   expect(listeners.AtlasNearbyMessage).toBeUndefined();
+  Object.defineProperty(RN, 'NativeEventEmitter', { configurable: true, value: realEmitter });
 });
