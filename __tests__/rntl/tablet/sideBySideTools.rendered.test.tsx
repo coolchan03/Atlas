@@ -11,6 +11,10 @@ import { resetWorkspace, openBeside, useWorkspace } from '../../../src/tablet/wo
 import { withBeside } from '../../../src/tablet/TabletChatRoute';
 import type { FoldFeature } from '../../../src/design/shell';
 import { resetStores } from '../../utils/testHelpers';
+import { registerWidget, useWidgetInstances, WidgetFrame, presentWidget } from '../../../src/widgets/host';
+import { CALCULATOR_WIDGET } from '../../../src/widgets/host/builtin/CalculatorWidget';
+
+beforeAll(() => registerWidget(CALCULATOR_WIDGET));
 
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
@@ -87,6 +91,23 @@ describe('side-by-side tools on tablets and foldables', () => {
     expect(Object.keys(useWorkspace.getState().besides)).toHaveLength(1);
     view.unmount();
     expect(useWorkspace.getState().besides).toEqual({});
+  });
+
+  it('a widget from the shared host opens beside, as the same instance as its inline card', () => {
+    useWidgetInstances.setState({ instances: {}, favorites: [], recent: [] });
+    const view = render(<DocumentRoute />);
+    fireEvent.press(view.getByTestId('open-beside'));
+    fireEvent.press(view.getByTestId('beside-widget-calculator'));
+    const [id] = Object.keys(useWidgetInstances.getState().instances);
+    fireEvent.press(view.getByTestId('calc-key-7'));
+    const card = render(<WidgetFrame instanceId={id} presentation="inline" />);
+    expect(card.getByTestId('calc-entry').props.children).toBe('7');
+    // Open larger on a card goes to the side panel while one can show it, and to its own screen on a phone.
+    const nav = jest.fn();
+    expect(presentWidget(useWidgetInstances.getState().instances[id], nav)).toBe('workspace');
+    view.unmount();
+    expect(presentWidget(useWidgetInstances.getState().instances[id], nav)).toBe('standalone');
+    expect(nav).toHaveBeenCalledWith('Widget', { instanceId: id });
   });
 
   it('a phone shows no Open beside button and opens tools full screen', () => {

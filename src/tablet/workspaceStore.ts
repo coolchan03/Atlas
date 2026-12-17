@@ -11,13 +11,18 @@
  */
 import { create } from 'zustand';
 import { navigationRef } from '../utils/navigationRef';
+import { setWorkspacePresenter } from '../widgets/host/presenter';
+import { getWidget } from '../widgets/host/registry';
+import type { WidgetInstance } from '../widgets/host/types';
 
 export interface PaneRoute { conversationId?: string; privateChat?: boolean }
 
 /** Screens that can open beside another. Each is the existing full-screen screen, given the route it would have had. */
 export type BesideScreen =
   | 'CodePreview' | 'Artifacts' | 'DocumentPreview' | 'ProjectDocuments'
-  | 'Chat' | 'FieldCalc' | 'CodeSandbox' | 'Database' | 'TaskCenter';
+  | 'Chat' | 'FieldCalc' | 'CodeSandbox' | 'Database' | 'TaskCenter'
+  /** A shared-host widget instance (params.instanceId): the same instance as the inline card, so nothing is copied. */
+  | 'Widget';
 export interface BesideContent { screen: BesideScreen; params?: object; title: string }
 
 interface WorkspaceState {
@@ -43,17 +48,18 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   },
   registerBesideHost: (host) => {
     set({ hosts: [...get().hosts.filter((h) => h !== host), host] });
-    return () => set({ hosts: get().hosts.filter((h) => h !== host) });
+    syncPresenter();
+    return () => { set({ hosts: get().hosts.filter((h) => h !== host) }); syncPresenter(); };
   },
 }));
 
 export const BESIDE_TITLES: Record<BesideScreen, string> = {
   CodePreview: 'Preview', Artifacts: 'Artifacts', DocumentPreview: 'Document', ProjectDocuments: 'Project documents',
-  Chat: 'Assistant', FieldCalc: 'Calculator', CodeSandbox: 'Code sandbox', Database: 'Data', TaskCenter: 'Tasks',
+  Chat: 'Assistant', FieldCalc: 'Field calculators', CodeSandbox: 'Code sandbox', Database: 'Data', TaskCenter: 'Tasks', Widget: 'Tool',
 };
 
 /** Has no full-screen route of its own (only shown beside). */
-const PANEL_ONLY = new Set<BesideScreen>(['ProjectDocuments']);
+const PANEL_ONLY = new Set<BesideScreen>(['ProjectDocuments', 'Widget']);
 
 /** The host in front that can show something beside itself, if any. */
 export const frontHost = (): string | undefined => { const h = useWorkspace.getState().hosts; return h[h.length - 1]; };
@@ -78,5 +84,27 @@ export const closeBeside = (host?: string): void => {
   if (id) useWorkspace.getState().setBeside(id, null);
 };
 
+/** Shows a widget instance beside the screen in front. False when no screen in front can (the host then opens its own screen). */
+export function openWidgetBeside(instance: Pick<WidgetInstance, 'id' | 'widgetId'>): boolean {
+  const host = frontHost();
+  if (!host) return false;
+  const title = getWidget(instance.widgetId)?.title ?? BESIDE_TITLES.Widget;
+  useWorkspace.getState().setBeside(host, { screen: 'Widget', params: { instanceId: instance.id }, title });
+  return true;
+}
+
+/**
+ * While a tablet or unfolded screen can show something beside itself, "Open larger" on a widget card puts the same
+ * instance in that side panel; otherwise the widget host opens its own screen. Installed only while a host is there, so
+ * a phone or a narrow window keeps the host's default.
+ */
+let installed = false;
+function syncPresenter(): void {
+  const want = useWorkspace.getState().hosts.length > 0;
+  if (want === installed) return;
+  installed = want;
+  setWorkspacePresenter(want ? (instance) => openWidgetBeside(instance) : undefined);
+}
+
 /** For tests. */
-export const resetWorkspace = (): void => useWorkspace.setState({ chat: null, besides: {}, hosts: [] });
+export const resetWorkspace = (): void => { useWorkspace.setState({ chat: null, besides: {}, hosts: [] }); syncPresenter(); };

@@ -18,6 +18,9 @@ import { DocumentReader } from '../components/TabletDocumentPane';
 import { useWorkspaceHostId } from './AdaptivePanes';
 import { InBesidePane } from './besideContext';
 import { BESIDE_TITLES, closeBeside, useWorkspace, type BesideContent, type BesideScreen } from './workspaceStore';
+import { listWidgets } from '../widgets/host/registry';
+import { useWidgetInstances } from '../widgets/host/instances';
+import { WidgetFrame } from '../widgets/host/WidgetFrame';
 
 const ProjectDocuments: React.FC<{ route: { params?: { projectId?: string } } }> = ({ route }) =>
   (route.params?.projectId ? <DocumentReader projectId={route.params.projectId} /> : null);
@@ -34,6 +37,7 @@ function besideComponent(screen: BesideScreen): React.ComponentType<any> {
     case 'CodeSandbox': return require('../screens/CodeSandboxScreen').CodeSandboxScreen;
     case 'Database': return require('../database/DatabaseScreen').DatabaseScreen;
     case 'TaskCenter': return require('../tasks/TaskCenterScreen').TaskCenterScreen;
+    case 'Widget': return require('../widgets/host/WidgetScreen').WidgetScreen;
   }
 }
 
@@ -90,6 +94,7 @@ export const BesideChoices: React.FC<{ host: string; onPicked?: () => void; excl
           </View>
         </TouchableOpacity>
       ))}
+      <WidgetChoices host={host} onPicked={onPicked} />
     </View>
   );
 };
@@ -119,6 +124,39 @@ const ChatContext: React.FC<{ host: string }> = ({ host }) => {
   );
 };
 
+/** A shared-host widget in the panel: the same instance as its inline card, with the widget's own pin and close (which asks first when there are unsaved edits). */
+const BesideWidget: React.FC<{ instanceId: string; host: string }> = ({ instanceId, host }) => (
+  <ScrollView contentContainerStyle={styles.content} testID="context-widget">
+    <WidgetFrame instanceId={instanceId} presentation="workspace" onClosed={() => closeBeside(host)} />
+  </ScrollView>
+);
+
+/** Widgets from the shared host that have a roomy presentation, offered next to the screens above. */
+const WidgetChoices: React.FC<{ host: string; onPicked?: () => void }> = ({ host, onPicked }) => {
+  const { colors } = useTheme();
+  const { targetSize } = useShell();
+  const widgets = listWidgets().filter((w) => w.kind === 'widget' && w.presentations.includes('workspace') && !w.unavailable?.());
+  return (
+    <>
+      {widgets.map((w) => (
+        <TouchableOpacity key={w.id} accessibilityRole="button" accessibilityLabel={`Open ${w.title} beside`} accessibilityHint={w.description}
+          testID={`beside-widget-${w.id}`} style={[styles.row, { borderColor: colors.border, minHeight: targetSize }]}
+          onPress={() => {
+            const id = useWidgetInstances.getState().open(w.id, { place: `beside:${host}` });
+            useWorkspace.getState().setBeside(host, { screen: 'Widget', params: { instanceId: id }, title: w.title });
+            onPicked?.();
+          }}>
+          <Icon name={w.icon} size={18} color={colors.primary} />
+          <View style={styles.fill}>
+            <Text style={[styles.rowText, { color: colors.text }]}>{w.title}</Text>
+            <Text style={[styles.hint, { color: colors.textMuted }]}>{w.description}</Text>
+          </View>
+        </TouchableOpacity>
+      ))}
+    </>
+  );
+};
+
 export const ContextPane: React.FC<{ kind?: 'chat' | 'tool'; testID?: string }> = ({ kind = 'tool', testID }) => {
   const { colors } = useTheme();
   const { targetSize } = useShell();
@@ -127,7 +165,7 @@ export const ContextPane: React.FC<{ kind?: 'chat' | 'tool'; testID?: string }> 
   return (
     <InBesidePane.Provider value>
       <View style={[styles.fill, { backgroundColor: colors.surface }]} testID={testID ?? 'context-pane'}>
-        {beside ? (
+        {beside && beside.screen !== 'Widget' ? (
           <View style={[styles.bar, { borderBottomColor: colors.border }]}>
             <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{beside.title}</Text>
             <TouchableOpacity onPress={() => closeBeside(host)} accessibilityRole="button" accessibilityLabel={`Close ${beside.title}`}
@@ -138,7 +176,8 @@ export const ContextPane: React.FC<{ kind?: 'chat' | 'tool'; testID?: string }> 
         ) : null}
         <View style={styles.fill}>
           {/* Keyed on what is shown: another artifact is a new screen, a resize or fold is not. */}
-          {beside ? <RouteHost key={`${beside.screen}-${JSON.stringify(beside.params ?? {})}`} content={beside} host={host} />
+          {beside?.screen === 'Widget' ? <BesideWidget key={(beside.params as { instanceId: string }).instanceId} instanceId={(beside.params as { instanceId: string }).instanceId} host={host} />
+            : beside ? <RouteHost key={`${beside.screen}-${JSON.stringify(beside.params ?? {})}`} content={beside} host={host} />
             : kind === 'chat' ? <ChatContext host={host} />
               : <ScrollView contentContainerStyle={styles.content}><BesideChoices host={host} /></ScrollView>}
         </View>
