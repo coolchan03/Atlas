@@ -24,8 +24,12 @@ export const MAX_CLOSED = 10;
 
 export const tabKey = (tab: Pick<WorkspaceTab, 'kind' | 'id'>): string => `${tab.kind}:${tab.id}`;
 
-/** Opens a tab. One already open keeps its place (its title is refreshed); past MAX_TABS the oldest tab that is not `keep` closes. */
-export function addTab(tabs: WorkspaceTab[], tab: WorkspaceTab, keep: string | null = null): WorkspaceTab[] {
+/**
+ * Opens a tab. One already open keeps its place (its title is refreshed). Past MAX_TABS the oldest tab that `keep` does not hold
+ * closes; when every tab is held (each has unsaved work, say), the strip grows past the limit rather than drop one.
+ */
+export function addTab(tabs: WorkspaceTab[], tab: WorkspaceTab, keep: string | null | ((key: string) => boolean) = null): WorkspaceTab[] {
+  const held = (k: string) => (typeof keep === 'function' ? keep(k) : k === keep);
   const key = tabKey(tab);
   const at = tabs.findIndex((t) => tabKey(t) === key);
   if (at >= 0) {
@@ -34,8 +38,9 @@ export function addTab(tabs: WorkspaceTab[], tab: WorkspaceTab, keep: string | n
   }
   const next = [...tabs, tab];
   while (next.length > MAX_TABS) {
-    const drop = next.findIndex((t) => tabKey(t) !== keep && tabKey(t) !== key);
-    next.splice(drop < 0 ? 0 : drop, 1);
+    const drop = next.findIndex((t) => !held(tabKey(t)) && tabKey(t) !== key);
+    if (drop < 0) break;
+    next.splice(drop, 1);
   }
   return next;
 }

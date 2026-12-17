@@ -23,6 +23,7 @@ import { whatToTry } from '../utils/whatToTry';
 import { DraftTools } from '../writing/DraftTools';
 import { useDraftHistory } from '../writing/draftHistoryStore';
 import { ErrorState } from '../components/ErrorState';
+import { documentDraftKey, forgetDraft, keepDraft, useDocumentDrafts } from '../writing/documentDrafts';
 
 type RouteProps = RouteProp<RootStackParamList, 'ProjectDocument'>;
 
@@ -79,15 +80,31 @@ function InlineDraftTools({ wide, children }: { wide: boolean; children: React.R
   return <>{children}</>;
 }
 
+/** What the editor opens with: the unsaved draft from before a tab switch, or the document as named (or a template). */
+function startingDraft(params: RouteProps['params'], draftKey: string) {
+  const saved = useDocumentDrafts.getState().drafts[draftKey];
+  const plainName = (params.name ?? '').replace(/\.md$/i, '');
+  return {
+    restored: !!saved,
+    name: saved?.name ?? plainName,
+    text: saved?.text ?? (params.docId === undefined && params.template === 'research-notebook' ? RESEARCH_NOTEBOOK_TEMPLATE : ''),
+    original: saved?.original ?? { name: plainName, text: '' },
+  };
+}
+
 function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
   const navigation = useNavigation<any>();
-  const { projectId, docId, name: initialName, template } = params;
+  const { projectId, docId } = params;
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const [name, setName] = useState((initialName ?? '').replace(/\.md$/i, ''));
-  const [text, setText] = useState(docId === undefined && template === 'research-notebook' ? RESEARCH_NOTEBOOK_TEMPLATE : '');
-  const [original, setOriginal] = useState({ name: (initialName ?? '').replace(/\.md$/i, ''), text: '' });
-  const [loading, setLoading] = useState(docId !== undefined);
+  // Edits made before this document's tab was switched away wait in the draft store and come back here.
+  const draftKey = documentDraftKey(projectId, docId);
+  const [start] = useState(() => startingDraft(params, draftKey));
+  const restored = start.restored;
+  const [name, setName] = useState(start.name);
+  const [text, setText] = useState(start.text);
+  const [original, setOriginal] = useState(start.original);
+  const [loading, setLoading] = useState<boolean>(docId !== undefined && !restored);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [loadError, setLoadError] = useState('');
@@ -102,7 +119,7 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
   const draftTools = <DraftTools projectId={projectId} historyKey={historyKey} topic={name} text={text} />;
 
   useEffect(() => {
-    if (docId === undefined) return;
+    if (docId === undefined || (restored && retry === 0)) return;
     let active = true;
     setLoading(true);
     setLoadError('');
@@ -114,6 +131,11 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
   }, [projectId, docId, retry]);
 
   const dirty = name !== original.name || text !== original.text;
+  useEffect(() => {
+    if (loading || loadError) return;
+    if (dirty) keepDraft(draftKey, { name, text, original });
+    else forgetDraft(draftKey);
+  }, [dirty, name, text, original, loading, loadError, draftKey]);
   const save = async () => {
     if (savingRef.current || loading || loadError || !name.trim() || !text.trim()) return;
     savingRef.current = true;
@@ -127,6 +149,7 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
         history.saveVersion(historyKey, original.text);
         history.saveVersion(historyKey, text);
       }
+      forgetDraft(draftKey);
       navigation.goBack();
     } catch (e: any) {
       Alert.alert('Could not save', whatToTry(e));
@@ -137,7 +160,7 @@ function ProjectDocumentEditor({ params }: { params: RouteProps['params'] }) {
     if (!dirty || loadError) { navigation.goBack(); return; }
     Alert.alert('Discard changes?', 'Your changes to this document are not saved.', [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: () => navigation.goBack() },
+      { text: 'Discard', style: 'destructive', onPress: () => { forgetDraft(draftKey); navigation.goBack(); } },
     ]);
   };
 

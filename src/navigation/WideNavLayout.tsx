@@ -21,6 +21,7 @@ import { DesktopSplitPane } from './DesktopSplitPane';
 import { INSPECTOR_DEFAULT } from '../windowsHost/savedLayouts';
 import { showTab } from '../windowsHost/workspaceActions';
 import { tabKey } from '../windowsHost/workspaceTabs';
+import { storesReady } from '../windowsHost/storesReady';
 import { navigationRef } from '../utils/navigationRef';
 import { useChatFirstDesktop } from '../windowsHost/chatFirstLayout';
 import { ACTION_HANDLERS } from './shortcutActions';
@@ -36,9 +37,10 @@ const START_TABS = new Set(['HomeTab', 'ChatsTab', 'ProjectsTab']);
  * Once per run, when the app has opened on a start page: reopens the tab that was in front last time (when that is on), or moves
  * to a new chat (when "Open on a new chat" is on). Otherwise the app stays on Home. Waits up to 3 seconds for navigation.
  */
-export function openOnStart(chatFirst: boolean, tries = 30): void {
+export function openOnStart(chatFirst: boolean, tries = 100): void {
   if (started) return;
-  if (!navigationRef.isReady()) {
+  // The tab from last time is reopened only once the saved chats and tabs have loaded.
+  if (!navigationRef.isReady() || !storesReady()) {
     if (tries > 0) setTimeout(() => openOnStart(chatFirst, tries - 1), 100);
     return;
   }
@@ -52,7 +54,7 @@ export function openOnStart(chatFirst: boolean, tries = 30): void {
 }
 
 /** Opens a new chat on start; kept for the "Open on a new chat" setting and its tests. */
-export const openOnChat = (tries = 30): void => openOnStart(true, tries);
+export const openOnChat = (tries = 100): void => openOnStart(true, tries);
 
 /** For tests: lets openOnStart run again. */
 export const resetOpenOnChat = (): void => { started = false; };

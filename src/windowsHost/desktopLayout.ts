@@ -9,6 +9,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useShellPrefs } from '../design/shellPrefs';
+import { unsavedItems } from '../shell/unsavedChanges';
 import { addTab, migrateTabs, moveTab, rememberClosed, removeTab, tabKey, MAX_TABS, type WorkspaceTab } from './workspaceTabs';
 import { clampInspector, findLayout, withLayout, withoutLayout, INSPECTOR_DEFAULT, type SavedLayout } from './savedLayouts';
 
@@ -27,6 +28,9 @@ export const clampSplit = (width: number): number =>
 export const clampSidebar = (width: number): number =>
   (Number.isFinite(width) ? Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, width))) : SIDEBAR_DEFAULT);
 
+/** Whether closing this tab would lose unsaved work. A tool's state lives in the widget store, so its tab never does. */
+export const holdsUnsaved = (key: string): boolean => !key.startsWith('widget:') && unsavedItems((id) => id === key).length > 0;
+
 interface DesktopLayout {
   sidebarWidth: number;
   inspectorWidth: number;
@@ -39,8 +43,10 @@ interface DesktopLayout {
   restoreSession: boolean;
   /** "Open on a new chat": the app starts on a new chat instead of Home (off unless turned on). */
   chatFirst: boolean;
-  /** What shows beside the main tab, side by side (a document beside a sheet, the assistant beside a tool), or null. */
+  /** What shows beside the main tab, side by side (a document beside a sheet, a tool beside the assistant), or null. Never a chat: there is one chat screen. */
   split: WorkspaceTab | null;
+  /** The tab key of the work moved beside the assistant by Ctrl+J, so pressing it again puts that work back. Not saved. */
+  assistantFor: string | null;
   /** The side-by-side pane's width. */
   splitWidth: number;
   /** Whether the Tools list in the sidebar is unfolded. */
@@ -64,10 +70,11 @@ interface DesktopLayout {
   setChatFirst: (on: boolean) => void;
   setToolsOpen: (open: boolean) => void;
   setSplit: (tab: WorkspaceTab | null) => void;
+  setAssistantFor: (key: string | null) => void;
   setSplitWidth: (w: number) => void;
 }
 
-type Persisted = Partial<Omit<DesktopLayout, 'tabs' | 'closedTabs' | 'split'>> & { tabs?: unknown; closedTabs?: unknown; split?: unknown };
+type Persisted = Partial<Omit<DesktopLayout, 'tabs' | 'closedTabs' | 'split' | 'assistantFor'>> & { tabs?: unknown; closedTabs?: unknown; split?: unknown };
 
 /** Version 1 kept chat ids as plain strings and had no inspector, active tab or layouts. */
 export function migrateDesktopLayout(persisted: unknown, version = 1): Partial<DesktopLayout> {
@@ -84,7 +91,7 @@ export function migrateDesktopLayout(persisted: unknown, version = 1): Partial<D
     sidebarWidth: clampSidebar(p.sidebarWidth ?? SIDEBAR_DEFAULT),
     // Version 1 turned "open on a chat" on for everyone; Atlantis opens on Home unless the person turns it on again.
     chatFirst: version < 2 ? false : p.chatFirst === true,
-    split: migrateTabs(p.split ? [p.split] : [])[0] ?? null,
+    split: migrateTabs(p.split ? [p.split] : []).find((t) => t.kind !== 'chat') ?? null,
     splitWidth: clampSplit(p.splitWidth ?? SPLIT_DEFAULT),
   } as Partial<DesktopLayout>;
 }
@@ -100,10 +107,12 @@ export const useDesktopLayout = create<DesktopLayout>()(persist((set, get) => ({
   chatFirst: false,
   toolsOpen: false,
   split: null,
+  assistantFor: null,
   splitWidth: SPLIT_DEFAULT,
   setSidebarWidth: (w) => set({ sidebarWidth: clampSidebar(w) }),
   setInspectorWidth: (w) => set({ inspectorWidth: clampInspector(w) }),
-  openTab: (tab) => set((s) => ({ tabs: addTab(s.tabs, tab, s.activeTabKey), activeTabKey: tabKey(tab) })),
+  // The tab limit never closes the tab in front or one with unsaved work.
+  openTab: (tab) => set((s) => ({ tabs: addTab(s.tabs, tab, (k) => k === s.activeTabKey || holdsUnsaved(k)), activeTabKey: tabKey(tab) })),
   setActiveTab: (key) => set({ activeTabKey: key }),
   closeTab: (key) => {
     const s = get();
@@ -161,7 +170,8 @@ export const useDesktopLayout = create<DesktopLayout>()(persist((set, get) => ({
   setRestoreSession: (on) => set({ restoreSession: on }),
   setChatFirst: (on) => set({ chatFirst: on }),
   setToolsOpen: (open) => set({ toolsOpen: open }),
-  setSplit: (tab) => set({ split: tab }),
+  setSplit: (tab) => set({ split: tab?.kind === 'chat' ? null : tab }),
+  setAssistantFor: (key) => set({ assistantFor: key }),
   setSplitWidth: (w) => set({ splitWidth: clampSplit(w) }),
 }), {
   name: 'atlas-desktop-layout',

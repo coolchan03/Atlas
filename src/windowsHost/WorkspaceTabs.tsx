@@ -15,7 +15,8 @@ import { getWidget, useWidgetInstances } from '../widgets/host';
 import { ACTION_HANDLERS } from '../navigation/shortcutActions';
 import { useDesktopLayout } from './desktopLayout';
 import { ContextMenu, type MenuItem } from './ContextMenu';
-import { closeTab, openBeside, reopenClosedTab, showTab } from './workspaceActions';
+import { closeOtherTabs, closeTab, closeTabsToRight, openBeside, reopenClosedTab, showTab } from './workspaceActions';
+import { useStoresReady } from './storesReady';
 import { presentItem } from './workspacePresentation';
 import { tabForRoute, tabKey, type WorkspaceTab } from './workspaceTabs';
 import { useCurrentRoute } from './useCurrentRoute';
@@ -91,11 +92,14 @@ export const WorkspaceTabs: React.FC = () => {
 
   // The screen in front becomes a tab (or comes forward), however it was opened.
   useEffect(() => { if (current) useDesktopLayout.getState().openTab(current); }, [current]);
-  // Tabs for chats, artifacts and tools that no longer exist close by themselves.
+  // Tabs for chats, artifacts and tools that no longer exist close by themselves, but only once the saved ones have loaded:
+  // before that, a restored chat tab would look deleted.
+  const ready = useStoresReady();
   useEffect(() => {
+    if (!ready) return;
     const alive = tabs.filter((t) => tabAlive(t, { conversations, artifacts, instances }));
     if (alive.length !== tabs.length) useDesktopLayout.getState().setTabs(alive);
-  }, [tabs, conversations, artifacts, instances]);
+  }, [ready, tabs, conversations, artifacts, instances]);
 
   if (!tabs.length) return null;
 
@@ -121,8 +125,8 @@ function tabMenu(tab: WorkspaceTab, title: string): MenuItem[] {
   const layout = useDesktopLayout.getState();
   const items: MenuItem[] = [
     { label: 'Close tab', onPress: () => closeTab(key) },
-    { label: 'Close other tabs', onPress: () => { layout.closeOtherTabs(key); showTab(tab); } },
-    { label: 'Close tabs to the right', onPress: () => layout.closeTabsToRight(key) },
+    { label: 'Close other tabs', onPress: () => closeOtherTabs(tab) },
+    { label: 'Close tabs to the right', onPress: () => closeTabsToRight(key) },
   ];
   items.push({ label: 'Open beside', onPress: () => openBeside(tab) });
   if (tab.kind === 'widget') {

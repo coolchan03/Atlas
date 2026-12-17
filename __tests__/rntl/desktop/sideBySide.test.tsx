@@ -81,23 +81,27 @@ it('keeps the main tab readable: no pane beside on a small window', () => {
 it('swaps the pane beside with the tab in front', () => {
   jest.spyOn(navigationRef, 'isReady').mockReturnValue(true);
   const nav = jest.spyOn(navigationRef, 'navigate').mockImplementation(() => undefined);
+  const { routeForTab } = require('../../../src/windowsHost/workspaceTabs');
+  const front = routeForTab({ kind: 'artifact', id: 'a1' });
+  jest.spyOn(navigationRef, 'getCurrentRoute').mockReturnValue({ ...front, key: 'a' } as never);
   useDesktopLayout.setState({ tabs: [{ kind: 'artifact', id: 'a1' }], activeTabKey: 'artifact:a1', split: { kind: 'widget', id: 'w1' } });
   swapBeside();
   expect(useDesktopLayout.getState().split).toEqual({ kind: 'artifact', id: 'a1' });
   expect(nav).toHaveBeenCalledWith('Widget', { instanceId: 'w1' });
 });
 
-it('opens the assistant beside a document in its project, with only the selected text quoted', () => {
+it('opens the assistant on the one chat screen, moves the document beside it, and quotes only the selection', () => {
   jest.spyOn(navigationRef, 'isReady').mockReturnValue(true);
+  const nav = jest.spyOn(navigationRef, 'navigate').mockImplementation(() => undefined);
   jest.spyOn(navigationRef, 'getCurrentRoute').mockReturnValue({ name: 'ProjectDocument', key: 'd', params: { projectId: 'p1', docId: 3, name: 'Budget.pdf' } } as never);
   (globalThis as { getSelection?: unknown }).getSelection = () => ({ toString: () => 'Rent 1200\nFood 300' });
   toggleAssistant();
-  expect(useDesktopLayout.getState().split).toEqual({
-    kind: 'chat', id: 'new', title: 'Assistant',
-    params: { projectId: 'p1', starter: 'About this part of Budget.pdf:\n\n> Rent 1200\n> Food 300\n\n' },
-  });
+  expect(useDesktopLayout.getState().split).toMatchObject({ kind: 'document', id: 'p1/3' });
+  expect(nav).toHaveBeenLastCalledWith('Chat', { projectId: 'p1', starter: 'About this part of Budget.pdf:\n\n> Rent 1200\n> Food 300\n\n' });
+  // Pressing it again puts the document back in front; the tool or document is never closed.
   toggleAssistant();
   expect(useDesktopLayout.getState().split).toBeNull();
+  expect(nav).toHaveBeenLastCalledWith('ProjectDocument', expect.objectContaining({ projectId: 'p1', docId: 3 }));
 });
 
 it('asks before closing a tab whose editor has unsaved changes', () => {

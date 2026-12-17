@@ -5,10 +5,11 @@
  */
 import { go, goTab } from '../shell/destinations';
 import { confirmDiscard } from '../shell/unsavedChanges';
+import { forgetDraft } from '../writing/documentDrafts';
 import { navigationRef } from '../utils/navigationRef';
 import { useWidgetInstances } from '../widgets/host';
 import { useDesktopLayout } from './desktopLayout';
-import { NEW_CHAT, routeForTab, stepTab, tabForRoute, tabKey, type WorkspaceTab } from './workspaceTabs';
+import { routeForTab, stepTab, tabForRoute, tabKey, type WorkspaceTab } from './workspaceTabs';
 
 export function showTab(tab: WorkspaceTab): void {
   useDesktopLayout.getState().openTab(tab);
@@ -24,46 +25,102 @@ export function showTab(tab: WorkspaceTab): void {
 export function closeTab(key: string): void {
   const { tabs } = useDesktopLayout.getState();
   if (!tabs.some((t) => tabKey(t) === key)) return;
-  confirmDiscard({
-    filter: (id) => id === key,
-    action: 'Close the tab',
-    proceed: () => {
-      const wasActive = useDesktopLayout.getState().activeTabKey === key;
-      const next = useDesktopLayout.getState().closeTab(key);
-      if (!wasActive) return;
-      if (next) showTab(next);
-      else goTab('HomeTab');
-    },
+  closeAsking([key], 'Close the tab', () => {
+    const wasActive = useDesktopLayout.getState().activeTabKey === key;
+    const next = useDesktopLayout.getState().closeTab(key);
+    if (!wasActive) return;
+    if (next) showTab(next);
+    else goTab('HomeTab');
   });
 }
 
-/** Shows a tab beside the one in front (side by side). Opening the tab in front beside itself does nothing. */
+/**
+ * Asks once about any unsaved work in the tabs about to close, then closes them and forgets their drafts. A tool's tab is left out
+ * of the question: its state stays in the widget store, so Reopen closed tab brings it back as it was.
+ */
+function closeAsking(keys: string[], action: string, close: () => void): void {
+  const closing = keys.filter((k) => !k.startsWith('widget:'));
+  confirmDiscard({ filter: (id) => closing.includes(id), action, proceed: () => { closing.forEach(forgetDraft); close(); } });
+}
+
+export function closeOtherTabs(tab: WorkspaceTab): void {
+  const key = tabKey(tab);
+  const others = useDesktopLayout.getState().tabs.map(tabKey).filter((k) => k !== key);
+  closeAsking(others, 'Close the other tabs', () => { useDesktopLayout.getState().closeOtherTabs(key); showTab(tab); });
+}
+
+export function closeTabsToRight(key: string): void {
+  const keys = useDesktopLayout.getState().tabs.map(tabKey);
+  const at = keys.indexOf(key);
+  if (at < 0) return;
+  closeAsking(keys.slice(at + 1), 'Close the tabs to the right', () => useDesktopLayout.getState().closeTabsToRight(key));
+}
+
+/** The tab in front, from the screen itself (a new chat has no tab), or null. */
+function frontTab(): WorkspaceTab | null {
+  const route = navigationRef.isReady() ? navigationRef.getCurrentRoute() : undefined;
+  if (route?.name === 'Chat') return null;
+  return tabForRoute(route) ?? null;
+}
+
+const frontIsChat = (): boolean => navigationRef.isReady() && navigationRef.getCurrentRoute()?.name === 'Chat';
+
+/**
+ * Shows a tab beside the one in front (side by side). There is one chat screen, so a chat always comes to the front and the work
+ * that was in front moves beside it. Opening the tab in front beside itself does nothing.
+ */
 export function openBeside(tab: WorkspaceTab): void {
   if (useDesktopLayout.getState().activeTabKey === tabKey(tab)) return;
-  useDesktopLayout.getState().setSplit(tab);
+  if (tab.kind !== 'chat') { useDesktopLayout.getState().setSplit(tab); return; }
+  const front = frontTab();
+  if (front) useDesktopLayout.getState().setSplit(front);
+  showTab(tab);
 }
 
 export function closeBeside(): void {
   const split = useDesktopLayout.getState().split;
   if (!split) return;
-  confirmDiscard({ filter: (id) => id === tabKey(split), action: 'Close it', proceed: () => useDesktopLayout.getState().setSplit(null) });
+  // The page beside is the only one showing it, so its unsaved work is asked about, as when its tab closes.
+  confirmDiscard({ filter: (id) => id === tabKey(split) && !id.startsWith('widget:'), action: 'Close it', proceed: () => {
+    useDesktopLayout.getState().setSplit(null);
+    useDesktopLayout.getState().setAssistantFor(null);
+  } });
 }
 
-/** Swaps the pane beside with the tab in front. */
+/** Swaps the pane beside with the tab in front. A chat in front stays there, because the pane cannot hold one. */
 export function swapBeside(): void {
-  const { split, tabs, activeTabKey } = useDesktopLayout.getState();
-  if (!split || split.id === NEW_CHAT) return;
-  const front = tabs.find((t) => tabKey(t) === activeTabKey) ?? null;
+  const { split } = useDesktopLayout.getState();
+  const front = frontTab();
+  if (!split || !front) return;
   useDesktopLayout.getState().setSplit(front);
+  useDesktopLayout.getState().setAssistantFor(null);
   showTab(split);
 }
 
 const MAX_SELECTION = 2000;
 
-/** The text selected on the page, if any (the Windows app and the web). Capped, so only a selection ever goes to the model. */
+type Field = { tagName?: string; type?: string; value?: unknown; selectionStart?: number | null; selectionEnd?: number | null };
+const TEXT_INPUTS = new Set(['text', 'search', 'url', 'email', '']);
+
+/** The text selected inside the focused text box or text area, which the page selection does not include. */
+function fieldSelection(): string {
+  const el = (globalThis as { document?: { activeElement?: Field | null } }).document?.activeElement;
+  if (!el || typeof el.value !== 'string') return '';
+  const tag = el.tagName?.toUpperCase();
+  if (tag !== 'TEXTAREA' && !(tag === 'INPUT' && TEXT_INPUTS.has((el.type ?? '').toLowerCase()))) return '';
+  const start = el.selectionStart ?? 0;
+  const end = el.selectionEnd ?? 0;
+  return end > start ? el.value.slice(start, end) : '';
+}
+
+/**
+ * The text selected in the focused text box, or else on the page (the Windows app and the web). Capped, so only a selection
+ * ever goes to the model. A password box is never read.
+ */
 export function selectedText(): string {
-  const sel = (globalThis as { getSelection?: () => { toString: () => string } | null }).getSelection?.();
-  return (sel?.toString() ?? '').trim().slice(0, MAX_SELECTION);
+  const field = fieldSelection();
+  const sel = field ? null : (globalThis as { getSelection?: () => { toString: () => string } | null }).getSelection?.();
+  return (field || sel?.toString() || '').trim().slice(0, MAX_SELECTION);
 }
 
 /** The project the thing in front belongs to: a project document, a project page, or a tool placed in a project. */
@@ -76,23 +133,31 @@ function projectInFront(): string | undefined {
 }
 
 /**
- * The assistant beside your work (addendum part 11): a chat opens next to the tool, document or file in front, in its project when
- * it has one. Text you selected is put in the message box, quoted, for you to send or change; nothing else from the page is sent.
- * Closing the assistant leaves the work in front as it was. When a chat is already in front, it is the assistant.
+ * The assistant beside your work (addendum part 11). The tool, document or file in front moves to the pane beside, unchanged, and
+ * the app's one chat screen comes to the front on a new chat in its project when it has one. The same chat screen is reused, so
+ * the chat you had and its queued messages carry on as before; a second chat screen would take the message queue over. Text you
+ * selected is put in the message box, quoted, for you to send or change; nothing else from the page is sent. Pressing it again
+ * puts the work back in front and closes the pane, so closing the assistant never closes the tool. With a chat already in
+ * front, that chat is the assistant.
  */
 export function toggleAssistant(): void {
-  const { split } = useDesktopLayout.getState();
-  if (split?.kind === 'chat') { closeBeside(); return; }
-  const route = navigationRef.isReady() ? navigationRef.getCurrentRoute() : undefined;
-  if (route?.name === 'Chat') return;
-  const front = tabForRoute(route);
+  const { split, assistantFor } = useDesktopLayout.getState();
+  if (split && assistantFor === tabKey(split)) {
+    useDesktopLayout.getState().setAssistantFor(null);
+    useDesktopLayout.getState().setSplit(null);
+    showTab(split);
+    return;
+  }
+  if (frontIsChat()) return;
+  const front = frontTab();
   const quote = selectedText();
   const projectId = projectInFront();
   const starter = quote ? `About this part${front?.title ? ` of ${front.title}` : ''}:\n\n${quote.split('\n').map((l) => `> ${l}`).join('\n')}\n\n` : undefined;
-  useDesktopLayout.getState().setSplit({
-    kind: 'chat', id: NEW_CHAT, title: 'Assistant',
-    params: { ...(projectId ? { projectId } : {}), ...(starter ? { starter } : {}) },
-  });
+  if (front) {
+    useDesktopLayout.getState().setSplit(front);
+    useDesktopLayout.getState().setAssistantFor(tabKey(front));
+  }
+  go('Chat', { ...(projectId ? { projectId } : {}), ...(starter ? { starter } : {}) });
 }
 
 export function closeActiveTab(): void {
