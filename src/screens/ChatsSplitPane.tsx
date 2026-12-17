@@ -21,7 +21,7 @@ import { useShellPrefs } from '../design/shellPrefs';
 import { AdaptivePanes, useWorkspacePane, useWorkspacePlan } from '../tablet/AdaptivePanes';
 import { ContextPane } from '../tablet/ContextPane';
 import { LIST_PANE_WIDTH } from '../tablet/workspacePlan';
-import type { PaneRoute } from '../tablet/workspaceStore';
+import { useWorkspace, type PaneRoute } from '../tablet/workspaceStore';
 
 export type { PaneRoute } from '../tablet/workspaceStore';
 export { LIST_PANE_WIDTH } from '../tablet/workspacePlan';
@@ -100,6 +100,9 @@ export const ChatsSplitPane: React.FC<{ pane: PaneRoute | null; onClose: () => v
  * and name the chat it was showing.
  */
 const PaneChat: React.FC = () => {
+  // Counted so "Ask about" on a tool reuses this chat instead of opening a second chat screen.
+  const countChat = useWorkspace((s) => s.countChat);
+  useEffect(() => countChat('pane'), [countChat]);
   useEffect(() => {
     const shown = useChatStore.getState().activeConversationId;
     return () => {

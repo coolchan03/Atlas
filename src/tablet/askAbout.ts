@@ -6,7 +6,7 @@
  */
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { useWorkspace } from './workspaceStore';
+import { changeBeside, useWorkspace } from './workspaceStore';
 import { useWorkspaceHostId } from './AdaptivePanes';
 import { useInBesidePane } from './besideContext';
 
@@ -48,12 +48,36 @@ export function askDraft(sel: AskSelection): string {
   return `About ${sel.label}:\n${fence}\n${body}\n${fence}${note}\n\n`;
 }
 
-/** Opens the assistant beside the host with the selection in the message box. Returns false when there is none. */
-export function askAboutSelection(host: string): boolean {
+/**
+ * Asks about the host's selection. When a chat is already open (this tool was opened from it, or it sits in the chat
+ * list's pane), that chat is reused: the selection goes into its message box as a quote and the person is taken back to
+ * it. A second chat screen beside would switch the open chat and stop its queued messages. Only when no chat is open does
+ * the assistant open beside the work, as a new chat with the selection typed in. Nothing is sent until Send.
+ */
+export function askAboutSelection(host: string): 'existing' | 'beside' | 'none' {
   const sel = useAskSelections.getState().byHost[host];
-  if (!sel) return false;
-  useWorkspace.getState().setBeside(host, { screen: 'Chat', params: { starter: askDraft(sel) }, title: 'Assistant' });
-  return true;
+  if (!sel) return 'none';
+  const ws = useWorkspace.getState();
+  const text = askDraft(sel);
+  if (ws.chatMounts.route + ws.chatMounts.pane > 0 || ws.besides[host]?.screen === 'Chat') {
+    const { useChatStore } = require('../stores');
+    const { useQuoteDraft } = require('../utils/quoteDraft');
+    const active: string | null = useChatStore.getState().activeConversationId ?? null;
+    useQuoteDraft.getState().set(text, active);
+    if (ws.besides[host]?.screen !== 'Chat') {
+      const { navigationRef } = require('../utils/navigationRef');
+      try {
+        if (ws.chatMounts.route > 0) navigationRef.navigate('Chat', active ? { conversationId: active } : undefined);
+        else navigationRef.navigate('Main', { screen: 'ChatsTab' });
+      } catch { /* navigation not ready: the quote waits in the chat's box */ }
+    }
+    return 'existing';
+  }
+  // A chat left beside another screen further back closes first (its typed text is kept as that chat's draft), so only
+  // one chat screen is ever mounted.
+  for (const [other, content] of Object.entries(ws.besides)) if (other !== host && content.screen === 'Chat') ws.setBeside(other, null);
+  changeBeside(host, { screen: 'Chat', params: { starter: text }, title: 'Assistant' });
+  return 'beside';
 }
 
 /**

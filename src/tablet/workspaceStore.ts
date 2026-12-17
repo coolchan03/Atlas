@@ -30,25 +30,41 @@ interface WorkspaceState {
   besides: Record<string, BesideContent>;
   /** Hosts that can show something beside themselves right now, the one in front last. */
   hosts: string[];
+  /** The shell kind each host registered under ('tablet', 'foldable', 'desktop'...). */
+  hostKinds: Record<string, string>;
+  /** Chat screens mounted right now, by where: the Chat route, the chat list's pane, or a side panel. */
+  chatMounts: { route: number; pane: number; beside: number };
   setChat: (chat: PaneRoute | null) => void;
   setBeside: (host: string, content: BesideContent | null) => void;
-  registerBesideHost: (host: string) => () => void;
+  registerBesideHost: (host: string, kind?: string) => () => void;
+  countChat: (where: 'route' | 'pane' | 'beside') => () => void;
 }
 
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   chat: null,
   besides: {},
   hosts: [],
+  hostKinds: {},
+  chatMounts: { route: 0, pane: 0, beside: 0 },
   setChat: (chat) => set({ chat }),
   setBeside: (host, content) => {
     const besides = { ...get().besides };
     if (content) besides[host] = content; else delete besides[host];
     set({ besides });
   },
-  registerBesideHost: (host) => {
-    set({ hosts: [...get().hosts.filter((h) => h !== host), host] });
+  registerBesideHost: (host, kind = 'tablet') => {
+    set({ hosts: [...get().hosts.filter((h) => h !== host), host], hostKinds: { ...get().hostKinds, [host]: kind } });
     syncPresenter();
-    return () => { set({ hosts: get().hosts.filter((h) => h !== host) }); syncPresenter(); };
+    return () => {
+      const { [host]: _gone, ...kinds } = get().hostKinds;
+      set({ hosts: get().hosts.filter((h) => h !== host), hostKinds: kinds });
+      syncPresenter();
+    };
+  },
+  countChat: (where) => {
+    const bump = (d: number) => set({ chatMounts: { ...get().chatMounts, [where]: Math.max(0, get().chatMounts[where] + d) } });
+    bump(1);
+    return () => bump(-1);
   },
 }));
 
@@ -70,12 +86,27 @@ export const canOpenBeside = (): boolean => frontHost() !== undefined;
 export function openBeside(screen: BesideScreen, params?: object, title?: string): 'beside' | 'fullScreen' | 'none' {
   const host = frontHost();
   if (host) {
-    useWorkspace.getState().setBeside(host, { screen, params, title: title ?? BESIDE_TITLES[screen] });
+    changeBeside(host, { screen, params, title: title ?? BESIDE_TITLES[screen] });
     return 'beside';
   }
   if (PANEL_ONLY.has(screen)) return 'none';
   // Loaded here, not at the top: many screens import this file, and the navigation ref needs the real navigation library.
   try { require('../utils/navigationRef').navigationRef.navigate(screen, params); return 'fullScreen'; } catch { return 'none'; }
+}
+
+/** Unsaved-change ids for what is shown beside a host start with this (see useUnsavedInPane). */
+export const besideUnsavedPrefix = (host: string): string => `pane:${host}:beside:`;
+
+/**
+ * Closes or replaces what is beside a host, asking first when it has unsaved changes ("Keep editing" leaves it open).
+ * Pass null to close. Loaded lazily: the unsaved-changes module pulls in the widget host.
+ */
+export function changeBeside(host: string, next: BesideContent | null, then?: () => void): void {
+  const cur = useWorkspace.getState().besides[host];
+  const apply = () => { useWorkspace.getState().setBeside(host, next); then?.(); };
+  if (!cur || (next && JSON.stringify(cur) === JSON.stringify(next))) { apply(); return; }
+  const { confirmDiscard } = require('../shell/unsavedChanges');
+  confirmDiscard({ filter: (id: string) => id.startsWith(besideUnsavedPrefix(host)), action: next ? 'Replace it' : 'Close', proceed: apply });
 }
 
 /** Closes what is open beside a host (the one in front when none is named). */
@@ -87,9 +118,9 @@ export const closeBeside = (host?: string): void => {
 /** Shows a widget instance beside the screen in front. False when no screen in front can (the host then opens its own screen). */
 export function openWidgetBeside(instance: Pick<WidgetInstance, 'id' | 'widgetId'>): boolean {
   const host = frontHost();
-  if (!host) return false;
+  if (!host || !TOUCH_KINDS.has(useWorkspace.getState().hostKinds[host] ?? '')) return false;
   const title = getWidget(instance.widgetId)?.title ?? BESIDE_TITLES.Widget;
-  useWorkspace.getState().setBeside(host, { screen: 'Widget', params: { instanceId: instance.id }, title });
+  changeBeside(host, { screen: 'Widget', params: { instanceId: instance.id }, title });
   return true;
 }
 
@@ -99,12 +130,15 @@ export function openWidgetBeside(instance: Pick<WidgetInstance, 'id' | 'widgetId
  * a phone or a narrow window keeps the host's default.
  */
 let installed = false;
+/** Only tablet and foldable layouts install it: the Windows shell has its own presenter (tabs), which must win there. */
+const TOUCH_KINDS = new Set(['tablet', 'foldable']);
 function syncPresenter(): void {
-  const want = useWorkspace.getState().hosts.length > 0;
+  const { hosts, hostKinds } = useWorkspace.getState();
+  const want = hosts.some((h) => TOUCH_KINDS.has(hostKinds[h] ?? ''));
   if (want === installed) return;
   installed = want;
   setWorkspacePresenter(want ? (instance) => openWidgetBeside(instance) : undefined);
 }
 
 /** For tests. */
-export const resetWorkspace = (): void => { useWorkspace.setState({ chat: null, besides: {}, hosts: [] }); syncPresenter(); };
+export const resetWorkspace = (): void => { useWorkspace.setState({ chat: null, besides: {}, hosts: [], hostKinds: {}, chatMounts: { route: 0, pane: 0, beside: 0 } }); syncPresenter(); };
