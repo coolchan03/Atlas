@@ -79,3 +79,18 @@ export function textOverheadMultiplier(inferenceBackend?: string): number {
 }
 // Core ML is more efficient than ONNX runtime
 export const IMAGE_MODEL_OVERHEAD_MULTIPLIER = Platform.OS === 'ios' ? 1.5 : 1.8;
+
+/**
+ * How long a text-model load may run before the loader gives up on it. A flat 120 s cut off healthy loads of big models: the first
+ * load after the app was reopened reads the whole file from storage (nothing is cached yet), and on a phone or a PC with a slow disk a
+ * multi-gigabyte file takes minutes. The GPU init has its own stall watch (nativeInit.ts, up to 5 min per attempt, and only while the
+ * weights stop moving), so this outer limit only has to catch a load that never ends. A load cut off here keeps running natively and
+ * blocks every other load until it is released, which is worse than waiting a little longer. 120 s plus 60 s per GB, at most 15 min.
+ */
+const BASE_TEXT_LOAD_MS = 120_000;
+const TEXT_LOAD_MS_PER_GB = 60_000;
+const MAX_TEXT_LOAD_MS = 15 * 60_000;
+export function textLoadTimeoutMs(model: { fileSize?: number; mmProjFileSize?: number }): number {
+  const bytes = (Number(model.fileSize) || 0) + (Number(model.mmProjFileSize) || 0);
+  return Math.min(MAX_TEXT_LOAD_MS, BASE_TEXT_LOAD_MS + Math.ceil((bytes / 1024 ** 3) * TEXT_LOAD_MS_PER_GB));
+}

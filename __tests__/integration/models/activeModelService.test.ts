@@ -1057,6 +1057,21 @@ describe('ActiveModelService Integration', () => {
     });
   });
 
+  describe('loadTextModel time limit', () => {
+    it('scales the limit to the model size when the caller gives none', async () => {
+      const { textLoadTimeoutMs } = require('../../../src/services/activeModelService/types');
+      const model = createDownloadedModel({ id: 'big-model' }); // 4 GB
+      useAppStore.setState({ downloadedModels: [model] });
+      const run = jest.spyOn(nativeLoadGate, 'run');
+      try {
+        await activeModelService.loadTextModel('big-model');
+        expect(run).toHaveBeenCalled();
+        expect(run.mock.calls[0][1].timeoutMs).toBe(textLoadTimeoutMs(model));
+        expect(run.mock.calls[0][1].timeoutMs).toBeGreaterThan(120000);
+      } finally { run.mockRestore(); }
+    });
+  });
+
   describe('loadTextModel with vision model mmproj detection', () => {
     it('should detect mmproj file for vision model', async () => {
       jest.mock('react-native-fs', () => ({
