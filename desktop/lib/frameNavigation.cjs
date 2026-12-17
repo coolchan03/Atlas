@@ -6,13 +6,19 @@
  * a real address on purpose, are left alone.
  */
 
-/** True when a navigation should be stopped: a srcdoc frame trying to leave for anything but another inline page. */
+/** Frames that hold a page the app built: srcdoc frames, and code pages served from atlas-sandbox:. */
+const isAppBuiltPage = (url) => url.startsWith('about:srcdoc') || url.startsWith('atlas-sandbox:');
+
+/**
+ * True when a navigation should be stopped: an app-built page trying to leave for anything but another inline page or
+ * another app-built code page (the app swaps in the next program's page that way).
+ */
 function blocksFrameNavigation({ isMainFrame, url, frameUrl }) {
   if (isMainFrame) return false;
   const from = String(frameUrl || '').toLowerCase();
-  if (!from.startsWith('about:srcdoc')) return false;
+  if (!isAppBuiltPage(from)) return false;
   const to = String(url || '').trim().toLowerCase();
-  return !(to.startsWith('about:') || to.startsWith('data:'));
+  return !(to.startsWith('about:') || to.startsWith('data:') || to.startsWith('atlas-sandbox://page/'));
 }
 
 /** Stops srcdoc frames in this window from navigating away. */

@@ -432,7 +432,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         queuedTexts={queuedTexts}
         onClearQueue={onClearQueue}
       />
-      <SkillSuggestions message={message} onPick={setMessage} />
+      <SkillSuggestions message={message} onPick={setMessage} conversationId={conversationId} />
       <View style={styles.mainRow}>
         <View style={styles.pill}>
           {isRecording ? (

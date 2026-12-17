@@ -154,7 +154,8 @@ function setupSession() {
         "media-src 'self' atlas-file: blob: data: https:",
         "font-src 'self' data: blob:",
         "connect-src 'self' atlas-file: blob: data: http: https: ws: wss:",
-        "frame-src 'self' atlas-file: blob:",
+        // atlas-sandbox: the app's code pages, which need their own policy (lib/sandboxPages.cjs).
+        "frame-src 'self' atlas-file: blob: atlas-sandbox:",
       ].join('; ')];
     }
     // The engine child process listens on loopback only; the page may call it whatever its build's CORS rules are.
@@ -185,6 +186,11 @@ function registerIpc() {
       try { return await ops[name](...a); } catch (e) { return { __err: { message: String(e && e.message || e), code: e && e.code } }; }
     });
   }
+  ipcMain.handle('sandbox:register', (_e, html) => {
+    try { return proto.sandboxPages.register(html); }
+    catch (e) { return { __err: { message: String(e && e.message || e) } }; }
+  });
+  ipcMain.handle('sandbox:release', (_e, id) => { proto.sandboxPages.release(id); return true; });
   ipcMain.handle('fs:allowDroppedFile', (_e, p) => {
     try { return allowDroppedFile(p, diskfs, fs); }
     catch (e) { return { __err: { message: String(e && e.message || e), code: e && e.code } }; }

@@ -31,7 +31,7 @@ import { ConfigurationCheckpoints } from '../components/ConfigurationCheckpoints
 import { projectSettings } from '../configuration/checkpoints';
 import { FolderPicker } from '../components/FolderPicker';
 import { protectProject, permanentlyUnprotectProject } from '../stores/protectedProjectStorage';
-import { PROJECT_TYPES, isStarterInstructions, projectType, type ProjectKind } from '../projects/projectTypes';
+import { PROJECT_TYPES, isStarterAgent, isStarterInstructions, projectType, type ProjectKind } from '../projects/projectTypes';
 import { writeProjectSetupFiles } from '../projects/projectSetupWriter';
 import { whatToTry } from '../utils/whatToTry';
 const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = 'rgba(0,0,0,0.5)';
@@ -200,8 +200,12 @@ export const ProjectEditScreen: React.FC = () => {
                   <TouchableOpacity key={t.id} testID={`project-type-${t.id}`} accessibilityRole="button" accessibilityState={{ selected: kind === t.id }}
                     onPress={() => {
                       setKind(t.id);
-                      // Starting instructions follow the type, but never replace what the person wrote.
-                      setFormData((f) => (isStarterInstructions(f.systemPrompt) ? { ...f, systemPrompt: t.instructions } : f));
+                      // Starting instructions and agent follow the type, but never replace what the person wrote or chose.
+                      setFormData((f) => ({
+                        ...f,
+                        systemPrompt: isStarterInstructions(f.systemPrompt) ? t.instructions : f.systemPrompt,
+                        defaultAgentId: isStarterAgent(f.defaultAgentId) ? (t.agentId ?? '') : f.defaultAgentId,
+                      }));
                     }}
                     style={[styles.typeChip, kind === t.id && styles.typeChipOn]}>
                     <Icon name={t.icon} size={16} color={kind === t.id ? colors.background : colors.textSecondary} />
