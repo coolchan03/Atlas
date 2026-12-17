@@ -8,17 +8,21 @@ const b = await chromium.launch({ args: ['--no-sandbox'] });
 const ctx = await b.newContext({ viewport: { width: 412, height: 860 } });
 await ctx.addInitScript(() => {
   const id = 'ab12cd34ef56ab12cd34ef56ab12cd34';
-  let receive;
+  // Like the desktop bridge, every subscriber hears each message (the web layer and the sync service both subscribe).
+  const receivers = new Set();
   window.atlasHost = { nearby: {
-    available: true, onMessage(callback) { receive = callback; }, start: async () => ({ deviceId: id, port: 47839, address: '192.168.1.5' }), stop: async () => true,
+    available: true, onMessage(callback) { receivers.add(callback); return () => receivers.delete(callback); },
+    start: async () => ({ deviceId: id, port: 47839, address: '192.168.1.5' }), stop: async () => true,
     invitation: async () => `atlas://sync?id=${id}&ip=192.168.1.5&port=47839&key=${'A'.repeat(43)}`,
     pair: async () => ({}), sync: async () => ({}), respond: async () => true, peers: async () => [], unpair: async () => true,
   } };
-  window.__nearbyIncoming = (message) => receive?.(message);
+  window.__nearbyIncoming = (message) => { for (const receive of receivers) receive(message); };
 });
 const errors = [];
 const p = await ctx.newPage();
 p.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+// Sync events in the app log, so a failed pairing step says why.
+p.on('console', (m) => { if (/\[SYNC/.test(m.text())) console.log('[log]', m.text().slice(0, 200)); });
 await p.goto(process.argv[2] || 'http://localhost:4173/', { waitUntil: 'load' });
 await p.waitForTimeout(1500);
 if (await p.getByText('Skip', { exact: true }).count()) { await p.getByText('Skip', { exact: true }).first().click(); await p.waitForTimeout(800); }
@@ -50,7 +54,10 @@ if (found) {
     if (qr) {
       await p.evaluate(() => window.__nearbyIncoming({ requestId: 'desktop-pair-test', peerId: 'phone-peer-1234', payload: '{}', newPair: true }));
       const inviteCode = (await p.getByTestId('nearby-pairing-code').innerText()).replace(/^Code:\s*/, '').trim();
-      const confirmCode = (await p.getByTestId('nearby-pairing-check-code').innerText()).replace(/^Code:\s*/, '').trim();
+      const confirmCode = (await p.getByTestId('nearby-pairing-check-code').innerText({ timeout: 10000 }).catch(async () => {
+        console.log('no pairing check; panel text:', (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 1500));
+        return '';
+      })).replace(/^Code:\s*/, '').trim();
       matchingCode = inviteCode === confirmCode;
     }
   }
