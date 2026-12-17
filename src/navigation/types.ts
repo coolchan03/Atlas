@@ -70,6 +70,7 @@ export type RootStackParamList = {
   ProjectDocument: { projectId: string; docId?: number; name?: string; template?: 'research-notebook'; readOnly?:boolean };
   Recorder: undefined;
   Search: undefined;
+  PhoneDocuments: undefined;
   /** projectId shows that project's files; '' shows all files. */
   Artifacts: { artifactId?: string; draft?: { title: string; text: string }; projectId?: string } | undefined;
   Share: { text?: string; file?: SharedFile };

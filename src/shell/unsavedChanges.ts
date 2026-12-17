@@ -29,8 +29,11 @@ export interface UnsavedItem { id: string; label: string }
 /** Everything unsaved right now: reported editors plus dirty widget instances. Filter by id prefix, such as a project. */
 export function unsavedItems(filter?: (id: string) => boolean): UnsavedItem[] {
   const reported = Object.entries(useUnsaved.getState().sources).map(([id, label]) => ({ id, label }));
+  const reportedIds = new Set(reported.map((r) => r.id));
+  // An edited library file is reported under its own key (artifact:<id>); skip its editor so the prompt names it once.
+  const fileOf = (i: { state?: unknown }) => (i.state as { artifactId?: string } | undefined)?.artifactId;
   const widgets = Object.values(useWidgetInstances.getState().instances)
-    .filter((i) => i.dirty)
+    .filter((i) => i.dirty && !(fileOf(i) && reportedIds.has(`artifact:${fileOf(i)}`)))
     .map((i) => ({ id: `widget:${i.id}`, label: getWidget(i.widgetId)?.title ?? 'A tool' }));
   return [...reported, ...widgets].filter((i) => !filter || filter(i.id));
 }

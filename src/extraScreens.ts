@@ -18,6 +18,7 @@ import { FolderHelperScreen } from './folders/FolderHelperScreen';
 import { JobsScreen } from './jobs/JobsScreen';
 import { PracticeScreen } from './practice/PracticeScreen';
 import { TelegramScreen } from './messaging/TelegramScreen';
+import { DocumentsHubScreen } from './phone/DocumentsHubScreen';
 import './widgets/host/builtin';
 import './artifacts/editors/register';
 import './toolsLibrary/register';
@@ -40,6 +41,8 @@ registerScreen({ name: 'FolderHelper', component: FolderHelperScreen });
 registerScreen({ name: 'Jobs', component: JobsScreen });
 registerScreen({ name: 'MyPractice', component: PracticeScreen });
 registerScreen({ name: 'Telegram', component: TelegramScreen });
+// Documents across projects, reached from More on a phone.
+registerScreen({ name: 'PhoneDocuments', component: DocumentsHubScreen });
 
 // The canvas widget redraws itself on the phone; this keeps its data sources current while the app runs. Off without widget support.
 startCanvasWidget();

@@ -11,7 +11,7 @@ import { shownOnly } from '../platform/featureSupport';
 import { SETTINGS_INDEX } from './settingsIndex.generated';
 
 /** Screens added with registerScreen (extraScreens.ts) are not in RootStackParamList, so they are named here. */
-type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper' | 'Telegram';
+type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper' | 'Telegram' | 'PhoneDocuments';
 interface Destination { title: string; route: keyof RootStackParamList | RegisteredRoute; params?: object; icon: string; keywords: string }
 
 /** Screens and settings pages, with the words people use for them. */
@@ -100,6 +100,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Class from a document', route: 'Roundtable', params: { formatId: 'class' }, icon: 'users', keywords: 'class lesson teacher classmate quiz document learn study' },
   { title: 'My practice', route: 'MyPractice', icon: 'clipboard', keywords: 'clients consulting bookkeeping tax business practice deadlines invoice billable hours time tracking engagement letter proposal intake pricing rates setup ein ptin leads' },
   { title: 'Folder helper', route: 'FolderHelper', icon: 'folder', keywords: 'folder files organize organise tidy clean up sort downloads desktop ask about my files computer documents duplicates move' },
+  { title: 'Documents', route: 'PhoneDocuments', icon: 'file', keywords: 'documents files pdf forms ask a document project files knowledge base artifacts' },
   { title: 'Quick answer', route: 'QuickAnswer', icon: 'zap', keywords: 'quick answer what is who is how do i google search web fast short sources cite facts look up question' },
   { title: 'Look up a picture', route: 'LookUp', icon: 'crop', keywords: 'circle to search screenshot photo picture select copy text ocr lens identify what is this' },
   { title: 'PDF forms', route: 'PdfForms', icon: 'file-text', keywords: 'pdf form fill fields fillable application save copy' },

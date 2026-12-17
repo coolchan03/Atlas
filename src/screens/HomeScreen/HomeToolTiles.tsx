@@ -13,7 +13,7 @@ import { useProjectStore } from '../../stores/projectStore';
 import { shownOnly } from '../../platform/featureSupport';
 
 /** Home tiles for the offline tools: the feed, the coding rules, a learning path and resume tools. */
-const TOOLS = [
+export const TOOLS = [
   { screen: 'OfflineFeed', icon: 'rss', title: 'Offline feed', meta: 'Channels, posts and comment threads in the style of a forum site, all written on the phone. Tap Random feed to start', id: 'home-offline-feed' },
   { screen: 'Jobs', icon: 'briefcase', title: 'Job applications', meta: 'Paste a posting: company brief, tailored resume, cover letter, mock interview and follow-ups', id: 'home-jobs' },
   { screen: 'MyPractice', icon: 'clipboard', title: 'My practice', meta: 'Clients, deadlines, logged time and invoices, intake lists, letters and pricing', id: 'home-my-practice' },

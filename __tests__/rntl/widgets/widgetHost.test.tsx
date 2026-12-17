@@ -100,6 +100,15 @@ describe('widget host', () => {
     alert.mockRestore();
   });
 
+  it('names an edited library file once, not again as its open editor', () => {
+    const id = useWidgetInstances.getState().open('calculator', { state: { artifactId: 'a1' } });
+    useWidgetInstances.getState().setState(id, { artifactId: 'a1', entry: '1' }, true);
+    useUnsaved.getState().markUnsaved('artifact:a1', 'Notes.md');
+    expect(unsavedItems().map((i) => i.label)).toEqual(['Notes.md']);
+    useUnsaved.getState().clearUnsaved('artifact:a1');
+    expect(unsavedItems()).toHaveLength(1);
+  });
+
   it('agents can open a compatible widget in the chat with a starting value, never with junk', () => {
     expect(runWidgetTool({ action: 'list' })).toContain('calculator');
     expect(runWidgetTool({ action: 'open', widget: 'calculator', input: '2+2' }, { conversationId: 'c1' })).toContain('Opened Calculator');
