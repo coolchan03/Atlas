@@ -1,11 +1,20 @@
 /**
  * Kinds of project. A kind sets the starting instructions the AI follows in that project's chats and the quick starts shown
  * on its page (each opens a new chat with the request already typed). Language learning is not here: it has its own tab.
+ *
+ * A kind can also name the agent a new project of that kind starts with (the person can change it on the edit screen) and
+ * the built-in skills its chats specialise in. Those reuse the existing agents and skill library: a kind never adds an engine.
  */
-export type ProjectKind = 'general' | 'school' | 'work' | 'business' | 'writing' | 'therapy';
+export type ProjectKind = 'general' | 'school' | 'work' | 'business' | 'accounting' | 'coding' | 'research' | 'writing' | 'therapy';
 
 interface QuickStart { label: string; icon: string; prompt: string; roundtable?: boolean; formatId?: string }
-export interface ProjectTypeDef { id: ProjectKind; name: string; icon: string; hint: string; instructions: string; starts: QuickStart[] }
+export interface ProjectTypeDef {
+  id: ProjectKind; name: string; icon: string; hint: string; instructions: string; starts: QuickStart[];
+  /** The agent a new project of this kind starts with, when the person has not chosen one. */
+  agentId?: string;
+  /** Skill library names this kind's chats specialise in (see skills/agentSkills.ts chatSkillNames). */
+  skills?: string[];
+}
 
 export const PROJECT_TYPES: ProjectTypeDef[] = [
   { id: 'general', name: 'General', icon: 'folder', hint: 'Your own instructions and documents', instructions: '', starts: [] },
@@ -41,6 +50,38 @@ export const PROJECT_TYPES: ProjectTypeDef[] = [
     ],
   },
   {
+    id: 'accounting', name: 'Accounting', icon: 'dollar-sign', hint: 'Bookkeeping, statements and reconciliations for one set of books',
+    instructions: 'You are a careful bookkeeper for this project. Use only figures from the project\'s documents and attachments, show every calculation, and reconcile to the statement balances; say plainly when something does not tie. Never invent transactions, balances or categories; ask about anything unclear. Keep Bookkeeping notes.md current with the accounts in use, categorization rules the person has confirmed and open questions. Mark tax rules as location-specific and needing verification.',
+    agentId: 'accountant',
+    skills: ['bank-statement-to-csv', 'bill-and-warranty-reminders'],
+    starts: [
+      { label: 'Statement to CSV', icon: 'file-text', prompt: 'Turn the bank statement I attach into a categorized CSV. Check that the transactions tie to the opening and closing balances and list anything that does not.' },
+      { label: 'Month-end check', icon: 'check-square', prompt: 'Using my project documents, list what is still needed to close this month: statements not yet reconciled, uncategorized transactions and open questions. Do not invent figures.' },
+      { label: 'Categorization rules', icon: 'list', prompt: 'Review Bookkeeping notes.md and suggest categorization rules for the vendors I have already categorized. Ask before adding any rule.' },
+    ],
+  },
+  {
+    id: 'coding', name: 'Coding', icon: 'code', hint: 'Code, plans and reviews, with the Coder agent',
+    instructions: 'You are working in a coding project. Plan before a large change and keep each change small. Run the available checks before calling work done, and say exactly what you could not run or verify.',
+    agentId: 'coder',
+    skills: ['code-explainer', 'debug-code', 'review', 'test', 'git-playbook'],
+    starts: [
+      { label: 'Plan a change', icon: 'map', prompt: 'Help me plan a change to my code. First ask what I want to change and which files are involved, then list small steps that can each be checked.' },
+      { label: 'Review code', icon: 'eye', prompt: 'Review the code I paste or attach. List real problems first, each with the line and a suggested fix, then smaller notes.' },
+      { label: 'Find a bug', icon: 'alert-circle', prompt: 'Help me find a bug. I will describe what happens and what I expected; ask for the error message and the code involved.' },
+    ],
+  },
+  {
+    id: 'research', name: 'Research', icon: 'search', hint: 'A question, its sources and the findings, kept together',
+    instructions: 'You are a careful research partner. Work from this project\'s documents and research libraries first and name the document behind each claim. Keep what a source says apart from your own inference, point out where sources disagree, and say plainly when the sources do not answer the question. Keep Research notes.md current: the question, scope, findings with their sources, and open questions.',
+    skills: ['grounded-answers', 'fact-check-careful'],
+    starts: [
+      { label: 'Summarize sources', icon: 'align-left', prompt: 'Summarize what my project documents say about the research question in Research notes.md. Name the document for each point.' },
+      { label: 'Find gaps', icon: 'help-circle', prompt: 'Compare my research question with my project documents and list what the sources do not answer yet.' },
+      { label: 'Compare sources', icon: 'columns', prompt: 'Compare how my project documents treat the topic I name. Show where they agree and where they disagree, with the document for each point.' },
+    ],
+  },
+  {
     id: 'writing', name: 'Writing', icon: 'edit-3', hint: 'Stories and drafts, with a story bible kept up to date',
     instructions: 'You are a careful writing partner for fiction and long-form drafts. Check new scenes against the story bible in this project\'s documents and say where they disagree. Give feedback on specific lines and explain why. Keep the author\'s voice; change wording only when asked.',
     starts: [],
@@ -57,3 +98,7 @@ export const projectType = (kind?: string): ProjectTypeDef => PROJECT_TYPES.find
 /** True when the instructions are empty or still exactly a kind's starting text, so choosing another kind may replace them. */
 export const isStarterInstructions = (text: string): boolean =>
   !text.trim() || PROJECT_TYPES.some((t) => !!t.instructions && t.instructions.trim() === text.trim());
+
+/** True when no agent was chosen or it is still exactly a kind's starting agent, so choosing another kind may replace it. */
+export const isStarterAgent = (agentId: string | undefined): boolean =>
+  !agentId || PROJECT_TYPES.some((t) => t.agentId === agentId);

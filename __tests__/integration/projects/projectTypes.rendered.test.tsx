@@ -43,6 +43,17 @@ it('fills in the starting instructions for the chosen type, but never over the p
   expect(made.systemPrompt).toBe('Always answer in French.');
 });
 
+it('starts an Accounting or Coding project with that template\'s agent, swapping it while it is still the template\'s', () => {
+  const screen = render(<ProjectEditScreen />);
+  fireEvent.press(screen.getByTestId('project-type-accounting'));
+  fireEvent.press(screen.getByTestId('project-type-coding'));
+  fireEvent.changeText(screen.getByPlaceholderText('e.g., Spanish Learning, Code Review'), 'Shop app');
+  fireEvent.press(screen.getByText('Save'));
+  const made = useProjectStore.getState().projects.find((p) => p.name === 'Shop app')!;
+  expect(made.kind).toBe('coding');
+  expect(made.defaultAgentId).toBe('coder');
+});
+
 it('offers quick starts on a School project that open a new chat with the request typed', () => {
   useAppStore.setState({ downloadedModels: [createDownloadedModel({ id: 'm1' })], activeModelId: 'm1' });
   const project = useProjectStore.getState().createProject({ name: 'Chemistry', description: '', systemPrompt: '', kind: 'school' });

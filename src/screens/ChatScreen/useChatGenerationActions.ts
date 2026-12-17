@@ -8,7 +8,7 @@ import { profileFor, sourceContext } from '../../standards/profiles';
 import { followUpQuery } from '../../services/rag/followUp';
 import { officialDocumentNames } from '../../standards/authority';
 import { noteRouted, routeSpecialists } from '../../services/tools/specialistRouting';
-import { agentSkillNames, skillsFor } from '../../skills/agentSkills';
+import { chatSkillNames, chatSkills } from '../../skills/agentSkills';
 import { relevantTools } from '../../services/tools/relevantTools';
 import { locationNote } from '../../atlasMaps/locationNote';
 import { expertKnowledgeNote } from '../../knowledge/chatHook';
@@ -494,7 +494,7 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
     + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
     + locationNote()
     + learnedNote(messageText, { sessionOnly: !!conversation?.isPrivate })
-    + skillsNote(messageText, skillsFor(conversation?.agentId), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: agentSkillNames(conversation?.agentId), approved: turn.approved, activationAvailable: enabledTools.includes('activate_skill') })
+    + skillsNote(messageText, chatSkills(conversation), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: chatSkillNames(conversation), approved: turn.approved, activationAvailable: enabledTools.includes('activate_skill') })
     + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
   return { enabledTools, rawPrompt, localToolSupport };
 }
@@ -554,7 +554,7 @@ export async function startGenerationFn(deps: GenerationDeps, call: StartGenerat
     return;
   }
   const conversation = useChatStore.getState().conversations.find(c => c.id === targetConversationId);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, skillsFor(conversation?.agentId), agentSkillNames(conversation?.agentId)) });
+  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
   const sessionOnly = !!conversation?.isPrivate;
   const rawPrompt = promptBase
     + await expertKnowledgeNote(messageText, { sessionOnly })
@@ -935,7 +935,7 @@ export async function regenerateResponseFn(deps: GenerationDeps, call: Regenerat
   const messages = (conversation?.messages || []).filter((m: Message) => !m.isSystemInfo);
   const messagesUpToUser = messages.slice(0, messages.findIndex((m: Message) => m.id === userMessage.id) + 1)
     .map(m => m.id === userMessage.id ? { ...m, content: messageText } : m);
-  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, skillsFor(conversation?.agentId), agentSkillNames(conversation?.agentId)) });
+  const { enabledTools, rawPrompt: promptBase, localToolSupport } = resolveToolsAndPrompt(deps, conversation, { text: messageText, approved: await approvedSkillFor(messageText, chatSkills(conversation), chatSkillNames(conversation)) });
   const sessionOnly = !!conversation?.isPrivate;
   const rawPrompt = promptBase
     + await expertKnowledgeNote(messageText, { sessionOnly })
