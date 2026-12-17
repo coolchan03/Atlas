@@ -1,0 +1,51 @@
+name: Atlantis UI screenshots
+
+# Builds the web app and screenshots it at phone, foldable, tablet and desktop window sizes, plus a live resize.
+# For the Atlantis UI branches only; nothing is published. The screenshots are kept as a workflow file for 7 days.
+on:
+  push:
+    branches: [claude/atlantis-ui]
+    paths: ['src/**', 'App.tsx', 'web/**', '.github/workflows/atlantis-ui-shots.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: atlantis-ui-shots-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+        env:
+          ATLAS_BASE: ./
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Screenshots at each window size
+        working-directory: web
+        run: |
+          npx vite preview --port 4173 &
+          sleep 4
+          node scripts/shell-sizes.mjs http://localhost:4173/ shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlantis-ui-shots
+          path: web/shots
+          retention-days: 7
