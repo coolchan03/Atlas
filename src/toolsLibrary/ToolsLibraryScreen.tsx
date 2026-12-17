@@ -55,7 +55,7 @@ export const ToolsLibraryScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
-      <ScreenHeader title="Tools" onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined} />
+      <ScreenHeader title="Tools" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="tools-library">
         <TextInput testID="tools-search" value={query} onChangeText={setQuery} placeholder="Search tools, apps, skills and agents"
           placeholderTextColor={colors.textMuted} accessibilityLabel="Search tools"

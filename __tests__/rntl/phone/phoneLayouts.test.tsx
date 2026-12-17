@@ -136,10 +136,10 @@ describe('Projects and Agents on a phone', () => {
 
   it('Agents is the directory: Atlas first, then the agents to pick from', () => {
     const view = inNav(<AgentsScreen />);
-    expect(view.getByText('Atlas emergency')).toBeTruthy();
+    expect(view.getByTestId('atlas-agent-card')).toBeTruthy();
     const first = useAgentStore.getState().agents.find((a) => !a.id.startsWith('pal'))!;
     expect(view.getAllByText(new RegExp(first.name)).length).toBeGreaterThan(0);
-    fireEvent.press(view.getByTestId('dest-atlas'));
+    fireEvent.press(view.getByTestId('dest-emergency'));
     expect(mockGo).toHaveBeenCalledWith('Emergency', undefined);
   });
 });
