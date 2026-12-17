@@ -96,7 +96,7 @@ export function LibraryBrowser({ onOpen, onOpenArtifact, selectedId, compact, pr
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => { if (open) useWidgetInstances.getState().remove(open.id); useArtifacts.getState().remove(a.id); } },
     ]);
-    if (open) confirmDiscard({ filter: (id) => id === `widget:${open.id}`, action: 'Delete', proceed: go }); else go();
+    if (open) confirmDiscard({ filter: (id) => id === `widget:${open.id}` || id === `artifact:${a.id}`, action: 'Delete', proceed: go }); else go();
   };
   const exportCopy = async (a: Artifact) => {
     try { const path = await exportArtifact(a, a.revisions.at(-1)!.id); Alert.alert('Export saved', `${path}\n\nThis is a separate copy in your Atlantis workspace folder.`); }

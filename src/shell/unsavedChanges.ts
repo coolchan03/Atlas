@@ -29,13 +29,17 @@ export interface UnsavedItem { id: string; label: string }
 /** Everything unsaved right now: reported editors plus dirty widget instances. Filter by id prefix, such as a project. */
 export function unsavedItems(filter?: (id: string) => boolean): UnsavedItem[] {
   const reported = Object.entries(useUnsaved.getState().sources).map(([id, label]) => ({ id, label }));
-  const reportedIds = new Set(reported.map((r) => r.id));
-  // An edited library file is reported under its own key (artifact:<id>); skip its editor so the prompt names it once.
   const fileOf = (i: { state?: unknown }) => (i.state as { artifactId?: string } | undefined)?.artifactId;
   const widgets = Object.values(useWidgetInstances.getState().instances)
-    .filter((i) => i.dirty && !(fileOf(i) && reportedIds.has(`artifact:${fileOf(i)}`)))
-    .map((i) => ({ id: `widget:${i.id}`, label: getWidget(i.widgetId)?.title ?? 'A tool' }));
-  return [...reported, ...widgets].filter((i) => !filter || filter(i.id));
+    .filter((i) => i.dirty)
+    .map((i) => ({ id: `widget:${i.id}`, label: getWidget(i.widgetId)?.title ?? 'A tool', file: fileOf(i) }));
+  const kept = reported.filter((i) => !filter || filter(i.id));
+  const keptIds = new Set(kept.map((i) => i.id));
+  // An edited library file is also reported under its own key (artifact:<id>); then its editor is not named a second time.
+  const editors = widgets
+    .filter((w) => (!filter || filter(w.id)) && !(w.file && keptIds.has(`artifact:${w.file}`)))
+    .map(({ id, label }) => ({ id, label }));
+  return [...kept, ...editors];
 }
 
 /**

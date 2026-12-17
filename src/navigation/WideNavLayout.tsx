@@ -104,8 +104,8 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
   // A tool's "Open larger" opens the same instance as a workspace tab here, instead of a screen of its own.
   useEffect(() => {
     if (!desktop) return undefined;
-    setWorkspacePresenter((instance) => { showTab({ kind: 'widget', id: instance.id }); return true; });
-    return () => setWorkspacePresenter(undefined);
+    setWorkspacePresenter((instance) => { showTab({ kind: 'widget', id: instance.id }); return true; }, 'desktop');
+    return () => setWorkspacePresenter(undefined, 'desktop');
   }, [desktop]);
   useEffect(() => { if (enabled && windows) openOnStart(chatFirst); }, [enabled, windows, chatFirst]);
   if (!enabled) return <>{children}<FindOnPageBar />{windows ? <TelegramBridgeHost /> : null}</>;
