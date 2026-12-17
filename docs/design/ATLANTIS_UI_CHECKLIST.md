@@ -55,7 +55,8 @@ until the overhaul is finished, audited and Alex says so; the rename ships with 
 
 - Everyone moves to the Atlantis look and layout once, on upgrade (Alex, 2026-12-17). Saved and imported themes stay in Appearance. `__tests__/unit/theme/atlantisUpgrade.test.ts`.
 - The widget host keeps one workspace presenter per shell (default, tablet, desktop), so a Windows window and a tablet split never take each other's presenter.
-- Windows document tabs share one screen and keep edits in the draft store. A separate screen per tab (React Navigation `getId`) was left out because navigating to an existing id pops the screens above it and loses their state.
+- Each Windows document, artifact and tool tab has its own screen (#69), so switching tabs keeps scroll place and edits; a closed tab's screen leaves the stack. Chats stay one screen.
+- Every main phone page has the Atlantis top bar with the emergency shortcut (#70).
 - Every tool and screen from before the redesign is in the Tools library (41 were reachable only by search). `everyToolReachable.test.ts` fails when a screen has no entry point.
 - The Tools library opens with a Widgets group (Create a widget, the home-screen designer, every starter, every saved design), and Home always offers Create a widget. `widgetsShelf.test.tsx`.
 
