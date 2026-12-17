@@ -72,7 +72,7 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
   const tasks = useTasks((s) => s.tasks);
   const tiles = projectOverview(projectId, { conversations, artifacts, tasks });
   const open: Record<string, () => void> = {
-    chats: () => go('Main', { screen: 'ChatsTab' }),
+    chats: () => go('ProjectChats', { projectId }),
     artifacts: () => go('Artifacts'),
     tasks: () => go('TaskCenter'),
     knowledge: () => go('KnowledgeBase', { projectId }),
