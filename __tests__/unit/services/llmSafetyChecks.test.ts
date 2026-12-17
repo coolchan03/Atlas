@@ -1,5 +1,5 @@
 import RNFS from 'react-native-fs';
-import { validateModelFile, checkMemoryForModel, safeCompletion } from '../../../src/services/llmSafetyChecks';
+import { validateModelFile, checkMemoryForModel, safeCompletion, resolveSafeContext } from '../../../src/services/llmSafetyChecks';
 
 const mockedRNFS = RNFS as jest.Mocked<typeof RNFS>;
 
@@ -121,6 +121,45 @@ describe('checkMemoryForModel', () => {
     expect(quant.estimatedMB).toBeLessThan(f16.estimatedMB);
     expect(f16.safe).toBe(false);
     expect(quant.safe).toBe(true);
+  });
+});
+
+describe('KV cache size from the model file header', () => {
+  const MB = 1024 * 1024;
+  const memory = (availableMB: number) => jest.fn().mockResolvedValue({ available: availableMB * MB, total: 12 * 1024 * MB });
+
+  it('uses the exact per-token size: a grouped-query 8B model at 8192 fits where the size guess said it would not', async () => {
+    // Llama 3 8B Q4_K_M (4.9 GB): the guess puts its 8192-token f16 cache near 2.9 GB, the header gives 1 GB (128 KB per token).
+    const args = { modelFileSize: 4.9 * 1024 * MB, contextLength: 8192, getAvailableMemory: memory(7500) };
+    const guessed = await checkMemoryForModel(args);
+    const exact = await checkMemoryForModel({ ...args, kvBytesPerToken: 131072 });
+    expect(guessed.safe).toBe(false);
+    expect(exact.safe).toBe(true);
+    expect(exact.estimatedMB - (4.9 * 1024 * 1.2)).toBeCloseTo(1024, 0);
+  });
+
+  it('catches a model whose cache the guess under-counts: Phi-3 mini keeps 384 KB per token', async () => {
+    const args = { modelFileSize: 2.2 * 1024 * MB, contextLength: 4096, getAvailableMemory: memory(3800) };
+    expect((await checkMemoryForModel(args)).safe).toBe(true);
+    expect((await checkMemoryForModel({ ...args, kvBytesPerToken: 393216 })).safe).toBe(false);
+  });
+
+  it('keeps the guess when the header gave no size', async () => {
+    const args = { modelFileSize: 2 * 1024 * MB, contextLength: 4096, getAvailableMemory: memory(6000) };
+    const a = await checkMemoryForModel(args);
+    const b = await checkMemoryForModel({ ...args, kvBytesPerToken: null });
+    const c = await checkMemoryForModel({ ...args, kvBytesPerToken: 0 });
+    expect(b.estimatedMB).toBe(a.estimatedMB);
+    expect(c.estimatedMB).toBe(a.estimatedMB);
+  });
+
+  it('steps the context down with the exact size too, keeping the largest that fits', async () => {
+    // 1 GB of weights (1229 MB resident) + 200 MB headroom; 3000 MB free leaves ~1571 MB: 12288 tokens (1536 MB) fit, 14336 do not.
+    const result = await resolveSafeContext({
+      fileSize: 1024 * MB, requestedCtx: 16384, quantizedCache: false, kvBytesPerToken: 131072, getAvailableMemory: memory(3000),
+    });
+    expect(result.ctxLen).toBe(12288);
+    expect(result.memCheck.safe).toBe(true);
   });
 });
 
