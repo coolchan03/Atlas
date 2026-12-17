@@ -2,10 +2,10 @@
  * The Artifacts screen: saving an edit adds a version, an earlier version can be shown again, and the artifact links back to
  * the chat it came from only while that chat is still ordinary. A chat made private afterwards is not named.
  */
-const navigate = jest.fn();
+const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ navigate, goBack: jest.fn() }),
+  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
   useRoute: () => ({ params: { artifactId: 'art-1' } }),
 }));
 import React from 'react';
@@ -18,7 +18,7 @@ import { useProjectStore } from '../../src/stores/projectStore';
 const chat = (extra: Record<string, unknown> = {}) => ({ id: 'chat-1', title: 'Pricing ideas', messages: [{ id: 'm1', role: 'assistant', content: 'Draft' }], ...extra });
 
 beforeEach(() => {
-  navigate.mockClear();
+  mockNavigate.mockClear();
   useProjectStore.setState({ projects: [] } as never);
   useChatStore.setState({ conversations: [chat()] } as never);
   useArtifacts.setState({ artifacts: [{ id: 'art-1', title: 'Price list', format: 'text', source: { conversationId: 'chat-1', messageId: 'm1' }, revisions: [{ id: 'r1', text: 'Basic 10', createdAt: 1 }] }] });
@@ -38,7 +38,7 @@ it('opens the chat the artifact came from', () => {
   const screen = render(<ArtifactsScreen />);
   expect(screen.getByText('Made in "Pricing ideas"')).toBeTruthy();
   fireEvent.press(screen.getByTestId('artifact-source-open'));
-  expect(navigate).toHaveBeenCalledWith('Chat', { conversationId: 'chat-1' });
+  expect(mockNavigate).toHaveBeenCalledWith('Chat', { conversationId: 'chat-1' });
 });
 
 it('does not name or open a source chat that has since been made private', () => {

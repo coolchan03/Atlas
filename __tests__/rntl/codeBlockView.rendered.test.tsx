@@ -1,6 +1,6 @@
 /** A code block in a reply: numbered lines, folding of long code, find, and save into Artifacts linked to the reply. */
-const navigateRef = jest.fn();
-jest.mock('../../src/utils/navigationRef', () => ({ navigationRef: { navigate: (...a: unknown[]) => navigateRef(...a) } }));
+const mockNavigateRef = jest.fn();
+jest.mock('../../src/utils/navigationRef', () => ({ navigationRef: { navigate: (...a: unknown[]) => mockNavigateRef(...a) } }));
 import React from 'react';
 import { Alert } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
@@ -13,7 +13,7 @@ const longCode = Array.from({ length: 30 }, (_, i) => `const v${i} = ${i};`).joi
 const reply = `Here it is:\n\n\`\`\`ts title=src/values.ts\n${longCode}\n\`\`\``;
 
 beforeEach(() => {
-  navigateRef.mockClear();
+  mockNavigateRef.mockClear();
   useProjectStore.setState({ projects: [] } as never);
   useArtifacts.setState({ artifacts: [] });
   useChatStore.setState({ activeConversationId: 'c1', conversations: [{ id: 'c1', title: 'Values', messages: [{ id: 'm1', role: 'assistant', content: reply }] }] } as never);
@@ -42,7 +42,7 @@ it('saves the code to Artifacts linked to its reply and opens it there', () => {
   expect(saved.title).toBe('src/values.ts');
   expect(saved.revisions[0].text).toBe(longCode);
   expect(saved.source).toEqual(expect.objectContaining({ conversationId: 'c1', messageId: 'm1' }));
-  expect(navigateRef).toHaveBeenCalledWith('Artifacts', { artifactId: saved.id });
+  expect(mockNavigateRef).toHaveBeenCalledWith('Artifacts', { artifactId: saved.id });
 });
 
 it('does not save code from a private chat', () => {
