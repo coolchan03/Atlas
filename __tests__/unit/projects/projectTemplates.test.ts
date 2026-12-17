@@ -2,7 +2,9 @@
 import { PROJECT_TYPES, isStarterAgent, projectType } from '../../../src/projects/projectTypes';
 import { SKILL_LIBRARY } from '../../../src/skills/library';
 import { useAgentStore } from '../../../src/stores/agentStore';
-import { PROJECT_KIND_TOOLS, projectToolIdsFor } from '../../../src/services/tools/chatTools';
+import { PROJECT_KIND_TOOLS, projectToolIdsFor, toolsForConversation } from '../../../src/services/tools/chatTools';
+import { useProjectStore } from '../../../src/stores/projectStore';
+import { isHiddenAgent } from '../../../src/stores/agentStore';
 import { setupFilesFor } from '../../../src/projects/setupFiles';
 import { styleForKind } from '../../../src/projects/projectSetupWriter';
 
@@ -47,5 +49,13 @@ describe('project templates', () => {
     expect(isStarterAgent('')).toBe(true);
     expect(isStarterAgent('accountant')).toBe(true);
     expect(isStarterAgent('writer')).toBe(false);
+  });
+
+  it('keeps specialist tools and agents out of sight until a project or the person picks them', () => {
+    useProjectStore.setState({ projects: [{ id: 'books', name: 'Books', kind: 'accounting' }, { id: 'notes', name: 'Notes', kind: 'general' }] as never });
+    expect(toolsForConversation({}, [])).toEqual([]);
+    expect(toolsForConversation({ projectId: 'books' })).toContain('statement_to_csv');
+    expect(toolsForConversation({ projectId: 'notes' })).not.toContain('statement_to_csv');
+    expect(isHiddenAgent(useAgentStore.getState().getAgent('accountant')!)).toBe(true);
   });
 });
