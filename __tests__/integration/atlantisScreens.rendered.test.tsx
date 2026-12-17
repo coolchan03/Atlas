@@ -103,7 +103,9 @@ it('shows favorite tools and recent artifacts on Home, and a project overview wi
   const empty = rtl.render(React.createElement(HomeFavoritesSection, { navigation }));
   rtl.fireEvent.press(empty.getByTestId('home-tools-library'));
   expect(mockNavigate).toHaveBeenCalledWith('ToolsLibrary');
-  expect(rtl.render(React.createElement(HomePinnedSection, { navigation })).toJSON()).toBeNull();
+  const noPins = rtl.render(React.createElement(HomePinnedSection, { navigation }));
+  expect(noPins.queryByText('Pinned tools')).toBeNull();
+  expect(noPins.getByTestId('home-widgets-create')).toBeTruthy();
 
   useWidgetInstances.setState({ favorites: ['app:ModelManager'] });
   const favs = rtl.render(React.createElement(HomeFavoritesSection, { navigation }));

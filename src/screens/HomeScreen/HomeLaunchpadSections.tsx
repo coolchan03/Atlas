@@ -22,13 +22,17 @@ type Nav = { navigate: (screen: string, params?: object) => void };
 export const HomePinnedSection: React.FC<{ navigation: Nav }> = ({ navigation }) => {
   const instances = useWidgetInstances((s) => s.instances);
   const pinned = pinnedIn(instances, 'home');
-  if (!pinned.length) return null;
   return (
     <Card testID="home-pinned">
-      <Header title="Pinned tools" action="Add" onAction={() => navigation.navigate('ToolsLibrary', { pinTo: 'home' })} testID="home-pinned-add" />
-      <View style={styles.pins}>
-        {pinned.map((i) => <WidgetFrame key={i.id} instanceId={i.id} presentation="inline" pinPlace="home" />)}
-      </View>
+      <Header title={pinned.length ? 'Pinned tools' : 'Widgets'} action={pinned.length ? 'Add' : 'All widgets'}
+        onAction={() => navigation.navigate('ToolsLibrary', { pinTo: 'home' })} testID="home-pinned-add" />
+      {pinned.length ? (
+        <View style={styles.pins}>
+          {pinned.map((i) => <WidgetFrame key={i.id} instanceId={i.id} presentation="inline" pinPlace="home" />)}
+        </View>
+      ) : null}
+      <Item icon="plus" title="Create a widget" sub="Build your own from a blank canvas or a starter" testID="home-widgets-create"
+        onPress={() => navigation.navigate('CanvasWidget', { start: 'blank' })} />
     </Card>
   );
 };

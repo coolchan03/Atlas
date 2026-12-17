@@ -14,6 +14,7 @@ import { TOOL_CATEGORIES } from '../widgets/host/types';
 import { pinnedIn, useWidgetInstances } from '../widgets/host/instances';
 import { KIND_FILTERS, filterCatalog, groupByCategory, pickByIds, type LibraryItem, type LibraryKind } from './catalog';
 import { ToolRow } from './ToolRow';
+import { WidgetsShelf } from './WidgetsShelf';
 import { openLibraryItem, togglePin, useToolsLibrary } from './useToolsLibrary';
 
 const KIND_NOTES: Partial<Record<LibraryKind, string>> = {
@@ -74,6 +75,7 @@ export const ToolsLibraryScreen: React.FC = () => {
         {kind !== 'all' && KIND_NOTES[kind] ? <Text style={[styles.note, { color: colors.textSecondary }]}>{KIND_NOTES[kind]}</Text> : null}
         {browsing ? (
           <>
+            <WidgetsShelf />
             {group('tools-favorites', 'Favorites', pickByIds(items, favorites))}
             {group('tools-recent', 'Recently used', pickByIds(items, recent).slice(0, 6))}
             {groupByCategory(items, TOOL_CATEGORIES).map((g) => group(`tools-category-${g.id}`, g.label, g.items))}

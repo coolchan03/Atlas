@@ -4,10 +4,11 @@
  * corners, words, what a tap does, saving it). 4: put it on the home screen. Layers, formulas, values, what it may read, saved
  * designs and the JSON are all still here, folded under Advanced.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { NavigationRouteContext, useNavigation } from '@react-navigation/native';
+import { canvasStart, type CanvasStart } from './canvasStart';
 import { Button } from '../../components/Button';
 import { Fold } from '../../components/Fold';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -84,6 +85,11 @@ export const CanvasDesignerScreen: React.FC = () => {
   }, [design, granted]);
 
   const replace = (d: CanvasDesign): string[] => { const issues = setDesign(d); setSelected(null); bump(); return issues; };
+  const start = (useContext(NavigationRouteContext)?.params as { start?: CanvasStart } | undefined)?.start;
+  useEffect(() => { // opened from the Tools library on a starter or a saved design
+    const picked = start ? canvasStart(start, useCanvasLibrary.getState().saved) : null;
+    if (picked) { replace(picked.design); setNote(`Started from ${picked.name}. Undo goes back.`); }
+  }, [start]); // eslint-disable-line react-hooks/exhaustive-deps
   const actions: LayerActions = {
     change: (at, p) => updateLayer(at, p),
     move: (at, d) => { moveLayer(at, d); bump(); },

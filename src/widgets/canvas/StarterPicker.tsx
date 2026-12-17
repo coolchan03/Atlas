@@ -8,20 +8,19 @@ import { SPACING, TYPOGRAPHY } from '../../constants';
 import { useTheme } from '../../theme';
 import { useCanvasLibrary } from './canvasLibrary';
 import { CANVAS_PRESETS, presetDesign } from './canvasPresets';
-import { DEFAULT_CANVAS, type CanvasDesign } from './canvasDesign';
+import type { CanvasDesign } from './canvasDesign';
+import { blankCanvas } from './canvasStart';
 
 interface Props {
   /** Puts the design in the editor; name is what to call it in the note. */
   onUse: (design: CanvasDesign, name: string) => void;
 }
 
-const blank = (): CanvasDesign => ({ ...DEFAULT_CANVAS, id: `blank-${Date.now().toString(36)}`, name: 'My widget', tap: undefined, globals: [], layers: [] });
-
 export const StarterPicker: React.FC<Props> = ({ onUse }) => {
   const { colors } = useTheme();
   const saved = useCanvasLibrary((s) => s.saved);
   const cards = [
-    { key: 'blank', name: 'Blank', about: 'An empty canvas to build on.', make: blank },
+    { key: 'blank', name: 'Blank', about: 'An empty canvas to build on.', make: blankCanvas },
     ...CANVAS_PRESETS.map((p) => ({ key: p.id, name: p.name, about: p.about, make: () => presetDesign(p) })),
     ...saved.map((s) => ({ key: `saved-${s.name}`, name: s.name, about: 'One of your saved designs.', make: () => s.design })),
   ];
