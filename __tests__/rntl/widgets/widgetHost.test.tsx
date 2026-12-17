@@ -7,7 +7,7 @@ import { runWidgetTool } from '../../../src/widgets/host/widgetTool';
 import { confirmDiscard, unsavedItems, useUnsaved } from '../../../src/shell/unsavedChanges';
 
 beforeAll(() => registerWidget(CALCULATOR_WIDGET));
-beforeEach(() => { useWidgetInstances.setState({ instances: {}, favorites: [], recent: [] }); useUnsaved.setState({ sources: {} }); setWorkspacePresenter(undefined); });
+beforeEach(() => { useWidgetInstances.setState({ instances: {}, favorites: [], recent: [] }); useUnsaved.setState({ sources: {} }); setWorkspacePresenter(undefined); setWorkspacePresenter(undefined, 'desktop'); setWorkspacePresenter(undefined, 'tablet'); });
 
 describe('widget host', () => {
   it('the calculator works through its own keys, no AI', () => {
@@ -40,6 +40,21 @@ describe('widget host', () => {
     expect(presentWidget(inst, nav)).toBe('workspace');
     expect(tabs).toEqual([id]);
     expect(Object.keys(useWidgetInstances.getState().instances)).toHaveLength(1);
+  });
+
+  it('keeps one presenter per shell, so the desktop and tablet shells never replace each other', () => {
+    const id = useWidgetInstances.getState().open('calculator');
+    const inst = useWidgetInstances.getState().instances[id];
+    const shown: string[] = [];
+    setWorkspacePresenter(() => false, 'desktop');
+    setWorkspacePresenter(() => { shown.push('tablet'); return true; }, 'tablet');
+    expect(presentWidget(inst, jest.fn())).toBe('workspace');
+    setWorkspacePresenter(() => { shown.push('desktop'); return true; }, 'desktop');
+    presentWidget(inst, jest.fn());
+    expect(shown).toEqual(['tablet', 'desktop']);
+    setWorkspacePresenter(undefined, 'desktop');
+    setWorkspacePresenter(undefined, 'tablet');
+    expect(presentWidget(inst, jest.fn())).toBe('standalone');
   });
 
   it('pins, folds, reopens and keeps recents and favorites', () => {

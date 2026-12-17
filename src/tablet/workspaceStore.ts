@@ -103,7 +103,7 @@ function syncPresenter(): void {
   const want = useWorkspace.getState().hosts.length > 0;
   if (want === installed) return;
   installed = want;
-  setWorkspacePresenter(want ? (instance) => openWidgetBeside(instance) : undefined);
+  setWorkspacePresenter(want ? (instance) => openWidgetBeside(instance) : undefined, 'tablet');
 }
 
 /** For tests. */
