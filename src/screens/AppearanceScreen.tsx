@@ -13,6 +13,7 @@ import { TYPOGRAPHY, SPACING } from '../constants';
 import { useAppStore } from '../stores';
 import { parseCustomTheme, ACCENTS, SKINS, CHAT_LAYOUTS, FONT_CHOICES, PALETTES, TEXT_SIZES, LAYOUT_MODES, DEFAULT_ACCENT, DEFAULT_PALETTE, type Appearance } from '../theme/appearance';
 import { ThemePreview } from '../components/ThemePreview';
+import { PreviousLookRow } from '../components/PreviousLookRow';
 import { NavBarSettings } from '../components/NavBarSettings';
 import { AI_LENGTHS, AI_LEVELS, AI_TONES, type AiStyle } from '../services/aiStyle';
 import { useUnits } from '../atlasTools/units';
@@ -115,6 +116,7 @@ export const AppearanceScreen: React.FC = () => {
         <Text style={styles.note}>Easy mode shows only chat, learning and the briefing, with plain replies and larger spacing. One tap turns it off.</Text>
 
         <Text style={styles.label}>Style</Text>
+        <PreviousLookRow />
         <Chips testID="skin" value={appearance.skin ?? 'none'}
           onPick={id => (id === 'none'
             ? setLook({ ...SKINS.find(k => k.id === 'atlantis')!.look, skin: undefined })

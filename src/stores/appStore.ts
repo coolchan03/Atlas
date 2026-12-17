@@ -4,6 +4,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DeviceInfo, DownloadedModel, ModelRecommendation, ONNXImageModel, ImageGenerationMode, AutoDetectMethod, CacheType, InferenceBackend, INFERENCE_BACKENDS, LiteRTBackend, GeneratedImage } from '../types';
+import { moveToAtlantisLook } from '../theme/atlantisUpgrade';
 
 function isUnknownLike(value: string): boolean {
   const normalized = value.trim().toLowerCase();
@@ -138,6 +139,8 @@ type AppSettings = {
   appearance?: import('../theme/appearance').Appearance;
   /** Which destinations the bottom bar shows, their order and whether it has labels. */
   navBar?: import('../utils/navBar').NavBarSetting;
+  /** Set once the upgrade moved this install to the Atlantis look; the look it had before is kept to put back. */
+  atlantisLookApplied?: boolean; lookBeforeAtlantis?: import('../theme/atlantisUpgrade').PreviousLook;
   /** Turns off the small vibrations on taps. */
   hapticsOff?: boolean;
   /** How every AI answers, whichever agent or project is active (see services/aiStyle). */
@@ -258,6 +261,7 @@ const DEFAULT_CHECKLIST: OnboardingChecklist = {
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  atlantisLookApplied: true,
   systemPrompt: 'You are a helpful AI assistant running locally on the user\'s device. Be concise and helpful.',
   temperature: 0.7,
   maxTokens: 1024,
@@ -384,6 +388,7 @@ function migratePersistedState(persistedState: any, currentState: AppState): App
     !Object.values(merged.onboardingChecklist).every(Boolean)) merged.checklistDismissed = false;
   migrateEnabledTools(merged);
   migrateBoostedContext(merged);
+  merged.settings = moveToAtlantisLook(persistedState?.settings, merged.settings);
   return merged as AppState;
 }
 
