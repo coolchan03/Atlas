@@ -19,7 +19,7 @@ it('no built-in skin, palette, accent or layout gives a colour Android cannot re
   const view = render(<AppearanceScreen />);
   const check = () => { badColors(view.toJSON(), bad); };
   const press = (id: string) => { try { fireEvent.press(view.getByTestId(id)); } catch { /* not on screen */ } };
-  press('fold-colors');
+  press('fold-colors'); press('fold-workspace');
   for (const id of [...SKINS.map((s) => `skin-${s.id}`), ...PALETTES.map((p) => `palette-${p.id}`), ...ACCENTS.map((a) => `accent-${a.id}`), ...LAYOUT_MODES.map((l) => `layout-mode-${l.id}`), 'theme-mode-light', 'theme-mode-dark', ...Array(25).fill('look-surprise')]) { press(id); check(); }
   for (const l of LAYOUT_MODES) { const h = render(<QuickHomeScreen navigation={{ navigate: jest.fn(), getParent: () => ({ navigate: jest.fn() }) }} mode={l.id as any} />); badColors(h.toJSON(), bad); h.unmount(); }
   expect([...bad].slice(0, 15)).toEqual([]);

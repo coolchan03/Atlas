@@ -3,11 +3,10 @@
  * bar actually shown, so Easy Mode (Home, Chats, More) and a bar the person arranged still reach Projects, Agents and Tools.
  */
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme';
 import { SPACING } from '../design/tokens';
-import { AtlantisWordmark } from '../design/AtlantisMark';
+import { ShellTopBar } from './ShellTopBar';
 import { DestinationList, type Destination } from './DestinationList';
 import { go, goTab, openEmergency } from './destinations';
 import { PHONE_PLACES, PHONE_SETTINGS, offBar, type PhonePlace } from '../phone/phonePlaces';
@@ -25,14 +24,14 @@ export const MoreScreen: React.FC = () => {
     { id: 'emergency', title: 'Emergency', description: 'Atlas: first aid, survival and offline help', icon: 'alert-triangle', onPress: openEmergency, urgent: true },
   ];
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <ShellTopBar title="More" emergency={false} />
       <ScrollView contentContainerStyle={styles.content} testID="more-screen">
-        <AtlantisWordmark size={28} />
         <DestinationList items={emergency} />
         <DestinationList heading="Go to" items={offBar(PHONE_PLACES, bar).map(toDestination)} testID="more-places" />
         <DestinationList heading="Settings" items={offBar(PHONE_SETTINGS, bar).map(toDestination)} testID="more-settings" />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
