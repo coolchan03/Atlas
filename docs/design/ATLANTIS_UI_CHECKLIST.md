@@ -1,6 +1,6 @@
 # Atlantis UI and branding: what is done and what is left
 
-Living checklist for the final UI/UX and branding work (Alex's spec, parts 1 to 15). Update it in the same commit as the work.
+Living checklist for the final UI/UX and branding work (Alex's spec, parts 1 to 15, and the addendum, parts 1 to 14). Update it in the same commit as the work.
 Status: done (in code, tested), partial, not started, or unverified (in code, needs a real device or a person's eyes).
 
 Branch: `claude/atlantis-ui` (integration). Platform threads branch from it and merge back into it. Nothing merges into `main`
@@ -31,6 +31,11 @@ until the overhaul is finished, audited and Alex says so; the rename ships with 
 | Theme preview, effects on or off, motion (device, reduced, full), accent, density, light or dark | done | Appearance screen, tests |
 | Reduced motion honoured by shared animations | done | `useMotionReduced` in AnimatedPressable, AnimatedEntry, BlinkingCursor |
 | Design system guide for other threads | done | `docs/design/ATLANTIS_DESIGN_SYSTEM.md` |
+| Widget host (addendum 2): one definition and one state shown inline, in a workspace tab or panel, or on its own screen; pin, fold, reopen, move, favourites, recents, search; agents open tools through `open_widget` | done | `src/widgets/host`, `__tests__/rntl/widgets/widgetHost.test.tsx` |
+| Built-in calculator on the widget host, usable without a model | done | `builtin/CalculatorWidget.tsx` |
+| Shared state and unsaved-change warnings (addendum 12): widget edits and reported editors, Keep editing or Discard, window close guard | done | `src/shell/unsavedChanges.ts`, widget host tests |
+| Unsaved warnings wired into tab close, project switch, fold and rotate on each shell | partial | desktop, phone and tablet threads call `confirmDiscard`; checked at integration |
+| Named colours for fixed hues (addendum 13) and a codemod that moves raw colour literals onto them | partial | `src/design/hues.ts`, `scripts/tokens`; runs over every screen at polish, then a test keeps raw colours out |
 | Screenshots at nine window sizes and a live resize | done in CI | workflow `atlantis-ui-shots`, artifact `atlantis-ui-shots` |
 
 ## Platform work (parallel threads, merged here by this thread)
@@ -40,9 +45,11 @@ until the overhaul is finished, audited and Alex says so; the rename ships with 
 | 3 Windows desktop shell: menus, shortcuts, context menus, sidebar, inspector, dividers, tabs, palette, layouts, session restore, drag and drop, high DPI | `claude/atlantis-ui-desktop` | in progress |
 | 4 Android phone: top bar, bottom nav, composer, bottom sheets, phone layouts for every area | `claude/atlantis-ui-phone` | in progress |
 | 5, 6 Tablets and foldables: two and three panes, fold and posture handling, state kept across changes | `claude/atlantis-ui-tablet` | in progress |
-| 2, 9 to 13 Atlas workspace, agents, projects, home, settings categories, widgets and artifacts | `claude/atlantis-ui-screens` | in progress |
+| 2, 9 to 13 Atlas workspace, agents, projects, home, settings categories, widgets and artifacts; addendum 3, 6 to 10 (Tools library, project dashboards, Model Manager, memory, Task Center, Home) | `claude/atlantis-ui-screens` | in progress |
+| Addendum 5: artifact library as a file workspace with document, spreadsheet and code editors | `claude/atlantis-ui-files` | in progress |
+| Addendum 4 and 11: non-chat workspace layouts and the contextual assistant per platform | desktop, phone and tablet threads | in progress |
 | 14 Interaction polish | this thread, after the merges | not started |
-| Full audit of the overhaul | this thread, last | not started |
+| Full audit of the overhaul, including addendum 13 (tokens on every non-chat screen) and the ten workflows of addendum 14 | this thread, last | not started |
 
 ## Needs a real device or Alex (marked unverified until then)
 
