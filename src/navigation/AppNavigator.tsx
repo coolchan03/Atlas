@@ -108,7 +108,7 @@ import { CallSetupScreen } from '../screens/CallSetupScreen';
 import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
 import { useRegisteredScreens } from './screenRegistry';
 import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
-import { useShell } from '../design/useShell';
+import { useShellNav } from '../design/useShellNav';
 import { BESIDE, TabletChatRoute } from '../tablet/besideRoutes'; // on tablets and foldables, a pane beside the chat and the work screens
 import { useMotionReduced } from '../design/motion';
 import { MoreScreen, AgentsScreen } from '../shell';
@@ -217,7 +217,7 @@ const MainTabs: React.FC = () => {
   const navBar = useAppStore((s) => s.settings?.navBar);
   const appearance = useAppStore((s) => s.settings?.appearance);
   const still = useMotionReduced();
-  const shell = useShell(); // bar, rail or sidebar from the window, live on resize and fold; the person's own arrangement wins
+  const shell = useShellNav(); // bar, rail or sidebar; re-renders only when that changes, not on every pixel of a resize
   const { order, visible, labels } = useMemo(() => resolveShellNav(navBar, shell.destinations), [navBar, shell.destinations]);
   const bottomInset = Math.max(insets.bottom, 20);
   const density = appearance?.density ?? (appearance?.layoutMode === 'compact' ? 'compact' : appearance?.layoutMode === 'simple' ? 'spacious' : 'comfortable');
