@@ -11,6 +11,10 @@ describe('project templates', () => {
     expect(PROJECT_TYPES.map((t) => t.id)).toEqual(expect.arrayContaining(['general', 'business', 'accounting', 'coding', 'research']));
   });
 
+  it('gives a Business project a start for each role: CEO, CFO, HR, marketing, compliance and sales', () => {
+    expect(projectType('business').starts.map((s) => s.label)).toEqual(expect.arrayContaining(['Business roundtable', 'CEO priorities', 'CFO review', 'People and hiring', 'Marketing plan', 'Compliance check', 'Sales pipeline']));
+  });
+
   it('names only agents and library skills that exist', () => {
     const library = new Set(SKILL_LIBRARY.map((s) => s.name));
     for (const t of PROJECT_TYPES) {

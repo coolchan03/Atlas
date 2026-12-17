@@ -46,6 +46,8 @@ export const PROJECT_TYPES: ProjectTypeDef[] = [
       { label: 'CEO priorities', icon: 'target', prompt: 'Act as the CEO for this business. Review the project brief, identify the most important decision and priorities, and explain the tradeoffs. End with a short decision and next steps.' },
       { label: 'CFO review', icon: 'dollar-sign', prompt: 'Act as the CFO for this business. Review the project documents and client pipeline. Use only stated numbers, show calculations, identify missing assumptions, and give me a short cash-flow and pricing review.' },
       { label: 'People and hiring', icon: 'users', prompt: 'Act as the HR lead for this business. Review the project documents, identify staffing and role needs, and list practical next steps. Flag employment rules that depend on location and say where to verify them.' },
+      { label: 'Marketing plan', icon: 'volume-2', prompt: 'Act as the marketing lead for this business. Using the project brief and ideal clients, suggest who to reach, where, and with what message, and list three small things to try this month. Do not invent results or figures.' },
+      { label: 'Compliance check', icon: 'shield', prompt: 'Act as the compliance lead for this business. From the project documents, list the licences, filings, records and data-privacy duties that may apply, mark each as location-specific and needing verification, and say where to check. Do not state a rule or deadline as fact without a source.' },
       { label: 'Sales pipeline', icon: 'trending-up', prompt: 'Review this business project’s client and lead pipeline. Summarize the stages, identify follow-ups that are due or missing, and suggest next actions without contacting anyone.' },
     ],
   },
