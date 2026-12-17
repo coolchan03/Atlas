@@ -6,7 +6,7 @@
 
 /** 'unsafe-eval' is needed to run the code; default-src 'none' stops every network path. */
 export const SANDBOX_HTML = `<!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-eval' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-eval' 'unsafe-inline'; form-action 'none'; base-uri 'none'">
 </head><body></body></html>`;
 
 export const SANDBOX_LIMITS = {

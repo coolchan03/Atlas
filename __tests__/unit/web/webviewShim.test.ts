@@ -1,4 +1,4 @@
-import { wrapHtml, isFromPage, bootstrapScript } from '../../../web/src/shims/webview';
+import { wrapHtml, isFromPage, bootstrapScript, iframeSandbox } from '../../../web/src/shims/webview';
 
 describe('web WebView shim', () => {
   it('puts the bridge first in the page head, so it runs before the page scripts', () => {
@@ -22,5 +22,18 @@ describe('web WebView shim', () => {
     expect(isFromPage({ source: {}, data: { 'atlas-webview': true } }, page)).toBe(false);
     expect(isFromPage({ source: page, data: 'plain' }, page)).toBe(false);
     expect(isFromPage({ source: page, data: { 'atlas-webview': true } }, undefined)).toBe(false);
+  });
+
+  it('runs no scripts in a page that turned them off, such as a code preview', () => {
+    expect(iframeSandbox({ javaScriptEnabled: false, source: { html: '<script>alert(1)</script>' } })).toBe('');
+  });
+
+  it('gives app-built pages scripts only, with no forms or new windows to carry data out', () => {
+    expect(iframeSandbox({ javaScriptEnabled: true, source: { html: '<p>x</p>' } })).toBe('allow-scripts');
+    expect(iframeSandbox({ source: { uri: 'about:blank' }, setSupportMultipleWindows: false })).toBe('allow-scripts');
+  });
+
+  it('keeps forms and new windows for pages loaded from an address', () => {
+    expect(iframeSandbox({ source: { uri: 'https://example.com' } })).toBe('allow-scripts allow-forms allow-popups');
   });
 });
