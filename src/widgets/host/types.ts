@@ -9,15 +9,17 @@ import type React from 'react';
 export type Presentation = 'inline' | 'workspace' | 'standalone';
 
 /** The Tools library categories (addendum part 3). */
-export type ToolCategory = 'productivity' | 'coding' | 'finance' | 'research' | 'files' | 'media' | 'system';
+export type ToolCategory = 'productivity' | 'coding' | 'finance' | 'research' | 'learning' | 'outdoors' | 'files' | 'media' | 'system';
 
 export const TOOL_CATEGORIES: Array<{ id: ToolCategory; label: string }> = [
   { id: 'productivity', label: 'Productivity and documents' },
   { id: 'coding', label: 'Coding and development' },
   { id: 'finance', label: 'Finance and calculations' },
   { id: 'research', label: 'Research and information' },
+  { id: 'learning', label: 'Learning and languages' },
+  { id: 'outdoors', label: 'Outdoors and sensors' },
   { id: 'files', label: 'Files and data' },
-  { id: 'media', label: 'Media' },
+  { id: 'media', label: 'Media and games' },
   { id: 'system', label: 'System utilities' },
 ];
 

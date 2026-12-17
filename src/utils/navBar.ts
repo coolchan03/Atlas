@@ -37,7 +37,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'survival', label: 'Manual', icon: 'life-buoy', route: 'SurvivalTab', target: 'SurvivalManual', description: 'Survival manual' },
   { id: 'agents', label: 'Agents', icon: 'users', route: 'AgentsTab', description: 'Your agents and the Atlas emergency agent' },
   { id: 'artifacts', label: 'Artifacts', icon: 'layers', route: 'ArtifactsTab', target: 'Artifacts', description: 'Documents, code and widgets you made' },
-  { id: 'tools', label: 'Tools', icon: 'tool', route: 'ToolsTab', target: 'Tools', description: 'Tools and widgets' },
+  { id: 'tools', label: 'Tools', icon: 'tool', route: 'ToolsTab', target: 'ToolsLibrary', description: 'Tools and widgets' },
   { id: 'tasks', label: 'Tasks', icon: 'check-square', route: 'TasksTab', target: 'TaskCenter', description: 'Scheduled and long-running tasks' },
   { id: 'more', label: 'More', icon: 'menu', route: 'MoreTab', description: 'Home, models, settings and everything else' },
 ];
