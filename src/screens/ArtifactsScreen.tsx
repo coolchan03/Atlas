@@ -12,12 +12,25 @@ import {chooseDocumentLook} from '../services/documentLook';
 import {RevisionComparison} from '../artifacts/RevisionComparison';
 import {ArtifactSourceLink} from '../artifacts/ArtifactSourceLink';
 import {isPublicPinSource,livePinScope} from '../pins/privacy';
-import type {Artifact, ArtifactFormat} from '../artifacts/model';
+import {ARTIFACT_FORMATS, type Artifact, type ArtifactFormat} from '../artifacts/model';
+import {CodeBlockView} from '../components/codeView/CodeBlockView';
+import {parseCodeInfo} from '../components/codeView/codeInfo';
 import type {RootStackParamList} from '../navigation/types';
 import { whatToTry } from '../utils/whatToTry';
 
-const FORMATS: ArtifactFormat[] = ['markdown','text','csv','html'];
+const FORMATS = ARTIFACT_FORMATS;
 
+/** The fence info the code viewer reads for a saved code artifact: its language, and its title when that is a file name. */
+function codeInfoFor(title:string,language?:string):string {
+  const name=title.trim();
+  const file=/^[\w./\\-]+\.[A-Za-z0-9]{1,6}$/.test(name);
+  return `${language ?? (file ? parseCodeInfo(name).language : 'text')}${file?` title=${name}`:''}`;
+}
+/** The read view: code in the code viewer (no save, it already is an artifact); anything else as a document. */
+function ArtifactPreview({format,text,title,language}:{format:ArtifactFormat;text:string;title:string;language?:string}) {
+  if(format!=='code')return <DocumentReadView text={text} initialFormatted={format==='markdown'}/>;
+  return <ScrollView style={s.flex} testID="artifact-code-preview"><CodeBlockView code={text} info={codeInfoFor(title,language)} saveable={false}/></ScrollView>;
+}
 function editorDefaults(artifact?: Artifact) {
   const latest = artifact?.revisions.at(-1);
   return { title: artifact?.title ?? '', text: latest?.text ?? '', id: latest?.id ?? '', format: artifact?.format ?? 'markdown' as ArtifactFormat };
@@ -114,7 +127,7 @@ function ArtifactEditor({artifact,close,draft}:{artifact?:Artifact;close:()=>voi
       {!!artifact&&<Text style={[s.flex,{color:colors.textMuted}]}>{artifact.revisions.length} saved versions</Text>}
     </View>
     {!!artifact&&<ScrollView horizontal style={s.versions} keyboardShouldPersistTaps="handled">{artifact.revisions.map((r,i)=><TouchableOpacity key={r.id} style={s.version} onPress={()=>showVersion(r.id)} accessibilityRole="button" testID={`artifact-version-${i+1}`}><Text style={{color:version===r.id?colors.primary:colors.textMuted}}>v{i+1}</Text></TouchableOpacity>)}</ScrollView>}
-    {preview?<DocumentReadView key={version || 'draft'} text={text} initialFormatted={format==='markdown'}/>:<TextInput value={text} onChangeText={setText} multiline maxLength={160000} placeholder="Write or paste your content" placeholderTextColor={colors.textMuted} style={[s.editor,{color:colors.text,borderColor:colors.border}]} testID="artifact-text"/>}
+    {preview?<ArtifactPreview key={version || 'draft'} format={format} text={text} title={title} language={artifact?.language}/>:<TextInput value={text} onChangeText={setText} multiline maxLength={160000} placeholder="Write or paste your content" placeholderTextColor={colors.textMuted} style={[s.editor,{color:colors.text,borderColor:colors.border}]} testID="artifact-text"/>}
     {!!artifact&&<ArtifactExportBar format={format} busy={busy} dirty={dirty} runExport={runExport}/>}
     {!!artifact&&<ArtifactHistoryActions artifact={artifact} version={version} expected={expected} busy={busy} dirty={dirty} restore={save}/>}
 
@@ -139,7 +152,7 @@ export function ArtifactsScreen(){
       <TextInput value={query} onChangeText={setQuery} placeholder="Search artifacts" placeholderTextColor={colors.textMuted} style={[s.input,{color:colors.text,borderColor:colors.border}]}/>
       <FlatList data={artifacts.filter(a=>a.title.toLowerCase().includes(query.trim().toLowerCase()))} keyExtractor={a=>a.id} keyboardShouldPersistTaps="handled"
         ListEmptyComponent={<Text style={[s.note,{color:colors.textMuted}]}>No matching artifacts. Create a draft or save a completed ordinary chat reply.</Text>}
-        renderItem={({item:a})=><View style={[s.bar,s.item,{borderColor:colors.border}]}><TouchableOpacity style={s.flex} onPress={()=>setSelected(a.id)} accessibilityRole="button"><Text style={[s.heading,{color:colors.text}]}>{a.title}</Text><Text style={[s.note,{color:colors.textMuted}]}>{a.format} · {a.revisions.length} versions</Text></TouchableOpacity><TouchableOpacity onPress={()=>remove(a)} accessibilityRole="button" accessibilityLabel={`Delete ${a.title}`}><Text style={{color:colors.error}}>Delete</Text></TouchableOpacity></View>}/>
+        renderItem={({item:a})=><View style={[s.bar,s.item,{borderColor:colors.border}]}><TouchableOpacity style={s.flex} onPress={()=>setSelected(a.id)} accessibilityRole="button"><Text style={[s.heading,{color:colors.text}]}>{a.title}</Text><Text style={[s.note,{color:colors.textMuted}]}>{a.format==='code'&&a.language?a.language:a.format} · {a.revisions.length} versions</Text></TouchableOpacity><TouchableOpacity onPress={()=>remove(a)} accessibilityRole="button" accessibilityLabel={`Delete ${a.title}`}><Text style={{color:colors.error}}>Delete</Text></TouchableOpacity></View>}/>
     </>}
   </SafeAreaView>;
 }
