@@ -112,7 +112,7 @@ import { useShellNav } from '../design/useShellNav';
 import { AppReducedMotion } from '../design/AppReducedMotion'; // the motion choice for every reanimated animation
 import { BESIDE, TabletChatRoute } from '../tablet/besideRoutes'; // on tablets and foldables, a pane beside the chat and the work screens
 import { useMotionReduced } from '../design/motion';
-import { MoreScreen, AgentsScreen, ShellTopBar } from '../shell';
+import { MoreScreen, AgentsScreen } from '../shell'; import { phoneTopBarOptions } from '../phone/phoneTopBar';
 import { ToolsTabScreen } from '../phone/ToolsTabScreen';
 import { openAppLink } from './appLinks';
 import { RecorderScreen } from '../atlasRecorder/RecorderScreen';
@@ -209,8 +209,6 @@ const TAB_PAGES: Partial<Record<NavItemId, React.ComponentType<any>>> = {
   brief: DailyBriefScreen, agents: AgentsScreen, more: MoreScreen, tools: ToolsTabScreen, // Tools is a page so the phone bar stays; Artifacts and Tasks open full screens
 };
 // On a phone every main page carries the Atlantis top bar (mark, place, active agent, emergency); More draws its own.
-const phoneTopBar = (phone: boolean, id: NavItemId, label: string) =>
-  (phone && id !== 'more' && TAB_PAGES[id] ? { headerShown: true, header: () => <ShellTopBar title={label} /> } : {});
 const TAB_TEST_IDS: Record<string, string> = {
   HomeTab: 'home-tab', ChatsTab: 'chats-tab', ProjectsTab: 'projects-tab', ModelsTab: 'models-tab', SettingsTab: 'settings-tab',
 };
@@ -286,7 +284,7 @@ const MainTabs: React.FC = () => {
               options={{
                 tabBarLabel: item.label,
                 tabBarButtonTestID: TAB_TEST_IDS[item.route] ?? `${id}-tab`,
-                ...phoneTopBar(shell.kind === 'phone', id, item.label),
+                ...phoneTopBarOptions(id, shell.kind === 'phone'),
                 ...(shown ? {} : { tabBarButton: () => null, tabBarItemStyle: { display: 'none' as const } }),
               }}
               listeners={({ navigation }) => ({
