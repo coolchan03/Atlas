@@ -21,12 +21,16 @@ interface PracticeState extends PracticeWorkspace {
   moveDeviceRecordsTo: (projectId: string) => number;
 }
 
+const emptyWorkspace = (): PracticeWorkspace => ({ clients: [], business: '', letterTemplate: DEFAULT_LETTER_TEMPLATE, setupDone: [], idealClient: '' });
+/** Read-only stand-in for a project with no records yet. One object, so a screen reading it does not see a change on every render. */
+const EMPTY_WORKSPACE: PracticeWorkspace = emptyWorkspace();
+
 export const usePractice = create<PracticeState>()(persist((set, get) => ({
   clients: [], business: '', letterTemplate: DEFAULT_LETTER_TEMPLATE, setupDone: [], idealClient: '',
   getWorkspace: (projectId) => {
     const state = get();
     if (!projectId) return state;
-    return useProjectStore.getState().getProject(projectId)?.practiceWorkspace ?? emptyWorkspace();
+    return useProjectStore.getState().getProject(projectId)?.practiceWorkspace ?? EMPTY_WORKSPACE;
   },
   add: (c, projectId) => {
     const workspace = get().getWorkspace(projectId);
@@ -71,7 +75,6 @@ export function mergeWorkspaces(device: PracticeWorkspace, project: PracticeWork
   };
 }
 
-const emptyWorkspace = (): PracticeWorkspace => ({ clients: [], business: '', letterTemplate: DEFAULT_LETTER_TEMPLATE, setupDone: [], idealClient: '' });
 function updateWorkspace(set: (partial: Partial<PracticeState> | ((state: PracticeState) => Partial<PracticeState>)) => void, projectId: string | undefined, update: (workspace: PracticeWorkspace) => PracticeWorkspace): void {
   if (!projectId) { set((state) => update(state)); return; }
   const project = useProjectStore.getState().getProject(projectId);
