@@ -11,9 +11,9 @@ import { SETUP_CHECKLIST, pricing } from './practiceKit';
 import { usePractice } from './practiceStore';
 import { draftOutreach } from './practiceWriting';
 
-export const DeadlinesTab: React.FC = () => {
+export const DeadlinesTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
   const styles = useThemedStyles(createStyles);
-  const clients = usePractice((s) => s.clients);
+  const clients = usePractice((s) => s.getWorkspace(projectId).clients);
   const soon = deadlinesSoon(clients, Date.now(), 60);
   return (
     <View style={styles.box} testID="practice-deadlines">
@@ -25,14 +25,15 @@ export const DeadlinesTab: React.FC = () => {
   );
 };
 
-export const SetupTab: React.FC = () => {
+export const SetupTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
   const styles = useThemedStyles(createStyles);
-  const { setupDone, business, letterTemplate, set } = usePractice();
-  const toggle = (id: string) => set({ setupDone: setupDone.includes(id) ? setupDone.filter((x) => x !== id) : [...setupDone, id] });
+  const { setupDone, business, letterTemplate } = usePractice((s) => s.getWorkspace(projectId));
+  const set = usePractice((s) => s.set);
+  const toggle = (id: string) => set({ setupDone: setupDone.includes(id) ? setupDone.filter((x) => x !== id) : [...setupDone, id] }, projectId);
   return (
     <View style={styles.box} testID="practice-setup">
       <Text style={styles.meta}>A starting list, not legal or tax advice. Rules differ by state, so check each step for yours.</Text>
-      <TextInput value={business} onChangeText={(t) => set({ business: t.slice(0, 120) })} placeholder="Your business name" style={styles.input} accessibilityLabel="Business name" testID="practice-business" />
+      <TextInput value={business} onChangeText={(t) => set({ business: t.slice(0, 120) }, projectId)} placeholder="Your business name" style={styles.input} accessibilityLabel="Business name" testID="practice-business" />
       {SETUP_CHECKLIST.map((item) => (
         <View key={item.id} style={styles.item}>
           <TouchableOpacity onPress={() => toggle(item.id)} accessibilityRole="checkbox" accessibilityState={{ checked: setupDone.includes(item.id) }} testID={`practice-setup-${item.id}`}>
@@ -44,7 +45,7 @@ export const SetupTab: React.FC = () => {
       ))}
       <Text style={styles.label}>Engagement letter template</Text>
       <Text style={styles.meta}>Fill-ins: {'{{client}} {{date}} {{services}} {{fee}} {{your_name}} {{business}}'}</Text>
-      <TextInput value={letterTemplate} onChangeText={(t) => set({ letterTemplate: t.slice(0, 20000) })} multiline style={[styles.input, styles.multi]} accessibilityLabel="Letter template" testID="practice-template" />
+      <TextInput value={letterTemplate} onChangeText={(t) => set({ letterTemplate: t.slice(0, 20000) }, projectId)} multiline style={[styles.input, styles.multi]} accessibilityLabel="Letter template" testID="practice-template" />
     </View>
   );
 };
@@ -86,9 +87,10 @@ export const PricingTab: React.FC = () => {
   );
 };
 
-export const FindClientsTab: React.FC = () => {
+export const FindClientsTab: React.FC<{ projectId?: string }> = ({ projectId }) => {
   const styles = useThemedStyles(createStyles);
-  const { clients, idealClient, business, set } = usePractice();
+  const { clients, idealClient, business } = usePractice((s) => s.getWorkspace(projectId));
+  const set = usePractice((s) => s.set);
   const me = useAboutMe((s) => s.about.name);
   const leads = clients.filter((c) => c.stage === 'lead');
   const counts = pipeline(clients);
@@ -105,7 +107,7 @@ export const FindClientsTab: React.FC = () => {
     <View style={styles.box} testID="practice-find">
       <Text style={styles.text} testID="practice-pipeline">{`${counts.lead} leads, ${counts.proposal} proposals out, ${counts.active} clients.`}</Text>
       <Text style={styles.label}>Who you want as clients</Text>
-      <TextInput value={idealClient} onChangeText={(t) => set({ idealClient: t.slice(0, 1000) })} multiline placeholder="For example: restaurants and food trucks in Austin with under 20 staff, behind on their books" style={[styles.input, styles.multi]} accessibilityLabel="Ideal client" testID="practice-ideal" />
+      <TextInput value={idealClient} onChangeText={(t) => set({ idealClient: t.slice(0, 1000) }, projectId)} multiline placeholder="For example: restaurants and food trucks in Austin with under 20 staff, behind on their books" style={[styles.input, styles.multi]} accessibilityLabel="Ideal client" testID="practice-ideal" />
       {leads.length === 0 ? <Text style={styles.meta}>Add people as leads on the Clients tab, with a note on what you know about them, to draft a first message.</Text> : null}
       {leads.map((l) => (
         <View key={l.id} style={styles.item}>

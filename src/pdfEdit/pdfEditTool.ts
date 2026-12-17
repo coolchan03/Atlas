@@ -7,10 +7,10 @@ import { NativeModules } from 'react-native';
 import type { ToolDefinition } from '../services/tools/types';
 import { resolvePath } from '../atlasTools/deviceTools';
 import { editPdf, readSteps, type TextBox } from './pdfEdit';
+import { reserveEditedCopyPath } from '../documents/editedCopyPath';
+import { confirmEditedCopy } from '../documents/editApproval';
 
 const readBase64 = (path: string): Promise<string> => RNFS.readFile(path, 'base64');
-const dirOf = (p: string): string => p.slice(0, Math.max(0, p.lastIndexOf('/')));
-const stemOf = (p: string): string => p.slice(p.lastIndexOf('/') + 1).replace(/\.pdf$/i, '');
 
 export async function runPdfEditTool(args: Record<string, unknown>): Promise<string> {
   const given = typeof args.path === 'string' ? args.path.trim() : '';
@@ -33,8 +33,11 @@ export async function runPdfEditTool(args: Record<string, unknown>): Promise<str
     const why = e instanceof Error ? e.message : String(e);
     return /encrypted/i.test(why) ? 'Nothing was changed. This PDF is locked with a password.' : `Nothing was changed. ${why}`;
   }
-  const target = `${dirOf(path)}/${stemOf(path)} (edited).pdf`;
-  await RNFS.writeFile(target, result.base64, 'base64');
+  const review = steps.map((step) => JSON.stringify(step));
+  if (!(await confirmEditedCopy('PDF', path, review))) return 'The edit was declined. No copy was saved.';
+  const output = await reserveEditedCopyPath(path, (candidate) => RNFS.exists(candidate));
+  const target = output.path;
+  try { await RNFS.writeFile(target, result.base64, 'base64'); } finally { output.release(); }
   const note = result.changedWords ? ' The old words were taken out of the file, not covered, and the new ones are written in a standard font, so they can look a little different.' : '';
   return `Saved a copy: ${target}. I ${result.done.join(', ')}. The original is unchanged.${note}`;
 }

@@ -55,4 +55,19 @@ describe('experience and procedural memory', () => {
     expect(memory.saveProcedure({ topic: 'water', method: 'Check every number against the cited passage before accepting a claim', provenance: 'manager' })).toBe(false);
     expect(memory.procedures('water')).toMatchObject([{ status: 'unverified', provenance: 'manager' }]);
   });
+
+  it('isolates experiences and procedures for subjects studying the same topic', () => {
+    const memory = new MemoryLedger(memoryKnowledgeDb());
+    for (const subjectId of ['project-a', 'project-b']) {
+      memory.recordExperience({ subjectId, topic: 'water', attempt: 'boil safely', outcome: 'failed' });
+      memory.recordExperience({ subjectId, topic: 'water', attempt: 'boil safely', outcome: 'failed' });
+      expect(memory.saveProcedure({ subjectId, topic: 'water', method: `For ${subjectId}, cite each verified source before answering.`, provenance: 'manager' })).toBe(true);
+    }
+    expect(memory.repeatFailures('water', 2, 'project-a')).toEqual([{ attempt: 'boil safely', times: 2 }]);
+    expect(memory.repeatFailures('water', 2, 'project-b')).toEqual([{ attempt: 'boil safely', times: 2 }]);
+    expect(memory.repeatFailures('water', 2)).toEqual([]);
+    expect(memory.procedures('water', 20, 'project-a')).toHaveLength(1);
+    expect(memory.procedures('water', 20, 'project-b')).toHaveLength(1);
+    expect(memory.recentExperience('water', 10, 'project-a')).toHaveLength(2);
+  });
 });

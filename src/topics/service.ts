@@ -133,7 +133,7 @@ async function askUntil<T>(prompt: { system: string; user: string }, read: (raw:
     // A reply that was cut short is read as far as it goes (the last unfinished part is left out), so the lesson still advances.
     if (!value && cutShort) { const repaired = repairCutJson(raw); value = repaired ? read(repaired) : null; if (value) logger.warn(`[LESSON] ${what}: kept what was written before the cut (${repaired.length} characters)`); }
     if (value) return value;
-    logger.warn(`[LESSON] ${what}: the reply could not be read (try ${attempt + 1} of ${MAX_TRIES}); it began: ${raw.slice(0, 200).replace(/\s+/g, ' ')} ... and ended: ${raw.slice(-120).replace(/\s+/g, ' ')}`);
+    logger.warn(`[LESSON] ${what}: the reply could not be read (try ${attempt + 1} of ${MAX_TRIES}); ${raw.length} characters received.`);
   }
   throw new Error(`The AI did not write ${what} in a form Atlas can use. Try again, or use a bigger model.`);
 }

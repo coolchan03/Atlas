@@ -5,6 +5,7 @@
 import type { Message, RemoteServer } from '../types';
 import { useRemoteServerStore } from '../stores/remoteServerStore';
 import { usePrivacyLogStore, type PrivacyLogEntry } from '../stores/privacyLogStore';
+import { isSessionOnlyChat } from './tools/chatPrivacy';
 
 /** The host and port a server endpoint points at, without the scheme, path or any user:password part. */
 export function destinationOf(endpoint: string): string {
@@ -38,6 +39,7 @@ export function recordRemoteSend(conversationId: string, messages: Message[]): v
     serverName: active.server.name,
     destination: destinationOf(active.server.endpoint),
     modelId: active.modelId,
+    ephemeral: isSessionOnlyChat(conversationId),
     ...summarizeOutbound(messages),
   });
 }

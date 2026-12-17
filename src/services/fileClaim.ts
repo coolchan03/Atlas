@@ -3,7 +3,7 @@
  * failed or was declined. This notices that mismatch so the reply can say plainly that nothing was written. Pure, so it
  * is tested without a device.
  */
-const FILE_TOOLS = ['write_file', 'create_web_page', 'update_project_document'];
+const FILE_TOOLS = ['write_file', 'manage_document', 'create_web_page', 'update_project_document'];
 
 /** The reply claims that a file (or document) was made or saved. */
 export function claimsFileWork(text: string): boolean {
@@ -19,7 +19,7 @@ type ToolMessage = { role: string; toolName?: string; content: string };
 
 /** A file tool ran in this turn and reported success (saved, rewrote, added to). */
 export function fileWasWritten(messages: ToolMessage[]): boolean {
-  return messages.some((m) => m.role === 'tool' && FILE_TOOLS.includes(m.toolName ?? '') && /^(saved|rewrote|added to)\b/i.test(m.content.trim()));
+  return messages.some((m) => m.role === 'tool' && FILE_TOOLS.includes(m.toolName ?? '') && /^(saved|rewrote|added to|created|wrote|edited)\b/i.test(m.content.trim()));
 }
 
 export const NO_FILE_NOTE = '\n\n(Atlas: no file was created. The model said it saved one, but the file tool did not run or did not finish. Ask again, and check that Files is turned on for this chat under Tools.)';

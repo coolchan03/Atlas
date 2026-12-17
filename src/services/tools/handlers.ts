@@ -7,6 +7,7 @@ import DeviceInfo from 'react-native-device-info';
 import { ToolCall, ToolResult } from './types';
 import type { RagSearchResult } from '../rag';
 import logger from '../../utils/logger';
+import { diagnosticChatError } from './chatPrivacy';
 import { searchWeb } from './webSearchProviders';
 import { libraryToolAnswer } from '../../atlasTools/offlineLibrary';
 import * as DT from '../../atlasTools/deviceTools';
@@ -29,6 +30,7 @@ import { PLAN_FIRST_MESSAGE, hasPlan, markPlanned } from '../../coding/bigTaskPl
 import { isBigTask } from '../../coding/codingChat';
 import { pathForChat } from '../../coding/workFolder';
 import { EXTRA_TOOL_IDS, runExtraTool } from './extraTools';
+import { runManageDocument } from '../../documents/manageDocument';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
   const durationMs = Date.now() - start;
@@ -42,7 +44,7 @@ export async function executeToolCall(call: ToolCall): Promise<ToolResult> {
     const content = await dispatchTool(call);
     return makeResult(call, start, { content });
   } catch (error: any) {
-    logger.error(`[Tools] Error executing ${call.name}:`, error);
+    logger.error(`[Tools] Error executing ${call.name}:`, diagnosticChatError(call.context?.conversationId, error));
     return makeResult(call, start, { content: '', error: error.message || 'Tool execution failed' });
   }
 }
@@ -73,7 +75,22 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'create_document' || call.name === 'create_spreadsheet' || call.name === 'create_presentation') return (await import('../../documents/officeCreate')).runOfficeCreateTool(call.name, call.arguments ?? {});
   if (call.name === 'edit_document' || call.name === 'edit_spreadsheet' || call.name === 'edit_presentation') return (await import('../../documents/documentEdit')).runDocumentEditTool(call.arguments ?? {}, call.name);
   if (call.name === 'youtube_transcript') return (await import('../../youtube/fetchTranscript')).runYoutubeTool(call.arguments ?? {});
-  if (call.name === 'statement_to_csv') return (await import('../../accounting/statementTool')).runStatementTool(call.arguments ?? {});
+  if (call.name === 'statement_to_csv') return (await import('../../accounting/statementTool')).runStatementTool(call.arguments ?? {}, call.context?.conversationId);
+  if (call.name === 'activate_skill') {
+    const name = requireString(call, 'skill')?.trim().toLowerCase().replace(/^\//, '');
+    if (!name) throw new Error('Choose a skill from the available skills list.');
+    if (!call.context?.conversationId) throw new Error('An active chat is required to load a skill.');
+    const conversation = require('../../stores/chatStore').useChatStore.getState().conversations
+      .find((item: { id: string }) => item.id === call.context?.conversationId);
+    if (!conversation) throw new Error('This chat no longer exists; no skill was loaded.');
+    const skill = require('../../skills/agentSkills').skillsFor(conversation.agentId)
+      .find((item: { name: string; enabled: boolean }) => item.enabled && item.name === name);
+    if (!skill) throw new Error(`The skill "${name}" is not enabled for this chat.`);
+    return require('../../skills/selectSkills').skillInstructions(
+      skill, String(call.arguments?.request ?? ''),
+      require('../../stores/appStore').useAppStore.getState().settings.contextLength || 4096,
+    );
+  }
   if (call.name === 'game_sheet') return (await import('../../game/gameSheetTool')).runGameSheetTool(call.arguments ?? {});
   if (call.name === 'build_mini_app') return (await import('../../miniapp/miniApp')).runMiniAppTool(call.arguments ?? {});
   if (call.name === 'people_crm') return (await import('../../crm/crmTool')).runCrmTool(call.arguments ?? {});
@@ -88,6 +105,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
       .find((item: { id: string }) => item.id === call.context?.conversationId);
     return require('../chat/attachmentReader').readConversationAttachment(conversation, attachmentId, Number(call.arguments?.offset) || 0);
   }
+  if (call.name === 'manage_document') return runManageDocument(call.arguments ?? {}, call.context?.conversationId);
   // Research-library tools (library_search, library_read ...) live in their own module.
   if (call.name.startsWith('library_')) return (await import('../researchLibrary/tools')).runLibraryTool(call.name, call.arguments, call.context?.projectId);
   // Coding tasks write files into the workspace and reply with paths only (see src/coding/codingTool.ts).
@@ -152,10 +170,10 @@ async function dispatchTool(call: ToolCall): Promise<string> {
       if (!p) throw new Error('Missing required parameter: path');
       const body = arg(call, 'content');
       if (typeof body !== 'string' || !body.trim()) return EMPTY_WRITE;
-      return DT.writeFile(await pathForChat(p, call.context?.conversationId), body, call.arguments?.append === true || call.arguments?.append === 'true');
+      return DT.writeFile(await pathForChat(p, call.context?.conversationId), body, { append: call.arguments?.append === true || call.arguments?.append === 'true', conversationId: call.context?.conversationId });
     }
     case 'create_web_page':
-      return DT.createWebPage(String(call.arguments?.name ?? 'site'), String(call.arguments?.html ?? ''));
+      return DT.createWebPage(String(call.arguments?.name ?? 'site'), String(call.arguments?.html ?? ''), call.context?.conversationId);
     case 'open_file': {
       const p = requireString(call, 'path');
       if (!p) throw new Error('Missing required parameter: path');
@@ -437,7 +455,7 @@ async function handleReadUrl(rawUrl: string, MAX_CHARS = 4000, signal?: AbortSig
 
     return text.length > MAX_CHARS ? `${text.slice(0, MAX_CHARS)}\n\n[Content truncated]` : text;
   } catch (e: any) {
-    logger.error(`[Tools] read_url FAILED for "${url}": ${e?.message || e}`);
+    logger.error(`[Tools] read_url FAILED (${e?.name || 'Error'})`);
     throw e;
   } finally { clearTimeout(timeout); }
 }

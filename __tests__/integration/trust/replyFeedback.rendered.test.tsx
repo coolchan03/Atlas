@@ -17,9 +17,11 @@ it('saves "Wrong" from the reply menu to the review list, and only an approval a
   const { createAssistantMessage } = require('../../utils/factories');
   const { ApprovalsScreen } = require('../../../src/screens/ApprovalsScreen');
   const { useReplyFeedback } = require('../../../src/services/replyFeedback');
+  const { useChatStore } = require('../../../src/stores/chatStore');
 
+  const conversationId = useChatStore.getState().createConversation('m1', 'Personal chat');
   const message = createAssistantMessage('The office opens at 9.');
-  const reply = rtl.render(React.createElement(ChatMessage, { message }));
+  const reply = rtl.render(React.createElement(ChatMessage, { message, conversationId }));
   // Feedback is in the long-press menu: press and hold the reply, then choose Wrong.
   rtl.fireEvent(reply.getByTestId('assistant-message'), 'longPress');
   await rtl.act(async () => { rtl.fireEvent.press(reply.getByTestId('action-feedback-wrong')); });

@@ -1,10 +1,13 @@
 import { installNativeBoundary } from '../../harness/nativeBoundary';
+import { approveEditedCopy } from '../../harness/approveEditedCopy';
 
 const SLIDE = '<p:sld><a:p><a:r><a:t>Launch date</a:t></a:r></a:p><a:p><a:r><a:t>March 3</a:t></a:r></a:p></p:sld>';
 const archive = (files: Record<string, string>) => JSON.stringify({ files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, Buffer.from(v).toString('base64')])) });
 const unpack = (raw: string): Record<string, string> => Object.fromEntries(Object.entries(JSON.parse(raw).files as Record<string, string>).map(([k, v]) => [k, Buffer.from(v, 'base64').toString('utf8')]));
 
 describe('edit a PowerPoint deck', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   it('changes the words in a copy, keeps the other parts, and leaves the original as it was', async () => {
     installNativeBoundary({ fs: true });
     const RNFS = require('react-native-fs');
@@ -12,7 +15,9 @@ describe('edit a PowerPoint deck', () => {
     const original = `${RNFS.DocumentDirectoryPath}/launch.pptx`;
     await RNFS.writeFile(original, archive({ 'ppt/slides/slide1.xml': SLIDE, 'ppt/slideLayouts/slideLayout1.xml': '<layout/>' }), 'utf8');
 
+    const prompts = approveEditedCopy();
     const reply: string = await editPresentation(original, [{ old: 'March 3', new: 'April 14' }]);
+    expect(prompts[0].message).toContain('Replace “March 3” with “April 14”');
     expect(reply).toContain('Changed 1 piece of slide text');
     expect(reply).toContain('launch (edited).pptx');
 

@@ -36,13 +36,39 @@ test('the tool reads the newest attached document of the open chat and saves the
   const expected = processStatement({ fileName: 'dec.pdf', pages: [{ source: 'text', text: STATEMENT }] }, emptyRules(), { year: 2026 });
   jest.spyOn(documentService, 'withLocalCopy').mockImplementation(withLocalPdf as typeof documentService.withLocalCopy);
   jest.spyOn(require('../../../src/accounting/bankStatements/readOnDevice'), 'readStatementOnDevice').mockResolvedValue(expected);
-  const reply = await runStatementTool({ year: '2026' });
+  const reply = await runStatementTool({ year: '2026' }, id);
   expect(reply).toMatch(/Read 3 transactions from "dec\.pdf"/);
   expect(reply).toMatch(/Ties out:/);
   expect(reply).toContain('| Date | Full bank description | Vendor/customer (guess) | Account/category (guess) | Amount |');
   expect(written[0].path).toBe('Statements/dec.csv');
   expect(written[0].content.split('\n')[0]).toBe('Date (MM/DD/YYYY),Full bank description,Vendor/customer (guess),Account/category (guess),Amount');
   expect(written[0].content).toContain('12/02/2026');
+});
+
+test('the tool reads attachments from the originating chat if the person has switched chats mid-generation', async () => {
+  const originId = useChatStore.getState().createConversation('m', 'Origin');
+  const visibleId = useChatStore.getState().createConversation('m', 'Currently open');
+  useChatStore.getState().addMessage(originId, { role: 'user', content: 'convert origin', attachments: [{ id: 'origin-file', type: 'document', uri: 'file:///origin.pdf', fileName: 'origin.pdf', textContent: STATEMENT }] });
+  useChatStore.getState().addMessage(visibleId, { role: 'user', content: 'other statement', attachments: [{ id: 'visible-file', type: 'document', uri: 'file:///visible.pdf', fileName: 'visible.pdf', textContent: STATEMENT }] });
+  useChatStore.getState().setActiveConversation(visibleId);
+  const { documentService } = require('../../../src/services/documentService');
+  const expected = processStatement({ fileName: 'origin.pdf', pages: [{ source: 'text', text: STATEMENT }] }, emptyRules(), { year: 2026 });
+  const copy = jest.spyOn(documentService, 'withLocalCopy').mockImplementation(withLocalPdf as typeof documentService.withLocalCopy);
+  jest.spyOn(require('../../../src/accounting/bankStatements/readOnDevice'), 'readStatementOnDevice').mockResolvedValue(expected);
+
+  const reply = await runStatementTool({ year: '2026' }, originId);
+
+  expect(copy).toHaveBeenCalledWith('file:///origin.pdf', 'origin.pdf', expect.any(Function));
+  expect(reply).toContain('Read 3 transactions from "origin.pdf"');
+  copy.mockRestore();
+});
+
+test('the tool does not borrow an active chat attachment when it has no conversation scope', async () => {
+  const id = useChatStore.getState().createConversation('m', 'Visible chat');
+  useChatStore.getState().setActiveConversation(id);
+  useChatStore.getState().addMessage(id, { role: 'user', content: 'statement', attachments: [{ id: 'visible-file', type: 'document', uri: 'file:///visible.pdf', fileName: 'visible.pdf', textContent: STATEMENT }] });
+
+  expect(await runStatementTool({})).toMatch(/No statement is attached/);
 });
 
 test('a mixed selectable and scanned PDF uses the page reader even when it has selectable text', async () => {
@@ -53,7 +79,7 @@ test('a mixed selectable and scanned PDF uses the page reader even when it has s
   const expected = processStatement({ fileName: 'dec.pdf', pages: [{ source: 'text', text: STATEMENT }] }, emptyRules(), { year: 2026 });
   const copy = jest.spyOn(documentService, 'withLocalCopy').mockImplementation(withLocalPdf as typeof documentService.withLocalCopy);
   const reader = jest.spyOn(require('../../../src/accounting/bankStatements/readOnDevice'), 'readStatementOnDevice').mockResolvedValue(expected);
-  await runStatementTool({ year: '2026' });
+  await runStatementTool({ year: '2026' }, id);
   expect(copy).toHaveBeenCalledWith('file:///s.pdf', 'dec.pdf', expect.any(Function));
   expect(reader).toHaveBeenCalledWith({ name: 'dec.pdf', path: '/local/dec.pdf' }, { year: 2026 });
   copy.mockRestore();
@@ -65,7 +91,7 @@ test('a scanned PDF with no text and a chat with nothing attached each say what 
   const id = useChatStore.getState().createConversation('m');
   useChatStore.getState().setActiveConversation(id);
   useChatStore.getState().addMessage(id, { role: 'user', content: 'x', attachments: [{ id: 'a1', type: 'document', uri: 'file:///s.pdf', fileName: 'scan.pdf', textContent: '' }] });
-  expect(await runStatementTool({})).toMatch(/Could not read/);
+  expect(await runStatementTool({}, id)).toMatch(/Could not read/);
 });
 
 test('chat CSV has the requested columns, signed amounts, and quoted full descriptions', () => {
@@ -97,7 +123,7 @@ test('a statement cut short to fit the chat is read again in full from its file'
   const id = useChatStore.getState().createConversation('m');
   useChatStore.getState().setActiveConversation(id);
   useChatStore.getState().addMessage(id, { role: 'user', content: 'convert', attachments: [{ id: 'a1', type: 'document', uri: 'file:///long.pdf', fileName: 'long.pdf', textContent: cut }] });
-  const reply = await runStatementTool({});
+  const reply = await runStatementTool({}, id);
   expect(copy).toHaveBeenCalledWith('file:///long.pdf', 'long.pdf', expect.any(Function));
   expect(read).toHaveBeenCalledWith({ name: 'long.pdf', path: '/local/long.pdf' }, { year: 2026 });
   expect(reply).toMatch(/Read 300 transactions/);

@@ -6,6 +6,8 @@ import type { AuthoritySource } from '../standards/authority';
 import { guideOverrules, readGuide } from '../standards/guide';
 
 export interface IngestInput {
+  /** Limits duplicate/conflict checks to reports belonging to this learning subject/project. */
+  subjectId?: string;
   topic: string;
   question: string;
   reportId: string;
@@ -64,7 +66,10 @@ export function ingestClaims(db: LearningKnowledgeDb, input: IngestInput): Inges
   const summary: IngestSummary = { added: 0, duplicates: 0, contradictions: 0, unsupported: 0, updates: 0 };
   // The known claims are read once for the whole report (and kept up to date below), not once per sentence: with thousands of claims that read and its comparison were the slow part.
   // Newest claims, plus every older claim that shares a distinctive word with this report, so an old conflict is not missed.
-  const byId = new Map([...db.knownClaims(input.topic), ...db.knownClaimsSharing(input.topic, input.reportText)].map((k) => [k.id, k]));
+  const byId = new Map([
+    ...db.knownClaims(input.topic, 300, input.subjectId),
+    ...db.knownClaimsSharing(input.topic, input.reportText, input.subjectId === undefined ? 2000 : { limit: 2000, subjectId: input.subjectId }),
+  ].map((k) => [k.id, k]));
   let known = [...byId.values()];
   claimSentences(input.reportText).forEach((sentence, index) => {
     const id = `${input.reportId}:claim:${index + 1}`;

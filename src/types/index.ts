@@ -1,3 +1,5 @@
+import type { PracticeWorkspace } from '../practice/types';
+
 // Model source and credibility types
 export type ModelSource = 'lmstudio' | 'official' | 'verified-quantizer' | 'community';
 
@@ -463,6 +465,10 @@ export interface Project {
   course?: 'language';
   /** What the project is for (school, work...): sets its starting instructions and quick starts. Omitted = general. */
   kind?: 'general' | 'school' | 'work' | 'business' | 'writing' | 'therapy';
+  /** Structured lead, client and practice data. Project encryption includes this field. */
+  practiceWorkspace?: PracticeWorkspace;
+  /** Saved Business team Roundtables. Stored with the project so PIN protection and export scope apply. */
+  businessRoundtables?: import('../roundtable/engine').Session[];
   id: string;
   name: string;
   description: string;

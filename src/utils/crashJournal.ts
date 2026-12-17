@@ -13,6 +13,7 @@
 import RNFS from 'react-native-fs';
 import { AppState } from 'react-native';
 import { logIgnored } from './logIgnored';
+import { redactForSharing } from './explainError';
 
 const DIR = RNFS.DocumentDirectoryPath;
 export const JOURNAL_PATH = `${DIR}/atlas-crash-journal.log`;
@@ -35,6 +36,7 @@ let memoryProbe: (() => Promise<string>) | null = null;
 export const setJournalMemoryProbe = (probe: () => Promise<string>): void => { memoryProbe = probe; };
 
 const stamp = (): string => new Date().toISOString();
+const sanitizeJournalText = (text: string): string => text.split('\n').map((line) => redactForSharing(line)).join('\n');
 
 async function appendNow(chunk: string): Promise<void> {
   await RNFS.appendFile(JOURNAL_PATH, chunk, 'utf8').catch(logIgnored('crashJournal append'));
@@ -58,7 +60,7 @@ export function journal(level: 'log' | 'warn' | 'error', message: string): void 
   if (!started) return;
   try {
     if (level === 'log' && !KEEP.test(message)) return;
-    pending.push(`${stamp()} ${level.toUpperCase()} ${message.slice(0, 2000)}\n`);
+    pending.push(`${stamp()} ${level.toUpperCase()} ${redactForSharing(message).slice(0, 2000)}\n`);
     if (!flushTimer) flushTimer = setTimeout(flush, FLUSH_MS);
   } catch { /* logging must never break the app */ }
 }
@@ -96,7 +98,7 @@ async function rotateJournals(): Promise<void> {
 export function journalEvent(message: string): void {
   if (!started) return;
   try {
-    pending.push(`${stamp()} EVENT ${message.slice(0, 2000)}\n`);
+    pending.push(`${stamp()} EVENT ${redactForSharing(message).slice(0, 2000)}\n`);
     if (!flushTimer) flushTimer = setTimeout(flush, FLUSH_MS);
   } catch { /* logging must never break the app */ }
 }
@@ -137,7 +139,11 @@ export async function readPreviousJournal(maxBytes = 200 * 1024): Promise<string
   for (let n = 1; n <= KEEP_LAUNCHES; n++) {
     if (!(await RNFS.exists(previousPath(n)).catch(() => false))) continue;
     const text = await RNFS.readFile(previousPath(n), 'utf8').catch(() => '');
-    if (text) parts.push(`######## ${n === 1 ? 'The launch before this one' : String(n).concat(' launches ago')} ########\n${text.slice(-Math.floor(maxBytes / 2))}`);
+    if (text) {
+      const sanitized = sanitizeJournalText(text);
+      if (sanitized !== text) await RNFS.writeFile(previousPath(n), sanitized, 'utf8').catch(logIgnored('crashJournal sanitize'));
+      parts.push(`######## ${n === 1 ? 'The launch before this one' : String(n).concat(' launches ago')} ########\n${sanitized.slice(-Math.floor(maxBytes / 2))}`);
+    }
   }
   return parts.length ? parts.join('\n\n').slice(-maxBytes) : null;
 }

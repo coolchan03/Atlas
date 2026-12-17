@@ -1,5 +1,6 @@
 import { appVersionLabel } from './appVersion';
 import { journal, journalFatal, setJournalMemoryProbe, startCrashJournal } from './crashJournal';
+import { omitSessionOnlyDiagnostics } from './diagnosticPrivacy';
 
 type Logger = { log: (...a: unknown[]) => void; warn: (...a: unknown[]) => void; error: (...a: unknown[]) => void };
 
@@ -13,6 +14,7 @@ const show = (a: unknown): string => {
 export function installReleaseJournal(logger: Logger): void {
   const base = { log: logger.log, warn: logger.warn, error: logger.error };
   const tap = (level: 'log' | 'warn' | 'error') => (...args: unknown[]) => {
+    if (omitSessionOnlyDiagnostics()) return;
     base[level](...args);
     journal(level, args.map(show).join(' '));
   };
@@ -29,10 +31,12 @@ export function installReleaseJournal(logger: Logger): void {
   if (utils) {
     const previousHandler = utils.getGlobalHandler?.();
     utils.setGlobalHandler?.((error, isFatal) => {
-      journalFatal(error);
+      journalFatal(omitSessionOnlyDiagnostics() ? new Error('A private or protected chat session encountered a fatal error.') : error);
       previousHandler?.(error, isFatal);
     });
     return;
   }
-  (globalThis as { addEventListener?: (type: string, fn: (e: { error?: unknown; message?: string }) => void) => void }).addEventListener?.('error', (e) => journalFatal(e.error ?? e.message));
+  (globalThis as { addEventListener?: (type: string, fn: (e: { error?: unknown; message?: string }) => void) => void }).addEventListener?.('error', (e) => {
+    journalFatal(omitSessionOnlyDiagnostics() ? new Error('A private or protected chat session encountered a fatal error.') : e.error ?? e.message);
+  });
 }

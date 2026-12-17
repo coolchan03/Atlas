@@ -53,6 +53,19 @@ describe('starting', () => {
     expect(hook.result.current.isTranscribing).toBe(false);
   });
 
+  it('does not put realtime transcript text in diagnostic logs', async () => {
+    const transcript = 'My private account number is 123456789.';
+    const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { hook, emit } = load();
+    await rtl.act(async () => { await hook.result.current.startRecording(); });
+
+    emit({ text: transcript, isCapturing: true, recordingTime: 1 });
+
+    expect(log.mock.calls.flat().join(' ')).not.toContain(transcript);
+    expect(log.mock.calls.flat().join(' ')).toContain(`textLength=${transcript.length}`);
+    log.mockRestore();
+  });
+
   it('shows the final text at once when the minimum time already passed', async () => {
     const { hook, emit } = load();
     await rtl.act(async () => { await hook.result.current.startRecording(); });

@@ -1,6 +1,6 @@
 import { useProjectStore } from '../../src/stores/projectStore';
-import { applyProjectScope, withGroup, groupIsOn, TOOL_GROUPS, PROJECT_TOOL_IDS, toolsForConversation } from '../../src/services/tools/chatTools';
-import { AVAILABLE_TOOLS } from '../../src/services/tools';
+import { applyProjectScope, withGroup, groupIsOn, TOOL_GROUPS, PROJECT_TOOL_IDS, toolsForConversation, canonicalizeToolIds } from '../../src/services/tools/chatTools';
+import { AVAILABLE_TOOLS, getToolsAsOpenAISchema } from '../../src/services/tools';
 
 describe('tool permission groups', () => {
   it('only name tools that exist', () => {
@@ -15,9 +15,27 @@ describe('tool permission groups', () => {
     expect(on).toContain('web_search');
     expect(withGroup(on, files, false)).toEqual(['web_search']);
   });
+  it('lets the person enable or block model skill activation', () => {
+    expect(TOOL_GROUPS.find((g) => g.id === 'skills')?.tools).toEqual(['activate_skill']);
+    expect(withGroup([], ['activate_skill'], true)).toEqual(['activate_skill']);
+    expect(withGroup(['activate_skill'], ['activate_skill'], false)).toEqual([]);
+  });
+  it('migrates legacy file capabilities to one visible document capability', () => {
+    expect(canonicalizeToolIds(['web_search', 'read_file', 'write_file', 'edit_document', 'read_spreadsheet']))
+      .toEqual(['web_search', 'manage_document']);
+    expect(AVAILABLE_TOOLS.find((tool) => tool.id === 'manage_document')?.hidden).toBeFalsy();
+    for (const id of ['read_file', 'write_file', 'open_file', 'edit_document', 'read_spreadsheet']) {
+      expect(AVAILABLE_TOOLS.find((tool) => tool.id === id)?.hidden).toBe(true);
+    }
+    const ids = getToolsAsOpenAISchema(['read_file', 'write_file', 'manage_document']).map((tool) => tool.function.name);
+    expect(ids).toEqual(['manage_document']);
+  });
+  it('sends legacy chat document choices as one current capability', () => {
+    expect(toolsForConversation({ enabledTools: ['read_file', 'write_file', 'web_search'] })).toEqual(['manage_document', 'web_search']);
+  });
   it('keeps study, maths and project-document tools out of regular chats', () => {
-    const all = ['web_search', 'study_math', 'science_data', 'study_helpers', 'update_project_document', 'search_knowledge_base'];
-    expect(applyProjectScope(all, false)).toEqual(['web_search']);
+    const all = ['web_search', 'study_math', 'science_data', 'study_helpers', 'update_project_document', 'search_knowledge_base', 'practice_clients'];
+    expect(applyProjectScope(all, false)).toEqual(['web_search', 'practice_clients']);
   });
   it('gives a project chat only the project tools of its own kind, with nothing to switch on', () => {
     const school = applyProjectScope(['web_search'], true, 'school');
@@ -33,12 +51,22 @@ describe('tool permission groups', () => {
     expect(applyProjectScope([], true, 'work')).toContain('case_status');
   });
   it('applies to the tools a turn is sent with', () => {
-    useProjectStore.setState({ projects: [{ id: 'p1', name: 'Maths', kind: 'school' }, { id: 'p2', name: 'Therapy', kind: 'therapy' }] as never });
-    const tools = ['web_search', 'study_math'];
-    expect(toolsForConversation({ enabledTools: tools })).toEqual(['web_search']);
+    useProjectStore.setState({ projects: [{ id: 'p1', name: 'Maths', kind: 'school' }, { id: 'p2', name: 'Therapy', kind: 'therapy' }, { id: 'p3', name: 'My practice', kind: 'business' }] as never });
+    const tools = ['web_search', 'study_math', 'practice_clients'];
+    expect(toolsForConversation({ enabledTools: tools })).toEqual(['web_search', 'practice_clients']);
     expect(toolsForConversation({ enabledTools: tools, projectId: 'p1' })).toContain('study_math');
     expect(toolsForConversation({ enabledTools: [], projectId: 'p1' })).toEqual([]);
     expect(toolsForConversation({ enabledTools: tools, projectId: 'p2' })).not.toContain('study_math');
     expect(toolsForConversation({ enabledTools: ['web_search', 'study_math', 'search_knowledge_base'], projectId: 'p1', isPrivate: true })).toEqual(['web_search']);
+    expect(toolsForConversation({ projectId: 'p3' })).toContain('practice_clients');
+    expect(toolsForConversation({ projectId: 'p1' })).not.toContain('practice_clients');
+    expect(toolsForConversation({ enabledTools: ['practice_clients'] })).toContain('practice_clients');
+  });
+  it('hides device-wide persistent role tasks from session-only chats', () => {
+    const privateTools = toolsForConversation({
+      isPrivate: true,
+      enabledTools: ['calculator', 'start_role', 'role_status', 'answer_role', 'stop_role', 'needs_person'],
+    });
+    expect(privateTools).toEqual(['calculator']);
   });
 });

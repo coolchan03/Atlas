@@ -7,9 +7,10 @@
 
 import logger from '../utils/logger';
 import { createSSELineProcessor } from './httpClientSSE';
+import { safeEndpointForLog } from './httpClientUtils';
 
 export { parseOpenAIMessage, parseAnthropicMessage, parseSSEStream } from './httpClientSSE';
-export { imageToBase64DataUrl, isPrivateNetworkEndpoint, testEndpoint, detectServerType } from './httpClientUtils';
+export { imageToBase64DataUrl, isPrivateNetworkEndpoint, safeEndpointForLog, testEndpoint, detectServerType } from './httpClientUtils';
 // The stream-message types live in httpClientTypes so httpClientSSE can import them without
 // importing this file (which imports SSE) — that would be a cycle. Imported for internal use here
 // and re-exported for back-compat.
@@ -45,6 +46,11 @@ const DEFAULT_RETRIES = 0;
 const DEFAULT_RETRY_DELAY = 1000; // 1 second
 
 const SAFE_TO_REPEAT = new Set(['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']);
+
+/** Server error bodies can echo a request, so expose only the status and body length to callers and persistent logs. */
+function httpError(status: number, body: string): Error {
+  return new Error(body ? `HTTP ${status}: server returned an error body (${body.length} characters)` : `HTTP ${status}: Unknown error`);
+}
 
 /** Reads the response body (JSON when the server says so, else text). */
 async function readBody<T>(response: Response): Promise<T> {
@@ -86,7 +92,7 @@ export async function fetchWithTimeout<T = unknown>(
 
       if (!response.ok) {
         const errorText = await response.text().catch(() => 'Unknown error');
-        throw new Error(`HTTP ${response.status}: ${errorText}`);
+        throw httpError(response.status, errorText === 'Unknown error' ? '' : errorText);
       }
       return await readBody<T>(response);
     } catch (error) {
@@ -121,7 +127,7 @@ export async function createStreamingRequest(
   onEvent: (event: SSEEvent) => void
 ): Promise<void> {
   const { body, headers = {}, timeout = 300000, signal } = req;
-  logger.log('[HttpClient] Creating streaming request to:', url);
+  logger.log('[HttpClient] Creating streaming request to:', safeEndpointForLog(url));
   return new Promise((resolve, reject) => {
     // XMLHttpRequest is required for SSE streaming in React Native as fetch
     // does not support real-time streaming with progress events.
@@ -168,10 +174,8 @@ export async function createStreamingRequest(
             reject(err);
           }
         } else {
-          // Log the full server error body — a bare "HTTP 400" is undiagnosable; the body
-          // (e.g. llama.cpp's "failed to parse grammar") is what tells you what to fix.
-          logger.error(`[HttpClient] HTTP ${xhr.status} error body: ${xhr.responseText || '(empty)'}`);
-          reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText || 'Unknown error'}`));
+          logger.error(`[HttpClient] HTTP ${xhr.status}; server error body length=${xhr.responseText.length}`);
+          reject(httpError(xhr.status, xhr.responseText));
         }
       }
     };
@@ -218,7 +222,7 @@ export async function createNDJSONStreamingRequest(
   onLine: (parsed: Record<string, unknown>) => void
 ): Promise<void> {
   const { body, headers = {}, timeout = 300000, signal } = req;
-  logger.log('[HttpClient] Creating NDJSON streaming request to:', url);
+  logger.log('[HttpClient] Creating NDJSON streaming request to:', safeEndpointForLog(url));
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest(); // NOSONAR
 
@@ -281,10 +285,8 @@ export async function createNDJSONStreamingRequest(
           }
           resolve();
         } else {
-          // Log the full server error body — a bare "HTTP 400" is undiagnosable; the body
-          // (e.g. llama.cpp's "failed to parse grammar") is what tells you what to fix.
-          logger.error(`[HttpClient] HTTP ${xhr.status} error body: ${xhr.responseText || '(empty)'}`);
-          reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText || 'Unknown error'}`));
+          logger.error(`[HttpClient] HTTP ${xhr.status}; server error body length=${xhr.responseText.length}`);
+          reject(httpError(xhr.status, xhr.responseText));
         }
       }
     };

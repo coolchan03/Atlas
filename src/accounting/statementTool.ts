@@ -107,9 +107,11 @@ export function describeProcessedStatement(name: string, result: StatementResult
   return lines.join('\n');
 }
 
-function attachedStatement(fileName: string): { name: string; text: string; uri?: string; type: 'document' | 'image' } | null {
+function attachedStatement(fileName: string, conversationId?: string): { name: string; text: string; uri?: string; type: 'document' | 'image' } | null {
   const chat = useChatStore.getState();
-  const conversation = chat.conversations.find((c) => c.id === chat.activeConversationId);
+  // A tool without a conversation scope must never borrow whichever chat happens to be open.
+  if (!conversationId) return null;
+  const conversation = chat.conversations.find((c) => c.id === conversationId);
   const want = fileName.trim().toLowerCase();
   for (const message of [...(conversation?.messages ?? [])].reverse()) {
     for (const a of message.attachments ?? []) {
@@ -139,9 +141,9 @@ async function statementFromAttachment(found: NonNullable<ReturnType<typeof atta
   return processStatement({ fileName: found.name, pages: [{ text, source: 'text' }] }, emptyRules(), { year: sourceYear });
 }
 
-export async function runStatementTool(args: Record<string, unknown>): Promise<string> {
+export async function runStatementTool(args: Record<string, unknown>, conversationId?: string): Promise<string> {
   const pasted = String(args.text ?? '').trim();
-  const found = pasted ? { name: 'the pasted text', text: pasted, type: 'document' as const } : attachedStatement(String(args.file_name ?? ''));
+  const found = pasted ? { name: 'the pasted text', text: pasted, type: 'document' as const } : attachedStatement(String(args.file_name ?? ''), conversationId);
   if (!found) return 'No statement is attached to this chat. Attach the PDF with the paperclip, or paste its text, then ask again.';
   const year = Number(args.year) || undefined;
   let statement: StatementResult;
@@ -158,6 +160,6 @@ export async function runStatementTool(args: Record<string, unknown>): Promise<s
   const stem = (found.name.replace(/\.[^.]+$/, '') || 'statement').replace(/[^\w.-]+/g, '_');
   const DT = require('../atlasTools/deviceTools') as typeof import('../atlasTools/deviceTools');
   const csv = statementCsvForChat(statement);
-  const saved = await DT.writeFile(`Statements/${stem}.csv`, csv).catch((e: unknown) => `The CSV could not be saved: ${e instanceof Error ? e.message : 'unknown error'}.`);
+  const saved = await DT.writeFile(`Statements/${stem}.csv`, csv, conversationId ? { conversationId } : false).catch((e: unknown) => `The CSV could not be saved: ${e instanceof Error ? e.message : 'unknown error'}.`);
   return `${describeProcessedStatement(found.name, statement)}\n\n${saved}`;
 }

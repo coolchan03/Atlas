@@ -32,6 +32,9 @@ export function redactSecrets(text: string): string {
     .replace(/\b(bearer|token|api[_-]?key|authorization|password|pin|secret)\b\s*[:=]?\s*(?:bearer\s+|basic\s+)?\S+/gi, '$1 [redacted]')
     .replace(/\b(sk|hf|ghp|gho|xox[abp])[-_][A-Za-z0-9_-]{8,}\b/g, '[redacted]')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]')
+    // Keep ordinary diagnostic values, but do not retain a Windows user's local file locations.
+    .replace(/\b[A-Za-z]:\\(?:[^\\/:*?"<>|\r\n]+\\)*[^\\/:*?"<>|\r\n]*\.[A-Za-z0-9]{1,10}\b/g, '[path]')
+    .replace(/\\\\[^\\\s]+\\[^\s"'<>|]+/g, '[path]')
     .replace(/(?:file:\/\/)?\/(?:storage|sdcard|data|home|Users|var)\/[^\s"'<>)]*/g, '[path]')
     .replace(/-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/g, '[location]');
 }

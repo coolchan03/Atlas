@@ -16,9 +16,9 @@ export function recordReportOutcome(agentId: string, reportId: string, outcome: 
   const { topic } = outcome;
   const note = outcome.note?.trim().slice(0, 600) || undefined;
   safely(() => {
-    memory.recordExperience({ topic, attempt: report.q, outcome: outcome.worked ? 'worked in practice' : 'did not work in practice', correction: note });
-    if (report.playbookIds?.length) playbook.credit(report.playbookIds, { passed: outcome.worked, reason: note });
-    if (!outcome.worked && note && note.length >= 20) playbook.add({ topic, kind: 'pitfall', text: `In practice: ${note.slice(0, 280)}`, source: 'outcome' });
+    memory.recordExperience({ subjectId: agentId, topic, attempt: report.q, outcome: outcome.worked ? 'worked in practice' : 'did not work in practice', correction: note });
+    if (report.playbookIds?.length) playbook.credit(report.playbookIds, { passed: outcome.worked, reason: note }, agentId);
+    if (!outcome.worked && note && note.length >= 20) playbook.add({ subjectId: agentId, topic, kind: 'pitfall', text: `In practice: ${note.slice(0, 280)}`, source: 'outcome' });
   }, undefined);
   L().patch(agentId, { reportLog: log.map((r) => (r.id === reportId ? { ...r, outcome: { worked: outcome.worked, note, at: Date.now() } } : r)) });
   return true;

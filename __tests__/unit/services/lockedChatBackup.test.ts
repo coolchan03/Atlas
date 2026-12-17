@@ -173,4 +173,32 @@ describe('locked chats in encrypted backups', () => {
     expect(kept.every((c: any) => c.protectedBlob !== 'plain text')).toBe(true);
     expect(kept.length).toBeLessThanOrEqual(1);
   });
+
+  it('never exports incognito conversations, including in an encrypted backup', async () => {
+    await setup();
+    fakeState.conversations.push({ ...chat('incognito1'), title: 'Temporary diary', isPrivate: true });
+    await encryptedChatStorage.setItem(KEY, JSON.stringify({ state: { conversations: fakeState.conversations, activeConversationId: null }, version: 0 }));
+
+    await exportBackup(PASSWORD);
+
+    const state = JSON.parse(JSON.parse(outerPlain).items[KEY]).state;
+    expect(state.conversations.map((conversation: any) => conversation.id)).not.toContain('incognito1');
+    expect(outerPlain).not.toContain('Temporary diary');
+    expect(outerPlain).not.toContain(SECRET);
+  });
+
+  it('does not restore an incognito conversation from an older encrypted backup', async () => {
+    await setup();
+    await exportBackup(PASSWORD);
+    const archive = JSON.parse(outerPlain);
+    const chatStore = JSON.parse(archive.items[KEY]);
+    chatStore.state.conversations.push({ ...chat('old-incognito'), title: 'Old temporary diary', isPrivate: true });
+    archive.items[KEY] = JSON.stringify(chatStore);
+    files.set('/picked/backup.atlasbackup', `atlasbackup:v1:${  b64(`${PASSWORD  }\u0000${  JSON.stringify(archive)}`)}`);
+
+    await importBackup(PASSWORD);
+
+    expect(disk.get(KEY)).not.toContain('old-incognito');
+    expect(disk.get(KEY)).not.toContain('Old temporary diary');
+  });
 });

@@ -3,7 +3,7 @@ import { Playbook, PlaybookBullet, playbookBlock, scoreOf, selectBullets, START_
 
 const T = 'Bakery pricing';
 const bullet = (over: Partial<PlaybookBullet>): PlaybookBullet => ({
-  id: over.id ?? 'pb:1', topic: T, kind: 'strategy', text: 'Compare realization with collection before changing rates',
+  id: over.id ?? 'pb:1', subjectId: '', topic: T, kind: 'strategy', text: 'Compare realization with collection before changing rates',
   helpful: 0, harmful: 0, uses: 0, status: 'active', source: 'test', model: null,
   createdAt: '2026-12-14T00:00:00Z', updatedAt: '2026-12-14T00:00:00Z', lastUsedAt: null, ...over,
 });
@@ -35,6 +35,23 @@ describe('playbook (ACE-style lessons with ExpeL counters)', () => {
     expect(again.added).toBe(false);
     expect(twin).toEqual({ id: 'street:f:1', added: false });
     expect(pb.list(T)[0].helpful).toBe(0);
+  });
+
+  it('keeps same-topic lessons separate and scopes selection, scoring and curation', () => {
+    const pb = new Playbook(memoryKnowledgeDb());
+    const a = pb.add({ subjectId: 'project-a', topic: T, kind: 'strategy', text: 'Check every price against the first project source.', source: 'manager' });
+    const b = pb.add({ subjectId: 'project-b', topic: T, kind: 'strategy', text: 'Check every price against the second project source.', source: 'manager' });
+    expect(pb.list(T, { subjectId: 'project-a' })).toHaveLength(1);
+    expect(pb.list(T, { subjectId: 'project-b' })).toHaveLength(1);
+    expect(pb.list(T)).toHaveLength(0);
+    const selectionA = pb.select(T, 'Check every price against the first project source.', { budgetTokens: 100, subjectId: 'project-a' });
+    expect(selectionA.ids).toContain(a.id);
+    expect(selectionA.ids).not.toContain(b.id);
+    expect(pb.credit([b.id], { passed: true }, 'project-a').helpful).toBe(0);
+    expect(pb.get(b.id)?.helpful).toBe(0);
+    pb.curate(T, 0, 'project-a');
+    expect(pb.list(T, { subjectId: 'project-a' })).toHaveLength(0);
+    expect(pb.list(T, { subjectId: 'project-b' })).toHaveLength(1);
   });
 
   it('keeps subjects apart', () => {

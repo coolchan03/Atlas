@@ -27,21 +27,23 @@ describe('the record of a tune', () => {
     const score = run.attempts.filter((a) => a.stage === 'score');
     expect(score.length).toBeGreaterThanOrEqual(1);
     expect(score.some((a) => a.outcome === 'accepted')).toBe(true);
-    expect(score.every((a) => a.promptChars > 0 && a.replyChars > 0 && a.replyHead.startsWith('TITLE: Rainy Window'))).toBe(true);
+    expect(score.every((a) => a.promptChars > 0 && a.replyChars > 0 && a.replyKind === 'score-like')).toBe(true);
     expect(run.attempts.some((a) => a.stage === 'title')).toBe(true);
     expect(composeRuns()).toHaveLength(1);
   });
 
-  it('prose instead of a score is recorded as rejected, with the checker\'s reason and how the reply began', async () => {
-    const out = await composeMusic('a rainy day jazz cafe', { ask: async () => 'Sure! Here is a lovely song about rain.' });
+  it('prose instead of a score is recorded as rejected without retaining the reply text', async () => {
+    const sensitiveReply = 'Sure! Here is a private lovely song about rain.';
+    const out = await composeMusic('a rainy day jazz cafe', { ask: async () => sensitiveReply });
     expect(out.via).toBe('built-in');
     const run = out.diagnostics!;
     const rejected = run.attempts.filter((a) => a.stage === 'score' && a.outcome === 'rejected');
     expect(rejected.length).toBe(2); // asked twice
     expect(rejected[0].reason).toBeTruthy();
-    expect(rejected[0].replyHead).toMatch(/^Sure! Here is a lovely song/);
+    expect(rejected[0].replyKind).toBe('other');
+    expect(JSON.stringify(run)).not.toContain(sensitiveReply);
     expect(run.fallbackReason).toMatch(/checker rejected/);
-    expect(run.fallbackReason).toMatch(/Sure! Here is a lovely song/);
+    expect(run.fallbackReason).toMatch(/response type: other/);
   });
 
   it('an empty answer says so (a model that wrote nothing, not a model that wrote something wrong)', async () => {

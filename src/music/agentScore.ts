@@ -53,11 +53,10 @@ function parseDrum(parts: string[]): MusicNote | null {
   return { pitch: 48, beat, length: DRUM_LENGTH[kind], gain, role: 'perc', voice: kind };
 }
 
-/** What to tell the person (and the log) when a reply had too little music: how much was readable, or what the model said instead. */
-function tooFewMessage(raw: string, usable: number, dropped: number): string {
-  const said = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/\s+/g, ' ').trim().slice(0, 70);
+/** What to tell the person (and the log) when a reply had too little music, without retaining model or user content. */
+function tooFewMessage(_raw: string, usable: number, dropped: number): string {
   const detail = [`${usable} usable`, dropped ? `${dropped} lines it wrote could not be read` : ''].filter(Boolean).join(', ');
-  return `The composer did not write enough playable notes (${usable || dropped ? detail : String(detail).concat('; it replied "', String(said), '"')}).`;
+  return `The composer did not write enough playable notes (${usable || dropped ? detail : 'no score lines found'}).`;
 }
 
 /** The tune in a reply, checked line by line. Throws a readable message when there is not enough good music to play. */

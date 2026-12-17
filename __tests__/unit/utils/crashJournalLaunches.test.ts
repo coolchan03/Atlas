@@ -55,4 +55,13 @@ describe('crash journal across launches', () => {
     expect(all).toContain('launch number 4');
     expect(all).not.toContain('launch number 3');
   });
+
+  it('redacts sensitive details from new and previously retained crash journal lines', async () => {
+    await launch((j) => j.journalEvent('failed C:\\Users\\Alex Smith\\Taxes\\return.pdf token=sk-abcdef123456789 for alex@example.com'));
+    const next = await launch(() => undefined);
+    const report = (await next.readPreviousJournal()) ?? '';
+    for (const value of ['C:\\Users', 'return.pdf', 'sk-abcdef123456789', 'alex@example.com']) expect(report).not.toContain(value);
+    expect(report).toContain('[path]');
+    expect(report).toContain('[email]');
+  });
 });

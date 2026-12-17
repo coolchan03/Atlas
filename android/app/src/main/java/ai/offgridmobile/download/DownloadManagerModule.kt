@@ -118,7 +118,7 @@ class DownloadManagerModule(reactContext: ReactApplicationContext) :
                 }
                 SafePromise(promise, NAME).resolve(result)
             } catch (e: Exception) {
-                SafePromise(promise, NAME).reject("DOWNLOAD_ERROR", "Failed to start download: ${e.message}", e)
+                SafePromise(promise, NAME).reject("DOWNLOAD_ERROR", "Failed to start download")
             }
         }
     }
@@ -148,7 +148,7 @@ class DownloadManagerModule(reactContext: ReactApplicationContext) :
             } catch (e: Exception) {
                 // Roll back DB so hydration after restart doesn't leave a zombie QUEUED row.
                 runCatching { withContext(Dispatchers.IO) { downloadDao.updateStatus(downloadId, DownloadStatus.FAILED) } }
-                SafePromise(promise, NAME).reject("RETRY_ERROR", "Failed to retry download: ${e.message}", e)
+                SafePromise(promise, NAME).reject("RETRY_ERROR", "Failed to retry download")
             }
         }
     }
@@ -170,7 +170,7 @@ class DownloadManagerModule(reactContext: ReactApplicationContext) :
                 removeWorkObserver(downloadId)
                 SafePromise(promise, NAME).resolve(true)
             } catch (e: Exception) {
-                SafePromise(promise, NAME).reject("CANCEL_ERROR", "Failed to cancel download: ${e.message}", e)
+                SafePromise(promise, NAME).reject("CANCEL_ERROR", "Failed to cancel download")
             }
         }
     }
@@ -209,7 +209,7 @@ class DownloadManagerModule(reactContext: ReactApplicationContext) :
                 }
                 SafePromise(promise, NAME).resolve(result)
             } catch (e: Exception) {
-                SafePromise(promise, NAME).reject("QUERY_ERROR", "Failed to get active downloads: ${e.message}", e)
+                SafePromise(promise, NAME).reject("QUERY_ERROR", "Failed to get active downloads")
             }
         }
     }
@@ -235,7 +235,7 @@ class DownloadManagerModule(reactContext: ReactApplicationContext) :
                 }
                 SafePromise(promise, NAME).resolve(result)
             } catch (e: Exception) {
-                SafePromise(promise, NAME).reject("PROGRESS_ERROR", "Failed to get progress: ${e.message}", e)
+                SafePromise(promise, NAME).reject("PROGRESS_ERROR", "Failed to get progress")
             }
         }
     }
@@ -254,7 +254,7 @@ class DownloadManagerModule(reactContext: ReactApplicationContext) :
                 val movedPath = moveCompletedDownloadInternal(download, targetPath)
                 SafePromise(promise, NAME).resolve(movedPath)
             } catch (e: Exception) {
-                SafePromise(promise, NAME).reject("MOVE_ERROR", "Failed to move completed download: ${e.message}", e)
+                SafePromise(promise, NAME).reject("MOVE_ERROR", "Failed to move completed download")
             }
         }
     }
@@ -294,7 +294,7 @@ class DownloadManagerModule(reactContext: ReactApplicationContext) :
     ): String? {
         if (sourceFile.exists()) return null
         val targetFile = File(targetPath)
-        check(targetFile.exists()) { "Downloaded file not found: ${sourceFile.absolutePath}" }
+        check(targetFile.exists()) { "Downloaded file not found" }
         withContext(Dispatchers.IO) { downloadDao.deleteDownload(download) }
         return targetPath
     }
@@ -335,7 +335,7 @@ class DownloadManagerModule(reactContext: ReactApplicationContext) :
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.w("DownloadManager", "Progress polling skipped: ${e.message}")
+                android.util.Log.w("DownloadManager", "Progress polling skipped (${e.javaClass.simpleName})")
             }
         }
     }

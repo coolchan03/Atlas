@@ -13,6 +13,7 @@ import { whisperService, WHISPER_MODELS } from '../../../src/services/whisperSer
 import { backgroundDownloadService } from '../../../src/services/backgroundDownloadService';
 import { audioSessionManager } from '../../../src/services/audioSessionManager';
 import { AudioManager } from 'react-native-audio-api';
+import { audioRecorderService } from '../../../src/services/audioRecorderService';
 
 // The realtime permission path drives audioSessionManager, which calls these.
 const mockSetAudioSessionOptions = AudioManager.setAudioSessionOptions as jest.Mock;
@@ -735,6 +736,36 @@ describe('WhisperService', () => {
         processTime: 100,
         recordingTime: 200,
       });
+    });
+
+    it('does not put fallback transcript text in diagnostic logs', async () => {
+      const privateTranscript = 'My private account number is 123456789.';
+      let subscribeFn = (event: any): void => { void event; };
+      const mockContext = {
+        id: 'ctx',
+        release: jest.fn(),
+        transcribeRealtime: jest.fn(() => Promise.resolve({
+          stop: jest.fn(),
+          subscribe: (fn: (event: any) => void) => { subscribeFn = fn; },
+        })),
+        transcribe: jest.fn(),
+      };
+      mockedInitWhisper.mockResolvedValueOnce(mockContext as any);
+      jest.spyOn(audioRecorderService, 'startRecording').mockResolvedValue();
+      jest.spyOn(audioRecorderService, 'stopRecording').mockResolvedValue({ path: '/private.wav', duration: 1 } as any);
+      jest.spyOn(whisperService, 'transcribeFile').mockResolvedValue(privateTranscript);
+      const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+      await whisperService.loadModel('/path/model.bin');
+      Object.defineProperty(Platform, 'OS', { get: () => 'ios' });
+      const result = jest.fn();
+      await whisperService.startRealtimeTranscription(result);
+
+      subscribeFn({ isCapturing: false, data: { result: '' }, processTime: 1, recordingTime: 1 });
+      await (whisperService as any).transcriptionFullyStopped;
+      expect(result).toHaveBeenCalledWith(expect.objectContaining({ text: privateTranscript, isCapturing: false }));
+
+      expect(log.mock.calls.flat().join(' ')).not.toContain(privateTranscript);
+      expect(log.mock.calls.flat().join(' ')).toContain(`length=${privateTranscript.length} chars`);
     });
   });
 

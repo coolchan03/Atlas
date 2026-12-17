@@ -204,7 +204,7 @@ class CoreMLDiffusionModule: RCTEventEmitter {
           // low-RAM device, retrying on the GPU would OOM the device the ANE was
           // chosen to protect.
           guard preferGpu else { throw error }
-          NSLog("[CoreMLDiffusion] GPU load failed (%@) — retrying on Neural Engine", error.localizedDescription)
+          NSLog("[CoreMLDiffusion] GPU load failed (%@) — retrying on Neural Engine", String(describing: type(of: error)))
           pipe = try buildPipeline(.cpuAndNeuralEngine)
         }
 
@@ -212,11 +212,9 @@ class CoreMLDiffusionModule: RCTEventEmitter {
         self.loadedModelPath = modelPath
         resolve(true)
       } catch {
-        // Log the real reason — the JS layer collapses this to a generic
-        // "Failed to load model" message, which hides whether it was an ANE/GPU
-        // load failure or a missing/incompatible .mlmodelc component.
-        NSLog("[CoreMLDiffusion] loadModel failed: %@", error.localizedDescription)
-        reject("ERR_LOAD_FAILED", "Failed to load Core ML model: \(error.localizedDescription)", error)
+        // Keep model paths and low-level framework details out of persistent native logs and JS errors.
+        NSLog("[CoreMLDiffusion] loadModel failed (%@)", String(describing: type(of: error)))
+        reject("ERR_LOAD_FAILED", "Failed to load Core ML model", nil)
       }
     }
   }
@@ -320,8 +318,8 @@ class CoreMLDiffusionModule: RCTEventEmitter {
         } catch {
           // Catch errors from the pipeline (including TextEncoder failures)
           // and convert them to a JS-visible rejection instead of crashing.
-          let msg = "Pipeline failed during image generation: \(error.localizedDescription)"
-          NSLog("[CoreMLDiffusion] %@", msg)
+          let msg = "Pipeline failed during image generation"
+          NSLog("[CoreMLDiffusion] %@ (%@)", msg, String(describing: type(of: error)))
           self.sendEvent(withName: "LocalDreamError", body: ["error": msg])
 
           // If the error may indicate a corrupted model state, release it so
@@ -329,7 +327,7 @@ class CoreMLDiffusionModule: RCTEventEmitter {
           self.pipeline = nil
           self.loadedModelPath = nil
 
-          reject("ERR_GENERATION", msg, error)
+          reject("ERR_GENERATION", msg, nil)
           return
         }
 
@@ -379,9 +377,9 @@ class CoreMLDiffusionModule: RCTEventEmitter {
       } catch {
         if !self.cancelRequested {
           self.sendEvent(withName: "LocalDreamError", body: [
-            "error": error.localizedDescription
+            "error": "Image generation failed"
           ])
-          reject("ERR_GENERATION", "Image generation failed: \(error.localizedDescription)", error)
+          reject("ERR_GENERATION", "Image generation failed", nil)
         } else {
           reject("ERR_CANCELLED", "Generation was cancelled", nil)
         }

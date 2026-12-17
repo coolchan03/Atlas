@@ -25,20 +25,22 @@ function yearAdjusted(score: number, asked: number[], claimYears: number[]): num
   return claimYears.some((y) => asked.includes(y)) ? Math.min(1, score * 1.25) : score * 0.5;
 }
 
-/** The topics the learning cycle has studied (every agent's task), without repeats. */
-function learnedTopics(): string[] {
-  const topics = Object.values(useLearningStore.getState().config).map((c) => (c?.topic ?? '').trim()).filter(Boolean);
-  return [...new Set(topics)];
+/** The learning subjects visible in this chat scope. Project lessons never enter an ordinary chat or another project by default. */
+function learnedSubjects(projectId?: string): Array<{ agentId: string; topic: string }> {
+  return Object.entries(useLearningStore.getState().config)
+    .map(([agentId, config]) => ({ agentId, topic: (config?.topic ?? '').trim(), projectId: (config?.projectId ?? '').trim() }))
+    .filter((subject) => subject.topic && (projectId ? subject.projectId === projectId : !subject.projectId))
+    .map(({ agentId, topic }) => ({ agentId, topic }));
 }
 
 /** The stored claims closest to a question, best first. @public */
-export function relevantClaims(question: string, limit = 6): LearnedHit[] {
+export function relevantClaims(question: string, limit = 6, projectId?: string): LearnedHit[] {
   const hits: LearnedHit[] = [];
   const asked = yearsOf(question);
   const reviewDays = useKnowledgeReviewPrefs.getState().days;
-  for (const topic of learnedTopics()) {
+  for (const { agentId, topic } of learnedSubjects(projectId)) {
     let known: Array<{ id: string; text: string; status: string }> = [];
-    try { known = learningKnowledgeDb.knownClaims(topic, 400); } catch (skippedError) { /* nothing stored yet */ logIgnored('askLearned.ts line 40')(skippedError); }
+    try { known = learningKnowledgeDb.knownClaims(topic, 400, agentId); } catch (skippedError) { /* nothing stored yet */ logIgnored('askLearned.ts line 40')(skippedError); }
     for (const k of known) {
       const years = yearsOf(k.text);
       const score = yearAdjusted(similarity(question, k.text), asked, years);
@@ -75,7 +77,7 @@ export async function connectedSources(projectId?: string): Promise<string[]> {
 
 /** What the learned_knowledge tool returns for a question. */
 export async function askLearned(question: string, projectId?: string): Promise<string> {
-  const hits = relevantClaims(question);
+  const hits = relevantClaims(question, 6, projectId);
   if (hits.length) {
     const lines = hits.map((h, i) => {
       let sources = '';

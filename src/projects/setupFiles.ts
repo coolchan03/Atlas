@@ -6,7 +6,7 @@
  * no story bible; it keeps its own rules file instead. A work project keeps a summary and a decision log.
  */
 
-export type AgentStyle = 'writing' | 'therapy' | 'work' | 'general';
+export type AgentStyle = 'writing' | 'therapy' | 'work' | 'business' | 'general';
 
 export interface SetupFile { name: string; content: string }
 
@@ -23,11 +23,15 @@ const THERAPY_RULES: SetupFile = {
 };
 const WORK_SUMMARY: SetupFile = { name: 'Summary.md', content: '# Summary\n' };
 const DECISION_LOG: SetupFile = { name: 'Decision log.md', content: '# Decision log\n' };
+const BUSINESS_OVERVIEW: SetupFile = { name: 'Business overview.md', content: '# Business overview\n\n## Goals and measures\n\n## Services and pricing\n\n## Ideal clients\n\n## Known constraints and assumptions\n\n## Open questions\n' };
+const BUSINESS_DECISIONS: SetupFile = { name: 'Business decisions.md', content: '# Business decisions\n\nFor each decision, record the date, decision, reason, alternatives considered and when to review it.\n' };
+const BUSINESS_ACTIONS: SetupFile = { name: 'Business actions.md', content: '# Business actions\n\n| Action | Owner | Due date | Status | Source or notes |\n|---|---|---|---|---|\n' };
 
 const FILES_BY_STYLE: Record<AgentStyle, SetupFile[]> = {
   writing: [STORY_BIBLE, RUNNING_SUMMARY, BOOK_SO_FAR],
   therapy: [THERAPY_RULES],
   work: [WORK_SUMMARY, DECISION_LOG],
+  business: [BUSINESS_OVERVIEW, BUSINESS_DECISIONS, BUSINESS_ACTIONS],
   general: [],
 };
 

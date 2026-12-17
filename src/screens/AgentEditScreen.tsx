@@ -25,6 +25,7 @@ import { ProjectChips } from '../components/ProjectChips';
 import { VoiceProfileChips } from '../components/VoiceProfileChips';
 import { AgentWorkbench } from '../components/AgentWorkbench';
 import { Switch } from 'react-native';
+import { canonicalizeToolIds } from '../services/tools/chatTools';
 
 const PAL_PROFILE_FIELDS: Array<{ key: 'age' | 'occupation' | 'origin' | 'appearance'; label: string; placeholder: string }> = [
   { key: 'age', label: 'Age or generation', placeholder: 'e.g. 26, mid-30s' },
@@ -87,10 +88,8 @@ const TOOL_CHOICES: { id: string; label: string }[] = [
   { id: 'web_search', label: 'Web search' },
   { id: 'read_url', label: 'Read web page' },
   { id: 'list_files', label: 'List files' },
-  { id: 'read_file', label: 'Read files' },
-  { id: 'write_file', label: 'Write / edit files (asks first)' },
+  { id: 'manage_document', label: 'Work with files and documents (changes ask first)' },
   { id: 'create_web_page', label: 'Build web pages (asks first)' },
-  { id: 'open_file', label: 'Open files in other apps' },
   { id: 'calendar_events', label: 'Read calendar' },
   { id: 'add_calendar_event', label: 'Add calendar events' },
   { id: 'draft_message', label: 'Draft texts and emails' },
@@ -143,7 +142,7 @@ export const AgentEditScreen: React.FC = () => {
     modelId: '',
     voiceProfileId: '',
     projectId: '',
-    tools: (g?.enabledTools as string[]) ?? ['search_knowledge_base'],
+    tools: canonicalizeToolIds((g?.enabledTools as string[]) ?? ['search_knowledge_base']),
   });
 
   useEffect(() => {
@@ -163,7 +162,7 @@ export const AgentEditScreen: React.FC = () => {
         modelId: a.modelId ?? '',
         voiceProfileId: a.voiceProfileId ?? '',
         projectId: a.projectId ?? '',
-        tools: a.enabledTools ?? p.tools,
+        tools: Array.isArray(a.enabledTools) ? canonicalizeToolIds(a.enabledTools) : p.tools,
       }));
     }
   }, [agentId]); // eslint-disable-line react-hooks/exhaustive-deps -- load once per agent, keep unsaved edits

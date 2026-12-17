@@ -7,6 +7,8 @@
 
 import { Platform } from 'react-native';
 import RNFS from 'react-native-fs';
+import { keepLocalCopy } from '@react-native-documents/picker';
+jest.mock('@react-native-documents/picker', () => ({ keepLocalCopy: jest.fn() }));
 
 // Mock pdfExtractor - must be defined inline due to Jest hoisting
 jest.mock('../../../src/services/pdfExtractor', () => ({
@@ -14,17 +16,30 @@ jest.mock('../../../src/services/pdfExtractor', () => ({
     isAvailable: jest.fn(() => false),
     extractText: jest.fn(),
   },
+  pdfPageCount: jest.fn(),
+  pdfExtractPages: jest.fn(),
+  pdfRenderPage: jest.fn(),
+}));
+jest.mock('../../../src/services/textReader', () => ({
+  readPictureText: jest.fn(),
 }));
 
 import { documentService } from '../../../src/services/documentService';
-import { pdfExtractor } from '../../../src/services/pdfExtractor';
+import { pdfExtractor, pdfPageCount, pdfExtractPages, pdfRenderPage } from '../../../src/services/pdfExtractor';
+import { readPictureText } from '../../../src/services/textReader';
 
 const mockedRNFS = RNFS as jest.Mocked<typeof RNFS>;
 const mockedPdfExtractor = pdfExtractor as jest.Mocked<typeof pdfExtractor>;
+const mockedPdfPageCount = pdfPageCount as jest.MockedFunction<typeof pdfPageCount>;
+const mockedPdfExtractPages = pdfExtractPages as jest.MockedFunction<typeof pdfExtractPages>;
+const mockedPdfRenderPage = pdfRenderPage as jest.MockedFunction<typeof pdfRenderPage>;
+const mockedReadPictureText = readPictureText as jest.MockedFunction<typeof readPictureText>;
+const mockedKeepLocalCopy = keepLocalCopy as jest.MockedFunction<typeof keepLocalCopy>;
 
 describe('DocumentService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockedKeepLocalCopy.mockResolvedValue([{ status: 'success', localUri: 'file:///cache/picked-document.txt' }] as any);
     // Reset pdfExtractor mock to default (unavailable)
     mockedPdfExtractor.isAvailable.mockReturnValue(false);
     mockedPdfExtractor.extractText.mockReset();
@@ -376,7 +391,7 @@ describe('DocumentService', () => {
       Object.defineProperty(Platform, 'OS', { value: originalPlatform });
     });
 
-    it('copies content:// URI to temp cache on Android then reads', async () => {
+    it('uses the picker copy API for content:// URI on Android then reads', async () => {
       Object.defineProperty(Platform, 'OS', { value: 'android' });
 
       mockedRNFS.copyFile.mockResolvedValue(undefined as any);
@@ -390,18 +405,17 @@ describe('DocumentService', () => {
         'report.txt'
       );
 
-      // Should have copied to temp cache
-      expect(mockedRNFS.copyFile).toHaveBeenCalledWith(
-        'content://com.android.providers.downloads/123',
-        expect.stringContaining('report.txt')
-      );
+      expect(mockedKeepLocalCopy).toHaveBeenCalledWith({
+        files: [{ uri: 'content://com.android.providers.downloads/123', fileName: 'report.txt' }],
+        destination: 'cachesDirectory',
+      });
       // Should read from temp path, not original URI
       expect(mockedRNFS.readFile).toHaveBeenCalledWith(
         expect.not.stringContaining('content://'),
         'utf8'
       );
       // Should clean up temp file
-      expect(mockedRNFS.unlink).toHaveBeenCalled();
+      expect(mockedRNFS.unlink).toHaveBeenCalledWith('/cache/picked-document.txt');
       expect(result!.textContent).toBe('doc content');
     });
 
@@ -478,17 +492,17 @@ describe('DocumentService', () => {
       // This is expected behavior — the temp file will be cleaned by OS cache eviction
     });
 
-    it('handles copyFile failure on Android content:// URI', async () => {
+    it('reports picker copy failure on Android content:// URI', async () => {
       Object.defineProperty(Platform, 'OS', { value: 'android' });
 
-      mockedRNFS.copyFile.mockRejectedValue(new Error('Permission denied'));
+      mockedKeepLocalCopy.mockResolvedValueOnce([{ status: 'error', copyError: 'Permission denied' }] as any);
 
       await expect(
         documentService.processDocumentFromPath(
           'content://com.android.providers/789',
           'locked.txt'
         )
-      ).rejects.toThrow('Permission denied');
+      ).rejects.toThrow('Could not access "locked.txt" from Android storage');
     });
   });
 
@@ -592,6 +606,10 @@ describe('DocumentService', () => {
       // Make pdfExtractor available for these tests
       mockedPdfExtractor.isAvailable.mockReturnValue(true);
       mockedPdfExtractor.extractText.mockReset();
+      mockedPdfPageCount.mockReset();
+      mockedPdfExtractPages.mockReset();
+      mockedPdfRenderPage.mockReset();
+      mockedReadPictureText.mockReset();
     });
 
     afterEach(() => {
@@ -608,17 +626,27 @@ describe('DocumentService', () => {
     it('processes PDF using native extractor', async () => {
       mockedRNFS.exists.mockResolvedValue(true);
       mockedRNFS.stat.mockResolvedValue({ size: 2000, isFile: () => true } as any);
-      mockedPdfExtractor.extractText.mockResolvedValue('Page 1 text\n\nPage 2 text');
+      const selectableText = 'Page 1 contains selectable bank statement details, account identity, opening balances, and transaction descriptions.\n\nPage 2 contains the remaining selectable statement details, account totals, fees, and closing balance.';
+      mockedPdfExtractor.extractText.mockResolvedValue(selectableText);
+      mockedPdfPageCount.mockResolvedValue(2);
+      mockedPdfExtractPages.mockResolvedValue([
+        'Page 1 contains selectable bank statement details, account identity, opening balances, and transaction descriptions.',
+        'Page 2 contains the remaining selectable statement details, account totals, fees, and closing balance.',
+      ]);
 
       const result = await documentService.processDocumentFromPath('/path/to/doc.pdf');
 
       expect(mockedPdfExtractor.extractText).toHaveBeenCalledWith('/path/to/doc.pdf', expect.any(Number));
-      expect(result!.textContent).toBe('Page 1 text\n\nPage 2 text');
+      expect(result!.textContent).toBe(selectableText);
+      expect(mockedPdfPageCount).toHaveBeenCalledWith('/path/to/doc.pdf');
+      expect(mockedPdfRenderPage).not.toHaveBeenCalled();
     });
 
     it('truncates large PDF text at 50K chars', async () => {
       const hugePdfText = 'x'.repeat(60000);
       mockedPdfExtractor.extractText.mockResolvedValue(hugePdfText);
+      mockedPdfPageCount.mockResolvedValue(1);
+      mockedPdfExtractPages.mockResolvedValue([hugePdfText]);
       mockedRNFS.exists.mockResolvedValue(true);
       mockedRNFS.stat.mockResolvedValue({ size: 2000, isFile: () => true } as any);
 
@@ -640,12 +668,71 @@ describe('DocumentService', () => {
 
     it('handles empty PDF (no text content)', async () => {
       mockedPdfExtractor.extractText.mockResolvedValue('');
+      mockedPdfPageCount.mockResolvedValue(0);
       mockedRNFS.exists.mockResolvedValue(true);
       mockedRNFS.stat.mockResolvedValue({ size: 2000, isFile: () => true } as any);
 
       const result = await documentService.processDocumentFromPath('/empty.pdf');
 
       expect(result!.textContent).toBe('');
+    });
+
+    it('uses on-device OCR for a scanned PDF when selectable text is absent', async () => {
+      mockedPdfExtractor.extractText.mockResolvedValue('');
+      mockedPdfPageCount.mockResolvedValue(1);
+      mockedPdfExtractPages.mockResolvedValue(['']);
+      mockedPdfRenderPage.mockResolvedValue('/cache/scanned-page.png');
+      mockedReadPictureText.mockResolvedValue([{ text: 'OCR found transaction total 918273', left: 0, top: 0, width: 320, height: 24 }]);
+      mockedRNFS.exists.mockResolvedValue(true);
+      mockedRNFS.stat.mockResolvedValue({ size: 2000, isFile: () => true } as any);
+
+      const result = await documentService.processDocumentFromPath('/scanned.pdf');
+
+      expect(result!.textContent).toContain('### Page 1 (on-device OCR)');
+      expect(result!.textContent).toContain('OCR found transaction total 918273');
+      expect(mockedPdfRenderPage).toHaveBeenCalledWith('/scanned.pdf', 0, 2000);
+    });
+
+    it('OCRs sparse scanned pages in a PDF that also contains selectable text', async () => {
+      const readablePage = 'A selectable page with enough text to look like a normal document page and pass the old whole-file threshold.';
+      mockedPdfExtractor.extractText.mockResolvedValue(readablePage);
+      mockedPdfPageCount.mockResolvedValue(2);
+      mockedPdfExtractPages.mockResolvedValue([readablePage, '']);
+      mockedPdfRenderPage.mockResolvedValue('/cache/mixed-scanned-page.png');
+      mockedReadPictureText.mockResolvedValue([{ text: 'Scanned page includes critical value 674291', left: 0, top: 0, width: 320, height: 24 }]);
+      mockedRNFS.exists.mockResolvedValue(true);
+      mockedRNFS.stat.mockResolvedValue({ size: 2000, isFile: () => true } as any);
+
+      const result = await documentService.processDocumentFromPath('/mixed.pdf');
+
+      expect(result!.textContent).toContain(readablePage);
+      expect(result!.textContent).toContain('### Page 2 (on-device OCR)');
+      expect(result!.textContent).toContain('Scanned page includes critical value 674291');
+      expect(mockedPdfRenderPage).toHaveBeenCalledWith('/mixed.pdf', 1, 2000);
+    });
+  });
+
+  describe('Windows desktop file picker URIs', () => {
+    const originalPlatform = Platform.OS;
+    beforeEach(() => {
+      Object.defineProperty(Platform, 'OS', { value: 'windows', configurable: true });
+      mockedRNFS.exists.mockResolvedValue(true);
+      mockedRNFS.stat.mockResolvedValue({ size: 32, isFile: () => true } as any);
+      mockedRNFS.readFile.mockResolvedValue('03/02/2026 CHECKING DEPOSIT 25.00' as any);
+    });
+    afterEach(() => {
+      Object.defineProperty(Platform, 'OS', { value: originalPlatform, configurable: true });
+    });
+
+    it('reads a native drive-path file URI and stores the durable chat attachment', async () => {
+      const pickedUri = 'file:///C:/Users/Alex/Documents/bank%20statement.txt';
+
+      const attachment = await documentService.processDocumentFromPath(pickedUri, 'bank statement.txt');
+
+      expect(mockedRNFS.readFile).toHaveBeenCalledWith(pickedUri, 'utf8');
+      expect(mockedRNFS.copyFile).toHaveBeenCalledWith(pickedUri, expect.stringContaining('/attachments/'));
+      expect(attachment?.uri).toContain('/attachments/');
+      expect(attachment?.textContent).toContain('CHECKING DEPOSIT');
     });
   });
 
@@ -768,10 +855,7 @@ describe('DocumentService', () => {
         .mockResolvedValueOnce(false); // persistent file check after failed copy
       mockedRNFS.stat.mockResolvedValue({ size: 100, isFile: () => true } as any);
       mockedRNFS.readFile.mockResolvedValue('content');
-      // First copyFile for content:// → temp, second for temp → persistent (fails)
-      mockedRNFS.copyFile
-        .mockResolvedValueOnce(undefined as any)
-        .mockRejectedValueOnce(new Error('disk full'));
+      mockedRNFS.copyFile.mockRejectedValueOnce(new Error('disk full'));
       mockedRNFS.mkdir.mockResolvedValue(undefined as any);
 
       await expect(documentService.processDocumentFromPath('content://provider/file.txt', 'file.txt'))

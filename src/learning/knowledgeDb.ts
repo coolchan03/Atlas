@@ -14,8 +14,10 @@ export interface SqlAdapter {
 }
 
 const KNOWLEDGE_DB_NAME = 'atlas_learning_knowledge.db';
-/** 2 adds contradictions, mastery and exam items. 3 adds the playbook. Opening an older database only adds tables; nothing is dropped or rewritten. */
-export const KNOWLEDGE_SCHEMA_VERSION = 3;
+/** Legacy/global learning remains available to the built-in General subject after migration. */
+export const LEARNING_GLOBAL_SUBJECT_ID = '__no-agent__';
+/** 2 adds contradictions, mastery and exam items. 3 adds the playbook. 4 scopes procedural memory by learning subject. */
+export const KNOWLEDGE_SCHEMA_VERSION = 4;
 
 export const KNOWLEDGE_DDL = [
   `CREATE TABLE IF NOT EXISTS atlas_sources (
@@ -147,6 +149,15 @@ export class LearningKnowledgeDb {
     db.executeSync('BEGIN');
     try {
       for (const ddl of KNOWLEDGE_DDL) db.executeSync(ddl);
+      // Old procedural rows were shared globally, so preserve that behavior without assigning them to a project by topic.
+      if (version < 4) {
+        for (const table of ['atlas_experience', 'atlas_procedures', 'atlas_playbook']) {
+          db.executeSync(`ALTER TABLE ${table} ADD COLUMN subject_id TEXT NOT NULL DEFAULT '${LEARNING_GLOBAL_SUBJECT_ID}'`);
+        }
+      }
+      db.executeSync('CREATE INDEX IF NOT EXISTS idx_atlas_experience_subject_topic ON atlas_experience(subject_id, topic, created_at)');
+      db.executeSync('CREATE INDEX IF NOT EXISTS idx_atlas_procedures_subject_topic ON atlas_procedures(subject_id, topic, created_at)');
+      db.executeSync('CREATE INDEX IF NOT EXISTS idx_atlas_playbook_subject_topic ON atlas_playbook(subject_id, topic, status)');
       db.executeSync(`PRAGMA user_version = ${KNOWLEDGE_SCHEMA_VERSION}`);
       db.executeSync('COMMIT');
     } catch (error) { db.executeSync('ROLLBACK'); throw error; }
@@ -254,11 +265,11 @@ export class LearningKnowledgeDb {
 
   /** Claims already known on a topic, newest first, for comparing a new claim against. Rejected and superseded ones are skipped. */
   knownClaims(topic: string, limit = 300, subjectId?: string): Array<{ id: string; text: string; status: ClaimStatus }> {
-    // With a subject, only what that subject's own reports produced (so two projects on a similar topic never share cards); a claim whose
-    // report was never archived (older data) still counts for its topic.
+    // A scoped read includes only claims with a report archived under that subject. Legacy unscoped claims stay available to global views,
+    // but their owner cannot be inferred safely, so they must not leak into a project.
     const scoped = subjectId !== undefined;
-    const sql = `SELECT c.id, c.claim_text, c.status FROM atlas_claims c ${scoped ? 'LEFT JOIN atlas_report_archive r ON r.id = c.report_id' : ''}
-      WHERE c.topic = ? AND c.status NOT IN ('rejected','superseded') ${scoped ? 'AND (r.id IS NULL OR r.subject_id = ?)' : ''} ORDER BY c.created_at DESC, c.rowid DESC LIMIT ?`;
+    const sql = `SELECT c.id, c.claim_text, c.status FROM atlas_claims c ${scoped ? 'JOIN atlas_report_archive r ON r.id = c.report_id' : ''}
+      WHERE c.topic = ? AND c.status NOT IN ('rejected','superseded') ${scoped ? 'AND r.subject_id = ?' : ''} ORDER BY c.created_at DESC, c.rowid DESC LIMIT ?`;
     return (this.sql(sql, scoped ? [topic, subjectId as string, limit] : [topic, limit]).rows ?? [])
       .map((r) => ({ id: String((r as any).id), text: String((r as any).claim_text), status: (r as any).status as ClaimStatus }));
   }
@@ -267,13 +278,16 @@ export class LearningKnowledgeDb {
    * Claims on the topic that share a distinctive word with the given text, however old. A new claim is compared with these too,
    * so an old conflict is still found when the topic has more recent claims than `knownClaims` reads. Bounded by `limit`.
    */
-  knownClaimsSharing(topic: string, text: string, limit = 2000): Array<{ id: string; text: string; status: ClaimStatus }> {
+  knownClaimsSharing(topic: string, text: string, scope: number | { limit?: number; subjectId: string } = 2000): Array<{ id: string; text: string; status: ClaimStatus }> {
     const words = [...new Set(text.toLowerCase().match(/[a-z]{5,}/g) ?? [])].slice(0, 40);
     if (!words.length) return [];
+    const limit = typeof scope === 'number' ? scope : scope.limit ?? 2000;
+    const subjectId = typeof scope === 'number' ? undefined : scope.subjectId;
     const like = words.map(() => 'c.claim_text LIKE ?').join(' OR ');
-    const sql = `SELECT c.id, c.claim_text, c.status FROM atlas_claims c
-      WHERE c.topic = ? AND c.status NOT IN ('rejected','superseded') AND (${like}) ORDER BY c.created_at DESC, c.rowid DESC LIMIT ?`;
-    return (this.sql(sql, [topic, ...words.map((w) => `%${w}%`), limit]).rows ?? [])
+    const scoped = subjectId !== undefined;
+    const sql = `SELECT c.id, c.claim_text, c.status FROM atlas_claims c ${scoped ? 'JOIN atlas_report_archive r ON r.id = c.report_id' : ''}
+      WHERE c.topic = ? AND c.status NOT IN ('rejected','superseded') ${scoped ? 'AND r.subject_id = ? AND ' : 'AND '}(${like}) ORDER BY c.created_at DESC, c.rowid DESC LIMIT ?`;
+    return (this.sql(sql, scoped ? [topic, subjectId as string, ...words.map((w) => `%${w}%`), limit] : [topic, ...words.map((w) => `%${w}%`), limit]).rows ?? [])
       .map((r) => ({ id: String((r as any).id), text: String((r as any).claim_text), status: (r as any).status as ClaimStatus }));
   }
 
@@ -318,8 +332,10 @@ export class LearningKnowledgeDb {
   }
 
   /** What was learned for one question: its candidate and verified claims. */
-  claimsForQuestion(question: string): string[] {
-    return (this.sql("SELECT claim_text FROM atlas_claims WHERE question = ? AND status IN ('candidate','verified') ORDER BY created_at", [question]).rows ?? [])
+  claimsForQuestion(question: string, subjectId?: string): string[] {
+    const scoped = subjectId !== undefined;
+    return (this.sql(`SELECT c.claim_text FROM atlas_claims c ${scoped ? 'JOIN atlas_report_archive r ON r.id = c.report_id' : ''}
+      WHERE c.question = ? AND c.status IN ('candidate','verified') ${scoped ? 'AND r.subject_id = ?' : ''} ORDER BY c.created_at`, scoped ? [question, subjectId as string] : [question]).rows ?? [])
       .map((r) => String((r as any).claim_text));
   }
 
@@ -330,10 +346,12 @@ export class LearningKnowledgeDb {
   }
 
   /** Conflicts nobody has resolved yet, with both claims' text. `unasked` leaves out those a study question was already made for. */
-  openContradictions(limit = 20, unasked = false): OpenContradiction[] {
+  openContradictions(limit = 20, unasked = false, subjectId?: string): OpenContradiction[] {
+    const scoped = subjectId !== undefined;
     return (this.sql(`SELECT k.id, k.reason, a.id AS a_id, a.claim_text AS a_text, b.id AS b_id, b.claim_text AS b_text
       FROM atlas_contradictions k JOIN atlas_claims a ON a.id = k.claim_a JOIN atlas_claims b ON b.id = k.claim_b
-      WHERE k.resolved_at IS NULL ${unasked ? 'AND k.resolution IS NULL' : ''} ORDER BY k.detected_at DESC LIMIT ?`, [limit]).rows ?? []).map((r: any) => ({
+      ${scoped ? 'JOIN atlas_report_archive ar ON ar.id = a.report_id JOIN atlas_report_archive br ON br.id = b.report_id' : ''}
+      WHERE k.resolved_at IS NULL ${unasked ? 'AND k.resolution IS NULL' : ''} ${scoped ? 'AND ar.subject_id = ? AND br.subject_id = ?' : ''} ORDER BY k.detected_at DESC LIMIT ?`, scoped ? [subjectId as string, subjectId as string, limit] : [limit]).rows ?? []).map((r: any) => ({
       id: String(r.id), reason: String(r.reason), a: { id: String(r.a_id), text: String(r.a_text) }, b: { id: String(r.b_id), text: String(r.b_text) },
     }));
   }
@@ -352,10 +370,10 @@ export class LearningKnowledgeDb {
    * different years, or sentences only loosely alike, which the older check flagged by mistake. A claim that was only disputed
    * because of such a conflict goes back to unreviewed, and the change is written to its history. Returns the pairs closed.
    */
-  dismissStaleContradictions(stillConflicts: (a: string, b: string) => boolean): Array<{ a: string; b: string }> {
+  dismissStaleContradictions(stillConflicts: (a: string, b: string) => boolean, subjectId?: string): Array<{ a: string; b: string }> {
     const closed: Array<{ a: string; b: string }> = [];
     const touched = new Set<string>();
-    for (const c of this.openContradictions(5000)) {
+    for (const c of this.openContradictions(5000, false, subjectId)) {
       if (stillConflicts(c.a.text, c.b.text)) continue;
       this.resolveContradiction(c.id, 'Not a conflict under the current rules: the claims are for different years, or only loosely alike.');
       closed.push({ a: c.a.text, b: c.b.text });
@@ -398,11 +416,14 @@ export class LearningKnowledgeDb {
   }
 
   /** Read-only counts and recent provenance for UI. A model judge's PASS is never verified. */
-  getReliabilitySnapshot(): ReliabilitySnapshot {
+  getReliabilitySnapshot(subjectId?: string): ReliabilitySnapshot {
+    const scoped = subjectId !== undefined;
     const counts: Record<ClaimStatus, number> = {
       candidate: 0, verified: 0, disputed: 0, superseded: 0, rejected: 0,
     };
-    for (const row of this.sql('SELECT status, COUNT(*) AS total FROM atlas_claims GROUP BY status').rows ?? []) {
+    const countSql = `SELECT c.status, COUNT(*) AS total FROM atlas_claims c ${scoped ? 'JOIN atlas_report_archive r ON r.id = c.report_id' : ''}
+      ${scoped ? 'WHERE r.subject_id = ?' : ''} GROUP BY c.status`;
+    for (const row of this.sql(countSql, scoped ? [subjectId as string] : []).rows ?? []) {
       const item = row as { status: ClaimStatus; total: number };
       if (Object.prototype.hasOwnProperty.call(counts, item.status)) counts[item.status] = Number(item.total) || 0;
     }
@@ -413,7 +434,7 @@ export class LearningKnowledgeDb {
         e.passage IS NOT NULL AND trim(e.passage) != '') AS passage_count
       FROM atlas_claims c
       LEFT JOIN atlas_report_archive r ON r.id = c.report_id
-      ORDER BY c.updated_at DESC LIMIT 20`).rows ?? []) as Array<Record<string, any>>;
+      ${scoped ? 'WHERE r.subject_id = ?' : ''} ORDER BY c.updated_at DESC LIMIT 20`, scoped ? [subjectId as string] : []).rows ?? []) as Array<Record<string, any>>;
     return { counts, recent: recent.map((r) => ({
       id: String(r.id), question: String(r.question || ''), claim: String(r.claim_text || ''),
       topic: String(r.topic || ''), status: r.status as ClaimStatus,

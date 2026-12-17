@@ -92,7 +92,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                 if (depth > 3) return null
                 current.listFiles()?.filter { it.isDirectory }?.forEach { subDir ->
                     if (File(subDir, markerFile).exists()) {
-                        Log.d(TAG, "Found $markerFile in: ${subDir.absolutePath}")
+                        Log.d(TAG, "Found expected runtime marker")
                         return subDir
                     }
                     val deeper = searchDir(subDir, depth + 1)
@@ -219,7 +219,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                     }
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to resolve Mali paths: ${e.message}")
+                Log.w(TAG, "Failed to resolve optional GPU library paths (${e.javaClass.simpleName})")
             }
 
             env["LD_LIBRARY_PATH"] = systemLibPaths.joinToString(":")
@@ -304,9 +304,9 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                 targetLib.setReadable(true, true)
                 targetLib.setExecutable(true, true)
             }
-            Log.i(TAG, "QNN libraries prepared in: ${runtimeDir.absolutePath}")
+            Log.i(TAG, "QNN runtime libraries prepared")
         } catch (e: IOException) {
-            Log.w(TAG, "No QNN libraries found in assets (CPU-only mode): ${e.message}")
+            Log.w(TAG, "QNN libraries unavailable; CPU fallback may be used")
         }
 
         runtimeDir.setReadable(true, true)
@@ -385,7 +385,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
 
                 val rawModelDir = File(modelPath)
                 if (!rawModelDir.exists() || !rawModelDir.isDirectory) {
-                    safeReject(promise, "MODEL_NOT_FOUND", "Model directory not found: $modelPath")
+                    safeReject(promise, "MODEL_NOT_FOUND", "Model directory is unavailable")
                     return@launch
                 }
 
@@ -408,26 +408,20 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                     return@launch
                 }
                 val (backend, modelDir) = resolveBackendAndDir(normalizedBackend, rawModelDir) ?: run {
-                    val contents = rawModelDir.listFiles()?.map { it.name }?.joinToString(", ") ?: "empty"
-                    safeReject(promise,
-                        "MODEL_FILES_NOT_FOUND",
-                        "Could not find model files (unet.mnn or unet.bin) in $modelPath or its subdirectories. " +
-                            "Directory contents: [$contents]"
-                    )
+                    safeReject(promise, "MODEL_FILES_NOT_FOUND", "Could not find the required model files")
                     return@launch
                 }
 
-                Log.d(TAG, "Resolved model directory: ${modelDir.absolutePath}")
                 Log.d(TAG, "Backend selection: requested=$normalizedBackend, selected=$backend")
 
                 if (currentModelPath == modelPath && serverProcess?.isAlive == true && isServerReady) {
-                    Log.d(TAG, "Model already loaded: $modelPath")
+                    Log.d(TAG, "Requested model is already loaded")
                     safeResolve(promise, true)
                     return@launch
                 }
 
                 stopServer()
-                Log.d(TAG, "Loading model from: $modelPath, backend: $backend")
+                Log.d(TAG, "Loading model with backend: $backend")
 
                 val cpuModelDir = resolveModelDir(rawModelDir, true)
                 val result = startWithFallback(modelPath, backend, modelDir, cpuModelDir)
@@ -438,9 +432,9 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                     safeReject(promise, "SERVER_FAILED", result.error ?: "Server failed to start")
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Error loading model", e)
+                Log.e(TAG, "Error loading model (${e.javaClass.simpleName})")
                 stopServer()
-                safeReject(promise, "LOAD_ERROR", "Failed to load model: ${e.message}", e)
+                safeReject(promise, "LOAD_ERROR", "Failed to load model")
             }
         }
     }
@@ -463,20 +457,18 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
 
         val executableFile = when {
             nativeDirFile.exists() -> {
-                Log.d(TAG, "Using executable from nativeLibraryDir: ${nativeDirFile.absolutePath}")
+                Log.d(TAG, "Using bundled native executable")
                 nativeDirFile
             }
             runtimeDirFile.exists() -> {
-                Log.d(TAG, "Using executable from runtime_libs: ${runtimeDirFile.absolutePath}")
+                Log.d(TAG, "Using extracted runtime executable")
                 if (!runtimeDirFile.setExecutable(true, true)) {
-                    Log.w(TAG, "Failed to set executable permission on ${runtimeDirFile.absolutePath}")
+                    Log.w(TAG, "Failed to set runtime executable permission")
                 }
                 runtimeDirFile
             }
             else -> {
-                return StartResult(false,
-                    "Executable not found in nativeLibraryDir (${nativeDirFile.absolutePath}) " +
-                    "or runtime_libs (${runtimeDirFile.absolutePath})")
+                return StartResult(false, "Image runtime executable is unavailable")
             }
         }
 
@@ -487,10 +479,8 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
         val env = buildEnvironment(runtimeDir)
 
         // Log model directory contents for debugging
-        val modelFiles = modelDir.listFiles()?.map { "${it.name} (${it.length()} bytes)" }?.joinToString(", ")
-        Log.d(TAG, "Model dir contents: [$modelFiles]")
-        Log.d(TAG, "COMMAND: ${command.joinToString(" ")}")
-        Log.d(TAG, "LD_LIBRARY_PATH=${env["LD_LIBRARY_PATH"]}")
+        val modelFileCount = modelDir.listFiles()?.size ?: 0
+        Log.d(TAG, "Model directory file count: $modelFileCount")
 
         val processBuilder = ProcessBuilder(command).apply {
             directory(executableFile.parentFile)
@@ -592,7 +582,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                     }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Monitor error", e)
+                Log.e(TAG, "Monitor error (${e.javaClass.simpleName})")
             }
         }
     }
@@ -611,7 +601,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                 }
                 Log.i(TAG, "Server process stopped")
             } catch (e: Exception) {
-                Log.e(TAG, "Error stopping server: ${e.message}")
+                Log.e(TAG, "Error stopping server (${e.javaClass.simpleName})")
             }
         }
 
@@ -647,7 +637,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                     putString("family", info.getString("family"))
                 })
             } catch (e: Exception) {
-                safeReject(promise, "INVALID_IMAGE_FILE", e.message ?: "Cannot inspect image model", e)
+                safeReject(promise, "INVALID_IMAGE_FILE", "Cannot inspect image model")
             }
         }
     }
@@ -666,7 +656,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                     putDouble("size", info.getDouble("size"))
                 })
             } catch (e: Exception) {
-                safeReject(promise, "IMAGE_IMPORT_FAILED", e.message ?: "Cannot import image model", e)
+                safeReject(promise, "IMAGE_IMPORT_FAILED", "Cannot import image model")
             }
         }
     }
@@ -691,7 +681,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                     putBoolean("enabled", true)
                 })
             } catch (e: Exception) {
-                safeReject(promise, "IMAGE_SUPPORT_FAILED", e.message ?: "Cannot attach image support", e)
+                safeReject(promise, "IMAGE_SUPPORT_FAILED", "Cannot attach image support")
             }
         }
     }
@@ -714,8 +704,8 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                     putDouble("bytes", result.bytes.toDouble())
                 })
             } catch (e: Exception) {
-                Log.e(TAG, "extractImageZip failed", e)
-                safeReject(promise, "IMAGE_UNZIP_FAILED", e.message ?: "Cannot extract image ZIP", e)
+                Log.e(TAG, "Image archive extraction failed (${e.javaClass.simpleName})")
+                safeReject(promise, "IMAGE_UNZIP_FAILED", "Cannot extract image archive")
             }
         }
     }
@@ -740,7 +730,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                     if (params.hasKey("strength")) params.getDouble("strength") else 0.75)
                 safeResolve(promise, true)
             } catch (e: Exception) {
-                safeReject(promise, "IMAGE_SUPPORT_UPDATE_FAILED", e.message ?: "Cannot update support file", e)
+                safeReject(promise, "IMAGE_SUPPORT_UPDATE_FAILED", "Cannot update image support")
             }
         }
     }
@@ -820,9 +810,9 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                 res.putDouble("size", size.toDouble())
                 safeResolve(promise, res)
             } catch (e: Exception) {
-                Log.e(TAG, "convertCheckpoint failed", e)
+                Log.e(TAG, "Model conversion failed (${e.javaClass.simpleName})")
                 try { dir.deleteRecursively() } catch (_: Exception) { }
-                safeReject(promise, "CONVERT_FAILED", e.message ?: "Conversion failed", e)
+                safeReject(promise, "CONVERT_FAILED", "Model conversion failed")
             } finally {
                 converting.set(false)
             }
@@ -835,7 +825,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
             stopServer()
             safeResolve(promise, true)
         } catch (e: Exception) {
-            safeReject(promise, "UNLOAD_ERROR", "Failed to unload model: ${e.message}", e)
+            safeReject(promise, "UNLOAD_ERROR", "Failed to unload model")
         }
     }
 
@@ -876,8 +866,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                 }
                 safeResolve(promise, directDiffusion.probeGpu())
             } catch (e: Exception) {
-                safeReject(promise, "ATLAS_GPU_PROBE_FAILED",
-                    e.message ?: "Vulkan diagnostic check failed", e)
+                safeReject(promise, "ATLAS_GPU_PROBE_FAILED", "Vulkan diagnostic check failed")
             }
         }
     }
@@ -892,8 +881,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                 }
                 safeResolve(promise, directDiffusion.probeGpu(if (api == "opencl") "opencl" else "vulkan"))
             } catch (e: Exception) {
-                safeReject(promise, "ATLAS_GPU_PROBE_FAILED",
-                    e.message ?: "GPU diagnostic check failed", e)
+                safeReject(promise, "ATLAS_GPU_PROBE_FAILED", "GPU diagnostic check failed")
             }
         }
     }
@@ -929,7 +917,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
             conn.disconnect()
             code == 200
         } catch (e: Exception) {
-            Log.w(TAG, "Health check failed: ${e.message}")
+            Log.w(TAG, "Health check failed (${e.javaClass.simpleName})")
             false
         }
     }
@@ -970,7 +958,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
         saveRgbToPng(previewBase64, reqWidth, reqHeight, previewPath)
         previewPath
     } catch (e: Exception) {
-        Log.w(TAG, "Failed to save preview: ${e.message}")
+        Log.w(TAG, "Failed to save preview (${e.javaClass.simpleName})")
         null
     }
 
@@ -1023,7 +1011,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                         "complete" -> completeData = data
                     }
                 } catch (e: Exception) {
-                    Log.w(TAG, "Failed to parse SSE data: ${e.message}")
+                    Log.w(TAG, "Failed to parse SSE data (${e.javaClass.simpleName})")
                 }
                 currentEventType = ""
             }
@@ -1063,7 +1051,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
             return
         }
         val alive = serverProcess?.isAlive == true
-        Log.e(TAG, "EOFException during generation. Server alive: $alive", e)
+        Log.e(TAG, "Generation connection ended (${e.javaClass.simpleName}); server alive: $alive")
         if (!alive) {
             isServerReady = false
             safeReject(promise, "SERVER_CRASHED",
@@ -1079,9 +1067,9 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
         if (generationCancelled.get()) {
             safeReject(promise, "CANCELLED", "Generation cancelled")
         } else {
-            Log.e(TAG, "Generation error: ${e.javaClass.simpleName}", e)
+            Log.e(TAG, "Generation error: ${e.javaClass.simpleName}")
             safeReject(promise, "GENERATION_ERROR",
-                "Failed to generate image: [${e.javaClass.simpleName}] ${e.message ?: "unknown error"}", e)
+                "Failed to generate image (${e.javaClass.simpleName})")
         }
     }
 
@@ -1207,8 +1195,8 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
 
                 safeResolve(promise, true)
             } catch (e: Exception) {
-                Log.e(TAG, "Error saving RGB as PNG", e)
-                safeReject(promise, "SAVE_ERROR", "Failed to save image: ${e.message}", e)
+                Log.e(TAG, "Error saving RGB as PNG (${e.javaClass.simpleName})")
+                safeReject(promise, "SAVE_ERROR", "Failed to save image")
             }
         }
     }
@@ -1235,7 +1223,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
 
             safeResolve(promise, images)
         } catch (e: Exception) {
-            safeReject(promise, "LIST_ERROR", "Failed to list generated images: ${e.message}", e)
+            safeReject(promise, "LIST_ERROR", "Failed to list generated images")
         }
     }
 
@@ -1252,7 +1240,7 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                 safeReject(promise, "NOT_FOUND", "Image not found: $imageId")
             }
         } catch (e: Exception) {
-            safeReject(promise, "DELETE_ERROR", "Failed to delete image: ${e.message}", e)
+            safeReject(promise, "DELETE_ERROR", "Failed to delete image")
         }
     }
 
@@ -1307,14 +1295,13 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                 var cleared = 0
                 val cachePattern = Regex(".*\\.mnnc(\\..+)?$")
                 cpuModelDir.listFiles()?.filter { it.name.matches(cachePattern) }?.forEach { file ->
-                    Log.d(TAG, "Deleting OpenCL cache: ${file.name}")
                     if (file.delete()) cleared++
                 }
-                Log.i(TAG, "Cleared $cleared OpenCL cache file(s) from ${cpuModelDir.absolutePath}")
+                Log.i(TAG, "Cleared $cleared OpenCL cache file(s)")
                 safeResolve(promise, cleared)
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to clear OpenCL cache", e)
-                safeReject(promise, "CACHE_ERROR", "Failed to clear OpenCL cache: ${e.message}", e)
+                Log.e(TAG, "Failed to clear OpenCL cache (${e.javaClass.simpleName})")
+                safeReject(promise, "CACHE_ERROR", "Failed to clear OpenCL cache")
             }
         }
     }
@@ -1344,8 +1331,8 @@ class LocalDreamModule(reactContext: ReactApplicationContext) :
                 val hasCache = cpuModelDir.listFiles()?.any { it.name.matches(cachePattern) } == true
                 safeResolve(promise, hasCache)
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to check OpenCL cache", e)
-                safeReject(promise, "CACHE_ERROR", "Failed to check OpenCL cache: ${e.message}", e)
+                Log.e(TAG, "Failed to check OpenCL cache (${e.javaClass.simpleName})")
+                safeReject(promise, "CACHE_ERROR", "Failed to check OpenCL cache")
             }
         }
     }

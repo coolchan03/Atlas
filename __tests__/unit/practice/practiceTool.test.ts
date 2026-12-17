@@ -1,5 +1,6 @@
 import { runPracticeTool, findClient } from '../../../src/practice/practiceTool';
 import { usePractice } from '../../../src/practice/practiceStore';
+import { useProjectStore } from '../../../src/stores/projectStore';
 import { newClient } from '../../../src/practice/clients';
 
 beforeEach(() => usePractice.setState({ clients: [] }));
@@ -24,4 +25,22 @@ it('refuses bad input and unclear names', async () => {
   await expect(runPracticeTool({ action: 'show' })).rejects.toThrow('client');
   expect(findClient(usePractice.getState().clients, 'acme west')?.name).toBe('Acme West');
   expect(await runPracticeTool({})).toBe('Nothing is due in the next two weeks.');
+});
+
+it('keeps business project clients in that project and does not mix them with personal practice', async () => {
+  useProjectStore.setState({ projects: [
+    { id: 'biz-one', name: 'Northstar', description: '', systemPrompt: '', kind: 'business', createdAt: '', updatedAt: '' },
+    { id: 'biz-two', name: 'Harbor', description: '', systemPrompt: '', kind: 'business', createdAt: '', updatedAt: '' },
+  ] as never });
+  await runPracticeTool({ action: 'add', client: 'Northstar lead' }, 'biz-one');
+  await runPracticeTool({ action: 'add', client: 'Personal client' });
+  expect(useProjectStore.getState().getProject('biz-one')?.practiceWorkspace?.clients.map((c) => c.name)).toEqual(['Northstar lead']);
+  expect(useProjectStore.getState().getProject('biz-two')?.practiceWorkspace).toBeUndefined();
+  expect(usePractice.getState().clients.map((c) => c.name)).toEqual(['Personal client']);
+  expect(await runPracticeTool({ action: 'list' }, 'biz-two')).toBe('No clients saved yet.');
+});
+
+it('does not write practice records into a locked protected project', async () => {
+  useProjectStore.setState({ projects: [{ id: 'locked-business', name: 'Locked', description: '', systemPrompt: '', kind: 'business', pinVerifier: 'hash', protectedBlob: 'blob', createdAt: '', updatedAt: '' }] as never });
+  await expect(runPracticeTool({ action: 'add', client: 'Private lead' }, 'locked-business')).rejects.toThrow(/Unlock this project/);
 });

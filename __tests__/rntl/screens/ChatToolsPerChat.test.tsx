@@ -19,8 +19,10 @@ import { useChatStore } from '../../../src/stores/chatStore';
 import { toolsForConversation } from '../../../src/services/tools/chatTools';
 
 const conv = (id: string) => useChatStore.getState().conversations.find((c) => c.id === id);
-const toggle = (screen: any, toolId: string) =>
+const toggle = (screen: any, toolId: string) => {
+  if (!screen.queryByTestId(`tool-picker-row-${toolId}`)) fireEvent.press(screen.getByTestId('tools-individual-toggle'));
   fireEvent(screen.getByTestId(`tool-picker-row-${toolId}`).findByType(require('react-native').Switch), 'valueChange', true);
+};
 
 beforeEach(() => {
   useAppStore.getState().updateSettings({ enabledTools: ['web_search'] });
@@ -35,6 +37,7 @@ it('changes the tools of one chat only', () => {
   mockParams = { conversationId: 'plans' };
   const screen = render(<ToolsScreen />);
   expect(screen.getByText('Tools for this chat')).toBeTruthy();
+  expect(screen.queryByTestId('tool-picker-row-calendar_events')).toBeNull();
   toggle(screen, 'calendar_events');
   toggle(screen, 'web_search');
   expect(toolsForConversation(conv('plans'))).toEqual(['calendar_events']);
@@ -58,7 +61,18 @@ it('from Settings, edits the defaults new chats start with', () => {
   mockParams = undefined;
   const screen = render(<ToolsScreen />);
   expect(screen.getByText('Default tools')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('tools-individual-toggle'));
   toggle(screen, 'calculator');
   expect(useAppStore.getState().settings.enabledTools).toEqual(['web_search', 'calculator']);
   expect(toolsForConversation(conv('research'))).toEqual(['web_search', 'calculator']);
+});
+
+it('keeps individual capabilities tucked behind progressive disclosure', () => {
+  mockParams = undefined;
+  const screen = render(<ToolsScreen />);
+  expect(screen.getByTestId('tool-groups')).toBeTruthy();
+  expect(screen.queryByTestId('tool-picker-row-manage_document')).toBeNull();
+  fireEvent.press(screen.getByTestId('tools-individual-toggle'));
+  expect(screen.getByTestId('tool-picker-row-manage_document')).toBeTruthy();
+  expect(screen.queryByTestId('tool-picker-row-read_file')).toBeNull();
 });

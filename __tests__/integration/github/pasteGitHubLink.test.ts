@@ -50,4 +50,19 @@ describe('pasted GitHub links', () => {
     expect(prompt).toContain('other/secret is not on your allowed repo list');
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it('keeps a session-only chat GitHub copy in memory without writing a scratch folder', async () => {
+    jest.spyOn(global, 'fetch').mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.endsWith('/repos/octo/cat/contents/src/private.ts?ref=main')) {
+        return reply({ type: 'file', content: b64('export const sessionOnly = true;'), sha: 's', size: 31 }) as never;
+      }
+      return { status: 404, ok: false, text: async () => JSON.stringify({ message: 'Not Found' }) } as never;
+    });
+
+    const prompt = await pastedGitHubCode('review https://github.com/octo/cat/blob/main/src/private.ts', 'private-chat', { persist: false });
+
+    expect(prompt).toContain('export const sessionOnly = true;');
+    expect(await scratch()).toHaveLength(0);
+  });
 });

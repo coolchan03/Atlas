@@ -1,4 +1,5 @@
 import { logIgnored } from './logIgnored';
+import { redactForSharing } from './explainError';
 /**
  * Dev-only persistent log file sink.
  *
@@ -85,20 +86,21 @@ export function initDebugLogFile(): void {
   enabled = true;
   // Append (don't wipe) a session marker so a prior session's tail survives a
   // reload/crash for post-mortem, while the size cap keeps it bounded.
-  buffer.push(`\n===== session start ${new Date().toISOString()} (${LOG_PATH}) =====\n`);
+  buffer.push(`\n===== session start ${new Date().toISOString()} =====\n`);
   scheduleFlush();
 }
 
 /** Append one captured log line. Called from the App.tsx logger tap. */
 export function appendDebugLine(level: string, message: string): void {
   if (!enabled) return;
-  const line = `${new Date().toISOString()} [${level}] ${message}\n`;
+  const safeMessage = redactForSharing(message);
+  const line = `${new Date().toISOString()} [${level}] ${safeMessage}\n`;
   buffer.push(line);
   if (buffer.length >= FLUSH_AT_LINES) { flush().catch(logIgnored('flush()')); }
   else { scheduleFlush(); }
   // Tee model-wire captures into the lossless, never-rotated file so a long capture
   // run can't drop the earliest lines.
-  if (WIRE_CAPTURE.test(message)) {
+  if (WIRE_CAPTURE.test(safeMessage)) {
     wireBuffer.push(line);
     if (wireBuffer.length >= 20) { flushWire().catch(logIgnored('flushWire()')); }
     else if (!wireTimer) { wireTimer = setTimeout(() => { flushWire().catch(logIgnored('flushWire()')); }, FLUSH_MS); }

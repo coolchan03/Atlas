@@ -192,14 +192,31 @@ export const ProjectDetailScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.pageBody} testID="project-detail-scroll">
       {project.course === 'language' && <LanguageCourseCard />}
 
+      {project.kind === 'business' && (
+        <TouchableOpacity
+          onPress={() => (navigation as any).navigate('MyPractice', { projectId })}
+          style={[literalStyles.s5, { borderColor: colors.primary }]}
+          accessibilityRole="button" testID="project-business-practice"
+        >
+          <Icon name="briefcase" size={20} color={colors.primary} />
+          <View style={literalStyles.s2}>
+            <Text style={[{ color: colors.text }, literalStyles.s6]}>Clients and leads</Text>
+            <Text style={[{ color: colors.textSecondary }, literalStyles.s7]}>A project-only pipeline, deadlines, time, invoices, letters and pricing</Text>
+          </View>
+          <Icon name="chevron-right" size={18} color={colors.textMuted} />
+        </TouchableOpacity>
+      )}
+
       {projectType(project.kind).starts.length > 0 && (
         <View style={styles.startsWrap} testID="project-quick-starts">
           <Text style={styles.startsLabel}>{projectType(project.kind).name} quick starts</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.startsRow}>
             {projectType(project.kind).starts.map((q) => (
               <TouchableOpacity key={q.label} style={styles.start} onPress={() => {
-                if (project.kind === 'business' && q.label === 'Business roundtable') {
-                  navigation.navigate('Roundtable', { formatId: 'business-team', topic: project.name, notes: project.description, projectId });
+                if (q.roundtable) {
+                  if (project?.pinVerifier && !isProtectedProjectUnlocked(project.id)) { handleNewChat(q.prompt); return; }
+                  if (!hasModels) { handleNewChat(q.prompt); return; }
+                  navigation.navigate('Roundtable', { formatId: q.formatId, topic: project?.name, notes: project?.description, projectId });
                 } else handleNewChat(q.prompt);
               }} testID={`project-start-${q.label.toLowerCase().replace(/\s+/g, '-')}`} accessibilityLabel={`${q.label}: start a chat`}>
                 <Icon name={q.icon} size={14} color={colors.primary} />

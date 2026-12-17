@@ -13,7 +13,13 @@ export async function saveReportToProject(
   const project = useProjectStore.getState().getProject(projectId);
   if (!project) throw new Error('The project no longer exists.');
   const chat = useChatStore.getState().conversations.find(c => c.id === conversationId);
-  if (chat?.isPrivate) throw new Error('Private chats are not saved anywhere, including projects.');
+  if (!chat) throw new Error('The source chat is unavailable, so this report was not saved.');
+  if (chat.isPrivate) throw new Error('Private chats are not saved anywhere, including projects.');
+  const protectedProject = !!project.pinVerifier || !!project.protectedBlob;
+  if (project.protectedBlob && !project.pinVerifier) throw new Error('The protected project is unavailable, so this report was not saved.');
+  if ((chat.pinVerifier || chat.protectedBlob) && !protectedProject) {
+    throw new Error('This protected chat cannot be saved into a plain-text project.');
+  }
   if (message.role !== 'assistant' || !message.content.trim()) {
     throw new Error('Only complete assistant text replies can be saved.');
   }

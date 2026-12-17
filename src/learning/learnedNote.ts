@@ -11,8 +11,9 @@ export const lessonsUsedThisTurn = (): string[] => lastUsed;
 /** Coding turns carry their own instructions; a subject's lessons (taxes, law...) do not belong in them. */
 const CODING_TURN = /^Coding task:/;
 
-export function learnedNote(message: string): string {
+export function learnedNote(message: string, options: { sessionOnly?: boolean } = {}): string {
   lastUsed = [];
+  if (options.sessionOnly) return '';
   if (CODING_TURN.test(message)) return '';
   if (useAgentStore.getState().activeAgentId) return '';
   try {

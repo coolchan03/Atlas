@@ -153,6 +153,8 @@ async function protectChatRecord(id: string, pin: string): Promise<void> {
   latestBlobs.set(id, blob);
   sessionPins.delete(id); lastSealed.delete(id);
   useChatStore.setState((s: any) => ({ conversations: s.conversations.map((c: Conversation) => c.id === id ? stub : c) }));
+  require('../services/replyFeedback').useReplyFeedback.getState().forgetChat(id);
+  require('./privacyLogStore').usePrivacyLogStore.getState().forgetChat(id);
 }
 async function recover(conv: Conversation, pin: string): Promise<{ restored: Conversation; blob: string }> {
   const api = native();

@@ -2,6 +2,7 @@
 import type { ToolDefinition } from '../services/tools/types';
 import { CLIENT_STAGES, addDeadline, deadlinesSoon, dueWords, duration, logTime, newClient, parseDay, unbilled, type Client, type ClientStage } from './clients';
 import { MAX_CLIENTS, usePractice } from './practiceStore';
+import { useProjectStore } from '../stores/projectStore';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
@@ -13,22 +14,23 @@ export function findClient(clients: Client[], name: string): Client | null {
   return hits.length === 1 ? hits[0] : null;
 }
 
-function clientAction(action: string, args: Record<string, unknown>, c: Client): string {
+function clientAction(action: string, args: Record<string, unknown>, scope: { client: Client; projectId?: string }): string {
+  const { client: c, projectId } = scope;
   const { put } = usePractice.getState();
   if (action === 'deadline') {
     const due = parseDay(str(args.date));
     if (due === null) throw new Error('date must be YYYY-MM-DD');
-    put(addDeadline(c, str(args.what), due));
+    put(addDeadline(c, str(args.what), due), projectId);
     return `Deadline for ${c.name} saved: ${str(args.what)} on ${str(args.date)}. A reminder comes three days before and on the day.`;
   }
   if (action === 'time') {
-    put(logTime(c, { minutes: Math.round(Number(args.minutes)), note: str(args.what) }));
+    put(logTime(c, { minutes: Math.round(Number(args.minutes)), note: str(args.what) }), projectId);
     return `Logged ${duration(Math.round(Number(args.minutes)))} for ${c.name}.`;
   }
   if (action === 'stage') {
     const stage = str(args.stage) as ClientStage;
     if (!CLIENT_STAGES.some((s) => s.id === stage)) throw new Error(`stage must be one of ${CLIENT_STAGES.map((s) => s.id).join(', ')}`);
-    put({ ...c, stage, updatedAt: Date.now() });
+    put({ ...c, stage, updatedAt: Date.now() }, projectId);
     return `${c.name} is now ${stage}.`;
   }
   if (action === 'show') {
@@ -38,21 +40,26 @@ function clientAction(action: string, args: Record<string, unknown>, c: Client):
   throw new Error(`Unknown action: ${action}`);
 }
 
-export async function runPracticeTool(args: Record<string, unknown>): Promise<string> {
+export async function runPracticeTool(args: Record<string, unknown>, projectId?: string): Promise<string> {
+  if (projectId && useProjectStore.getState().getProject(projectId)?.kind !== 'business') {
+    throw new Error('Practice client records can only be used in a Business project.');
+  }
   const action = str(args.action) || 'due';
-  const { clients } = usePractice.getState();
+  const { clients } = usePractice.getState().getWorkspace(projectId);
   if (action === 'due') return deadlinesSoon(clients).map((d) => `${d.client.name}: ${d.deadline.label} ${dueWords(d.days)}`).join('\n') || 'Nothing is due in the next two weeks.';
   if (action === 'list') return clients.map((c) => `${c.name} (${c.stage})`).join('\n') || 'No clients saved yet.';
   const name = str(args.client);
   if (!name) throw new Error('Missing required parameter: client');
   if (action === 'add') {
     if (findClient(clients, name)?.name.toLowerCase() === name.toLowerCase()) return `${name} is already saved.`;
-    const c = newClient(name, { stage: (str(args.stage) as ClientStage) || 'lead', services: str(args.what) ? [str(args.what)] : [] });
-    return usePractice.getState().add(c) ? `Saved ${c.name} as a ${c.stage}.` : `The list is full (${MAX_CLIENTS}).`;
+    const stage = (str(args.stage) || 'lead') as ClientStage;
+    if (!CLIENT_STAGES.some((s) => s.id === stage)) throw new Error(`stage must be one of ${CLIENT_STAGES.map((s) => s.id).join(', ')}`);
+    const c = newClient(name, { stage, services: str(args.what) ? [str(args.what)] : [] });
+    return usePractice.getState().add(c, projectId) ? `Saved ${c.name} as a ${c.stage}.` : `The list is full (${MAX_CLIENTS}).`;
   }
   const found = findClient(clients, name);
   if (!found) return `No single client matches "${name}". Use list to see them.`;
-  return clientAction(action, args, found);
+  return clientAction(action, args, { client: found, projectId });
 }
 
 export const PRACTICE_TOOL_SPECS: ToolDefinition[] = [

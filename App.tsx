@@ -19,6 +19,7 @@ import { useAppStore, useAuthStore, useRemoteServerStore, useWhisperStore } from
 import { useDebugLogsStore } from './src/stores/debugLogsStore';
 import { initDebugLogFile, appendDebugLine } from './src/utils/debugLogFile';
 import { installReleaseJournal } from './src/utils/releaseJournal';
+import { mirrorDevelopmentLog } from './src/utils/developmentLogTap';
 import { flushAppLog, loadPreviousSession } from './src/utils/appLog';
 import { noteLastExit } from './src/services/exitReasons';
 import { hydrateDownloadStore } from './src/services/downloadHydration';
@@ -89,21 +90,17 @@ try {
 // Dev-only: mirror logger output into the in-app Debug Logs viewer. The whole block
 // is behind __DEV__, so release builds keep main's no-op logger (zero logging cost).
 if (__DEV__) {
-  const fmt = (a: unknown): string => {
-    if (a instanceof Error) return `${a.name}: ${a.message}`;
-    if (typeof a === 'string') return a;
-    try { return JSON.stringify(a); } catch { return String(a); }
-  };
   const base = { log: logger.log, warn: logger.warn, error: logger.error };
   const tap = (level: 'log' | 'warn' | 'error') => (...args: unknown[]) => {
-    base[level](...args);
-    const message = args.map(fmt).join(' ');
-    try {
-      useDebugLogsStore.getState().addLog({ timestamp: Date.now(), level, message });
-    } catch { /* never break logging */ }
-    // Persist to the on-device file sink so traces can be pulled over the cable
-    // (RN 0.83 console logs don't reach Metro stdout or syslog). See debugLogFile.ts.
-    try { appendDebugLine(level, message); } catch { /* never break logging */ }
+    mirrorDevelopmentLog(
+      level,
+      args,
+      {
+        base: (entryLevel, entryArgs) => base[entryLevel](...entryArgs),
+        add: (entry) => useDebugLogsStore.getState().addLog(entry),
+        persist: appendDebugLine,
+      },
+    );
   };
   logger.log = tap('log');
   logger.warn = tap('warn');

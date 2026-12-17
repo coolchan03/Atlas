@@ -55,14 +55,17 @@ it('offers quick starts on a School project that open a new chat with the reques
   expect(call[1].starter).toMatch(/Quiz me on my documents/);
 });
 
-it('offers a business roundtable from a Business project and keeps it project-scoped', () => {
-  const project = useProjectStore.getState().createProject({ name: 'Northstar Books', description: 'Monthly bookkeeping practice', systemPrompt: '', kind: 'business' });
+it('opens a project-scoped Business Roundtable and project-only lead tracking', () => {
+  useAppStore.setState({ downloadedModels: [createDownloadedModel({ id: 'm1' })], activeModelId: 'm1' });
+  const project = useProjectStore.getState().createProject({ name: 'Northstar Bookkeeping', description: 'Monthly books and tax support.', systemPrompt: '', kind: 'business' });
   mockParams = { projectId: project.id };
   const screen = render(<ProjectDetailScreen />);
   fireEvent.press(screen.getByTestId('project-start-business-roundtable'));
-  expect(mockNav.navigate).toHaveBeenCalledWith('Roundtable', expect.objectContaining({
-    formatId: 'business-team', topic: project.name, projectId: project.id,
-  }));
+  expect(mockNav.navigate).toHaveBeenCalledWith('Roundtable', {
+    formatId: 'business-team', topic: project.name, notes: project.description, projectId: project.id,
+  });
+  fireEvent.press(screen.getByTestId('project-business-practice'));
+  expect(mockNav.navigate).toHaveBeenCalledWith('MyPractice', { projectId: project.id });
 });
 
 it('has no quick starts on a general project', () => {

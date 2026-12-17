@@ -46,7 +46,7 @@ class PDFExtractorModule(reactContext: ReactApplicationContext) : ReactContextBa
             try {
                 val file = File(filePath)
                 if (!file.exists()) {
-                    safeReject(promise, "PDF_ERROR", "File not found: $filePath")
+                    safeReject(promise, "PDF_ERROR", "Could not open PDF file")
                     return@Thread
                 }
 
@@ -71,7 +71,7 @@ class PDFExtractorModule(reactContext: ReactApplicationContext) : ReactContextBa
                 fd.close()
                 safeResolve(promise, sb.toString())
             } catch (e: Exception) {
-                safeReject(promise, "PDF_ERROR", "Failed to extract text: ${e.message}", e)
+                safeReject(promise, "PDF_ERROR", "Failed to extract PDF text")
             }
         }.start()
     }
@@ -82,7 +82,7 @@ class PDFExtractorModule(reactContext: ReactApplicationContext) : ReactContextBa
         Thread {
             try {
                 val file = File(filePath)
-                if (!file.exists()) { safeReject(promise, "PDF_ERROR", "File not found: $filePath"); return@Thread }
+                if (!file.exists()) { safeReject(promise, "PDF_ERROR", "Could not open PDF file"); return@Thread }
                 val core = PdfiumCore(reactApplicationContext)
                 val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
                 val doc = core.newDocument(fd)
@@ -91,7 +91,7 @@ class PDFExtractorModule(reactContext: ReactApplicationContext) : ReactContextBa
                 fd.close()
                 safeResolve(promise, count)
             } catch (e: Exception) {
-                safeReject(promise, "PDF_ERROR", "Failed to read the page count: ${e.message}", e)
+                safeReject(promise, "PDF_ERROR", "Failed to read PDF page count")
             }
         }.start()
     }
@@ -105,7 +105,7 @@ class PDFExtractorModule(reactContext: ReactApplicationContext) : ReactContextBa
         Thread {
             try {
                 val file = File(filePath)
-                if (!file.exists()) { safeReject(promise, "PDF_ERROR", "File not found: $filePath"); return@Thread }
+                if (!file.exists()) { safeReject(promise, "PDF_ERROR", "Could not open PDF file"); return@Thread }
                 val core = PdfiumCore(reactApplicationContext)
                 val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
                 val doc = core.newDocument(fd)
@@ -122,7 +122,7 @@ class PDFExtractorModule(reactContext: ReactApplicationContext) : ReactContextBa
                 fd.close()
                 safeResolve(promise, result)
             } catch (e: Exception) {
-                safeReject(promise, "PDF_ERROR", "Failed to extract pages: ${e.message}", e)
+                safeReject(promise, "PDF_ERROR", "Failed to extract PDF pages")
             }
         }.start()
     }
@@ -136,7 +136,7 @@ class PDFExtractorModule(reactContext: ReactApplicationContext) : ReactContextBa
         Thread {
             try {
                 val file = File(filePath)
-                if (!file.exists()) { safeReject(promise, "PDF_ERROR", "File not found: $filePath"); return@Thread }
+                if (!file.exists()) { safeReject(promise, "PDF_ERROR", "Could not open PDF file"); return@Thread }
                 val core = PdfiumCore(reactApplicationContext)
                 val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
                 val doc = core.newDocument(fd)
@@ -173,7 +173,7 @@ class PDFExtractorModule(reactContext: ReactApplicationContext) : ReactContextBa
                 fd.close()
                 safeResolve(promise, result)
             } catch (e: Exception) {
-                safeReject(promise, "PDF_ERROR", "Failed to find the text: ${e.message}", e)
+                safeReject(promise, "PDF_ERROR", "Failed to search PDF text")
             }
         }.start()
     }
@@ -187,7 +187,7 @@ class PDFExtractorModule(reactContext: ReactApplicationContext) : ReactContextBa
         Thread {
             try {
                 val file = File(filePath)
-                if (!file.exists()) { safeReject(promise, "PDF_ERROR", "File not found: $filePath"); return@Thread }
+                if (!file.exists()) { safeReject(promise, "PDF_ERROR", "Could not open PDF file"); return@Thread }
                 val core = PdfiumCore(reactApplicationContext)
                 val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
                 val doc = core.newDocument(fd)
@@ -207,7 +207,7 @@ class PDFExtractorModule(reactContext: ReactApplicationContext) : ReactContextBa
                 fd.close()
                 safeResolve(promise, out.absolutePath)
             } catch (e: Exception) {
-                safeReject(promise, "PDF_ERROR", "Failed to draw the page: ${e.message}", e)
+                safeReject(promise, "PDF_ERROR", "Failed to render PDF page")
             }
         }.start()
     }

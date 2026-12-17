@@ -9,9 +9,12 @@ import { isToolAllowedForChat } from './toolApprovals';
 import { isToolKillSwitchEngaged } from './killSwitch';
 import { useToolAudit, summarizeToolInput, type ToolAuditStatus } from './toolAudit';
 import { hasFetchedTextThisTurn, markFetchedText } from './fetchedText';
-import { isSessionOnlyChat } from './chatPrivacy';
+import { isSessionOnlyChat, SESSION_ONLY_BACKGROUND_TOOL_IDS } from './chatPrivacy';
 
 function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefined): string | undefined {
+  if (isSessionOnlyChat(chatId) && SESSION_ONLY_BACKGROUND_TOOL_IDS.has(name)) {
+    return 'Role tools use one device-wide saved task runner, so they are unavailable in private or protected chats.';
+  }
   if (isToolKillSwitchEngaged()) return 'Tool use is turned off by the kill switch, so the tool was not run.';
   if (needsApproval(risk) && !isToolAllowedForChat(chatId, name)) {
     return `The "${name}" tool needs the person's yes for this chat (${risk}), so it was not run.`;
@@ -42,7 +45,7 @@ function audit({ call, risk, chatId, status, startMs }: AuditEvent): void {
 /** Runs `run` only if the kill switch is off and the person allowed this risk class for the chat. Every outcome is audited. */
 export async function runGatedTool(call: ToolCall, chatId: string | undefined, run: () => Promise<ToolResult>): Promise<ToolResult> {
   const start = Date.now();
-  const risk = classifyTool(call.name);
+  const risk = classifyTool(call.name, call.arguments);
   const refusal = refusalFor(call.name, risk, chatId);
   if (refusal) {
     audit({ call, risk, chatId, status: 'refused', startMs: start });

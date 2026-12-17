@@ -59,8 +59,8 @@ const Deadlines: React.FC<{ client: Client; put: (c: Client) => void; styles: St
   );
 };
 
-const Hours: React.FC<{ client: Client; put: (c: Client) => void; styles: Styles }> = ({ client, put, styles }) => {
-  const business = usePractice((s) => s.business);
+const Hours: React.FC<{ client: Client; put: (c: Client) => void; styles: Styles; projectId?: string }> = ({ client, put, styles, projectId }) => {
+  const business = usePractice((s) => s.getWorkspace(projectId).business);
   const [minutes, setMinutes] = useState('');
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
@@ -98,8 +98,8 @@ const Hours: React.FC<{ client: Client; put: (c: Client) => void; styles: Styles
   );
 };
 
-const Paperwork: React.FC<{ client: Client; put: (c: Client) => void; styles: Styles }> = ({ client, put, styles }) => {
-  const { business, letterTemplate } = usePractice();
+const Paperwork: React.FC<{ client: Client; put: (c: Client) => void; styles: Styles; projectId?: string }> = ({ client, put, styles, projectId }) => {
+  const { business, letterTemplate } = usePractice((s) => s.getWorkspace(projectId));
   const me = useAboutMe((s) => s.about.name);
   const [letter, setLetter] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -135,9 +135,10 @@ const Paperwork: React.FC<{ client: Client; put: (c: Client) => void; styles: St
   );
 };
 
-export const ClientDetail: React.FC<{ client: Client }> = ({ client }) => {
+export const ClientDetail: React.FC<{ client: Client; projectId?: string }> = ({ client, projectId }) => {
   const styles = useThemedStyles(createStyles);
-  const { put, remove } = usePractice.getState();
+  const put = (c: Client) => usePractice.getState().put(c, projectId);
+  const remove = (id: string) => usePractice.getState().remove(id, projectId);
   const [services, setServices] = useState(client.services.join(', '));
   // Saved when the field is left, so a comma being typed is not dropped.
   const saveServices = () => put({ ...client, services: services.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12) });
@@ -151,8 +152,8 @@ export const ClientDetail: React.FC<{ client: Client }> = ({ client }) => {
       <Chips items={BILLING} on={(id) => client.billing === id} pick={(id) => put({ ...client, billing: id as Billing })} prefix="client-billing" styles={styles} />
       <TextInput value={fee} onChangeText={setFee} onBlur={saveFee} onSubmitEditing={saveFee} keyboardType="decimal-pad" placeholder={client.billing === 'hourly' ? 'Hourly rate' : 'Fee'} style={styles.input} accessibilityLabel="Fee" testID="client-fee" />
       <Deadlines client={client} put={put} styles={styles} />
-      <Hours client={client} put={put} styles={styles} />
-      <Paperwork client={client} put={put} styles={styles} />
+      <Hours client={client} put={put} styles={styles} projectId={projectId} />
+      <Paperwork client={client} put={put} styles={styles} projectId={projectId} />
       <ClientStatements client={client} />
       <Text style={styles.label}>Notes</Text>
       <TextInput value={client.notes} onChangeText={(t) => put({ ...client, notes: t.slice(0, 4000) })} multiline style={[styles.input, styles.multi]} accessibilityLabel="Notes" testID="client-notes" />

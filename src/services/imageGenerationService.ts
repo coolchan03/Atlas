@@ -11,6 +11,8 @@ import { GeneratedImage } from '../types';
 import logger from '../utils/logger';
 import { holdScreenAwake, releaseScreenAwake } from '../atlasTools/runtimePower';
 import { maybeScheduleSharePrompt } from '../utils/sharePrompt';
+import { isSessionOnlyChat } from './tools/chatPrivacy';
+import { enterSessionOnlyDiagnostics } from '../utils/diagnosticPrivacy';
 
 import { getImageTuning, getImageGuidance } from '../utils/nativeImageTuning';
 import { hardwareService } from './hardware';
@@ -474,6 +476,15 @@ class ImageGenerationService {
    * If conversationId is provided, the result will be added as a chat message.
    */
   async generateImage(params: GenerateImageParams, opts?: { override?: boolean }): Promise<GeneratedImage | null> {
+    const releaseDiagnostics = isSessionOnlyChat(params.conversationId) ? enterSessionOnlyDiagnostics() : undefined;
+    try {
+      return await this._generateImage(params, opts);
+    } finally {
+      releaseDiagnostics?.();
+    }
+  }
+
+  private async _generateImage(params: GenerateImageParams, opts?: { override?: boolean }): Promise<GeneratedImage | null> {
     if (isInFlight(this.state.phase)) {
       logger.log('[ImageGenerationService] Already generating, ignoring request');
       return null;

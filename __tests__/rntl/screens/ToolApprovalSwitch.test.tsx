@@ -1,6 +1,5 @@
 /**
- * A tool that can change things or reach outside the phone needs a yes for each chat. The chat's tool list has one
- * "Allow tools that change things in this chat" switch: on lets the gate run those tools in that chat, off refuses them again.
+ * A tool that can change things or reach outside the phone needs a yes for each chat. The chat's approval switch allows or revokes those calls.
  */
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
@@ -20,7 +19,7 @@ import { runGatedTool } from '../../../src/services/tools/toolGate';
 import type { ToolCall, ToolResult } from '../../../src/services/tools/types';
 
 const CHAT = 'plans';
-const TOOL = 'write_file';
+const TOOL = 'manage_document';
 const done = (name: string): ToolResult => ({ name, content: `${name} done`, durationMs: 1 });
 
 beforeEach(() => {
@@ -28,14 +27,14 @@ beforeEach(() => {
   useToolApprovals.setState({ allowedByChat: {} });
   useToolAudit.setState({ entries: [] });
   useChatStore.setState({ conversations: [
-    { id: CHAT, title: 'Plans', modelId: 'm', messages: [], createdAt: 'x', updatedAt: 'x' },
+    { id: CHAT, title: 'Plans', modelId: 'm', enabledTools: [TOOL], messages: [], createdAt: 'x', updatedAt: 'x' },
   ] as any });
 });
 
 it('lets a tool run in the chat once the chat approval switch is on, and refuses it again when it is turned off', async () => {
   const screen = render(<ToolsScreen />);
   const allow = screen.getByTestId('tool-approve-all');
-  const call: ToolCall = { id: 'c1', name: TOOL, arguments: { path: 'notes.txt' } };
+  const call: ToolCall = { id: 'c1', name: TOOL, arguments: { action: 'save', path: 'notes.txt', content: 'new note' } };
   const run = jest.fn(async () => done(TOOL));
 
   fireEvent(allow, 'valueChange', true);

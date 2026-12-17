@@ -10,6 +10,14 @@ function mimeTypeFromExtension(ext: string | undefined): string {
   return 'image/jpeg';
 }
 
+/** A host-only endpoint label for diagnostics; strips credentials, path, query and fragment. */
+export function safeEndpointForLog(endpoint: string): string {
+  try {
+    const url = new URL(endpoint);
+    return `${url.protocol}//${url.host}`;
+  } catch { return '[invalid endpoint]'; }
+}
+
 async function fetchBlobAsBase64(uri: string): Promise<string> {
   const response = await fetch(uri);
   if (!response.ok) {

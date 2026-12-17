@@ -18,12 +18,23 @@ describe('sending only the tools a message needs', () => {
   it('keeps a tool already used in this chat for the follow-up', () => {
     expect(relevantTools('and for 300?', ALL, { used: ['calculator'] })).toContain('calculator');
   });
+  it('requires approval before a tool reads precise device location', () => {
+    expect(classifyTool('my_location')).toBe('sensitive-read');
+    expect(needsApproval(classifyTool('my_location'))).toBe(true);
+  });
+  it('keeps enabled skill activation available for the model to choose', () => {
+    expect(relevantTools('hello', ['activate_skill'])).toEqual(['activate_skill']);
+  });
   it('offers scoped attachment reading for document questions and treats it as read-only', () => {
     expect(relevantTools('Find the unique sentence near the end of the attached document', ALL)).toContain('read_attached_document');
     expect(relevantTools('and what about the fees?', ['read_attached_document'], { chatHasAttachments: true })).toContain('read_attached_document');
     expect(relevantTools('and what about the fees?', ['read_attached_document'])).toEqual([]);
     expect(classifyTool('read_attached_document')).toBe('read');
     expect(needsApproval(classifyTool('read_attached_document'))).toBe(false);
+  });
+  it('keeps the consolidated document tool available for a follow-up about a chat attachment', () => {
+    expect(relevantTools('and what about the fees?', ['manage_document'], { chatHasAttachments: true })).toContain('manage_document');
+    expect(relevantTools('and what about the fees?', ['manage_document'])).toEqual([]);
   });
   it('keeps knowledge-base search only in a project that has documents', () => {
     expect(relevantTools('summarise my notes', ALL, { projectHasDocs: true })).toContain('search_knowledge_base');

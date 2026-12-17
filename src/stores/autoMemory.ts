@@ -64,7 +64,7 @@ export const useAutoMemory = create<AutoMemoryState>()(persist((set, get) => ({
   partialize: (s) => ({ enabled: s.enabled, therapyReview: s.therapyReview, autoSavePreferences: s.autoSavePreferences }),
 }));
 
-/** Called only for a saved, ordinary user chat turn; never read private or PIN-locked messages. */
+/** Called only for a saved, ordinary user chat turn; project facts do not enter global personal memory. */
 function considerUserMemory(text: string, context: { therapy: boolean; private: boolean }): void {
   if (context.private) return;
   useAutoMemory.getState().propose(text, context.therapy);
@@ -86,7 +86,7 @@ export function considerConversationMemory(conv: Conversation, text: string): vo
   // teardown, or a shutdown) must still be saved, so a failure here is ignored rather than thrown into the chat write.
   try {
     const active = require('./agentStore').useAgentStore.getState().activeAgentId;
-    considerUserMemory(text, { therapy: (conv.agentId || active) === 'counselor', private: isProtectedConversation(conv) });
+    considerUserMemory(text, { therapy: (conv.agentId || active) === 'counselor', private: !!conv.projectId || isProtectedConversation(conv) });
   } catch {
     /* memory is optional for a message that has already been saved */
   }

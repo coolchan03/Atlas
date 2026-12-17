@@ -11,6 +11,8 @@ import { runGatedTool } from './tools/toolGate';
 import { toolsForConversation } from './tools/chatTools';
 import { workThroughSteps } from './stepRunner';
 import type { StepResult } from './stepRunner';
+import { isSessionOnlyChat } from './tools/chatPrivacy';
+import { enterSessionOnlyDiagnostics } from '../utils/diagnosticPrivacy';
 
 /** The tools this chat may use: the chat's own list when it has one, else the app's, and only tools that exist. */
 export function enabledToolsFor(conversation: { enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean } | undefined): string[] {
@@ -34,13 +36,15 @@ export async function runStepsInChat(conversationId: string, text: string): Prom
   const chat = useChatStore.getState();
   const conversation = chat.conversations.find((c) => c.id === conversationId);
   const enabledTools = enabledToolsFor(conversation as { enabledTools?: string[] } | undefined);
-  const projectId = (conversation as { projectId?: string } | undefined)?.projectId;
+  const projectId = conversation?.isPrivate ? undefined : (conversation as { projectId?: string } | undefined)?.projectId;
+  const sessionOnly = isSessionOnlyChat(conversationId);
+  const releaseDiagnostics = sessionOnly ? enterSessionOnlyDiagnostics() : undefined;
   const abort = new AbortController();
   let saved = false;
   let stoppedByPerson = false;
   const saveUser = () => { if (!saved) { saved = true; chat.addMessage(conversationId, { role: 'user', content: text }); } };
   try {
-    const outcome = await trackTask({ type: 'other', title: 'Working through steps' }, async (ctl) => {
+    const outcome = await trackTask({ type: 'other', title: 'Working through steps', sessionOnly }, async (ctl) => {
       const poll = setInterval(() => { if (ctl.cancelled()) abort.abort(); }, 500);
       try {
         return await workThroughSteps(text, {
@@ -50,7 +54,7 @@ export async function runStepsInChat(conversationId: string, text: string): Prom
           onPlan: saveUser,
           onProgress: (done, total, title) => ctl.progress({ stage: title, completed: done, total }),
           tool: async (name, args) => {
-            const call = { id: `step-${Date.now()}`, name, arguments: args, context: { projectId }, signal: abort.signal };
+            const call = { id: `step-${Date.now()}`, name, arguments: args, context: { projectId, conversationId }, signal: abort.signal };
             const result = await runGatedTool(call, conversationId, () => executeToolCall(call));
             if (result.error) throw new Error(result.error);
             return result.content;
@@ -70,5 +74,7 @@ export async function runStepsInChat(conversationId: string, text: string): Prom
     if (!saved) throw e; // nothing ran yet: the caller sends the message normally
     chat.addMessage(conversationId, { role: 'assistant', content: `The steps could not be finished: ${String(e?.message || e)}` });
     return true;
+  } finally {
+    releaseDiagnostics?.();
   }
 }

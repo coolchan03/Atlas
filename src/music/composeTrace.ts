@@ -10,8 +10,8 @@ export interface ComposeAttempt {
   stage: ComposeStage;
   promptChars: number;
   replyChars: number;
-  /** The first characters of the reply, to see at a glance whether it was a score, prose, or nothing. */
-  replyHead: string;
+  /** A content-free hint about the response shape. */
+  replyKind: 'empty' | 'score-like' | 'other';
   ms: number;
   outcome: AttemptOutcome;
   /** Why it was rejected or failed (the checker's own words). */
@@ -49,7 +49,7 @@ export function startRun(info: { request: string; style: string; model: string; 
 export function recordAttempt(run: ComposeRun, a: { stage: ComposeStage; prompt: string; reply?: string; ms: number; error?: string }): ComposeAttempt {
   const attempt: ComposeAttempt = {
     stage: a.stage, promptChars: a.prompt.length, replyChars: a.reply?.length ?? 0,
-    replyHead: (a.reply ?? '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/\s+/g, ' ').trim().slice(0, 120),
+    replyKind: !(a.reply ?? '').trim() ? 'empty' : /^(?:TITLE|BPM|NOTE|DRUM)\s*:/im.test(a.reply ?? '') ? 'score-like' : 'other',
     ms: Math.max(0, Math.round(a.ms)),
     outcome: a.error ? 'error' : 'pending',
     ...(a.error ? { reason: a.error.slice(0, 200) } : {}),
@@ -85,7 +85,7 @@ export function fallbackReasonOf(run: ComposeRun, note = ''): string {
   if (last.outcome === 'error') return `The model failed after ${(last.ms / 1000).toFixed(0)} s: ${last.reason ?? 'unknown error'}.`;
   if (last.outcome === 'rejected' || last.outcome === 'pending') {
     if (last.replyChars === 0) return `The model answered with nothing (after ${(last.ms / 1000).toFixed(0)} s).`;
-    return `The checker rejected the model's ${last.stage}: ${last.reason ?? 'it could not be read'}. The reply began: "${last.replyHead}".`;
+    return `The checker rejected the model's ${last.stage}: ${last.reason ?? 'it could not be read'} (response type: ${last.replyKind}).`;
   }
   return note || 'The built-in composer was used.';
 }
@@ -93,6 +93,6 @@ export function fallbackReasonOf(run: ComposeRun, note = ''): string {
 /** A few plain lines for the log screen or a report: the model, what was asked, what came back and what was decided. */
 export function describeRun(run: ComposeRun): string {
   const head = `[MUSIC-RUN] ${run.via === 'composer' ? 'AI-written' : run.via === 'built-in' ? 'built-in composer' : 'unfinished'}; model ${run.model || 'unknown'}${run.writingSpeed ? ' ('.concat(String(run.writingSpeed.toFixed(1)), ' tok/s)') : ''}; style ${run.style}; ${((run.totalMs ?? 0) / 1000).toFixed(0)} s in all`;
-  const lines = run.attempts.map((a, i) => `  ${i + 1}. ${a.stage}: ${a.outcome}${a.reason ? ' ('.concat(String(a.reason), ')') : ''}; prompt ${a.promptChars} chars, reply ${a.replyChars} chars in ${(a.ms / 1000).toFixed(0)} s${a.replyHead ? '; began "'.concat(String(a.replyHead), '"') : ''}`);
+  const lines = run.attempts.map((a, i) => `  ${i + 1}. ${a.stage}: ${a.outcome}${a.reason ? ' ('.concat(String(a.reason), ')') : ''}; prompt ${a.promptChars} chars, reply ${a.replyChars} chars (${a.replyKind}) in ${(a.ms / 1000).toFixed(0)} s`);
   return [head, ...lines, ...(run.fallbackReason ? [`  Why built-in: ${run.fallbackReason}`] : [])].join('\n');
 }

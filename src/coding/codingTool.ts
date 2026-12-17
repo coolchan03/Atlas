@@ -11,6 +11,7 @@ import type { Message } from '../types';
 import { completeSmallTask } from '../services/engines';
 import * as DT from '../atlasTools/deviceTools';
 import { inUndoRun } from '../services/undo/undoLog';
+import { isSessionOnlyChat } from '../services/tools/chatPrivacy';
 import { runCodingRole, type CodedFile, type CodingDraft } from './codingRole';
 import { loadCodingRules } from './codingRules';
 import { loadCodingMemory, saveCodingNote } from './codingMemory';
@@ -189,7 +190,8 @@ function projectFiles(opts: CodingTaskOptions): ProjectFiles {
       // Only for showing what changed: a file that cannot be read here counts as new, and the write below still decides.
       if (!before.has(path)) before.set(path, pending.has(path) ? pending.get(path)! : await fromDisk(path).catch(() => null));
       if (opts.unattended) { pending.set(path, content); return; }
-      const reply = await DT.writeFile(await place(path), content, false);
+      const scope = isSessionOnlyChat(opts.conversationId) ? { conversationId: opts.conversationId } : false;
+      const reply = await DT.writeFile(await place(path), content, scope);
       if (/^The user declined/.test(String(reply))) throw new DeclinedWrite(path);
     },
   };
@@ -219,14 +221,18 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
   };
   const files = projectFiles(opts);
   const projectId = opts.projectId ?? '';
+  const canUseProjectMemory = !!projectId && !isSessionOnlyChat(opts.conversationId);
   // The note is kept even if the model reply fails, so a lesson from a failed task is not lost.
   // A note that could not be saved must not stop the task it came from.
-  if (opts.remember) await saveCodingNote(projectId, opts.remember, (path, line) => DT.writeFile(path, line, true).then(() => undefined)).catch(logIgnored('saving a coding note'));
+  if (opts.remember && canUseProjectMemory) await saveCodingNote(projectId, opts.remember, (path, line) => DT.writeFile(path, line, true).then(() => undefined)).catch(logIgnored('saving a coding note'));
   const rules = await loadCodingRules(readApp);
   const { workRootForChat } = require('./workFolder') as typeof import('./workFolder');
   const root = opts.conversationId ? await workRootForChat(opts.conversationId).catch(() => null) : null;
   // Notes from earlier tasks, then the rules the person set by rejecting changes in this repo.
-  const memory = [await loadCodingMemory(projectId, readApp), rejectionNotes(rejectionRulesFor(projectId)), await projectMap(root)].filter((s) => s.trim()).join('\n\n');
+  const projectMemory = canUseProjectMemory
+    ? [await loadCodingMemory(projectId, readApp), rejectionNotes(rejectionRulesFor(projectId))]
+    : [];
+  const memory = [...projectMemory, await projectMap(root)].filter((s) => s.trim()).join('\n\n');
 
   let heldMessage: string | null = null;
   const chatLines: string[] = [];
@@ -259,6 +265,10 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
         // A draft that adds a package or changes a lockfile is held, and nothing is written until the user approves.
         const reasons = await findDependencyReasons(draft.files, files.read);
         if (reasons.length && !opts.unattended) {
+          if (isSessionOnlyChat(opts.conversationId)) {
+            heldMessage = `Needs your approval (${reasons.join('; ')}). Nothing was written, and this private or protected chat cannot save a draft for later approval.`;
+            return { files: [] };
+          }
           // Held under the path it will be written to, so approving it later writes into the work folder, not the app's storage.
           const placed = await Promise.all(draft.files.map(async (f) => ({ ...f, path: await files.place(f.path) })));
           const change = await holdChangeStored(placed, reasons, projectId);
@@ -307,7 +317,7 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
     const committed = await commitWritten(task, written, opts);
     if (committed) { chatLines.push(committed); show.note(committed); }
   } catch (error) {
-    if (heldMessage) { show.note('Stopped: the change adds a package or changes a lockfile, so it waits for your approval in Coding rules.'); return heldMessage; }
+    if (heldMessage) { show.note(`Stopped: ${heldMessage}`); return heldMessage; }
     if (error instanceof DeclinedWrite) {
       show.note(`Stopped: ${error.message} was not written, because the write was declined.`);
       const saved = [...new Set(written.map((f) => f.path))];
@@ -315,7 +325,7 @@ async function runCodingTaskBody(task: string, opts: CodingTaskOptions, written:
     }
     throw error;
   }
-  if (opts.unattended && files.pending.size) return holdUnattended(files, projectId, chatLines);
+  if (opts.unattended && files.pending.size) return holdUnattended({ files, projectId, chatLines, conversationId: opts.conversationId });
   if (!chatLines.length) return 'No files were written.';
   // The last text this run wrote to each file is what the file holds now.
   const lastWritten = new Map(written.map((f) => [f.path, f.content]));
@@ -443,8 +453,9 @@ function codingProgress(opts: CodingTaskOptions): CodingProgress {
 }
 
 /** Holds an unattended run's files as one change for the person to approve or reject, and says so in the reply. */
-async function holdUnattended(files: ProjectFiles, projectId: string, chatLines: string[]): Promise<string> {
+async function holdUnattended({ files, projectId, chatLines, conversationId }: { files: ProjectFiles; projectId: string; chatLines: string[]; conversationId?: string }): Promise<string> {
   const drafted = [...files.pending].map(([path, content]) => ({ path, content, summary: '' }));
+  if (isSessionOnlyChat(conversationId)) return 'The draft was discarded because a private or protected chat cannot save changes for approval after the session.';
   const reasons = ['Written while you were away; check the files before they are saved', ...await findDependencyReasons(drafted, files.onDisk).catch(() => [])];
   const change = await holdChangeStored(drafted, reasons, projectId);
   return [`Held for your approval (${change.id}): nothing was saved yet. Approve or reject it in Coding rules.`, ...chatLines].join('\n');

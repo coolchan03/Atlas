@@ -8,7 +8,7 @@ import { writeSetupFiles, type AgentStyle } from './setupFiles';
 
 /** The style a project kind starts with. Writing, therapy and work projects get their setup files; the rest get none. */
 export const styleForKind = (kind?: string): AgentStyle =>
-  kind === 'writing' || kind === 'therapy' || kind === 'work' ? kind : 'general';
+  kind === 'writing' || kind === 'therapy' || kind === 'work' || kind === 'business' ? kind : 'general';
 
 /** Writes and indexes the setup files for a newly created project. Returns the names written. */
 export async function writeProjectSetupFiles(project: { id: string; kind?: string }): Promise<string[]> {

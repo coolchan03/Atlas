@@ -81,6 +81,17 @@ describe('using agents', () => {
     expect(agentPromptWithLessons(agent({ systemPrompt: 'plain' }))).toBe('plain');
   });
 
+  it('caps agent lessons and keeps the newest tail', () => {
+    const { agentPromptWithLessons } = load();
+    const { AGENT_LESSONS_CHARS } = require('../../../src/learning/experts');
+    const lessons = `${'old\n'.repeat(AGENT_LESSONS_CHARS + 100)}NEWEST`;
+    const prompt = agentPromptWithLessons(agent({ systemPrompt: 'p', lessons }));
+    expect(prompt).toContain('NEWEST');
+    const included = prompt.split('Lessons learned from practice (follow these):\n')[1];
+    expect(included.length).toBe(AGENT_LESSONS_CHARS);
+    expect(included).toBe(lessons.slice(-AGENT_LESSONS_CHARS));
+  });
+
   it('reports only the sampling settings the agent sets, and caps answers in audio mode and low power', () => {
     const { useAgentStore, activeAgentOverrides, activeAgentTools } = load();
     const ui = require('../../../src/stores/uiModeStore').useUiModeStore;

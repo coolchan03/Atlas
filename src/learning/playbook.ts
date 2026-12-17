@@ -13,7 +13,7 @@
  * while one model was loaded helps the next one. Each lesson records the model that wrote it. Nothing here is a fact: facts stay in
  * the claims ledger with their sources, and the prompt says so.
  */
-import type { LearningKnowledgeDb } from './knowledgeDb';
+import { LEARNING_GLOBAL_SUBJECT_ID, type LearningKnowledgeDb } from './knowledgeDb';
 import { similarity } from './claimText';
 
 export type PlaybookKind = 'strategy' | 'pitfall' | 'formula' | 'checklist' | 'example';
@@ -21,6 +21,7 @@ export const PLAYBOOK_KINDS: PlaybookKind[] = ['strategy', 'pitfall', 'formula',
 
 export interface PlaybookBullet {
   id: string;
+  subjectId: string;
   topic: string;
   kind: PlaybookKind;
   text: string;
@@ -64,7 +65,7 @@ const clip = (text: string, kind: PlaybookKind) => text.replace(/\s+/g, ' ').tri
 const approxTokens = (text: string): number => Math.ceil(text.length / 4);
 
 const fromRow = (r: any): PlaybookBullet => ({
-  id: String(r.id), topic: String(r.topic), kind: String(r.kind) as PlaybookKind, text: String(r.text),
+  id: String(r.id), subjectId: String(r.subject_id ?? ''), topic: String(r.topic), kind: String(r.kind) as PlaybookKind, text: String(r.text),
   helpful: Number(r.helpful) || 0, harmful: Number(r.harmful) || 0, uses: Number(r.uses) || 0,
   status: r.status === 'retired' ? 'retired' : 'active', source: String(r.source), model: r.author_model ? String(r.author_model) : null,
   createdAt: String(r.created_at), updatedAt: String(r.updated_at), lastUsedAt: r.last_used_at ? String(r.last_used_at) : null,
@@ -89,7 +90,7 @@ const MIN_RELEVANCE = 0.12;
  * score of one or less is left out unless nothing better fits. At most `maxExamples` worked examples (retrieved few-shot examples,
  * as in ExpeL), because one or two good examples help and more crowd out the task.
  */
-export interface SelectOptions { budgetTokens: number; maxExamples?: number }
+export interface SelectOptions { budgetTokens: number; maxExamples?: number; subjectId?: string }
 export function selectBullets(bullets: PlaybookBullet[], question: string, { budgetTokens, maxExamples = 1 }: SelectOptions): PlaybookSelection {
   const ranked = bullets
     .filter((b) => b.status === 'active' && scoreOf(b) > 0)
@@ -133,13 +134,13 @@ export function playbookBlock(selection: PlaybookSelection): string {
 export class Playbook {
   constructor(private readonly db: LearningKnowledgeDb) {}
 
-  list(topic: string, options: { includeRetired?: boolean } = {}): PlaybookBullet[] {
-    const rows = this.db.sql(`SELECT * FROM atlas_playbook WHERE topic = ?${options.includeRetired ? '' : " AND status = 'active'"} ORDER BY created_at, id`, [topic]).rows ?? [];
+  list(topic: string, options: { includeRetired?: boolean; subjectId?: string } = {}): PlaybookBullet[] {
+    const rows = this.db.sql(`SELECT * FROM atlas_playbook WHERE topic = ? AND subject_id = ?${options.includeRetired ? '' : " AND status = 'active'"} ORDER BY created_at, id`, [topic, options.subjectId ?? LEARNING_GLOBAL_SUBJECT_ID]).rows ?? [];
     return rows.map(fromRow);
   }
 
-  get(id: string): PlaybookBullet | null {
-    const row = (this.db.sql('SELECT * FROM atlas_playbook WHERE id = ?', [id]).rows ?? [])[0];
+  get(id: string, subjectId?: string): PlaybookBullet | null {
+    const row = (this.db.sql(`SELECT * FROM atlas_playbook WHERE id = ?${subjectId === undefined ? '' : ' AND subject_id = ?'}`, subjectId === undefined ? [id] : [id, subjectId]).rows ?? [])[0];
     return row ? fromRow(row) : null;
   }
 
@@ -147,7 +148,7 @@ export class Playbook {
    * Adds one lesson (an ACE delta). If an active lesson of the same kind already says the same thing, that lesson gains one point
    * (ExpeL's UPVOTE) and nothing new is stored. Returns the id of the lesson that holds it and whether it was new.
    */
-  add(input: { topic: string; kind: PlaybookKind; text: string; source: string; model?: string | null; id?: string; helpful?: number; harmful?: number;
+  add(input: { subjectId?: string; topic: string; kind: PlaybookKind; text: string; source: string; model?: string | null; id?: string; helpful?: number; harmful?: number;
     /** Kept from an import, so a lesson keeps its age. */
     createdAt?: string; updatedAt?: string;
     /** Off for imports: reading the same file twice must change nothing, so a copy of a known lesson is skipped, not counted as agreement. */
@@ -156,23 +157,25 @@ export class Playbook {
     if (text.length < 8) throw new Error('A playbook lesson needs some text');
     if (!PLAYBOOK_KINDS.includes(input.kind)) throw new Error(`Unknown playbook kind ${input.kind}`);
     if (input.id && this.get(input.id)) return { id: input.id, added: false };
-    const same = this.list(input.topic).find((b) => b.kind === input.kind && sameLesson(b.kind, b.text, text));
+    const subjectId = input.subjectId ?? LEARNING_GLOBAL_SUBJECT_ID;
+    const same = this.list(input.topic, { subjectId }).find((b) => b.kind === input.kind && sameLesson(b.kind, b.text, text));
     if (same) {
       if (input.upvoteDuplicate !== false) this.db.sql('UPDATE atlas_playbook SET helpful = helpful + 1, updated_at = ? WHERE id = ?', [isoNow(), same.id]);
       return { id: same.id, added: false };
     }
     const id = input.id ?? newId();
     const now = isoNow();
-    this.db.sql(`INSERT INTO atlas_playbook (id, topic, kind, text, helpful, harmful, uses, status, source, author_model, created_at, updated_at, last_used_at)
-      VALUES (?,?,?,?,?,?,0,'active',?,?,?,?,NULL)`, [id, input.topic, input.kind, text, Math.max(0, input.helpful ?? 0), Math.max(0, input.harmful ?? 0), input.source, input.model ?? null, input.createdAt ?? now, input.updatedAt ?? input.createdAt ?? now]);
+    this.db.sql(`INSERT INTO atlas_playbook (id, topic, kind, text, helpful, harmful, uses, status, source, author_model, created_at, updated_at, last_used_at, subject_id)
+      VALUES (?,?,?,?,?,?,0,'active',?,?,?,?,NULL,?)`, [id, input.topic, input.kind, text, Math.max(0, input.helpful ?? 0), Math.max(0, input.harmful ?? 0), input.source, input.model ?? null, input.createdAt ?? now, input.updatedAt ?? input.createdAt ?? now, subjectId]);
     return { id, added: true };
   }
 
   /** The lessons for one step, with their use counted. */
   select(topic: string, question: string, options: SelectOptions): PlaybookSelection {
-    const selection = selectBullets(this.list(topic), question, options);
+    const subjectId = options.subjectId ?? LEARNING_GLOBAL_SUBJECT_ID;
+    const selection = selectBullets(this.list(topic, { subjectId }), question, options);
     const now = isoNow();
-    for (const id of selection.ids) this.db.sql('UPDATE atlas_playbook SET uses = uses + 1, last_used_at = ? WHERE id = ?', [now, id]);
+    for (const id of selection.ids) this.db.sql('UPDATE atlas_playbook SET uses = uses + 1, last_used_at = ? WHERE id = ? AND subject_id = ?', [now, id, subjectId]);
     return selection;
   }
 
@@ -181,24 +184,24 @@ export class Playbook {
    * helpful. A failure marks harmful only the lessons that share words with the judge's reason, because a report fails for many reasons
    * and blaming every lesson would punish good ones (ACE notes that noisy feedback pollutes the playbook). Lessons that drop to zero are retired.
    */
-  credit(ids: string[], outcome: { passed: boolean; reason?: string }): { helpful: number; harmful: number; retired: number } {
+  credit(ids: string[], outcome: { passed: boolean; reason?: string }, subjectId = LEARNING_GLOBAL_SUBJECT_ID): { helpful: number; harmful: number; retired: number } {
     const out = { helpful: 0, harmful: 0, retired: 0 };
     const now = isoNow();
     for (const id of new Set(ids)) {
-      const b = this.get(id);
+      const b = this.get(id, subjectId);
       if (!b || b.status !== 'active') continue;
       if (outcome.passed) {
-        this.db.sql('UPDATE atlas_playbook SET helpful = helpful + 1, updated_at = ? WHERE id = ?', [now, id]); out.helpful += 1;
+        this.db.sql('UPDATE atlas_playbook SET helpful = helpful + 1, updated_at = ? WHERE id = ? AND subject_id = ?', [now, id, subjectId]); out.helpful += 1;
       } else if (outcome.reason && similarity(outcome.reason, b.text) >= 0.25) {
-        this.db.sql('UPDATE atlas_playbook SET harmful = harmful + 1, updated_at = ? WHERE id = ?', [now, id]); out.harmful += 1;
-        if (scoreOf({ helpful: b.helpful, harmful: b.harmful + 1 }) <= 0) { this.retire(id); out.retired += 1; }
+        this.db.sql('UPDATE atlas_playbook SET harmful = harmful + 1, updated_at = ? WHERE id = ? AND subject_id = ?', [now, id, subjectId]); out.harmful += 1;
+        if (scoreOf({ helpful: b.helpful, harmful: b.harmful + 1 }) <= 0) { this.retire(id, subjectId); out.retired += 1; }
       }
     }
     return out;
   }
 
-  retire(id: string): void {
-    this.db.sql("UPDATE atlas_playbook SET status = 'retired', updated_at = ? WHERE id = ?", [isoNow(), id]);
+  retire(id: string, subjectId?: string): void {
+    this.db.sql(`UPDATE atlas_playbook SET status = 'retired', updated_at = ? WHERE id = ?${subjectId === undefined ? '' : ' AND subject_id = ?'}`, subjectId === undefined ? [isoNow(), id] : [isoNow(), id, subjectId]);
   }
 
   /**
@@ -206,13 +209,13 @@ export class Playbook {
    * the better score (their counts added), lessons at zero are retired, and past the cap the weakest and least used are retired.
    * Nothing is deleted, so a retired lesson can still be read and exported.
    */
-  curate(topic: string, cap = PLAYBOOK_CAP): { merged: number; retired: number } {
+  curate(topic: string, cap = PLAYBOOK_CAP, subjectId = LEARNING_GLOBAL_SUBJECT_ID): { merged: number; retired: number } {
     const out = { merged: 0, retired: 0 };
-    const active = this.list(topic).sort((a, b) => scoreOf(b) - scoreOf(a) || a.createdAt.localeCompare(b.createdAt));
+    const active = this.list(topic, { subjectId }).sort((a, b) => scoreOf(b) - scoreOf(a) || a.createdAt.localeCompare(b.createdAt));
     const kept: PlaybookBullet[] = [];
     const now = isoNow();
     for (const b of active) {
-      if (scoreOf(b) <= 0) { this.retire(b.id); out.retired += 1; continue; }
+      if (scoreOf(b) <= 0) { this.retire(b.id, subjectId); out.retired += 1; continue; }
       const twin = kept.find((k) => k.kind === b.kind && sameLesson(k.kind, k.text, b.text));
       if (twin) {
         twin.helpful += b.helpful; twin.harmful += b.harmful; twin.uses += b.uses;
@@ -224,14 +227,14 @@ export class Playbook {
     }
     if (kept.length > cap) {
       const weakest = [...kept].sort((a, b) => scoreOf(a) - scoreOf(b) || a.uses - b.uses || (a.lastUsedAt ?? a.createdAt).localeCompare(b.lastUsedAt ?? b.createdAt));
-      for (const b of weakest.slice(0, kept.length - cap)) { this.retire(b.id); out.retired += 1; }
+      for (const b of weakest.slice(0, kept.length - cap)) { this.retire(b.id, subjectId); out.retired += 1; }
     }
     return out;
   }
 
   /** Counts for the manager and the screen. */
-  summary(topic: string): { active: number; retired: number; byKind: Record<PlaybookKind, number>; weakest: string[] } {
-    const all = this.list(topic, { includeRetired: true });
+  summary(topic: string, subjectId = LEARNING_GLOBAL_SUBJECT_ID): { active: number; retired: number; byKind: Record<PlaybookKind, number>; weakest: string[] } {
+    const all = this.list(topic, { includeRetired: true, subjectId });
     const active = all.filter((b) => b.status === 'active');
     const byKind = Object.fromEntries(PLAYBOOK_KINDS.map((k) => [k, active.filter((b) => b.kind === k).length])) as Record<PlaybookKind, number>;
     const weakest = active.filter((b) => b.harmful > 0).sort((a, b) => scoreOf(a) - scoreOf(b)).slice(0, 3).map((b) => `${b.text.slice(0, 120)} (score ${scoreOf(b)})`);

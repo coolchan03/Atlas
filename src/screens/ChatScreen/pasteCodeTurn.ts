@@ -8,11 +8,11 @@ const MAX_LINKS_PER_MESSAGE = 3;
 const folders = new Map<string, string[]>();
 
 /** Text to add to the prompt for the links in this message. Empty when the message has no GitHub link. */
-export async function pastedGitHubCode(messageText: string, conversationId: string): Promise<string> {
+export async function pastedGitHubCode(messageText: string, conversationId: string, options: { persist?: boolean } = {}): Promise<string> {
   let text = '';
   for (const link of findGitHubLinks(messageText).slice(0, MAX_LINKS_PER_MESSAGE)) {
-    const code = await fetchPastedLink(link);
-    if (code.files.length) folders.set(conversationId, [...(folders.get(conversationId) ?? []), code.id]);
+    const code = await fetchPastedLink(link, options);
+    if (options.persist !== false && code.files.length) folders.set(conversationId, [...(folders.get(conversationId) ?? []), code.id]);
     else await deletePastedCode(code.id);
     text += codeForPrompt(code, `${link.owner}/${link.repo}${link.path ? '/'.concat(String(link.path)) : ''}`);
   }

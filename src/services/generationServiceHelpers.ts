@@ -16,6 +16,7 @@ import logger from '../utils/logger';
 import { reconcileStreamedAnswer } from './streamReconcile';
 import { lessonsUsedThisTurn } from '../learning/learnedNote';
 import { turnSources } from './rag/turnSources';
+import { diagnosticChatId, diagnosticChatError } from './tools/chatPrivacy';
 
 // ~12 streamed UI updates/sec stays smooth while reducing redraw competition with inference.
 const FLUSH_INTERVAL_MS = 80;
@@ -324,7 +325,7 @@ async function runLiteRTResponseImpl(svc: any, req: GenerationRequest): Promise<
         onError: (err: Error) => {
           finishTurn();
           if (svc.abortRequested) return;
-          logger.error('[LiteRT] sendMessage error:', err.message);
+          logger.error('[LiteRT] sendMessage error:', diagnosticChatError(conversationId, err));
           nativeFailure = err;
           keepShownPartialOnError(svc, conversationId); // keep the partial the user already saw
         },
@@ -394,7 +395,7 @@ export async function generateResponseImpl(
     });
   } catch (error) {
     if (svc.abortRequested) return;
-    logger.error('[GenerationService] Generation error:', error);
+    logger.error('[GenerationService] Generation error:', diagnosticChatError(conversationId, error));
     keepShownPartialOnError(svc, conversationId);
     throw error;
   }
@@ -461,14 +462,14 @@ export async function generateRemoteResponseImpl(
       },
       onError: (error: Error) => {
         if (generationSignal.aborted) return;
-        logger.error('[GenerationService] Remote generation error:', error);
+        logger.error('[GenerationService] Remote generation error:', diagnosticChatError(conversationId, error));
         keepShownPartialOnError(svc, conversationId);
         throw error;
       },
     });
   } catch (error) {
     if (generationSignal.aborted) return;
-    logger.error('[GenerationService] Remote generation error:', error);
+    logger.error('[GenerationService] Remote generation error:', diagnosticChatError(conversationId, error));
     // A generation/API error does not prove the server is unreachable.
     // Preserve health here; explicit endpoint probes own reachability status.
     keepShownPartialOnError(svc, conversationId);
@@ -483,7 +484,7 @@ export async function generateRemoteWithToolsImpl(
   req: GenerationWithToolsRequest,
 ): Promise<void> {
   const { conversationId, messages, options } = req;
-  logger.log(`[GenService][DEBUG] generateRemoteWithToolsImpl — conv=${conversationId}, messages=${messages.length}, enabledToolIds=[${options.enabledToolIds.join(', ')}]`);
+  logger.log(`[GenService][DEBUG] generateRemoteWithToolsImpl — conv=${diagnosticChatId(conversationId)}, messages=${messages.length}, enabledToolIds=[${options.enabledToolIds.join(', ')}]`);
   if (!(await prepareGenerationImpl(svc, conversationId))) {
     logger.log(`[GenService][DEBUG] prepareGeneration returned false, aborting`);
     return;
@@ -517,7 +518,7 @@ export async function generateRemoteWithToolsImpl(
     }
   } catch (error) {
     if (svc.abortRequested) return;
-    logger.error('[GenerationService] Remote tool generation error:', error);
+    logger.error('[GenerationService] Remote tool generation error:', diagnosticChatError(conversationId, error));
     // Reset generating state on error, else isGenerating stays stuck → red stop, next send blocked (2026-07-14).
     keepShownPartialOnError(svc, conversationId);
     throw error;

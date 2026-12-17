@@ -130,9 +130,9 @@ export function MessageAttachments({
               const mimeType = ext ? mimeMap[ext] || 'application/octet-stream' : undefined;
               let uri = attachment.uri;
               if (uri.startsWith('/') || !uri.includes('://')) uri = `file://${uri}`;
-              logger.log('[ChatMessage] Opening document:', uri);
+              logger.log('[ChatMessage] Opening attached document');
               viewDocument({ uri, mimeType, grantPermissions: 'read' }).catch((err: any) => {
-                logger.warn('[ChatMessage] Failed to open document:', err?.message || err);
+                logger.warn('[ChatMessage] Failed to open attached document:', err?.name || 'Error');
               });
             }}
             activeOpacity={0.7}

@@ -8,8 +8,9 @@ import { useAgentStore } from '../../stores/agentStore';
 import { useChatStore } from '../../stores/chatStore';
 import { gateCodingTools } from '../../coding/codingChat';
 import { EXTRA_TOOL_GROUPS } from './extraTools';
+import { isSessionOnlyChat, SESSION_ONLY_BACKGROUND_TOOL_IDS } from './chatPrivacy';
 
-type ChatLike = { enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean } | null | undefined;
+type ChatLike = { id?: string; enabledTools?: string[]; agentId?: string | null; projectId?: string | null; isPrivate?: boolean } | null | undefined;
 
 /**
  * Tools that only make sense inside a project: the maths, science and study helpers, and the ones that read and
@@ -29,6 +30,7 @@ export const PROJECT_KIND_TOOLS: Record<string, string[]> = {
   general: [],
   school: [...STUDY_TOOL_IDS, 'source_updates', 'add_source'],
   work: ['source_updates', 'add_source', 'case_status'],
+  business: ['practice_clients'],
   writing: ['check_continuity'],
   therapy: [],
 };
@@ -37,7 +39,7 @@ export const PROJECT_KIND_TOOLS: Record<string, string[]> = {
 export const projectToolIdsFor = (kind?: string): string[] => [...PROJECT_BASE_TOOL_IDS, ...(PROJECT_KIND_TOOLS[kind ?? 'general'] ?? [])];
 
 /** Project chats also get these by default: reading the project's files and remembering things. Other chats keep their own choice. */
-export const PROJECT_DEFAULT_TOOL_IDS = ['read_file', 'read_attached_document', 'list_files', 'remember'];
+export const PROJECT_DEFAULT_TOOL_IDS = ['manage_document', 'list_files', 'remember'];
 
 /**
  * Permissions in a few switches instead of one per tool. Atlas only sends the model the tools a message could use
@@ -46,10 +48,11 @@ export const PROJECT_DEFAULT_TOOL_IDS = ['read_file', 'read_attached_document', 
 export const TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
   { id: 'facts', label: 'Check facts and the web', hint: 'Search the web, open links, know the date and time, use the calculator, look up FDA drug labels, check the latest accounting standards', tools: ['web_search', 'read_url', 'get_current_datetime', 'calculator', 'random_number', 'roll_dice', 'drug_label', 'standards_check'] },
   { id: 'calendar', label: 'Calendar', hint: 'Read your events, and add one (asks first)', tools: ['calendar_events', 'add_calendar_event'] },
-  { id: 'files', label: 'Files', hint: 'List and read files and chat attachments; write and open files, build web pages (asks before writing)', tools: ['list_files', 'read_file', 'read_attached_document', 'write_file', 'edit_document', 'edit_spreadsheet', 'edit_presentation', 'create_document', 'create_spreadsheet', 'create_presentation', 'edit_pdf', 'build_mini_app', 'youtube_transcript', 'create_web_page', 'open_file', 'coding_task', 'read_spreadsheet', 'ask_person', 'statement_to_csv'] },
+  { id: 'files', label: 'Files', hint: 'List and work with files and chat attachments; changes and opening files require approval', tools: ['list_files', 'manage_document', 'build_mini_app', 'youtube_transcript', 'create_web_page', 'coding_task', 'read_spreadsheet', 'ask_person', 'statement_to_csv'] },
   { id: 'roles', label: 'Roles', hint: 'Start a role that works through a task list under time, step and spending limits, and waits when it needs you', tools: ['start_role', 'role_status', 'answer_role', 'stop_role'] },
   { id: 'music', label: 'Make music', hint: 'Ask for a tune and a hidden composer with dozens of instruments writes and plays it (instrumental only)', tools: ['make_music'] },
   { id: 'steps', label: 'Big jobs in steps', hint: 'A request with several parts, or a long text, is split into small steps and done one at a time, so a small model is not overwhelmed', tools: ['work_in_steps'] },
+  { id: 'skills', label: 'Installed skills', hint: 'Let the assistant see enabled skill names and instructions, then load a matching skill for a task', tools: ['activate_skill'] },
   { id: 'agents', label: 'Ask other agents', hint: 'The assistant can ask a specialist (chef, accountant, repair helper) and pass their answer on. It asks you first, every time', tools: ['ask_specialist'] },
   { id: 'computer', label: 'Computer commands', hint: 'Windows app only: run PowerShell commands to build, test and install (asks before every command, and refuses ones that wipe drives or shut the PC down)', tools: ['run_shell', 'query_database', 'git_pull_request'] },
   { id: 'people', label: 'People to keep in touch with', hint: 'A private list of people: who they are, what was said, what to do next, and who is due for a check-in. Stays on this device', tools: ['people_crm'] },
@@ -112,12 +115,26 @@ export function toolsForConversation(conv: ChatLike, appDefaults?: string[]): st
   if (useAppStore.getState().settings.safeMode) return [];
   // Only the Coder writes or runs code: every other agent loses the coding tools, and the Coder always has its core set.
   const projectId = conv?.isPrivate ? undefined : conv?.projectId;
+  const sessionOnly = !!conv?.isPrivate || (!!conv?.id && isSessionOnlyChat(conv.id));
   // Project capabilities are defaults, not a permission override. Once the user has
   // saved a chat-specific list, honor it exactly (subject to project kind and coder limits).
   const includeProjectDefaults = !!projectId && !Array.isArray(conv?.enabledTools);
-  return gateCodingTools(applyProjectScope(chosenTools(conv, appDefaults), !!projectId, {
+  const scoped = gateCodingTools(applyProjectScope(canonicalizeToolIds(chosenTools(conv, appDefaults)), !!projectId, {
     kind: projectKindOf(projectId), includeProjectDefaults,
   }), conv);
+  const compatible = projectId && projectKindOf(projectId) !== 'business' ? scoped.filter((t) => t !== 'practice_clients') : scoped;
+  return sessionOnly ? compatible.filter((toolId) => !SESSION_ONLY_BACKGROUND_TOOL_IDS.has(toolId)) : compatible;
+}
+
+const LEGACY_DOCUMENT_TOOL_IDS = new Set(['read_file', 'read_attached_document', 'write_file', 'open_file', 'edit_document', 'edit_spreadsheet', 'edit_presentation', 'edit_pdf', 'create_document', 'create_spreadsheet', 'create_presentation', 'read_spreadsheet', 'write_pdf']);
+/** Migrate saved tool choices so old installs gain one Files permission switch. */
+export function canonicalizeToolIds(ids: string[]): string[] {
+  const migrated: string[] = [];
+  for (const id of ids) {
+    const normalized = LEGACY_DOCUMENT_TOOL_IDS.has(id) ? 'manage_document' : id;
+    if (!migrated.includes(normalized)) migrated.push(normalized);
+  }
+  return migrated;
 }
 
 function chosenTools(conv: ChatLike, appDefaults?: string[]): string[] {

@@ -11,11 +11,12 @@ import { AVAILABLE_TOOLS } from '../../services/tools/registry';
 import { toolOfferedHere } from '../../services/tools/shellTool';
 import { useAppStore, useChatStore } from '../../stores';
 import { useAgentStore } from '../../stores/agentStore';
-import { resetChatTools, toggleChatTool, toolSourceFor, toolsForConversation, setChatToolGroup, withGroup, groupIsOn, TOOL_GROUPS, toolSections, PROJECT_TOOL_IDS, projectKindOf, projectToolIdsFor } from '../../services/tools/chatTools';
+import { resetChatTools, toggleChatTool, toolSourceFor, toolsForConversation, setChatToolGroup, withGroup, groupIsOn, TOOL_GROUPS, toolSections, PROJECT_TOOL_IDS, projectKindOf, projectToolIdsFor, canonicalizeToolIds } from '../../services/tools/chatTools';
 import { useToolApprovals, setToolAllowedForChat, allowToolsForChat } from '../../services/tools/toolApprovals';
 import { useToolKillSwitch } from '../../services/tools/killSwitch';
 import { classifyTool, needsApproval } from '../../services/tools/toolPolicy';
 import type { ThemeColors, ThemeShadows } from '../../theme';
+import type { ToolDefinition } from '../../services/tools/types';
 
 const NO_TOOLS: string[] = [];
 
@@ -72,6 +73,56 @@ function setAllApprovedForChat(chatId: string, ids: string[], on: boolean): void
   else ids.forEach(t => setToolAllowedForChat(chatId, t, false));
 }
 
+const IndividualToolList: React.FC<{
+  sections: Array<{ id: string; label: string; tools: ToolDefinition[] }>;
+  enabled: string[];
+  styles: any;
+  colors: ThemeColors;
+  onToggle: (id: string) => void;
+}> = ({ sections, enabled, styles, colors, onToggle }) => <>
+  {sections.map(section => (
+    <View key={section.id} testID={`tool-section-${section.id}`}>
+      <Text style={styles.sectionHeading}>{section.label}</Text>
+      {section.tools.map(tool => {
+        const isEnabled = enabled.includes(tool.id);
+        return (
+          <View key={tool.id} style={styles.toolRow} testID={`tool-picker-row-${tool.id}`}>
+            <View style={styles.toolIcon}><Icon name={tool.icon} size={20} color={isEnabled ? colors.primary : colors.textMuted} /></View>
+            <View style={styles.toolInfo}>
+              <View style={styles.toolNameRow}>
+                <Text style={styles.toolName} testID={`tool-picker-name-${tool.id}`}>{tool.displayName}</Text>
+                {tool.requiresNetwork && <Icon name="wifi" size={12} color={colors.textMuted} style={styles.networkIcon} />}
+              </View>
+              <Text style={styles.toolDescription}>{tool.description}</Text>
+            </View>
+            <Switch value={isEnabled} onValueChange={() => onToggle(tool.id)}
+              trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={isEnabled ? colors.primary : colors.textMuted} />
+          </View>
+        );
+      })}
+    </View>
+  ))}
+</>;
+
+const IndividualToolDisclosure: React.FC<{
+  safeMode: boolean;
+  open: boolean;
+  tools: ToolDefinition[];
+  enabled: string[];
+  styles: any;
+  colors: ThemeColors;
+  onToggleOpen: () => void;
+  onToggleTool: (id: string) => void;
+}> = ({ safeMode, open, tools, enabled, styles, colors, onToggleOpen, onToggleTool }) => (
+  <>
+    {!safeMode && <TouchableOpacity onPress={onToggleOpen} style={styles.individualTools} accessibilityRole="button" testID="tools-individual-toggle">
+      <Text style={styles.scopeReset}>{open ? 'Hide individual capabilities' : 'Show individual capabilities'}</Text>
+      <Text style={styles.toolDescription}>Open this for a specific capability or finer control. Unrelated tools stay out of each model request.</Text>
+    </TouchableOpacity>}
+    <IndividualToolList sections={!safeMode && open ? toolSections(tools) : []} enabled={enabled} styles={styles} colors={colors} onToggle={onToggleTool} />
+  </>
+);
+
 /** One switch for a chat's yes answers to the tools that change things: on allows all of them, off takes them all back. */
 const ChatApprovalSwitch: React.FC<{ chatId: string; tools: { id: string }[]; allowed: string[] }> = ({ chatId, tools, allowed }) => {
   const { colors } = useTheme();
@@ -81,8 +132,8 @@ const ChatApprovalSwitch: React.FC<{ chatId: string; tools: { id: string }[]; al
   return (
     <View style={styles.toolRow} testID="tool-approve-all-row">
       <View style={styles.toolInfo}>
-        <Text style={styles.toolName}>Allow tools that change things in this chat</Text>
-        <Text style={styles.toolDescription}>Tools that can change things or reach outside the phone run in this chat only while this is on.</Text>
+        <Text style={styles.toolName}>Allow sensitive tools in this chat</Text>
+        <Text style={styles.toolDescription}>Tools that change things, reach outside the phone, or read sensitive information run only while this is on.</Text>
       </View>
       <Switch testID="tool-approve-all" value={all} onValueChange={(v) => setAllApprovedForChat(chatId, ids, v)}
         trackColor={{ false: colors.border, true: `${colors.primary}80` }} thumbColor={all ? colors.primary : colors.textMuted} />
@@ -95,13 +146,14 @@ export const ToolsScreen: React.FC = () => {
   const { colors } = useTheme();
   const wide = useWideLayout();
   const styles = useThemedStyles(createStyles);
+  const [showIndividualTools, setShowIndividualTools] = React.useState(false);
 
   // Opened from a chat: the switches change that chat's tools only. From Settings: the app defaults.
   const conversationId = (useRoute().params as { conversationId?: string } | undefined)?.conversationId;
   const conv = useChatStore(st => (conversationId ? st.conversations.find(c => c.id === conversationId) : undefined));
   const agentName = useAgentStore(st => st.agents.find(a => a.id === conv?.agentId)?.name);
   const appTools = useAppStore(st => st.settings.enabledTools);
-  const enabledTools = conv ? toolsForConversation(conv) : appTools || [];
+  const enabledTools = conv ? toolsForConversation(conv) : canonicalizeToolIds(appTools || []);
   const source = conv ? toolSourceFor(conv) : null;
   const updateSettings = useAppStore(st => st.updateSettings);
   const safeMode = !!useAppStore(st => st.settings.safeMode);
@@ -109,7 +161,7 @@ export const ToolsScreen: React.FC = () => {
 
   const handleToggleTool = (toolId: string) => {
     if (conv) { toggleChatTool(conv.id, toolId); return; }
-    const cur = useAppStore.getState().settings.enabledTools || [];
+    const cur = canonicalizeToolIds(useAppStore.getState().settings.enabledTools || []);
     updateSettings({
       enabledTools: cur.includes(toolId) ? cur.filter(id => id !== toolId) : [...cur, toolId],
     });
@@ -117,10 +169,10 @@ export const ToolsScreen: React.FC = () => {
 
   const inProject = !conv || !!conv.projectId;
   const kindTools = projectToolIdsFor(projectKindOf(conv?.projectId));
-  const shownTools = AVAILABLE_TOOLS.filter(t => toolOfferedHere(t) && (!PROJECT_TOOL_IDS.includes(t.id) || (inProject && (!conv || kindTools.includes(t.id)))));
+  const shownTools = AVAILABLE_TOOLS.filter(t => !t.hidden && toolOfferedHere(t) && (!PROJECT_TOOL_IDS.includes(t.id) || (inProject && (!conv || kindTools.includes(t.id)))));
   const toggleGroup = (tools: string[], on: boolean) => {
     if (conv) { setChatToolGroup(conv.id, tools, on); return; }
-    updateSettings({ enabledTools: withGroup(useAppStore.getState().settings.enabledTools || [], tools, on) });
+    updateSettings({ enabledTools: withGroup(canonicalizeToolIds(useAppStore.getState().settings.enabledTools || []), tools, on) });
   };
   const allGroupTools = TOOL_GROUPS.flatMap(g => g.tools);
 
@@ -194,39 +246,9 @@ export const ToolsScreen: React.FC = () => {
         {!safeMode && <WebSearchSettings />}
 
 
-        {conv && <ChatApprovalSwitch chatId={conv.id} tools={shownTools} allowed={allowedHere} />}
-        {(safeMode ? [] : toolSections(shownTools)).map(section => (
-          <View key={section.id} testID={`tool-section-${section.id}`}>
-          <Text style={styles.sectionHeading}>{section.label}</Text>
-          {section.tools.map(tool => {
-          const isEnabled = enabledTools.includes(tool.id);
-          return (
-            <React.Fragment key={tool.id}>
-            <View style={styles.toolRow} testID={`tool-picker-row-${tool.id}`}>
-              <View style={styles.toolIcon}>
-                <Icon name={tool.icon} size={20} color={isEnabled ? colors.primary : colors.textMuted} />
-              </View>
-              <View style={styles.toolInfo}>
-                <View style={styles.toolNameRow}>
-                  <Text style={styles.toolName} testID={`tool-picker-name-${tool.id}`}>{tool.displayName}</Text>
-                  {tool.requiresNetwork && (
-                    <Icon name="wifi" size={12} color={colors.textMuted} style={styles.networkIcon} />
-                  )}
-                </View>
-                <Text style={styles.toolDescription}>{tool.description}</Text>
-              </View>
-              <Switch
-                value={isEnabled}
-                onValueChange={() => handleToggleTool(tool.id)}
-                trackColor={{ false: colors.border, true: `${colors.primary}80` }}
-                thumbColor={isEnabled ? colors.primary : colors.textMuted}
-              />
-            </View>
-            </React.Fragment>
-          );
-          })}
-          </View>
-        ))}
+        {conv && <ChatApprovalSwitch chatId={conv.id} tools={shownTools.filter((tool) => enabledTools.includes(tool.id))} allowed={allowedHere} />}
+        <IndividualToolDisclosure safeMode={safeMode} open={showIndividualTools} tools={shownTools} enabled={enabledTools} styles={styles} colors={colors}
+          onToggleOpen={() => setShowIndividualTools((open) => !open)} onToggleTool={handleToggleTool} />
         <TouchableOpacity onPress={() => navigation.navigate('ToolAudit')} style={styles.hint} testID="tools-audit">
           <Text style={styles.scopeReset}>Tool audit: every tool call on this phone</Text>
         </TouchableOpacity>
@@ -276,6 +298,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  individualTools: { paddingVertical: SPACING.md, borderBottomWidth: 1, borderBottomColor: colors.border, gap: SPACING.xs },
   proToolsIcon: {
     width: 40,
     height: 40,

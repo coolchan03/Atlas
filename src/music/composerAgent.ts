@@ -193,7 +193,7 @@ async function writeScore(brief: { text: string; plan: HarmonyPlan }, ask: Ask, 
     } catch (e: any) {
       problem = String(e?.message || e);
       { const run = runOf(ask); if (run) markLast(run, { stage: 'score', outcome: 'rejected', reason: problem }); }
-      logger.warn(`[MUSIC] composer attempt ${attempt + 1} unusable: ${problem}; reply began: ${raw.slice(0, 160).replace(/\s+/g, ' ')}`);
+      logger.warn(`[MUSIC] composer attempt ${attempt + 1} unusable: ${problem}; reply length: ${raw.length} characters.`);
       if (attempt === 0) aiActivity.step('the score did not fit the key or the format, asking the model once more');
       if (/no model|could not be loaded|failed to load/i.test(problem)) break; // no point asking again
     }
@@ -221,7 +221,7 @@ async function writeMelodyOnly(brief: ReturnType<typeof composerBrief>, ctx: { r
     return { score: { ...finished, title }, via: 'composer', instruments: instrumentsOf(ctx.style), style: ctx.style, note: `The composer's full score could not be read, so it wrote the melody only (${melody.notes.filter((n) => n.pitch !== null).length} notes) and the app added the bass and chords in ${harmonyLabel(brief.plan)}.` };
   } catch (e: any) {
     { const run = runOf(ask); if (run) markLast(run, { stage: 'melody', outcome: 'rejected', reason: String(e?.message || e) }); }
-    logger.warn(`[MUSIC] melody-only try unusable: ${String(e?.message || e)}; reply began: ${raw.slice(0, 160).replace(/\s+/g, ' ')}`);
+    logger.warn(`[MUSIC] melody-only try unusable: ${String(e?.message || e)}; reply length: ${raw.length} characters.`);
     return null;
   }
 }

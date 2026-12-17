@@ -119,7 +119,7 @@ const RUNNERS: Record<string, Runner> = {
   pdf_form_fields: (args) => (require('../../pdfForms/pdfFormTool') as typeof import('../../pdfForms/pdfFormTool')).runPdfFormTool('pdf_form_fields', args),
   pdf_form_fill: (args) => (require('../../pdfForms/pdfFormTool') as typeof import('../../pdfForms/pdfFormTool')).runPdfFormTool('pdf_form_fill', args),
   job_applications: (args) => (require('../../jobs/jobTool') as typeof import('../../jobs/jobTool')).runJobTool(args),
-  practice_clients: (args) => (require('../../practice/practiceTool') as typeof import('../../practice/practiceTool')).runPracticeTool(args),
+  practice_clients: (args, c) => (require('../../practice/practiceTool') as typeof import('../../practice/practiceTool')).runPracticeTool(args, c?.projectId),
   open_in_vscode: (args) => (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args),
 };
 

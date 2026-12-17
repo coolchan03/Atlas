@@ -7,6 +7,7 @@ import { logIgnored } from '../utils/logIgnored';
 import logger from '../utils/logger';
 import { Platform } from 'react-native';
 import RNFS from 'react-native-fs';
+import { keepLocalCopy } from '@react-native-documents/picker';
 import { MediaAttachment } from '../types';
 import { pdfExtractor, pdfExtractPages, pdfPageCount, pdfRenderPage } from './pdfExtractor';
 import { readPictureText } from './textReader';
@@ -45,6 +46,53 @@ async function pdfPageTextWithOcr(path: string, index: number, selectableText: s
     return { text: selectableText, source: 'selectable text' };
   } finally {
     if (image) await RNFS.unlink(image.replace(/^file:\/\//, '')).catch(() => undefined);
+  }
+}
+
+/** Keep native PDF extraction as the fast path, but detect sparse pages in mixed text/scan PDFs. */
+async function pdfTextWithOcr(path: string, selectableText: string, maxChars: number): Promise<string> {
+  try {
+    const pages = await pdfPageCount(path);
+    if (!Number.isFinite(pages) || pages <= 0) return selectableText;
+    const scannedPages: string[] = [];
+    let nativeCharacterCount = 0;
+    let hasSparsePage = false;
+    for (let start = 0; start < pages; start += 4) {
+      const batchTexts = await pdfExtractPages(path, start, Math.min(4, pages - start));
+      for (let offset = 0; offset < batchTexts.length; offset += 1) {
+        const text = batchTexts[offset] ?? '';
+        scannedPages.push(text);
+        nativeCharacterCount += text.replace(/\s/g, '').length;
+        if (text.replace(/\s/g, '').length < 60) hasSparsePage = true;
+      }
+      // The initial attachment context is bounded. Later pages remain available through readAttachmentChunk.
+      if (nativeCharacterCount >= maxChars) break;
+    }
+    if (!hasSparsePage) return selectableText;
+
+    const sections: string[] = [];
+    let characterCount = 0;
+    for (let index = 0; index < scannedPages.length; index += 1) {
+      const page = await pdfPageTextWithOcr(path, index, scannedPages[index]);
+      if (!page.text.trim()) continue;
+      const source = page.source === 'on-device OCR' ? ' (on-device OCR)' : '';
+      const section = `### Page ${index + 1}${source}\n${page.text}`;
+      if (characterCount + section.length > maxChars) {
+        const remaining = Math.max(0, maxChars - characterCount);
+        if (remaining) sections.push(section.slice(0, remaining));
+        sections.push('... [Content truncated due to length]');
+        break;
+      }
+      sections.push(section);
+      characterCount += section.length + (sections.length > 1 ? 2 : 0);
+    }
+    if (scannedPages.length < pages && !sections.some((section) => section.includes('[Content truncated'))) {
+      sections.push('... [Additional PDF pages available through document retrieval]');
+    }
+    return sections.length ? sections.join('\n\n') : selectableText;
+  } catch (error) {
+    logIgnored('documentService PDF OCR fallback')(error);
+    return selectableText;
   }
 }
 
@@ -100,15 +148,18 @@ class DocumentService {
 
     // Android: content:// URIs
     if (Platform.OS === 'android' && uri.startsWith('content://')) {
-      const tempPath = `${RNFS.CachesDirectoryPath}/${localUniqueId('doc')}_${fileName}`;
-      try {
-        await RNFS.copyFile(uri, tempPath);
-        logger.log('[DocumentService] Copied Android content:// URI to app storage');
-        return { path: tempPath, temporary: true };
-      } catch (error) {
-        await RNFS.unlink(tempPath).catch(() => undefined);
-        throw error;
+      const [copy] = await keepLocalCopy({
+        files: [{ uri, fileName }],
+        destination: 'cachesDirectory',
+      });
+      if (copy?.status !== 'success' || !copy.localUri) {
+        throw new Error(`Could not access "${fileName}" from Android storage. Please select it again.`);
       }
+      let localUri = copy.localUri;
+      try { localUri = decodeURIComponent(localUri); } catch (skippedError) { logIgnored('documentService Android local copy URI')(skippedError); }
+      const localPath = localUri.replace(/^file:\/\//, '');
+      logger.log('[DocumentService] Copied Android content URI to app cache');
+      return { path: localPath, temporary: true };
     }
 
     // iOS: file:// URIs from document picker are security-scoped
@@ -161,7 +212,7 @@ class DocumentService {
       const readLimit = Math.min(MAX_FILE_SIZE, Math.max(4096, maxChars * 4));
       const partial = !isPdf && size > readLimit;
       const raw = isPdf
-        ? await pdfExtractor.extractText(resolvedPath, maxChars)
+        ? await pdfTextWithOcr(resolvedPath, await pdfExtractor.extractText(resolvedPath, maxChars), maxChars)
         : partial ? await RNFS.read(resolvedPath, readLimit, 0, 'utf8') : await RNFS.readFile(resolvedPath, 'utf8');
       logger.log(`[DocumentService] Successfully read ${raw.length} characters`);
       const text = markdown ? toMarkdown(raw, ext) : raw;

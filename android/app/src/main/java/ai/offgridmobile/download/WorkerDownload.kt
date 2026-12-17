@@ -54,7 +54,7 @@ class WorkerDownload(
         // 12+ setForeground can be refused if the app can't start an FGS right now; the
         // worker still runs (just without the promotion), so never fail the download on it.
         runCatching { setForeground(createForegroundInfo(download.fileName)) }
-            .onFailure { Log.w(TAG, "setForeground refused; continuing as background worker: ${it.message}") }
+            .onFailure { Log.w(TAG, "setForeground refused; continuing as background worker (${it.javaClass.simpleName})") }
 
         if (isStopped) return handleStoppedState(downloadId, download, 0L)
 
@@ -104,7 +104,7 @@ class WorkerDownload(
         // Large Hugging Face/Xet transfers can stall briefly on mobile networks.
         // Keep the partial file and resume using HTTP Range on WorkManager retry.
         if (e is java.io.IOException && runAttemptCount < 3) {
-            Log.w(TAG, "Transient download error; retrying id=$downloadId attempt=$runAttemptCount", e)
+            Log.w(TAG, "Transient download error; retrying id=$downloadId attempt=$runAttemptCount (${e.javaClass.simpleName})")
             downloadDao.updateStatus(downloadId, DownloadStatus.QUEUED)
             return Result.retry()
         }
@@ -152,8 +152,8 @@ class WorkerDownload(
 
         // A 206 is only safe to append when the server says it starts exactly where our partial file ends.
         if (code == 206 && targetFile.exists() && !contentRangeStartsAt(response.header("Content-Range"), targetFile.length())) {
-            Log.w(TAG, "handleResponse mismatched Content-Range id=$downloadId header=${response.header("Content-Range")} fileBytes=${targetFile.length()}")
-            if (!targetFile.delete()) Log.w(TAG, "Failed to delete misaligned partial file: ${targetFile.path}")
+            Log.w(TAG, "handleResponse mismatched Content-Range id=$downloadId fileBytes=${targetFile.length()}")
+            if (!targetFile.delete()) Log.w(TAG, "Failed to delete misaligned partial download")
             return failDownload(downloadId, download, DownloadReason.FILE_CORRUPTED)
         }
 
@@ -162,7 +162,7 @@ class WorkerDownload(
         val totalBytes = calculateTotalBytes(code, currentFileBytes, contentLength, download.totalBytes)
         Log.i(
             TAG,
-            "handleResponse id=$downloadId code=$code url=${download.url} existingBytes=$existingBytes currentFileBytes=$currentFileBytes contentLength=$contentLength dbExpectedBytes=${download.totalBytes} resolvedTotalBytes=$totalBytes shaPresent=${!download.expectedSha256.isNullOrEmpty()} fileName=${download.fileName}",
+            "handleResponse id=$downloadId code=$code existingBytes=$existingBytes currentFileBytes=$currentFileBytes contentLength=$contentLength dbExpectedBytes=${download.totalBytes} resolvedTotalBytes=$totalBytes shaPresent=${!download.expectedSha256.isNullOrEmpty()}",
         )
         downloadDao.updateProgress(downloadId, currentFileBytes, totalBytes, DownloadStatus.RUNNING)
 
@@ -179,11 +179,11 @@ class WorkerDownload(
     ): Result? {
         return when {
             existingBytes > 0L && code == 200 -> {
-                if (!targetFile.delete()) Log.w(TAG, "Failed to delete stale file for re-download: ${targetFile.path}")
+                if (!targetFile.delete()) Log.w(TAG, "Failed to delete stale partial download")
                 null
             }
             code == 416 -> {
-                if (!targetFile.delete()) Log.w(TAG, "Failed to delete file on 416: ${targetFile.path}")
+                if (!targetFile.delete()) Log.w(TAG, "Failed to delete rejected partial download")
                 failDownload(downloadId, download, DownloadReason.HTTP_416)
             }
             (code == 429 || code in 500..599) && runAttemptCount < 3 -> {
@@ -229,7 +229,7 @@ class WorkerDownload(
         }
         Log.i(
             TAG,
-            "streamToFile complete id=$downloadId file=${download.fileName} actualBytes=$bytesWritten dbExpectedBytes=${download.totalBytes} responseExpectedBytes=$totalBytes authoritativeExpectedBytes=$authoritativeExpectedBytes shaPresent=${!download.expectedSha256.isNullOrEmpty()}",
+            "streamToFile complete id=$downloadId actualBytes=$bytesWritten dbExpectedBytes=${download.totalBytes} responseExpectedBytes=$totalBytes authoritativeExpectedBytes=$authoritativeExpectedBytes shaPresent=${!download.expectedSha256.isNullOrEmpty()}",
         )
         // Curated entries (offgrid/* namespace) opt out of strict size validation
         // because their URLs are pinned to a commit hash — the URL itself is the
@@ -247,19 +247,19 @@ class WorkerDownload(
                 if (expectedSha256.isNullOrEmpty()) {
                     Log.w(
                         TAG,
-                        "streamToFile size mismatch without SHA id=$downloadId file=${download.fileName} actualBytes=$bytesWritten authoritativeExpectedBytes=$authoritativeExpectedBytes dbExpectedBytes=${download.totalBytes} responseExpectedBytes=$totalBytes",
+                        "streamToFile size mismatch without SHA id=$downloadId actualBytes=$bytesWritten authoritativeExpectedBytes=$authoritativeExpectedBytes dbExpectedBytes=${download.totalBytes} responseExpectedBytes=$totalBytes",
                     )
-                    if (!targetFile.delete()) Log.w(TAG, "Failed to delete size-mismatched file: ${targetFile.path}")
+                    if (!targetFile.delete()) Log.w(TAG, "Failed to delete size-mismatched partial download")
                     return failDownload(downloadId, download, DownloadReason.FILE_CORRUPTED)
                 }
 
                 val actual = computeFileSha256(targetFile)
                 Log.w(
                     TAG,
-                    "streamToFile size mismatch with SHA id=$downloadId file=${download.fileName} actualBytes=$bytesWritten authoritativeExpectedBytes=$authoritativeExpectedBytes shaMatch=${actual.lowercase() == expectedSha256.lowercase()}",
+                    "streamToFile size mismatch with SHA id=$downloadId actualBytes=$bytesWritten authoritativeExpectedBytes=$authoritativeExpectedBytes shaMatch=${actual.lowercase() == expectedSha256.lowercase()}",
                 )
                 if (actual.lowercase() != expectedSha256.lowercase()) {
-                    if (!targetFile.delete()) Log.w(TAG, "Failed to delete corrupted file: ${targetFile.path}")
+                    if (!targetFile.delete()) Log.w(TAG, "Failed to delete corrupted download")
                     return failDownload(downloadId, download, DownloadReason.FILE_CORRUPTED)
                 }
                 shaVerified = true
@@ -271,8 +271,8 @@ class WorkerDownload(
         val publishedSha = download.expectedSha256
         if (!publishedSha.isNullOrEmpty() && !shaVerified) {
             if (computeFileSha256(targetFile).lowercase() != publishedSha.lowercase()) {
-                Log.w(TAG, "streamToFile SHA mismatch id=$downloadId file=${download.fileName}")
-                if (!targetFile.delete()) Log.w(TAG, "Failed to delete corrupted file: ${targetFile.path}")
+                Log.w(TAG, "streamToFile SHA mismatch id=$downloadId")
+                if (!targetFile.delete()) Log.w(TAG, "Failed to delete corrupted download")
                 return failDownload(downloadId, download, DownloadReason.FILE_CORRUPTED)
             }
         }
@@ -291,7 +291,7 @@ class WorkerDownload(
         return try {
             JSONObject(metadataJson).optBoolean("skipSizeValidation", false)
         } catch (e: Exception) {
-            Log.w(TAG, "parseSkipSizeValidation — invalid metadataJson, defaulting to false: ${e.message}")
+            Log.w(TAG, "parseSkipSizeValidation — invalid metadata JSON (${e.javaClass.simpleName})")
             false
         }
     }

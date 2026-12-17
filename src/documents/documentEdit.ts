@@ -12,7 +12,7 @@ import { editPresentation } from './presentationEdit';
 export const DOCUMENT_EDIT_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'edit_document', name: 'edit_document', displayName: 'Edit a Word document', icon: 'edit-3',
-    description: 'Change the words of a Word (.docx) file and save the result as a new copy next to it, keeping its fonts, pictures, tables and layout. Each edit gives the exact old text, which must sit inside one paragraph and appear once, and the new text (a line break in it becomes a line break). To add text, either widen an edit (old: the end of a sentence, new: that sentence plus more) or use add, which puts new paragraphs after the paragraph holding the given text, in the same style. The original is never changed. Read the file first with read_file so the old text is exact.',
+    description: 'Change the words of a Word (.docx) file and save the result as a new copy next to it, keeping its fonts, pictures, tables and layout. Each edit gives the exact old text, which must sit inside one paragraph and appear once, and the new text (a line break in it becomes a line break). To add text, either widen an edit (old: the end of a sentence, new: that sentence plus more) or use add, which puts new paragraphs after the paragraph holding the given text, in the same style. The original is never changed. Read the file first with manage_document(action="read") so the old text is exact.',
     parameters: {
       path: { type: 'string', description: 'Path to the .docx file', required: true },
       edits: { type: 'array', description: 'A list of { "old": exact text to replace, "new": the replacement }' },

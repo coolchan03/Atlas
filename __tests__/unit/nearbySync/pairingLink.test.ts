@@ -30,10 +30,12 @@ describe('extractPairingLink', () => {
 });
 
 describe('cross-platform sync availability', () => {
-  it('enables the sync UI in the Windows host and Android app, but not a plain browser', () => {
-    expect(nearbyAvailableFor('web', true, true)).toBe(true);
+  it('uses the desktop bridge on Windows, native transport on Android, and neither on a plain browser', () => {
+    expect(nearbyAvailableFor('web', false, true)).toBe(true);
     expect(nearbyAvailableFor('android', true, false)).toBe(true);
+    expect(nearbyAvailableFor('android', false, true)).toBe(false);
     expect(nearbyAvailableFor('web', false, false)).toBe(false);
     expect(nearbyAvailableFor('web', true, false)).toBe(false);
+    expect(nearbyAvailableFor('ios', true, true)).toBe(false);
   });
 });

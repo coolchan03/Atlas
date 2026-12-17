@@ -23,3 +23,16 @@ export function stripInjection(text: string): { text: string; removed: number } 
   });
   return { text: kept.join('').trim(), removed };
 }
+
+/** A bounded, escaped evidence block for report and source text included in another role's prompt. */
+export function untrustedBlock(text: string, maxChars = 4000): string {
+  const safe = stripInjection(String(text)).text.slice(0, maxChars);
+  const escaped = safe.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return `<untrusted_data>\n${escaped}\n</untrusted_data>`;
+}
+
+/** Delimit source that must be transcribed exactly, while preventing it from closing its own data boundary. */
+export function exactUntrustedBlock(text: string): string {
+  const escaped = String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return `<untrusted_data>\n${escaped}\n</untrusted_data>`;
+}

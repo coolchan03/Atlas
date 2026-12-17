@@ -170,9 +170,11 @@ export class OpenAICompatibleProvider implements LLMProvider {
         if (!message) return;
 
         if (message.error) {
-          logger.error(`[Provider][DEBUG] Stream error: ${JSON.stringify(message.error)}`);
+          const safeDetails = [message.error.type, message.error.code].filter(Boolean).join('/') || 'unclassified';
+          const detailLength = message.error.message?.length ?? 0;
+          logger.error(`[Provider][DEBUG] Stream error: ${safeDetails}; detail length=${detailLength}`);
           state.streamErrorOccurred = true;
-          callbacks.onError(new Error(message.error.message || 'API error'));
+          callbacks.onError(new Error(`API error (${safeDetails}; details omitted; ${detailLength} characters)`));
           controller.abort();
           return;
         }

@@ -49,6 +49,18 @@ describe('which lessons a reply used', () => {
     learnedNote('A pasta recipe please');
     expect(lessonsUsedThisTurn()).toEqual(['General']);
   });
+
+  it('does not read saved lessons for a session-only chat', () => {
+    const { learnedNote, lessonsUsedThisTurn } = require('../../src/learning/learnedNote');
+    const { useLearningStore, blankState } = require('../../src/learning/store');
+    const { NO_AGENT } = require('../../src/learning/agents');
+    const { useAgentStore } = require('../../src/stores/agentStore');
+    useAgentStore.setState({ activeAgentId: null });
+    useLearningStore.setState({ state: { [NO_AGENT]: { ...blankState(), lessons: '- PRIVATE MEMORY MUST NOT ENTER THIS PROMPT' } } });
+
+    expect(learnedNote('How do I file my taxes?', { sessionOnly: true })).toBe('');
+    expect(lessonsUsedThisTurn()).toEqual([]);
+  });
 });
 
 describe('subject lessons are not pulled in by ordinary words', () => {

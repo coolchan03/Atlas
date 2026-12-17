@@ -3,6 +3,7 @@ import { startTurn } from '../../../src/services/tools/fetchedText';
 import { useToolApprovals } from '../../../src/services/tools/toolApprovals';
 import { useToolAudit } from '../../../src/services/tools/toolAudit';
 import { useToolKillSwitch } from '../../../src/services/tools/killSwitch';
+import { useChatStore } from '../../../src/stores/chatStore';
 import type { ToolCall, ToolResult } from '../../../src/services/tools/types';
 
 const CHAT = 'chat-gate-test';
@@ -13,9 +14,36 @@ beforeEach(() => {
   useToolApprovals.setState({ allowedByChat: {} });
   useToolAudit.setState({ entries: [] });
   useToolKillSwitch.setState({ engaged: false });
+  useChatStore.setState({ conversations: [], activeConversationId: null } as any);
 });
 
 describe('tool approval policy', () => {
+  it('allows managed document reads without approval but requires approval for open and write actions', async () => {
+    const read: ToolCall = { id: 'doc-read', name: 'manage_document', arguments: { action: 'read' } };
+    const open: ToolCall = { id: 'doc-open', name: 'manage_document', arguments: { action: 'open' } };
+    const save: ToolCall = { id: 'doc-save', name: 'manage_document', arguments: { action: 'save' } };
+    const run = jest.fn(async () => doneResult('manage_document'));
+
+    await runGatedTool(read, CHAT, run);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect((await runGatedTool(open, CHAT, run)).error).toMatch(/needs the person's yes/);
+    expect((await runGatedTool(save, CHAT, run)).error).toMatch(/needs the person's yes/);
+
+    useToolApprovals.getState().allowForChat(CHAT, 'manage_document');
+    await runGatedTool(open, CHAT, run);
+    await runGatedTool(save, CHAT, run);
+    expect(run).toHaveBeenCalledTimes(3);
+  });
+  it.each(['start_role', 'role_status', 'answer_role', 'stop_role', 'needs_person'])('blocks persistent role tool %s in private chats even if the call is invented', async (toolName) => {
+    const privateChatId = useChatStore.getState().createConversation('m', 'Private', undefined, true);
+    const call: ToolCall = { id: `private-${toolName}`, name: toolName, arguments: { tasks: 'remember private detail' } };
+    const run = jest.fn(async () => doneResult(toolName));
+
+    const result = await runGatedTool(call, privateChatId, run);
+
+    expect(run).not.toHaveBeenCalled();
+    expect(result.error).toMatch(/device-wide saved task runner/);
+  });
   it('refuses a send tool call without approval and runs it once the chat allows that tool', async () => {
     const call: ToolCall = { id: 'c1', name: 'browse_click', arguments: { selector: '#send' } };
     const run = jest.fn(async () => doneResult('browse_click'));
@@ -28,6 +56,23 @@ describe('tool approval policy', () => {
     const ran = await runGatedTool(call, CHAT, run);
     expect(run).toHaveBeenCalledTimes(1);
     expect(ran.content).toBe('browse_click done');
+  });
+  it('requires a chat-specific yes before reading precise device location', async () => {
+    const locationChat = 'ordinary-location-chat';
+    useChatStore.setState({ conversations: [{ id: locationChat, isPrivate: false }], activeConversationId: locationChat } as any);
+    const call: ToolCall = { id: 'location-read', name: 'my_location', arguments: {} };
+    const run = jest.fn(async () => doneResult('my_location'));
+
+    const refused = await runGatedTool(call, locationChat, run);
+    expect(run).not.toHaveBeenCalled();
+    expect(refused.error).toMatch(/needs the person's yes/);
+
+    useToolApprovals.getState().allowForChat(locationChat, 'my_location');
+    const allowed = await runGatedTool(call, locationChat, run);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(allowed.content).toBe('my_location done');
+    const [entry] = useToolAudit.getState().entries;
+    expect(entry).toMatchObject({ tool: 'my_location', risk: 'sensitive-read', status: 'ok' });
   });
 });
 

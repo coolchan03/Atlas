@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { localUniqueId } from '../../utils/uniqueId';
+import { isSessionOnlyChat } from '../tools/chatPrivacy';
 
 export interface UndoEntry {
   id: string;
@@ -67,7 +68,9 @@ export async function inUndoRun<T>(run: string, work: () => Promise<T>): Promise
   try { return await work(); } finally { activeRun = previous; }
 }
 
-export async function rememberBeforeChange(path: string, note: string): Promise<UndoEntry | null> {
+export async function rememberBeforeChange(path: string, note: string, conversationId?: string): Promise<UndoEntry | null> {
+  // The chat itself is the session-only action record; never copy its prior file contents into durable undo storage.
+  if (isSessionOnlyChat(conversationId)) return null;
   const id = localUniqueId('undo');
   const existed = await RNFS.exists(path);
   if (existed) {

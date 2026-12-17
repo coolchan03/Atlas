@@ -34,7 +34,7 @@ export function examAnswerer(cfg: LearnConfig, subjectId?: string): Answerer {
     const working = buildWorkingContext({ question: item.question, topic: cfg.topic, notes: cardNotes(known, true), budgetTokens: stepBudget(KNOWLEDGE_SHARE) });
     const notes = working.usedNotes;
     // Memory mode also gets the playbook, read only, so the exam measures whether the kept lessons help against sources alone.
-    const lessons = mode === 'memory' ? safely(() => playbookBlock(selectBullets(playbook.list(cfg.topic), item.question, { budgetTokens: stepBudget(PLAYBOOK_SHARE) })), '') : '';
+    const lessons = mode === 'memory' ? safely(() => playbookBlock(selectBullets(playbook.list(cfg.topic, { subjectId }), item.question, { budgetTokens: stepBudget(PLAYBOOK_SHARE) })), '') : '';
     const material = [sources && `SOURCES:\n${sources}`, working.text && `STORED NOTES:\n${working.text}`, lessons.trim()].filter(Boolean).join('\n\n');
     const text = await ask(`${EXAM_SYSTEM} Use only the material given and cite sources like [1].`, `${material || 'No material found.'}\n\nQUESTION: ${item.question}`, 'learner');
     return { text, sourceCount: list.length, passages: list.map((source) => String((source as { passage?: string }).passage ?? '')), memoryCount: mode === 'memory' ? notes.length : undefined };
@@ -85,7 +85,7 @@ export async function runExamNow(subjectId: string, onStatus: (message: string) 
       onStatus(`Exam: ${mode}…`);
       const metrics = await runExam({ items, mode, answer: examAnswerer(cfg, subjectId), previousFailures: exams.lastFailures(mode), judge: judgeSecondOpinion, model: ctl.roleModels.learner, judgeModel: ctl.roleModels.judge });
       const memoryMB = (await require('../services/hardware').hardwareService.getProcessMemory?.().catch(() => null))?.footprintMB;
-      const counts = safely(() => learningKnowledgeDb.getReliabilitySnapshot().counts, null);
+      const counts = safely(() => learningKnowledgeDb.getReliabilitySnapshot(subjectId).counts, null);
       exams.saveResult(mode, { ...metrics, retest: only ? true : undefined, memoryMB, claimsStored: counts ? Object.values(counts).reduce((a: number, b: number) => a + b, 0) : undefined });
       results.push(metrics);
     }

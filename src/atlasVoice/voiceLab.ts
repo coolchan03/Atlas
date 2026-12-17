@@ -135,7 +135,7 @@ export function findings(report: LabReport, text: string): string[] {
 
 /** The whole report as plain text, to copy or to read in the debug log. */
 export function formatReport(report: LabReport, text: string, voice: string): string {
-  const lines = [`Voice lab: "${text}" in ${voice}`];
+  const lines = [`Voice lab in ${voice}`];
   const ref = report.reference;
   if (ref) lines.push(`reference: ${f(ref.seconds, 1)} s at ${report.referenceRate} Hz, peak ${f(ref.peak)}, rms ${f(ref.rms, 3)}, clipped ${f(ref.clippedPercent, 2)}%, noise floor ${f(ref.noiseFloorDb, 0)} dB`);
   for (const r of report.runs) {

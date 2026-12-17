@@ -40,8 +40,8 @@ export { runExamNow } from './engineExams';
 /** The four separate parts of progress for one agent, from the stored claims, practice records and exam history (see progressSummary.ts). */
 export function learningProgress(agentId: string): ProgressSection[] {
   return progressSections({
-    claims: safely(() => { const c = learningKnowledgeDb.getReliabilitySnapshot().counts; return { verified: c.verified, candidate: c.candidate, disputed: c.disputed }; }, { verified: 0, candidate: 0, disputed: 0 }),
-    openConflicts: safely(() => learningKnowledgeDb.openContradictions(100).length, 0),
+    claims: safely(() => { const c = learningKnowledgeDb.getReliabilitySnapshot(agentId).counts; return { verified: c.verified, candidate: c.candidate, disputed: c.disputed }; }, { verified: 0, candidate: 0, disputed: 0 }),
+    openConflicts: safely(() => learningKnowledgeDb.openContradictions(100, false, agentId).length, 0),
     practice: safely(() => mastery.summary(agentId), { tracked: 0, due: 0, mastered: 0, averageStrength: 0 }),
     exams: safely(() => exams.history(40), []),
   });
@@ -80,7 +80,7 @@ export async function startLearning(agentId: string): Promise<void> {
   catch (e) { L().log({ agentId, kind: 'error', title: 'Report archive unavailable', body: String(e) }); }
   // Conflicts stored by the older, noisier check (the same rule in different years, loosely alike sentences) are re-checked first:
   // otherwise each one still turns into a "Two claims disagree" study question ahead of everything else.
-  const cleared = safely(() => learningKnowledgeDb.dismissStaleContradictions((a, b) => isStandaloneClaim(a) && isStandaloneClaim(b) && !!conflictReason(a, b)), []);
+  const cleared = safely(() => learningKnowledgeDb.dismissStaleContradictions((a, b) => isStandaloneClaim(a) && isStandaloneClaim(b) && !!conflictReason(a, b), agentId), []);
   if (cleared.length) {
     const gone = (q: string) => cleared.some((c) => q.includes(`A: "${c.a}"`) && q.includes(`B: "${c.b}"`));
     L().patch(agentId, { bank: L().get(agentId).bank.filter((it) => !(it.kind === 'resolve' && (it.status === 'pending' || it.status === 'approved') && gone(it.q))) });
@@ -100,7 +100,7 @@ export async function startLearning(agentId: string): Promise<void> {
         const st = L().get(agentId);
         const step = planStep({
           bank: st.bank, pendingItemIds: st.pendingReports.map((p) => p.itemId),
-          unaskedConflicts: safely(() => learningKnowledgeDb.openContradictions(5, true), []), due: safely(() => mastery.due(agentId), []),
+          unaskedConflicts: safely(() => learningKnowledgeDb.openContradictions(5, true, agentId), []), due: safely(() => mastery.due(agentId), []),
         });
         L().patch(agentId, { checkpoint: { step: step.type, at: Date.now() } });
         if (step.type === 'resolve') {

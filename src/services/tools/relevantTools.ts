@@ -21,6 +21,8 @@ function reachesSomeone(message: string): boolean {
 }
 
 const TRIGGERS: Record<string, RegExp> = {
+  manage_document: /\b(file|read|open|document|pdf|txt|csv|note|notes|contents?|spreadsheet|excel|word|powerpoint|save|write|edit|create|attachment|attached)\b/i,
+  activate_skill: /./, // the model chooses from the enabled skill catalog for this task
   web_search: ASKS_FACT,
   read_url: /\b(http|www\.|\.com|\.org|link|url|article|page|website|site)\b/i,
   calculator: /\d|\b(calculate|compute|sum|total|percent|percentage|average|divide|multiply|plus|minus|times|tip|convert|squared|root)\b/i,
@@ -95,6 +97,7 @@ export function relevantTools(message: string, enabled: string[], opts: { used?:
   const used = new Set(opts.used ?? []);
   return enabled.filter((tool) => {
     if (used.has(tool)) return true;
+    if (tool === 'manage_document' && opts.chatHasAttachments) return true;
     const trigger = TRIGGERS[tool] ?? EXTRA_TRIGGERS[tool];
     if (!trigger) return true; // not a built-in tool: kept (servers' tools are routed on their own)
     if (tool === 'read_attached_document' && opts.chatHasAttachments) return true;

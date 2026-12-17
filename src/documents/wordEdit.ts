@@ -9,9 +9,9 @@ import { zip } from 'react-native-zip-archive';
 import { safeUnzip } from '../utils/safeExtract';
 import { readEdits } from './readEdits';
 import { addParagraphs, editRuns, type XmlFiles } from './runText';
+import { reserveEditedCopyPath } from './editedCopyPath';
+import { confirmEditedCopy } from './editApproval';
 
-const dirOf = (p: string): string => p.slice(0, Math.max(0, p.lastIndexOf('/')));
-const stemOf = (p: string): string => p.slice(p.lastIndexOf('/') + 1).replace(/\.docx$/i, '');
 const PARTS = /^(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/;
 
 /** The additions the model gave: paragraphs to add after a paragraph that holds `after`. */
@@ -46,12 +46,17 @@ export async function editWordDocument(path: string, rawEdits: unknown, rawAdds?
       if (!added.ok) return `Nothing was changed. ${added.reason}`;
       files = { ...files, [doc]: added.xml };
     }
+    const review = [
+      ...edits.map((edit) => `Replace “${edit.old}” with “${edit.new}”`),
+      ...adds.map((add) => `Add “${add.text}” after “${add.after}”`),
+    ];
+    if (!(await confirmEditedCopy('Word', path, review))) return 'The edit was declined. No copy was saved.';
     for (const [file, xml] of Object.entries(files)) await RNFS.writeFile(file, xml, 'utf8');
     await RNFS.unlink(built).catch(() => undefined);
     await zip(temp, built);
-    const target = `${dirOf(path)}/${stemOf(path)} (edited).docx`;
-    await RNFS.unlink(target).catch(() => undefined);
-    await RNFS.copyFile(built, target);
+    const output = await reserveEditedCopyPath(path, (candidate) => RNFS.exists(candidate));
+    const target = output.path;
+    try { await RNFS.copyFile(built, target); } finally { output.release(); }
     const parts = [edits.length && `${edits.length} edit${edits.length === 1 ? '' : 's'}`, adds.length && `${adds.length} new paragraph${adds.length === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
     return `Made ${parts} and saved a copy: ${target}. The original is unchanged. Fonts, pictures, tables and layout are kept.`;
   } finally {

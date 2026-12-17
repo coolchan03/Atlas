@@ -1,4 +1,4 @@
-import type { LearningKnowledgeDb } from './knowledgeDb';
+import { LEARNING_GLOBAL_SUBJECT_ID, type LearningKnowledgeDb } from './knowledgeDb';
 import type { ClaimStatus } from './evidenceGate';
 import { INTERCHANGE_SCHEMA_VERSION, KNOWLEDGE_FORMAT, validateKnowledgeRecord, type PortableClaim, type PortableRecord } from './knowledgeInterchange';
 import { parseRecord } from '../utils/parseRecord';
@@ -13,7 +13,7 @@ export interface ExportOptions {
   statuses?: ClaimStatus[];
   /** Include the cited passages. Off by default: passages may be copyrighted or private. */
   includePassages?: boolean;
-  /** Only what belongs to these learning subjects (one project): their claims and learning progress, and none of the phone-wide experience, strategies or exam results. */
+  /** Only what belongs to these learning subjects (one project); legacy/global procedural memory and exam results are excluded. */
   scope?: { claimIds: Set<string>; subjectIds: Set<string> };
 }
 
@@ -33,14 +33,17 @@ export function exportLedger(db: LearningKnowledgeDb, options: ExportOptions = {
   for (const r of rows(db, 'SELECT * FROM atlas_claim_history')) {
     if (ids.has(r.claim_id)) out.push({ ...head('claim_history', `${r.claim_id}:${r.id}`), claimId: r.claim_id, oldStatus: r.old_status, newStatus: r.new_status, actor: r.actor, reason: r.reason, at: r.at });
   }
-  for (const r of scope ? [] : rows(db, 'SELECT * FROM atlas_experience')) {
-    out.push({ ...head('experience', r.id), topic: r.topic, attempt: r.attempt, outcome: r.outcome, correction: text(r.correction), createdAt: r.created_at });
+  const scopedRows = (table: string) => scope
+    ? (scope.subjectIds.size ? rows(db, `SELECT * FROM ${table} WHERE subject_id IN (${[...scope.subjectIds].map(() => '?').join(',')})`, [...scope.subjectIds]) : [])
+    : rows(db, `SELECT * FROM ${table}`);
+  for (const r of scopedRows('atlas_experience')) {
+    out.push({ ...head('experience', r.id), subjectId: String(r.subject_id ?? ''), topic: r.topic, attempt: r.attempt, outcome: r.outcome, correction: text(r.correction), createdAt: r.created_at });
   }
-  for (const r of scope ? [] : rows(db, 'SELECT * FROM atlas_procedures')) {
-    out.push({ ...head('procedure', r.id), topic: r.topic, method: r.method, status: r.verification_status, provenance: r.provenance, createdAt: r.created_at, updatedAt: r.updated_at });
+  for (const r of scopedRows('atlas_procedures')) {
+    out.push({ ...head('procedure', r.id), subjectId: String(r.subject_id ?? ''), topic: r.topic, method: r.method, status: r.verification_status, provenance: r.provenance, createdAt: r.created_at, updatedAt: r.updated_at });
   }
-  for (const r of scope ? [] : rows(db, "SELECT * FROM atlas_playbook WHERE status = 'active'")) {
-    out.push({ ...head('playbook', r.id), topic: r.topic, kind: r.kind, text: r.text, helpful: Number(r.helpful), harmful: Number(r.harmful), source: r.source, model: text(r.author_model), createdAt: r.created_at, updatedAt: r.updated_at });
+  for (const r of scopedRows('atlas_playbook').filter((row) => row.status === 'active')) {
+    out.push({ ...head('playbook', r.id), subjectId: String(r.subject_id ?? ''), topic: r.topic, kind: r.kind, text: r.text, helpful: Number(r.helpful), harmful: Number(r.harmful), source: r.source, model: text(r.author_model), createdAt: r.created_at, updatedAt: r.updated_at });
   }
   for (const r of scope ? [] : rows(db, 'SELECT * FROM atlas_exam_results')) {
     out.push({ ...head('exam_result', r.id), benchmarkVersion: r.benchmark_version, mode: r.mode, metrics: parseRecord(String(r.metrics_json), 'A saved exam result'), createdAt: r.created_at });
@@ -103,21 +106,21 @@ const IMPORTERS: ByType = {
   },
   experience: (db, r) => {
     if (exists(db, { table: 'atlas_experience', column: 'id', id: r.id })) return false;
-    db.sql('INSERT INTO atlas_experience (id,topic,attempt,outcome,correction,created_at) VALUES (?,?,?,?,?,?)', [r.id, r.topic, r.attempt, r.outcome, r.correction ?? null, r.createdAt]);
+    db.sql('INSERT INTO atlas_experience (id,topic,attempt,outcome,correction,created_at,subject_id) VALUES (?,?,?,?,?,?,?)', [r.id, r.topic, r.attempt, r.outcome, r.correction ?? null, r.createdAt, r.subjectId ?? LEARNING_GLOBAL_SUBJECT_ID]);
     return true;
   },
   procedure: (db, r) => {
     if (exists(db, { table: 'atlas_procedures', column: 'id', id: r.id })) return false;
     // An imported strategy is as unverified as a suggested one.
     const provenance = r.provenance.startsWith('imported:') ? r.provenance : `imported: ${r.provenance}`;
-    db.sql('INSERT INTO atlas_procedures (id,topic,method,verification_status,provenance,created_at,updated_at) VALUES (?,?,?,?,?,?,?)', [r.id, r.topic, r.method, 'unverified', provenance, r.createdAt, r.updatedAt]);
+    db.sql('INSERT INTO atlas_procedures (id,topic,method,verification_status,provenance,created_at,updated_at,subject_id) VALUES (?,?,?,?,?,?,?,?)', [r.id, r.topic, r.method, 'unverified', provenance, r.createdAt, r.updatedAt, r.subjectId ?? LEARNING_GLOBAL_SUBJECT_ID]);
     return true;
   },
   playbook: (db, r) => {
     if (!PLAYBOOK_KINDS.includes(r.kind as PlaybookKind)) throw new Error(`Unknown playbook kind ${r.kind}`);
     // Counters come along (they are what the lesson earned elsewhere); a known lesson is skipped, so importing twice changes nothing.
     const source = r.source.startsWith('imported:') ? r.source : `imported: ${r.source}`;
-    return new Playbook(db).add({ id: r.id, topic: r.topic, kind: r.kind as PlaybookKind, text: r.text, source, model: r.model ?? null, helpful: Number(r.helpful) || 0, harmful: Number(r.harmful) || 0, createdAt: r.createdAt, updatedAt: r.updatedAt, upvoteDuplicate: false }).added;
+    return new Playbook(db).add({ id: r.id, subjectId: r.subjectId ?? LEARNING_GLOBAL_SUBJECT_ID, topic: r.topic, kind: r.kind as PlaybookKind, text: r.text, source, model: r.model ?? null, helpful: Number(r.helpful) || 0, harmful: Number(r.harmful) || 0, createdAt: r.createdAt, updatedAt: r.updatedAt, upvoteDuplicate: false }).added;
   },
   exam_result: (db, r) => {
     if (exists(db, { table: 'atlas_exam_results', column: 'id', id: r.id })) return false;

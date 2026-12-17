@@ -2,6 +2,7 @@ import { Message } from '../../types';
 
 export interface ChatMessageProps {
   message: Message;
+  conversationId?: string;
   isStreaming?: boolean;
   onImagePress?: (uri: string) => void;
   onCopy?: (content: string) => void;

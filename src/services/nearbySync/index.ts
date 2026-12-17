@@ -1,6 +1,6 @@
 import { logIgnored } from '../../utils/logIgnored';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState, NativeEventEmitter, NativeModules, Platform } from 'react-native';
+import { AppState, NativeModules, Platform } from 'react-native';
 import { useProjectStore } from '../../stores/projectStore';
 import { useChatStore } from '../../stores/chatStore';
 import { useAgentStore } from '../../stores/agentStore';
@@ -21,7 +21,8 @@ import { clearStagedDocuments, docsOnPhone, receiveDocFile, receivingProgress, r
 import { useRecordings } from '../../atlasRecorder/store';
 import { codeForLink, formatCode } from '../../pairing/pairingCode';
 import { canonicalPairingLink } from './pairingLink';
-import { nearbyAvailableFor } from './availability';
+import { nearbyAvailable, nearbyEventListener, nearbyTransport } from './transport';
+export { nearbyAvailable } from './transport';
 
 /** How long the inviting phone waits for the person to confirm the code. The native side gives up after about 105 seconds. */
 // The inviting phone's native side waits 105 s for this phone's answer (AtlasNearbySyncModule). The code check and the wait for a
@@ -33,20 +34,7 @@ const SHARE_SECRETS_PREF = 'atlas-sync-share-credentials-v1';
 const DELETED_PREF = 'atlas-sync-deletions-v1';
 /** How long after the last local change the paired phones are synced. */
 const PUSH_DELAY_MS = 5000;
-type NativeReply = { peerId: string; payload: string; transport: 'wifi' | 'bluetooth' };
 type Peer = { id: string; address: string };
-type NativeNearby = {
-  start(): Promise<{ deviceId: string; address: string; port: number }>;
-  stop(): Promise<boolean>;
-  invitation(): Promise<string>;
-  pair(uri: string, payload: string): Promise<NativeReply>;
-  sync(id: string, payload: string): Promise<NativeReply>;
-  respond(requestId: string, payload: string): Promise<boolean>;
-  peers(): Promise<Peer[]>;
-  unpair(id: string): Promise<boolean>;
-  addListener(eventName: string): void;
-  removeListeners(count: number): void;
-};
 export interface NearbyStatus {
   enabled: boolean;
   shareSecrets: boolean;
@@ -61,11 +49,7 @@ export interface NearbyStatus {
   pairingCheck?: { code: string };
 }
 type Incoming = { requestId: string; peerId: string; payload: string; newPair: boolean };
-export const nearbyAvailable = nearbyAvailableFor(Platform.OS, Boolean(NativeModules.AtlasNearbySync), Boolean((globalThis as { atlasHost?: unknown }).atlasHost));
-const native = (): NativeNearby => {
-  if (!nearbyAvailable) throw new Error('Offline peer sync needs the updated Android build.');
-  return NativeModules.AtlasNearbySync as NativeNearby;
-};
+const native = nearbyTransport;
 class NearbySyncService {
   private deviceId = '';
   private enabled = false;
@@ -359,8 +343,7 @@ class NearbySyncService {
     const info = await native().start().catch((error) => { this.running = false; throw error; });
     this.deviceId = info.deviceId;
     this.publish({ deviceId: info.deviceId });
-    this.listener = new NativeEventEmitter(NativeModules.AtlasNearbySync)
-      .addListener('AtlasNearbyMessage', (event: Incoming) => { this.incoming(event); });
+    this.listener = nearbyEventListener((event) => this.incoming(event));
     await this.refreshPeers();
     this.polling = setInterval(() => { this.syncAll().catch(() => undefined); }, 60000);
     this.syncAll().catch(() => undefined);

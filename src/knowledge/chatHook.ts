@@ -5,7 +5,8 @@
  */
 import { expertContext, listProfiles, routeSubject } from './agents';
 
-export async function expertKnowledgeNote(question: string): Promise<string> {
+export async function expertKnowledgeNote(question: string, options: { sessionOnly?: boolean } = {}): Promise<string> {
+  if (options.sessionOnly) return '';
   try {
     if (question.trim().length < 12 || !(await listProfiles()).length) return '';
     const route = await routeSubject(question, { createIfMissing: false });

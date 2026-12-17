@@ -95,7 +95,7 @@ export const SkillsScreen: React.FC = () => {
       <ScreenHeader title="Skills" />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          A skill tells Atlas how to do one kind of task. Open a group, add the ones you want and switch them on. Atlas uses a skill when your message fits it, or when you start a message with /skill-name.
+          A skill tells Atlas how to do one kind of task. Open a group, add the ones you want and switch them on. Atlas can match a skill to your message, or use the Installed skills capability to choose and load one itself. You can also start a message with /skill-name.
         </Text>
         {!skills.length && <EmptyState icon="zap" title="No skills added yet" body="Open a group above, add the ones you want and switch them on." testID="skills-empty" />}
 
