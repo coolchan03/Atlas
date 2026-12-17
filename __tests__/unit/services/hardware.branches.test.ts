@@ -8,7 +8,7 @@
  */
 
 import { Platform, NativeModules } from 'react-native';
-import { hardwareService } from '../../../src/services/hardware';
+import { hardwareService, desktopHostCpus } from '../../../src/services/hardware';
 import DeviceInfo from 'react-native-device-info';
 import RNFS from 'react-native-fs';
 
@@ -191,6 +191,55 @@ describe('HardwareService — branch coverage', () => {
       );
       // 8 cores → floor(6.4) = 6
       expect(await hardwareService.getRecommendedThreadCount()).toBe(6);
+    });
+  });
+
+  // ── Windows app: the host's CPU count (the web shims report 'android' and Windows has no /proc/cpuinfo) ──
+  describe('desktop host CPU count', () => {
+    const g = globalThis as { __atlasSys?: { cpus?: number } };
+    afterEach(() => { delete g.__atlasSys; });
+
+    it('uses half the logical CPUs the host reported, never fewer than 4, without reading /proc', async () => {
+      Platform.OS = 'android';
+      g.__atlasSys = { cpus: 16 };
+      expect(desktopHostCpus()).toBe(16);
+      expect(await hardwareService.getCpuCoreCount()).toBe(16);
+      expect(await hardwareService.getRecommendedThreadCount()).toBe(8);
+      g.__atlasSys = { cpus: 6 };
+      expect(await hardwareService.getRecommendedThreadCount()).toBe(4);
+      expect(mockedRNFS.readFile).not.toHaveBeenCalled();
+    });
+
+    it('is not there on a phone, so the phone keeps its /proc/cpuinfo count', async () => {
+      Platform.OS = 'android';
+      expect(desktopHostCpus()).toBeNull();
+      g.__atlasSys = { cpus: Number.NaN };
+      expect(desktopHostCpus()).toBeNull();
+      mockedRNFS.readFile.mockResolvedValueOnce(Array.from({ length: 8 }, (_, i) => `processor\t: ${i}`).join('\n') as any);
+      expect(await hardwareService.getRecommendedThreadCount()).toBe(6);
+    });
+  });
+
+  // ── getAppMemoryUsage: the pre-load gate's "available" ──────────────────────
+  describe('getAppMemoryUsage available memory', () => {
+    afterEach(() => { delete (NativeModules as any).DeviceMemoryModule; });
+
+    it('is what the system really has free, not total minus this app (which counts every other app as free)', async () => {
+      Platform.OS = 'android';
+      mockedDeviceInfo.getTotalMemory.mockResolvedValue(8 * 1024 * 1024 * 1024);
+      mockedDeviceInfo.getUsedMemory.mockResolvedValue(512 * 1024 * 1024); // this app only
+      mockedRNFS.readFile.mockResolvedValueOnce('MemTotal: 1 kB\nMemAvailable:    2097152 kB\n' as any);
+      const usage = await hardwareService.getAppMemoryUsage();
+      expect(usage.available).toBe(2 * 1024 * 1024 * 1024);
+      expect(usage.used).toBe(512 * 1024 * 1024);
+    });
+
+    it('prefers the per-process headroom the memory module reports', async () => {
+      Platform.OS = 'android';
+      (NativeModules as any).DeviceMemoryModule = { getMemoryInfo: jest.fn(() => Promise.resolve({ processAvailableBytes: 1536 * 1024 * 1024 })) };
+      mockedDeviceInfo.getTotalMemory.mockResolvedValue(8 * 1024 * 1024 * 1024);
+      mockedDeviceInfo.getUsedMemory.mockResolvedValue(512 * 1024 * 1024);
+      expect((await hardwareService.getAppMemoryUsage()).available).toBe(1536 * 1024 * 1024);
     });
   });
 
