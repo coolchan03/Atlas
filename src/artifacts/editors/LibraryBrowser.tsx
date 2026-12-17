@@ -4,7 +4,7 @@
  * files from the device open straight in the editor that fits them. Files with unsaved edits are marked, and new files not
  * yet saved are listed so they are never lost from view.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../theme';
@@ -20,6 +20,10 @@ import { IMPORTABLE_HINT, readImportable } from '../importFile';
 import { MenuSheet, type MenuItem } from './MenuSheet';
 import { PromptSheet } from './PromptSheet';
 import type { Artifact } from '../model';
+import { filesInProject, visibleInAllFiles } from '../projectFiles';
+import { ProjectDocuments, ProjectPicker } from './ProjectFilesSection';
+import { useProjectStore } from '../../stores/projectStore';
+import { go as goTo } from '../../shell/destinations';
 
 const KIND_ICON: Record<EditorKind, string> = { document: 'file-text', sheet: 'grid', code: 'code' };
 
@@ -42,11 +46,16 @@ interface Props {
   onOpenArtifact: (artifactId: string) => void;
   selectedId?: string;
   compact?: boolean;
+  /** Show only this project's files (and its documents). Undefined shows all files outside protected projects. */
+  projectId?: string;
+  onProjectChange?: (projectId?: string) => void;
 }
 
-export function LibraryBrowser({ onOpen, onOpenArtifact, selectedId, compact }: Props) {
+export function LibraryBrowser({ onOpen, onOpenArtifact, selectedId, compact, projectId, onProjectChange }: Props) {
   const { colors } = useTheme();
-  const artifacts = useArtifacts((s) => s.artifacts);
+  const allArtifacts = useArtifacts((s) => s.artifacts);
+  const projects = useProjectStore((s) => s.projects);
+  const artifacts = useMemo(() => (projectId ? filesInProject(allArtifacts, projectId) : visibleInAllFiles(allArtifacts)), [allArtifacts, projectId, projects]); // eslint-disable-line react-hooks/exhaustive-deps
   const instances = useWidgetInstances((s) => s.instances);
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<KindFilter>('all');
@@ -56,6 +65,7 @@ export function LibraryBrowser({ onOpen, onOpenArtifact, selectedId, compact }: 
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<Artifact | null>(null);
   const [moving, setMoving] = useState<Artifact | null>(null);
+  useEffect(() => { setFolder(undefined); }, [projectId]);
   const entries = useMemo(() => searchLibrary(artifacts, { query, kind, folder, sort }), [artifacts, query, kind, folder, sort]);
   const folders = useMemo(() => foldersOf(artifacts), [artifacts]);
   const unsaved = useMemo(() => unsavedArtifactIds(instances), [instances]);
@@ -100,7 +110,9 @@ export function LibraryBrowser({ onOpen, onOpenArtifact, selectedId, compact }: 
     { id: 'export', label: 'Export a copy', icon: 'download', onPress: () => { void exportCopy(a); } },
     { id: 'delete', label: 'Delete', icon: 'trash-2', danger: true, onPress: () => remove(a) },
   ];
-  const newItems: MenuItem[] = [
+  const newItems: MenuItem[] = projectId ? [
+    { id: 'new-project-note', label: 'Project note', icon: 'file-text', onPress: () => goTo('ProjectDocument', { projectId }) },
+  ] : [
     { id: 'new-document', label: 'Document', icon: 'file-text', onPress: () => create('document') },
     { id: 'new-sheet', label: 'Spreadsheet', icon: 'grid', onPress: () => create('sheet') },
     { id: 'new-code', label: 'Code file', icon: 'code', onPress: () => create('code') },
@@ -115,12 +127,14 @@ export function LibraryBrowser({ onOpen, onOpenArtifact, selectedId, compact }: 
         <TouchableOpacity testID="artifact-new" accessibilityRole="button" accessibilityLabel="New file" onPress={() => setCreating(true)} style={[styles.iconButton, { backgroundColor: colors.primary }]}>
           <Icon name="plus" size={SIZES.icon.md} color={colors.background} />
         </TouchableOpacity>
-        {!compact && (
+        {!compact && !projectId && (
           <TouchableOpacity testID="library-import" accessibilityRole="button" accessibilityLabel="Open a file from this device" onPress={() => { void importFile(); }} style={[styles.iconButton, { borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth }]}>
             <Icon name="upload" size={SIZES.icon.md} color={colors.text} />
           </TouchableOpacity>
         )}
       </View>
+      {!!onProjectChange && <ProjectPicker projectId={projectId} projects={projects.filter((p) => !p.githubFolder)} onChange={onProjectChange} />}
+      {!!projectId && <ProjectDocuments projectId={projectId} compact={compact} />}
       {!compact && (
         <>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -158,7 +172,7 @@ export function LibraryBrowser({ onOpen, onOpenArtifact, selectedId, compact }: 
           <View style={styles.empty} testID="library-empty">
             <Text style={[styles.emptyTitle, { color: colors.text }]}>{artifacts.length ? 'No files match' : 'No files yet'}</Text>
             <Text style={[styles.meta, { color: colors.textMuted }]}>
-              {artifacts.length ? 'Try other words, or clear the filters.' : `Make a document, spreadsheet or code file with +, save a reply from a chat, or open a file from this device. ${IMPORTABLE_HINT}`}
+              {artifacts.length ? 'Try other words, or clear the filters.' : projectId ? 'Files you save from this project\'s chats show here.' : `Make a document, spreadsheet or code file with +, save a reply from a chat, or open a file from this device. ${IMPORTABLE_HINT}`}
             </Text>
           </View>
         )}

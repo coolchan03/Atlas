@@ -21,7 +21,12 @@ import { openArtifact, openNewFile, type EditorState } from '../artifacts/editor
 import type { RootStackParamList } from '../navigation/types';
 
 /** Which file the library shows open. Kept in a store so a layout change (fold, resize) never loses it. */
-export const useLibraryView = create<{ openId?: string; setOpen: (id?: string) => void }>()((set) => ({ openId: undefined, setOpen: (openId) => set({ openId }) }));
+export const useLibraryView = create<{ openId?: string; projectId?: string; setOpen: (id?: string) => void; setProject: (id?: string) => void }>()((set) => ({
+  openId: undefined,
+  projectId: undefined,
+  setOpen: (openId) => set({ openId }),
+  setProject: (projectId) => set({ projectId }),
+}));
 
 /** Two panes from this width: a list of 360 and a file of at least 480. */
 const TWO_PANE_MIN = 840;
@@ -33,25 +38,28 @@ export function ArtifactsScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'Artifacts'>>();
   const openId = useLibraryView((s) => s.openId);
   const setOpen = useLibraryView((s) => s.setOpen);
+  const projectId = useLibraryView((s) => s.projectId);
+  const setProject = useLibraryView((s) => s.setProject);
   const instance = useWidgetInstances((s) => (openId ? s.instances[openId] : undefined));
   const [width, setWidth] = useState(0);
   const wide = width >= TWO_PANE_MIN;
 
   // A link from a chat or a project opens that file; a chat reply passed as a draft opens as a new document.
   useEffect(() => {
-    const { artifactId, draft } = route.params ?? {};
+    const { artifactId, draft, projectId: showProject } = route.params ?? {};
+    if (showProject !== undefined) setProject(showProject || undefined);
     try {
       if (artifactId) setOpen(openArtifact(artifactId));
       else if (draft) setOpen(openNewFile('document', { title: draft.title, text: draft.text }));
     } catch (e) { Alert.alert('Cannot open', (e as Error).message); }
-  }, [route.params, setOpen]);
+  }, [route.params, setOpen, setProject]);
 
   const openArt = (id: string) => { try { setOpen(openArtifact(id)); } catch (e) { Alert.alert('Cannot open', (e as Error).message); } };
   const selectedId = (instance?.state as EditorState | undefined)?.artifactId;
   const showingFile = !!instance;
   const back = () => { if (navigation.canGoBack?.() !== false) navigation.goBack(); };
 
-  const list = <LibraryBrowser onOpen={setOpen} onOpenArtifact={openArt} selectedId={selectedId} />;
+  const list = <LibraryBrowser onOpen={setOpen} onOpenArtifact={openArt} selectedId={selectedId} projectId={projectId} onProjectChange={setProject} />;
   const file = instance
     ? <WidgetFrame key={instance.id} instanceId={instance.id} presentation={wide ? 'workspace' : 'standalone'} onClosed={() => setOpen(undefined)} />
     : (
