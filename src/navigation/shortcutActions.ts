@@ -1,8 +1,12 @@
 import { navigationRef } from '../utils/navigationRef';
 import { startCodingChat } from '../chats/startCodingChat';
-import { useCommandPaletteOpen, useShortcutsListOpen } from './commandPaletteOpen';
+import { useCommandPaletteOpen, useLayoutsSheetOpen, useShortcutsListOpen } from './commandPaletteOpen';
+import { useShellPrefs } from '../design/shellPrefs';
+import { openEmergency } from '../shell/destinations';
+import { useDesktopLayout } from '../windowsHost/desktopLayout';
+import { closeActiveTab, closeBeside, cycleTab, reopenClosedTab, showTab, toggleAssistant } from '../windowsHost/workspaceActions';
 import { isScreenShown } from '../platform/featureSupport';
-import type { ShortcutAction } from './keyboardShortcuts';
+import { SHORTCUTS, describeCombo, type ShortcutAction } from './keyboardShortcuts';
 import type { PaletteItem } from './commandPalette';
 
 /** One handler per action. Shared by keyboard shortcuts and the command palette, so each action has one definition. */
@@ -20,6 +24,25 @@ export const ACTION_HANDLERS: Partial<Record<ShortcutAction, () => void>> = {
   openDatabase: () => { if (isScreenShown('Database')) navigationRef.navigate('Database'); },
   openGitHub: () => navigationRef.navigate('GitHub'),
   goBack: () => { if (navigationRef.canGoBack()) navigationRef.goBack(); },
+  goAgents: () => navigationRef.navigate('Main', { screen: 'AgentsTab' }),
+  goArtifacts: () => navigationRef.navigate('Artifacts'),
+  goTools: () => navigationRef.navigate('Tools'),
+  goTasks: () => navigationRef.navigate('TaskCenter'),
+  newProject: () => navigationRef.navigate('ProjectEdit', {}),
+  openEmergency,
+  toggleSidebar: () => useShellPrefs.getState().toggleSidebar(),
+  toggleInspector: () => useShellPrefs.getState().toggleInspector(),
+  toggleAssistant,
+  closeBeside,
+  closeTab: closeActiveTab,
+  nextTab: () => cycleTab(1),
+  prevTab: () => cycleTab(-1),
+  reopenTab: reopenClosedTab,
+  manageLayouts: () => useLayoutsSheetOpen.getState().setOpen(true),
+  layoutStandard: () => { useDesktopLayout.getState().applyLayout('Standard'); },
+  layoutFocus: () => { useDesktopLayout.getState().applyLayout('Focus'); },
+  layoutReview: () => { useDesktopLayout.getState().applyLayout('Review'); },
+  openAbout: () => navigationRef.navigate('About'),
 };
 
 /** Palette entries for the actions that have a handler. Ids are action ids. */
@@ -30,10 +53,46 @@ export const PALETTE_ITEMS: PaletteItem[] = [
   { id: 'showShortcuts', label: 'Keyboard shortcuts', kind: 'action', keywords: ['keys', 'hotkeys'] },
   { id: 'openGitHub', label: 'GitHub', kind: 'screen', keywords: ['code', 'repo', 'push'] },
   { id: 'openSettings', label: 'Settings', kind: 'screen', keywords: ['preferences'] },
+  { id: 'goHome', label: 'Home', kind: 'screen', keywords: ['start', 'overview'] },
+  { id: 'goChats', label: 'Chats', kind: 'screen', keywords: ['conversations', 'history'] },
+  { id: 'goWorkspace', label: 'Projects', kind: 'screen', keywords: ['workspace', 'folders'] },
+  { id: 'goAgents', label: 'Agents', kind: 'screen', keywords: ['assistant', 'specialist', 'atlas'] },
+  { id: 'goArtifacts', label: 'Artifacts', kind: 'screen', keywords: ['documents', 'code', 'saved'] },
+  { id: 'goTools', label: 'Tools', kind: 'screen', keywords: ['widgets', 'utilities'] },
+  { id: 'goTasks', label: 'Tasks', kind: 'screen', keywords: ['jobs', 'running', 'scheduled'] },
+  { id: 'goModels', label: 'Models', kind: 'screen', keywords: ['download', 'llm', 'gguf'] },
+  { id: 'newProject', label: 'New project', kind: 'action', keywords: ['create', 'folder'] },
+  { id: 'openEmergency', label: 'Atlas emergency agent', kind: 'screen', keywords: ['emergency', 'offline', 'survival', 'sos'] },
+  { id: 'toggleSidebar', label: 'Fold or unfold the sidebar', kind: 'action', keywords: ['navigation', 'icons', 'collapse'] },
+  { id: 'toggleInspector', label: 'Show or hide the inspector', kind: 'action', keywords: ['panel', 'right', 'files', 'details'] },
+  { id: 'toggleAssistant', label: 'Open or close the assistant beside your work', kind: 'action', keywords: ['ai', 'help', 'ask', 'side', 'chat'] },
+  { id: 'closeBeside', label: 'Close the pane beside', kind: 'action', keywords: ['split', 'side by side'] },
+  { id: 'reopenTab', label: 'Reopen the last closed tab', kind: 'action', keywords: ['undo', 'tab'] },
+  { id: 'manageLayouts', label: 'Window layouts', kind: 'action', keywords: ['save layout', 'arrangement', 'panels'] },
+  { id: 'layoutStandard', label: 'Standard layout', kind: 'action', keywords: ['layout', 'reset'] },
+  { id: 'layoutFocus', label: 'Focus layout', kind: 'action', keywords: ['layout', 'distraction', 'minimal'] },
+  { id: 'layoutReview', label: 'Review layout', kind: 'action', keywords: ['layout', 'inspector'] },
 ];
 
-/** Runs the handler for a palette entry. Unknown ids do nothing. */
+/** Runs the handler for a palette entry, or opens the chat, project or artifact it names. Unknown ids do nothing. */
 export function runPaletteItem(id: string): void {
+  if (!navigationRef.isReady()) return;
+  const [kind, ...rest] = id.split(':');
+  const itemId = rest.join(':');
+  if (itemId && kind === 'chat') return showTab({ kind: 'chat', id: itemId });
+  if (itemId && kind === 'artifact') return showTab({ kind: 'artifact', id: itemId });
+  if (itemId && kind === 'project') return navigationRef.navigate('ProjectDetail', { projectId: itemId });
   const handler = ACTION_HANDLERS[id as ShortcutAction];
-  if (handler && navigationRef.isReady()) handler();
+  if (handler) handler();
+}
+
+/** The first key combination bound to an action, for showing beside it in menus and the palette. */
+export function comboFor(action: string): string | undefined {
+  return Object.keys(SHORTCUTS).find((combo) => SHORTCUTS[combo] === action);
+}
+
+/** An action's shortcut as the person reads it, such as Ctrl+Shift+P, or null when it has none. */
+export function shortcutLabel(action: string): string | null {
+  const combo = comboFor(action);
+  return combo ? describeCombo(combo) : null;
 }

@@ -73,7 +73,7 @@ import { PeopleScreen } from '../crm/PeopleScreen';
 import { CodingRulesScreen } from '../coding/CodingRulesScreen';
 import { LearningPathScreen } from '../study/LearningPathScreen';
 import { ResumeToolsScreen } from '../resume/ResumeToolsScreen';
-import { WideNavLayout, useChatFirstDesktop, HIDDEN_BAR } from './WideNavLayout';
+import { WideNavLayout, HIDDEN_BAR } from './WideNavLayout';
 import { AccountingImportScreen } from '../accounting/AccountingImportScreen';
 import { TrailScreen } from '../trail/TrailScreen';
 import { CurrencyScreen } from '../currency/CurrencyScreen';
@@ -224,7 +224,7 @@ const MainTabs: React.FC = () => {
   const density = appearance?.density ?? (appearance?.layoutMode === 'compact' ? 'compact' : appearance?.layoutMode === 'simple' ? 'spacious' : 'comfortable');
   const bar = density === 'compact' ? (labels ? 48 : 43) : density === 'spacious' ? (labels ? 70 : 57) : (labels ? 60 : 48);
   const tabBarHeight = bar + bottomInset;
-  const navigationRail = shell.nav !== 'bottom'; const chatFirst = useChatFirstDesktop(); // Windows chat first: the chat list is the navigation
+  const navigationRail = shell.nav !== 'bottom'; const desktopNav = shell.kind === 'desktop'; // Windows: the desktop sidebar is the navigation
   const barStyle = navigationRail
     ? {
       backgroundColor: colors.surface,
@@ -259,7 +259,7 @@ const MainTabs: React.FC = () => {
           tabBarShowLabel: labels,
           tabBarPosition: navigationRail ? 'left' : 'bottom',
           tabBarVariant: navigationRail ? 'material' : 'uikit',
-          tabBarStyle: chatFirst ? HIDDEN_BAR : barStyle,
+          tabBarStyle: desktopNav ? HIDDEN_BAR : barStyle,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarIcon: ({ focused }) => renderTabBarIcon(route.name, focused),

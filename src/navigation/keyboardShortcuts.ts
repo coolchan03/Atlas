@@ -17,7 +17,26 @@ export type ShortcutAction =
   | 'goModels'
   | 'openDatabase'
   | 'openGitHub'
-  | 'goBack';
+  | 'goBack'
+  | 'goAgents'
+  | 'goArtifacts'
+  | 'goTools'
+  | 'goTasks'
+  | 'newProject'
+  | 'openEmergency'
+  | 'toggleSidebar'
+  | 'toggleInspector'
+  | 'toggleAssistant'
+  | 'closeBeside'
+  | 'closeTab'
+  | 'nextTab'
+  | 'prevTab'
+  | 'reopenTab'
+  | 'manageLayouts'
+  | 'layoutStandard'
+  | 'layoutFocus'
+  | 'layoutReview'
+  | 'openAbout';
 
 export interface KeyEventLike {
   key: string;
@@ -29,15 +48,34 @@ export interface KeyEventLike {
 /** Shortcut string to action. Written in the normalised form produced by `normaliseCombo`. */
 export const SHORTCUTS: Readonly<Record<string, ShortcutAction>> = {
   'mod+k': 'openCommandPalette',
+  'mod+shift+p': 'openCommandPalette',
   'mod+n': 'newChat',
+  'mod+t': 'newChat',
   'mod+shift+n': 'newCodingChat',
   'mod+f': 'searchChats',
   'mod+,': 'openSettings',
   'mod+/': 'showShortcuts',
+  // Ctrl+1 to Ctrl+8 follow the Atlantis destinations in their sidebar order.
   'mod+1': 'goHome',
   'mod+2': 'goChats',
   'mod+3': 'goWorkspace',
-  'mod+4': 'goModels',
+  'mod+4': 'goAgents',
+  'mod+5': 'goArtifacts',
+  'mod+6': 'goTools',
+  'mod+7': 'goTasks',
+  'mod+8': 'openSettings',
+  'mod+shift+m': 'goModels',
+  'mod+alt+n': 'newProject',
+  'mod+shift+e': 'openEmergency',
+  'mod+b': 'toggleSidebar',
+  'mod+alt+b': 'toggleInspector',
+  'mod+j': 'toggleAssistant',
+  'mod+w': 'closeTab',
+  'mod+tab': 'nextTab',
+  'mod+shift+tab': 'prevTab',
+  'mod+pagedown': 'nextTab',
+  'mod+pageup': 'prevTab',
+  'mod+shift+t': 'reopenTab',
   'mod+shift+d': 'openDatabase',
   'mod+shift+g': 'openGitHub',
   'alt+arrowleft': 'goBack',
@@ -53,8 +91,27 @@ export const SHORTCUT_LABELS: Readonly<Record<ShortcutAction, string>> = {
   showShortcuts: 'Show these shortcuts',
   goHome: 'Go to Home',
   goChats: 'Go to Chats',
-  goWorkspace: 'Go to Workspace',
+  goWorkspace: 'Go to Projects',
   goModels: 'Go to Models',
+  goAgents: 'Go to Agents',
+  goArtifacts: 'Go to Artifacts',
+  goTools: 'Go to Tools',
+  goTasks: 'Go to Tasks',
+  newProject: 'New project',
+  openEmergency: 'Open the Atlas emergency agent',
+  toggleSidebar: 'Fold or unfold the sidebar',
+  toggleInspector: 'Show or hide the inspector',
+  toggleAssistant: 'Open or close the assistant beside your work',
+  closeBeside: 'Close the pane beside',
+  closeTab: 'Close the tab',
+  nextTab: 'Next tab',
+  prevTab: 'Previous tab',
+  reopenTab: 'Reopen the last closed tab',
+  manageLayouts: 'Window layouts',
+  layoutStandard: 'Standard layout',
+  layoutFocus: 'Focus layout',
+  layoutReview: 'Review layout',
+  openAbout: 'About Atlantis',
   openDatabase: 'Open Database',
   openGitHub: 'Open GitHub',
   goBack: 'Go back',
@@ -72,7 +129,9 @@ export const SCREEN_SHORTCUTS: ReadonlyArray<{ screen: string; combo: string; la
 
 /** A combo written for people: 'mod+shift+a' becomes 'Ctrl+Shift+A' (Cmd on a Mac keyboard). */
 export function describeCombo(combo: string, mac = false): string {
-  const names: Record<string, string> = { mod: mac ? 'Cmd' : 'Ctrl', alt: 'Alt', shift: 'Shift', enter: 'Enter', escape: 'Esc', arrowleft: 'Left arrow' };
+  const names: Record<string, string> = {
+    mod: mac ? 'Cmd' : 'Ctrl', alt: 'Alt', shift: 'Shift', enter: 'Enter', escape: 'Esc', arrowleft: 'Left arrow', tab: 'Tab', pageup: 'Page Up', pagedown: 'Page Down',
+  };
   return combo.split('+').map((p) => names[p] ?? p.toUpperCase()).join('+');
 }
 

@@ -12,7 +12,7 @@ import { startWindowInfo, useWindowInfo } from './windowInfo';
 import { useShellPrefs } from './shellPrefs';
 import { useWindowDerived } from './useWindowDerived';
 
-export function useShellNav(): Pick<ShellPlan, 'nav' | 'destinations'> {
+export function useShellNav(): Pick<ShellPlan, 'kind' | 'nav' | 'destinations'> {
   useEffect(() => { startWindowInfo(); }, []);
   const folds = useWindowInfo((s) => s.folds);
   const easyMode = useAppStore((s) => s.settings?.appearance?.layoutMode === 'focus');
@@ -21,11 +21,11 @@ export function useShellNav(): Pick<ShellPlan, 'nav' | 'destinations'> {
   const target = currentTarget() as ShellTarget;
   const derive = useCallback((width: number, height: number) => {
     const p = planShell({ width, height, target, folds, easyMode, sidebarWidth, sidebarCollapsed, inspectorOpen: false });
-    return `${p.nav}|${p.destinations.join(',')}`;
+    return `${p.kind}|${p.nav}|${p.destinations.join(',')}`;
   }, [target, folds, easyMode, sidebarWidth, sidebarCollapsed]);
   const key = useWindowDerived(derive);
   return useMemo(() => {
-    const [nav, list] = key.split('|');
-    return { nav: nav as ShellPlan['nav'], destinations: (list ? list.split(',') : []) as ShellPlan['destinations'] };
+    const [kind, nav, list] = key.split('|');
+    return { kind: kind as ShellPlan['kind'], nav: nav as ShellPlan['nav'], destinations: (list ? list.split(',') : []) as ShellPlan['destinations'] };
   }, [key]);
 }

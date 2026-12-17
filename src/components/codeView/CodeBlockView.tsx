@@ -6,12 +6,15 @@ import { COLLAPSE_OVER, COLLAPSED_LINES, matchingLines, parseCodeInfo, tokenizeL
 import { openCodeInEditor, saveCodeToArtifacts, savedCodeFor } from './saveCode';
 import { useArtifacts } from '../../artifacts/store';
 import { RevisionComparison } from '../../artifacts/RevisionComparison';
+import { currentTarget } from '../../platform/featureSupport';
+import type { PresentationMode } from '../../windowsHost/workspacePresentation';
 
 /**
  * Code in a reply: a header with the file name and language, numbered and coloured lines, and Copy, Save, Find and Show all. A long
  * block starts folded. Save keeps it in Artifacts, where it can be edited, compared with earlier versions and exported; saving the
  * same file from the same chat again adds a version. Compare shows what this block changes against the saved version.
- * `saveable` is false where the code already is an artifact (the Artifacts preview).
+ * `saveable` is false where the code already is an artifact (the Artifacts preview). In the Windows app a block can also be docked
+ * beside the chat, expanded, or opened as a tab.
  */
 export function CodeBlockView({ code, info, textStyle, saveable = true }: { code: string; info?: string; textStyle?: StyleProp<TextStyle>; saveable?: boolean }) {
   const { colors } = useTheme();
@@ -35,6 +38,15 @@ export function CodeBlockView({ code, info, textStyle, saveable = true }: { code
     try { openCodeInEditor({ code, title, language }, saved?.id); }
     catch (e) { Alert.alert('Cannot open the editor', (e as Error).message); }
   };
+  // Windows (spec part 11): the same block docked beside the chat, expanded over it, or saved and opened as a tab.
+  const present = (mode: PresentationMode) => {
+    try {
+      const artifactId = mode === 'tab' ? saveCodeToArtifacts({ code, title, language }) : undefined;
+      // Loaded on use, so code blocks on phones and tablets never pull in the desktop workspace.
+      const { presentItem } = require('../../windowsHost/workspacePresentation') as typeof import('../../windowsHost/workspacePresentation');
+      presentItem({ kind: artifactId ? 'artifact' : 'code', title, code, info, artifactId }, mode);
+    } catch (e) { Alert.alert('Cannot open code in a tab', (e as Error).message); }
+  };
   return (
     <View style={[styles.box, { borderColor: colors.border }]} testID="code-view">
       <View style={styles.header}>
@@ -46,6 +58,13 @@ export function CodeBlockView({ code, info, textStyle, saveable = true }: { code
         {canCompare && <Action label="Compare" id="code-view-compare" color={colors.textMuted} onPress={() => setComparing(true)} />}
         {saveable && <Action label="Edit" id="code-view-edit" color={colors.textMuted} onPress={edit} />}
         <Action label={finding ? 'Close find' : 'Find'} id="code-view-find" color={colors.textMuted} onPress={() => { setFinding(!finding); setQuery(''); }} />
+        {saveable && currentTarget() === 'windows' && (
+          <>
+            <Action label="Dock" id="code-view-dock" color={colors.textMuted} onPress={() => present('docked')} />
+            <Action label="Expand" id="code-view-full" color={colors.textMuted} onPress={() => present('expanded')} />
+            <Action label="Open in a tab" id="code-view-tab" color={colors.textMuted} onPress={() => present('tab')} />
+          </>
+        )}
       </View>
       {finding && <FindRow query={query} setQuery={setQuery} hits={hits.size} />}
       <CodeLines lines={shown} total={lines.length} language={language} hits={hits} textStyle={textStyle} />
@@ -107,7 +126,7 @@ function Action({ label, id, color, onPress }: { label: string; id: string; colo
 
 const styles = StyleSheet.create({
   box: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, padding: SPACING.sm, marginVertical: SPACING.sm, gap: SPACING.xs },
-  header: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.md },
   meta: { ...TYPOGRAPHY.meta },
   flex: { flex: 1 },
   find: { borderWidth: 1, borderRadius: 6, paddingHorizontal: SPACING.sm, paddingVertical: 4 },
