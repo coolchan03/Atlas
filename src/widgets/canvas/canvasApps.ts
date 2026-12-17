@@ -7,7 +7,7 @@ type AppsModule = { listLaunchableApps?: () => Promise<string> };
 
 /** The apps, sorted by name, or an empty list where the phone cannot say (web, Windows, older builds). */
 export async function launchableApps(): Promise<LaunchableApp[]> {
-  const module = NativeModules.AtlasWidgets as AppsModule | undefined;
+  const module = NativeModules?.AtlasWidgets as AppsModule | undefined;
   if (!module?.listLaunchableApps) return [];
   try {
     const parsed: unknown = JSON.parse(await module.listLaunchableApps());

@@ -24,7 +24,7 @@ type WidgetModule = {
   openNotificationAccess?: () => Promise<boolean>;
 };
 
-const native = (): WidgetModule | undefined => NativeModules.AtlasWidgets as WidgetModule | undefined;
+const native = (): WidgetModule | undefined => NativeModules?.AtlasWidgets as WidgetModule | undefined;
 
 /** Every design to keep on the phone, each id once: saved ones first, the one being edited last (it wins over a saved copy). */
 export function designsToSend(current: CanvasDesign, saved: CanvasDesign[]): CanvasDesign[] {
@@ -103,7 +103,8 @@ export function startCanvasWidget(): void {
     prev.saved.forEach((s) => { if (!kept.has(s.design.id) && s.design.id !== current) void forgetOnPhone(s.design.id); });
     void pushCanvasWidget();
   });
-  setInterval(() => { void pushCanvasWidget(); }, REFRESH_MS);
+  const timer = setInterval(() => { void pushCanvasWidget(); }, REFRESH_MS);
+  (timer as { unref?: () => void }).unref?.(); // never keeps Node alive in tests
 }
 
 /** Waits until a persisted store has read what it saved, up to a few seconds. */
