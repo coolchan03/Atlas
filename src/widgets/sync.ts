@@ -8,9 +8,10 @@ import { widgetJson, type WidgetContent } from './contract';
 
 /** Hands one content to the native widget. True when the phone accepted it. */
 export async function pushWidget(content: WidgetContent): Promise<boolean> {
-  const module = NativeModules.AtlasWidgets as { setContent?: (json: string) => Promise<boolean> } | undefined;
-  if (!module?.setContent) return false;
   try {
+    // NativeModules can be gone (a test environment already torn down), so even reading it stays inside the try.
+    const module = NativeModules?.AtlasWidgets as { setContent?: (json: string) => Promise<boolean> } | undefined;
+    if (!module?.setContent) return false;
     return await module.setContent(widgetJson(content));
   } catch {
     return false; // the widget is a convenience: a failed redraw must not break the app
