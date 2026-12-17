@@ -30,6 +30,7 @@ import { createStyles } from './ChatsListScreen.styles';
 import { SPACING } from '../constants';
 import { startCodingChat } from '../chats/startCodingChat';
 import { ChatsSplitFrame, PaneRoute, useSplitLayout } from './ChatsSplitPane';
+import { closeBeside, useWorkspace } from '../tablet/workspaceStore';
 
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
 import { archiveVisibleFolder } from '../chats/archiveFolder';
@@ -152,8 +153,10 @@ export const ChatsListScreen: React.FC = () => {
 
   // On wide screens the chat opens in the pane beside the list; on phones it opens full screen as before.
   const split = useSplitLayout();
-  const [pane, setPane] = useState<PaneRoute | null>(null);
-  const closePane = useCallback(() => setPane(null), []);
+  // The open chat is kept in the workspace store, so folding, rotating or resizing never loses it.
+  const pane = useWorkspace((s) => s.chat);
+  const setPane = useWorkspace((s) => s.setChat);
+  const closePane = useCallback(() => { setPane(null); closeBeside(); }, [setPane]);
 
   const openChat = (route: PaneRoute) => {
     if (split) setPane(route);

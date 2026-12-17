@@ -7,6 +7,8 @@ import { useProjectStore } from '../stores/projectStore';
 import { workspaceDocument, workspaceDocuments } from '../services/rag/documentWorkspace';
 import type { RagDocument } from '../services/rag';
 import { ErrorState } from './ErrorState';
+import { useWorkspacePane } from '../tablet/AdaptivePanes';
+import { closeBeside, useWorkspace } from '../tablet/workspaceStore';
 
 const PAGE = 6000;
 function Reader({ projectId }: { projectId: string }) {
@@ -50,14 +52,35 @@ function Reader({ projectId }: { projectId: string }) {
   </ScrollView>;
 }
 
+/** The project documents reader, also shown in the tablet side panel next to a chat. */
+export const DocumentReader = Reader;
+
 /** Children remain mounted when the reader opens, closes or resizes. */
 export function TabletDocumentPane({ projectId, children }: { projectId?: string; children: React.ReactNode }) {
+  // Inside the tablet panes the side panel already shows the project's documents next to the chat; no second reader.
+  const inPanes = useWorkspacePane();
   const { width } = useWindowDimensions();
   const { colors } = useTheme();
   const protectedProject = useProjectStore(s => !!s.projects.find(p => p.id === projectId)?.pinVerifier);
   const [open, setOpen] = useState(false);
   const [ratio, setRatio] = useState(0.34);
   useEffect(() => { setOpen(false); }, [projectId]);
+  const besideDocs = useWorkspace(s => s.beside?.screen === 'ProjectDocuments');
+  const canBeside = useWorkspace(s => s.besideHosts > 0);
+  const hasBeside = useWorkspace(s => !!s.beside);
+  if (inPanes) {
+    // The panes have a side panel of their own: the documents open there instead of splitting the chat pane again.
+    const offer = !!projectId && !protectedProject && canBeside && !(inPanes.context.visible && !hasBeside);
+    return <View style={styles.wrapper}>
+      {offer && <View style={styles.controls}>
+        <TouchableOpacity style={[styles.control, { borderColor: colors.border }]} testID="tablet-document-toggle" accessibilityRole="button"
+          onPress={() => (besideDocs ? closeBeside() : useWorkspace.getState().showBeside({ screen: 'ProjectDocuments', params: { projectId }, title: 'Project documents' }))}>
+          <Text style={{ color: colors.primary }}>{besideDocs ? 'Hide document reader' : 'Show document reader'}</Text>
+        </TouchableOpacity>
+      </View>}
+      <View style={styles.chat}>{children}</View>
+    </View>;
+  }
   const available = width >= TWO_PANE_MIN_WIDTH && !!projectId && !protectedProject;
   return <View style={styles.wrapper}>
     {available && <View style={styles.controls}>
