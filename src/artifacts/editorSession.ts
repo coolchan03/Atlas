@@ -50,6 +50,30 @@ export function findEditorInstance(artifactId: string): WidgetInstance<EditorSta
 }
 
 /**
+ * Open editors are saved to the device in one record with every other widget, and Android cannot read a record back once it
+ * grows past a few megabytes. So the number of open files and the text they hold are capped: opening another file first
+ * closes the oldest open files that have no unsaved edits and are not pinned. Unsaved work is never closed for you.
+ */
+export const MAX_OPEN_EDITORS = 8;
+export const MAX_OPEN_CHARS = 600000;
+const sizeOf = (st?: EditorState): number => (st ? st.text.length + (st.savedText === st.text ? 0 : st.savedText.length) : 0);
+
+export function pruneEditors(incomingChars: number, keepId?: string): void {
+  const store = useWidgetInstances.getState();
+  const editors = Object.values(store.instances).filter((i) => isEditorWidget(i.widgetId) && i.id !== keepId) as Array<WidgetInstance<EditorState>>;
+  let count = editors.length + 1;
+  let chars = incomingChars + editors.reduce((n, i) => n + sizeOf(i.state), 0);
+  const closable = editors.filter((i) => !i.dirty && !i.pinned).sort((a, b) => a.openedAt - b.openedAt);
+  for (const inst of closable) {
+    if (count <= MAX_OPEN_EDITORS && chars <= MAX_OPEN_CHARS) break;
+    store.remove(inst.id);
+    count -= 1;
+    chars -= sizeOf(inst.state);
+  }
+  if (chars > MAX_OPEN_CHARS) throw new Error('Too much unsaved work is open. Save or close a file before opening another.');
+}
+
+/**
  * Opens a library file and returns the instance to show. An instance already open for it is reused; when it has no unsaved
  * edits it is brought up to the latest version first (someone may have saved elsewhere).
  */
@@ -62,12 +86,16 @@ export function openArtifact(artifactId: string, place?: string): string {
     if (!existing.dirty && existing.state.baseRevisionId !== artifact.revisions.at(-1)?.id) store.setState(existing.id, stateForArtifact(artifact), false);
     return store.open(existing.widgetId, { instanceId: existing.id });
   }
-  return store.open(EDITOR_WIDGET[editorFor(artifact.format)], { place, state: stateForArtifact(artifact) });
+  const state = stateForArtifact(artifact);
+  pruneEditors(sizeOf(state));
+  return store.open(EDITOR_WIDGET[editorFor(artifact.format)], { place, state });
 }
 
 /** Opens an empty (or prefilled) new file of a kind. It joins the library when first saved. */
 export function openNewFile(kind: EditorKind | 'text', init: Parameters<typeof newEditorState>[1] = {}, place?: string): string {
-  const id = useWidgetInstances.getState().open(EDITOR_WIDGET[kind === 'text' ? 'document' : kind], { place, state: newEditorState(kind, init) });
+  const state = newEditorState(kind, init);
+  pruneEditors(sizeOf(state));
+  const id = useWidgetInstances.getState().open(EDITOR_WIDGET[kind === 'text' ? 'document' : kind], { place, state });
   // A prefilled new file has unsaved content from the start.
   if (init.text) useWidgetInstances.getState().setState(id, useWidgetInstances.getState().instances[id].state, true);
   return id;
@@ -80,6 +108,7 @@ export function saveEditor(s: EditorState): EditorState {
   if (s.artifactId) {
     const current = store.artifacts.find((a) => a.id === s.artifactId);
     if (!current) throw new Error('This file was deleted from the library. Copy your text, then save it as a new file.');
+    if (s.baseRevisionId !== current.revisions.at(-1)?.id) throw new SaveConflict();
     store.save(s.artifactId, s.baseRevisionId ?? '', { title: s.title, text: s.text });
   } else {
     const id = store.create({ title: s.title, format: s.format, text: s.text, language: s.language, folder: s.folder });
@@ -87,6 +116,24 @@ export function saveEditor(s: EditorState): EditorState {
   }
   const saved = useArtifacts.getState().artifacts.find((a) => a.id === s.artifactId)!;
   return { ...stateForArtifact(saved), viewing: undefined };
+}
+
+/** Someone saved a newer version of this file elsewhere (another tab, window or device sync) while these edits were open. */
+export class SaveConflict extends Error {
+  constructor() { super('A newer version of this file was saved somewhere else while you were editing.'); this.name = 'SaveConflict'; }
+}
+
+/** Saves these edits as the newest version on top of the other one. The history keeps the other version. */
+export function saveAsNewest(s: EditorState): EditorState {
+  const current = useArtifacts.getState().artifacts.find((a) => a.id === s.artifactId);
+  return saveEditor({ ...s, baseRevisionId: current?.revisions.at(-1)?.id });
+}
+
+/** Drops these edits and loads the newest saved version. */
+export function loadNewest(s: EditorState): EditorState {
+  const current = useArtifacts.getState().artifacts.find((a) => a.id === s.artifactId);
+  if (!current) throw new Error('This file is no longer in the library.');
+  return stateForArtifact(current);
 }
 
 /** Restores an earlier version as a new latest version (the history keeps every version). */

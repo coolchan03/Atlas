@@ -16,7 +16,7 @@ import { chooseDocumentLook } from '../../services/documentLook';
 import { RevisionComparison } from '../RevisionComparison';
 import { ArtifactSourceLink } from '../ArtifactSourceLink';
 import { isPublicPinSource, livePinScope } from '../../pins/privacy';
-import { askAboutSelectionStarter, isDirty, restoreVersion, saveEditor, type EditorState } from '../editorSession';
+import { askAboutSelectionStarter, isDirty, loadNewest, restoreVersion, saveAsNewest, saveEditor, SaveConflict, type EditorState } from '../editorSession';
 import type { EditorKind } from '../library';
 import type { WidgetViewProps } from '../../widgets/host/types';
 
@@ -50,9 +50,20 @@ function useFileActions({ state, setState, markSaved }: Pick<ChromeProps, 'state
   const [busy, setBusy] = useState(false);
   const latestId = artifact?.revisions.at(-1)?.id;
   const dirty = isDirty(state);
+  const settle = (fn: (s: EditorState) => EditorState) => {
+    try { setState(fn(state), { dirty: false }); markSaved(); }
+    catch (e) { Alert.alert('Could not save', (e as Error).message); }
+  };
   const save = () => {
     try { setState(saveEditor(state), { dirty: false }); markSaved(); }
-    catch (e) { Alert.alert('Could not save', (e as Error).message); }
+    catch (e) {
+      if (!(e instanceof SaveConflict)) { Alert.alert('Could not save', (e as Error).message); return; }
+      Alert.alert('A newer version was saved elsewhere', 'Save yours as the newest version (the other one stays in the history), or load the newer one and lose these edits.', [
+        { text: 'Keep editing', style: 'cancel' },
+        { text: 'Load newer version', style: 'destructive', onPress: () => settle(loadNewest) },
+        { text: 'Save mine as newest', onPress: () => settle(saveAsNewest) },
+      ]);
+    }
   };
   const restore = () => Alert.alert('Restore this version?', 'It becomes the newest version. Every earlier version stays in the history.', [
     { text: 'Cancel', style: 'cancel' },

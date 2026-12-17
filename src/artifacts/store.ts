@@ -14,7 +14,7 @@ interface ArtifactState {
   rename: (id:string, title:string) => void;
   /** Moves into a folder ('' or undefined for the top of the library). */
   move: (id:string, folder?:string) => void;
-  /** A separate copy of the latest version, in the same folder; returns its id. */
+  /** A separate copy of the latest version, in the same folder and project; returns its id. */
   duplicate: (id:string) => string;
   /** Sets a code file's language (colouring and export type) without adding a version. */
   setLanguage: (id:string, language?:string) => void;
@@ -73,6 +73,8 @@ export const useArtifacts = create<ArtifactState>()(persist((set,get)=>({
     const copy: Artifact = {id:localUniqueId('artifact'),title,format:old.format,revisions:[{id:localUniqueId('revision'),text:old.revisions.at(-1)?.text ?? '',createdAt:Date.now()}]};
     if (old.language) copy.language = old.language;
     if (old.folder) copy.folder = old.folder;
+    // The copy stays with the same chat and project, so a project's files (and a protected project's isolation) include it.
+    if (old.source) copy.source = {...old.source};
     const artifacts = [copy,...get().artifacts];
     checkBudget(artifacts); set({artifacts}); return copy.id;
   },
