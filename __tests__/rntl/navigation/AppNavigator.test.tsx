@@ -153,6 +153,12 @@ jest.mock('react-native-gesture-handler/Swipeable', () => {
   ));
 });
 
+// The window size the shell plans for: wide (a rail) unless a test picks a phone.
+const mockShellSize = { width: 750 };
+jest.mock('../../../src/design/useShell', () => ({
+  useShell: () => jest.requireActual('../../../src/design/shell').planShell({ width: mockShellSize.width, height: 844, target: 'android' }),
+}));
+
 // Import after mocks
 import { AppNavigator } from '../../../src/navigation/AppNavigator';
 
@@ -168,6 +174,7 @@ describe('AppNavigator', () => {
   beforeEach(() => {
     resetStores();
     jest.clearAllMocks();
+    mockShellSize.width = 750;
     // Reset insets to default
     mockInsets.top = 0;
     mockInsets.right = 0;
@@ -179,6 +186,25 @@ describe('AppNavigator', () => {
     useAppStore.setState({
       hasCompletedOnboarding: true,
       deviceInfo: createDeviceInfo(),
+    });
+  });
+
+  describe('Phone top bar', () => {
+    it('shows one top bar with the emergency shortcut above every main page on a phone', () => {
+      mockShellSize.width = 390;
+      const view = renderAppNavigator();
+      expect(view.getAllByTestId('shell-top-bar')).toHaveLength(1);
+      expect(view.getAllByTestId('emergency-shortcut').length).toBeGreaterThanOrEqual(1);
+      for (const tab of ['projects-tab', 'agents-tab', 'tools-tab', 'more-tab']) {
+        fireEvent.press(view.getByTestId(tab));
+        // More and Tools draw their own titled bar; every other page gets the shared one.
+        expect(view.getAllByTestId('shell-top-bar').length).toBeGreaterThanOrEqual(1);
+      }
+    });
+
+    it('shows no phone top bar on a rail', () => {
+      const view = renderAppNavigator();
+      expect(view.queryByTestId('shell-top-bar')).toBeNull();
     });
   });
 

@@ -117,7 +117,7 @@ import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
 import { useRegisteredScreens } from './screenRegistry';
 import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
 import { useShell } from '../design/useShell';
-import { MoreScreen, AgentsScreen } from '../shell'; import { ToolsTabScreen } from '../phone/ToolsTabScreen';
+import { MoreScreen, AgentsScreen } from '../shell'; import { ToolsTabScreen } from '../phone/ToolsTabScreen'; import { phoneTopBarOptions } from '../phone/phoneTopBar';
 import { openAppLink } from './appLinks';
 import { RecorderScreen } from '../atlasRecorder/RecorderScreen';
 import { RecordingDetailScreen } from '../atlasRecorder/RecordingDetailScreen';
@@ -287,7 +287,7 @@ const MainTabs: React.FC = () => {
               component={TAB_PAGES[id] ?? EmptyTabPage}
               options={{
                 tabBarLabel: item.label,
-                tabBarButtonTestID: TAB_TEST_IDS[item.route] ?? `${id}-tab`,
+                tabBarButtonTestID: TAB_TEST_IDS[item.route] ?? `${id}-tab`, ...phoneTopBarOptions(id, !navigationRail && !chatFirst),
                 ...(shown ? {} : { tabBarButton: () => null, tabBarItemStyle: { display: 'none' as const } }),
               }}
               listeners={({ navigation }) => ({
