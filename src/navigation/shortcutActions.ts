@@ -4,7 +4,7 @@ import { useCommandPaletteOpen, useLayoutsSheetOpen, useShortcutsListOpen } from
 import { useShellPrefs } from '../design/shellPrefs';
 import { openEmergency } from '../shell/destinations';
 import { useDesktopLayout } from '../windowsHost/desktopLayout';
-import { closeActiveTab, cycleTab, reopenClosedTab, showTab } from '../windowsHost/workspaceActions';
+import { closeActiveTab, closeBeside, cycleTab, reopenClosedTab, showTab, toggleAssistant } from '../windowsHost/workspaceActions';
 import { isScreenShown } from '../platform/featureSupport';
 import { SHORTCUTS, describeCombo, type ShortcutAction } from './keyboardShortcuts';
 import type { PaletteItem } from './commandPalette';
@@ -32,6 +32,8 @@ export const ACTION_HANDLERS: Partial<Record<ShortcutAction, () => void>> = {
   openEmergency,
   toggleSidebar: () => useShellPrefs.getState().toggleSidebar(),
   toggleInspector: () => useShellPrefs.getState().toggleInspector(),
+  toggleAssistant,
+  closeBeside,
   closeTab: closeActiveTab,
   nextTab: () => cycleTab(1),
   prevTab: () => cycleTab(-1),
@@ -63,6 +65,8 @@ export const PALETTE_ITEMS: PaletteItem[] = [
   { id: 'openEmergency', label: 'Atlas emergency agent', kind: 'screen', keywords: ['emergency', 'offline', 'survival', 'sos'] },
   { id: 'toggleSidebar', label: 'Fold or unfold the sidebar', kind: 'action', keywords: ['navigation', 'icons', 'collapse'] },
   { id: 'toggleInspector', label: 'Show or hide the inspector', kind: 'action', keywords: ['panel', 'right', 'files', 'details'] },
+  { id: 'toggleAssistant', label: 'Open or close the assistant beside your work', kind: 'action', keywords: ['ai', 'help', 'ask', 'side', 'chat'] },
+  { id: 'closeBeside', label: 'Close the pane beside', kind: 'action', keywords: ['split', 'side by side'] },
   { id: 'reopenTab', label: 'Reopen the last closed tab', kind: 'action', keywords: ['undo', 'tab'] },
   { id: 'manageLayouts', label: 'Window layouts', kind: 'action', keywords: ['save layout', 'arrangement', 'panels'] },
   { id: 'layoutStandard', label: 'Standard layout', kind: 'action', keywords: ['layout', 'reset'] },

@@ -1,10 +1,10 @@
 /**
- * Tabs across the top of the Windows app's workspace. A tab is a chat, a saved artifact (code, a document, a table) or a project
- * document; each maps to the screen that already shows it, so a tab is only a way back to a page, never a second copy of it.
+ * Tabs across the top of the Windows app's workspace. A tab is a chat, a saved artifact (code, a document, a table), a project
+ * document or a tool (a widget instance, such as the calculator); each maps to the screen that already shows it, so a tab is only a way back to a page, never a second copy of it.
  * Pure rules, tested without a store or a window.
  */
 
-export type WorkspaceTabKind = 'chat' | 'artifact' | 'document';
+export type WorkspaceTabKind = 'chat' | 'artifact' | 'document' | 'widget';
 
 export interface WorkspaceTab {
   kind: WorkspaceTabKind;
@@ -18,6 +18,8 @@ export interface WorkspaceTab {
 export interface RouteLike { name: string; params?: object }
 
 export const MAX_TABS = 12;
+/** A chat tab that has not been started yet (the assistant beside a tool); its screen starts one. */
+export const NEW_CHAT = 'new';
 export const MAX_CLOSED = 10;
 
 export const tabKey = (tab: Pick<WorkspaceTab, 'kind' | 'id'>): string => `${tab.kind}:${tab.id}`;
@@ -87,6 +89,10 @@ export function tabForRoute(route: RouteLike | undefined, activeConversationId?:
     const id = str(p.artifactId);
     return id ? { kind: 'artifact', id } : null;
   }
+  if (route.name === 'Widget') {
+    const id = str(p.instanceId);
+    return id ? { kind: 'widget', id } : null;
+  }
   if (route.name === 'ProjectDocument') {
     const projectId = str(p.projectId);
     if (!projectId || typeof p.docId !== 'number') return null;
@@ -98,12 +104,13 @@ export function tabForRoute(route: RouteLike | undefined, activeConversationId?:
 
 /** The screen that shows a tab. */
 export function routeForTab(tab: WorkspaceTab): { name: string; params: object } {
-  if (tab.kind === 'chat') return { name: 'Chat', params: { conversationId: tab.id } };
+  if (tab.kind === 'chat') return { name: 'Chat', params: tab.id === NEW_CHAT ? { ...(tab.params ?? {}) } : { conversationId: tab.id } };
   if (tab.kind === 'artifact') return { name: 'Artifacts', params: { artifactId: tab.id } };
+  if (tab.kind === 'widget') return { name: 'Widget', params: { instanceId: tab.id } };
   return { name: 'ProjectDocument', params: { ...(tab.params ?? {}) } };
 }
 
-const KINDS: WorkspaceTabKind[] = ['chat', 'artifact', 'document'];
+const KINDS: WorkspaceTabKind[] = ['chat', 'artifact', 'document', 'widget'];
 
 /** Saved tabs from any earlier version: version 1 kept chat ids as plain strings. Anything malformed is dropped. */
 export function migrateTabs(raw: unknown): WorkspaceTab[] {

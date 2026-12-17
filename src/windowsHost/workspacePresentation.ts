@@ -12,12 +12,14 @@ export type PresentationMode = 'inline' | 'docked' | 'tab' | 'expanded';
 
 /** A thing that can be presented: saved artifacts by id, code from a reply by its text. */
 export interface PresentedItem {
-  kind: 'artifact' | 'code';
+  kind: 'artifact' | 'code' | 'widget';
   title: string;
   artifactId?: string;
   code?: string;
   /** The code fence's info string (language and file name). */
   info?: string;
+  /** A tool's instance (widget host): every presentation shows this same instance and its state. */
+  instanceId?: string;
 }
 
 interface Presentation {
@@ -37,7 +39,7 @@ export const useWorkspacePresentation = create<Presentation>((set) => ({
 /** The presentations the Windows app offers for an item. A tab needs a saved artifact (code is saved first by the caller). */
 export function desktopPresentations(item: PresentedItem, canSave = false): PresentationMode[] {
   const modes: PresentationMode[] = ['inline', 'docked'];
-  if (item.artifactId || (item.kind === 'code' && canSave)) modes.push('tab');
+  if (item.artifactId || item.instanceId || (item.kind === 'code' && canSave)) modes.push('tab');
   modes.push('expanded');
   return modes;
 }
@@ -58,8 +60,9 @@ export function presentItem(item: PresentedItem, mode: PresentationMode): void {
   } else if (mode === 'expanded') {
     store.setExpanded(item);
   } else if (mode === 'tab') {
-    if (!item.artifactId) throw new Error('Save it first to open it in a tab.');
-    showTab({ kind: 'artifact', id: item.artifactId, title: item.title });
+    if (item.instanceId) showTab({ kind: 'widget', id: item.instanceId, title: item.title });
+    else if (item.artifactId) showTab({ kind: 'artifact', id: item.artifactId, title: item.title });
+    else throw new Error('Save it first to open it in a tab.');
   } else {
     if (store.expanded) store.setExpanded(null);
     if (store.docked && sameItem(store.docked, item)) store.setDocked(null);
@@ -67,4 +70,4 @@ export function presentItem(item: PresentedItem, mode: PresentationMode): void {
 }
 
 export const sameItem = (a: PresentedItem, b: PresentedItem): boolean =>
-  a.kind === b.kind && (a.artifactId ? a.artifactId === b.artifactId : a.code === b.code);
+  a.kind === b.kind && (a.instanceId ? a.instanceId === b.instanceId : a.artifactId ? a.artifactId === b.artifactId : a.code === b.code);

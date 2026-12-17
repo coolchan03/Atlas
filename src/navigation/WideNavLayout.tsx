@@ -15,7 +15,9 @@ import { DesktopInspector } from '../windowsHost/DesktopInspector';
 import { WorkspaceTabs } from '../windowsHost/WorkspaceTabs';
 import { ExpandedItem } from '../windowsHost/ExpandedItem';
 import { LayoutsSheet } from '../windowsHost/LayoutsSheet';
-import { SIDEBAR_DEFAULT, useDesktopLayout } from '../windowsHost/desktopLayout';
+import { SIDEBAR_DEFAULT, SPLIT_DEFAULT, SPLIT_MIN, useDesktopLayout } from '../windowsHost/desktopLayout';
+import { setWorkspacePresenter } from '../widgets/host';
+import { DesktopSplitPane } from './DesktopSplitPane';
 import { INSPECTOR_DEFAULT } from '../windowsHost/savedLayouts';
 import { showTab } from '../windowsHost/workspaceActions';
 import { tabKey } from '../windowsHost/workspaceTabs';
@@ -55,6 +57,13 @@ export const openOnChat = (tries = 30): void => openOnStart(true, tries);
 /** For tests: lets openOnStart run again. */
 export const resetOpenOnChat = (): void => { started = false; };
 
+/** The pane beside the main tab, kept so the main tab never gets narrower than SIZES.minPane. 0 when it does not fit. */
+export function fitSplit(wanted: number, area: number): number {
+  const room = area - SIZES.minPane;
+  if (room < SPLIT_MIN) return 0;
+  return Math.max(SPLIT_MIN, Math.min(wanted, room));
+}
+
 /** The inspector's width, kept so the main pane never gets narrower than SIZES.minPane. 0 when it does not fit. */
 export function fitInspector(wanted: number, area: number): number {
   const room = area - SIZES.minPane;
@@ -85,7 +94,17 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
   const inspectorWidth = useDesktopLayout((s) => s.inspectorWidth);
   const setInspectorWidth = useDesktopLayout((s) => s.setInspectorWidth);
   const inspectorOpen = useShellPrefs((s) => s.inspectorOpen);
+  const split = useDesktopLayout((s) => !!s.split);
+  const splitWidth = useDesktopLayout((s) => s.splitWidth);
+  const setSplitWidth = useDesktopLayout((s) => s.setSplitWidth);
   const chatFirst = useChatFirstDesktop();
+  const desktop = enabled && shell.kind === 'desktop';
+  // A tool's "Open larger" opens the same instance as a workspace tab here, instead of a screen of its own.
+  useEffect(() => {
+    if (!desktop) return undefined;
+    setWorkspacePresenter((instance) => { showTab({ kind: 'widget', id: instance.id }); return true; });
+    return () => setWorkspacePresenter(undefined);
+  }, [desktop]);
   useEffect(() => { if (enabled && windows) openOnStart(chatFirst); }, [enabled, windows, chatFirst]);
   if (!enabled) return <>{children}<FindOnPageBar />{windows ? <TelegramBridgeHost /> : null}</>;
   const common = (
@@ -99,6 +118,7 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
   if (shell.kind !== 'desktop') return <View style={styles.fill}>{children}{common}</View>;
   const area = Math.max(0, (shell.panes[0]?.width ?? 0) + (shell.panes[1]?.width ?? 0));
   const inspector = inspectorOpen ? fitInspector(inspectorWidth, area) : 0;
+  const beside = split ? fitSplit(splitWidth, area - inspector) : 0;
   return (
     <View style={styles.row} testID="desktop-shell">
       <DesktopNav />
@@ -108,7 +128,16 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
       )}
       <View style={styles.fill} testID="desktop-workspace">
         <WorkspaceTabs />
-        <View style={styles.fill}>{children}</View>
+        <View style={styles.row}>
+          <View style={styles.fill}>{children}</View>
+          {beside ? (
+            <>
+              <PaneDivider width={beside} invert onResize={setSplitWidth} onReset={() => setSplitWidth(SPLIT_DEFAULT)}
+                accessibilityLabel="Drag to resize the pane beside" testID="split-divider" />
+              <DesktopSplitPane width={beside} />
+            </>
+          ) : null}
+        </View>
       </View>
       {inspector ? (
         <>

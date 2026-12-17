@@ -7,7 +7,7 @@ import { saveCodeToArtifacts, savedCodeFor } from './saveCode';
 import { useArtifacts } from '../../artifacts/store';
 import { RevisionComparison } from '../../artifacts/RevisionComparison';
 import { currentTarget } from '../../platform/featureSupport';
-import { presentItem, type PresentationMode } from '../../windowsHost/workspacePresentation';
+import type { PresentationMode } from '../../windowsHost/workspacePresentation';
 
 /**
  * Code in a reply: a header with the file name and language, numbered and coloured lines, and Copy, Save, Find and Show all. A long
@@ -38,6 +38,8 @@ export function CodeBlockView({ code, info, textStyle, saveable = true }: { code
   const present = (mode: PresentationMode) => {
     try {
       const artifactId = mode === 'tab' ? saveCodeToArtifacts({ code, title, language }) : undefined;
+      // Loaded on use, so code blocks on phones and tablets never pull in the desktop workspace.
+      const { presentItem } = require('../../windowsHost/workspacePresentation') as typeof import('../../windowsHost/workspacePresentation');
       presentItem({ kind: artifactId ? 'artifact' : 'code', title, code, info, artifactId }, mode);
     } catch (e) { Alert.alert('Cannot open code in a tab', (e as Error).message); }
   };

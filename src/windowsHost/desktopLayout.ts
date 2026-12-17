@@ -17,6 +17,13 @@ export const SIDEBAR_DEFAULT = 240;
 export const SIDEBAR_MIN = 180;
 export const SIDEBAR_MAX = 480;
 
+/** The side-by-side pane: wide enough for a document or a tool, never wider than most screens allow beside another. */
+export const SPLIT_MIN = 320;
+export const SPLIT_DEFAULT = 520;
+export const SPLIT_MAX = 1200;
+export const clampSplit = (width: number): number =>
+  (Number.isFinite(width) ? Math.round(Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, width))) : SPLIT_DEFAULT);
+
 export const clampSidebar = (width: number): number =>
   (Number.isFinite(width) ? Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, width))) : SIDEBAR_DEFAULT);
 
@@ -30,8 +37,12 @@ interface DesktopLayout {
   layouts: SavedLayout[];
   /** Reopen the tabs and the tab in front from last time (on unless turned off). */
   restoreSession: boolean;
-  /** Chat first: a new window opens on a chat (on unless turned off). */
+  /** "Open on a new chat": the app starts on a new chat instead of Home (off unless turned on). */
   chatFirst: boolean;
+  /** What shows beside the main tab, side by side (a document beside a sheet, the assistant beside a tool), or null. */
+  split: WorkspaceTab | null;
+  /** The side-by-side pane's width. */
+  splitWidth: number;
   /** Whether the Tools list in the sidebar is unfolded. */
   toolsOpen: boolean;
   setSidebarWidth: (w: number) => void;
@@ -52,9 +63,11 @@ interface DesktopLayout {
   setRestoreSession: (on: boolean) => void;
   setChatFirst: (on: boolean) => void;
   setToolsOpen: (open: boolean) => void;
+  setSplit: (tab: WorkspaceTab | null) => void;
+  setSplitWidth: (w: number) => void;
 }
 
-type Persisted = Partial<Omit<DesktopLayout, 'tabs' | 'closedTabs'>> & { tabs?: unknown; closedTabs?: unknown };
+type Persisted = Partial<Omit<DesktopLayout, 'tabs' | 'closedTabs' | 'split'>> & { tabs?: unknown; closedTabs?: unknown; split?: unknown };
 
 /** Version 1 kept chat ids as plain strings and had no inspector, active tab or layouts. */
 export function migrateDesktopLayout(persisted: unknown, version = 1): Partial<DesktopLayout> {
@@ -71,6 +84,8 @@ export function migrateDesktopLayout(persisted: unknown, version = 1): Partial<D
     sidebarWidth: clampSidebar(p.sidebarWidth ?? SIDEBAR_DEFAULT),
     // Version 1 turned "open on a chat" on for everyone; Atlantis opens on Home unless the person turns it on again.
     chatFirst: version < 2 ? false : p.chatFirst === true,
+    split: migrateTabs(p.split ? [p.split] : [])[0] ?? null,
+    splitWidth: clampSplit(p.splitWidth ?? SPLIT_DEFAULT),
   } as Partial<DesktopLayout>;
 }
 
@@ -84,6 +99,8 @@ export const useDesktopLayout = create<DesktopLayout>()(persist((set, get) => ({
   restoreSession: true,
   chatFirst: false,
   toolsOpen: false,
+  split: null,
+  splitWidth: SPLIT_DEFAULT,
   setSidebarWidth: (w) => set({ sidebarWidth: clampSidebar(w) }),
   setInspectorWidth: (w) => set({ inspectorWidth: clampInspector(w) }),
   openTab: (tab) => set((s) => ({ tabs: addTab(s.tabs, tab, s.activeTabKey), activeTabKey: tabKey(tab) })),
@@ -144,6 +161,8 @@ export const useDesktopLayout = create<DesktopLayout>()(persist((set, get) => ({
   setRestoreSession: (on) => set({ restoreSession: on }),
   setChatFirst: (on) => set({ chatFirst: on }),
   setToolsOpen: (open) => set({ toolsOpen: open }),
+  setSplit: (tab) => set({ split: tab }),
+  setSplitWidth: (w) => set({ splitWidth: clampSplit(w) }),
 }), {
   name: 'atlas-desktop-layout',
   version: 2,
@@ -152,5 +171,6 @@ export const useDesktopLayout = create<DesktopLayout>()(persist((set, get) => ({
   partialize: (s) => ({
     sidebarWidth: s.sidebarWidth, inspectorWidth: s.inspectorWidth, tabs: s.tabs, activeTabKey: s.activeTabKey, closedTabs: s.closedTabs,
     layouts: s.layouts, restoreSession: s.restoreSession, chatFirst: s.chatFirst, toolsOpen: s.toolsOpen,
+    split: s.split, splitWidth: s.splitWidth,
   }),
 }));

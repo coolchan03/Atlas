@@ -1,6 +1,6 @@
 /**
  * Tabs across the top of the Windows app's workspace, like a browser or an editor: every chat, saved artifact and project document
- * you open gets a tab. A click shows it, the cross or a middle click closes it, a drag moves it, and the right-click menu closes
+ * you open gets a tab, and so does every tool opened larger. A click shows it, the cross or a middle click closes it, a drag moves it, and the right-click menu closes
  * others, docks or expands an artifact, or reopens the last closed tab. Tabs for deleted items go away by themselves.
  */
 import React, { useEffect, useMemo, useRef } from 'react';
@@ -11,17 +11,44 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
 import { useChatStore } from '../stores';
 import { useArtifacts } from '../artifacts/store';
+import { getWidget, useWidgetInstances } from '../widgets/host';
 import { ACTION_HANDLERS } from '../navigation/shortcutActions';
 import { useDesktopLayout } from './desktopLayout';
 import { ContextMenu, type MenuItem } from './ContextMenu';
-import { closeTab, reopenClosedTab, showTab } from './workspaceActions';
+import { closeTab, openBeside, reopenClosedTab, showTab } from './workspaceActions';
 import { presentItem } from './workspacePresentation';
 import { tabForRoute, tabKey, type WorkspaceTab } from './workspaceTabs';
 import { useCurrentRoute } from './useCurrentRoute';
 
 const TAB_WIDTH = 180;
 const DRAG_TYPE = 'text/x-atlantis-tab';
-const ICONS: Record<WorkspaceTab['kind'], string> = { chat: 'message-square', artifact: 'layers', document: 'file-text' };
+export const TAB_ICONS: Record<WorkspaceTab['kind'], string> = { chat: 'message-square', artifact: 'layers', document: 'file-text', widget: 'grid' };
+
+interface TitleSources {
+  conversations: Array<{ id: string; title: string }>;
+  artifacts: Array<{ id: string; title: string }>;
+  instances: Record<string, { widgetId: string; dirty?: boolean }>;
+}
+
+/** The name a tab shows: the item's own title where it has one, so a renamed chat or artifact renames its tab. */
+export function tabTitle(t: WorkspaceTab, from: TitleSources): string {
+  if (t.kind === 'chat') return from.conversations.find((c) => c.id === t.id)?.title || 'New chat';
+  if (t.kind === 'artifact') return from.artifacts.find((a) => a.id === t.id)?.title || t.title || 'Artifact';
+  if (t.kind === 'widget') {
+    const inst = from.instances[t.id];
+    const name = (inst && getWidget(inst.widgetId)?.title) || t.title || 'Tool';
+    return inst?.dirty ? `${name} (unsaved)` : name;
+  }
+  return t.title || 'Document';
+}
+
+/** Whether a tab's item still exists. Documents are checked by their screen, which says when a file is gone. */
+export function tabAlive(t: WorkspaceTab, from: TitleSources): boolean {
+  if (t.kind === 'chat') return from.conversations.some((c) => c.id === t.id);
+  if (t.kind === 'artifact') return from.artifacts.some((a) => a.id === t.id);
+  if (t.kind === 'widget') return !!from.instances[t.id];
+  return true;
+}
 
 type HoverState = PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
 type DomNode = { addEventListener?: (t: string, cb: (e: any) => void) => void; removeEventListener?: (t: string, cb: (e: any) => void) => void; setAttribute?: (k: string, v: string) => void };
@@ -56,6 +83,7 @@ export const WorkspaceTabs: React.FC = () => {
   const activeConversationId = useChatStore((s) => s.activeConversationId);
   const conversations = useChatStore((s) => s.conversations);
   const artifacts = useArtifacts((s) => s.artifacts);
+  const instances = useWidgetInstances((s) => s.instances);
   const tabs = useDesktopLayout((s) => s.tabs);
   const activeTabKey = useDesktopLayout((s) => s.activeTabKey);
   const current = useMemo(() => tabForRoute(route, activeConversationId), [route, activeConversationId]);
@@ -63,19 +91,15 @@ export const WorkspaceTabs: React.FC = () => {
 
   // The screen in front becomes a tab (or comes forward), however it was opened.
   useEffect(() => { if (current) useDesktopLayout.getState().openTab(current); }, [current]);
-  // Tabs for chats and artifacts that no longer exist close by themselves.
+  // Tabs for chats, artifacts and tools that no longer exist close by themselves.
   useEffect(() => {
-    const alive = tabs.filter((t) => (t.kind === 'chat' ? conversations.some((c) => c.id === t.id) : t.kind === 'artifact' ? artifacts.some((a) => a.id === t.id) : true));
+    const alive = tabs.filter((t) => tabAlive(t, { conversations, artifacts, instances }));
     if (alive.length !== tabs.length) useDesktopLayout.getState().setTabs(alive);
-  }, [tabs, conversations, artifacts]);
+  }, [tabs, conversations, artifacts, instances]);
 
   if (!tabs.length) return null;
 
-  const title = (t: WorkspaceTab): string => {
-    if (t.kind === 'chat') return conversations.find((c) => c.id === t.id)?.title || 'New chat';
-    if (t.kind === 'artifact') return artifacts.find((a) => a.id === t.id)?.title || t.title || 'Artifact';
-    return t.title || 'Document';
-  };
+  const title = (t: WorkspaceTab): string => tabTitle(t, { conversations, artifacts, instances });
 
   return (
     <View style={[styles.strip, { borderColor: colors.border, backgroundColor: colors.surface, minHeight: SIZES.tabStrip }]} accessibilityRole="tablist" testID="workspace-tabs">
@@ -100,6 +124,10 @@ function tabMenu(tab: WorkspaceTab, title: string): MenuItem[] {
     { label: 'Close other tabs', onPress: () => { layout.closeOtherTabs(key); showTab(tab); } },
     { label: 'Close tabs to the right', onPress: () => layout.closeTabsToRight(key) },
   ];
+  items.push({ label: 'Open beside', onPress: () => openBeside(tab) });
+  if (tab.kind === 'widget') {
+    items.push({ label: 'Dock in the inspector', onPress: () => presentItem({ kind: 'widget', instanceId: tab.id, title }, 'docked') });
+  }
   if (tab.kind === 'artifact') {
     items.push({ label: 'Dock beside the chat', onPress: () => presentItem({ kind: 'artifact', artifactId: tab.id, title }, 'docked') });
     items.push({ label: 'Expand', onPress: () => presentItem({ kind: 'artifact', artifactId: tab.id, title }, 'expanded') });
@@ -124,7 +152,7 @@ function Tab({ tab, index, title, on }: { tab: WorkspaceTab; index: number; titl
           onPress={() => showTab(tab)}
           style={({ focused }: HoverState) => [styles.label, { borderColor: focused ? colors.borderFocus : colors.surface }]}
         >
-          <Icon name={ICONS[tab.kind]} size={SIZES.icon.sm - 2} color={on ? colors.primary : colors.textMuted} />
+          <Icon name={TAB_ICONS[tab.kind]} size={SIZES.icon.sm - 2} color={on ? colors.primary : colors.textMuted} />
           <Text numberOfLines={1} style={[styles.text, { color: on ? colors.text : colors.textSecondary }]}>{title}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`Close ${title}`} onPress={() => closeTab(key)} hitSlop={6} testID={`workspace-tab-close-${key}`}>
