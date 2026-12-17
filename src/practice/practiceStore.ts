@@ -17,6 +17,8 @@ interface PracticeState extends PracticeWorkspace {
   put: (c: Client, projectId?: string) => void;
   remove: (id: string, projectId?: string) => void;
   set: (patch: Partial<Pick<PracticeWorkspace, 'business' | 'letterTemplate' | 'idealClient' | 'setupDone'>>, projectId?: string) => void;
+  /** Moves the device-wide records into one project, so a business keeps a single tracker. Returns how many clients moved. */
+  moveDeviceRecordsTo: (projectId: string) => number;
 }
 
 export const usePractice = create<PracticeState>()(persist((set, get) => ({
@@ -35,10 +37,39 @@ export const usePractice = create<PracticeState>()(persist((set, get) => ({
   put: (c, projectId) => updateWorkspace(set, projectId, (current) => ({ ...current, clients: current.clients.map((x) => (x.id === c.id ? c : x)) })),
   remove: (id, projectId) => updateWorkspace(set, projectId, (current) => ({ ...current, clients: current.clients.filter((c) => c.id !== id) })),
   set: (patch, projectId) => updateWorkspace(set, projectId, (current) => ({ ...current, ...patch })),
+  moveDeviceRecordsTo: (projectId) => {
+    const device = get();
+    const { workspace, moved } = mergeWorkspaces(device, get().getWorkspace(projectId));
+    updateWorkspace(set, projectId, () => workspace);
+    const kept = device.clients.filter((c) => !moved.has(c.id));
+    set({ clients: kept, ...(kept.length ? {} : { business: '', idealClient: '', setupDone: [], letterTemplate: DEFAULT_LETTER_TEMPLATE }) });
+    return moved.size;
+  },
 }), {
   name: 'atlas-practice', storage: createJSONStorage(() => AsyncStorage),
   partialize: (s) => ({ clients: s.clients, business: s.business, letterTemplate: s.letterTemplate, setupDone: s.setupDone, idealClient: s.idealClient }),
 }));
+
+/**
+ * The project's records with the device-wide ones added. Clients already in the project are not copied twice, and the list
+ * stays within MAX_CLIENTS; anything left over stays in My Practice. Project settings win; empty ones take the device's.
+ */
+export function mergeWorkspaces(device: PracticeWorkspace, project: PracticeWorkspace): { workspace: PracticeWorkspace; moved: Set<string> } {
+  const have = new Set(project.clients.map((c) => c.id));
+  const room = Math.max(0, MAX_CLIENTS - project.clients.length);
+  const incoming = device.clients.filter((c) => !have.has(c.id)).slice(0, room);
+  const moved = new Set([...incoming.map((c) => c.id), ...device.clients.filter((c) => have.has(c.id)).map((c) => c.id)]);
+  return {
+    moved,
+    workspace: {
+      clients: [...project.clients, ...incoming],
+      business: project.business || device.business,
+      idealClient: project.idealClient || device.idealClient,
+      letterTemplate: project.letterTemplate && project.letterTemplate !== DEFAULT_LETTER_TEMPLATE ? project.letterTemplate : device.letterTemplate,
+      setupDone: [...new Set([...project.setupDone, ...device.setupDone])],
+    },
+  };
+}
 
 const emptyWorkspace = (): PracticeWorkspace => ({ clients: [], business: '', letterTemplate: DEFAULT_LETTER_TEMPLATE, setupDone: [], idealClient: '' });
 function updateWorkspace(set: (partial: Partial<PracticeState> | ((state: PracticeState) => Partial<PracticeState>)) => void, projectId: string | undefined, update: (workspace: PracticeWorkspace) => PracticeWorkspace): void {
