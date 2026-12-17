@@ -96,55 +96,70 @@ function tabletopPanes(input: WorkspaceInput, hinge: PaneRect): WorkspacePlan {
     return { mode: 'tabletop', list: HIDDEN, main: shown(bottom), context: shown(top), shown: 2, hinge, canShowThree: false, opensInPane: true };
   }
   if (input.noList) {
-    return { mode: 'tabletop', list: HIDDEN, main: shown(top), context: HIDDEN, shown: 1, hinge, canShowThree: false, opensInPane: true };
+    // A chat opened full screen: the chat above the fold, its files and artifacts below, nothing across the fold.
+    return { mode: 'tabletop', list: HIDDEN, main: shown(top), context: shown(bottom), shown: 2, hinge, canShowThree: false, opensInPane: true };
   }
   return { mode: 'tabletop', list: shown(bottom), main: shown(top), context: HIDDEN, shown: 2, hinge, canShowThree: false, opensInPane: true };
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
+interface Ctx { box: PaneRect; canShowThree: boolean; listW: number }
+const full = (box: PaneRect, x: number, width: number): PaneRect => ({ x, y: 0, width, height: box.height });
+const sideWidth = (total: number): number => clamp(Math.round(total * 0.45), SIZES.minPane, total - SIZES.minPane);
+const split = (c: Ctx, slots: Pick<WorkspacePlan, 'list' | 'main' | 'context'>, count: number): WorkspacePlan =>
+  ({ mode: 'split', shown: count, hinge: null, canShowThree: c.canShowThree, opensInPane: true, ...slots });
+
+function onePane(input: WorkspaceInput, c: Ctx): WorkspacePlan {
+  const one = shown(full(c.box, 0, c.box.width));
+  const which: SlotId = input.hasContext ? 'context' : input.hasMain || input.noList ? 'main' : 'list';
+  return {
+    mode: 'single', shown: 1, hinge: null, canShowThree: c.canShowThree, opensInPane: false,
+    list: which === 'list' ? one : HIDDEN, main: which === 'main' ? one : HIDDEN, context: which === 'context' ? one : HIDDEN,
+  };
+}
+
+/** A chat with no list (opened full screen): the chat alone, or the chat and the side panel. */
+function chatAndSide(input: WorkspaceInput, c: Ctx, planned: number): WorkspacePlan {
+  const { box } = c;
+  if (!input.hasContext && planned < 3) {
+    return { mode: 'single', shown: 1, hinge: null, canShowThree: c.canShowThree, opensInPane: true, list: HIDDEN, main: shown(full(box, 0, box.width)), context: HIDDEN };
+  }
+  // Something opened beside gets a generous share; a very wide window keeps the side panel at its usual width.
+  const side = input.hasContext ? sideWidth(box.width) : clamp(SIZES.inspector.default, SIZES.minPane, SIZES.inspector.max);
+  return split(c, { list: HIDDEN, main: shown(full(box, 0, box.width - side)), context: shown(full(box, box.width - side, side)) }, 2);
+}
+
+function twoPanes(input: WorkspaceInput, c: Ctx, planned: number): WorkspacePlan {
+  const { box } = c;
+  if (input.noList || (input.hasContext && input.hasMain)) return chatAndSide(input, c, planned);
+  if (input.hasContext) {
+    const side = sideWidth(box.width);
+    return split(c, { list: shown(full(box, 0, box.width - side)), main: HIDDEN, context: shown(full(box, box.width - side, side)) }, 2);
+  }
+  const lw = Math.min(c.listW, box.width - SIZES.minPane);
+  return split(c, { list: shown(full(box, 0, lw)), main: shown(full(box, lw, box.width - lw)), context: HIDDEN }, 2);
+}
+
+function threePanes(input: WorkspaceInput, c: Ctx): WorkspacePlan {
+  const { box } = c;
+  // The item keeps the most room; something opened beside gets a third of the box, the usual panel less.
+  const side = clamp(input.hasContext ? Math.round(box.width * 0.34) : SIZES.inspector.default, SIZES.minPane, SIZES.inspector.max);
+  const lw = Math.min(c.listW, box.width - side - SIZES.minPane);
+  return split(c, { list: shown(full(box, 0, lw)), main: shown(full(box, lw, box.width - lw - side)), context: shown(full(box, box.width - side, side)) }, 3);
+}
+
 function widthPanes(input: WorkspaceInput): WorkspacePlan {
-  const { box, hasMain, hasContext, noList } = input;
+  const { box } = input;
+  const roomy = input.plan.widthClass === 'large' || input.plan.widthClass === 'extraLarge';
   const fits = Math.max(1, Math.floor(box.width / SIZES.minPane));
   const planned = Math.max(1, input.plan.panes.length);
   // A large window shows three panes with the inspector open, or as soon as something is opened beside.
-  const wanted = hasContext && (input.plan.widthClass === 'large' || input.plan.widthClass === 'extraLarge') ? 3 : planned;
-  const canShowThree = fits >= 3 && (input.plan.widthClass === 'large' || input.plan.widthClass === 'extraLarge');
-  let n = Math.min(wanted, fits, 3);
-  if (noList) n = Math.min(n, 2);
-  const full = (x: number, width: number): PaneRect => ({ x, y: 0, width, height: box.height });
-  const sideWidth = (total: number) => clamp(Math.round(total * 0.45), SIZES.minPane, total - SIZES.minPane);
-  const listW = clamp(input.listWidth ?? LIST_PANE_WIDTH, SIZES.minPane, SIZES.inspector.max);
-
-  if (n <= 1) {
-    const one = shown(full(0, box.width));
-    const which: SlotId = hasContext ? 'context' : hasMain || noList ? 'main' : 'list';
-    return {
-      mode: 'single', shown: 1, hinge: null, canShowThree, opensInPane: false,
-      list: which === 'list' ? one : HIDDEN, main: which === 'main' ? one : HIDDEN, context: which === 'context' ? one : HIDDEN,
-    };
-  }
-  if (n === 2) {
-    if (noList || (hasContext && hasMain)) {
-      if (!hasContext) return { mode: 'single', shown: 1, hinge: null, canShowThree, opensInPane: true, list: HIDDEN, main: shown(full(0, box.width)), context: HIDDEN };
-      const side = sideWidth(box.width);
-      return { mode: 'split', shown: 2, hinge: null, canShowThree, opensInPane: true,
-        list: HIDDEN, main: shown(full(0, box.width - side)), context: shown(full(box.width - side, side)) };
-    }
-    if (hasContext) {
-      const side = sideWidth(box.width);
-      return { mode: 'split', shown: 2, hinge: null, canShowThree, opensInPane: true,
-        list: shown(full(0, box.width - side)), main: HIDDEN, context: shown(full(box.width - side, side)) };
-    }
-    const lw = Math.min(listW, box.width - SIZES.minPane);
-    return { mode: 'split', shown: 2, hinge: null, canShowThree, opensInPane: true,
-      list: shown(full(0, lw)), main: shown(full(lw, box.width - lw)), context: HIDDEN };
-  }
-  // Three panes: list, item, side panel. The item keeps the most room.
-  const side = clamp(hasContext ? Math.round(box.width * 0.34) : SIZES.inspector.default, SIZES.minPane, SIZES.inspector.max);
-  const lw = Math.min(listW, box.width - side - SIZES.minPane);
-  return { mode: 'split', shown: 3, hinge: null, canShowThree, opensInPane: true,
-    list: shown(full(0, lw)), main: shown(full(lw, box.width - lw - side)), context: shown(full(box.width - side, side)) };
+  const wanted = input.hasContext && roomy ? 3 : planned;
+  const c: Ctx = { box, canShowThree: fits >= 3 && roomy, listW: clamp(input.listWidth ?? LIST_PANE_WIDTH, SIZES.minPane, SIZES.inspector.max) };
+  const n = Math.min(wanted, fits, input.noList ? 2 : 3);
+  if (n <= 1) return onePane(input, c);
+  return n === 2 ? twoPanes(input, c, planned) : threePanes(input, c);
 }
 
 export function planWorkspace(input: WorkspaceInput): WorkspacePlan {

@@ -33,7 +33,7 @@ export function useSplitLayout(): boolean {
   const window = useWindowDimensions();
   const shell = useShell();
   const box = useMemo(() => ({ x: shell.navWidth, y: 0, width: Math.max(0, window.width - shell.navWidth), height: window.height }), [shell.navWidth, window.width, window.height]);
-  return useWorkspacePlan(box, false, false, false).opensInPane;
+  return useWorkspacePlan(box, { hasMain: false, hasContext: false, noList: false }).opensInPane;
 }
 
 /** Large windows show the side panel on demand (extra-large windows always have room for it). */

@@ -23,7 +23,6 @@ import {
   ModelDownloadScreen,
   HomeScreen,
   ModelsScreen,
-  ChatScreen,
   SettingsScreen,
   ChatsListScreen,
   ProjectDetailScreen,
@@ -117,6 +116,7 @@ import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
 import { useRegisteredScreens } from './screenRegistry';
 import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
 import { useShell } from '../design/useShell';
+import { TabletChatRoute } from '../tablet/TabletChatRoute'; // the chat, with the side panel beside it on tablets and foldables
 import { MoreScreen, AgentsScreen } from '../shell';
 import { openAppLink } from './appLinks';
 import { RecorderScreen } from '../atlasRecorder/RecorderScreen';
@@ -359,7 +359,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Onboarding" component={OnboardingScreen} />
         <RootStack.Screen name="ModelDownload" component={ModelDownloadScreen} />
         <RootStack.Screen name="Main" component={MainTabs} />
-        <RootStack.Screen name="Chat" component={ChatScreen} />
+        <RootStack.Screen name="Chat" component={TabletChatRoute} />
         <RootStack.Screen name="ProjectDetail" component={ProjectDetailScreen} />
         <RootStack.Screen name="ProjectChats" component={ProjectChatsScreen} />
         <RootStack.Screen

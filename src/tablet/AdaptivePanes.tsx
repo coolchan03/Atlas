@@ -37,7 +37,9 @@ function useFocusedSafe(): boolean {
   try { return useIsFocused(); } catch { return true; }
 }
 
-export function useWorkspacePlan(box: PaneRect, hasMain: boolean, hasContext: boolean, noList: boolean, listWidth?: number): WorkspacePlan {
+export interface WorkspaceNeeds { hasMain: boolean; hasContext: boolean; noList: boolean; listWidth?: number }
+
+export function useWorkspacePlan(box: PaneRect, { hasMain, hasContext, noList, listWidth }: WorkspaceNeeds): WorkspacePlan {
   const shell = useShell();
   const folds = useWindowInfo((s) => s.folds);
   return useMemo(
@@ -57,21 +59,21 @@ export const AdaptivePanes: React.FC<Props> = ({ list, main, context, hasMain, h
   const ref = useRef<View>(null);
   const noList = list === undefined;
   const box = measured ?? guess;
-  const plan = useWorkspacePlan(box, hasMain, hasContext, noList, listWidth);
+  const plan = useWorkspacePlan(box, { hasMain, hasContext, noList, listWidth });
 
   // A new window size makes the old measurement stale; the next layout pass measures again.
   useEffect(() => { setMeasured(null); }, [window.width, window.height]);
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
-    const node = ref.current as unknown as { measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void } | null;
+    const node = ref.current as unknown as { measureInWindow?: (cb: (...frame: number[]) => void) => void } | null;
     // The fold is reported in window coordinates, so the box needs its window position, not just its size.
-    if (node?.measureInWindow) node.measureInWindow((x, y, w, h) => setMeasured({ x, y, width: w || width, height: h || height }));
+    if (node?.measureInWindow) node.measureInWindow((...[x, y, w, h]) => setMeasured({ x, y, width: w || width, height: h || height }));
     else setMeasured({ x: Math.max(0, window.width - width), y: 0, width, height });
   }, [window.width]);
 
   // Something can open beside the chat here only if this layout would show it next to the chat (not instead of it).
   const focused = useFocusedSafe();
-  const probe = useWorkspacePlan(box, true, true, noList, listWidth);
+  const probe = useWorkspacePlan(box, { hasMain: true, hasContext: true, noList, listWidth });
   const capable = focused && probe.context.visible && probe.main.visible;
   const register = useWorkspace((s) => s.registerBesideHost);
   useEffect(() => (capable ? register() : undefined), [capable, register]);

@@ -110,6 +110,17 @@ describe('planWorkspace: side-by-side viewing (spec part 11)', () => {
     expect(p.list.visible).toBe(false);
     expect(p.main.visible && p.context.visible).toBe(true);
   });
+  it('a full-screen chat on a very wide window keeps the side panel next to it; a smaller tablet gives the chat all the room', () => {
+    expect(plan(1700, 1100, { hasMain: true, noList: true }).context.visible).toBe(true);
+    const tablet = plan(1280, 800, { hasMain: true, noList: true });
+    expect(tablet.context.visible).toBe(false);
+    expect(tablet.main.width).toBe(1280 - RAIL);
+  });
+  it('a full-screen chat in tabletop: the chat above the fold, its files below', () => {
+    const p = plan(830, 690, { folds: [tabletop(345, 830)], hasMain: true, noList: true });
+    expect(p.main.y + p.main.height).toBeLessThanOrEqual(345);
+    expect(p.context.y).toBeGreaterThanOrEqual(345);
+  });
   it('a phone has no room beside the chat, so the panel cannot sit next to it', () => {
     const p = plan(390, 844, { hasMain: true, hasContext: true });
     expect(p.main.visible && p.context.visible).toBe(false);

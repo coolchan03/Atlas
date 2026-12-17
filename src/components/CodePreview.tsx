@@ -4,23 +4,29 @@ import WebView from 'react-native-webview';
 import { previewDocument } from '../services/sandbox/previewDocument';
 import { Button } from './Button';
 
-/** Opens the full-screen preview. The navigation ref loads only when the button is pressed, so the preview can render anywhere. */
-async function openFullScreen(language: 'html' | 'css', code: string): Promise<void> {
-  const { navigationRef } = await import('../utils/navigationRef');
-  if (navigationRef.isReady()) navigationRef.navigate('CodePreview', { language, code });
+import { openBeside, useWorkspace } from '../tablet/workspaceStore';
+import { useInBesidePane } from '../tablet/besideContext';
+
+/** Opens the preview beside the chat on a tablet or unfolded foldable, or full screen on a phone. */
+function openFullScreen(language: 'html' | 'css', code: string): void {
+  openBeside('CodePreview', { language, code }, `${language.toUpperCase()} preview`);
 }
 
 /** Shows HTML or CSS as a page. Scripts are off, so a preview cannot run code or reach the network by itself. */
 export function CodePreview({ language, code, height = 320 }: { language: 'html' | 'css'; code: string; height?: number }) {
+  const inPanel = useInBesidePane();
+  const beside = useWorkspace((s) => s.besideHosts > 0);
   return (
     <View style={[styles.frame, { height }]} testID="code-preview">
       <WebView originWhitelist={['about:*']} source={{ html: previewDocument(language, code) }} javaScriptEnabled={false} testID="code-preview-page" />
-      <Button
-        title="Open full screen"
-        variant="outline"
-        testID="code-preview-open"
-        onPress={() => { void openFullScreen(language, code); }}
-      />
+      {inPanel ? null : (
+        <Button
+          title={beside ? 'Open beside chat' : 'Open full screen'}
+          variant="outline"
+          testID="code-preview-open"
+          onPress={() => openFullScreen(language, code)}
+        />
+      )}
     </View>
   );
 }

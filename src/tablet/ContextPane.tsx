@@ -5,7 +5,7 @@
  * opens full screen (given the route it would have had), so nothing is rebuilt. Otherwise, on a three-pane layout, it shows
  * what belongs to the open chat: its project's documents and the artifacts saved from it.
  */
-import React, { createContext, useContext, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { NavigationContext, NavigationRouteContext, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
@@ -17,19 +17,16 @@ import { useArtifacts } from '../artifacts/store';
 import { DocumentReader } from '../components/TabletDocumentPane';
 import { closeBeside, openBeside, useWorkspace, type BesideContent } from './workspaceStore';
 
-/** True inside the side panel, so a preview there does not offer to open itself beside the chat again. */
-export const InBesidePane = createContext(false);
-export const useInBesidePane = (): boolean => useContext(InBesidePane);
+import { InBesidePane } from './besideContext';
 
 function besideComponent(screen: BesideContent['screen']): React.ComponentType<any> {
-  /* eslint-disable @typescript-eslint/no-require-imports -- loaded when shown, so the side panel does not pull every screen in */
+  // Loaded when shown, so the side panel does not pull every screen in.
   switch (screen) {
     case 'CodePreview': return require('../components/CodePreviewScreen').CodePreviewScreen;
     case 'Artifacts': return require('../screens/ArtifactsScreen').ArtifactsScreen;
     case 'DocumentPreview': return require('../screens/DocumentPreviewScreen').DocumentPreviewScreen;
     case 'ProjectDocuments': return ProjectDocuments;
   }
-  /* eslint-enable @typescript-eslint/no-require-imports */
 }
 
 const ProjectDocuments: React.FC<{ route: { params?: { projectId?: string } } }> = ({ route }) =>

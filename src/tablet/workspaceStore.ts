@@ -55,9 +55,8 @@ export function openBeside(screen: BesideScreen, params?: object, title?: string
     useWorkspace.getState().showBeside({ screen, params, title: title ?? TITLES[screen] });
     return 'beside';
   }
-  if (screen === 'ProjectDocuments' || !navigationRef.isReady()) return 'none'; // the documents reader has no full-screen route
-  (navigationRef as any).navigate(screen, params);
-  return 'fullScreen';
+  if (screen === 'ProjectDocuments') return 'none'; // the documents reader has no full-screen route
+  try { (navigationRef as any).navigate(screen, params); return 'fullScreen'; } catch { return 'none'; }
 }
 
 export const closeBeside = (): void => useWorkspace.getState().showBeside(null);
