@@ -4,3 +4,4 @@ export { PHONE_PLACES, PHONE_SETTINGS, offBar, matchPlaces, type PhonePlace } fr
 export { PhoneActionSheet, PhoneActionList, type PhoneAction } from './PhoneActionSheet';
 export { ToolsHubScreen } from './ToolsHubScreen';
 export { DocumentsHubScreen } from './DocumentsHubScreen';
+export { PhoneWidgetFrame, type WidgetView } from './PhoneWidgetFrame';

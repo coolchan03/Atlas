@@ -6,6 +6,9 @@ import { COLLAPSE_OVER, COLLAPSED_LINES, matchingLines, parseCodeInfo, tokenizeL
 import { saveCodeToArtifacts, savedCodeFor } from './saveCode';
 import { useArtifacts } from '../../artifacts/store';
 import { RevisionComparison } from '../../artifacts/RevisionComparison';
+import { usePhone } from '../../phone/usePhone';
+import { PhoneActionSheet } from '../../phone/PhoneActionSheet';
+import { PhoneWidgetFrame } from '../../phone/PhoneWidgetFrame';
 
 /**
  * Code in a reply: a header with the file name and language, numbered and coloured lines, and Copy, Save, Find and Show all. A long
@@ -15,6 +18,7 @@ import { RevisionComparison } from '../../artifacts/RevisionComparison';
  */
 export function CodeBlockView({ code, info, textStyle, saveable = true }: { code: string; info?: string; textStyle?: StyleProp<TextStyle>; saveable?: boolean }) {
   const { colors } = useTheme();
+  const phone = usePhone();
   const { language, fileName } = useMemo(() => parseCodeInfo(info), [info]);
   const lines = useMemo(() => code.split('\n'), [code]);
   const long = lines.length > COLLAPSE_OVER;
@@ -38,19 +42,51 @@ export function CodeBlockView({ code, info, textStyle, saveable = true }: { code
           {`${fileName ? `${fileName} · ` : ''}${language} · ${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`}
         </Text>
         <Action label={copied ? 'Copied' : 'Copy code'} id="copy-code-copy-code" color={copied ? colors.primary : colors.textMuted} onPress={() => { Clipboard.setString(code); setCopied(true); }} />
-        {saveable && <Action label={saved ? 'Save version' : 'Save'} id="code-view-save" color={colors.textMuted} onPress={save} />}
-        {canCompare && <Action label="Compare" id="code-view-compare" color={colors.textMuted} onPress={() => setComparing(true)} />}
-        <Action label={finding ? 'Close find' : 'Find'} id="code-view-find" color={colors.textMuted} onPress={() => { setFinding(!finding); setQuery(''); }} />
+        <CodeHeaderActions phone={phone} title={title} saveable={saveable} saved={!!saved} canCompare={canCompare} finding={finding}
+          onSave={save} onCompare={() => setComparing(true)} onFind={() => { setFinding(!finding); setQuery(''); }} />
       </View>
       {finding && <FindRow query={query} setQuery={setQuery} hits={hits.size} />}
-      <CodeLines lines={shown} total={lines.length} language={language} hits={hits} textStyle={textStyle} />
+      <PhoneCodeLines framed={phone && long && !finding} title={title} lines={lines} shown={shown} language={language} hits={hits} textStyle={textStyle} />
       {comparing && savedText !== undefined && (
         <RevisionComparison older={savedText} latest={code} title="Compare with saved version" onClose={() => setComparing(false)} />
       )}
-      {long && !finding && (
+      {long && !finding && !phone && (
         <Action label={open ? 'Show less' : `Show all ${lines.length} lines`} id="code-view-expand" color={colors.primary} onPress={() => setOpen(!open)} />
       )}
     </View>
+  );
+}
+
+/** Save, Compare and Find: a row of links on a wide window; on a phone one button opens them in a sheet, so the header fits one line at any text size. */
+function CodeHeaderActions(p: { phone: boolean; title: string; saveable: boolean; saved: boolean; canCompare: boolean; finding: boolean; onSave: () => void; onCompare: () => void; onFind: () => void }) {
+  const { colors } = useTheme();
+  if (p.phone) {
+    return (
+      <PhoneActionSheet title={p.title} label="Code actions" testID="code-view-more" icon="more-horizontal" actions={[
+        ...(p.saveable ? [{ id: 'save', label: p.saved ? 'Save version' : 'Save to artifacts', icon: 'save', onPress: p.onSave }] : []),
+        ...(p.canCompare ? [{ id: 'compare', label: 'Compare with saved version', icon: 'git-pull-request', onPress: p.onCompare }] : []),
+        { id: 'find', label: p.finding ? 'Close find' : 'Find in code', icon: 'search', onPress: p.onFind },
+      ]} />
+    );
+  }
+  return (
+    <>
+      {p.saveable && <Action label={p.saved ? 'Save version' : 'Save'} id="code-view-save" color={colors.textMuted} onPress={p.onSave} />}
+      {p.canCompare && <Action label="Compare" id="code-view-compare" color={colors.textMuted} onPress={p.onCompare} />}
+      <Action label={p.finding ? 'Close find' : 'Find'} id="code-view-find" color={colors.textMuted} onPress={p.onFind} />
+    </>
+  );
+}
+
+/** The lines in the chat. On a phone a long block shows its first lines; Open shows all of it in a sheet, then full screen. */
+function PhoneCodeLines({ framed, title, lines, shown, language, hits, textStyle }: { framed: boolean; title: string; lines: string[]; shown: string[]; language: string; hits: Set<number>; textStyle?: StyleProp<TextStyle> }) {
+  const inline = <CodeLines lines={shown} total={lines.length} language={language} hits={hits} textStyle={textStyle} />;
+  if (!framed) return inline;
+  return (
+    <PhoneWidgetFrame title={title} testID="code-view-frame" inlineHeight={10_000}
+      renderExpanded={() => <CodeLines lines={lines} total={lines.length} language={language} hits={hits} textStyle={textStyle} />}>
+      {inline}
+    </PhoneWidgetFrame>
   );
 }
 

@@ -1,6 +1,7 @@
 import { ChartBlock, ChartCard } from './ChartCard';
 import { tableChart } from '../study/chart';
 import { CodePreview } from './CodePreview';
+import { PhoneWidgetFrame } from '../phone/PhoneWidgetFrame';
 import { LivePicture } from './LivePicture';
 import React, { useCallback, useMemo } from 'react';
 import { CodeBlockView } from './codeView/CodeBlockView';
@@ -104,7 +105,10 @@ const selectableRules = {
     <View key={node.key}>
       {/* An html or css block also gets a live preview with scripts off, below its text. */}
       {(node.sourceInfo?.trim() === 'html' || node.sourceInfo?.trim() === 'css') && (
-        <CodePreview language={node.sourceInfo.trim()} code={trimTrailingNewline(node.content)} />
+        <PhoneWidgetFrame title={`${node.sourceInfo.trim().toUpperCase()} preview`} testID="code-preview-frame"
+          renderExpanded={(v) => <CodePreview language={node.sourceInfo.trim()} code={trimTrailingNewline(node.content)} height={v === 'full' ? 720 : 520} />}>
+          <CodePreview language={node.sourceInfo.trim()} code={trimTrailingNewline(node.content)} />
+        </PhoneWidgetFrame>
       )}
       {/* Code keeps its line breaks and indentation; a long block starts folded, with line numbers, find and save. */}
       <CodeBlockView code={trimTrailingNewline(node.content)} info={node.sourceInfo} textStyle={[inheritedStyles, styles.fence, markdownLayout.codeText]} />
@@ -178,7 +182,7 @@ function TableBlock({ node, styles, children }: { node: any; styles: any; childr
         { label: 'Copy table', text: () => tableToTsv(tableRows(node)) },
         { label: 'Copy as Markdown', text: () => tableToMarkdown(tableRows(node)) },
       ]} />
-      {chart && showChart && <ChartCard spec={chart} />}
+      {chart && showChart && <PhoneWidgetFrame title={chart.title || 'Chart'} inlineHeight={280} testID="chart-frame"><ChartCard spec={chart} /></PhoneWidgetFrame>}
     </View>
   );
 }
