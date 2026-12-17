@@ -3,6 +3,7 @@
  * to fail again on every fixed 60-second tick; now the refused device tries again a few seconds later, and each device polls at
  * its own rate. Fakes only the native sync module (the device boundary).
  */
+export {};
 const peer = { id: 'peer5678abcd', address: '192.168.1.9' };
 
 function load(sync: jest.Mock) {
