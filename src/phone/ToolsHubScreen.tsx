@@ -21,10 +21,20 @@ import { listWidgets, presentWidget, useWidgetInstances } from '../widgets/host'
 
 type HubTile = { screen?: string; action?: string; icon: string; title: string; meta: string; id: string; windowsOnly?: boolean };
 
+/**
+ * The tool's latest open copy, so a second tap carries on where the person left off (and keeps any unsaved edits)
+ * instead of saving another copy. A new one only when none is open.
+ */
+export function openToolInstance(widgetId: string): string {
+  const store = useWidgetInstances.getState();
+  const latest = Object.values(store.instances).filter((i) => i.widgetId === widgetId).sort((a, b) => b.openedAt - a.openedAt)[0];
+  return store.open(widgetId, latest ? { instanceId: latest.id } : undefined);
+}
+
 const open = (e: ToolEntry) => {
   if (e.widgetId) {
-    // A host widget: a new instance, shown where this shell expands widgets (its own screen on a phone).
-    const id = useWidgetInstances.getState().open(e.widgetId);
+    // A host widget, shown where this shell expands widgets (its own screen on a phone).
+    const id = openToolInstance(e.widgetId);
     const instance = useWidgetInstances.getState().instances[id];
     if (instance) presentWidget(instance, go);
   } else if (e.action === 'coding-chat') go('Chat', { conversationId: startCodingChat() });

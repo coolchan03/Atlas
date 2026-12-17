@@ -21,9 +21,14 @@ const mockGo = jest.fn();
 jest.mock('../../../src/utils/navigationRef', () => ({ navigationRef: { isReady: () => true, navigate: (...a: unknown[]) => mockGo(...a) } }));
 jest.mock('react-native-spotlight-tour', () => ({ AttachStep: ({ children }: any) => children, useSpotlightTour: () => ({ start: jest.fn() }) }));
 jest.mock('../../../src/components', () => ({ ...jest.requireActual('../../../src/components'), ModelSelectorModal: () => null }));
+const mockMounts = { projects: 0 };
 jest.mock('../../../src/screens/ProjectsScreen', () => {
   const { Text: T, View } = require('react-native');
-  return { ProjectsScreen: ({ headerAccessory }: any) => <View><T>projects-list</T>{headerAccessory}</View> };
+  const { useEffect } = require('react');
+  return { ProjectsScreen: ({ headerAccessory }: any) => {
+    useEffect(() => { mockMounts.projects += 1; }, []);
+    return <View><T>projects-list</T>{headerAccessory}</View>;
+  } };
 });
 
 import { MoreScreen } from '../../../src/shell/MoreScreen';
@@ -32,7 +37,8 @@ import { ToolsHubScreen } from '../../../src/phone/ToolsHubScreen';
 import '../../../src/widgets/host/builtin';
 import { useWidgetInstances } from '../../../src/widgets/host';
 import { DocumentsHubScreen } from '../../../src/phone/DocumentsHubScreen';
-import { WorkspaceScreen } from '../../../src/screens/WorkspaceScreen';
+import { WorkspaceScreen, workspaceMode } from '../../../src/screens/WorkspaceScreen';
+import { ToolsTabScreen, registerToolsLibrary } from '../../../src/phone/ToolsTabScreen';
 import { ChatHeader } from '../../../src/screens/ChatScreen/ChatScreenComponents';
 
 const inNav = (el: React.ReactElement) => render(<NavigationContainer>{el}</NavigationContainer>);
@@ -95,6 +101,29 @@ describe('Tools', () => {
     expect(route).toBe('Widget');
     expect(useWidgetInstances.getState().instances[(params as { instanceId: string }).instanceId].widgetId).toBe('calculator');
   });
+
+  it('a second tap opens the same copy of the tool instead of saving another', () => {
+    useWidgetInstances.setState({ instances: {} });
+    const view = inNav(<ToolsHubScreen />);
+    fireEvent.changeText(view.getByTestId('tools-hub-search'), 'calculator');
+    fireEvent.press(view.getByTestId('dest-widget-calculator'));
+    const first = (mockGo.mock.calls[mockGo.mock.calls.length - 1][1] as { instanceId: string }).instanceId;
+    fireEvent.press(view.getByTestId('dest-widget-calculator'));
+    const second = (mockGo.mock.calls[mockGo.mock.calls.length - 1][1] as { instanceId: string }).instanceId;
+    expect(second).toBe(first);
+    expect(Object.keys(useWidgetInstances.getState().instances)).toHaveLength(1);
+  });
+
+  it('the tab shows the shared Tools library once it registers, and the phone page until then', () => {
+    const { Text: T } = require('react-native');
+    const first = inNav(<ToolsTabScreen />);
+    expect(first.getByTestId('tools-hub')).toBeTruthy();
+    registerToolsLibrary(() => <T>shared-library</T>);
+    const second = inNav(<ToolsTabScreen />);
+    expect(second.getByText('shared-library')).toBeTruthy();
+    expect(second.queryByTestId('tools-hub')).toBeNull();
+    registerToolsLibrary(undefined);
+  });
 });
 
 describe('Documents', () => {
@@ -123,6 +152,28 @@ describe('Projects and Agents on a phone', () => {
     const view = inNav(<WorkspaceScreen />);
     expect(view.queryByTestId('workspace-phone')).toBeNull();
     expect(view.getByTestId('workspace-agents')).toBeTruthy();
+  });
+
+  it('folding or unfolding keeps the same Projects list mounted', () => {
+    mockMounts.projects = 0;
+    const view = inNav(<WorkspaceScreen />);
+    expect(view.getByTestId('workspace-phone')).toBeTruthy();
+    mockShell.width = 884; // unfolded: rail, Projects / Agents switch
+    view.rerender(<NavigationContainer><WorkspaceScreen /></NavigationContainer>);
+    expect(view.queryByTestId('workspace-phone')).toBeNull();
+    expect(view.getByTestId('workspace-agents')).toBeTruthy();
+    fireEvent.press(view.getByTestId('workspace-agents'));
+    fireEvent.press(view.getByTestId('workspace-projects'));
+    mockShell.width = 390; // folded again
+    view.rerender(<NavigationContainer><WorkspaceScreen /></NavigationContainer>);
+    expect(view.getByTestId('workspace-phone')).toBeTruthy();
+    expect(mockMounts.projects).toBe(1);
+  });
+
+  it('workspaceMode picks one layout per window and keeps Projects shown outside the Agents tab', () => {
+    expect(workspaceMode(true, true, 'agents')).toMatchObject({ projectsOnly: true, twoPane: false, tabs: false, showProjects: true, showAgents: false });
+    expect(workspaceMode(false, true, 'projects')).toMatchObject({ twoPane: true, showProjects: true, showAgents: true });
+    expect(workspaceMode(false, false, 'agents')).toMatchObject({ tabs: true, showProjects: false, showAgents: true });
   });
 
   it('Agents is the directory: Atlas first, then the agents to pick from', () => {
