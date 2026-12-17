@@ -33,6 +33,8 @@ import { VoiceModelsSheet } from '../../components/models/VoiceModelsSheet';
 import { useWhisperStore } from '../../stores/whisperStore';
 import { WHISPER_MODELS } from '../../services';
 import { useUiModeStore } from '../../stores/uiModeStore';
+import { HomeAgentsSection, HomeCustomizePanel, HomeProjectsSection, HomeTasksSection, HomeToolsSection } from './HomeSections';
+import { arrangeHomeSections, useHomeLayout, type HomeSectionId } from './homeSections';
 
 type HomeScreenProps = {
   navigation: HomeScreenNavigationProp;
@@ -41,6 +43,8 @@ type HomeScreenProps = {
 // AttachStep wraps children in a View that otherwise shrinks to content width;
 // stretch it so the Models summary row fills the column like the other cards.
 const stretchStyle = { alignSelf: 'stretch' as const };
+const headerActions = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4 };
+const headerButton = { minWidth: 48, minHeight: 48, alignItems: 'center' as const, justifyContent: 'center' as const };
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const focusTrigger = useFocusTrigger();
@@ -101,6 +105,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
   // ── Collapsed Models control ──────────────────────────────────────────────
   const [modelsManagerOpen, setModelsManagerOpen] = React.useState(false);
+  const [customizing, setCustomizing] = React.useState(false);
+  const homeLayout = useHomeLayout((s) => s.layout);
+  const homeSections = React.useMemo(() => arrangeHomeSections(homeLayout), [homeLayout]);
   // Action queued by the manager (open a picker, or eject) — run only after the
   // manager sheet has fully closed, so we never present a second modal while
   // this one is mid-dismiss (that wedges iOS's modal system). Run from onClosed.
@@ -149,6 +156,71 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     action?.();
   };
 
+  const galleryCard = (
+    <AnimatedPressable style={styles.galleryCard} onPress={() => navigation.navigate('Gallery')} hapticType="selection" testID="home-gallery">
+      <Icon name="grid" size={18} color={colors.primary} />
+      <View style={styles.galleryCardInfo}>
+        <Text style={styles.galleryCardTitle}>Image Gallery</Text>
+        <Text style={styles.galleryCardMeta}>
+          {generatedImages.length} {generatedImages.length === 1 ? 'image' : 'images'}
+        </Text>
+      </View>
+      <Icon name="chevron-right" size={16} color={colors.textMuted} />
+    </AnimatedPressable>
+  );
+  const toolRow = ([screen, icon, title, meta, testID]: [string, string, string, string, string]) => (
+    <AnimatedPressable key={testID} style={styles.galleryCard} onPress={() => navigation.navigate(screen as any)} hapticType="selection" testID={testID}>
+      <Icon name={icon} size={18} color={colors.primary} />
+      <View style={styles.galleryCardInfo}>
+        <Text style={styles.galleryCardTitle}>{title}</Text>
+        <Text style={styles.galleryCardMeta}>{meta}</Text>
+      </View>
+      <Icon name="chevron-right" size={16} color={colors.textMuted} />
+    </AnimatedPressable>
+  );
+
+  const renderSection = (id: HomeSectionId): React.ReactNode => {
+    switch (id) {
+      case 'models': return (
+        <AnimatedEntry index={0} staggerMs={50} trigger={focusTrigger}>
+          {/* Collapsed Models summary - tap to open the manager sheet. Both the text (1) and image (13) tour steps anchor here. */}
+          <AttachStep index={1} style={stretchStyle}>
+            <AttachStep index={13} style={stretchStyle}>
+              <ModelsSummaryRow labels={modelLabels} counts={modelCounts} isLoading={loadingState.isLoading} onPress={() => setModelsManagerOpen(true)} />
+            </AttachStep>
+          </AttachStep>
+        </AnimatedEntry>
+      );
+      case 'chats': return recentConversations.length > 0 ? (
+        <AnimatedEntry index={2} staggerMs={50} trigger={focusTrigger}>
+          <RecentConversations conversations={recentConversations} totalCount={conversations.length} focusTrigger={focusTrigger}
+            onContinueChat={continueChat} onSeeAll={() => navigation.navigate('ChatsTab')} />
+        </AnimatedEntry>
+      ) : null;
+      case 'continue': return <ContinueCard navigation={navigation} />;
+      case 'projects': return <HomeProjectsSection navigation={navigation as any} />;
+      case 'agents': return <HomeAgentsSection navigation={navigation as any} />;
+      case 'tasks': return <HomeTasksSection navigation={navigation as any} />;
+      case 'shortcuts': return <>{galleryCard}<HomeShortcutsCard navigation={navigation} /></>;
+      case 'reminders': return (
+        <>
+          <ReviewDueCard onOpen={(projectId) => navigation.navigate('Study', { projectId })} />
+          <BackupReminderCard onOpenSettings={() => navigation.navigate('SettingsTab')} />
+        </>
+      );
+      case 'tools': return (
+        <HomeToolsSection>
+          {toolRow(['MusicStudio', 'music', 'Music Studio', 'Pick a style and a small band plays an original tune', 'home-music-studio'])}
+          {toolRow(['Recorder', 'mic', 'Recorder', 'Record a conversation, get a transcript with speakers', 'home-recorder'])}
+          {toolRow(['Language', 'book', 'Learn a language', 'Lessons, games, stories and practice calls', 'home-language'])}
+          {toolRow(['Topics', 'compass', 'Learn a topic', 'Accounting, coding, history: a board designed for it', 'home-topics'])}
+          <HomeToolTiles />
+        </HomeToolsSection>
+      );
+      default: return null;
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View testID="home-screen" style={styles.scrollView}>
@@ -158,36 +230,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               <Text style={styles.title}>Atlantis</Text>
               {showIcon && <PulsatingIcon onPress={openSheet} />}
             </View>
+            <View style={headerActions}>
+              <AnimatedPressable onPress={() => navigation.navigate('Search')} hapticType="selection" testID="home-search"
+                accessibilityRole="button" accessibilityLabel="Search chats, settings, models and projects" style={headerButton}>
+                <Icon name="search" size={20} color={colors.text} />
+              </AnimatedPressable>
+              <AnimatedPressable onPress={() => setCustomizing((v) => !v)} hapticType="selection" testID="home-customize-button"
+                accessibilityRole="button" accessibilityLabel="Customize Home" style={headerButton}>
+                <Icon name="sliders" size={20} color={customizing ? colors.primary : colors.text} />
+              </AnimatedPressable>
+            </View>
           </View>
+
+          {customizing && <HomeCustomizePanel onDone={() => setCustomizing(false)} />}
 
           <FirstRunChecklist onStepPress={handleFirstRunStep} />
 
-          {/* Collapsed Models summary - tap to open the manager sheet. Both the
-              text (1) and image (13) tour steps anchor here now. */}
-          <TileGrid wide={wide.isWide}>
-          <AnimatedEntry index={0} staggerMs={50} trigger={focusTrigger}>
-            <AttachStep index={1} style={stretchStyle}>
-              <AttachStep index={13} style={stretchStyle}>
-                <ModelsSummaryRow
-                  labels={modelLabels}
-                  counts={modelCounts}
-                  isLoading={loadingState.isLoading}
-                  onPress={() => setModelsManagerOpen(true)}
-                />
-              </AttachStep>
-            </AttachStep>
-          </AnimatedEntry>
-
-          <AnimatedPressable style={styles.galleryCard} onPress={() => navigation.navigate('Search')} hapticType="selection" testID="home-search">
-            <Icon name="search" size={18} color={colors.primary} />
-            <View style={styles.galleryCardInfo}>
-              <Text style={styles.galleryCardTitle}>Search</Text>
-              <Text style={styles.galleryCardMeta}>Chats, settings, models and projects</Text>
-            </View>
-            <Icon name="chevron-right" size={16} color={colors.textMuted} />
-          </AnimatedPressable>
-
-          {/* New Chat Button */}
+          {/* Starting a conversation is always first; the sections below follow the person's order (Customize). */}
           {
             (activeTextModel || activeImageModelId) ? (
               <Button
@@ -223,104 +282,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             )
           }
 
-          {/* Recent Conversations */}
-          {
-            recentConversations.length > 0 && (
-              <AnimatedEntry index={2} staggerMs={50} trigger={focusTrigger}>
-                <RecentConversations
-                  conversations={recentConversations}
-                  totalCount={conversations.length}
-                  focusTrigger={focusTrigger}
-                  onContinueChat={continueChat}
-                  onSeeAll={() => navigation.navigate('ChatsTab')}
-                />
-              </AnimatedEntry>
-            )
-          }
-
-          <ContinueCard navigation={navigation} />
-
-          <HomeShortcutsCard navigation={navigation} />
-
-          <ReviewDueCard onOpen={(projectId) => navigation.navigate('Study', { projectId })} />
-
-          <BackupReminderCard onOpenSettings={() => navigation.navigate('SettingsTab')} />
-
-          <AnimatedPressable style={styles.galleryCard} onPress={() => navigation.navigate('MusicStudio')}
-            hapticType="selection" testID="home-music-studio">
-            <Icon name="music" size={18} color={colors.primary} />
-            <View style={styles.galleryCardInfo}>
-              <Text style={styles.galleryCardTitle}>Music Studio</Text>
-              <Text style={styles.galleryCardMeta}>Pick a style and a small band plays an original tune</Text>
-            </View>
-            <Icon name="chevron-right" size={16} color={colors.textMuted} />
-          </AnimatedPressable>
-
-          {/* Recorder: record a conversation, get a transcript with speakers */}
-          <AnimatedPressable
-            style={styles.galleryCard}
-            onPress={() => navigation.navigate('Recorder')}
-            hapticType="selection"
-            testID="home-recorder"
-          >
-            <Icon name="mic" size={18} color={colors.primary} />
-            <View style={styles.galleryCardInfo}>
-              <Text style={styles.galleryCardTitle}>Recorder</Text>
-              <Text style={styles.galleryCardMeta}>Record a conversation, get a transcript with speakers</Text>
-            </View>
-            <Icon name="chevron-right" size={16} color={colors.textMuted} />
-          </AnimatedPressable>
-
-          {/* Learn a language: lessons, games and practice calls */}
-          <AnimatedPressable
-            style={styles.galleryCard}
-            onPress={() => navigation.navigate('Language')}
-            hapticType="selection"
-            testID="home-language"
-          >
-            <Icon name="book" size={18} color={colors.primary} />
-            <View style={styles.galleryCardInfo}>
-              <Text style={styles.galleryCardTitle}>Learn a language</Text>
-              <Text style={styles.galleryCardMeta}>Lessons, games, stories and practice calls</Text>
-            </View>
-            <Icon name="chevron-right" size={16} color={colors.textMuted} />
-          </AnimatedPressable>
-
-          {/* Learn any topic on a board the AI designs */}
-          <AnimatedPressable
-            style={styles.galleryCard}
-            onPress={() => navigation.navigate('Topics')}
-            hapticType="selection"
-            testID="home-topics"
-          >
-            <Icon name="compass" size={18} color={colors.primary} />
-            <View style={styles.galleryCardInfo}>
-              <Text style={styles.galleryCardTitle}>Learn a topic</Text>
-              <Text style={styles.galleryCardMeta}>Accounting, coding, history: a board designed for it</Text>
-            </View>
-            <Icon name="chevron-right" size={16} color={colors.textMuted} />
-          </AnimatedPressable>
-
-          <HomeToolTiles />
-
-          {/* Image Gallery */}
-          <AnimatedPressable
-            style={styles.galleryCard}
-            onPress={() => navigation.navigate('Gallery')}
-            hapticType="selection"
-          >
-            <Icon name="grid" size={18} color={colors.primary} />
-            <View style={styles.galleryCardInfo}>
-              <Text style={styles.galleryCardTitle}>Image Gallery</Text>
-              <Text style={styles.galleryCardMeta}>
-                {generatedImages.length} {generatedImages.length === 1 ? 'image' : 'images'}
-              </Text>
-            </View>
-            <Icon name="chevron-right" size={16} color={colors.textMuted} />
-          </AnimatedPressable>
-
-          {/* Model Stats row removed - the per-type counts now live in the Models
-              card above, and the chat count sits next to "See all". */}
+          <TileGrid wide={wide.isWide}>
+          {homeSections.map((id) => <React.Fragment key={id}>{renderSection(id)}</React.Fragment>)}
           </TileGrid>
         </ScrollView >
       </View >

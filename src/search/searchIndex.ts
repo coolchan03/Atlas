@@ -64,7 +64,7 @@ const DESTINATIONS: Destination[] = [
   { title: 'Planner', route: 'Planner', icon: 'calendar', keywords: 'exam dates study schedule day by day plan' },
   { title: 'Multi-step helpers', route: 'Workflows', icon: 'list', keywords: 'helper workflow steps bank statement recipe split bill calculator reply writer' },
   { title: 'Scheduled tasks', route: 'Schedule', icon: 'clock', keywords: 'schedule remind later repeat daily task alarm automatic background messages outgoing incoming overnight while i sleep night coding loop mini app book prototype' },
-  { title: 'Atlantis tools', route: 'AtlasHub', icon: 'compass', keywords: 'hub maps phrases compass off-grid emergency survival' },
+  { title: 'Atlas agent', route: 'AtlasHub', icon: 'life-buoy', keywords: 'atlas hub maps phrases compass off-grid offline library emergency survival preparedness' },
   { title: 'Sensors', route: 'Sensors', icon: 'cpu', keywords: 'gps pressure light motion accelerometer sensors phone' },
   { title: 'Tools', route: 'Tools', icon: 'tool', keywords: 'web search calculator tools enable' },
   { title: 'Task center', route: 'TaskCenter', icon: 'activity', keywords: 'running tasks download jobs status cancel' },
