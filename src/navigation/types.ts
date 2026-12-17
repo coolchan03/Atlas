@@ -115,7 +115,7 @@ export type RootStackParamList = {
   Health: undefined;
   AssistantAccess: undefined;
   BackgroundSettings: undefined;
-  TaskCenter: undefined;
+  TaskCenter: { projectId?: string } | undefined;
   BriefingPaper: { createdAt: number };
   NoiseMeter: undefined;
   MetalDetector: undefined;

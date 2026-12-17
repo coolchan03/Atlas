@@ -20,6 +20,7 @@ import { PracticeScreen } from './practice/PracticeScreen';
 import { TelegramScreen } from './messaging/TelegramScreen';
 import './widgets/host/builtin';
 import './artifacts/editors/register';
+import './toolsLibrary/register';
 import { startUnsavedWindowGuard } from './shell/unsavedChanges';
 import { setPaneUnsavedReporter } from './artifacts/editors/paneUnsaved';
 import { useUnsavedInPane } from './tablet/unsavedInPane';

@@ -60,7 +60,7 @@ export async function addFilesToProject(o: {
   const { projectId, files, onProgress, index = (p) => ragService.indexDocument(p) } = o;
   const project = useProjectStore.getState().projects.find((p) => p.id === projectId);
   const protectedScope = !!(project?.pinVerifier || project?.protectedBlob);
-  const result = await trackTask({ type: 'import', title: `Adding ${files.length} file${files.length === 1 ? '' : 's'} to ${project?.name ?? 'a project'}`, protectedScope, retryable: true }, async (ctl) => {
+  const result = await trackTask({ type: 'import', title: `Adding ${files.length} file${files.length === 1 ? '' : 's'} to ${project?.name ?? 'a project'}`, protectedScope, retryable: true, link: { label: 'Open the project', route: 'ProjectDetail', params: { projectId } } }, async (ctl) => {
     const existing: Array<{ name: string; path?: string }> = await ragService.getDocumentsByProject(projectId);
     const have = new Set(existing.map((d) => d.name));
     const out: AddResult = { added: [], skipped: [], failed: [] };

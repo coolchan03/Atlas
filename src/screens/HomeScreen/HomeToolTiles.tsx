@@ -32,6 +32,19 @@ const TOOLS = [
   { screen: 'People', icon: 'users', title: 'People', meta: 'Who to keep in touch with, what was said, what to do next', id: 'home-people' },
   { screen: 'Database', icon: 'database', title: 'Database browser', meta: 'Open a SQLite file and read its tables. Read only', id: 'home-database', windowsOnly: true },
   { screen: 'Browser', icon: 'globe', title: 'Browser', meta: 'Log in to a site yourself; watch and allow what Atlantis does on it', id: 'home-browser' },
+  // These were on the old Atlas screen; Atlas's workspace now keeps only preparedness and emergency tools.
+  { screen: 'AskDocument', icon: 'file-text', title: 'Ask a document', meta: 'Questions about one long file, answered from its passages', id: 'home-ask-document' },
+  { screen: 'LongRun', icon: 'layers', title: 'Long run', meta: 'Many documents, one job, worked through while you are away', id: 'home-long-run' },
+  { screen: 'AskNotes', icon: 'search', title: 'Ask my notes', meta: 'Questions about your journal, chats, recordings and trips', id: 'home-ask-notes' },
+  { screen: 'Journal', icon: 'edit-3', title: 'Journal', meta: 'A private page for each day', id: 'home-journal' },
+  { screen: 'TimeCapsule', icon: 'archive', title: 'Time capsule', meta: 'A letter that opens on a date you choose', id: 'home-time-capsule' },
+  { screen: 'Trip', icon: 'briefcase', title: 'Trip kit', meta: 'Language, money, phrases and packing for a trip', id: 'home-trip' },
+  { screen: 'Formula', icon: 'percent', title: 'Formula helper', meta: 'A spreadsheet formula, tried on your rows', id: 'home-formula' },
+  { screen: 'PhotoStudio', icon: 'camera', title: 'Photo studio', meta: 'A narrator for any photo, a time machine, and sketch to picture', id: 'home-photo-studio' },
+  { screen: 'Roundtable', icon: 'message-circle', title: 'Roundtable', meta: 'Roles debate, work a problem, attack your plan or teach you', id: 'home-roundtable' },
+  { screen: 'Teams', icon: 'users', title: 'Teams', meta: 'Two or more agents review each other in rounds', id: 'home-teams' },
+  { screen: 'TeachBack', icon: 'users', title: 'Teach it back', meta: 'Explain a topic and see which key points you missed', id: 'home-teach-back' },
+  { screen: 'Radio', icon: 'radio', title: 'AI radio', meta: 'Endless songs with poems read over them', id: 'home-radio' },
 ] as const;
 
 type ToolTile = { screen?: string; action?: 'coding-chat' | 'resume-coding'; project?: { id: string; name: string }; icon: string; title: string; meta: string; id: string; windowsOnly?: boolean };

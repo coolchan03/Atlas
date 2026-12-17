@@ -12,6 +12,9 @@ import { useChatOptions } from '../components/ChatOptions';
 import { useChatPrefs, useVaultSession, visibleConversations } from '../atlasTools/chatPrefs';
 import Icon from 'react-native-vector-icons/Feather';
 import { projectType } from '../projects/projectTypes';
+import { projectLayout, type ProjectPanel, type ProjectTool } from '../projects/projectWorkspace';
+import { startCodingChat } from '../chats/startCodingChat';
+import { ProjectToolsPanel, ProjectMoreToggle, ProjectPinnedTools, ProjectOverview } from '../projects/ProjectWorkspacePanels';
 import { Button } from '../components/Button';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
 import { useTheme, useThemedStyles } from '../theme';
@@ -58,6 +61,7 @@ export const ProjectDetailScreen: React.FC = () => {
   const route = useRoute<RouteProps>();
   const { projectId } = route.params;
   const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
+  const [showMore, setShowMore] = useState(false);
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
@@ -98,6 +102,13 @@ export const ProjectDetailScreen: React.FC = () => {
       const newConversationId = createConversation(modelId, undefined, projectId);
       navigation.navigate('Chat', { conversationId: newConversationId, projectId, ...(starter ? { starter } : {}) });
     }
+  };
+
+  const openProjectTool = (t: ProjectTool) => {
+    if (t.route) { (navigation as any).navigate(t.route, { ...t.params, projectId }); return; }
+    if (!hasModels) { setAlertState(showAlert('No Model', 'Please download a model first from the Models tab.')); return; }
+    const id = startCodingChat(activeTextModelId || activeModelId || downloadedModels[0]?.id, projectId);
+    if (id) navigation.navigate('Chat', { conversationId: id, projectId });
   };
 
   const saveProjectMarkdown = () => {
@@ -169,45 +180,8 @@ export const ProjectDetailScreen: React.FC = () => {
     );
   }
 
-  return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <ProjectPinGate projectId={projectId} />
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
-          <Icon name="arrow-left" size={20} color={colors.text} />
-        </TouchableOpacity>
-        <View style={styles.headerCenter}>
-          <View style={styles.projectIcon}>
-            <Text style={styles.projectIconText}>
-              {project.name.charAt(0).toUpperCase()}
-            </Text>
-          </View>
-          <Text style={styles.headerTitle} numberOfLines={1}>{project.name}</Text>
-        </View>
-        <TouchableOpacity accessibilityLabel="Edit" onPress={() => navigation.navigate('ProjectEdit', { projectId })} style={styles.editButton}>
-          <Icon name="edit-2" size={16} color={colors.textSecondary} />
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.pageBody} testID="project-detail-scroll">
-      {project.course === 'language' && <LanguageCourseCard />}
-
-      {project.kind === 'business' && (
-        <TouchableOpacity
-          onPress={() => (navigation as any).navigate('MyPractice', { projectId })}
-          style={[literalStyles.s5, { borderColor: colors.primary }]}
-          accessibilityRole="button" testID="project-business-practice"
-        >
-          <Icon name="briefcase" size={20} color={colors.primary} />
-          <View style={literalStyles.s2}>
-            <Text style={[{ color: colors.text }, literalStyles.s6]}>Clients and leads</Text>
-            <Text style={[{ color: colors.textSecondary }, literalStyles.s7]}>A project-only pipeline, deadlines, time, invoices, letters and pricing</Text>
-          </View>
-          <Icon name="chevron-right" size={18} color={colors.textMuted} />
-        </TouchableOpacity>
-      )}
-
+  const startsPanel = (
+    <>
       {projectType(project.kind).starts.length > 0 && (
         <View style={styles.startsWrap} testID="project-quick-starts">
           <Text style={styles.startsLabel}>{projectType(project.kind).name} quick starts</Text>
@@ -227,8 +201,10 @@ export const ProjectDetailScreen: React.FC = () => {
           </ScrollView>
         </View>
       )}
-
-      {/* Atlas: NotebookLM-style study tools for this project's documents */}
+    </>
+  );
+  const studyPanel = (
+    <>
       <TouchableOpacity
         onPress={() => navigation.navigate('Study', { projectId })}
         style={[literalStyles.s1, { backgroundColor: colors.primary }]}
@@ -240,7 +216,10 @@ export const ProjectDetailScreen: React.FC = () => {
         </View>
         <Icon name="chevron-right" size={18} color="#fff" />
       </TouchableOpacity>
-
+    </>
+  );
+  const notebookPanel = (
+    <>
       <TouchableOpacity
         onPress={() => navigation.navigate('ProjectDocument', { projectId, name: `Research notebook ${new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '-')}`, template: 'research-notebook' })}
         style={[literalStyles.s5, { borderColor: colors.primary }]}
@@ -253,8 +232,10 @@ export const ProjectDetailScreen: React.FC = () => {
         </View>
         <Icon name="chevron-right" size={18} color={colors.textMuted} />
       </TouchableOpacity>
-
-      {/* Courses: a subject learned on a board, built from this project's documents */}
+    </>
+  );
+  const coursesPanel = (
+    <>
       <TouchableOpacity
         onPress={() => navigation.navigate('Topics', { projectId, topic: project?.name })}
         style={[literalStyles.s5, { borderColor: colors.primary }]}
@@ -267,15 +248,10 @@ export const ProjectDetailScreen: React.FC = () => {
         </View>
         <Icon name="chevron-right" size={18} color={colors.textMuted} />
       </TouchableOpacity>
-
-      {project && (project.githubFolder || project.githubRepo) ? <GitHubRepoSection project={project} /> : null}
-      <FolderContents projectId={projectId} onOpen={(id) => navigation.push('ProjectDetail', { projectId: id })} onNew={(parentId) => navigation.navigate('ProjectEdit', { parentId })} />
-
-      <ProjectSnapshotsSection projectId={projectId} setAlertState={setAlertState} />
-      <ProjectPinnedSection projectId={projectId} />
-      <ProjectActionsSection projectId={projectId} />
-
-      <View style={styles.sectionsContainer}>
+    </>
+  );
+  const knowledgePanel = (
+    <>
         {/* Knowledge Base Section */}
         <View style={styles.sectionHalf}>
           <KnowledgeBaseSection
@@ -289,7 +265,10 @@ export const ProjectDetailScreen: React.FC = () => {
               : navigation.navigate('DocumentPreview', { filePath: doc.path, fileName: doc.name, fileSize: doc.size }))}
           />
         </View>
-
+    </>
+  );
+  const chatsPanel = (
+    <>
         {/* Chats Section */}
         <View style={styles.sectionHalf}>
           <TouchableOpacity
@@ -345,7 +324,61 @@ export const ProjectDetailScreen: React.FC = () => {
             )}
           </ScrollView>
         </View>
+    </>
+  );
+  const layout = projectLayout(project.kind);
+  const toolsPanel = <ProjectToolsPanel title={layout.title} tools={layout.tools} onOpen={openProjectTool} />;
+  const panel = (id: ProjectPanel): React.ReactNode => {
+    switch (id) {
+      case 'overview': return <ProjectOverview projectId={projectId} />;
+      case 'tools': return toolsPanel;
+      case 'widgets': return <ProjectPinnedTools projectId={projectId} projectName={project.name} />;
+      case 'starts': return startsPanel;
+      case 'study': return studyPanel;
+      case 'notebook': return notebookPanel;
+      case 'courses': return coursesPanel;
+      case 'github': return project && (project.githubFolder || project.githubRepo) ? <GitHubRepoSection project={project} /> : null;
+      case 'folders': return <FolderContents projectId={projectId} onOpen={(pid) => navigation.push('ProjectDetail', { projectId: pid })} onNew={(parentId) => navigation.navigate('ProjectEdit', { parentId })} />;
+      case 'snapshots': return <ProjectSnapshotsSection projectId={projectId} setAlertState={setAlertState} />;
+      case 'pinned': return <ProjectPinnedSection projectId={projectId} />;
+      case 'actions': return <ProjectActionsSection projectId={projectId} />;
+      case 'conversations': return (
+        <View style={styles.sectionsContainer}>
+          {layout.chatsFirst ? <>{chatsPanel}{knowledgePanel}</> : <>{knowledgePanel}{chatsPanel}</>}
+        </View>
+      );
+      default: return null;
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ProjectPinGate projectId={projectId} />
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton}>
+          <Icon name="arrow-left" size={20} color={colors.text} />
+        </TouchableOpacity>
+        <View style={styles.headerCenter}>
+          <View style={styles.projectIcon}>
+            <Text style={styles.projectIconText}>
+              {project.name.charAt(0).toUpperCase()}
+            </Text>
+          </View>
+          <Text style={styles.headerTitle} numberOfLines={1}>{project.name}</Text>
+        </View>
+        <TouchableOpacity accessibilityLabel="Edit" onPress={() => navigation.navigate('ProjectEdit', { projectId })} style={styles.editButton}>
+          <Icon name="edit-2" size={16} color={colors.textSecondary} />
+        </TouchableOpacity>
       </View>
+
+      <ScrollView contentContainerStyle={styles.pageBody} testID="project-detail-scroll">
+      {project.course === 'language' && <LanguageCourseCard />}
+
+      {layout.primary.map((id) => <React.Fragment key={id}>{panel(id)}</React.Fragment>)}
+
+      <ProjectMoreToggle open={showMore} onToggle={() => setShowMore((v) => !v)} />
+      {showMore ? layout.secondary.map((id) => <React.Fragment key={id}>{panel(id)}</React.Fragment>) : null}
 
       {/* One footer holds both actions, so they share a single border and spacing. */}
       <View style={styles.footer}>
