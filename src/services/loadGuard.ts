@@ -12,6 +12,7 @@
  * optional machinery (picture file, MTP drafting, cache and flash settings, GPU/NPU) to switch on for the next load.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import DeviceInfo from 'react-native-device-info';
 import logger from '../utils/logger';
 import { flushAppLog } from '../utils/appLog';
 import { __resetExitReasonsForTests, explainExit, isBenignExit, noteLastExit } from './exitReasons';
@@ -21,6 +22,18 @@ const STORAGE_KEY = '@atlas/loadGuard.v1';
 const CRASH_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_CRASH_RECORDS = 40;
 const MAX_FAILURES = 12;
+
+/**
+ * The installed app's version and build, e.g. "0.0.266+576". A crash recorded under another build says nothing about
+ * this one (a native fix may have landed since), so records from other builds are dropped. Empty when unknown.
+ */
+function currentBuild(): string {
+  try {
+    const version = DeviceInfo.getVersion?.() ?? '';
+    const build = DeviceInfo.getBuildNumber?.() ?? '';
+    return version ? `${version}${build ? '+'.concat(String(build)) : ''}` : '';
+  } catch { return ''; }
+}
 
 export type LoadStage = 'check' | 'init' | 'draft' | 'vision' | 'output-check' | 'vulkan' | 'reply';
 
@@ -59,6 +72,8 @@ interface Breadcrumb extends LoadConfig {
   gpuLayers?: number;
   /** The size of the prompt a reply was reading, so a crash on a long message says so. */
   prompt?: PromptSize;
+  /** The app build that wrote the breadcrumb. */
+  build?: string;
 }
 
 /** How big the prompt was: characters and messages, after the context window was managed. */
@@ -79,6 +94,8 @@ export interface CrashRecord extends LoadConfig {
   exitReason?: string;
   /** The prompt size of the reply that was being read when the run ended. */
   prompt?: PromptSize;
+  /** The app build the crash happened in. Records without one come from before builds were tracked. */
+  build?: string;
 }
 
 /** A load that failed in a way JS could see (not a crash). Kept so the failing operation can be explained later. */
@@ -139,7 +156,9 @@ function persist(): Promise<void> {
 }
 
 function prune(now: number): void {
-  const entries = Object.values(state.crashes).filter((c) => now - c.lastAt < CRASH_TTL_MS)
+  const build = currentBuild();
+  // After an update every configuration gets a fresh try: the crash may have been fixed in this build.
+  const entries = Object.values(state.crashes).filter((c) => now - c.lastAt < CRASH_TTL_MS && (!build || c.build === build))
     .sort((a, b) => b.lastAt - a.lastAt).slice(0, MAX_CRASH_RECORDS);
   state.crashes = Object.fromEntries(entries.map((c) => [c.signature, c]));
   state.failures = state.failures.slice(-MAX_FAILURES);
@@ -184,14 +203,19 @@ export function recoverFromPreviousRun(now: number = Date.now()): Promise<CrashR
           modelPath: crumb.modelPath, backend: crumb.backend, mtp: crumb.mtp, vision: crumb.vision, signature,
           cache: crumb.cache, flash: crumb.flash,
           stage: crumb.stage, count: (prev?.count ?? 0) + 1, lastAt: now,
-          contextLength: crumb.contextLength, gpuLayers: crumb.gpuLayers, exitReason: exitNote, prompt: crumb.prompt,
+          contextLength: crumb.contextLength, gpuLayers: crumb.gpuLayers, exitReason: exitNote, prompt: crumb.prompt, build: crumb.build,
         };
         state.crashes[signature] = recovered;
         state.inFlight = null;
         logger.error(`[LOAD-GUARD] the previous run ended while ${STAGE_LABEL[crumb.stage]} (${crumb.backend}${describeMemory(crumb)}, MTP ${crumb.mtp ? 'on' : 'off'}, pictures ${crumb.vision ? 'on' : 'off'}${crumb.contextLength ? ', context '.concat(String(crumb.contextLength)) : ''}): recorded as a crash${exitNote ? '; the system says '.concat(String(exitNote)) : ''}`);
       }
+      const before = Object.keys(state.crashes).length;
       prune(now);
-      if (crumb) await persist();
+      if (recovered && !state.crashes[recovered.signature]) {
+        logger.log('[LOAD-GUARD] that crash happened in an older build of Atlas, so it is not held against this one');
+        recovered = null;
+      }
+      if (crumb || Object.keys(state.crashes).length !== before) await persist();
     })();
   }
   return loaded.then(() => recovered);
@@ -200,7 +224,7 @@ export function recoverFromPreviousRun(now: number = Date.now()): Promise<CrashR
 /** Write the breadcrumb and WAIT until it is saved: call this immediately before a native step. */
 export async function enterStage(config: LoadConfig & { stage: LoadStage; contextLength?: number; gpuLayers?: number }): Promise<void> {
   await recoverFromPreviousRun();
-  state.inFlight = { ...config, startedAt: Date.now(), ...(config.stage === 'reply' && lastPrompt ? { prompt: lastPrompt } : {}) };
+  state.inFlight = { ...config, startedAt: Date.now(), build: currentBuild(), ...(config.stage === 'reply' && lastPrompt ? { prompt: lastPrompt } : {}) };
   // The rolling app log is written out first, so the lines just before a crash are on the phone when the next launch reads them.
   await flushAppLog();
   await persist();
@@ -284,6 +308,11 @@ export function planLoad(requested: LoadConfig, opts: { explicitBackend: boolean
       notes.push(`${why}, so this load uses an f16 cache with flash attention off${optional ? ' and leaves out '.concat(String(dropped)) : ''}. Your files and settings are untouched. To try them again, use Settings → Safe Model Loading → Forget crash history.`);
       return plan(safe, false);
     }
+  }
+  if (crash.stage === 'reply') {
+    // The load itself worked; the reply closed the app (often low memory on a long chat). Loading is never refused for that.
+    notes.push(`${why}, so this load leaves out the extras and keeps the cache small where it can. If it closes again, start a new chat or lower the context length in the model settings.`);
+    return plan({ ...requested, mtp: false, vision: false, ...(isRiskyMemory(requested) ? { cache: SAFE_CACHE, flash: false } : {}) }, false);
   }
   if (requested.backend !== cpuBackend) {
     const cpu = { ...requested, backend: cpuBackend, mtp: false, vision: false };
