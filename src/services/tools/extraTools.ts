@@ -22,6 +22,7 @@ import { SAVE_LINK_TOOL_SPECS } from '../../knowledge/saveLink';
 import { COMPANY_WATCH_TOOL_SPECS } from '../../watch/companyWatchTool';
 import { JOB_TOOL_SPECS } from '../../jobs/jobTool';
 import { PRACTICE_TOOL_SPECS } from '../../practice/practiceTool';
+import { WIDGET_TOOL_SPECS } from '../../widgets/host/widgetTool';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...SCREEN_TOOL_SPECS,
@@ -43,6 +44,7 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...PDF_FORM_TOOL_SPECS,
   ...JOB_TOOL_SPECS,
   ...PRACTICE_TOOL_SPECS,
+  ...WIDGET_TOOL_SPECS,
 ];
 
 /** Permission groups for these tools, shown with the other groups on the tools screen (chatTools.ts). */
@@ -55,6 +57,7 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'recall', label: 'Search earlier chats', hint: 'The AI looks through your earlier chats for past work and decisions (never locked or private ones)', tools: ['search_chats'] },
   { id: 'workplan', label: 'Work plan', hint: 'A written goal, steps and notes for a long task, kept outside the chat so nothing is lost', tools: ['work_plan'] },
   { id: 'tasklist', label: 'Task list', hint: 'A short list of steps for a coding job, ticked off as the work goes, shown in the chat', tools: ['coding_tasks'] },
+  { id: 'widgets', label: 'Open tools', hint: 'The AI can open a tool such as the calculator in the chat for you to use with its own controls. It cannot press anything in it', tools: ['open_widget'] },
   { id: 'canvaswidget', label: 'Canvas widget', hint: 'Design the free-form home-screen widget: shapes, text, icons, pictures, rings, gradients and live values. Asks before saving a design', tools: ['canvas_widget_show', 'design_canvas_widget'] },
   { id: 'pdfforms', label: 'PDF forms', hint: 'Read the fields of a PDF form and save a filled copy; the original is kept and signatures are left to you. Asks before saving', tools: ['pdf_form_fields', 'pdf_form_fill'] },
   { id: 'companywatch', label: 'Watch companies', hint: 'Follow a company\'s results (SEC filings) or the news about a competitor', tools: ['watch_company'] },
@@ -91,6 +94,7 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   job_applications: /\b(jobs?|applications?|applied|apply|posting|interviews?|recruiter|hiring|offer|resume|cv|cover letter)\b/i,
   practice_clients: /\b(clients?|leads?|practice|bookkeeping|engagement|billable|hours? (for|on)|log(ged)? \d+|deadlines?|due|filing|invoice)\b/i,
   watch_youtube_channel: /\b(youtube|channel|new videos?|subscribe|uploads?)\b/i,
+  open_widget: /\b(calculat\w*|calculator|add up|sum|total|work out|tool|widget)\b/i,
 };
 
 export const EXTRA_TOOL_IDS = new Set(EXTRA_TOOL_SPECS.map((s) => s.id));
@@ -120,6 +124,7 @@ const RUNNERS: Record<string, Runner> = {
   pdf_form_fill: (args) => (require('../../pdfForms/pdfFormTool') as typeof import('../../pdfForms/pdfFormTool')).runPdfFormTool('pdf_form_fill', args),
   job_applications: (args) => (require('../../jobs/jobTool') as typeof import('../../jobs/jobTool')).runJobTool(args),
   practice_clients: (args, c) => (require('../../practice/practiceTool') as typeof import('../../practice/practiceTool')).runPracticeTool(args, c?.projectId),
+  open_widget: (args, c) => (require('../../widgets/host/widgetTool') as typeof import('../../widgets/host/widgetTool')).runWidgetTool(args, c),
   open_in_vscode: (args) => (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args),
 };
 

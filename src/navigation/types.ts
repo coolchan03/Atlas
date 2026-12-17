@@ -26,6 +26,8 @@ export type RootStackParamList = {
   OfflineLibrary: undefined;
   OfflineFeed: undefined;
   WidgetDesigner: undefined;
+  /** One widget on its own screen: an instance already open elsewhere, or a new one of a widget. */
+  Widget: { instanceId?: string; widgetId?: string } | undefined;
   Database: undefined;
   People: undefined;
   CodeSandbox: undefined;
