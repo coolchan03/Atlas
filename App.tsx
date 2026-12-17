@@ -64,6 +64,7 @@ import { startAutomaticBackup } from './src/atlasTools/automaticBackup';
 import { refreshLastFix, refreshNearbyPOI } from './src/atlasMaps/locationNote';
 import { navigationRef } from './src/utils/navigationRef';
 import { startAppLinks, flushAppLink } from './src/navigation/appLinks';
+import { startDraftPrune } from './src/chats/draftPrune';
 import { registerAtlasHooks } from './src/bootstrap/atlasHooks';
 
 // Atlas: free read-aloud + voice mode + hands-free mode using the phone's own voice.
@@ -125,6 +126,7 @@ function App() {
   useEffect(() => { void noteLastExit(); }, []); // how the last run ended (Android keeps a record), written to the app log of every build
   useEffect(() => startShareIntake(), []);
   useEffect(() => startAppLinks(), []);
+  useEffect(() => startDraftPrune(), []); // drafts of private or deleted chats are not kept
   useEffect(() => startScheduler(), []);
   useEffect(() => { startNextUpWidget(); startWidgetSync(); startFeedWidget(); startCustomWidget(); startLiveAlerts(); startGitHubProjectSync(); }, []);
   useEffect(() => { sweepOldScratch().catch(logIgnored('App.tsx startup scratch sweep')); }, []);
