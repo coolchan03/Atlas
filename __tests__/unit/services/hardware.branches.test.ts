@@ -234,6 +234,18 @@ describe('HardwareService — branch coverage', () => {
       expect(usage.used).toBe(512 * 1024 * 1024);
     });
 
+    it('on the Windows app asks the host for the free memory now (no /proc there, and "used" is only the page heap)', async () => {
+      Platform.OS = 'android'; // what the web shims report
+      const g = globalThis as { atlasHost?: unknown };
+      g.atlasHost = { system: jest.fn(() => Promise.resolve({ totalMem: 32 * 1024 ** 3, freeMem: 9 * 1024 ** 3 })) };
+      try {
+        mockedDeviceInfo.getTotalMemory.mockResolvedValue(32 * 1024 ** 3);
+        mockedDeviceInfo.getUsedMemory.mockResolvedValue(200 * 1024 * 1024);
+        expect((await hardwareService.getAppMemoryUsage()).available).toBe(9 * 1024 ** 3);
+        expect(mockedRNFS.readFile).not.toHaveBeenCalled();
+      } finally { delete g.atlasHost; }
+    });
+
     it('prefers the per-process headroom the memory module reports', async () => {
       Platform.OS = 'android';
       (NativeModules as any).DeviceMemoryModule = { getMemoryInfo: jest.fn(() => Promise.resolve({ processAvailableBytes: 1536 * 1024 * 1024 })) };

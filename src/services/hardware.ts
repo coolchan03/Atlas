@@ -48,6 +48,16 @@ export function desktopHostCpus(): number | null {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
 }
 
+/** The Windows host's available memory now (desktop/lib/llama.cjs systemInfo, os.freemem()), or null off the desktop. */
+async function desktopFreeBytes(): Promise<number | null> {
+  const system = (globalThis as { atlasHost?: { system?: () => Promise<{ freeMem?: number } | null> } }).atlasHost?.system;
+  if (typeof system !== 'function') return null;
+  try {
+    const free = Number((await system())?.freeMem);
+    return Number.isFinite(free) && free > 0 ? free : null;
+  } catch { return null; }
+}
+
 class HardwareService {
   private cachedDeviceInfo: DeviceInfoType | null = null;
   private cachedSoCInfo: SoCInfo | null = null;
@@ -145,6 +155,10 @@ class HardwareService {
   }
 
   private async readSystemAvailableBytes(): Promise<number | null> {
+    // Windows app: the shims report 'android', but there is no /proc/meminfo and DeviceInfo's "used" is only the page's JS heap,
+    // so without this the gate saw nearly all RAM as free. The host's os.freemem() is the machine's available memory, read now.
+    const desktop = await desktopFreeBytes();
+    if (desktop !== null) return desktop;
     if (Platform.OS !== 'android') return null;
     try {
       const meminfo = await RNFS.readFile('/proc/meminfo', 'utf8');
