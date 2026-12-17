@@ -11,6 +11,7 @@ import {
   TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { usePageTopEdges } from '../phone/phoneTopBar';
 import { ScreenBackground } from '../components/ScreenBackground';
 import Icon from 'react-native-vector-icons/Feather';
 import { AttachStep } from 'react-native-spotlight-tour';
@@ -41,6 +42,7 @@ type NavigationProp = CompositeNavigationProp<
 >;
 
 export const SettingsScreen: React.FC = () => {
+  const pageEdges = usePageTopEdges();
   const navigation = useNavigation<NavigationProp>();
   const focusTrigger = useFocusTrigger();
   const { colors } = useTheme();
@@ -75,7 +77,7 @@ export const SettingsScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={pageEdges}>
       <ScreenBackground screenKey="Settings" />
       <View style={styles.header}>
         <Text style={styles.title}>Settings</Text>

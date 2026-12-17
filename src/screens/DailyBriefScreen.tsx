@@ -3,6 +3,7 @@ import { OfflineNote } from '../components/OfflineNote';
 import { NudgesCard } from '../components/NudgesCard';
 import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { usePageTopEdges } from '../phone/phoneTopBar';
 import { ScreenBackground } from '../components/ScreenBackground';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -68,6 +69,7 @@ const TodayAudio: React.FC<{ createdAt: number; title: string }> = ({ createdAt,
 
 /** A short spoken news show about your interests, made from real headlines of the day. */
 export const DailyBriefScreen: React.FC = () => {
+  const pageEdges = usePageTopEdges();
   const units = useUnits();
   const navigation = useNavigation<any>();
   // On the bottom bar it is a tab page (no back arrow); from the Atlas hub it is a pushed page.
@@ -117,7 +119,7 @@ export const DailyBriefScreen: React.FC = () => {
   const chipText = (on: boolean) => (on ? styles.chipTextOn : styles.chipText);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={pageEdges}>
       <ScreenBackground screenKey="DailyBrief" />
       <View style={styles.header}>
         {!asTab && (

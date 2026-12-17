@@ -1,12 +1,13 @@
 /**
- * Agents destination: the agent directory (UI/UX spec part 10). Atlas, the built-in emergency agent, has its own card at
- * the top that opens its workspace; the emergency shortcut stays one tap away. Every other agent gets a card with what it
+ * Agents destination: the agent directory (UI/UX spec part 10). Atlas, the built-in emergency agent, has its own quiet card
+ * below your agents that opens its workspace; the emergency shortcut in the top bar stays one tap away. Every other agent gets a card with what it
  * is for, what it can use (more on request), and Chat / Settings. Cards sit in one column on a phone and two or three
  * on wider windows; the same screen serves the phone bar, the tablet rail and the desktop sidebar.
  */
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { usePageTopEdges } from '../phone/phoneTopBar';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SIZES, SPACING, TYPOGRAPHY, radius, widthClassFor } from '../design/tokens';
@@ -15,7 +16,7 @@ import { AgentCard } from '../agents/AgentCard';
 import { atlasAgent, directorySections } from '../agents/agentDirectory';
 import { ATLAS_AGENT_ID } from '../agents/atlasWorkspace';
 import { DestinationList } from './DestinationList';
-import { go, goTab, openEmergency } from './destinations';
+import { go, goTab } from './destinations';
 
 const columns = (width: number): number => {
   const cls = widthClassFor(width);
@@ -26,9 +27,9 @@ const columns = (width: number): number => {
 const AtlasCard: React.FC<{ description?: string; active: boolean; onAsk: () => void }> = ({ description, active, onAsk }) => {
   const { colors, shape } = useTheme();
   return (
-    <View testID="atlas-agent-card" style={[styles.atlas, { backgroundColor: colors.surface, borderColor: colors.primary, borderRadius: radius('xl', shape.radius) }]}>
+    <View testID="atlas-agent-card" style={[styles.atlas, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius('xl', shape.radius) }]}>
       <View style={styles.atlasHead}>
-        <View style={[styles.atlasBadge, { borderColor: colors.primary }]}><Icon name="life-buoy" size={SIZES.icon.lg} color={colors.primary} /></View>
+        <View style={[styles.atlasBadge, { borderColor: colors.border }]}><Icon name="life-buoy" size={SIZES.icon.lg} color={colors.textSecondary} /></View>
         <View style={styles.flex}>
           <Text style={[styles.atlasName, { color: colors.text }]}>Atlas{active ? ' · active' : ''}</Text>
           <Text style={[styles.atlasDesc, { color: colors.textSecondary }]}>{description || 'Offline emergency, survival and field identification helper'}. Works with no internet.</Text>
@@ -36,12 +37,12 @@ const AtlasCard: React.FC<{ description?: string; active: boolean; onAsk: () => 
       </View>
       <View style={styles.atlasActions}>
         <Pressable testID="atlas-open-workspace" onPress={() => go('AtlasHub')} accessibilityRole="button" accessibilityLabel="Open the Atlas workspace"
-          style={[styles.btn, { backgroundColor: colors.primary, borderRadius: radius('md', shape.radius) }]}>
-          <Text style={[styles.btnText, { color: colors.background }]}>Open workspace</Text>
+          style={[styles.btn, styles.outline, { borderColor: colors.border, borderRadius: radius('md', shape.radius) }]}>
+          <Text style={[styles.btnText, { color: colors.text }]}>Open workspace</Text>
         </Pressable>
         <Pressable testID="atlas-ask-agent" onPress={onAsk} accessibilityRole="button" accessibilityLabel="Ask Atlas"
-          style={[styles.btn, styles.outline, { borderColor: colors.primary, borderRadius: radius('md', shape.radius) }]}>
-          <Text style={[styles.btnText, { color: colors.primary }]}>Ask Atlas</Text>
+          style={[styles.btn, styles.outline, { borderColor: colors.border, borderRadius: radius('md', shape.radius) }]}>
+          <Text style={[styles.btnText, { color: colors.text }]}>Ask Atlas</Text>
         </Pressable>
       </View>
     </View>
@@ -49,6 +50,7 @@ const AtlasCard: React.FC<{ description?: string; active: boolean; onAsk: () => 
 };
 
 export const AgentsScreen: React.FC = () => {
+  const pageEdges = usePageTopEdges();
   const { colors, shape } = useTheme();
   const { width } = useWindowDimensions();
   const cols = columns(width);
@@ -61,7 +63,7 @@ export const AgentsScreen: React.FC = () => {
   const chatWith = (id: string) => { setActiveAgent(id); goTab('ChatsTab'); };
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={pageEdges}>
       <ScrollView contentContainerStyle={styles.content} testID="agents-screen" keyboardShouldPersistTaps="handled">
         <View style={styles.titleRow}>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Agents</Text>
@@ -70,12 +72,6 @@ export const AgentsScreen: React.FC = () => {
             <Text style={[styles.btnText, { color: colors.primary }]}>New agent</Text>
           </Pressable>
         </View>
-
-        <DestinationList items={[
-          { id: 'emergency', title: 'Emergency', description: 'First aid and what to do now, offline', icon: 'alert-triangle', onPress: openEmergency, urgent: true },
-        ]} />
-
-        <AtlasCard description={atlas?.description} active={activeAgentId === ATLAS_AGENT_ID} onAsk={() => chatWith(ATLAS_AGENT_ID)} />
 
         <TextInput testID="agent-search" value={query} onChangeText={setQuery} placeholder="Find an agent" placeholderTextColor={colors.textMuted}
           accessibilityLabel="Find an agent" style={[styles.search, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius('md', shape.radius) }]} />
@@ -95,6 +91,9 @@ export const AgentsScreen: React.FC = () => {
           </View>
         ))}
         {query.trim() && !sections.length ? <Text testID="agents-no-match" style={[styles.hint, { color: colors.textMuted }]}>No agent matches "{query.trim()}".</Text> : null}
+
+        {/* Atlas, the offline emergency agent, sits below your own agents in quiet colours; the top bar keeps the one-tap shortcut. */}
+        <AtlasCard description={atlas?.description} active={activeAgentId === ATLAS_AGENT_ID} onAsk={() => chatWith(ATLAS_AGENT_ID)} />
 
         <DestinationList heading="Working together" items={[
           { id: 'activity', title: 'Agent activity', description: 'What your agents did and are doing', icon: 'activity', onPress: () => go('AgentActivity') },

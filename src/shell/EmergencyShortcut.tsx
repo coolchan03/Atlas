@@ -1,7 +1,7 @@
 /**
  * The Atlas emergency shortcut: one tap to the offline emergency agent (Off-Grid Mode, Offline Library, first aid).
  * Every shell carries it: the phone top bar, the tablet rail, the desktop sidebar and the More and Agents pages.
- * It works offline because it only opens a local screen.
+ * It works offline because it only opens a local screen. It is drawn in quiet colours: easy to find, not alarming.
  */
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
@@ -21,10 +21,10 @@ export const EmergencyShortcut: React.FC<{ variant?: 'icon' | 'row'; onPress?: (
       accessibilityHint="Opens the offline emergency agent"
       onPress={onPress}
       hitSlop={8}
-      style={[variant === 'row' ? styles.row : styles.icon, { borderColor: colors.error }]}
+      style={[variant === 'row' ? styles.row : styles.icon, { borderColor: colors.border }]}
     >
-      <Icon name="life-buoy" size={SIZES.icon.md} color={colors.error} />
-      {variant === 'row' ? <Text style={[styles.label, { color: colors.error }]}>Emergency</Text> : null}
+      <Icon name="life-buoy" size={SIZES.icon.md} color={colors.textSecondary} />
+      {variant === 'row' ? <Text style={[styles.label, { color: colors.text }]}>Emergency</Text> : null}
     </TouchableOpacity>
   );
 };

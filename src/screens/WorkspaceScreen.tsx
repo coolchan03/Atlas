@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { usePageTopEdges } from '../phone/phoneTopBar';
 import { useTheme } from '../theme';
 import { ProjectsScreen } from './ProjectsScreen';
 import { AgentsScreen } from './AgentsScreen';
@@ -19,6 +20,7 @@ type WorkspaceSection = 'projects' | 'agents';
  * stays mounted too and is hidden rather than removed.
  */
 export const WorkspaceScreen: React.FC = () => {
+  const pageEdges = usePageTopEdges();
   const [section, setSection] = useState<WorkspaceSection>('projects');
   const [agentsSeen, setAgentsSeen] = useState(false);
   const { colors } = useTheme();
@@ -36,7 +38,7 @@ export const WorkspaceScreen: React.FC = () => {
     ]} />
   ) : undefined;
   return (
-    <SafeAreaView edges={['top']} style={[staticStyles.h4, { backgroundColor: colors.background }]} testID={projectsOnly ? 'workspace-phone' : undefined}>
+    <SafeAreaView edges={pageEdges} style={[staticStyles.h4, { backgroundColor: colors.background }]} testID={projectsOnly ? 'workspace-phone' : undefined}>
       {tabs && <WorkspaceTabs section={section} onPick={setSection} />}
       {!projectsOnly && <WorkspaceLinks onArtifacts={() => navigation.navigate('Artifacts')} onOrganize={() => setOrganizer(true)} />}
       <View testID={twoPane ? 'workspace-two-pane' : undefined} style={twoPane ? staticStyles.h2 : staticStyles.h8}>
