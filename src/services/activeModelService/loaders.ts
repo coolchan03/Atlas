@@ -102,7 +102,7 @@ export interface TextLoadContext {
 
 // Native load timeouts and orphan cleanup share the same gate across all engines.
 
-const fileNameOf = (p: string): string => p.substring(p.lastIndexOf('/') + 1);
+const fileNameOf = (p: string | undefined): string => String(p ?? '').substring(String(p ?? '').lastIndexOf('/') + 1);
 
 /** One log line per load with what decides whether it fits in time: file, size, the time limit and free memory. No chat content. */
 function noteLoadStart(model: DownloadedModel, timeoutMs: number): number {
