@@ -17,6 +17,7 @@ import { useDesktopLayout } from './desktopLayout';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { closeOtherTabs, closeTab, closeTabsToRight, openBeside, reopenClosedTab, showTab } from './workspaceActions';
 import { useStoresReady } from './storesReady';
+import { pruneTabScreens } from './tabScreens';
 import { presentItem } from './workspacePresentation';
 import { tabForRoute, tabKey, type WorkspaceTab } from './workspaceTabs';
 import { useCurrentRoute } from './useCurrentRoute';
@@ -100,6 +101,8 @@ export const WorkspaceTabs: React.FC = () => {
     const alive = tabs.filter((t) => tabAlive(t, { conversations, artifacts, instances }));
     if (alive.length !== tabs.length) useDesktopLayout.getState().setTabs(alive);
   }, [ready, tabs, conversations, artifacts, instances]);
+  // Each tab has its own screen; a closed tab's screen leaves the stack.
+  useEffect(() => { if (ready) pruneTabScreens(tabs); }, [ready, tabs, currentKey]);
 
   if (!tabs.length) return null;
 

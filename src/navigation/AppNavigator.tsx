@@ -106,7 +106,7 @@ import { TeamDetailScreen } from '../screens/TeamDetailScreen';
 import { SensorsScreen } from '../sensors/SensorsScreen';
 import { CallSetupScreen } from '../screens/CallSetupScreen';
 import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
-import { useRegisteredScreens } from './screenRegistry';
+import { useRegisteredScreens } from './screenRegistry'; import { tabScreenId } from '../windowsHost/tabScreens'; // Windows: one screen per tab
 import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
 import { useShellNav } from '../design/useShellNav';
 import { AppReducedMotion } from '../design/AppReducedMotion'; // the motion choice for every reanimated animation
@@ -415,8 +415,8 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="ModelTest" component={ModelTestScreen} />
         <RootStack.Screen name="DailyBrief" component={DailyBriefScreen} />
         <RootStack.Screen name="KnowledgeBase" component={BESIDE.KnowledgeBase} />
-        <RootStack.Screen name="ProjectDocument" component={BESIDE.ProjectDocument} />
-        <RootStack.Screen name="Artifacts" component={BESIDE.Artifacts} />
+        <RootStack.Screen name="ProjectDocument" component={BESIDE.ProjectDocument} getId={tabScreenId('ProjectDocument')} />
+        <RootStack.Screen name="Artifacts" component={BESIDE.Artifacts} getId={tabScreenId('Artifacts')} />
         <RootStack.Screen name="Recorder" component={RecorderScreen} />
         <RootStack.Screen name="RecordingDetail" component={RecordingDetailScreen} />
         <RootStack.Screen name="Language" component={LanguageScreen} />
@@ -477,7 +477,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="DownloadManager" component={DownloadManagerScreen} options={modalOptions} />
         <RootStack.Screen name="Gallery" component={GalleryScreen} options={modalOptions} />
         {registeredScreens.map(s => (
-          <RootStack.Screen key={s.name} name={s.name as any} component={s.component} />
+          <RootStack.Screen key={s.name} name={s.name as any} component={s.component} getId={tabScreenId(s.name)} />
         ))}
       </RootStack.Navigator>
       </WideNavLayout>
