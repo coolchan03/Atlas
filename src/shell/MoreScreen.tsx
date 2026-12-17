@@ -13,8 +13,9 @@ export const MoreScreen: React.FC = () => {
     { id: 'home', title: 'Home', description: 'Recent chats, projects and quick starts', icon: 'home', onPress: () => goTab('HomeTab') },
     { id: 'artifacts', title: 'Artifacts', description: 'Documents, code and widgets you made', icon: 'layers', onPress: () => go('Artifacts') },
     { id: 'tasks', title: 'Tasks', description: 'Scheduled and long-running tasks', icon: 'check-square', onPress: () => go('TaskCenter') },
-    { id: 'models', title: 'Models', description: 'Download, load and manage models', icon: 'cpu', onPress: () => goTab('ModelsTab') },
-    { id: 'knowledge', title: 'Memory and knowledge', description: 'What the assistant remembers and your notes', icon: 'database', onPress: () => go('Knowledge') },
+    { id: 'tools', title: 'Tools', description: 'Every tool and app, with favorites and pins', icon: 'grid', onPress: () => go('ToolsLibrary') },
+    { id: 'models', title: 'Model manager', description: 'Installed models, loading, memory use and downloads', icon: 'cpu', onPress: () => go('ModelManager') },
+    { id: 'knowledge', title: 'Memory and knowledge', description: 'What the assistant remembers and your notes', icon: 'database', onPress: () => go('MemoryCenter') },
   ];
   const settings: Destination[] = [
     { id: 'settings', title: 'Settings', description: 'Appearance, models, privacy and more', icon: 'settings', onPress: () => goTab('SettingsTab') },

@@ -14,7 +14,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { projectType } from '../projects/projectTypes';
 import { projectLayout, type ProjectPanel, type ProjectTool } from '../projects/projectWorkspace';
 import { startCodingChat } from '../chats/startCodingChat';
-import { ProjectToolsPanel, ProjectMoreToggle } from '../projects/ProjectWorkspacePanels';
+import { ProjectToolsPanel, ProjectMoreToggle, ProjectPinnedTools, ProjectOverview } from '../projects/ProjectWorkspacePanels';
 import { Button } from '../components/Button';
 import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
 import { useTheme, useThemedStyles } from '../theme';
@@ -330,7 +330,9 @@ export const ProjectDetailScreen: React.FC = () => {
   const toolsPanel = <ProjectToolsPanel title={layout.title} tools={layout.tools} onOpen={openProjectTool} />;
   const panel = (id: ProjectPanel): React.ReactNode => {
     switch (id) {
+      case 'overview': return <ProjectOverview projectId={projectId} />;
       case 'tools': return toolsPanel;
+      case 'widgets': return <ProjectPinnedTools projectId={projectId} projectName={project.name} />;
       case 'starts': return startsPanel;
       case 'study': return studyPanel;
       case 'notebook': return notebookPanel;

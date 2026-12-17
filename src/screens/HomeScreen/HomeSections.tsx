@@ -19,7 +19,7 @@ import {
 
 type Nav = { navigate: (screen: string, params?: object) => void };
 
-const Header: React.FC<{ title: string; action?: string; onAction?: () => void; testID?: string }> = ({ title, action, onAction, testID }) => {
+export const Header: React.FC<{ title: string; action?: string; onAction?: () => void; testID?: string }> = ({ title, action, onAction, testID }) => {
   const { colors } = useTheme();
   return (
     <View style={styles.header}>
@@ -33,7 +33,7 @@ const Header: React.FC<{ title: string; action?: string; onAction?: () => void; 
   );
 };
 
-const Item: React.FC<{ icon: string; title: string; sub?: string; onPress: () => void; testID: string; tone?: 'error' }> = ({ icon, title, sub, onPress, testID, tone }) => {
+export const Item: React.FC<{ icon: string; title: string; sub?: string; onPress: () => void; testID: string; tone?: 'error' }> = ({ icon, title, sub, onPress, testID, tone }) => {
   const { colors } = useTheme();
   return (
     <Pressable testID={testID} onPress={onPress} accessibilityRole="button" accessibilityLabel={title} accessibilityHint={sub}
@@ -48,7 +48,7 @@ const Item: React.FC<{ icon: string; title: string; sub?: string; onPress: () =>
   );
 };
 
-const Card: React.FC<{ children: React.ReactNode; testID: string }> = ({ children, testID }) => {
+export const Card: React.FC<{ children: React.ReactNode; testID: string }> = ({ children, testID }) => {
   const { colors, shape } = useTheme();
   return <View testID={testID} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius('lg', shape.radius) }]}>{children}</View>;
 };

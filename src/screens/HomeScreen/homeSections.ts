@@ -7,7 +7,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export type HomeSectionId = 'models' | 'chats' | 'continue' | 'projects' | 'agents' | 'tasks' | 'shortcuts' | 'reminders' | 'tools';
+export type HomeSectionId = 'models' | 'chats' | 'continue' | 'projects' | 'agents' | 'tasks' | 'pinned' | 'favorites' | 'artifacts' | 'shortcuts' | 'reminders' | 'tools';
 
 export interface HomeSectionDef { id: HomeSectionId; title: string; hint: string }
 
@@ -16,8 +16,11 @@ export const HOME_SECTIONS: HomeSectionDef[] = [
   { id: 'models', title: 'Model status', hint: 'Which models are loaded, and a tap to change them' },
   { id: 'chats', title: 'Recent conversations', hint: 'Pick up where you left off' },
   { id: 'tasks', title: 'Unfinished tasks', hint: 'Running, waiting and failed jobs' },
+  { id: 'pinned', title: 'Pinned tools', hint: 'Tools you pinned to Home, ready to use here' },
+  { id: 'favorites', title: 'Favorite tools', hint: 'Your starred and recently used tools' },
   { id: 'projects', title: 'Recent projects', hint: 'The projects you worked in last' },
   { id: 'agents', title: 'Agents', hint: 'Who answers, and a tap to switch' },
+  { id: 'artifacts', title: 'Recent artifacts', hint: 'Documents and code you made lately' },
   { id: 'continue', title: 'Continue learning', hint: 'Your course or lesson in progress' },
   { id: 'shortcuts', title: 'Shortcuts', hint: 'Home widgets and shortcuts you made' },
   { id: 'reminders', title: 'Reminders', hint: 'Reviews due and backup reminders' },
@@ -98,4 +101,13 @@ export function homeAgents<A extends { id: string; name: string; hidden?: boolea
   const atlas = agents.find((a) => a.id === 'atlas' && a.id !== activeId);
   const list = [...(active ? [active] : []), ...rest];
   return [...list.slice(0, atlas ? limit - 1 : limit), ...(atlas ? [atlas] : [])];
+}
+
+/** The newest artifacts by their latest revision, leaving out ones that belong to a locked project. */
+export function recentArtifacts<A extends { id: string; source?: { projectId?: string }; revisions: Array<{ createdAt: number }> }>(
+  artifacts: A[], lockedProjectIds: Set<string>, limit = 3,
+): A[] {
+  const latest = (a: A) => a.revisions.reduce((m, r) => Math.max(m, r.createdAt), 0);
+  return artifacts.filter((a) => !(a.source?.projectId && lockedProjectIds.has(a.source.projectId)))
+    .sort((a, b) => latest(b) - latest(a)).slice(0, limit);
 }

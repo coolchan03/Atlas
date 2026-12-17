@@ -9,6 +9,13 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY, SIZES, radius } from '../design/tokens';
 import type { ProjectTool } from './projectWorkspace';
+import { WidgetFrame } from '../widgets/host/WidgetFrame';
+import { pinnedIn, useWidgetInstances } from '../widgets/host/instances';
+import { go } from '../shell/destinations';
+import { useChatStore } from '../stores/chatStore';
+import { useArtifacts } from '../artifacts/store';
+import { useTasks } from '../tasks/taskRegistry';
+import { projectOverview } from './projectWorkspace';
 
 interface RowProps { icon: string; label: string; sub: string; testID: string; onPress: () => void; trailing?: string; expanded?: boolean }
 
@@ -41,6 +48,49 @@ export function ProjectToolsPanel({ title, tools, onOpen }: { title: string; too
   );
 }
 
+/** Tools pinned to this project, working inline, and a way to pin more from the Tools library. */
+export function ProjectPinnedTools({ projectId, projectName }: { projectId: string; projectName: string }) {
+  const { colors } = useTheme();
+  const place = `project:${projectId}`;
+  const instances = useWidgetInstances((s) => s.instances);
+  const pinned = pinnedIn(instances, place);
+  return (
+    <View style={styles.wrap} testID="project-pinned-tools">
+      {pinned.length ? <Text style={[styles.heading, { color: colors.textMuted }]}>Pinned tools</Text> : null}
+      {pinned.map((i) => <View key={i.id} style={styles.pin}><WidgetFrame instanceId={i.id} presentation="inline" pinPlace={place} /></View>)}
+      <Row icon="plus" label={pinned.length ? 'Pin another tool' : 'Pin a tool to this project'} sub="Calculator, documents, files and more, ready on this page"
+        testID="project-pin-tool" onPress={() => go('ToolsLibrary', { pinTo: place, projectName })} />
+    </View>
+  );
+}
+
+/** The project at a glance: its chats, artifacts, tasks and knowledge, each one tap from here. */
+export function ProjectOverview({ projectId }: { projectId: string }) {
+  const { colors, shape } = useTheme();
+  const conversations = useChatStore((s) => s.conversations);
+  const artifacts = useArtifacts((s) => s.artifacts);
+  const tasks = useTasks((s) => s.tasks);
+  const tiles = projectOverview(projectId, { conversations, artifacts, tasks });
+  const open: Record<string, () => void> = {
+    chats: () => go('Main', { screen: 'ChatsTab' }),
+    artifacts: () => go('Artifacts'),
+    tasks: () => go('TaskCenter'),
+    knowledge: () => go('KnowledgeBase', { projectId }),
+  };
+  return (
+    <View style={[styles.wrap, styles.tiles]} testID="project-overview">
+      {tiles.map((t) => (
+        <TouchableOpacity key={t.id} testID={`project-overview-${t.id}`} accessibilityRole="button" accessibilityLabel={`${t.label}: ${t.value}`} onPress={open[t.id]}
+          style={[styles.tile, { borderColor: colors.border, backgroundColor: colors.surface, borderRadius: radius('md', shape.radius) }]}>
+          <Icon name={t.icon} size={SIZES.icon.sm} color={colors.primary} />
+          <Text style={[styles.label, { color: colors.text }]}>{t.value}</Text>
+          <Text style={[styles.sub, { color: colors.textSecondary }]}>{t.label}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+
 export function ProjectMoreToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
     <View style={styles.wrap}>
@@ -58,4 +108,7 @@ const styles = StyleSheet.create({
   text: { marginLeft: SPACING.md, flex: 1 },
   label: { ...TYPOGRAPHY.body },
   sub: { ...TYPOGRAPHY.meta },
+  pin: { marginHorizontal: SPACING.lg },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: SPACING.lg },
+  tile: { flexGrow: 1, flexBasis: 120, borderWidth: StyleSheet.hairlineWidth, padding: SPACING.sm, gap: 2, minHeight: SIZES.touchTarget },
 });

@@ -19,6 +19,7 @@ import { JobsScreen } from './jobs/JobsScreen';
 import { PracticeScreen } from './practice/PracticeScreen';
 import { TelegramScreen } from './messaging/TelegramScreen';
 import './widgets/host/builtin';
+import './toolsLibrary/register';
 import { startUnsavedWindowGuard } from './shell/unsavedChanges';
 
 registerScreen({ name: 'Watchers', component: WatchersScreen });

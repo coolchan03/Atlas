@@ -18,7 +18,7 @@ export type ProjectPanel =
   | 'starts' // quick starts
   | 'conversations' // chats and the knowledge base, side by side when there is room
   | 'study' | 'notebook' | 'courses'
-  | 'github' | 'folders' | 'snapshots' | 'pinned' | 'actions';
+  | 'github' | 'folders' | 'snapshots' | 'pinned' | 'actions' | 'widgets' | 'overview';
 
 export interface ProjectTool {
   id: string;
@@ -64,13 +64,13 @@ const TOOLS: Record<ProjectFocus, ProjectTool[]> = {
   general: [TASKS],
 };
 
-const ALL: ProjectPanel[] = ['tools', 'starts', 'conversations', 'study', 'notebook', 'courses', 'github', 'folders', 'snapshots', 'pinned', 'actions'];
+const ALL: ProjectPanel[] = ['overview', 'tools', 'widgets', 'starts', 'conversations', 'study', 'notebook', 'courses', 'github', 'folders', 'snapshots', 'pinned', 'actions'];
 
 const PRIMARY: Record<ProjectFocus, ProjectPanel[]> = {
-  business: ['tools', 'starts', 'conversations', 'pinned', 'actions', 'folders'],
-  coding: ['tools', 'github', 'starts', 'conversations', 'actions', 'folders'],
-  learning: ['starts', 'study', 'conversations', 'notebook', 'courses', 'pinned', 'folders'],
-  general: ['starts', 'conversations', 'folders', 'tools', 'pinned', 'snapshots', 'actions'],
+  business: ['overview', 'tools', 'widgets', 'starts', 'conversations', 'pinned', 'actions', 'folders'],
+  coding: ['overview', 'tools', 'widgets', 'github', 'starts', 'conversations', 'actions', 'folders'],
+  learning: ['overview', 'starts', 'study', 'widgets', 'conversations', 'notebook', 'courses', 'pinned', 'folders'],
+  general: ['overview', 'starts', 'conversations', 'folders', 'tools', 'widgets', 'pinned', 'snapshots', 'actions'],
 };
 
 const TITLES: Record<ProjectFocus, string> = { business: 'Business workspace', coding: 'Code workspace', learning: 'Study workspace', general: 'Project tools' };
@@ -86,4 +86,23 @@ export function projectLayout(kind?: ProjectKind | string): ProjectLayout {
     tools: TOOLS[focus],
     chatsFirst: focus !== 'business',
   };
+}
+
+export interface OverviewTile { id: 'chats' | 'artifacts' | 'tasks' | 'knowledge'; label: string; value: string; icon: string }
+
+/** Counts for the project overview, from the stores the app already keeps. A task belongs to the project when its link says so. */
+export function projectOverview(projectId: string, { conversations, artifacts, tasks }: {
+  conversations: Array<{ projectId?: string | null }>;
+  artifacts: Array<{ source?: { projectId?: string } }>;
+  tasks: Array<{ status: string; link?: { params?: Record<string, unknown> } }>;
+}): OverviewTile[] {
+  const chats = conversations.filter((c) => c.projectId === projectId).length;
+  const made = artifacts.filter((a) => a.source?.projectId === projectId).length;
+  const working = tasks.filter((t) => t.link?.params?.projectId === projectId && (t.status === 'running' || t.status === 'queued')).length;
+  return [
+    { id: 'chats', label: chats === 1 ? 'Conversation' : 'Conversations', value: String(chats), icon: 'message-square' },
+    { id: 'artifacts', label: made === 1 ? 'Artifact' : 'Artifacts', value: String(made), icon: 'layers' },
+    { id: 'tasks', label: 'Running tasks', value: String(working), icon: 'check-square' },
+    { id: 'knowledge', label: 'Files and notes', value: 'Open', icon: 'book' },
+  ];
 }

@@ -78,13 +78,13 @@ describe('project workspaces', () => {
     expect(focusFor('general')).toBe('general');
   });
   it('leads business with its tools and general with its conversations, and keeps every panel reachable', () => {
-    expect(projectLayout('business').primary[0]).toBe('tools');
-    expect(projectLayout('general').primary[1]).toBe('conversations');
+    expect(projectLayout('business').primary.slice(0, 2)).toEqual(['overview', 'tools']);
+    expect(projectLayout('general').primary.slice(0, 3)).toEqual(['overview', 'starts', 'conversations']);
     for (const kind of ['business', 'coding', 'school', 'general'] as const) {
       const l = projectLayout(kind);
       const all = [...l.primary, ...l.secondary];
       expect(new Set(all).size).toBe(all.length);
-      for (const p of ['conversations', 'folders', 'snapshots', 'pinned', 'actions']) expect(all).toContain(p);
+      for (const p of ['overview', 'widgets', 'conversations', 'folders', 'snapshots', 'pinned', 'actions']) expect(all).toContain(p);
     }
   });
   it('gives coding projects a coding chat action and learning projects no empty tools row', () => {

@@ -20,6 +20,7 @@ import { AttachStep } from 'react-native-spotlight-tour';
 import Icon from 'react-native-vector-icons/Feather';
 import { useThemedStyles, useTheme } from '../../theme';
 import { createStyles } from './styles';
+import { HomePinnedSection, HomeFavoritesSection, HomeArtifactsSection } from './HomeLaunchpadSections';
 import { HomeToolTiles } from './HomeToolTiles';
 import { useHomeScreen, HomeScreenNavigationProp } from './hooks/useHomeScreen';
 import { useHomeScreenSpotlight } from './hooks/useHomeScreenSpotlight';
@@ -201,6 +202,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       case 'projects': return <HomeProjectsSection navigation={navigation as any} />;
       case 'agents': return <HomeAgentsSection navigation={navigation as any} />;
       case 'tasks': return <HomeTasksSection navigation={navigation as any} />;
+      case 'pinned': return <HomePinnedSection navigation={navigation as any} />;
+      case 'favorites': return <HomeFavoritesSection navigation={navigation as any} />;
+      case 'artifacts': return <HomeArtifactsSection navigation={navigation as any} />;
       case 'shortcuts': return <>{galleryCard}<HomeShortcutsCard navigation={navigation} /></>;
       case 'reminders': return (
         <>
