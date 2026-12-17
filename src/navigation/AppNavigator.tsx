@@ -109,6 +109,7 @@ import { CpaExamScreen, CpaPrepScreen } from '../cpa/CpaScreens';
 import { useRegisteredScreens } from './screenRegistry';
 import { NAV_ITEMS, TAB_LONG_PRESS, resolveShellNav, type NavItemId } from '../utils/navBar';
 import { useShellNav } from '../design/useShellNav';
+import { AppReducedMotion } from '../design/AppReducedMotion'; // the motion choice for every reanimated animation
 import { BESIDE, TabletChatRoute } from '../tablet/besideRoutes'; // on tablets and foldables, a pane beside the chat and the work screens
 import { useMotionReduced } from '../design/motion';
 import { MoreScreen, AgentsScreen } from '../shell';
@@ -475,6 +476,7 @@ export const AppNavigator: React.FC = () => {
         ))}
       </RootStack.Navigator>
       </WideNavLayout>
+      <AppReducedMotion />
     </SpotlightTourProvider>
   );
 };

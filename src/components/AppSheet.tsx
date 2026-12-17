@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useThemedStyles } from '../theme';
+import { useMotionReduced } from '../design/motion';
 import { createStyles } from './AppSheet.styles';
 
 /** On a wide window (a tablet, an unfolded phone) the sheet stays this wide and centered instead of stretching across the screen. */
@@ -123,6 +124,7 @@ export const AppSheet: React.FC<AppSheetProps> = ({
   const [modalVisible, setModalVisible] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const translateY = useRef(new Animated.Value(windowHeight)).current;
+  const still = useMotionReduced();
   const backdropOpacity = useRef(new Animated.Value(0)).current;
 
   // Keep onClose ref current for PanResponder
@@ -163,19 +165,19 @@ export const AppSheet: React.FC<AppSheetProps> = ({
     Animated.parallel([
       Animated.timing(translateY, {
         toValue: 0,
-        duration: 320,
+        duration: still ? 0 : 320,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(backdropOpacity, {
         toValue: Platform.OS === 'ios' ? 0.6 : 0.7,
-        duration: 250,
+        duration: still ? 0 : 250,
         useNativeDriver: true,
       }),
     ]).start(() => {
       backdropEnabled.current = true;
     });
-  }, [translateY, backdropOpacity]);
+  }, [translateY, backdropOpacity, still]);
 
   // Animate out then callback
   const animateOut = useCallback(
@@ -184,17 +186,17 @@ export const AppSheet: React.FC<AppSheetProps> = ({
       Animated.parallel([
         Animated.timing(translateY, {
           toValue: heightRef.current,
-          duration: 200,
+          duration: still ? 0 : 200,
           useNativeDriver: true,
         }),
         Animated.timing(backdropOpacity, {
           toValue: 0,
-          duration: 200,
+          duration: still ? 0 : 200,
           useNativeDriver: true,
         }),
       ]).start(() => cb?.());
     },
-    [translateY, backdropOpacity],
+    [translateY, backdropOpacity, still],
   );
 
   // Track whether we should animate on next onShow
