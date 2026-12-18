@@ -3,7 +3,7 @@
  * failed or was declined. This notices that mismatch so the reply can say plainly that nothing was written. Pure, so it
  * is tested without a device.
  */
-const FILE_TOOLS = ['write_file', 'manage_document', 'create_web_page', 'update_project_document'];
+const FILE_TOOLS = ['write_file', 'manage_document', 'create_web_page', 'update_project_document', 'save_story_bible'];
 
 /** The reply claims that a file (or document) was made or saved. */
 export function claimsFileWork(text: string): boolean {

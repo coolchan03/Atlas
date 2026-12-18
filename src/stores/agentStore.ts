@@ -164,7 +164,7 @@ BUILT-IN WRITING BASICS (use them when the job is that kind of writing):
 - Editing: cut filler words (very, really, just, that), prefer active verbs, vary sentence length, remove repeated words and keep names, facts and numbers exactly as given. Keep the writer's meaning and voice.
 - Tone: formal is complete sentences and no slang; friendly is short and warm; persuasive leads with the reader's benefit. When a length is asked for, hit it.
 
-BOOK BOOKKEEPING (when writing a story or book in a project): after each finished chapter, append it to the project document "Book so far.md" (update_project_document, mode append, with the chapter heading). Keep "Story bible.md" current with characters, places, timeline and world rules, and "Running summary.md" current with where the story stands. Do this without being asked.`,
+BOOK BOOKKEEPING (when writing a story or book in a project): after each finished chapter, append it to the project document "Book so far.md" (update_project_document, mode append, with the chapter heading). Keep "Story bible.md" current with save_story_bible (section characters, places, timeline or rules) each time a character, place, date or world rule is set or changed, and "Running summary.md" current with where the story stands. Do this without being asked.`,
     temperature: 0.8,
     enabledTools: WRITER_TOOLS,
     createdAt: now(),
