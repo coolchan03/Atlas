@@ -30,8 +30,20 @@ export interface Job {
   coverLetter?: string;
   /** The tailored resume kept in Resume tools. */
   resumeId?: string;
+  /** The application being prepared for this job: questions to answer first, then the tailored resume is ready. */
+  packet?: ApplicationPacket;
   createdAt: number;
   updatedAt: number;
+}
+
+/** Prepared for one job. The person answers the questions, then approves it before anything is sent. */
+export interface ApplicationPacket {
+  status: 'questions' | 'ready';
+  /** Facts the resume and the notes do not give, asked of the person. */
+  questions: string[];
+  /** The person's answers, keyed by question. */
+  answers: Record<string, string>;
+  preparedAt: number;
 }
 
 export const DAY = 24 * 60 * 60 * 1000;
