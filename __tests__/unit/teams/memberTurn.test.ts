@@ -2,6 +2,7 @@ import { executeToolCall } from '../../../src/services/tools/handlers';
 import { runGatedTool } from '../../../src/services/tools/toolGate';
 import { setToolAllowedForChat } from '../../../src/services/tools/toolApprovals';
 import { runMemberTurn } from '../../../src/teams/memberTurn';
+import { answerApprovalPrompt } from '../../helpers/answerApprovalPrompt';
 import type { TeamMember } from '../../../src/teams/types';
 import type { ToolCall, ToolResult } from '../../../src/services/tools/types';
 
@@ -37,14 +38,17 @@ it('a member runs its allowed read tool and answers with what the tool returned'
   expect(d.prompts[1]).toContain('read_file -> The pump runs at 40 psi.');
 });
 
-it('a member write tool is refused without the person\'s yes, and nothing is written', async () => {
+it('a member write tool waits for the person, and is not written when they deny it', async () => {
   const d = deps([call('write_file', { path: 'out.md', content: 'x' }), 'Could not save it.']);
 
-  const reply = await runMemberTurn(member(['read_file', 'write_file']), 'Save it.', { ...d, system: 'system', chatId: CHAT });
+  const [reply] = await Promise.all([
+    runMemberTurn(member(['read_file', 'write_file']), 'Save it.', { ...d, system: 'system', chatId: CHAT }),
+    answerApprovalPrompt('deny'),
+  ]);
 
   expect(reply).toBe('Could not save it.');
   expect(executed).not.toHaveBeenCalled();
-  expect(d.prompts[1]).toContain('needs the person\'s yes for this chat');
+  expect(d.prompts[1]).toContain('did not allow the "write_file" tool');
 });
 
 it('a write tool runs once the person has allowed it for the chat', async () => {

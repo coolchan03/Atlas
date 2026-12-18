@@ -3,12 +3,21 @@ import { startTurn } from '../../../src/services/tools/fetchedText';
 import { useToolApprovals } from '../../../src/services/tools/toolApprovals';
 import { useToolAudit } from '../../../src/services/tools/toolAudit';
 import { useToolKillSwitch } from '../../../src/services/tools/killSwitch';
+import { answerToolApproval, useToolApprovalRequests } from '../../../src/services/tools/toolApprovalRequests';
 import { useChatStore } from '../../../src/stores/chatStore';
 import type { ToolCall, ToolResult } from '../../../src/services/tools/types';
 
 const CHAT = 'chat-gate-test';
 
 const doneResult = (name: string): ToolResult => ({ name, content: `${name} done`, durationMs: 1 });
+
+/** Runs a gated call that needs a yes, and answers its approval prompt with Deny, as the person would. */
+function runDenied(call: ToolCall, chatId: string | undefined, run: () => Promise<ToolResult>): Promise<ToolResult> {
+  const result = runGatedTool(call, chatId, run);
+  const { pending } = useToolApprovalRequests.getState();
+  answerToolApproval(pending[pending.length - 1].id, 'deny');
+  return result;
+}
 
 beforeEach(() => {
   useToolApprovals.setState({ allowedByChat: {} });
@@ -26,8 +35,8 @@ describe('tool approval policy', () => {
 
     await runGatedTool(read, CHAT, run);
     expect(run).toHaveBeenCalledTimes(1);
-    expect((await runGatedTool(open, CHAT, run)).error).toMatch(/needs the person's yes/);
-    expect((await runGatedTool(save, CHAT, run)).error).toMatch(/needs the person's yes/);
+    expect((await runDenied(open, CHAT, run)).error).toMatch(/did not allow the "manage_document" tool/);
+    expect((await runDenied(save, CHAT, run)).error).toMatch(/did not allow the "manage_document" tool/);
 
     useToolApprovals.getState().allowForChat(CHAT, 'manage_document');
     await runGatedTool(open, CHAT, run);
@@ -48,9 +57,9 @@ describe('tool approval policy', () => {
     const call: ToolCall = { id: 'c1', name: 'browse_click', arguments: { selector: '#send' } };
     const run = jest.fn(async () => doneResult('browse_click'));
 
-    const refused = await runGatedTool(call, CHAT, run);
+    const refused = await runDenied(call, CHAT, run);
     expect(run).not.toHaveBeenCalled();
-    expect(refused.error).toMatch(/needs the person's yes/);
+    expect(refused.error).toMatch(/did not allow the "browse_click" tool/);
 
     useToolApprovals.getState().allowForChat(CHAT, 'browse_click');
     const ran = await runGatedTool(call, CHAT, run);
@@ -63,9 +72,9 @@ describe('tool approval policy', () => {
     const call: ToolCall = { id: 'location-read', name: 'my_location', arguments: {} };
     const run = jest.fn(async () => doneResult('my_location'));
 
-    const refused = await runGatedTool(call, locationChat, run);
+    const refused = await runDenied(call, locationChat, run);
     expect(run).not.toHaveBeenCalled();
-    expect(refused.error).toMatch(/needs the person's yes/);
+    expect(refused.error).toMatch(/did not allow the "my_location" tool/);
 
     useToolApprovals.getState().allowForChat(locationChat, 'my_location');
     const allowed = await runGatedTool(call, locationChat, run);
