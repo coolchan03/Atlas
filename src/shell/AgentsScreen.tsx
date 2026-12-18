@@ -16,6 +16,7 @@ import { atlasAgent, directorySections } from '../agents/agentDirectory';
 import { ATLAS_AGENT_ID } from '../agents/atlasWorkspace';
 import { DestinationList } from './DestinationList';
 import { go, goTab, openEmergency } from './destinations';
+import { isScreenShown } from '../platform/featureSupport';
 
 const columns = (width: number): number => {
   const cls = widthClassFor(width);
@@ -71,11 +72,11 @@ export const AgentsScreen: React.FC = () => {
           </Pressable>
         </View>
 
-        <DestinationList items={[
+        {isScreenShown('Emergency') && <DestinationList items={[
           { id: 'emergency', title: 'Emergency', description: 'First aid and what to do now, offline', icon: 'alert-triangle', onPress: openEmergency, urgent: true },
-        ]} />
+        ]} />}
 
-        <AtlasCard description={atlas?.description} active={activeAgentId === ATLAS_AGENT_ID} onAsk={() => chatWith(ATLAS_AGENT_ID)} />
+        {isScreenShown('AtlasHub') && <AtlasCard description={atlas?.description} active={activeAgentId === ATLAS_AGENT_ID} onAsk={() => chatWith(ATLAS_AGENT_ID)} />}
 
         <TextInput testID="agent-search" value={query} onChangeText={setQuery} placeholder="Find an agent" placeholderTextColor={colors.textMuted}
           accessibilityLabel="Find an agent" style={[styles.search, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius('md', shape.radius) }]} />

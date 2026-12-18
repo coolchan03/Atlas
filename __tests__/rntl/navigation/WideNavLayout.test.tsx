@@ -55,7 +55,8 @@ it.each([
   const screen = render(body);
   expect(screen.getByTestId('desktop-nav')).toBeTruthy();
   for (const id of ['home', 'chats', 'workspace', 'agents', 'artifacts', 'tools', 'tasks', 'settings']) expect(screen.getByTestId(`desktop-nav-${id}`)).toBeTruthy();
-  expect(screen.getByTestId('desktop-nav-emergency')).toBeTruthy();
+  // The Windows app has no Atlas emergency entry (device feedback row 28).
+  expect(screen.queryByTestId('desktop-nav-emergency')).toBeNull();
   expect(screen.getByTestId('sidebar-divider')).toBeTruthy();
   expect(screen.getByTestId('workspace-tabs')).toBeTruthy();
   expect(screen.getByTestId('workspace-tab-document:p/4')).toBeTruthy();

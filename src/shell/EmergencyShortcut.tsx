@@ -10,9 +10,11 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
 import { openEmergency } from './destinations';
+import { isScreenShown } from '../platform/featureSupport';
 
 export const EmergencyShortcut: React.FC<{ variant?: 'icon' | 'row'; onPress?: () => void }> = ({ variant = 'icon', onPress = openEmergency }) => {
   const { colors } = useTheme();
+  if (!isScreenShown('Emergency')) return null;
   return (
     <TouchableOpacity
       testID="emergency-shortcut"

@@ -32,6 +32,9 @@ const SUPPORT: Record<string, { web: SupportLevel; windows: SupportLevel; androi
   Pedometer: { web: 'none', windows: 'none' },
   // TODO(windows): PCs have no compass. Web keeps it: phones in a browser report orientation (the hub checks the device).
   Compass: { web: 'partial', windows: 'none' },
+  // TODO(windows): the offline emergency tools and the Atlas agent are removed from the Windows app (device feedback row 28).
+  Emergency: { web: 'full', windows: 'none' },
+  AtlasHub: { web: 'full', windows: 'none' },
   // TODO(web, windows): needs a barometer and a background service; neither exists outside Android.
   StormWatch: { web: 'none', windows: 'none' },
   // Web partial: GPS works where the browser gives it, but recording stops when the tab is closed.
