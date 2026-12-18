@@ -49,10 +49,10 @@ it('does nothing while screen control is off, and passes the switch and the appr
 
 it('is a Windows tool that asks first, reached through the tool dispatcher', async () => {
   const ids = AVAILABLE_TOOLS.map((t) => t.id);
-  for (const id of ['screen_look', 'screen_click', 'screen_type', 'screen_key', 'open_in_vscode']) {
-    expect(ids).toContain(id);
-    expect(classifyTool(id)).toBe('write');
-  }
+  expect(classifyTool('screen_look')).toBe('sensitive-read');
+  for (const id of ['screen_click', 'screen_type', 'screen_key']) expect(classifyTool(id)).toBe('control');
+  for (const id of ['screen_look', 'screen_click', 'screen_type', 'screen_key', 'open_in_vscode']) expect(ids).toContain(id);
+  expect(classifyTool('open_in_vscode')).toBe('write');
   replies['screen:key'] = { pressed: 'ctrl+s' };
   const r = await executeToolCall({ name: 'screen_key', arguments: { keys: 'ctrl+s' } });
   expect(r.error).toBeUndefined();

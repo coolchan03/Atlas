@@ -4,7 +4,12 @@
  */
 import { EXTRA_NETWORK_TOOLS, EXTRA_READ_TOOLS } from './extraPolicy';
 
-export type ToolRiskClass = 'read' | 'sensitive-read' | 'write' | 'network' | 'send';
+/** `control` drives the computer (a click, typed text, a key press) and is never allowed after a web read in the same turn. */
+export type ToolRiskClass = 'read' | 'sensitive-read' | 'write' | 'network' | 'send' | 'control';
+
+/** The Windows screen tools: a capture is a sensitive read, and each click, typed text or key press is control. */
+const SCREEN_READ_TOOLS = new Set(['screen_look']);
+const SCREEN_CONTROL_TOOLS = new Set(['screen_click', 'screen_type', 'screen_key']);
 
 const READ_TOOLS = new Set([
   'calculator', 'random_number', 'roll_dice', 'game_sheet', 'get_current_datetime', 'get_device_info',
@@ -28,7 +33,8 @@ const SEND_PATTERN = /^github_(create|comment|merge|post|close|reopen|review|pus
 const NETWORK_PATTERN = /^github_/;
 
 export function classifyTool(name: string, args?: Record<string, unknown>): ToolRiskClass {
-  if (name === 'my_location') return 'sensitive-read';
+  if (name === 'my_location' || SCREEN_READ_TOOLS.has(name)) return 'sensitive-read';
+  if (SCREEN_CONTROL_TOOLS.has(name)) return 'control';
   if (name === 'manage_document') {
     const action = args?.action;
     return action === 'read' || action === 'read_attachment' ? 'read' : 'write';

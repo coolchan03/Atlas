@@ -17,7 +17,7 @@ function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefine
     return 'Role tools use one device-wide saved task runner, so they are unavailable in private or protected chats.';
   }
   if (isToolKillSwitchEngaged()) return 'Tool use is turned off by the kill switch, so the tool was not run.';
-  if ((risk === 'write' || risk === 'send') && chatId && hasFetchedTextThisTurn(chatId)) {
+  if ((risk === 'write' || risk === 'send' || risk === 'control') && chatId && hasFetchedTextThisTurn(chatId)) {
     return `The "${name}" tool was not run: this reply already read text from outside the phone, and Atlantis does not act on instructions in that text. Ask again in a new message.`;
   }
   return undefined;
