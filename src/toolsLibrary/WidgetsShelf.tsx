@@ -11,6 +11,7 @@ import { go } from '../shell/destinations';
 import { CANVAS_PRESETS } from '../widgets/canvas/canvasPresets';
 import { useCanvasLibrary } from '../widgets/canvas/canvasLibrary';
 import type { CanvasStart } from '../widgets/canvas/canvasStart';
+import { isScreenShown } from '../platform/featureSupport';
 
 export const openWidgetMaker = (start?: CanvasStart): void => go('CanvasWidget', start ? { start } : undefined);
 
@@ -22,21 +23,28 @@ export const WidgetsShelf: React.FC = () => {
     ...saved.map((s) => ({ key: `saved:${s.name}` as CanvasStart, title: s.name, about: 'Your saved design' })),
     ...CANVAS_PRESETS.map((p) => ({ key: `preset:${p.id}` as CanvasStart, title: p.name, about: 'Starter widget' })),
   ];
+  // Home-screen widgets are an Android feature: a build that hides the maker and the designer hides this shelf too (row 20).
+  if (!isScreenShown('CanvasWidget') && !isScreenShown('WidgetDesigner')) return null;
   return (
     <View testID="tools-widgets" style={styles.group}>
       <Text style={[styles.heading, { color: colors.textSecondary }]} accessibilityRole="header">Widgets</Text>
       <View style={styles.actions}>
+        {isScreenShown('CanvasWidget') && (
         <TouchableOpacity testID="widgets-create" accessibilityRole="button" accessibilityLabel="Create a widget" onPress={() => openWidgetMaker('blank')}
           style={[styles.primary, { backgroundColor: colors.primary, borderRadius: radius('md', shape.radius) }]}>
           <Icon name="plus" size={SIZES.icon.sm} color={colors.background} />
           <Text style={[styles.primaryText, { color: colors.background }]}>Create a widget</Text>
         </TouchableOpacity>
+        )}
+        {isScreenShown('WidgetDesigner') && (
         <TouchableOpacity testID="widgets-designer" accessibilityRole="button" onPress={() => go('WidgetDesigner')}
           style={[styles.secondary, { borderColor: colors.primary, borderRadius: radius('md', shape.radius) }]}>
           <Icon name="layout" size={SIZES.icon.sm} color={colors.primary} />
           <Text style={[styles.primaryText, { color: colors.primary }]}>Home-screen widget</Text>
         </TouchableOpacity>
+        )}
       </View>
+      {isScreenShown('CanvasWidget') && (
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {cards.map((c) => (
           <TouchableOpacity key={c.key} testID={`widgets-open-${c.key}`} accessibilityRole="button" accessibilityLabel={`Open ${c.title}`}
@@ -46,6 +54,7 @@ export const WidgetsShelf: React.FC = () => {
           </TouchableOpacity>
         ))}
       </ScrollView>
+      )}
     </View>
   );
 };
