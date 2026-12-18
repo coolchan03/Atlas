@@ -9,10 +9,11 @@ import { answerToolApproval, useToolApprovalRequests } from '../services/tools/t
 import type { ToolRiskClass } from '../services/tools/toolPolicy';
 
 const RISK_COPY: Record<Exclude<ToolRiskClass, 'read'>, string> = {
-  write: 'It can change files or saved data on this phone.',
-  'sensitive-read': 'It reads private information from this phone, such as your location.',
+  write: 'It can change files or saved data on this device.',
+  'sensitive-read': 'It reads private information on this device, such as your location or what is on the screen.',
   network: 'It connects to the internet.',
-  send: 'It can send or post something outside this phone.',
+  send: 'It can send or post something outside this device.',
+  control: 'It controls this computer: it can click, type or press keys in another app.',
 };
 
 /**

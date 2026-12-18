@@ -27,7 +27,7 @@ it('asks before a write tool runs and does not run it when the person denies', a
   const pending = runGatedTool(save('deny-1'), CHAT, run);
 
   expect(await screen.findByText(`Allow the "${TOOL}" tool?`)).toBeTruthy();
-  expect(screen.getByText('It can change files or saved data on this phone.')).toBeTruthy();
+  expect(screen.getByText('It can change files or saved data on this device.')).toBeTruthy();
   expect(run).not.toHaveBeenCalled();
 
   fireEvent.press(screen.getByTestId('tool-approval-deny'));
