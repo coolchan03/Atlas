@@ -5,10 +5,10 @@
  */
 import { create } from 'zustand';
 import type { ToolRiskClass } from './toolPolicy';
-import { setToolAllowedForChat } from './toolApprovals';
+import { setToolAllowedForChat, useToolApprovals } from './toolApprovals';
 
 /** once: run this call only. chat: run it and allow this tool for the chat from now on. deny: do not run it. */
-export type ToolApprovalDecision = 'once' | 'chat' | 'deny';
+export type ToolApprovalDecision = 'once' | 'chat' | 'always' | 'deny';
 
 export interface ToolApprovalRequest {
   id: string;
@@ -54,5 +54,7 @@ export function answerToolApproval(id: string, decision: ToolApprovalDecision): 
   if (!settle) return;
   const request = useToolApprovalRequests.getState().pending.find((r) => r.id === id);
   if (decision === 'chat' && request?.chatId) setToolAllowedForChat(request.chatId, request.tool, true);
+  // Always is offered only for tools that stay on the phone; a send tool asks every time, so it is never remembered here.
+  if (decision === 'always' && request && request.risk !== 'send') useToolApprovals.getState().allowAlways(request.tool);
   settle(decision);
 }

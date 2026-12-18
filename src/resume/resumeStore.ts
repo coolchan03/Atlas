@@ -28,10 +28,15 @@ interface ResumeState {
   remove: (id: string) => void;
   setSharedPath: (id: string, path: string) => void;
   setChanges: (id: string, changes: string[]) => void;
+  /** The resume the person chose to use: Resume tools and new job kits read this one. */
+  inUseId: string | null;
+  setInUse: (id: string) => void;
 }
 
 export const useResumeFiles = create<ResumeState>()(persist((set, get) => ({
   files: [],
+  inUseId: null,
+  setInUse: (id) => set({ inUseId: id }),
   add: (file) => {
     const id = `resume-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     const next: ResumeFile = { ...file, text: file.text.slice(0, MAX_RESUME_TEXT), id, addedAt: Date.now() };
@@ -44,7 +49,7 @@ export const useResumeFiles = create<ResumeState>()(persist((set, get) => ({
 }), {
   name: 'atlas-resume-files',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ files: s.files }),
+  partialize: (s) => ({ files: s.files, inUseId: s.inUseId }),
 }));
 
 /** Guesses CV from the file name; the person can read the label and re-upload if it is wrong. */
