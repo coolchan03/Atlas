@@ -69,6 +69,7 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Cover letter", route: "Jobs" },
   { label: "Notes", route: "Jobs" },
   { label: "Resume to use", route: "Jobs" },
+  { label: "Tailored draft (not saved)", route: "Jobs" },
   { label: "Read scanned pages in mixed PDFs", route: "KnowledgeBase" },
   { label: "Replace indexed document", route: "KnowledgeBase" },
   { label: "Add the Atlas folder", route: "Learning" },
