@@ -15,6 +15,7 @@ import { tailorResume } from '../resume/tailorResume';
 import { JOB_STAGES, practiceNotes, type Job } from './jobs';
 import { useJobs } from './jobStore';
 import { researchCompany, writeCoverLetter } from './jobWriting';
+import { JobApplyPanel } from './JobApplyPanel';
 
 type Busy = 'research' | 'tailor' | 'letter' | null;
 
@@ -78,6 +79,7 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
       <Button title={busy === 'research' ? 'Researching' : 'Research the company'} onPress={research} disabled={!!busy} testID="job-research" />
       <Button title={busy === 'tailor' ? 'Tailoring' : 'Tailor my resume'} onPress={tailor} disabled={!!busy || !resume} testID="job-tailor" />
       <Button title={busy === 'letter' ? 'Writing' : 'Write a cover letter'} onPress={letter} disabled={!!busy || !resume} testID="job-letter" />
+      <JobApplyPanel job={job} />
       <Button title="Practise the interview" variant="outline" onPress={() => practise('mock-interview')} testID="job-interview" />
       <Button title="Roast my resume" variant="outline" onPress={() => practise('resume-roast')} disabled={!resume} testID="job-roast" />
       <Button title="Practise salary talk" variant="outline" onPress={() => practise('salary-talk')} testID="job-salary" />
