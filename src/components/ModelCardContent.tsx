@@ -8,6 +8,7 @@ import { createStyles } from './ModelCard.styles';
 import { huggingFaceService } from '../services/huggingface';
 import { ModelCredibility } from '../types';
 import { triggerHaptic } from '../services/haptics';
+import { acceleratorBadge } from '../platform/featureSupport';
 
 interface CredibilityInfo {
   color: string;
@@ -156,7 +157,7 @@ export const CompactModelCardContent: React.FC<CompactModelCardContentProps> = (
               Q4_0/Q8_0 GGUF). K-quants silently fall back to CPU, so they get no badge. */}
           {supportsAcceleration && (
             <View style={styles.accelBadge} testID="npu-gpu-badge">
-              <Text style={styles.accelBadgeText}>NPU/GPU</Text>
+              <Text style={styles.accelBadgeText}>{acceleratorBadge()}</Text>
             </View>
           )}
           {model.modelType && (
@@ -249,7 +250,7 @@ export const StandardModelCardContent: React.FC<StandardModelCardContentProps> =
         {/* GPU/NPU capability badge - a LiteRT or Q4_0/Q8_0 quant this device can accelerate. */}
         {supportsAcceleration && (
           <View style={styles.accelBadge} testID="npu-gpu-badge">
-            <Text style={styles.accelBadgeText}>NPU/GPU</Text>
+            <Text style={styles.accelBadgeText}>{acceleratorBadge()}</Text>
           </View>
         )}
       </View>
