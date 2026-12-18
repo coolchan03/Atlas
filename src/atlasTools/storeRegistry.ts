@@ -13,6 +13,7 @@ const STORES: Record<string, () => any> = {
   'atlas-language-trips': () => require('../language/tripStore').useTripStore,
   'atlas-contacts': () => require('../crm/contactStore').useContacts,
   'atlas-jobs': () => require('../jobs/jobStore').useJobs,
+  'atlas-job-preferences': () => require('../jobs/jobPreferences').useJobPreferences,
   'atlas-work-plans': () => require('../plans/workPlan').usePlanStore,
   'atlas-practice': () => require('../practice/practiceStore').usePractice,
   'atlas-ontology': () => require('../ontology/ontologyStore').useOntology,

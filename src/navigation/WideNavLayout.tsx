@@ -25,6 +25,7 @@ import { storesReady } from '../windowsHost/storesReady';
 import { navigationRef } from '../utils/navigationRef';
 import { useChatFirstDesktop } from '../windowsHost/chatFirstLayout';
 import { ACTION_HANDLERS } from './shortcutActions';
+import { WideFrameContext } from '../components/WideFrameContext';
 import type { ShortcutAction } from './keyboardShortcuts';
 
 export { HIDDEN_BAR, useChatFirstDesktop } from '../windowsHost/chatFirstLayout';
@@ -131,7 +132,7 @@ export const WideNavLayout: React.FC<{ enabled: boolean; children: React.ReactNo
       <View style={styles.fill} testID="desktop-workspace">
         <WorkspaceTabs />
         <View style={styles.row}>
-          <View style={styles.fill}>{children}</View>
+          <WideFrameContext.Provider value><View style={styles.fill}>{children}</View></WideFrameContext.Provider>
           {beside ? (
             <>
               <PaneDivider width={beside} invert onResize={setSplitWidth} onReset={() => setSplitWidth(SPLIT_DEFAULT)}

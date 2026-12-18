@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
+import { useInWideFrame } from './WideFrameContext';
 
 interface Props {
   title: string;
@@ -22,6 +23,12 @@ export const ScreenHeader: React.FC<Props> = ({ title, left, right, colors: give
   const navigation = useNavigation<any>();
   const { colors: theme } = useTheme();
   const colors = given ?? theme;
+  const inWideFrame = useInWideFrame();
+  if (inWideFrame) {
+    // The frame's tab bar already shows the title and closes the tab, so only the screen's own controls are kept.
+    if (!left && !right) return null;
+    return <View style={styles.controls}>{left}{right}</View>;
+  }
   return (
     <View style={[styles.header, { borderBottomColor: colors.border }]}>
       <TouchableOpacity style={styles.back} onPress={() => (onBack ? onBack() : navigation.goBack())} accessibilityRole="button" accessibilityLabel="Back">
@@ -38,4 +45,5 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, borderBottomWidth: 1 },
   back: { padding: SPACING.xs, marginRight: SPACING.sm },
   title: { ...TYPOGRAPHY.h2, flex: 1 },
+  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: SPACING.lg, paddingVertical: SPACING.xs },
 });
