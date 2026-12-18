@@ -1,3 +1,5 @@
+import { isScreenShown } from '../platform/featureSupport';
+
 /**
  * The customizable bottom bar. Every destination is always registered as a tab route (so
  * navigate('ModelsTab') keeps working wherever it is called from), and the person's choice only
@@ -151,10 +153,15 @@ export const isNavCustomized = (setting?: NavBarSetting): boolean => !!(setting?
  * navigation in use (five on a phone's bottom bar with Settings inside More; up to eight on a rail or sidebar).
  */
 export function resolveShellNav(setting: NavBarSetting | undefined, destinations: string[]): ResolvedNavBar {
+  // Screens this build does not have (the Compass on Windows) are never offered in the bar (device feedback row 27).
+  const offered = (id: NavItemId) => { const target = navItem(id).target; return !target || isScreenShown(target); };
   // A sidebar or rail holds more than a phone's bottom bar, so a customised bar there may keep that many.
-  if (isNavCustomized(setting)) return resolveNavBar(setting, navLimit(destinations));
-  const visible = destinations.map((d) => SHELL_TO_NAV[d]).filter((id): id is NavItemId => !!id);
-  const order = [...visible, ...ALL.filter((id) => !visible.includes(id))];
+  if (isNavCustomized(setting)) {
+    const r = resolveNavBar(setting, navLimit(destinations));
+    return { ...r, order: r.order.filter(offered), visible: r.visible.filter(offered) };
+  }
+  const visible = destinations.map((d) => SHELL_TO_NAV[d]).filter((id): id is NavItemId => !!id).filter(offered);
+  const order = [...visible, ...ALL.filter((id) => !visible.includes(id) && offered(id))];
   return { order, visible, labels: setting?.labels !== false };
 }
 
