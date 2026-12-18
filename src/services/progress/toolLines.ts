@@ -59,6 +59,7 @@ const LINES: Record<string, Lines> = {
   library_search: { now: (a) => `Searching the library for${quoted(a.query)}`, done: (a) => `Searched the library for${quoted(a.query)}` },
   github_read: { now: () => 'Reading from GitHub', done: () => 'Read from GitHub' },
   github_open_pr: { now: () => 'Opening a pull request', done: () => 'Opened a pull request' },
+  capture_api: { now: () => 'Recording the site\'s network traffic and writing an API client', done: () => 'Recorded the site and wrote an API client' },
   git_pull_request: { now: () => 'Pushing the branch and opening a pull request', done: () => 'Opened the pull request step' },
   edit_pdf: { now: (a) => `Changing ${fileName(a.path)}`, done: (a) => `Changed ${fileName(a.path)}` },
   create_document: { now: (a) => `Making the Word document${quoted(a.title)}`, done: (a) => `Made the Word document${quoted(a.title)}` },
