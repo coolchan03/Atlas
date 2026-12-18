@@ -9,10 +9,10 @@
 Chat, code, research, plan a job search or a small business, and keep working with no signal. Models run on the device, and nothing leaves it unless you use a web tool or connect a computer or cloud model.
 
 [![Latest release](https://img.shields.io/github/v/release/coolchan03/Atlas?label=Android&color=F0A53A&labelColor=0F131A)](https://github.com/coolchan03/Atlas/releases/latest)
-[![Windows](https://img.shields.io/badge/Windows-installer%2C%20portable%2C%20flash%20drive-F0A53A?labelColor=0F131A)](https://github.com/coolchan03/Atlas/releases)
+[![Windows](https://img.shields.io/badge/Windows-installer%2C%20portable%2C%20flash%20drive-F0A53A?labelColor=0F131A)](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-B4B7BF?labelColor=0F131A)](LICENSE)
 
-[**Download for Android**](https://github.com/coolchan03/Atlas/releases/latest) &nbsp;&middot;&nbsp; [**Download for Windows**](https://github.com/coolchan03/Atlas/releases) &nbsp;&middot;&nbsp; [**Open the web app**](https://coolchan03.github.io/Atlas/)
+[**Download for Android**](https://github.com/coolchan03/Atlas/releases/latest) &nbsp;&middot;&nbsp; [**Download for Windows**](https://github.com/coolchan03/Atlas/releases/tag/atlas-windows-latest) &nbsp;&middot;&nbsp; [**Open the web app**](https://coolchan03.github.io/Atlas/)
 
 </div>
 
