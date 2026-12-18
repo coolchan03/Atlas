@@ -11,7 +11,7 @@ import { unlockChat, onProtectedChatsRelocked } from '../stores/encryptedChatSto
 import { useChatOptions } from '../components/ChatOptions';
 import { useChatPrefs, useVaultSession, visibleConversations } from '../atlasTools/chatPrefs';
 import { formatWait, pinWaitRemaining, recordPinFailure, recordPinSuccess } from '../services/pinThrottle';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useNavigation, CompositeNavigationProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -46,6 +46,7 @@ import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { DuplicateChatsBanner } from '../chats/DuplicateChatsBanner';
 import { formatChatDate } from '../utils/formatChatDate';
 import { scrim } from '../design/hues';
+import { useShellNav } from '../design/useShellNav';
 type NavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'ChatsTab'>,
   NativeStackNavigationProp<RootStackParamList>
@@ -81,6 +82,9 @@ function ChatRowContent({ item, nested, project, styles, colors }: { item: Conve
     </View>
   );
 }
+
+/** Phone: the tab's top bar already keeps clear of the status bar, so the screen adds no top inset of its own. */
+const chatsTopEdges = (kind: string): Edge[] => (kind === 'phone' ? [] : ['top']);
 
 export const ChatsListScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
@@ -154,6 +158,9 @@ export const ChatsListScreen: React.FC = () => {
 
   // On wide screens the chat opens in the pane beside the list; on phones it opens full screen as before.
   const split = useSplitLayout();
+  // On a phone the tab's own top bar already keeps clear of the status bar; a second top inset here was the empty band under it.
+  const shell = useShellNav();
+  const topEdges = chatsTopEdges(shell.kind);
   // The open chat is kept in the workspace store, so folding, rotating or resizing never loses it.
   const pane = useWorkspace((s) => s.chat);
   const setPane = useWorkspace((s) => s.setChat);
@@ -298,7 +305,7 @@ export const ChatsListScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={topEdges}>
       <ChatsSplitFrame split={split} pane={pane} onClose={closePane}>
       <View style={styles.header}>
         <TouchableOpacity
