@@ -68,3 +68,8 @@ export function isScreenShown(screen: string, target: BuildTarget = currentTarge
 export function shownOnly<T>(items: T[], key: (item: T) => string | undefined, target: BuildTarget = currentTarget()): T[] {
   return items.filter((item) => { const screen = key(item); return !screen || isScreenShown(screen, target); });
 }
+
+/** The badge for a model that runs on an accelerator. Only Android has an NPU, so the Windows app says GPU (device feedback row 22). */
+export function acceleratorBadge(target: BuildTarget = currentTarget()): string {
+  return target === 'android' ? 'NPU/GPU' : 'GPU';
+}
