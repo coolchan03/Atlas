@@ -11,7 +11,8 @@ import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
 import { useAboutMe } from '../stores/aboutMeStore';
 import { useResumeFiles } from '../resume/resumeStore';
-import { tailorResume } from '../resume/tailorResume';
+import { draftTailoredResume, rewrittenTitle, saveRewrittenResume } from '../resume/tailorResume';
+import type { ResumeKind } from '../resume/resumeStore';
 import { JOB_STAGES, practiceNotes, type Job } from './jobs';
 import { buildIntroDraft } from './outreachDraft';
 import { useJobs } from './jobStore';
@@ -27,6 +28,7 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
   const { update, stage, remove } = useJobs.getState();
   const [busy, setBusy] = useState<Busy>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [tailored, setTailored] = useState<{ text: string; baseName: string; kind: ResumeKind } | null>(null);
   // The job's saved resume, or the first one when none is saved yet or the saved one was removed.
   const inUseId = useResumeFiles((s) => s.inUseId);
   const resume = files.find((f) => f.id === job.resumeId) ?? files.find((f) => f.id === inUseId) ?? files[0];
@@ -51,9 +53,16 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
   const research = () => confirmReplace('company brief', !!job.companyBrief, () => run('research', async () => { update(job.id, { companyBrief: await researchCompany(job) }); return 'Company brief added below. Check the sources before you rely on it.'; }));
   const tailor = () => run('tailor', async () => {
     if (!resume) throw new Error('Add a resume in Resume tools first.');
-    const id = await tailorResume({ resumeText: resume.text, posting: job.posting, baseName: `${resume.name} - ${job.company}`, kind: resume.kind });
+    const text = await draftTailoredResume({ resumeText: resume.text, posting: job.posting });
+    setTailored({ text, baseName: `${resume.name} - ${job.company}`, kind: resume.kind });
+    return 'Read the tailored draft below. Nothing is saved until you choose Save.';
+  });
+  const saveTailored = () => run('tailor', async () => {
+    if (!tailored) throw new Error('Tailor the resume first.');
+    const id = await saveRewrittenResume(rewrittenTitle(tailored.baseName, 'tailored'), tailored.kind, tailored.text);
     update(job.id, { resumeId: id });
-    return 'A tailored copy is saved in Resume tools. Read it before you send it: it uses only what your resume says.';
+    setTailored(null);
+    return 'Saved to Resume tools. Read it before you send it: it uses only what your resume says.';
   });
   const letter = () => confirmReplace('cover letter', !!job.coverLetter, () => run('letter', async () => {
     if (!resume) throw new Error('Add a resume in Resume tools first.');
@@ -90,6 +99,14 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
       <Button title="Roast my resume" variant="outline" onPress={() => practise('resume-roast')} disabled={!resume} testID="job-roast" />
       <Button title="Practise salary talk" variant="outline" onPress={() => practise('salary-talk')} testID="job-salary" />
       {note ? <Text style={styles.meta} testID="job-note">{note}</Text> : null}
+      {tailored ? (
+        <View style={styles.box} testID="job-tailor-draft">
+          <Text style={styles.label}>Tailored draft (not saved)</Text>
+          <Text style={styles.meta}>{tailored.text}</Text>
+          <Button title="Save this copy" onPress={saveTailored} disabled={!!busy} testID="job-tailor-save" />
+          <Button title="Discard" variant="outline" onPress={() => setTailored(null)} testID="job-tailor-discard" />
+        </View>
+      ) : null}
       {job.companyBrief ? (
         <>
           <Text style={styles.label}>About {job.company}</Text>

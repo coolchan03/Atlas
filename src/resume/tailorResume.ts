@@ -39,7 +39,8 @@ export async function saveRewrittenResume(title: string, kind: ResumeKind, writt
 export interface TailorInput { resumeText: string; posting: string; baseName: string; kind: ResumeKind }
 
 /** Returns the new file's id. The tailored text is saved as a PDF in Atlas and listed beside the original. */
-export async function tailorResume({ resumeText, posting, baseName, kind }: TailorInput): Promise<string> {
+/** Writes the tailored resume text without saving it, so the person can read it and decide first. */
+export async function draftTailoredResume({ resumeText, posting }: Pick<TailorInput, 'resumeText' | 'posting'>): Promise<string> {
   if (!resumeText.trim()) throw new Error('Load a resume first.');
   if (!posting.trim()) throw new Error('Paste the job posting first.');
   const { about, memories } = useAboutMe.getState();
@@ -47,5 +48,10 @@ export async function tailorResume({ resumeText, posting, baseName, kind }: Tail
   const messages = [{ id: `tailor-${Date.now()}`, role: 'user', content: tailorPrompt(resumeText, posting, note), timestamp: Date.now() }] as Message[];
   const written = (await completeSmallTask(messages, 'Wait for the current reply to finish, then tailor the resume.')).trim();
   if (!looksUsable(written)) throw new Error('The model did not return a usable resume. Try again, or use a larger model.');
+  return written;
+}
+
+export async function tailorResume({ resumeText, posting, baseName, kind }: TailorInput): Promise<string> {
+  const written = await draftTailoredResume({ resumeText, posting });
   return saveRewrittenResume(rewrittenTitle(baseName, 'tailored'), kind, written);
 }
