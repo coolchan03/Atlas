@@ -34,6 +34,8 @@ import { closeBeside, useWorkspace } from '../tablet/workspaceStore';
 
 import { useChatStore, useProjectStore, useAppStore } from '../stores';
 import { archiveVisibleFolder } from '../chats/archiveFolder';
+import { useChatSelection } from '../chats/useChatSelection';
+import { ChatBulkBar, ChatSelectButton } from '../chats/ChatBulkBar';
 import { useAgentStore } from '../stores/agentStore';
 import { useActiveTextModel } from '../hooks/useActiveTextModel';
 import { activeModelService, llmService, remoteServerManager } from '../services';
@@ -171,10 +173,8 @@ export const ChatsListScreen: React.FC = () => {
     else navigation.navigate('Chat', route);
   };
 
-  const handleChatPress = (conversation: Conversation) => {
-    setActiveConversation(conversation.id);
-    openChat({ conversationId: conversation.id });
-  };
+  const { selecting, picked, togglePick, startSelecting, stopSelecting, runBulk, toggleSelecting } = useChatSelection(setAlertState);
+  const handleChatPress = (conversation: Conversation) => { if (selecting) { togglePick(conversation.id); } else { setActiveConversation(conversation.id); openChat({ conversationId: conversation.id }); } };
 
   const handleNewChat = (privateChat = false) => {
     setPendingPrivateChat(privateChat);
@@ -251,7 +251,7 @@ export const ChatsListScreen: React.FC = () => {
           trigger={focusTrigger}
           style={[styles.chatItem, nested && { marginLeft: SPACING.lg }]}
           onPress={() => handleChatPress(item)}
-          onLongPress={() => chatOptions.open(item)}
+          onLongPress={() => startSelecting(item.id)}
           testID={`conversation-item-${index}`}
         >
           <ChatRowContent item={item} nested={nested} project={project} styles={styles} colors={colors} />
@@ -327,6 +327,7 @@ export const ChatsListScreen: React.FC = () => {
           accessibilityLabel="New private chat (not saved)" style={staticStyles.h3}>
           <Icon name="eye-off" size={19} color={colors.textMuted} />
         </TouchableOpacity>
+        <ChatSelectButton selecting={selecting} onPress={toggleSelecting} />
         <TouchableOpacity onPress={() => setShowArchived(v => !v)} accessibilityLabel={showArchived ? 'Show current chats' : 'Show archived chats'} style={staticStyles.h4}>
           <Icon name={showArchived ? 'inbox' : 'archive'} size={19} color={colors.textMuted} />
         </TouchableOpacity>
@@ -387,6 +388,7 @@ export const ChatsListScreen: React.FC = () => {
           ListHeaderComponent={<DuplicateChatsBanner />}
         />
       )}
+      <ChatBulkBar visible={selecting} count={picked.size} showingArchived={showArchived} onAction={runBulk} onCancel={stopSelecting} />
       <Modal visible={vaultPrompt} transparent animationType="fade" onRequestClose={() => setVaultPrompt(false)}>
         <View style={staticStyles.h7}>
           <View style={[staticStyles.h8, { backgroundColor: colors.surface }]}>
