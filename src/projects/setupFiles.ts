@@ -10,10 +10,10 @@ export type AgentStyle = 'writing' | 'therapy' | 'work' | 'business' | 'accounti
 
 export interface SetupFile { name: string; content: string }
 
-const STORY_BIBLE: SetupFile = {
-  name: 'Story bible.md',
-  content: '# Story bible\n\n## Characters\n\n## Places\n\n## Timeline\n\n## Rules of the world\n',
-};
+/** The story bible's document name. Save and compaction both look it up by this name. */
+export const STORY_BIBLE_NAME = 'Story bible.md';
+export const STORY_BIBLE_TEMPLATE = '# Story bible\n\n## Characters\n\n## Places\n\n## Timeline\n\n## Rules of the world\n';
+const STORY_BIBLE: SetupFile = { name: STORY_BIBLE_NAME, content: STORY_BIBLE_TEMPLATE };
 const RUNNING_SUMMARY: SetupFile = { name: 'Running summary.md', content: '# Running summary\n' };
 /** The whole book so far, one chapter after another. The writer adds each finished chapter here (update_project_document, append). */
 const BOOK_SO_FAR: SetupFile = { name: 'Book so far.md', content: '# Book so far\n' };
