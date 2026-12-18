@@ -21,6 +21,7 @@ import { useSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { usePhone } from '../../phone/usePhone';
 import { PhoneActionSheet, type PhoneAction } from '../../phone/PhoneActionSheet';
 import { useAgentStore } from '../../stores/agentStore';
+import { currentTarget } from '../../platform/featureSupport';
 
 type StylesType = ReturnType<typeof createStyles>;
 type ColorsType = ReturnType<typeof useTheme>['colors'];
@@ -45,9 +46,11 @@ export const NoModelScreen: React.FC<{
   <SafeAreaView style={styles.container} edges={['top']}>
     <View style={styles.header}>
       <View style={styles.headerRow}>
-        <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Icon name="arrow-left" size={20} color={colors.text} />
-        </TouchableOpacity>
+        {currentTarget() !== 'windows' && (
+          <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
+            <Icon name="arrow-left" size={20} color={colors.text} />
+          </TouchableOpacity>
+        )}
         <View style={styles.headerLeft}>
           <Text style={styles.headerTitle}>New Chat</Text>
         </View>
@@ -186,9 +189,11 @@ export const ChatHeader: React.FC<{
   return (
   <View style={styles.header}>
     <View style={styles.headerRow}>
-      <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
-        <Icon name="arrow-left" size={20} color={colors.text} />
-      </TouchableOpacity>
+      {currentTarget() !== 'windows' && (
+        <TouchableOpacity accessibilityLabel="Go back" style={styles.backButton} onPress={() => navigation.goBack()}>
+          <Icon name="arrow-left" size={20} color={colors.text} />
+        </TouchableOpacity>
+      )}
       <View style={styles.headerLeft}>
         <View style={styles.headerSubtitleRow}>
           <ChatKindIcon conversation={activeConversation} styles={styles} colors={colors} />
