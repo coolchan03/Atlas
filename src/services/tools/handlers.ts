@@ -31,6 +31,7 @@ import { isBigTask } from '../../coding/codingChat';
 import { pathForChat } from '../../coding/workFolder';
 import { EXTRA_TOOL_IDS, runExtraTool } from './extraTools';
 import { runManageDocument } from '../../documents/manageDocument';
+import { STORY_BIBLE_TOOL_IDS, runStoryBibleTool } from './storyBibleTool';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
   const durationMs = Date.now() - start;
@@ -68,6 +69,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (call.name === 'step_plan') markPlanned(call.context?.conversationId); // the plan-first rule for coding_task reads this
   if (WORK_TOOL_IDS.has(call.name)) return runWorkTool(call.name, call.arguments ?? {});
   if (ROLE_TOOL_IDS.has(call.name)) return runRoleTool(call.name, call.arguments ?? {});
+  if (STORY_BIBLE_TOOL_IDS.has(call.name)) return runStoryBibleTool(call);
   if (call.name === 'queue_for_approval') return (await import('../approvals/approvalQueue')).queueForApproval(call.arguments ?? {});
   if (call.name === 'run_shell') return (await import('./shellTool')).runShellTool(call.arguments ?? {});
   if (call.name === 'git_pull_request') return (await import('../../coding/gitStepsTool')).runGitPullRequestTool(call.arguments ?? {}, call.context?.conversationId);

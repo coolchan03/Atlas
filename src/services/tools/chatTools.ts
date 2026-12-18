@@ -36,7 +36,7 @@ export const PROJECT_KIND_TOOLS: Record<string, string[]> = {
   // The Coder agent brings its own core tools (coding/codingChat.ts), so the kind adds none.
   coding: [],
   research: ['source_updates', 'add_source'],
-  writing: ['check_continuity'],
+  writing: ['check_continuity', 'save_story_bible'],
   therapy: [],
 };
 

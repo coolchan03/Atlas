@@ -364,6 +364,12 @@ class RagService {
     return ragDatabase.getDocumentsByProject(projectId);
   }
 
+  /** A project document read by name (the same name rules as saveProjectNote): its id and full text, or undefined when there is none. */
+  async readProjectNote(projectId: string, name: string): Promise<{ id: number; text: string } | undefined> {
+    const doc = projectNoteTarget(await this.getDocumentsByProject(projectId), { name });
+    return doc ? { id: doc.id, text: await this.readDocumentText(projectId, doc.id) } : undefined;
+  }
+
   /**
    * The documents a project can use: its own and those of the folders around it. For writing lessons, questions and checks; the list of what
    * is in the project itself stays getDocumentsByProject. Each carries `fromFolder` when it belongs to a folder around the project.

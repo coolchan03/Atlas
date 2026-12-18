@@ -224,6 +224,18 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    id: 'save_story_bible',
+    name: 'save_story_bible',
+    displayName: 'Save story bible',
+    description: 'Save a fact to the story bible of this writing project: the "Story bible.md" document in the project\'s files. Pick the section: characters, places, timeline or rules (rules of the world). Each call adds to that section unless mode is replace, so save each new fact as it comes up, in short lines, and do not rewrite the rest. Use it when the writer talks about the story bible, or adds or changes a character, a place, a date or a rule of the world. Not for scene text or chapters: those go to update_project_document.',
+    icon: 'book-open',
+    parameters: {
+      section: { type: 'string', description: 'Which section to save to', required: true, enum: ['characters', 'places', 'timeline', 'rules'] },
+      content: { type: 'string', description: 'The facts, as short lines', required: true },
+      mode: { type: 'string', description: 'append (default) or replace the section', enum: ['append', 'replace'] },
+    },
+  },
+  {
     id: 'search_offline_library',
     name: 'search_offline_library',
     displayName: 'Offline Library',

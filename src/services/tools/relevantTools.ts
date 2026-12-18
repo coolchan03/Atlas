@@ -34,6 +34,7 @@ const TRIGGERS: Record<string, RegExp> = {
   get_device_info: /\b(battery|storage|memory|ram|device|phone|space|charging|free)\b/i,
   search_knowledge_base: /./, // handled below: kept whenever the project has documents
   update_project_document: /\b(update|add|note|log|progress|document|append|write down|record)\b/i,
+  save_story_bible: /\b(story bible|bible|characters?|places?|timeline|lore|world rules?|rules of the world|continuity)\b/i,
   list_files: /\b(file|files|folder|directory|document|documents|download|downloads|list|show me what)\b/i,
   read_file: /\b(file|read|open|document|pdf|txt|csv|note|notes|contents?)\b/i,
   read_attached_document: /\b(attachment|attached|document|pdf|word|spreadsheet|excel|workbook|file|statement|transaction|ledger|deposit|withdrawal|payment|account|reconcil\w*|balance|closing|page|section|earlier|later|beginning|ending|last|first|specific|find|search|look for|locate)\b/i,
