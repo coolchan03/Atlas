@@ -5,6 +5,8 @@ Open items from the device feedback that are not fixed yet. Each one says why it
 | Row | Issue | Status | What it needs |
 |-----|-------|--------|---------------|
 | 3 | Icons on the Android chat header look misaligned | Open | A screenshot. The phone header code has no obvious misalignment, so the exact icons are unknown. |
+| 4 | SearXNG and the voice cloner are missing from the desktop app | Open | Not started. Needs the desktop app's service list. |
+| 5 | Save resume and CV | Open | Not started. The resume read and tailor tools (PR #88) are merged, but saving the result is not. |
 | 8 | Typing is blocked while the AI replies | Open, not reproduced | The composer is disabled only when no model is loaded, not while generating. Likely focus or keyboard dismissal on re-render. Needs a screen recording or a device log at the moment typing stops. |
 | 9 | Pause the AI reply | Open | Stop already exists. Need a decision: should pause keep the partial reply and resume, or should stop keep what has streamed? |
 | 10 | More options on long-press and right-click | Open | Not started. |
