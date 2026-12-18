@@ -31,6 +31,7 @@ import { useCodingChat } from './useCodingChat';
 import { useBringBackVision } from './useBringBackVision';
 import { CodingTestBar } from '../../coding/CodingTestBar';
 import { LiveShellCard } from '../../coding/LiveShellCard';
+import { ToolsStoppedBanner } from '../../services/tools/ToolsStoppedBanner';
 import { CodingSplit, useCodingPanel } from '../../coding/CodingSidePanel';
 
 export type ChatMessageAreaProps = {
@@ -315,6 +316,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
         onLayout={(e) => setInputHeight(e.nativeEvent.layout.height)}
         style={[staticStyles.composer, { backgroundColor: colors.background, paddingBottom: footerPaddingBottom }]}
       >
+        <ToolsStoppedBanner />
         {!codingPanel && <LiveShellCard />}
         <CodingTestBar conversationId={activeChatId} show={isCodingChat} />
         <LiveProgressPanel runKey={activeChatId} phaseAlone={!!chat.activeModelInfo?.isRemote} />
