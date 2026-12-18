@@ -65,7 +65,7 @@ function parseDevices(output) {
 }
 /** Plain reasons for the Windows exit codes the image engine is known to return. Unknown codes are shown as numbers. */
 const WINDOWS_EXIT_REASONS = {
-  3221225781: 'a file the image engine needs (a Vulkan runtime DLL) is missing from the Atlas folder. Reinstall the Atlas Windows app, which puts it back',
+  3221225781: 'this PC has no Vulkan runtime (vulkan-1.dll), which comes with the graphics driver. Update the GPU driver, or use the CPU engine',
   3221225477: 'the image engine crashed reading memory (access violation). Try the CPU engine, or update the GPU driver',
   3221226505: 'the image engine was stopped by Windows (heap corruption). Restart Atlas and try again',
   3221225595: 'the processor lacks an instruction the image engine uses (AVX2). Use the CPU engine on this machine',
