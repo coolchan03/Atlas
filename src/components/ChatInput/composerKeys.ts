@@ -21,6 +21,8 @@ export function sendsOnKey(e: ComposerKey, os: string = Platform.OS): boolean {
 /** The composer's key handler: sends on Enter where `sendsOnKey` says so, and stops the new line being typed. */
 export const composerKeyHandler = (send: () => void) => (e: { nativeEvent: unknown; preventDefault?: () => void }): void => {
   if (!sendsOnKey(e.nativeEvent as ComposerKey)) return;
+  // The browser's own key event is what inserts the new line, so it is stopped too; the wrapper's call alone does not stop it.
   e.preventDefault?.();
+  (e.nativeEvent as { preventDefault?: () => void }).preventDefault?.();
   send();
 };
