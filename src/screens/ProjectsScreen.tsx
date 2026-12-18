@@ -38,8 +38,10 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
   const focusTrigger = useFocusTrigger();
   const { colors } = useTheme();
   const wide = useWideLayout(1400);
-  // A list beside a preview needs room: tablets in portrait keep the single list.
-  const split = wide.width >= 1000;
+  // The room this screen really has (a desktop split pane can be far narrower than the window). A list beside a preview
+  // needs the list's width plus a readable preview; below that the preview would shrink to a sliver, so show the list alone.
+  const [roomWidth, setRoomWidth] = useState(0);
+  const split = roomWidth >= SPLIT_MIN_WIDTH;
   const styles = useThemedStyles(createStyles);
   const { projects: everyProject, updateProject } = useProjectStore();
   // Learn a language has its own tab and screen: its chats are reached from there.
@@ -197,7 +199,7 @@ export const ProjectsScreen: React.FC<{ embedded?: boolean; /** A control after 
           </AnimatedEntry>
         </View>
       ) : (
-        <View style={split ? [staticStyles.split, wide.column] : [staticStyles.fill, wide.column]}>
+        <View testID="projects-body" onLayout={(e) => setRoomWidth(Math.round(e.nativeEvent.layout.width))} style={split ? [staticStyles.split, wide.column] : [staticStyles.fill, wide.column]}>
           <FlatList
             style={split ? staticStyles.listPane : undefined}
             data={listRows(projects, openFolders, (a, b) => Number(!!b.isPinned) - Number(!!a.isPinned) || b.updatedAt.localeCompare(a.updatedAt))}
@@ -366,6 +368,9 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     marginLeft: 10,
   },
 });
+
+/** The list pane (420) plus a preview wide enough to read (about 320) and the screen's side padding. */
+const SPLIT_MIN_WIDTH = 420 + 320 + 2 * 16;
 
 const staticStyles = StyleSheet.create({
   h1: { padding: 10 },
