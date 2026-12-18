@@ -4,6 +4,7 @@
  */
 import React, { useState } from 'react';
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { LeadsCard } from '../leads/LeadsCard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
@@ -36,6 +37,7 @@ export const JobsScreen: React.FC = () => {
     <SafeAreaView style={styles.fill} edges={['top']}>
       <ScreenHeader title="Job applications" />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" testID="jobs-screen">
+        <LeadsCard />
         <Text style={styles.hint}>Paste a job posting to start its kit: research the company, tailor your resume, draft a cover letter and practise the interview. Atlantis never applies or sends anything for you.</Text>
         <TextInput value={posting} onChangeText={setPosting} multiline placeholder="Paste the job posting" style={[styles.input, styles.multi]} accessibilityLabel="Job posting" testID="jobs-posting" />
         <TextInput value={link} onChangeText={setLink} placeholder="Link to the posting (optional)" autoCapitalize="none" style={styles.input} accessibilityLabel="Link" testID="jobs-link" />
