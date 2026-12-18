@@ -247,7 +247,7 @@ const ImageAdvancedSection: React.FC = () => {
       {isAutoMode && isLlmDetect && <ClassifierModelPicker />}
       <View style={[styles.modeToggleContainer, !hasTextModel && styles.dimmed]}>
         <View style={styles.modeToggleInfo}>
-          <Text style={styles.modeToggleLabel}>Enhance Image Prompts</Text>
+          <Text style={styles.modeToggleLabel}>Improve Image Prompts</Text>
           <Text style={styles.modeToggleDesc}>
             {!hasTextModel
               ? 'Download a text model to enable prompt enhancement'
