@@ -12,6 +12,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 import { ToolsScreen } from '../../../src/screens/ToolsScreen';
+import { ToolApprovalHost } from '../../../src/components/ToolApprovalHost';
 import { useChatStore } from '../../../src/stores/chatStore';
 import { useToolApprovals } from '../../../src/services/tools/toolApprovals';
 import { useToolAudit } from '../../../src/services/tools/toolAudit';
@@ -32,7 +33,7 @@ beforeEach(() => {
 });
 
 it('lets a tool run in the chat once the chat approval switch is on, and refuses it again when it is turned off', async () => {
-  const screen = render(<ToolsScreen />);
+  const screen = render(<><ToolsScreen /><ToolApprovalHost /></>);
   const allow = screen.getByTestId('tool-approve-all');
   const call: ToolCall = { id: 'c1', name: TOOL, arguments: { action: 'save', path: 'notes.txt', content: 'new note' } };
   const run = jest.fn(async () => done(TOOL));
@@ -44,7 +45,9 @@ it('lets a tool run in the chat once the chat approval switch is on, and refuses
   expect(ran.content).toBe(`${TOOL} done`);
 
   fireEvent(screen.getByTestId('tool-approve-all'), 'valueChange', false);
-  const refused = await runGatedTool(call, CHAT, run);
+  const refusedCall = runGatedTool(call, CHAT, run);
+  fireEvent.press(await screen.findByTestId('tool-approval-deny'));
+  const refused = await refusedCall;
   expect(run).toHaveBeenCalledTimes(1);
-  expect(refused.error).toMatch(/needs the person's yes/);
+  expect(refused.error).toMatch(/did not allow the "manage_document" tool/);
 });

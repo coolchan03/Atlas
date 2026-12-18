@@ -45,6 +45,11 @@ describe('ask another agent', () => {
       toolCalls: [{ name: 'ask_specialist', arguments: { question: 'How long do I roast a chicken?' } }],
       content: 'Roughly 90 minutes at 190C.',
     });
+    // The tool call first asks the person through the approval prompt; this chat has not allowed the tool yet. Deny it.
+    // Read at call time: the harness resets the module registry, so a top-level import is not the instance the tool uses.
+    const approvals = require('../../../src/services/tools/toolApprovalRequests');
+    await h.rtl.waitFor(() => { expect(approvals.useToolApprovalRequests.getState().pending).toHaveLength(1); }, { timeout: 10000 });
+    approvals.answerToolApproval(approvals.useToolApprovalRequests.getState().pending[0].id, 'deny');
     await h.rtl.waitFor(() => { expect(h.view!.queryByText(/Roughly 90 minutes/)).not.toBeNull(); });
     expect(h.view!.queryByText(/Asked Home Chef/)).toBeNull();
   });

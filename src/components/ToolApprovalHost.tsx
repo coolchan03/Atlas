@@ -1,0 +1,55 @@
+import React from 'react';
+import { Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useThemedStyles } from '../theme/useThemedStyles';
+import type { ThemeColors } from '../theme';
+import { SPACING, TYPOGRAPHY } from '../constants';
+import { Button } from './Button';
+import { answerToolApproval, useToolApprovalRequests } from '../services/tools/toolApprovalRequests';
+import type { ToolRiskClass } from '../services/tools/toolPolicy';
+
+const RISK_COPY: Record<Exclude<ToolRiskClass, 'read'>, string> = {
+  write: 'It can change files or saved data on this phone.',
+  'sensitive-read': 'It reads private information from this phone, such as your location.',
+  network: 'It connects to the internet.',
+  send: 'It can send or post something outside this phone.',
+};
+
+/**
+ * Shows the first tool call waiting for the person's yes. The tool does not run until one of the buttons is pressed.
+ * It sits above the screen content, so it is seen on every screen.
+ */
+export const ToolApprovalHost: React.FC = () => {
+  const styles = useThemedStyles(createStyles);
+  const insets = useSafeAreaInsets();
+  const pending = useToolApprovalRequests((s) => s.pending);
+  const request = pending[0];
+  if (!request) return null;
+  const waitingMore = pending.length - 1;
+  return (
+    <View style={[styles.wrap, { bottom: insets.bottom + SPACING.md }]} pointerEvents="box-none">
+      <View style={styles.card} accessibilityRole="alert" testID="tool-approval">
+        <Text style={styles.title} testID="tool-approval-title">{`Allow the "${request.tool}" tool?`}</Text>
+        {request.risk !== 'read' && <Text style={styles.body}>{RISK_COPY[request.risk]}</Text>}
+        {!!request.inputSummary && <Text style={styles.meta} numberOfLines={3}>{request.inputSummary}</Text>}
+        {waitingMore > 0 && <Text style={styles.meta}>{`${waitingMore} more waiting`}</Text>}
+        <View style={styles.row}>
+          <Button title="Deny" variant="outline" onPress={() => answerToolApproval(request.id, 'deny')} testID="tool-approval-deny" />
+          <Button title="Allow once" variant="outline" onPress={() => answerToolApproval(request.id, 'once')} testID="tool-approval-once" />
+          {!!request.chatId && (
+            <Button title="Allow for this chat" onPress={() => answerToolApproval(request.id, 'chat')} testID="tool-approval-chat" />
+          )}
+        </View>
+      </View>
+    </View>
+  );
+};
+
+const createStyles = (colors: ThemeColors) => ({
+  wrap: { position: 'absolute' as const, left: SPACING.md, right: SPACING.md, zIndex: 50 },
+  card: { padding: SPACING.md, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, gap: SPACING.sm },
+  title: { ...TYPOGRAPHY.h3, color: colors.text },
+  body: { ...TYPOGRAPHY.body, color: colors.text },
+  meta: { ...TYPOGRAPHY.meta, color: colors.textSecondary },
+  row: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'flex-end' as const, gap: SPACING.sm },
+});

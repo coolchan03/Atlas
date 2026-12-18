@@ -46,12 +46,7 @@ import { startTextAppearance } from './src/theme/globalText';
 import { useNearbyPairingIntent } from './src/services/nearbySync/useNearbyPairingIntent';
 import { startShareIntake, flushShare } from './src/share/shareIntake';
 import { UndoBar } from './src/chats/UndoBar';
-import { CodeSandboxHost } from './src/components/CodeSandboxHost';
-import { AgentBrowserHost } from './src/components/AgentBrowserHost';
-import { PythonSandboxHost } from './src/components/PythonSandboxHost';
-import { TypeScriptCompilerHost } from './src/components/TypeScriptCompilerHost';
-import { HeadlessBrowserHost } from './src/components/HeadlessBrowserHost';
-import { AgentStatusBanner } from './src/components/AgentStatusBanner';
+import { RootHosts } from './src/components/RootHosts';
 import { startScheduler } from './src/schedule/runner';
 import { startWidgetSync } from './src/widgets/sync';
 import { startNextUpWidget } from './src/widgets/nextUp';
@@ -454,12 +449,7 @@ function App() {
           <AppNavigator />
         </NavigationContainer>
         <UndoBar />
-        <CodeSandboxHost />
-        <PythonSandboxHost />
-        <TypeScriptCompilerHost />
-        <HeadlessBrowserHost />
-        <AgentBrowserHost />
-        <AgentStatusBanner />
+        <RootHosts />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
