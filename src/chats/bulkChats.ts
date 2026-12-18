@@ -10,7 +10,13 @@ export interface BulkChatApi {
   moveToProject: (id: string, projectId: string | null) => void;
 }
 
-export function applyBulkChatAction(action: BulkChatAction, ids: string[], api: BulkChatApi, projectId: string | null = null): number {
+export interface BulkChatRequest {
+  action: BulkChatAction;
+  ids: string[];
+  projectId?: string | null;
+}
+
+export function applyBulkChatAction({ action, ids, projectId = null }: BulkChatRequest, api: BulkChatApi): number {
   const unique = [...new Set(ids)];
   for (const id of unique) {
     if (action === 'archive') api.archive(id, true);

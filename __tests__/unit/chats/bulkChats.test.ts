@@ -14,11 +14,11 @@ const make = () => {
 
 it('archives, unarchives, deletes and moves each chat once, even if an id repeats', () => {
   const a = make();
-  expect(applyBulkChatAction('archive', ['1', '2', '1'], a.api)).toBe(2);
+  expect(applyBulkChatAction({ action: 'archive', ids: ['1', '2', '1'] }, a.api)).toBe(2);
   expect(a.calls).toEqual(['archive:1:true', 'archive:2:true']);
   const b = make();
-  applyBulkChatAction('unarchive', ['3'], b.api);
-  applyBulkChatAction('delete', ['4'], b.api);
-  applyBulkChatAction('move', ['5'], b.api, 'proj');
+  applyBulkChatAction({ action: 'unarchive', ids: ['3'] }, b.api);
+  applyBulkChatAction({ action: 'delete', ids: ['4'] }, b.api);
+  applyBulkChatAction({ action: 'move', ids: ['5'], projectId: 'proj' }, b.api);
   expect(b.calls).toEqual(['archive:3:false', 'remove:4', 'move:5:proj']);
 });

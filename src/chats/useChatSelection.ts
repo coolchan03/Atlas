@@ -18,7 +18,7 @@ export function useChatSelection(setAlertState: (state: AlertState) => void) {
   const runBulk = (action: BulkChatAction) => {
     const ids = [...picked];
     if (!ids.length) return;
-    const run = () => { applyBulkChatAction(action, ids, api); stopSelecting(); };
+    const run = () => { applyBulkChatAction({ action, ids }, api); stopSelecting(); };
     if (action === 'delete') {
       setAlertState(showAlert('Delete these chats?', `${ids.length} chat${ids.length === 1 ? '' : 's'} will be deleted.`, [
         { text: 'Cancel', style: 'cancel', onPress: () => setAlertState(hideAlert()) },
