@@ -187,7 +187,7 @@ export function HangmanGame({ result, projectId, onOpenSource }: GameProps) {
       )}
       {status !== 'playing' && (
         <View>
-          <Text style={[{ color: status === 'won' ? GOOD : BAD }, literalStyles.s20]}>{status === 'won' ? 'Correct!' : `The answer: ${term.answer}`}</Text>
+          <Text style={[{ color: status === 'won' ? GOOD : BAD }, literalStyles.s20]}>{status === 'won' ? 'Correct.' : `The answer: ${term.answer}`}</Text>
           <GameButton label={index + 1 < terms.length ? 'Next term' : 'See score'} onPress={next} />
         </View>
       )}
@@ -248,7 +248,7 @@ export function ClozeGame({ result, projectId, onOpenSource }: GameProps) {
       ))}
       {picked !== null && (
         <View>
-          <Text style={[{ color: ok ? GOOD : BAD }, literalStyles.s24]}>{ok ? 'Correct!' : `Answer: ${item.answer}`}</Text>
+          <Text style={[{ color: ok ? GOOD : BAD }, literalStyles.s24]}>{ok ? 'Correct.' : `Answer: ${item.answer}`}</Text>
           <GameButton label="Next" onPress={() => { setI((x) => x + 1); setPicked(null); setTyped(''); }} />
         </View>
       )}

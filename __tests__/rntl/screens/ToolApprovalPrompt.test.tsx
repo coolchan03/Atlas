@@ -16,7 +16,7 @@ const save = (id: string): ToolCall => ({ id, name: TOOL, arguments: { action: '
 const done = (name: string): ToolResult => ({ name, content: `${name} done`, durationMs: 1 });
 
 beforeEach(() => {
-  useToolApprovals.setState({ allowedByChat: {} });
+  useToolApprovals.setState({ allowedByChat: {}, alwaysAllowed: [] });
   useToolAudit.setState({ entries: [] });
 });
 
@@ -68,4 +68,31 @@ it('allows the tool for this chat when the person chooses so, and does not ask a
   expect(later.content).toBe(`${TOOL} done`);
   expect(screen.queryByTestId('tool-approval')).toBeNull();
   expect(run).toHaveBeenCalledTimes(2);
+});
+
+it('Always allow runs this call and skips the prompt for that tool in any later chat', async () => {
+  render(<ToolApprovalHost />);
+  const first = jest.fn(async () => done(TOOL));
+  const later = jest.fn(async () => done(TOOL));
+
+  const pending = runGatedTool(save('always-1'), CHAT, first);
+  expect(await screen.findByText(`Allow the "${TOOL}" tool?`)).toBeTruthy();
+  fireEvent.press(screen.getByTestId('tool-approval-always'));
+  expect((await pending).content).toBe(`${TOOL} done`);
+  await waitFor(() => expect(screen.queryByTestId('tool-approval')).toBeNull());
+
+  const second = await runGatedTool(save('always-2'), 'another-chat', later);
+  expect(later).toHaveBeenCalledTimes(1);
+  expect(second.content).toBe(`${TOOL} done`);
+  expect(screen.queryByTestId('tool-approval')).toBeNull();
+});
+
+it('does not offer Always allow for a tool that sends outside the phone', async () => {
+  render(<ToolApprovalHost />);
+  const send = { id: 'send-1', name: 'browse_click', arguments: { element: 1 } } as ToolCall;
+  const pending = runGatedTool(send, CHAT, jest.fn(async () => done('browse_click')));
+  expect(await screen.findByTestId('tool-approval-once')).toBeTruthy();
+  expect(screen.queryByTestId('tool-approval-always')).toBeNull();
+  fireEvent.press(screen.getByTestId('tool-approval-once'));
+  await pending;
 });

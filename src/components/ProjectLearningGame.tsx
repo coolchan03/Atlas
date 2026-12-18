@@ -101,7 +101,7 @@ export function ProjectLearningGame({ activity, onOpenSource }: Props) {
           </View>;
         })}
       </View>
-      {banner(solved.length === crossword.entries.length ? 'All clues solved!' : `Solved ${solved.length} of ${crossword.entries.length} clues`)}
+      {banner(solved.length === crossword.entries.length ? 'All clues solved.' : `Solved ${solved.length} of ${crossword.entries.length} clues`)}
       {crossword.entries.map(entry => <TouchableOpacity key={entry.id} onPress={() => { setSelected(entry.id); setEntryText(''); setNotice(''); }} style={[literalStyles.s11, { backgroundColor: selected === entry.id ? `${colors.primary}22` : colors.surface }, literalStyles.s12]}>
         <Text style={[{ color: colors.text }, literalStyles.s13]}>{entry.number} {entry.direction === 'across' ? 'Across' : 'Down'} · {entry.clue} ({entry.answer.length}) {solved.includes(entry.id) ? '✓' : ''}</Text>
         {sourceLinks(entry.src)}
@@ -109,7 +109,7 @@ export function ProjectLearningGame({ activity, onOpenSource }: Props) {
       {activeEntry && !solved.includes(activeEntry.id) && <View style={literalStyles.s14}>
         <TextInput value={entryText} onChangeText={setEntryText} autoCapitalize="characters" autoCorrect={false} maxLength={activeEntry.answer.length} placeholder="Type your answer" placeholderTextColor={colors.textMuted} style={[{ color: colors.text, backgroundColor: colors.surface }, literalStyles.s15]} />
         {button('Check answer', () => {
-          if (normalizeLearningWord(entryText) === activeEntry.answer) { setSolved(ids => [...ids, activeEntry.id]); setSelected(null); setEntryText(''); setNotice('Correct!'); }
+          if (normalizeLearningWord(entryText) === activeEntry.answer) { setSolved(ids => [...ids, activeEntry.id]); setSelected(null); setEntryText(''); setNotice('Correct.'); }
           else setNotice('Not quite. Try again.');
         })}
       </View>}
@@ -163,7 +163,7 @@ export function ProjectLearningGame({ activity, onOpenSource }: Props) {
           <Text style={{ color: colors.text }}>{candidate.answer}</Text>
         </TouchableOpacity>)}
         {matchingPicked !== null && <View>
-          {banner(matchingPicked === current.answer ? 'Correct!' : `Correct answer: ${current.answer}`)}
+          {banner(matchingPicked === current.answer ? 'Correct.' : `Correct answer: ${current.answer}`)}
           {button('Next clue', () => { setMatchIndex(index => index + 1); setMatchingPicked(null); })}
         </View>}
       </View> : <Text style={[{ color: colors.text }, literalStyles.s22]}>Complete! Score: {matchingScore} / {termsWithOptions.length}</Text>}
