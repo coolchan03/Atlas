@@ -2,7 +2,7 @@ jest.mock('../../src/services/engines', () => ({ completeSmallTask: jest.fn() })
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }) }));
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { JobsScreen } from '../../src/jobs/JobsScreen';
 import { useJobs } from '../../src/jobs/jobStore';
@@ -46,4 +46,18 @@ it('saves the chosen resume on the job, falls back to the first resume, and asks
   expect(alert).toHaveBeenCalledWith('Remove this job?', expect.any(String), expect.any(Array));
   expect(useJobs.getState().jobs).toHaveLength(1);
   alert.mockRestore();
+});
+
+it('shows the cover letter as text to copy, not in a box to edit', async () => {
+  const { completeSmallTask } = require('../../src/services/engines');
+  const LETTER = 'Dear hiring team,\n\nI keep the books for a 40-person clinic and close each month in four days. The posting asks for GAAP and a close calendar; I have run both for two years.\n\nI would welcome a conversation about the role.\n\nJo Smith';
+  (completeSmallTask as jest.Mock).mockResolvedValue(LETTER);
+  useResumeFiles.setState({ files: [{ id: 'r1', kind: 'resume', name: 'Jo.pdf', uri: 'file:///jo.pdf', text: 'Jo Smith\nBookkeeper', addedAt: 1 }] });
+  const screen = render(<JobsScreen />);
+  fireEvent.changeText(screen.getByTestId('jobs-posting'), 'Staff Accountant at Lakeside Health\nGAAP');
+  fireEvent.press(screen.getByTestId('jobs-save'));
+  fireEvent.press(screen.getByTestId('job-letter'));
+  await waitFor(() => expect(screen.getByTestId('job-letter-text').props.children).toBe(LETTER));
+  expect(screen.queryByLabelText('Cover letter')).toBeNull();
+  expect(screen.getByTestId('job-letter-copy')).toBeTruthy();
 });
