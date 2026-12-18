@@ -93,6 +93,14 @@ function sameApartFromId(a: object, b: object): boolean {
   const strip = ({ id: _id, updatedAt: _u, createdAt: _c, ...rest }: any) => stable(rest);
   return strip(a) === strip(b);
 }
+/**
+ * Same record apart from when it was made or last changed. Built-in folders carry the time each phone was installed, so a
+ * folder nobody edited differs between two phones only by those times: that is not an edit, and must not fork a conflict copy.
+ */
+function sameApartFromTimes(a: object, b: object): boolean {
+  const strip = ({ updatedAt: _u, createdAt: _c, ...rest }: any) => stable(rest);
+  return strip(a) === strip(b);
+}
 export function mergeConversations(local: Conversation[], remote: Conversation[], isOpen: (id: string) => boolean = () => true): MergeResult<Conversation> {
   const output = [...local];
   let added = 0, updated = 0, conflicts = 0;
@@ -150,7 +158,7 @@ function mergeNamed<T extends RecordItem & { name: string; pinVerifier?: string;
       continue;
     }
     const existing = output[index];
-    if (isProtected(existing) || stable(existing) === stable(incoming)) continue;
+    if (isProtected(existing) || stable(existing) === stable(incoming) || sameApartFromTimes(existing, incoming)) continue;
     const remoteWins = validTime(incoming.updatedAt) > validTime(existing.updatedAt) ||
       (validTime(incoming.updatedAt) === validTime(existing.updatedAt) && stable(incoming) > stable(existing));
     if (remoteWins) {
