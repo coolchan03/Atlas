@@ -11,6 +11,7 @@ import { DestinationList, type Destination } from './DestinationList';
 import { go, goTab, openEmergency } from './destinations';
 import { PHONE_PLACES, PHONE_SETTINGS, offBar, type PhonePlace } from '../phone/phonePlaces';
 import { useBarItems } from '../phone/usePhone';
+import { isScreenShown } from '../platform/featureSupport';
 
 const toDestination = (p: PhonePlace): Destination => ({
   id: p.id, title: p.title, description: p.description, icon: p.icon,
@@ -27,7 +28,7 @@ export const MoreScreen: React.FC = () => {
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
       <ShellTopBar title="More" emergency={false} />
       <ScrollView contentContainerStyle={styles.content} testID="more-screen">
-        <DestinationList items={emergency} />
+        {isScreenShown('Emergency') && <DestinationList items={emergency} />}
         <DestinationList heading="Go to" items={offBar(PHONE_PLACES, bar).map(toDestination)} testID="more-places" />
         <DestinationList heading="Settings" items={offBar(PHONE_SETTINGS, bar).map(toDestination)} testID="more-settings" />
       </ScrollView>

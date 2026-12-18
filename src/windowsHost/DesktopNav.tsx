@@ -18,6 +18,7 @@ import { NAV_ITEMS, resolveShellNav, type NavItem } from '../utils/navBar';
 import { go, goTab, openEmergency } from '../shell/destinations';
 import { DesktopSidebar } from '../navigation/DesktopSidebar';
 import { useCurrentRoute } from './useCurrentRoute';
+import { isScreenShown } from '../platform/featureSupport';
 
 type HoverState = PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
 
@@ -86,6 +87,7 @@ export const DesktopNav: React.FC = () => {
           <DesktopSidebar />
         </View>
       )}
+      {isScreenShown('Emergency') && (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Atlas emergency agent"
@@ -97,6 +99,7 @@ export const DesktopNav: React.FC = () => {
         <Icon name="alert-triangle" size={SIZES.icon.md} color={colors.error} />
         <Text numberOfLines={1} style={[collapsed ? styles.railLabel : styles.label, { color: colors.error }]}>{collapsed ? 'SOS' : 'Atlas emergency'}</Text>
       </Pressable>
+      )}
     </View>
   );
 };
