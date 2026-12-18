@@ -2,6 +2,7 @@
 import { searchFiles, matcherFor, MAX_HITS } from '../../../src/coding/searchCode';
 import { gateCodingTools, CODER_AGENT_ID } from '../../../src/coding/codingChat';
 import { runCodingTests } from '../../../src/coding/sandboxTestRunner';
+import { answerApprovalPrompt } from '../../helpers/answerApprovalPrompt';
 import { useToolApprovals } from '../../../src/services/tools/toolApprovals';
 import { useToolKillSwitch } from '../../../src/services/tools/killSwitch';
 import { useShellPolicy } from '../../../src/services/tools/shellPolicy';
@@ -72,8 +73,8 @@ describe('tests a coding task runs', () => {
   });
 
   it('runs no command in a chat where commands were not allowed, or with the kill switch on', async () => {
-    await expect(runCodingTests('npm test', 'other')).rejects.toThrow('did not run');
-    await expect(runCodingTests('npm test', undefined)).rejects.toThrow('did not run');
+    await Promise.all([expect(runCodingTests('npm test', 'other')).rejects.toThrow('did not run'), answerApprovalPrompt('deny')]);
+    await Promise.all([expect(runCodingTests('npm test', undefined)).rejects.toThrow('did not run'), answerApprovalPrompt('deny')]);
     useToolKillSwitch.setState({ engaged: true } as never);
     await expect(runCodingTests('npm test', 'chat')).rejects.toThrow('kill switch');
     expect(run).not.toHaveBeenCalled();
