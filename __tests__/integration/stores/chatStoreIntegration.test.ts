@@ -249,9 +249,8 @@ describe('ChatStore Streaming Integration', () => {
       expect(conversation1?.messages).toHaveLength(1);
       expect(conversation1?.messages[0].content).toBe('Complete response');
 
-      // conv2 should have no messages
-      const conversation2 = state.conversations.find(c => c.id === conv2);
-      expect(conversation2?.messages).toHaveLength(0);
+      // conv2 was left blank, so it is removed when the person moves on (device feedback row 29)
+      expect(state.conversations.find(c => c.id === conv2)).toBeUndefined();
     });
   });
 

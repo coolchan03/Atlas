@@ -6,6 +6,7 @@ import { agentProjectFolder } from './agentFolder';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { encryptedChatStorage } from './encryptedChatStorage'; import { readBeforeWrite } from './readBeforeWrite';
 import { Message, Conversation, ConversationKind, GenerationMeta } from '../types';
+import { withoutBlankChats } from './blankChats';
 import { restoreMessagesInConv, nextUpdatedAt } from './chatRestore';
 import { stripStreamingControlTokens, parseModelOutput } from '../utils/messageContent';
 import { generateId } from '../utils/generateId';
@@ -187,10 +188,7 @@ export const useChatStore = create<ChatState>()(
           agentId: require('./projectDefaults').defaultAgentFor(project, require('./agentStore').useAgentStore.getState().agents.map((a: { id: string }) => a.id)),
         };
 
-        set((state) => ({
-          conversations: [conversation, ...state.conversations],
-          activeConversationId: id,
-        }));
+        set((state) => ({ conversations: [conversation, ...state.conversations], activeConversationId: id }));
         // A chat in a protected project is sealed with the project's PIN as soon as it is saved.
         if (protectedProject && !privateChat) require('./protectedProjectStorage').sealNewProjectChat(id, projectId);
 
@@ -211,7 +209,7 @@ export const useChatStore = create<ChatState>()(
       },
 
       setActiveConversation: (conversationId) => {
-        set({ activeConversationId: conversationId });
+        set((state) => ({ activeConversationId: conversationId, conversations: withoutBlankChats(state.conversations, conversationId, state.streamingForConversationId) }));
       },
 
       getActiveConversation: () => {
