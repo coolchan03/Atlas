@@ -10,11 +10,12 @@ import { ErrorState } from '../components/ErrorState';
 import { EmptyState } from '../components/EmptyState';
 import { documentService } from '../services/documentService';
 import { useResumeFiles, kindFromName, type ResumeFile } from './resumeStore';
+import { addResumeAndReview } from './resumeReview';
 
-/** Upload a resume or CV once; keep it here; load it into the tools below; put a copy where a website's file chooser can find it. */
-export const ResumeFilesCard: React.FC<{ onUse: (file: ResumeFile) => void }> = ({ onUse }) => {
+/** Upload a resume or CV once; it is read at once; pick the one the tools below use; put a copy where a website's file chooser can find it. */
+export const ResumeFilesCard: React.FC<{ selectedId: string | null; onSelect: (file: ResumeFile) => void }> = ({ selectedId, onSelect }) => {
   const styles = useThemedStyles(createStyles);
-  const { files, add, remove, setSharedPath } = useResumeFiles();
+  const { files, remove, setSharedPath } = useResumeFiles();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -32,7 +33,9 @@ export const ResumeFilesCard: React.FC<{ onUse: (file: ResumeFile) => void }> = 
         return;
       }
       const name = picked.name ?? doc.fileName ?? 'resume';
-      add({ kind: kindFromName(name), name, uri: doc.uri ?? path, text: doc.textContent });
+      const id = addResumeAndReview({ kind: kindFromName(name), name, uri: doc.uri ?? path, text: doc.textContent });
+      const added = useResumeFiles.getState().files.find((f) => f.id === id);
+      if (added) onSelect(added);
     } catch (e) {
       if (!(isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED)) setError('That file could not be added. Pick a PDF, Word or text file and try again.');
     } finally { setBusy(false); }
@@ -59,9 +62,9 @@ export const ResumeFilesCard: React.FC<{ onUse: (file: ResumeFile) => void }> = 
       {files.length === 0 ? <EmptyState icon="file-text" title="No resume uploaded" body="Upload it once and every tool here, and the browser, can use it." testID="resume-files-empty" /> : null}
       {files.map((f) => (
         <View key={f.id} style={styles.row} testID={`resume-file-${f.id}`}>
-          <Text style={styles.name}>{`${f.kind === 'cv' ? 'CV' : 'Resume'}: ${f.name}`}</Text>
+          <Text style={styles.name}>{`${f.kind === 'cv' ? 'CV' : 'Resume'}: ${f.name}${f.id === selectedId ? ' (in use)' : ''}`}</Text>
           <View style={styles.actions}>
-            <Button title="Use below" size="small" variant="outline" onPress={() => onUse(f)} testID={`resume-use-${f.id}`} />
+            <Button title="Use for tools" size="small" variant="outline" disabled={f.id === selectedId} onPress={() => onSelect(f)} testID={`resume-use-${f.id}`} />
             <Button title="Save to Downloads" size="small" variant="outline" onPress={() => saveToDownloads(f)} testID={`resume-share-${f.id}`} />
             <Button title="Remove" size="small" variant="outline" onPress={() => remove(f.id)} testID={`resume-remove-${f.id}`} />
           </View>

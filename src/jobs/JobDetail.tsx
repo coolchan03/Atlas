@@ -51,7 +51,7 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
   const letter = () => confirmReplace('cover letter', !!job.coverLetter, () => run('letter', async () => {
     if (!resume) throw new Error('Add a resume in Resume tools first.');
     update(job.id, { coverLetter: await writeCoverLetter(job, resume.text, name ?? '') });
-    return 'Cover letter drafted below. Fill in anything in [brackets] and edit it before you send it.';
+    return 'Cover letter drafted below. Copy it, then fill in anything in [brackets] before you send it.';
   }));
   const practise = (formatId: string) => nav.navigate('Roundtable', { formatId, topic: `${job.title} at ${job.company}`, notes: practiceNotes(job, resume?.text ?? '') });
 
@@ -91,7 +91,7 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
       {job.coverLetter !== undefined ? (
         <>
           <Text style={styles.label}>Cover letter</Text>
-          <TextInput value={job.coverLetter} onChangeText={(t) => update(job.id, { coverLetter: t })} multiline style={[styles.input, styles.multi]} accessibilityLabel="Cover letter" testID="job-letter-text" />
+          <Text style={styles.text} selectable testID="job-letter-text">{job.coverLetter}</Text>
           <Button title="Copy cover letter" variant="outline" onPress={() => { Clipboard.setString(job.coverLetter ?? ''); setNote('Cover letter copied.'); }} testID="job-letter-copy" />
         </>
       ) : null}

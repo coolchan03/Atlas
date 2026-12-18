@@ -1,9 +1,9 @@
 /**
  * The offline tools a person reaches from home: the home tiles open their screens, the learning path builds a week plan,
- * and resume tools check a resume and copy the name and title into About me.
+ * and resume tools read a resume and copy the name and title into About me.
  */
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, waitFor } from '@testing-library/react-native';
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
@@ -15,6 +15,7 @@ import { HomeToolTiles } from '../../../src/screens/HomeScreen/HomeToolTiles';
 import { LearningPathScreen } from '../../../src/study/LearningPathScreen';
 import { ResumeToolsScreen } from '../../../src/resume/ResumeToolsScreen';
 import { useAboutMe, EMPTY_ABOUT } from '../../../src/stores/aboutMeStore';
+import { useResumeFiles } from '../../../src/resume/resumeStore';
 
 beforeEach(() => {
   mockNavigate.mockClear();
@@ -55,19 +56,23 @@ describe('learning path screen', () => {
 
 describe('resume tools screen', () => {
   const resume = 'Jane Doe\nData Analyst\nExperience\n- Built dashboards for sales\nSkills\n- SQL, Excel';
+  const seedResume = () => useResumeFiles.setState({ files: [{ id: 'r1', kind: 'resume', name: 'Jane.pdf', uri: 'file:///jane.pdf', text: resume, addedAt: 1 }] });
 
-  it('reviews the resume and lists posting keywords it lacks', () => {
+  it('reviews the resume and lists posting keywords it lacks', async () => {
+    const { llmService } = require('../../../src/services/llm');
+    jest.spyOn(llmService, 'isCurrentlyGenerating').mockReturnValue(false);
+    jest.spyOn(llmService, 'generateResponse').mockResolvedValue('No changes needed.');
+    seedResume();
     const screen = render(<ResumeToolsScreen />);
-    fireEvent.changeText(screen.getByTestId('resume-text'), resume);
+    fireEvent.press(screen.getByTestId('resume-review'));
+    await waitFor(() => expect(screen.getByText('- Missing section: Education')).toBeTruthy());
     fireEvent.changeText(screen.getByTestId('resume-posting'), 'Looking for Python and Tableau experience');
-    fireEvent.press(screen.getByTestId('resume-check'));
-    expect(screen.getByText('- Missing section: Education')).toBeTruthy();
     expect(screen.getByTestId('resume-missing').props.children).toContain('python');
   });
 
   it('copies the name and title into About me', () => {
+    seedResume();
     const screen = render(<ResumeToolsScreen />);
-    fireEvent.changeText(screen.getByTestId('resume-text'), resume);
     fireEvent.press(screen.getByTestId('resume-use-about'));
     expect(useAboutMe.getState().about.name).toBe('Jane Doe');
     expect(useAboutMe.getState().about.work).toBe('Data Analyst');

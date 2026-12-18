@@ -23,7 +23,18 @@ export function tailorPrompt(resume: string, posting: string, about: string): st
 }
 
 /** Words that mean the model refused or wrote nothing useful; the stored resume is left alone. */
-const looksUsable = (text: string): boolean => text.trim().length > 200 && /^#\s*\S/m.test(text);
+export const looksUsable = (text: string): boolean => text.trim().length > 200 && /^#\s*\S/m.test(text);
+
+/** "Jane_CV.pdf" and a suffix give "Jane_CV - tailored". */
+export const rewrittenTitle = (baseName: string, suffix: string): string => `${baseName.replace(/\.[a-z0-9]+$/i, '')} - ${suffix}`;
+
+/** Saves a rewritten resume as a PDF in Atlas, next to the original, and returns the new file's id. */
+export async function saveRewrittenResume(title: string, kind: ResumeKind, written: string): Promise<string> {
+  const path = await writePdf(title, written);
+  const kept = `${RNFS.DocumentDirectoryPath}/${path.split('/').pop()}`;
+  await RNFS.copyFile(path, kept);
+  return useResumeFiles.getState().add({ kind, name: `${title}.pdf`, uri: kept, text: written });
+}
 
 export interface TailorInput { resumeText: string; posting: string; baseName: string; kind: ResumeKind }
 
@@ -36,9 +47,5 @@ export async function tailorResume({ resumeText, posting, baseName, kind }: Tail
   const messages = [{ id: `tailor-${Date.now()}`, role: 'user', content: tailorPrompt(resumeText, posting, note), timestamp: Date.now() }] as Message[];
   const written = (await completeSmallTask(messages, 'Wait for the current reply to finish, then tailor the resume.')).trim();
   if (!looksUsable(written)) throw new Error('The model did not return a usable resume. Try again, or use a larger model.');
-  const title = `${baseName.replace(/\.[a-z0-9]+$/i, '')} - tailored`;
-  const path = await writePdf(title, written);
-  const kept = `${RNFS.DocumentDirectoryPath}/${path.split('/').pop()}`;
-  await RNFS.copyFile(path, kept);
-  return useResumeFiles.getState().add({ kind, name: `${title}.pdf`, uri: kept, text: written });
+  return saveRewrittenResume(rewrittenTitle(baseName, 'tailored'), kind, written);
 }
