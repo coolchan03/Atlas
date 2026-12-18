@@ -42,3 +42,10 @@ it('saves the way the person likes to work, one choice per trait', () => {
     'Kind of work: Data and analysis',
   ]);
 });
+
+it('asks the next question the assistant needs, and changes it as the person answers', () => {
+  render(<JobsScreen />);
+  expect(screen.getByTestId('job-pref-next-question').props.children).toBe('What kind of work are you looking for? Give me one or two job titles, even rough ones.');
+  fireEvent.changeText(screen.getByTestId('job-pref-roles'), 'nurse');
+  expect(screen.getByTestId('job-pref-next-question').props.children).toBe('Would you rather work remote, hybrid, or on site? You can pick more than one.');
+});

@@ -7,6 +7,7 @@ import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
+import { nextIntakeQuestions } from './intakeQuestions';
 import { EMPTY_PREFERENCES, WORK_PLACE_LABEL, WORK_STYLE_TRAITS, WorkPlace, hasEnoughToMatch, togglePlace, useJobPreferences, type JobPreferences } from './jobPreferences';
 
 const PLACES: WorkPlace[] = ['remote', 'hybrid', 'onsite'];
@@ -20,6 +21,9 @@ export const JobPreferencesCard: React.FC = () => {
     <View style={styles.card} testID="job-preferences">
       <Text style={styles.title}>What you want from a job</Text>
       <Text style={styles.hint}>Saved on this device. The roles list and the job chat use it.</Text>
+      {nextIntakeQuestions(saved, '').slice(0, 1).map((q) => (
+        <Text key={q.field} style={styles.hint} testID="job-pref-next-question">{q.text}</Text>
+      ))}
       <TextInput value={saved.roles} onChangeText={(roles) => set({ roles })} placeholder="Roles, for example: nurse, project manager"
         style={styles.input} accessibilityLabel="Roles you want" testID="job-pref-roles" />
       <TextInput value={saved.locations} onChangeText={(locations) => set({ locations })} placeholder="Places, for example: Leeds, or anywhere in the UK"
