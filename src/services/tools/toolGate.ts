@@ -5,7 +5,7 @@
 import type { ToolCall, ToolResult } from './types';
 import { normalizeToolResult, toolErrorResult } from './toolResult';
 import { classifyTool, needsApproval, type ToolRiskClass } from './toolPolicy';
-import { isToolAllowedForChat } from './toolApprovals';
+import { isToolAllowedForChat, isToolAlwaysAllowed } from './toolApprovals';
 import { askForToolApproval } from './toolApprovalRequests';
 import { isToolKillSwitchEngaged } from './killSwitch';
 import { useToolAudit, summarizeToolInput, type ToolAuditStatus } from './toolAudit';
@@ -52,7 +52,7 @@ export async function runGatedTool(call: ToolCall, chatId: string | undefined, r
     audit({ call, risk, chatId, status: 'refused', startMs: start });
     return toolErrorResult(call, new Error(refusal), start);
   }
-  if (needsApproval(risk) && !isToolAllowedForChat(chatId, call.name)) {
+  if (needsApproval(risk) && !isToolAllowedForChat(chatId, call.name) && !isToolAlwaysAllowed(call.name)) {
     const decision = await askForToolApproval({ tool: call.name, risk, chatId, inputSummary: summarizeToolInput(call.arguments) }, call.signal);
     if (decision === 'deny') {
       audit({ call, risk, chatId, status: 'refused', startMs: start });

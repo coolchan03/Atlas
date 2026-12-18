@@ -603,7 +603,7 @@ describe('GenerationSettingsModal', () => {
     fireEvent.press(getByText('IMAGE GENERATION'));
     fireEvent.press(getByTestId('modal-image-advanced-toggle'));
 
-    expect(getByText('Enhance Image Prompts')).toBeTruthy();
+    expect(getByText('Improve Image Prompts')).toBeTruthy();
   });
 
   it('calls updateSettings to enable enhance image prompts', () => {

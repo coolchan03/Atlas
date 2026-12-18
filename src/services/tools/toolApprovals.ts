@@ -13,12 +13,17 @@ interface ToolApprovalState {
   allowForChat: (chatId: string, tool: string) => void;
   revokeForChat: (chatId: string, tool: string) => void;
   forgetChat: (chatId: string) => void;
-  /** Takes back every yes given to every chat. The kill switch calls this. */
+  /** Tools the person said always yes to, in every chat. Never set for a tool that sends outside the phone. */
+  alwaysAllowed: string[];
+  allowAlways: (tool: string) => void;
+  /** Takes back every yes given to every chat, and every always-yes. The kill switch calls this. */
   clearAll: () => void;
 }
 
 export const useToolApprovals = create<ToolApprovalState>()(persist((set) => ({
   allowedByChat: {},
+  alwaysAllowed: [],
+  allowAlways: (tool) => set((s) => (s.alwaysAllowed.includes(tool) ? s : { alwaysAllowed: [...s.alwaysAllowed, tool] })),
   allowForChat: (chatId, tool) => set((s) => {
     const current = s.allowedByChat[chatId] ?? [];
     if (current.includes(tool)) return s;
@@ -32,15 +37,20 @@ export const useToolApprovals = create<ToolApprovalState>()(persist((set) => ({
     delete allowedByChat[chatId];
     return { allowedByChat };
   }),
-  clearAll: () => set({ allowedByChat: {} }),
+  clearAll: () => set({ allowedByChat: {}, alwaysAllowed: [] }),
 }), {
   name: 'atlas-tool-approvals',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ allowedByChat: persistentToolApprovals(s.allowedByChat) }),
+  partialize: (s) => ({ allowedByChat: persistentToolApprovals(s.allowedByChat), alwaysAllowed: s.alwaysAllowed }),
 }));
 
 export function persistentToolApprovals(allowedByChat: Record<string, string[]>): Record<string, string[]> {
   return Object.fromEntries(Object.entries(allowedByChat).filter(([chatId]) => !isSessionOnlyChat(chatId)));
+}
+
+/** True when the person said always yes to this tool, in any chat. */
+export function isToolAlwaysAllowed(tool: string): boolean {
+  return useToolApprovals.getState().alwaysAllowed.includes(tool);
 }
 
 /** True when the person allowed this tool for this chat. A call with no chat is never allowed. */

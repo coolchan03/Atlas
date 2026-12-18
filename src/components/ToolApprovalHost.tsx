@@ -36,6 +36,9 @@ export const ToolApprovalHost: React.FC = () => {
         <View style={styles.row}>
           <Button title="Deny" variant="outline" onPress={() => answerToolApproval(request.id, 'deny')} testID="tool-approval-deny" />
           <Button title="Allow once" variant="outline" onPress={() => answerToolApproval(request.id, 'once')} testID="tool-approval-once" />
+          {request.risk !== 'send' && (
+            <Button title="Always allow" variant="outline" onPress={() => answerToolApproval(request.id, 'always')} testID="tool-approval-always" />
+          )}
           {!!request.chatId && (
             <Button title="Allow for this chat" onPress={() => answerToolApproval(request.id, 'chat')} testID="tool-approval-chat" />
           )}
