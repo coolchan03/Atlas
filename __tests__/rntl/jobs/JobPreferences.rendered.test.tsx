@@ -1,0 +1,32 @@
+/**
+ * On the Jobs screen the person says what they want from a job. Choices are kept on the device and survive a reopen.
+ */
+import React from 'react';
+import { render, fireEvent, screen } from '@testing-library/react-native';
+import { JobsScreen } from '../../../src/jobs/JobsScreen';
+import { useJobPreferences, EMPTY_PREFERENCES } from '../../../src/jobs/jobPreferences';
+import { resetStores } from '../../utils/testHelpers';
+
+beforeEach(() => {
+  resetStores();
+  useJobPreferences.setState({ preferences: EMPTY_PREFERENCES });
+});
+
+it('saves the roles, place and way of working the person types and taps', () => {
+  render(<JobsScreen />);
+  fireEvent.changeText(screen.getByTestId('job-pref-roles'), 'nurse');
+  fireEvent.changeText(screen.getByTestId('job-pref-locations'), 'Leeds');
+  fireEvent.press(screen.getByTestId('job-pref-remote'));
+  const p = useJobPreferences.getState().preferences;
+  expect(p.roles).toBe('nurse');
+  expect(p.locations).toBe('Leeds');
+  expect(p.places).toEqual(['remote']);
+});
+
+it('tells the person what to add when nothing is set, and clears on Clear', () => {
+  render(<JobsScreen />);
+  expect(screen.getByText('Add a role or a way of working to get matching roles.')).toBeTruthy();
+  fireEvent.changeText(screen.getByTestId('job-pref-roles'), 'nurse');
+  fireEvent.press(screen.getByTestId('job-pref-clear'));
+  expect(useJobPreferences.getState().preferences).toEqual(EMPTY_PREFERENCES);
+});
