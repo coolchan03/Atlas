@@ -27,7 +27,8 @@ export const JobDetail: React.FC<{ job: Job }> = ({ job }) => {
   const [busy, setBusy] = useState<Busy>(null);
   const [note, setNote] = useState<string | null>(null);
   // The job's saved resume, or the first one when none is saved yet or the saved one was removed.
-  const resume = files.find((f) => f.id === job.resumeId) ?? files[0];
+  const inUseId = useResumeFiles((s) => s.inUseId);
+  const resume = files.find((f) => f.id === job.resumeId) ?? files.find((f) => f.id === inUseId) ?? files[0];
   const resumeId = resume?.id;
   const pickResume = (id: string) => update(job.id, { resumeId: id });
   /** Asks before replacing something already written for this job. */

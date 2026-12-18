@@ -24,8 +24,9 @@ export const ResumeToolsScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
   const setField = useAboutMe((s) => s.setField);
   const files = useResumeFiles((s) => s.files);
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const selected = files.find((f) => f.id === pickedId) ?? files[0];
+  const inUseId = useResumeFiles((s) => s.inUseId);
+  const setInUse = useResumeFiles((s) => s.setInUse);
+  const selected = files.find((f) => f.id === inUseId) ?? files[0];
   const [posting, setPosting] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
   const [tailoring, setTailoring] = useState(false);
@@ -54,7 +55,7 @@ export const ResumeToolsScreen: React.FC = () => {
     <SafeAreaView style={styles.fill} edges={['top', 'bottom']}>
       <ScreenHeader title="Resume tools" />
       <ScrollView contentContainerStyle={styles.body} testID="resume-tools-screen">
-        <ResumeFilesCard selectedId={selected?.id ?? null} onSelect={(f) => { setPickedId(f.id); setCopied(null); setTailorError(null); }} />
+        <ResumeFilesCard selectedId={selected?.id ?? null} onSelect={(f) => { setInUse(f.id); setCopied(null); setTailorError(null); }} />
         <ResumeChangesCard file={selected} />
         <Text style={styles.label}>Job posting (optional)</Text>
         <TextInput style={[styles.input, styles.multi]} value={posting} onChangeText={setPosting} multiline testID="resume-posting" />
