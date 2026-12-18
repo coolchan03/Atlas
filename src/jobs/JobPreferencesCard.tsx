@@ -22,7 +22,20 @@ export const JobPreferencesCard: React.FC = () => {
       <Text style={styles.title}>What you want from a job</Text>
       <Text style={styles.hint}>Saved on this device. The roles list and the job chat use it.</Text>
       {nextIntakeQuestions(saved, '').slice(0, 1).map((q) => (
-        <Text key={q.field} style={styles.hint} testID="job-pref-next-question">{q.text}</Text>
+        <View key={q.field} style={styles.traitBlock}>
+          <Text style={styles.hint} testID="job-pref-next-question">{q.text}</Text>
+          {q.choices.length > 0 ? (
+            <View style={styles.row}>
+              {q.choices.map((choice) => (
+                <TouchableOpacity key={choice.label} onPress={() => set(choice.apply(saved))}
+                  accessibilityRole="button" testID={`job-quiz-choice-${choice.label.toLowerCase().replace(/[^a-z]+/g, '-')}`}
+                  style={styles.chip}>
+                  <Text style={styles.chipText}>{choice.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
+        </View>
       ))}
       <TextInput value={saved.roles} onChangeText={(roles) => set({ roles })} placeholder="Roles, for example: nurse, project manager"
         style={styles.input} accessibilityLabel="Roles you want" testID="job-pref-roles" />

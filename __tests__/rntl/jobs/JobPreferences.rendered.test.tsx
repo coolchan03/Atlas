@@ -49,3 +49,11 @@ it('asks the next question the assistant needs, and changes it as the person ans
   fireEvent.changeText(screen.getByTestId('job-pref-roles'), 'nurse');
   expect(screen.getByTestId('job-pref-next-question').props.children).toBe('Would you rather work remote, hybrid, or on site? You can pick more than one.');
 });
+
+it('answers the assistant question with a tap on a choice, then asks the next one', () => {
+  render(<JobsScreen />);
+  fireEvent.changeText(screen.getByTestId('job-pref-roles'), 'nurse');
+  fireEvent.press(screen.getByTestId('job-quiz-choice-remote'));
+  expect(useJobPreferences.getState().preferences.places).toEqual(['remote']);
+  expect(screen.getByTestId('job-pref-next-question').props.children).toBe('What is the lowest yearly pay you would accept? Leave it blank if you would rather not say.');
+});
