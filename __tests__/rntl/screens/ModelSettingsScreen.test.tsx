@@ -350,9 +350,9 @@ describe('ModelSettingsScreen', () => {
       expect(queryByText('Detection Method')).toBeNull();
     });
 
-    it('shows Enhance Image Prompts toggle', () => {
+    it('shows Improve Image Prompts toggle', () => {
       const { getByText } = renderWithSections('image');
-      expect(getByText('Enhance Image Prompts')).toBeTruthy();
+      expect(getByText('Improve Image Prompts')).toBeTruthy();
     });
 
     it('toggles enhance image prompts', () => {
