@@ -1,5 +1,9 @@
 # Atlas 0.0.105 — Changelog and Handoff
 
+## Release notes
+
+- 0.0.270: Device-feedback fixes from the Windows and Android testing round. Merged to main with merge commits: Windows download link, folder names in Projects, Atlas and Emergency hidden on Windows, chat back arrow hidden on Windows, GPU badge on Windows, Compass hidden in the Windows nav bar, Android home-screen widgets hidden on Windows, blank chats removed when you leave them, Chats header gap under the phone top bar, tool approval before a tool acts on the phone, Windows agent control asks before acting, job applications (resume read, quiz-based job finding, tailored resume), sync no longer conflicts on untouched built-in folders, About me round-trip test, story bible saved by the model, reverse-api-engineer capture tool on Windows. Nothing here has been run on a physical phone, tablet or Windows machine. Open items are listed in docs/KNOWN_ISSUES.md.
+
 Status: **published** as [Atlas build 75](https://github.com/coolchan03/Atlas/releases/tag/atlas-75)
 (signed APK, commit `fbe7be78`; build 72 is an earlier publish of the same version). Built on `atlas-voice` @ `d334d31` (v0.0.104) on branch
 `claude/atlas-implementation-handoff-kvnfzs`. Android `versionName` 0.0.105, `versionCode` 1784144539.
