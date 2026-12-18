@@ -63,9 +63,22 @@ function parseDevices(output) {
   }
   return out;
 }
+/** Plain reasons for the Windows exit codes the image engine is known to return. Unknown codes are shown as numbers. */
+const WINDOWS_EXIT_REASONS = {
+  3221225781: 'this PC has no Vulkan runtime (vulkan-1.dll), which comes with the graphics driver. Update the GPU driver, or use the CPU engine',
+  3221225477: 'the image engine crashed reading memory (access violation). Try the CPU engine, or update the GPU driver',
+  3221226505: 'the image engine was stopped by Windows (heap corruption). Restart Atlas and try again',
+  3221225595: 'the processor lacks an instruction the image engine uses (AVX2). Use the CPU engine on this machine',
+};
+function explainExitCode(code) {
+  if (code === 0 || code == null) return '';
+  const reason = WINDOWS_EXIT_REASONS[code >>> 0] || WINDOWS_EXIT_REASONS[code];
+  return reason ? `exit ${code} (${reason})` : `exit ${code}`;
+}
+
 function summarize(output, code, timedOut) {
   const cleaned = String(output).replace(/\x1b\[[0-9;]*m/g, '').replace(/[\r\n\t]+/g, ' | ').trim().slice(-650);
-  const state = timedOut ? 'probe timed out' : code !== 0 ? `probe exit ${code}` : 'probe completed';
+  const state = timedOut ? 'probe timed out' : code !== 0 ? `probe ${explainExitCode(code)}` : 'probe completed';
   return cleaned ? `${state}; ${cleaned}` : `${state}; no device details`;
 }
 
@@ -356,4 +369,4 @@ function getStatus() {
 }
 function stopAll() { cancel(); }
 
-module.exports = { init, available, capabilities, probe, generate, cancel, status: getStatus, stopAll, parseStep, parseDevices, buildArgs, isStalled };
+module.exports = { init, available, capabilities, probe, generate, cancel, status: getStatus, stopAll, parseStep, parseDevices, buildArgs, isStalled, explainExitCode };
