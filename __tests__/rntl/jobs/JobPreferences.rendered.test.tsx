@@ -4,7 +4,7 @@
 import React from 'react';
 import { render, fireEvent, screen } from '@testing-library/react-native';
 import { JobsScreen } from '../../../src/jobs/JobsScreen';
-import { useJobPreferences, EMPTY_PREFERENCES } from '../../../src/jobs/jobPreferences';
+import { useJobPreferences, EMPTY_PREFERENCES, summarizeWorkStyle } from '../../../src/jobs/jobPreferences';
 import { resetStores } from '../../utils/testHelpers';
 
 beforeEach(() => {
@@ -29,4 +29,16 @@ it('tells the person what to add when nothing is set, and clears on Clear', () =
   fireEvent.changeText(screen.getByTestId('job-pref-roles'), 'nurse');
   fireEvent.press(screen.getByTestId('job-pref-clear'));
   expect(useJobPreferences.getState().preferences).toEqual(EMPTY_PREFERENCES);
+});
+
+it('saves the way the person likes to work, one choice per trait', () => {
+  render(<JobsScreen />);
+  fireEvent.press(screen.getByTestId('job-style-people-alone'));
+  fireEvent.press(screen.getByTestId('job-style-thinking-data'));
+  expect(useJobPreferences.getState().preferences.workStyle).toEqual({ people: 'alone', thinking: 'data' });
+  expect(screen.getByTestId('job-style-people-alone').props.accessibilityState.checked).toBe(true);
+  expect(summarizeWorkStyle(useJobPreferences.getState().preferences.workStyle)).toEqual([
+    'With people: Mostly alone',
+    'Kind of work: Data and analysis',
+  ]);
 });

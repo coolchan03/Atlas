@@ -7,7 +7,7 @@ import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
-import { EMPTY_PREFERENCES, WORK_PLACE_LABEL, WorkPlace, hasEnoughToMatch, togglePlace, useJobPreferences, type JobPreferences } from './jobPreferences';
+import { EMPTY_PREFERENCES, WORK_PLACE_LABEL, WORK_STYLE_TRAITS, WorkPlace, hasEnoughToMatch, togglePlace, useJobPreferences, type JobPreferences } from './jobPreferences';
 
 const PLACES: WorkPlace[] = ['remote', 'hybrid', 'onsite'];
 
@@ -38,6 +38,23 @@ export const JobPreferencesCard: React.FC = () => {
           );
         })}
       </View>
+      {WORK_STYLE_TRAITS.map((trait) => (
+        <View key={trait.key} style={styles.traitBlock}>
+          <Text style={styles.hint}>{trait.label}</Text>
+          <View style={styles.row}>
+            {trait.options.map((option) => {
+              const on = saved.workStyle?.[trait.key] === option.value;
+              return (
+                <TouchableOpacity key={option.value} onPress={() => set({ workStyle: { ...saved.workStyle, [trait.key]: option.value } })}
+                  accessibilityRole="radio" accessibilityState={{ checked: on }} testID={`job-style-${trait.key}-${option.value}`}
+                  style={[styles.chip, on && styles.chipOn]}>
+                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{option.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      ))}
       <Button title="Clear" variant="outline" size="small" onPress={() => save(EMPTY_PREFERENCES)} testID="job-pref-clear" />
       {!hasEnoughToMatch(saved) ? <Text style={styles.hint}>Add a role or a way of working to get matching roles.</Text> : null}
     </View>
@@ -53,5 +70,6 @@ const createStyles = (colors: ThemeColors) => ({
   chip: { paddingVertical: SPACING.xs, paddingHorizontal: SPACING.sm, borderWidth: 1, borderColor: colors.border, borderRadius: 16 },
   chipOn: { borderColor: colors.primary, backgroundColor: colors.primary },
   chipText: { ...TYPOGRAPHY.meta, color: colors.text },
+  traitBlock: { gap: SPACING.xs },
   chipTextOn: { color: colors.background },
 });
