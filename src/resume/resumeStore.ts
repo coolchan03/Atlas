@@ -15,6 +15,8 @@ export interface ResumeFile {
   addedAt: number;
   /** Where a copy sits in the phone's Downloads folder, once saved there for a website's file chooser. */
   sharedPath?: string;
+  /** What should change, read from the file when it was added. Absent until a review has run. */
+  changes?: string[];
 }
 
 export const MAX_RESUME_TEXT = 60_000;
@@ -25,6 +27,7 @@ interface ResumeState {
   add: (file: Omit<ResumeFile, 'id' | 'addedAt'>) => string;
   remove: (id: string) => void;
   setSharedPath: (id: string, path: string) => void;
+  setChanges: (id: string, changes: string[]) => void;
 }
 
 export const useResumeFiles = create<ResumeState>()(persist((set, get) => ({
@@ -37,6 +40,7 @@ export const useResumeFiles = create<ResumeState>()(persist((set, get) => ({
   },
   remove: (id) => set((s) => ({ files: s.files.filter((f) => f.id !== id) })),
   setSharedPath: (id, path) => set((s) => ({ files: s.files.map((f) => (f.id === id ? { ...f, sharedPath: path } : f)) })),
+  setChanges: (id, changes) => set((s) => ({ files: s.files.map((f) => (f.id === id ? { ...f, changes } : f)) })),
 }), {
   name: 'atlas-resume-files',
   storage: createJSONStorage(() => AsyncStorage),

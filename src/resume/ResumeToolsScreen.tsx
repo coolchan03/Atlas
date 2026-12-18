@@ -8,46 +8,43 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { Button } from '../components/Button';
 import { useAboutMe } from '../stores/aboutMeStore';
 import { aboutFromResume } from './aboutFromResume';
-import { reviewResume } from './review';
 import { missingKeywords } from './tailor';
 import { ResumeFilesCard } from './ResumeFilesCard';
+import { ResumeChangesCard } from './ResumeChangesCard';
 import { tailorResume } from './tailorResume';
-import type { ResumeKind } from './resumeStore';
+import { useResumeFiles } from './resumeStore';
 import { ErrorState } from '../components/ErrorState';
 
 /**
- * Resume tools on the phone: upload a resume or CV once and keep it, check a resume for missing sections and unquantified bullets, see which keywords from a job
- * posting it lacks, and copy the name and title into "About me". Nothing is sent anywhere.
+ * Resume tools on the phone: upload a resume or CV once and it is read straight away, see what should change and have it
+ * made, see which keywords from a job posting it lacks, tailor it to a posting, and copy the name and title into "About me".
+ * The text is never shown in a box. Nothing is sent anywhere.
  */
 export const ResumeToolsScreen: React.FC = () => {
   const styles = useThemedStyles(createStyles);
   const setField = useAboutMe((s) => s.setField);
-  const [resume, setResume] = useState('');
+  const files = useResumeFiles((s) => s.files);
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const selected = files.find((f) => f.id === pickedId) ?? files[0];
   const [posting, setPosting] = useState('');
-  const [findings, setFindings] = useState<string[] | null>(null);
-  const [missing, setMissing] = useState<string[]>([]);
   const [copied, setCopied] = useState<string | null>(null);
-  const [source, setSource] = useState<{ name: string; kind: ResumeKind }>({ name: 'Resume', kind: 'resume' });
   const [tailoring, setTailoring] = useState(false);
   const [tailorError, setTailorError] = useState<string | null>(null);
-
-  const check = () => {
-    setFindings(reviewResume(resume));
-    setMissing(posting.trim() ? missingKeywords(resume, posting) : []);
-    setCopied(null);
-  };
+  const missing = selected && posting.trim() ? missingKeywords(selected.text, posting) : [];
 
   const tailor = async () => {
+    if (!selected) return;
     setTailoring(true); setTailorError(null); setCopied(null);
     try {
-      await tailorResume({ resumeText: resume, posting, baseName: source.name, kind: source.kind });
+      await tailorResume({ resumeText: selected.text, posting, baseName: selected.name, kind: selected.kind });
       setCopied('Saved a tailored copy as a new file above. Use Save to Downloads to upload it on the job site.');
     } catch (e) { setTailorError(e instanceof Error ? e.message : 'Tailoring failed. Try again.'); }
     finally { setTailoring(false); }
   };
 
   const useInAbout = () => {
-    const read = aboutFromResume(resume);
+    if (!selected) return;
+    const read = aboutFromResume(selected.text);
     if (read.name) setField('name', read.name);
     if (read.work) setField('work', read.work);
     setCopied([read.name, read.work].filter(Boolean).join(', ') || 'Nothing could be read from this resume.');
@@ -57,27 +54,18 @@ export const ResumeToolsScreen: React.FC = () => {
     <SafeAreaView style={styles.fill} edges={['top', 'bottom']}>
       <ScreenHeader title="Resume tools" />
       <ScrollView contentContainerStyle={styles.body} testID="resume-tools-screen">
-        <ResumeFilesCard onUse={(f) => { setResume(f.text); setSource({ name: f.name, kind: f.kind }); setFindings(null); setCopied(null); }} />
-        <Text style={styles.label}>Resume or CV text</Text>
-        <TextInput style={[styles.input, styles.multi]} value={resume} onChangeText={setResume} multiline testID="resume-text" />
+        <ResumeFilesCard selectedId={selected?.id ?? null} onSelect={(f) => { setPickedId(f.id); setCopied(null); setTailorError(null); }} />
+        <ResumeChangesCard file={selected} />
         <Text style={styles.label}>Job posting (optional)</Text>
         <TextInput style={[styles.input, styles.multi]} value={posting} onChangeText={setPosting} multiline testID="resume-posting" />
-        <Button title="Check resume" onPress={check} testID="resume-check" />
-        <Button title={tailoring ? 'Tailoring' : 'Tailor to this posting'} onPress={tailor} disabled={tailoring || !resume.trim() || !posting.trim()} testID="resume-tailor" />
+        <Button title={tailoring ? 'Tailoring' : 'Tailor to this posting'} onPress={tailor} disabled={tailoring || !selected || !posting.trim()} testID="resume-tailor" />
         {tailorError ? <ErrorState message={tailorError} retry={{ onPress: tailor, disabled: tailoring }} testID="resume-tailor-error" /> : null}
-        <Button title="Use name and title in About me" onPress={useInAbout} testID="resume-use-about" />
+        <Button title="Use name and title in About me" onPress={useInAbout} disabled={!selected} testID="resume-use-about" />
         {copied ? <Text style={styles.text} testID="resume-copied">{copied}</Text> : null}
-        {findings ? (
+        {missing.length > 0 ? (
           <View style={styles.section} testID="resume-findings">
-            <Text style={styles.title}>Review</Text>
-            {findings.length === 0 ? <Text style={styles.text}>No problems found.</Text> : null}
-            {findings.map((f) => <Text key={f} style={styles.text}>{`- ${f}`}</Text>)}
-            {missing.length > 0 ? (
-              <>
-                <Text style={styles.title}>Keywords from the posting not in the resume</Text>
-                <Text style={styles.text} testID="resume-missing">{missing.join(', ')}</Text>
-              </>
-            ) : null}
+            <Text style={styles.title}>Keywords from the posting not in the resume</Text>
+            <Text style={styles.text} testID="resume-missing">{missing.join(', ')}</Text>
           </View>
         ) : null}
       </ScrollView>
