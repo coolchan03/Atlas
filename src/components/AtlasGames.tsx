@@ -165,7 +165,7 @@ export function AtlasGames({ visible, onClose }: { visible: boolean; onClose: ()
           {[-10,-1,1,10].map(delta => <TouchableOpacity key={delta} onPress={() => setGuess(v => Math.max(1,Math.min(100,v+delta)))} style={[literalStyles.s16, { backgroundColor: colors.surface }, literalStyles.s17]}><Text style={{ color: colors.text }}>{delta > 0 ? '+' : ''}{delta}</Text></TouchableOpacity>)}
         </View>
         {press('Submit guess', () => { if (submittedGuess !== target) { setSubmittedGuess(guess); setAttempts(v=>v+1); } })}
-        {submittedGuess !== null && <Text style={[{ color: colors.text }, literalStyles.s7]}>{submittedGuess === target ? 'Correct! Secret number found.' : submittedGuess < target ? 'Go higher' : 'Go lower'}</Text>}
+        {submittedGuess !== null && <Text style={[{ color: colors.text }, literalStyles.s7]}>{submittedGuess === target ? 'Correct. Secret number found.' : submittedGuess < target ? 'Go higher' : 'Go lower'}</Text>}
         {press('Start over', () => start('guess'))}
       </>}
       {game === 'math' && <>
@@ -174,7 +174,7 @@ export function AtlasGames({ visible, onClose }: { visible: boolean; onClose: ()
         <View style={literalStyles.s20}>{[0,1,2,3,4,5,6,7,8,9].map(n => <TouchableOpacity key={n} onPress={() => setAnswer(v => Number(String(v)+n) % 10000)} style={[literalStyles.s21, { backgroundColor: colors.surface }, literalStyles.s22]}><Text style={[{ color: colors.text }, literalStyles.s23]}>{n}</Text></TouchableOpacity>)}</View>
         <Text style={[literalStyles.s24, { color: colors.text }, literalStyles.s25]}>{answer}</Text>
         {press('Clear', () => setAnswer(0))}
-        {lastMathCorrect !== null && <Text style={{ color: colors.text }}>{lastMathCorrect ? 'Correct!' : 'Not quite. Keep practicing!'}</Text>}
+        {lastMathCorrect !== null && <Text style={{ color: colors.text }}>{lastMathCorrect ? 'Correct.' : 'Not quite. Keep practicing.'}</Text>}
         {press('Check answer / Next', () => { const correct = answer === a*b; setLastMathCorrect(correct); if (correct) setScore(v=>v+1); setAnswer(0); setA(Math.ceil(Math.random()*12)); setB(Math.ceil(Math.random()*12)); })}
       </>}
       {game === 'rps' && <>

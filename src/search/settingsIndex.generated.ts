@@ -93,7 +93,7 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Context Length", route: "ModelSettings" },
   { label: "CPU Threads", route: "ModelSettings" },
   { label: "Detection Method", route: "ModelSettings" },
-  { label: "Enhance Image Prompts", route: "ModelSettings" },
+  { label: "Improve Image Prompts", route: "ModelSettings" },
   { label: "Guidance Scale", route: "ModelSettings" },
   { label: "Image Size", route: "ModelSettings" },
   { label: "Image Steps", route: "ModelSettings" },

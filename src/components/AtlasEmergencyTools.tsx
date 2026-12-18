@@ -173,7 +173,7 @@ function Drills() {
   if (!current) {
     return (
       <View>
-        <Text style={[{ color: colors.text }, literalStyles.s16]}>{score.good === score.total ? 'Well done!' : 'Drill finished'}</Text>
+        <Text style={[{ color: colors.text }, literalStyles.s16]}>{score.good === score.total ? 'Well done.' : 'Drill finished'}</Text>
         <Text style={[{ color: colors.textSecondary }, literalStyles.s17]}>{score.good} of {score.total} best choices. Read the matching emergency cards to lock it in.</Text>
         <Btn label="Try it again" onPress={() => { setNode(drill.start); setScore({ good: 0, total: 0 }); }} />
         <Btn label="Other drills" primary={false} onPress={() => setDrill(null)} />
