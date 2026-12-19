@@ -386,7 +386,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   kindRow: { flexDirection: 'row' as const, gap: SPACING.sm },
   kindCard: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: SPACING.md },
   kindCardOn: { borderColor: colors.primary, backgroundColor: colors.surface },
-  kindName: { ...TYPOGRAPHY.body, color: colors.text, fontWeight: '600' as const },
+  kindName: { ...TYPOGRAPHY.body, color: colors.text, fontWeight: '400' as const },
   kindHint: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: 2 },
   container: {
     flex: 1,
@@ -417,7 +417,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   headerTitle: {
     ...TYPOGRAPHY.h2,
     color: colors.text,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
   },
   saveText: {
     ...TYPOGRAPHY.body,

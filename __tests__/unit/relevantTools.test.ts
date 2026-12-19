@@ -40,6 +40,11 @@ describe('sending only the tools a message needs', () => {
     expect(relevantTools('summarise my notes', ALL, { projectHasDocs: true })).toContain('search_knowledge_base');
     expect(relevantTools('summarise my notes', ALL)).not.toContain('search_knowledge_base');
   });
+  it('offers the GitHub changing tools only when the message is about GitHub or a repo, and keeps the read tools', () => {
+    const tools = ['github_list', 'github_read', 'github_upload', 'github_pull', 'github_publish', 'github_merge_pr', 'github_run_workflow'];
+    expect(relevantTools('publish my branch to github', tools)).toEqual(expect.arrayContaining(['github_publish', 'github_merge_pr', 'github_run_workflow', 'github_upload', 'github_pull']));
+    expect(relevantTools('write me a poem about the sea', tools)).toEqual(['github_list', 'github_read']);
+  });
   it('sends far fewer tools than it was given for a typical message', () => {
     expect(relevantTools('write me a poem about the sea', ALL).length).toBeLessThan(ALL.length / 2);
   });

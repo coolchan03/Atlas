@@ -3,6 +3,7 @@ import { Switch, Text, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { useAppStore } from '../stores';
 import { useTheme } from '../theme';
 import { imageComputeMode, type ImageComputeMode } from '../services/imageAcceleratorSelection';
+import { FONT_SIZE } from '../constants';
 
 /** Image engine choice: Auto (probe and try each engine) or a fixed engine, plus the CPU opt-in. */
 export const ImageBackendModePicker: React.FC<{ backend?: string }> = ({ backend }) => {
@@ -64,13 +65,13 @@ export const ImageBackendModePicker: React.FC<{ backend?: string }> = ({ backend
 
 const staticStyles = StyleSheet.create({
   h1: { paddingVertical: 9 },
-  h2: { fontWeight: '600', marginBottom: 6 },
-  h3: { fontSize: 13 },
+  h2: { fontWeight: '400', marginBottom: 6 },
+  h3: { fontSize: FONT_SIZE.compact },
   h4: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 },
   h5: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8, marginRight: 8, marginBottom: 6 },
-  h6: { fontSize: 12, marginTop: 5 },
+  h6: { fontSize: FONT_SIZE.small, marginTop: 5 },
   h7: { flexDirection: 'row', alignItems: 'center', marginTop: 12, gap: 12 },
   h8: { flex: 1 },
-  h9: { fontSize: 13 },
-  h10: { fontSize: 12 },
+  h9: { fontSize: FONT_SIZE.compact },
+  h10: { fontSize: FONT_SIZE.small },
 });

@@ -6,6 +6,7 @@ import {
 import { createStyles } from './styles';
 import { useTheme } from '../../theme';
 import { ImageViewerModal } from './ChatScreenComponents';
+import { useChatStore } from '../../stores/chatStore';
 
 type StylesType = ReturnType<typeof createStyles>;
 type ColorsType = ReturnType<typeof useTheme>['colors'];
@@ -95,6 +96,8 @@ export const ChatModalSection: React.FC<ChatModalSectionProps> = ({
       onResearchDepthChange={setResearchDepth}
       researchBusy={researchBusy}
       researchStatus={researchStatus}
+      agentMode={!!activeConversation?.agentMode}
+      onAgentModeChange={(on) => { if (activeConversationId) useChatStore.getState().setConversationAgentMode(activeConversationId, on); }}
       onOpenProject={() => setShowProjectSelector(true)}
       onOpenModels={onOpenModels}
       activeConversationId={activeConversationId}

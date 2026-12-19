@@ -23,7 +23,7 @@ import {
   SPACING,
   TYPOGRAPHY,
   FONTS,
-  } from '../constants';
+   FONT_SIZE } from '../constants';
 import { useAppStore } from '../stores';
 import { useRemoteServerStore } from '../stores/remoteServerStore';
 import { discoverLANServers } from '../services/networkDiscovery';
@@ -328,7 +328,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   },
   keyword: {
     fontFamily: FONTS.mono,
-    fontSize: 48,
+    fontSize: FONT_SIZE.display3xl,
     fontWeight: '200' as const,
     letterSpacing: 6,
     marginBottom: SPACING.lg,

@@ -8,6 +8,7 @@ import { notebookSources,readNotebookSource,requireOpenNotebookProject,type Note
 import { useProjectStore } from '../stores/projectStore';
 import { isProtectedProjectUnlocked } from '../stores/protectionState';
 import { ErrorState } from './ErrorState';
+import { FONT_SIZE } from '../constants';
 
 type Props={projectId:string;documentId?:number;text:string;onAdd:(text:string)=>void;onClose:()=>void};
 type FieldProps={label:string;value:string;onChange:(v:string)=>void;limit:number;id:string;multiline?:boolean};
@@ -122,4 +123,4 @@ export function NotebookEntryEditor(p:Props) {
   </SafeAreaView>
  </Modal>;
 }
-const s=StyleSheet.create({shell:{flex:1},content:{padding:16,gap:12,paddingBottom:40},field:{gap:8},row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},flex:{flex:1},heading:{fontSize:16,fontWeight:'400'},choice:{borderWidth:1,borderRadius:8,padding:8},input:{borderWidth:1,borderRadius:8,padding:9},preview:{borderWidth:1,borderRadius:8,padding:9,lineHeight:19}});
+const s=StyleSheet.create({shell:{flex:1},content:{padding:16,gap:12,paddingBottom:40},field:{gap:8},row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},flex:{flex:1},heading:{fontSize: FONT_SIZE.subtitle,fontWeight:'400'},choice:{borderWidth:1,borderRadius:8,padding:8},input:{borderWidth:1,borderRadius:8,padding:9},preview:{borderWidth:1,borderRadius:8,padding:9,lineHeight:19}});

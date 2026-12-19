@@ -26,11 +26,12 @@ import { providerRegistry } from './providers';
 import { getActiveEngineService, isRemoteTextModelActive } from './engines';
 import type { GenerationOptions, CompletionResult } from './providers/types';
 import logger from '../utils/logger';
-import { diagnosticChatError } from './tools/chatPrivacy';
+import { diagnosticChatError, isSessionOnlyChat } from './tools/chatPrivacy';
 import { parseGemmaNativeToolCalls, parseToolCallsFromText } from './toolCallParsing';
 import { LIBRARY_TOOL_IDS } from './researchLibrary/tools';
 import { buildDateContext, buildExactTimeNote, nowParts } from './toolLoopTime';
 import { runGatedTool } from './tools/toolGate';
+import { preApproveToolCalls } from './tools/toolBatchApproval';
 import * as live from './progress/liveProgress';
 import { describeToolCall, describeToolResult } from './progress/toolLines';
 import { startTurn } from './tools/fetchedText';
@@ -121,7 +122,37 @@ export const toolTimeoutFor = (name: string): number => (LONG_TOOL.test(name) ? 
 
 const BUILT_IN_TOOL_IDS = new Set(AVAILABLE_TOOLS.map((t) => t.id));
 
-async function executeToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefined, chatId: string): Promise<ToolResult> {
+/** One tool call in this turn, kept for the "Why this answer" receipt. */
+export interface ToolReceiptEntry { name: string; status: 'ok' | 'error' | 'empty'; summary: string }
+const RECEIPT_MAX = 20;
+const RECEIPT_SUMMARY_CHARS = 160;
+let turnReceipt: ToolReceiptEntry[] = [];
+/** Clears the receipt for a new turn. */
+export const resetToolReceipt = (): void => { turnReceipt = []; };
+/** The tool calls of the current turn, in the order they ran. */
+export const toolReceiptThisTurn = (): ToolReceiptEntry[] => turnReceipt;
+
+function receiptSummary(text: string): string {
+  const one = text.replace(/\s+/g, ' ').trim();
+  return one.length > RECEIPT_SUMMARY_CHARS ? `${one.slice(0, RECEIPT_SUMMARY_CHARS - 1)}\u2026` : one;
+}
+
+/** Short plain-language record of one tool call: status plus a short summary, never the full output. */
+export function receiptForResult(name: string, result: Pick<ToolResult, 'status' | 'error' | 'content'>): ToolReceiptEntry {
+  const content = String(result.content ?? '').trim();
+  const status = result.status ?? (result.error ? 'error' : content ? 'ok' : 'empty');
+  if (status === 'error') return { name, status, summary: receiptSummary(result.error || 'It stopped with an error.') || 'It stopped with an error.' };
+  if (status === 'empty') return { name, status, summary: 'Nothing came back.' };
+  return { name, status, summary: receiptSummary(content) || 'Done.' };
+}
+
+/** Adds one tool result to this turn's receipt, in order, up to the cap. */
+export function recordToolReceipt(name: string, result: Pick<ToolResult, 'status' | 'error' | 'content'>): void {
+  if (turnReceipt.length >= RECEIPT_MAX) return;
+  turnReceipt = [...turnReceipt, receiptForResult(name, result)];
+}
+
+async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefined, chatId: string): Promise<ToolResult> {
   const exts = getToolExtensions();
   const ext = exts.find(e => e.canHandle(tc.name));
   const start = Date.now();
@@ -150,6 +181,13 @@ async function executeToolCallSafely(tc: ToolCall, enabledToolIds: string[] | un
   } finally {
     untrack();
   }
+}
+
+/** Runs one tool call and adds its outcome to this turn's receipt. */
+async function executeToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefined, chatId: string): Promise<ToolResult> {
+  const result = await runToolCallSafely(tc, enabledToolIds, chatId);
+  recordToolReceipt(tc.name, result);
+  return result;
 }
 
 /** The text the person sees for this round: the final response, or what streamed before it. */
@@ -187,6 +225,14 @@ function stopRun(ctx: ToolLoopContext, reason: string): { interrupted: false } {
 
 async function executeToolCalls(ctx: ToolLoopContext, toolCalls: import('./tools/types').ToolCall[], loopMessages: Message[]): Promise<void> {
   const chatStore = useChatStore.getState();
+  const userMessage = getLastUserQuery(loopMessages);
+  for (const tc of toolCalls) {
+    tc.context = { ...tc.context, ...(ctx.projectId ? { projectId: ctx.projectId } : {}), conversationId: ctx.conversationId, userMessage };
+  }
+  // Several tool calls in one reply get one approval prompt, and a call the person's own message asked for runs without one.
+  const batchController = new AbortController();
+  const untrackBatch = trackToolAbort(batchController);
+  try { await preApproveToolCalls(toolCalls, ctx.conversationId, batchController.signal); } finally { untrackBatch(); }
   for (const tc of toolCalls) {
     if (ctx.isAborted()) break;
     // Small models often call web_search with empty args — use user's message as fallback
@@ -196,7 +242,6 @@ async function executeToolCalls(ctx: ToolLoopContext, toolCalls: import('./tools
         tc.arguments = { ...tc.arguments, query: fallbackQuery };
       }
     }
-    if (ctx.projectId) tc.context = { projectId: ctx.projectId };
     ctx.callbacks?.onToolCallStart?.(tc.name, tc.arguments);
     const stepId = live.startStep(ctx.conversationId, describeToolCall(tc.name, tc.arguments));
     const result = await executeToolCallSafely(tc, ctx.enabledToolIds, ctx.conversationId);
@@ -481,8 +526,9 @@ const TIME_SENSITIVE_TOOL_IDS = ['create_calendar_event', 'read_calendar_events'
 function augmentSystemPromptForTools(
   messages: Message[],
   enabledToolIds: string[] = [],
-  nativeToolCalling = false,
+  options: { nativeToolCalling?: boolean; chatId?: string } = {},
 ): Message[] {
+  const { nativeToolCalling = false, chatId } = options;
   const sysIdx = messages.findIndex(m => m.role === 'system');
   if (sysIdx === -1) {
     logger.log(`[ToolLoop] augmentSystemPrompt: NO system message - date NOT injected (enabledToolIds=[${enabledToolIds.join(',')}])`);
@@ -495,9 +541,10 @@ function augmentSystemPromptForTools(
   // is already given the tools structurally; adding the text hint makes it emit a hybrid
   // format that neither llama.cpp nor our parsers recognise — breaking BOTH MCP and
   // built-in tool calls. So skip the hint whenever native tool calling is available.
+  const blockMcp = isSessionOnlyChat(chatId);
   const extHints = nativeToolCalling
     ? ''
-    : getToolExtensions().map(e => e.getSystemPromptHint()).filter(Boolean).join('');
+    : getToolExtensions().filter(e => !(blockMcp && e.id === 'mcp')).map(e => e.getSystemPromptHint()).filter(Boolean).join('');
   // Snapshot the current time ONCE so the system-prompt date and the exact-time note
   // can never disagree across a midnight/second rollover (both read the same snapshot).
   const parts = nowParts();
@@ -552,7 +599,7 @@ async function callLLMWithRetry(
       `willAugment=${tools.length > 0 || extCount > 0} liteRT=${isLiteRTActive()} useRemote=${useRemote} nativeToolCalling=${nativeToolCalling}`,
   );
   const augmentedMessages = (tools.length > 0 || extCount > 0)
-    ? augmentSystemPromptForTools(messages, ctx?.enabledToolIds, nativeToolCalling)
+    ? augmentSystemPromptForTools(messages, ctx?.enabledToolIds, { nativeToolCalling, chatId: ctx?.conversationId ?? conversationId })
     : messages;
 
   if (isLiteRTActive() && conversationId) {
@@ -745,9 +792,12 @@ function openPlanSteps(chatId: string): string[] {
 
 async function runToolLoopSteps(ctx: ToolLoopContext): Promise<ToolLoopOutcome> {
   startTurn(ctx.conversationId);
+  resetToolReceipt();
   const chatStore = useChatStore.getState();
   const builtInSchemas = getToolsAsOpenAISchema(ctx.enabledToolIds);
-  const extSchemas = getToolExtensions().flatMap(e => e.getOpenAISchemas?.() ?? []);
+  // Private and protected chats never see MCP tools, so their text cannot be sent to an outside tool server.
+  const blockMcp = isSessionOnlyChat(ctx.conversationId);
+  const extSchemas = getToolExtensions().filter(e => !(blockMcp && e.id === 'mcp')).flatMap(e => e.getOpenAISchemas?.() ?? []);
 
   const effectiveSchemas = await selectEffectiveSchemas(ctx, builtInSchemas, extSchemas);
   ctx.onToolsRouted?.(effectiveSchemas.map((s: any) => s?.function?.name).filter(Boolean));

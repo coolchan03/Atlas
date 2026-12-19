@@ -4,7 +4,7 @@ import { useWideLayout } from '../hooks/useWideLayout';
 import { shownOnly } from '../platform/featureSupport';
 import { TileGrid } from '../components/TileGrid';
 import {
-  StyleSheet, View,
+  View,
   Text,
   ScrollView,
   TouchableOpacity,
@@ -31,9 +31,7 @@ import { appVersionLabel } from '../utils/appVersion';
 import { SETTINGS_CATEGORIES } from '../settings/settingsCategories';
 import { SettingsSearchResults } from '../settings/SettingsSearchResults';
 import { ON_COLOR } from '../design/hues';
-const literalStyles = StyleSheet.create({
-  s1: { minWidth: 150, textAlign: 'right', paddingVertical: 4 },
-});
+import { useInWideFrame } from '../components/WideFrameContext';
 
 type NavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'SettingsTab'>,
@@ -45,6 +43,7 @@ export const SettingsScreen: React.FC = () => {
   const focusTrigger = useFocusTrigger();
   const { colors } = useTheme();
   const wide = useWideLayout(1180);
+  const inWideFrame = useInWideFrame();
   const styles = useThemedStyles(createStyles);
   // Reactive: Sections registered at runtime show up live without an app restart.
   const settingsSections = useSettingsSections();
@@ -77,9 +76,11 @@ export const SettingsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScreenBackground screenKey="Settings" />
-      <View style={styles.header}>
-        <Text style={styles.title}>Settings</Text>
-      </View>
+      {!inWideFrame && (
+        <View style={styles.header}>
+          <Text style={styles.title}>Settings</Text>
+        </View>
+      )}
       <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, wide.column]}>
         <TileGrid wide={wide.isWide}>
         <TextInput
@@ -131,7 +132,7 @@ export const SettingsScreen: React.FC = () => {
             placeholder="What agents call you"
             placeholderTextColor={colors.textMuted}
             accessibilityLabel="Your name, used by agents"
-            style={[{ color: colors.text }, literalStyles.s1]}
+            style={[styles.nameInput, { color: colors.text }]}
           />
         </View>
               )}
@@ -228,7 +229,8 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   themeSelectorOption: { width: 34, height: 30, borderRadius: 6, alignItems: 'center' as const, justifyContent: 'center' as const },
   themeSelectorOptionActive: { backgroundColor: colors.primary },
   search: { ...TYPOGRAPHY.body, borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, minHeight: 48, marginBottom: SPACING.md },
-  groupLabel: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginBottom: SPACING.xs, marginLeft: 2 },
+  groupLabel: { ...TYPOGRAPHY.meta, color: colors.textSecondary, marginBottom: SPACING.xs },
+  nameInput: { ...TYPOGRAPHY.body, minWidth: 150, textAlign: 'right' as const, paddingVertical: SPACING.xs },
   navSection: {
     backgroundColor: colors.surface,
     borderRadius: 8,

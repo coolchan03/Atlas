@@ -16,8 +16,8 @@ import { createStyles } from './styles';
 import { isPickerStuck } from '../../utils/pickerErrorUtils';
 import { estimateReply, fmtSec, roughTokens } from '../../atlasTools/speed';
 import { useAppStore } from '../../stores/appStore';
-const literalStyles = StyleSheet.create({
-  s1: { opacity: 0.7 },
+const attachmentStyles = StyleSheet.create({
+  readTime: { opacity: 0.7 },
 });
 
 
@@ -296,7 +296,7 @@ export const AttachmentPreview: React.FC<AttachmentPreviewProps> = ({ attachment
               <Text style={styles.documentName} numberOfLines={2}>
                 {attachment.fileName || 'Document'}
               </Text>
-              {(() => { const s = readSeconds((attachment.textContent || '').length); return s !== null && s > 5 ? <Text style={[styles.documentName, literalStyles.s1]}>~{fmtSec(s)} to read</Text> : null; })()}
+              {(() => { const s = readSeconds((attachment.textContent || '').length); return s !== null && s > 5 ? <Text style={[styles.documentName, attachmentStyles.readTime]}>~{fmtSec(s)} to read</Text> : null; })()}
               {documentStates[attachment.id] === 'processing' && <Text style={styles.attachmentStatus}>Processing…</Text>}
               {documentStates[attachment.id] === 'ready' && <Text style={styles.attachmentStatus}>Ready</Text>}
               {documentStates[attachment.id] === 'failed' && (

@@ -19,9 +19,10 @@ import { AI_LENGTHS, AI_LEVELS, AI_TONES, type AiStyle } from '../services/aiSty
 import { useUnits } from '../atlasTools/units';
 import { useMaps } from '../atlasMaps/maps';
 import { whatToTry } from '../utils/whatToTry';
-const literalStyles = StyleSheet.create({
-  s1: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 90 },
+const uiStyles = StyleSheet.create({
+  themeInput: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 90 },
 });
+
 
 
 type Option<T> = { id: T; name: string; hint?: string };
@@ -142,7 +143,7 @@ export const AppearanceScreen: React.FC = () => {
 
         <Text style={styles.label}>Import a theme</Text>
         <Text style={styles.note}>Paste a theme file: {'{"name":"Mine","light":{"background":"#fff8f0","primary":"#c2410c"},"dark":{"background":"#1a1008"},"cornerRadius":1.5}'}. Colour names: background, surface, surfaceLight, surfaceHover, border, borderLight, divider, text, textSecondary, textMuted, primary, primaryDark, error, borderFocus.</Text>
-        <TextInput testID="theme-json" value={themeText} onChangeText={setThemeText} multiline autoCapitalize="none" autoCorrect={false} placeholder="Paste theme JSON" placeholderTextColor={colors.textMuted} style={[styles.note, [{ color: colors.text, borderColor: colors.border }, literalStyles.s1]]} />
+        <TextInput testID="theme-json" value={themeText} onChangeText={setThemeText} multiline autoCapitalize="none" autoCorrect={false} placeholder="Paste theme JSON" placeholderTextColor={colors.textMuted} style={[styles.note, [{ color: colors.text, borderColor: colors.border }, uiStyles.themeInput]]} />
         <Button title="Apply theme" onPress={importTheme} testID="theme-apply" />
         {!!themeMsg && <Text testID="theme-msg" style={styles.note}>{themeMsg}</Text>}
         {!!appearance.custom && <Button title={`Remove "${appearance.custom.name}"`} variant="outline" onPress={() => { setLook({ custom: undefined }); setThemeMsg('Removed.'); }} testID="theme-remove" />}

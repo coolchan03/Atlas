@@ -1,6 +1,6 @@
 /**
- * The Widgets group at the top of the Tools library: make a new widget, open the home-screen widget designer, start from a
- * starter widget, or open one of your saved designs. Shown while browsing, so no widget sits behind the search box.
+ * The Widgets group at the top of the Tools library: one way into the combined Widgets screen (maker and home-screen
+ * designer), then every starter widget and every saved design. Shown while browsing, so no widget sits behind the search box.
  */
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -30,22 +30,17 @@ export const WidgetsShelf: React.FC = () => {
     <View testID="tools-widgets" style={styles.group}>
       <Text style={[styles.heading, { color: colors.textSecondary }]} accessibilityRole="header">Widgets</Text>
       <View style={styles.actions}>
-        {hasHomeWidgets && (
         <TouchableOpacity testID="widgets-create" accessibilityRole="button" accessibilityLabel="Create a widget" onPress={() => openWidgetMaker('blank')}
           style={[styles.primary, { backgroundColor: colors.primary, borderRadius: radius('md', shape.radius) }]}>
           <Icon name="plus" size={SIZES.icon.sm} color={colors.background} />
           <Text style={[styles.primaryText, { color: colors.background }]}>Create a widget</Text>
         </TouchableOpacity>
-        )}
-        {hasHomeWidgets && (
-        <TouchableOpacity testID="widgets-designer" accessibilityRole="button" onPress={() => go('WidgetDesigner')}
+        <TouchableOpacity testID="widgets-studio" accessibilityRole="button" accessibilityLabel="Open Widgets" onPress={() => go('WidgetStudio')}
           style={[styles.secondary, { borderColor: colors.primary, borderRadius: radius('md', shape.radius) }]}>
           <Icon name="layout" size={SIZES.icon.sm} color={colors.primary} />
-          <Text style={[styles.primaryText, { color: colors.primary }]}>Home-screen widget</Text>
+          <Text style={[styles.primaryText, { color: colors.primary }]}>Widgets</Text>
         </TouchableOpacity>
-        )}
       </View>
-      {hasHomeWidgets && (
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {cards.map((c) => (
           <TouchableOpacity key={c.key} testID={`widgets-open-${c.key}`} accessibilityRole="button" accessibilityLabel={`Open ${c.title}`}
@@ -55,7 +50,6 @@ export const WidgetsShelf: React.FC = () => {
           </TouchableOpacity>
         ))}
       </ScrollView>
-      )}
     </View>
   );
 };

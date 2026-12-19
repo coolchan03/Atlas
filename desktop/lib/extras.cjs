@@ -9,8 +9,10 @@ const fs = require('node:fs');
 const screenLib = require('./screen.cjs');
 const searxngLib = require('./searxng.cjs');
 const vscodeLib = require('./vscode.cjs');
+const mcpStdioLib = require('./mcpStdio.cjs');
 
 let searx = null;
+let mcpStdio = null;
 
 /** A screenshot of the main screen, saved under the data folder; returns its virtual path. */
 async function captureScreen(electron, diskfs) {
@@ -52,11 +54,14 @@ async function screenFrame(electron, diskfs, req) {
 function register({ ipcMain, electron, diskfs, userData, send }) {
   const screen = screenLib.create({ capture: () => captureScreen(electron, diskfs) });
   searx = searxngLib.create({ dir: path.join(userData, 'searxng'), onLog: (line) => send('ext:event', { kind: 'searxng', line }) });
+  mcpStdio = mcpStdioLib.create();
   const handlers = {
     'screen:look': (req) => screen.look(req),
     'screen:click': (req) => screen.click(req),
     'screen:type': (req) => screen.type(req),
     'screen:key': (req) => screen.key(req),
+    'screen:scroll': (req) => screen.scroll(req),
+    'screen:drag': (req) => screen.drag(req),
     'screen:frame': (req) => screenFrame(electron, diskfs, req),
     'searxng:status': () => searx.status(),
     'searxng:install': () => searx.install(),
@@ -64,6 +69,7 @@ function register({ ipcMain, electron, diskfs, userData, send }) {
     'searxng:stop': () => searx.stop(),
     'vscode:find': () => vscodeLib.find(),
     'vscode:open': (req) => vscodeLib.open({ ...req, real: diskfs.real }),
+    'mcp:request': (req) => mcpStdio.request(req.server, req.payload),
   };
   for (const [name, fn] of Object.entries(handlers)) {
     ipcMain.handle(`ext:${name}`, async (_e, req) => {
@@ -74,6 +80,7 @@ function register({ ipcMain, electron, diskfs, userData, send }) {
 
 function stopAll() {
   try { searx?.stop(); } catch { /* already stopped */ }
+  try { mcpStdio?.stopAll(); } catch { /* already stopped */ }
 }
 
 module.exports = { register, stopAll, captureScreen, screenFrame };

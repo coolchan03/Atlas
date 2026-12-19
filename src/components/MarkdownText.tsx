@@ -10,7 +10,7 @@ import { Clipboard, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, Vie
 import Markdown from '@ronradtke/react-native-markdown-display';
 import { useTheme } from '../theme';
 import type { ThemeColors } from '../theme';
-import { TYPOGRAPHY, SPACING, FONTS } from '../constants';
+import { TYPOGRAPHY, SPACING, FONTS , FONT_SIZE } from '../constants';
 import { tableRows, tableToMarkdown, tableToTsv } from './markdownTable';
 import { useTablePrefs } from './tablePrefs';
 
@@ -251,7 +251,7 @@ function createMarkdownStyles(colors: ThemeColors, opts: { dimmed?: boolean; fit
     },
     heading1: {
       ...TYPOGRAPHY.h2,
-      fontWeight: '600' as const,
+      fontWeight: '400' as const,
       color: textColor,
       marginTop: SPACING.sm,
       marginBottom: SPACING.xs,
@@ -264,7 +264,7 @@ function createMarkdownStyles(colors: ThemeColors, opts: { dimmed?: boolean; fit
     },
     heading3: {
       ...TYPOGRAPHY.h3,
-      fontWeight: '600' as const,
+      fontWeight: '400' as const,
       color: textColor,
       marginTop: SPACING.xs,
       marginBottom: 2,
@@ -276,7 +276,7 @@ function createMarkdownStyles(colors: ThemeColors, opts: { dimmed?: boolean; fit
       marginBottom: 2,
     },
     strong: {
-      fontWeight: '700' as const,
+      fontWeight: '400' as const,
       ...(accentTerms ? { color: colors.primary } : {}),
     },
     em: {
@@ -287,7 +287,7 @@ function createMarkdownStyles(colors: ThemeColors, opts: { dimmed?: boolean; fit
     },
     code_inline: {
       fontFamily: FONTS.mono,
-      fontSize: 13,
+      fontSize: FONT_SIZE.compact,
       backgroundColor: colors.surfaceLight,
       color: colors.primary,
       paddingHorizontal: 4,
@@ -298,7 +298,7 @@ function createMarkdownStyles(colors: ThemeColors, opts: { dimmed?: boolean; fit
     },
     fence: {
       fontFamily: FONTS.mono,
-      fontSize: 12,
+      fontSize: FONT_SIZE.small,
       backgroundColor: colors.surfaceLight,
       color: textColor,
       borderRadius: 6,
@@ -308,7 +308,7 @@ function createMarkdownStyles(colors: ThemeColors, opts: { dimmed?: boolean; fit
     },
     code_block: {
       fontFamily: FONTS.mono,
-      fontSize: 12,
+      fontSize: FONT_SIZE.small,
       backgroundColor: colors.surfaceLight,
       color: textColor,
       borderRadius: 6,
@@ -347,14 +347,14 @@ function createMarkdownStyles(colors: ThemeColors, opts: { dimmed?: boolean; fit
     },
     // Fit to screen: every column the same width, the text wrapped and a little smaller. Wide view: a readable width each, scrolled sideways.
     th: {
-      ...(fit ? { flex: 1, flexBasis: 0, minWidth: 0, fontSize: 13 } : { minWidth: 110 }),
+      ...(fit ? { flex: 1, flexBasis: 0, minWidth: 0, fontSize: FONT_SIZE.compact } : { minWidth: 110 }),
       padding: fit ? SPACING.xs + 2 : SPACING.sm,
       borderWidth: 0.5,
       borderColor: colors.border,
-      fontWeight: '600' as const,
+      fontWeight: '400' as const,
     },
     td: {
-      ...(fit ? { flex: 1, flexBasis: 0, minWidth: 0, fontSize: 13 } : { minWidth: 110 }),
+      ...(fit ? { flex: 1, flexBasis: 0, minWidth: 0, fontSize: FONT_SIZE.compact } : { minWidth: 110 }),
       padding: fit ? SPACING.xs + 2 : SPACING.sm,
       borderWidth: 0.5,
       borderColor: colors.border,

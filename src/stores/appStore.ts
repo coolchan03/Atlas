@@ -123,8 +123,8 @@ type AppSettings = {
   userName?: string;
   /** Temperatures are shown in Celsius unless this is 'f'. Distances follow the Maps miles/kilometers switch. */
   temperatureUnit?: 'c' | 'f';
-  /** Home screen tiles the person hid or reordered. */
-  homeTiles?: { order?: string[]; hidden?: string[] };
+  /** Home screen tiles the person hid, reordered or marked as favorites. */
+  homeTiles?: { order?: string[]; hidden?: string[]; favorites?: string[] };
   /** Look for a newer Atlas release when the app opens. Unset counts as on. */
   checkUpdates?: boolean;
   /** Show "Used: Taxes lessons" under a reply that was written with learned lessons. Unset counts as on. */

@@ -53,6 +53,29 @@ describe('tool approval policy', () => {
     expect(run).not.toHaveBeenCalled();
     expect(result.error).toMatch(/device-wide saved task runner/);
   });
+  it('runs harmless read tools such as calculator and the current date without any prompt', async () => {
+    const run = jest.fn(async () => doneResult('tool'));
+    await runGatedTool({ id: 'calc', name: 'calculator', arguments: { expression: '2+2' } }, CHAT, run);
+    await runGatedTool({ id: 'date', name: 'get_current_datetime', arguments: {} }, CHAT, run);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(useToolApprovalRequests.getState().pending).toEqual([]);
+  });
+
+  it('auto-allows a tool the person asked for in their own message, and still asks when they did not', async () => {
+    const ASK_CHAT = 'chat-implicit-ask';
+    const run = jest.fn(async () => doneResult('web_search'));
+    const asked: ToolCall = { id: 'search-1', name: 'web_search', arguments: { query: 'cheap flights' }, context: { userMessage: 'Search the web for cheap flights' } };
+    const result = await runGatedTool(asked, ASK_CHAT, run);
+    expect(result.content).toBe('web_search done');
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(useToolApprovalRequests.getState().pending).toEqual([]);
+
+    const notAsked: ToolCall = { id: 'search-2', name: 'web_search', arguments: { query: 'rain' }, context: { userMessage: 'Write a poem about rain' } };
+    const refused = await runDenied(notAsked, ASK_CHAT, run);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(refused.error).toMatch(/did not allow the "web_search" tool/);
+  });
+
   it('refuses a send tool call without approval and runs it once the chat allows that tool', async () => {
     const call: ToolCall = { id: 'c1', name: 'browse_click', arguments: { selector: '#send' } };
     const run = jest.fn(async () => doneResult('browse_click'));
@@ -131,5 +154,16 @@ describe('text fetched from outside', () => {
     startTurn(CHAT_FETCH);
     await runGatedTool({ id: 'w2', name: 'write_file', arguments: { path: 'a.txt' } }, CHAT_FETCH, write);
     expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it('still lets the Coder write local project files after reading reference text, because approval is asked', async () => {
+    const CHAT_CODE = 'chat-fetch-code';
+    useToolApprovals.getState().allowForChat(CHAT_CODE, 'read_url');
+    useToolApprovals.getState().allowForChat(CHAT_CODE, 'coding_task');
+    await runGatedTool({ id: 'r2', name: 'read_url', arguments: { url: 'https://example.com/docs' } }, CHAT_CODE, async () => doneResult('read_url'));
+    const run = jest.fn(async () => doneResult('coding_task'));
+    const ok = await runGatedTool({ id: 'c2', name: 'coding_task', arguments: { task: 'Build the page from the docs' } }, CHAT_CODE, run);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(ok.error).toBeUndefined();
   });
 });

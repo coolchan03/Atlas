@@ -1,0 +1,27 @@
+/** In-app Help: short guides for the main features, with links to the matching screens. */
+import { installNativeBoundary, requireRTL } from '../../harness/nativeBoundary';
+
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+}));
+
+describe('HelpScreen', () => {
+  it('shows the main guides and opens the MCP and self-check screens', () => {
+    installNativeBoundary({ fs: true });
+    const { render, fireEvent } = requireRTL();
+    const React = require('react');
+    const { HelpScreen } = require('../../../src/screens/HelpScreen');
+    const screen = render(React.createElement(HelpScreen));
+    expect(screen.getByTestId('help-screen')).toBeTruthy();
+    for (const id of ['start', 'chats', 'agent', 'skills', 'mcp', 'backup', 'privacy', 'help']) expect(screen.getByTestId(`help-${id}`)).toBeTruthy();
+    expect(screen.getByText(/Incognito/)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('help-open-mcp'));
+    expect(mockNavigate).toHaveBeenCalledWith('McpServers');
+    fireEvent.press(screen.getByTestId('help-open-help'));
+    expect(mockNavigate).toHaveBeenCalledWith('SelfCheck');
+    fireEvent.press(screen.getByTestId('help-about'));
+    expect(mockNavigate).toHaveBeenCalledWith('About');
+  });
+});

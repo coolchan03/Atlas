@@ -7,11 +7,14 @@ import { ELEMENTS } from '../study/science';
 import { tablePosition, type PeriodicQuestion } from '../study/periodicQuiz';
 import { starsForShare } from './formats';
 import { HUE, ON_COLOR } from '../design/hues';
-const literalStyles = StyleSheet.create({
-  s1: { fontSize: 17 },
-  s2: { height: 6 },
-  s3: { fontSize: 12 },
+import { FONT_SIZE } from '../constants';
+
+const uiStyles = StyleSheet.create({
+  prompt: { fontSize: FONT_SIZE.section },
+  spacer: { height: 6 },
+  wrongNote: { fontSize: FONT_SIZE.small },
 });
+
 
 const WHITE = ON_COLOR;
 
@@ -19,7 +22,7 @@ const GROUP_COLORS: Record<string, string> = {
   'alkali metal': HUE.red600, 'alkaline earth metal': HUE.orange600, 'transition metal': HUE.yellow600, 'post-transition metal': HUE.lime600, metalloid: HUE.teal600,
   nonmetal: HUE.blue600, halogen: HUE.violet600, 'noble gas': HUE.pink600, lanthanide: HUE.cyan600, actinide: HUE.indigo500,
 };
-const st = StyleSheet.create({ gap: { gap: 10 }, grid: { alignSelf: 'center' }, row: { flexDirection: 'row' }, cell: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 3 }, symbol: { fontWeight: '600' }, legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, key: { flexDirection: 'row', alignItems: 'center', gap: 4 }, swatch: { width: 10, height: 10, borderRadius: 2 }, keyText: { fontSize: 11 } });
+const st = StyleSheet.create({ gap: { gap: 10 }, grid: { alignSelf: 'center' }, row: { flexDirection: 'row' }, cell: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 3 }, symbol: { fontWeight: '400' }, legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, key: { flexDirection: 'row', alignItems: 'center', gap: 4 }, swatch: { width: 10, height: 10, borderRadius: 2 }, keyText: { fontSize: FONT_SIZE.caption } });
 
 /** A real periodic table to tap. Cells show the symbol only, so the question is not answered by reading the cell. */
 export function PeriodicView({ content, onDone }: { content: { questions: PeriodicQuestion[] }; onDone: (stars: 1 | 2 | 3) => void }) {
@@ -49,10 +52,10 @@ export function PeriodicView({ content, onDone }: { content: { questions: Period
   return (
     <ScrollView contentContainerStyle={st.gap} testID="square-periodic">
       <Text style={{ color: colors.textSecondary }}>{i + 1} of {content.questions.length}</Text>
-      <Text style={[{ color: colors.text }, literalStyles.s1]} testID="periodic-prompt">{q.prompt}</Text>
+      <Text style={[{ color: colors.text }, uiStyles.prompt]} testID="periodic-prompt">{q.prompt}</Text>
       <View style={st.grid}>
         {grid.map((row, r) => (
-          <View key={r} style={[st.row, r === 7 ? literalStyles.s2 : null]}>
+          <View key={r} style={[st.row, r === 7 ? uiStyles.spacer : null]}>
             {r === 7 ? null : row.map((e, c) => {
               if (!e) return <View key={c} style={{ width: cell, height: cell }} />;
               const isTapped = tapped === e.symbol;
@@ -75,7 +78,7 @@ export function PeriodicView({ content, onDone }: { content: { questions: Period
       {tapped && !done && <Text style={{ color: colors.error }} testID="periodic-wrong">Not that one. Try again.</Text>}
       {done && <Text style={{ color: GOOD }} testID="periodic-right">Correct. {q.explain}</Text>}
       {done && <Button title={last ? 'Finish' : 'Next'} onPress={next} testID={last ? 'periodic-done' : 'periodic-next'} />}
-      {wrong > 0 && !done && <Text style={[{ color: colors.textMuted }, literalStyles.s3]}>{wrong} wrong tap{wrong === 1 ? '' : 's'} so far</Text>}
+      {wrong > 0 && !done && <Text style={[{ color: colors.textMuted }, uiStyles.wrongNote]}>{wrong} wrong tap{wrong === 1 ? '' : 's'} so far</Text>}
     </ScrollView>
   );
 }

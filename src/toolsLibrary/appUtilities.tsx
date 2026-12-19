@@ -36,14 +36,12 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'Watchers', title: 'Watchers', description: 'Pages, repos, channels and results Atlantis checks for you', icon: 'eye', category: 'system' },
   // Productivity and documents
   { route: 'Artifacts', title: 'Artifacts', description: 'Documents, code and widgets you made, to open, edit and export', icon: 'layers', category: 'productivity' },
-  { route: 'PdfForms', title: 'PDF forms', description: 'Fill in a PDF form by hand and save a filled copy', icon: 'file-text', category: 'productivity' },
   { route: 'Journal', title: 'Journal', description: 'A private page for each day', icon: 'edit-3', category: 'productivity' },
   { route: 'TimeCapsule', title: 'Time capsule', description: 'A letter that opens on a date you choose', icon: 'archive', category: 'productivity' },
   { route: 'People', title: 'People', description: 'Who to keep in touch with, what was said, what to do next', icon: 'users', category: 'productivity' },
   { route: 'Jobs', title: 'Job applications', description: 'Company brief, tailored resume, cover letter and follow-ups', icon: 'briefcase', category: 'productivity' },
   { route: 'ResumeTools', title: 'Resume tools', description: 'Tailor a resume or CV to a posting and check it', icon: 'file-text', category: 'productivity' },
   { route: 'Recorder', title: 'Recorder', description: 'Record a conversation and get a transcript with speakers', icon: 'mic', category: 'productivity' },
-  { route: 'Presentations', title: 'Presentation Studio', description: 'Make slide decks with templates and export PDF, offline', icon: 'monitor', category: 'productivity' },
   { route: 'Trip', title: 'Trip kit', description: 'Language, money, phrases and packing for a trip', icon: 'briefcase', category: 'productivity' },
   { route: 'Workflows', title: 'Multi-step helpers', description: 'Bank statements, recipes, splitting a bill and other step-by-step jobs', icon: 'list', category: 'productivity' },
   { route: 'Schedule', title: 'Scheduled tasks', description: 'Reminders and tasks that run later or on repeat', icon: 'clock', category: 'productivity' },
@@ -51,13 +49,10 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'Teams', title: 'Teams', description: 'Two or more agents work a job together and review each other', icon: 'users', category: 'productivity' },
   { route: 'FieldGuides', title: 'Stitching and knitting', description: 'Step-by-step craft guides', icon: 'scissors', category: 'productivity' },
   // Coding and development
-  { route: 'CodeSandbox', title: 'Code sandbox', description: 'Write JavaScript and run it on this device', icon: 'terminal', category: 'coding' },
-  { route: 'CodingRules', title: 'Coding rules', description: 'The rules every coding task in a project follows', icon: 'code', category: 'coding' },
-  { route: 'CanvasWidget', title: 'Make a widget', description: 'Describe a widget or pick a starter, then tweak it', icon: 'layers', category: 'coding' },
-  { route: 'WidgetDesigner', title: 'Widget designer', description: 'Design a home-screen widget and preview it', icon: 'layout', category: 'coding' },
-  { route: 'GitHub', title: 'How-to steps in GitHub', description: 'Guides and commands for building, publishing and pull requests', icon: 'github', category: 'coding' },
+  { route: 'CodeWorkspace', title: 'Code workspace', description: 'Code editor, code sandbox, coding rules and the GitHub how-to steps in one place', icon: 'code', category: 'coding' },
+  { route: 'WidgetStudio', title: 'Widgets', description: 'Make a widget or design a home-screen widget', icon: 'layout', category: 'coding' },
+  { route: 'GitHub', title: 'GitHub', description: 'Connect a token, choose the repos Atlantis may use, and see the how-to steps', icon: 'github', category: 'coding' },
   // Finance and calculations
-  { route: 'MyPractice', title: 'My practice', description: 'Clients, deadlines, time, invoices, letters and pricing', icon: 'clipboard', category: 'finance' },
   { route: 'Formula', title: 'Formula helper', description: 'Try a spreadsheet formula on your rows', icon: 'percent', category: 'finance' },
   { route: 'FieldCalc', title: 'Field calculator', description: 'Distances, water, fuel and unit conversions offline', icon: 'hash', category: 'finance' },
   { route: 'Currency', title: 'Currency', description: 'Convert money with saved rates, offline', icon: 'dollar-sign', category: 'finance' },
@@ -94,10 +89,10 @@ export const APP_UTILITIES: AppUtility[] = [
   { route: 'MetalDetector', title: 'Metal detector', description: 'Find metal with the phone\'s magnetic sensor', icon: 'disc', category: 'outdoors' },
   { route: 'Sensors', title: 'Sensors', description: 'GPS, pressure, light and motion readings', icon: 'cpu', category: 'outdoors' },
   { route: 'SurvivalManual', title: 'Survival manual', description: 'First aid, water, shelter and fire, offline', icon: 'book', category: 'outdoors' },
+  { route: 'DocumentsWorkspace', title: 'Documents', description: 'Document editor, PDF forms, slide decks and the database browser in one place', icon: 'file-text', category: 'productivity' },
   // Files and data
   { route: 'Knowledge', title: 'Knowledge base', description: 'Documents and notes to ask about and practice from', icon: 'archive', category: 'files' },
   { route: 'FolderHelper', title: 'Folder helper', description: 'Ask about the files in a folder, or tidy it (nothing is deleted)', icon: 'folder', category: 'files' },
-  { route: 'Database', title: 'Database browser', description: 'Open a SQLite file and read its tables', icon: 'database', category: 'files', windowsOnly: true },
   { route: 'OfflineLibrary', title: 'Offline library', description: 'Downloaded books and encyclopedias, searchable offline', icon: 'book-open', category: 'files' },
   // Media and games
   { route: 'ReadAloud', title: 'Read aloud', description: 'Listen to a document or any text', icon: 'volume-2', category: 'media' },

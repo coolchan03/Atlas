@@ -1072,7 +1072,7 @@ describe('ModelsScreen', () => {
       });
 
       await waitFor(() => {
-        expect(getByText('✓')).toBeTruthy();
+        expect(getByTestId('credibility-icon-official')).toBeTruthy();
       });
     });
 
@@ -1104,7 +1104,7 @@ describe('ModelsScreen', () => {
       });
 
       await waitFor(() => {
-        expect(getByText('★')).toBeTruthy();
+        expect(getByTestId('credibility-icon-lmstudio')).toBeTruthy();
       });
     });
 
@@ -1136,7 +1136,7 @@ describe('ModelsScreen', () => {
       });
 
       await waitFor(() => {
-        expect(getByText('◆')).toBeTruthy();
+        expect(getByTestId('credibility-icon-verified-quantizer')).toBeTruthy();
       });
     });
 

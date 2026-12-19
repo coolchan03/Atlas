@@ -6,7 +6,7 @@ import { liteRTService } from './litert';
 import { getActiveEngineService } from './engines';
 import { useAppStore, useChatStore, useRemoteServerStore } from '../stores';
 import type { Message, GenerationMeta } from '../types';
-import { runToolLoop, buildLiteRTHistory } from './generationToolLoop';
+import { runToolLoop, buildLiteRTHistory, toolReceiptThisTurn } from './generationToolLoop';
 import { effectiveCacheType } from './llmHelpers';
 import { modelInputImageUris, modelInputAudioUris } from './modelMedia';
 import { clearModelFailure } from './modelFailureHandler';
@@ -17,6 +17,7 @@ import { reconcileStreamedAnswer } from './streamReconcile';
 import { lessonsUsedThisTurn } from '../learning/learnedNote';
 import { turnSources } from './rag/turnSources';
 import { diagnosticChatId, diagnosticChatError } from './tools/chatPrivacy';
+import { currentUndoRun } from './undo/undoLog';
 
 // ~12 streamed UI updates/sec stays smooth while reducing redraw competition with inference.
 const FLUSH_INTERVAL_MS = 80;
@@ -95,6 +96,10 @@ export function buildGenerationMetaImpl(svc: any): GenerationMeta {
   if (lessons.length > 0) meta.lessonsUsed = lessons;
   const excerpts = turnSources();
   if (excerpts.length > 0) meta.sources = excerpts;
+  const tools = toolReceiptThisTurn();
+  if (tools.length > 0) meta.toolsUsed = tools;
+  const run = currentUndoRun();
+  if (run) meta.undoRun = run;
   return meta;
 }
 function buildBaseGenerationMeta(svc: any): GenerationMeta {

@@ -35,6 +35,7 @@ import { useChatBranchActions } from './useChatBranchActions';
 import { BranchComparisonSheet } from './BranchComparisonSheet';
 import { NoModelScreen, ChatHeader } from './ChatScreenComponents';
 import { OfflineNote } from '../../components/OfflineNote';
+import { OfflineBanner } from '../../components/OfflineBanner';
 import { ChatModalSection } from './ChatModalSection';
 import { ChatPinGate } from '../../components/ChatPinGate';
 import { ChatMessageArea } from './ChatMessageArea';
@@ -52,6 +53,7 @@ import { addSourceCheckNote } from '../../services/sourceCheck';
 import { formatRemoteRuntimeStatus, formatTextRuntimeStatus } from '../../services/modelRuntimeStatus';
 import { speedHealthLabel, useSpeedStats } from '../../atlasTools/speed';
 import { confirmRewind } from './rewindMessage';
+import { SIZES } from '../../design/tokens';
 
 function countConversationImages(conv: Conversation | undefined): number {
   return (conv?.messages || []).reduce((n: number, m: Message) =>
@@ -64,6 +66,12 @@ export const ChatScreen: React.FC = () => {
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const chat = useChatScreen();
+  // Leaving an empty chat deletes it: an empty chat is never left behind in the chat list.
+  useFocusEffect(useCallback(() => () => {
+    const store = useChatStore.getState();
+    const conv = store.conversations.find((c) => c.id === store.activeConversationId);
+    if (conv && conv.messages.length === 0 && store.streamingForConversationId !== conv.id) store.deleteConversation(conv.id);
+  }, []));
   // Find in this chat: the matches are positions in the list as shown; the list jumps to the current one.
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -193,7 +201,8 @@ export const ChatScreen: React.FC = () => {
 
   // Clean layout (the default) uses more of a tablet's width; Bubbles keeps the narrower reading column.
   const chatLayout = useAppStore((s) => s.settings.appearance?.chatLayout ?? 'clean');
-  const wide = useWideLayout(chatLayout === 'clean' ? 1180 : undefined);
+  // Keep the chat in a readable column on a wide desktop window instead of stretching it across the screen.
+  const wide = useWideLayout(SIZES.readableColumn);
   // A messaging-app chat look also sets the screen's background (WhatsApp's beige, Telegram's blue-grey...).
   const lookBackgroundStyle = useMemo(() => (isMessageLook(chatLayout) ? { backgroundColor: lookBackground(chatLayout, isDark) } : undefined), [chatLayout, isDark]);
   const [sharePromptVisible, setSharePromptVisible] = useState(false);
@@ -383,6 +392,7 @@ export const ChatScreen: React.FC = () => {
           modelRuntimeState={textRuntime.state}
         />
         <OfflineNote mode="status" />
+        <OfflineBanner />
         {longRun && <LongRunActivity job={longRun} compact />}
         </View>
         <ModelsManagerSheet

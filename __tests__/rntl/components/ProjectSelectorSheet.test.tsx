@@ -97,23 +97,22 @@ describe('ProjectSelectorSheet', () => {
   // Checkmark Indicators
   // ============================================================================
   it('shows checkmark on active project', () => {
-    const { getAllByText } = render(
+    const { getByTestId, queryByTestId } = render(
       <ProjectSelectorSheet
         {...defaultProps}
         activeProject={mockProjects[0]}
       />,
     );
-    // The checkmark character should appear exactly once for the active project
-    const checkmarks = getAllByText('\u2713');
-    expect(checkmarks).toHaveLength(1);
+    // The check icon should appear exactly once, on the active project
+    expect(getByTestId(`project-check-${mockProjects[0].id}`)).toBeTruthy();
+    expect(queryByTestId('project-check-default')).toBeNull();
   });
 
   it('shows checkmark on Default when no active project', () => {
-    const { getAllByText } = render(
+    const { getByTestId } = render(
       <ProjectSelectorSheet {...defaultProps} activeProject={null} />,
     );
-    const checkmarks = getAllByText('\u2713');
-    expect(checkmarks).toHaveLength(1);
+    expect(getByTestId('project-check-default')).toBeTruthy();
   });
 
   // ============================================================================

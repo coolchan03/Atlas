@@ -58,6 +58,8 @@ jest.mock('../../../src/services/providers', () => ({
 // Mock runToolLoop
 jest.mock('../../../src/services/generationToolLoop', () => ({
   runToolLoop: jest.fn(),
+  toolReceiptThisTurn: jest.fn(() => []),
+  resetToolReceipt: jest.fn(),
 }));
 
 import { runToolLoop } from '../../../src/services/generationToolLoop';

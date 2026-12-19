@@ -1,4 +1,5 @@
 import type { ThemeColors, ThemeShadows } from '../../theme/palettes';
+import { FONT_SIZE } from '../../constants';
 
 export function createStyles(_colors: ThemeColors, _shadows: ThemeShadows) {
   const colors = _colors;
@@ -16,12 +17,12 @@ export function createStyles(_colors: ThemeColors, _shadows: ThemeShadows) {
       borderBottomColor: colors.border,
     },
     title: {
-      fontSize: 16,
-      fontWeight: '600' as const,
+      fontSize: FONT_SIZE.subtitle,
+      fontWeight: '400' as const,
       color: colors.text,
     },
     subtitle: {
-      fontSize: 12,
+      fontSize: FONT_SIZE.small,
       color: colors.textSecondary,
       marginTop: 4,
     },
@@ -53,8 +54,8 @@ export function createStyles(_colors: ThemeColors, _shadows: ThemeShadows) {
       marginRight: 4,
     },
     actionButtonText: {
-      fontSize: 13,
-      fontWeight: '500' as const,
+      fontSize: FONT_SIZE.compact,
+      fontWeight: '400' as const,
       color: colors.primary,
     },
     copyStatusRow: {
@@ -62,7 +63,7 @@ export function createStyles(_colors: ThemeColors, _shadows: ThemeShadows) {
       paddingBottom: 8,
     },
     copyStatusText: {
-      fontSize: 12,
+      fontSize: FONT_SIZE.small,
       color: colors.textSecondary,
     },
     listContent: {
@@ -80,20 +81,20 @@ export function createStyles(_colors: ThemeColors, _shadows: ThemeShadows) {
       gap: 8,
     },
     logTime: {
-      fontSize: 12,
+      fontSize: FONT_SIZE.small,
       color: colors.textSecondary,
       fontFamily: 'monospace',
       minWidth: 80,
     },
     logLevel: {
-      fontSize: 12,
-      fontWeight: '600' as const,
+      fontSize: FONT_SIZE.small,
+      fontWeight: '400' as const,
       fontFamily: 'monospace',
       minWidth: 54,
     },
     logMessage: {
       flex: 1 as const,
-      fontSize: 12,
+      fontSize: FONT_SIZE.small,
       fontFamily: 'monospace',
     },
     emptyContainer: {
@@ -102,7 +103,7 @@ export function createStyles(_colors: ThemeColors, _shadows: ThemeShadows) {
       alignItems: 'center' as const,
     },
     emptyText: {
-      fontSize: 14,
+      fontSize: FONT_SIZE.body,
       color: colors.textSecondary,
     },
   };

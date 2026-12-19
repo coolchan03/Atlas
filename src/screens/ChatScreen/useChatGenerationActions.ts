@@ -52,6 +52,8 @@ import { callHook, HOOKS } from '../../bootstrap/hookRegistry';
 import { Message, MediaAttachment, Project, DownloadedModel, RemoteModel, CacheType } from '../../types';
 import logger from '../../utils/logger';
 import { useOfflineSendQueue } from '../../services/chat/offlineSendQueue';
+import { inUndoRun } from '../../services/undo/undoLog';
+import { resetToolReceipt } from '../../services/generationToolLoop';
 import { buildDeepResearchBrief, cancelDeepResearch, ResearchCancelledError } from '../../services/deepResearch';
 import { answerInSteps } from '../../workflows/answerInSteps';
 import { cancelWorkInSteps, StepsCancelledError } from '../../workflows/autoSteps';
@@ -353,8 +355,11 @@ async function generateWithCompactionRetry(
   const routed = routeSpecialists(opts.prompt, enabledTools);
   noteRouted(opts.id, routed);
   const turnTools = [...enabledTools, ...routed];
+  // Every file change made during this turn is tagged with one run id, so "Undo this run" can take the whole turn back.
+  resetToolReceipt();
+  const runId = `turn-${Date.now()}`;
   const gen = (msgs: Message[]) => (enabledTools.length > 0 || extCount > 0)
-    ? generationService.generateWithTools(opts.id, msgs, { enabledToolIds: turnTools, projectId })
+    ? inUndoRun(runId, () => generationService.generateWithTools(opts.id, msgs, { enabledToolIds: turnTools, projectId }))
     : generationService.generateResponse(opts.id, msgs);
   let turnInterrupted = false; // PER-TURN stop truth from the loop outcome (returned to the caller)
   // Atlas: compress older messages BEFORE the context is full, so long chats keep going smoothly.
@@ -458,6 +463,34 @@ const applyGemma4ThinkToken = (prompt: string, model: DownloadedModel | null | u
   return prepend ? `<|think|>\n${prompt}` : prompt;
 };
 
+/** True when the project has stored documents, so knowledge-base search can find something. */
+function projectHasLocalDocs(projectId: string): boolean {
+  try {
+    const { ragDatabase } = require('../../services/rag/database') as typeof import('../../services/rag/database');
+    return ragDatabase.getDocumentsByProject(projectId).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Agent mode: the assistant works this computer from start to finish and checks each step. */
+function agentModeNote(conversation: any): string {
+  if (!conversation?.agentMode) return '';
+  return '\n\nAgent mode is on. Do the task on this computer from start to finish, like a person would. Use the tools you have: look at the screen, click, type, press keys, run commands, use websites, files and code. Work in small steps and check the result of each action before the next one. If a step needs the person (a password, a payment, something that deletes or sends), stop and ask. If this device does not have a tool you need, say so and offer the closest thing you can do. End with a short report of what you did and what is left.';
+}
+
+/** Text of documents attached to the last user message, so a lesson can match the file and not only the typed words. */
+function lastTurnDocText(conversation: any): string {
+  const msgs: any[] = conversation?.messages ?? [];
+  const last = [...msgs].reverse().find((m) => m?.role === 'user');
+  if (!last) return '';
+  return (last.attachments ?? [])
+    .filter((a: MediaAttachment) => a.type === 'document')
+    .map((a: MediaAttachment) => `${a.fileName ?? ''} ${String(a.textContent ?? '').slice(0, 800)}`)
+    .join(' ')
+    .trim();
+}
+
 function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { text: string; approved?: Skill }): { enabledTools: string[]; rawPrompt: string; localToolSupport: boolean } {
   const messageText = turn.text;
   const projectId = conversation?.isPrivate ? undefined : conversation?.projectId;
@@ -479,9 +512,11 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   const allowed = (canUseTools ? toolsForConversation(scopedConversation, deps.settings.enabledTools ?? []) : [])
     .filter((t: string) => !(offGridOn() && NETWORK_TOOLS.includes(t))); // off-grid mode: no internet tools
   // Fewer tools means a faster first reply: keep the ones this message could need (and ones already used in this chat).
-  const enabledTools = deps.settings.trimTools === false ? allowed : relevantTools(messageText, allowed, {
+  // Agent mode sends the whole computer-use set: the person asked the assistant to do the task, not to pick tools for it.
+  const enabledTools = deps.settings.trimTools === false || conversation?.agentMode ? allowed : relevantTools(messageText, allowed, {
     used: (conversation?.messages ?? []).slice(-10).flatMap((m: any) => (m.toolCalls ?? []).map((c: any) => c.name)),
-    projectHasDocs: !!projectId,
+    // A project linked to a GitHub repo reads the repo through the github_* tools; the knowledge base is offered only when the project has documents of its own.
+    projectHasDocs: !!projectId && (!project?.githubRepo || projectHasLocalDocs(projectId)),
     chatHasAttachments: (conversation?.messages ?? []).some((m: any) => m.attachments?.some((a: MediaAttachment) => a.type === 'document')),
   });
 
@@ -495,7 +530,8 @@ function resolveToolsAndPrompt(deps: GenerationDeps, conversation: any, turn: { 
   })
     + (chatNote ? `\n\nInstructions for this chat:\n${chatNote}` : '')
     + locationNote()
-    + learnedNote(messageText, { sessionOnly: !!conversation?.isPrivate })
+    + agentModeNote(conversation)
+    + learnedNote(messageText, { sessionOnly: !!conversation?.isPrivate, context: lastTurnDocText(conversation) })
     + skillsNote(messageText, chatSkills(conversation), { contextTokens: llmService.getPerformanceSettings?.()?.contextLength || 4096, specialist: chatSkillNames(conversation), approved: turn.approved, activationAvailable: enabledTools.includes('activate_skill') })
     + (llmService.isThinkingEnabled?.() ? thinkingNote(deps.settings as any) : '');
   return { enabledTools, rawPrompt, localToolSupport };

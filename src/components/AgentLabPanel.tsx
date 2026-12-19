@@ -7,6 +7,7 @@ import { useAgentStore } from '../stores/agentStore';
 import { useAppStore } from '../stores/appStore';
 import { useAgentLabRunner } from '../learning/useAgentLabRunner';
 import { summarizeGrades, gradeText } from '../learning/gradeSummary';
+import { FONT_SIZE } from '../constants';
 
 export function AgentLabPanel({ agentId }: { agentId: string }) {
   const { colors } = useTheme();
@@ -45,6 +46,6 @@ export function AgentLabPanel({ agentId }: { agentId: string }) {
 }
 const styles = StyleSheet.create({
   panel: { gap: 8, paddingVertical: 8 },
-  title: { fontSize: 16, fontWeight: '400' },
+  title: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
   input: { borderWidth: 1, borderRadius: 8, padding: 8, minHeight: 48 },
 });

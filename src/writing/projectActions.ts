@@ -17,6 +17,11 @@ export const ELABORATION_DOC = 'Elaboration';
 /** True for a document these actions wrote ("Summary", "Summary of Chapter 2"), which is never read back in as a source. */
 export const isActionResult = (name: string): boolean => [SUMMARY_DOC, ELABORATION_DOC].some((d) => name === d || name.startsWith(`${d} of `));
 
+/** True for a document that holds only headings and blank lines: the empty setup files a new project starts with (Story bible, Running summary). */
+export function isBlankDocument(text: string): boolean {
+  return text.split('\n').every((line) => !line.trim() || /^#{1,6}(\s|$)/.test(line.trim()));
+}
+
 export interface ProjectText { text: string; documents: number; cut: boolean }
 
 const ask = (prompt: string): Promise<string> =>
@@ -55,7 +60,7 @@ export async function gatherProjectText(projectId: string, limit = SOURCE_LIMIT)
       if (isActionResult(doc.name)) continue;
       if (total >= limit) { cut = true; continue; }
       const text = String(await ragService.readDocumentText(id, doc.id)).trim();
-      if (!text) continue;
+      if (!text || isBlankDocument(text)) continue;
       const room = limit - total;
       const piece = text.length > room ? text.slice(0, room) : text;
       if (piece.length < text.length) cut = true;
@@ -98,8 +103,11 @@ export async function elaborateProject(projectId: string): Promise<string> {
 /** Characters of a book's starting idea: the project's chats and its files share this, so neither crowds the other out. */
 const BOOK_SOURCE_LIMIT = 8000;
 
-/** What was said in a project's chats (and in the chats of the projects inside it), oldest chat first, cut to `limit` characters. Locked chats are skipped. */
-export function gatherProjectChats(projectId: string, limit = SOURCE_LIMIT): { text: string; chats: number; cut: boolean } {
+/**
+ * What was said in a project's chats (and in the chats of the projects inside it), oldest chat first. By default every chat is kept in full,
+ * with no length cap, so a book started from a project reads all of its chats. Locked chats are skipped.
+ */
+export function gatherProjectChats(projectId: string, limit = Infinity): { text: string; chats: number; cut: boolean } {
   const { useChatStore } = require('../stores/chatStore') as typeof import('../stores/chatStore');
   const { isChatUnlocked } = require('../stores/encryptedChatStorage') as typeof import('../stores/encryptedChatStorage');
   const { isProtectedProjectUnlocked } = require('../stores/protectionState') as typeof import('../stores/protectionState');
@@ -139,14 +147,17 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' 
 export async function startBookFromProject(projectId: string): Promise<{ message: string; runId?: string }> {
   const project = useProjectStore.getState().projects.find((p) => p.id === projectId);
   if (!project) return { message: 'That project is gone.' };
-  const existing = useBookRuns.getState().runs.find((r) => r.projectId === projectId && r.status !== 'done');
+  let existing = useBookRuns.getState().runs.find((r) => r.projectId === projectId && r.status !== 'done');
+  // An old run that holds no idea at all cannot be written from: drop it so a real book can start.
+  if (existing && !existing.premise.trim()) {
+    useBookRuns.getState().remove(existing.id);
+    existing = undefined;
+  }
   if (existing) return { runId: existing.id, message: `The book "${existing.title}" is already being written from this project.` };
+  const chats = gatherProjectChats(projectId);
   const files = await gatherProjectText(projectId, BOOK_SOURCE_LIMIT);
-  const chats = gatherProjectChats(projectId, BOOK_SOURCE_LIMIT - Math.min(files.text.length, BOOK_SOURCE_LIMIT / 2));
-  const fileText = files.text.slice(0, BOOK_SOURCE_LIMIT - chats.text.length);
-  if (!fileText && !chats.text) return { message: 'There is nothing in this project to read yet. Add a chat or a file first.' };
-  const premise = [chats.text && `From the chats:\n${chats.text}`, fileText && `From the files:\n${fileText}`].filter(Boolean).join('\n\n');
+  if (!files.text && !chats.text) return { message: 'There is nothing in this project to read yet. Add a chat or a file first.' };
+  const premise = [chats.text && `From the chats:\n${chats.text}`, files.text && `From the files:\n${files.text}`].filter(Boolean).join('\n\n');
   const runId = useBookRuns.getState().add({ projectId, title: project.name, premise });
-  const cut = files.cut || chats.cut || fileText.length < files.text.length;
-  return { runId, message: `Started the book "${project.name}" from ${plural(chats.chats, 'chat')} and ${plural(files.documents, 'file')}. Add it to the overnight plan to have it written overnight.${cutNote(cut)}` };
+  return { runId, message: `Started the book "${project.name}" from ${plural(chats.chats, 'chat')} and ${plural(files.documents, 'file')}. Add it to the overnight plan to have it written overnight.${cutNote(files.cut)}` };
 }

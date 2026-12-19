@@ -21,6 +21,14 @@ it('refuses a stage it does not know and a job it cannot pick out', async () => 
   expect(findJob(useJobs.getState().jobs, 'acme labs')?.company).toBe('Acme Labs');
 });
 
+it('shows the link and cover letter with the job, for filling an application in the browser', async () => {
+  await runJobTool({ action: 'add', posting: 'Analyst at Northwind\nSQL', link: 'https://jobs.example.com/apply' });
+  useJobs.getState().update(useJobs.getState().jobs[0].id, { coverLetter: 'Dear hiring team, I work with data.' });
+  const shown = await runJobTool({ action: 'show', job: 'Northwind' });
+  expect(shown).toContain('Link: https://jobs.example.com/apply');
+  expect(shown).toContain('Cover letter:\nDear hiring team, I work with data.');
+});
+
 it('asks what to note instead of adding an empty note', async () => {
   await runJobTool({ action: 'add', posting: 'Analyst at Northwind\nSQL' });
   await expect(runJobTool({ action: 'note', job: 'Northwind', note: '  ' })).rejects.toThrow('Say what to note.');

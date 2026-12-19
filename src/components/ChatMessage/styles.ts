@@ -1,5 +1,5 @@
 import type { ThemeColors, ThemeShadows } from '../../theme';
-import { TYPOGRAPHY, SPACING, FONTS } from '../../constants';
+import { TYPOGRAPHY, SPACING, FONTS , FONT_SIZE } from '../../constants';
 import { scrim } from '../../design/hues';
 
 const createBubbleStyles = (colors: ThemeColors) => ({
@@ -41,7 +41,7 @@ const createBubbleStyles = (colors: ThemeColors) => ({
     paddingVertical: 2,
   },
   toolStatusText: {
-    fontSize: 12,
+    fontSize: FONT_SIZE.small,
     fontFamily: FONTS.mono,
     color: colors.textMuted,
     flex: 1,
@@ -57,7 +57,7 @@ const createBubbleStyles = (colors: ThemeColors) => ({
     overflow: 'hidden' as const,
   },
   toolDetailText: {
-    fontSize: 11,
+    fontSize: FONT_SIZE.caption,
     fontFamily: FONTS.mono,
     color: colors.textSecondary,
     lineHeight: 16,
@@ -80,7 +80,7 @@ const createBubbleStyles = (colors: ThemeColors) => ({
   // Clean layout (like ChatGPT and Claude): the reply is plain text across the page, your own message keeps a
   // rounded bubble, and the gaps between messages are smaller.
   lookLabel: {
-    fontWeight: '700' as const,
+    fontWeight: '400' as const,
     marginBottom: 2,
     color: colors.primary,
   },
@@ -149,9 +149,9 @@ const createBubbleStyles = (colors: ThemeColors) => ({
     backgroundColor: colors.surfaceLight,
   },
   documentBadgeText: {
-    fontSize: 12,
+    fontSize: FONT_SIZE.small,
     fontFamily: FONTS.mono,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
     maxWidth: 140,
   },
   documentBadgeTextUser: {
@@ -161,7 +161,7 @@ const createBubbleStyles = (colors: ThemeColors) => ({
     color: colors.text,
   },
   documentBadgeSize: {
-    fontSize: 10,
+    fontSize: FONT_SIZE.tiny,
     fontFamily: FONTS.mono,
   },
   documentBadgeSizeUser: {
@@ -247,7 +247,7 @@ const createThinkingStyles = (colors: ThemeColors) => ({
   },
   thinkingHeaderIconText: {
     ...TYPOGRAPHY.label,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
     color: colors.primary,
   },
   thinkingHeaderTextContainer: {
@@ -257,7 +257,7 @@ const createThinkingStyles = (colors: ThemeColors) => ({
   thinkingHeaderText: {
     ...TYPOGRAPHY.bodySmall,
     color: colors.textMuted,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
   },
   thinkingPreview: {
     ...TYPOGRAPHY.bodySmall,

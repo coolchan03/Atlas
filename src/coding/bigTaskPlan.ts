@@ -44,7 +44,7 @@ export async function runPlannedCoding(job: { task: string; projectId: string; c
   const titles = await planCodingSteps(task);
   if (titles.length < 2) {
     post('No plan came back for this job, so it runs as one task.');
-    post(await runCodingTask(task, { projectId }));
+    post(await runCodingTask(task, { projectId, conversationId }));
     return;
   }
   markPlanned(conversationId);
@@ -52,7 +52,7 @@ export async function runPlannedCoding(job: { task: string; projectId: string; c
   const done: number[] = [];
   for (const [i, title] of titles.entries()) {
     try {
-      const lines = await runCodingTask(`${task}\n\nDo only step ${i + 1} of ${titles.length}: ${title}. The earlier steps are already written in the project.`, { projectId });
+      const lines = await runCodingTask(`${task}\n\nDo only step ${i + 1} of ${titles.length}: ${title}. The earlier steps are already written in the project.`, { projectId, conversationId });
       done.push(i + 1);
       post(`Step ${i + 1} of ${titles.length} done: ${title}\n${lines}`);
     } catch (e) {

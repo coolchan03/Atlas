@@ -11,7 +11,7 @@ import { callHook, HOOKS } from '../bootstrap/hookRegistry';
 import { lowPowerActive, useLowPower } from '../atlasTools/lowPowerState';
 import { answerCapFor } from './projectDefaults';
 import { inBackgroundWork } from '../services/backgroundWork';
-import { AGENT_LESSONS_CHARS } from '../learning/experts';
+import { AGENT_LESSONS_CHARS, relevantLessons } from '../learning/experts';
 
 /**
  * Agents (Atlas): reusable personas, each with its own system prompt.
@@ -459,10 +459,13 @@ export function fillUserName(prompt: string): string {
   return prompt.replace(/\{\{name\}\}/g, name || 'the user');
 }
 
-export function agentPromptWithLessons(agent: Agent, selectedMemories?: string[]): string {
-  const lessons = agent.lessons?.trim();
+export function agentPromptWithLessons(agent: Agent, selectedMemories?: string[], context?: string): string {
   const base = fillUserName(agent.systemPrompt.trim());
-  let p = lessons ? `${base}\n\nLessons learned from practice (follow these):\n${lessons.slice(-AGENT_LESSONS_CHARS)}` : base;
+  // Gate lessons by the turn text. Without turn text, use the agent's own name and prompt: a Taxes agent keeps its
+  // tax lessons, while a general agent does not get an unrelated fact. Default to the whole base prompt for that.
+  const haystack = context ?? `${agent.name}\n${agent.systemPrompt}`;
+  const lessons = relevantLessons(agent.lessons?.trim() ?? '', haystack, AGENT_LESSONS_CHARS);
+  let p = lessons ? `${base}\n\nLessons learned from practice (follow these):\n${lessons}` : base;
   const memories: string[] = selectedMemories ?? require('../services/memoryPrompt').defaultAgentMemories(agent);
   if (memories.length) p += `\n\nWhat you know about the user (they asked you to remember):\n${memories.map((m: string) => '- '.concat(String(m))).join('\n')}`;
   return p;

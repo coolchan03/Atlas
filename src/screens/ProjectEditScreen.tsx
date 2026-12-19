@@ -21,7 +21,7 @@ import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from
 import { consumePendingSpotlight } from '../components/onboarding/spotlightState';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
-import { TYPOGRAPHY, SPACING } from '../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
 import { useProjectStore } from '../stores';
 import { isHiddenAgent, useAgentStore } from '../stores/agentStore';
 import { ChipPicker } from '../components/GenerationSettingsModal/ChatPickers';
@@ -32,25 +32,26 @@ import { projectSettings } from '../configuration/checkpoints';
 import { FolderPicker } from '../components/FolderPicker';
 import { protectProject, permanentlyUnprotectProject } from '../stores/protectedProjectStorage';
 import { PROJECT_TYPES, isStarterAgent, isStarterInstructions, projectType, type ProjectKind } from '../projects/projectTypes';
+import { TOOL_PRESETS, toolPresetOf, type ToolPreset } from '../projects/toolPreset';
 import { writeProjectSetupFiles } from '../projects/projectSetupWriter';
 import { whatToTry } from '../utils/whatToTry';
 import { ON_COLOR, scrim } from '../design/hues';
 const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = scrim(0.5);
 const COLOR_FFF = ON_COLOR;
-const literalStyles = StyleSheet.create({
-  s1: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
-  s2: { flex: 1, marginBottom: 0 },
-  s3: { marginTop: 20, gap: 8 },
-  s4: { padding: 13, borderRadius: 10 },
-  s5: { borderWidth: 1 },
-  s6: { fontWeight: '600' },
-  s7: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_5 },
-  s8: { borderRadius: 14, padding: 20, gap: 14 },
-  s9: { fontSize: 18, fontWeight: '700' },
-  s10: { padding: 12, borderRadius: 8 },
-  s11: { padding: 13, borderRadius: 9 },
-  s12: { color: COLOR_FFF, textAlign: 'center' },
-  s13: { textAlign: 'center' },
+const uiStyles = StyleSheet.create({
+  settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACING.md },
+  settingLabel: { flex: 1, marginBottom: 0 },
+  protectSection: { marginTop: 20, gap: SPACING.sm },
+  protectToggle: { padding: 13, borderRadius: 10 },
+  bordered: { borderWidth: 1 },
+  optionText: { fontWeight: '400' },
+  modalBackdrop: { flex: 1, justifyContent: 'center', padding: SPACING.xl, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_5 },
+  modalCard: { borderRadius: 14, padding: 20, gap: 14 },
+  modalTitle: { fontSize: FONT_SIZE.title, fontWeight: '400' },
+  pinInput: { padding: SPACING.md, borderRadius: 8 },
+  confirmButton: { padding: 13, borderRadius: 9 },
+  confirmText: { color: COLOR_FFF, textAlign: 'center' },
+  cancelText: { textAlign: 'center' },
 });
 
 
@@ -97,6 +98,7 @@ export const ProjectEditScreen: React.FC = () => {
     shareContentWithParent: false,
     defaultAgentId: '',
     answerLength: 'normal' as 'short' | 'normal',
+    toolPreset: 'act' as ToolPreset,
   });
 
   useEffect(() => {
@@ -113,6 +115,7 @@ export const ProjectEditScreen: React.FC = () => {
         shareContentWithParent: !!existingProject.parentId && existingProject.shareContentWithParent !== false,
         defaultAgentId: existingProject.defaultAgentId ?? '',
         answerLength: existingProject.answerLength ?? 'normal',
+        toolPreset: toolPresetOf(existingProject.toolPreset),
       });
     }
   }, [existingProject]);
@@ -146,6 +149,7 @@ export const ProjectEditScreen: React.FC = () => {
         shareContentWithParent: formData.shareContentWithParent,
         defaultAgentId: formData.defaultAgentId || undefined,
         answerLength: formData.answerLength,
+        toolPreset: formData.toolPreset,
         kind,
         parentId,
       });
@@ -159,6 +163,7 @@ export const ProjectEditScreen: React.FC = () => {
         shareContentWithParent: formData.shareContentWithParent,
         ...(formData.defaultAgentId ? { defaultAgentId: formData.defaultAgentId } : {}),
         answerLength: formData.answerLength,
+        toolPreset: formData.toolPreset,
         kind,
         ...(parentId ? { parentId } : {}),
       });
@@ -277,35 +282,54 @@ export const ProjectEditScreen: React.FC = () => {
             onChoose={(id) => setFormData((f) => ({ ...f, answerLength: id as 'short' | 'normal' }))}
           />
 
+          <Text style={styles.label}>Tool preset</Text>
+          <Text style={styles.hint}>Choose what tools the AI may use in chats in this project. Each call that changes something still asks for your yes first.</Text>
+          <View style={styles.typeRow}>
+            {TOOL_PRESETS.map((t) => (
+              <TouchableOpacity
+                key={t.id}
+                testID={`project-preset-${t.id}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: formData.toolPreset === t.id }}
+                onPress={() => setFormData((f) => ({ ...f, toolPreset: t.id }))}
+                style={[styles.typeChip, formData.toolPreset === t.id && styles.typeChipOn]}
+              >
+                <Icon name={t.icon} size={16} color={formData.toolPreset === t.id ? colors.background : colors.textSecondary} />
+                <Text style={formData.toolPreset === t.id ? styles.typeChipTextOn : styles.typeChipText}>{t.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.hint} testID="project-preset-description">{TOOL_PRESETS.find((t) => t.id === formData.toolPreset)?.description}</Text>
+
           <Text style={styles.label}>Learning activities</Text>
           <Text style={styles.hint}>Allow Atlantis to suggest learning games, quizzes or podcasts based on this project's material. On by default; turn it off for writing-only projects. Offline arcade games are in Emergency mode.</Text>
-          <View style={literalStyles.s1}>
-            <Text style={[styles.label, literalStyles.s2]}>Allow project-based learning activities</Text>
+          <View style={uiStyles.settingRow}>
+            <Text style={[styles.label, uiStyles.settingLabel]}>Allow project-based learning activities</Text>
             <Switch value={formData.allowLearningActivities} onValueChange={value => setFormData(current => ({ ...current, allowLearningActivities: value }))} />
           </View>
 
           <Text style={styles.label}>Project knowledge sharing</Text>
           <Text style={styles.hint}>Let projects nested anywhere below this one search its documents. This setting controls access to this project's documents.</Text>
-          <View style={literalStyles.s1}>
-            <Text style={[styles.label, literalStyles.s2]}>Share documents with nested projects</Text>
+          <View style={uiStyles.settingRow}>
+            <Text style={[styles.label, uiStyles.settingLabel]}>Share documents with nested projects</Text>
             <Switch testID="project-share-documents-with-children" value={formData.shareDocumentsWithChildren} onValueChange={value => setFormData(current => ({ ...current, shareDocumentsWithChildren: value }))} />
           </View>
 
           {!!parentId && <>
             <Text style={styles.label}>Parent folder access</Text>
             <Text style={styles.hint}>Allow folder-level writing actions to use this project's files and chats. This does not change who can open this project.</Text>
-            <View style={literalStyles.s1}>
-              <Text style={[styles.label, literalStyles.s2]}>Share project content with parent folder</Text>
+            <View style={uiStyles.settingRow}>
+              <Text style={[styles.label, uiStyles.settingLabel]}>Share project content with parent folder</Text>
               <Switch testID="project-share-content-with-parent" value={formData.shareContentWithParent} onValueChange={value => setFormData(current => ({ ...current, shareContentWithParent: value }))} />
             </View>
           </>}
 
           {existingProject && !existingProject.pinVerifier && <ConfigurationCheckpoints history={existingProject.configurationHistory} readSaved={() => projectSettings(existingProject)} save={configurationHistory => updateProject(existingProject.id, { configurationHistory })} restore={saved => { updateProject(existingProject.id, projectSettings({ ...existingProject, ...saved, ...Object.fromEntries(Object.keys(projectSettings(existingProject)).filter(k => !(k in saved)).map(k => [k, undefined])) })); navigation.goBack(); }} />}
-          {existingProject && <View style={literalStyles.s3}>
+          {existingProject && <View style={uiStyles.protectSection}>
             <Text style={styles.label}>Project encryption</Text>
             <Text style={styles.hint}>Opt-in only. Encrypts this project's settings, notes and documents (text and search index) with its own Android Keystore key and your PIN. Chats and saved study results stay outside the lock, so a project with chats or saved study results cannot be protected, and Study, research and chats are off for protected projects.</Text>
-            <TouchableOpacity onPress={() => { setProtectAction(existingProject.pinVerifier ? 'unprotect' : 'protect'); setProtectPin(''); }} style={[literalStyles.s4, { backgroundColor: colors.surface }, literalStyles.s5, { borderColor: colors.border }]}>
-              <Text style={[{ color: colors.text }, literalStyles.s6]}>{existingProject.pinVerifier ? 'Permanently remove project protection' : 'Encrypt project settings with a PIN'}</Text>
+            <TouchableOpacity onPress={() => { setProtectAction(existingProject.pinVerifier ? 'unprotect' : 'protect'); setProtectPin(''); }} style={[uiStyles.protectToggle, { backgroundColor: colors.surface }, uiStyles.bordered, { borderColor: colors.border }]}>
+              <Text style={[{ color: colors.text }, uiStyles.optionText]}>{existingProject.pinVerifier ? 'Permanently remove project protection' : 'Encrypt project settings with a PIN'}</Text>
             </TouchableOpacity>
           </View>}
 
@@ -314,14 +338,14 @@ export const ProjectEditScreen: React.FC = () => {
       </KeyboardAvoidingView>
       {!!projectId && <ProjectPinGate projectId={projectId} />}
       <Modal visible={protectAction !== null} animationType="fade" transparent onRequestClose={() => setProtectAction(null)}>
-        <View style={literalStyles.s7}>
-          <View style={[{ backgroundColor: colors.surface }, literalStyles.s8]}>
-            <Text style={[{ color: colors.text }, literalStyles.s9]}>{protectAction === 'protect' ? 'Protect project settings' : 'Permanently unprotect project'}</Text>
+        <View style={uiStyles.modalBackdrop}>
+          <View style={[{ backgroundColor: colors.surface }, uiStyles.modalCard]}>
+            <Text style={[{ color: colors.text }, uiStyles.modalTitle]}>{protectAction === 'protect' ? 'Protect project settings' : 'Permanently unprotect project'}</Text>
             <Text style={{ color: colors.textSecondary }}>{protectAction === 'protect' ? 'Choose a PIN; the same PIN may be used for other projects or chats.' : 'Enter the current PIN to decrypt and save these project settings normally.'}</Text>
-            <TextInput value={protectPin} onChangeText={v => setProtectPin(v.replace(/\D/g,'').slice(0,12))} secureTextEntry keyboardType="number-pad" placeholder="4–12 digits" placeholderTextColor={colors.textMuted} style={[literalStyles.s5, { borderColor: colors.border }, literalStyles.s10, { color: colors.text }]} />
-            {protectAction === 'protect' && <TextInput value={protectPin2} onChangeText={v => setProtectPin2(v.replace(/\D/g,'').slice(0,12))} secureTextEntry keyboardType="number-pad" placeholder="Type the PIN again" placeholderTextColor={colors.textMuted} style={[literalStyles.s5, { borderColor: colors.border }, literalStyles.s10, { color: colors.text }]} />}
-            <TouchableOpacity disabled={protectBusy} onPress={applyProjectProtection} style={[literalStyles.s11, { backgroundColor: colors.primary }]}><Text style={literalStyles.s12}>{protectBusy ? 'Working…' : 'Confirm'}</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => { setProtectAction(null); setProtectPin(''); setProtectPin2(''); }}><Text style={[{ color: colors.text }, literalStyles.s13]}>Cancel</Text></TouchableOpacity>
+            <TextInput value={protectPin} onChangeText={v => setProtectPin(v.replace(/\D/g,'').slice(0,12))} secureTextEntry keyboardType="number-pad" placeholder="4–12 digits" placeholderTextColor={colors.textMuted} style={[uiStyles.bordered, { borderColor: colors.border }, uiStyles.pinInput, { color: colors.text }]} />
+            {protectAction === 'protect' && <TextInput value={protectPin2} onChangeText={v => setProtectPin2(v.replace(/\D/g,'').slice(0,12))} secureTextEntry keyboardType="number-pad" placeholder="Type the PIN again" placeholderTextColor={colors.textMuted} style={[uiStyles.bordered, { borderColor: colors.border }, uiStyles.pinInput, { color: colors.text }]} />}
+            <TouchableOpacity disabled={protectBusy} onPress={applyProjectProtection} style={[uiStyles.confirmButton, { backgroundColor: colors.primary }]}><Text style={uiStyles.confirmText}>{protectBusy ? 'Working…' : 'Confirm'}</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => { setProtectAction(null); setProtectPin(''); setProtectPin2(''); }}><Text style={[{ color: colors.text }, uiStyles.cancelText]}>Cancel</Text></TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -331,7 +355,7 @@ export const ProjectEditScreen: React.FC = () => {
 };
 
 const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
-  typeRow: { flexDirection: 'row' as const, gap: SPACING.sm, marginBottom: SPACING.xs },
+  typeRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: SPACING.sm, marginBottom: SPACING.xs },
   typeChip: {
     flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.xs,
     paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: 18, borderWidth: 1, borderColor: colors.border,

@@ -1,15 +1,38 @@
 /**
- * A chat left with nothing in it is removed when the person starts or opens another chat (device feedback row 29). Chats in a
- * project, private chats and the chat being opened are kept. Generic over the few fields it reads, so it imports no store.
+ * A chat with nothing in it is removed automatically: when the person moves to another chat, starts a new chat, leaves the
+ * chat screen or opens the app. Chats with messages, the chat being opened and a chat that is still streaming a reply are kept.
+ * Generic over the few fields it reads, so it imports no store.
  */
 export interface BlankCheckable {
   id: string;
   messages: unknown[];
-  projectId?: string;
-  isPrivate?: boolean;
 }
 
 export function withoutBlankChats<T extends BlankCheckable>(conversations: T[], ...keep: Array<string | null | undefined>): T[] {
   const kept = new Set(keep.filter(Boolean));
-  return conversations.filter((c) => kept.has(c.id) || c.messages.length > 0 || !!c.projectId || !!c.isPrivate);
+  return conversations.filter((c) => kept.has(c.id) || c.messages.length > 0);
+}
+
+interface BlankState<T extends BlankCheckable> {
+  conversations: T[];
+  activeConversationId: string | null;
+  streamingForConversationId?: string | null;
+}
+
+/** The store slice after removing empty chats. Returns the same state object when nothing was removed. */
+export function pruneBlankState<S extends BlankState<T>, T extends BlankCheckable>(state: S, keepActive = true): S {
+  const conversations = withoutBlankChats(state.conversations, state.streamingForConversationId, keepActive ? state.activeConversationId : null);
+  if (conversations.length === state.conversations.length) return state;
+  const activeConversationId = conversations.some((c) => c.id === state.activeConversationId) ? state.activeConversationId : null;
+  return { conversations, activeConversationId } as S;
+}
+
+/** Chats loaded from storage with empty ones dropped, and the active id cleared if that chat was empty. */
+export function mergeSavedChats<S extends BlankState<T>, T extends BlankCheckable>(
+  saved: Partial<{ conversations: T[]; activeConversationId: string | null }> | undefined,
+  current: S,
+): S {
+  const conversations = withoutBlankChats((saved?.conversations ?? []) as T[], current.streamingForConversationId);
+  const activeConversationId = conversations.some((c) => c.id === saved?.activeConversationId) ? saved?.activeConversationId ?? null : null;
+  return { ...current, ...saved, conversations, activeConversationId } as S;
 }

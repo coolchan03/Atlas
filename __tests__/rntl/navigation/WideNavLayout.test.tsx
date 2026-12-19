@@ -10,6 +10,8 @@ import { useChatStore } from '../../../src/stores/chatStore';
 import { useShellPrefs } from '../../../src/design/shellPrefs';
 import { useDesktopLayout } from '../../../src/windowsHost/desktopLayout';
 import { useSchedule } from '../../../src/schedule/store';
+import { useProjectStore } from '../../../src/stores/projectStore';
+import { useAppStore } from '../../../src/stores/appStore';
 import { navigationRef } from '../../../src/utils/navigationRef';
 
 const size = (width: number, height = 800, fontScale = 1, scale = 1) => jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height, scale, fontScale });
@@ -97,14 +99,54 @@ it('shows the inspector only when it is open and the window has room for it', ()
   expect(render(body).queryByTestId('desktop-inspector')).toBeNull();
 });
 
-it('keeps the Tools list folded in the sidebar and unfolds it on a click', () => {
+it('shows Tools once in the sidebar, with no second folded Tools list in the chat list', () => {
   asWindows();
   size(1400);
   const screen = render(body);
-  expect(screen.getByTestId('sidebar-tools')).toBeTruthy();
-  expect(screen.queryByTestId('sidebar-tool-watchers')).toBeNull();
-  fireEvent.press(screen.getByTestId('sidebar-tools-toggle'));
-  expect(screen.getByTestId('sidebar-tool-watchers')).toBeTruthy();
+  expect(screen.getByTestId('desktop-nav-tools')).toBeTruthy();
+  expect(screen.queryByTestId('sidebar-tools')).toBeNull();
+  expect(screen.queryByTestId('sidebar-tools-toggle')).toBeNull();
+});
+
+it('keeps Settings in the sidebar even when a saved bar arrangement hides it', () => {
+  asWindows();
+  size(1400);
+  useAppStore.setState({ settings: { ...useAppStore.getState().settings, navBar: { order: ['home', 'chats'], hidden: ['settings'] as never[] } } });
+  try {
+    const screen = render(body);
+    expect(screen.getByTestId('desktop-nav-settings')).toBeTruthy();
+  } finally {
+    useAppStore.setState({ settings: { ...useAppStore.getState().settings, navBar: undefined } });
+  }
+});
+
+it('shows the projects list in the sidebar while in Projects and opens a project from it', () => {
+  asWindows();
+  size(1400);
+  useProjectStore.setState({ projects: [
+    { id: 'p1', name: 'App rewrite', kind: 'coding', createdAt: '2026-01-01', updatedAt: '2026-01-02' } as never,
+    { id: 'p2', name: 'Notes', kind: 'general', createdAt: '2026-01-01', updatedAt: '2026-01-01' } as never,
+  ] });
+  jest.spyOn(navigationRef, 'isReady').mockReturnValue(true);
+  jest.spyOn(navigationRef, 'getCurrentRoute').mockReturnValue({ name: 'ProjectsTab', key: 'k' } as never);
+  const go = jest.spyOn(navigationRef, 'navigate').mockImplementation(() => undefined);
+  const screen = render(body);
+  expect(screen.getByTestId('sidebar-projects')).toBeTruthy();
+  expect(screen.queryByTestId('side-rail')).toBeNull();
+  expect(screen.getByText('App rewrite')).toBeTruthy();
+  expect(screen.getByText('Notes')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('sidebar-project-p1'));
+  expect(go).toHaveBeenCalledWith('ProjectDetail', { projectId: 'p1' });
+});
+
+it('shows the projects list in the sidebar on a project page too', () => {
+  asWindows();
+  size(1400);
+  jest.spyOn(navigationRef, 'isReady').mockReturnValue(true);
+  jest.spyOn(navigationRef, 'getCurrentRoute').mockReturnValue({ name: 'ProjectDetail', key: 'k', params: { projectId: 'p1' } } as never);
+  const screen = render(body);
+  expect(screen.getByTestId('sidebar-projects')).toBeTruthy();
+  expect(screen.getByTestId('sidebar-projects-new')).toBeTruthy();
 });
 
 describe('on start', () => {

@@ -1,5 +1,5 @@
 import { logIgnored } from '../utils/logIgnored';
-import { SPACING } from '../constants';
+import { SPACING , FONT_SIZE } from '../constants';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
@@ -211,7 +211,7 @@ export function WritingStatus({ courseId, squareKey, onStopped }: { courseId: st
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  meta: { fontSize: 13 },
+  meta: { fontSize: FONT_SIZE.compact },
   gap: { gap: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, minHeight: 64 },

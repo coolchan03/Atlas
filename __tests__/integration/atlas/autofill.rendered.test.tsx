@@ -23,6 +23,7 @@ jest.mock('react-native-webview', () => {
       { id: 2, kind: 'field', label: 'Email', inputType: 'email', value: '' },
       { id: 3, kind: 'field', label: 'Phone', inputType: 'tel', value: '' },
       { id: 4, kind: 'field', label: 'Password', inputType: 'password' },
+      { id: 5, kind: 'field', label: 'Cover letter', inputType: 'text', value: '' },
     ],
   };
   const FakeWebView = React.forwardRef((props: any, ref: any) => {
@@ -73,4 +74,20 @@ it('fills the name the person allows, skips the email they refuse, and never fil
   expect(result).toContain('Not filled, the person said no: Email.');
   expect(result).toContain('Nothing was submitted');
   alert.mockRestore();
+
+  // With a saved job named, the cover letter field is filled from that job's cover letter.
+  const { useJobs } = require('../../../src/jobs/jobStore');
+  const { newJob } = require('../../../src/jobs/jobs');
+  useAutofillProfile.setState({ profile: { name: '', email: '', phone: '', address: '', city: '', postcode: '' } });
+  mockTyped.length = 0;
+  const job = { ...newJob({ posting: 'Analyst at Northwind\nSQL' }), coverLetter: 'Dear hiring team, I keep the books.' };
+  useJobs.setState({ jobs: [job] });
+  const allowAll = jest.spyOn(Alert, 'alert').mockImplementation((...args: unknown[]) => pressButton(args, 'Allow'));
+  await rtl.act(async () => { result = await runBrowserTool('browse_autofill', { job: 'Northwind' }); });
+  expect(allowAll.mock.calls[0][1]).toContain('Fill "Cover letter"');
+  expect(mockTyped).toHaveLength(1);
+  expect(mockTyped[0]).toContain('Dear hiring team, I keep the books.');
+  expect(result).toContain('Filled: Cover letter.');
+  allowAll.mockRestore();
+  expect(await runBrowserTool('browse_autofill', { job: 'Nowhere' })).toContain('No single saved job matches');
 });

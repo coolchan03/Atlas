@@ -6,7 +6,7 @@ import { agentProjectFolder } from './agentFolder';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { encryptedChatStorage } from './encryptedChatStorage'; import { readBeforeWrite } from './readBeforeWrite';
 import { Message, Conversation, ConversationKind, GenerationMeta } from '../types';
-import { withoutBlankChats } from './blankChats';
+import { withoutBlankChats, pruneBlankState, mergeSavedChats } from './blankChats';
 import { restoreMessagesInConv, nextUpdatedAt } from './chatRestore';
 import { stripStreamingControlTokens, parseModelOutput } from '../utils/messageContent';
 import { generateId } from '../utils/generateId';
@@ -121,6 +121,7 @@ interface ChatState {
   /** Put back a conversation that was just deleted (the Undo bar). It counts as edited now, so a deletion note that already reached the other phone cannot remove it again. */
   restoreConversation: (conversation: Conversation) => void;
   setActiveConversation: (conversationId: string | null) => void;
+  pruneBlankChats: (keepActive?: boolean) => void; // removes empty chats; keeps the active chat unless keepActive is false, and any streaming chat
   getActiveConversation: () => Conversation | null;
   setConversationProject: (conversationId: string, projectId: string | null) => void;
   setConversationArchived: (conversationId: string, archived: boolean) => void;
@@ -132,6 +133,7 @@ interface ChatState {
   setConversationTone: (conversationId: string, tone: import('../services/chatTone').ChatTonePreset) => void;
   /** Tools for this chat only; null = back to the agent's or app's defaults. */
   setConversationTools: (conversationId: string, tools: string[] | null) => void;
+  setConversationAgentMode: (conversationId: string, on: boolean) => void; // agent mode: the assistant may work this computer like a person
   /** Unfile every conversation filed under a project (used when the project is deleted,
    *  so no chat is left pointing at a project that no longer exists). */
   unfileConversationsForProject: (projectId: string) => void;
@@ -188,7 +190,7 @@ export const useChatStore = create<ChatState>()(
           agentId: require('./projectDefaults').defaultAgentFor(project, require('./agentStore').useAgentStore.getState().agents.map((a: { id: string }) => a.id)),
         };
 
-        set((state) => ({ conversations: [conversation, ...state.conversations], activeConversationId: id }));
+        set((state) => ({ conversations: [conversation, ...withoutBlankChats(state.conversations, id, state.streamingForConversationId)], activeConversationId: id }));
         // A chat in a protected project is sealed with the project's PIN as soon as it is saved.
         if (protectedProject && !privateChat) require('./protectedProjectStorage').sealNewProjectChat(id, projectId);
 
@@ -212,10 +214,8 @@ export const useChatStore = create<ChatState>()(
         set((state) => ({ activeConversationId: conversationId, conversations: withoutBlankChats(state.conversations, conversationId, state.streamingForConversationId) }));
       },
 
-      getActiveConversation: () => {
-        const state = get();
-        return state.conversations.find((c) => c.id === state.activeConversationId) || null;
-      },
+      pruneBlankChats: (keepActive = true) => set((state) => pruneBlankState(state, keepActive)),
+      getActiveConversation: () => { const state = get(); return state.conversations.find((c) => c.id === state.activeConversationId) || null; },
 
       setConversationAgent: (conversationId, agentId) => {
         set((state) => ({ conversations: mapConversation(state.conversations, conversationId,
@@ -234,6 +234,7 @@ export const useChatStore = create<ChatState>()(
         set((state) => ({ conversations: mapConversation(state.conversations, conversationId,
           (conv) => ({ ...conv, enabledTools: tools ?? undefined, updatedAt: nextUpdatedAt(conv.updatedAt) })) }));
       },
+      setConversationAgentMode: (conversationId, on) => set((state) => ({ conversations: mapConversation(state.conversations, conversationId, (conv) => ({ ...conv, agentMode: on || undefined, updatedAt: nextUpdatedAt(conv.updatedAt) })) })),
 
       setConversationPinVerifier: () => {
         // Legacy API deliberately disabled: editing a verifier without
@@ -486,6 +487,7 @@ export const useChatStore = create<ChatState>()(
     {
       name: 'local-llm-chat-storage',
       storage: skipUnchangedChatWrites(createJSONStorage(() => readBeforeWrite(encryptedChatStorage, 'chats'))!),
+      merge: (persisted, current) => mergeSavedChats(persisted as Partial<PersistedChats> | undefined, current),
       partialize: (state) => {
         // Atlas: private chats are never saved.
         const conversations = state.conversations.filter((c) => !c.isPrivate);

@@ -41,6 +41,7 @@ export const PROJECT_TYPES: ProjectTypeDef[] = [
   {
     id: 'business', name: 'Business', icon: 'trending-up', hint: 'A working space for your business, clients, decisions and plans',
     instructions: `You are the operating partner for this business project. Use its documents and project-scoped client records as the shared source of truth. Keep a concise running context in the project documents: goals, decisions and their reasons, open tasks with owners and dates, assumptions, risks and blockers. Do not invent financial or client facts; label estimates and ask before changing a decision or client record. For business discussions, consider the perspectives of a CEO, CFO, HR lead, marketing lead, compliance lead and salesperson when useful. Keep advice practical and mark tax, legal and employment rules as location-specific and needing verification.`,
+    skills: ['lead-finder', 'sales-outreach'],
     starts: [
       { label: 'Business roundtable', icon: 'users', formatId: 'business-team', roundtable: true, prompt: 'Run a business roundtable in this project chat. Use my project documents as the shared brief. Speak in order as CEO, CFO, HR lead, marketing lead, compliance lead and salesperson; each role should add a distinct perspective and respond to earlier points when useful. End with the CEO summarizing the decision, open questions and next steps with owners. Do not invent figures or silently update project records.' },
       { label: 'CEO priorities', icon: 'target', prompt: 'Act as the CEO for this business. Review the project brief, identify the most important decision and priorities, and explain the tradeoffs. End with a short decision and next steps.' },
@@ -49,6 +50,8 @@ export const PROJECT_TYPES: ProjectTypeDef[] = [
       { label: 'Marketing plan', icon: 'volume-2', prompt: 'Act as the marketing lead for this business. Using the project brief and ideal clients, suggest who to reach, where, and with what message, and list three small things to try this month. Do not invent results or figures.' },
       { label: 'Compliance check', icon: 'shield', prompt: 'Act as the compliance lead for this business. From the project documents, list the licences, filings, records and data-privacy duties that may apply, mark each as location-specific and needing verification, and say where to check. Do not state a rule or deadline as fact without a source.' },
       { label: 'Sales pipeline', icon: 'trending-up', prompt: 'Review this business project’s client and lead pipeline. Summarize the stages, identify follow-ups that are due or missing, and suggest next actions without contacting anyone.' },
+      { label: 'Sales outreach', icon: 'send', prompt: 'Review this Business project\'s sales outreach list. Show what needs my decision, follow up on prospects without a next step, and suggest who to reach out to next from the project brief. Use only real sources and do not approve or send anything.' },
+      { label: 'My practice', icon: 'clipboard', prompt: 'Review my practice clients and leads in this project. List deadlines that are due, work not yet billed and follow-ups, without changing any client record.' },
     ],
   },
   {

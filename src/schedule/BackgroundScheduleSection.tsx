@@ -3,6 +3,7 @@ import {Alert,StyleSheet,Switch,Text,View} from 'react-native';
 import {useTheme} from '../theme';
 import {backgroundSchedulerAvailable,backgroundWorkEnabled,configureBackgroundWork} from './headless';
 import {useAuthStore} from '../stores/authStore';
+import { FONT_SIZE } from '../constants';
 
 export function BackgroundScheduleSection(){
   const {colors}=useTheme();
@@ -25,4 +26,4 @@ export function BackgroundScheduleSection(){
   </View>;
 }
 
-const styles=StyleSheet.create({section:{gap:6,paddingVertical:10},row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},label:{flex:1},note:{fontSize:12}});
+const styles=StyleSheet.create({section:{gap:6,paddingVertical:10},row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},label:{flex:1},note:{fontSize: FONT_SIZE.small}});

@@ -208,6 +208,10 @@ export interface GenerationMeta {
   /** Project-document excerpts the reply was written from, numbered 1 to n as the model saw them. */
   sources?: Array<{ title: string; quote: string; file?: { path: string; name: string; size: number }; ignored?: number }>;
   sourceAudit?: string;
+  /** The tool calls of this turn and how each one ended, for the "Why this answer" receipt. */
+  toolsUsed?: Array<{ name: string; status: 'ok' | 'error' | 'empty'; summary: string }>;
+  /** The undo run id for the file changes made by this reply, so the whole run can be taken back at once. */
+  undoRun?: string;
   /** Whether GPU was used for inference */
   gpu: boolean;
   /** GPU backend name (e.g., 'Metal', 'CPU') */
@@ -316,6 +320,8 @@ export interface Conversation {
   voiceProfileId?: string;
   /** Atlas: tools chosen for this chat only; unset = the agent's (or app's) default tools. */
   enabledTools?: string[];
+  /** Agent mode: the assistant may work this computer like a person (screen, commands, browser, files, code), step by step. */
+  agentMode?: boolean;
 }
 
 
@@ -431,6 +437,8 @@ export interface Project {
   defaultAgentId?: string;
   /** 'short' keeps answers in this project's chats brief (a token cap); anything else leaves the length to the agent. */
   answerLength?: 'short' | 'normal';
+  /** Which tools chats in this project may use: read only, draft only, or all with approval. Omitted = act with approval. */
+  toolPreset?: import('../projects/toolPreset').ToolPreset;
   /** Answers from this project's books quote the passage and name the document, and say when something is not in the books. */
   citeBooks?: boolean;
   /** Ask for source-only answers and report citation coverage, not a proof of accuracy. */

@@ -218,9 +218,9 @@ const ModelDetailView: React.FC<DetailProps> = ({
           <Text style={styles.modelAuthor}>{selectedModel.author}</Text>
           {selectedModel.credibility && (
             <View style={[styles.credibilityBadge, { backgroundColor: `${CREDIBILITY_LABELS[selectedModel.credibility.source].color}25` }]}>
-              {selectedModel.credibility.source === 'lmstudio' && <Text style={[styles.credibilityIcon, { color: CREDIBILITY_LABELS[selectedModel.credibility.source].color }]}>★</Text>}
-              {selectedModel.credibility.source === 'official' && <Text style={[styles.credibilityIcon, { color: CREDIBILITY_LABELS[selectedModel.credibility.source].color }]}>✓</Text>}
-              {selectedModel.credibility.source === 'verified-quantizer' && <Text style={[styles.credibilityIcon, { color: CREDIBILITY_LABELS[selectedModel.credibility.source].color }]}>◆</Text>}
+              {selectedModel.credibility.source === 'lmstudio' && <Icon name="star" size={10} color={CREDIBILITY_LABELS[selectedModel.credibility.source].color} testID="credibility-icon-lmstudio" />}
+              {selectedModel.credibility.source === 'official' && <Icon name="check-circle" size={10} color={CREDIBILITY_LABELS[selectedModel.credibility.source].color} testID="credibility-icon-official" />}
+              {selectedModel.credibility.source === 'verified-quantizer' && <Icon name="shield" size={10} color={CREDIBILITY_LABELS[selectedModel.credibility.source].color} testID="credibility-icon-verified-quantizer" />}
               <Text style={[styles.credibilityText, { color: CREDIBILITY_LABELS[selectedModel.credibility.source].color }]}>
                 {CREDIBILITY_LABELS[selectedModel.credibility.source].label}
               </Text>

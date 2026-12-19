@@ -27,7 +27,7 @@ import { AnimatedListItem } from '../components/AnimatedListItem';
 import { useFocusTrigger } from '../hooks/useFocusTrigger';
 import { useTheme, useThemedStyles } from '../theme';
 import { createStyles } from './ChatsListScreen.styles';
-import { SPACING } from '../constants';
+import { SPACING , FONT_SIZE } from '../constants';
 import { startCodingChat } from '../chats/startCodingChat';
 import { ChatsSplitFrame, PaneRoute, useSplitLayout } from './ChatsSplitPane';
 import { closeBeside, useWorkspace } from '../tablet/workspaceStore';
@@ -68,10 +68,16 @@ function ChatRowContent({ item, nested, project, styles, colors }: { item: Conve
           <Text style={[styles.chatTitle, staticStyles.titleText]} numberOfLines={1}>
             {item.pinVerifier ? 'Locked conversation' : item.title}
           </Text>
+          {item.isPrivate ? (
+            <View style={[styles.incognitoBadge, { backgroundColor: colors.primary }]} testID="incognito-row-badge">
+              <Icon name="eye-off" size={11} color={colors.background} />
+              <Text style={[styles.incognitoBadgeText, { color: colors.background }]}>Incognito</Text>
+            </View>
+          ) : null}
         </View>
         <Text style={styles.chatDate}>{formatChatDate(item.updatedAt)}</Text>
       </View>
-      {item.pinVerifier ? <Text style={styles.chatPreview}>PIN required</Text> : lastMessage && (
+      {item.isPrivate ? <Text style={styles.chatPreview} testID="incognito-row-note">Incognito · not saved</Text> : item.pinVerifier ? <Text style={styles.chatPreview}>PIN required</Text> : lastMessage && (
         <Text style={styles.chatPreview} numberOfLines={1}>
           {lastMessage.role === 'user' ? 'You: ' : ''}{lastMessage.content}
         </Text>
@@ -450,8 +456,8 @@ const staticStyles = StyleSheet.create({
   h6: { paddingHorizontal: 13, paddingVertical: 10 },
   h7: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: SCRIM },
   h8: { padding: 20, borderRadius: 14, gap: 14 },
-  h9: { fontSize: 18, fontWeight: '600' },
+  h9: { fontSize: FONT_SIZE.title, fontWeight: '400' },
   h10: { borderWidth: 1, padding: 12, borderRadius: 8 },
   h11: { flexDirection: 'row', justifyContent: 'flex-end', gap: 16 },
-  h12: { fontWeight: '700' },
+  h12: { fontWeight: '400' },
 });

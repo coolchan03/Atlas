@@ -5,7 +5,7 @@
 import type { RemoteAsk } from './remoteApprovals';
 import type { TgButton } from './telegramApi';
 
-interface Waiting { resolve: (v: boolean | null) => void; messageId: number | null; text: string }
+interface Waiting { resolve: (v: boolean | null) => void; messageId: number | null; text: string; settled?: string }
 
 export interface ApprovalSender {
   chatId: () => number | null;
@@ -29,12 +29,17 @@ export function createApprovalDesk(sender: ApprovalSender, newId: () => string) 
     const entry: Waiting = { resolve, messageId: null, text };
     waiting.set(id, entry);
     sender.send(chat, text, [[{ text: ok.slice(0, 30) || 'Approve', callback_data: `ap:${id}:y` }, { text: 'Decline', callback_data: `ap:${id}:n` }]])
-      .then((sent) => { entry.messageId = sent.message_id; })
+      .then((sent) => {
+        entry.messageId = sent.message_id;
+        // The question may already be answered on the computer while the message was still being sent.
+        if (entry.settled) sender.edit(chat, sent.message_id, `${text}\n\n${entry.settled}`).catch(() => undefined);
+      })
       .catch(() => { waiting.delete(id); resolve(null); });
     const settle = (how: 'here-yes' | 'here-no' | 'timeout') => {
       if (!waiting.delete(id)) return;
       resolve(null);
       const said = how === 'here-yes' ? 'Approved on the computer.' : how === 'here-no' ? 'Declined on the computer.' : 'No answer in time, so it was declined.';
+      entry.settled = said;
       if (entry.messageId !== null) sender.edit(chat, entry.messageId, `${text}\n\n${said}`).catch(() => undefined);
     };
     return { answer, settle };

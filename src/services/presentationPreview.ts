@@ -94,14 +94,14 @@ export interface PreviewFont { fontFamily: string; fontWeight?: 'normal' | 'bold
  */
 const FONT_LOOK: Record<string, PreviewFont> = {
   'Calibri': { fontFamily: 'sans-serif' }, 'Calibri Light': { fontFamily: 'sans-serif-light', fontWeight: '300' },
-  'Aptos': { fontFamily: 'sans-serif', letterSpacing: 0.2 }, 'Aptos Display': { fontFamily: 'sans-serif-medium', fontWeight: '500' },
+  'Aptos': { fontFamily: 'sans-serif', letterSpacing: 0.2 }, 'Aptos Display': { fontFamily: 'sans-serif-medium', fontWeight: 'normal' },
   'Trebuchet MS': { fontFamily: 'casual' },
   'Arial': { fontFamily: 'sans-serif' }, 'Arial Narrow': { fontFamily: 'sans-serif-condensed' },
   'Georgia': { fontFamily: 'serif' },
   'Segoe UI': { fontFamily: 'sans-serif', letterSpacing: 0.4 }, 'Segoe UI Light': { fontFamily: 'sans-serif-light', fontWeight: '300', letterSpacing: 0.4 },
   'Palatino Linotype': { fontFamily: 'serif', letterSpacing: 0.3 }, 'Book Antiqua': { fontFamily: 'serif', fontStyle: 'italic' },
-  'Franklin Gothic Medium': { fontFamily: 'sans-serif-medium', fontWeight: '500' }, 'Franklin Gothic Demi': { fontFamily: 'sans-serif-condensed', fontWeight: 'bold' },
-  'Verdana': { fontFamily: 'sans-serif', letterSpacing: 0.9 }, 'Tahoma': { fontFamily: 'sans-serif-medium', fontWeight: '500', letterSpacing: 0.1 },
+  'Franklin Gothic Medium': { fontFamily: 'sans-serif-medium', fontWeight: 'normal' }, 'Franklin Gothic Demi': { fontFamily: 'sans-serif-condensed', fontWeight: 'normal' },
+  'Verdana': { fontFamily: 'sans-serif', letterSpacing: 0.9 }, 'Tahoma': { fontFamily: 'sans-serif-medium', fontWeight: 'normal', letterSpacing: 0.1 },
   'Garamond': { fontFamily: 'serif', fontStyle: 'italic', letterSpacing: -0.2 },
   'Courier New': { fontFamily: 'monospace' },
 };

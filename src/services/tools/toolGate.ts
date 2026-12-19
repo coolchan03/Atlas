@@ -11,13 +11,21 @@ import { isToolKillSwitchEngaged } from './killSwitch';
 import { useToolAudit, summarizeToolInput, type ToolAuditStatus } from './toolAudit';
 import { hasFetchedTextThisTurn, markFetchedText } from './fetchedText';
 import { isSessionOnlyChat, SESSION_ONLY_BACKGROUND_TOOL_IDS } from './chatPrivacy';
+import { isMcpToolName, mcpToolUsesToken } from '../../mcp/toolExtension';
+import { isImplicitlyRequested } from './implicitApproval';
+
+/** Tools that only write local project files. They still ask for approval, and a fetched page cannot order a send out. */
+const LOCAL_WRITE_TOOLS = new Set(['coding_task', 'create_web_page', 'build_mini_app', 'manage_document']);
 
 function refusalFor(name: string, risk: ToolRiskClass, chatId: string | undefined): string | undefined {
   if (isSessionOnlyChat(chatId) && SESSION_ONLY_BACKGROUND_TOOL_IDS.has(name)) {
     return 'Role tools use one device-wide saved task runner, so they are unavailable in private or protected chats.';
   }
+  if (isSessionOnlyChat(chatId) && isMcpToolName(name)) {
+    return 'MCP tools send text to outside servers, so they are unavailable in private or protected chats.';
+  }
   if (isToolKillSwitchEngaged()) return 'Tool use is turned off by the kill switch, so the tool was not run.';
-  if ((risk === 'write' || risk === 'send') && chatId && hasFetchedTextThisTurn(chatId)) {
+  if ((risk === 'write' || risk === 'send') && !LOCAL_WRITE_TOOLS.has(name) && chatId && hasFetchedTextThisTurn(chatId)) {
     return `The "${name}" tool was not run: this reply already read text from outside the phone, and Atlantis does not act on instructions in that text. Ask again in a new message.`;
   }
   return undefined;
@@ -40,6 +48,30 @@ function audit({ call, risk, chatId, status, startMs }: AuditEvent): void {
   else store.record(event);
 }
 
+export interface ApprovalPromptInfo {
+  risk: ToolRiskClass;
+  /** True when this call must stop and ask the person before it runs. */
+  prompt: boolean;
+  allowAlways: boolean;
+}
+
+/**
+ * Whether a call needs a prompt right now. One place for the rules: kill switch and refusals, read tools (calculator,
+ * date and other harmless tools never ask), a chat or always yes, a tool the person's own message clearly asked for,
+ * and a batch decision already made for this call. Token-protected MCP servers always ask.
+ */
+export function approvalPromptInfo(call: ToolCall, chatId: string | undefined): ApprovalPromptInfo {
+  const risk = classifyTool(call.name, call.arguments);
+  const allowAlways = risk !== 'send' && !mcpToolUsesToken(call.name);
+  if (refusalFor(call.name, risk, chatId)) return { risk, prompt: false, allowAlways };
+  if (!needsApproval(risk) || call.approvalGrant) return { risk, prompt: false, allowAlways };
+  if (isToolAllowedForChat(chatId, call.name)) return { risk, prompt: false, allowAlways };
+  const tokenProtected = mcpToolUsesToken(call.name);
+  if (!tokenProtected && isToolAlwaysAllowed(call.name)) return { risk, prompt: false, allowAlways };
+  if (!tokenProtected && isImplicitlyRequested(call.name, call.context?.userMessage)) return { risk, prompt: false, allowAlways };
+  return { risk, prompt: true, allowAlways };
+}
+
 /**
  * Runs `run` only if the kill switch is off and the person allows the call: once, or for this chat. A tool that needs a yes
  * waits for the person's answer in the approval prompt. Every outcome is audited.
@@ -52,8 +84,15 @@ export async function runGatedTool(call: ToolCall, chatId: string | undefined, r
     audit({ call, risk, chatId, status: 'refused', startMs: start });
     return toolErrorResult(call, new Error(refusal), start);
   }
-  if (needsApproval(risk) && !isToolAllowedForChat(chatId, call.name) && !isToolAlwaysAllowed(call.name)) {
-    const decision = await askForToolApproval({ tool: call.name, risk, chatId, inputSummary: summarizeToolInput(call.arguments) }, call.signal);
+  if (call.approvalGrant === 'deny') {
+    audit({ call, risk, chatId, status: 'refused', startMs: start });
+    return toolErrorResult(call, new Error(`The person did not allow the "${call.name}" tool, so it was not run.`), start);
+  }
+  const info = approvalPromptInfo(call, chatId);
+  if (info.prompt) {
+    const decision = await askForToolApproval({
+      tool: call.name, risk, chatId, inputSummary: summarizeToolInput(call.arguments), allowAlways: info.allowAlways,
+    }, call.signal);
     if (decision === 'deny') {
       audit({ call, risk, chatId, status: 'refused', startMs: start });
       return toolErrorResult(call, new Error(`The person did not allow the "${call.name}" tool, so it was not run.`), start);

@@ -20,7 +20,7 @@ import type { LoadReport } from '../../services/llmTypes';
 
 const createStyles = (colors: ThemeColors) => ({
   row: { marginTop: SPACING.md },
-  title: { ...TYPOGRAPHY.bodySmall, fontWeight: '600' as const, color: colors.text },
+  title: { ...TYPOGRAPHY.bodySmall, fontWeight: '400' as const, color: colors.text },
   note: { ...TYPOGRAPHY.meta, color: colors.textMuted, marginTop: SPACING.xs },
   actions: { flexDirection: 'row' as const, flexWrap: 'wrap' as const },
   button: {

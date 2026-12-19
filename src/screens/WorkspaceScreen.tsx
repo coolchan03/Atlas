@@ -9,6 +9,7 @@ import { useLayoutClass } from '../hooks/useLayoutClass';
 import { useNavigation } from '@react-navigation/native';
 import { usePhone, useBarItems } from '../phone/usePhone';
 import { PhoneActionSheet } from '../phone/PhoneActionSheet';
+import { SPACING, TYPOGRAPHY } from '../constants';
 
 type WorkspaceSection = 'projects' | 'agents';
 
@@ -94,9 +95,9 @@ const staticStyles = StyleSheet.create({
   h2: { flex: 1, flexDirection: 'row' },
   h3: { flex: 1 },
   h4: { flex: 1 },
-  h5: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 5, gap: 8 },
-  h6: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
-  h7: { fontWeight: '600' },
+  h5: { flexDirection: 'row', paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm, paddingBottom: SPACING.xs, gap: SPACING.sm },
+  h6: { width: 180, alignItems: 'center', paddingVertical: SPACING.md, borderRadius: 10, borderWidth: 1 },
+  h7: { ...TYPOGRAPHY.body },
   h8: { flex: 1 },
   hidden: { display: 'none' },
   divider: { borderLeftWidth: 1 },

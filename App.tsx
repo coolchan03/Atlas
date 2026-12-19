@@ -62,10 +62,12 @@ import { navigationRef } from './src/utils/navigationRef';
 import { startAppLinks, flushAppLink } from './src/navigation/appLinks';
 import { startDraftPrune } from './src/chats/draftPrune';
 import { registerAtlasHooks } from './src/bootstrap/atlasHooks';
+import { registerMcpToolExtension } from './src/mcp/toolExtension';
 
 // Atlas: free read-aloud + voice mode + hands-free mode using the phone's own voice.
 registerAtlasVoice();
 registerAtlasHooks();
+registerMcpToolExtension();
 connectMusicControls();
 autoPickAcceleration();
 startCtxRecovery();

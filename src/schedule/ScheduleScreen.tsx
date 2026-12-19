@@ -23,6 +23,7 @@ import { ScheduleConditionPicker, ScheduleConditionStatus } from './ScheduleCond
 import type { RunCondition } from './conditions';
 import { ScheduleDependencyPicker, ScheduleDependencyStatus } from './ScheduleDependencyControls';
 import { dependencyChoice } from './dependencies';
+import { FONT_SIZE } from '../constants';
 
 const REPEATS: { id: Repeat; label: string }[] = [
   { id: 'once', label: 'Once' }, { id: 'daily', label: 'Every day' }, { id: 'weekdays', label: 'Weekdays' }, { id: 'weekly', label: 'Weekly' },
@@ -268,19 +269,19 @@ export const ScheduleScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
-  title: { fontSize: 22, fontWeight: '400' },
+  title: { fontSize: FONT_SIZE.display, fontWeight: '400' },
   body: { padding: 16, gap: 12, paddingBottom: 60 },
-  meta: { fontSize: 13 },
+  meta: { fontSize: FONT_SIZE.compact },
   card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, justifyContent: 'space-between' },
   flex: { flex: 1 },
-  name: { fontSize: 16, fontWeight: '400' },
+  name: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
   input: { borderWidth: 1, borderRadius: 8, padding: 10 },
   multi: { minHeight: 90, textAlignVertical: 'top' },
-  big: { fontSize: 22, minWidth: 36, textAlign: 'center' },
+  big: { fontSize: FONT_SIZE.display, minWidth: 36, textAlign: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   twoPane: { flex: 1, flexDirection: 'row' as const, gap: 16 },
   paneHalf: { flex: 1 },

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import { ChatHeader } from '../../src/screens/ChatScreen/ChatScreenComponents';
 
 jest.mock('react-native-spotlight-tour', () => ({ AttachStep: ({ children }: any) => children }));
@@ -9,17 +9,33 @@ const colors: any = { text: '#000', textMuted: '#777', textSecondary: '#555', pr
 const base = { styles: new Proxy({}, { get: () => ({}) }) as any, colors, navigation: { goBack: jest.fn() }, onOpenModels: jest.fn(), setShowSettingsPanel: jest.fn(), setShowProjectSelector: jest.fn(), activeProject: null };
 
 describe('incognito chats are unmistakable', () => {
-  it('shows a persistent "Incognito · not saved" band for a private chat', () => {
+  it('shows a persistent "Incognito mode" band that says nothing is saved', () => {
     const { getByTestId, getByText } = render(<ChatHeader {...base} activeConversation={{ isPrivate: true, title: 'x' }} />);
     expect(getByTestId('incognito-banner')).toBeTruthy();
-    expect(getByText('Incognito · not saved')).toBeTruthy();
+    expect(getByText('Incognito mode · not saved')).toBeTruthy();
+    expect(getByText('Nothing from this chat is saved. It is gone when you close it.')).toBeTruthy();
+    expect(getByText('Incognito chat')).toBeTruthy();
   });
   it('says a remote model still receives the messages', () => {
     const { getByText } = render(<ChatHeader {...base} isRemote activeConversation={{ isPrivate: true }} />);
-    expect(getByText('Remote model still receives your messages')).toBeTruthy();
+    expect(getByText(/Remote model still receives your messages/)).toBeTruthy();
   });
   it('is not shown for an ordinary chat', () => {
     const { queryByTestId } = render(<ChatHeader {...base} activeConversation={{ isPrivate: false, title: 'Hello' }} />);
     expect(queryByTestId('incognito-banner')).toBeNull();
+  });
+});
+
+describe('agent mode is visible in the chat', () => {
+  it('shows an agent mode band, and pressing it opens chat settings', () => {
+    const onOpen = jest.fn();
+    const { getByTestId, getByText } = render(<ChatHeader {...base} setShowSettingsPanel={onOpen} activeConversation={{ title: 'Do it', agentMode: true }} />);
+    expect(getByText('Agent mode')).toBeTruthy();
+    fireEvent.press(getByTestId('agent-mode-banner'));
+    expect(onOpen).toHaveBeenCalledWith(true);
+  });
+  it('is not shown when agent mode is off', () => {
+    const { queryByTestId } = render(<ChatHeader {...base} activeConversation={{ title: 'Hello' }} />);
+    expect(queryByTestId('agent-mode-banner')).toBeNull();
   });
 });

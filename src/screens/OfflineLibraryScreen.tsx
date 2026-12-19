@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, ActivityIndicator, Alert, BackHandler, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useInWideFrame } from '../components/WideFrameContext';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { pick, types, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
@@ -14,34 +15,36 @@ import {
 } from '../atlasTools/offlineLibrary';
 import { EmptyState } from '../components/EmptyState';
 import { ON_COLOR } from '../design/hues';
+import { FONT_SIZE, SPACING } from '../constants';
+
 const COLOR_FFF = ON_COLOR;
-const literalStyles = StyleSheet.create({
-  s1: { flex: 1 },
-  s2: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1 },
-  s3: { marginRight: 12 },
-  s4: { fontSize: 18, fontWeight: '600', flex: 1 },
-  s5: { padding: 18, paddingBottom: 100 },
-  s6: { fontSize: 16, lineHeight: 24 },
-  s7: { padding: 16, paddingBottom: 120 },
-  s8: { marginBottom: 12 },
-  s9: { fontSize: 15, fontWeight: '600' },
-  s10: { fontSize: 13, lineHeight: 19, marginTop: 6 },
-  s11: { marginTop: 12 },
-  s12: { borderRadius: 8, padding: 12, alignItems: 'center' },
-  s13: { color: COLOR_FFF, fontWeight: '600' },
-  s14: { fontSize: 13, marginBottom: 6 },
-  s15: { flexDirection: 'row', alignItems: 'center' },
-  s16: { flex: 1, marginHorizontal: 12 },
-  s17: { fontSize: 12 },
-  s18: { marginLeft: 8, padding: 4 },
-  s19: { fontSize: 15, fontWeight: '600', marginBottom: 8 },
-  s20: { flexDirection: 'row' },
-  s21: { borderRadius: 8, padding: 10 },
-  s22: { marginLeft: 8 },
-  s23: { borderRadius: 8, paddingHorizontal: 14, justifyContent: 'center' },
-  s25: { paddingVertical: 10, borderBottomWidth: 1 },
-  s26: { fontSize: 15 },
-  s27: { fontSize: 13 },
+const uiStyles = StyleSheet.create({
+  flexOne: { flex: 1 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1 },
+  backButton: { marginRight: SPACING.md },
+  headerTitle: { fontSize: FONT_SIZE.title, fontWeight: '400', flex: 1 },
+  articleContent: { padding: 18, paddingBottom: 100 },
+  articleTitle: { fontSize: FONT_SIZE.subtitle, lineHeight: 24 },
+  listContent: { padding: SPACING.lg, paddingBottom: 120 },
+  section: { marginBottom: SPACING.md },
+  sectionTitle: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' },
+  description: { fontSize: FONT_SIZE.compact, lineHeight: 19, marginTop: 6 },
+  topGap: { marginTop: SPACING.md },
+  button: { borderRadius: 8, padding: SPACING.md, alignItems: 'center' },
+  buttonText: { color: COLOR_FFF, fontWeight: '400' },
+  categoryTitle: { fontSize: FONT_SIZE.compact, marginBottom: 6 },
+  rowCenter: { flexDirection: 'row', alignItems: 'center' },
+  categoryRowText: { flex: 1, marginHorizontal: SPACING.md },
+  small: { fontSize: FONT_SIZE.small },
+  chevron: { marginLeft: SPACING.sm, padding: SPACING.xs },
+  articleRow: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400', marginBottom: SPACING.sm },
+  row: { flexDirection: 'row' },
+  rowButton: { borderRadius: 8, padding: 10 },
+  mlSmall: { marginLeft: SPACING.sm },
+  openButton: { borderRadius: 8, paddingHorizontal: 14, justifyContent: 'center' },
+  articleListRow: { paddingVertical: 10, borderBottomWidth: 1 },
+  articleRowTitle: { fontSize: FONT_SIZE.bodyLarge },
+  articleRowMeta: { fontSize: FONT_SIZE.compact },
 });
 
 
@@ -49,6 +52,7 @@ const gb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.rou
 
 /** Settings > Offline library: add Kiwix .zim files, search them, read articles. */
 export const OfflineLibraryScreen: React.FC = () => {
+  const inWideFrame = useInWideFrame();
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const wide = useWideLayout();
@@ -89,39 +93,41 @@ export const OfflineLibraryScreen: React.FC = () => {
 
   const card = { backgroundColor: colors.surface, borderRadius: 10, padding: 14, marginBottom: 12 };
   return (
-    <SafeAreaView style={[literalStyles.s1, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={[literalStyles.s2, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => (article ? setArticle(null) : navigation.goBack())} style={literalStyles.s3}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
-        <Text style={[{ color: colors.text }, literalStyles.s4]} numberOfLines={1}>{article ? article.title : 'Offline library'}</Text>
-        {busy && <ActivityIndicator color={colors.primary} />}
-      </View>
+    <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
+      {(!inWideFrame || article) && (
+        <View style={[uiStyles.headerRow, { borderBottomColor: colors.border }]}>
+          <TouchableOpacity accessibilityLabel="Go back" onPress={() => (article ? setArticle(null) : navigation.goBack())} style={uiStyles.backButton}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+          <Text style={[{ color: colors.text }, uiStyles.headerTitle]} numberOfLines={1}>{article ? article.title : 'Offline library'}</Text>
+          {busy && <ActivityIndicator color={colors.primary} />}
+        </View>
+      )}
       {article ? (
-        <ScrollView contentContainerStyle={[literalStyles.s5, wide.column]}>
-          <Text style={[{ color: colors.text }, literalStyles.s6]}>{article.text}</Text>
+        <ScrollView contentContainerStyle={[uiStyles.articleContent, wide.column]}>
+          <Text style={[{ color: colors.text }, uiStyles.articleTitle]}>{article.text}</Text>
         </ScrollView>
       ) : (
-        <ScrollView contentContainerStyle={[literalStyles.s7, wide.column]} keyboardShouldPersistTaps="handled">
-          {!libraryAvailable() && <Text style={[{ color: colors.error }, literalStyles.s8]}>The offline library module is missing from this build.</Text>}
+        <ScrollView contentContainerStyle={[uiStyles.listContent, wide.column]} keyboardShouldPersistTaps="handled">
+          {!libraryAvailable() && <Text style={[{ color: colors.error }, uiStyles.section]}>The offline library module is missing from this build.</Text>}
           <View style={card}>
-            <Text style={[{ color: colors.text }, literalStyles.s9]}>What this is</Text>
-            <Text style={[{ color: colors.textSecondary }, literalStyles.s10]}>
+            <Text style={[{ color: colors.text }, uiStyles.sectionTitle]}>What this is</Text>
+            <Text style={[{ color: colors.textSecondary }, uiStyles.description]}>
               Download add-ons below, or add Kiwix .zim files you already have on this device (the PC build script saves them in the 10_Kiwix folder) - those stay where they are. Then turn on "Offline library" in an agent's tools (or the chat tools menu) and the AI can look things up with no internet.
             </Text>
-            <TouchableOpacity onPress={add} disabled={busy} style={[literalStyles.s11, { backgroundColor: colors.primary }, literalStyles.s12]}>
-              <Text style={literalStyles.s13}>Add .zim files from this device</Text>
+            <TouchableOpacity onPress={add} disabled={busy} style={[uiStyles.topGap, { backgroundColor: colors.primary }, uiStyles.button]}>
+              <Text style={uiStyles.buttonText}>Add .zim files from this device</Text>
             </TouchableOpacity>
           </View>
 
           <AtlasPacksSection />
           <AddonsSection />
 
-          {files.length > 0 && <Text style={[{ color: colors.textSecondary }, literalStyles.s14]}>Your library</Text>}
+          {files.length > 0 && <Text style={[{ color: colors.textSecondary }, uiStyles.categoryTitle]}>Your library</Text>}
           {files.map((f) => (
-            <View key={f.uri} style={[card, literalStyles.s15]}>
+            <View key={f.uri} style={[card, uiStyles.rowCenter]}>
               <Icon name="book" size={20} color={colors.primary} />
-              <View style={literalStyles.s16}>
-                <Text style={[{ color: colors.text }, literalStyles.s9]}>{f.title}</Text>
-                <Text style={[{ color: colors.textSecondary }, literalStyles.s17]}>
+              <View style={uiStyles.categoryRowText}>
+                <Text style={[{ color: colors.text }, uiStyles.sectionTitle]}>{f.title}</Text>
+                <Text style={[{ color: colors.textSecondary }, uiStyles.small]}>
                   {f.articles.toLocaleString()} articles · {gb(f.bytes)}{f.language ? ` · ${f.language}` : ''}{f.fulltext ? '' : ' · title search only'}
                 </Text>
               </View>
@@ -133,30 +139,30 @@ export const OfflineLibraryScreen: React.FC = () => {
                   { text: 'Cancel', style: 'cancel' },
                   { text: 'Delete the file', style: 'destructive', onPress: async () => { await removeLibraryFile(f.uri); await require('react-native-fs').default.unlink(f.uri).catch(() => undefined); } },
                 ]);
-              }} style={literalStyles.s18}><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
+              }} style={uiStyles.chevron}><Icon name="x" size={18} color={colors.textMuted} /></TouchableOpacity>
             </View>
           ))}
 
           {files.length > 0 && (
             <View style={card}>
-              <Text style={[{ color: colors.text }, literalStyles.s19]}>Search</Text>
-              <View style={literalStyles.s20}>
+              <Text style={[{ color: colors.text }, uiStyles.articleRow]}>Search</Text>
+              <View style={uiStyles.row}>
                 <TextInput
                   value={q} onChangeText={setQ} onSubmitEditing={doSearch} returnKeyType="search"
                   placeholder="e.g. tetanus, solar charge controller" placeholderTextColor={colors.textMuted}
-                  style={[literalStyles.s1, { backgroundColor: colors.background, color: colors.text }, literalStyles.s21]}
+                  style={[uiStyles.flexOne, { backgroundColor: colors.background, color: colors.text }, uiStyles.rowButton]}
                 />
-                <TouchableOpacity accessibilityLabel="Search" onPress={doSearch} style={[literalStyles.s22, { backgroundColor: colors.primary }, literalStyles.s23]}>
+                <TouchableOpacity accessibilityLabel="Search" onPress={doSearch} style={[uiStyles.mlSmall, { backgroundColor: colors.primary }, uiStyles.openButton]}>
                   <Icon name="search" size={18} color={ON_COLOR} />
                 </TouchableOpacity>
               </View>
               {hits?.length === 0 && <EmptyState icon="search" title="No results" body="Try a different word, or check the spelling." />}
               {hits?.map((h, i) => (
-                <TouchableOpacity key={`${h.uri}-${h.path}-${i}`} style={[literalStyles.s25, { borderBottomColor: colors.border }]}
+                <TouchableOpacity key={`${h.uri}-${h.path}-${i}`} style={[uiStyles.articleListRow, { borderBottomColor: colors.border }]}
                   onPress={async () => { setBusy(true); try { setArticle(await readArticle(h.uri, h.path, 60000)); } catch (e: any) { Alert.alert('Could not open', whatToTry(e)); } finally { setBusy(false); } }}>
-                  <Text style={[{ color: colors.text }, literalStyles.s26]}>{h.title}</Text>
-                  <Text style={[{ color: colors.textMuted }, literalStyles.s17]}>{h.library}</Text>
-                  {!!h.snippet && <Text style={[{ color: colors.textSecondary }, literalStyles.s27]} numberOfLines={2}>{h.snippet.replace(/<[^>]+>/g, '')}</Text>}
+                  <Text style={[{ color: colors.text }, uiStyles.articleRowTitle]}>{h.title}</Text>
+                  <Text style={[{ color: colors.textMuted }, uiStyles.small]}>{h.library}</Text>
+                  {!!h.snippet && <Text style={[{ color: colors.textSecondary }, uiStyles.articleRowMeta]} numberOfLines={2}>{h.snippet.replace(/<[^>]+>/g, '')}</Text>}
                 </TouchableOpacity>
               ))}
             </View>

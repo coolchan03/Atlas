@@ -47,8 +47,12 @@ describe('search_code', () => {
 
 it('gives the Coder code search and the shell, and keeps coding tools from other agents', () => {
   const coder = gateCodingTools([], { agentId: CODER_AGENT_ID });
-  expect(coder).toEqual(expect.arrayContaining(['search_code', 'run_shell', 'coding_task', 'read_file']));
+  expect(coder).toEqual(expect.arrayContaining(['search_code', 'run_shell', 'coding_task', 'manage_document', 'create_web_page']));
+  expect(coder).not.toContain('read_file');
   expect(gateCodingTools(['coding_task', 'calculator'], { agentId: 'writer' })).toEqual(['calculator']);
+  // run_shell is a coding tool too: a non-Coder chat with the Computer commands group does not get it.
+  expect(gateCodingTools(['run_shell', 'calculator'], { agentId: 'writer' })).toEqual(['calculator']);
+  expect(gateCodingTools(['run_shell'], null)).toEqual([]);
 });
 
 describe('tests a coding task runs', () => {

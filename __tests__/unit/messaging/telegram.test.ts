@@ -55,6 +55,23 @@ describe('Telegram API helpers', () => {
   });
 });
 
+describe('approval desk', () => {
+  it('marks the Telegram question as answered even when the answer comes before the send finishes', async () => {
+    let finishSend: (v: { message_id: number }) => void = (_v) => undefined;
+    const edit = jest.fn(async () => undefined);
+    const desk = createApprovalDesk({
+      chatId: () => 9, on: () => true, edit,
+      send: () => new Promise((resolve) => { finishSend = resolve; }),
+    }, () => 'id1');
+    const question = desk.ask('Run the command?', 'ls', 'Run');
+    expect(question).not.toBeNull();
+    question!.settle('here-yes');
+    finishSend({ message_id: 5 });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(edit).toHaveBeenCalledWith(9, 5, expect.stringContaining('Approved on the computer.'));
+  });
+});
+
 describe('pairing', () => {
   const pairing = createPairing(() => 0.5, 0);
   it('pairs the private chat that sends the code', async () => {

@@ -1,10 +1,12 @@
 import React from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { useAgentStore } from '../stores/agentStore';
 import { agentSettings, uniqueMemories } from '../configuration/checkpoints';
 import { AgentLabPanel } from './AgentLabPanel';
 import { ConfigurationCheckpoints } from './ConfigurationCheckpoints';
+import { FONT_SIZE } from '../constants';
 
 export function AgentWorkbench({ agentId, onRestore }: { agentId: string; onRestore: () => void }) {
   const { colors } = useTheme();
@@ -31,15 +33,15 @@ export function AgentWorkbench({ agentId, onRestore }: { agentId: string; onRest
       <TouchableOpacity onPress={() => update(agentId, { memories: uniqueMemories(read().memories ?? []) })}><Text style={{ color: colors.primary }}>Consolidate duplicates</Text></TouchableOpacity>
       {agent.memories.map((m, i) => <View key={`${i}-${m}`} style={styles.row}>
         <TextInput defaultValue={m} multiline style={[styles.memory, { color: colors.text }]} onEndEditing={e => changeMemory(i, m, e.nativeEvent.text)} accessibilityLabel={`Edit memory ${i + 1}`} />
-        <TouchableOpacity style={styles.delete} accessibilityLabel={`Delete memory ${i + 1}`} onPress={() => changeMemory(i, m, '')}><Text style={{ color: colors.error }}>✕</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.delete} accessibilityLabel={`Delete memory ${i + 1}`} onPress={() => changeMemory(i, m, '')}><Icon name="x" size={16} color={colors.error} /></TouchableOpacity>
       </View>)}
     </View>}
   </View>;
 }
 const styles = StyleSheet.create({
   panel: { gap: 8, paddingVertical: 8 },
-  title: { fontSize: 16, fontWeight: '400' },
+  title: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  memory: { flex: 1, fontSize: 16 },
+  memory: { flex: 1, fontSize: FONT_SIZE.subtitle },
   delete: { padding: 8 },
 });

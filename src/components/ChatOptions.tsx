@@ -25,6 +25,7 @@ import { whatToTry } from '../utils/whatToTry';
 import { chatWorkMenu } from '../chats/chatWorkMenu';
 import { scrim } from '../design/hues';
 
+import { FONT_SIZE } from '../constants';
 
 /** `onDeleted` runs after a chat is deleted (an open chat uses it to leave the screen). */
 export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => void }): { open: (c: Conversation) => void; confirmDelete: (c: Conversation) => void; element: React.ReactElement } {
@@ -183,14 +184,14 @@ export function useChatOptions(opts?: { onDeleted?: (conversationId: string) => 
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 18 },
-  note: { fontSize: 12 },
+  title: { fontSize: FONT_SIZE.title },
+  note: { fontSize: FONT_SIZE.small },
   buttons: { flexDirection: 'row', justifyContent: 'flex-end', gap: 18 },
 });
 
 const staticStyles = StyleSheet.create({
   h1: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 20 },
-  h2: { fontSize: 16 },
+  h2: { fontSize: FONT_SIZE.subtitle },
   h3: { paddingBottom: 12 },
   h4: { paddingHorizontal: 20, paddingBottom: 7 },
   h5: { height: 1, marginVertical: 7 },

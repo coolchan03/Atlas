@@ -5,14 +5,16 @@ import { ensureTextModel } from '../atlasTools/models';
 import { completeSmallTask } from '../services/engines';
 import { whatToTry } from '../utils/whatToTry';
 import { scrim } from '../design/hues';
+import { FONT_SIZE, SPACING } from '../constants';
+
 const BACKGROUNDCOLOR_RGBA_0_0_0_0_4 = scrim(0.4);
-const literalStyles = StyleSheet.create({
-  s1: { paddingHorizontal: 8, justifyContent: 'center' },
-  s2: { flex: 1, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_4, justifyContent: 'flex-end' },
-  s3: { borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 12, paddingBottom: 28, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  s4: { fontSize: 13, padding: 8 },
-  s5: { padding: 14, borderTopWidth: 1 },
-  s6: { fontSize: 16 },
+const uiStyles = StyleSheet.create({
+  trigger: { paddingHorizontal: SPACING.sm, justifyContent: 'center' },
+  backdrop: { flex: 1, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_4, justifyContent: 'flex-end' },
+  sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: SPACING.md, paddingBottom: 28, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  hint: { fontSize: FONT_SIZE.compact, padding: SPACING.sm },
+  actionRow: { padding: 14, borderTopWidth: 1 },
+  actionLabel: { fontSize: FONT_SIZE.subtitle },
 });
 
 
@@ -53,16 +55,16 @@ export function RewriteButton({ text, onResult, colors }: { text: string; onResu
 
   return (
     <>
-      <TouchableOpacity onPress={() => setOpen(true)} disabled={busy} style={literalStyles.s1} accessibilityLabel="Rewrite">
+      <TouchableOpacity onPress={() => setOpen(true)} disabled={busy} style={uiStyles.trigger} accessibilityLabel="Rewrite">
         {busy ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name="edit-3" size={18} color={colors.primary} />}
       </TouchableOpacity>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <TouchableOpacity activeOpacity={1} onPress={() => setOpen(false)} style={literalStyles.s2}>
-          <View style={[{ backgroundColor: colors.surface }, literalStyles.s3]}>
-            <Text style={[{ color: colors.textSecondary }, literalStyles.s4]}>Rewrite or improve your message before it is sent</Text>
+        <TouchableOpacity activeOpacity={1} onPress={() => setOpen(false)} style={uiStyles.backdrop}>
+          <View style={[{ backgroundColor: colors.surface }, uiStyles.sheet]}>
+            <Text style={[{ color: colors.textSecondary }, uiStyles.hint]}>Rewrite or improve your message before it is sent</Text>
             {ACTIONS.map((a) => (
-              <TouchableOpacity key={a.label} onPress={() => run(a.instruction)} style={[literalStyles.s5, { borderTopColor: colors.border }]}>
-                <Text style={[{ color: colors.text }, literalStyles.s6]}>{a.label}</Text>
+              <TouchableOpacity key={a.label} onPress={() => run(a.instruction)} style={[uiStyles.actionRow, { borderTopColor: colors.border }]}>
+                <Text style={[{ color: colors.text }, uiStyles.actionLabel]}>{a.label}</Text>
               </TouchableOpacity>
             ))}
           </View>

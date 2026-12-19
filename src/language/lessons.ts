@@ -215,6 +215,11 @@ export function checkSpoken(heard: string, answer: string): 'right' | 'wrong' {
 /** 3 stars at 90% right, 2 at 70%, otherwise 1 for finishing. */
 export const starsFor = (right: number, total: number) => (right / Math.max(1, total) >= 0.9 ? 3 : right / Math.max(1, total) >= 0.7 ? 2 : 1);
 
+/** The words missed in a lesson, without repeats, in the order they came up. Shown on the done screen so they can be reviewed. */
+export function missedWords(results: { t: string; right: boolean }[]): string[] {
+  return [...new Set(results.filter((r) => !r.right).map((r) => r.t))].slice(0, 8);
+}
+
 /**
  * Up to five pairs for the matching game. Two pairs with the same English or the same translation
  * (ser / estar both "to be") cannot be told apart by the game and would leave it impossible to finish.

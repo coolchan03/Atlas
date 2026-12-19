@@ -7,10 +7,11 @@ import { useTheme } from '../theme';
 import { Button } from '../components/Button';
 import { buildPlan, behind, daysToGo, todaysTarget, type PlanDay } from '../study/planner';
 import { parseExamLines, usePlanStore } from '../study/planStore';
+import { FONT_SIZE } from '../constants';
 
 const st = StyleSheet.create({
-  flex: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', padding: 12 }, title: { fontSize: 18, marginLeft: 12 }, content: { padding: 16, paddingBottom: 120 },
-  input: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 90 }, top8: { marginTop: 8 }, line: { borderWidth: 1, borderRadius: 8, padding: 10 }, top14: { marginTop: 14 }, row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }, semi: { fontWeight: '600' }, gap: { marginLeft: 8 },
+  flex: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', padding: 12 }, title: { fontSize: FONT_SIZE.title, marginLeft: 12 }, content: { padding: 16, paddingBottom: 120 },
+  input: { borderWidth: 1, borderRadius: 8, padding: 10, minHeight: 90 }, top8: { marginTop: 8 }, line: { borderWidth: 1, borderRadius: 8, padding: 10 }, top14: { marginTop: 14 }, row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }, semi: { fontWeight: '400' }, gap: { marginLeft: 8 },
 });
 const toLine = (e: { name: string; date: string; topics: string[] }) => `${e.name} | ${e.date} | ${e.topics.join(', ')}`;
 

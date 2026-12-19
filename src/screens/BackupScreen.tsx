@@ -15,7 +15,7 @@ import { ChatFileImportSection } from '../components/settings/ChatFileImportSect
 import { CompactLongChatsSection } from '../components/settings/CompactLongChatsSection';
 import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
-import { TYPOGRAPHY, SPACING } from '../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
 import { whatToTry } from '../utils/whatToTry';
 import { getSlot, SLOTS } from '../bootstrap/slotRegistry';
 import { scrim } from '../design/hues';
@@ -269,10 +269,10 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   backupBackdrop: { flex: 1, justifyContent: 'center' as const, padding: 24, backgroundColor: scrim(0.55) },
   backupSheet: { backgroundColor: colors.surface, borderRadius: 14, padding: 20, gap: 14 },
   projectList: { maxHeight: 320 },
-  backupTitle: { color: colors.text, fontSize: 18, fontWeight: '600' as const },
+  backupTitle: { color: colors.text, fontSize: FONT_SIZE.title, fontWeight: '400' as const },
   backupInput: { color: colors.text, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 8 },
   backupActions: { flexDirection: 'row' as const, justifyContent: 'flex-end' as const, gap: 18 },
-  backupContinueLabel: { color: colors.primary, fontWeight: '600' as const },
+  backupContinueLabel: { color: colors.primary, fontWeight: '400' as const },
   twoPane: { flexDirection: 'row' as const, gap: 16 },
   paneHalf: { flex: 1 },
 });

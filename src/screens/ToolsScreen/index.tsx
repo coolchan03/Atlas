@@ -1,4 +1,5 @@
 import React from 'react';
+import { useInWideFrame } from '../../components/WideFrameContext';
 import { useWideLayout } from '../../hooks/useWideLayout';
 import { WebSearchSettings } from '../../components/WebSearchSettings';
 import { View, Text, Switch, TouchableOpacity, ScrollView } from 'react-native';
@@ -6,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, useThemedStyles } from '../../theme';
-import { FONTS, TYPOGRAPHY, SPACING } from '../../constants';
+import { FONTS, TYPOGRAPHY, SPACING , FONT_SIZE } from '../../constants';
 import { AVAILABLE_TOOLS } from '../../services/tools/registry';
 import { toolOfferedHere } from '../../services/tools/shellTool';
 import { useAppStore, useChatStore } from '../../stores';
@@ -141,7 +142,9 @@ const ChatApprovalSwitch: React.FC<{ chatId: string; tools: { id: string }[]; al
   );
 };
 
+// eslint-disable-next-line complexity -- the screen renders the header, scope note and tool groups.
 export const ToolsScreen: React.FC = () => {
+  const inWideFrame = useInWideFrame();
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const wide = useWideLayout();
@@ -179,14 +182,16 @@ export const ToolsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel="Go back"
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
-        >
-          <Icon name="arrow-left" size={20} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{conv ? 'Tools for this chat' : 'Default tools'}</Text>
+        {!inWideFrame && (
+          <TouchableOpacity accessibilityLabel="Go back"
+            onPress={() => navigation.goBack()}
+            style={styles.backBtn}
+            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
+          >
+            <Icon name="arrow-left" size={20} color={colors.text} />
+          </TouchableOpacity>
+        )}
+        {!inWideFrame && <Text style={styles.headerTitle}>{conv ? 'Tools for this chat' : 'Default tools'}</Text>}
         <View style={styles.headerFill} />
         <TouchableOpacity accessibilityLabel="Agent activity" onPress={() => navigation.navigate('AgentActivity')}
           style={styles.headerActivity} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }} testID="tools-activity">
@@ -249,6 +254,9 @@ export const ToolsScreen: React.FC = () => {
         {conv && <ChatApprovalSwitch chatId={conv.id} tools={shownTools.filter((tool) => enabledTools.includes(tool.id))} allowed={allowedHere} />}
         <IndividualToolDisclosure safeMode={safeMode} open={showIndividualTools} tools={shownTools} enabled={enabledTools} styles={styles} colors={colors}
           onToggleOpen={() => setShowIndividualTools((open) => !open)} onToggleTool={handleToggleTool} />
+        <TouchableOpacity onPress={() => navigation.navigate('McpServers')} style={styles.hint} testID="tools-mcp">
+          <Text style={styles.scopeReset}>MCP tool servers: connect tools from other apps (each call asks first)</Text>
+        </TouchableOpacity>
         <TouchableOpacity onPress={() => navigation.navigate('ToolAudit')} style={styles.hint} testID="tools-audit">
           <Text style={styles.scopeReset}>Tool audit: every tool call on this phone</Text>
         </TouchableOpacity>
@@ -280,7 +288,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   headerActivity: { padding: SPACING.sm },
   headerTitle: {
     ...TYPOGRAPHY.h2,
-    fontSize: 18,
+    fontSize: FONT_SIZE.title,
     color: colors.text,
     flex: 1,
   },
@@ -333,7 +341,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     alignItems: 'center' as const,
   },
   toolName: {
-    fontSize: 15,
+    fontSize: FONT_SIZE.bodyLarge,
     fontFamily: FONTS.mono,
     fontWeight: '400' as const,
     color: colors.text,
@@ -342,7 +350,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     marginLeft: 6,
   },
   toolDescription: {
-    fontSize: 12,
+    fontSize: FONT_SIZE.small,
     fontFamily: FONTS.mono,
     color: colors.textMuted,
     marginTop: 2,

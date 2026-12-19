@@ -41,6 +41,7 @@ import { useOffGrid } from '../atlasTools/offGrid';
 import { UndoRow, useUndo } from '../components/UndoRow';
 import { whatToTry } from '../utils/whatToTry';
 import { EmptyState } from '../components/EmptyState';
+import { FONT_SIZE } from '../constants';
 /** The board's colored band is chosen by a square's kind; each format borrows one so formats read apart at a glance. */
 const BOARD_KIND: Record<SquareFormat, SpaceKind> = {
   lesson: 'lesson', quiz: 'speed', cards: 'story', match: 'wordsearch', order: 'podcast', practice: 'call',
@@ -49,7 +50,6 @@ const BOARD_KIND: Record<SquareFormat, SpaceKind> = {
   crossword: 'crossword', wordsearch: 'wordsearch', scramble: 'speed', memory: 'review', hangman: 'story',
 };
 const iconOf = (format: SquareFormat) => FORMATS.find((f) => f.id === format)?.icon ?? 'circle';
-
 const LEVELS = ['Complete beginner', 'Know a little', 'Intermediate', 'Advanced'];
 const SITTINGS = [5, 10, 15, 20];
 
@@ -442,7 +442,7 @@ export const TopicSquareScreen: React.FC<{ courseId?: string; squareKey?: string
         <Text style={[styles.meta, { color: colors.textMuted }]}>{FORMATS.find((f) => f.id === square.format)?.label} · {friendlyTitle(square.unit)}</Text>
         {stars !== null ? (
           <View style={[styles.card, { borderColor: colors.primary, backgroundColor: colors.surface }]} testID="square-finished">
-            <Text style={[styles.name, { color: colors.text }]}>{'★'.repeat(stars)}{'☆'.repeat(3 - stars)}</Text>
+            <View style={styles.row} accessibilityLabel={`${stars} of 3 stars`}>{[0, 1, 2].map((i) => <Icon key={i} name="star" size={20} color={i < stars ? colors.primary : colors.textMuted} testID={i < stars ? 'square-star-on' : 'square-star-off'} />)}</View>
             <Text style={[styles.meta, { color: colors.textSecondary }]}>{next ? `Next: ${friendlyTitle(next.title)}` : 'You finished the course.'}</Text>
             {addedRemedial && <Text style={[styles.meta, { color: colors.textSecondary }]} testID="square-remedial">That was a hard one, so two squares were added: a lesson that explains it another way, then new questions to try it again.</Text>}
             {square.format !== 'lesson' && <Button title="Try new questions" variant="ghost" onPress={again} testID="square-again" />}
@@ -485,10 +485,10 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
-  title: { fontSize: 22, fontWeight: '400', flex: 1 },
+  title: { fontSize: FONT_SIZE.display, fontWeight: '400', flex: 1 },
   body: { padding: 16, gap: 12, paddingBottom: 60 },
-  meta: { fontSize: 13 },
-  name: { fontSize: 18, fontWeight: '400' },
+  meta: { fontSize: FONT_SIZE.compact },
+  name: { fontSize: FONT_SIZE.title, fontWeight: '400' },
   card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   gap: { gap: 10 },

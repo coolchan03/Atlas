@@ -102,6 +102,69 @@ export const GITHUB_TOOL_SPECS: ToolDefinition[] = [
     },
   },
   {
+    id: 'github_download',
+    name: 'github_download',
+    displayName: 'Download a GitHub file',
+    icon: 'download',
+    description:
+      'Download one file from an allowed repo and save it in the Atlas workspace (GitHub/<owner>/<repo>/<path> unless saveTo is given). The person must say yes first. Replacing a local file is covered by that yes.',
+    requiresNetwork: true,
+    parameters: {
+      repo: { type: 'string', description: 'The repo as owner/name, from github_repos.', required: true },
+      path: { type: 'string', description: 'The file path inside the repo, e.g. src/app.ts.', required: true },
+      ref: { type: 'string', description: 'A branch or commit to download from. Optional: the default branch is used.', required: false },
+      saveTo: { type: 'string', description: 'Where to save it in the Atlas workspace. Optional: GitHub/<owner>/<repo>/<path> is used.', required: false },
+    },
+  },
+  {
+    id: 'github_pull',
+    name: 'github_pull',
+    displayName: 'Pull files from GitHub',
+    icon: 'download-cloud',
+    description:
+      'Pull the latest copies of one or more repo files from a branch (or the default branch) into the Atlas workspace folder GitHub/<owner>/<repo>/. Local copies are replaced after the person says yes.',
+    requiresNetwork: true,
+    parameters: {
+      repo: { type: 'string', description: 'The repo as owner/name, from github_repos.', required: true },
+      paths: { type: 'string', description: 'The file paths in the repo to pull, one per line.', required: true },
+      ref: { type: 'string', description: 'A branch or commit to pull from. Optional: the default branch is used.', required: false },
+    },
+  },
+  {
+    id: 'github_upload',
+    name: 'github_upload',
+    displayName: 'Upload a file to GitHub',
+    icon: 'upload',
+    description:
+      'Upload a local text file from the Atlas workspace (or the work folder) to an allowed repo. Atlantis commits it on a new atlas/ branch (or a named atlas/ branch) and never touches the default branch. The person must say yes first.',
+    requiresNetwork: true,
+    parameters: {
+      repo: { type: 'string', description: 'The repo as owner/name, from github_repos.', required: true },
+      localPath: { type: 'string', description: 'The file path in the Atlas workspace or work folder to read, e.g. src/app.ts.', required: true },
+      path: { type: 'string', description: 'The path to give the file in the repo. Optional: the same as localPath.', required: false },
+      message: { type: 'string', description: 'A short commit message. Optional.', required: false },
+      branch: { type: 'string', description: 'An atlas/ branch name. Optional: Atlantis makes one when left out.', required: false },
+    },
+  },
+  {
+    id: 'github_publish',
+    name: 'github_publish',
+    displayName: 'Publish to GitHub',
+    icon: 'upload-cloud',
+    description:
+      'Publish local workspace files to an allowed repo and open a pull request in one approved step: commit each file on a new atlas/ branch (or a named atlas/ branch) and open the pull request into the default branch. The default branch is never touched. The person must say yes first.',
+    requiresNetwork: true,
+    parameters: {
+      repo: { type: 'string', description: 'The repo as owner/name, from github_repos.', required: true },
+      title: { type: 'string', description: 'The pull request title.', required: true },
+      body: { type: 'string', description: 'What the change does and why. Optional.', required: false },
+      paths: { type: 'string', description: 'Local file paths in the workspace to publish, one per line. Each keeps its own path inside the repo. Optional when files is given.', required: false },
+      files: { type: 'object', description: 'An object whose keys are repo paths and whose values are local workspace paths (or text to write when the value starts with "text:"). Optional when paths is given.', required: false },
+      message: { type: 'string', description: 'A short commit message. Optional: the title is used.', required: false },
+      branch: { type: 'string', description: 'An atlas/ branch name. Optional: Atlantis makes one when left out.', required: false },
+    },
+  },
+  {
     id: 'github_prs',
     name: 'github_prs',
     displayName: 'List pull requests',
@@ -186,10 +249,10 @@ export const GITHUB_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'github_run_workflow',
     name: 'github_run_workflow',
-    displayName: 'Start a workflow',
+    displayName: 'Start a GitHub Action',
     icon: 'play',
     description:
-      'Start a GitHub Actions workflow that accepts manual runs, on a branch. The person must say yes first. Workflows can run code on GitHub, so only start one the person asked for.',
+      'Start a GitHub Actions workflow (start an action) that accepts manual runs, on a branch. The person must say yes first. Workflows can run code on GitHub, so only start one the person asked for.',
     requiresNetwork: true,
     parameters: {
       repo: {

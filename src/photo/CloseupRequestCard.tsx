@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { ThemeColors } from '../theme';
-import { SPACING } from '../constants';
+import { SPACING , FONT_SIZE } from '../constants';
 import { closeupPrompt, type CloseupRequest } from './closeupRequest';
 
 interface Props {
@@ -31,8 +31,8 @@ export const CloseupRequestCard: React.FC<Props> = ({ request, onTakeSecondPhoto
 
 const createStyles = (colors: ThemeColors) => ({
   card: { backgroundColor: colors.surface, padding: SPACING.lg, borderRadius: 8, margin: SPACING.lg },
-  text: { fontSize: 14, color: colors.text },
+  text: { fontSize: FONT_SIZE.body, color: colors.text },
   row: { flexDirection: 'row' as const, justifyContent: 'flex-end' as const, marginTop: SPACING.md },
   button: { paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm },
-  buttonText: { fontSize: 14, color: colors.primary, fontWeight: '400' as const },
+  buttonText: { fontSize: FONT_SIZE.body, color: colors.primary, fontWeight: '400' as const },
 });

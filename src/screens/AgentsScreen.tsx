@@ -97,7 +97,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   card: { flexDirection: 'row' as const, alignItems: 'center' as const, backgroundColor: colors.surface, borderRadius: 10, padding: SPACING.md, marginBottom: SPACING.md, ...shadows.small },
   radioWrap: { marginRight: SPACING.md },
   cardText: { flex: 1 },
-  name: { ...TYPOGRAPHY.body, color: colors.text, fontWeight: '600' as const },
+  name: { ...TYPOGRAPHY.body, color: colors.text, fontWeight: '400' as const },
   desc: { ...TYPOGRAPHY.bodySmall, color: colors.textSecondary, marginTop: 2 },
   prompt: { ...TYPOGRAPHY.bodySmall, color: colors.textMuted, marginTop: 4 },
 });

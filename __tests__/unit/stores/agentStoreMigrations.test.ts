@@ -70,26 +70,42 @@ describe('using agents', () => {
     st().setActiveAgent(null);
   });
 
-  it('fills the user name and appends lessons and memories', () => {
+  it('fills the user name and appends relevant lessons and memories', () => {
     const { fillUserName, agentPromptWithLessons } = load();
     expect(fillUserName('no placeholder')).toBe('no placeholder');
     expect(fillUserName('Hi {{name}}')).toBe('Hi the user');
-    const text = agentPromptWithLessons(agent({ systemPrompt: ' Be kind ', lessons: ' Be brief ', memories: ['likes tea'] }));
+    const text = agentPromptWithLessons(agent({ systemPrompt: ' Be kind ', lessons: ' Be brief ', memories: ['likes tea'] }), undefined, 'please be brief');
     expect(text).toContain('Be kind');
     expect(text).toContain('Lessons learned');
     expect(text).toContain('- likes tea');
     expect(agentPromptWithLessons(agent({ systemPrompt: 'plain' }))).toBe('plain');
   });
 
-  it('caps agent lessons and keeps the newest tail', () => {
+  it('keeps an agent\'s tax lesson out of unrelated work and includes it for tax questions', () => {
+    const { agentPromptWithLessons } = load();
+    const a = agent({ id: 'tax', name: 'Helper', systemPrompt: 'You help with everyday tasks.', lessons: '- Home office tax deductions need a dedicated space' });
+    expect(agentPromptWithLessons(a, undefined, 'Fix the CSS layout of this page')).not.toContain('Home office');
+    expect(agentPromptWithLessons(a, undefined, 'Can I claim home office deductions on my taxes?')).toContain('Home office tax deductions');
+  });
+
+  it('uses an agent\'s own name and prompt when no turn text is given', () => {
+    const { agentPromptWithLessons } = load();
+    const taxAgent = agent({ id: 'tax', name: 'Taxes helper', systemPrompt: 'You are a tax expert for small businesses.', lessons: '- Home office tax deductions need a dedicated space' });
+    expect(agentPromptWithLessons(taxAgent)).toContain('Home office tax deductions');
+    const general = agent({ id: 'g', name: 'Helper', systemPrompt: 'You help with everyday tasks.', lessons: '- Home office tax deductions need a dedicated space' });
+    expect(agentPromptWithLessons(general)).not.toContain('Home office');
+  });
+
+  it('caps agent lessons and keeps the newest relevant lines', () => {
     const { agentPromptWithLessons } = load();
     const { AGENT_LESSONS_CHARS } = require('../../../src/learning/experts');
-    const lessons = `${'old\n'.repeat(AGENT_LESSONS_CHARS + 100)}NEWEST`;
-    const prompt = agentPromptWithLessons(agent({ systemPrompt: 'p', lessons }));
-    expect(prompt).toContain('NEWEST');
+    const oldLines = Array.from({ length: 200 }, (_, i) => `old item ${i} uses oil`).join('\n');
+    const lessons = `${oldLines}\nNEWEST oil note`;
+    const prompt = agentPromptWithLessons(agent({ systemPrompt: 'p', lessons }), undefined, 'oil newest');
+    expect(prompt).toContain('NEWEST oil note');
     const included = prompt.split('Lessons learned from practice (follow these):\n')[1];
-    expect(included.length).toBe(AGENT_LESSONS_CHARS);
-    expect(included).toBe(lessons.slice(-AGENT_LESSONS_CHARS));
+    expect(included.length).toBeLessThanOrEqual(AGENT_LESSONS_CHARS);
+    expect(included).not.toContain('old item 0 ');
   });
 
   it('reports only the sampling settings the agent sets, and caps answers in audio mode and low power', () => {

@@ -5,6 +5,7 @@ import { Card } from '../../components';
 import { useTheme } from '../../theme';
 import { formatBytes } from '../../utils/formatBytes';
 import { clearCaches, scanCaches, type CacheItem } from '../../services/cacheCleanup';
+import { FONT_SIZE } from '../../constants';
 
 /** Caches Atlas rebuilds itself, with exact sizes. Only proven-disposable ones are ticked; models, documents, chats and backups are never listed. */
 export const CacheCleanupSection: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
@@ -48,10 +49,10 @@ export const CacheCleanupSection: React.FC<{ onChanged?: () => void }> = ({ onCh
 
 const styles = StyleSheet.create({
   card: { marginHorizontal: 16, marginBottom: 12 },
-  title: { fontSize: 16 },
+  title: { fontSize: FONT_SIZE.subtitle },
   intro: { marginTop: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, minHeight: 48 },
   grow: { flex: 1 },
-  small: { fontSize: 12 },
+  small: { fontSize: FONT_SIZE.small },
   free: { minHeight: 44, justifyContent: 'center' },
 });

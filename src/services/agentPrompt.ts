@@ -41,13 +41,22 @@ export function resolveAgentPrompt(projectPrompt: string | undefined, fallback: 
   const { about, agentMemories } = memoryNotesForPrompt(context, { chat: currentChat, project: currentProject, agent });
   // Models update shared project files far too rarely unless told when to: say it plainly in project chats.
   const feedbackRules = replyRulesNote(useReplyFeedback.getState().rules);
+  const repo = currentProject?.githubRepo;
+  const howToRead = repo
+    ? `This project is linked to the GitHub repo ${repo}. Answer questions about the repo's files and docs from GitHub with github_list and github_read (github_repos when unsure which repo). Use search_knowledge_base only for documents that were added to this project.`
+    : 'Read search_knowledge_base before answering questions about the project.';
+  const githubNote = repo
+    ? `\n\nGITHUB PROJECT: the repo is ${repo}. Read it with github_list and github_read, not the knowledge base. Download files with github_download or github_pull; send local files with github_upload or github_write; publish files and open a pull request in one step with github_publish; merge a pull request with github_merge_pr; start a GitHub Action with github_run_workflow. Atlantis writes only to its own atlas/ branches, never the default branch, and asks the person before every change.`
+    : '';
   const projectFiles = currentProject
-    ? '\n\nPROJECT FILES: this chat belongs to a project whose documents every chat in it shares. Update the project documents without being asked:\n- After completing a task or subtask: append a brief note to "Current Progress" (mode "append").\n- After making a decision: record it in "Decisions" (mode "append").\n- After learning something the next chat will need: add it to the relevant document (mode "append" or "replace").\nDo this at the end of each substantive response. Tell the user in one short line what you saved. Read search_knowledge_base before answering questions about the project.'
+    ? `\n\nPROJECT FILES: this chat belongs to a project whose documents every chat in it shares. Update the project documents without being asked:\n- After completing a task or subtask: append a brief note to "Current Progress" (mode "append").\n- After making a decision: record it in "Decisions" (mode "append").\n- After learning something the next chat will need: add it to the relevant document (mode "append" or "replace").\nDo this at the end of each substantive response. Tell the user in one short line what you saved. ${howToRead}${githubNote}`
     : '';
   // This is a lower-priority hint only, not a replacement for an agent's persona or sampling settings.
   const plan = require('../plans/workPlan').planPromptNote(context.conversationId ?? chatState.activeConversationId);
   const tone = require('./chatTone').chatToneNote(currentChat?.tonePreset, agent?.temperature !== undefined);
   if (!agent || !agent.systemPrompt.trim()) return tone + (projectPrompt?.trim() || fallback) + lp + about + style + phoneNote + projectGuard + feedbackRules + projectFiles + plan;
-  return tone + agentPromptWithLessons(agent, agentMemories) + (projectPrompt?.trim() ? `\n\nProject notes:\n${projectPrompt.trim()}` : '') + lp + about + style + phoneNote + projectGuard + feedbackRules + projectFiles + plan;
+  // Pass the turn text so agent lessons that do not fit this message stay out of the prompt.
+  const lessonContext = [context.query ?? '', projectPrompt ?? ''].filter((t) => t.trim()).join('\n');
+  return tone + agentPromptWithLessons(agent, agentMemories, lessonContext || undefined) + (projectPrompt?.trim() ? `\n\nProject notes:\n${projectPrompt.trim()}` : '') + lp + about + style + phoneNote + projectGuard + feedbackRules + projectFiles + plan;
 }
 

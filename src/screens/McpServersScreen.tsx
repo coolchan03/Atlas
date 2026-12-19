@@ -1,0 +1,230 @@
+import React, { useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Icon from 'react-native-vector-icons/Feather';
+import { useNavigation } from '@react-navigation/native';
+import { useTheme, useThemedStyles } from '../theme';
+import type { ThemeColors, ThemeShadows } from '../theme';
+import { SPACING, TYPOGRAPHY , FONT_SIZE } from '../constants';
+import { useWideLayout } from '../hooks/useWideLayout';
+import { useMcpStore, type McpServer } from '../stores/mcpStore';
+import { parseMcpConfig } from '../mcp/client';
+import { desktopStdioAvailable } from '../mcp/stdio';
+
+function statusText(server: McpServer): string {
+  if (server.status === 'new') return 'Not checked yet';
+  if (server.status === 'error') return `Could not connect: ${server.error || 'unknown error'}`;
+  const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const extra = [server.resources?.length ? count(server.resources.length, 'resource') : '',
+    server.prompts?.length ? count(server.prompts.length, 'prompt') : ''].filter(Boolean).join(' · ');
+  return ['Connected', count(server.tools.length, 'tool'), extra].filter(Boolean).join(' · ');
+}
+
+/** How the server is reached: a web address, or a command the Windows app runs. */
+function addressText(server: McpServer): string {
+  if (server.command) return `Local: ${[server.command, ...(server.args ?? [])].join(' ')}`;
+  return server.url;
+}
+
+/** One connected MCP server: on/off, its tools, refresh and remove. */
+// eslint-disable-next-line complexity -- one card renders status, lists, actions and the token box.
+const ServerCard: React.FC<{ server: McpServer; colors: ThemeColors; busy: boolean; onToggle: (on: boolean) => void; onRefresh: () => void; onRemove: () => void; onTokenChange: (token: string) => void }> = ({ server, colors, busy, onToggle, onRefresh, onRemove, onTokenChange }) => {
+  const styles = useThemedStyles(createStyles);
+  const [tokenOpen, setTokenOpen] = useState(false);
+  const [newToken, setNewToken] = useState('');
+  const toolNames = server.tools.slice(0, 12).map((t) => t.name).join(', ');
+  const resourceNames = (server.resources ?? []).slice(0, 8).map((r) => r.name || r.uri).join(', ');
+  const promptNames = (server.prompts ?? []).slice(0, 8).map((p) => p.name).join(', ');
+  return (
+    <View style={styles.card} testID={`mcp-server-${server.id}`}>
+      <View style={styles.row}>
+        <View style={styles.grow}>
+          <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>{server.name}</Text>
+          <Text style={[styles.note, { color: colors.textSecondary }]} numberOfLines={1}>{addressText(server)}</Text>
+        </View>
+        <Switch
+          value={server.enabled}
+          onValueChange={onToggle}
+          testID={`mcp-toggle-${server.id}`}
+          accessibilityLabel={`${server.enabled ? 'Turn off' : 'Turn on'} ${server.name}`}
+          trackColor={{ false: colors.border, true: `${colors.primary}80` }}
+          thumbColor={server.enabled ? colors.primary : colors.textMuted}
+        />
+      </View>
+      <View style={styles.row}>
+        {busy ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name={server.status === 'ok' ? 'check-circle' : server.status === 'error' ? 'alert-circle' : 'help-circle'} size={14} color={server.status === 'error' ? colors.error : colors.textMuted} />}
+        <Text style={[styles.note, { color: server.status === 'error' ? colors.error : colors.textSecondary }]} testID={`mcp-status-${server.id}`}>{statusText(server)}</Text>
+      </View>
+      {!!toolNames && <Text style={[styles.note, { color: colors.textMuted }]} numberOfLines={3}>Tools: {toolNames}{server.tools.length > 12 ? ` and ${server.tools.length - 12} more` : ''}</Text>}
+      {!!resourceNames && <Text style={[styles.note, { color: colors.textMuted }]} numberOfLines={2} testID={`mcp-resources-${server.id}`}>Resources: {resourceNames}{(server.resources?.length ?? 0) > 8 ? ' and more' : ''}</Text>}
+      {!!promptNames && <Text style={[styles.note, { color: colors.textMuted }]} numberOfLines={2} testID={`mcp-prompts-${server.id}`}>Prompts: {promptNames}{(server.prompts?.length ?? 0) > 8 ? ' and more' : ''}</Text>}
+      <View style={styles.actions}>
+        <TouchableOpacity style={styles.smallButton} onPress={onRefresh} testID={`mcp-refresh-${server.id}`} accessibilityRole="button" accessibilityLabel={`Check ${server.name} again`}>
+          <Icon name="refresh-cw" size={14} color={colors.primary} />
+          <Text style={[styles.smallButtonText, { color: colors.primary }]}>Check again</Text>
+        </TouchableOpacity>
+        {!server.command && <TouchableOpacity style={styles.smallButton} onPress={() => setTokenOpen((v) => !v)} testID={`mcp-token-toggle-${server.id}`} accessibilityRole="button" accessibilityLabel={`Change token for ${server.name}`}>
+          <Icon name="key" size={14} color={colors.primary} />
+          <Text style={[styles.smallButtonText, { color: colors.primary }]}>{tokenOpen ? 'Cancel token change' : 'Change token'}</Text>
+        </TouchableOpacity>}
+        <TouchableOpacity style={styles.smallButton} onPress={onRemove} testID={`mcp-remove-${server.id}`} accessibilityRole="button" accessibilityLabel={`Remove ${server.name}`}>
+          <Icon name="trash-2" size={14} color={colors.error} />
+          <Text style={[styles.smallButtonText, { color: colors.error }]}>Remove</Text>
+        </TouchableOpacity>
+      </View>
+      {tokenOpen && (
+        <View style={styles.tokenBox}>
+          <TextInput value={newToken} onChangeText={setNewToken} placeholder="New token (leave empty to remove it)" placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} secureTextEntry accessibilityLabel="New access token" style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID={`mcp-token-input-${server.id}`} />
+          <Text style={[styles.note, { color: colors.textMuted }]}>A new token clears every saved approval for this server's tools.</Text>
+          <TouchableOpacity style={styles.smallButton} onPress={() => { onTokenChange(newToken); setNewToken(''); setTokenOpen(false); }} testID={`mcp-token-save-${server.id}`} accessibilityRole="button" accessibilityLabel={`Save token for ${server.name}`}>
+            <Icon name="save" size={14} color={colors.primary} />
+            <Text style={[styles.smallButtonText, { color: colors.primary }]}>Save token</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+};
+
+/**
+ * MCP servers: connect tool servers other AI apps use. A server lists its tools; the chat can then call them, and
+ * every call asks the person first. Works on phone, tablet and desktop (one readable column on wide screens).
+ */
+export const McpServersScreen: React.FC = () => {
+  const navigation = useNavigation<any>();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const wide = useWideLayout();
+  const servers = useMcpStore((s) => s.servers);
+  const { addServer, addServers, removeServer, setEnabled, setToken: saveToken, refreshServer, refreshAll } = useMcpStore.getState();
+  const [name, setName] = useState('');
+  const [url, setUrl] = useState('');
+  const [token, setToken] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [jsonOpen, setJsonOpen] = useState(false);
+  const [jsonText, setJsonText] = useState('');
+
+  const handleAdd = async () => {
+    setError(null); setNote(null);
+    if (!name.trim() || !url.trim()) { setError('Give the server a name and an address.'); return; }
+    setAdding(true);
+    try {
+      await addServer({ name, url, token });
+      setName(''); setUrl(''); setToken('');
+    } catch (e) { setError(String((e as Error)?.message || e)); } finally { setAdding(false); }
+  };
+
+  const handleImport = async () => {
+    setError(null); setNote(null);
+    try {
+      const local = desktopStdioAvailable();
+      const parsed = parseMcpConfig(jsonText, { allowLocal: local });
+      setAdding(true);
+      const ids = await addServers(parsed.servers);
+      setJsonText('');
+      const skippedNote = parsed.skipped.length
+        ? ` Skipped ${parsed.skipped.length} without a usable web address or command (${parsed.skipped.slice(0, 3).join(', ')}).${local ? '' : ' Local command servers need the Windows app.'}`
+        : '';
+      setNote(`Added ${ids.length} server${ids.length === 1 ? '' : 's'}.${skippedNote}`);
+    } catch (e) { setError(String((e as Error)?.message || e)); } finally { setAdding(false); }
+  };
+
+  const confirmRemove = (server: McpServer) => Alert.alert(`Remove ${server.name}?`, 'Its tools are no longer offered in chats.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Remove', style: 'destructive', onPress: () => removeServer(server.id) },
+  ]);
+
+  const refreshOne = async (id: string) => { setBusyId(id); await refreshServer(id); setBusyId(null); };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <View style={styles.header}>
+        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.backButton} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+          <Icon name="arrow-left" size={20} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>MCP tool servers</Text>
+        <TouchableOpacity accessibilityLabel="Check every server again" onPress={() => { void refreshAll(); }} style={styles.backButton} testID="mcp-refresh-all">
+          <Icon name="refresh-cw" size={18} color={colors.text} />
+        </TouchableOpacity>
+      </View>
+      <ScrollView contentContainerStyle={[styles.content, wide.column]} keyboardShouldPersistTaps="handled">
+        <Text style={[styles.note, { color: colors.textSecondary }]}>
+          MCP lets Atlantis use tools, resources and ready-made prompts from other apps and servers: calendars, notes, databases, home devices and more. The server lists its tools, resources and prompts here, the chat can use one when your message needs it, and Atlantis asks for your yes before any call. Inputs you send go to that server, so only connect servers you trust. Private chats never use MCP tools. A server that runs a local command works in the Windows app (add it with the JSON import below); on this device use a web address.
+        </Text>
+
+        <View style={styles.card}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Add a tool server</Text>
+          <TextInput value={name} onChangeText={setName} placeholder="Name, e.g. Home notes" placeholderTextColor={colors.textMuted} accessibilityLabel="Server name" style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="mcp-add-name" />
+          <TextInput value={url} onChangeText={setUrl} placeholder="Address, https://example.com/mcp" placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} keyboardType="url" accessibilityLabel="Server address" style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="mcp-add-url" />
+          <TextInput value={token} onChangeText={setToken} placeholder="Access token (if the server needs one)" placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} secureTextEntry accessibilityLabel="Access token" style={[styles.input, { color: colors.text, borderColor: colors.border }]} testID="mcp-add-token" />
+          <View style={styles.actions}>
+            <TouchableOpacity style={[styles.primaryButton, adding && styles.buttonDisabled]} disabled={adding} onPress={() => { void handleAdd(); }} testID="mcp-add-button" accessibilityRole="button" accessibilityLabel="Add and check server">
+              {adding ? <ActivityIndicator size="small" color={colors.background} /> : <Text style={[styles.primaryButtonText, { color: colors.background }]}>Add and check</Text>}
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.linkButton} onPress={() => setJsonOpen((v) => !v)} testID="mcp-json-toggle" accessibilityRole="button">
+              <Text style={[styles.linkButtonText, { color: colors.primary }]}>{jsonOpen ? 'Hide JSON import' : 'Import from a JSON config'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {jsonOpen && (
+          <View style={styles.card} testID="mcp-json-card">
+            <Text style={[styles.cardTitle, { color: colors.text }]}>Import servers from JSON</Text>
+            <Text style={[styles.note, { color: colors.textSecondary }]}>Paste the mcpServers part of a Claude or OpenClaw config. Web (url) servers are added everywhere. Local command servers (command, args, env) are added in the Windows app; on other devices they are skipped.</Text>
+            <TextInput value={jsonText} onChangeText={setJsonText} multiline placeholder={'{"mcpServers":{"my-server":{"url":"https://example.com/mcp"}}}'} placeholderTextColor={colors.textMuted} autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.jsonInput, { color: colors.text, borderColor: colors.border }]} testID="mcp-json-input" />
+            <TouchableOpacity style={[styles.primaryButton, (adding || !jsonText.trim()) && styles.buttonDisabled]} disabled={adding || !jsonText.trim()} onPress={() => { void handleImport(); }} testID="mcp-json-import" accessibilityRole="button" accessibilityLabel="Import servers from JSON">
+              <Text style={[styles.primaryButtonText, { color: colors.background }]}>Import servers</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {!!error && <Text style={[styles.note, { color: colors.error }]} testID="mcp-error">{error}</Text>}
+        {!!note && <Text style={[styles.note, { color: colors.primary }]} testID="mcp-note">{note}</Text>}
+
+        {servers.length === 0
+          ? <Text style={[styles.empty, { color: colors.textMuted }]} testID="mcp-empty">No tool servers added yet. Add one above to give the AI more tools.</Text>
+          : servers.map((server) => (
+            <ServerCard
+              key={server.id} server={server} colors={colors} busy={busyId === server.id}
+              onToggle={(on) => { setBusyId(server.id); void setEnabled(server.id, on).finally(() => setBusyId(null)); }}
+              onRefresh={() => { void refreshOne(server.id); }}
+              onRemove={() => confirmRemove(server)}
+              onTokenChange={(next) => { setBusyId(server.id); void saveToken(server.id, next).finally(() => setBusyId(null)); }}
+            />
+          ))}
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
+  container: { flex: 1, backgroundColor: colors.background },
+  header: {
+    flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const,
+    paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, minHeight: 60,
+    borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface, ...shadows.small, zIndex: 1,
+  },
+  backButton: { width: 36, padding: SPACING.xs },
+  headerTitle: { ...TYPOGRAPHY.h2, color: colors.text },
+  content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 60 },
+  card: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: SPACING.md, gap: SPACING.sm, backgroundColor: colors.surface },
+  cardTitle: { ...TYPOGRAPHY.h3 },
+  tokenBox: { gap: SPACING.xs, paddingTop: SPACING.xs, borderTopWidth: 1, borderTopColor: colors.border },
+  note: { ...TYPOGRAPHY.bodySmall },
+  input: { borderWidth: 1, borderRadius: 10, padding: SPACING.md, fontSize: FONT_SIZE.body },
+  jsonInput: { minHeight: 110, textAlignVertical: 'top' as const, fontSize: FONT_SIZE.compact },
+  row: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.sm },
+  grow: { flex: 1 },
+  actions: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: SPACING.md, flexWrap: 'wrap' as const },
+  primaryButton: { backgroundColor: colors.primary, borderRadius: 10, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm + 2, alignItems: 'center' as const, justifyContent: 'center' as const },
+  buttonDisabled: { opacity: 0.5 },
+  primaryButtonText: { ...TYPOGRAPHY.body, fontWeight: '400' as const },
+  linkButton: { paddingVertical: SPACING.sm },
+  linkButtonText: { ...TYPOGRAPHY.bodySmall },
+  smallButton: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5, paddingVertical: SPACING.xs, paddingRight: SPACING.sm },
+  smallButtonText: { ...TYPOGRAPHY.bodySmall },
+  empty: { ...TYPOGRAPHY.bodySmall, textAlign: 'center' as const, paddingVertical: SPACING.xl },
+});

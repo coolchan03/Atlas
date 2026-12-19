@@ -1,4 +1,3 @@
-import type { MediaAttachment, ImageModeState } from '../../types';
 import { PersonQuestionCard } from '../../components/PersonQuestionCard';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { View, FlatList, Text, Keyboard, ActivityIndicator, Platform, StyleSheet } from 'react-native';
@@ -26,13 +25,19 @@ import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
-import { codingModeHandler } from './codingModeSend';
+import { codingModeHandler, usesDirectCodingSend } from './codingModeSend';
 import { useCodingChat } from './useCodingChat';
 import { useBringBackVision } from './useBringBackVision';
 import { CodingTestBar } from '../../coding/CodingTestBar';
 import { LiveShellCard } from '../../coding/LiveShellCard';
 import { ToolsStoppedBanner } from '../../services/tools/ToolsStoppedBanner';
 import { CodingSplit, useCodingPanel } from '../../coding/CodingSidePanel';
+import { FONT_SIZE } from '../../constants';
+
+/** The hint inside the message box: an incognito chat says so; any other chat follows the model state. */
+function composerPlaceholder(privateChat: boolean, state: Parameters<typeof getPlaceholderText>[0]): string {
+  return privateChat ? 'Incognito chat · nothing is saved' : getPlaceholderText(state);
+}
 
 export type ChatMessageAreaProps = {
   flatListRef: React.RefObject<FlatList | null>;
@@ -133,9 +138,15 @@ export function composerScope(chat: Pick<ChatMessageAreaProps['chat'], 'activeCo
   return { key, starter: mine ? chat.starter : undefined };
 }
 
-/** The kind of the open chat, or undefined when it is not saved yet. */
-/** In a coding chat the composer sends a coding task and has no separate Coding button. */
-const sendFor = (isCoding: boolean, codingHandler: ((t: string) => void) | undefined, normal: (message: string, attachments?: MediaAttachment[], imageMode?: ImageModeState) => void) => (isCoding && codingHandler ? (text: string) => codingHandler(text) : normal);
+/** The composer's send: the normal chat tool loop in every coding chat, or the direct runner when tools are not available. */
+function composerSendFor(input: {
+  isCodingChat: boolean; hasProject: boolean; toolsReachable: boolean;
+  codingHandler: ((text: string) => void) | undefined;
+  normal: (message: string, attachments?: any[], imageMode?: any) => void;
+}) {
+  return usesDirectCodingSend(input.isCodingChat, input.hasProject, input.toolsReachable) && input.codingHandler
+    ? (text: string) => input.codingHandler!(text) : input.normal;
+}
 
 export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   flatListRef, isNearBottomRef, chat, styles, colors, handleScroll, renderItem, chatSpotlight,
@@ -178,6 +189,8 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
   const isCodingChat = useCodingChat(chat.activeConversationId, chat.activeProject);
   const activeChatId = chat.activeConversationId;
   const codingHandler = codingModeHandler(chat.activeConversationId, chat.activeProject?.id);
+  // Every coding chat uses the normal tool loop; the direct runner is only the fallback for a model without tool calling.
+  const composerSend = composerSendFor({ isCodingChat, hasProject: !!chat.activeProject?.id, toolsReachable: chat.toolsReachable, codingHandler, normal: chat.handleSend });
   const codingPanel = useCodingPanel(isCodingChat);
   return (
     <>
@@ -326,7 +339,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
           <ChatInput
             key={scope.key}
             starterText={scope.starter}
-            onSend={sendFor(isCodingChat, codingHandler, chat.handleSend)}
+            onSend={composerSend}
             onStop={chat.handleStop}
             disabled={!chat.hasActiveModel}
             isGenerating={chat.isStreaming || chat.isThinking || !!chat.researchStatus}
@@ -340,7 +353,7 @@ export const ChatMessageArea: React.FC<ChatMessageAreaProps> = ({
             queueCount={chat.queueCount}
             queuedTexts={chat.queuedTexts}
             onClearQueue={() => generationService.clearQueue()}
-            placeholder={getPlaceholderText({
+            placeholder={composerPlaceholder(!!chat.activeConversation?.isPrivate, {
               hasModel: chat.hasActiveModel,
               isModelLoading: chat.isModelLoading,
               supportsVision: chat.supportsVision,
@@ -369,5 +382,5 @@ const staticStyles = StyleSheet.create({
   messageList: { flex: 1, minHeight: 0 },
   composer: { flexShrink: 0 },
   h1: { paddingHorizontal: 10, paddingVertical: 4 },
-  h2: { fontSize: 12 },
+  h2: { fontSize: FONT_SIZE.small },
 });

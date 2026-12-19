@@ -81,7 +81,7 @@ export const AgentCard: React.FC<{ agent: Agent; active: boolean; onChat: () => 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, padding: SPACING.md, gap: SPACING.xs },
   head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  name: { ...TYPOGRAPHY.body, fontWeight: '600', flexShrink: 1 },
+  name: { ...TYPOGRAPHY.body, fontWeight: '400', flexShrink: 1 },
   badge: { ...TYPOGRAPHY.labelSmall, borderWidth: 1, borderRadius: 10, paddingHorizontal: SPACING.sm },
   desc: { ...TYPOGRAPHY.bodySmall },
   capsRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: SIZES.touchTarget },

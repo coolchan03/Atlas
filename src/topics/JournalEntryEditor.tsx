@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../theme';
 import { accountPool, balance, suggest, type JournalRow } from './journal';
+import { FONT_SIZE } from '../constants';
 
 const blankRow = (): JournalRow => ({ account: '', debit: '', credit: '' });
 
@@ -61,12 +62,12 @@ export const newJournalRows = (): JournalRow[] => [blankRow(), blankRow()];
 const styles = StyleSheet.create({
   wrap: { gap: 8 },
   row: { flexDirection: 'row', gap: 6, alignItems: 'center' },
-  head: { fontSize: 12, textTransform: 'uppercase' },
+  head: { fontSize: FONT_SIZE.small, textTransform: 'uppercase' },
   account: { flex: 2.2, minWidth: 0 },
   amount: { flex: 1, minWidth: 0 },
-  box: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 8, fontSize: 15 },
-  hint: { fontSize: 13 },
+  box: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 8, fontSize: FONT_SIZE.bodyLarge },
+  hint: { fontSize: FONT_SIZE.compact },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
-  chipText: { fontSize: 13 },
+  chipText: { fontSize: FONT_SIZE.compact },
 });

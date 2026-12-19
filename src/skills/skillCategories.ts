@@ -19,6 +19,8 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
     names: ['trip-planner', 'recipe-from-ingredients', 'daily-planner'] },
   { id: 'business', title: 'Marketing and business', hint: 'Copy, search listings, ads, prices and social posts',
     names: ['copywriting', 'seo-basics', 'ad-copy', 'pricing-page', 'social-posts'] },
+  { id: 'channel', title: 'Skills channel', hint: 'Open packs adapted for your business, magazine and social media: lead finding, sales outreach, brand profile, content calendar and content workflow',
+    names: ['lead-finder', 'brand-profile', 'social-content-calendar', 'easel-content-workflow', 'sales-outreach'] },
   { id: 'jobs', title: 'Multi-step jobs', hint: 'Work through a job step by step: statements, repairs, dinner, letters, contracts and more',
     names: ['bank-statement-to-csv', 'pain-point-mining', 'git-playbook', 'repair-helper', 'dinner-from-what-i-have', 'explain-this-letter', 'writing-coach', 'how-does-this-work', 'contract-reader', 'meeting-followups', 'bill-and-warranty-reminders', 'debug-code', 'review', 'test'] },
 ];

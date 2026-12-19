@@ -74,6 +74,8 @@ import { CodingRulesScreen } from '../coding/CodingRulesScreen';
 import { LearningPathScreen } from '../study/LearningPathScreen';
 import { ResumeToolsScreen } from '../resume/ResumeToolsScreen';
 import { WideNavLayout, HIDDEN_BAR } from './WideNavLayout';
+import { currentTarget } from '../platform/featureSupport';
+import { DesktopHomeScreen } from '../windowsHost/DesktopHomeScreen';
 import { AccountingImportScreen } from '../accounting/AccountingImportScreen';
 import { TrailScreen } from '../trail/TrailScreen';
 import { CurrencyScreen } from '../currency/CurrencyScreen';
@@ -125,6 +127,7 @@ import { CallScreen } from '../language/CallScreen';
 import { CrosswordScreen } from '../language/CrosswordScreen';
 import { SearchScreen } from '../search/SearchScreen';
 import { SkillsScreen } from '../skills/SkillsScreen';
+import { OutreachScreen } from '../outreach/OutreachScreen';
 import { ScheduledTasksRoute } from '../tasks/TaskCenterScreen';
 import { GitHubScreen } from '../screens/GitHubScreen';
 import { ApprovalsScreen } from '../screens/ApprovalsScreen';
@@ -140,6 +143,7 @@ import { NoiseMeterScreen } from '../screens/NoiseMeterScreen';
 import { MetalDetectorScreen } from '../screens/MetalDetectorScreen';
 import { PedometerScreen } from '../screens/PedometerScreen';
 import { FieldGuidesScreen } from '../screens/FieldGuidesScreen';
+import { FONT_SIZE } from '../constants';
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -197,6 +201,8 @@ const mainTabsStyles = StyleSheet.create({
 
 const AdaptiveHomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const mode = useAppStore(s => s.settings.appearance?.layoutMode ?? 'standard');
+  // Windows gets its own compact desktop dashboard, whatever home layout mode the phone setting holds.
+  if (currentTarget() === 'windows') return <DesktopHomeScreen navigation={navigation} />;
   if (mode === 'standard') return <HomeScreen navigation={navigation} />;
   return <QuickHomeScreen navigation={navigation} mode={mode} />;
 };
@@ -267,8 +273,8 @@ const MainTabs: React.FC = () => {
           tabBarIcon: ({ focused }) => renderTabBarIcon(route.name, focused),
           sceneStyle: readableContentStyle(),
           tabBarLabelStyle: {
-            fontSize: 11,
-            fontWeight: '500' as const,
+            fontSize: FONT_SIZE.caption,
+            fontWeight: '400' as const,
           },
         })}
       >
@@ -425,6 +431,7 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen name="Crossword" component={CrosswordScreen} />
         <RootStack.Screen name="Search" component={SearchScreen} />
         <RootStack.Screen name="Skills" component={SkillsScreen} />
+        <RootStack.Screen name="Outreach" component={OutreachScreen} />
         <RootStack.Screen name="Schedule" component={ScheduledTasksRoute} />
         <RootStack.Screen name="GitHub" component={GitHubScreen} />
         <RootStack.Screen name="Approvals" component={ApprovalsScreen} />

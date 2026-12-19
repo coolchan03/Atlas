@@ -6,10 +6,9 @@ import { useThermal } from '../atlasTools/thermalState';
 import { useAppStore } from '../stores/appStore';
 import { ModelChips } from './ModelChips';
 import { ON_COLOR } from '../design/hues';
+import { FONT_SIZE } from '../constants';
+
 const COLOR_FFF = ON_COLOR;
-const literalStyles = StyleSheet.create({
-  s1: { flex: 1 },
-});
 
 
 /** Settings card for low-battery mode. */
@@ -23,7 +22,7 @@ export function LowPowerCard() {
   return (
     <View style={[st.card, { backgroundColor: colors.surface }]}>
       <View style={[st.row, st.gap]}>
-        <View style={literalStyles.s1}>
+        <View style={st.flexOne}>
           <Text style={[st.h, { color: colors.text }]}>Heat guard</Text>
           <Text style={[st.p, { color: colors.textSecondary }]}>
             Off unless you switch it on. When on and the phone gets hot, answers are kept short until it cools, which lets it cool faster.
@@ -33,7 +32,7 @@ export function LowPowerCard() {
         <Switch value={s.heatGuard} onValueChange={(v) => s.set({ heatGuard: v })} accessibilityLabel="Heat guard" />
       </View>
       <View style={st.row}>
-        <View style={literalStyles.s1}>
+        <View style={st.flexOne}>
           <Text style={[st.h, { color: colors.text }]}>Low-battery mode</Text>
           <Text style={[st.p, { color: colors.textSecondary }]}>
             Below {s.threshold}% (not charging): smaller model, short answers, hands-free off.
@@ -77,10 +76,11 @@ export function LowPowerCard() {
 
 const st = StyleSheet.create({
   card: { borderRadius: 10, padding: 14, marginBottom: 14 },
+  flexOne: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   gap: { marginBottom: 14 },
-  h: { fontSize: 15, fontWeight: '600' },
-  p: { fontSize: 13, lineHeight: 18, marginTop: 4 },
-  label: { fontSize: 12, marginTop: 12, marginBottom: 6, textTransform: 'uppercase' },
+  h: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' },
+  p: { fontSize: FONT_SIZE.compact, lineHeight: 18, marginTop: 4 },
+  label: { fontSize: FONT_SIZE.small, marginTop: 12, marginBottom: 6, textTransform: 'uppercase' },
   pill: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16 },
 });

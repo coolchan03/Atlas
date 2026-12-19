@@ -5,6 +5,7 @@ import { useChatStore } from '../stores/chatStore';
 import { useRemoteServerStore } from '../stores/remoteServerStore';
 import { closeLiveCamera, openLiveCamera } from './liveCameraSession';
 import { desktopCameraPresent, desktopFrameStatus, refreshPreview, startDesktopFrames, stopDesktopFrames, type DesktopSource } from './desktopFrames';
+import { FONT_SIZE } from '../constants';
 
 /**
  * The video part of a voice call in the Windows app. The person picks what Atlas sees, the webcam or the screen, and talks
@@ -63,6 +64,6 @@ export function DesktopLivePanel({ supportsVision, onClose }: { supportsVision: 
 const s = StyleSheet.create({
   container: { flex: 1, alignSelf: 'stretch', minHeight: 180, gap: 5 },
   preview: { flex: 1, minHeight: 120, borderRadius: 12, overflow: 'hidden' },
-  note: { fontSize: 12, textAlign: 'center' },
+  note: { fontSize: FONT_SIZE.small, textAlign: 'center' },
   row: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 8 },
 });

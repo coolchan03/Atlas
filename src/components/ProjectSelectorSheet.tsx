@@ -1,19 +1,17 @@
 import React from 'react';
 import {
-  StyleSheet, View,
+  View,
   Text,
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
 import { AppSheet } from './AppSheet';
-import { useThemedStyles } from '../theme';
+import Icon from 'react-native-vector-icons/Feather';
+import { useTheme, useThemedStyles } from '../theme';
 import type { ThemeColors, ThemeShadows } from '../theme';
-import { TYPOGRAPHY, SPACING } from '../constants';
+import { TYPOGRAPHY, SPACING, FONT_SIZE } from '../constants';
 import { Project } from '../types';
 import { isProtectedProjectUnlocked } from '../stores/protectedProjectStorage';
-const literalStyles = StyleSheet.create({
-  s1: { opacity: 0.45 },
-});
 
 
 /** A protected project accepts chats only while it is unlocked. */
@@ -35,6 +33,7 @@ export const ProjectSelectorSheet: React.FC<ProjectSelectorSheetProps> = ({
   onSelectProject,
 }) => {
   const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
 
   const handleSelect = (project: Project | null) => {
     onSelectProject(project);
@@ -67,7 +66,7 @@ export const ProjectSelectorSheet: React.FC<ProjectSelectorSheetProps> = ({
             </Text>
           </View>
           {!activeProject && (
-            <Text style={styles.projectCheckmark}>✓</Text>
+            <Icon name="check" size={18} color={colors.primary} testID="project-check-default" />
           )}
         </TouchableOpacity>
 
@@ -78,7 +77,7 @@ export const ProjectSelectorSheet: React.FC<ProjectSelectorSheetProps> = ({
             style={[
               styles.projectOption,
               activeProject?.id === project.id && styles.projectOptionSelected,
-              isLockedProject(project) && literalStyles.s1,
+              isLockedProject(project) && styles.projectOptionLocked,
             ]}
             onPress={() => handleSelect(project)}
           >
@@ -96,7 +95,7 @@ export const ProjectSelectorSheet: React.FC<ProjectSelectorSheetProps> = ({
               </Text>
             </View>
             {activeProject?.id === project.id && (
-              <Text style={styles.projectCheckmark}>✓</Text>
+              <Icon name="check" size={18} color={colors.primary} testID={`project-check-${project.id}`} />
             )}
           </TouchableOpacity>
         ))}
@@ -122,6 +121,9 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     borderWidth: 1,
     borderColor: colors.primary,
   },
+  projectOptionLocked: {
+    opacity: 0.45,
+  },
   projectOptionIcon: {
     width: 36,
     height: 36,
@@ -133,7 +135,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   },
   projectOptionIconText: {
     ...TYPOGRAPHY.h2,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
     color: colors.primary,
   },
   projectOptionInfo: {
@@ -141,7 +143,7 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   },
   projectOptionName: {
     ...TYPOGRAPHY.h2,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
     color: colors.text,
   },
   projectOptionDesc: {
@@ -151,9 +153,9 @@ const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   },
   projectCheckmark: {
     ...TYPOGRAPHY.h1,
-    fontSize: 18,
+    fontSize: FONT_SIZE.title,
     color: colors.primary,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
     marginLeft: SPACING.sm,
   },
 });

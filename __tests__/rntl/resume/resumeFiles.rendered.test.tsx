@@ -47,6 +47,7 @@ it('reads an uploaded resume, lists what should change, and saves the changes as
   await waitFor(() => expect(screen.getByTestId('resume-applied').props.children).toContain('Jane_CV - updated.pdf'));
   const names = useResumeFiles.getState().files.map((f) => f.name);
   expect(names).toEqual(['Jane_CV - updated.pdf', 'Jane_CV.pdf']);
+  expect(useResumeFiles.getState().inUseId).toBe(useResumeFiles.getState().files[0].id);
   expect((llmService.generateResponse as jest.Mock).mock.calls.at(-1)[0][0].content).toContain('Add a number to the Built bullet');
 });
 

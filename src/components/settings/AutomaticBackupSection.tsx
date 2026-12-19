@@ -4,6 +4,7 @@ import {useTheme} from '../../theme';
 import {Button} from '../Button';
 import {configureAutomaticBackup, disableAutomaticBackup, runAutomaticBackup, supportsAutomaticBackup, useAutomaticBackup} from '../../atlasTools/automaticBackup';
 import type {BackupInterval} from '../../atlasTools/automaticBackupPolicy';
+import { FONT_SIZE } from '../../constants';
 
 export function AutomaticBackupSection() {
   const {colors} = useTheme();
@@ -40,4 +41,4 @@ export function AutomaticBackupSection() {
   </View>;
 }
 
-const styles=StyleSheet.create({card:{gap:10,padding:12,borderWidth:1,borderRadius:12},heading:{fontSize:18},chips:{flexDirection:'row',flexWrap:'wrap',gap:6},input:{borderWidth:1,borderRadius:8,padding:10}});
+const styles=StyleSheet.create({card:{gap:10,padding:12,borderWidth:1,borderRadius:12},heading:{fontSize: FONT_SIZE.title},chips:{flexDirection:'row',flexWrap:'wrap',gap:6},input:{borderWidth:1,borderRadius:8,padding:10}});

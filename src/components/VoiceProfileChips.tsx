@@ -3,14 +3,16 @@ import { StyleSheet, ScrollView, Text, TouchableOpacity } from 'react-native';
 import { useVoiceProfiles } from '../atlasVoice/profiles';
 import { EmptyState } from './EmptyState';
 import { ON_COLOR } from '../design/hues';
-const literalStyles = StyleSheet.create({
-  s1: { marginBottom: 4 },
-  s2: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, marginRight: 8 },
-  s3: { maxWidth: 220 },
+import { FONT_SIZE, SPACING } from '../constants';
+
+const uiStyles = StyleSheet.create({
+  scroller: { marginBottom: SPACING.xs },
+  chip: { paddingHorizontal: SPACING.md, paddingVertical: 7, borderRadius: 16, marginRight: SPACING.sm },
+  chipLabel: { maxWidth: 220 },
 });
 
 const WHITE = ON_COLOR;
-const chipText = { fontSize: 13 };
+const chipText = { fontSize: FONT_SIZE.compact };
 
 /** Horizontal picker of saved voice profiles ('' = the saved app voice). */
 export function VoiceProfileChips({ value, onChange, colors }: {
@@ -19,7 +21,7 @@ export function VoiceProfileChips({ value, onChange, colors }: {
   const profiles = useVoiceProfiles((s) => s.profiles);
   const items = [{ id: '', name: 'App voice' }, ...profiles.map((p) => ({ id: p.id, name: p.name }))];
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={literalStyles.s1} testID="voice-profile-chips">
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={uiStyles.scroller} testID="voice-profile-chips">
       {items.map((p) => {
         // A profile with no id of its own must never match an unset choice (that lit several chips at once).
         const on = p.id ? p.id === value : value === '';
@@ -27,7 +29,7 @@ export function VoiceProfileChips({ value, onChange, colors }: {
           <TouchableOpacity
             key={p.id || 'app'}
             onPress={() => onChange(p.id)}
-            style={[literalStyles.s2, { backgroundColor: on ? colors.primary : colors.surface }, literalStyles.s3]}
+            style={[uiStyles.chip, { backgroundColor: on ? colors.primary : colors.surface }, uiStyles.chipLabel]}
           >
             <Text numberOfLines={1} style={[chipText, { color: on ? WHITE : colors.text }]}>{p.name}</Text>
           </TouchableOpacity>

@@ -61,7 +61,7 @@ const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   headerTitle: {
     ...TYPOGRAPHY.h2,
     color: colors.text,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
   },
   addButton: {
     padding: SPACING.sm,

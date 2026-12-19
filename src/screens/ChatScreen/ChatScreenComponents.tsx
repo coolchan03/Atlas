@@ -99,6 +99,9 @@ export const NoModelScreen: React.FC<{
 
 const bannerStyles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: SPACING.sm, marginTop: SPACING.xs },
+  grow: { flex: 1 },
+  incognito: { paddingVertical: SPACING.sm + 2 },
+  agent: { borderWidth: 1 },
   title: { ...TYPOGRAPHY.h3 },
   note: { ...TYPOGRAPHY.meta, flexShrink: 1 },
 });
@@ -107,13 +110,32 @@ const bannerStyles = StyleSheet.create({
 const IncognitoBanner: React.FC<{ colors: ColorsType; isRemote?: boolean }> = ({ colors, isRemote }) => (
   <View
     testID="incognito-banner" accessible accessibilityRole="text"
-    accessibilityLabel={`Incognito, not saved.${isRemote ? ' Your messages are still sent to the remote model provider.' : ''}`}
-    style={[bannerStyles.row, { backgroundColor: colors.primary }]}
+    accessibilityLabel={`Incognito mode. Not saved on this device.${isRemote ? ' Your messages are still sent to the remote model provider.' : ''}`}
+    style={[bannerStyles.row, bannerStyles.incognito, { backgroundColor: colors.primary }]}
   >
-    <Icon name="eye-off" size={14} color={colors.background} />
-    <Text style={[bannerStyles.title, { color: colors.background }]}>Incognito · not saved</Text>
-    {isRemote && <Text style={[bannerStyles.note, { color: colors.background }]} numberOfLines={2}>Remote model still receives your messages</Text>}
+    <Icon name="eye-off" size={18} color={colors.background} />
+    <View style={bannerStyles.grow}>
+      <Text style={[bannerStyles.title, { color: colors.background }]}>Incognito mode · not saved</Text>
+      <Text style={[bannerStyles.note, { color: colors.background }]} numberOfLines={isRemote ? 2 : undefined}>
+        {isRemote ? 'Gone when you close it. Remote model still receives your messages.' : 'Nothing from this chat is saved. It is gone when you close it.'}
+      </Text>
+    </View>
   </View>
+);
+
+/** A band under the header when agent mode is on: the assistant can work this computer; press it to change the setting. */
+const AgentModeBanner: React.FC<{ colors: ColorsType; onPress?: () => void }> = ({ colors, onPress }) => (
+  <TouchableOpacity
+    testID="agent-mode-banner" accessibilityRole="button" onPress={onPress}
+    accessibilityLabel="Agent mode is on. The assistant can use this computer. Open chat settings to turn it off."
+    style={[bannerStyles.row, bannerStyles.agent, { borderColor: colors.primary }]}
+  >
+    <Icon name="cpu" size={16} color={colors.primary} />
+    <View style={bannerStyles.grow}>
+      <Text style={[bannerStyles.title, { color: colors.primary }]}>Agent mode</Text>
+      <Text style={[bannerStyles.note, { color: colors.textSecondary }]}>Can use this computer: screen, commands, browser and files. Risky steps still ask you first.</Text>
+    </View>
+  </TouchableOpacity>
 );
 
 /** A small icon beside the chat title: eye-off for a private chat, code for a coding chat, nothing for a normal one. */
@@ -198,7 +220,7 @@ export const ChatHeader: React.FC<{
         <View style={styles.headerSubtitleRow}>
           <ChatKindIcon conversation={activeConversation} styles={styles} colors={colors} />
           <Text style={styles.headerTitle} numberOfLines={1}>
-            {activeConversation?.isPrivate ? 'Private chat (not saved)' : activeConversation?.title || 'New Chat'}
+            {activeConversation?.isPrivate ? 'Incognito chat' : activeConversation?.title || 'New Chat'}
           </Text>
         </View>
         <View style={styles.headerSubtitleRow}>
@@ -227,6 +249,7 @@ export const ChatHeader: React.FC<{
       </View>
     </View>
     {activeConversation?.isPrivate && <IncognitoBanner colors={colors} isRemote={isRemote || modelRuntimeState === 'remote'} />}
+    {activeConversation?.agentMode && <AgentModeBanner colors={colors} onPress={() => setShowSettingsPanel(true)} />}
   </View>
   );
 };

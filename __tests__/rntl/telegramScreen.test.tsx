@@ -12,7 +12,7 @@ jest.mock('../../src/messaging/telegramToken', () => ({
 }));
 
 const TOKEN = '123456789:AAH-abcdefghijklmnopqrstuvwxyz_0123';
-const reset = () => useTelegram.setState({ enabled: false, botName: null, chatId: null, chatName: null, pairing: null, offset: 0, status: '', answer: true, approvals: true });
+const reset = () => useTelegram.setState({ enabled: false, botName: null, chatId: null, chatName: null, pairing: null, offset: 0, status: '', answer: true, approvals: true, alwaysOn: false });
 
 describe('Telegram screen', () => {
   beforeEach(reset);
@@ -27,6 +27,16 @@ describe('Telegram screen', () => {
     fireEvent.press(screen.getByTestId('telegram-pair'));
     expect(screen.getByTestId('telegram-code').props.children.join('')).toMatch(/^\/start [A-Z2-9]{4}-[A-Z2-9]{4}$/);
     expect(screen.getByText(/WhatsApp only offers bots to registered businesses/)).toBeTruthy();
+  });
+
+  it('offers always on in the background with a clear warning', async () => {
+    const screen = render(<TelegramScreen />);
+    expect(screen.queryByTestId('telegram-always-on-warning')).toBeNull();
+    await act(async () => { fireEvent(screen.getByTestId('telegram-always-on'), 'valueChange', true); });
+    expect(useTelegram.getState().alwaysOn).toBe(true);
+    expect(screen.getByTestId('telegram-always-on-warning').props.children).toMatch(/uses more battery and data/);
+    await act(async () => { fireEvent(screen.getByTestId('telegram-always-on'), 'valueChange', false); });
+    expect(screen.queryByTestId('telegram-always-on-warning')).toBeNull();
   });
 
   it('turns down text that is not a bot token', () => {
@@ -57,5 +67,27 @@ describe('the Telegram loop', () => {
     expect(useTelegram.getState().offset).toBe(51);
     expect(calls).toContain('sendMessage');
     expect(askRemotely('Run?', 'ls', 'Run')).toBeNull(); // the loop stopped, so nothing is sent to the phone
+  });
+
+  it('waits in the background unless always on is switched on', async () => {
+    useTelegram.setState({ enabled: true, chatId: 7, alwaysOn: false });
+    const stop = new AbortController();
+    let waits = 0;
+    const fetcher = jest.fn();
+    const wait = async () => { waits += 1; if (waits >= 2) stop.abort(); };
+    await runTelegramLoop({ token: TOKEN, fetcher: fetcher as any, offGrid: () => false, signal: stop.signal, wait, shouldPause: () => true });
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(waits).toBe(2);
+    expect(useTelegram.getState().status).toMatch(/background/);
+  });
+
+  it('stops at once when it is turned off during a pause', async () => {
+    useTelegram.setState({ enabled: true, chatId: 7, alwaysOn: false });
+    const stop = new AbortController();
+    const loop = runTelegramLoop({ token: TOKEN, fetcher: jest.fn() as any, offGrid: () => false, signal: stop.signal, wait: () => new Promise(() => undefined), shouldPause: () => true });
+    await new Promise((r) => setTimeout(r, 0));
+    stop.abort();
+    await expect(loop).resolves.toBeUndefined();
+    expect(useTelegram.getState().status).toMatch(/background/);
   });
 });

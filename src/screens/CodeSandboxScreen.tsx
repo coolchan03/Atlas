@@ -12,7 +12,7 @@ import { useUnsavedInPane } from '../tablet/unsavedInPane';
 const STARTER_CODE = 'console.log("hello from the sandbox");';
 
 /** Runs JavaScript in the phone's sandbox: no network, no file access, and the output or error is shown below. */
-export const CodeSandboxScreen: React.FC = () => {
+export const CodeSandboxScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [code, setCode] = useState(STARTER_CODE);
@@ -39,8 +39,8 @@ export const CodeSandboxScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={styles.fill} edges={['top']}>
-      <ScreenHeader title="Code sandbox" />
+    <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
+      {!embedded && <ScreenHeader title="Code sandbox" />}
       <ScrollView contentContainerStyle={styles.body} testID="code-sandbox-screen">
         <Text style={styles.hint}>Write JavaScript and run it. The code runs on this phone only, with no network and no file access.</Text>
         <TextInput

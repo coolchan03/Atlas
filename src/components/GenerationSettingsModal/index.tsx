@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Switch } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { AppSheet } from '../AppSheet';
 import { useTheme, useThemedStyles } from '../../theme';
@@ -16,11 +16,15 @@ import { TextGenerationSection } from './TextGenerationSection';
 import { ResearchSettingsSection, type ResearchDepth } from './ResearchSettingsSection';
 import { getSlot, SLOTS } from '../../bootstrap/slotRegistry';
 import { SWEET_SPOT_SIZE, DEFAULT_IMAGE_GUIDANCE, DEFAULT_IMAGE_STEPS } from '../../utils/imageGenAdvice';
+import { FONT_SIZE } from '../../constants';
 
 const chatRowStyles = StyleSheet.create({
   agentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, gap: 12 },
   modelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
-  rowTitle: { fontSize: 15, fontWeight: '600' },
+  rowTitle: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' },
+  agentModeRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingVertical: 12, gap: 12 },
+  agentModeText: { flex: 1 },
+  agentModeHint: { fontSize: FONT_SIZE.small, marginTop: 2 },
 });
 
 const DEFAULT_SETTINGS = {
@@ -54,6 +58,9 @@ interface GenerationSettingsModalProps {
   onResearchDepthChange?: (depth: ResearchDepth) => void;
   researchBusy?: boolean;
   researchStatus?: string | null;
+  /** Agent mode: the assistant may work this computer like a person, step by step. */
+  agentMode?: boolean;
+  onAgentModeChange?: (enabled: boolean) => void;
   conversationImageCount?: number;
   activeProjectName?: string | null;
   isRemote?: boolean;
@@ -74,6 +81,8 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
   onResearchDepthChange,
   researchBusy = false,
   researchStatus,
+  agentMode = false,
+  onAgentModeChange,
   conversationImageCount = 0,
   activeProjectName,
   isRemote,
@@ -132,7 +141,7 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
       >
         <View style={chatRowStyles.agentRow}>
           <Text style={[chatRowStyles.rowTitle, { color: colors.text }]}>Agent</Text>
-          <AgentChip onSelect={(id) => { if (activeConversationId) useChatStore.getState().setConversationAgent(activeConversationId, id); }} colors={colors} styles={{ headerProjectRow: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8 }, headerSubtitle: { fontSize: 14 } }} />
+          <AgentChip onSelect={(id) => { if (activeConversationId) useChatStore.getState().setConversationAgent(activeConversationId, id); }} colors={colors} styles={{ headerProjectRow: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8 }, headerSubtitle: { fontSize: FONT_SIZE.body } }} />
         </View>
         {onOpenModels && (
           <TouchableOpacity onPress={onOpenModels} style={chatRowStyles.modelRow} testID="chat-settings-change-model">
@@ -149,6 +158,23 @@ export const GenerationSettingsModal: React.FC<GenerationSettingsModalProps> = (
             busy={researchBusy}
             status={researchStatus}
           />
+        )}
+        {onAgentModeChange && (
+          <View style={chatRowStyles.agentModeRow} testID="agent-mode-row">
+            <View style={chatRowStyles.agentModeText}>
+              <Text style={[chatRowStyles.rowTitle, { color: colors.text }]}>Agent mode</Text>
+              <Text style={[chatRowStyles.agentModeHint, { color: colors.textMuted }]}>
+                The assistant works this computer like a person: screen, commands, browser, files and code, step by step. Every risky step still asks you first.
+              </Text>
+            </View>
+            <Switch
+              value={!!agentMode}
+              onValueChange={onAgentModeChange}
+              testID="agent-mode-switch"
+              trackColor={{ false: colors.border, true: `${colors.primary}80` }}
+              thumbColor={agentMode ? colors.primary : colors.textMuted}
+            />
+          </View>
         )}
         <ConversationActionsSection
           onClose={onClose}

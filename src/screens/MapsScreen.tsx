@@ -1,6 +1,7 @@
 import { logIgnored } from '../utils/logIgnored';
 import React, { useEffect, useMemo, useState } from 'react';
 import { OfflineNote } from '../components/OfflineNote';
+import { useInWideFrame } from '../components/WideFrameContext';
 import { shareItem } from '../utils/shareItem';
 import {
   StyleSheet, ActivityIndicator, Alert, Clipboard, FlatList, Linking, Modal, NativeEventEmitter, NativeModules, ScrollView, Switch, Text, TextInput,
@@ -21,6 +22,8 @@ import {
 import { listingBytes, mapState, roomFor, type MapState } from '../atlasMaps/mapUpdates';
 import { ErrorState } from '../components/ErrorState';
 import { HUE, NIGHT, ON_COLOR, scrim } from '../design/hues';
+import { FONT_SIZE, SPACING } from '../constants';
+
 const BACKGROUNDCOLOR_2A0000 = NIGHT.bar;
 const COLOR_FFF = ON_COLOR;
 const BACKGROUNDCOLOR_1A0000 = NIGHT.background;
@@ -30,79 +33,79 @@ const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = scrim(0.5);
 const BORDERWIDTH_2 = 2;
 const BORDERWIDTH_0 = 0;
 const COLOR_DC2626 = HUE.red600;
-const literalStyles = StyleSheet.create({
-  s1: { flexDirection: 'row', alignItems: 'center', padding: 12 },
-  s2: { padding: 6 },
-  s3: { color: COLOR_FFF, fontSize: 21, fontWeight: '800', marginLeft: 8, flex: 1 },
-  s4: { flexDirection: 'row', alignItems: 'center', padding: 6 },
-  s5: { color: COLOR_FFF, marginLeft: 6, fontWeight: '600' },
-  s6: { borderRadius: 12, padding: 12, marginBottom: 10 },
-  s7: { flexDirection: 'row', alignItems: 'center' },
-  s8: { fontWeight: '700', marginLeft: 8, flex: 1 },
-  s9: { fontSize: 18, fontWeight: '600', marginTop: 6 },
-  s10: { fontSize: 13, marginTop: 2 },
-  s11: { flexDirection: 'row', marginTop: 10 },
-  s12: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  s13: { borderRadius: 8, paddingVertical: 8, marginRight: 8 },
-  s14: { marginLeft: 6, fontWeight: '600' },
-  s15: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  s16: { borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12 },
-  s17: { marginLeft: 6 },
-  s18: { fontSize: 11, marginTop: 4 },
-  s19: { marginTop: 6 },
-  s20: { borderRadius: 12, padding: 12 },
-  s21: { fontWeight: '700', marginBottom: 6 },
-  s22: { fontSize: 13 },
-  s23: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: 1 },
-  s24: { flex: 1, marginLeft: 10 },
-  s25: { fontSize: 16, fontWeight: '600' },
-  s26: { fontSize: 12 },
-  s27: { alignItems: 'flex-end' },
-  s28: { fontWeight: '700' },
-  s29: { fontSize: 12, marginLeft: 2 },
-  s30: { fontSize: 11, marginTop: 6 },
-  s31: { flexDirection: 'row', gap: 8, marginBottom: 10 },
-  s32: { flex: 1 },
-  s33: { borderRadius: 10, padding: 12, alignItems: 'center' },
-  s34: { fontSize: 12, marginTop: 2 },
-  s35: { flex: 1, minHeight: 280 },
-  s36: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  s37: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: BACKGROUNDCOLOR_RGBA_120_0_0_0_45 },
-  s38: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  s39: { fontSize: 17, fontWeight: '700', marginTop: 10, textAlign: 'center' },
-  s40: { textAlign: 'center', marginTop: 6 },
-  s41: { marginTop: 14 },
-  s42: { borderRadius: 10, paddingHorizontal: 18, paddingVertical: 12 },
-  s43: { color: COLOR_FFF, fontWeight: '700' },
-  s44: { flex: 1, flexDirection: 'row' },
-  s45: { width: 380, flexGrow: 0 },
-  s46: { padding: 12 },
-  s47: { maxHeight: '45%', flexGrow: 0 },
-  s48: { padding: 10 },
-  s49: { flex: 1, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_5, justifyContent: 'center', padding: 24 },
-  s50: { borderRadius: 14, padding: 16, maxWidth: 520, width: '100%', alignSelf: 'center' },
-  s51: { fontSize: 17, fontWeight: '700' },
-  s52: { fontSize: 12, marginTop: 4 },
-  s53: { borderRadius: 8, padding: 12, marginTop: 10 },
-  s54: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 12, gap: 16 },
-  s55: { fontSize: 16 },
-  s56: { fontSize: 16, fontWeight: '700' },
-  s57: { flexDirection: 'row', alignItems: 'center', padding: 12, borderBottomWidth: 1 },
-  s58: { fontSize: 19, fontWeight: '700', marginLeft: 8, flex: 1 },
-  s59: { padding: 14, maxWidth: 820, width: '100%', alignSelf: 'center' },
-  s60: { borderRadius: 10, padding: 12, marginBottom: 8 },
-  s61: { fontSize: 16, fontWeight: '600', textTransform: 'capitalize' },
-  s62: { padding: 8 },
-  s63: { marginBottom: 12 },
-  s64: { color: COLOR_DC2626, marginTop: 4 },
-  s65: { borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 6 },
-  s66: { color: COLOR_FFF, fontWeight: '700', fontSize: 16 },
-  s67: { borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 8, borderWidth: 1 },
-  s68: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
-  s69: { fontSize: 12, marginTop: 14 },
-  s70: { marginTop: 40 },
-  s72: { borderRadius: 10, padding: 14, marginBottom: 6 },
-  s73: { fontSize: 16, marginLeft: 10, flex: 1, textTransform: 'capitalize' },
+const uiStyles = StyleSheet.create({
+  headerRow: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
+  padTight: { padding: 6 },
+  headerTitle: { color: COLOR_FFF, fontSize: FONT_SIZE.display, fontWeight: '400', marginLeft: SPACING.sm, flex: 1 },
+  headerButton: { flexDirection: 'row', alignItems: 'center', padding: 6 },
+  headerActionText: { color: COLOR_FFF, marginLeft: 6, fontWeight: '400' },
+  card: { borderRadius: 12, padding: SPACING.md, marginBottom: 10 },
+  rowCenter: { flexDirection: 'row', alignItems: 'center' },
+  cardTitle: { fontWeight: '400', marginLeft: SPACING.sm, flex: 1 },
+  sectionTitle: { fontSize: FONT_SIZE.title, fontWeight: '400', marginTop: 6 },
+  meta: { fontSize: FONT_SIZE.compact, marginTop: 2 },
+  rowSpaced: { flexDirection: 'row', marginTop: 10 },
+  button: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  buttonSmall: { borderRadius: 8, paddingVertical: SPACING.sm, marginRight: SPACING.sm },
+  buttonLabel: { marginLeft: 6, fontWeight: '400' },
+  buttonOutline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  buttonPadded: { borderRadius: 8, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md },
+  mlSmall: { marginLeft: 6 },
+  hint: { fontSize: FONT_SIZE.caption, marginTop: SPACING.xs },
+  gapSmall: { marginTop: 6 },
+  cardPadded: { borderRadius: 12, padding: SPACING.md },
+  label: { fontWeight: '400', marginBottom: 6 },
+  metaCompact: { fontSize: FONT_SIZE.compact },
+  listRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: 1 },
+  listRowText: { flex: 1, marginLeft: 10 },
+  listRowTitle: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
+  listRowMeta: { fontSize: FONT_SIZE.small },
+  alignEnd: { alignItems: 'flex-end' },
+  textRegular: { fontWeight: '400' },
+  listRowMetaInline: { fontSize: FONT_SIZE.small, marginLeft: 2 },
+  hintSpaced: { fontSize: FONT_SIZE.caption, marginTop: 6 },
+  buttonRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: 10 },
+  flexOne: { flex: 1 },
+  actionButton: { borderRadius: 10, padding: SPACING.md, alignItems: 'center' },
+  actionMeta: { fontSize: FONT_SIZE.small, marginTop: 2 },
+  mapArea: { flex: 1, minHeight: 280 },
+  overlayCenter: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  overlayScrim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: BACKGROUNDCOLOR_RGBA_120_0_0_0_45 },
+  overlayContent: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl },
+  overlayTitle: { fontSize: FONT_SIZE.section, fontWeight: '400', marginTop: 10, textAlign: 'center' },
+  overlayText: { textAlign: 'center', marginTop: 6 },
+  topGap: { marginTop: 14 },
+  primaryButton: { borderRadius: 10, paddingHorizontal: 18, paddingVertical: SPACING.md },
+  primaryButtonText: { color: COLOR_FFF, fontWeight: '400' },
+  splitRow: { flex: 1, flexDirection: 'row' },
+  sidebar: { width: 380, flexGrow: 0 },
+  padMedium: { padding: SPACING.md },
+  sheetMax: { maxHeight: '45%', flexGrow: 0 },
+  padComfort: { padding: 10 },
+  modalScrim: { flex: 1, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_5, justifyContent: 'center', padding: SPACING.xl },
+  modalCard: { borderRadius: 14, padding: SPACING.lg, maxWidth: 520, width: '100%', alignSelf: 'center' },
+  modalTitle: { fontSize: FONT_SIZE.section, fontWeight: '400' },
+  modalMeta: { fontSize: FONT_SIZE.small, marginTop: SPACING.xs },
+  modalField: { borderRadius: 8, padding: SPACING.md, marginTop: 10 },
+  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: SPACING.md, gap: SPACING.lg },
+  modalText: { fontSize: FONT_SIZE.subtitle },
+  modalTextStrong: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
+  modalRowHeader: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md, borderBottomWidth: 1 },
+  modalRowTitle: { fontSize: FONT_SIZE.heading, fontWeight: '400', marginLeft: SPACING.sm, flex: 1 },
+  modalContent: { padding: 14, maxWidth: 820, width: '100%', alignSelf: 'center' },
+  infoCard: { borderRadius: 10, padding: SPACING.md, marginBottom: SPACING.sm },
+  infoCardTitle: { fontSize: FONT_SIZE.subtitle, fontWeight: '400', textTransform: 'capitalize' },
+  padSmall: { padding: SPACING.sm },
+  mbMedium: { marginBottom: SPACING.md },
+  errorText: { color: COLOR_DC2626, marginTop: SPACING.xs },
+  choiceButton: { borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 6 },
+  choiceButtonText: { color: COLOR_FFF, fontWeight: '400', fontSize: FONT_SIZE.subtitle },
+  choiceButtonOutline: { borderRadius: 10, padding: 14, alignItems: 'center', marginTop: SPACING.sm, borderWidth: 1 },
+  choiceRow: { flexDirection: 'row', alignItems: 'center', marginTop: SPACING.lg },
+  emptyText: { fontSize: FONT_SIZE.small, marginTop: 14 },
+  mtLarge: { marginTop: 40 },
+  placeCard: { borderRadius: 10, padding: 14, marginBottom: 6 },
+  placeTitle: { fontSize: FONT_SIZE.subtitle, marginLeft: 10, flex: 1, textTransform: 'capitalize' },
 });
 
 
@@ -118,6 +121,7 @@ function locationText(h: { lat: number; lon: number; accuracy: number }, imperia
 
 /** Offline maps + GPS + saved places. Part of emergency / travel use: no internet needed once a map is downloaded. */
 export const MapsScreen: React.FC = () => {
+  const inWideFrame = useInWideFrame();
   const navigation = useNavigation<any>();
   const { colors: base } = useTheme();
   const colors = useEmergencyColors(base);
@@ -179,21 +183,21 @@ export const MapsScreen: React.FC = () => {
     setNaming(null);
   };
 
-  const header = (
-    <View style={[literalStyles.s1, { backgroundColor: night ? BACKGROUNDCOLOR_2A0000 : accent }]}>
-      <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={literalStyles.s2}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
-      <Text style={literalStyles.s3}>Maps</Text>
-      <TouchableOpacity onPress={() => setManager(true)} style={literalStyles.s4}>
-        <Icon name="layers" size={20} color={ON_COLOR} /><Text style={literalStyles.s5}>Maps on phone</Text>
+  const header = inWideFrame ? null : (
+    <View style={[uiStyles.headerRow, { backgroundColor: night ? BACKGROUNDCOLOR_2A0000 : accent }]}>
+      <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={uiStyles.padTight}><Icon name="arrow-left" size={22} color={ON_COLOR} /></TouchableOpacity>
+      <Text style={uiStyles.headerTitle}>Maps</Text>
+      <TouchableOpacity onPress={() => setManager(true)} style={uiStyles.headerButton}>
+        <Icon name="layers" size={20} color={ON_COLOR} /><Text style={uiStyles.headerActionText}>Maps on phone</Text>
       </TouchableOpacity>
     </View>
   );
 
   const gpsCard = (
-    <View style={[{ backgroundColor: colors.surface }, literalStyles.s6]}>
-      <View style={literalStyles.s7}>
+    <View style={[{ backgroundColor: colors.surface }, uiStyles.card]}>
+      <View style={uiStyles.rowCenter}>
         <Icon name="crosshair" size={18} color={accent} />
-        <Text style={[{ color: colors.text }, literalStyles.s8]}>Your position</Text>
+        <Text style={[{ color: colors.text }, uiStyles.cardTitle]}>Your position</Text>
         {!!here && (
           <TouchableOpacity onPress={() => { Clipboard.setString(`${here.lat.toFixed(6)}, ${here.lon.toFixed(6)}`); Alert.alert('Copied', 'Coordinates copied. Paste them in a text to tell someone where you are.'); }}>
             <Icon name="copy" size={18} color={colors.textSecondary} />
@@ -202,34 +206,34 @@ export const MapsScreen: React.FC = () => {
       </View>
       {here ? (
         <>
-          <Text selectable style={[{ color: colors.text }, literalStyles.s9]}>{fmtCoord(here.lat, here.lon)}</Text>
-          <Text style={[{ color: colors.textSecondary }, literalStyles.s10]}>
+          <Text selectable style={[{ color: colors.text }, uiStyles.sectionTitle]}>{fmtCoord(here.lat, here.lon)}</Text>
+          <Text style={[{ color: colors.textSecondary }, uiStyles.meta]}>
             {fix ? `Accuracy ±${fmtDistance(here.accuracy, imperial)}` : 'Last known position (waiting for a new fix)'}
             {here.altitude > -99999 ? ` · Altitude ${imperial ? String(Math.round(here.altitude * 3.28084)).concat(' ft') : String(Math.round(here.altitude)).concat(' m')}` : ''}
             {here.speed > 0.5 ? ` · ${imperial ? String((here.speed * 2.23694).toFixed(0)).concat(' mph') : String((here.speed * 3.6).toFixed(0)).concat(' km/h')}` : ''}
           </Text>
-          <View style={literalStyles.s11}>
+          <View style={uiStyles.rowSpaced}>
             <TouchableOpacity onPress={() => Linking.openURL(`sms:?body=${encodeURIComponent(locationText(here, imperial))}`).catch(() => Alert.alert('No texting app found'))}
-              style={[literalStyles.s12, { borderColor: accent }, literalStyles.s13]}>
-              <Icon name="message-square" size={15} color={accent} /><Text style={[{ color: accent }, literalStyles.s14]}>Text my location</Text>
+              style={[uiStyles.button, { borderColor: accent }, uiStyles.buttonSmall]}>
+              <Icon name="message-square" size={15} color={accent} /><Text style={[{ color: accent }, uiStyles.buttonLabel]}>Text my location</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => shareItem({ text: locationText(here, imperial) })}
-              style={[literalStyles.s15, { borderColor: colors.border }, literalStyles.s16]}>
-              <Icon name="share-2" size={15} color={colors.textSecondary} /><Text style={[{ color: colors.textSecondary }, literalStyles.s17]}>Share</Text>
+              style={[uiStyles.buttonOutline, { borderColor: colors.border }, uiStyles.buttonPadded]}>
+              <Icon name="share-2" size={15} color={colors.textSecondary} /><Text style={[{ color: colors.textSecondary }, uiStyles.mlSmall]}>Share</Text>
             </TouchableOpacity>
           </View>
-          <Text style={[{ color: colors.textMuted }, literalStyles.s18]}>A text message only needs a phone signal, not internet.</Text>
+          <Text style={[{ color: colors.textMuted }, uiStyles.hint]}>A text message only needs a phone signal, not internet.</Text>
         </>
       ) : (
-        <Text style={[{ color: colors.textSecondary }, literalStyles.s19]}>{gpsMsg || 'Finding GPS... works with no internet or signal. Outdoors is fastest.'}</Text>
+        <Text style={[{ color: colors.textSecondary }, uiStyles.gapSmall]}>{gpsMsg || 'Finding GPS... works with no internet or signal. Outdoors is fastest.'}</Text>
       )}
     </View>
   );
 
   const placesList = (
-    <View style={[{ backgroundColor: colors.surface }, literalStyles.s20]}>
-      <Text style={[{ color: colors.text }, literalStyles.s21]}>Saved places</Text>
-      {!waypoints.length && <Text style={[{ color: colors.textSecondary }, literalStyles.s22]}>Save your camp, car, water source or shelter. Move the map so the + is on the spot and tap "Save spot", or tap "Save my position".</Text>}
+    <View style={[{ backgroundColor: colors.surface }, uiStyles.cardPadded]}>
+      <Text style={[{ color: colors.text }, uiStyles.label]}>Saved places</Text>
+      {!waypoints.length && <Text style={[{ color: colors.textSecondary }, uiStyles.metaCompact]}>Save your camp, car, water source or shelter. Move the map so the + is on the spot and tap "Save spot", or tap "Save my position".</Text>}
       {waypoints.map((w) => {
         const d = here ? distanceM(here, w) : null;
         const b = here ? bearingDeg(here, w) : null;
@@ -241,67 +245,67 @@ export const MapsScreen: React.FC = () => {
               { text: 'Delete', style: 'destructive', onPress: () => removeWaypoint(w.id) },
               { text: 'Cancel', style: 'cancel' },
             ])}
-            style={[literalStyles.s23, { borderTopColor: colors.border }]}>
+            style={[uiStyles.listRow, { borderTopColor: colors.border }]}>
             <Icon name="map-pin" size={18} color={night ? NIGHT.accent : HUE.red600} />
-            <View style={literalStyles.s24}>
-              <Text style={[{ color: colors.text }, literalStyles.s25]}>{w.name}</Text>
-              <Text style={[{ color: colors.textMuted }, literalStyles.s26]}>{fmtCoord(w.lat, w.lon)}</Text>
+            <View style={uiStyles.listRowText}>
+              <Text style={[{ color: colors.text }, uiStyles.listRowTitle]}>{w.name}</Text>
+              <Text style={[{ color: colors.textMuted }, uiStyles.listRowMeta]}>{fmtCoord(w.lat, w.lon)}</Text>
             </View>
             {d !== null && b !== null && (
-              <View style={literalStyles.s27}>
-                <Text style={[{ color: colors.text }, literalStyles.s28]}>{fmtDistance(d, imperial)}</Text>
-                <View style={literalStyles.s7}>
+              <View style={uiStyles.alignEnd}>
+                <Text style={[{ color: colors.text }, uiStyles.textRegular]}>{fmtDistance(d, imperial)}</Text>
+                <View style={uiStyles.rowCenter}>
                   <View style={{ transform: [{ rotate: `${b}deg` }] }}><Icon name="arrow-up" size={14} color={colors.textSecondary} /></View>
-                  <Text style={[{ color: colors.textSecondary }, literalStyles.s29]}>{compassName(b)} {Math.round(b)}°</Text>
+                  <Text style={[{ color: colors.textSecondary }, uiStyles.listRowMetaInline]}>{compassName(b)} {Math.round(b)}°</Text>
                 </View>
               </View>
             )}
           </TouchableOpacity>
         );
       })}
-      {waypoints.length > 0 && <Text style={[{ color: colors.textMuted }, literalStyles.s30]}>Tap to show on the map. Hold for rename / copy / delete. Direction is from true north - use the Compass screen (or the sun) to face it.</Text>}
+      {waypoints.length > 0 && <Text style={[{ color: colors.textMuted }, uiStyles.hintSpaced]}>Tap to show on the map. Hold for rename / copy / delete. Direction is from true north - use the Compass screen (or the sun) to face it.</Text>}
     </View>
   );
 
   const actions = (
-    <View style={literalStyles.s31}>
-      <TouchableOpacity onPress={centerMe} style={[literalStyles.s32, { backgroundColor: follow ? accent : colors.surface }, literalStyles.s33]}>
+    <View style={uiStyles.buttonRow}>
+      <TouchableOpacity onPress={centerMe} style={[uiStyles.flexOne, { backgroundColor: follow ? accent : colors.surface }, uiStyles.actionButton]}>
         <Icon name="navigation" size={18} color={follow ? ON_COLOR : colors.text} />
-        <Text style={[{ color: follow ? COLOR_FFF : colors.text }, literalStyles.s34]}>Center on me</Text>
+        <Text style={[{ color: follow ? COLOR_FFF : colors.text }, uiStyles.actionMeta]}>Center on me</Text>
       </TouchableOpacity>
-      <TouchableOpacity onPress={() => mapCenter ? setNaming({ lat: mapCenter.lat, lon: mapCenter.lon, name: '' }) : Alert.alert('Open a map first')} style={[literalStyles.s32, { backgroundColor: colors.surface }, literalStyles.s33]}>
+      <TouchableOpacity onPress={() => mapCenter ? setNaming({ lat: mapCenter.lat, lon: mapCenter.lon, name: '' }) : Alert.alert('Open a map first')} style={[uiStyles.flexOne, { backgroundColor: colors.surface }, uiStyles.actionButton]}>
         <Icon name="plus-circle" size={18} color={colors.text} />
-        <Text style={[{ color: colors.text }, literalStyles.s34]}>Save spot (+)</Text>
+        <Text style={[{ color: colors.text }, uiStyles.actionMeta]}>Save spot (+)</Text>
       </TouchableOpacity>
-      <TouchableOpacity onPress={() => here ? setNaming({ lat: here.lat, lon: here.lon, name: '' }) : Alert.alert('No GPS fix yet')} style={[literalStyles.s32, { backgroundColor: colors.surface }, literalStyles.s33]}>
+      <TouchableOpacity onPress={() => here ? setNaming({ lat: here.lat, lon: here.lon, name: '' }) : Alert.alert('No GPS fix yet')} style={[uiStyles.flexOne, { backgroundColor: colors.surface }, uiStyles.actionButton]}>
         <Icon name="map-pin" size={18} color={colors.text} />
-        <Text style={[{ color: colors.text }, literalStyles.s34]}>Save my position</Text>
+        <Text style={[{ color: colors.text }, uiStyles.actionMeta]}>Save my position</Text>
       </TouchableOpacity>
     </View>
   );
 
   const mapArea = (
-    <View style={[literalStyles.s35, { backgroundColor: night ? BACKGROUNDCOLOR_1A0000 : BACKGROUNDCOLOR_E5E7EB }]}>
+    <View style={[uiStyles.mapArea, { backgroundColor: night ? BACKGROUNDCOLOR_1A0000 : BACKGROUNDCOLOR_E5E7EB }]}>
       {AtlasMapView && current && !mapError ? (
         <>
-          <AtlasMapView style={literalStyles.s32} mapPath={current} center={center} markers={markers} me={me} />
-          <View pointerEvents="none" style={literalStyles.s36}>
+          <AtlasMapView style={uiStyles.flexOne} mapPath={current} center={center} markers={markers} me={me} />
+          <View pointerEvents="none" style={uiStyles.overlayCenter}>
             <Icon name="plus" size={28} color={night ? NIGHT.accent : HUE.gray900} />
           </View>
-          {night && <View pointerEvents="none" style={literalStyles.s37} />}
+          {night && <View pointerEvents="none" style={uiStyles.overlayScrim} />}
         </>
       ) : (
-        <View style={literalStyles.s38}>
+        <View style={uiStyles.overlayContent}>
           <Icon name="map" size={42} color={colors.textMuted} />
-          <Text style={[{ color: colors.text }, literalStyles.s39]}>
+          <Text style={[{ color: colors.text }, uiStyles.overlayTitle]}>
             {!AtlasMapView ? 'Maps need the newest app build.' : mapError ? 'This map file could not be opened' : 'No map yet'}
           </Text>
-          <Text style={[{ color: colors.textSecondary }, literalStyles.s40]}>
+          <Text style={[{ color: colors.textSecondary }, uiStyles.overlayText]}>
             {mapError || 'Download the map for your state or country while you have internet (Wi-Fi recommended). After that it works with no internet at all. GPS, coordinates and saved places work even without a map.'}
           </Text>
           {!!AtlasMapView && (
-            <TouchableOpacity onPress={() => setManager(true)} style={[literalStyles.s41, { backgroundColor: accent }, literalStyles.s42]}>
-              <Text style={literalStyles.s43}>Get a map</Text>
+            <TouchableOpacity onPress={() => setManager(true)} style={[uiStyles.topGap, { backgroundColor: accent }, uiStyles.primaryButton]}>
+              <Text style={uiStyles.primaryButtonText}>Get a map</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -310,12 +314,12 @@ export const MapsScreen: React.FC = () => {
   );
 
   return (
-    <SafeAreaView style={[literalStyles.s32, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+    <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       {header}
       {wide ? (
-        <View style={literalStyles.s44}>
+        <View style={uiStyles.splitRow}>
           {mapArea}
-          <ScrollView style={literalStyles.s45} contentContainerStyle={literalStyles.s46}>
+          <ScrollView style={uiStyles.sidebar} contentContainerStyle={uiStyles.padMedium}>
             <OfflineNote what="downloading maps" />
             {gpsCard}{actions}{placesList}
           </ScrollView>
@@ -323,7 +327,7 @@ export const MapsScreen: React.FC = () => {
       ) : (
         <>
           {mapArea}
-          <ScrollView style={literalStyles.s47} contentContainerStyle={literalStyles.s48}>
+          <ScrollView style={uiStyles.sheetMax} contentContainerStyle={uiStyles.padComfort}>
             <OfflineNote what="downloading maps" />
             {gpsCard}{actions}{placesList}
           </ScrollView>
@@ -331,16 +335,16 @@ export const MapsScreen: React.FC = () => {
       )}
 
       <Modal visible={!!naming} transparent animationType="fade" onRequestClose={() => setNaming(null)}>
-        <View style={literalStyles.s49}>
-          <View style={[{ backgroundColor: colors.surface }, literalStyles.s50]}>
-            <Text style={[{ color: colors.text }, literalStyles.s51]}>{naming?.id ? 'Rename place' : 'Save this place'}</Text>
-            {!!naming && <Text style={[{ color: colors.textMuted }, literalStyles.s52]}>{fmtCoord(naming.lat, naming.lon)}</Text>}
+        <View style={uiStyles.modalScrim}>
+          <View style={[{ backgroundColor: colors.surface }, uiStyles.modalCard]}>
+            <Text style={[{ color: colors.text }, uiStyles.modalTitle]}>{naming?.id ? 'Rename place' : 'Save this place'}</Text>
+            {!!naming && <Text style={[{ color: colors.textMuted }, uiStyles.modalMeta]}>{fmtCoord(naming.lat, naming.lon)}</Text>}
             <TextInput autoFocus value={naming?.name || ''} onChangeText={(t) => setNaming((n) => (n ? { ...n, name: t } : n))} onSubmitEditing={savePlace}
               placeholder="e.g. Camp, Car, Spring, Shelter" placeholderTextColor={colors.textMuted}
-              style={[{ backgroundColor: colors.background, color: colors.text }, literalStyles.s53]} />
-            <View style={literalStyles.s54}>
-              <TouchableOpacity onPress={() => setNaming(null)}><Text style={[{ color: colors.textSecondary }, literalStyles.s55]}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity onPress={savePlace}><Text style={[{ color: accent }, literalStyles.s56]}>Save</Text></TouchableOpacity>
+              style={[{ backgroundColor: colors.background, color: colors.text }, uiStyles.modalField]} />
+            <View style={uiStyles.modalFooter}>
+              <TouchableOpacity onPress={() => setNaming(null)}><Text style={[{ color: colors.textSecondary }, uiStyles.modalText]}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity onPress={savePlace}><Text style={[{ color: accent }, uiStyles.modalTextStrong]}>Save</Text></TouchableOpacity>
             </View>
           </View>
         </View>
@@ -418,80 +422,80 @@ const MapManager: React.FC<{ visible: boolean; onClose: () => void; colors: any;
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={() => (path === null ? onClose() : setPath(path ? path.replace(/[^/]+\/$/, '') : null))}>
-      <SafeAreaView style={[literalStyles.s32, { backgroundColor: colors.background }]}>
-        <View style={[literalStyles.s57, { borderBottomColor: colors.border }]}>
-          <TouchableOpacity accessibilityLabel={path === null ? 'Close' : 'Go back'} onPress={() => (path === null ? onClose() : setPath(path ? path.replace(/[^/]+\/$/, '') : null))} style={literalStyles.s2}>
+      <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]}>
+        <View style={[uiStyles.modalRowHeader, { borderBottomColor: colors.border }]}>
+          <TouchableOpacity accessibilityLabel={path === null ? 'Close' : 'Go back'} onPress={() => (path === null ? onClose() : setPath(path ? path.replace(/[^/]+\/$/, '') : null))} style={uiStyles.padTight}>
             <Icon name={path === null ? 'x' : 'arrow-left'} size={22} color={colors.text} />
           </TouchableOpacity>
-          <Text style={[{ color: colors.text }, literalStyles.s58]} numberOfLines={1}>
+          <Text style={[{ color: colors.text }, uiStyles.modalRowTitle]} numberOfLines={1}>
             {path === null ? 'Maps on this phone' : path ? path.replace(/\/$/, '').split('/').pop()!.replace(/[-_]/g, ' ') : 'Download a map'}
           </Text>
         </View>
         {path === null ? (
-          <ScrollView contentContainerStyle={literalStyles.s59}>
+          <ScrollView contentContainerStyle={uiStyles.modalContent}>
             {local.map((m) => (
-              <View key={m.path} style={[literalStyles.s7, { backgroundColor: colors.surface }, literalStyles.s60, { borderWidth: current === m.path ? BORDERWIDTH_2 : BORDERWIDTH_0, borderColor: accent }]}>
-                <TouchableOpacity style={literalStyles.s32} onPress={() => { setCurrent(m.path); onClose(); }}>
-                  <Text style={[{ color: colors.text }, literalStyles.s61]}>{m.name}</Text>
-                  <Text style={[{ color: colors.textMuted }, literalStyles.s26]}>{mb(m.size)}{current === m.path ? ' · in use' : ' · tap to use'}</Text>
+              <View key={m.path} style={[uiStyles.rowCenter, { backgroundColor: colors.surface }, uiStyles.infoCard, { borderWidth: current === m.path ? BORDERWIDTH_2 : BORDERWIDTH_0, borderColor: accent }]}>
+                <TouchableOpacity style={uiStyles.flexOne} onPress={() => { setCurrent(m.path); onClose(); }}>
+                  <Text style={[{ color: colors.text }, uiStyles.infoCardTitle]}>{m.name}</Text>
+                  <Text style={[{ color: colors.textMuted }, uiStyles.listRowMeta]}>{mb(m.size)}{current === m.path ? ' · in use' : ' · tap to use'}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => Alert.alert('Delete map?', m.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { deleteMap(m.path).then(refresh).catch(() => undefined); } }])} style={literalStyles.s62}>
+                <TouchableOpacity onPress={() => Alert.alert('Delete map?', m.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { deleteMap(m.path).then(refresh).catch(() => undefined); } }])} style={uiStyles.padSmall}>
                   <Icon name="trash-2" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
             ))}
             {external.map((m) => (
-              <View key={m.uri} style={[literalStyles.s7, { backgroundColor: colors.surface }, literalStyles.s60, { borderWidth: current === m.uri ? BORDERWIDTH_2 : BORDERWIDTH_0, borderColor: accent }]}>
-                <TouchableOpacity style={literalStyles.s32} onPress={() => { setCurrent(m.uri); onClose(); }}>
-                  <Text style={[{ color: colors.text }, literalStyles.s25]}>{m.name}</Text>
-                  <Text style={[{ color: colors.textMuted }, literalStyles.s26]}>From your files{current === m.uri ? ' · in use' : ' · tap to use'}</Text>
+              <View key={m.uri} style={[uiStyles.rowCenter, { backgroundColor: colors.surface }, uiStyles.infoCard, { borderWidth: current === m.uri ? BORDERWIDTH_2 : BORDERWIDTH_0, borderColor: accent }]}>
+                <TouchableOpacity style={uiStyles.flexOne} onPress={() => { setCurrent(m.uri); onClose(); }}>
+                  <Text style={[{ color: colors.text }, uiStyles.listRowTitle]}>{m.name}</Text>
+                  <Text style={[{ color: colors.textMuted }, uiStyles.listRowMeta]}>From your files{current === m.uri ? ' · in use' : ' · tap to use'}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity accessibilityLabel="Close" onPress={() => removeExternal(m.uri)} style={literalStyles.s62}><Icon name="x" size={18} color={colors.textSecondary} /></TouchableOpacity>
+                <TouchableOpacity accessibilityLabel="Close" onPress={() => removeExternal(m.uri)} style={uiStyles.padSmall}><Icon name="x" size={18} color={colors.textSecondary} /></TouchableOpacity>
               </View>
             ))}
-            {!local.length && !external.length && <Text style={[{ color: colors.textSecondary }, literalStyles.s63]}>No maps yet. A US state is usually 50-400 MB, a small country 50-800 MB.</Text>}
+            {!local.length && !external.length && <Text style={[{ color: colors.textSecondary }, uiStyles.mbMedium]}>No maps yet. A US state is usually 50-400 MB, a small country 50-800 MB.</Text>}
             {downloading.map((k) => (
-              <View key={k} style={[{ backgroundColor: colors.surface }, literalStyles.s60]}>
+              <View key={k} style={[{ backgroundColor: colors.surface }, uiStyles.infoCard]}>
                 <Text style={{ color: colors.text }}>Downloading {k.split('/').pop()!.replace('.map', '').replace(/[-_]/g, ' ')}: {Math.round((progress[k] || 0) * 100)}%</Text>
-                <TouchableOpacity onPress={() => cancelMapDownload(k)}><Text style={literalStyles.s64}>Cancel</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => cancelMapDownload(k)}><Text style={uiStyles.errorText}>Cancel</Text></TouchableOpacity>
               </View>
             ))}
-            <TouchableOpacity onPress={() => setPath('')} style={[{ backgroundColor: accent }, literalStyles.s65]}>
-              <Text style={literalStyles.s66}>Download a map (needs internet)</Text>
+            <TouchableOpacity onPress={() => setPath('')} style={[{ backgroundColor: accent }, uiStyles.choiceButton]}>
+              <Text style={uiStyles.choiceButtonText}>Download a map (needs internet)</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={openFile} style={[literalStyles.s67, { borderColor: colors.border }]}>
+            <TouchableOpacity onPress={openFile} style={[uiStyles.choiceButtonOutline, { borderColor: colors.border }]}>
               <Text style={{ color: colors.text }}>Open a .map or .zip file already on the phone</Text>
             </TouchableOpacity>
-            <Text style={[{ color: colors.textSecondary }, literalStyles.s69]}>Where to find map files</Text>
+            <Text style={[{ color: colors.textSecondary }, uiStyles.emptyText]}>Where to find map files</Text>
             {MAP_SOURCES.map((src) => (
-              <TouchableOpacity key={src.url} onPress={() => Linking.openURL(src.url).catch(() => undefined)} accessibilityRole="link" accessibilityLabel={`Open ${src.name} in the browser`} style={[literalStyles.s67, { borderColor: colors.border }]}>
+              <TouchableOpacity key={src.url} onPress={() => Linking.openURL(src.url).catch(() => undefined)} accessibilityRole="link" accessibilityLabel={`Open ${src.name} in the browser`} style={[uiStyles.choiceButtonOutline, { borderColor: colors.border }]}>
                 <Text style={{ color: colors.text }}>{src.name}</Text>
-                <Text style={[{ color: colors.textMuted }, literalStyles.s26]}>{src.note}</Text>
+                <Text style={[{ color: colors.textMuted }, uiStyles.listRowMeta]}>{src.note}</Text>
               </TouchableOpacity>
             ))}
-            <View style={literalStyles.s68}>
-              <Text style={[{ color: colors.text }, literalStyles.s32]}>Miles and feet (off = km and meters)</Text>
+            <View style={uiStyles.choiceRow}>
+              <Text style={[{ color: colors.text }, uiStyles.flexOne]}>Miles and feet (off = km and meters)</Text>
               <Switch value={imperial} onValueChange={setImperial} />
             </View>
-            <Text style={[{ color: colors.textMuted }, literalStyles.s69]}>Maps are OpenStreetMap data (© OpenStreetMap contributors) from the Mapsforge project, drawn on your phone. Roads, trails, rivers, towns and buildings - no satellite photos.</Text>
+            <Text style={[{ color: colors.textMuted }, uiStyles.emptyText]}>Maps are OpenStreetMap data (© OpenStreetMap contributors) from the Mapsforge project, drawn on your phone. Roads, trails, rivers, towns and buildings - no satellite photos.</Text>
           </ScrollView>
         ) : loading ? (
-          <ActivityIndicator style={literalStyles.s70} color={accent} />
+          <ActivityIndicator style={uiStyles.mtLarge} color={accent} />
         ) : err ? (
           <ErrorState message={err} retry={{ onPress: () => setListTry((v) => v + 1) }} />
         ) : (
           <FlatList
-            ListHeaderComponent={<Text style={[{ color: colors.textMuted }, literalStyles.s69]}>A smaller area uses less storage: pick a state or county instead of a whole country. Sizes are shown before you download. A map marked Update has a newer file.</Text>}
+            ListHeaderComponent={<Text style={[{ color: colors.textMuted }, uiStyles.emptyText]}>A smaller area uses less storage: pick a state or county instead of a whole country. Sizes are shown before you download. A map marked Update has a newer file.</Text>}
             data={entries}
             keyExtractor={(e) => e.path}
-            contentContainerStyle={literalStyles.s59}
+            contentContainerStyle={uiStyles.modalContent}
             renderItem={({ item: e }) => {
               const p = progress[e.path];
               return (
                 <TouchableOpacity onPress={() => (e.isDir ? setPath(e.path) : p === undefined && get(e))}
-                  style={[literalStyles.s7, { backgroundColor: colors.surface }, literalStyles.s72]}>
+                  style={[uiStyles.rowCenter, { backgroundColor: colors.surface }, uiStyles.placeCard]}>
                   <Icon name={e.isDir ? 'folder' : 'download'} size={18} color={e.isDir ? colors.textSecondary : accent} />
-                  <Text style={[{ color: colors.text }, literalStyles.s73]}>{e.name}</Text>
+                  <Text style={[{ color: colors.text }, uiStyles.placeTitle]}>{e.name}</Text>
                   {p !== undefined ? <Text style={{ color: accent }}>{Math.round(p * 100)}%</Text> : <Text style={{ color: e.isDir ? colors.textMuted : stateColor(mapState(e.size, installedBytes(e)), colors, accent) }}>{e.isDir ? e.size : `${e.size}${stateLabel(mapState(e.size, installedBytes(e)))}`}</Text>}
                   {e.isDir && <Icon name="chevron-right" size={18} color={colors.textMuted} />}
                 </TouchableOpacity>

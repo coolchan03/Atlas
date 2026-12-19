@@ -41,16 +41,19 @@ import { projectDocumentMarkdown } from '../services/chatDocument';
 import { safeFileName, saveMarkdown } from '../study/exportFiles';
 import { whatToTry } from '../utils/whatToTry';
 import { ON_COLOR, glaze } from '../design/hues';
+import { FONT_SIZE } from '../constants';
+import { SPACING } from '../constants';
+
 const COLOR_FFF = ON_COLOR;
 const COLOR_RGBA_255_255_255_0_85 = glaze(0.85);
-const literalStyles = StyleSheet.create({
-  s1: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 12 },
-  s2: { marginLeft: 12, flex: 1 },
-  s3: { color: COLOR_FFF, fontWeight: '700', fontSize: 15 },
-  s4: { color: COLOR_RGBA_255_255_255_0_85, fontSize: 12 },
-  s5: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginTop: 8, padding: 14, borderRadius: 12, borderWidth: 1 },
-  s6: { fontSize: 15 },
-  s7: { fontSize: 12 },
+const uiStyles = StyleSheet.create({
+  studyBanner: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginTop: SPACING.md, padding: 14, borderRadius: 12 },
+  bannerText: { marginLeft: SPACING.md, flex: 1 },
+  bannerTitle: { color: COLOR_FFF, fontWeight: '400', fontSize: FONT_SIZE.bodyLarge },
+  bannerDetail: { color: COLOR_RGBA_255_255_255_0_85, fontSize: FONT_SIZE.small },
+  actionCard: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginTop: SPACING.sm, padding: 14, borderRadius: 12, borderWidth: 1 },
+  actionTitle: { fontSize: FONT_SIZE.bodyLarge },
+  actionDetail: { fontSize: FONT_SIZE.small },
 });
 
 
@@ -208,12 +211,12 @@ export const ProjectDetailScreen: React.FC = () => {
     <>
       <TouchableOpacity
         onPress={() => navigation.navigate('Study', { projectId })}
-        style={[literalStyles.s1, { backgroundColor: colors.primary }]}
+        style={[uiStyles.studyBanner, { backgroundColor: colors.primary }]}
       >
         <Icon name="book-open" size={20} color={ON_COLOR} />
-        <View style={literalStyles.s2}>
-          <Text style={literalStyles.s3}>Study</Text>
-          <Text style={literalStyles.s4}>Ask with sources, study guide, flashcards, quiz, mind map, podcast, video</Text>
+        <View style={uiStyles.bannerText}>
+          <Text style={uiStyles.bannerTitle}>Study</Text>
+          <Text style={uiStyles.bannerDetail}>Ask with sources, study guide, flashcards, quiz, mind map, podcast, video</Text>
         </View>
         <Icon name="chevron-right" size={18} color={ON_COLOR} />
       </TouchableOpacity>
@@ -223,13 +226,13 @@ export const ProjectDetailScreen: React.FC = () => {
     <>
       <TouchableOpacity
         onPress={() => navigation.navigate('ProjectDocument', { projectId, name: `Research notebook ${new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '-')}`, template: 'research-notebook' })}
-        style={[literalStyles.s5, { borderColor: colors.primary }]}
+        style={[uiStyles.actionCard, { borderColor: colors.primary }]}
         accessibilityRole="button" testID="project-new-research-notebook"
       >
         <Icon name="file-text" size={20} color={colors.primary} />
-        <View style={literalStyles.s2}>
-          <Text style={[{ color: colors.text }, literalStyles.s6]}>New research notebook</Text>
-          <Text style={[{ color: colors.textSecondary }, literalStyles.s7]}>Keep findings, sources, calculations and open questions in this project</Text>
+        <View style={uiStyles.bannerText}>
+          <Text style={[{ color: colors.text }, uiStyles.actionTitle]}>New research notebook</Text>
+          <Text style={[{ color: colors.textSecondary }, uiStyles.actionDetail]}>Keep findings, sources, calculations and open questions in this project</Text>
         </View>
         <Icon name="chevron-right" size={18} color={colors.textMuted} />
       </TouchableOpacity>
@@ -239,13 +242,13 @@ export const ProjectDetailScreen: React.FC = () => {
     <>
       <TouchableOpacity
         onPress={() => navigation.navigate('Topics', { projectId, topic: project?.name })}
-        style={[literalStyles.s5, { borderColor: colors.primary }]}
+        style={[uiStyles.actionCard, { borderColor: colors.primary }]}
         testID="project-courses"
       >
         <Icon name="compass" size={20} color={colors.primary} />
-        <View style={literalStyles.s2}>
-          <Text style={[{ color: colors.text }, literalStyles.s6]}>Courses{projectCourses ? ` (${projectCourses})` : ''}</Text>
-          <Text style={[{ color: colors.textSecondary }, literalStyles.s7]}>Learn this subject on a board, built from the documents in this project</Text>
+        <View style={uiStyles.bannerText}>
+          <Text style={[{ color: colors.text }, uiStyles.actionTitle]}>Courses{projectCourses ? ` (${projectCourses})` : ''}</Text>
+          <Text style={[{ color: colors.textSecondary }, uiStyles.actionDetail]}>Learn this subject on a board, built from the documents in this project</Text>
         </View>
         <Icon name="chevron-right" size={18} color={colors.textMuted} />
       </TouchableOpacity>

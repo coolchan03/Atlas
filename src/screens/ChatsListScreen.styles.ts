@@ -1,5 +1,5 @@
 import type { ThemeColors, ThemeShadows } from '../theme';
-import { TYPOGRAPHY, SPACING } from '../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
 import { scrim } from '../design/hues';
 
 export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
@@ -7,13 +7,13 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   pinBackdrop: { flex: 1, justifyContent: 'center' as const, padding: 24, backgroundColor: scrim(0.55) },
   renameBackdrop: { flex: 1, justifyContent: 'center' as const, padding: 24, backgroundColor: scrim(0.5) },
   modalSheet: { backgroundColor: colors.surface, padding: 20, borderRadius: 14, gap: 14 },
-  modalHeading: { color: colors.text, fontSize: 18, fontWeight: '600' as const },
+  modalHeading: { color: colors.text, fontSize: FONT_SIZE.title, fontWeight: '400' as const },
   pinInput: { color: colors.text, borderWidth: 1, borderColor: colors.border, padding: 12, borderRadius: 8 },
   renameInput: { color: colors.text, borderWidth: 1, borderColor: colors.textMuted, borderRadius: 8, padding: 10 },
   pinActions: { flexDirection: 'row' as const, justifyContent: 'flex-end' as const, gap: 16 },
   renameActions: { flexDirection: 'row' as const, justifyContent: 'flex-end' as const, gap: 18 },
-  pinConfirmText: { color: colors.primary, fontWeight: '700' as const },
-  renameSaveText: { color: colors.primary, fontWeight: '600' as const },
+  pinConfirmText: { color: colors.primary, fontWeight: '400' as const },
+  renameSaveText: { color: colors.primary, fontWeight: '400' as const },
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -72,6 +72,18 @@ export const createStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     ...TYPOGRAPHY.meta,
     color: colors.textSecondary,
     marginTop: 1,
+  },
+  incognitoBadge: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 3,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  incognitoBadgeText: {
+    ...TYPOGRAPHY.metaSmall,
+    fontWeight: '400' as const,
   },
   projectBadge: {
     alignSelf: 'flex-start' as const,

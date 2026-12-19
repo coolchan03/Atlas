@@ -25,7 +25,7 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   headerTitle: {
     ...TYPOGRAPHY.h2,
     color: colors.text,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
   },
   addButton: {
     padding: SPACING.sm,
@@ -105,7 +105,7 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   addFirstButtonText: {
     ...TYPOGRAPHY.body,
     color: colors.surface,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
   },
   listContent: {
     paddingBottom: SPACING.xxl,

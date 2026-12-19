@@ -11,6 +11,8 @@ import { useAtlasVoiceStore } from '../atlasVoice/store';
 import { AtlasGames } from '../components/AtlasGames';
 import { AtlasEmergencyTools } from '../components/AtlasEmergencyTools';
 import { HUE, NIGHT, ON_COLOR, glaze } from '../design/hues';
+import { FONT_SIZE, SPACING } from '../constants';
+
 const COLOR_FFF = ON_COLOR;
 const BACKGROUNDCOLOR_1E0202 = NIGHT.deep;
 const BORDERWIDTH_1 = 1;
@@ -19,48 +21,48 @@ const BORDERCOLOR_5A0E0E = NIGHT.raised;
 const COLOR_RGBA_255_255_255_0_85 = glaze(0.85);
 const BORDERCOLOR_3F6212 = HUE.lime800;
 const BORDERCOLOR_0F766E = HUE.teal700;
-const literalStyles = StyleSheet.create({
-  s1: { fontWeight: '700' },
-  s2: { height: 8 },
-  s3: { fontWeight: '700', marginTop: 14, marginBottom: 6 },
-  s4: { flexDirection: 'row', marginBottom: 6 },
-  s5: { fontWeight: '700', width: 28 },
-  s6: { flex: 1 },
-  s7: { flexDirection: 'row', marginBottom: 4 },
-  s8: { width: 20 },
-  s9: { marginBottom: 4 },
-  s10: { flexDirection: 'row', alignItems: 'center', padding: 12 },
-  s11: { padding: 6 },
-  s12: { color: COLOR_FFF, fontSize: 20, fontWeight: '700', flex: 1, marginLeft: 8 },
-  s13: { padding: 8 },
-  s14: { color: COLOR_FFF, fontSize: 16 },
-  s15: { color: COLOR_FFF, fontSize: 20 },
-  s16: { padding: 18, paddingBottom: 120, width: '100%', maxWidth: 900, alignSelf: 'center' },
-  s17: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', borderWidth: 2 },
-  s18: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 12 },
-  s19: { fontSize: 16, fontWeight: '600', marginLeft: 8 },
-  s20: { fontSize: 13, marginTop: 24 },
-  s21: { fontSize: 13, marginTop: 4 },
-  s22: { color: COLOR_FFF, fontSize: 22, fontWeight: '800', marginLeft: 8, flex: 1 },
-  s23: { padding: 14, paddingBottom: 120, width: '100%', maxWidth: 1200, alignSelf: 'center' },
-  s24: { padding: 15, borderRadius: 12 },
-  s25: { marginBottom: 12, flexDirection: 'row', alignItems: 'center' },
-  s26: { marginLeft: 12, flex: 1 },
-  s27: { fontSize: 18, fontWeight: '700' },
-  s28: { fontSize: 14, marginBottom: 10 },
-  s29: { borderRadius: 10, padding: 12, fontSize: 16, marginBottom: 12 },
-  s30: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
-  s31: { borderColor: BORDERCOLOR_5A0E0E, borderRadius: 14, padding: 18, minHeight: 92, flexDirection: 'row', alignItems: 'center' },
-  s32: { marginLeft: 14, flex: 1 },
-  s33: { color: COLOR_FFF, fontSize: 19, fontWeight: '700' },
-  s34: { color: COLOR_RGBA_255_255_255_0_85, fontSize: 13, marginTop: 2 },
-  s35: { marginTop: 14, padding: 16, borderRadius: 12, borderWidth: 2, borderColor: BORDERCOLOR_3F6212, flexDirection: 'row', alignItems: 'center' },
-  s36: { fontSize: 17, fontWeight: '600', marginLeft: 12, flex: 1 },
-  s37: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  s38: { flex: 1, padding: 14, borderRadius: 12, borderWidth: 2 },
-  s39: { flexDirection: 'row', alignItems: 'center' },
-  s40: { fontSize: 16, fontWeight: '600', marginLeft: 10, flex: 1 },
-  s41: { fontSize: 15, marginTop: 12 },
+const uiStyles = StyleSheet.create({
+  textRegular: { fontWeight: '400' },
+  spacer: { height: 8 },
+  sectionTitle: { fontWeight: '400', marginTop: 14, marginBottom: 6 },
+  rowSpaced: { flexDirection: 'row', marginBottom: 6 },
+  iconWidth: { fontWeight: '400', width: 28 },
+  flexOne: { flex: 1 },
+  rowCompact: { flexDirection: 'row', marginBottom: SPACING.xs },
+  iconBox: { width: 20 },
+  mbSmall: { marginBottom: SPACING.xs },
+  headerRow: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
+  padTight: { padding: 6 },
+  headerTitle: { color: COLOR_FFF, fontSize: FONT_SIZE.heading, fontWeight: '400', flex: 1, marginLeft: SPACING.sm },
+  padSmall: { padding: SPACING.sm },
+  controlText: { color: COLOR_FFF, fontSize: FONT_SIZE.subtitle },
+  controlTextLarge: { color: COLOR_FFF, fontSize: FONT_SIZE.heading },
+  pageContent: { padding: 18, paddingBottom: 120, width: '100%', maxWidth: 900, alignSelf: 'center' },
+  chipButton: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', borderWidth: 2 },
+  chipButtonPadded: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, marginBottom: SPACING.md },
+  cardTitle: { fontSize: FONT_SIZE.subtitle, fontWeight: '400', marginLeft: SPACING.sm },
+  noteTop: { fontSize: FONT_SIZE.compact, marginTop: SPACING.xl },
+  noteTopSmall: { fontSize: FONT_SIZE.compact, marginTop: SPACING.xs },
+  screenTitle: { color: COLOR_FFF, fontSize: FONT_SIZE.display, fontWeight: '400', marginLeft: SPACING.sm, flex: 1 },
+  wideContent: { padding: 14, paddingBottom: 120, width: '100%', maxWidth: 1200, alignSelf: 'center' },
+  buttonLarge: { padding: 15, borderRadius: 12 },
+  sectionHeaderRow: { marginBottom: SPACING.md, flexDirection: 'row', alignItems: 'center' },
+  sectionHeaderText: { marginLeft: SPACING.md, flex: 1 },
+  cardHeading: { fontSize: FONT_SIZE.title, fontWeight: '400' },
+  bodySpaced: { fontSize: FONT_SIZE.body, marginBottom: 10 },
+  input: { borderRadius: 10, padding: SPACING.md, fontSize: FONT_SIZE.subtitle, marginBottom: SPACING.md },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
+  cardRow: { borderColor: BORDERCOLOR_5A0E0E, borderRadius: 14, padding: 18, minHeight: 92, flexDirection: 'row', alignItems: 'center' },
+  cardRowText: { marginLeft: 14, flex: 1 },
+  cardTitleWhite: { color: COLOR_FFF, fontSize: FONT_SIZE.heading, fontWeight: '400' },
+  cardMeta: { color: COLOR_RGBA_255_255_255_0_85, fontSize: FONT_SIZE.compact, marginTop: 2 },
+  callout: { marginTop: 14, padding: SPACING.lg, borderRadius: 12, borderWidth: 2, borderColor: BORDERCOLOR_3F6212, flexDirection: 'row', alignItems: 'center' },
+  calloutTitle: { fontSize: FONT_SIZE.section, fontWeight: '400', marginLeft: SPACING.md, flex: 1 },
+  actionRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  actionButton: { flex: 1, padding: 14, borderRadius: 12, borderWidth: 2 },
+  rowCenter: { flexDirection: 'row', alignItems: 'center' },
+  actionLabel: { fontSize: FONT_SIZE.subtitle, fontWeight: '400', marginLeft: 10, flex: 1 },
+  helperText: { fontSize: FONT_SIZE.bodyLarge, marginTop: SPACING.md },
 });
 
 
@@ -96,7 +98,7 @@ function Rich({ text, color, size }: { text: string; color: string; size: number
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
   return (
     <Text style={{ color, fontSize: size, lineHeight: size * 1.4 }}>
-      {parts.map((p, i) => (p.startsWith('**') ? <Text key={i} style={literalStyles.s1}>{p.slice(2, -2)}</Text> : p))}
+      {parts.map((p, i) => (p.startsWith('**') ? <Text key={i} style={uiStyles.textRegular}>{p.slice(2, -2)}</Text> : p))}
     </Text>
   );
 }
@@ -106,22 +108,22 @@ function CardBody({ card, colors, size }: { card: Card; colors: any; size: numbe
     <View>
       {card.body.split('\n').map((line, i) => {
         const l = line.trimEnd();
-        if (!l.trim()) return <View key={i} style={literalStyles.s2} />;
-        if (l.startsWith('## ')) return <Text key={i} style={[{ color: colors.text, fontSize: size + 3 }, literalStyles.s3]}>{plain(l.slice(3))}</Text>;
+        if (!l.trim()) return <View key={i} style={uiStyles.spacer} />;
+        if (l.startsWith('## ')) return <Text key={i} style={[{ color: colors.text, fontSize: size + 3 }, uiStyles.sectionTitle]}>{plain(l.slice(3))}</Text>;
         const num = l.match(/^(\d+)\.\s+(.*)$/);
         if (num) return (
-          <View key={i} style={literalStyles.s4}>
-            <Text style={[{ color: ZONE_COLOR[card.zone] || colors.primary, fontSize: size }, literalStyles.s5]}>{num[1]}.</Text>
-            <View style={literalStyles.s6}><Rich text={num[2]} color={colors.text} size={size} /></View>
+          <View key={i} style={uiStyles.rowSpaced}>
+            <Text style={[{ color: ZONE_COLOR[card.zone] || colors.primary, fontSize: size }, uiStyles.iconWidth]}>{num[1]}.</Text>
+            <View style={uiStyles.flexOne}><Rich text={num[2]} color={colors.text} size={size} /></View>
           </View>
         );
         if (l.startsWith('- ')) return (
-          <View key={i} style={literalStyles.s7}>
-            <Text style={[{ color: colors.textSecondary, fontSize: size }, literalStyles.s8]}>•</Text>
-            <View style={literalStyles.s6}><Rich text={l.slice(2)} color={colors.text} size={size} /></View>
+          <View key={i} style={uiStyles.rowCompact}>
+            <Text style={[{ color: colors.textSecondary, fontSize: size }, uiStyles.iconBox]}>•</Text>
+            <View style={uiStyles.flexOne}><Rich text={l.slice(2)} color={colors.text} size={size} /></View>
           </View>
         );
-        return <View key={i} style={literalStyles.s9}><Rich text={l} color={colors.text} size={size} /></View>;
+        return <View key={i} style={uiStyles.mbSmall}><Rich text={l} color={colors.text} size={size} /></View>;
       })}
     </View>
   );
@@ -161,48 +163,48 @@ export const EmergencyScreen: React.FC = () => {
   if (open) {
     const zc = ZONE_COLOR[open.zone] || colors.primary;
     return (
-      <SafeAreaView style={[literalStyles.s6, { backgroundColor: colors.background }]} edges={['top']}>
-        <View style={[literalStyles.s10, { backgroundColor: bar(zc) }]}>
-          <TouchableOpacity accessibilityLabel="Go back" onPress={() => { stop(); setOpen(null); }} style={literalStyles.s11}><Icon name="arrow-left" size={24} color={ON_COLOR} /></TouchableOpacity>
-          <Text style={literalStyles.s12} numberOfLines={2}>{open.title}</Text>
-          <TouchableOpacity onPress={() => setSize((s) => Math.max(14, s - 2))} style={literalStyles.s13}><Text style={literalStyles.s14}>A-</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => setSize((s) => Math.min(30, s + 2))} style={literalStyles.s13}><Text style={literalStyles.s15}>A+</Text></TouchableOpacity>
+      <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
+        <View style={[uiStyles.headerRow, { backgroundColor: bar(zc) }]}>
+          <TouchableOpacity accessibilityLabel="Go back" onPress={() => { stop(); setOpen(null); }} style={uiStyles.padTight}><Icon name="arrow-left" size={24} color={ON_COLOR} /></TouchableOpacity>
+          <Text style={uiStyles.headerTitle} numberOfLines={2}>{open.title}</Text>
+          <TouchableOpacity onPress={() => setSize((s) => Math.max(14, s - 2))} style={uiStyles.padSmall}><Text style={uiStyles.controlText}>A-</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setSize((s) => Math.min(30, s + 2))} style={uiStyles.padSmall}><Text style={uiStyles.controlTextLarge}>A+</Text></TouchableOpacity>
         </View>
-        <ScrollView contentContainerStyle={literalStyles.s16}>
+        <ScrollView contentContainerStyle={uiStyles.pageContent}>
           <TouchableOpacity
             onPress={() => (speaking ? stop() : speak(open.body.replace(/\*\*/g, '').replace(/^## /gm, ''), 'emergency-card'))}
-            style={[literalStyles.s17, { borderColor: zc }, literalStyles.s18]}
+            style={[uiStyles.chipButton, { borderColor: zc }, uiStyles.chipButtonPadded]}
           >
             <Icon name={speaking ? 'volume-x' : 'volume-2'} size={20} color={zc} />
-            <Text style={[{ color: zc }, literalStyles.s19]}>{speaking ? 'Stop reading' : 'Read aloud'}</Text>
+            <Text style={[{ color: zc }, uiStyles.cardTitle]}>{speaking ? 'Stop reading' : 'Read aloud'}</Text>
           </TouchableOpacity>
           <CardBody card={open} colors={colors} size={size} />
-          <Text style={[{ color: colors.textMuted }, literalStyles.s20]}>Source: {open.source}</Text>
-          <Text style={[{ color: colors.textMuted }, literalStyles.s21]}>{open.status}</Text>
+          <Text style={[{ color: colors.textMuted }, uiStyles.noteTop]}>Source: {open.source}</Text>
+          <Text style={[{ color: colors.textMuted }, uiStyles.noteTopSmall]}>{open.status}</Text>
         </ScrollView>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={[literalStyles.s6, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={[literalStyles.s10, { backgroundColor: bar(HUE.red600) }]}>
-        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={literalStyles.s11}><Icon name="arrow-left" size={24} color={ON_COLOR} /></TouchableOpacity>
-        <Text style={literalStyles.s22}>Emergency</Text>
-        <TouchableOpacity onPress={() => setNight(!night)} style={literalStyles.s13} accessibilityLabel="Red night mode"><Icon name="moon" size={20} color={ON_COLOR} /></TouchableOpacity>
+    <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
+      <View style={[uiStyles.headerRow, { backgroundColor: bar(HUE.red600) }]}>
+        <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={uiStyles.padTight}><Icon name="arrow-left" size={24} color={ON_COLOR} /></TouchableOpacity>
+        <Text style={uiStyles.screenTitle}>Emergency</Text>
+        <TouchableOpacity onPress={() => setNight(!night)} style={uiStyles.padSmall} accessibilityLabel="Red night mode"><Icon name="moon" size={20} color={ON_COLOR} /></TouchableOpacity>
       </View>
       <AtlasGames visible={gamesOpen} onClose={() => setGamesOpen(false)} />
       <AtlasEmergencyTools visible={toolsOpen} onClose={() => setToolsOpen(false)} />
-      <ScrollView contentContainerStyle={literalStyles.s23} keyboardShouldPersistTaps="handled">
-        <TouchableOpacity onPress={() => setToolsOpen(true)} accessibilityRole="button" style={[literalStyles.s24, { backgroundColor: colors.surface }, literalStyles.s25]}>
+      <ScrollView contentContainerStyle={uiStyles.wideContent} keyboardShouldPersistTaps="handled">
+        <TouchableOpacity onPress={() => setToolsOpen(true)} accessibilityRole="button" style={[uiStyles.buttonLarge, { backgroundColor: colors.surface }, uiStyles.sectionHeaderRow]}>
           <Icon name="tool" size={23} color={colors.primary} />
-          <View style={literalStyles.s26}><Text style={[{ color: colors.text }, literalStyles.s27]}>Emergency tools</Text><Text style={{ color: colors.textSecondary }}>SOS signal · daylight left · kit checklists · survival drills</Text></View>
+          <View style={uiStyles.sectionHeaderText}><Text style={[{ color: colors.text }, uiStyles.cardHeading]}>Emergency tools</Text><Text style={{ color: colors.textSecondary }}>SOS signal · daylight left · kit checklists · survival drills</Text></View>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => setGamesOpen(true)} style={[literalStyles.s24, { backgroundColor: colors.surface }, literalStyles.s25]}>
+        <TouchableOpacity onPress={() => setGamesOpen(true)} style={[uiStyles.buttonLarge, { backgroundColor: colors.surface }, uiStyles.sectionHeaderRow]}>
           <Icon name="grid" size={23} color={colors.primary} />
-          <View style={literalStyles.s26}><Text style={[{ color: colors.text }, literalStyles.s27]}>Offline Arcade</Text><Text style={{ color: colors.textSecondary }}>Standalone games · no model or internet needed</Text></View>
+          <View style={uiStyles.sectionHeaderText}><Text style={[{ color: colors.text }, uiStyles.cardHeading]}>Offline Arcade</Text><Text style={{ color: colors.textSecondary }}>Standalone games · no model or internet needed</Text></View>
         </TouchableOpacity>
-        <Text style={[{ color: colors.textSecondary }, literalStyles.s28]}>
+        <Text style={[{ color: colors.textSecondary }, uiStyles.bodySpaced]}>
           If someone may die (heavy bleeding, not breathing, unconscious): get help if any exists, then open the card. These work with no AI and no internet.
         </Text>
         <TextInput
@@ -210,41 +212,41 @@ export const EmergencyScreen: React.FC = () => {
           onChangeText={setQ}
           placeholder="Search: bleeding, snake, water, fever..."
           placeholderTextColor={colors.textMuted}
-          style={[{ backgroundColor: colors.surface, color: colors.text }, literalStyles.s29]}
+          style={[{ backgroundColor: colors.surface, color: colors.text }, uiStyles.input]}
         />
-        <View style={literalStyles.s30}>
+        <View style={uiStyles.chipWrap}>
           {shown.map((c) => {
             const zc = ZONE_COLOR[c.zone] || colors.primary;
             return (
-              <View key={c.file} style={[{ width: `${100 / cols}%` }, literalStyles.s11]}>
+              <View key={c.file} style={[{ width: `${100 / cols}%` }, uiStyles.padTight]}>
                 <TouchableOpacity
                   onPress={() => setOpen(c)}
-                  style={[{ backgroundColor: night ? BACKGROUNDCOLOR_1E0202 : zc, borderWidth: night ? BORDERWIDTH_1 : BORDERWIDTH_0 }, literalStyles.s31]}
+                  style={[{ backgroundColor: night ? BACKGROUNDCOLOR_1E0202 : zc, borderWidth: night ? BORDERWIDTH_1 : BORDERWIDTH_0 }, uiStyles.cardRow]}
                 >
                   <Icon name={ZONE_ICON[c.zone] || 'alert-circle'} size={30} color={ON_COLOR} />
-                  <View style={literalStyles.s32}>
-                    <Text style={literalStyles.s33}>{c.title}</Text>
-                    <Text style={literalStyles.s34}>{c.zone}</Text>
+                  <View style={uiStyles.cardRowText}>
+                    <Text style={uiStyles.cardTitleWhite}>{c.title}</Text>
+                    <Text style={uiStyles.cardMeta}>{c.zone}</Text>
                   </View>
                 </TouchableOpacity>
               </View>
             );
           })}
         </View>
-        <TouchableOpacity onPress={() => navigation.navigate('SurvivalManual')} style={literalStyles.s35}>
+        <TouchableOpacity onPress={() => navigation.navigate('SurvivalManual')} style={uiStyles.callout}>
           <Icon name="book-open" size={22} color={HUE.lime800} />
-          <Text style={[{ color: colors.text }, literalStyles.s36]}>Full Survival Manual (water, fire, shelter, food, plants, first aid...)</Text>
+          <Text style={[{ color: colors.text }, uiStyles.calloutTitle]}>Full Survival Manual (water, fire, shelter, food, plants, first aid...)</Text>
           <Icon name="chevron-right" size={20} color={colors.textMuted} />
         </TouchableOpacity>
-        <View style={literalStyles.s37}>
+        <View style={uiStyles.actionRow}>
           {[{ label: 'Map & my location', icon: 'map', to: 'Maps' }, { label: 'Phrases', icon: 'globe', to: 'Phrases' }].map((b) => (
-            <TouchableOpacity key={b.to} onPress={() => navigation.navigate(b.to)} style={[literalStyles.s38, { borderColor: night ? BORDERCOLOR_5A0E0E : BORDERCOLOR_0F766E }, literalStyles.s39]}>
+            <TouchableOpacity key={b.to} onPress={() => navigation.navigate(b.to)} style={[uiStyles.actionButton, { borderColor: night ? BORDERCOLOR_5A0E0E : BORDERCOLOR_0F766E }, uiStyles.rowCenter]}>
               <Icon name={b.icon} size={20} color={night ? NIGHT.accent : HUE.teal700} />
-              <Text style={[{ color: colors.text }, literalStyles.s40]}>{b.label}</Text>
+              <Text style={[{ color: colors.text }, uiStyles.actionLabel]}>{b.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
-        {shown.length === 0 && <Text style={[{ color: colors.textSecondary }, literalStyles.s41]}>No card matches. Try a simpler word, or ask the Atlas agent in a chat.</Text>}
+        {shown.length === 0 && <Text style={[{ color: colors.textSecondary }, uiStyles.helperText]}>No card matches. Try a simpler word, or ask the Atlas agent in a chat.</Text>}
       </ScrollView>
     </SafeAreaView>
   );

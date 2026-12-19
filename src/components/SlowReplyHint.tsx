@@ -11,6 +11,7 @@ import { slowCause, type SlowCause } from '../atlasTools/slowCause';
 import { hardwareService } from '../services/hardware';
 import { vulkanEngine } from '../services/vulkanEngine';
 import { localGpuInfo } from '../services/engines';
+import { FONT_SIZE } from '../constants';
 
 /**
  * One line above the message box when this model has been slow on a few replies. It says WHY when the settings show it
@@ -85,5 +86,5 @@ export const SlowReplyHint: React.FC = () => {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', paddingVertical: 3, paddingHorizontal: 12, gap: 6 },
-  text: { fontSize: 11 },
+  text: { fontSize: FONT_SIZE.caption },
 });

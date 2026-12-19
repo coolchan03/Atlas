@@ -10,7 +10,7 @@ import { LANGUAGES, MISTAKES, MY_WORDS, PRACTICE, REVIEW, languageService } from
 import { levelGuide } from './teaching';
 import { lessonKey, partItems } from './board';
 import { LESSON_SECONDS } from './pace';
-import { buildLesson, difficultyFor, checkSpoken, checkTyped, feedbackText, repeatMissed, scored, type Exercise } from './lessons';
+import { buildLesson, difficultyFor, checkSpoken, checkTyped, feedbackText, missedWords, repeatMissed, scored, type Exercise } from './lessons';
 import { useLanguage } from './store';
 import type { Item } from './lessons';
 import type { LevelId } from './teaching';
@@ -163,7 +163,7 @@ export const LessonScreen: React.FC = () => {
   if (result) {
     return (
       <LessonDone title={title} result={result} summary={summaryText({ mode, right, total: scored(exercises) })}
-        aiMade={languageService.isAiMade(unitId)} onAgain={() => start(true)} onRewrite={rewrite}
+        missed={missedWords(results)} aiMade={languageService.isAiMade(unitId)} onAgain={() => start(true)} onRewrite={rewrite}
         deck={lessonTopicInput(title, exercises ?? [])} />
     );
   }
@@ -239,8 +239,8 @@ function LessonTip({ title, grammar, tip, onStart }: { title: string; grammar: b
   );
 }
 
-function LessonDone({ title, result, summary, aiMade, onAgain, onRewrite, deck }: {
-  title: string; result: { stars: number; xp: number; streak: number }; summary: string; aiMade: boolean; onAgain: () => void; onRewrite: () => void;
+function LessonDone({ title, result, summary, missed, aiMade, onAgain, onRewrite, deck }: {
+  title: string; result: { stars: number; xp: number; streak: number }; summary: string; missed: string[]; aiMade: boolean; onAgain: () => void; onRewrite: () => void;
   deck: TopicInput;
 }) {
   const navigation = useNavigation<any>();
@@ -252,6 +252,7 @@ function LessonDone({ title, result, summary, aiMade, onAgain, onRewrite, deck }
         <Text style={styles.big}>{title} done</Text>
         <View style={styles.starsRow}>{[1, 2, 3].map((n) => <Icon key={n} name="star" size={36} color={n <= result.stars ? colors.primary : colors.border} />)}</View>
         <Text style={styles.feedback}>{summary} · +{result.xp} XP · {result.streak} day streak</Text>
+        {missed.length > 0 && <Text style={styles.meta} testID="lesson-missed">Words to review: {missed.join(', ')}</Text>}
         <Button title="Back to the board" onPress={() => navigation.goBack()} testID="lesson-back" />
         <Button title="Practice again" variant="outline" onPress={onAgain} />
         <Button title="Make slides" variant="outline" testID="lesson-slides" onPress={() => navigation.navigate('Presentations', topicDeck(deck))} />

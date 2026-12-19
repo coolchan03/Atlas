@@ -1,5 +1,5 @@
 import type { ThemeColors, ThemeShadows } from '../theme/palettes';
-import { SPACING, TYPOGRAPHY } from '../constants';
+import { SPACING, TYPOGRAPHY , FONT_SIZE } from '../constants';
 
 export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
   return {
@@ -20,8 +20,8 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       marginRight: 8,
     },
     title: {
-      fontSize: 20,
-      fontWeight: '600' as const,
+      fontSize: FONT_SIZE.heading,
+      fontWeight: '400' as const,
       color: colors.text,
       flex: 1,
     },
@@ -45,12 +45,12 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       justifyContent: 'center' as const,
     },
     emptyTitle: {
-      fontSize: 18,
-      fontWeight: '600' as const,
+      fontSize: FONT_SIZE.title,
+      fontWeight: '400' as const,
       color: colors.text,
     },
     emptyText: {
-      fontSize: 14,
+      fontSize: FONT_SIZE.body,
       color: colors.textSecondary,
       textAlign: 'center' as const,
       paddingHorizontal: 32,
@@ -81,13 +81,13 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       flex: 1,
     },
     serverName: {
-      fontSize: 16,
-      fontWeight: '600' as const,
+      fontSize: FONT_SIZE.subtitle,
+      fontWeight: '400' as const,
       color: colors.text,
       marginBottom: 4,
     },
     serverEndpoint: {
-      fontSize: 13,
+      fontSize: FONT_SIZE.compact,
       color: colors.textSecondary,
     },
     statusContainer: {
@@ -111,7 +111,7 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       backgroundColor: colors.textMuted,
     },
     statusText: {
-      fontSize: 12,
+      fontSize: FONT_SIZE.small,
       color: colors.textSecondary,
     },
     serverActions: {
@@ -131,7 +131,7 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       gap: 6,
     },
     actionButtonText: {
-      fontSize: 13,
+      fontSize: FONT_SIZE.compact,
       color: colors.text,
     },
     deleteButton: {
@@ -160,8 +160,8 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       gap: 8,
     },
     addButtonText: {
-      fontSize: 16,
-      fontWeight: '600' as const,
+      fontSize: FONT_SIZE.subtitle,
+      fontWeight: '400' as const,
       color: colors.background,
     },
     scanButton: {
@@ -176,8 +176,8 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       gap: 8,
     },
     scanButtonText: {
-      fontSize: 16,
-      fontWeight: '600' as const,
+      fontSize: FONT_SIZE.subtitle,
+      fontWeight: '400' as const,
       color: colors.text,
     },
     infoCard: {
@@ -187,13 +187,13 @@ export function createStyles(colors: ThemeColors, _shadows: ThemeShadows) {
       marginTop: 16,
     },
     infoTitle: {
-      fontSize: 14,
-      fontWeight: '600' as const,
+      fontSize: FONT_SIZE.body,
+      fontWeight: '400' as const,
       color: colors.text,
       marginBottom: 8,
     },
     infoText: {
-      fontSize: 13,
+      fontSize: FONT_SIZE.compact,
       color: colors.textSecondary,
       lineHeight: 20,
     },

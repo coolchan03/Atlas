@@ -23,6 +23,7 @@ import { COMPANY_WATCH_TOOL_SPECS } from '../../watch/companyWatchTool';
 import { JOB_TOOL_SPECS } from '../../jobs/jobTool';
 import { PRACTICE_TOOL_SPECS } from '../../practice/practiceTool';
 import { WIDGET_TOOL_SPECS } from '../../widgets/host/widgetTool';
+import { SALES_OUTREACH_TOOL_SPECS } from '../../outreach/outreachTool';
 
 export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...SCREEN_TOOL_SPECS,
@@ -45,11 +46,12 @@ export const EXTRA_TOOL_SPECS: ToolDefinition[] = [
   ...JOB_TOOL_SPECS,
   ...PRACTICE_TOOL_SPECS,
   ...WIDGET_TOOL_SPECS,
+  ...SALES_OUTREACH_TOOL_SPECS,
 ];
 
 /** Permission groups for these tools, shown with the other groups on the tools screen (chatTools.ts). */
 export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string; tools: string[] }> = [
-  { id: 'screen', label: 'Screen control', hint: 'Windows app only: look at the screen, click, type and press keys. Turn on Screen control under Coding rules too. Each chat asks for your yes before it can act', tools: ['screen_look', 'screen_click', 'screen_type', 'screen_key'] },
+  { id: 'screen', label: 'Screen control', hint: 'Windows app only: look at the screen, click, type, press keys, scroll and drag. Turn on Screen control under Coding rules too. Each chat asks for your yes before it can act', tools: ['screen_look', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag'] },
   { id: 'devlinks', label: 'Developer links', hint: 'Open files in VS Code (Windows app), read Vercel deploy status (read only), and reverse engineering helpers: API calls from a HAR file, decode tokens, JSON to types, what a file is', tools: ['open_in_vscode', 'vercel_status', 'reverse_engineer'] },
   { id: 'searchcode', label: 'Search code', hint: 'Finds a name or message in the project files, like grep (reads only)', tools: ['search_code'] },
   { id: 'debug', label: 'Debug code', hint: 'Reproduces a bug, lists likely causes with evidence, fixes one at a time and proves the fix with your tests (asks first)', tools: ['debug_code'] },
@@ -65,6 +67,7 @@ export const EXTRA_TOOL_GROUPS: Array<{ id: string; label: string; hint: string;
   { id: 'ontology', label: 'People and projects', hint: 'Remember the people, projects and places from your chats and how they connect', tools: ['ontology'] },
   { id: 'howto', label: 'How-to steps', hint: 'Your steps for pushing code, building the APK or Windows app, and publishing a site', tools: ['how_to'] },
   { id: 'jobs', label: 'Job applications', hint: 'Save job postings, track each application\'s stage, and get follow-up and interview reminders. Atlantis never applies or sends anything for you', tools: ['job_applications'] },
+  { id: 'outreach', label: 'Sales outreach', hint: 'Prospects, drafts and replies for this Business project. Never approves or sends: you approve and send in the Sales outreach screen', tools: ['sales_outreach'] },
   { id: 'practice', label: 'My practice', hint: 'Your consulting, bookkeeping and tax clients: deadlines, logged time and what is due', tools: ['practice_clients'] },
   { id: 'watchers', label: 'Watch channels', hint: 'Watch a YouTube channel and get notes on each new video from its captions', tools: ['watch_youtube_channel'] },
 ];
@@ -75,6 +78,8 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   screen_click: /\b(screen|window|click|press|button|desktop)\b/i,
   screen_type: /\b(type|enter|fill|write) .{0,40}\b(in|into)\b|\bscreen\b/i,
   screen_key: /\b(press|shortcut|ctrl|alt|enter|tab|escape|key)\b/i,
+  screen_scroll: /\b(scroll|wheel|down the page|up the page)\b/i,
+  screen_drag: /\b(drag|slider|move .{0,30} (window|to)|resize)\b/i,
   open_in_vscode: /\b(vs ?code|visual studio code|open .{0,30}(editor|file|line))\b/i,
   vercel_status: /\b(vercel|deploy(ed|ment|ments|s)?|preview url|production build)\b/i,
   reverse_engineer: /\b(reverse[- ]?engineer\w*|har file|\.har\b|api (calls|endpoints)|endpoints|jwt|decode|base64|hex|json (to )?types?|typescript types?|what (kind of )?file|magic bytes|strings in)\b/i,
@@ -93,6 +98,7 @@ export const EXTRA_TRIGGERS: Record<string, RegExp> = {
   ontology: /\b(who is|works? (on|at|with)|my (boss|friend|colleague|partner|client|sister|brother|mum|mom|dad)|remember (that|him|her|them)|project|people)\b/i,
   job_applications: /\b(jobs?|applications?|applied|apply|posting|interviews?|recruiter|hiring|offer|resume|cv|cover letter)\b/i,
   practice_clients: /\b(clients?|leads?|practice|bookkeeping|engagement|billable|hours? (for|on)|log(ged)? \d+|deadlines?|due|filing|invoice)\b/i,
+  sales_outreach: /\b(outreach|cold email|cold emails|prospects?|prospecting|pipeline|sales list|follow[- ]?ups?|lead list|campaigns?|pitch(es|ing)?|opt(ed)?[- ]?out)\b/i,
   watch_youtube_channel: /\b(youtube|channel|new videos?|subscribe|uploads?)\b/i,
   open_widget: /\b(calculat\w*|calculator|add up|sum|total|work out|tool|widget)\b/i,
 };
@@ -124,6 +130,7 @@ const RUNNERS: Record<string, Runner> = {
   pdf_form_fill: (args) => (require('../../pdfForms/pdfFormTool') as typeof import('../../pdfForms/pdfFormTool')).runPdfFormTool('pdf_form_fill', args),
   job_applications: (args) => (require('../../jobs/jobTool') as typeof import('../../jobs/jobTool')).runJobTool(args),
   practice_clients: (args, c) => (require('../../practice/practiceTool') as typeof import('../../practice/practiceTool')).runPracticeTool(args, c?.projectId),
+  sales_outreach: (args, c) => (require('../../outreach/outreachTool') as typeof import('../../outreach/outreachTool')).runOutreachTool(args, c?.projectId),
   open_widget: (args, c) => (require('../../widgets/host/widgetTool') as typeof import('../../widgets/host/widgetTool')).runWidgetTool(args, c),
   open_in_vscode: (args) => (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args),
 };

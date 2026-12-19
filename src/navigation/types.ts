@@ -26,6 +26,10 @@ export type RootStackParamList = {
   OfflineLibrary: undefined;
   OfflineFeed: undefined;
   WidgetDesigner: undefined;
+  /** Combined screens with tabs. Each reuses existing tools; `tab` opens at one of them. */
+  WidgetStudio: { tab?: string } | undefined;
+  CodeWorkspace: { tab?: string } | undefined;
+  DocumentsWorkspace: { tab?: string } | undefined;
   /** One widget on its own screen: an instance already open elsewhere, or a new one of a widget. */
   Widget: { instanceId?: string; widgetId?: string } | undefined;
   Database: undefined;
@@ -75,6 +79,9 @@ export type RootStackParamList = {
   Artifacts: { artifactId?: string; draft?: { title: string; text: string }; projectId?: string } | undefined;
   Share: { text?: string; file?: SharedFile };
   Skills: undefined;
+  McpServers: undefined;
+  Outreach: { projectId?: string } | undefined;
+  Help: undefined;
   Schedule: undefined;
   GitHub: undefined;
   Approvals: undefined;

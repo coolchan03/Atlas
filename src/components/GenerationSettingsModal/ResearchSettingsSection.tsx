@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../theme';
+import { FONT_SIZE } from '../../constants';
 
 export type ResearchDepth = 'quick' | 'deep';
 
@@ -84,15 +85,15 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   iconBox: { width: 35, height: 35, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
   description: { flex: 1 },
-  title: { fontSize: 15, fontWeight: '600' },
-  hint: { fontSize: 12, lineHeight: 17, marginTop: 3 },
+  title: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' },
+  hint: { fontSize: FONT_SIZE.small, lineHeight: 17, marginTop: 3 },
   depthContainer: { paddingTop: 13, paddingLeft: 2, gap: 8 },
-  caption: { fontSize: 12, fontWeight: '600' },
+  caption: { fontSize: FONT_SIZE.small, fontWeight: '400' },
   depthButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   depthButton: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10,
     borderRadius: 9, minHeight: 40,
   },
-  optionText: { fontSize: 12, fontWeight: '600' },
+  optionText: { fontSize: FONT_SIZE.small, fontWeight: '400' },
 });

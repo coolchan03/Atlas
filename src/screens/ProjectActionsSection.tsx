@@ -4,6 +4,7 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { Button } from '../components/Button';
 import { elaborateProject, startBookFromProject, summarizeProject } from '../writing/projectActions';
+import { runBook } from '../book/bookRun';
 import { openResumedCoding } from '../coding/resumeCodingProject';
 import { useProjectStore } from '../stores/projectStore';
 
@@ -30,7 +31,14 @@ export const ProjectActionsSection: React.FC<Props> = ({ projectId }) => {
       if (action === 'summary') setResult(await summarizeProject(projectId));
       else if (action === 'elaborate') setResult(await elaborateProject(projectId));
       else if (action === 'resume') setResult(await resume(projectId));
-      else setResult((await startBookFromProject(projectId)).message);
+      else {
+        const started = await startBookFromProject(projectId);
+        if (started.runId) {
+          // Start writing straight away; the Write a book card shows the stage and progress.
+          void runBook(started.runId).catch(() => undefined);
+          setResult(`${started.message.replace(' Add it to the overnight plan to have it written overnight.', '')} Writing has started; progress shows in the Write a book card.`);
+        } else setResult(started.message);
+      }
     } catch (e) {
       setResult(e instanceof Error ? e.message : 'Something went wrong.');
     } finally {

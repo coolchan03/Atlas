@@ -22,6 +22,20 @@ it('searches the Tools library, favorites a tool, and pins it to Home or to a pr
   const { useWidgetInstances, pinnedIn } = require('../../src/widgets/host/instances');
   const view = rtl.render(React.createElement(ToolsLibraryScreen));
   expect(view.getByTestId('tools-library')).toBeTruthy();
+  // The combined tools are in the library; the separate entries they replaced are not.
+  expect(view.getByTestId('tools-item-app:CodeWorkspace')).toBeTruthy();
+  expect(view.getByTestId('tools-item-app:DocumentsWorkspace')).toBeTruthy();
+  expect(view.getByTestId('tools-item-app:WidgetStudio')).toBeTruthy();
+  expect(view.queryByTestId('tools-item-app:MyPractice')).toBeNull();
+  // Unusual tools are folded away from the main groups until opened.
+  expect(view.getByTestId('tools-unusual')).toBeTruthy();
+  expect(view.queryByTestId('tools-item-app:Journal')).toBeNull();
+  rtl.fireEvent.press(view.getByTestId('tools-unusual-toggle'));
+  expect(view.getByTestId('tools-item-app:Journal')).toBeTruthy();
+  expect(view.getByTestId('tools-item-app:TimeCapsule')).toBeTruthy();
+  expect(view.getByTestId('tools-item-app:People')).toBeTruthy();
+  expect(view.getByTestId('tools-item-app:DrugReference')).toBeTruthy();
+  expect(view.getByTestId('tools-item-app:FieldGuides')).toBeTruthy();
   rtl.fireEvent.changeText(view.getByTestId('tools-search'), 'model manager');
   expect(view.getByTestId('tools-item-app:ModelManager')).toBeTruthy();
   rtl.fireEvent.changeText(view.getByTestId('tools-search'), 'zzqx nothing');

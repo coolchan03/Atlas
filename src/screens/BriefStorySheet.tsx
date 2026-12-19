@@ -6,6 +6,7 @@ import { AppSheet } from '../components/AppSheet';
 import { AVOID_SUGGESTIONS, storyKinds } from '../atlasTools/newsSources';
 import { BRIEF_PROJECT, useBriefPrefs } from '../atlasTools/dailyBrief';
 import { useStudyStore, type StudyResult } from '../study/engine';
+import { FONT_SIZE } from '../constants';
 
 type Story = NonNullable<StudyResult['headlines']>[number];
 
@@ -63,5 +64,5 @@ const styles = StyleSheet.create({
   body: { paddingBottom: 12 },
   story: { paddingHorizontal: 20, paddingBottom: 7 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 20 },
-  label: { fontSize: 16, flexShrink: 1 },
+  label: { fontSize: FONT_SIZE.subtitle, flexShrink: 1 },
 });

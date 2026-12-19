@@ -5,6 +5,7 @@ import type { ThemeColors } from '../../theme';
 import { useAppStore } from '../../stores';
 import { offGridOn } from '../../atlasTools/offGrid';
 import { checkForUpdate, downloadAndInstall, installedBuild, UpdateCancelled, type UpdateInfo } from '../../services/appUpdate';
+import { FONT_SIZE } from '../../constants';
 
 const mb = (n: number) => `${Math.max(1, Math.round(n / 1e6))} MB`;
 
@@ -90,10 +91,10 @@ const makeStyles = (colors: ThemeColors) => {
   const button = { borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 };
   return {
     card: { backgroundColor: colors.surface, borderRadius: 10, padding: 14, marginBottom: 12 },
-    title: { color: colors.text, fontSize: 15, fontWeight: '400' as const },
-    body: { color: colors.textSecondary, fontSize: 13, marginTop: 4 },
-    status: { color: colors.text, fontSize: 13, marginTop: 6 },
-    statusError: { color: colors.error, fontSize: 13, marginTop: 6 },
+    title: { color: colors.text, fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' as const },
+    body: { color: colors.textSecondary, fontSize: FONT_SIZE.compact, marginTop: 4 },
+    status: { color: colors.text, fontSize: FONT_SIZE.compact, marginTop: 6 },
+    statusError: { color: colors.error, fontSize: FONT_SIZE.compact, marginTop: 6 },
     buttons: { flexDirection: 'row' as const, gap: 8, marginTop: 8, alignItems: 'center' as const },
     primaryButton: { ...button, backgroundColor: colors.primary },
     primaryButtonText: { color: colors.background, fontWeight: '400' as const },
@@ -102,9 +103,9 @@ const makeStyles = (colors: ThemeColors) => {
     checkButton: { ...button, borderWidth: 1, borderColor: colors.primary },
     link: { color: colors.primary },
     notes: { marginTop: 8 },
-    notesToggle: { color: colors.primary, fontSize: 13 },
-    notesText: { color: colors.textMuted, fontSize: 12, marginTop: 6 },
+    notesToggle: { color: colors.primary, fontSize: FONT_SIZE.compact },
+    notesText: { color: colors.textMuted, fontSize: FONT_SIZE.small, marginTop: 6 },
     autoRow: { flexDirection: 'row' as const, alignItems: 'center' as const, marginTop: 10 },
-    autoText: { flex: 1, color: colors.textSecondary, fontSize: 12, paddingRight: 8 },
+    autoText: { flex: 1, color: colors.textSecondary, fontSize: FONT_SIZE.small, paddingRight: 8 },
   };
 };

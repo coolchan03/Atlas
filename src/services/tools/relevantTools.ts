@@ -20,6 +20,9 @@ function reachesSomeone(message: string): boolean {
   return SEND_MESSAGE.test(message) || REACH_VERB.test(message);
 }
 
+/** A message about GitHub or a repository: repo files, branches, pull requests, publishing and Actions. */
+const REPO_TALK = /\b(github|git ?hub|git repo|repo|repository|pull request|\bpr\b|merge|branch|commit|push|pull|upload|download|publish|release|workflow|actions?|pages)\b/i;
+
 const TRIGGERS: Record<string, RegExp> = {
   manage_document: /\b(file|read|open|document|pdf|txt|csv|note|notes|contents?|spreadsheet|excel|word|powerpoint|save|write|edit|create|attachment|attached)\b/i,
   activate_skill: /./, // the model chooses from the enabled skill catalog for this task
@@ -91,6 +94,18 @@ const TRIGGERS: Record<string, RegExp> = {
   read_spreadsheet: /\b(csv|spreadsheet|excel|xlsx|sheet|rows?|columns?)\b/i,
   clipboard_copy: /\b(clipboard|copy)\b/i,
   share_text: /\b(share|share sheet)\b/i,
+  // Reading tools (github_repos, github_list, github_read, github_prs, github_runs, github_workflows,
+  // github_status, github_account_repos) have no trigger, so a GitHub project always has them on offer.
+  // The changing tools below are kept only when the message is about GitHub or a repo.
+  github_write: REPO_TALK,
+  github_upload: REPO_TALK,
+  github_download: REPO_TALK,
+  github_pull: REPO_TALK,
+  github_publish: REPO_TALK,
+  github_open_pr: REPO_TALK,
+  github_merge_pr: REPO_TALK,
+  github_run_workflow: REPO_TALK,
+  github_create_repo: REPO_TALK,
 };
 
 /** Tools worth sending with this message. `used` are tool names already used in the chat. */

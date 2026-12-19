@@ -49,6 +49,10 @@ const OPENED_ELSEWHERE: Record<string, string> = {
   RecordingDetail: 'Recorder', TeamDetail: 'Teams', DocumentPreview: 'a chat or file', CodePreview: 'a code block',
   Widget: 'any tool', Compose: 'a chat (compose request)', Share: 'sharing into the app', Call: 'Voice call settings and a chat',
   HowTo: 'How-to steps in GitHub (it forwards there)',
+  // Tools that moved inside a combined workspace screen; their old routes still open for saved links.
+  MyPractice: 'Business projects (My practice)', PdfForms: 'Documents workspace', Presentations: 'Documents workspace', Database: 'Documents workspace',
+  CodeSandbox: 'Code workspace', CodingRules: 'Code workspace', CanvasWidget: 'Widgets workspace', WidgetDesigner: 'Widgets workspace',
+  WidgetStudio: 'Widgets workspace', CodeWorkspace: 'Code workspace', DocumentsWorkspace: 'Documents workspace',
   Crossword: 'a Learn a language unit (needs the unit)', WordSearch: 'a Learn a language unit (needs the unit)',
 };
 

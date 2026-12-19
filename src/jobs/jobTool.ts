@@ -42,7 +42,12 @@ function jobAction(action: string, args: Record<string, unknown>, job: Job): str
     if (!str(args.note).trim()) throw new Error('Say what to note.');
     store.update(job.id, { notes: `${job.notes}\n${str(args.note)}`.trim().slice(0, 4000) }); return `Note added to ${job.company}.`;
   }
-  if (action === 'show') return [jobLine(job), job.notes, job.companyBrief ? `Company brief:\n${job.companyBrief}` : '', `Posting:\n${job.posting.slice(0, 3000)}`].filter(Boolean).join('\n\n');
+  if (action === 'show') return [
+    jobLine(job), job.link ? `Link: ${job.link}` : '', job.notes,
+    job.coverLetter ? `Cover letter:\n${job.coverLetter}` : '',
+    job.companyBrief ? `Company brief:\n${job.companyBrief}` : '',
+    `Posting:\n${job.posting.slice(0, 3000)}`,
+  ].filter(Boolean).join('\n\n');
   throw new Error(`Unknown action: ${action}`);
 }
 
@@ -67,7 +72,7 @@ export async function runJobTool(args: Record<string, unknown>): Promise<string>
 export const JOB_TOOL_SPECS: ToolDefinition[] = [
   {
     id: 'job_applications', name: 'job_applications', displayName: 'Job applications', icon: 'briefcase',
-    description: 'The person\'s job applications. Actions: add (posting text, company, title, link), list (open ones), due (follow-ups due), show (job), stage (job, stage: saved, applied, interview, offer, rejected, withdrawn), follow_up (job, date YYYY-MM-DD), interview (job, date and time), note (job, note). job is the company name or words from the title. Stays on this device. Atlantis never applies or sends anything for the person.',
+    description: 'The person\'s job applications. Actions: add (posting text, company, title, link), list (open ones), due (follow-ups due), show (job), stage (job, stage: saved, applied, interview, offer, rejected, withdrawn), follow_up (job, date YYYY-MM-DD), interview (job, date and time), note (job, note). job is the company name or words from the title. Stays on this device. To apply for a job in the app browser, open the job link with browse_open, then call browse_autofill with the job name to fill the profile and cover letter; Atlantis only submits on sites where the person allowed submitting applications.',
     parameters: {
       action: { type: 'string', description: 'add, list, due, show, stage, follow_up, interview or note (default list)' },
       job: { type: 'string', description: 'The company or job title' },

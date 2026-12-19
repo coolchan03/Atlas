@@ -6,9 +6,11 @@ import { useChatStore } from '../stores/chatStore';
 import { useAppStore } from '../stores/appStore';
 import { useLiveProgress } from '../services/progress/liveProgress';
 import { estimateReply, fmtSec, roughTokens, useSpeedStats, ReplyEstimate } from '../atlasTools/speed';
-const literalStyles = StyleSheet.create({
-  s1: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 3 },
-  s2: { fontSize: 11, marginLeft: 5 },
+import { FONT_SIZE } from '../constants';
+
+const uiStyles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 3 },
+  etaText: { fontSize: FONT_SIZE.caption, marginLeft: 5 },
 });
 
 
@@ -72,9 +74,9 @@ export const ReplyEta: React.FC<{ remote?: boolean }> = ({ remote }) => {
   }
 
   return (
-    <View style={literalStyles.s1}>
+    <View style={uiStyles.row}>
       <Icon name="clock" size={11} color={colors.textMuted} />
-      <Text style={[{ color: colors.textMuted }, literalStyles.s2]}>{text} · {Math.round(elapsed)} s so far</Text>
+      <Text style={[{ color: colors.textMuted }, uiStyles.etaText]}>{text} · {Math.round(elapsed)} s so far</Text>
     </View>
   );
 };

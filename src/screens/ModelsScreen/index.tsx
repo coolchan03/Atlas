@@ -1,3 +1,4 @@
+import { useInWideFrame } from '../../components/WideFrameContext';
 import { useLayoutClass } from '../../hooks/useLayoutClass';
 import React, { useCallback, useRef } from 'react';
 import { OfflineNote } from '../../components/OfflineNote';
@@ -8,7 +9,7 @@ import { MainTabParamList } from '../../navigation/types';
 import Icon from 'react-native-vector-icons/Feather';
 import { AttachStep } from 'react-native-spotlight-tour';
 import { CustomAlert, hideAlert } from '../../components/CustomAlert';
-import { RECOMMENDED_MODELS } from '../../constants';
+import { RECOMMENDED_MODELS, SPACING } from '../../constants';
 import { useTheme, useThemedStyles } from '../../theme';
 import { useModelsScreen } from './useModelsScreen';
 import { createStyles } from './styles';
@@ -18,13 +19,15 @@ import { ImageModelsTab } from './ImageModelsTab';
 import { MissingFeatureForTab } from '../../components/MissingFeatureNote';
 import { TranscriptionModelsTab } from './TranscriptionModelsTab';
 import { useSlot, SLOTS } from '../../bootstrap/slotRegistry';
-const literalStyles = StyleSheet.create({
-  s1: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto', marginRight: 8 },
-  s2: { marginLeft: 6, fontWeight: '600' },
+const uiStyles = StyleSheet.create({
+  downloadManagerRow: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto', marginRight: SPACING.sm },
+  myModelsTitle: { marginLeft: 6, fontWeight: '400' },
 });
 
 
+// eslint-disable-next-line complexity -- the screen renders the header, tabs and model detail.
 export const ModelsScreen: React.FC = () => {
+  const inWideFrame = useInWideFrame();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const vm = useModelsScreen();
@@ -82,15 +85,15 @@ export const ModelsScreen: React.FC = () => {
       <View style={isShowingDetail ? collapsedStyle.hidden : undefined}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>Models</Text>
+          {!inWideFrame && <Text style={styles.title}>Models</Text>}
           <TouchableOpacity
-            style={[styles.downloadManagerButton, literalStyles.s1]}
+            style={[styles.downloadManagerButton, uiStyles.downloadManagerRow]}
             onPress={() => vm.navigation.navigate('MyModels')}
             testID="my-models"
             accessibilityLabel="My models: delete, move to SD card, add vision file"
           >
             <Icon name="hard-drive" size={18} color={colors.text} />
-            <Text style={[{ color: colors.text }, literalStyles.s2]}>My models</Text>
+            <Text style={[{ color: colors.text }, uiStyles.myModelsTitle]}>My models</Text>
           </TouchableOpacity>
           <AttachStep index={10}>
             <TouchableOpacity

@@ -25,10 +25,12 @@ const writeText = (path: string, content: string): Promise<void> => DT.writeFile
 interface Props {
   /** The project whose memory notes are shown. Empty for the default project. */
   projectId?: string;
+  /** Shown inside a tab of another screen: no top inset and no header of its own. */
+  embedded?: boolean;
 }
 
 /** Edits the project's CODING_RULES.md, shows its memory notes, and lists drafts waiting for approval. */
-export const CodingRulesScreen: React.FC<Props> = ({ projectId = '' }) => {
+export const CodingRulesScreen: React.FC<Props> = ({ projectId = '', embedded = false }) => {
   const styles = useThemedStyles(createStyles);
   const [rules, setRules] = useState('');
   const [memory, setMemory] = useState<string[]>([]);
@@ -58,8 +60,8 @@ export const CodingRulesScreen: React.FC<Props> = ({ projectId = '' }) => {
 
   const wide = useWideLayout();
   return (
-    <SafeAreaView style={styles.fill} edges={['top']}>
-      <ScreenHeader title="Coding rules" />
+    <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
+      {!embedded && <ScreenHeader title="Coding rules" />}
       <ScrollView contentContainerStyle={[styles.body, wide.column]} testID="coding-rules-screen">
         <Text style={styles.meta}>{`Every coding task in this project follows ${CODING_RULES_FILE}.`}</Text>
         <TextInput

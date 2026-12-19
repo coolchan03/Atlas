@@ -11,7 +11,7 @@ import { shownOnly } from '../platform/featureSupport';
 import { SETTINGS_INDEX } from './settingsIndex.generated';
 
 /** Screens added with registerScreen (extraScreens.ts) are not in RootStackParamList, so they are named here. */
-type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper' | 'Telegram' | 'PhoneDocuments';
+type RegisteredRoute = 'Jobs' | 'MyPractice' | 'Watchers' | 'GameSheets' | 'CanvasWidget' | 'PdfForms' | 'Ontology' | 'LiteratureReview' | 'HowTo' | 'LessonCards' | 'LookUp' | 'QuickAnswer' | 'FolderHelper' | 'Telegram' | 'PhoneDocuments' | 'WidgetStudio' | 'CodeWorkspace' | 'DocumentsWorkspace';
 interface Destination { title: string; route: keyof RootStackParamList | RegisteredRoute; params?: object; icon: string; keywords: string }
 
 /** Screens and settings pages, with the words people use for them. */
@@ -31,14 +31,14 @@ const DESTINATIONS: Destination[] = [
   { title: 'Downloads', route: 'DownloadManager', icon: 'download', keywords: 'download progress models queue' },
   { title: 'My models', route: 'MyModels', icon: 'layers', keywords: 'downloaded models speed test delete' },
   { title: 'Image gallery', route: 'Gallery', icon: 'image', keywords: 'pictures generated images photos' },
-  { title: 'Presentations', route: 'Presentations', icon: 'monitor', keywords: 'slides powerpoint pptx pdf deck' },
+  { title: 'Documents workspace', route: 'DocumentsWorkspace', icon: 'file-text', keywords: 'documents document editor write edit word powerpoint slides pptx presentation deck pdf form fill database sqlite tables query browser' },
   { title: 'Maps', route: 'Maps', icon: 'map', keywords: 'offline map places navigation' },
   { title: 'Read aloud', route: 'ReadAloud', icon: 'volume-2', keywords: 'text to speech tts read document pdf speak voice listen' },
   { title: 'Music studio', route: 'MusicStudio', icon: 'music', keywords: 'compose instrumental background music tune' },
   { title: 'Compass', route: 'Compass', icon: 'compass', keywords: 'direction north sensor' },
   { title: 'Emergency mode', route: 'Emergency', icon: 'alert-triangle', keywords: 'sos survival first aid help flashlight' },
   { title: 'Offline feed', route: 'OfflineFeed', icon: 'rss', keywords: 'feed posts channels generated offline fiction model' },
-  { title: 'Coding rules', route: 'CodingRules', icon: 'code', keywords: 'coding rules memory project dependencies approve lockfile' },
+  { title: 'Code workspace', route: 'CodeWorkspace', icon: 'code', keywords: 'coding rules memory project dependencies approve lockfile code editor sandbox javascript playground terminal how to github guide steps commands push pull build apk publish site' },
   { title: 'Learning path', route: 'LearningPath', icon: 'map', keywords: 'learning path goal weeks plan checkpoints prerequisites study' },
   { title: 'Resume tools', route: 'ResumeTools', icon: 'file-text', keywords: 'resume cv review keywords job posting about me' },
   { title: 'Offline library', route: 'OfflineLibrary', icon: 'book-open', keywords: 'wikipedia zim kiwix books packs offline reference emergency knowledge download' },
@@ -103,17 +103,12 @@ const DESTINATIONS: Destination[] = [
   { title: 'Documents', route: 'PhoneDocuments', icon: 'file', keywords: 'documents files pdf forms ask a document project files knowledge base artifacts' },
   { title: 'Quick answer', route: 'QuickAnswer', icon: 'zap', keywords: 'quick answer what is who is how do i google search web fast short sources cite facts look up question' },
   { title: 'Look up a picture', route: 'LookUp', icon: 'crop', keywords: 'circle to search screenshot photo picture select copy text ocr lens identify what is this' },
-  { title: 'PDF forms', route: 'PdfForms', icon: 'file-text', keywords: 'pdf form fill fields fillable application save copy' },
   { title: 'Watchers', route: 'Watchers', icon: 'eye', keywords: 'watch monitor page changes github repo youtube channel earnings competitor news alerts' },
   { title: 'Game sheets and dice', route: 'GameSheets', icon: 'hexagon', keywords: 'dnd dungeons dragons tabletop rpg character sheet dice roll game master gm text adventure' },
-  { title: 'Make a widget', route: 'CanvasWidget', icon: 'layers', keywords: 'canvas widget designer make build kwgt home screen design layers shapes progress ring weather battery clock tap action launcher uv playlist shuffle news starter music notifications tasker' },
-  { title: 'Widget designer', route: 'WidgetDesigner', icon: 'layout', keywords: 'widget home screen simple colors background launcher' },
+  { title: 'Widgets', route: 'WidgetStudio', icon: 'layers', keywords: 'widget designer canvas make build kwgt home screen design layers shapes colors background progress ring weather battery clock tap action launcher uv playlist shuffle news starter music notifications tasker' },
   { title: 'People, projects and places', route: 'Ontology', icon: 'share-2', keywords: 'ontology map graph entities people projects places links relationships knowledge' },
   { title: 'People', route: 'People', icon: 'users', keywords: 'crm contacts keep in touch friends follow up birthday reminders relationships' },
   { title: 'Literature review', route: 'LiteratureReview', icon: 'book', keywords: 'papers literature review research citations sources compare table academic' },
-  { title: 'How-to steps in GitHub', route: 'GitHub', params: { howTo: true }, icon: 'help-circle', keywords: 'how to guide steps commands push pull build apk windows publish site' },
-  { title: 'Code sandbox', route: 'CodeSandbox', icon: 'terminal', keywords: 'javascript run code playground sandbox script' },
-  { title: 'Database browser', route: 'Database', icon: 'database', keywords: 'sqlite database tables sql query db file' },
   { title: 'Telegram', route: 'Telegram', icon: 'send', keywords: 'telegram phone message remote approve approvals whatsapp signal bot chat from phone away' },
   { title: 'GitHub', route: 'GitHub', icon: 'github', keywords: 'github repo issues pull requests code git' },
   { title: 'Browser', route: 'Browser', icon: 'globe', keywords: 'browser website sign in log in web page agent' },

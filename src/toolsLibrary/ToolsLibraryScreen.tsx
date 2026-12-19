@@ -12,7 +12,8 @@ import { SIZES, SPACING, TYPOGRAPHY, radius, widthClassFor } from '../design/tok
 import { ScreenHeader } from '../components/ScreenHeader';
 import { TOOL_CATEGORIES } from '../widgets/host/types';
 import { pinnedIn, useWidgetInstances } from '../widgets/host/instances';
-import { KIND_FILTERS, filterCatalog, groupByCategory, pickByIds, type LibraryItem, type LibraryKind } from './catalog';
+import { Fold } from '../components/Fold';
+import { KIND_FILTERS, filterCatalog, groupByCategory, isUnusual, isUsable, pickByIds, type LibraryItem, type LibraryKind } from './catalog';
 import { ToolRow } from './ToolRow';
 import { WidgetsShelf } from './WidgetsShelf';
 import { openLibraryItem, togglePin, useToolsLibrary } from './useToolsLibrary';
@@ -37,6 +38,7 @@ export const ToolsLibraryScreen: React.FC = () => {
   const pinnedHere = useMemo(() => new Set(pinnedIn(instances, place).map((i) => i.widgetId)), [instances, place]);
   const shown = filterCatalog(items, { query, kind });
   const browsing = !query.trim() && (kind === 'all');
+  const unusual = items.filter((i) => isUnusual(i) && isUsable(i));
 
   const row = (item: LibraryItem) => (
     <View key={item.id} style={{ width: `${100 / columns}%` }}>
@@ -79,6 +81,12 @@ export const ToolsLibraryScreen: React.FC = () => {
             {group('tools-favorites', 'Favorites', pickByIds(items, favorites))}
             {group('tools-recent', 'Recently used', pickByIds(items, recent).slice(0, 6))}
             {groupByCategory(items, TOOL_CATEGORIES).map((g) => group(`tools-category-${g.id}`, g.label, g.items))}
+            {unusual.length ? (
+              <Fold title="Unusual tools" testID="tools-unusual">
+                <Text style={[styles.note, { color: colors.textSecondary }]}>Knitting and stitching guides, time capsule, journal, people to keep in touch with and drug labels. Kept here, out of the main list.</Text>
+                <View style={styles.group}>{group('tools-unusual-list', 'Unusual tools', unusual)}</View>
+              </Fold>
+            ) : null}
             <Text style={[styles.note, { color: colors.textMuted }]}>Agent tools, skills and agents are under the filters at the top.</Text>
           </>
         ) : shown.length ? group('tools-results', `${shown.length} found`, shown) : (

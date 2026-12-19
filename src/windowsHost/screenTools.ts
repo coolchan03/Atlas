@@ -48,6 +48,14 @@ export async function runScreenTool(name: string, args: Record<string, unknown>)
     }
     if (name === 'screen_type') return `Typed ${(await call('screen:type', { text: args.text })).typed} characters into the focused field.`;
     if (name === 'screen_key') return `Pressed ${(await call('screen:key', { combo: args.keys })).pressed}.`;
+    if (name === 'screen_scroll') {
+      const r = await call('screen:scroll', { direction: args.direction, times: args.times, x: args.x, y: args.y });
+      return `Scrolled ${r.scrolled} ${r.times} notch${r.times === 1 ? '' : 'es'}.`;
+    }
+    if (name === 'screen_drag') {
+      const r = await call('screen:drag', { fromX: args.fromX, fromY: args.fromY, toX: args.toX, toY: args.toY });
+      return `Dragged from ${r.fromX},${r.fromY} to ${r.toX},${r.toY}. Look at the screen again before the next action.`;
+    }
   } catch (e) {
     return `That did not happen: ${e instanceof Error ? e.message : String(e)}`;
   }
@@ -80,6 +88,26 @@ export const SCREEN_TOOL_SPECS: ToolDefinition[] = [
     id: 'screen_key', name: 'screen_key', displayName: 'Press keys', icon: 'command', windowsOnly: true,
     description: 'Press a key or shortcut in the active window: Enter, Tab, Esc, arrows, F1 to F12, or ctrl/shift/alt with a letter or digit, e.g. ctrl+s.',
     parameters: { keys: { type: 'string', description: 'The key or shortcut, e.g. ctrl+s', required: true } },
+  },
+  {
+    id: 'screen_scroll', name: 'screen_scroll', displayName: 'Scroll on the screen', icon: 'arrow-down', windowsOnly: true,
+    description: 'Scroll the mouse wheel in the active window, or at a point on the screen (give x and y from the last look). Runs only when the person allowed screen control in a chat.',
+    parameters: {
+      direction: { type: 'string', description: 'up or down', enum: ['up', 'down'], required: true },
+      times: { type: 'number', description: 'How many notches to scroll, 1 to 20 (default 3)' },
+      x: { type: 'number', description: 'Screen x to scroll at, with y; from the last look' },
+      y: { type: 'number', description: 'Screen y to scroll at, with x; from the last look' },
+    },
+  },
+  {
+    id: 'screen_drag', name: 'screen_drag', displayName: 'Drag on the screen', icon: 'move', windowsOnly: true,
+    description: 'Drag with the left mouse button from one point to another on the screen: moving a slider, selecting text or moving a window. Both points come from the last look, which must be under two minutes old. Runs only in a chat where the person has allowed screen control.',
+    parameters: {
+      fromX: { type: 'number', description: 'Screen x where the drag starts', required: true },
+      fromY: { type: 'number', description: 'Screen y where the drag starts', required: true },
+      toX: { type: 'number', description: 'Screen x where the drag ends', required: true },
+      toY: { type: 'number', description: 'Screen y where the drag ends', required: true },
+    },
   },
 ];
 

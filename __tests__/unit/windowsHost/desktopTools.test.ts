@@ -49,10 +49,14 @@ it('does nothing while screen control is off, and passes the switch and the appr
 
 it('is a Windows tool that asks first, reached through the tool dispatcher', async () => {
   const ids = AVAILABLE_TOOLS.map((t) => t.id);
-  for (const id of ['screen_look', 'screen_click', 'screen_type', 'screen_key', 'open_in_vscode']) {
+  for (const id of ['screen_look', 'screen_click', 'screen_type', 'screen_key', 'screen_scroll', 'screen_drag', 'open_in_vscode']) {
     expect(ids).toContain(id);
     expect(classifyTool(id)).toBe('write');
   }
+  replies['screen:scroll'] = { scrolled: 'down', times: 3 };
+  expect(await runScreenTool('screen_scroll', { direction: 'down' })).toBe('Scrolled down 3 notches.');
+  replies['screen:drag'] = { fromX: 10, fromY: 20, toX: 100, toY: 80 };
+  expect(await runScreenTool('screen_drag', { fromX: 10, fromY: 20, toX: 100, toY: 80 })).toContain('Dragged from 10,20 to 100,80');
   replies['screen:key'] = { pressed: 'ctrl+s' };
   const r = await executeToolCall({ name: 'screen_key', arguments: { keys: 'ctrl+s' } });
   expect(r.error).toBeUndefined();

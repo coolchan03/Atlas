@@ -17,6 +17,7 @@ import { useAppStore } from '../stores';
 import { NAV_ITEMS, resolveShellNav, type NavItem } from '../utils/navBar';
 import { go, goTab, openEmergency } from '../shell/destinations';
 import { DesktopSidebar } from '../navigation/DesktopSidebar';
+import { ProjectsSidebar } from './ProjectsSidebar';
 import { useCurrentRoute } from './useCurrentRoute';
 import { isScreenShown } from '../platform/featureSupport';
 
@@ -36,8 +37,16 @@ export const DesktopNav: React.FC = () => {
   const route = useCurrentRoute();
   const items = useMemo(() => {
     const { visible } = resolveShellNav(navBar, shell.destinations);
-    return visible.map((id) => NAV_ITEMS.find((i) => i.id === id)).filter((i): i is NavItem => !!i);
+    const list = visible.map((id) => NAV_ITEMS.find((i) => i.id === id)).filter((i): i is NavItem => !!i);
+    // Settings stays in the Windows sidebar even when a saved bar arrangement hides it (for example one made on a phone).
+    if (!list.some((i) => i.id === 'settings')) {
+      const settings = NAV_ITEMS.find((i) => i.id === 'settings');
+      if (settings) list.push(settings);
+    }
+    return list;
   }, [navBar, shell.destinations]);
+  // While the person is in Projects (the list or a project page), the sidebar shows the projects list instead of the chats.
+  const inProjects = !!route?.name && (route.name === 'ProjectsTab' || route.name.startsWith('Project'));
   const collapsed = shell.navCollapsed;
   const rowStyle = (active: boolean) => ({ pressed, hovered, focused }: HoverState) => [
     collapsed ? styles.railItem : styles.item,
@@ -84,7 +93,7 @@ export const DesktopNav: React.FC = () => {
       </View>
       {collapsed ? <View style={styles.fill} /> : (
         <View style={[styles.fill, styles.chats, { borderColor: colors.border }]}>
-          <DesktopSidebar />
+          {inProjects ? <ProjectsSidebar /> : <DesktopSidebar />}
         </View>
       )}
       {isScreenShown('Emergency') && (

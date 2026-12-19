@@ -3,6 +3,7 @@ import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Card } from '../../components';
 import { useTheme } from '../../theme';
 import { restoreFromTrash, trashItemRecoverable, TRASH_DAYS, useTrash } from '../../trash/trash';
+import { FONT_SIZE } from '../../constants';
 
 /** Chats and courses deleted in the last days, with Restore. Protected and private items are never listed (their deletion is permanent). */
 export const RecentlyDeletedSection: React.FC = () => {
@@ -36,7 +37,7 @@ export const RecentlyDeletedSection: React.FC = () => {
 
 const styles = StyleSheet.create({
   card: { marginHorizontal: 16, marginBottom: 12 },
-  title: { fontSize: 16 },
+  title: { fontSize: FONT_SIZE.subtitle },
   note: { marginTop: 4, marginBottom: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
   grow: { flex: 1 },

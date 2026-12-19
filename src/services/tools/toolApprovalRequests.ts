@@ -10,12 +10,24 @@ import { setToolAllowedForChat, useToolApprovals } from './toolApprovals';
 /** once: run this call only. chat: run it and allow this tool for the chat from now on. deny: do not run it. */
 export type ToolApprovalDecision = 'once' | 'chat' | 'always' | 'deny';
 
+export interface ToolApprovalItem {
+  tool: string;
+  risk: ToolRiskClass;
+  inputSummary: string;
+  /** False for send tools and tools on a token-protected MCP server: the prompt hides "Always allow". */
+  allowAlways: boolean;
+}
+
 export interface ToolApprovalRequest {
   id: string;
   tool: string;
   risk: ToolRiskClass;
   chatId: string | undefined;
   inputSummary: string;
+  /** False for send tools and tools on a token-protected MCP server: the prompt hides "Always allow". */
+  allowAlways: boolean;
+  /** Set when one reply asked for several tools: the prompt lists all of them and answers once. */
+  items?: ToolApprovalItem[];
 }
 
 interface ToolApprovalRequestState {
@@ -48,13 +60,27 @@ export function askForToolApproval(request: Omit<ToolApprovalRequest, 'id'>, sig
   });
 }
 
+/**
+ * One prompt for several tool calls in the same reply. The person answers once for the whole list. "Always allow" is
+ * offered only when every call in the list may be always allowed (no send tools, no token-protected MCP servers).
+ */
+export function askForToolBatch(items: ToolApprovalItem[], chatId: string | undefined, signal?: AbortSignal): Promise<ToolApprovalDecision> {
+  const allowAlways = items.length > 0 && items.every((item) => item.allowAlways && item.risk !== 'send');
+  return askForToolApproval({ tool: items[0].tool, risk: items[0].risk, chatId, inputSummary: '', allowAlways, items }, signal);
+}
+
 /** The prompt's buttons call this. 'chat' also allows the tool for that chat, so later calls run without a prompt. */
 export function answerToolApproval(id: string, decision: ToolApprovalDecision): void {
   const settle = waiting.get(id);
   if (!settle) return;
   const request = useToolApprovalRequests.getState().pending.find((r) => r.id === id);
-  if (decision === 'chat' && request?.chatId) setToolAllowedForChat(request.chatId, request.tool, true);
-  // Always is offered only for tools that stay on the phone; a send tool asks every time, so it is never remembered here.
-  if (decision === 'always' && request && request.risk !== 'send') useToolApprovals.getState().allowAlways(request.tool);
+  const items = request?.items?.length ? request.items : request ? [{ tool: request.tool, risk: request.risk, inputSummary: request.inputSummary, allowAlways: request.allowAlways }] : [];
+  if (decision === 'chat' && request?.chatId) {
+    for (const item of items) setToolAllowedForChat(request.chatId, item.tool, true);
+  }
+  // Always is offered only for tools that stay on the phone; a send tool or a token-protected MCP server asks every time.
+  if (decision === 'always' && request?.allowAlways) {
+    for (const item of items) if (item.allowAlways && item.risk !== 'send') useToolApprovals.getState().allowAlways(item.tool);
+  }
   settle(decision);
 }

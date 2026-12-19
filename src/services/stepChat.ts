@@ -54,7 +54,7 @@ export async function runStepsInChat(conversationId: string, text: string): Prom
           onPlan: saveUser,
           onProgress: (done, total, title) => ctl.progress({ stage: title, completed: done, total }),
           tool: async (name, args) => {
-            const call = { id: `step-${Date.now()}`, name, arguments: args, context: { projectId, conversationId }, signal: abort.signal };
+            const call = { id: `step-${Date.now()}`, name, arguments: args, context: { projectId, conversationId, userMessage: text }, signal: abort.signal };
             const result = await runGatedTool(call, conversationId, () => executeToolCall(call));
             if (result.error) throw new Error(result.error);
             return result.content;

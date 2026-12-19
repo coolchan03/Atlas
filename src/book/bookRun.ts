@@ -63,6 +63,11 @@ const driving = new Set<string>();
 export const pauseBook = (id: string): void => { if (driving.has(id)) stopped.add(id); };
 export const isBookDriving = (id: string): boolean => driving.has(id);
 
+/** Busy or empty replies are tried again this many times, so one busy moment does not stop an overnight book. */
+export const BOOK_RETRIES = 2;
+export const BOOK_RETRY_DELAY_MS = 5000;
+export interface RunBookOptions { retries?: number; retryDelayMs?: number }
+
 const BUSY = 'The model is busy writing a chat answer. The book continues when it is free.';
 const ask = (prompt: string): Promise<string> =>
   completeSmallTask([{ id: `book-${Date.now()}`, role: 'user', content: prompt, timestamp: Date.now() }], BUSY);
@@ -96,10 +101,31 @@ async function writeUnit(run: BookRun): Promise<string> {
 }
 
 /**
+ * One unit of work, tried again when the model is busy or writes nothing. A real answer returns at once; a short retry
+ * saves a long overnight run from stopping at a busy moment. The last error is thrown when every try fails.
+ */
+async function writeUnitWithRetry(run: BookRun, opts: RunBookOptions): Promise<string> {
+  const retries = opts.retries ?? BOOK_RETRIES;
+  const delay = opts.retryDelayMs ?? BOOK_RETRY_DELAY_MS;
+  let last: Error = new Error('The model wrote nothing.');
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const text = (await writeUnit(run)).trim();
+      if (text) return text;
+      last = new Error(`The model wrote nothing for ${STAGES[run.stage].title}. Run it again to retry.`);
+    } catch (e) {
+      last = e instanceof Error ? e : new Error(String(e));
+    }
+    if (attempt < retries && delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  throw last;
+}
+
+/**
  * Runs the book until it is finished, paused or fails. Safe to call again after a pause: it carries on from the saved stage and chapter.
  * Resolves with the status it ended on.
  */
-export async function runBook(id: string): Promise<BookStatus> {
+export async function runBook(id: string, opts: RunBookOptions = {}): Promise<BookStatus> {
   const get = () => useBookRuns.getState().runs.find((r) => r.id === id);
   const patch = (c: Partial<BookRun>) => useBookRuns.getState().patch(id, c);
   if (!get() || driving.has(id)) return get()?.status ?? 'failed';
@@ -109,8 +135,7 @@ export async function runBook(id: string): Promise<BookStatus> {
     for (let run = get(); run && run.stage < STAGES.length; run = get()) {
       if (stopped.has(id)) { patch({ status: 'paused' }); return 'paused'; }
       const stage = STAGES[run.stage];
-      const text = (await writeUnit(run)).trim();
-      if (!text) throw new Error(`The model wrote nothing for ${stage.title}. Run it again to retry.`);
+      const text = await writeUnitWithRetry(run, opts);
       const texts = { ...run.texts, [stage.id]: [...(run.texts[stage.id] ?? []), text] };
       let chapters = run.chapters;
       if (stage.id === 'outline') {

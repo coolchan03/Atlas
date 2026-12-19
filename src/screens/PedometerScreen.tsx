@@ -17,7 +17,7 @@ import { useTheme } from '../theme';
 import { useEmergencyColors } from '../atlasTools/offGrid';
 import { ScreenBackground } from '../components/ScreenBackground';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { TYPOGRAPHY, SPACING } from '../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../constants';
 import { fmtDistance, useUnits } from '../atlasTools/units';
 
 const Native: any = NativeModules.AtlasSensor;
@@ -25,17 +25,17 @@ const Native: any = NativeModules.AtlasSensor;
 const STRIDE_M = 0.762;
 const KCAL_PER_STEP = 0.04;
 
-const literalStyles = StyleSheet.create({
-  s1: { flex: 1 },
-  s5: { flex: 1, alignItems: 'center', paddingVertical: 32, paddingHorizontal: 16 },
-  s6: { fontSize: 80 },
-  s7: { marginTop: 4 },
-  s8: { flexDirection: 'row', marginTop: 32, gap: 24, flexWrap: 'wrap', justifyContent: 'center' },
-  s9: { alignItems: 'center', padding: 16, borderRadius: 10, borderWidth: 1, minWidth: 120 },
-  s10: { fontSize: 24, marginTop: 6 },
-  s11: { marginTop: 24, flexDirection: 'row', gap: 12 },
-  s12: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10, alignItems: 'center', flexDirection: 'row', gap: 8, borderWidth: 1 },
-  s13: { fontSize: 15 },
+const uiStyles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { flex: 1, alignItems: 'center', paddingVertical: SPACING.xxl, paddingHorizontal: SPACING.lg },
+  steps: { fontSize: FONT_SIZE.display5xl },
+  subtitle: { marginTop: SPACING.xs },
+  statsRow: { flexDirection: 'row', marginTop: SPACING.xxl, gap: SPACING.xl, flexWrap: 'wrap', justifyContent: 'center' },
+  statCard: { alignItems: 'center', padding: SPACING.lg, borderRadius: 10, borderWidth: 1, minWidth: 120 },
+  statValue: { fontSize: FONT_SIZE.displayLg, marginTop: 6 },
+  controlsRow: { marginTop: SPACING.xl, flexDirection: 'row', gap: SPACING.md },
+  controlButton: { paddingHorizontal: SPACING.xl, paddingVertical: SPACING.md, borderRadius: 10, alignItems: 'center', flexDirection: 'row', gap: SPACING.sm, borderWidth: 1 },
+  controlText: { fontSize: FONT_SIZE.bodyLarge },
   centerContent: { justifyContent: 'center' },
   centerText: { textAlign: 'center' },
 });
@@ -87,10 +87,10 @@ export const PedometerScreen: React.FC = () => {
 
   if (available === false) {
     return (
-      <SafeAreaView style={[literalStyles.s1, { backgroundColor: colors.background }]}>
+      <SafeAreaView style={[uiStyles.screen, { backgroundColor: colors.background }]}>
       <ScreenHeader title="Step Counter" colors={colors} />
-        <View style={[literalStyles.s5, literalStyles.centerContent]}>
-          <Text style={[{ color: colors.textSecondary, ...TYPOGRAPHY.body }, literalStyles.centerText]}>
+        <View style={[uiStyles.content, uiStyles.centerContent]}>
+          <Text style={[{ color: colors.textSecondary, ...TYPOGRAPHY.body }, uiStyles.centerText]}>
             Step counting is not available on this device.
           </Text>
         </View>
@@ -102,32 +102,32 @@ export const PedometerScreen: React.FC = () => {
   const kcal = steps * KCAL_PER_STEP;
 
   return (
-    <SafeAreaView style={[literalStyles.s1, { backgroundColor: colors.background }]}>
+    <SafeAreaView style={[uiStyles.screen, { backgroundColor: colors.background }]}>
       <ScreenBackground screenKey="Pedometer" />
       <ScreenHeader title="Step Counter" colors={colors} />
-      <ScrollView contentContainerStyle={literalStyles.s5}>
-        <Text style={[{ color: colors.text, ...TYPOGRAPHY.body }, literalStyles.s6]}>
+      <ScrollView contentContainerStyle={uiStyles.content}>
+        <Text style={[{ color: colors.text, ...TYPOGRAPHY.body }, uiStyles.steps]}>
           {steps.toLocaleString()}
         </Text>
-        <Text style={[{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }, literalStyles.s7]}>
+        <Text style={[{ color: colors.textSecondary, ...TYPOGRAPHY.bodySmall }, uiStyles.subtitle]}>
           steps this session
         </Text>
-        <View style={literalStyles.s8}>
-          <View style={[literalStyles.s9, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={uiStyles.statsRow}>
+          <View style={[uiStyles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.label }}>DISTANCE</Text>
-            <Text style={[{ color: colors.text }, literalStyles.s10]}>{fmtDistance(distM, units.imperial)}</Text>
+            <Text style={[{ color: colors.text }, uiStyles.statValue]}>{fmtDistance(distM, units.imperial)}</Text>
           </View>
-          <View style={[literalStyles.s9, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={[uiStyles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={{ color: colors.textSecondary, ...TYPOGRAPHY.label }}>CALORIES</Text>
-            <Text style={[{ color: colors.text }, literalStyles.s10]}>{kcal.toFixed(1)} kcal</Text>
+            <Text style={[{ color: colors.text }, uiStyles.statValue]}>{kcal.toFixed(1)} kcal</Text>
           </View>
         </View>
-        <View style={[literalStyles.s11, { marginTop: SPACING.xl }]}>
+        <View style={[uiStyles.controlsRow, { marginTop: SPACING.xl }]}>
           <TouchableOpacity
             onPress={reset}
-            style={[literalStyles.s12, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            style={[uiStyles.controlButton, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Icon name="refresh-cw" size={16} color={colors.text} />
-            <Text style={[{ color: colors.text }, literalStyles.s13]}>Reset</Text>
+            <Text style={[{ color: colors.text }, uiStyles.controlText]}>Reset</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

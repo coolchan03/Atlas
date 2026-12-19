@@ -66,7 +66,7 @@ const Needs: React.FC<{ design: CanvasDesign; onNote: (note: string) => void }> 
   );
 };
 
-export const CanvasDesignerScreen: React.FC = () => {
+export const CanvasDesignerScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { colors } = useTheme();
   const navigation = useNavigation();
   const { width } = useWindowDimensions();
@@ -107,8 +107,8 @@ export const CanvasDesignerScreen: React.FC = () => {
   const picked = selected !== null ? design.layers[selected] : undefined;
 
   return (
-    <SafeAreaView style={styles.fill} edges={['top']}>
-      <ScreenHeader title="Make a widget" onBack={() => navigation.goBack()} />
+    <SafeAreaView style={styles.fill} edges={embedded ? [] : ['top']}>
+      {!embedded && <ScreenHeader title="Make a widget" onBack={() => navigation.goBack()} />}
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={step}>1. Say what you want</Text>
         <DescribeWidget design={design} onNote={setNote} onDesign={replace} />

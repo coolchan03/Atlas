@@ -1,6 +1,7 @@
 /**
- * The phone top bar: the Atlantis mark, the place you are in (a project or page), the active agent under it,
- * the emergency shortcut and up to two actions of the page. Tablets and Windows use the rail or sidebar instead.
+ * The phone top bar: the Atlantis mark, the place you are in (a project or page), an optional subtitle the page chooses,
+ * the emergency shortcut and up to two actions of the page. It does not show the active agent: an agent picked in one
+ * chat is not a mode for every page. Tablets and Windows use the rail or sidebar instead.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -9,13 +10,12 @@ import { useTheme } from '../theme';
 import { SPACING, TYPOGRAPHY } from '../constants';
 import { SIZES } from '../design/tokens';
 import { AtlantisMark } from '../design/AtlantisMark';
-import { useAgentStore } from '../stores/agentStore';
 import { EmergencyShortcut } from './EmergencyShortcut';
 
 interface Props {
   /** The place: a project's name, or the page's name. Defaults to Atlantis. */
   title?: string;
-  /** Under the title. Defaults to the active agent's name, if one is on. */
+  /** Under the title, when the page has something to add. No default. */
   subtitle?: string;
   /** Up to two page actions, already sized to a 48dp target. */
   actions?: React.ReactNode;
@@ -27,8 +27,7 @@ interface Props {
 export const ShellTopBar: React.FC<Props> = ({ title = 'Atlantis', subtitle, actions, emergency = true, safeTop = true }) => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const agentName = useAgentStore((s) => s.agents.find((a) => a.id === s.activeAgentId)?.name);
-  const sub = subtitle ?? agentName;
+  const sub = subtitle;
   const frame = { paddingTop: safeTop ? insets.top : 0, backgroundColor: colors.surface, borderBottomColor: colors.border };
   return (
     <View

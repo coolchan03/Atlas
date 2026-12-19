@@ -62,6 +62,16 @@ describe('tool permission groups', () => {
     expect(toolsForConversation({ projectId: 'p1' })).not.toContain('practice_clients');
     expect(toolsForConversation({ enabledTools: ['practice_clients'] })).toContain('practice_clients');
   });
+  it('gives a project linked to a GitHub repo the GitHub tools beside its project tools, and no other project', () => {
+    useProjectStore.setState({ projects: [
+      { id: 'g1', name: 'octo/hello', kind: 'general', githubRepo: 'octo/hello' },
+      { id: 'p4', name: 'Plain', kind: 'general' },
+    ] as never });
+    const repo = toolsForConversation({ enabledTools: [], projectId: 'g1' });
+    for (const t of ['github_repos', 'github_list', 'github_read', 'github_write', 'github_download', 'github_pull', 'github_upload', 'github_publish', 'github_merge_pr', 'github_run_workflow']) expect(repo).toContain(t);
+    expect(toolsForConversation({ enabledTools: ['github_read'], projectId: 'p4' })).not.toContain('github_list');
+    expect(toolsForConversation({ enabledTools: ['github_read'], projectId: 'g1', isPrivate: true })).not.toContain('github_list');
+  });
   it('hides device-wide persistent role tasks from session-only chats', () => {
     const privateTools = toolsForConversation({
       isPrivate: true,

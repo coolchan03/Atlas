@@ -48,6 +48,27 @@ const { lastJson, encode } = require('../lib/runps.cjs');
   assert.strictEqual(ran[ran.length - 1].keys, '50{%} off');
   await assert.rejects(ctl.type({ enabled: true, approved: true, text: 'x'.repeat(screen.MAX_TYPE + 1) }), /more than/);
 
+  // Scroll: needs up or down and 1 to 20 notches; a point needs a fresh look; a look is not used up by scrolling.
+  await assert.rejects(ctl.scroll({ enabled: true, approved: true, direction: 'sideways' }), /up or down/);
+  await assert.rejects(ctl.scroll({ enabled: true, approved: true, direction: 'up', times: 0 }), /1 to 20/);
+  await assert.rejects(ctl.scroll({ enabled: true, approved: true, direction: 'up', x: 5, y: 5 }), /Look at the screen first/);
+  const scrolled = await ctl.scroll({ enabled: true, approved: true, direction: 'down', times: 2 });
+  assert.deepStrictEqual(scrolled, { scrolled: 'down', times: 2 });
+  assert.strictEqual(ran[ran.length - 1].delta, 4294967176);
+  assert.strictEqual(ran[ran.length - 1].times, 2);
+  await ctl.look({ enabled: true, approved: true });
+  await ctl.scroll({ enabled: true, approved: true, direction: 'up', x: 5, y: 5 });
+  assert.strictEqual(ran[ran.length - 1].delta, 120);
+  assert.strictEqual(ran[ran.length - 1].x, 5);
+
+  // Drag: both points come from a fresh look and must be on the screen; the look is used up by the drag.
+  const dragged = await ctl.drag({ enabled: true, approved: true, fromX: 10, fromY: 20, toX: 100, toY: 80 });
+  assert.deepStrictEqual(dragged, { fromX: 10, fromY: 20, toX: 100, toY: 80 });
+  await assert.rejects(ctl.drag({ enabled: true, approved: true, fromX: 10, fromY: 20, toX: 100, toY: 80 }), /Look at the screen first/);
+  await ctl.look({ enabled: true, approved: true });
+  await assert.rejects(ctl.drag({ enabled: true, approved: true, fromX: 10, fromY: 20, toX: 5000, toY: 80 }), /off the screen/);
+  await assert.rejects(ctl.drag({ enabled: true, approved: true, fromX: 10.5, fromY: 20, toX: 100, toY: 80 }), /whole-number/);
+
   // PowerShell helper plumbing.
   assert.deepStrictEqual(lastJson({ out: 'noise\n{"a":1}\n' }), { a: 1 });
   assert.throws(() => lastJson({ out: '', err: 'Boom\nat line 1', code: 1 }), /Boom/);

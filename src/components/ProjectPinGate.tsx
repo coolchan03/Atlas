@@ -8,15 +8,17 @@ import { isProtectedProjectUnlocked, unlockProject } from '../stores/protectedPr
 import { formatWait, pinWaitRemaining, recordPinFailure, recordPinSuccess } from '../services/pinThrottle';
 import { ErrorState } from './ErrorState';
 import { ON_COLOR } from '../design/hues';
+import { FONT_SIZE, SPACING } from '../constants';
+
 const COLOR_FFF = ON_COLOR;
-const literalStyles = StyleSheet.create({
-  s1: { flex: 1, justifyContent: 'center', padding: 28, gap: 14 },
-  s2: { fontSize: 24, fontWeight: '700' },
-  s3: { borderWidth: 1, borderRadius: 9, padding: 12 },
-  s4: { padding: 10 },
-  s5: { textAlign: 'center' },
-  s6: { padding: 14, borderRadius: 9 },
-  s7: { color: COLOR_FFF, textAlign: 'center', fontWeight: '700' },
+const uiStyles = StyleSheet.create({
+  gate: { flex: 1, justifyContent: 'center', padding: 28, gap: 14 },
+  title: { fontSize: FONT_SIZE.displayLg, fontWeight: '400' },
+  input: { borderWidth: 1, borderRadius: 9, padding: SPACING.md },
+  backButton: { padding: 10 },
+  backText: { textAlign: 'center' },
+  unlockButton: { padding: 14, borderRadius: 9 },
+  unlockButtonText: { color: COLOR_FFF, textAlign: 'center', fontWeight: '400' },
 });
 
 
@@ -48,16 +50,16 @@ export function ProjectPinGate({ projectId }: { projectId: string }) {
     } finally { setBusy(false); }
   };
   return <Modal visible={locked} transparent={false} animationType="fade" onRequestClose={() => navigation.goBack()}>
-    <KeyboardSafeView style={[literalStyles.s1, { backgroundColor: colors.background }]}>
-      <Text style={[{ color: colors.text }, literalStyles.s2]}>Protected project</Text>
+    <KeyboardSafeView style={[uiStyles.gate, { backgroundColor: colors.background }]}>
+      <Text style={[{ color: colors.text }, uiStyles.title]}>Protected project</Text>
       <Text style={{ color: colors.textSecondary }}>Enter this project's PIN. You can use the same PIN for multiple individually protected projects and chats.</Text>
       <TextInput secureTextEntry keyboardType="number-pad" value={pin} onChangeText={v => setPin(v.replace(/\D/g,'').slice(0,12))}
         placeholder="4–12 digit PIN" placeholderTextColor={colors.textMuted}
-        style={[{ color: colors.text, borderColor: colors.border }, literalStyles.s3]} />
+        style={[{ color: colors.text, borderColor: colors.border }, uiStyles.input]} />
       {!!error && <ErrorState message={String(error)} />}
-      <TouchableOpacity onPress={() => navigation.goBack()} style={literalStyles.s4}><Text style={[{ color: colors.text }, literalStyles.s5]}>Back to projects</Text></TouchableOpacity>
-      <TouchableOpacity disabled={busy || pin.length < 4} onPress={submit} style={[literalStyles.s6, { backgroundColor: colors.primary }]}>
-        <Text style={literalStyles.s7}>{busy ? 'Unlocking…' : 'Unlock project'}</Text>
+      <TouchableOpacity onPress={() => navigation.goBack()} style={uiStyles.backButton}><Text style={[{ color: colors.text }, uiStyles.backText]}>Back to projects</Text></TouchableOpacity>
+      <TouchableOpacity disabled={busy || pin.length < 4} onPress={submit} style={[uiStyles.unlockButton, { backgroundColor: colors.primary }]}>
+        <Text style={uiStyles.unlockButtonText}>{busy ? 'Unlocking…' : 'Unlock project'}</Text>
       </TouchableOpacity>
     </KeyboardSafeView>
   </Modal>;

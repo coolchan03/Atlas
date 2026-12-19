@@ -63,6 +63,43 @@ if ($a.button -eq 'right') { $down = 0x08; $up = 0x10 }
 for ($i = 0; $i -lt [int]$a.times; $i++) { [AtlasM]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero); [AtlasM]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
 '{"ok":true}'`;
 
+/** Moves the mouse to a point (when given) and turns the wheel: one notch per repeat. Delta 120 is up, 4294967176 (unsigned -120) is down. */
+const SCROLL_SCRIPT = `${DPI}
+$a = $env:ATLAS_ARG | ConvertFrom-Json
+if ($null -ne $a.x -and $null -ne $a.y) {
+  $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  if ($a.x -lt $vs.X -or $a.y -lt $vs.Y -or $a.x -ge ($vs.X + $vs.Width) -or $a.y -ge ($vs.Y + $vs.Height)) { throw 'The point is off the screen.' }
+  [AtlasM]::SetCursorPos([int]$a.x, [int]$a.y) | Out-Null
+  Start-Sleep -Milliseconds 60
+}
+for ($i = 0; $i -lt [int]$a.times; $i++) {
+  [AtlasM]::mouse_event(0x0800, 0, 0, [uint32]$a.delta, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 50
+}
+'{"ok":true}'`;
+
+/** Holds the left button at the first point, moves in small steps to the second, and lets go. */
+const DRAG_SCRIPT = `${DPI}
+$a = $env:ATLAS_ARG | ConvertFrom-Json
+$vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+foreach ($pt in @(@([int]$a.fromX, [int]$a.fromY), @([int]$a.toX, [int]$a.toY))) {
+  if ($pt[0] -lt $vs.X -or $pt[1] -lt $vs.Y -or $pt[0] -ge ($vs.X + $vs.Width) -or $pt[1] -ge ($vs.Y + $vs.Height)) { throw 'The point is off the screen.' }
+}
+[AtlasM]::SetCursorPos([int]$a.fromX, [int]$a.fromY) | Out-Null
+Start-Sleep -Milliseconds 80
+[AtlasM]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+Start-Sleep -Milliseconds 80
+$steps = 12
+for ($i = 1; $i -le $steps; $i++) {
+  $x = [int]($a.fromX + ($a.toX - $a.fromX) * $i / $steps)
+  $y = [int]($a.fromY + ($a.toY - $a.fromY) * $i / $steps)
+  [AtlasM]::SetCursorPos($x, $y) | Out-Null
+  Start-Sleep -Milliseconds 25
+}
+Start-Sleep -Milliseconds 80
+[AtlasM]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+'{"ok":true}'`;
+
 /** Sends keys to the window that has the focus. The renderer-side code has already turned the text into a SendKeys string. */
 const KEYS_SCRIPT = `${DPI}
 $a = $env:ATLAS_ARG | ConvertFrom-Json
@@ -145,6 +182,30 @@ function create({ run = runPs, capture } = {}) {
       lastJson(await run(CLICK_SCRIPT, { x: t.x, y: t.y, button: t.button, times: t.times }));
       look = null; // the screen has changed: the next click needs a fresh look
       return { clicked: t.label, x: t.x, y: t.y, button: t.button, times: t.times };
+    },
+    async scroll(req) {
+      guard(req);
+      const direction = req.direction === 'up' ? 'up' : req.direction === 'down' ? 'down' : null;
+      if (!direction) throw new Error('Say up or down.');
+      const times = req.times === undefined || req.times === null || req.times === '' ? 3 : Number(req.times);
+      if (!Number.isInteger(times) || times < 1 || times > 20) throw new Error('times must be a whole number from 1 to 20.');
+      let x;
+      let y;
+      if (req.x !== undefined || req.y !== undefined) {
+        const t = clickTarget(look, { x: req.x, y: req.y });
+        x = t.x;
+        y = t.y;
+      }
+      lastJson(await run(SCROLL_SCRIPT, { x, y, times, delta: direction === 'up' ? 120 : 4294967176 }));
+      return { scrolled: direction, times };
+    },
+    async drag(req) {
+      guard(req);
+      const from = clickTarget(look, { x: req.fromX, y: req.fromY });
+      const to = clickTarget(look, { x: req.toX, y: req.toY });
+      lastJson(await run(DRAG_SCRIPT, { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y }));
+      look = null; // the screen has changed: the next action needs a fresh look
+      return { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y };
     },
     async type(req) {
       guard(req);

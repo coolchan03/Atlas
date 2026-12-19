@@ -6,9 +6,10 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { useProjectStore } from '../stores';
 import { MarkdownText } from '../components/MarkdownText';
+import { useInWideFrame } from '../components/WideFrameContext';
 import { PodcastVoicePicker } from '../components/PodcastVoicePicker';
 import { Fold } from '../components/Fold';
-import { SPACING, TYPOGRAPHY } from '../constants';
+import { SPACING, TYPOGRAPHY , FONT_SIZE } from '../constants';
 import { useBriefMedia, type BriefMediaState } from '../study/useBriefMedia';
 import { castLine, nativeEpisodeQueue, growingEpisodeQueue, isGrowing, preRenderEpisode, playLine, playJingle, setPodcastSpeed, stopPodcastAudio } from '../atlasVoice/podcastAudio';
 import * as nativePlayer from '../atlasVoice/nativeAudioPlayer';
@@ -35,7 +36,7 @@ import { whatToTry } from '../utils/whatToTry';
 import { HUE, ON_COLOR, greenWash, scrim } from '../design/hues';
 const BACKGROUNDCOLOR_RGBA_0_0_0_0_5 = scrim(0.5);
 const FONTWEIGHT_400 = '400';
-const FONTWEIGHT_600 = '600';
+const FONTWEIGHT_600 = '400';
 const BORDERCOLOR_16A34A = HUE.green600;
 const BACKGROUNDCOLOR_RGBA_22_163_74_0_12 = greenWash(0.12);
 const BACKGROUNDCOLOR_TRANSPARENT = 'transparent';
@@ -52,84 +53,84 @@ const FONTSIZE_19 = 19;
 const FONTSIZE_15 = 15;
 const WIDTH_33_3 = '33.3%';
 const WIDTH_50 = '50%';
-const literalStyles = StyleSheet.create({
-  s1: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 },
-  s2: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, marginRight: 6, marginTop: 4 },
-  s3: { fontSize: 12 },
-  s4: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1 },
-  s5: { marginRight: 12 },
-  s6: { fontSize: 18, fontWeight: '600', flex: 1 },
-  s7: { flex: 1, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_5, justifyContent: 'center', padding: 20 },
-  s8: { borderRadius: 12, padding: 16, maxHeight: '75%' },
-  s9: { fontWeight: '700' },
-  s10: { fontSize: 12, marginBottom: 8 },
-  s11: { marginBottom: 8 },
-  s12: { fontSize: 15, lineHeight: 22 },
-  s13: { flex: 1 },
-  s14: { padding: 16, paddingBottom: 120, width: '100%', maxWidth: 920, alignSelf: 'center' },
-  s15: { flexDirection: 'row', marginTop: 12 },
-  s16: { marginRight: 22 },
-  s17: { fontSize: 14 },
-  s18: { minHeight: 90, justifyContent: 'center' },
-  s19: { fontSize: 18 },
-  s20: { marginTop: 4 },
-  s21: { fontSize: 16, fontWeight: '600' },
-  s22: { marginTop: 8, padding: 10, borderRadius: 8, borderWidth: 1 },
-  s23: { marginTop: 8, fontWeight: '600' },
-  s24: { marginTop: 2 },
-  s25: { fontSize: 16, fontWeight: '700', textAlign: 'center', marginVertical: 8 },
-  s26: { borderLeftWidth: 4 },
-  s27: { fontSize: 16 },
-  s28: { flexDirection: 'row', alignItems: 'center', marginRight: 18, paddingVertical: 6 },
-  s29: { fontSize: 15, marginLeft: 8 },
-  s30: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
-  s31: { flexDirection: 'row', alignItems: 'center' },
-  s32: { fontSize: 12, marginTop: 4 },
-  s33: { height: 6, borderRadius: 3 },
-  s34: { marginTop: 8 },
-  s35: { marginTop: 10, alignSelf: 'flex-start' },
-  s36: { marginTop: 10 },
-  s37: { flexDirection: 'row', marginTop: 6 },
-  s38: { marginRight: 20 },
-  s39: { justifyContent: 'center' },
-  s40: { marginTop: 6 },
-  s41: { fontSize: 13, lineHeight: 18, marginBottom: 10 },
-  s42: { borderRadius: 10, padding: 12, fontSize: 15 },
-  s43: { borderRadius: 10, padding: 12, alignItems: 'center', marginTop: 8 },
-  s44: { color: COLOR_FFF, fontWeight: '600' },
-  s45: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5, marginTop: 10 },
-  s46: { padding: 5 },
-  s47: { marginBottom: 0, minHeight: 84 },
-  s48: { fontSize: 15, fontWeight: '600', marginTop: 6 },
-  s49: { fontWeight: '700', marginTop: 18, marginBottom: 4, fontSize: 16 },
-  s50: { fontSize: 12, marginBottom: 6 },
-  s51: { marginLeft: 10, flex: 1 },
-  s52: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },
-  s53: { padding: 12, borderRadius: 10 },
-  s54: { fontWeight: '600' },
-  s55: { marginTop: 6, alignSelf: 'flex-start' },
-  s56: { fontWeight: '700', marginTop: 18, marginBottom: 6 },
-  s57: { flex: 1, marginLeft: 10 },
-  s58: { padding: 6 },
-  s59: { flex: 1, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_5, justifyContent: 'flex-end' },
-  s60: { borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 18, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  s61: { fontSize: 18, fontWeight: '700' },
-  s64: { fontSize: 12, marginTop: 12 },
-  s71: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  s72: { flex: 1, padding: 13, borderRadius: 10, borderWidth: 1 },
-  s73: { alignItems: 'center' },
-  s74: { flex: 2, padding: 13, borderRadius: 10 },
-  s75: { color: COLOR_FFF, fontWeight: '700' },
-  s76: { borderRadius: 12, padding: 12, marginBottom: 12 },
-  s77: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18 },
-  s78: { width: 58, height: 58, borderRadius: 29 },
-  s79: { alignItems: 'center', justifyContent: 'center' },
-  s80: { height: 28, justifyContent: 'center', marginTop: 8 },
-  s81: { overflow: 'hidden' },
-  s82: { height: 6 },
-  s83: { position: 'absolute', top: 6 },
-  s84: { width: 16, height: 16, borderRadius: 8 },
-  s85: { flexDirection: 'row', justifyContent: 'space-between' },
+const uiStyles = StyleSheet.create({
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 },
+  chip: { borderRadius: 10, paddingHorizontal: SPACING.sm, paddingVertical: 3, marginRight: 6, marginTop: SPACING.xs },
+  small: { fontSize: FONT_SIZE.small },
+  listRow: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1 },
+  mrMedium: { marginRight: SPACING.md },
+  listRowTitle: { fontSize: FONT_SIZE.title, fontWeight: '400', flex: 1 },
+  modalScrim: { flex: 1, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_5, justifyContent: 'center', padding: 20 },
+  modalCard: { borderRadius: 12, padding: SPACING.lg, maxHeight: '75%' },
+  textRegular: { fontWeight: '400' },
+  smallSpaced: { fontSize: FONT_SIZE.small, marginBottom: SPACING.sm },
+  mbSmall: { marginBottom: SPACING.sm },
+  bodyText: { fontSize: FONT_SIZE.bodyLarge, lineHeight: 22 },
+  flexOne: { flex: 1 },
+  pageContent: { padding: SPACING.lg, paddingBottom: 120, width: '100%', maxWidth: 920, alignSelf: 'center' },
+  rowSpaced: { flexDirection: 'row', marginTop: SPACING.md },
+  mrLarge: { marginRight: 22 },
+  body: { fontSize: FONT_SIZE.body },
+  input: { minHeight: 90, justifyContent: 'center' },
+  inputText: { fontSize: FONT_SIZE.title },
+  mtTiny: { marginTop: SPACING.xs },
+  subtitle: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
+  field: { marginTop: SPACING.sm, padding: 10, borderRadius: 8, borderWidth: 1 },
+  fieldLabel: { marginTop: SPACING.sm, fontWeight: '400' },
+  mtMicro: { marginTop: 2 },
+  statText: { fontSize: FONT_SIZE.subtitle, fontWeight: '400', textAlign: 'center', marginVertical: SPACING.sm },
+  quote: { borderLeftWidth: 4 },
+  quoteText: { fontSize: FONT_SIZE.subtitle },
+  tab: { flexDirection: 'row', alignItems: 'center', marginRight: 18, paddingVertical: 6 },
+  tabLabel: { fontSize: FONT_SIZE.bodyLarge, marginLeft: SPACING.sm },
+  tabPlain: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
+  rowCenter: { flexDirection: 'row', alignItems: 'center' },
+  tabMeta: { fontSize: FONT_SIZE.small, marginTop: SPACING.xs },
+  bar: { height: 6, borderRadius: 3 },
+  mtSmall: { marginTop: SPACING.sm },
+  buttonTop: { marginTop: 10, alignSelf: 'flex-start' },
+  topSmall: { marginTop: 10 },
+  toolRow: { flexDirection: 'row', marginTop: 6 },
+  mrWide: { marginRight: 20 },
+  center: { justifyContent: 'center' },
+  mtSmallGap: { marginTop: 6 },
+  hint: { fontSize: FONT_SIZE.compact, lineHeight: 18, marginBottom: 10 },
+  textArea: { borderRadius: 10, padding: SPACING.md, fontSize: FONT_SIZE.bodyLarge },
+  centerButton: { borderRadius: 10, padding: SPACING.md, alignItems: 'center', marginTop: SPACING.sm },
+  centerButtonText: { color: COLOR_FFF, fontWeight: '400' },
+  gridRow: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5, marginTop: 10 },
+  gridCell: { padding: 5 },
+  gridCard: { marginBottom: 0, minHeight: 84 },
+  gridTitle: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400', marginTop: 6 },
+  sectionTitle: { fontWeight: '400', marginTop: 18, marginBottom: SPACING.xs, fontSize: FONT_SIZE.subtitle },
+  sectionHint: { fontSize: FONT_SIZE.small, marginBottom: 6 },
+  rowText: { marginLeft: 10, flex: 1 },
+  gridWrap: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },
+  gridButton: { padding: SPACING.md, borderRadius: 10 },
+  textRegularAlt: { fontWeight: '400' },
+  buttonLeft: { marginTop: 6, alignSelf: 'flex-start' },
+  sectionHeading: { fontWeight: '400', marginTop: 18, marginBottom: 6 },
+  rowTextFlex: { flex: 1, marginLeft: 10 },
+  padTight: { padding: 6 },
+  bottomSheetScrim: { flex: 1, backgroundColor: BACKGROUNDCOLOR_RGBA_0_0_0_0_5, justifyContent: 'flex-end' },
+  bottomSheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 18, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  sheetTitle: { fontSize: FONT_SIZE.title, fontWeight: '400' },
+  sheetNote: { fontSize: FONT_SIZE.small, marginTop: SPACING.md },
+  rowActions: { flexDirection: 'row', gap: 10, marginTop: SPACING.lg },
+  choiceButton: { flex: 1, padding: 13, borderRadius: 10, borderWidth: 1 },
+  alignCenter: { alignItems: 'center' },
+  choiceButtonPrimary: { flex: 2, padding: 13, borderRadius: 10 },
+  primaryText: { color: COLOR_FFF, fontWeight: '400' },
+  card: { borderRadius: 12, padding: SPACING.md, marginBottom: SPACING.md },
+  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18 },
+  pagerButton: { width: 58, height: 58, borderRadius: 29 },
+  centerBoth: { alignItems: 'center', justifyContent: 'center' },
+  pagerLabel: { height: 28, justifyContent: 'center', marginTop: SPACING.sm },
+  overflowHidden: { overflow: 'hidden' },
+  progressTrack: { height: 6 },
+  progressThumb: { position: 'absolute', top: 6 },
+  dot: { width: 16, height: 16, borderRadius: 8 },
+  spreadRow: { flexDirection: 'row', justifyContent: 'space-between' },
 });
 
 
@@ -154,10 +155,10 @@ function SourceChips({ nums, sources, onOpen, colors }: { nums: number[]; source
   const list = nums.map((n) => sources.find((s) => s.n === n)).filter(Boolean) as Source[];
   if (!list.length) return null;
   return (
-    <View style={literalStyles.s1}>
+    <View style={uiStyles.chipRow}>
       {list.map((s) => (
-        <TouchableOpacity key={s.n} onPress={() => onOpen(s)} style={[{ backgroundColor: colors.background }, literalStyles.s2]}>
-          <Text style={[{ color: colors.primary }, literalStyles.s3]}>[{s.n}] {s.origin === 'web' ? '🌐 ' : s.origin === 'library' ? '📚 ' : ''}{s.doc.replace(/\.(md|txt|pdf)$/i, '').slice(0, 28)}</Text>
+        <TouchableOpacity key={s.n} onPress={() => onOpen(s)} style={[{ backgroundColor: colors.background }, uiStyles.chip]}>
+          <Text style={[{ color: colors.primary }, uiStyles.small]}>[{s.n}] {s.origin === 'web' ? 'web: ' : s.origin === 'library' ? 'library: ' : ''}{s.doc.replace(/\.(md|txt|pdf)$/i, '').slice(0, 28)}</Text>
         </TouchableOpacity>
       ))}
     </View>
@@ -165,6 +166,7 @@ function SourceChips({ nums, sources, onOpen, colors }: { nums: number[]; source
 }
 
 export const StudyScreen: React.FC = () => {
+  const inWideFrame = useInWideFrame();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const projectId: string = route.params?.projectId;
@@ -463,26 +465,26 @@ export const StudyScreen: React.FC = () => {
   const openSource = (s: Source) => setSrc(s);
   const card = { backgroundColor: colors.surface, borderRadius: 10, padding: 14, marginBottom: 10 };
 
-  const header = (title: string, back: () => void) => (
-    <View style={[literalStyles.s4, { borderBottomColor: colors.border }]}>
-      <TouchableOpacity accessibilityLabel="Back" onPress={back} style={literalStyles.s5}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
-      <Text style={[{ color: colors.text }, literalStyles.s6]} numberOfLines={1}>{title}</Text>
+  const header = (title: string, back: () => void) => inWideFrame ? null : (
+    <View style={[uiStyles.listRow, { borderBottomColor: colors.border }]}>
+      <TouchableOpacity accessibilityLabel="Back" onPress={back} style={uiStyles.mrMedium}><Icon name="arrow-left" size={20} color={colors.text} /></TouchableOpacity>
+      <Text style={[{ color: colors.text }, uiStyles.listRowTitle]} numberOfLines={1}>{title}</Text>
       {busy && <ActivityIndicator color={colors.primary} />}
     </View>
   );
 
   const sourceModal = (
     <Modal visible={!!src} transparent animationType="fade" onRequestClose={() => setSrc(null)}>
-      <TouchableOpacity activeOpacity={1} onPress={() => setSrc(null)} style={literalStyles.s7}>
-        <View style={[{ backgroundColor: colors.surface }, literalStyles.s8]}>
-          <Text style={[{ color: colors.primary }, literalStyles.s9]}>Source [{src?.n}]</Text>
-          <Text style={[{ color: colors.textSecondary }, literalStyles.s10]}>{src?.doc} · part {src?.part}</Text>
+      <TouchableOpacity activeOpacity={1} onPress={() => setSrc(null)} style={uiStyles.modalScrim}>
+        <View style={[{ backgroundColor: colors.surface }, uiStyles.modalCard]}>
+          <Text style={[{ color: colors.primary }, uiStyles.textRegular]}>Source [{src?.n}]</Text>
+          <Text style={[{ color: colors.textSecondary }, uiStyles.smallSpaced]}>{src?.doc} · part {src?.part}</Text>
           {!!src?.url && (
-            <TouchableOpacity onPress={() => Linking.openURL(src.url!).catch(() => undefined)} style={literalStyles.s11}>
+            <TouchableOpacity onPress={() => Linking.openURL(src.url!).catch(() => undefined)} style={uiStyles.mbSmall}>
               <Text style={{ color: colors.primary }}>Open the full article (needs internet)</Text>
             </TouchableOpacity>
           )}
-          <ScrollView><Text style={[{ color: colors.text }, literalStyles.s12]}>{src?.text}</Text></ScrollView>
+          <ScrollView><Text style={[{ color: colors.text }, uiStyles.bodyText]}>{src?.text}</Text></ScrollView>
         </View>
       </TouchableOpacity>
     </Modal>
@@ -491,19 +493,19 @@ export const StudyScreen: React.FC = () => {
   if (view) {
     const v = view;
     return (
-      <SafeAreaView style={[literalStyles.s13, { backgroundColor: colors.background }]} edges={['top']}>
+      <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
         {header(v.title || `${KINDS.find((k) => k.kind === v.kind)?.label || 'Answer'}${v.topic ? ': '.concat(String(v.topic)) : ''}`, () => { halt(); if (openAt) navigation.goBack(); else setView(null); })}
-        <ScrollView contentContainerStyle={literalStyles.s14}>
+        <ScrollView contentContainerStyle={uiStyles.pageContent}>
           {!!v.text && (
             <View style={card}>
               <MarkdownText>{v.text}</MarkdownText>
               <SourceChips nums={[...new Set([...v.text.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])))]} sources={v.sources} onOpen={openSource} colors={colors} />
-              <View style={literalStyles.s15}>
-                <TouchableOpacity accessibilityRole="button" onPress={() => { void shareText(v); }} style={literalStyles.s16}>
-                  <Text style={[{ color: colors.primary }, literalStyles.s17]}>Share</Text>
+              <View style={uiStyles.rowSpaced}>
+                <TouchableOpacity accessibilityRole="button" onPress={() => { void shareText(v); }} style={uiStyles.mrLarge}>
+                  <Text style={[{ color: colors.primary }, uiStyles.body]}>Share</Text>
                 </TouchableOpacity>
                 <TouchableOpacity accessibilityRole="button" onPress={() => { void saveText(v); }}>
-                  <Text style={[{ color: colors.primary }, literalStyles.s17]}>Save as file (Markdown)</Text>
+                  <Text style={[{ color: colors.primary }, uiStyles.body]}>Save as file (Markdown)</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -511,44 +513,44 @@ export const StudyScreen: React.FC = () => {
           {v.kind !== 'game' && (v.crossword || v.wordSearch || v.learningTerms) && <ProjectLearningGame key={v.createdAt} activity={v} onOpenSource={openSource} />}
           {v.kind === 'game' && <ProjectGame key={v.createdAt} result={v} projectId={projectId} onOpenSource={openSource} />}
           {v.cards?.map((c, i) => (
-            <TouchableOpacity key={i} style={[card, literalStyles.s18]} onPress={() => setFlipped((f) => ({ ...f, [i]: !f[i] }))}>
-              <Text style={[{ color: colors.textMuted }, literalStyles.s3]}>{flipped[i] ? 'Answer' : `Card ${i + 1} · tap to flip`}</Text>
-              <Text style={[{ color: colors.text }, literalStyles.s19, { fontWeight: flipped[i] ? FONTWEIGHT_400 : FONTWEIGHT_600 }, literalStyles.s20]}>{flipped[i] ? c.a : c.q}</Text>
+            <TouchableOpacity key={i} style={[card, uiStyles.input]} onPress={() => setFlipped((f) => ({ ...f, [i]: !f[i] }))}>
+              <Text style={[{ color: colors.textMuted }, uiStyles.small]}>{flipped[i] ? 'Answer' : `Card ${i + 1} · tap to flip`}</Text>
+              <Text style={[{ color: colors.text }, uiStyles.inputText, { fontWeight: flipped[i] ? FONTWEIGHT_400 : FONTWEIGHT_600 }, uiStyles.mtTiny]}>{flipped[i] ? c.a : c.q}</Text>
               {flipped[i] && <SourceChips nums={c.src} sources={v.sources} onOpen={openSource} colors={colors} />}
             </TouchableOpacity>
           ))}
           {v.quiz?.map((q, i) => (
             <View key={i} style={card}>
-              <Text style={[{ color: colors.text }, literalStyles.s21]}>{i + 1}. {q.q}</Text>
+              <Text style={[{ color: colors.text }, uiStyles.subtitle]}>{i + 1}. {q.q}</Text>
               {q.options.map((o, j) => {
                 const chosen = picked[i] === j;
                 const show = picked[i] !== undefined;
                 const right = j === q.answer;
                 return (
                   <TouchableOpacity key={j} disabled={show} onPress={() => setPicked((p) => ({ ...p, [i]: j }))}
-                    style={[literalStyles.s22, { borderColor: show && right ? BORDERCOLOR_16A34A : chosen ? colors.error : colors.border, backgroundColor: show && right ? BACKGROUNDCOLOR_RGBA_22_163_74_0_12 : BACKGROUNDCOLOR_TRANSPARENT }]}>
+                    style={[uiStyles.field, { borderColor: show && right ? BORDERCOLOR_16A34A : chosen ? colors.error : colors.border, backgroundColor: show && right ? BACKGROUNDCOLOR_RGBA_22_163_74_0_12 : BACKGROUNDCOLOR_TRANSPARENT }]}>
                     <Text style={{ color: colors.text }}>{'ABCD'[j]}) {o}</Text>
                   </TouchableOpacity>
                 );
               })}
               {picked[i] !== undefined && (
                 <View>
-                  <Text style={[{ color: picked[i] === q.answer ? COLOR_16A34A : colors.error }, literalStyles.s23]}>{picked[i] === q.answer ? 'Correct' : `Answer: ${'ABCD'[q.answer]}`}</Text>
-                  {!!q.why && <Text style={[{ color: colors.textSecondary }, literalStyles.s24]}>{q.why}</Text>}
+                  <Text style={[{ color: picked[i] === q.answer ? COLOR_16A34A : colors.error }, uiStyles.fieldLabel]}>{picked[i] === q.answer ? 'Correct' : `Answer: ${'ABCD'[q.answer]}`}</Text>
+                  {!!q.why && <Text style={[{ color: colors.textSecondary }, uiStyles.mtMicro]}>{q.why}</Text>}
                   <SourceChips nums={q.src} sources={v.sources} onOpen={openSource} colors={colors} />
                 </View>
               )}
             </View>
           ))}
           {v.quiz && Object.keys(picked).length === v.quiz.length && (
-            <Text style={[{ color: colors.text }, literalStyles.s25]}>
+            <Text style={[{ color: colors.text }, uiStyles.statText]}>
               Score: {v.quiz.filter((q, i) => picked[i] === q.answer).length} / {v.quiz.length}
             </Text>
           )}
           {v.podcast && (
             <View>
               <Fold title="Change the host voices" testID="show-host-voices">
-                <Text style={[{ color: colors.textSecondary }, literalStyles.s64]}>Pick a voice for each host. The audio is made again in the new voices; press play when it is ready.</Text>
+                <Text style={[{ color: colors.textSecondary }, uiStyles.sheetNote]}>Pick a voice for each host. The audio is made again in the new voices; press play when it is ready.</Text>
                 <PodcastVoicePicker hosts={v.hosts ?? 2} />
               </Fold>
               {(() => {
@@ -559,7 +561,7 @@ export const StudyScreen: React.FC = () => {
                 );
               })()}
               <TouchableOpacity onPress={showBriefTrace} accessibilityLabel="Show what just happened while this played" testID="brief-what-happened">
-                <Text style={[{ color: colors.primary }, literalStyles.s64]}>What just happened</Text>
+                <Text style={[{ color: colors.primary }, uiStyles.sheetNote]}>What just happened</Text>
               </TouchableOpacity>
               {(() => {
                 const jumps = storyJumps(v);
@@ -582,20 +584,20 @@ export const StudyScreen: React.FC = () => {
               })()}
               {v.podcast.map((l, i) => (
                 <TouchableOpacity key={i} activeOpacity={0.8} onPress={() => play(v.podcast!.map((x) => ({ text: x.text, ...castVoice(x.host, v.hosts ?? 2) })), i, { audioKey: `${projectId}-${v.createdAt}`, storyStarts: v.storyStarts ?? [] })}
-                  style={[card, [literalStyles.s26, { borderLeftColor: l.host === 'A' ? BORDERLEFTCOLOR_2563EB : l.host === 'B' ? HUE.amber600 : HUE.green600, opacity: playing === null || playing === i ? OPACITY_1 : OPACITY_0_55 }]]}>
-                  <Text style={[{ color: colors.textMuted }, literalStyles.s3]}>{(v.hosts ?? 2) === 1 ? 'Narrator' : `Host ${l.host}`}</Text>
-                  <Text style={[{ color: colors.text }, literalStyles.s27]}>{l.text}</Text>
+                  style={[card, [uiStyles.quote, { borderLeftColor: l.host === 'A' ? BORDERLEFTCOLOR_2563EB : l.host === 'B' ? HUE.amber600 : HUE.green600, opacity: playing === null || playing === i ? OPACITY_1 : OPACITY_0_55 }]]}>
+                  <Text style={[{ color: colors.textMuted }, uiStyles.small]}>{(v.hosts ?? 2) === 1 ? 'Narrator' : `Host ${l.host}`}</Text>
+                  <Text style={[{ color: colors.text }, uiStyles.quoteText]}>{l.text}</Text>
                 </TouchableOpacity>
               ))}
-              <View style={literalStyles.s1}>
-                <TouchableOpacity accessibilityRole="button" testID="export-briefing" onPress={() => { void saveBriefing(v, 'transcript'); }} style={literalStyles.s28}>
+              <View style={uiStyles.chipRow}>
+                <TouchableOpacity accessibilityRole="button" testID="export-briefing" onPress={() => { void saveBriefing(v, 'transcript'); }} style={uiStyles.tab}>
                   <Icon name="download" size={18} color={colors.primary} />
-                  <Text style={[{ color: colors.primary }, literalStyles.s29]}>Export transcript</Text>
+                  <Text style={[{ color: colors.primary }, uiStyles.tabLabel]}>Export transcript</Text>
                 </TouchableOpacity>
                 {!!v.headlines?.length && (
-                  <TouchableOpacity accessibilityRole="button" testID="export-briefing-summary" onPress={() => { void saveBriefing(v, 'summary'); }} style={literalStyles.s30}>
+                  <TouchableOpacity accessibilityRole="button" testID="export-briefing-summary" onPress={() => { void saveBriefing(v, 'summary'); }} style={uiStyles.tabPlain}>
                     <Icon name="file-text" size={18} color={colors.primary} />
-                    <Text style={[{ color: colors.primary }, literalStyles.s29]}>Export news summary</Text>
+                    <Text style={[{ color: colors.primary }, uiStyles.tabLabel]}>Export news summary</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -619,41 +621,41 @@ export const StudyScreen: React.FC = () => {
                     onPlay={(i) => play(items, i)} onPause={halt} label="video" />
                 );
               })()}
-              <View style={[card, literalStyles.s20]}>
-                <TouchableOpacity accessibilityRole="button" onPress={() => { void savePowerPoint(v); }} style={literalStyles.s31}>
+              <View style={[card, uiStyles.mtTiny]}>
+                <TouchableOpacity accessibilityRole="button" onPress={() => { void savePowerPoint(v); }} style={uiStyles.rowCenter}>
                   <Icon name="file-text" size={18} color={colors.primary} />
-                  <Text style={[{ color: colors.primary }, literalStyles.s29]}>Save as PowerPoint (.pptx)</Text>
+                  <Text style={[{ color: colors.primary }, uiStyles.tabLabel]}>Save as PowerPoint (.pptx)</Text>
                 </TouchableOpacity>
-                <Text style={[{ color: colors.textMuted }, literalStyles.s32]}>Made on this phone. You choose where it is saved, for example Downloads. Opens in PowerPoint, Google Slides and Keynote.</Text>
+                <Text style={[{ color: colors.textMuted }, uiStyles.tabMeta]}>Made on this phone. You choose where it is saved, for example Downloads. Opens in PowerPoint, Google Slides and Keynote.</Text>
               </View>
               {videoExportAvailable() && (
-                <View style={[card, literalStyles.s20]}>
+                <View style={[card, uiStyles.mtTiny]}>
                   {exporting ? (
                     <View>
-                      <Text style={[{ color: colors.text }, literalStyles.s17]}>{stageText(exporting)}... {Math.round(exporting.fraction * 100)}%</Text>
-                      <View style={[literalStyles.s33, { backgroundColor: colors.background }, literalStyles.s34]}>
-                        <View style={[literalStyles.s33, { backgroundColor: colors.primary, width: `${Math.round(exporting.fraction * 100)}%` }]} />
+                      <Text style={[{ color: colors.text }, uiStyles.body]}>{stageText(exporting)}... {Math.round(exporting.fraction * 100)}%</Text>
+                      <View style={[uiStyles.bar, { backgroundColor: colors.background }, uiStyles.mtSmall]}>
+                        <View style={[uiStyles.bar, { backgroundColor: colors.primary, width: `${Math.round(exporting.fraction * 100)}%` }]} />
                       </View>
-                      <TouchableOpacity onPress={cancelVideoExport} style={literalStyles.s35}>
-                        <Text style={[{ color: colors.primary }, literalStyles.s17]}>Cancel</Text>
+                      <TouchableOpacity onPress={cancelVideoExport} style={uiStyles.buttonTop}>
+                        <Text style={[{ color: colors.primary }, uiStyles.body]}>Cancel</Text>
                       </TouchableOpacity>
                     </View>
                   ) : (
                     <View>
-                      <TouchableOpacity onPress={() => askSaveVideo(v.title || v.topic || 'Atlantis video', v.slides!)} style={literalStyles.s31}>
+                      <TouchableOpacity onPress={() => askSaveVideo(v.title || v.topic || 'Atlantis video', v.slides!)} style={uiStyles.rowCenter}>
                         <Icon name="download" size={18} color={colors.primary} />
-                        <Text style={[{ color: colors.primary }, literalStyles.s29]}>Save as video</Text>
+                        <Text style={[{ color: colors.primary }, uiStyles.tabLabel]}>Save as video</Text>
                       </TouchableOpacity>
-                      <Text style={[{ color: colors.textMuted }, literalStyles.s32]}>Made on this phone, offline. Saved to Movies/Atlas as an MP4.</Text>
+                      <Text style={[{ color: colors.textMuted }, uiStyles.tabMeta]}>Made on this phone, offline. Saved to Movies/Atlas as an MP4.</Text>
                       {savedVideo && (
-                        <View style={literalStyles.s36}>
-                          <Text style={[{ color: colors.text }, literalStyles.s17]}>Saved: {savedVideo.name}</Text>
-                          <View style={literalStyles.s37}>
-                            <TouchableOpacity onPress={() => { shareVideo(savedVideo.uri).catch(() => Alert.alert('Could not share the video')); }} style={literalStyles.s38}>
-                              <Text style={[{ color: colors.primary }, literalStyles.s17]}>Share</Text>
+                        <View style={uiStyles.topSmall}>
+                          <Text style={[{ color: colors.text }, uiStyles.body]}>Saved: {savedVideo.name}</Text>
+                          <View style={uiStyles.toolRow}>
+                            <TouchableOpacity onPress={() => { shareVideo(savedVideo.uri).catch(() => Alert.alert('Could not share the video')); }} style={uiStyles.mrWide}>
+                              <Text style={[{ color: colors.primary }, uiStyles.body]}>Share</Text>
                             </TouchableOpacity>
                             <TouchableOpacity onPress={() => { openVideo(savedVideo.uri).catch(() => Alert.alert('No video player found')); }}>
-                              <Text style={[{ color: colors.primary }, literalStyles.s17]}>Play</Text>
+                              <Text style={[{ color: colors.primary }, uiStyles.body]}>Play</Text>
                             </TouchableOpacity>
                           </View>
                         </View>
@@ -663,9 +665,9 @@ export const StudyScreen: React.FC = () => {
                 </View>
               )}
               {(playing !== null ? [v.slides[playing]] : v.slides).map((s, i) => (
-                <View key={i} style={[card, [{ minHeight: playing !== null ? Math.min(420, width * 0.7) : undefined }, literalStyles.s39, { backgroundColor: playing !== null ? BACKGROUNDCOLOR_0F172A : colors.surface }]]}>
-                  <Text style={[{ color: playing !== null ? COLOR_FFF : colors.text, fontSize: playing !== null ? FONTSIZE_26 : FONTSIZE_18 }, literalStyles.s9]}>{s.title}</Text>
-                  {s.bullets.map((b, j) => <Text key={j} style={[{ color: playing !== null ? COLOR_CBD5E1 : colors.textSecondary, fontSize: playing !== null ? FONTSIZE_19 : FONTSIZE_15 }, literalStyles.s40]}>• {b}</Text>)}
+                <View key={i} style={[card, [{ minHeight: playing !== null ? Math.min(420, width * 0.7) : undefined }, uiStyles.center, { backgroundColor: playing !== null ? BACKGROUNDCOLOR_0F172A : colors.surface }]]}>
+                  <Text style={[{ color: playing !== null ? COLOR_FFF : colors.text, fontSize: playing !== null ? FONTSIZE_26 : FONTSIZE_18 }, uiStyles.textRegular]}>{s.title}</Text>
+                  {s.bullets.map((b, j) => <Text key={j} style={[{ color: playing !== null ? COLOR_CBD5E1 : colors.textSecondary, fontSize: playing !== null ? FONTSIZE_19 : FONTSIZE_15 }, uiStyles.mtSmallGap]}>• {b}</Text>)}
                   <SourceChips nums={s.src} sources={v.sources} onOpen={openSource} colors={colors} />
                 </View>
               ))}
@@ -678,88 +680,88 @@ export const StudyScreen: React.FC = () => {
   }
 
   return (
-    <SafeAreaView style={[literalStyles.s13, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView style={[uiStyles.flexOne, { backgroundColor: colors.background }]} edges={['top']}>
       {header(project?.name ? `Study: ${project.name}` : 'Study', () => navigation.goBack())}
-      <ScrollView contentContainerStyle={literalStyles.s14} keyboardShouldPersistTaps="handled">
-        <Text style={[{ color: colors.textSecondary }, literalStyles.s41]}>
+      <ScrollView contentContainerStyle={uiStyles.pageContent} keyboardShouldPersistTaps="handled">
+        <Text style={[{ color: colors.textSecondary }, uiStyles.hint]}>
           Made from this project's documents by the AI on your phone. Every answer, card and question shows [numbers] - tap one to read the exact passage it came from.
         </Text>
         <TextInput value={topic} onChangeText={setTopic} placeholder="Topic or question (optional): e.g. treating burns"
-          placeholderTextColor={colors.textMuted} style={[{ backgroundColor: colors.surface, color: colors.text }, literalStyles.s42]} />
-        <TouchableOpacity onPress={() => run('answer')} disabled={!!busy} style={[{ backgroundColor: colors.primary }, literalStyles.s43]}>
-          <Text style={literalStyles.s44}>{busy === 'Answering' ? 'Answering…' : 'Ask with sources'}</Text>
+          placeholderTextColor={colors.textMuted} style={[{ backgroundColor: colors.surface, color: colors.text }, uiStyles.textArea]} />
+        <TouchableOpacity onPress={() => run('answer')} disabled={!!busy} style={[{ backgroundColor: colors.primary }, uiStyles.centerButton]}>
+          <Text style={uiStyles.centerButtonText}>{busy === 'Answering' ? 'Answering…' : 'Ask with sources'}</Text>
         </TouchableOpacity>
-        <View style={literalStyles.s45}>
+        <View style={uiStyles.gridRow}>
           {KINDS.filter(k => learningEnabled || !['quiz','podcast','crossword','wordsearch','match','practice','plan','rubric'].includes(k.kind)).map((k) => (
-            <View key={k.kind} style={[{ width: width >= 700 ? WIDTH_33_3 : WIDTH_50 }, literalStyles.s46]}>
-              <TouchableOpacity disabled={!!busy} onPress={() => run(k.kind)} style={[card, literalStyles.s47]} testID={`study-kind-${k.kind}`}>
+            <View key={k.kind} style={[{ width: width >= 700 ? WIDTH_33_3 : WIDTH_50 }, uiStyles.gridCell]}>
+              <TouchableOpacity disabled={!!busy} onPress={() => run(k.kind)} style={[card, uiStyles.gridCard]} testID={`study-kind-${k.kind}`}>
                 <Icon name={k.icon} size={20} color={colors.primary} />
-                <Text style={[{ color: colors.text }, literalStyles.s48]}>{busy === k.label ? 'Making…' : k.label}</Text>
-                <Text style={[{ color: colors.textSecondary }, literalStyles.s3]}>{k.desc}</Text>
+                <Text style={[{ color: colors.text }, uiStyles.gridTitle]}>{busy === k.label ? 'Making…' : k.label}</Text>
+                <Text style={[{ color: colors.textSecondary }, uiStyles.small]}>{k.desc}</Text>
               </TouchableOpacity>
             </View>
           ))}
         </View>
         {learningEnabled && (
           <View>
-            <Text style={[{ color: colors.text }, literalStyles.s49]}>Learning games</Text>
-            <Text style={[{ color: colors.textSecondary }, literalStyles.s50]}>Every game is made from this project's documents (type a topic above to focus it). What you get wrong comes back in Review.</Text>
-            <View style={[card, literalStyles.s31]}>
+            <Text style={[{ color: colors.text }, uiStyles.sectionTitle]}>Learning games</Text>
+            <Text style={[{ color: colors.textSecondary }, uiStyles.sectionHint]}>Every game is made from this project's documents (type a topic above to focus it). What you get wrong comes back in Review.</Text>
+            <View style={[card, uiStyles.rowCenter]}>
               <Icon name="calendar" size={18} color={colors.primary} />
-              <Text style={[{ color: colors.text }, literalStyles.s51]}>
+              <Text style={[{ color: colors.text }, uiStyles.rowText]}>
                 Today: {dueCount} card{dueCount === 1 ? '' : 's'} due · streak {streak} day{streak === 1 ? '' : 's'}
               </Text>
             </View>
-            <View style={literalStyles.s52}>
+            <View style={uiStyles.gridWrap}>
               {PROJECT_GAMES.map((g) => (
-                <View key={g.type} style={[{ width: width >= 700 ? WIDTH_33_3 : WIDTH_50 }, literalStyles.s46]}>
-                  <TouchableOpacity disabled={!!busy} onPress={() => runGame(g.type)} accessibilityRole="button" accessibilityLabel={`${g.label}. ${g.desc}`} style={[card, literalStyles.s47]}>
+                <View key={g.type} style={[{ width: width >= 700 ? WIDTH_33_3 : WIDTH_50 }, uiStyles.gridCell]}>
+                  <TouchableOpacity disabled={!!busy} onPress={() => runGame(g.type)} accessibilityRole="button" accessibilityLabel={`${g.label}. ${g.desc}`} style={[card, uiStyles.gridCard]}>
                     <Icon name={g.icon} size={20} color={colors.primary} />
-                    <Text style={[{ color: colors.text }, literalStyles.s48]}>{busy === g.label ? 'Making…' : g.label}</Text>
-                    <Text style={[{ color: colors.textSecondary }, literalStyles.s3]}>{g.desc}</Text>
+                    <Text style={[{ color: colors.text }, uiStyles.gridTitle]}>{busy === g.label ? 'Making…' : g.label}</Text>
+                    <Text style={[{ color: colors.textSecondary }, uiStyles.small]}>{g.desc}</Text>
                   </TouchableOpacity>
                 </View>
               ))}
             </View>
           </View>
         )}
-        {!learningEnabled && <TouchableOpacity onPress={() => navigation.navigate('ProjectEdit', { projectId })} style={[literalStyles.s53, { backgroundColor: colors.surface }, literalStyles.s36]}>
-          <Text style={[{ color: colors.text }, literalStyles.s54]}>Learning activities are off for this project</Text>
-          <Text style={[{ color: colors.textSecondary }, literalStyles.s3]}>Turn on Learning Activities in Project Settings to make source-based games, quizzes and podcasts from this project.</Text>
-          <Text style={[{ color: colors.primary }, literalStyles.s40]}>Open project settings</Text>
+        {!learningEnabled && <TouchableOpacity onPress={() => navigation.navigate('ProjectEdit', { projectId })} style={[uiStyles.gridButton, { backgroundColor: colors.surface }, uiStyles.topSmall]}>
+          <Text style={[{ color: colors.text }, uiStyles.textRegularAlt]}>Learning activities are off for this project</Text>
+          <Text style={[{ color: colors.textSecondary }, uiStyles.small]}>Turn on Learning Activities in Project Settings to make source-based games, quizzes and podcasts from this project.</Text>
+          <Text style={[{ color: colors.primary }, uiStyles.mtSmallGap]}>Open project settings</Text>
         </TouchableOpacity>}
-        {busy && <Text style={[{ color: colors.textSecondary }, literalStyles.s36]}>{/\.\.\.$/.test(busy) ? busy : 'Working on it'} - this can take a few minutes on a phone.</Text>}
+        {busy && <Text style={[{ color: colors.textSecondary }, uiStyles.topSmall]}>{/\.\.\.$/.test(busy) ? busy : 'Working on it'} - this can take a few minutes on a phone.</Text>}
         {busy && /^(Planning|Writing part)/.test(busy) && (
-          <TouchableOpacity onPress={() => { stopEpisode.current = true; }} accessibilityRole="button" style={literalStyles.s55}>
-            <Text style={[{ color: colors.primary }, literalStyles.s17]}>Stop and keep what is written</Text>
+          <TouchableOpacity onPress={() => { stopEpisode.current = true; }} accessibilityRole="button" style={uiStyles.buttonLeft}>
+            <Text style={[{ color: colors.primary }, uiStyles.body]}>Stop and keep what is written</Text>
           </TouchableOpacity>
         )}
-        {saved.length > 0 && <Text style={[{ color: colors.text }, literalStyles.s56]}>Saved</Text>}
+        {saved.length > 0 && <Text style={[{ color: colors.text }, uiStyles.sectionHeading]}>Saved</Text>}
         {saved.map((r) => (
-          <TouchableOpacity key={r.createdAt} style={[card, literalStyles.s31]} onPress={() => { setFlipped({}); setPicked({}); setResumeAt(0); setView(r); }}>
+          <TouchableOpacity key={r.createdAt} style={[card, uiStyles.rowCenter]} onPress={() => { setFlipped({}); setPicked({}); setResumeAt(0); setView(r); }}>
             <Icon name={(r.kind === 'game' ? PROJECT_GAMES.find((g) => g.type === r.game?.type)?.icon : KINDS.find((k) => k.kind === r.kind)?.icon) || 'message-circle'} size={18} color={colors.primary} />
-            <View style={literalStyles.s57}>
-              <Text style={[{ color: colors.text }, literalStyles.s54]}>{r.title ? `${r.kind === 'podcast' ? '🎙 ' : ''}${r.title}` : `${KINDS.find((k) => k.kind === r.kind)?.label || 'Answer'}${r.topic ? ': '.concat(String(r.topic)) : ''}`}</Text>
-              <Text style={[{ color: colors.textMuted }, literalStyles.s3]}>{new Date(r.createdAt).toLocaleString()}</Text>
+            <View style={uiStyles.rowTextFlex}>
+              <Text style={[{ color: colors.text }, uiStyles.textRegularAlt]}>{r.title || `${KINDS.find((k) => k.kind === r.kind)?.label || 'Answer'}${r.topic ? ': '.concat(String(r.topic)) : ''}`}</Text>
+              <Text style={[{ color: colors.textMuted }, uiStyles.small]}>{new Date(r.createdAt).toLocaleString()}</Text>
             </View>
-            <TouchableOpacity accessibilityLabel="Delete" onPress={() => remove(projectId, r.createdAt)} style={literalStyles.s58}><Icon name="trash-2" size={16} color={colors.textMuted} /></TouchableOpacity>
+            <TouchableOpacity accessibilityLabel="Delete" onPress={() => remove(projectId, r.createdAt)} style={uiStyles.padTight}><Icon name="trash-2" size={16} color={colors.textMuted} /></TouchableOpacity>
           </TouchableOpacity>
         ))}
       </ScrollView>
       {sourceModal}
       <Modal visible={podOpen} transparent animationType="slide" onRequestClose={() => setPodOpen(false)}>
-        <View style={literalStyles.s59}>
-          <View style={[{ backgroundColor: colors.surface }, literalStyles.s60]}>
-            <Text style={[{ color: colors.text }, literalStyles.s61]}>New podcast episode</Text>
+        <View style={uiStyles.bottomSheetScrim}>
+          <View style={[{ backgroundColor: colors.surface }, uiStyles.bottomSheet]}>
+            <Text style={[{ color: colors.text }, uiStyles.sheetTitle]}>New podcast episode</Text>
             <ScrollView style={{ maxHeight: windowHeight * 0.6 }} keyboardShouldPersistTaps="handled">
               <PodcastOptionsForm value={pod} onChange={setPod} voiceCount={voices.length} tokensPerSecond={modelSpeed()} contextWarning={podcastContextWarning()} />
             </ScrollView>
-            <View style={literalStyles.s71}>
-              <TouchableOpacity onPress={() => setPodOpen(false)} style={[literalStyles.s72, { borderColor: colors.border }, literalStyles.s73]}>
+            <View style={uiStyles.rowActions}>
+              <TouchableOpacity onPress={() => setPodOpen(false)} style={[uiStyles.choiceButton, { borderColor: colors.border }, uiStyles.alignCenter]}>
                 <Text style={{ color: colors.text }}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={makeEpisode} testID="podcast-make" style={[literalStyles.s74, { backgroundColor: colors.primary }, literalStyles.s73]}>
-                <Text style={literalStyles.s75}>Make episode</Text>
+              <TouchableOpacity onPress={makeEpisode} testID="podcast-make" style={[uiStyles.choiceButtonPrimary, { backgroundColor: colors.primary }, uiStyles.alignCenter]}>
+                <Text style={uiStyles.primaryText}>Make episode</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -790,11 +792,11 @@ const MediaBar: React.FC<{
   };
   const btn = { padding: 10 };
   return (
-    <View style={[{ backgroundColor: colors.surface }, literalStyles.s76]}>
-      <View style={literalStyles.s77}>
+    <View style={[{ backgroundColor: colors.surface }, uiStyles.card]}>
+      <View style={uiStyles.pager}>
         <TouchableOpacity style={btn} onPress={() => onPlay(Math.max(0, idx - 1))} accessibilityLabel="Back"><Icon name="skip-back" size={22} color={colors.text} /></TouchableOpacity>
         <TouchableOpacity onPress={() => (playing !== null ? onPause() : onPlay(resumeAt))} accessibilityLabel={playing !== null ? 'Pause' : 'Play'}
-          style={[literalStyles.s78, { backgroundColor: colors.primary }, literalStyles.s79]}>
+          style={[uiStyles.pagerButton, { backgroundColor: colors.primary }, uiStyles.centerBoth]}>
           <Icon name={playing !== null ? 'pause' : 'play'} size={26} color={colors.background} />
         </TouchableOpacity>
         <TouchableOpacity style={btn} onPress={() => onPlay(Math.min(durations.length - 1, idx + 1))} accessibilityLabel="Next"><Icon name="skip-forward" size={22} color={colors.text} /></TouchableOpacity>
@@ -803,20 +805,20 @@ const MediaBar: React.FC<{
         onLayout={(e) => setBarW(e.nativeEvent.layout.width || 1)}
         onStartShouldSetResponder={() => true}
         onResponderRelease={(e) => seekTo(e.nativeEvent.locationX)}
-        style={literalStyles.s80}
+        style={uiStyles.pagerLabel}
       >
-        <View pointerEvents="none" style={[literalStyles.s33, { backgroundColor: colors.border }, literalStyles.s81]}>
-          <View style={[{ width: `${total ? (elapsed / total) * 100 : 0}%` }, literalStyles.s82, { backgroundColor: colors.primary }]} />
+        <View pointerEvents="none" style={[uiStyles.bar, { backgroundColor: colors.border }, uiStyles.overflowHidden]}>
+          <View style={[{ width: `${total ? (elapsed / total) * 100 : 0}%` }, uiStyles.progressTrack, { backgroundColor: colors.primary }]} />
         </View>
-        <View pointerEvents="none" style={[literalStyles.s83, { left: Math.max(0, (total ? elapsed / total : 0) * barW - 8) }, literalStyles.s84, { backgroundColor: colors.primary }]} />
+        <View pointerEvents="none" style={[uiStyles.progressThumb, { left: Math.max(0, (total ? elapsed / total : 0) * barW - 8) }, uiStyles.dot, { backgroundColor: colors.primary }]} />
       </View>
-      <View style={literalStyles.s85}>
-        <Text style={[{ color: colors.textMuted }, literalStyles.s3]}>{fmtTime(elapsed)}</Text>
-        <Text style={[{ color: colors.textMuted }, literalStyles.s3]}>{label} · part {Math.min(idx + 1, durations.length)} of {durations.length}</Text>
-        <Text style={[{ color: colors.textMuted }, literalStyles.s3]}>{fmtTime(total)}</Text>
+      <View style={uiStyles.spreadRow}>
+        <Text style={[{ color: colors.textMuted }, uiStyles.small]}>{fmtTime(elapsed)}</Text>
+        <Text style={[{ color: colors.textMuted }, uiStyles.small]}>{label} · part {Math.min(idx + 1, durations.length)} of {durations.length}</Text>
+        <Text style={[{ color: colors.textMuted }, uiStyles.small]}>{fmtTime(total)}</Text>
       </View>
     </View>
   );
 };
 
-const jumpStyles = StyleSheet.create({ row: { marginBottom: 10 }, count: { ...TYPOGRAPHY.meta, marginBottom: SPACING.xs }, chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, marginRight: 8 }, text: { fontSize: 13 } });
+const jumpStyles = StyleSheet.create({ row: { marginBottom: 10 }, count: { ...TYPOGRAPHY.meta, marginBottom: SPACING.xs }, chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, marginRight: 8 }, text: { fontSize: FONT_SIZE.compact } });

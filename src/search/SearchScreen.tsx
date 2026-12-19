@@ -13,6 +13,7 @@ import { useFindOnPage } from './findOnPage';
 import { searchDocuments } from './documentSearch';
 import { useAgentStore } from '../stores/agentStore';
 import { AVAILABLE_TOOLS } from '../services/tools/registry';
+import { FONT_SIZE } from '../constants';
 
 const HEADINGS: Record<SearchKind, string> = { screen: 'Pages', setting: 'Settings', chat: 'Chats', project: 'Projects', model: 'Models', document: 'Documents', agent: 'Agents', tool: 'Tools' };
 
@@ -115,14 +116,14 @@ export const SearchScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
-  input: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
+  input: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: FONT_SIZE.subtitle },
   list: { width: '100%', paddingHorizontal: 16, paddingBottom: 40 },
-  heading: { fontSize: 12, marginTop: 16, marginBottom: 4 },
+  heading: { fontSize: FONT_SIZE.small, marginTop: 16, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
   rowText: { flex: 1 },
   resultRow: { flexDirection: 'row', alignItems: 'center' },
   pin: { padding: 12 },
-  title: { fontSize: 16 },
-  detail: { fontSize: 12, marginTop: 2 },
+  title: { fontSize: FONT_SIZE.subtitle },
+  detail: { fontSize: FONT_SIZE.small, marginTop: 2 },
   empty: { marginTop: 24, textAlign: 'center' },
 });

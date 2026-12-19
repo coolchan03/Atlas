@@ -4,12 +4,12 @@ import { navigationRef } from '../utils/navigationRef';
 import { useChatStore } from '../stores';
 import { ACTION_HANDLERS } from './shortcutActions';
 import { ContextMenu } from '../windowsHost/ContextMenu';
-import { SidebarTools } from '../windowsHost/SidebarExtras';
+import { SidebarActivity } from '../windowsHost/SidebarExtras';
 import { showTab } from '../windowsHost/workspaceActions';
 
 /**
- * The chat list inside the Windows app's sidebar (DesktopNav): new chat, coding mode, the folded Tools list and the recent chats,
- * like a desktop chat app. New chat and coding mode run the same handlers as the keyboard shortcuts and the menu, so a chat
+ * The chat list inside the Windows app's sidebar (DesktopNav): new chat, coding mode, the recent chats and a short line on what is
+ * running. Tools is its own destination above, so it is not repeated here. New chat and coding mode run the same handlers as the keyboard shortcuts and the menu, so a chat
  * starts the same way from every place. Each chat has a right-click menu. Phones and tablets never get it.
  */
 const open = (screen: string, params?: object): void => {
@@ -32,6 +32,6 @@ export const DesktopSidebar: React.FC = () => (
     onOpenProjects={() => open('Main', { screen: 'ProjectsTab' })}
     onCodingMode={() => ACTION_HANDLERS.newCodingChat?.()}
     wrapChat={(id, row) => <ContextMenu items={() => chatMenu(id)}>{row}</ContextMenu>}
-    extra={<SidebarTools open={open} />}
+    footer={<SidebarActivity open={open} />}
   />
 );

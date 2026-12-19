@@ -40,6 +40,10 @@ export const KIND_FILTERS: Array<{ id: LibraryKind | 'all'; label: string }> = [
 /** Things you open and use yourself, which can be favorites, pinned and listed as recently used. */
 export const isUsable = (item: LibraryItem): boolean => item.kind === 'widget' || item.kind === 'utility';
 
+/** Tools most people never need: kept together under "Unusual tools" instead of the main groups. */
+export const UNUSUAL_ROUTES: readonly string[] = ['FieldGuides', 'TimeCapsule', 'Journal', 'People', 'DrugReference'];
+export const isUnusual = (item: LibraryItem): boolean => UNUSUAL_ROUTES.some((route) => item.id === `app:${route}`);
+
 interface Sources {
   widgets: Array<{ id: string; title: string; description: string; icon: string; category: ToolCategory; kind: 'widget' | 'utility'; unavailable?: () => string | undefined }>;
   agentTools: Array<{ id: string; displayName: string; description: string; icon: string; hidden?: boolean }>;
@@ -79,6 +83,6 @@ export const pickByIds = (items: LibraryItem[], ids: string[]): LibraryItem[] =>
 /** Widgets and utilities grouped by category in the library's category order, empty groups left out. */
 export function groupByCategory(items: LibraryItem[], order: Array<{ id: ToolCategory; label: string }>): Array<{ id: ToolCategory; label: string; items: LibraryItem[] }> {
   return order
-    .map((c) => ({ ...c, items: items.filter((i) => isUsable(i) && i.category === c.id).sort((a, b) => a.title.localeCompare(b.title)) }))
+    .map((c) => ({ ...c, items: items.filter((i) => isUsable(i) && !isUnusual(i) && i.category === c.id).sort((a, b) => a.title.localeCompare(b.title)) }))
     .filter((g) => g.items.length > 0);
 }

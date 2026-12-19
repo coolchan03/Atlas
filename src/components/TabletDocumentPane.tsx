@@ -9,6 +9,7 @@ import type { RagDocument } from '../services/rag';
 import { ErrorState } from './ErrorState';
 import { useWorkspaceHostId, useWorkspacePane } from '../tablet/AdaptivePanes';
 import { closeBeside, useWorkspace } from '../tablet/workspaceStore';
+import { FONT_SIZE } from '../constants';
 
 const PAGE = 6000;
 function Reader({ projectId }: { projectId: string }) {
@@ -107,7 +108,7 @@ const styles = StyleSheet.create({
   pane: { minHeight: 0 },
   reader: { flex: 1 },
   content: { padding: 12, gap: 12 },
-  heading: { fontSize: 16, fontWeight: '400' },
+  heading: { fontSize: FONT_SIZE.subtitle, fontWeight: '400' },
   controls: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12, paddingHorizontal: 12 },
   control: { borderWidth: 1, borderRadius: 8, padding: 8 },
 });

@@ -19,6 +19,11 @@ import { JobsScreen } from './jobs/JobsScreen';
 import { PracticeScreen } from './practice/PracticeScreen';
 import { TelegramScreen } from './messaging/TelegramScreen';
 import { DocumentsHubScreen } from './phone/DocumentsHubScreen';
+import { WidgetStudioScreen } from './hub/WidgetStudioScreen';
+import { CodeWorkspaceScreen } from './hub/CodeWorkspaceScreen';
+import { DocumentsWorkspaceScreen } from './hub/DocumentsWorkspaceScreen';
+import { McpServersScreen } from './screens/McpServersScreen';
+import { HelpScreen } from './screens/HelpScreen';
 import './widgets/host/builtin';
 import './artifacts/editors/register';
 import './toolsLibrary/register';
@@ -43,6 +48,12 @@ registerScreen({ name: 'MyPractice', component: PracticeScreen });
 registerScreen({ name: 'Telegram', component: TelegramScreen });
 // Documents across projects, reached from More on a phone.
 registerScreen({ name: 'PhoneDocuments', component: DocumentsHubScreen });
+// Combined screens: widgets, code tools and documents, each in one screen with tabs.
+registerScreen({ name: 'WidgetStudio', component: WidgetStudioScreen });
+registerScreen({ name: 'CodeWorkspace', component: CodeWorkspaceScreen });
+registerScreen({ name: 'DocumentsWorkspace', component: DocumentsWorkspaceScreen });
+registerScreen({ name: 'McpServers', component: McpServersScreen });
+registerScreen({ name: 'Help', component: HelpScreen });
 
 // The canvas widget redraws itself on the phone; this keeps its data sources current while the app runs. Off without widget support.
 startCanvasWidget();

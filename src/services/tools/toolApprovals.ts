@@ -48,6 +48,16 @@ export function persistentToolApprovals(allowedByChat: Record<string, string[]>)
   return Object.fromEntries(Object.entries(allowedByChat).filter(([chatId]) => !isSessionOnlyChat(chatId)));
 }
 
+/** Removes every saved yes whose tool name matches, in all chats and the always-yes list. Used when a server token changes. */
+export function forgetToolApprovalsMatching(match: (tool: string) => boolean): void {
+  useToolApprovals.setState((s) => ({
+    alwaysAllowed: s.alwaysAllowed.filter((t) => !match(t)),
+    allowedByChat: Object.fromEntries(
+      Object.entries(s.allowedByChat).map(([chatId, tools]) => [chatId, tools.filter((t) => !match(t))]),
+    ),
+  }));
+}
+
 /** True when the person said always yes to this tool, in any chat. */
 export function isToolAlwaysAllowed(tool: string): boolean {
   return useToolApprovals.getState().alwaysAllowed.includes(tool);

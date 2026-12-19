@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { useAtlasVoiceStore } from './store';
 import { speak } from './tts';
@@ -7,6 +8,7 @@ import { VoiceProfilesCard } from './VoiceProfilesCard';
 import { VoiceCloneCard } from './VoiceCloneCard';
 import { voiceCatalog, useNeuralVoices, refreshInstalled, downloadVoice, cancelVoiceDownload, deleteVoice, selectVoice, neuralAvailable } from './neural';
 import { whatToTry } from '../utils/whatToTry';
+import { FONT_SIZE } from '../constants';
 
 const RATES = [0.75, 1, 1.25, 1.5];
 
@@ -69,7 +71,10 @@ export function AtlasVoicePanel() {
                   </TouchableOpacity>
                   {loading === v.id ? <ActivityIndicator color={colors.primary} />
                     : p !== undefined ? (
-                      <TouchableOpacity onPress={() => cancelVoiceDownload(v.id)}><Text style={{ color: colors.primary }}>{p >= 0 ? `${Math.round(p * 100)}%` : '...'} ✕</Text></TouchableOpacity>
+                      <TouchableOpacity onPress={() => cancelVoiceDownload(v.id)} accessibilityLabel={`Cancel download of ${v.name}`} style={styles.actions}>
+                        <Text style={{ color: colors.primary }}>{p >= 0 ? `${Math.round(p * 100)}%` : '...'}</Text>
+                        <Icon name="x" size={14} color={colors.primary} />
+                      </TouchableOpacity>
                     ) : have ? (
                       <View style={styles.actions}>
                         {inUse ? <Text style={{ color: colors.primary }}>In use</Text> : <TouchableOpacity onPress={() => choose(v.id, 0)}><Text style={{ color: colors.primary }}>Use</Text></TouchableOpacity>}
@@ -161,19 +166,19 @@ export function AtlasVoicePanel() {
 const styles = StyleSheet.create({
   wrap: { padding: 16, paddingBottom: 120 },
   card: { borderRadius: 10, padding: 14, marginBottom: 12 },
-  h: { fontSize: 15, fontWeight: '600', marginBottom: 6 },
-  p: { fontSize: 13, lineHeight: 18 },
+  h: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400', marginBottom: 6 },
+  p: { fontSize: FONT_SIZE.compact, lineHeight: 18 },
   btn: { borderWidth: 1, borderRadius: 8, paddingVertical: 10, alignItems: 'center', marginTop: 10 },
   row: { flexDirection: 'row', gap: 8 },
   pill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16 },
   rowBetween: { flexDirection: 'row', alignItems: 'center' },
   flex: { flex: 1, paddingRight: 10 },
-  name: { fontWeight: '600' },
-  meta: { fontSize: 12 },
+  name: { fontWeight: '400' },
+  meta: { fontSize: FONT_SIZE.small },
   voiceColumn: { flexDirection: 'column', alignItems: 'stretch' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   speakers: { flexWrap: 'wrap', marginTop: 10 },
-  speaker: { fontSize: 13 },
+  speaker: { fontSize: FONT_SIZE.compact },
   stepper: { alignItems: 'center', marginTop: 10 },
   stepperText: { minWidth: 120, textAlign: 'center' },
   voiceRow: { borderWidth: 1, borderRadius: 10, padding: 12, marginTop: 10, flexDirection: 'row', alignItems: 'center' },

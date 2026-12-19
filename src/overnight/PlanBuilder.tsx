@@ -48,7 +48,10 @@ export function PlanBuilder({ items, onChange, disabled }: { items: PlanItem[]; 
     setStartingBook(true);
     setBookNote('Starting the book...');
     startBookFromProject(projectId)
-      .then((r) => { setBookNote(r.message); if (r.runId) onChange(addItem(items, { kind: 'book', runId: r.runId })); })
+      .then((r) => {
+        setBookNote(r.message.replace(/ Add it to the overnight plan to have it written overnight\./, ' It is in the plan below; start the plan to write it.'));
+        if (r.runId) onChange(addItem(items, { kind: 'book', runId: r.runId }));
+      })
       .catch((e: unknown) => setBookNote(e instanceof Error ? e.message : 'The book could not be started.'))
       .finally(() => setStartingBook(false));
   };

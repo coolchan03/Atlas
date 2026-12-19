@@ -2,7 +2,7 @@
  * Coding mode from the chat: the typed task runs as a coding_task on the chat's project, and the chat gets the request and
  * the reply. Fakes sit at the device boundary only: the model call, the file calls and the chat store write.
  */
-import { sendCodingTask } from '../../../src/screens/ChatScreen/codingModeSend';
+import { sendCodingTask, usesDirectCodingSend } from '../../../src/screens/ChatScreen/codingModeSend';
 import * as DT from '../../../src/atlasTools/deviceTools';
 import { completeSmallTask } from '../../../src/services/engines';
 import { useChatStore } from '../../../src/stores/chatStore';
@@ -26,9 +26,17 @@ beforeEach(() => {
 it('runs the typed task on the project and saves the request and the reply to the chat', async () => {
   await sendCodingTask('conv-1', 'proj-1', 'Add a hello constant');
 
-  expect(DT.writeFile).toHaveBeenCalledWith('src/hello.ts', 'export const hello = 1;', false);
+  // The chat id is passed so the write is tied to this chat (a private chat keeps its files in memory only).
+  expect(DT.writeFile).toHaveBeenCalledWith('src/hello.ts', 'export const hello = 1;', { conversationId: 'conv-1' });
   expect(addMessage).toHaveBeenNthCalledWith(1, 'conv-1', { role: 'user', content: 'Coding task: Add a hello constant' });
   expect(addMessage).toHaveBeenLastCalledWith('conv-1', { role: 'assistant', content: expect.stringMatching(/^src\/hello\.ts: Greeting constant\.\nLines changed:\nsrc\/hello\.ts: \+1 -0 \(new file\)/) });
+});
+
+it('joins the coding paths: a coding chat uses the normal tool loop when the model can call tools, and the direct runner only as fallback', () => {
+  expect(usesDirectCodingSend(true, true, true)).toBe(false);
+  expect(usesDirectCodingSend(true, false, true)).toBe(false);
+  expect(usesDirectCodingSend(true, true, false)).toBe(true);
+  expect(usesDirectCodingSend(false, true, false)).toBe(false);
 });
 
 it('saves the failure to the chat when the model reply has no file list', async () => {

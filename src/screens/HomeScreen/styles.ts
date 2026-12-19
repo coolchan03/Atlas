@@ -1,5 +1,5 @@
 import type { ThemeColors, ThemeShadows } from '../../theme';
-import { TYPOGRAPHY, SPACING } from '../../constants';
+import { TYPOGRAPHY, SPACING , FONT_SIZE } from '../../constants';
 import { scrim } from '../../design/hues';
 const createLayoutStyles = (colors: ThemeColors) => ({
   container: {
@@ -106,9 +106,9 @@ const createModelCardStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
     backgroundColor: colors.surface,
   },
   ejectAllText: {
-    fontSize: 14,
+    fontSize: FONT_SIZE.body,
     color: colors.error,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
   },
   newChatButton: {
     marginBottom: 20,
@@ -130,7 +130,7 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   galleryCardTitle: {
     ...TYPOGRAPHY.body,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
     color: colors.text,
   },
   galleryCardMeta: {
@@ -155,7 +155,7 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   desktopCardTitle: {
     ...TYPOGRAPHY.body,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
     color: colors.text,
     flex: 1,
   },
@@ -188,7 +188,7 @@ const createSectionStyles = (colors: ThemeColors, shadows: ThemeShadows) => ({
   },
   desktopCardCtaText: {
     ...TYPOGRAPHY.bodySmall,
-    fontWeight: '600' as const,
+    fontWeight: '400' as const,
     color: colors.primary,
   },
   desktopCardCopy: {
@@ -346,8 +346,8 @@ const createPickerStyles = (colors: ThemeColors) => ({
   },
   pickerItemName: {
     ...TYPOGRAPHY.body,
-    fontSize: 15,
-    fontWeight: '500' as const,
+    fontSize: FONT_SIZE.bodyLarge,
+    fontWeight: '400' as const,
     color: colors.text,
   },
   pickerItemMeta: {

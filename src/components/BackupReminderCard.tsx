@@ -4,6 +4,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../theme';
 import { backupDue, lastBackupText, useBackupReminder } from '../atlasTools/backupReminder';
 import { useNudges } from '../atlasTools/nudges';
+import { FONT_SIZE } from '../constants';
 
 /** On Home when it has been a while since the last backup: go to the backup buttons in Settings, or ask again in a week. */
 export const BackupReminderCard: React.FC<{ onOpenSettings: () => void }> = ({ onOpenSettings }) => {
@@ -30,7 +31,7 @@ export const BackupReminderCard: React.FC<{ onOpenSettings: () => void }> = ({ o
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', gap: 12, padding: 14, borderRadius: 12, borderWidth: 1, marginBottom: 10, alignItems: 'flex-start' },
   text: { flex: 1, gap: 4 },
-  title: { fontSize: 15, fontWeight: '400' },
-  meta: { fontSize: 12 },
+  title: { fontSize: FONT_SIZE.bodyLarge, fontWeight: '400' },
+  meta: { fontSize: FONT_SIZE.small },
   row: { flexDirection: 'row', gap: 20, marginTop: 6 },
 });

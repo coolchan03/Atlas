@@ -4,6 +4,7 @@ import {useTheme} from '../theme';
 import {Button} from '../components/Button';
 import {askForNotifications} from './alarms';
 import {parseSmsSchedule, validSmsNumber} from './smsPolicy';
+import { FONT_SIZE } from '../constants';
 
 type Job={id:string;to:string;at:number;status:string;body?:string;watchUntil?:number;repliedAt?:number};
 type Bridge={list():Promise<string>;schedule(to:string,body:string,at:number,watch:boolean):Promise<string>;watch(to:string):Promise<string>;remove(id:string):Promise<boolean>};
@@ -69,4 +70,4 @@ export function ScheduledSmsSection() {
   </View>;
 }
 
-const styles=StyleSheet.create({card:{gap:9,padding:12,borderWidth:1,borderRadius:12},heading:{fontSize:18},row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},job:{gap:5,paddingVertical:8,borderTopWidth:1},input:{borderWidth:1,borderRadius:8,padding:10}});
+const styles=StyleSheet.create({card:{gap:9,padding:12,borderWidth:1,borderRadius:12},heading:{fontSize: FONT_SIZE.title},row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},job:{gap:5,paddingVertical:8,borderTopWidth:1},input:{borderWidth:1,borderRadius:8,padding:10}});

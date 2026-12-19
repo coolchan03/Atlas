@@ -28,7 +28,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
   { id: 'projects', label: 'Projects', items: [
     { icon: 'folder', title: 'Projects', desc: 'Your projects and their files, chats and tools', screen: 'ProjectsTab' },
     { icon: 'github', title: 'GitHub', desc: 'Let Atlantis read your repos and change its own branches, with your yes for each change', screen: 'GitHub' },
-    { icon: 'code', title: 'Coding rules', desc: 'The rules every coding task in a project follows', screen: 'CodingRules' },
+    { icon: 'code', title: 'Code workspace', desc: 'Coding rules, the code sandbox, the editor and the GitHub steps', screen: 'CodeWorkspace' },
   ] },
   { id: 'memory', label: 'Memory', items: [
     { icon: 'database', title: 'Memory and knowledge', desc: 'What is remembered, where it came from, and which chats can use it', screen: 'MemoryCenter' },
@@ -39,12 +39,14 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
   { id: 'tools', label: 'Tools', items: [
     { icon: 'grid', title: 'Tools library', desc: 'Every tool and app, with favorites and pins', screen: 'ToolsLibrary' },
     { icon: 'search', title: 'Tools & Web Search', desc: 'Search provider (SearXNG, DuckDuckGo, Exa, Parallel, Tavily) and the tools agents may use', screen: 'Tools' },
+    { icon: 'plug', title: 'MCP tool servers', desc: 'Connect tool servers from other apps (MCP): list their tools and let the AI call them, with your yes each time', screen: 'McpServers' },
     { icon: 'eye', title: 'Watchers', desc: 'Web pages, GitHub repos, channels, company results and news Atlantis checks', screen: 'Watchers' },
     { icon: 'send', title: 'Telegram', desc: 'Message Atlantis from your Windows desktop and approve commands from there', screen: 'Telegram' },
   ] },
   { id: 'privacy', label: 'Privacy', items: [
     { icon: 'lock', title: 'Security', desc: 'Passphrase and app lock', screen: 'SecuritySettings' },
     { icon: 'shield', title: 'Assistant settings', desc: 'Reminders and tips, requested Android permissions and assistant device access', screen: 'AssistantAccess' },
+    { icon: 'help-circle', title: 'Help and privacy', desc: 'Short guides, what stays on your device, and how to get help', screen: 'Help' },
   ] },
   { id: 'performance', label: 'Performance', items: [
     { icon: 'hard-drive', title: 'Storage', desc: 'Models and data usage', screen: 'StorageSettings' },

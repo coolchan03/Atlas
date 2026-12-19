@@ -4,6 +4,7 @@
  */
 
 export interface CellEdit { cell: string; value: string | number }
+export interface RowEdit { row: number; values: Array<string | number>; start?: string }
 
 /** Control characters are not allowed in XML at all; one would make Excel call the whole file broken, so they are dropped. */
 const escapeXml = (s: string): string => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -24,7 +25,60 @@ export function readCellEdits(raw: unknown): CellEdit[] {
 }
 
 const columnNumber = (letters: string): number => [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
+const columnLetters = (n: number): string => { let out = ''; for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) out = String.fromCharCode(65 + ((x - 1) % 26)) + out; return out; };
 const attr = (attrs: string, name: string): string | undefined => new RegExp(`\\b${name}="([^"]*)"`).exec(attrs)?.[1];
+const decodeXml = (s: string): string => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+
+/** The rows the model gave, as cell edits: values fill across from column `start` (A by default). Throws on the first bad row. */
+export function readRowEdits(raw: unknown): CellEdit[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) throw new Error('Rows must be a list.');
+  const out: CellEdit[] = [];
+  raw.forEach((item, i) => {
+    const edit = item as { row?: unknown; values?: unknown; start?: unknown };
+    const row = Number(edit?.row);
+    const values = edit?.values;
+    if (!Number.isInteger(row) || row < 1 || row > 1048576) throw new Error(`Row ${i + 1} needs a row number from 1.`);
+    if (!Array.isArray(values) || values.length === 0) throw new Error(`Row ${row} needs a list of values.`);
+    const start = typeof edit?.start === 'string' && edit.start.trim() ? edit.start.trim().toUpperCase() : 'A';
+    if (!/^[A-Z]{1,3}$/.test(start)) throw new Error(`Row ${row} has a bad starting column. Use a column letter such as A or C.`);
+    const first = columnNumber(start);
+    values.forEach((value, j) => {
+      if (typeof value !== 'string' && typeof value !== 'number') throw new Error(`Row ${row}, column ${columnLetters(first + j)} needs a text or number value.`);
+      out.push({ cell: `${columnLetters(first + j)}${row}`, value });
+    });
+  });
+  return out;
+}
+
+/** Each worksheet's name and part path, read from workbook.xml and its relationships. */
+export function sheetPaths(workbookXml: string, relsXml: string): Array<{ name: string; path: string }> {
+  const rels = new Map<string, string>();
+  for (const m of relsXml.matchAll(/<Relationship\b([^>]*?)\/?>/g)) {
+    const id = attr(m[1], 'Id');
+    const target = attr(m[1], 'Target');
+    if (id && target) rels.set(id, target);
+  }
+  const out: Array<{ name: string; path: string }> = [];
+  for (const m of workbookXml.matchAll(/<sheet\b([^>]*?)\/?>/g)) {
+    const name = decodeXml(attr(m[1], 'name') ?? '');
+    const rid = /\br:id="([^"]*)"/.exec(m[1])?.[1] ?? '';
+    const target = rels.get(rid);
+    if (!name || !target) continue;
+    const path = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`;
+    out.push({ name, path });
+  }
+  return out;
+}
+
+/** The worksheet part for a sheet number (counted from 1) or a sheet name. A name matches exactly, then without case. Null when absent. */
+export function resolveSheetPath(workbookXml: string, relsXml: string, sheet: number | string): string | null {
+  const sheets = sheetPaths(workbookXml, relsXml);
+  if (typeof sheet === 'number') return sheets[sheet - 1]?.path ?? (sheets.length ? null : `xl/worksheets/sheet${sheet}.xml`);
+  const wanted = sheet.trim();
+  const hit = sheets.find((s) => s.name === wanted) ?? sheets.find((s) => s.name.toLowerCase() === wanted.toLowerCase());
+  return hit?.path ?? null;
+}
 
 /** The XML for one cell. A value starting with = is a formula, a number is a number, anything else is text. */
 export function cellXml(ref: string, value: string | number, style?: string): string {

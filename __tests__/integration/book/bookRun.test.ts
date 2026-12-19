@@ -59,6 +59,16 @@ it('fails with a reason when the outline has no chapter list, and keeps the work
   expect(run(id).texts.bible).toHaveLength(1);
 });
 
+it('tries again when the model is busy, so one busy moment does not stop an overnight book', async () => {
+  const id = newRun();
+  (completeSmallTask as jest.Mock)
+    .mockRejectedValueOnce(new Error('The model is busy writing a chat answer. The book continues when it is free.'))
+    .mockImplementation(async (m: Array<{ content: string }>) => reply(m[0].content));
+
+  expect(await runBook(id, { retryDelayMs: 0 })).toBe('done');
+  expect(run(id).status).toBe('done');
+});
+
 it('runs as a step of the overnight plan', async () => {
   const id = newRun();
   const steps = planSteps([{ kind: 'book', runId: id }]);

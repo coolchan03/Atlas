@@ -1,4 +1,5 @@
 import type { ThemeColors, ThemeShadows } from '../../theme';
+import { FONT_SIZE } from '../../constants';
 
 export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   container: {
@@ -132,7 +133,7 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
     backgroundColor: colors.primary,
   },
   transcribingText: {
-    fontSize: 11,
+    fontSize: FONT_SIZE.caption,
     color: colors.info,
     marginLeft: 6,
   },
@@ -179,6 +180,6 @@ export const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
   },
   partialResultText: {
     color: colors.text,
-    fontSize: 12,
+    fontSize: FONT_SIZE.small,
   },
 });

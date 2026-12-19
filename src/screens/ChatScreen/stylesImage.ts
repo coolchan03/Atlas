@@ -44,6 +44,6 @@ export const createImageStyles = (colors: ThemeColors, _shadows: ThemeShadows) =
     ...TYPOGRAPHY.bodySmall,
     color: colors.text,
     marginTop: SPACING.xs,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
   },
 });

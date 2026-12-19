@@ -22,17 +22,32 @@ function keepInChat(question: string, answer: string): void {
   const { useChatStore, useAppStore } = require('../stores');
   const app = useAppStore.getState();
   const chat = useChatStore.getState();
-  const existing = chat.conversations.find((c: { title: string }) => c.title === 'Telegram');
-  const id = existing?.id ?? chat.createConversation(app.activeModelId ?? app.loadedTextModelId ?? app.downloadedModels[0]?.id ?? '', 'Telegram');
+  const telegram = useTelegram.getState();
+  // Only the chat this loop made is reused, never a chat the person named "Telegram" themselves.
+  const known = telegram.keepChatId ? chat.conversations.find((c: { id: string }) => c.id === telegram.keepChatId) : undefined;
+  const id = known?.id ?? chat.createConversation(app.activeModelId ?? app.loadedTextModelId ?? app.downloadedModels[0]?.id ?? '', 'Telegram');
+  if (!known) telegram.set({ keepChatId: id });
   chat.addMessage(id, { role: 'user', content: question });
   chat.addMessage(id, { role: 'assistant', content: answer });
 }
 
-export interface LoopOptions { token: string; fetcher: Fetch; offGrid: () => boolean; signal: AbortSignal; wait?: (ms: number) => Promise<void> }
+export interface LoopOptions {
+  token: string; fetcher: Fetch; offGrid: () => boolean; signal: AbortSignal; wait?: (ms: number) => Promise<void>;
+  /** True while the app is in the background and "Always on" is off: reading updates waits until the app returns. */
+  shouldPause?: () => boolean;
+}
 
 export async function runTelegramLoop(opts: LoopOptions): Promise<void> {
   const { token, fetcher, signal } = opts;
-  const wait = opts.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const rawWait = opts.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  // Wake at once when the loop is stopped, even in the middle of a pause (up to 60 seconds).
+  const wait = (ms: number) => new Promise<void>((resolve) => {
+    if (signal.aborted) { resolve(); return; }
+    let done = false;
+    const finish = () => { if (done) return; done = true; signal.removeEventListener('abort', finish); resolve(); };
+    signal.addEventListener('abort', finish);
+    rawWait(ms).then(finish, finish);
+  });
   const store = useTelegram;
   const bot = { fetcher, token };
   const send = (chatId: number, text: string, buttons?: TgButton[][]) =>
@@ -57,6 +72,7 @@ export async function runTelegramLoop(opts: LoopOptions): Promise<void> {
   try {
     while (!signal.aborted) {
       if (opts.offGrid()) { store.getState().set({ status: 'Paused: off-grid mode is on.' }); await wait(5000); continue; }
+      if (opts.shouldPause?.()) { store.getState().set({ status: 'Paused: Atlantis is in the background. Turn on "Always on in the background" to keep answering.' }); await wait(5000); continue; }
       try {
         const updates = await tgCall<TgUpdate[]>({ ...bot, signal }, 'getUpdates', { offset: store.getState().offset || undefined, timeout: 25, allowed_updates: ['message', 'callback_query'] });
         store.getState().set({ status: 'Connected.' });

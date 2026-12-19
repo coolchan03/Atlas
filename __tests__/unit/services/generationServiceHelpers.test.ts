@@ -61,6 +61,8 @@ jest.mock('../../../src/stores/debugLogsStore', () => ({
 jest.mock('../../../src/services/generationToolLoop', () => ({
   runToolLoop: jest.fn(() => Promise.resolve()),
   buildLiteRTHistory: jest.fn(() => []),
+  toolReceiptThisTurn: jest.fn(() => []),
+  resetToolReceipt: jest.fn(),
 }));
 
 jest.mock('../../../src/utils/logger', () => ({
@@ -499,4 +501,34 @@ describe('generateResponseImpl — llama.cpp path', () => {
     expect(finalize).toHaveBeenCalled();
   });
 
+});
+
+describe('buildGenerationMetaImpl — receipt and undo run', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('attaches the tools used this turn and the active undo run', async () => {
+    const { useRemoteServerStore } = require('../../../src/stores');
+    useRemoteServerStore.getState.mockReturnValue({
+      getActiveServer: () => ({ name: 'Server' }), activeServerId: 'srv', updateServerHealth: jest.fn(),
+    });
+    const { toolReceiptThisTurn } = require('../../../src/services/generationToolLoop');
+    const { inUndoRun } = require('../../../src/services/undo/undoLog');
+    const receipt = [{ name: 'web_search', status: 'ok', summary: 'Found 2 results' }];
+    toolReceiptThisTurn.mockReturnValueOnce(receipt);
+    const svc = { isUsingRemoteProvider: () => true, state: { streamingContent: 'hi', startTime: Date.now() }, totalReasoningLength: 0 };
+    const meta = await inUndoRun('turn-42', async () => buildGenerationMetaImpl(svc));
+    expect(meta.toolsUsed).toEqual(receipt);
+    expect(meta.undoRun).toBe('turn-42');
+  });
+
+  it('leaves both fields out when no tools ran and no turn run is active', () => {
+    const { useRemoteServerStore } = require('../../../src/stores');
+    useRemoteServerStore.getState.mockReturnValue({
+      getActiveServer: () => ({ name: 'Server' }), activeServerId: 'srv', updateServerHealth: jest.fn(),
+    });
+    const svc = { isUsingRemoteProvider: () => true, state: { streamingContent: 'hi', startTime: Date.now() }, totalReasoningLength: 0 };
+    const meta = buildGenerationMetaImpl(svc);
+    expect(meta.toolsUsed).toBeUndefined();
+    expect(meta.undoRun).toBeUndefined();
+  });
 });

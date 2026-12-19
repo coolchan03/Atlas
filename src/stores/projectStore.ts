@@ -102,6 +102,7 @@ export const useProjectStore = create<ProjectState>()(
           ...projectData,
           shareDocumentsWithChildren: projectData.shareDocumentsWithChildren ?? false,
           shareContentWithParent: projectData.shareContentWithParent ?? false,
+          toolPreset: projectData.toolPreset ?? 'act',
           id: generateId(),
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
