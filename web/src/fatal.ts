@@ -5,6 +5,8 @@ const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt
 export function showFatal(error: unknown): void {
   const boot = document.getElementById('boot');
   if (!boot) return; // the app is already on screen: later errors are the app's own business
+  if (boot.dataset.fatal) return; // keep the first, real error: the 25-second startup timer must not replace it with a timeout message
+  boot.dataset.fatal = '1';
   const err = error as { message?: string; stack?: string } | undefined;
   const detail = String(err?.stack || err?.message || error).split('\n').slice(0, 6).join('\n');
   boot.style.cssText += ';flex-direction:column;gap:12px;padding:24px;text-align:center;white-space:pre-wrap';

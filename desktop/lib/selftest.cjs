@@ -114,7 +114,7 @@ exports.run = (win, app) => {
           } catch (e) { out.error = String(e && e.stack || e); }
           await new Promise((r) => setTimeout(r, 1500));
           out.imported = Object.keys(localStorage).some((k) => (localStorage.getItem(k) || '').includes('local_import'));
-          out.text = document.body.innerText.slice(0, 80).replace(/\\n+/g, ' | ');
+          out.text = document.body.innerText.slice(0, 600).replace(/\\n+/g, ' | ');
           return out;
         })()`);
       } catch (e) { result = { error: String(e) }; }
