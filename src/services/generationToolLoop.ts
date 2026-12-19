@@ -122,7 +122,9 @@ export const TOOL_TIMEOUT_MS = 3 * 60 * 1000;
 const LONG_TOOL = /research|podcast|image|video|download|sync|backup|steps|coding|debug|shell/i;
 export const toolTimeoutFor = (name: string): number => (LONG_TOOL.test(name) ? 10 * 60 * 1000 : TOOL_TIMEOUT_MS);
 
-const BUILT_IN_TOOL_IDS = new Set(AVAILABLE_TOOLS.map((t) => t.id));
+/** Read on first use, not at module load: the tool registry can load after this module through an import cycle. */
+let builtInToolIds: Set<string> | undefined;
+const isBuiltInTool = (name: string): boolean => (builtInToolIds ??= new Set(AVAILABLE_TOOLS.map((t) => t.id))).has(name);
 
 /** One tool call in this turn, kept for the "Why this answer" receipt. */
 export interface ToolReceiptEntry { name: string; status: 'ok' | 'error' | 'empty'; summary: string }
@@ -161,7 +163,7 @@ async function runToolCallSafely(tc: ToolCall, enabledToolIds: string[] | undefi
   tc.context = { ...tc.context, conversationId: chatId }; // so a tool can tell which chat it runs in (the plan-first rule uses it)
   // Authorization at the execution boundary: a built-in tool the model asks for that is not enabled for this chat is refused,
   // even if the model invented the call (the tool list sent to the model is only a hint, not the permission).
-  if (!ext && enabledToolIds && BUILT_IN_TOOL_IDS.has(tc.name) && !enabledToolIds.includes(tc.name)) {
+  if (!ext && enabledToolIds && isBuiltInTool(tc.name) && !enabledToolIds.includes(tc.name)) {
     logger.warn(`[ToolLoop] refused "${tc.name}": not enabled for this chat`);
     return toolErrorResult(tc, new Error(`The "${tc.name}" tool is not enabled for this chat, so it was not run.`), start);
   }

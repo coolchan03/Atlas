@@ -32,6 +32,7 @@ import { pathForChat } from '../../coding/workFolder';
 import { EXTRA_TOOL_IDS, runExtraTool } from './extraTools';
 import { runManageDocument } from '../../documents/manageDocument';
 import { STORY_BIBLE_TOOL_IDS, runStoryBibleTool } from './storyBibleTool';
+import { runDeepResearchTool } from '../deepResearch';
 
 function makeResult(call: ToolCall, start: number, opts: { content: string; error?: string }): ToolResult {
   const durationMs = Date.now() - start;
@@ -57,6 +58,7 @@ async function dispatchTool(call: ToolCall): Promise<string> {
   if (NETWORK_TOOLS.includes(call.name) && offGridOn()) {
     return 'Off-grid mode is on, so internet tools are off. Answer from the offline library and what you know, and say the answer was not checked online.';
   }
+  if (call.name === 'deep_research') return runDeepResearchTool(call.arguments ?? {});
   if (EXTRA_TOOL_IDS.has(call.name)) return runExtraTool(call.name, call.arguments ?? {}, call.context);
   if (call.name === 'ask_specialist') return require('../agentConsult').consultSpecialist(call.arguments ?? {}, call.signal);
   if (call.name.startsWith('browse_')) return (await import('../browser/browserTools')).runBrowserTool(call.name, call.arguments ?? {});

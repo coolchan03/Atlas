@@ -141,8 +141,6 @@ const RUNNERS: Record<string, Runner> = {
   sales_outreach: (args, c) => (require('../../outreach/outreachTool') as typeof import('../../outreach/outreachTool')).runOutreachTool(args, c?.projectId),
   open_widget: (args, c) => (require('../../widgets/host/widgetTool') as typeof import('../../widgets/host/widgetTool')).runWidgetTool(args, c),
   open_in_vscode: (args) => (require('../../windowsHost/vscodeTool') as typeof import('../../windowsHost/vscodeTool')).runVscodeTool(args),
-  deep_research: (args) => (require('../deepResearch') as typeof import('../deepResearch')).runDeepResearchTool(args),
-
   goal: (args, c) => (require('../../goals/goalStore') as typeof import('../../goals/goalStore')).useGoalStore.getState().run(c?.conversationId || 'no-chat', args).text,
 };
 
