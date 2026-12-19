@@ -123,6 +123,7 @@ export const SETTINGS_INDEX: ReadonlyArray<{ label: string; route: string }> = [
   { label: "Delete", route: "ProjectDetail" },
   { label: "Verified answer mode", route: "ProjectDetail" },
   { label: "Allow project-based learning activities", route: "ProjectEdit" },
+  { label: "Chat settings for this project", route: "ProjectEdit" },
   { label: "Description", route: "ProjectEdit" },
   { label: "Inside folder", route: "ProjectEdit" },
   { label: "Learning activities", route: "ProjectEdit" },

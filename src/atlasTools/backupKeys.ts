@@ -13,7 +13,9 @@ export const RESTORABLE_STORE_KEYS = new Set([
   // (Secret fields are stripped by stripSensitiveFields; API keys live in the Keychain.)
   'atlas-maps', 'atlas-survival-manual', 'atlas-offline-library', 'atlas-off-grid',
   'atlas-chat-prefs', 'atlas-daily-brief', 'atlas-low-power', 'atlas-nudges', 'remote-servers',
-  'atlas-study-progress', 'atlas-checklists', 'atlas-skills', 'atlas-custom-helpers', 'atlas-schedule', 'atlas-approvals', 'atlas-autofill', 'atlas-resume-files', 'atlas-undo', 'atlas-widgets', 'atlas-topics', 'atlas-pins',
+  'atlas-study-progress', 'atlas-checklists', 'atlas-skills', 'atlas-custom-helpers', 'atlas-schedule',   'atlas-approvals', 'atlas-autofill', 'atlas-resume-files', 'atlas-undo', 'atlas-widgets', 'atlas-topics', 'atlas-pins',
+  // Per-chat goals: the goal text and how far each round got, so a chat restored on a new phone keeps its goal.
+  'atlas-goals',
   // Language course: levels, stars, streak, written lessons, saved words and review schedule.
   'atlas-language',
   // Playground test suites the agent saved for re-running.

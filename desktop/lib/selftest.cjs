@@ -129,6 +129,11 @@ exports.run = (win, app) => {
       const sandboxOkay = !process.env.ATLAS_SELFTEST_SANDBOX || sandboxOk(result.sandbox);
       const ok = sandboxOkay && nearbyOk && imageOk && result.host && result.read === 'héllo disk' && result.fts === 1 && !result.error && (result.initialUrl || /Skip|YOURS|Atlas/i.test(result.text || ''));
       console.log(ok ? 'SELFTEST PASSED' : 'SELFTEST FAILED');
+      if (!ok && process.env.GITHUB_ACTIONS === 'true') {
+        // Put the reason in the check annotation so a failed CI run can be read without the full job log.
+        const detail = JSON.stringify({ error: result.error, host: result.host, read: result.read, fts: result.fts, sandbox: result.sandbox, console: errors.slice(0, 4), text: result.text }).slice(0, 6000);
+        console.log(`::error title=Desktop self-test failed::${detail.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
+      }
       app.exit(ok ? 0 : 1);
     }, 6000);
   });

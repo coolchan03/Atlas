@@ -82,6 +82,7 @@ const STORES: Record<string, () => any> = {
   'atlas-pressure-log': () => require('./pressureLog').usePressureLog,
   'atlas-memory-choice-v1': () => require('../stores/autoMemory').useAutoMemory,
   'atlas-official-docs': () => require('../standards/officialDocs').useOfficialDocs,
+  'atlas-goals': () => require('../goals/goalStore').useGoalStore,
 };
 
 /** Loads the given stores from storage again (unknown keys and missing stores are skipped). */
